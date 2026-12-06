@@ -166,6 +166,16 @@ Default pilot
 
 Pilot of a backlog objective the person did not set: `on`, it chains the framed items and starts the independent ones in parallel up to the free places; `off`, it waits for a "go". A mode set by hand on the objective wins.
 
+### `fleet.external`
+
+Sessions of other tools
+
+- Type: one of both, claude-code, opencode, none
+- Default: `both`
+- Scopes: user, project
+
+Sessions of other tools the Vue, the search and `/resume` list read-only: `claude-code` (`~/.claude/projects`), `opencode` (`opencode-v1.db`), both (`both`, those present on the machine) or none (`none`).
+
 ### `progress.interval`
 
 Progress interval

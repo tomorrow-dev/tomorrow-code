@@ -486,7 +486,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 55] = [
+static SETTINGS: [Setting; 56] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -683,6 +683,24 @@ static SETTINGS: [Setting; 55] = [
             "Pilot of a backlog objective the person did not set: `on`, it chains the framed \
              items and starts the independent ones in parallel up to the free places; `off`, it \
              waits for a \"go\". A mode set by hand on the objective wins.",
+        ),
+    ),
+    Setting::new(
+        "fleet.external",
+        Group::Agents,
+        Kind::Choice {
+            options: &["both", "claude-code", "opencode", "none"],
+            default: "both",
+        },
+        USER_AND_PROJECT,
+        Localized::new("Sessions des autres outils", "Sessions of other tools"),
+        Localized::new(
+            "Sessions d'autres outils que la Vue, la recherche et `/resume` listent en lecture \
+             seule : `claude-code` (`~/.claude/projects`), `opencode` (`opencode-v1.db`), les \
+             deux (`both`, celles présentes sur la machine) ou aucune (`none`).",
+            "Sessions of other tools the Vue, the search and `/resume` list read-only: \
+             `claude-code` (`~/.claude/projects`), `opencode` (`opencode-v1.db`), both (`both`, \
+             those present on the machine) or none (`none`).",
         ),
     ),
     Setting::new(

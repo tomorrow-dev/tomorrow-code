@@ -666,6 +666,7 @@ struct Settings {
     autonomy: Result<Option<String>, ConfigError>,
     tickets_source: Result<Option<String>, ConfigError>,
     autopilot_default: Result<Option<bool>, ConfigError>,
+    fleet_external: Result<Option<String>, ConfigError>,
 }
 
 impl Settings {
@@ -762,6 +763,22 @@ impl Settings {
                     file: file.into(),
                     field: "tickets.source".into(),
                     expected: "a backlog path or github:<owner>/<repo>",
+                }),
+            },
+            fleet_external: match &value["fleet"]["external"] {
+                Value::Null => Ok(None),
+                Value::String(choice)
+                    if matches!(
+                        choice.as_str(),
+                        "both" | "claude-code" | "opencode" | "none"
+                    ) =>
+                {
+                    Ok(Some(choice.clone()))
+                }
+                _ => Err(ConfigError::Context {
+                    file: file.into(),
+                    field: "fleet.external".into(),
+                    expected: "both, claude-code, opencode or none",
                 }),
             },
             autopilot_default: match &value["autopilot"]["default"] {
@@ -1060,6 +1077,17 @@ impl Config {
             }
         }
         Ok(None)
+    }
+
+    /// `fleet.external` of the nearest file that sets it: the other tools whose sessions are
+    /// listed read-only, `both` (the default), `claude-code`, `opencode` or `none`.
+    pub fn fleet_external(&self) -> Result<&str, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(choice) = layer.settings()?.fleet_external.as_ref()? {
+                return Ok(choice.as_str());
+            }
+        }
+        Ok("both")
     }
 
     /// `autopilot.default` of the nearest file that sets it: whether the pilot of an objective
