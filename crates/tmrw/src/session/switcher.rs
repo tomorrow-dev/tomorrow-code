@@ -1035,6 +1035,13 @@ impl SessionHost for Switcher {
             .collect())
     }
 
+    fn adopt_external(&self, key: &str, full: bool) -> Result<String, String> {
+        let journal = Journal::open(&self.inner.journal)
+            .map_err(|error| format!("cannot open the journal: {error}"))?;
+        let (id, _) = self.with_external(|index| crate::external::adopt(index, &journal, key, full))?;
+        Ok(id)
+    }
+
     fn insights(&self, days: u32) -> Result<Option<std::path::PathBuf>, String> {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

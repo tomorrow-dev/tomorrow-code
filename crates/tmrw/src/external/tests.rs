@@ -188,3 +188,30 @@ fn the_setting_chooses_the_tools() {
     let dir = tempfile::tempdir().unwrap();
     assert!(ExternalIndex::of_machine("both", dir.path(), dir.path()).is_empty());
 }
+
+#[test]
+fn taking_up_a_session_writes_a_new_session_of_the_project_from_its_recap_or_whole() {
+    let dir = tempfile::tempdir().unwrap();
+    let jsonl = claude_fixture(dir.path());
+    opencode_fixture(dir.path());
+    let before = std::fs::read(&jsonl).unwrap();
+    let index = index(dir.path());
+    let journal = tmrw_store::Journal::open(dir.path().join("journal.db")).unwrap();
+
+    let (id, cwd) = adopt(&index, &journal, "opencode:ses_1", false).unwrap();
+    assert_eq!(cwd, "/work/app");
+    let file = journal.export_session(&id).unwrap().unwrap();
+    assert_eq!(file.messages.len(), 2);
+    let recap = &file.messages[0].1;
+    for part in ["Add dark mode", "## Goal", "add a dark mode", "/work/app/theme.css", "## Last state", "Dark mode added."] {
+        assert!(recap.contains(part), "{part} in {recap}");
+    }
+
+    let (whole, _) = adopt(&index, &journal, "claude-code:cc-1", true).unwrap();
+    assert_eq!(journal.export_session(&whole).unwrap().unwrap().messages.len(), 4);
+    let (recapped, _) = adopt(&index, &journal, "claude-code:cc-1", false).unwrap();
+    let recap = &journal.export_session(&recapped).unwrap().unwrap().messages[0].1;
+    assert!(recap.contains("Decided: keep the cookie"), "{recap}");
+    assert_eq!(std::fs::read(&jsonl).unwrap(), before, "Claude Code's file is left as it was");
+    assert!(adopt(&index, &journal, "opencode:ses_1", true).is_err());
+}

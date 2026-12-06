@@ -1,5 +1,5 @@
 import { createMemo, createResource, createSignal, For, Show } from "solid-js";
-import { isEmpty, state } from "../../data";
+import { ask, isEmpty, state } from "../../data";
 import { clock, dayClock, duration, longDay, plainDate } from "../../format";
 import type { Bilan } from "../../gen/Bilan";
 import type { BilanPeriod } from "../../gen/BilanPeriod";
@@ -38,6 +38,13 @@ async function loadExternal(key: string): Promise<ExternalThread | null> {
   return res.ok ? ((await res.json()) as ExternalThread) : null;
 }
 
+/** « Reprendre dans tmrw »: a new session of the project, from a recap or whole. */
+async function adopt(key: string, full: boolean) {
+  const reply = await ask({ cmd: "adopt_external", key, full });
+  if (reply?.reply === "started") navigate(`/session?s=${reply.session}`);
+  else toast(t("journal.ext.failed"));
+}
+
 /** The thread of a session of another tool, read-only. */
 function ExternalView(props: { id: string; onClose: () => void }) {
   const [thread] = createResource(() => props.id, loadExternal);
@@ -50,6 +57,14 @@ function ExternalView(props: { id: string; onClose: () => void }) {
             <span class="tag">{t("journal.ext.readonly", { source: th().source })}</span>
             <b>{th().title}</b>
             <span class="sp" />
+            <button class="btn sm primary" type="button" onClick={() => adopt(th().key, false)}>
+              {t("journal.ext.take")}
+            </button>
+            <Show when={th().key.startsWith("claude-code:")}>
+              <button class="btn sm" type="button" onClick={() => adopt(th().key, true)}>
+                {t("journal.ext.full")}
+              </button>
+            </Show>
             <button class="btn sm" type="button" onClick={() => props.onClose()}>
               {t("journal.ext.close")}
             </button>

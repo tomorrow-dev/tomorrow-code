@@ -55,6 +55,9 @@ export const fr = {
   "journal.ext.close": "Fermer",
   "journal.ext.you": "Toi",
   "journal.ext.agent": "Agent",
+  "journal.ext.take": "Reprendre dans tmrw",
+  "journal.ext.full": "Reprendre en entier",
+  "journal.ext.failed": "Reprise impossible",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -114,4 +117,7 @@ export const en: Record<keyof typeof fr, string> = {
   "journal.ext.close": "Close",
   "journal.ext.you": "You",
   "journal.ext.agent": "Agent",
+  "journal.ext.take": "Resume in tmrw",
+  "journal.ext.full": "Resume whole",
+  "journal.ext.failed": "Could not resume",
 };

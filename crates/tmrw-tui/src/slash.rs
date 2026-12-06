@@ -1624,7 +1624,22 @@ impl SlashCommand for Resume {
             return;
         }
         if args.starts_with("claude-code:") || args.starts_with("opencode:") {
-            show_external(app, args);
+            let mut words = args.split_whitespace();
+            let key = words.next().unwrap_or_default();
+            let flags: Vec<&str> = words.collect();
+            let full = flags.contains(&"--full");
+            if !full && !flags.contains(&"--take") {
+                show_external(app, key);
+                return;
+            }
+            let adopted = app.host().map(|host| host.adopt_external(key, full));
+            match adopted {
+                Some(Ok(id)) => app.request(Switch::Resume(id)),
+                Some(Err(message)) => {
+                    app.notice(Level::Error, format!("/resume failed: {message}"));
+                }
+                None => {}
+            }
             return;
         }
         pick_session(app, args);
@@ -2179,7 +2194,13 @@ pub(crate) fn show_external(app: &mut App, key: &str) {
                 let who = if turn.assistant { "assistant" } else { "you" };
                 app.notice(Level::Info, format!("{who}: {}", turn.text));
             }
-            app.notice(Level::Info, format!("{key} is read-only in tmrw."));
+            app.notice(
+                Level::Info,
+                format!(
+                    "{key} is read-only. /resume {key} --take goes on with it in tmrw from a \
+                     recap; --full takes a Claude Code transcript whole."
+                ),
+            );
         }
         Err(message) => app.notice(Level::Error, format!("/resume failed: {message}")),
     }
@@ -3491,9 +3512,28 @@ mod tests {
             }])
         }
 
+        fn adopt_external(&self, key: &str, full: bool) -> Result<String, String> {
+            match full {
+                true => Err(format!("{key} is too large")),
+                false => Ok("adopted".into()),
+            }
+        }
+
         fn open(&self, _switch: Switch) -> BoxFuture<'static, Result<Opened, String>> {
             Box::pin(async { Err("not in this test".to_owned()) })
         }
+    }
+
+    #[test]
+    fn resume_take_goes_on_with_another_tool_in_a_new_session() {
+        let mut app = with_external();
+
+        submit(&mut app, "/resume claude-code:cc-1 --take");
+        assert_eq!(app.take_switch(), Some(Switch::Resume("adopted".into())));
+
+        submit(&mut app, "/resume claude-code:cc-1 --full");
+        assert_eq!(app.take_switch(), None);
+        assert!(last_notice(&app).contains("too large"));
     }
 
     fn with_external() -> App {

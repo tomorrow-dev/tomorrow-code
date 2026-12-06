@@ -3,11 +3,13 @@
 //! (`opencode-v1.db`). The index reads only what changed since its last pass, ties each session
 //! to a project of the registry by its folder, and never writes nor locks what it reads.
 
+mod adopt;
 mod claude_code;
 mod opencode;
 
 use std::path::{Path, PathBuf};
 
+pub use adopt::{Recap, adopt};
 pub use claude_code::ClaudeCode;
 pub use opencode::Opencode;
 

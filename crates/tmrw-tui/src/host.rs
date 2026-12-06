@@ -208,6 +208,15 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
         Err("the sessions of other tools are not read here".to_owned())
     }
 
+    /// Takes up the session of another tool `key` in a new session of tmrw in the same project,
+    /// from a recap of it, or whole (`full`, Claude Code only); returns the new session's id.
+    ///
+    /// # Errors
+    /// A message for the user.
+    fn adopt_external(&self, _key: &str, _full: bool) -> Result<String, String> {
+        Err("the sessions of other tools are not read here".to_owned())
+    }
+
     /// Writes the report of the sessions of the last `days` days, read from the journal, and
     /// returns where. `None` when no session qualified.
     ///

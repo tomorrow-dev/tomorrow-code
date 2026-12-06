@@ -860,6 +860,14 @@ pub enum Command {
     BranchSession {
         id: String,
     },
+    /// Goes on with a session of another tool (`claude-code:<id>`) in a new session of tmrw in
+    /// the same project, from its recap, or whole (`full`, Claude Code only); the daemon answers
+    /// with `Reply::Started`.
+    AdoptExternal {
+        key: String,
+        #[serde(default)]
+        full: bool,
+    },
     /// Names the session (`/rename`): the name the journal keeps for `/resume` and `-r`.
     RenameSession {
         id: String,

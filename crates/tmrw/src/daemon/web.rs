@@ -1425,6 +1425,27 @@ impl Backend for DaemonBackend {
                 self.jobs.spawn(launch).map_err(refused)?;
                 Ok(Some(Reply::Started { session: branch }))
             }
+            Command::AdoptExternal { key, full } => {
+                let journal = tmrw_store::Journal::open(self.data.join("journal.db"))
+                    .map_err(|error| Rejected::new(error.to_string()))?;
+                let (id, cwd) =
+                    crate::external::adopt(&self.external_index(), &journal, &key, full)
+                        .map_err(Rejected::new)?;
+                let launch = Launch {
+                    id: id.clone(),
+                    name: None,
+                    cwd: PathBuf::from(cwd),
+                    exe: exe(),
+                    args: Vec::new(),
+                    prompt: None,
+                    env: std::env::vars()
+                        .filter(|(name, _)| name != "TMRW_JOB_ID")
+                        .collect(),
+                    resume_from: Some(id.clone()),
+                };
+                self.jobs.spawn(launch).map_err(refused)?;
+                Ok(Some(Reply::Started { session: id }))
+            }
             Command::RenameSession { id, name } => {
                 let name = name.trim();
                 if name.is_empty() {
