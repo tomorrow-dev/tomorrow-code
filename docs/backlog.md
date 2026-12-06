@@ -106,10 +106,11 @@ Détail : `docs/internal/decisions.md`, « Retours d'usage : file, sous-agents, 
 - [x] P5. Preuve obligatoire au « fait », « non vérifié » en ambre.
 - [x] P6. Flotte multi-outils en lecture (Claude Code, opencode/syacode) et « Reprendre dans tmrw ».
 - [x] P7. Serveurs MCP relancés quand ils tombent, état visible.
-- [ ] P8. Restes de P1 à P7 : état des sessions du daemon dans la Vue (cartes `progress: None`), « suivant » qui retombe
-  sur le backlog, preuves de P1 branchées sur `Event::Proof`, raison d'arrêt du pilote dans la ligne d'état du TUI,
-  « Suivant » au niveau groupe, « reprise à » dans la Vue et en direct, bascule de compte des sessions interactives,
-  `Control` MCP branché dans le daemon (état et « Relancer » sur le web), mots français de `/project` et `/ticket`. Web Push essayé dans un vrai navigateur (abonnement, actions). P6 essayé sur la vraie base opencode et un daemon réel ; vue dédiée du fil externe dans le TUI. Coche de backlog par le daemon alimentée en preuves (`Synchroniser::apply` sans appelant).
+- [x] P8. Restes de P1 à P7 (P8a, P8b, 2026-12-06).
+- [ ] P9. Restes de P8 : bascule de compte d'une session de fond avec un TUI attaché (aujourd'hui déplacée d'office),
+  relance qui garde toutes les options de lancement (pas seulement `--resume` et `--account`), coche de backlog pour
+  les sources GitHub, Web Push et flotte externe essayés en vrai (navigateur, vraie base opencode, daemon réel), vue
+  dédiée du fil externe dans le TUI.
 - [ ] B1. Bascule : garde verte 3 jours, A1 sans P0/P1, semaine d'usage exclusif avec retours consignés.
 
 ### Restes des lots du 2026-12-06
