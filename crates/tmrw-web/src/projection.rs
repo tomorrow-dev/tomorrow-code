@@ -986,7 +986,8 @@ impl SessionProjection {
                 _ => None,
             })
             .collect();
-        if !text.is_empty() {
+        // What streamed stays, as in the terminal: a `MessageDisplay` hook may have replaced it.
+        if !text.is_empty() && self.streaming_text.is_none() {
             self.streaming_text = Some(text.clone());
             self.set_streaming(Block::Text { text }, out);
         }
@@ -1747,6 +1748,56 @@ mod tests {
                 .any(|block| matches!(block, Block::Text { text } if text == "relu")),
             "{:?}",
             page.turns[0].blocks
+        );
+    }
+
+    #[test]
+    fn the_lines_a_message_display_hook_gave_stay_once_the_message_is_whole() {
+        let mut page = SessionProjection::new(identity("s"));
+        let session_id = SessionId("s".into());
+        page.apply(
+            &Event::TurnStarted {
+                session_id: session_id.clone(),
+                at: 1,
+            },
+            1,
+        );
+        page.apply(
+            &Event::TextDelta {
+                session_id: session_id.clone(),
+                text: "SHOWN\n".into(),
+            },
+            1,
+        );
+        page.apply(
+            &Event::AssistantMessage {
+                session_id,
+                message: Message {
+                    role: Role::Assistant,
+                    content: vec![ContentBlock::Text {
+                        text: "stored\n".into(),
+                        citations: Default::default(),
+                    }],
+                },
+                usage: Usage::default(),
+                stop_reason: tmrw_provider::StopReason::EndTurn,
+                api_ms: 0,
+                effort: None,
+            },
+            2,
+        );
+        let blocks = &page.detail().turns[0].blocks;
+        assert!(
+            blocks
+                .iter()
+                .any(|block| matches!(block, Block::Text { text } if text == "SHOWN\n")),
+            "{blocks:?}"
+        );
+        assert!(
+            !blocks
+                .iter()
+                .any(|block| matches!(block, Block::Text { text } if text.contains("stored"))),
+            "{blocks:?}"
         );
     }
 }
