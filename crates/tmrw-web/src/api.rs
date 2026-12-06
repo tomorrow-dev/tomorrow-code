@@ -128,7 +128,7 @@ struct CreateSession {
     permission: Option<PermissionMode>,
 }
 
-#[utoipa::path(post, path = "/api/v1/sessions", request_body = CreateSession, responses((status = 200, description = "Done")))]
+#[utoipa::path(post, path = "/api/v1/sessions", request_body = CreateSession, responses((status = 201, description = "Started: the id of the session")))]
 async fn create(State(app): State<Arc<App>>, Json(request): Json<CreateSession>) -> Response {
     let session = NewSession {
         text: request.text,
@@ -878,4 +878,15 @@ async fn vcs(State(app): State<Arc<App>>) -> Response {
 #[utoipa::path(get, path = "/api/v1/vcs/diff", responses((status = 200, description = "Done")))]
 async fn vcs_diff(State(app): State<Arc<App>>) -> Response {
     read!(app, |w| text_of(w.diff().await))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn starting_a_session_is_documented_as_created() {
+        let doc: serde_json::Value = serde_json::from_str(&super::openapi()).unwrap();
+        let responses = &doc["paths"]["/api/v1/sessions"]["post"]["responses"];
+        assert!(responses.get("201").is_some(), "{responses}");
+        assert!(responses.get("200").is_none(), "{responses}");
+    }
 }

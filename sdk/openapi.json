@@ -328,8 +328,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "Done"
+          "201": {
+            "description": "Started: the id of the session"
           }
         }
       }
