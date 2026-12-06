@@ -2622,6 +2622,11 @@ pub enum Reply {
         node: u64,
     },
     AskProject,
+    /// The folder was never trusted, or what it runs changed: nothing starts before the person
+    /// answers the trust screen (`AnswerTrust`), then the request is sent again.
+    Trust {
+        screen: TrustScreen,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

@@ -227,6 +227,20 @@ impl Folder {
         }
     }
 
+    /// Whether trusting the folder lasts for one session only: the home folder.
+    pub fn home(&self) -> bool {
+        self.is_home()
+    }
+
+    /// For a session the daemon starts: the trust screen the web puts to the person, when the
+    /// folder asks as it would at the terminal.
+    pub fn screen(self) -> Option<tmrw_web_types::TrustScreen> {
+        match self.open() {
+            Opening::Trusted(_) => None,
+            Opening::Ask(question) => Some(question.web_screen()),
+        }
+    }
+
     /// `-p`: everything runs, as with `claude -p`. What the person never approved is listed.
     pub fn headless(self) -> FolderTrust {
         let inventory = Inventory::read(&self.root, &self.cwd);

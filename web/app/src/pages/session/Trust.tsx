@@ -4,8 +4,11 @@ import type { TrustScreen } from "../../gen/TrustScreen";
 import { t } from "../../i18n";
 
 /** The trust screen before the first session of a folder: what it runs, or only what changed. */
-export default function Trust(props: { screen: TrustScreen }) {
-  const answer = (trust: boolean) => void send({ cmd: "answer_trust", folder: props.screen.folder, trust });
+export default function Trust(props: { screen: TrustScreen; onAnswer: (trust: boolean) => void }) {
+  const answer = async (trust: boolean) => {
+    const noted = await send({ cmd: "answer_trust", folder: props.screen.folder, trust });
+    props.onAnswer(trust && noted);
+  };
   return (
     <section class="box" aria-labelledby="trust-title">
       <h2 id="trust-title">
@@ -40,10 +43,10 @@ export default function Trust(props: { screen: TrustScreen }) {
         )}
       </For>
       <div class="row">
-        <button type="button" class="btn primary" onClick={() => answer(true)}>
+        <button type="button" class="btn primary" onClick={() => void answer(true)}>
           {t("session.trust.yes")}
         </button>
-        <button type="button" class="btn" onClick={() => answer(false)}>
+        <button type="button" class="btn" onClick={() => void answer(false)}>
           {t("session.trust.no")}
         </button>
       </div>

@@ -236,3 +236,18 @@ fn headless_runs_everything_and_lists_what_was_never_approved() {
         ["hook:PostToolUse:Edit:./new.sh"]
     );
 }
+
+#[test]
+fn a_web_session_shows_the_screen_until_the_folder_is_trusted() {
+    let setup = Setup::new();
+    setup.settings("pnpm prettier --write");
+    let screen = setup
+        .folder()
+        .screen()
+        .expect("a folder never trusted asks");
+    assert!(!screen.changed && !screen.home);
+    assert!(screen.groups.iter().any(|group| group.title == "Hooks"));
+    let (_, warning) = ask(setup.folder().open()).answer(true);
+    assert!(warning.is_none());
+    assert_eq!(setup.folder().screen(), None);
+}

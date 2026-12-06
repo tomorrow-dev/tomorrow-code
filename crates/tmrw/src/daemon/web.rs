@@ -115,6 +115,8 @@ struct DaemonBackend {
     external: Mutex<crate::external::ExternalIndex>,
     /// What `/api/v1` reads of the daemon's directory, its MCP servers watched and restarted.
     workspace: Option<DaemonWorkspace>,
+    /// The home folders the person trusted from the web for their next session only.
+    trusted_once: Mutex<std::collections::BTreeSet<PathBuf>>,
 }
 
 /// The workspace of the daemon with the MCP servers it keeps, which live as long as it.
@@ -230,6 +232,7 @@ impl DaemonBackend {
                 &std::env::current_dir().unwrap_or_default(),
             )),
             workspace,
+            trusted_once: Mutex::default(),
         }
     }
 
@@ -1073,6 +1076,23 @@ impl DaemonBackend {
         Ok(Reply::Started { session: id })
     }
 
+    /// The trust screen a session of `project` waits on before it starts, as at the terminal;
+    /// `None` when the folder is trusted with what it runs, or the home folder was for this once.
+    fn untrusted(&self, project: &str) -> Option<Reply> {
+        let folder = Path::new(project);
+        if self
+            .trusted_once
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&canonical(folder))
+        {
+            return None;
+        }
+        crate::trust::Folder::new(folder, &std::env::vars().collect())
+            .screen()
+            .map(|screen| Reply::Trust { screen })
+    }
+
     /// Starts a session of `project` on `host`, in the copy of the project there.
     async fn place(
         &self,
@@ -1363,7 +1383,10 @@ impl Backend for DaemonBackend {
                         .place(&host, &session.project, text, args)
                         .await
                         .map(Some),
-                    None => self.spawn(&session.project, text, args).map(Some),
+                    None => match self.untrusted(&session.project) {
+                        Some(trust) => Ok(Some(trust)),
+                        None => self.spawn(&session.project, text, args).map(Some),
+                    },
                 }
             }
             Command::Intent {
@@ -1386,7 +1409,10 @@ impl Backend for DaemonBackend {
                 text,
                 project: Some(project),
                 ..
-            } => self.spawn(&project, text, Vec::new()).map(Some),
+            } => match self.untrusted(&project) {
+                Some(trust) => Ok(Some(trust)),
+                None => self.spawn(&project, text, Vec::new()).map(Some),
+            },
             Command::Intent { project: None, .. } => Ok(Some(Reply::AskProject)),
             Command::Session {
                 session,
@@ -1697,16 +1723,20 @@ impl Backend for DaemonBackend {
                 Ok(None)
             }
             Command::AnswerTrust { folder, trust } => {
-                if trust {
-                    let dirs = tmrw_config::Dirs::from_env()
-                        .map_err(|_| Rejected::new("there is no folder of tmrw for the trust"))?;
-                    let folder = PathBuf::from(folder);
-                    let home = std::env::var_os("HOME").map(PathBuf::from);
-                    let root = tmrw_config::project_root(&folder, home.as_deref());
-                    let inventory = crate::trust::Inventory::read(&root, &folder);
-                    crate::trust::TrustStore::in_dir(dirs.config())
-                        .trust(&folder, &inventory)
-                        .map_err(Rejected::new)?;
+                let folder = Path::new(&folder);
+                let opened = crate::trust::Folder::new(folder, &std::env::vars().collect());
+                let home = opened.home();
+                if let crate::trust::Opening::Ask(question) = opened.open() {
+                    // As at the terminal: yes notes what the folder runs, but for the home folder.
+                    if let (_, Some(warning)) = question.answer(trust) {
+                        return Err(Rejected::new(warning));
+                    }
+                    if trust && home {
+                        self.trusted_once
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .insert(canonical(folder));
+                    }
                 }
                 Ok(None)
             }
@@ -2853,6 +2883,12 @@ fn inbox_answer(
         answer.insert("text".into(), text.into());
     }
     serde_json::Value::Object(answer)
+}
+
+fn canonical(folder: &Path) -> PathBuf {
+    folder
+        .canonicalize()
+        .unwrap_or_else(|_| folder.to_path_buf())
 }
 
 /// The answer of the Vue to a permission: a note refuses with what to do instead; a text rewritten

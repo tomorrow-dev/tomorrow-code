@@ -13,12 +13,14 @@ import { createStore } from "solid-js/store";
 import { ask, state } from "../../data";
 import type { Autonomy } from "../../gen/Autonomy";
 import type { Reply } from "../../gen/Reply";
+import type { TrustScreen } from "../../gen/TrustScreen";
 import type { Key } from "../../i18n";
 import { loadStrings, t } from "../../i18n";
 import { navigate, project } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
 import { toast } from "../../ui";
+import { launch } from "./launch";
 import type { Attached } from "./tray";
 
 const Tray = {
@@ -26,6 +28,8 @@ const Tray = {
   Recording: lazy(() => import("./tray").then((m) => ({ default: m.Recording }))),
   Drop: lazy(() => import("./tray").then((m) => ({ default: m.Drop }))),
 };
+
+const Trust = lazy(() => loadStrings("session").then(() => import("../session/Trust")));
 
 const WS = "workspace";
 const LEVEL_INDEX: Record<Autonomy, number> = { cautious: 0, balanced: 1, autonomous: 2 };
@@ -74,6 +78,9 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
   } | null>(null);
   const [popSel, setPopSel] = createSignal(0);
   const [answer, setAnswer] = createSignal<Answer>(null);
+  const [trust, setTrust] = createSignal<{ screen: TrustScreen; answer: (yes: boolean) => void } | null>(
+    null,
+  );
   const [files, setFiles] = createSignal<Attached[]>([]);
   const [drag, setDrag] = createSignal(false);
   const [rec, setRec] = createSignal<number | null>(null);
@@ -338,8 +345,24 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
     setRec(0);
   };
 
+  const gate = (screen: TrustScreen) =>
+    new Promise<boolean>((done) =>
+      setTrust({
+        screen,
+        answer: (yes) => {
+          setTrust(null);
+          done(yes);
+        },
+      }),
+    );
+
   const go = async (value: string, p: string) => {
-    const reply = await ask({ cmd: "intent", text: value, project: p || null, autonomous: deep() });
+    const reply = await launch(
+      ask,
+      { cmd: "intent", text: value, project: p || null, autonomous: deep() },
+      gate,
+    );
+    if (reply === "declined") return;
     setDeep(null);
     if (!reply) return toast(t("composer.error"));
     if (reply.reply === "framing") return toast(t("composer.framing"));
@@ -363,30 +386,35 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
     const goal = objectives()[pick.obj];
     const acc = state.accounts[pick.acc - 1];
     const model = more().find((m) => m.id === "model")?.options[pick.model]?.label;
-    const reply = await ask({
-      cmd: "start_session",
-      session: {
-        text: value,
-        project: projNow(),
-        objective:
-          pick.obj > 0
-            ? (state.objectives.find((o) => short(o.name) === goal?.label && o.project === projNow())?.id ??
-              null)
-            : null,
-        autonomy: (["cautious", "balanced", "autonomous"] as const)[pick.level] ?? "balanced",
-        account: pick.acc > 0 ? (acc?.id ?? null) : null,
-        model: pick.model > 0 ? (model ?? null) : null,
-        effort:
-          pick.effort > 0
-            ? (more().find((m) => m.id === "effort")?.options[pick.effort]?.label ?? null)
-            : null,
-        budget_cents: ([null, 500, 2000, 0] as const)[pick.budget] ?? null,
-        new_worktree: pick.wt === 0,
-        when: (["now", "night", "after_current"] as const)[pick.when] ?? "now",
-        attachments: files().flatMap((f) => (f.id ? [f.id] : [])),
-        host: host() || undefined,
+    const reply = await launch(
+      ask,
+      {
+        cmd: "start_session",
+        session: {
+          text: value,
+          project: projNow(),
+          objective:
+            pick.obj > 0
+              ? (state.objectives.find((o) => short(o.name) === goal?.label && o.project === projNow())?.id ??
+                null)
+              : null,
+          autonomy: (["cautious", "balanced", "autonomous"] as const)[pick.level] ?? "balanced",
+          account: pick.acc > 0 ? (acc?.id ?? null) : null,
+          model: pick.model > 0 ? (model ?? null) : null,
+          effort:
+            pick.effort > 0
+              ? (more().find((m) => m.id === "effort")?.options[pick.effort]?.label ?? null)
+              : null,
+          budget_cents: ([null, 500, 2000, 0] as const)[pick.budget] ?? null,
+          new_worktree: pick.wt === 0,
+          when: (["now", "night", "after_current"] as const)[pick.when] ?? "now",
+          attachments: files().flatMap((f) => (f.id ? [f.id] : [])),
+          host: host() || undefined,
+        },
       },
-    });
+      gate,
+    );
+    if (reply === "declined") return;
     if (reply?.reply === "started") {
       toast(t("composer.started"));
       navigate(`/session?s=${reply.session}`);
@@ -638,6 +666,13 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
             )}
           </For>
         </div>
+        <Show when={trust()}>
+          {(q) => (
+            <Suspense>
+              <Trust screen={q().screen} onAnswer={q().answer} />
+            </Suspense>
+          )}
+        </Show>
         <div class="answer" hidden={!answer()}>
           <Show when={answer()}>
             {(a) => (
