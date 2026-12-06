@@ -93,7 +93,7 @@ Détail : `docs/internal/decisions.md`, « Retours d'usage : file, sous-agents, 
 
 ### Audit complet (décision du 2026-12-06, après W1 à W6, M1, F1)
 
-- [ ] A1. Audit du web et des parcours clés du TUI selon `docs/internal/decisions.md`, « Audit complet du web et du
+- [x] A1. Audit du web et des parcours clés du TUI selon `docs/internal/decisions.md`, « Audit complet du web et du
   binaire » ; livrable `docs/internal/audit-web-2026-12.md`, puis cadrage des corrections.
 
 ### Charge cognitive et usage intensif (décision du 2026-12-06)
@@ -108,6 +108,9 @@ Détail : `docs/internal/decisions.md`, « Retours d'usage : file, sous-agents, 
 - [x] P7. Serveurs MCP relancés quand ils tombent, état visible.
 - [x] P8. Restes de P1 à P7 (P8a, P8b, 2026-12-06).
 - [x] P9. Restes de P8 (code). Essais réels (Web Push, flotte externe, bascule de compte) : dans l'audit A1 et B1.
+- [ ] A2. Corrections de l'audit (`docs/internal/audit-web-2026-12.md`) : P0 A1-001 corrigé (`0e1586d0`), P1 A1-002 à
+  A1-007 en cours ; A1-008 et suivants (P2, P3) à cadrer ; puis une passe de l'audit sur le web réel (Web Push, flotte,
+  bascule de compte, PWA, hors ligne) avec un build qui embarque le front.
 - [ ] B1. Bascule : garde verte 3 jours, A1 sans P0/P1, semaine d'usage exclusif avec retours consignés.
 
 ### Restes des lots du 2026-12-06
