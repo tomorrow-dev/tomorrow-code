@@ -13,6 +13,11 @@ mkdir -p "$state"
 if [ "${1:-}" = install ]; then
   units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
   mkdir -p "$units"
+  # release.sh builds the web client: the unit needs a lasting path to node and pnpm, not the
+  # per-shell one of a version manager.
+  pnpm_bin="$(command -v pnpm)" || { echo "nightly: pnpm is required to build the web client" >&2; exit 1; }
+  node_dir="$(dirname "$(readlink -f "$(command -v node)")")"
+  pnpm_dir="$(dirname "$(readlink -f "$pnpm_bin")")"
   cat >"$units/tmrw-nightly.service" <<EOF
 [Unit]
 Description=tmrw nightly: full guard, then a signed release when green
@@ -20,7 +25,7 @@ Description=tmrw nightly: full guard, then a signed release when green
 [Service]
 Type=oneshot
 ExecStart=$root/release/nightly.sh
-Environment=PATH=$HOME/.cargo/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=$HOME/.cargo/bin:$HOME/.local/bin:$node_dir:$pnpm_dir:/usr/local/bin:/usr/bin:/bin
 Nice=19
 IOSchedulingClass=idle
 EOF
