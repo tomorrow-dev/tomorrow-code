@@ -8,8 +8,8 @@ use std::process::Command;
 use tmrw_context::AgentRole;
 use tmrw_store::{Criterion, MissionLedger};
 
-/// Where the diff of a PR starts.
-pub(super) const BASE: &str = "origin/main";
+/// Where the diff of a PR starts when the repository does not say its default branch.
+const FALLBACK: &str = "origin/main";
 /// How many executors a PR gets before it fails.
 pub(super) const ATTEMPTS: u32 = 3;
 /// The title of a review node starts with this, then the id of the PR node it judges.
@@ -62,15 +62,15 @@ pub(super) fn reviewed(title: &str) -> Option<i64> {
         .ok()
 }
 
-/// The task of a reviewer session on the PR scoped by `scope`.
-pub(super) fn reviewer_prompt(scope: &str, criteria: &[Criterion]) -> String {
+/// The task of a reviewer session on the PR scoped by `scope`, whose diff starts at `base`.
+pub(super) fn reviewer_prompt(scope: &str, criteria: &[Criterion], base: &str) -> String {
     let judged: String = criteria
         .iter()
         .filter(|criterion| criterion.proof_command.is_none())
         .map(|criterion| format!("- {}: {}\n", criterion.id, criterion.text))
         .collect();
     format!(
-        "{}Review the diff of this worktree since `{BASE}` (`git diff {BASE}...HEAD`).\n\n## Scope\n{scope}\n\n## Criteria you judge\n{}",
+        "{}Review the diff of this worktree since `{base}` (`git diff {base}...HEAD`).\n\n## Scope\n{scope}\n\n## Criteria you judge\n{}",
         AgentRole::reviewer().render(),
         if judged.is_empty() { "none\n" } else { &judged }
     )
@@ -123,9 +123,36 @@ fn git(worktree: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
+/// Where the diff of a PR of `worktree` starts: the default branch of `origin` (`origin/HEAD`,
+/// else what `gh` says), `origin/main` when neither tells.
+pub(super) fn base(worktree: &Path) -> String {
+    base_with(worktree, "gh")
+}
+
+fn base_with(worktree: &Path, gh: &str) -> String {
+    let named = |out: String| Some(out.trim().to_owned()).filter(|name| !name.is_empty());
+    git(
+        worktree,
+        &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+    )
+    .and_then(named)
+    .or_else(|| {
+        let output = Command::new(gh)
+            .args(["repo", "view", "--json", "defaultBranchRef"])
+            .args(["-q", ".defaultBranchRef.name"])
+            .current_dir(worktree)
+            .output()
+            .ok()
+            .filter(|output| output.status.success())?;
+        named(String::from_utf8_lossy(&output.stdout).into_owned())
+            .map(|branch| format!("origin/{branch}"))
+    })
+    .unwrap_or_else(|| FALLBACK.to_owned())
+}
+
 /// The commit the change of `worktree` starts from: its merge-base with the target branch.
 pub(super) fn merge_base(worktree: &Path) -> Option<String> {
-    git(worktree, &["merge-base", BASE, "HEAD"]).map(|out| out.trim().to_owned())
+    git(worktree, &["merge-base", &base(worktree), "HEAD"]).map(|out| out.trim().to_owned())
 }
 
 /// The first of `commands` that exits non-zero in `worktree`, run by the shell in order.
@@ -145,7 +172,7 @@ pub(super) fn first_failing(commands: &[String], worktree: &Path) -> Option<Stri
 
 /// Whether the diff of `worktree` since the base changes a lock file: a new dependency.
 pub(super) fn adds_dependency(worktree: &Path) -> bool {
-    let range = format!("{BASE}...HEAD");
+    let range = format!("{}...HEAD", base(worktree));
     git(worktree, &["diff", "--name-only", &range]).is_some_and(|names| {
         names
             .lines()
@@ -163,7 +190,7 @@ pub(super) fn merge_hold(
     if adds_dependency(worktree) {
         return Some("adds a dependency");
     }
-    let base = merge_base(worktree).unwrap_or_else(|| BASE.to_owned());
+    let base = merge_base(worktree).unwrap_or_else(|| base(worktree));
     if !fast && first_failing(&mechanics.boundary(&base), worktree).is_some() {
         return Some("crosses the boundary of the plugin");
     }
@@ -174,7 +201,7 @@ pub(super) fn merge_hold(
 
 /// The size of the change since the base, by changed lines: `S` up to 50, `M` up to 300, else `L`.
 pub(super) fn size(worktree: &Path) -> &'static str {
-    let range = format!("{BASE}...HEAD");
+    let range = format!("{}...HEAD", base(worktree));
     let lines: u64 = git(worktree, &["diff", "--numstat", &range])
         .unwrap_or_default()
         .lines()
@@ -392,6 +419,23 @@ mod tests {
         assert_eq!(failures.settle(4), 2);
         assert_eq!(Failures::of(&journal, 4).count(), 2);
         assert_eq!(Failures::of(&journal, 5).count(), 0);
+    }
+
+    #[test]
+    fn the_base_is_the_default_branch_of_the_repository() {
+        let dir = tempfile::tempdir().unwrap();
+        let work = dir.path().join("work");
+        run(dir.path(), &["init", "--bare", "-b", "trunk", "origin"]);
+        run(dir.path(), &["clone", "-q", "origin", "work"]);
+        // `false` stands for a `gh` that cannot tell.
+        assert_eq!(base_with(&work, "false"), FALLBACK, "an empty clone");
+        run(&work, &["commit", "-q", "--allow-empty", "-m", "one"]);
+        run(&work, &["push", "-q", "origin", "HEAD:trunk"]);
+        run(&work, &["remote", "set-head", "origin", "--auto"]);
+        assert_eq!(base_with(&work, "false"), "origin/trunk");
+        // `echo` stands for a `gh` that answers with the name it prints.
+        run(&work, &["remote", "set-head", "origin", "--delete"]);
+        assert!(base_with(&work, "echo").starts_with("origin/repo view"));
     }
 
     #[test]

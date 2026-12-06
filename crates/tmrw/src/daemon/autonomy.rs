@@ -432,7 +432,7 @@ impl Executor {
             };
             return self.call_supervisor(node, &card.id, event, "Budget at 80 %");
         }
-        let base = review::merge_base(&worktree).unwrap_or_else(|| review::BASE.to_owned());
+        let base = review::merge_base(&worktree).unwrap_or_else(|| review::base(&worktree));
         if let Some(command) = review::first_failing(&self.mechanics.proofs(&base), &worktree) {
             return self.retry(
                 node,
@@ -1284,7 +1284,7 @@ impl Executor {
                 prompt = format!(
                     "{}{}",
                     self.directive(MethodPhase::Review),
-                    review::reviewer_prompt(&node.title, &criteria)
+                    review::reviewer_prompt(&node.title, &criteria, &review::base(&cwd))
                 );
             }
             _ => {}
