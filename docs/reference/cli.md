@@ -198,7 +198,7 @@ tmrw [OPTIONS] [PROMPT] [COMMAND]
 | `--no-session-persistence` |  |  |  | Keep the session out of the journal on disk: it cannot be resumed once tmrw exits |
 | `-n`, `--name` | `<NAME>` |  |  | Name the session: shown in the /resume picker, and `-r <name>` resumes it |
 | `--bg` |  |  |  | Start the session in the background, under the daemon, and return at once; `attach`, `logs` and `stop` drive it. With `--resume <id>` it goes on under the same id |
-| `--host` | `<HOST>` |  |  | The host the background session starts on (`local` for this machine); by default the preferred host of the project, else the one with the most free places |
+| `--host` | `<HOST>` |  |  | The host the session starts on (`local` for this machine), through the daemon; without `--bg` this terminal attaches to it there. With `--bg` alone, the preferred host of the project, else the one with the most free places |
 | `--desktop` |  |  |  | Open the web client in the desktop window instead of the terminal |
 | `--allowedTools` | `<TOOLS>...` |  |  | Comma or space-separated tools to allow, e.g. "Bash(git log:*) Read" |
 | `--disallowedTools` | `<TOOLS>...` |  |  | Comma or space-separated tools to deny |

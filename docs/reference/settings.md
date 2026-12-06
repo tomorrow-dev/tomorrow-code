@@ -166,6 +166,16 @@ Default pilot
 
 Pilot of a backlog objective the person did not set: `on`, it chains the framed items and starts the independent ones in parallel up to the free places; `off`, it waits for a "go". A mode set by hand on the objective wins.
 
+### `progress.interval`
+
+Progress interval
+
+- Type: a whole number from 1 to 1440
+- Default: `30`
+- Scopes: user, project
+
+Minutes of autonomous work after which a session pushes its state (done, running, next, ETA) when nothing else pushed it.
+
 ### `maxConcurrent`
 
 Parallel nodes
