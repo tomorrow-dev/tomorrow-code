@@ -60,9 +60,12 @@ out="$work/target/release-assets"
 rm -rf "$out"
 mkdir -p "$out"
 assets=()
+# The released binary embeds the web client: built once, then the `web` feature takes it in.
+nice -n 19 pnpm -C web/app install --frozen-lockfile
+nice -n 19 pnpm -C web/app build
 for arch in x86_64 aarch64; do
   target="$arch-unknown-linux-musl"
-  nice -n 19 cargo zigbuild -j 6 --profile dist --target "$target" -p tmrw
+  nice -n 19 cargo zigbuild -j 6 --profile dist --target "$target" -p tmrw --features web
   name="tmrw-$target"
   cp "target/$target/dist/tmrw" "$out/$name"
   minisign -S -s "$key" -m "$out/$name" -x "$out/$name.minisig" -t "tmrw $version $target $commit"
