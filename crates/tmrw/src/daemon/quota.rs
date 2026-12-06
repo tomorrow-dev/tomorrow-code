@@ -118,11 +118,14 @@ pub(super) struct Seen {
     /// The account named by `--account`, the default one without.
     pub account: Option<String>,
     pub state: JobState,
+    /// A screen is attached to it: the person is offered the switch there (Meta+S), the
+    /// steward does not move it.
+    pub watched: bool,
 }
 
 impl Seen {
-    /// The background sessions of `cards`.
-    pub(super) fn of(cards: &[Card]) -> Vec<Self> {
+    /// The background sessions of `cards`, `watched` those a screen is attached to.
+    pub(super) fn of(cards: &[Card], watched: &BTreeSet<String>) -> Vec<Self> {
         cards
             .iter()
             .filter(|card| card.kind == Kind::Background)
@@ -130,6 +133,7 @@ impl Seen {
                 id: card.id.clone(),
                 account: account_flag(&card.args),
                 state: card.state,
+                watched: watched.contains(&card.id),
             })
             .collect()
     }
@@ -229,6 +233,8 @@ impl Steward {
                 JobState::Starting | JobState::Working => {
                     kept.winding.insert(session.id.clone());
                 }
+                // Watched: the attached screen offers the switch; moved once nobody watches.
+                JobState::Idle if session.watched => {}
                 JobState::Idle if kept.winding.remove(&session.id) => {
                     match other(rooms, &room.provider) {
                         Some(to) => steps.push(Step::Move {
@@ -455,7 +461,7 @@ pub(super) async fn run(steward: Arc<Steward>, jobs: Arc<Jobs>, registry: PathBu
     let exe = std::env::current_exe().unwrap_or_default();
     loop {
         let rooms = rooms(&registry, now());
-        let sessions = Seen::of(&jobs.list());
+        let sessions = Seen::of(&jobs.list(), &jobs.watched());
         for step in steward.look(&sessions, &rooms, now()) {
             match step {
                 Step::Move { session, to } => {
@@ -565,7 +571,33 @@ mod tests {
             id: id.to_owned(),
             account: account.map(str::to_owned),
             state,
+            watched: false,
         }
+    }
+
+    #[test]
+    fn a_session_a_screen_watches_is_not_moved_until_nobody_watches_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let steward = steward(dir.path());
+        let rooms = [room("perso", true, 0.9, 100), room("pro", false, 0.2, 0)];
+        steward.look(&[seen("s1", None, JobState::Working)], &rooms, 1_000);
+        let watched = Seen {
+            watched: true,
+            ..seen("s1", None, JobState::Idle)
+        };
+        assert_eq!(
+            steward.look(&[watched], &rooms, 1_010),
+            [],
+            "offered, not moved"
+        );
+        assert_eq!(
+            steward.look(&[seen("s1", None, JobState::Idle)], &rooms, 1_020),
+            [Step::Move {
+                session: "s1".into(),
+                to: "pro".into()
+            }],
+            "moved once the screen detached"
+        );
     }
 
     fn steward(dir: &Path) -> Steward {

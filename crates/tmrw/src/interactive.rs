@@ -409,6 +409,14 @@ async fn hand_over(leaving: &tmrw_tui::Leaving, prompt: Option<&str>) {
                 );
             }
         }
+        (Exit::SwitchAccount, Some(paths)) if in_worker => {
+            if let Some(account) = &leaving.account
+                && let Err(message) =
+                    crate::daemon::sessions::switch_own(paths, &leaving.session, account).await
+            {
+                eprintln!("Error: the session could not go on with {account}: {message}");
+            }
+        }
         (Exit::SwitchAccount, _) => {
             if let Some(account) = &leaving.account {
                 let error = switch_account(&leaving.session, account);

@@ -571,6 +571,15 @@ pub async fn stop_own(paths: &DaemonPaths, id: &str) {
     let _ = call(paths, super::protocol::JOB_STOP, json!({ "target": id })).await;
 }
 
+/// The background session `id`, whose attached screen took the account offered (Meta+S), starts
+/// again on `account` in its worker, with all its options.
+pub async fn switch_own(paths: &DaemonPaths, id: &str, account: &str) -> Result<(), String> {
+    let params = json!({ "target": id, "account": account });
+    call(paths, super::protocol::JOB_RESPAWN, params)
+        .await
+        .map(drop)
+}
+
 /// The id of the running background session that `from` names, if there is one.
 async fn running_ids(client: &mut Client, from: &str) -> Option<String> {
     let list = client

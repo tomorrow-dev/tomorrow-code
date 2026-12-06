@@ -875,6 +875,18 @@ impl Connection {
         } else {
             vec![Self::target(state, params)?]
         };
+        // The screen attached to the session took the account offered (Meta+S): the worker that
+        // asks is the one stopped, so the relaunch does not wait on its connection.
+        if let Some(account) = params["account"].as_str() {
+            let (jobs, account) = (state.jobs.clone(), account.to_owned());
+            for id in ids {
+                let (jobs, exe, account) = (jobs.clone(), exe.clone(), account.clone());
+                tokio::spawn(async move {
+                    let _ = jobs.relaunch_with(&id, exe, "account", &account).await;
+                });
+            }
+            return Ok(Value::Array(Vec::new()));
+        }
         let mut cards = Vec::new();
         for id in ids {
             cards.push(state.jobs.respawn(&id, exe.clone()).await?.public());

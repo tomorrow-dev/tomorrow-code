@@ -750,6 +750,20 @@ impl Jobs {
             .collect()
     }
 
+    /// The sessions a screen is attached to now (`tmrw attach`, the terminal of the web).
+    pub fn watched(&self) -> std::collections::BTreeSet<String> {
+        self.lock()
+            .jobs
+            .values()
+            .filter(|job| {
+                job.worker
+                    .as_ref()
+                    .is_some_and(|worker| worker.output.receiver_count() > 0)
+            })
+            .map(|job| job.card.id.clone())
+            .collect()
+    }
+
     /// Whether a session is in a turn: an update waits until none is.
     pub fn busy(&self) -> bool {
         self.lock().jobs.values().any(|job| {
