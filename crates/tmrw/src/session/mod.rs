@@ -98,6 +98,7 @@ use crate::options::{Discovery, RunOptions};
 use commands::SessionCommands;
 use hooks::{HookLog, HookSources, ToolHooks};
 pub use interface::Interface;
+pub use memory::session_memory;
 pub use permissions::{Audience, Cycled, Permissions};
 use permissions::{Guard, Guarded};
 pub use plan::SessionPlan;

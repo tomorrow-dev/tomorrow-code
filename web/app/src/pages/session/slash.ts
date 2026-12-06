@@ -5,10 +5,10 @@ import type { Effort } from "../../gen/Effort";
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
 /** A sheet of the session page a slash command opens. */
-export type Sheet = "model" | "skills" | "mcp" | "accounts" | "sandbox" | "permissions" | "hooks";
+export type Sheet = "model" | "skills" | "mcp" | "accounts" | "sandbox" | "permissions" | "hooks" | "memory";
 
 /** Session commands that open their sheet when typed bare; with arguments they go as text. */
-const SHEET_COMMANDS: Sheet[] = ["sandbox", "permissions", "hooks"];
+const SHEET_COMMANDS: Sheet[] = ["sandbox", "permissions", "hooks", "memory"];
 
 /** What a slash command of the input becomes: a command of the core, or a line to show. */
 export type SlashResult =
@@ -68,6 +68,7 @@ export const SESSION_COMMANDS = [
   "permissions",
   "sandbox",
   "hooks",
+  "memory",
   "plugin",
 ] as const;
 
@@ -80,6 +81,7 @@ export const SESSION_NOTES: Record<(typeof SESSION_COMMANDS)[number], string> = 
   permissions: "[allow|ask|deny <rule> | remove <rule>] the rules, with their file and the working folders",
   sandbox: "[mode auto-allow|regular|off | fallback allow|strict | exclude <pattern>] the sandbox",
   hooks: "the hooks, by event and matcher, with their file",
+  memory: "the instruction and memory files of the session, to edit",
   plugin: "[install|enable|disable|uninstall|update|marketplace …] the plugins and their marketplaces",
 };
 

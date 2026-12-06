@@ -19,6 +19,7 @@ import {
   type McpServer,
   mcpAction,
   mcpRows,
+  memoryNote,
   rulesOf,
   skillRows,
 } from "./context";
@@ -435,6 +436,58 @@ export function HooksSheet(props: { d: SessionDetail; onClose: () => void }) {
             </>
           )}
         </For>
+      </ul>
+    </Sheet>
+  );
+}
+
+/** `/memory`: the instruction and memory files of the session; one opens in an editor and saves. */
+export function MemorySheet(props: { d: SessionDetail; onClose: () => void }) {
+  const [settings, { refetch }] = createResource(() => props.d.head.id, loadSettings);
+  const [open, setOpen] = createSignal<string | null>(null);
+  let area: HTMLTextAreaElement | undefined;
+  const save = async (path: string) => {
+    const text = area?.value ?? "";
+    if (await send({ cmd: "save_memory_file", session: props.d.head.id, path, text })) {
+      toast(t("session.memory.saved"));
+      setOpen(null);
+      void refetch();
+    } else toast(t("session.settings.failed"));
+  };
+  return (
+    <Sheet title="/memory" onClose={props.onClose}>
+      <ul class="pick-list">
+        <For each={settings()?.memory ?? []}>
+          {(f) => (
+            <>
+              <li aria-current={open() === f.path ? "true" : undefined}>
+                <button
+                  class="btn ghost"
+                  type="button"
+                  onClick={() => setOpen(open() === f.path ? null : f.path)}
+                >
+                  {f.path}
+                </button>
+                <span class="muted">{memoryNote(f)}</span>
+              </li>
+              <Show when={open() === f.path}>
+                <li>
+                  <textarea ref={area} rows={12} style="flex:1;font:12.5px var(--mono)" aria-label={f.path}>
+                    {f.text ?? ""}
+                  </textarea>
+                </li>
+                <li>
+                  <button class="btn" type="button" onClick={() => void save(f.path)}>
+                    {t("session.memory.save")}
+                  </button>
+                </li>
+              </Show>
+            </>
+          )}
+        </For>
+        <li class="muted">
+          {t("session.memory.auto")} {settings()?.auto_memory ?? "off"}
+        </li>
       </ul>
     </Sheet>
   );

@@ -1,13 +1,15 @@
 //! What the folder of a session sets, for its sheets of the web: `/sandbox` and `/permissions`,
 //! read and changed as the session's own commands do, from the files of the folder; `/hooks`,
-//! read only.
+//! read only; `/memory`, its files read and written.
 
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use tmrw_policy::{Behavior, SettingsFiles, Source};
 use tmrw_tools::RuleScope;
-use tmrw_web_types::{HookRow, PermissionRuleRow, RuleBehavior, RulePlace, SessionSettings};
+use tmrw_web_types::{
+    HookRow, MemoryFile, PermissionRuleRow, RuleBehavior, RulePlace, SessionSettings,
+};
 
 use crate::session::{Audience, Env, Permissions};
 
@@ -60,6 +62,7 @@ impl SessionFolder {
     pub(super) fn settings(&self) -> SessionSettings {
         let permissions = self.permissions();
         let (rules, directories) = permissions.rule_rows();
+        let (files, auto) = self.memory(&permissions.project_root());
         SessionSettings {
             sandbox: permissions.sandbox_report(),
             rules: rules
@@ -76,7 +79,38 @@ impl SessionFolder {
                 .collect(),
             directories: directories.into_iter().map(|(dir, _)| dir).collect(),
             hooks: self.hooks(&permissions.project_root()),
+            memory: files
+                .into_iter()
+                .map(|(scope, path)| MemoryFile {
+                    scope: scope.to_owned(),
+                    text: std::fs::read_to_string(&path).ok(),
+                    path: path.display().to_string(),
+                })
+                .collect(),
+            auto_memory: auto.map(|dir| dir.display().to_string()),
         }
+    }
+
+    fn memory(&self, root: &Path) -> (Vec<(&'static str, PathBuf)>, Option<PathBuf>) {
+        crate::session::session_memory(&self.cwd, root, &self.vars)
+    }
+
+    /// Writes `text` to `path`, one of the memory files of the session only, its folder created.
+    pub(super) fn save_memory(&self, path: &str, text: &str) -> Result<(), String> {
+        let root = self.permissions().project_root();
+        let path = Path::new(path);
+        let (files, _) = self.memory(&root);
+        if !files.iter().any(|(_, known)| known == path) {
+            return Err(format!(
+                "{} is not a memory file of the session",
+                path.display()
+            ));
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|error| format!("{}: {error}", parent.display()))?;
+        }
+        std::fs::write(path, text).map_err(|error| format!("{}: {error}", path.display()))
     }
 
     /// The hooks of the settings files of Claude Code and tmrw, user ones first, by event and
@@ -222,6 +256,30 @@ mod tests {
                 .iter()
                 .any(|row| row.rule == "Bash(git push:*)")
         );
+    }
+
+    #[test]
+    fn memory_lists_the_files_of_the_session_and_writes_them_only() {
+        let (project, _home, folder) = folder();
+        std::fs::write(project.path().join("CLAUDE.md"), "Be brief.").unwrap();
+        let memory = folder.settings().memory;
+        let claude = project.path().join("CLAUDE.md").display().to_string();
+        let row = memory.iter().find(|file| file.path == claude).unwrap();
+        assert_eq!(
+            (row.scope.as_str(), row.text.as_deref()),
+            ("Project", Some("Be brief."))
+        );
+        assert!(
+            memory
+                .iter()
+                .any(|file| file.scope == "User" && file.text.is_none())
+        );
+
+        folder.save_memory(&claude, "Be terse.").unwrap();
+        assert_eq!(std::fs::read_to_string(&claude).unwrap(), "Be terse.");
+        let elsewhere = project.path().join("notes.md").display().to_string();
+        assert!(folder.save_memory(&elsewhere, "x").is_err());
+        assert!(!project.path().join("notes.md").exists());
     }
 
     #[test]

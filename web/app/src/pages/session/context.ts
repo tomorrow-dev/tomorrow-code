@@ -1,6 +1,7 @@
 import type { CommandEntry } from "../../gen/CommandEntry";
 import type { ContextCache } from "../../gen/ContextCache";
 import type { HookRow } from "../../gen/HookRow";
+import type { MemoryFile } from "../../gen/MemoryFile";
 import type { PermissionRuleRow } from "../../gen/PermissionRuleRow";
 import type { RuleBehavior } from "../../gen/RuleBehavior";
 import type { SessionSettings } from "../../gen/SessionSettings";
@@ -82,3 +83,7 @@ export function hooksByEvent(hooks: HookRow[]): [string, HookRow[]][] {
   for (const h of hooks) by.set(h.event, [...(by.get(h.event) ?? []), h]);
   return [...by];
 }
+
+/** What `/memory` says of a file beside its path: its scope, and its size or that it is missing. */
+export const memoryNote = (f: MemoryFile): string =>
+  `${f.scope} · ${f.text == null ? "—" : `${f.text.split("\n").length} l.`}`;

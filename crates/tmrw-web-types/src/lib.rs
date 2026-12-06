@@ -855,6 +855,12 @@ pub enum Command {
         session: String,
         rule: String,
     },
+    /// `/memory`: writes one of the memory files the session reads, created if it is missing.
+    SaveMemoryFile {
+        session: String,
+        path: String,
+        text: String,
+    },
     SaveFile {
         project: String,
         path: String,
@@ -1659,7 +1665,18 @@ pub struct HookRow {
     pub file: String,
 }
 
-/// What the folder of a session sets: `/sandbox`, `/permissions` and `/hooks` of the web.
+/// An instruction or memory file a session reads, and its text; none when it does not exist yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MemoryFile {
+    /// `User`, `Project`, `Local`, `AutoMem`... as Claude Code names it.
+    pub scope: String,
+    pub path: String,
+    pub text: Option<String>,
+}
+
+/// What the folder of a session sets: `/sandbox`, `/permissions`, `/hooks` and `/memory` of the
+/// web.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct SessionSettings {
@@ -1670,6 +1687,12 @@ pub struct SessionSettings {
     /// The hooks of the settings files, user ones first.
     #[serde(default)]
     pub hooks: Vec<HookRow>,
+    /// The instruction and memory files, in the order the session reads them.
+    #[serde(default)]
+    pub memory: Vec<MemoryFile>,
+    /// The folder of the auto memory; none when it is off.
+    #[serde(default)]
+    pub auto_memory: Option<String>,
 }
 
 /// Full state of one session at `seq`; its deltas continue from `seq + 1`.

@@ -60,6 +60,7 @@ const McpSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.McpShee
 const AccountsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.AccountsSheet })));
 const SandboxSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.SandboxSheet })));
 const HooksSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.HooksSheet })));
+const MemorySheet = lazy(() => import("./Sheets").then((m) => ({ default: m.MemorySheet })));
 const PermissionsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.PermissionsSheet })));
 
 /** The share of the budget spent, once it is worth showing: from 50 %. */
@@ -434,6 +435,13 @@ export default function SessionPage() {
         {(detail) => (
           <Suspense>
             <HooksSheet d={detail()} onClose={() => setSheet(null)} />
+          </Suspense>
+        )}
+      </Show>
+      <Show when={sheet() === "memory" && d()}>
+        {(detail) => (
+          <Suspense>
+            <MemorySheet d={detail()} onClose={() => setSheet(null)} />
           </Suspense>
         )}
       </Show>

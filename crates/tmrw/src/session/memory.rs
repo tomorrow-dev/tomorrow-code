@@ -4,10 +4,10 @@
 //! [`tmrw_policy::SettingsFiles`]; this only reads the three keys.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use tmrw_context::AutoMemory;
+use tmrw_context::{AutoMemory, Instructions, Sources};
 use tmrw_policy::{SettingsFiles, Source};
 
 #[derive(Debug, Default)]
@@ -89,6 +89,58 @@ impl MemorySettings {
         };
         AutoMemory::open(dir).ok()
     }
+}
+
+/// The instruction and memory files a session of `cwd` reads, with the scope Claude Code names
+/// each by, the user's and the project's `CLAUDE.md` first even before they exist; and the folder
+/// of its auto memory, unless it is off. What `/memory` of the web lists.
+pub fn session_memory(
+    cwd: &Path,
+    root: &Path,
+    vars: &HashMap<String, String>,
+) -> (Vec<(&'static str, PathBuf)>, Option<PathBuf>) {
+    let var = |name: &str| {
+        vars.get(name)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+    };
+    let home = var("HOME");
+    let config_dir =
+        var("CLAUDE_CONFIG_DIR").or_else(|| home.as_ref().map(|home| home.join(".claude")));
+    let tmrw_dir = tmrw_config::Dirs::from_vars(vars)
+        .ok()
+        .map(|dirs| dirs.config().to_path_buf());
+    // From the least specific, as the session reads them.
+    let user_dirs: Vec<PathBuf> = config_dir
+        .iter()
+        .cloned()
+        .chain(home.as_ref().map(|home| home.join(".agents")))
+        .chain(tmrw_dir)
+        .collect();
+    let user_dirs: Vec<&Path> = user_dirs.iter().map(PathBuf::as_path).collect();
+    let settings = MemorySettings::read(root, config_dir.as_deref(), &Default::default());
+    let auto = settings.auto_memory(vars, config_dir.as_deref(), home.as_deref(), cwd);
+    let instructions = Instructions::load(&Sources {
+        managed: Some(tmrw_context::managed_dir()),
+        user_dirs: &user_dirs,
+        home: home.as_deref(),
+        cwd,
+        additional: &[],
+        excludes: settings.excludes(),
+        memory: auto.as_ref(),
+        group: None,
+    });
+    let mut files: Vec<(&'static str, PathBuf)> = config_dir
+        .map(|dir| ("User", dir.join("CLAUDE.md")))
+        .into_iter()
+        .chain([("Project", cwd.join("CLAUDE.md"))])
+        .collect();
+    for file in instructions.loaded() {
+        if !files.iter().any(|(_, known)| known == file.path) {
+            files.push((file.memory_type, file.path.to_path_buf()));
+        }
+    }
+    (files, auto.map(|memory| memory.dir().to_path_buf()))
 }
 
 #[cfg(test)]
