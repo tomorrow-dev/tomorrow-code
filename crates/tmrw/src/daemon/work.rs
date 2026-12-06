@@ -781,6 +781,7 @@ fn approval_question(root: &Path, write: &Write, reason: &str) -> tmrw_core::Inb
             "title": format!("{action} l'issue {} de {} ?", write.reference, write.source),
             "text": reason,
             "options": [APPROVE, REFUSE],
+            "write": write.reference.as_str(),
         }),
         recommendation: Some(json!(APPROVE)),
         reversible: true,
@@ -791,6 +792,12 @@ fn approval_question(root: &Path, write: &Write, reason: &str) -> tmrw_core::Inb
         created_at: now,
         updated_at: now,
     }
+}
+
+/// Whether `entry` asks a person about a write of a ticket: once answered, its source is read
+/// again at once, so an approved write goes without waiting for the next reading.
+pub(super) fn asks_a_write(entry: &tmrw_core::InboxEntry) -> bool {
+    entry.question["write"].is_string()
 }
 
 /// Whether a person approved the write `entry` asks about; `None` while it waits.
@@ -1015,6 +1022,8 @@ mod tests {
         assert_eq!(stored.kind, tmrw_core::InboxKind::Framing);
         assert_eq!(stored.question["options"], json!([APPROVE, REFUSE]));
         assert_eq!(approved(&stored), None, "it waits for a person");
+        assert!(asks_a_write(&stored));
+        assert!(!asks_a_write(&conflict_notice("github:me/project", "n")));
         let settled = |choice: &str| tmrw_core::InboxEntry {
             state: tmrw_core::InboxState::Settled,
             answer: Some(json!({ "choice": choice })),

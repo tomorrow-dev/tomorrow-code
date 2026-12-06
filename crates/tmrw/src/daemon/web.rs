@@ -457,6 +457,9 @@ impl DaemonBackend {
         }
         match inbox.settle(id, answer, tmrw_core::SettledBy::Person).await {
             Ok(Some(_)) => {
+                if super::work::asks_a_write(&entry) {
+                    self.work.sync(Some(Path::new(&entry.project)));
+                }
                 let deltas = self.vue().decide_one_less(&format!("{INBOX}/{id}"));
                 for delta in deltas {
                     let _ = self.live.send(delta);
