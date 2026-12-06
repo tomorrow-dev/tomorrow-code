@@ -122,12 +122,27 @@ pub struct Launch {
     pub resume_from: Option<String>,
 }
 
+/// `--{flag}={value}` in `args` in place of the value the flag had, written `--flag=v` or
+/// `--flag v`; every other option of the launch stays as it was.
+pub(crate) fn set_flag(args: &mut Vec<String>, flag: &str, value: &str) {
+    let (name, prefix) = (format!("--{flag}"), format!("--{flag}="));
+    let mut kept = Vec::with_capacity(args.len() + 1);
+    let mut options = std::mem::take(args).into_iter().peekable();
+    while let Some(arg) = options.next() {
+        if arg == name {
+            let _ = options.next_if(|next| !next.starts_with('-'));
+        } else if !arg.starts_with(&prefix) {
+            kept.push(arg);
+        }
+    }
+    kept.push(format!("{prefix}{value}"));
+    *args = kept;
+}
+
 impl Launch {
     /// `--{flag}={value}` in place of the value the flag had, if any.
     fn set_flag(&mut self, flag: &str, value: &str) {
-        let prefix = format!("--{flag}=");
-        self.args.retain(|arg| !arg.starts_with(&prefix));
-        self.args.push(format!("{prefix}{value}"));
+        set_flag(&mut self.args, flag, value);
     }
 
     fn argv(&self) -> Vec<String> {
@@ -1236,6 +1251,54 @@ mod tests {
         assert_eq!(
             launch.args,
             ["--effort=low", "--model=opus", "--permission-mode=plan"]
+        );
+    }
+
+    #[test]
+    fn a_relaunch_keeps_every_option_of_the_launch_and_replaces_only_its_flag() {
+        let mut launch = Launch {
+            id: "s".to_owned(),
+            name: Some("router".to_owned()),
+            cwd: PathBuf::from("/p"),
+            exe: PathBuf::from("/bin/true"),
+            args: [
+                "--model",
+                "opus",
+                "--permission-mode=plan",
+                "--add-dir",
+                "/q",
+                "--settings",
+                "s.json",
+                "--mcp-config",
+                "m.json",
+                "--account",
+                "perso",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+            prompt: None,
+            env: Vec::new(),
+            resume_from: Some("s".to_owned()),
+        };
+        launch.set_flag("account", "pro");
+        assert_eq!(
+            launch.argv(),
+            [
+                "--resume",
+                "s",
+                "--model",
+                "opus",
+                "--permission-mode=plan",
+                "--add-dir",
+                "/q",
+                "--settings",
+                "s.json",
+                "--mcp-config",
+                "m.json",
+                "--account=pro",
+                "--name",
+                "router"
+            ]
         );
     }
 }

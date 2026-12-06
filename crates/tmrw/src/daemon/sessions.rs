@@ -174,7 +174,7 @@ pub(crate) async fn call(
 }
 
 /// The options a worker starts with: those of the client, without what the daemon sets.
-fn worker_args(args: impl Iterator<Item = String>, prompt: Option<&str>) -> Vec<String> {
+pub(crate) fn worker_args(args: impl Iterator<Item = String>, prompt: Option<&str>) -> Vec<String> {
     let mut kept = Vec::new();
     let mut args = args.peekable();
     let mut prompt = prompt;

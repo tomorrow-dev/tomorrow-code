@@ -419,7 +419,7 @@ async fn hand_over(leaving: &tmrw_tui::Leaving, prompt: Option<&str>) {
         }
         (Exit::SwitchAccount, _) => {
             if let Some(account) = &leaving.account {
-                let error = switch_account(&leaving.session, account);
+                let error = switch_account(&leaving.session, account, prompt);
                 eprintln!("Error: the session could not go on with {account}: {error}");
             }
         }
@@ -443,24 +443,36 @@ async fn hand_over(leaving: &tmrw_tui::Leaving, prompt: Option<&str>) {
 
 /// Starts the session `session` again in this terminal on `account` (Meta+S on the offer of the
 /// status line); returns only when the new process cannot start.
-fn switch_account(session: &str, account: &str) -> std::io::Error {
+fn switch_account(session: &str, account: &str, prompt: Option<&str>) -> std::io::Error {
     use std::os::unix::process::CommandExt;
     let exe = match std::env::current_exe() {
         Ok(exe) => exe,
         Err(error) => return error,
     };
     std::process::Command::new(exe)
-        .args(switch_args(session, account))
+        .args(switch_args(
+            session,
+            account,
+            std::env::args().skip(1),
+            prompt,
+        ))
         .exec()
 }
 
-/// The arguments of the session `session` resumed on `account`.
-fn switch_args(session: &str, account: &str) -> [String; 3] {
-    [
-        "--resume".to_owned(),
-        session.to_owned(),
-        format!("--account={account}"),
-    ]
+/// The arguments of the session `session` resumed on `account`, with every option it was
+/// launched with (`options`, its first `prompt` left out): model, permission mode, added
+/// folders, settings, MCP servers.
+fn switch_args(
+    session: &str,
+    account: &str,
+    options: impl Iterator<Item = String>,
+    prompt: Option<&str>,
+) -> Vec<String> {
+    let mut kept = crate::daemon::sessions::worker_args(options, prompt);
+    crate::daemon::jobs::set_flag(&mut kept, "account", account);
+    let mut args = vec!["--resume".to_owned(), session.to_owned()];
+    args.extend(kept);
+    args
 }
 
 /// Warns of a disk that is low for the journal, and on the first launch puts the welcome screen
@@ -561,6 +573,39 @@ fn status(progress: &Progress) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn meta_s_resumes_the_session_on_the_account_with_every_option_it_was_launched_with() {
+        let options = [
+            "--model",
+            "opus",
+            "--permission-mode=plan",
+            "--add-dir",
+            "/q",
+            "--mcp-config",
+            "m.json",
+            "--account=perso",
+            "--resume",
+            "old",
+            "fix the router",
+        ]
+        .map(str::to_owned);
+        assert_eq!(
+            switch_args("s1", "pro", options.into_iter(), Some("fix the router")),
+            [
+                "--resume",
+                "s1",
+                "--model",
+                "opus",
+                "--permission-mode=plan",
+                "--add-dir",
+                "/q",
+                "--mcp-config",
+                "m.json",
+                "--account=pro"
+            ]
+        );
+    }
 
     #[test]
     fn the_status_names_the_servers_that_connect_and_goes_when_none_does() {
