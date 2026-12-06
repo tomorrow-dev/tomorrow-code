@@ -133,6 +133,19 @@ pub(crate) fn shell_running(lang: Lang) -> &'static str {
     SHELL_RUNNING.get(lang)
 }
 
+/// The offer of the service, over the input, with its keys.
+pub(crate) fn service_offer(lang: Lang) -> &'static str {
+    SERVICE_OFFER.get(lang)
+}
+
+/// What the answer to the offer of the service did.
+pub(crate) fn service_answered(lang: Lang, install: bool) -> &'static str {
+    match install {
+        true => SERVICE_INSTALLING.get(lang),
+        false => SERVICE_DECLINED.get(lang),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,18 +167,5 @@ mod tests {
             quit_armed(Lang::Fr),
             "Appuie encore sur Ctrl-C pour quitter"
         );
-    }
-}
-
-/// The offer of the service, over the input, with its keys.
-pub(crate) fn service_offer(lang: Lang) -> &'static str {
-    SERVICE_OFFER.get(lang)
-}
-
-/// What the answer to the offer of the service did.
-pub(crate) fn service_answered(lang: Lang, install: bool) -> &'static str {
-    match install {
-        true => SERVICE_INSTALLING.get(lang),
-        false => SERVICE_DECLINED.get(lang),
     }
 }

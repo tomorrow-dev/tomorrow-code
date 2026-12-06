@@ -547,7 +547,6 @@ mod tests {
             }
         };
         file(NodeState::Failed);
-        drop(file);
         assert_eq!(
             pilot.stop(&graph, &[], None),
             None,
