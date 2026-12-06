@@ -689,6 +689,12 @@ impl SessionProjection {
                 }
                 out.push(DetailChange::HeadSet { head: self.head() });
             }
+            // The prompts held for the end of the turn, merged, open the next one as one message.
+            Event::Delivered {
+                text,
+                delivery: tmrw_core::Delivery::Turn,
+                ..
+            } => self.pending_prompt = Some((text.clone(), now as i64)),
             Event::Queue { prompts, .. } => {
                 self.queued = prompts
                     .iter()
@@ -1799,5 +1805,23 @@ mod tests {
                 .any(|block| matches!(block, Block::Text { text } if text.contains("stored"))),
             "{blocks:?}"
         );
+    }
+
+    #[test]
+    fn the_prompts_merged_at_the_end_of_a_turn_open_the_next_as_one_message() {
+        let mut page = SessionProjection::new(identity("s"));
+        let session_id = SessionId("s".into());
+        page.apply(
+            &Event::Delivered {
+                session_id: session_id.clone(),
+                text: "then the docs\nread @a.rs".into(),
+                delivery: tmrw_core::Delivery::Turn,
+            },
+            3,
+        );
+        page.apply(&Event::TurnStarted { session_id, at: 3 }, 3);
+        let turns = page.detail().turns;
+        assert_eq!(turns.len(), 1);
+        assert_eq!(turns[0].user.text, "then the docs\nread @a.rs");
     }
 }

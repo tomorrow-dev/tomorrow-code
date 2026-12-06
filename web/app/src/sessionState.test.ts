@@ -54,6 +54,29 @@ describe("applyDetailDelta", () => {
     expect(d.turns[0]?.blocks).toEqual([{ block: "text", text: "b" }]);
   });
 
+  it("turns the queue into the one message of the turn that merges it", () => {
+    const d = empty();
+    d.queued = [
+      { id: 1, text: "then the docs", after_turn: true },
+      { id: 2, text: "read @a.rs", after_turn: true },
+    ];
+    applyDetailDelta(d, { seq: 2, change: { op: "queued_set", queued: [] } });
+    applyDetailDelta(d, {
+      seq: 3,
+      change: {
+        op: "turn_add",
+        turn: {
+          id: "t2",
+          user: { text: "then the docs\nread @a.rs", at: 3, attachments: [] },
+          blocks: [],
+          recap: null,
+        },
+      },
+    });
+    expect(d.queued).toEqual([]);
+    expect(d.turns.map((t) => t.user.text)).toEqual(["", "then the docs\nread @a.rs"]);
+  });
+
   it("refuses a gap", () => {
     const d = empty();
     expect(applyDetailDelta(d, { seq: 5, change: { op: "waiting_set", waiting: null } })).toBe(false);
