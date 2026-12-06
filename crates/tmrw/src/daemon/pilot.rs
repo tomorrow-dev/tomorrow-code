@@ -82,7 +82,8 @@ impl Pilot {
     }
 
     /// Files the planner nodes of the next independent items, up to `places` items in flight,
-    /// among the items of the objectives `runs` lets go on (by their name); `go` files the next
+    /// among the items of the objectives `runs` lets go on (by their name, empty for an issue
+    /// without a milestone, which follows the mode of its project); `go` files the next
     /// one whatever the mode, the person asked for it. Returns whether it filed an item.
     async fn advance(
         &mut self,
@@ -118,7 +119,7 @@ impl Pilot {
             .tickets()
             .iter()
             .filter(|ticket| !ticket.is_delivered())
-            .filter(|ticket| go || ticket.objective().is_some_and(&runs))
+            .filter(|ticket| go || runs(ticket.objective().unwrap_or_default()))
             .collect();
         let in_flight: Vec<Item> = open
             .iter()
@@ -526,6 +527,38 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(titles.len(), 1, "{titles:?}");
         assert!(titles[0].starts_with("B1. Router"), "{titles:?}");
+    }
+
+    #[tokio::test]
+    async fn an_item_without_an_objective_follows_its_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(
+            root.join("docs/backlog.md"),
+            "# Backlog\n\n- [ ] P1. Router\n",
+        )
+        .unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilots = Pilots::default();
+        pilots.refresh(&[root.display().to_string()]);
+        let lane = Lane {
+            runs: &|_, name| name.is_empty(),
+            places: &|_| 4,
+            go: &|_| false,
+            group_go: &|_| None,
+            pending: &[],
+            quota: None,
+        };
+
+        pilots.advance(&mut graph, &lane).await.unwrap();
+
+        let titles = graph
+            .nodes()
+            .map(|node| node.title.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(titles.len(), 1, "{titles:?}");
+        assert!(titles[0].starts_with("P1. Router"), "{titles:?}");
     }
 
     #[test]
