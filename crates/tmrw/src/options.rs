@@ -117,6 +117,17 @@ impl RunOptions {
     /// # Errors
     /// A message for the user, Claude Code's own for the same mistake.
     pub fn from_cli(cli: Cli) -> Result<Self, String> {
+        Self::from_cli_in(cli, &std::env::vars().collect())
+    }
+
+    /// [`Self::from_cli`], the settings of Claude Code found through `vars`.
+    ///
+    /// # Errors
+    /// As [`Self::from_cli`].
+    pub fn from_cli_in(
+        cli: Cli,
+        vars: &std::collections::HashMap<String, String>,
+    ) -> Result<Self, String> {
         if cli.print {
             Self::check_print(&cli)?;
         }
@@ -177,7 +188,13 @@ impl RunOptions {
         let fallback_models = cli.fallback_models()?;
         let models = tmrw_config::Dirs::from_env().map_or_else(
             |_| ModelSettings::default(),
-            |dirs| ModelSettings::read(&std::env::current_dir().unwrap_or_default(), dirs.config()),
+            |dirs| {
+                ModelSettings::read_in(
+                    &std::env::current_dir().unwrap_or_default(),
+                    dirs.config(),
+                    vars,
+                )
+            },
         );
         let model = cli.model_name_or(models.default_model(), models.oss_provider());
         let advisor = cli

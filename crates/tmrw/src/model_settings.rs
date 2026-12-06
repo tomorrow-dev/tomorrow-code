@@ -59,10 +59,19 @@ impl ModelSettings {
     /// `~/.claude`). `settings.json` in `tmrw_dir`, where these keys were once read, still is,
     /// below all the others, with a warning.
     pub fn read(root: &Path, tmrw_dir: &Path) -> Self {
-        let claude_dir = std::env::var_os("CLAUDE_CONFIG_DIR")
+        Self::read_in(root, tmrw_dir, &std::env::vars().collect())
+    }
+
+    /// [`Self::read`], `CLAUDE_CONFIG_DIR` and `HOME` taken from `vars`.
+    pub fn read_in(root: &Path, tmrw_dir: &Path, vars: &HashMap<String, String>) -> Self {
+        let claude_dir = vars
+            .get("CLAUDE_CONFIG_DIR")
             .filter(|dir| !dir.is_empty())
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".claude")));
+            .or_else(|| {
+                vars.get("HOME")
+                    .map(|home| PathBuf::from(home).join(".claude"))
+            });
         let settings = Self::read_from(root, tmrw_dir, claude_dir.as_deref());
         if let Some(legacy) = &settings.legacy {
             static WARNED: AtomicBool = AtomicBool::new(false);
