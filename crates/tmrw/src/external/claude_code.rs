@@ -171,10 +171,10 @@ impl Reading {
                 if line["isSidechain"] == true || line["isMeta"] == true {
                     return;
                 }
-                if self.session.cwd.is_empty() {
-                    if let Some(cwd) = line["cwd"].as_str() {
-                        cwd.clone_into(&mut self.session.cwd);
-                    }
+                if self.session.cwd.is_empty()
+                    && let Some(cwd) = line["cwd"].as_str()
+                {
+                    cwd.clone_into(&mut self.session.cwd);
                 }
                 if kind == "assistant" {
                     let id = line["message"]["id"].as_str().map(str::to_owned);

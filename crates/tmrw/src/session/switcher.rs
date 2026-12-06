@@ -494,11 +494,10 @@ impl Switcher {
             let cwd = std::path::Path::new(&self.inner.cwd);
             let mut index = crate::external::ExternalIndex::from_env(cwd);
             let mut projects = Vec::new();
-            if let Ok(dirs) = tmrw_config::Dirs::from_env() {
-                if let Ok(registry) = crate::projects::RegistryFile::of_machine(dirs.data()).load()
-                {
-                    projects.extend(registry.local_paths());
-                }
+            if let Ok(dirs) = tmrw_config::Dirs::from_env()
+                && let Ok(registry) = crate::projects::RegistryFile::of_machine(dirs.data()).load()
+            {
+                projects.extend(registry.local_paths());
             }
             index.set_projects(projects);
             index
