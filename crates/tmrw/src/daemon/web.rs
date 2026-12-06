@@ -2432,7 +2432,8 @@ fn row(card: &Card) -> Session {
             SessionState::Waiting,
             card.waiting_for.clone().unwrap_or_default(),
         ),
-        JobState::Idle => (SessionState::Waiting, "waiting for a message".to_owned()),
+        // Its turn is over: nothing waits for a decision of the person.
+        JobState::Idle => (SessionState::Done, "waiting for a message".to_owned()),
         JobState::Unresponsive => (SessionState::Failed, "not responding".to_owned()),
         JobState::Exited if card.crashes > 0 => (SessionState::Failed, "stopped".to_owned()),
         JobState::Exited => (SessionState::Done, String::new()),
@@ -3316,6 +3317,29 @@ mod tests {
         assert!(matches!(&back[0], Change::DecisionUpsert { value } if value.id == "s1/r1"));
         assert!(vue.decisions.contains_key("s1/r1"));
         assert!(vue.snooze("absent").is_none());
+    }
+
+    #[test]
+    fn an_idle_session_does_not_wait_for_a_decision() {
+        let card = |state, waiting_for: Option<&str>| Card {
+            id: "s1".into(),
+            name: "t".into(),
+            cwd: PathBuf::from("/p"),
+            pid: None,
+            kind: super::super::jobs::Kind::Background,
+            state,
+            waiting_for: waiting_for.map(str::to_owned),
+            crashes: 0,
+            started: 0,
+            updated: 0,
+            args: Vec::new(),
+        };
+        assert_ne!(
+            row(&card(JobState::Idle, None)).state,
+            SessionState::Waiting
+        );
+        let asking = row(&card(JobState::Waiting, Some("permission")));
+        assert_eq!(asking.state, SessionState::Waiting);
     }
 
     #[test]
