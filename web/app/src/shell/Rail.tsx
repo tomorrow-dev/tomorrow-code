@@ -7,7 +7,6 @@ import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectProposal } from "../gen/ProjectProposal";
 import { t } from "../i18n";
 import { BUILD, GLOBAL, GLOBAL_ONLY_IN_PROJECT, NEW_SESSION, type Page, PILOT } from "../nav";
-import { GroupNext } from "../pages/view/PilotSwitch";
 import { href, path, project } from "../router";
 import { cycleTheme } from "../theme";
 import { ask, setNewProjectOpen, setPaletteOpen, toast } from "../ui";
@@ -394,5 +393,22 @@ export function Rail() {
         </div>
       </div>
     </nav>
+  );
+}
+
+/** « Suivant » of a group: the next independent item among the backlogs of its projects, now. */
+function GroupNext(props: { group: string }) {
+  return (
+    <button
+      class="pill-b"
+      type="button"
+      title={t("view.next_group_title")}
+      onClick={() => {
+        void send({ cmd: "pilot_next_group", group: props.group });
+        toast(t("view.next_sent"));
+      }}
+    >
+      <span class="lbl">{t("view.next")}</span>
+    </button>
   );
 }

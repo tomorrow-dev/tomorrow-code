@@ -9,10 +9,11 @@ import { Composer } from "./Composer";
 import { Kpis } from "./Kpis";
 import { openDecision } from "./openDecision";
 import { PeriodMenu } from "./PeriodMenu";
-import { PilotSwitch } from "./PilotSwitch";
 import { labels, summary } from "./period";
 import { Bulk, Queue } from "./Queue";
 import "./view.css";
+
+const PilotSwitch = lazy(() => import("./PilotSwitch").then((m) => ({ default: m.PilotSwitch })));
 
 const Drawer = lazy(() => import("./Drawer"));
 const Planned = lazy(() => import("../shared/Routines").then((m) => ({ default: m.Planned })));
