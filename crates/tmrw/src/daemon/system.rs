@@ -430,18 +430,28 @@ fn audit(data: &Path, titles: &(dyn Fn(&str) -> String + Sync)) -> Vec<AuditEven
         .iter()
         .rev()
         .take(AUDIT_ROWS)
-        .map(|entry| {
-            let (kind, label) = kind(&entry.event);
-            let (tool, _) = entry.event.call();
-            AuditEvent {
-                at: entry.at_ms / 1000,
-                kind,
-                label: label.to_owned(),
-                text: Rich::from(format!("`{tool}` {}", entry.event.summary())),
-                session: titles(&entry.session_id),
-            }
-        })
+        .map(|entry| audit_row(&entry.event, entry.at_ms / 1000, titles(&entry.session_id)))
         .collect()
+}
+
+/// A row of the journal: an accord of the judge reads as under its call, « Allowed by judge »
+/// with its reason, as the terminal shows it.
+fn audit_row(event: &SecurityEvent, at: i64, session: String) -> AuditEvent {
+    let (tool, _) = event.call();
+    let (kind, label, text) = match event.accord() {
+        Some(reason) => (AuditKind::Judge, "Allowed by judge", reason.to_owned()),
+        None => {
+            let (kind, label) = kind(event);
+            (kind, label, event.summary())
+        }
+    };
+    AuditEvent {
+        at,
+        kind,
+        label: label.to_owned(),
+        text: Rich::from(format!("`{tool}` {text}")),
+        session,
+    }
 }
 
 fn kind(event: &SecurityEvent) -> (AuditKind, &'static str) {
@@ -553,5 +563,31 @@ mod tests {
         assert!(report.hosts[0].clean_note.is_none());
         assert!(report.audit.is_empty());
         assert!(report.sandbox.is_some());
+    }
+
+    #[test]
+    fn an_accord_of_the_judge_reads_in_the_journal_with_its_reason() {
+        use tmrw_tools::security::{JudgeDecision, JudgeMode, JudgeOpinion};
+        let opinion = |mode| {
+            SecurityEvent::Judge(JudgeOpinion::new(
+                "Bash",
+                "c1",
+                mode,
+                "small-model",
+                JudgeDecision::Allow {
+                    reason: "runs the tests".into(),
+                },
+                5,
+                None,
+            ))
+        };
+        let row = audit_row(&opinion(JudgeMode::On), 1, "s".into());
+        assert_eq!(
+            (row.kind, row.label.as_str()),
+            (AuditKind::Judge, "Allowed by judge")
+        );
+        assert_eq!(row.text, Rich::from("`Bash` runs the tests".to_owned()));
+        let shadow = audit_row(&opinion(JudgeMode::Shadow), 1, "s".into());
+        assert_eq!(shadow.label, "Judge");
     }
 }
