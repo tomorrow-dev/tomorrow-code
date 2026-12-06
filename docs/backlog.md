@@ -246,12 +246,10 @@ Fait avant ce découpage : #190 (`stream-json`, budget des sous-agents), #189 (p
 - [x] 10. Sessions et historique, T2 et T3. (matrice à zéro, 2026-12-06)
 - [x] 11. TUI, T3 (ligne d'intention, palette, i18n, statusline, 100 000 fichiers) et mise en page du 2026-12-02
   (`docs/internal/decisions.md`, « Mise en page du TUI »). (matrice à zéro, 2026-12-06)
-- [ ] 11b. Parité TUI → web : chaque fonction du TUI dans le web, test de liaison des commandes du core. Le serveur
-  `tmrw-web` branché sur le core (phase 3) en est la base.
-  Reste (`parity.md`, « TUI → web », 18 lignes `à faire`) : file stricte fusionnée en fin de tour, accord du juge sous
-  l'appel (journal de sécurité), écran de confiance câblé au daemon, édition `e` d'une permission côté daemon, dialogue
-  de permission « n of N », `/model`, `/branch`, `/mcp`, `/login` et `/logout`, `/context`, `/skills`, `!` en tête de
-  saisie, `statusLine`, `/sandbox`, `/permissions`, `/hooks`, `/memory`, texte livré par lignes sous un hook `MessageDisplay`.
+- [x] 11b. Parité TUI → web : les 18 lignes livrées le 2026-12-06 (11b-1 à 11b-5). Restes : édition `e` limitée au texte
+  d'Edit/Write, `/branch` à un tour antérieur, `statusLine` d'un projet, sorties `!` non enregistrées, dernier résultat
+  des hooks, règles web non appliquées à la session vivante, mémoire auto et dossiers de mémoire des agents. Budget JS
+  du premier chargement à 44,79 Ko sur 45 : à regagner avant tout ajout.
 - [x] 12. Pilotage et modèles, T2 et T3 (#81, #82). (matrice à zéro, 2026-12-06)
 - [x] 13. Entrées et CLI, T1 à T3. (matrice à zéro, 2026-12-06)
 - [x] 14. Config, auth et installation ; Headless et SDK ; Observabilité, T1 et T2. (matrice à zéro, 2026-12-06)
