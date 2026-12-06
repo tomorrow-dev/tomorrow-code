@@ -5,7 +5,7 @@ status: draft
 size: L
 paths: ["web/**"]
 parent: 1
-updated: 2026-12-03
+updated: 2026-12-06
 ---
 
 # Client web tmrw
@@ -206,9 +206,14 @@ enchaînent des tickets. L'autonomie (§ 3.5), elle, règle les permissions de t
   - Les réglages d'une session sont des dérogations à l'enveloppe.
   - Une décision hors enveloppe est marquée comme telle dans « T'attend ».
 - **Pilote automatique par objectif :**
-  - Modes : `auto`, `nuit` (créneau, par défaut 22:00 → 07:00) ou `manuel`.
-  - Il enchaîne les tickets dans l'enveloppe.
-  - Il s'arrête après 3 échecs d'affilée ou si le budget est dépassé.
+  - Modes : `auto`, `nuit` (créneau, par défaut 22:00 → 07:00) ou `manuel` ; `autopilot.default` (actif par défaut,
+    décision « Charge cognitive et usage intensif ») fixe le mode d'un objectif jamais réglé. Une issue sans
+    milestone suit le mode de son projet.
+  - Il enchaîne les tickets dans l'enveloppe et lance en parallèle les items indépendants jusqu'aux places libres
+    (projet, groupe, hôte).
+  - Il ne s'arrête que sur une question, deux échecs d'affilée sur un item, une action irréversible soumise à
+    l'humain ou le quota, avec sa raison sur l'objectif et dans T'attend ; « Suivant » (d'un projet ou d'un groupe)
+    lance l'item suivant quel que soit le mode.
   - Un interrupteur global met tout en pause ; les sessions finissent leur pas.
 
 ### 3.5 Autonomie
@@ -311,6 +316,10 @@ de tickets ou non. Sans ticket, une livraison est une branche ou une PR dont les
     départ.
   - Dossier existant : tmrw détecte git, GitHub, `.claude/`, CLAUDE.md, milestones et backlog.
   - Cloner depuis GitHub.
+  - Le projet rejoint un groupe choisi, créé dans son dossier ; un clone va par défaut au groupe de son org.
+- **Rail :** les projets par groupe, avec les propositions à accepter ou refuser. Renommer, fusionner, détacher et
+  archiver passent par la modale de l'app et laissent une annulation (aucune invite native). Un groupe lié à une org
+  GitHub liste ses dépôts pas encore clonés, clonés en un clic.
 
 ### 4.2 Menu
 
@@ -368,7 +377,12 @@ Environ 90 % des visites passent par elle.
 - **En-tête :**
   - le titre est la période ;
   - le sélecteur de période est un menu déroulant, pas des boutons ;
-  - l'interrupteur « Pilote auto » est global.
+  - l'interrupteur « Pilote auto » est global (chargé à la demande, budget du premier chargement) ;
+  - une bannière discrète propose d'installer le service tant que le daemon tourne sans lui, jusqu'à réponse.
+- **État poussé :** une ligne de progression (fait, en cours, suivant, ETA) sur les cartes des sessions du daemon ;
+  son « suivant » retombe sur le prochain item ouvert du backlog du projet. Une session qui attend la fenêtre de son
+  compte montre « reprise à HH:MM ». Rien n'est « fait » sans preuve (commit, vérification, PR, capture) : sinon
+  « non vérifié » en ambre.
 - **Périodes :**
   - Aujourd'hui (défaut), Depuis ta visite (proposée après une absence), 7 derniers jours, 30 derniers
     jours ;
@@ -409,7 +423,8 @@ Environ 90 % des visites passent par elle.
       dans une pastille « n nouvelles » au lieu de pousser les lignes.
 - **Tiroir de décision** (plein écran sur téléphone) : le contenu dépend du type.
   - Livraison : preuves et avertissement d'irréversibilité.
-  - Cadrage : questions à choix, la recommandée présélectionnée.
+  - Cadrage : questions à choix, la recommandée présélectionnée. Une écriture d'issue que la politique soumet à
+    l'humain (dépôt public) y arrive avec « Approuver » et « Refuser » ; approuvée, elle part tout de suite.
   - Budget : jauges des comptes.
   - Dérive : leviers chiffrés.
   - Confiance : la série observée et ses conditions.
@@ -507,6 +522,8 @@ La page répond à : qui travaille où, qui attend, et qu'est-ce qui part ensuit
   - chaque routine y est une carte : son horaire, son prochain tir, ses 5 derniers runs (heure, issue, coût),
     chaque run ouvrant sa session ;
   - actions : Lancer (une session en arrière-plan), Suspendre / Reprendre, Supprimer.
+- **Autres outils :** les sessions de Claude Code et d'opencode sont listées à côté, en lecture seule ; leur fil
+  s'ouvre comme un fil de tmrw, et « Reprendre dans tmrw » en importe le contexte utile.
 - **Ligne :** worktree, compte, durée. Les actions apparaissent au survol :
   - Pause ;
   - Terminal ;
@@ -521,8 +538,17 @@ La page répond à : qui travaille où, qui attend, et qu'est-ce qui part ensuit
 La page répond à : que fait l'agent, ça avance, comment le réorienter ou l'arrêter ?
 
 - **En-tête :**
-  - état et titre, « Annuler le tour », « Interrompre » (Échap), panneau (`P`) ;
-  - méta : branche, projet, ticket, contexte %, cache %, coût (% de fenêtre ou $).
+  - état et titre, « Annuler le tour », « Interrompre » (Échap), panneau (`P`) ; sur téléphone, les actions passent
+    dans un menu « … » ;
+  - méta : branche, projet, ticket, contexte %, cache %, coût (% de fenêtre ou $), version de tmrw ;
+  - le compte, ce que ses fenêtres de 5 h et 7 j laissent et l'heure de reprise de la file.
+- **Lecture façon Claude.ai** (décision « Rendu du fil dans le web ») : colonne centrée, prose de l'agent aérée,
+  message de l'humain en bulle ; Markdown GFM (tableaux, listes de tâches, coloration lezer, chemins `fichier:ligne`
+  cliquables, Copier au survol d'un bloc de code) ; une étape d'outil tient sur une ligne avec son titre humain
+  dans la langue de l'interface, le détail brut en gris dessous ; sorties bornées, jamais de défilement imbriqué ;
+  actions au survol. Les prompts en file s'affichent en entier, grisés, en pied du fil.
+- **Preuves :** elles s'ouvrent d'où elles s'affichent (diff d'un commit, sortie d'une vérification, PR, capture) ;
+  une ligne de sous-agent qui demande une permission passe en ambre.
 - **Récit :**
   - un tour = le message de l'humain, l'intention de l'agent, puis les étapes repliées avec leur
     résumé ;
@@ -573,6 +599,7 @@ La page répond à : que fait l'agent, ça avance, comment le réorienter ou l'a
   est hérité ou propre à la session. Si le plafond est atteint : « elle démarre dès qu'une place se libère ».
 - **Départs suggérés :** reprendre une session en pause, ticket en file, échec récent. Un clic remplit
   le champ sans lancer.
+- **Hôte :** la route choisie (§ 5.15) est montrée et modifiable avant le départ.
 - La page est gardée malgré la saisie de la Vue : c'est le point d'entrée « Lancer » sur téléphone, et
   l'endroit des réglages fins.
 
@@ -703,7 +730,8 @@ toujours globale.
   - processeur, mémoire, disque, places d'agents, version (mise à jour disponible) ;
   - nettoyage des worktrees de sessions fusionnées ;
   - un hôte hors ligne garde ses sessions en pause, sans rien perdre ;
-  - ajout par `tmrw remote add <hôte>` (SSH ; aucun code à saisir).
+  - ajout par `tmrw remote add <hôte>` ou depuis cette page (« Ajouter un hôte » par SSH via le daemon, comptes
+    cochés envoyés, build local proposé avec `--dev`, cause du daemon montrée en cas d'échec).
   - **routage** (décision « Projets, groupes et hôtes ») : une nouvelle session part sur l'hôte choisi, sinon
     l'hôte préféré du projet ou de son groupe s'il est en ligne et a de la place, sinon l'hôte en ligne qui a
     le plus de places libres, le poste d'abord ; les places libres d'un hôte sont son propre plafond
@@ -733,6 +761,7 @@ toujours globale.
     d'appareils le montre avec l'icône « code » ;
   - pas d'expiration : l'appareil vit jusqu'à sa révocation, possible pour tout appareil sauf le courant ; elle
     coupe ses flux ouverts.
+- **Notifications :** les appareils abonnés au Web Push, un test d'envoi, et `notifications.push.*` par événement.
 - **Maintenance :**
   - mise à jour au repos, sans couper les terminaux ;
   - sauvegarde nocturne du journal, vérifiée ;
@@ -794,7 +823,9 @@ la palette.
 
 ### 6.4 Notifications
 
-- Onglet ouvert (titre, favicon) et canaux (ntfy, e-mail). Aucun service push tiers.
+- Onglet ouvert (titre, favicon), canaux (ntfy, e-mail) et Web Push standard (décision « Charge cognitive et usage
+  intensif ») : clés VAPID du daemon, un abonnement par appareil appairé, contenu chiffré et minimal (le projet,
+  jamais de code ni de secret) ; la notification se tranche sur place (approuver, refuser, recommandation).
 - Une décision est notifiée tout de suite, groupée toutes les 15 min, ou jamais.
 - Heures calmes : 22:00 → 08:00.
 - Résumé périodique envoyé sur un canal.
@@ -919,6 +950,7 @@ Choix faits puis remplacés, pour ne pas les rouvrir sans raison. Le détail est
 | Saisie de la Vue | barre d'intention à part | — | composant de Nouvelle session replié | un seul composant, mêmes pastilles |
 | Logo | logotype « tmrw » mono + curseur | — | Horizon | vivant (agents au travail) et lisible à 16 px |
 | Rôle du web | cockpit de supervision, pas un second client | — | couvre tout le TUI (2026-12-02) | une seule surface suffit pour tout faire, téléphone compris |
+| Push | aucun service push tiers | — | Web Push standard (2026-12-06) | répondre depuis le téléphone sans ouvrir l'app |
 
 ## 13. Construction (décidée le 2026-11-30)
 
@@ -954,7 +986,10 @@ sont dans `web/mockups/archive/`.
   `performance.memory` compte tout l'isolat V8 (≈ 51 Mo pour 1,5 Mo de tas réel). LCP, tas et installation
   PWA restent donc sur Chromium via chrome-devtools. Pistes d'issues amont : entrées `paint`, types
   `PerformanceObserver`, `performance.memory`.
-- **i18n :** dès W1, fonction `t()` typée sur les clés (≈ 1 Ko), catalogues FR et EN chargés par langue.
+- **i18n :** dès W1, fonction `t()` typée sur les clés (≈ 1 Ko), catalogues FR et EN chargés par langue. Le daemon
+  n'envoie pas de phrase toute faite à l'interface : un texte de sa part est une `Phrase` (`tmrw-web-types`), clé
+  `daemon.*` et valeurs séparées par U+001F, que `say()` traduit avec le catalogue `i18n/daemon.ts` (chargé à la
+  demande) ; un texte sans clé connue (titre d'un agent, message d'erreur) s'affiche tel quel.
 - **Code :** CSS écrit à la main, jetons de `style.css`, CSS critique inline et le reste par route ; état par
   signaux et stores Solid, sans bibliothèque d'état.
 - **Livraison :** une PR par lot (W0, W1, W2), job CI séparé filtré sur `web/**` (`pnpm check`,
