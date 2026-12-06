@@ -257,6 +257,10 @@ export function detailFor(s: Session): SessionDetail {
     tasks: [],
     commands: [],
     history: [],
+    models: [
+      { name: "claude-opus-5-5", efforts: ["low", "medium", "high", "xhigh", "max"] },
+      { name: "claude-sonnet-5-5", efforts: ["low", "medium", "high"] },
+    ],
     asks: [],
     permissions: [],
     head: {

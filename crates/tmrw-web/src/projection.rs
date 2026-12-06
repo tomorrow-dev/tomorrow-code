@@ -66,6 +66,7 @@ pub struct SessionProjection {
     cost: String,
     budget_pct: Option<u16>,
     standing: Option<tmrw_web_types::AccountStanding>,
+    models: Vec<tmrw_web_types::ModelChoice>,
     queued: Vec<QueuedItem>,
     waiting: Option<Waiting>,
     quota: Option<Vec<QuotaPace>>,
@@ -124,6 +125,7 @@ impl SessionProjection {
             cost: money(0.0),
             budget_pct: None,
             standing: None,
+            models: Vec::new(),
             queued: Vec::new(),
             waiting: None,
             quota: None,
@@ -321,6 +323,11 @@ impl SessionProjection {
         self.standing = standing;
     }
 
+    /// The models `/model` offers, as the host lists them now.
+    pub fn offer(&mut self, models: Vec<tmrw_web_types::ModelChoice>) {
+        self.models = models;
+    }
+
     pub fn detail(&self) -> SessionDetail {
         SessionDetail {
             seq: self.seq,
@@ -342,6 +349,7 @@ impl SessionProjection {
             tasks: self.tasks.clone(),
             commands: self.commands.clone(),
             history: self.history.clone(),
+            models: self.models.clone(),
             story: self.story.clone(),
             progress: self.progress.clone(),
         }

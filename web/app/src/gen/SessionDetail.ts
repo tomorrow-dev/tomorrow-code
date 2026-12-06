@@ -9,6 +9,7 @@ import type { ContextMap } from "./ContextMap";
 import type { DiffSheet } from "./DiffSheet";
 import type { Mate } from "./Mate";
 import type { MissionNode } from "./MissionNode";
+import type { ModelChoice } from "./ModelChoice";
 import type { Permission } from "./Permission";
 import type { ProgressLine } from "./ProgressLine";
 import type { QueuedItem } from "./QueuedItem";
@@ -43,6 +44,10 @@ commands: Array<CommandEntry>,
  * The prompts typed before, newest first, as the core listed them.
  */
 history: Array<string>, 
+/**
+ * The models `/model` offers, as the host lists them for the provider of the session.
+ */
+models: Array<ModelChoice>, 
 /**
  * The story of the subagent the page asked for last.
  */

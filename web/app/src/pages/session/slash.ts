@@ -4,6 +4,9 @@ import type { Effort } from "../../gen/Effort";
 
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
+/** A sheet of the session page a slash command opens. */
+export type Sheet = "model";
+
 /** What a slash command of the input becomes: a command of the core, or a line to show. */
 export type SlashResult =
   | { fresh: true }
@@ -11,6 +14,7 @@ export type SlashResult =
   | { branch: true }
   | { rename: string }
   | { command: CoreCommand; diff?: boolean }
+  | { sheet: Sheet }
   | { panel: true }
   | { config: true }
   | { exit: true }
@@ -31,6 +35,7 @@ export const SLASH_COMMANDS = [
   "status",
   "help",
   "effort",
+  "model",
   "fast",
   "resume",
   "branch",
@@ -106,6 +111,8 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
       return EFFORTS.includes(arg as Effort)
         ? { command: { type: "effort", effort: arg as Effort } }
         : { say: say.usage };
+    case "model":
+      return { sheet: "model" };
     case "fast":
       return { command: { type: "fast", on: arg !== "off" } };
     case "resume":

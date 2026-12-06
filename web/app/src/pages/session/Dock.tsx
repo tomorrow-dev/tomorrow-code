@@ -19,7 +19,7 @@ import { composerInsert, setComposerInsert, toast } from "../../ui";
 import { branchSession } from "./branch";
 import { exitSession } from "./exit";
 import { Foot, UsageCard } from "./Foot";
-import { panelAsk, setDiffOpen, setPanelAsk } from "./previewState";
+import { panelAsk, setDiffOpen, setPanelAsk, setSheet } from "./previewState";
 import { renameSession } from "./rename";
 import { parseSlash, SESSION_COMMANDS, SESSION_NOTES, SLASH_COMMANDS } from "./slash";
 
@@ -405,6 +405,8 @@ export function SessionComposer(props: { d: SessionDetail }) {
       } else if ("command" in slash) {
         void send({ cmd: "session", session: id(), command: slash.command });
         if (slash.diff) setDiffOpen(true);
+      } else if ("sheet" in slash) {
+        setSheet(slash.sheet);
       } else if ("prompt" in slash) {
         void send({
           cmd: "session",

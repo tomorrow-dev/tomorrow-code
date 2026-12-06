@@ -1333,6 +1333,8 @@ impl Backend for DaemonBackend {
             .entry(card.id.clone())
             .or_insert_with(|| Page::new(&card, &self.data.join("journal.db")));
         page.projection.stand(standing);
+        let models = choices(&page.projection.head().model);
+        page.projection.offer(models);
         Some(page.projection.detail())
     }
 
@@ -2914,6 +2916,25 @@ fn permission_answer(
 }
 
 /// The requests the session waits on, as decisions of the Vue.
+/// What `/model` offers a session on `model`: the models of its provider, and the levels of
+/// effort each takes.
+fn choices(model: &str) -> Vec<tmrw_web_types::ModelChoice> {
+    crate::session::catalog(tmrw_provider::route(model))
+        .iter()
+        .map(|name| tmrw_web_types::ModelChoice {
+            name: (*name).to_owned(),
+            efforts: tmrw_provider::ClaudeModel::parse(name)
+                .map(|claude| {
+                    claude
+                        .efforts()
+                        .map(|effort| effort.as_str().to_owned())
+                        .collect()
+                })
+                .unwrap_or_default(),
+        })
+        .collect()
+}
+
 fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Decision> {
     let head = projection.head();
     let decision = |request: &str, kind, title: String, action: String, detail, signal| Decision {
@@ -3111,6 +3132,18 @@ fn quiet_hours() -> Option<QuietHours> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn model_offers_the_models_of_the_provider_with_their_efforts() {
+        let claude = super::choices("claude-opus-5-5");
+        let opus = claude.iter().find(|c| c.name == "claude-opus-5-5").unwrap();
+        assert!(opus.efforts.iter().any(|effort| effort == "high"));
+        assert!(claude.iter().all(|c| c.name.starts_with("claude-")));
+
+        let openai = super::choices("gpt-5.2");
+        assert!(openai.iter().any(|c| c.name == "gpt-5-mini"));
+        assert!(super::choices("ollama/qwen3").is_empty());
+    }
+
     #[tokio::test]
     async fn the_daemon_api_reads_its_mcp_servers_with_their_state() {
         let home = tempfile::tempdir().unwrap();

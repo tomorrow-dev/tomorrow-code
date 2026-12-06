@@ -2641,6 +2641,22 @@ body.compact-rail .rail-foot .btn {
   white-space: nowrap;
   color: var(--strong);
 }
+.pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 16px;
+  overflow: auto;
+}
+.pick-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.pick-list li[aria-current] > .btn {
+  color: var(--strong);
+  font-weight: 600;
+}
 .code-view {
   flex: 1;
   overflow: auto;

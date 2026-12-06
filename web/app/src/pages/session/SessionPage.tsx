@@ -29,7 +29,15 @@ import { ExitCard, Masthead, TurnView } from "./Feed";
 import { type Overlay, Overlays } from "./Inspect";
 import { Panel } from "./Panel";
 import { PermissionCard } from "./PermissionCard";
-import { diffOpen, panelAsk, previewPath, setDiffOpen, setPreviewPath } from "./previewState";
+import {
+  diffOpen,
+  panelAsk,
+  previewPath,
+  setDiffOpen,
+  setPreviewPath,
+  setSheet,
+  sheet,
+} from "./previewState";
 import { askRename } from "./rename";
 import { createSessionDetail } from "./store";
 import "./session.css";
@@ -45,6 +53,7 @@ const ST: Record<SessionState, string> = {
 const PANEL_KEY = "tmrw-panel";
 const DiffSheet = lazy(() => import("./DiffSheet").then((m) => ({ default: m.DiffSheet })));
 const Preview = lazy(() => import("./Preview"));
+const ModelSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.ModelSheet })));
 
 /** The share of the budget spent, once it is worth showing: from 50 %. */
 const budgetShown = (pct: number | null) => (pct !== null && pct >= 50 ? pct : null);
@@ -363,6 +372,13 @@ export default function SessionPage() {
         {(detail) => (
           <Suspense>
             <DiffSheet d={detail()} onClose={() => setDiffOpen(false)} />
+          </Suspense>
+        )}
+      </Show>
+      <Show when={sheet() === "model" && d()}>
+        {(detail) => (
+          <Suspense>
+            <ModelSheet d={detail()} onClose={() => setSheet(null)} />
           </Suspense>
         )}
       </Show>

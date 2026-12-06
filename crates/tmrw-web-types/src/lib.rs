@@ -1568,6 +1568,15 @@ pub struct AccountStanding {
     pub resumes_at: Option<Timestamp>,
 }
 
+/// A model `/model` offers for a session, and the levels of effort it takes (none: it takes none).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ModelChoice {
+    pub name: String,
+    /// The levels as `Command::Effort` names them (`low` … `max`).
+    pub efforts: Vec<String>,
+}
+
 /// Full state of one session at `seq`; its deltas continue from `seq + 1`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -1610,6 +1619,9 @@ pub struct SessionDetail {
     /// The prompts typed before, newest first, as the core listed them.
     #[serde(default)]
     pub history: Vec<String>,
+    /// The models `/model` offers, as the host lists them for the provider of the session.
+    #[serde(default)]
+    pub models: Vec<ModelChoice>,
     /// The story of the subagent the page asked for last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
