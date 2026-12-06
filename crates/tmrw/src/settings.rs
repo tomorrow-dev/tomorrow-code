@@ -413,19 +413,23 @@ mod tests {
             lines[3],
             "  endpoints = (not set)  [default]  Compatible endpoints"
         );
-        assert_eq!(lines[4], "  router.mode = shadow  [default]  Router");
         assert_eq!(
-            lines[5],
+            lines[4],
+            "  executors = (not set)  [default]  External executors"
+        );
+        assert_eq!(lines[5], "  router.mode = shadow  [default]  Router");
+        assert_eq!(
+            lines[6],
             "  local_model = auto  [default]  Recommended local model"
         );
         assert_eq!(
-            lines[6],
+            lines[7],
             "  alwaysThinkingEnabled = true  [default]  Thinking"
         );
-        assert_eq!(lines[7], "  fastMode = false  [default]  Fast mode");
-        assert_eq!(lines[8], "Context");
-        assert!(lines[9].starts_with("  context = "), "{out}");
-        assert_eq!(lines[10], "Agents and parallelism");
+        assert_eq!(lines[8], "  fastMode = false  [default]  Fast mode");
+        assert_eq!(lines[9], "Context");
+        assert!(lines[10].starts_with("  context = "), "{out}");
+        assert_eq!(lines[11], "Agents and parallelism");
         assert!(
             out.contains("  workers = auto  [default]  Worker threads"),
             "{out}"
