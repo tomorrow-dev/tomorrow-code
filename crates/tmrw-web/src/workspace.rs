@@ -7,7 +7,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
-use tmrw_config::{Dirs, Schema, SettingsStore};
+use tmrw_config::{Dirs, Origin, Schema, Scope, SettingsStore};
 use tmrw_mcp::{Control, Status};
 use tmrw_provider::{AccountRegistry, LoginAttempt};
 use tmrw_tools::{ExtensionRoots, Glob, Grep, Skills, Tool, load_agents};
@@ -16,6 +16,9 @@ use tokio::process::Command;
 
 /// The aliases of the models, beside the default one.
 const ALIASES: [&str; 4] = ["haiku", "sonnet", "opus", "fable"];
+
+/// How long the `statusLine` command has to answer.
+const STATUS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// The most a file read, or a diff, returns.
 const READ_MAX: usize = 1 << 20;
@@ -178,6 +181,65 @@ impl Workspace {
             .await
             .map(|_| true)
             .map_err(|error| error.message)
+    }
+
+    /// The user's `statusLine` command: tmrw's setting of the user, else that of Claude Code's
+    /// `~/.claude/settings.json`. A project's own is left out: the daemon holds no trust of the
+    /// folder to run it.
+    fn status_command(&self) -> Option<String> {
+        let store = SettingsStore::open(Schema::builtin(), &self.cwd, self.dirs.config());
+        let own = store.get("statusLine", None).ok().filter(|effective| {
+            matches!(effective.origin(), Origin::Scopes(scopes) if scopes.iter().all(|scope| *scope == Scope::User))
+        });
+        let claude = || {
+            let dir = self
+                .user_roots
+                .iter()
+                .find(|root| root.ends_with(".claude"))?;
+            let text = std::fs::read_to_string(dir.join("settings.json")).ok()?;
+            serde_json::from_str::<Value>(&text)
+                .ok()?
+                .get("statusLine")
+                .cloned()
+        };
+        let line = own
+            .and_then(|effective| effective.value().cloned())
+            .or_else(claude)?;
+        if line.get("type").and_then(Value::as_str) != Some("command") {
+            return None;
+        }
+        let command = line.get("command")?.as_str()?.trim();
+        (!command.is_empty()).then(|| command.to_owned())
+    }
+
+    /// The first line the user's `statusLine` command prints, given `session` as JSON in `cwd`,
+    /// without its colours; `None` without a command, or when it fails or takes too long.
+    pub async fn status_line(&self, session: &Value, cwd: &Path) -> Option<String> {
+        use tokio::io::AsyncWriteExt;
+        let command = self.status_command()?;
+        let mut child = Command::new("sh")
+            .arg("-c")
+            .arg(&command)
+            .current_dir(cwd)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .ok()?;
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(session.to_string().as_bytes()).await;
+        }
+        let output = tokio::time::timeout(STATUS_TIMEOUT, child.wait_with_output())
+            .await
+            .ok()?
+            .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        let line = strip_ansi(text.lines().next()?);
+        (!line.trim().is_empty()).then_some(line)
     }
 
     pub fn providers(&self) -> Result<Value, String> {
@@ -371,6 +433,26 @@ impl Workspace {
     }
 }
 
+/// `text` without its ANSI escapes (colours, styles).
+fn strip_ansi(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '\u{1b}' {
+            if chars.next() == Some('[') {
+                for next in chars.by_ref() {
+                    if next.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -394,6 +476,32 @@ mod tests {
         assert!(url.contains("state="), "{url}");
         let other = workspace.finish_login("other", "code#x").await;
         assert!(other.unwrap_err().contains("no login of 'other'"));
+    }
+
+    #[tokio::test]
+    async fn the_status_line_is_the_first_line_of_the_users_command_without_its_colours() {
+        let home = tempfile::tempdir().unwrap();
+        let claude = home.path().join(".claude");
+        std::fs::create_dir_all(&claude).unwrap();
+        let vars = HashMap::from([("HOME".to_owned(), home.path().display().to_string())]);
+        let workspace = Workspace::new(
+            home.path().to_path_buf(),
+            Dirs::from_vars(&vars).unwrap(),
+            vec![claude.clone()],
+        );
+        let session = json!({"session_id": "abc"});
+        assert_eq!(workspace.status_line(&session, home.path()).await, None);
+
+        let command = r#"id=$(sed -n 's/.*"session_id":"\([^"]*\)".*/\1/p'); printf '\033[31m%s\033[0m ok\nmore' "$id""#;
+        let settings = json!({"statusLine": {"type": "command", "command": command}});
+        std::fs::write(claude.join("settings.json"), settings.to_string()).unwrap();
+        assert_eq!(
+            workspace
+                .status_line(&session, home.path())
+                .await
+                .as_deref(),
+            Some("abc ok")
+        );
     }
 
     #[tokio::test]

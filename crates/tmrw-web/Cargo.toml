@@ -36,7 +36,7 @@ tmrw-mcp.workspace = true
 tmrw-provider.workspace = true
 tmrw-tools.workspace = true
 tmrw-web-types.workspace = true
-tokio = { workspace = true, features = ["net", "rt", "sync", "macros", "process"] }
+tokio = { workspace = true, features = ["net", "rt", "sync", "macros", "process", "io-util", "time"] }
 tracing.workspace = true
 utoipa.workspace = true
 web-push-native.workspace = true

@@ -37,6 +37,7 @@ import {
   setPreviewPath,
   setSheet,
   sheet,
+  shellRuns,
 } from "./previewState";
 import { askRename } from "./rename";
 import { createSessionDetail } from "./store";
@@ -344,6 +345,16 @@ export default function SessionPage() {
                       // Older turns are built when scrolled to: a long session opens on its last turns.
                       return i() < detail().turns.length - 2 ? <Lazy height={420}>{view}</Lazy> : view;
                     }}
+                  </For>
+                  <For each={shellRuns().filter((r) => r.session === detail().head.id)}>
+                    {(r) => (
+                      <div class="shell-run" style="padding:8px 16px">
+                        <code class={r.code === 0 ? "" : "bad"}>! {r.command}</code>
+                        <Show when={r.output}>
+                          <pre style="white-space:pre-wrap;margin:4px 0">{r.output}</pre>
+                        </Show>
+                      </div>
+                    )}
                   </For>
                   <Queued d={detail()} />
                 </div>

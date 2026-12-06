@@ -265,6 +265,24 @@ impl ShellNotes {
             .push(note);
     }
 
+    /// A prompt of the web with the notes of its session before its text, as through
+    /// `/prompt`; any other command as it is.
+    pub(crate) fn told(&self, command: Command) -> Command {
+        match command {
+            Command::Session {
+                session,
+                command: tmrw_core::Command::Prompt { text, images },
+            } => Command::Session {
+                command: tmrw_core::Command::Prompt {
+                    text: self.noted(&session, text),
+                    images,
+                },
+                session,
+            },
+            other => other,
+        }
+    }
+
     /// `text` after the notes of `session`, which are then spent.
     fn noted(&self, session: &str, text: String) -> String {
         match self.notes().remove(session) {
@@ -923,6 +941,28 @@ async fn vcs_diff(State(app): State<Arc<App>>) -> Response {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn a_web_prompt_carries_the_shell_runs_of_its_session_once() {
+        let notes = ShellNotes::default();
+        notes.push("s1", "ls", true, "a.txt\n");
+        let prompt =
+            |session: &str| notes.told(prompt_command(session.to_owned(), "go".to_owned()));
+        let text = |command: Command| match command {
+            Command::Session {
+                command: tmrw_core::Command::Prompt { text, .. },
+                ..
+            } => text,
+            _ => unreachable!(),
+        };
+        assert_eq!(text(prompt("s2")), "go");
+        let told = text(prompt("s1"));
+        assert!(told.starts_with("[tmrw] The user ran `ls`"), "{told}");
+        assert!(told.ends_with("a.txt\n\ngo"), "{told}");
+        assert_eq!(text(prompt("s1")), "go");
+    }
+
     #[test]
     fn starting_a_session_is_documented_as_created() {
         let doc: serde_json::Value = serde_json::from_str(&super::openapi()).unwrap();

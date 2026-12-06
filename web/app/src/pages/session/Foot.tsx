@@ -1,9 +1,10 @@
-import { For, Show } from "solid-js";
+import { createResource, For, Show } from "solid-js";
 import { state } from "../../data";
 import type { QuotaPace } from "../../gen/QuotaPace";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import { t } from "../../i18n";
 import { href } from "../../router";
+import { statusKey } from "./context";
 
 /** Amber from 70 %, orange from 85 %, red from 95 %, as the footer of the TUI. */
 export const gaugeLevel = (pct: number) => (pct >= 95 ? "bad" : pct >= 85 ? "hot" : pct >= 70 ? "warn" : "");
@@ -52,10 +53,21 @@ export function UsageCard(props: { quota: QuotaPace[] }) {
 }
 
 /** The foot of the input: mode, effort, the gauges of the context and of the windows, the keys. */
+/** The first line of the user's `statusLine` command for the session; empty without one. */
+async function statusLine(key: string): Promise<string> {
+  const id = key.split("|")[0] ?? "";
+  const res = await fetch(`/api/statusline?id=${encodeURIComponent(id)}`).catch(() => null);
+  return res?.status === 200 ? await res.text() : "";
+}
+
 export function Foot(props: { d: SessionDetail; effort?: string }) {
   const others = () => state.sessions.filter((x) => x.state === "waiting" && x.id !== props.d.head.id).length;
+  const [line] = createResource(() => statusKey(props.d.head, props.d.turns.length), statusLine);
   return (
     <div class="foot">
+      <Show when={line.latest}>
+        <span class="status-line">{line.latest}</span>
+      </Show>
       <span class={`mode ${props.d.head.permission}`}>
         {t(`session.footmode.${props.d.head.permission}` as never)}
         <Show when={props.effort}> · {props.effort}</Show>

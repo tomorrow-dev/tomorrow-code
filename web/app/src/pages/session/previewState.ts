@@ -12,3 +12,8 @@ export const [diffOpen, setDiffOpen] = createSignal(false);
 
 /** The sheet of `/model` or `/skills` open on the session page. */
 export const [sheet, setSheet] = createSignal<Sheet | null>(null);
+
+/** A command `!` ran in the folder of a session, shown in its feed until the page closes. */
+export type ShellRun = { session: string; command: string; code: number | null; output: string };
+
+export const [shellRuns, setShellRuns] = createSignal<ShellRun[]>([]);

@@ -40,6 +40,24 @@ export type DaemonAccount = { name: string; provider: string; method: string; so
 export const accountRows = (accounts: DaemonAccount[]): DaemonAccount[] =>
   [...accounts].sort((a, b) => a.provider.localeCompare(b.provider) || a.name.localeCompare(b.name));
 
+/** The command after a leading `!`; `null` for anything else, or a bare `!`. */
+export const shellCommand = (text: string): string | null => {
+  const m = /^!\s*([\s\S]+)$/.exec(text.trim());
+  return m?.[1]?.trim() || null;
+};
+
+/** What a `!` run printed, its error output after, cut to its last `max` lines. */
+export const shellOutput = (reply: { stdout: string; stderr: string }, max = 200): string => {
+  const lines = `${reply.stdout}${reply.stderr}`.trimEnd().split("\n");
+  return lines.length > max ? ["…", ...lines.slice(-max)].join("\n") : lines.join("\n");
+};
+
+/** What the user's `statusLine` is asked again on: a turn, a state, a model, a mode, the cost. */
+export const statusKey = (
+  h: { id: string; state: string; model: string; permission: string; cost: string },
+  turns: number,
+) => [h.id, turns, h.state, h.model, h.permission, h.cost].join("|");
+
 /** The skills of `/skills`: those with a visibility, the most costly first. */
 export const skillRows = (commands: CommandEntry[]): CommandEntry[] =>
   commands.filter((c) => c.shown != null).sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0));

@@ -17,9 +17,10 @@ import { Icon, ProviderLogo } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
 import { composerInsert, setComposerInsert, toast } from "../../ui";
 import { branchSession } from "./branch";
+import { shellCommand, shellOutput } from "./context";
 import { exitSession } from "./exit";
 import { Foot, UsageCard } from "./Foot";
-import { panelAsk, setDiffOpen, setPanelAsk, setSheet } from "./previewState";
+import { panelAsk, setDiffOpen, setPanelAsk, setSheet, setShellRuns, shellRuns } from "./previewState";
 import { renameSession } from "./rename";
 import { parseSlash, SESSION_COMMANDS, SESSION_NOTES, SLASH_COMMANDS } from "./slash";
 
@@ -375,11 +376,30 @@ export function SessionComposer(props: { d: SessionDetail }) {
     setPermission("auto");
   };
 
+  /** `!command`: runs in the folder of the session; the model hears of it with the next prompt. */
+  const runShell = async (command: string) => {
+    const res = await fetch(`/api/v1/sessions/${encodeURIComponent(id())}/shell`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ command }),
+    }).catch(() => null);
+    if (!res?.ok) return toast(res ? await res.text() : t("session.shell_failed"), { ms: 4000 });
+    const reply = (await res.json()) as { code: number | null; stdout: string; stderr: string };
+    setShellRuns([...shellRuns(), { session: id(), command, code: reply.code, output: shellOutput(reply) }]);
+  };
+
   const submit = (strict = false) => {
     const value = text().trim();
     if (!value) return field?.focus();
     remember(value);
     const h = props.d.head;
+    const shell = shellCommand(value);
+    if (shell) {
+      void runShell(shell);
+      setText("");
+      if (field) field.style.height = "";
+      return;
+    }
     const slash = parseSlash(value, {
       cost: `${t("session.cost")} ${h.cost}`,
       help: t("session.slash.help"),

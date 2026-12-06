@@ -155,6 +155,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/events", get(events))
         .route("/api/session", get(session))
         .route("/api/session/events", get(session_events))
+        .route("/api/statusline", get(status_line))
         .route("/api/commands", post(command))
         .route("/api/terminal", get(terminal))
         .route("/api/terminals", get(terminals))
@@ -886,6 +887,31 @@ async fn session(State(app): State<Arc<App>>, Query(query): Query<SessionQuery>)
     }
 }
 
+/// The user's `statusLine` for a session, as its command prints it; 204 without one.
+async fn status_line(State(app): State<Arc<App>>, Query(query): Query<SessionQuery>) -> Response {
+    let (Some(detail), Some(workspace)) = (app.backend.session(&query.id), app.backend.workspace())
+    else {
+        return StatusCode::NO_CONTENT.into_response();
+    };
+    let head = &detail.head;
+    let session = serde_json::json!({
+        "session_id": head.id,
+        "cwd": head.worktree,
+        "model": { "id": head.model, "display_name": head.model },
+        "workspace": { "current_dir": head.worktree, "project_dir": head.worktree },
+        "permission_mode": head.permission,
+        "cost": { "total_cost_usd": head.cost.trim_start_matches('$').parse::<f64>().unwrap_or(0.0) },
+        "context_window": { "used_percentage": head.context_pct },
+    });
+    match workspace
+        .status_line(&session, std::path::Path::new(&head.worktree))
+        .await
+    {
+        Some(line) => line.into_response(),
+        None => StatusCode::NO_CONTENT.into_response(),
+    }
+}
+
 async fn session_events(
     State(app): State<Arc<App>>,
     Extension(me): Extension<Identity>,
@@ -912,7 +938,7 @@ async fn command(
             Err(why) => (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
         };
     }
-    match app.backend.execute(command).await {
+    match app.backend.execute(app.shell_notes.told(command)).await {
         Ok(Some(reply)) => Json(reply).into_response(),
         Ok(None) => StatusCode::NO_CONTENT.into_response(),
         Err(rejected) => (StatusCode::UNPROCESSABLE_ENTITY, rejected.to_string()).into_response(),
