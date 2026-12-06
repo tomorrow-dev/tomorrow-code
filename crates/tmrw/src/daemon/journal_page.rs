@@ -366,6 +366,7 @@ mod tests {
             segments: Vec::new(),
             host: None,
             progress: None,
+            resumes_at: None,
         };
         let now = jiff::Timestamp::now().as_second();
         failed.ended_at = Some(now - 60);

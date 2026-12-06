@@ -80,6 +80,7 @@ mod tests {
             segments: Vec::new(),
             host: None,
             progress: None,
+            resumes_at: None,
         }
     }
 

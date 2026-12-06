@@ -19,4 +19,8 @@ host?: string,
 /**
  * The state the session last pushed, for its line in the Vue.
  */
-progress?: ProgressLine, };
+progress?: ProgressLine, 
+/**
+ * When the queue « after the reopening » takes it back, past the quota of its account.
+ */
+resumes_at?: number, };

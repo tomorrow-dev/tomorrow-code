@@ -339,6 +339,7 @@ export const en: Record<CoreKey, string> = {
   "progress.doing": "Running",
   "progress.next": "Next",
   "progress.none": "nothing",
+  "progress.resumes": "resumes at {at}",
   "work.sessions_more": "+{n} sessions · {run} working · {wait} queued · {pause} paused",
   "work.goals_more": "{n} more goals",
   "work.sessions_summary": "{run} working · {wait} queued · {pause} paused",

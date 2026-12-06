@@ -155,6 +155,10 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub progress: Option<ProgressLine>,
+    /// When the queue « after the reopening » takes it back, past the quota of its account.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub resumes_at: Option<Timestamp>,
 }
 
 /// The line of a pushed state: `3 agents · 2/5 · ETA 25 min · nothing waits`.

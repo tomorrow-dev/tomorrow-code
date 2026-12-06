@@ -338,6 +338,7 @@ export const fr = {
   "progress.doing": "En cours",
   "progress.next": "Suivant",
   "progress.none": "rien",
+  "progress.resumes": "reprise à {at}",
   "work.sessions_more": "+{n} sessions · {run} au travail · {wait} en file · {pause} en pause",
   "work.goals_more": "{n} autres objectifs",
   "work.sessions_summary": "{run} au travail · {wait} en file · {pause} en pause",

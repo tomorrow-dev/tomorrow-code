@@ -342,6 +342,41 @@ pub(crate) fn standing(
     })
 }
 
+/// When the queue « after the reopening » takes back each of `cards`, by its id: the wait of
+/// the session itself, else that of its account (its `--account`, `default` without).
+pub(crate) fn resumes(
+    queue: &[Waiting],
+    default: Option<&str>,
+    cards: &[Card],
+) -> std::collections::BTreeMap<String, i64> {
+    cards
+        .iter()
+        .filter_map(|card| {
+            let account = account_flag(&card.args)
+                .or_else(|| default.map(str::to_owned))
+                .map(|name| format!("{PROVIDER}/{name}"));
+            let waiting = queue
+                .iter()
+                .find(|waiting| waiting.session.as_deref() == Some(card.id.as_str()))
+                .or_else(|| {
+                    queue.iter().find(|waiting| {
+                        waiting.session.is_none() && Some(&waiting.account) == account.as_ref()
+                    })
+                })?;
+            Some((card.id.clone(), i64::try_from(waiting.reopens).ok()?))
+        })
+        .collect()
+}
+
+/// The queue « after the reopening » and the default account, as `resumes` takes them.
+pub(crate) fn waits(registry: &Path, queue: &Path) -> (Vec<Waiting>, Option<String>) {
+    let default = AccountRegistry::new(registry)
+        .load()
+        .ok()
+        .and_then(|loaded| loaded.default_of(PROVIDER).map(|found| found.name.clone()));
+    (Steward::open(queue.to_path_buf()).queue(), default)
+}
+
 /// The standing of the account of a session in the footer of the TUI, read again every few
 /// seconds rather than at each frame.
 pub(crate) struct Footing {
@@ -440,6 +475,46 @@ pub(super) fn now() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_card_resumes_with_its_own_wait_else_that_of_its_account() {
+        let card = |id: &str, args: &[&str]| Card {
+            id: id.into(),
+            name: String::new(),
+            cwd: PathBuf::new(),
+            pid: None,
+            kind: Kind::Background,
+            state: JobState::Exited,
+            waiting_for: None,
+            crashes: 0,
+            started: 0,
+            updated: 0,
+            args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+        };
+        let queue = [
+            Waiting {
+                session: Some("own".into()),
+                account: format!("{PROVIDER}/work"),
+                reopens: 100,
+            },
+            Waiting {
+                session: None,
+                account: format!("{PROVIDER}/perso"),
+                reopens: 200,
+            },
+        ];
+        let cards = [
+            card("own", &[]),
+            card("flagged", &["--account=perso"]),
+            card("default", &[]),
+            card("other", &["--account", "work"]),
+        ];
+        let resumes = resumes(&queue, Some("perso"), &cards);
+        assert_eq!(resumes.get("own"), Some(&100));
+        assert_eq!(resumes.get("flagged"), Some(&200));
+        assert_eq!(resumes.get("default"), Some(&200));
+        assert_eq!(resumes.get("other"), None, "its account does not wait");
+    }
 
     fn room(name: &str, default: bool, fullest: f64, reopens: u64) -> Room {
         Room {

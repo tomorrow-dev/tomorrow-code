@@ -696,9 +696,23 @@ impl DaemonBackend {
             .iter()
             .map(away_row)
             .collect();
-        let deltas = self
-            .vue()
-            .refresh(&cards, &queued, &away, self.routines.listing(), &added);
+        let resumes = tmrw_config::Dirs::from_env()
+            .map(|dirs| {
+                let (queue, default) = super::quota::waits(
+                    &dirs.accounts_registry(),
+                    &dirs.data().join(super::quota::FILE),
+                );
+                super::quota::resumes(&queue, default.as_deref(), &cards)
+            })
+            .unwrap_or_default();
+        let deltas = self.vue().refresh(
+            &cards,
+            &queued,
+            &away,
+            self.routines.listing(),
+            &added,
+            &resumes,
+        );
         for delta in deltas {
             let _ = self.live.send(delta);
         }
@@ -2114,6 +2128,7 @@ impl Vue {
         away: &[Session],
         routines: Vec<Routine>,
         added: &[String],
+        resumes: &BTreeMap<String, i64>,
     ) -> Vec<Delta> {
         let mut rows: BTreeMap<String, Session> = cards
             .iter()
@@ -2129,6 +2144,11 @@ impl Vue {
         for (id, line) in &self.progress {
             if let Some(row) = rows.get_mut(id) {
                 row.progress.get_or_insert_with(|| line.clone());
+            }
+        }
+        for (id, at) in resumes {
+            if let Some(row) = rows.get_mut(id) {
+                row.resumes_at = Some(*at);
             }
         }
         let mut changes: Vec<Change> = self
@@ -2350,6 +2370,7 @@ fn row(card: &Card) -> Session {
         segments: Vec::new(),
         host: None,
         progress: None,
+        resumes_at: None,
     }
 }
 
@@ -2448,6 +2469,7 @@ fn queued_row(queued: &super::queue::Queued) -> Session {
         segments: Vec::new(),
         host: None,
         progress: None,
+        resumes_at: None,
     }
 }
 
@@ -3121,7 +3143,14 @@ mod tests {
             args: Vec::new(),
         };
         let mut vue = Vue::default();
-        vue.refresh(std::slice::from_ref(&card), &[], &[], Vec::new(), &[]);
+        vue.refresh(
+            std::slice::from_ref(&card),
+            &[],
+            &[],
+            Vec::new(),
+            &[],
+            &BTreeMap::new(),
+        );
         let progress: tmrw_core::Progress = serde_json::from_value(serde_json::json!({
             "trigger": "turn", "done": [], "doing": [], "agents": 0,
             "finished": 0, "total": 0, "waiting": 0
@@ -3134,10 +3163,15 @@ mod tests {
         assert!(
             matches!(&deltas[0].change, Change::SessionUpsert { value } if value.progress.is_some())
         );
-        vue.refresh(&[card], &[], &[], Vec::new(), &[]);
+        let resumes = BTreeMap::from([("s1".to_owned(), 1_800_000_000)]);
+        let deltas = vue.refresh(&[card], &[], &[], Vec::new(), &[], &resumes);
         assert!(
             vue.rows["s1"].progress.is_some(),
             "a refresh keeps the pushed state"
+        );
+        assert!(
+            matches!(&deltas[0].change, Change::SessionUpsert { value } if value.resumes_at == Some(1_800_000_000)),
+            "the hour of the reopening goes out live"
         );
     }
 }

@@ -1,6 +1,14 @@
 import { createMemo, For, Show } from "solid-js";
 import { send, state } from "../../data";
-import { duration, nowSecs, plainDate, progressGauge, progressNext, progressWaits } from "../../format";
+import {
+  clock,
+  duration,
+  nowSecs,
+  plainDate,
+  progressGauge,
+  progressNext,
+  progressWaits,
+} from "../../format";
 import type { Autopilot } from "../../gen/Autopilot";
 import type { Health } from "../../gen/Health";
 import type { Objective } from "../../gen/Objective";
@@ -144,6 +152,9 @@ function Goal(props: { o: Objective; expanded: boolean }) {
                         .join(" · ")}
                     </>
                   )}
+                </Show>
+                <Show when={s.resumes_at}>
+                  {(at) => <span class="warn"> · {t("progress.resumes", { at: clock(at()) })}</span>}
                 </Show>
               </small>
             </span>

@@ -301,6 +301,7 @@ impl SessionProjection {
             segments: Vec::new(),
             host: None,
             progress: self.progress.clone(),
+            resumes_at: None,
         }
     }
 

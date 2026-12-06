@@ -555,6 +555,7 @@ mod tests {
                     question: false,
                     next: None,
                 }),
+                resumes_at: None,
             },
         };
         assert!(watch.notice(&session(SessionState::Working, 1)).is_none());
