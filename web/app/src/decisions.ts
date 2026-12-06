@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createRoot, createSignal } from "solid-js";
 import { loadState, send, state } from "./data";
 import type { Decision } from "./gen/Decision";
-import { t } from "./i18n";
+import { say, t } from "./i18n";
 import { navigate } from "./router";
 import { inScope } from "./shell/scope";
 import { toast } from "./ui";
@@ -130,7 +130,7 @@ export function settle(
 }
 
 /** Message shown once a decision is settled: what really happened. */
-const done = (d: Decision): string => t(`done.${d.kind}` as const, { action: d.action });
+const done = (d: Decision): string => t(`done.${d.kind}` as const, { action: say(d.action) });
 
 export function resolve(
   list: Decision[],

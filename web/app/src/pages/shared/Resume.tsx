@@ -2,7 +2,7 @@ import { For, Show } from "solid-js";
 import { state } from "../../data";
 import { ago } from "../../format";
 import type { CheckoutInfo } from "../../gen/CheckoutInfo";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { href } from "../../router";
 import "./resume.css";
 
@@ -36,7 +36,7 @@ export function Resume(props: { project: string | undefined; checkout?: Checkout
             <For each={waiting()}>
               {(s) => (
                 <a href={link(s.id)}>
-                  {s.title} <span class="muted">{s.status}</span>
+                  {s.title} <span class="muted">{say(s.status)}</span>
                 </a>
               )}
             </For>

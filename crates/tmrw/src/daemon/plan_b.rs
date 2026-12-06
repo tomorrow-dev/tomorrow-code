@@ -5,6 +5,7 @@
 //! over (the handoff), then goes on.
 
 use serde_json::Value;
+use tmrw_web_types::Phrase;
 
 /// What the model of the destination is asked to keep when it takes the conversation over.
 const HANDOFF: &str = "/compact Handoff to another provider: keep the task, the decisions taken, \
@@ -13,16 +14,19 @@ const HANDOFF: &str = "/compact Handoff to another provider: keep the task, the 
 /// The label of one way out of the decision, as the web shows it.
 pub(super) fn label(option: &Value) -> Option<String> {
     Some(match option["choice"].as_str()? {
-        "api_key" => "Bill the API key".to_owned(),
-        "login_api_key" => "Save an API key (tmrw login --api-key)".to_owned(),
+        "api_key" => Phrase::new("daemon.plan_b_key").into(),
+        "login_api_key" => Phrase::new("daemon.plan_b_login").into(),
         "provider" => {
             let provider = option["provider"].as_str()?;
             match option["used_pct"].as_u64() {
-                Some(used) => format!("Switch to {provider} ({used}% used)"),
-                None => format!("Switch to {provider}"),
+                Some(used) => Phrase::new("daemon.plan_b_switch_used")
+                    .with(provider)
+                    .with(used)
+                    .into(),
+                None => Phrase::new("daemon.plan_b_switch").with(provider).into(),
             }
         }
-        "retry_later" => "Retry later".to_owned(),
+        "retry_later" => Phrase::new("daemon.plan_b_later").into(),
         other => other.to_owned(),
     })
 }
@@ -116,17 +120,17 @@ mod tests {
         assert_eq!(
             labels,
             [
-                "Switch to openai (34% used)",
-                "Bill the API key",
-                "Retry later"
+                "daemon.plan_b_switch_used\u{1f}openai\u{1f}34",
+                "daemon.plan_b_key",
+                "daemon.plan_b_later"
             ]
         );
-        let picked = answer(&question, None, Some("Switch to openai (34% used)"));
+        let picked = answer(&question, None, Some(&labels[0]));
         assert_eq!(picked["provider"], "openai");
         let to = switch(&picked, None, "go on").unwrap();
         assert_eq!((to.flag, to.value.as_str()), ("model", "gpt-5.2"));
         assert!(to.typed[0].starts_with("/compact Handoff"));
-        let key = answer(&question, None, Some("Bill the API key"));
+        let key = answer(&question, None, Some(&labels[1]));
         assert_eq!(
             switch(&key, Some("work-key"), "go on").unwrap().value,
             "work-key"

@@ -12,6 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::json;
 use tmrw_core::WorkEvent;
 use tmrw_store::{Journal, ObservedTicket, TicketObservation};
+use tmrw_web_types::Phrase;
 use tmrw_work::{
     BacklogFile, GithubSource, Snapshot, Sync, Ticket, TicketRef, TicketSource, TicketState,
 };
@@ -782,6 +783,8 @@ fn approval_question(root: &Path, write: &Write, reason: &str) -> tmrw_core::Inb
             "text": reason,
             "options": [APPROVE, REFUSE],
             "write": write.reference.as_str(),
+            "source": write.source,
+            "close": write.state == TicketState::Delivered,
         }),
         recommendation: Some(json!(APPROVE)),
         reversible: true,
@@ -800,7 +803,33 @@ pub(super) fn asks_a_write(entry: &tmrw_core::InboxEntry) -> bool {
     entry.question["write"].is_string()
 }
 
-/// Whether a person approved the write `entry` asks about; `None` while it waits.
+/// The title of the decision `entry` that asks about a write, as a phrase the web translates.
+pub(super) fn write_title(entry: &tmrw_core::InboxEntry) -> Option<Phrase> {
+    let question = &entry.question;
+    let reference = question["write"].as_str()?;
+    let key = if question["close"].as_bool() == Some(true) {
+        "daemon.issue_close"
+    } else {
+        "daemon.issue_reopen"
+    };
+    Some(
+        Phrase::new(key)
+            .with(reference)
+            .with(question["source"].as_str().unwrap_or_default()),
+    )
+}
+
+/// An option of the decision that asks about a write, as the web shows it.
+pub(super) fn shown(option: &str) -> String {
+    match option {
+        APPROVE => Phrase::new("daemon.approve").into(),
+        REFUSE => Phrase::new("daemon.refuse").into(),
+        other => other.to_owned(),
+    }
+}
+
+/// Whether a person approved the write `entry` asks about; `None` while it waits. An answer
+/// without a choice took the recommended one, the approval.
 fn approved(entry: &tmrw_core::InboxEntry) -> Option<bool> {
     matches!(
         entry.state,
@@ -811,7 +840,7 @@ fn approved(entry: &tmrw_core::InboxEntry) -> Option<bool> {
             .answer
             .as_ref()
             .and_then(|answer| answer["choice"].as_str())
-            == Some(APPROVE)
+            .is_none_or(|choice| choice == APPROVE)
     })
 }
 
@@ -1023,6 +1052,11 @@ mod tests {
         assert_eq!(stored.question["options"], json!([APPROVE, REFUSE]));
         assert_eq!(approved(&stored), None, "it waits for a person");
         assert!(asks_a_write(&stored));
+        assert_eq!(
+            write_title(&stored).unwrap().to_string(),
+            "daemon.issue_close\u{1f}#12\u{1f}github:me/project"
+        );
+        assert_eq!(shown(APPROVE), "daemon.approve");
         assert!(!asks_a_write(&conflict_notice("github:me/project", "n")));
         let settled = |choice: &str| tmrw_core::InboxEntry {
             state: tmrw_core::InboxState::Settled,
@@ -1031,6 +1065,12 @@ mod tests {
         };
         assert_eq!(approved(&settled(APPROVE)), Some(true));
         assert_eq!(approved(&settled(REFUSE)), Some(false));
+        let accepted = tmrw_core::InboxEntry {
+            state: tmrw_core::InboxState::Settled,
+            answer: Some(json!({})),
+            ..stored.clone()
+        };
+        assert_eq!(approved(&accepted), Some(true), "the recommended choice");
     }
 
     #[test]

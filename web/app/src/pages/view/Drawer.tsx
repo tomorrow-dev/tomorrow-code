@@ -15,7 +15,7 @@ import { state } from "../../data";
 import { queue, resolve, snooze } from "../../decisions";
 import { age } from "../../format";
 import type { Decision } from "../../gen/Decision";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import { openDecision, setOpenDecision } from "./openDecision";
@@ -86,12 +86,12 @@ function Body(props: { d: Decision }) {
           <For each={x().questions}>
             {(q, k) => (
               <div class="qz">
-                <b>{q.text}</b>
+                <b>{say(q.text)}</b>
                 <For each={q.options}>
                   {(op, j) => (
                     <label>
                       <input type="radio" name={`q${k()}`} checked={j() === 0} />
-                      {op}
+                      {say(op)}
                       <Show when={j() === 0}>
                         <span class="rec">{t("drawer.recommended")}</span>
                       </Show>
@@ -114,9 +114,9 @@ function Body(props: { d: Decision }) {
               {(l, i) => (
                 <div class="lever">
                   <span>
-                    {l.label}
+                    {say(l.label)}
                     <br />
-                    <small>{l.note}</small>
+                    <small>{say(l.note)}</small>
                   </span>
                   <button
                     class="btn sm"
@@ -127,7 +127,7 @@ function Body(props: { d: Decision }) {
                       setOpenDecision(null);
                     }}
                   >
-                    {l.result}
+                    {say(l.result)}
                   </button>
                 </div>
               )}
@@ -164,12 +164,12 @@ function Body(props: { d: Decision }) {
       >
         {(x) => (
           <div class="qz">
-            <b>{x().question.text}</b>
+            <b>{say(x().question.text)}</b>
             <For each={x().question.options}>
               {(op, j) => (
                 <label>
                   <input type="radio" name="b" checked={j() === 0} />
-                  {op}
+                  {say(op)}
                   <Show when={j() === 0}>
                     <span class="rec">{t("drawer.proposed")}</span>
                   </Show>
@@ -273,7 +273,7 @@ export default function Drawer() {
                 </button>
               </div>
               <div class="dr-b">
-                <h3>{d().title}</h3>
+                <h3>{say(d().title)}</h3>
                 <p class="lead">{d().context}</p>
                 <Body d={d()} />
                 <Show when={sendingBack()}>
@@ -302,7 +302,7 @@ export default function Drawer() {
                           close();
                         }}
                       >
-                        {editing() ? t("drawer.edit_save") : d().action}
+                        {editing() ? t("drawer.edit_save") : say(d().action)}
                       </button>
                       <Show when={proposal() !== null && !editing()}>
                         <button

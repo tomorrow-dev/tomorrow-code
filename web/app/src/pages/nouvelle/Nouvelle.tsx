@@ -4,7 +4,7 @@ import { projectName } from "../../format";
 import type { HostRoute } from "../../gen/HostRoute";
 import type { Starter } from "../../gen/Starter";
 import type { Key } from "../../i18n";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { href, param, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
@@ -128,7 +128,7 @@ export default function Nouvelle() {
               <button class="starter" type="button" onClick={() => fill(s)}>
                 <small>
                   <Icon name={STARTER_ICON[s.kind]} />
-                  {s.tag}
+                  {say(s.tag)}
                 </small>
                 <b>{s.title}</b>
                 <span>

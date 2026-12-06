@@ -10,6 +10,51 @@ use ts_rs::TS;
 /// Unix time in seconds.
 pub type Timestamp = i64;
 
+/// A text of the daemon the web client translates: the key of one of its strings (`daemon.*`) and
+/// the values of its places (`{0}`, `{1}`…), sent as one string separated by U+001F. A text that
+/// names no known key is shown as it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Phrase {
+    key: &'static str,
+    values: Vec<String>,
+}
+
+impl Phrase {
+    /// What separates the key and the values on the wire.
+    pub const SEPARATOR: char = '\u{1f}';
+
+    pub fn new(key: &'static str) -> Self {
+        Self {
+            key,
+            values: Vec::new(),
+        }
+    }
+
+    /// The phrase with `value` in its next place.
+    #[must_use]
+    pub fn with(mut self, value: impl std::fmt::Display) -> Self {
+        self.values
+            .push(value.to_string().replace(Self::SEPARATOR, " "));
+        self
+    }
+}
+
+impl std::fmt::Display for Phrase {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.key)?;
+        for value in &self.values {
+            write!(f, "{}{value}", Self::SEPARATOR)?;
+        }
+        Ok(())
+    }
+}
+
+impl From<Phrase> for String {
+    fn from(phrase: Phrase) -> Self {
+        phrase.to_string()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -2590,6 +2635,15 @@ pub struct ReplyAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_phrase_is_its_key_then_its_values() {
+        let phrase = Phrase::new("daemon.issue_close")
+            .with("#12")
+            .with("a\u{1f}b");
+        assert_eq!(phrase.to_string(), "daemon.issue_close\u{1f}#12\u{1f}a b");
+        assert_eq!(String::from(Phrase::new("daemon.seen")), "daemon.seen");
+    }
 
     #[test]
     fn delta_wire_format_is_stable() {

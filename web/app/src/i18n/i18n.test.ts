@@ -10,6 +10,7 @@ import * as session from "../pages/session/strings";
 import * as sessions from "../pages/sessions/strings";
 import * as systeme from "../pages/systeme/strings";
 import * as tickets from "../pages/tickets/strings";
+import * as daemon from "./daemon";
 import { en } from "./en";
 import { fr } from "./fr";
 
@@ -23,6 +24,7 @@ const catalogs = {
   journal,
   prs,
   extensions,
+  daemon,
 } as Record<string, { fr: Record<string, string>; en: Record<string, string> }>;
 
 describe.each(Object.entries(catalogs))("catalogue %s", (_, c) => {
@@ -51,7 +53,18 @@ describe("namespaces", () => {
       extensions,
       settings,
       systeme,
+      daemon,
     ])
       for (const k of Object.keys(ns.fr)) expect(core.has(k), k).toBe(false);
+  });
+});
+
+describe("say", () => {
+  it("translates a phrase of the daemon and shows any other text as it is", async () => {
+    const { loadStrings, say } = await import("./index");
+    await loadStrings("daemon");
+    expect(say("daemon.issue_close\u001f#12\u001fgithub:me/p")).toBe("Close issue #12 of github:me/p?");
+    expect(say("daemon.approve")).toBe("Approve");
+    expect(say("Refactor the router")).toBe("Refactor the router");
   });
 });

@@ -1,7 +1,7 @@
 //! The suggested starts of the New page (`GET /api/starters?p=`): the sessions to take up again,
 //! read from the state of the page. A click fills the input with the text.
 
-use tmrw_web_types::{Session, SessionState, Starter, StarterKind, Timestamp};
+use tmrw_web_types::{Phrase, Session, SessionState, Starter, StarterKind, Timestamp};
 
 /// The most starts the page offers.
 const SHOWN: usize = 6;
@@ -41,9 +41,9 @@ pub fn starters(sessions: &[Session], project: Option<&str>, now: Timestamp) -> 
                 },
                 project: session.project.clone(),
                 tag: if paused {
-                    "Resume · paused".to_owned()
+                    Phrase::new("daemon.starter_paused").into()
                 } else {
-                    "Recent failure".to_owned()
+                    Phrase::new("daemon.starter_failed").into()
                 },
                 title: session.title.clone(),
                 sub: session.status.clone(),

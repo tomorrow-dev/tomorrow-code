@@ -15,7 +15,7 @@ import type { Objective } from "../../gen/Objective";
 import type { SegmentKind } from "../../gen/SegmentKind";
 import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { href } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
@@ -76,7 +76,7 @@ function Goal(props: { o: Objective; expanded: boolean }) {
   const count = (st: SessionState) => all().filter((x) => x.state === st).length;
   const when = () =>
     o().health === "blocked"
-      ? (o().reason ?? "")
+      ? say(o().reason ?? "")
       : o().forecast
         ? t("work.fin", { eta: plainDate(o().forecast ?? 0), due: plainDate(o().due) })
         : t("work.no_due");
@@ -142,7 +142,7 @@ function Goal(props: { o: Objective; expanded: boolean }) {
               {s.title}
               <small>
                 <Show when={s.host}>{(h) => `${h()} · `}</Show>
-                {s.status}
+                {say(s.status)}
                 <Show when={s.progress}>
                   {(p) => (
                     <>

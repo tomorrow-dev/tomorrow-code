@@ -5,7 +5,7 @@ import type { Autopilot } from "../../gen/Autopilot";
 import type { ObjectiveDetail } from "../../gen/ObjectiveDetail";
 import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { Lazy } from "../../lazy";
 import { href, param } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
@@ -125,7 +125,8 @@ export default function Objectif() {
                 {t("goal.say.pace", { before: fmt(before()), now: fmt(now()) })}
               </Show>
               <Show when={obj().health === "blocked"}>
-                <b class="sig-bad">{t("health.blocked")}</b> : {obj().reason}. {t("goal.say.blocked")}{" "}
+                <b class="sig-bad">{t("health.blocked")}</b> : {say(obj().reason ?? "")}.{" "}
+                {t("goal.say.blocked")}{" "}
                 <a class="btn sm" href={href("/")}>
                   {t("goal.answer")}
                 </a>
@@ -162,16 +163,16 @@ export default function Objectif() {
                   <For each={detail()?.levers}>
                     {(l, k) => (
                       <div class="lever">
-                        <b>{l.label}</b>
-                        <small>{l.note}</small>
+                        <b>{say(l.label)}</b>
+                        <small>{say(l.note)}</small>
                         <span class="res">
-                          <span class={`num ${k() ? "mid" : ""}`}>{l.result}</span>
+                          <span class={`num ${k() ? "mid" : ""}`}>{say(l.result)}</span>
                           <button
                             class={`btn sm ${k() ? "" : "primary"}`}
                             type="button"
                             onClick={() => {
                               void send({ cmd: "apply_lever", objective: obj().id, lever: k() });
-                              toast(t("goal.lever_applied", { result: l.result }), {
+                              toast(t("goal.lever_applied", { result: say(l.result) }), {
                                 undo: () => toast(t("goal.lever_undone")),
                               });
                             }}

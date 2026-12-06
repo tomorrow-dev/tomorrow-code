@@ -5,7 +5,7 @@ import type { Autopilot } from "../../gen/Autopilot";
 import type { Health } from "../../gen/Health";
 import type { Objective } from "../../gen/Objective";
 import type { Key } from "../../i18n";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { href, project, setProject } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
@@ -41,11 +41,11 @@ function Why(props: { o: Objective }) {
     <>
       <Show when={o().health === "blocked"}>
         <Icon name="alert" />
-        {o().reason}
+        {say(o().reason ?? "")}
       </Show>
       <Show when={o().health === "at_risk"}>
         <Icon name="zap" />
-        {o().lever}
+        {say(o().lever ?? "")}
       </Show>
       <Show when={o().health === "on_track"}>
         <Show

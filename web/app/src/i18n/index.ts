@@ -58,6 +58,7 @@ const NAMESPACES: Record<string, () => Promise<Strings>> = {
   code: () => import("../pages/code/strings"),
   onboarding: () => import("../pages/onboarding/strings"),
   composer: () => import("../pages/view/strings"),
+  daemon: () => import("./daemon"),
 };
 export type Namespace = keyof typeof NAMESPACES;
 
@@ -98,10 +99,18 @@ export async function loadStrings(ns: Namespace | Namespace[]): Promise<void> {
   setDict(merge(locale()));
 }
 
-export const initLocale = (): Promise<void> => setLocale(initial());
+export const initLocale = (): Promise<void> => setLocale(initial()).then(() => loadStrings("daemon"));
 export { locale };
 
 export function t(key: Key, vars?: Record<string, string | number>): string {
   const text = dict()[key] ?? key;
   return vars ? text.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? "")) : text;
+}
+
+/** A text of the daemon: the key of one of its strings and the values of its places, separated by U+001F; any other
+ * text is shown as it is. */
+export function say(text: string): string {
+  const [key = "", ...values] = text.split("\u001f");
+  const known = dict()[key];
+  return known === undefined ? text : known.replace(/\{(\d)\}/g, (_, i: string) => values[Number(i)] ?? "");
 }

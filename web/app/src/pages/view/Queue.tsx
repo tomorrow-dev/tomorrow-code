@@ -16,7 +16,7 @@ import { estimate } from "../../format";
 import type { Decision } from "../../gen/Decision";
 import type { DecisionKind } from "../../gen/DecisionKind";
 import type { Key } from "../../i18n";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { openDecision, setOpenDecision } from "./openDecision";
@@ -105,7 +105,7 @@ function Row(props: { q: Decision; index: number }) {
         <input class="ck" type="checkbox" checked={picked().has(q().id)} aria-label={t("queue.select")} />
       </span>
       <span class="tx">
-        <b>{q().title}</b>
+        <b>{say(q().title)}</b>
         <small>
           {projDot(q().project)}
           <span>{q().context}</span>
@@ -121,7 +121,7 @@ function Row(props: { q: Decision; index: number }) {
         type="button"
         data-act
       >
-        {q().action}
+        {say(q().action)}
       </button>
     </div>
   );

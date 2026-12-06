@@ -15,7 +15,7 @@ use tmrw_web::{
 };
 use tmrw_web_types::{
     Autonomy, Change, Command, Decision, DecisionKind, Delta, Detail, DetailDelta, Host, PeriodId,
-    PeriodSummary, PermissionMode, Project, Question, QuietHours, Reply, Routine, Session,
+    PeriodSummary, PermissionMode, Phrase, Project, Question, QuietHours, Reply, Routine, Session,
     SessionDetail, SessionState, Settings, Signal, Snapshot, TicketSource,
 };
 use tokio::sync::broadcast;
@@ -2514,7 +2514,7 @@ fn queued_row(queued: &super::queue::Queued) -> Session {
         project: queued.project.clone(),
         branch: String::new(),
         state: SessionState::Queued,
-        status: "starts as soon as a slot frees up".to_owned(),
+        status: Phrase::new("daemon.queued").into(),
         account: String::new(),
         started_at: queued.at as i64,
         ended_at: None,
@@ -2675,10 +2675,10 @@ fn project(path: &str) -> Project {
     }
 }
 
-/// The answer that leaves a stuck session as it is.
-const LEAVE: &str = "Leave";
+/// The answer that leaves a stuck session as it is: a phrase the web translates.
+const LEAVE: &str = "daemon.leave";
 /// The answer that takes the third rung.
-const HAND_OFF: &str = "Hand off";
+const HAND_OFF: &str = "daemon.hand_off";
 
 /// The largest file a notice offers for download from the page.
 const ATTACHMENT_MAX: u64 = 100 * 1024 * 1024;
@@ -2723,11 +2723,11 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
         InboxKind::Permission => return None,
     };
     let title = match entry.kind {
-        InboxKind::PlanB => "Subscription refused for this client: how to continue?".to_owned(),
-        InboxKind::Escalation => format!(
-            "Session stuck: hand it to {}?",
-            question["model"].as_str().unwrap_or("the strong model")
-        ),
+        InboxKind::PlanB => Phrase::new("daemon.plan_b").into(),
+        InboxKind::Escalation => match question["model"].as_str() {
+            Some(model) => Phrase::new("daemon.stuck").with(model).into(),
+            None => Phrase::new("daemon.stuck_strong").into(),
+        },
         InboxKind::Notice => {
             let notice = text(pick("notice")).unwrap_or_default();
             match question["file"].as_str() {
@@ -2735,12 +2735,14 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
                 None => notice,
             }
         }
-        _ => text(pick("title"))
+        _ => super::work::write_title(entry)
+            .map(String::from)
+            .or_else(|| text(pick("title")))
             .or_else(|| text(pick("question")))
             .unwrap_or_else(|| entry.kind.as_str().to_owned()),
     };
     let mut options: Vec<String> = match entry.kind {
-        InboxKind::Notice => vec!["Seen".to_owned()],
+        InboxKind::Notice => vec![Phrase::new("daemon.seen").into()],
         InboxKind::Escalation => vec![HAND_OFF.to_owned(), LEAVE.to_owned()],
         InboxKind::PlanB => question["options"]
             .as_array()
@@ -2762,6 +2764,12 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
     if let Some(recommended) = recommended {
         options.retain(|option| *option != recommended);
         options.insert(0, recommended);
+    }
+    if super::work::asks_a_write(entry) {
+        options = options
+            .iter()
+            .map(|option| super::work::shown(option))
+            .collect();
     }
     let detail = match kind {
         DecisionKind::Budget => Detail::Budget {
@@ -2878,7 +2886,7 @@ fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Dec
                 &p.id,
                 DecisionKind::Permission,
                 format!("{} : {}", p.tool, p.summary),
-                "Allow".to_owned(),
+                Phrase::new("daemon.allow").into(),
                 Detail::Permission {
                     command: p.summary.clone(),
                     note: p.caution.clone().unwrap_or_else(|| p.reason.clone()),
@@ -3305,15 +3313,15 @@ mod inbox_tests {
         );
         let decision = inbox_decision(&escalation).unwrap();
         assert_eq!(decision.id, "inbox/e1");
-        assert_eq!(decision.title, "Session stuck: hand it to opus?");
+        assert_eq!(decision.title, "daemon.stuck\u{1f}opus");
         assert_eq!(decision.context, "State: stuck.");
-        assert_eq!(decision.action, "Hand off");
+        assert_eq!(decision.action, HAND_OFF);
         assert_eq!(decision.created_at, 5);
         assert!(decision.outside_envelope);
         let Detail::Question { question } = decision.detail else {
             panic!("an escalation is a question");
         };
-        assert_eq!(question.options, ["Hand off", "Leave"]);
+        assert_eq!(question.options, [HAND_OFF, LEAVE]);
 
         let notice = entry(
             InboxKind::Notice,
@@ -3322,7 +3330,7 @@ mod inbox_tests {
         );
         let decision = inbox_decision(&notice).unwrap();
         assert_eq!(decision.title, "Le rapport `/p/rapport.pdf`");
-        assert_eq!(decision.action, "Seen");
+        assert_eq!(decision.action, "daemon.seen");
         assert_eq!(
             decision.detail,
             Detail::Notice {

@@ -5,7 +5,7 @@ import type { Command } from "../../gen/Command";
 import type { Session } from "../../gen/Session";
 import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { Lazy } from "../../lazy";
 import { href, navigate, param, project } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
@@ -135,7 +135,8 @@ function Row(props: { s: Session; index: number }) {
           {project() ? "" : `${s().project} · `}
           <Show when={s().host}>{(h) => `${h()} · `}</Show>
           {s().ticket ?? ""}
-          {goal() ? ` · ${short(goal()?.name ?? "")}` : ""} · <span class={`why ${why()}`}>{s().status}</span>
+          {goal() ? ` · ${short(goal()?.name ?? "")}` : ""} ·{" "}
+          <span class={`why ${why()}`}>{say(s().status)}</span>
         </small>
       </span>
       <span class="br" title={t("sessions.worktree")}>

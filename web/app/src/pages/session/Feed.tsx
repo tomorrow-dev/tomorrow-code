@@ -8,7 +8,7 @@ import type { Todo } from "../../gen/Todo";
 import type { Turn } from "../../gen/Turn";
 import type { Waiting } from "../../gen/Waiting";
 import type { WorkProof } from "../../gen/WorkProof";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { branchSession } from "./branch";
@@ -116,7 +116,7 @@ function BlockView(props: { b: Block; session: string; folded: boolean }) {
       <Match when={props.b.block === "notice" ? (props.b as Extract<Block, { block: "notice" }>) : null}>
         {(x) => (
           <div class={`notice ${x().level === "compact" ? "info" : x().level}`}>
-            {x().text}
+            {say(x().text)}
             <Show when={x().level === "compact"}>
               {" "}
               <button
@@ -236,7 +236,7 @@ function WaitingView(props: { w: Waiting }) {
     <div class="waiting">
       <span class="st run" />
       <span>
-        <b>{props.w.what}</b> · <span class="num">{Math.max(0, now() - props.w.since)} s</span>
+        <b>{say(props.w.what)}</b> · <span class="num">{Math.max(0, now() - props.w.since)} s</span>
       </span>
     </div>
   );

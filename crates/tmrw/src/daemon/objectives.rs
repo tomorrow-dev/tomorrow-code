@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use tmrw_store::Journal;
 use tmrw_web_types::{
-    Autopilot, Envelope, Health, Lever, Objective, ObjectiveDetail, SessionState, Source, Ticket,
+    Autopilot, Envelope, Health, Lever, Objective, ObjectiveDetail, Phrase, SessionState, Source,
+    Ticket,
 };
 
 const DAY: i64 = 24 * 3600;
@@ -106,7 +107,7 @@ fn objective(id: &str, tickets: &[&Ticket], delivered: &[(String, i64)], now: i6
         forecast,
         autopilot: Autopilot::Manual,
         agents,
-        reason: blocked.then(|| format!("{waiting} ticket(s) wait for a decision")),
+        reason: blocked.then(|| Phrase::new("daemon.goal_waiting").with(waiting).into()),
         source: if tickets
             .iter()
             .any(|ticket| ticket.id.starts_with("github:"))
@@ -147,7 +148,7 @@ pub(super) fn aimed(mut objective: Objective, target: Option<i64>, piloted: bool
             && objective.forecast.is_some_and(|end| end > due + SLACK)
         {
             objective.health = Health::AtRisk;
-            objective.reason = Some("the forecast end is past the target".into());
+            objective.reason = Some(Phrase::new("daemon.goal_late").into());
         }
     }
     objective.lever = levers(&objective, piloted)
@@ -172,18 +173,24 @@ pub(super) fn levers(objective: &Objective, piloted: bool) -> Vec<(Lever, Remedy
     if piloted && objective.autopilot != Autopilot::Auto {
         levers.push((
             Lever {
-                label: "Autopilot day and night".into(),
-                note: "the next ticket starts as soon as the previous one is delivered".into(),
-                result: format!("done by {}", date(end)),
+                label: Phrase::new("daemon.lever_pilot").into(),
+                note: Phrase::new("daemon.lever_pilot_note").into(),
+                result: Phrase::new("daemon.lever_pilot_result")
+                    .with(date(end))
+                    .into(),
             },
             Remedy::Autopilot,
         ));
     }
     levers.push((
         Lever {
-            label: "Push back the target".into(),
-            note: format!("from {} to the forecast end", date(objective.due)),
-            result: format!("target {}", date(end)),
+            label: Phrase::new("daemon.lever_target").into(),
+            note: Phrase::new("daemon.lever_target_note")
+                .with(date(objective.due))
+                .into(),
+            result: Phrase::new("daemon.lever_target_result")
+                .with(date(end))
+                .into(),
         },
         Remedy::Target(end),
     ));
@@ -289,6 +296,6 @@ mod tests {
         let found = levers(&late, true);
         assert_eq!(found[0].1, Remedy::Autopilot);
         assert_eq!(found[1].1, Remedy::Target(now + 10 * DAY));
-        assert_eq!(late.lever.as_deref(), Some("Autopilot day and night"));
+        assert_eq!(late.lever.as_deref(), Some("daemon.lever_pilot"));
     }
 }

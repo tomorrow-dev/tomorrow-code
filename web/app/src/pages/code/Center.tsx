@@ -4,7 +4,7 @@ import { duration, nowSecs } from "../../format";
 import type { DiffLine } from "../../gen/DiffLine";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SessionState } from "../../gen/SessionState";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { href } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { toast } from "../../ui";
@@ -228,7 +228,7 @@ function SessionView(props: {
         <div class="sess-v">
           <h3>{x().title}</h3>
           <p class="muted" style={{ margin: "0 0 14px" }}>
-            <span class={`st ${ST[x().state]}`} /> {x().status} · {x().branch} ·{" "}
+            <span class={`st ${ST[x().state]}`} /> {say(x().status)} · {x().branch} ·{" "}
             {x().state === "queued" ? "—" : duration((x().ended_at ?? nowSecs()) - x().started_at)}
           </p>
           <For each={detail()?.todos ?? []}>

@@ -12,9 +12,9 @@ use tmrw_core::{
 use tmrw_provider::{ContentBlock, ResultBlock, ToolContent, Usage};
 use tmrw_web_types::{
     Block, BodyPart, ChangedFile, CheckoutInfo, ContextGroup, ContextItem, ContextMap,
-    DetailChange, DetailDelta, DiffKind, DiffLine, Heading, Mate, PermissionMode, QueuedItem,
-    QuotaPace, Recap, ReviewSummary, Session, SessionDetail, SessionHead, SessionState, Step,
-    StepKind, StepStatus, TermKind, TermLine, Timestamp, Todo, Turn, UserMessage, Waiting,
+    DetailChange, DetailDelta, DiffKind, DiffLine, Heading, Mate, PermissionMode, Phrase,
+    QueuedItem, QuotaPace, Recap, ReviewSummary, Session, SessionDetail, SessionHead, SessionState,
+    Step, StepKind, StepStatus, TermKind, TermLine, Timestamp, Todo, Turn, UserMessage, Waiting,
 };
 
 /// Turns kept in memory.
@@ -492,16 +492,16 @@ impl SessionProjection {
                 tokens_after,
                 ..
             } => {
-                let text = format!(
-                    "Context compacted: {} k → {} k",
-                    tokens_before / 1000,
-                    tokens_after / 1000
-                );
+                let text = Phrase::new("daemon.compacted")
+                    .with(tokens_before / 1000)
+                    .with(tokens_after / 1000)
+                    .into();
                 // `compact`: shown as an info notice with the way back to the full history.
                 self.notice("compact", text, out);
             }
             Event::CompactionFailed { message, .. } => {
-                self.notice("warn", format!("Compaction failed: {message}"), out);
+                let text = Phrase::new("daemon.compaction_failed").with(message);
+                self.notice("warn", text.into(), out);
             }
             Event::PermissionRequest {
                 id,
@@ -552,7 +552,9 @@ impl SessionProjection {
                     });
                 }
                 self.state = SessionState::Waiting;
-                self.status = format!("waits for an answer for {}", question.tool);
+                self.status = Phrase::new("daemon.waits_answer")
+                    .with(&question.tool)
+                    .into();
                 self.waiting = Some(Waiting {
                     what: self.status.clone(),
                     since: now as i64,
@@ -599,7 +601,7 @@ impl SessionProjection {
             } => self.rewind_cut(prompt, out),
             Event::InboundHeld { from, .. } => {
                 self.state = SessionState::Waiting;
-                self.status = format!("waits for approval of a message from {from}");
+                self.status = Phrase::new("daemon.waits_message").with(from).into();
                 self.waiting = Some(Waiting {
                     what: self.status.clone(),
                     since: now as i64,
@@ -783,7 +785,11 @@ impl SessionProjection {
                 ..
             } => self.notice(
                 "warn",
-                format!("Likely worktree conflict on {file}: {first} and {second} both changed it"),
+                Phrase::new("daemon.worktree_conflict")
+                    .with(file)
+                    .with(first)
+                    .with(second)
+                    .into(),
                 out,
             ),
             Event::TaskEstimated {
@@ -796,7 +802,8 @@ impl SessionProjection {
                 out,
             ),
             Event::WorktreesCleaned { count, .. } => {
-                self.notice("info", format!("{count} pool worktrees cleaned"), out)
+                let text = Phrase::new("daemon.worktrees_cleaned").with(count);
+                self.notice("info", text.into(), out)
             }
             Event::Commands { entries, error, .. } => {
                 self.commands = entries.clone();
@@ -1210,7 +1217,7 @@ impl SessionProjection {
             out,
         );
         self.state = SessionState::Paused;
-        self.status = "interrompu".into();
+        self.status = Phrase::new("daemon.interrupted").into();
         self.waiting = None;
         self.clear_asks(out);
         out.push(DetailChange::WaitingSet { waiting: None });
