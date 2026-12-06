@@ -45,6 +45,16 @@ export const fr = {
   "journal.none": "Aucune session",
   "journal.none_hint": "Rien ne correspond à ces filtres.",
   "journal.resume": "Reprendre",
+  "journal.source": "Outil",
+  "journal.s.all": "Tous les outils",
+  "journal.s.tmrw": "tmrw",
+  "journal.s.claude": "Claude Code",
+  "journal.s.opencode": "opencode",
+  "journal.ext.readonly": "Lecture seule · {source}",
+  "journal.ext.files": "Fichiers touchés",
+  "journal.ext.close": "Fermer",
+  "journal.ext.you": "Toi",
+  "journal.ext.agent": "Agent",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -94,4 +104,14 @@ export const en: Record<keyof typeof fr, string> = {
   "journal.none": "No session",
   "journal.none_hint": "Nothing matches these filters.",
   "journal.resume": "Resume",
+  "journal.source": "Tool",
+  "journal.s.all": "All tools",
+  "journal.s.tmrw": "tmrw",
+  "journal.s.claude": "Claude Code",
+  "journal.s.opencode": "opencode",
+  "journal.ext.readonly": "Read-only · {source}",
+  "journal.ext.files": "Files touched",
+  "journal.ext.close": "Close",
+  "journal.ext.you": "You",
+  "journal.ext.agent": "Agent",
 };

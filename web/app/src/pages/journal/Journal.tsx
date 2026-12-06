@@ -3,6 +3,7 @@ import { isEmpty, state } from "../../data";
 import { clock, dayClock, duration, longDay, plainDate } from "../../format";
 import type { Bilan } from "../../gen/Bilan";
 import type { BilanPeriod } from "../../gen/BilanPeriod";
+import type { ExternalThread } from "../../gen/ExternalThread";
 import type { History } from "../../gen/History";
 import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
@@ -31,7 +32,52 @@ async function loadBilan(period: BilanPeriod): Promise<Bilan | null> {
   return res.ok ? ((await res.json()) as Bilan) : null;
 }
 
-async function loadHistory(p: { q: string; state: string; repo: string }): Promise<History | null> {
+async function loadExternal(key: string): Promise<ExternalThread | null> {
+  if (!key) return null;
+  const res = await fetch(`/api/external?${new URLSearchParams({ key })}`);
+  return res.ok ? ((await res.json()) as ExternalThread) : null;
+}
+
+/** The thread of a session of another tool, read-only. */
+function ExternalView(props: { id: string; onClose: () => void }) {
+  const [thread] = createResource(() => props.id, loadExternal);
+  const files = () => [...new Set((thread()?.turns ?? []).flatMap((turn) => turn.files))];
+  return (
+    <Show when={thread()}>
+      {(th) => (
+        <div class="card ext-thread">
+          <div class="ext-head">
+            <span class="tag">{t("journal.ext.readonly", { source: th().source })}</span>
+            <b>{th().title}</b>
+            <span class="sp" />
+            <button class="btn sm" type="button" onClick={() => props.onClose()}>
+              {t("journal.ext.close")}
+            </button>
+          </div>
+          <Show when={files().length > 0}>
+            <div class="label">{t("journal.ext.files")}</div>
+            <div class="mono ext-files">{files().join("  ")}</div>
+          </Show>
+          <For each={th().turns}>
+            {(turn) => (
+              <div class={turn.assistant ? "ext-turn agent" : "ext-turn you"}>
+                <small>{turn.assistant ? t("journal.ext.agent") : t("journal.ext.you")}</small>
+                <p>{turn.text}</p>
+              </div>
+            )}
+          </For>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+async function loadHistory(p: {
+  q: string;
+  state: string;
+  repo: string;
+  source: string;
+}): Promise<History | null> {
   const res = await fetch(`/api/history?${new URLSearchParams(p)}`);
   return res.ok ? ((await res.json()) as History) : null;
 }
@@ -253,7 +299,12 @@ function SessionsView() {
   const [q, setQ] = createSignal("");
   const [st, setSt] = createSignal("");
   const [repo, setRepo] = createSignal(project());
-  const [history] = createResource(() => ({ q: q().trim(), state: st(), repo: repo() }), loadHistory);
+  const [source, setSource] = createSignal("");
+  const [open, setOpen] = createSignal("");
+  const [history] = createResource(
+    () => ({ q: q().trim(), state: st(), repo: repo(), source: source() }),
+    loadHistory,
+  );
   const label = (ts: number) => {
     const d = new Date(ts * 1000);
     const today = new Date();
@@ -269,6 +320,12 @@ function SessionsView() {
     ["done", "journal.f.done"],
     ["failed", "journal.f.failed"],
     ["paused", "journal.f.paused"],
+  ];
+  const SOURCES: [string, Key][] = [
+    ["", "journal.s.all"],
+    ["tmrw", "journal.s.tmrw"],
+    ["claude-code", "journal.s.claude"],
+    ["opencode", "journal.s.opencode"],
   ];
   const h = () => history();
   return (
@@ -305,7 +362,18 @@ function SessionsView() {
           <option value="">{t("journal.all_repos")}</option>
           <For each={state.projects}>{(p) => <option value={p.id}>{p.id}</option>}</For>
         </select>
+        <select
+          class="select"
+          aria-label={t("journal.source")}
+          value={source()}
+          onChange={(e) => setSource(e.currentTarget.value)}
+        >
+          <For each={SOURCES}>{([v, key]) => <option value={v}>{t(key)}</option>}</For>
+        </select>
       </div>
+      <Show when={open()}>
+        <ExternalView id={open()} onClose={() => setOpen("")} />
+      </Show>
       <Show when={(h()?.hits.length ?? 0) > 0}>
         <div>
           <div class="label">
@@ -353,6 +421,11 @@ function SessionsView() {
                     <a
                       class="item"
                       href={href(it.state === "done" ? "/pull-requests" : `/session?s=${it.id}`)}
+                      onClick={(e) => {
+                        if (!it.source) return;
+                        e.preventDefault();
+                        setOpen(it.id);
+                      }}
                     >
                       <span class={`st ${ST[it.state]}`} />
                       <span class="t">
@@ -364,6 +437,7 @@ function SessionsView() {
                         </small>
                       </span>
                       <span class="meta">
+                        <Show when={it.source}>{(src) => <span class="tag">{src()}</span>}</Show>
                         <span class="tag mono hide-sm">{it.project}</span>
                         <span class="num hide-sm">
                           {money(it.cost_cents)}

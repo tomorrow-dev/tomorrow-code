@@ -1807,6 +1807,32 @@ pub struct HistoryItem {
     pub estimate_cents: Option<u64>,
     pub secs: u32,
     pub at: Timestamp,
+    /// The other tool the session ran in (« Claude Code », « opencode »), read-only; `None` for
+    /// a session of tmrw.
+    #[serde(default)]
+    pub source: Option<String>,
+}
+
+/// The thread of a session of another tool, read-only (`GET /api/external?key=`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ExternalThread {
+    /// `claude-code:<id>` or `opencode:<id>`.
+    pub key: String,
+    pub source: String,
+    pub title: String,
+    pub cwd: String,
+    pub project: Option<String>,
+    pub turns: Vec<ExternalTurn>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ExternalTurn {
+    pub assistant: bool,
+    pub text: String,
+    /// The files its tools changed.
+    pub files: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

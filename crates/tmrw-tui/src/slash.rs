@@ -1623,6 +1623,10 @@ impl SlashCommand for Resume {
             app.request(Switch::Resume(args.to_owned()));
             return;
         }
+        if args.starts_with("claude-code:") || args.starts_with("opencode:") {
+            show_external(app, args);
+            return;
+        }
         pick_session(app, args);
     }
 }
@@ -2120,7 +2124,7 @@ pub(crate) fn pick_sessions(app: &mut App, search: &str, unfold: bool) {
     let here = app.header().session_id.clone();
     match host.sessions() {
         Ok(sessions) => {
-            let items = crate::palette::Sessions::group(
+            let mut items = crate::palette::Sessions::group(
                 app.lang(),
                 &here,
                 app.waiting(),
@@ -2131,6 +2135,7 @@ pub(crate) fn pick_sessions(app: &mut App, search: &str, unfold: bool) {
                 },
             )
             .into_items();
+            items.extend(external_items(app.lang(), &host.external_sessions()));
             if items.is_empty() {
                 app.notice(Level::Info, "No other session of this project to resume.");
             } else {
@@ -2142,6 +2147,46 @@ pub(crate) fn pick_sessions(app: &mut App, search: &str, unfold: bool) {
         Err(message) => app.notice(Level::Error, format!("/resume failed: {message}")),
     }
 }
+
+/// The sessions of other tools, after those of tmrw, each labelled with its tool.
+fn external_items(lang: Lang, sessions: &[crate::ExternalEntry]) -> Vec<Item> {
+    let now = crate::narration::now_ms();
+    sessions
+        .iter()
+        .map(|session| {
+            let age = crate::narration::age(lang, now, session.last_active_ms);
+            Item::new(
+                Choice::External(session.key.clone()),
+                session.title.clone(),
+                format!("{} · {age} · {} messages", session.source, session.messages),
+            )
+        })
+        .collect()
+}
+
+/// The thread of a session of another tool, read-only, as notices.
+pub(crate) fn show_external(app: &mut App, key: &str) {
+    let Some(host) = app.host() else {
+        return;
+    };
+    match host.external_thread(key) {
+        Ok(turns) => {
+            let skipped = turns.len().saturating_sub(SHOWN_TURNS);
+            if skipped > 0 {
+                app.notice(Level::Info, format!("… {skipped} earlier turns"));
+            }
+            for turn in turns.into_iter().skip(skipped) {
+                let who = if turn.assistant { "assistant" } else { "you" };
+                app.notice(Level::Info, format!("{who}: {}", turn.text));
+            }
+            app.notice(Level::Info, format!("{key} is read-only in tmrw."));
+        }
+        Err(message) => app.notice(Level::Error, format!("/resume failed: {message}")),
+    }
+}
+
+/// The turns of a session of another tool shown at most.
+const SHOWN_TURNS: usize = 12;
 
 /// `/cost` says what the session used and what it cost.
 struct Cost;
@@ -3412,6 +3457,76 @@ mod tests {
         assert_eq!(
             app.take_switch(),
             Some(Switch::Resume("abc12345678".into()))
+        );
+    }
+
+    /// A host whose project holds one session of Claude Code and none of tmrw.
+    #[derive(Debug)]
+    struct ExternalHost;
+
+    impl SessionHost for ExternalHost {
+        fn models(&self) -> Vec<String> {
+            Vec::new()
+        }
+
+        fn sessions(&self) -> Result<Vec<SessionEntry>, String> {
+            Ok(Vec::new())
+        }
+
+        fn external_sessions(&self) -> Vec<crate::ExternalEntry> {
+            vec![crate::ExternalEntry {
+                key: "claude-code:cc-1".into(),
+                source: "Claude Code".into(),
+                title: "Login fix".into(),
+                last_active_ms: narration::now_ms() - 3_600_000,
+                messages: 3,
+            }]
+        }
+
+        fn external_thread(&self, key: &str) -> Result<Vec<crate::ExternalTurn>, String> {
+            assert_eq!(key, "claude-code:cc-1");
+            Ok(vec![crate::ExternalTurn {
+                assistant: true,
+                text: "Done.".into(),
+            }])
+        }
+
+        fn open(&self, _switch: Switch) -> BoxFuture<'static, Result<Opened, String>> {
+            Box::pin(async { Err("not in this test".to_owned()) })
+        }
+    }
+
+    fn with_external() -> App {
+        App::new(Header {
+            model: "m".into(),
+            session_id: "current".into(),
+            permission_mode: "default".into(),
+            cwd: "/".into(),
+            effort: None,
+        })
+        .with_host(Arc::new(ExternalHost))
+    }
+
+    #[test]
+    fn resume_lists_the_sessions_of_other_tools_with_their_label_and_shows_them_read_only() {
+        let mut app = with_external();
+
+        submit(&mut app, "/resume");
+
+        let picker = app.picker().expect("the selector is open");
+        assert_eq!(picker.len(), 1);
+        assert_eq!(
+            picker.chosen(),
+            Some(&Choice::External("claude-code:cc-1".into()))
+        );
+        app.apply(Action::Submit);
+        assert_eq!(app.take_switch(), None, "nothing is resumed by opening it");
+        assert!(last_notice(&app).contains("read-only"));
+        assert!(
+            app.conversation()
+                .entries()
+                .iter()
+                .any(|entry| format!("{entry:?}").contains("assistant: Done."))
         );
     }
 

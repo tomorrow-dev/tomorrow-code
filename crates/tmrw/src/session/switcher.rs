@@ -477,6 +477,34 @@ struct Inner {
     prompts: super::prompt_history::PromptHistory,
     /// The last call to the model of the conversation on the screen, and when it ended.
     last_call: Mutex<Option<(SwitchCall, std::time::Instant)>>,
+    /// The sessions of other tools, read the first time `/resume` asks, then incrementally.
+    external: Mutex<Option<crate::external::ExternalIndex>>,
+}
+
+impl Switcher {
+    /// Runs `read` on the index of the other tools' sessions, made the first time, tied to the
+    /// project of the session's folder and those of the registry.
+    fn with_external<T>(&self, read: impl FnOnce(&mut crate::external::ExternalIndex) -> T) -> T {
+        let mut held = self
+            .inner
+            .external
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let index = held.get_or_insert_with(|| {
+            let cwd = std::path::Path::new(&self.inner.cwd);
+            let mut index = crate::external::ExternalIndex::from_env(cwd);
+            let mut projects = Vec::new();
+            if let Ok(dirs) = tmrw_config::Dirs::from_env() {
+                if let Ok(registry) = crate::projects::RegistryFile::of_machine(dirs.data()).load()
+                {
+                    projects.extend(registry.local_paths());
+                }
+            }
+            index.set_projects(projects);
+            index
+        });
+        read(index)
+    }
 }
 
 /// The [`SessionHost`] of a harness.
@@ -555,6 +583,7 @@ impl Switcher {
                 pinned: std::sync::atomic::AtomicBool::new(setup.pinned),
                 compacted: std::sync::atomic::AtomicBool::default(),
                 asked: Mutex::default(),
+                external: Mutex::default(),
                 active: setup.active,
                 boards: setup.boards,
                 shells: setup.shells,
@@ -976,6 +1005,34 @@ impl SessionHost for Switcher {
             .recent_sessions(&self.inner.cwd, LISTED)
             .map_err(|error| format!("cannot read the journal: {error}"))?;
         Ok(sessions.iter().map(entry).collect())
+    }
+
+    fn external_sessions(&self) -> Vec<tmrw_tui::ExternalEntry> {
+        self.with_external(|index| {
+            index.refresh();
+            index
+                .sessions_of(&self.inner.cwd)
+                .into_iter()
+                .map(|session| tmrw_tui::ExternalEntry {
+                    key: session.key(),
+                    source: session.tool.label().to_owned(),
+                    title: session.title,
+                    last_active_ms: session.updated_ms,
+                    messages: session.messages,
+                })
+                .collect()
+        })
+    }
+
+    fn external_thread(&self, key: &str) -> Result<Vec<tmrw_tui::ExternalTurn>, String> {
+        let turns = self.with_external(|index| index.thread(key))?;
+        Ok(turns
+            .into_iter()
+            .map(|turn| tmrw_tui::ExternalTurn {
+                assistant: turn.assistant,
+                text: turn.text,
+            })
+            .collect())
     }
 
     fn insights(&self, days: u32) -> Result<Option<std::path::PathBuf>, String> {

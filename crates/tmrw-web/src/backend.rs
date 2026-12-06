@@ -119,14 +119,21 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
-    /// The sessions of the history by day, those that match `q`, `state` and `repo`; `None`
-    /// when the backend keeps no journal.
+    /// The sessions of the history by day, those that match `q`, `state`, `repo` and `source`
+    /// (`tmrw`, `claude-code`, `opencode`); `None` when the backend keeps no journal.
     fn history(
         &self,
         _q: &str,
         _state: Option<tmrw_web_types::SessionState>,
         _repo: Option<&str>,
+        _source: Option<&str>,
     ) -> Option<tmrw_web_types::History> {
+        None
+    }
+
+    /// The thread of the session of another tool `key`, read-only; `None` when the backend
+    /// reads no other tool.
+    fn external(&self, _key: &str) -> Option<Result<tmrw_web_types::ExternalThread, Rejected>> {
         None
     }
 

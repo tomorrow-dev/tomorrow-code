@@ -4467,6 +4467,7 @@ impl App {
                         self.request(Switch::Picked(name));
                     }
                     Some(Picked::Session(id)) => self.request(Switch::Resume(id)),
+                    Some(Picked::External(key)) => slash::show_external(self, &key),
                     Some(Picked::ConfirmSwitch(model)) => self.request(Switch::Confirmed(model)),
                     Some(Picked::Effort(effort)) => self.choose_effort(effort, true),
                     Some(Picked::Command(name)) => return self.run_from_palette(&name),

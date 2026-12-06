@@ -110,6 +110,26 @@ pub struct SessionEntry {
     pub pr: Option<i64>,
 }
 
+/// A session of another tool (Claude Code, opencode) in the project, which `/resume` lists
+/// read-only beside those of tmrw.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExternalEntry {
+    /// `claude-code:<id>` or `opencode:<id>`.
+    pub key: String,
+    /// The tool, as the list labels it.
+    pub source: String,
+    pub title: String,
+    pub last_active_ms: i64,
+    pub messages: u32,
+}
+
+/// One turn of the thread of another tool's session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExternalTurn {
+    pub assistant: bool,
+    pub text: String,
+}
+
 /// A prompt typed earlier, as ↑ and Ctrl+R go back to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PastPrompt {
@@ -174,6 +194,19 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
     /// # Errors
     /// A message for the user.
     fn sessions(&self) -> Result<Vec<SessionEntry>, String>;
+
+    /// The sessions of other tools in the project, the most recent first; read-only.
+    fn external_sessions(&self) -> Vec<ExternalEntry> {
+        Vec::new()
+    }
+
+    /// The thread of the session of another tool `key`, read-only.
+    ///
+    /// # Errors
+    /// A message for the user.
+    fn external_thread(&self, _key: &str) -> Result<Vec<ExternalTurn>, String> {
+        Err("the sessions of other tools are not read here".to_owned())
+    }
 
     /// Writes the report of the sessions of the last `days` days, read from the journal, and
     /// returns where. `None` when no session qualified.

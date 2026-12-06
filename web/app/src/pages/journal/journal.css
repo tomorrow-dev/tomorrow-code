@@ -214,3 +214,28 @@
     display: none;
   }
 }
+
+.pg-journal .ext-thread {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.pg-journal .ext-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pg-journal .ext-head .sp {
+  flex: 1;
+}
+.pg-journal .ext-files {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.pg-journal .ext-turn p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+}
+.pg-journal .ext-turn.you small {
+  color: var(--accent, inherit);
+}

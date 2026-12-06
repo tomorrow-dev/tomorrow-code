@@ -1804,6 +1804,7 @@ impl Backend for DaemonBackend {
         q: &str,
         state: Option<SessionState>,
         repo: Option<&str>,
+        source: Option<&str>,
     ) -> Option<tmrw_web_types::History> {
         let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok()?;
         let (projects, rows) = self.journal_scope();
@@ -1811,8 +1812,39 @@ impl Backend for DaemonBackend {
             q: q.to_owned(),
             state,
             repo: repo.map(str::to_owned),
+            source: source.map(str::to_owned),
         };
-        Some(super::journal_page::JournalPage::new(&journal, &projects, &rows).history(&filter))
+        let external = self.external_index().sessions();
+        Some(
+            super::journal_page::JournalPage::new(&journal, &projects, &rows)
+                .with_external(external)
+                .history(&filter),
+        )
+    }
+
+    fn external(&self, key: &str) -> Option<Result<tmrw_web_types::ExternalThread, Rejected>> {
+        let index = self.external_index();
+        let session = index.find(key)?;
+        Some(
+            index
+                .thread(key)
+                .map(|turns| tmrw_web_types::ExternalThread {
+                    key: session.key(),
+                    source: session.tool.label().to_owned(),
+                    title: session.title,
+                    cwd: session.cwd,
+                    project: session.project,
+                    turns: turns
+                        .into_iter()
+                        .map(|turn| tmrw_web_types::ExternalTurn {
+                            assistant: turn.assistant,
+                            text: turn.text,
+                            files: turn.files,
+                        })
+                        .collect(),
+                })
+                .map_err(Rejected::new),
+        )
     }
 
     fn capacity(&self) -> Option<tmrw_web_types::CapacityReport> {

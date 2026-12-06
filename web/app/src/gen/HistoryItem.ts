@@ -5,4 +5,9 @@ export type HistoryItem = { id: string, title: string, state: SessionState, resu
 /**
  * What the plan of the session was estimated at before its launch, to set beside its cost.
  */
-estimate_cents: number | null, secs: number, at: number, };
+estimate_cents: number | null, secs: number, at: number, 
+/**
+ * The other tool the session ran in (« Claude Code », « opencode »), read-only; `None` for
+ * a session of tmrw.
+ */
+source: string | null, };

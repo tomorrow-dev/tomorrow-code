@@ -173,6 +173,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/route", get(route))
         .route("/api/tickets", get(tickets))
         .route("/api/history", get(history))
+        .route("/api/external", get(external))
         .route("/api/prs", get(pull_requests))
         .route("/api/delivery", get(delivery))
         .route("/api/attachment", get(attachment))
@@ -463,6 +464,7 @@ struct HistoryQuery {
     q: String,
     state: Option<String>,
     repo: Option<String>,
+    source: Option<String>,
 }
 
 /// The history of the sessions by day.
@@ -472,10 +474,27 @@ async fn history(State(app): State<Arc<App>>, Query(query): Query<HistoryQuery>)
         .filter(|state| !state.is_empty())
         .and_then(|state| serde_json::from_value(serde_json::Value::String(state)).ok());
     let repo = query.repo.filter(|repo| !repo.is_empty());
+    let source = query.source.filter(|source| !source.is_empty());
     let backend = Arc::clone(&app.backend);
-    let read = move || backend.history(&query.q, state, repo.as_deref());
+    let read = move || backend.history(&query.q, state, repo.as_deref(), source.as_deref());
     match tokio::task::spawn_blocking(read).await {
         Ok(Some(history)) => Json(history).into_response(),
+        Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct ExternalQuery {
+    key: String,
+}
+
+/// The thread of a session of another tool, read-only.
+async fn external(State(app): State<Arc<App>>, Query(query): Query<ExternalQuery>) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.external(&query.key)).await {
+        Ok(Some(Ok(thread))) => Json(thread).into_response(),
+        Ok(Some(Err(rejected))) => (StatusCode::NOT_FOUND, rejected.to_string()).into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

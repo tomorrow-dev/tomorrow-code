@@ -22,6 +22,8 @@ pub(super) struct Filter {
     pub(super) q: String,
     pub(super) state: Option<SessionState>,
     pub(super) repo: Option<String>,
+    /// `tmrw`, or the key of another tool (`claude-code`, `opencode`).
+    pub(super) source: Option<String>,
 }
 
 /// The journal of the daemon and the sessions of its page.
@@ -29,6 +31,8 @@ pub(super) struct JournalPage<'a> {
     journal: &'a Journal,
     projects: &'a [String],
     rows: &'a [Session],
+    /// The sessions of other tools, read-only, listed beside those of the journal.
+    external: Vec<HistoryItem>,
 }
 
 impl<'a> JournalPage<'a> {
@@ -37,7 +41,28 @@ impl<'a> JournalPage<'a> {
             journal,
             projects,
             rows,
+            external: Vec::new(),
         }
+    }
+
+    /// The page with the sessions of other tools of `sessions`.
+    pub(super) fn with_external(mut self, sessions: Vec<crate::external::ExternalSession>) -> Self {
+        self.external = sessions
+            .into_iter()
+            .map(|session| HistoryItem {
+                id: session.key(),
+                title: session.title,
+                state: SessionState::Done,
+                result: session.last_prompt,
+                project: session.project.unwrap_or(session.cwd),
+                cost_cents: 0,
+                estimate_cents: None,
+                secs: 0,
+                at: session.updated_ms / 1000,
+                source: Some(session.tool.label().to_owned()),
+            })
+            .collect();
+        self
     }
 
     /// The sessions of the projects that ended in the journal, newest first.
@@ -76,6 +101,7 @@ impl<'a> JournalPage<'a> {
                     secs: u32::try_from((summary.last_message_ms - first).max(0) / 1000)
                         .unwrap_or(u32::MAX),
                     at: summary.last_message_ms / 1000,
+                    source: None,
                 });
             }
         }
@@ -100,8 +126,16 @@ impl<'a> JournalPage<'a> {
     pub(super) fn history(&self, filter: &Filter) -> History {
         let needle = filter.q.to_lowercase();
         let mut days: BTreeMap<i64, Vec<HistoryItem>> = BTreeMap::new();
-        for item in self.items() {
+        let mut items = self.items();
+        items.extend(self.external.iter().cloned());
+        items.sort_by_key(|item| std::cmp::Reverse(item.at));
+        for item in items {
+            let source = match &item.source {
+                None => "tmrw",
+                Some(_) => item.id.split(':').next().unwrap_or_default(),
+            };
             let kept = filter.state.is_none_or(|state| item.state == state)
+                && filter.source.as_deref().is_none_or(|wanted| wanted == source)
                 && filter
                     .repo
                     .as_ref()
@@ -263,6 +297,41 @@ fn midnight(at: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sessions_of_other_tools_are_listed_with_their_label_and_filtered_by_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = Journal::open(dir.path().join("journal.db")).unwrap();
+        let projects = ["/p".to_owned()];
+        let external = crate::external::ExternalSession {
+            tool: crate::external::Tool::ClaudeCode,
+            id: "cc-1".to_owned(),
+            title: "Login fix".to_owned(),
+            cwd: "/p/api".to_owned(),
+            project: Some("/p".to_owned()),
+            updated_ms: jiff::Timestamp::now().as_millisecond(),
+            messages: 3,
+            last_prompt: "fix the login".to_owned(),
+        };
+        let page = JournalPage::new(&journal, &projects, &[]).with_external(vec![external]);
+
+        let all = page.history(&Filter::default());
+        let item = &all.days[0].items[0];
+        assert_eq!(item.id, "claude-code:cc-1");
+        assert_eq!(item.source.as_deref(), Some("Claude Code"));
+        assert_eq!(item.project, "/p");
+        let only = |source: &str| {
+            page.history(&Filter {
+                source: Some(source.to_owned()),
+                ..Filter::default()
+            })
+            .days
+            .len()
+        };
+        assert_eq!(only("claude-code"), 1);
+        assert_eq!(only("opencode"), 0);
+        assert_eq!(only("tmrw"), 0);
+    }
 
     #[test]
     fn the_history_lists_a_project_session_and_the_review_counts_its_failure() {

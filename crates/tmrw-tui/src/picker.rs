@@ -12,6 +12,8 @@ use crate::fuzzy::{self, Query};
 pub(crate) enum Choice {
     Model(String),
     Session(String),
+    /// A session of another tool, by its key (`claude-code:<id>`): its thread, read-only.
+    External(String),
     Effort(Effort),
     /// A command or a skill of the palette, by its name.
     Command(String),
