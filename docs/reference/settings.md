@@ -236,6 +236,16 @@ Guard profile
 
 Engine guard per node: `fast` merges once the proofs are green (full guard by script, an agent only when red), `safe` adds the cold reviewer.
 
+### `tickets.source`
+
+Ticket source
+
+- Type: a text
+- Default: none
+- Scopes: user, project
+
+Where the autopilot takes the tickets of the project: the path of a backlog file, relative to the root, or `github:<owner>/<repo>` for its issues. With no value: `docs/backlog.md`.
+
 ### `subagents`
 
 Concurrent subagents

@@ -486,7 +486,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 57] = [
+static SETTINGS: [Setting; 58] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -794,6 +794,21 @@ static SETTINGS: [Setting; 57] = [
              complète par script, agent seulement si rouge), `safe` ajoute le relecteur à froid.",
             "Engine guard per node: `fast` merges once the proofs are green (full guard by \
              script, an agent only when red), `safe` adds the cold reviewer.",
+        ),
+    ),
+    Setting::new(
+        "tickets.source",
+        Group::Agents,
+        Kind::Text { default: None },
+        USER_AND_PROJECT,
+        Localized::new("Source des tickets", "Ticket source"),
+        Localized::new(
+            "Où l'autopilote prend les tickets du projet : le chemin d'un fichier de backlog, \
+             relatif à la racine, ou `github:<owner>/<repo>` pour ses issues. Sans valeur : \
+             `docs/backlog.md`.",
+            "Where the autopilot takes the tickets of the project: the path of a backlog file, \
+             relative to the root, or `github:<owner>/<repo>` for its issues. With no value: \
+             `docs/backlog.md`.",
         ),
     ),
     Setting::new(
@@ -1408,6 +1423,17 @@ mod tests {
         assert_eq!(account.parse("max").unwrap(), json!("max"));
         assert!(account.parse("").is_err());
         assert!(account.accept(&json!(3)).is_err());
+    }
+
+    #[test]
+    fn the_source_of_tickets_is_a_path_or_a_github_repository() {
+        let source = setting("tickets.source");
+        assert_eq!(
+            source.parse("github:me/project").unwrap(),
+            json!("github:me/project")
+        );
+        assert!(source.parse("").is_err());
+        assert!(source.scopes.contains(&ScopeKind::Project));
     }
 
     #[test]
