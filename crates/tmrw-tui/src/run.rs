@@ -74,7 +74,8 @@ pub async fn run(
         app.teleport_host().map(str::to_owned),
         app.lang(),
         !farewell.is_empty(),
-    ))
+    )
+    .with_account(app.account_switch().map(str::to_owned)))
 }
 
 /// Prints `lines` on the terminal given back, one after the other, in their colours and bold:

@@ -2987,6 +2987,17 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
             ),
             dim,
         ));
+        if let Some(to) = &standing.switch_to {
+            right.push(Span::styled(" · ", dim));
+            let key = app
+                .keymap()
+                .key_for(&crate::app::Action::SwitchAccount)
+                .unwrap_or_else(|| "meta+s".to_owned());
+            right.push(Span::styled(
+                words::footer::switch_offer(lang, &key, &clean(to)),
+                Style::new().fg(theme.warn).bold(),
+            ));
+        }
         if let Some(at) = standing.resumes_at {
             right.push(Span::styled(" · ", dim));
             right.push(Span::styled(
@@ -5375,6 +5386,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
                 five_hour_left: 12,
                 seven_day_left: 64,
                 resumes_at: self.0,
+                switch_to: None,
             })
         }
     }
@@ -5391,6 +5403,38 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let mut held = app().with_accounting(std::sync::Arc::new(Held(Some(1_800_000_000))));
         let shown = screen(&mut held, 140, 8);
         assert!(shown.contains("· resumes at "), "{shown}");
+    }
+
+    #[derive(Debug)]
+    struct Offered;
+
+    impl crate::host::Accounting for Offered {
+        fn standing(&self) -> Option<crate::host::Standing> {
+            Some(crate::host::Standing {
+                account: "perso".into(),
+                five_hour_left: 10,
+                seven_day_left: 60,
+                resumes_at: None,
+                switch_to: Some("pro".into()),
+            })
+        }
+    }
+
+    #[test]
+    fn the_status_line_offers_the_account_with_room_and_a_key_takes_it() {
+        let mut app = app().with_accounting(std::sync::Arc::new(Offered));
+        let shown = screen(&mut app, 160, 8);
+        assert!(shown.contains("meta+s: switch to pro"), "{shown}");
+        assert_eq!(
+            app.exit(),
+            crate::host::Exit::Closed,
+            "offered, not imposed"
+        );
+
+        app.apply(Action::SwitchAccount);
+
+        assert_eq!(app.exit(), crate::host::Exit::SwitchAccount);
+        assert_eq!(app.account_switch(), Some("pro"));
     }
 
     #[derive(Debug)]

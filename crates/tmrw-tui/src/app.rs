@@ -152,6 +152,8 @@ pub enum Action {
     ToggleDepth,
     /// Meta+A: cuts or restarts the backlog pilot of the project.
     TogglePilot,
+    /// Meta+S: goes on with the account the status line offers, its own being nearly full.
+    SwitchAccount,
     /// Ctrl+F: back from the summary of the last chapter to the full history.
     FullHistory,
     /// Tab: takes the suggestion under the cursor.
@@ -334,6 +336,8 @@ pub struct App {
     exit: Exit,
     /// The host `/teleport` sends the session to.
     teleport: Option<String>,
+    /// The account the session goes on with once the screen closes (Meta+S).
+    account_switch: Option<String>,
     /// Counts the ticks of the spinner.
     frame: usize,
     /// The `/undo` or `/diff` asked of the core, until its answer comes.
@@ -584,6 +588,7 @@ impl App {
             quit: false,
             exit: Exit::Closed,
             teleport: None,
+            account_switch: None,
             frame: 0,
             busy: None,
             pager: None,
@@ -2120,6 +2125,21 @@ impl App {
     pub(crate) fn leave_for(&mut self, host: &str) {
         self.teleport = Some(host.to_owned());
         self.leave_with(Exit::Teleport);
+    }
+
+    /// Meta+S: the session starts again on the account the status line offers.
+    fn switch_account(&mut self) {
+        let Some(to) = self.standing().and_then(|standing| standing.switch_to) else {
+            self.notice(Level::Info, "No other account to switch to.");
+            return;
+        };
+        self.account_switch = Some(to);
+        self.leave_with(Exit::SwitchAccount);
+    }
+
+    /// The account the session goes on with, when Meta+S switched it.
+    pub fn account_switch(&self) -> Option<&str> {
+        self.account_switch.as_deref()
     }
 
     pub fn teleport_host(&self) -> Option<&str> {
@@ -3922,6 +3942,7 @@ impl App {
             Action::CycleMode => self.cycle_mode(),
             Action::ToggleDepth => self.toggle_depth(),
             Action::TogglePilot => self.toggle_pilot(),
+            Action::SwitchAccount => self.switch_account(),
             Action::FullHistory => return self.full_history(),
             // As in Claude Code: Ctrl+C clears what is typed, then quits on two presses.
             Action::Quit if !self.composer.is_empty() => {

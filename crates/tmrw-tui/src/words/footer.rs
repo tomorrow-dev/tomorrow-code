@@ -31,6 +31,7 @@ const SERVICE_DECLINED: Localized = Localized::new(
 const COPIED: Localized = Localized::new("Copié dans le presse-papiers", "Copied to clipboard");
 const SESSION_WAITS: Localized = Localized::new("{} t'attend", "{} waits");
 const WAKES: Localized = Localized::new("réveil à {}", "wakes at {}");
+const SWITCH_OFFER: Localized = Localized::new("{} : passer sur {}", "{}: switch to {}");
 const RESUMES: Localized = Localized::new("reprise à {}", "resumes at {}");
 const STANDING: Localized = Localized::new(
     "{} · 5h reste {}% · 7j reste {}%",
@@ -96,6 +97,11 @@ pub(crate) fn wakes(lang: Lang, clock: &str) -> String {
 /// `resumes at 17:40`: the queue « after the reopening » takes the work back then.
 pub(crate) fn resumes(lang: Lang, clock: &str) -> String {
     RESUMES.fill(lang, &[&clock])
+}
+
+/// `meta+s → pro`: the account with room the session may go on with, offered.
+pub(crate) fn switch_offer(lang: Lang, key: &str, account: &str) -> String {
+    SWITCH_OFFER.fill(lang, &[&key, &account])
 }
 
 /// `perso · 5h 38% left · 7d 71% left`: the account of the session and what its windows leave.

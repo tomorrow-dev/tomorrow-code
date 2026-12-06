@@ -196,6 +196,9 @@ struct Job {
     worker: Option<Worker>,
     last_beat: Option<Instant>,
     stopping: bool,
+    /// Stopped to start again at once (`relaunch_with`): the exit between the two is no end, and
+    /// the card says it starts, so that the executor does not close its node.
+    relaunching: bool,
     /// What the session was doing when the daemon went; set by `open`, taken by `recover`.
     lost: Option<JobState>,
 }
@@ -208,6 +211,9 @@ impl Job {
             .is_some_and(|beat| beat.elapsed() > BEAT_LOST);
         if lost && card.state.running() {
             card.state = JobState::Unresponsive;
+        }
+        if self.relaunching && card.state == JobState::Exited {
+            card.state = JobState::Starting;
         }
         card
     }
@@ -315,6 +321,7 @@ impl Jobs {
                     worker: None,
                     last_beat: None,
                     stopping: false,
+                    relaunching: false,
                     lost,
                 },
             );
@@ -502,6 +509,7 @@ impl Jobs {
                 worker: Some(worker),
                 last_beat: None,
                 stopping: false,
+                relaunching: false,
                 lost: None,
             },
         );
@@ -805,7 +813,18 @@ impl Jobs {
             }
             job.launch.set_flag(flag, value);
         }
-        self.respawn(id, exe).await
+        self.relaunching(id, true);
+        let card = self.respawn(id, exe).await;
+        self.relaunching(id, false);
+        card
+    }
+
+    /// Marks `id` as stopped to start again at once, or no more: the new worker replaces the mark.
+    fn relaunching(&self, id: &str, on: bool) {
+        let mut inner = self.lock();
+        if let Some(job) = inner.jobs.get_mut(id) {
+            job.relaunching = on;
+        }
     }
 
     /// The screen of a session for a client that attaches, at the size of its terminal.
@@ -881,6 +900,7 @@ impl Jobs {
                 worker: None,
                 last_beat: None,
                 stopping: false,
+                relaunching: false,
                 lost: None,
             }
         });
@@ -1168,6 +1188,21 @@ mod tests {
         assert_eq!(after[0].state, JobState::Exited);
         assert_eq!(after[0].crashes, MAX_CRASHES);
         assert_eq!(after[0].waiting_for.as_deref(), Some(CRASH_LOOP));
+    }
+
+    #[test]
+    fn a_session_between_its_stop_and_its_relaunch_is_not_seen_exited() {
+        let dir = tempfile::tempdir().unwrap();
+        let cards = dir.path().join("jobs");
+        std::fs::create_dir_all(&cards).unwrap();
+        let idle = card("idle", dir.path(), JobState::Exited, 0);
+        std::fs::write(cards.join("idle.json"), serde_json::to_vec(&idle).unwrap()).unwrap();
+        let jobs = Jobs::open(cards);
+        assert_eq!(jobs.list()[0].state, JobState::Exited);
+        jobs.relaunching("idle", true);
+        assert_eq!(jobs.list()[0].state, JobState::Starting);
+        jobs.relaunching("idle", false);
+        assert_eq!(jobs.list()[0].state, JobState::Exited);
     }
 
     #[test]

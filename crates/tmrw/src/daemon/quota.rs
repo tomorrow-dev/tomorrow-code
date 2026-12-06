@@ -377,6 +377,20 @@ pub(crate) fn waits(registry: &Path, queue: &Path) -> (Vec<Waiting>, Option<Stri
     (Steward::open(queue.to_path_buf()).queue(), default)
 }
 
+/// The account with room a session the person watches may go on with, offered while its own
+/// (`account`, the default one without) is past [`SOON`]: the steward moves only the sessions of
+/// the daemon nobody watches.
+fn offer(rooms: &[Room], account: Option<&str>) -> Option<String> {
+    let own = rooms.iter().find(|room| match account {
+        Some(name) => room.provider == PROVIDER && room.name == name,
+        None => room.provider == PROVIDER && room.default,
+    })?;
+    if own.has_room() {
+        return None;
+    }
+    other(rooms, &own.provider).map(|room| room.name.clone())
+}
+
 /// The standing of the account of a session in the footer of the TUI, read again every few
 /// seconds rather than at each frame.
 pub(crate) struct Footing {
@@ -418,11 +432,18 @@ impl tmrw_tui::Accounting for Footing {
                 now(),
             )
         });
+        let offer = tmrw_config::Dirs::from_env().ok().and_then(|dirs| {
+            offer(
+                &rooms(&dirs.accounts_registry(), now()),
+                self.account.as_deref(),
+            )
+        });
         let standing = standing.map(|standing| tmrw_tui::Standing {
             account: standing.account,
             five_hour_left: standing.five_hour_left,
             seven_day_left: standing.seven_day_left,
             resumes_at: standing.resumes_at.and_then(|at| u64::try_from(at).ok()),
+            switch_to: offer,
         });
         *last = Some((std::time::Instant::now(), standing.clone()));
         standing
@@ -524,6 +545,19 @@ mod tests {
             fullest,
             reopens: (fullest >= SOON).then_some(reopens),
         }
+    }
+
+    #[test]
+    fn a_watched_session_past_the_mark_is_offered_the_account_with_room() {
+        let rooms = [
+            room("perso", true, 0.9, 100),
+            room("pro", false, 0.2, 0),
+            room("spare", false, 0.5, 0),
+        ];
+        assert_eq!(offer(&rooms, None).as_deref(), Some("pro"));
+        assert_eq!(offer(&rooms, Some("pro")), None, "its own has room");
+        let full = [room("perso", true, 0.9, 100), room("pro", false, 0.95, 100)];
+        assert_eq!(offer(&full, None), None, "no account has room");
     }
 
     fn seen(id: &str, account: Option<&str>, state: JobState) -> Seen {

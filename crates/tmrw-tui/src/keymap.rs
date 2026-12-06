@@ -47,6 +47,7 @@ const ACTIONS: &[(&str, Action)] = &[
     ("chat:fullHistory", Action::FullHistory),
     ("chat:toggleDepth", Action::ToggleDepth),
     ("chat:togglePilot", Action::TogglePilot),
+    ("chat:switchAccount", Action::SwitchAccount),
     ("chat:backspace", Action::Backspace),
     ("chat:delete", Action::Delete),
     ("chat:lineStart", Action::LineStart),
@@ -104,6 +105,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("ctrl+f", "chat:fullHistory"),
     ("meta+d", "chat:toggleDepth"),
     ("meta+a", "chat:togglePilot"),
+    ("meta+s", "chat:switchAccount"),
     ("shift+tab", "chat:cycleMode"),
     ("tab", "autocomplete:accept"),
     ("backspace", "chat:backspace"),
@@ -378,7 +380,7 @@ impl Keymap {
     }
 
     /// The keys that do `action` now, the first one set; `None` when no key does.
-    fn key_for(&self, action: &Action) -> Option<String> {
+    pub(crate) fn key_for(&self, action: &Action) -> Option<String> {
         self.bindings
             .iter()
             .filter(|(keys, bound)| {

@@ -46,6 +46,9 @@ pub enum Exit {
     Stop,
     /// The session goes to the daemon of another host (`/teleport`, `/tp`).
     Teleport,
+    /// The session starts again on the account that has room, the one the status line offered
+    /// (Meta+S).
+    SwitchAccount,
 }
 
 /// What `run` hands back when the screen closes.
@@ -59,6 +62,8 @@ pub struct Leaving {
     pub session: String,
     /// The host `/teleport` named, when the exit is `Exit::Teleport`.
     pub teleport: Option<String>,
+    /// The account the session goes on with, when the exit is `Exit::SwitchAccount`.
+    pub account: Option<String>,
     lang: tmrw_config::Lang,
     recapped: bool,
 }
@@ -78,15 +83,21 @@ impl Leaving {
             turn,
             session,
             teleport,
+            account: None,
             lang,
             recapped,
         }
     }
 
+    #[must_use]
+    pub(crate) fn with_account(self, account: Option<String>) -> Self {
+        Self { account, ..self }
+    }
+
     /// The last line on the terminal: how to come back, `attached` when a worker has the session.
     pub fn closing(&self, attached: bool) -> Option<String> {
         match (self.exit, attached) {
-            (Exit::Stop | Exit::Teleport, _) => None,
+            (Exit::Stop | Exit::Teleport | Exit::SwitchAccount, _) => None,
             (_, true) => Some(crate::narration::attach_with(self.lang, &self.session)),
             (Exit::Background, false) => {
                 Some(crate::narration::resume_with(self.lang, &self.session))
@@ -172,6 +183,9 @@ pub struct Standing {
     pub seven_day_left: u8,
     /// When the queue « after the reopening » takes the work back, in Unix seconds.
     pub resumes_at: Option<u64>,
+    /// The account with room the session could go on with, offered in the status line while
+    /// its own is nearly full; never imposed on a session the person watches.
+    pub switch_to: Option<String>,
 }
 
 /// Where the account of the session stands; read at each frame, so kept cheap by the host.

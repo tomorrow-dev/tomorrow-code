@@ -409,6 +409,12 @@ async fn hand_over(leaving: &tmrw_tui::Leaving, prompt: Option<&str>) {
                 );
             }
         }
+        (Exit::SwitchAccount, _) => {
+            if let Some(account) = &leaving.account {
+                let error = switch_account(&leaving.session, account);
+                eprintln!("Error: the session could not go on with {account}: {error}");
+            }
+        }
         (Exit::Closed, Some(paths)) if leaving.working && !in_worker => {
             attached = crate::daemon::sessions::hand_off(
                 paths,
@@ -425,6 +431,28 @@ async fn hand_over(leaving: &tmrw_tui::Leaving, prompt: Option<&str>) {
     if let Some(line) = leaving.closing(attached) {
         println!("\n{line}");
     }
+}
+
+/// Starts the session `session` again in this terminal on `account` (Meta+S on the offer of the
+/// status line); returns only when the new process cannot start.
+fn switch_account(session: &str, account: &str) -> std::io::Error {
+    use std::os::unix::process::CommandExt;
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(error) => return error,
+    };
+    std::process::Command::new(exe)
+        .args(switch_args(session, account))
+        .exec()
+}
+
+/// The arguments of the session `session` resumed on `account`.
+fn switch_args(session: &str, account: &str) -> [String; 3] {
+    [
+        "--resume".to_owned(),
+        session.to_owned(),
+        format!("--account={account}"),
+    ]
 }
 
 /// Warns of a disk that is low for the journal, and on the first launch puts the welcome screen
