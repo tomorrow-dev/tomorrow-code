@@ -28,7 +28,9 @@ runs:
         TURNS: ${{ inputs.max_turns }}
       run: |
         set -euo pipefail
-        permission=$(gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq .permission)
+        if ! permission=$(gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq .permission 2>&1); then
+          echo "cannot check the access of $ACTOR, nothing done: $permission"; exit 0
+        fi
         case "$permission" in admin|maintain|write) ;; *) echo "$ACTOR has no write access"; exit 0 ;; esac
         text=$(jq -r '.comment.body // .review.body // .issue.body // .pull_request.body // ""' "$EVENT_PATH")
         title=$(jq -r '.issue.title // .pull_request.title // ""' "$EVENT_PATH")
