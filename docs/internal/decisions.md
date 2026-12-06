@@ -1534,3 +1534,13 @@ parallélisme géré à la main. État de tmrw : pas prêt comme outil unique (g
 - **Bascule depuis Claude Code :** garde nocturne verte trois jours d'affilée, audit A1 sans P0 ni P1, puis une semaine
   d'usage exclusif (≥ 200 sessions, au moins une bascule de compte sous quota, aucune session perdue) ; Claude Code reste
   en secours, chaque retour à Claude Code est consigné avec sa raison et devient un item.
+
+## Web d'un VPS sur son tailnet (2026-12-07)
+
+- **Exposition :** le daemon reste sur `127.0.0.1:7420` ; `tailscale serve` le publie en HTTPS sur le nom Tailscale de
+  la machine, pour le seul tailnet (PWA, Web Push et cookies sécurisés exigent HTTPS). Ni écoute sur l'IP Tailscale, ni
+  TLS propre à tmrw.
+- **Mise en place par tmrw :** à `install.sh` et `tmrw daemon install`, si Tailscale est présent, tmrw propose de publier
+  le web (`tailscale serve --bg --https=443 http://127.0.0.1:7420`, avec sudo ou en root, ou sans quand l'utilisateur
+  est opérateur Tailscale), ajoute le nom Tailscale à `web.allowedHosts` et affiche l'adresse ; si Serve n'est pas activé
+  sur le tailnet, il donne le lien d'activation et réessaie seul ensuite (daemon). Le guide VPS suit.
