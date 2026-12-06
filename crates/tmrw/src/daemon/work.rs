@@ -62,6 +62,100 @@ impl Write {
     }
 }
 
+/// What a session that ended tells the GitHub issue it worked on, through `gh`: a comment with
+/// its proofs, and the issue closed when a pull request it made is merged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct IssueReport {
+    repo: String,
+    number: String,
+    proofs: Vec<tmrw_core::Proof>,
+}
+
+impl IssueReport {
+    /// The report of `reference` (`#87`) of the source `github:<owner/repo>`; `None` otherwise.
+    fn of(source: &str, reference: &str, proofs: Vec<tmrw_core::Proof>) -> Option<Self> {
+        let repo = source.strip_prefix("github:")?;
+        let number = reference.strip_prefix('#')?;
+        (!repo.is_empty() && !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())).then(
+            || Self {
+                repo: repo.to_owned(),
+                number: number.to_owned(),
+                proofs,
+            },
+        )
+    }
+
+    fn issue(&self) -> String {
+        format!("{}#{}", self.repo, self.number)
+    }
+
+    /// The comment: the proofs one per line, or why the issue stays open without any.
+    fn body(&self) -> String {
+        use tmrw_core::Proof;
+        if self.proofs.is_empty() {
+            return format!("tmrw: {UNPROVED}.");
+        }
+        let lines: Vec<String> = self
+            .proofs
+            .iter()
+            .map(|proof| match proof {
+                Proof::Commit { sha, repo: None } => format!("- commit {sha}"),
+                Proof::Commit {
+                    sha,
+                    repo: Some(repo),
+                } => format!("- commit {sha} ({repo})"),
+                Proof::Check {
+                    command, exit_code, ..
+                } => format!("- `{command}` → exit {exit_code}"),
+                Proof::PullRequest { url, state } => format!("- {url} ({state})"),
+                Proof::Capture { path } => format!("- capture `{path}`"),
+            })
+            .collect();
+        format!("tmrw: done, with its proofs:\n\n{}", lines.join("\n"))
+    }
+
+    /// Whether a pull request among the proofs is merged, as `gh` says now.
+    fn merged(&self, gh: &impl super::pr_set::Launcher, dir: &Path) -> bool {
+        self.proofs.iter().any(|proof| match proof {
+            tmrw_core::Proof::PullRequest { url, .. } => gh
+                .run(
+                    dir,
+                    "gh",
+                    &["pr", "view", url, "--json", "state", "-q", ".state"],
+                )
+                .is_ok_and(|state| state.trim() == "MERGED"),
+            _ => false,
+        })
+    }
+
+    /// Comments on the issue, then closes it when its pull request is merged.
+    fn send(&self, gh: &impl super::pr_set::Launcher, dir: &Path) -> Result<(), String> {
+        let (repo, number) = (self.repo.as_str(), self.number.as_str());
+        let body = self.body();
+        gh.run(
+            dir,
+            "gh",
+            &["issue", "comment", number, "-R", repo, "--body", &body],
+        )?;
+        if self.merged(gh, dir) {
+            gh.run(
+                dir,
+                "gh",
+                &[
+                    "issue",
+                    "close",
+                    number,
+                    "-R",
+                    repo,
+                    "--reason",
+                    "completed",
+                ],
+            )?;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug)]
 struct Project {
     now: Arc<Notify>,
@@ -125,6 +219,18 @@ impl Work {
         else {
             return false;
         };
+        if let Some(report) = IssueReport::of(&source, &reference, proofs.clone()) {
+            let root = root.to_owned();
+            std::thread::spawn(move || {
+                if let Err(message) = report.send(&super::pr_set::System, &root) {
+                    tracing::warn!(
+                        "the report of {session_issue} failed: {message}",
+                        session_issue = report.issue()
+                    );
+                }
+            });
+            return true;
+        }
         source.starts_with("backlog:")
             && self.write(root, &source, &reference, TicketState::Delivered, proofs)
     }
@@ -832,6 +938,61 @@ mod tests {
         assert!(
             !work.ended(&root, "unknown"),
             "a session never heard writes nothing"
+        );
+    }
+
+    /// `gh` as the tests see it: the calls it got, and the state of every pull request.
+    struct Gh {
+        calls: std::cell::RefCell<Vec<String>>,
+        state: &'static str,
+    }
+
+    impl super::super::pr_set::Launcher for Gh {
+        fn run(&self, _dir: &Path, program: &str, args: &[&str]) -> Result<String, String> {
+            self.calls
+                .borrow_mut()
+                .push(format!("{program} {}", args[..2].join(" ")));
+            Ok(format!("{}\n", self.state))
+        }
+    }
+
+    #[test]
+    fn a_session_that_ends_on_an_issue_comments_its_proofs_and_closes_it_once_its_pr_is_merged() {
+        let proofs = vec![
+            tmrw_core::Proof::Commit {
+                sha: "1a2b3c4".into(),
+                repo: None,
+            },
+            tmrw_core::Proof::PullRequest {
+                url: "https://github.com/acme/app/pull/9".into(),
+                state: "open".into(),
+            },
+        ];
+        assert_eq!(
+            IssueReport::of("backlog:/p/docs/backlog.md", "#1", vec![]),
+            None
+        );
+        let report = IssueReport::of("github:acme/app", "#87", proofs).unwrap();
+        assert!(report.body().contains("- commit 1a2b3c4"));
+        assert!(report.body().contains("pull/9"));
+        for (state, closed) in [("MERGED", true), ("OPEN", false)] {
+            let gh = Gh {
+                calls: Default::default(),
+                state,
+            };
+            report.send(&gh, Path::new("/")).unwrap();
+            let calls = gh.calls.into_inner();
+            assert_eq!(calls[0], "gh issue comment");
+            assert_eq!(
+                calls.contains(&"gh issue close".to_owned()),
+                closed,
+                "{state}"
+            );
+        }
+        let bare = IssueReport::of("github:acme/app", "#87", vec![]).unwrap();
+        assert!(
+            bare.body().contains("no proof"),
+            "comment only, with the reason"
         );
     }
 
