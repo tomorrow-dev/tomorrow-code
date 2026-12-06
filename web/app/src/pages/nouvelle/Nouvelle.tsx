@@ -8,7 +8,8 @@ import { say, t } from "../../i18n";
 import { href, param, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
-import { inScope } from "../../shell/scope";
+import { groupOf, inScope } from "../../shell/scope";
+import { reached } from "../sessions/slots";
 import { Resume } from "../shared/Resume";
 import { Composer, host, pick, setHost } from "../view/Composer";
 import "./nouvelle.css";
@@ -39,8 +40,24 @@ export default function Nouvelle() {
   const inherited = () =>
     target() &&
     pick.level === ({ cautious: 0, balanced: 1, autonomous: 2 }[target()?.autonomy ?? "balanced"] ?? 1);
-  const used = () => state.sessions.filter((s) => s.project === target()?.id && s.state === "working").length;
-  const full = () => !!target() && used() >= (target()?.slots ?? 0);
+  const working = (of: (project: string) => boolean) =>
+    state.sessions.filter((s) => s.state === "working" && of(s.project)).length;
+  const full = createMemo(() => {
+    const p = target();
+    if (!p) return undefined;
+    const group = groupOf(p.id);
+    const place = routed()?.places.find((x) => x.host === host() && x.online);
+    const machine =
+      state.hosts.find((h) => h.id === host() || h.name === host()) ??
+      (host() === "local" ? state.hosts[0] : undefined);
+    return reached([
+      { of: p.id, cap: p.slots, used: working((s) => s === p.id) },
+      ...(group
+        ? [{ of: group.name, cap: group.slots ?? 0, used: working((s) => groupOf(s)?.id === group.id) }]
+        : []),
+      ...(place && machine ? [{ of: place.host, cap: machine.slots, used: machine.slots - place.free }] : []),
+    ]);
+  });
   const running = () => state.sessions.filter((s) => s.state === "working" && inScope(s.project)).length;
   const waiting = createMemo(() => state.decisions.filter((d) => inScope(d.project)).length);
   const sorted = () => {
@@ -77,7 +94,7 @@ export default function Nouvelle() {
         </div>
 
         <Composer variant="new" seed={() => param("q") ?? ""} />
-        <div class="what-next" classList={{ full: full() }}>
+        <div class="what-next" classList={{ full: !!full() }}>
           <Show
             when={full()}
             fallback={
@@ -93,7 +110,7 @@ export default function Nouvelle() {
           >
             <Icon name="pause" />
             <span>
-              {t("new.full", { cap: target()?.slots ?? 0, project: target()?.id ?? "" })}{" "}
+              {t("new.full", { cap: full()?.cap ?? 0, project: full()?.of ?? "" })}{" "}
               <a href={href(`/reglages?s=${target()?.id}`)}>{t("new.change_cap")}</a>
             </span>
           </Show>
