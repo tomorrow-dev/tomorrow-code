@@ -186,8 +186,9 @@ pub struct Cli {
     )]
     pub dangerously_skip_permissions: bool,
 
-    /// Start in the `auto` mode, as Claude Code's flag of that name; `auto` asks as `default`
-    /// does until its classifier exists. Never bypassPermissions
+    /// Start in the `auto` mode, as Claude Code's flag of that name: a classifier settles each
+    /// call no rule does (`sandbox_escape` stays yours). Shift+Tab reaches it too. Never
+    /// bypassPermissions
     #[arg(long, conflicts_with = "permission_mode")]
     pub enable_auto_mode: bool,
 
@@ -1828,6 +1829,12 @@ mod tests {
             parse(&["--enable-auto-mode"]).mode(),
             Some(PermissionMode::Auto)
         );
+        let help = Cli::command()
+            .get_arguments()
+            .find(|arg| arg.get_id() == "enable_auto_mode")
+            .and_then(|arg| arg.get_help().map(ToString::to_string))
+            .unwrap_or_default();
+        assert!(help.contains("Shift+Tab") && !help.contains("until its classifier"));
         // No source for it in Claude Code, Codex or the fork.
         assert!(Cli::try_parse_from(["tmrw", "--approve-for-me"]).is_err());
         let offered = parse(&["--allow-dangerously-skip-permissions"]);

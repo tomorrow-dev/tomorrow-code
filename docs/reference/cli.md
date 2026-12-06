@@ -205,7 +205,7 @@ tmrw [OPTIONS] [PROMPT] [COMMAND]
 | `--tools` | `<TOOLS>...` |  |  | Built-in tools to make available: "" for none, "default" for all, or names such as "Bash,Edit,Read"; the others are not shown to the model. MCP tools stay |
 | `--permission-mode` | `<PERMISSION_MODE>` |  | `default`, `acceptEdits`, `auto`, `bypassPermissions`, `dontAsk`, `manual`, `plan` | The mode to start in; without it, `permissions.defaultMode` of the settings, else `default` |
 | `--dangerously-skip-permissions` (alias `--dangerously-bypass-approvals-and-sandbox`, `--yolo`) |  |  |  | Same as `--permission-mode bypassPermissions`. Never lifts the sandbox nor the `sandbox_escape` permission |
-| `--enable-auto-mode` |  |  |  | Start in the `auto` mode, as Claude Code's flag of that name; `auto` asks as `default` does until its classifier exists. Never bypassPermissions |
+| `--enable-auto-mode` |  |  |  | Start in the `auto` mode, as Claude Code's flag of that name: a classifier settles each call no rule does (`sandbox_escape` stays yours). Shift+Tab reaches it too. Never bypassPermissions |
 | `--allow-dangerously-skip-permissions` |  |  |  | Offer bypassPermissions in the Shift+Tab cycle without starting in it |
 | `-a`, `--ask-for-approval` | `<POLICY>` |  | `untrusted`, `on-failure`, `on-request`, `never` | Codex's approval policy, as a permission mode: `never` is dontAsk, the others default |
 | `-s`, `--sandbox` | `<MODE>` |  | `read-only`, `workspace-write`, `danger-full-access` | Codex's sandbox mode, as a permission mode: `read-only` is plan, `workspace-write` acceptEdits, `danger-full-access` bypassPermissions unless `-a` gives the approvals; tmrw's sandbox stays |
