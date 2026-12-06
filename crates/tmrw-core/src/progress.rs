@@ -250,8 +250,6 @@ pub(crate) struct ProgressWatch {
     fresh: Vec<DoneItem>,
     /// The last proof seen, for the elements done after it.
     proof: Option<String>,
-    /// The Bash commands that run, by call id.
-    commands: BTreeMap<String, String>,
     /// The delegations that run, by call id, with their description.
     delegations: BTreeMap<String, String>,
     /// What each subagent does, by its id.
@@ -271,7 +269,6 @@ impl ProgressWatch {
             steps: Vec::new(),
             fresh: Vec::new(),
             proof: None,
-            commands: BTreeMap::new(),
             delegations: BTreeMap::new(),
             activity: BTreeMap::new(),
             questions: BTreeMap::new(),
@@ -299,11 +296,6 @@ impl ProgressWatch {
                 id, name, input, ..
             } => {
                 match name.as_str() {
-                    "Bash" => {
-                        if let Some(command) = input.get("command").and_then(|c| c.as_str()) {
-                            self.commands.insert(id.clone(), command.to_owned());
-                        }
-                    }
                     "Task" | "Agent" => {
                         let title = input
                             .get("description")
@@ -320,24 +312,17 @@ impl ProgressWatch {
                 }
                 None
             }
-            Event::ToolResult {
-                id,
-                content,
-                is_error,
-                ..
-            } => {
+            Event::ToolResult { id, .. } => {
                 self.questions.remove(id);
                 self.permissions
                     .retain(|_, call| call.as_deref() != Some(id));
                 if self.delegations.remove(id).is_some() && self.delegations.is_empty() {
                     self.activity.clear();
                 }
-                if let Some(command) = self.commands.remove(id)
-                    && !is_error
-                    && let Some(proof) = proof_of(&command, &content.text())
-                {
-                    self.proof = Some(proof);
-                }
+                None
+            }
+            Event::Proof { proof, .. } => {
+                self.proof = Some(proof.label());
                 None
             }
             Event::SubagentActivity { id, title, .. } => {
@@ -381,7 +366,6 @@ impl ProgressWatch {
         self.permissions.clear();
         self.delegations.clear();
         self.activity.clear();
-        self.commands.clear();
     }
 
     fn waiting(&self) -> u32 {
@@ -463,34 +447,6 @@ pub(crate) fn eta(took: &[u64], left: u32) -> Option<u64> {
     }
     let mean = took.iter().sum::<u64>() / took.len() as u64;
     Some(mean * u64::from(left))
-}
-
-/// What a command that passed proves: a commit by its hash, or a check, a build or tests.
-fn proof_of(command: &str, output: &str) -> Option<String> {
-    if command.contains("git commit") {
-        // `[main 1a2b3c4] message`
-        let hash = output
-            .lines()
-            .find_map(|line| line.strip_prefix('[')?.split(']').next()?.split(' ').nth(1));
-        return Some(match hash {
-            Some(hash) => format!("commit {hash}"),
-            None => "commit".into(),
-        });
-    }
-    let checks = [
-        "cargo check",
-        "cargo test",
-        "cargo build",
-        "cargo clippy",
-        "pnpm",
-        "npm test",
-        "pytest",
-        "make",
-    ];
-    checks
-        .iter()
-        .any(|check| command.contains(check))
-        .then(|| format!("`{}` ok", command.lines().next().unwrap_or(command).trim()))
 }
 
 /// Puts a [`ProgressWatch`] between a session and its host: each event goes on, followed by the
@@ -591,12 +547,13 @@ mod tests {
                 )
                 .is_none()
         );
+        // A command that only looks like a commit proves nothing: the proof comes from the core.
         watch.observe(
             &Event::ToolCall {
                 session_id: sid(),
                 id: "c".into(),
                 name: "Bash".into(),
-                input: json!({"command": "git commit -m x"}),
+                input: json!({"command": "echo git commit"}),
             },
             now,
         );
@@ -604,10 +561,20 @@ mod tests {
             &Event::ToolResult {
                 session_id: sid(),
                 id: "c".into(),
-                content: ToolContent::Text("[main 1a2b3c4] x\n 1 file changed".into()),
+                content: ToolContent::Text("[main 1a2b3c4] x".into()),
                 is_error: false,
                 refusal: None,
                 masked: 0,
+            },
+            now,
+        );
+        watch.observe(
+            &Event::Proof {
+                session_id: sid(),
+                proof: crate::Proof::Commit {
+                    sha: "9f8e7d6c5b".into(),
+                    repo: None,
+                },
             },
             now,
         );
@@ -622,7 +589,7 @@ mod tests {
             )
             .expect("a step done pushes");
         assert_eq!(state.trigger(), ProgressTrigger::Step);
-        assert_eq!(state.done()[0].proof(), Some("commit 1a2b3c4"));
+        assert_eq!(state.done()[0].proof(), Some("commit 9f8e7d6"));
         assert_eq!(state.doing(), ["b"]);
         assert_eq!(state.next(), Some("c"));
         assert_eq!((state.finished(), state.total()), (1, 3));

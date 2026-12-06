@@ -524,6 +524,7 @@ impl DaemonBackend {
             page.projection.submitted(text.to_owned(), now as i64);
         } else if let Ok(event) = serde_json::from_value::<tmrw_core::Event>(item["event"].clone())
         {
+            self.work.heard(id, &event);
             let deltas = page.projection.apply(&event, now);
             if deltas.is_empty() {
                 return;
@@ -680,6 +681,12 @@ impl DaemonBackend {
         let queued = self.queue.list();
         let away: Vec<Session> = super::routing::AwayFile::of(&self.data)
             .load()
+        // A session that ended well delivers the backlog item it worked on, with its proofs.
+        for card in &cards {
+            if card.state == JobState::Exited && card.crashes == 0 {
+                self.work.ended(&card.cwd, &card.id);
+            }
+        }
             .iter()
             .map(away_row)
             .collect();

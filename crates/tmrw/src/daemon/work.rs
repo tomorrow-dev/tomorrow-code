@@ -36,6 +36,8 @@ pub(super) struct Work {
     /// The target date each source gives its objectives (a milestone's `due_on`), in seconds,
     /// by objective id.
     dues: Arc<Mutex<HashMap<String, i64>>>,
+    /// The proofs each session of the daemon made, by its id, until it ends.
+    proofs: Mutex<HashMap<String, Vec<tmrw_core::Proof>>>,
 }
 
 /// A state tmrw writes to the source `source` of a project: the synchronisation remembers it, so
@@ -86,7 +88,45 @@ impl Work {
             events: broadcast::channel(256).0,
             attached: Arc::new(AtomicUsize::new(0)),
             dues: Arc::new(Mutex::new(HashMap::new())),
+            proofs: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// The session `session` told `event`: a proof it made is kept for its ticket.
+    pub(super) fn heard(&self, session: &str, event: &tmrw_core::Event) {
+        let mut proofs = self
+            .proofs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let kept = proofs.entry(session.to_owned()).or_default();
+        if let tmrw_core::Event::Proof { proof, .. } = event {
+            kept.push(proof.clone());
+        }
+    }
+
+    /// The session `session`, heard working in the project at `root`, ended well: the box of
+    /// the backlog item it worked on is checked with the proofs it made, or stays unchecked with
+    /// the reason when it made none. False when it worked on no backlog item.
+    pub(super) fn ended(&self, root: &Path, session: &str) -> bool {
+        let Some(proofs) = self
+            .proofs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(session)
+        else {
+            return false;
+        };
+        let work = self
+            .journal
+            .as_ref()
+            .and_then(|journal| Journal::open(journal).ok())
+            .and_then(|journal| journal.session_work(session).ok().flatten());
+        let Some((source, reference)) = work.and_then(|work| Some((work.source?, work.reference?)))
+        else {
+            return false;
+        };
+        source.starts_with("backlog:")
+            && self.write(root, &source, &reference, TicketState::Delivered, proofs)
     }
 
     /// The target date the source of the objective `id` gives it, in seconds.
@@ -749,6 +789,50 @@ mod tests {
         };
         assert_eq!(write(TicketState::Delivered, vec![commit]).refusal(), None);
         assert_eq!(write(TicketState::Working, vec![]).refusal(), None);
+    }
+
+    #[tokio::test]
+    async fn a_session_that_ends_delivers_its_backlog_item_with_the_proofs_it_made() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(
+            root.join("docs/backlog.md"),
+            "# Backlog\n\n- [ ] A1. Router\n",
+        )
+        .unwrap();
+        let journal = dir.path().join("journal.db");
+        let work = Work::new(Some(journal.clone()), dir.path().join("visits"));
+        let source = format!("backlog:{}", root.join("docs/backlog.md").display());
+        Journal::open(&journal)
+            .unwrap()
+            .record_session_work(&tmrw_store::SessionWork {
+                session_id: "s1".into(),
+                source: Some(source.clone()),
+                reference: Some("#1".into()),
+                objective: None,
+            })
+            .unwrap();
+        work.watch(root.clone(), None).unwrap();
+        let proof = tmrw_core::Event::Proof {
+            session_id: tmrw_core::SessionId("s1".into()),
+            proof: tmrw_core::Proof::Commit {
+                sha: "1a2b3c4".into(),
+                repo: None,
+            },
+        };
+        work.heard("s1", &proof);
+        assert_eq!(
+            work.proofs.lock().unwrap()["s1"].len(),
+            1,
+            "the proof is kept for the ticket"
+        );
+        assert!(work.ended(&root, "s1"), "the write goes to the project");
+        assert!(!work.ended(&root, "s1"), "only once");
+        assert!(
+            !work.ended(&root, "unknown"),
+            "a session never heard writes nothing"
+        );
     }
 
     #[test]
