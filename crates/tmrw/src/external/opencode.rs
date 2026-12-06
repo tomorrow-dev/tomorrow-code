@@ -97,7 +97,8 @@ impl Opencode {
             let mut times: Vec<i64> = self.sessions.values().map(|s| s.updated_ms).collect();
             times.sort_unstable_by_key(|time| std::cmp::Reverse(*time));
             let oldest = times[KEPT - 1];
-            self.sessions.retain(|_, session| session.updated_ms >= oldest);
+            self.sessions
+                .retain(|_, session| session.updated_ms >= oldest);
         }
         Ok(())
     }
@@ -181,7 +182,10 @@ impl Source for Opencode {
     }
 
     fn watched(&self) -> (PathBuf, bool) {
-        (self.db.parent().map(Path::to_owned).unwrap_or_default(), false)
+        (
+            self.db.parent().map(Path::to_owned).unwrap_or_default(),
+            false,
+        )
     }
 
     fn refresh(&mut self) {

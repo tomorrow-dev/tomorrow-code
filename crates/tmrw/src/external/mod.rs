@@ -177,7 +177,9 @@ impl ExternalIndex {
             .filter_map(|tool| -> Option<Box<dyn Source>> {
                 match tool {
                     Tool::ClaudeCode if claude.is_dir() => Some(Box::new(ClaudeCode::new(&claude))),
-                    Tool::Opencode if opencode.is_file() => Some(Box::new(Opencode::new(&opencode))),
+                    Tool::Opencode if opencode.is_file() => {
+                        Some(Box::new(Opencode::new(&opencode)))
+                    }
                     _ => None,
                 }
             })
@@ -192,7 +194,9 @@ impl ExternalIndex {
         };
         let config = tmrw_config::Config::load(cwd, dirs.config());
         let setting = config.fleet_external().unwrap_or("both").to_owned();
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default();
         let data_home = std::env::var_os("XDG_DATA_HOME")
             .map_or_else(|| home.join(".local/share"), PathBuf::from);
         Self::of_machine(&setting, &home, &data_home)
@@ -249,7 +253,9 @@ impl ExternalIndex {
 
     /// The session of `key` (`claude-code:<id>`).
     pub fn find(&self, key: &str) -> Option<ExternalSession> {
-        self.sessions().into_iter().find(|session| session.key() == key)
+        self.sessions()
+            .into_iter()
+            .find(|session| session.key() == key)
     }
 
     /// The thread of the session of `key`, read-only.

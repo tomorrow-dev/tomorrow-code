@@ -135,7 +135,10 @@ impl<'a> JournalPage<'a> {
                 Some(_) => item.id.split(':').next().unwrap_or_default(),
             };
             let kept = filter.state.is_none_or(|state| item.state == state)
-                && filter.source.as_deref().is_none_or(|wanted| wanted == source)
+                && filter
+                    .source
+                    .as_deref()
+                    .is_none_or(|wanted| wanted == source)
                 && filter
                     .repo
                     .as_ref()

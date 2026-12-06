@@ -133,7 +133,10 @@ impl Reading {
         };
         let mut bytes = Vec::new();
         if file.seek(SeekFrom::Start(self.offset)).is_err()
-            || file.take(len - self.offset).read_to_end(&mut bytes).is_err()
+            || file
+                .take(len - self.offset)
+                .read_to_end(&mut bytes)
+                .is_err()
         {
             return;
         }
@@ -301,7 +304,8 @@ impl Source for ClaudeCode {
         }
         // It ends on an answer of the assistant that waits for no tool.
         while let Some((role, blocks)) = messages.last() {
-            let done = role == "assistant" && !blocks.iter().any(|block| block["type"] == "tool_use");
+            let done =
+                role == "assistant" && !blocks.iter().any(|block| block["type"] == "tool_use");
             if done {
                 break;
             }

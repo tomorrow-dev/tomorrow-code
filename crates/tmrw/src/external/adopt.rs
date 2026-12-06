@@ -49,7 +49,9 @@ impl<'a> Recap<'a> {
         }
         if !files.is_empty() {
             text.push_str("\n## Files touched\n\n");
-            files.iter().for_each(|file| text.push_str(&format!("- {file}\n")));
+            files
+                .iter()
+                .for_each(|file| text.push_str(&format!("- {file}\n")));
         }
         let decisions = self.decisions();
         if !decisions.is_empty() {
@@ -65,7 +67,10 @@ impl<'a> Recap<'a> {
             text.push_str(&format!("**{who}:** {}\n\n", cut(&turn.text, QUOTE)));
         }
         if let Some(last) = self.turns.iter().rev().find(|turn| turn.assistant) {
-            text.push_str(&format!("## Last state\n\n{}\n", cut(&last.text, LAST_STATE)));
+            text.push_str(&format!(
+                "## Last state\n\n{}\n",
+                cut(&last.text, LAST_STATE)
+            ));
         }
         text
     }

@@ -618,7 +618,10 @@ impl Core {
                 .await
                 .expect("no event within 10 s")
                 .expect("event channel closed");
-            if !matches!(event, Event::AssistantMessage { .. }) {
+            if !matches!(
+                event,
+                Event::AssistantMessage { .. } | Event::Progress { .. }
+            ) {
                 return event;
             }
         }

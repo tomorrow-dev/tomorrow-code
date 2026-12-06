@@ -252,7 +252,10 @@ impl Harness {
     async fn next_raw(&mut self) -> Event {
         loop {
             let event = self.next_any().await;
-            if !matches!(event, Event::CacheTurn { .. } | Event::TurnStarted { .. }) {
+            if !matches!(
+                event,
+                Event::CacheTurn { .. } | Event::TurnStarted { .. } | Event::Progress { .. }
+            ) {
                 return event;
             }
         }

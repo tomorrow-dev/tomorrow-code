@@ -539,11 +539,17 @@ impl Harness {
         self.commands.send(command).await.unwrap();
     }
 
+    /// The next event, the progress states skipped.
     async fn next(&mut self) -> Event {
-        tokio::time::timeout(Duration::from_secs(10), self.events.recv())
-            .await
-            .expect("no event within 10 s")
-            .expect("event channel closed")
+        loop {
+            let event = tokio::time::timeout(Duration::from_secs(10), self.events.recv())
+                .await
+                .expect("no event within 10 s")
+                .expect("event channel closed");
+            if !matches!(event, Event::Progress { .. }) {
+                return event;
+            }
+        }
     }
 
     /// The events of a prompt, up to the one that closes the turn.

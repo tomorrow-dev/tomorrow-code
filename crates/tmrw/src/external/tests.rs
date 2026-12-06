@@ -52,10 +52,30 @@ pub(super) fn opencode_fixture(root: &Path) -> PathBuf {
     )
     .unwrap();
     let messages = [
-        ("msg_1", 1, "user", json!({"type": "text", "text": "add a dark mode"})),
-        ("msg_2", 2, "assistant", json!({"type": "tool", "tool": "edit", "state": {"input": {"filePath": "/work/app/theme.css"}}})),
-        ("msg_3", 3, "assistant", json!({"type": "text", "text": "Dark mode added."})),
-        ("msg_4", 4, "user", json!({"type": "text", "text": "now the toggle"})),
+        (
+            "msg_1",
+            1,
+            "user",
+            json!({"type": "text", "text": "add a dark mode"}),
+        ),
+        (
+            "msg_2",
+            2,
+            "assistant",
+            json!({"type": "tool", "tool": "edit", "state": {"input": {"filePath": "/work/app/theme.css"}}}),
+        ),
+        (
+            "msg_3",
+            3,
+            "assistant",
+            json!({"type": "text", "text": "Dark mode added."}),
+        ),
+        (
+            "msg_4",
+            4,
+            "user",
+            json!({"type": "text", "text": "now the toggle"}),
+        ),
     ];
     for (id, at, role, part) in messages {
         conn.execute(
@@ -91,7 +111,10 @@ fn both_tools_are_indexed_and_tied_to_their_project() {
     let sessions = index(dir.path()).sessions();
 
     assert_eq!(sessions.len(), 2, "the archived session is left out");
-    let claude = sessions.iter().find(|s| s.tool == Tool::ClaudeCode).unwrap();
+    let claude = sessions
+        .iter()
+        .find(|s| s.tool == Tool::ClaudeCode)
+        .unwrap();
     assert_eq!(claude.key(), "claude-code:cc-1");
     assert_eq!(claude.title, "Login fix");
     assert_eq!(claude.cwd, "/work/app/api");
@@ -112,7 +135,10 @@ fn a_pass_reads_only_the_lines_added() {
     let path = claude_fixture(dir.path());
     let mut index = index(dir.path());
 
-    let mut file = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
+    let mut file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .unwrap();
     let line = json!({"type": "user", "message": {"role": "user", "content": "and the logout"}});
     // A line half written waits for its end.
     write!(file, "{line}\n{{\"type\":\"us").unwrap();
@@ -138,13 +164,20 @@ fn reading_leaves_the_files_of_the_tools_as_they_were() {
 
     assert_eq!(std::fs::read(&jsonl).unwrap(), before.0);
     assert_eq!(std::fs::read(&db).unwrap(), before.1);
-    assert_eq!(std::fs::metadata(&db).unwrap().modified().unwrap(), modified);
+    assert_eq!(
+        std::fs::metadata(&db).unwrap().modified().unwrap(),
+        modified
+    );
     let leftovers: Vec<_> = std::fs::read_dir(db.parent().unwrap())
         .unwrap()
         .flatten()
         .map(|entry| entry.file_name())
         .collect();
-    assert_eq!(leftovers.len(), 1, "no journal nor lock beside the base: {leftovers:?}");
+    assert_eq!(
+        leftovers.len(),
+        1,
+        "no journal nor lock beside the base: {leftovers:?}"
+    );
 }
 
 #[test]
@@ -203,15 +236,34 @@ fn taking_up_a_session_writes_a_new_session_of_the_project_from_its_recap_or_who
     let file = journal.export_session(&id).unwrap().unwrap();
     assert_eq!(file.messages.len(), 2);
     let recap = &file.messages[0].1;
-    for part in ["Add dark mode", "## Goal", "add a dark mode", "/work/app/theme.css", "## Last state", "Dark mode added."] {
+    for part in [
+        "Add dark mode",
+        "## Goal",
+        "add a dark mode",
+        "/work/app/theme.css",
+        "## Last state",
+        "Dark mode added.",
+    ] {
         assert!(recap.contains(part), "{part} in {recap}");
     }
 
     let (whole, _) = adopt(&index, &journal, "claude-code:cc-1", true).unwrap();
-    assert_eq!(journal.export_session(&whole).unwrap().unwrap().messages.len(), 4);
+    assert_eq!(
+        journal
+            .export_session(&whole)
+            .unwrap()
+            .unwrap()
+            .messages
+            .len(),
+        4
+    );
     let (recapped, _) = adopt(&index, &journal, "claude-code:cc-1", false).unwrap();
     let recap = &journal.export_session(&recapped).unwrap().unwrap().messages[0].1;
     assert!(recap.contains("Decided: keep the cookie"), "{recap}");
-    assert_eq!(std::fs::read(&jsonl).unwrap(), before, "Claude Code's file is left as it was");
+    assert_eq!(
+        std::fs::read(&jsonl).unwrap(),
+        before,
+        "Claude Code's file is left as it was"
+    );
     assert!(adopt(&index, &journal, "opencode:ses_1", true).is_err());
 }

@@ -1038,7 +1038,8 @@ impl SessionHost for Switcher {
     fn adopt_external(&self, key: &str, full: bool) -> Result<String, String> {
         let journal = Journal::open(&self.inner.journal)
             .map_err(|error| format!("cannot open the journal: {error}"))?;
-        let (id, _) = self.with_external(|index| crate::external::adopt(index, &journal, key, full))?;
+        let (id, _) =
+            self.with_external(|index| crate::external::adopt(index, &journal, key, full))?;
         Ok(id)
     }
 
