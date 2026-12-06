@@ -5,7 +5,10 @@ import type { Effort } from "../../gen/Effort";
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
 /** A sheet of the session page a slash command opens. */
-export type Sheet = "model" | "skills" | "mcp" | "accounts";
+export type Sheet = "model" | "skills" | "mcp" | "accounts" | "sandbox" | "permissions";
+
+/** Session commands that open their sheet when typed bare; with arguments they go as text. */
+const SHEET_COMMANDS: Sheet[] = ["sandbox", "permissions"];
 
 /** What a slash command of the input becomes: a command of the core, or a line to show. */
 export type SlashResult =
@@ -57,7 +60,7 @@ export const SLASH_COMMANDS = [
 ] as const;
 
 /** Session commands the host reads in a prompt: they go as text, not as a command of the web. */
-export const SESSION_COMMANDS = ["init", "debug", "cd", "pwd", "permissions", "plugin"] as const;
+export const SESSION_COMMANDS = ["init", "debug", "cd", "pwd", "permissions", "sandbox", "plugin"] as const;
 
 /** What the menu says of each session command. */
 export const SESSION_NOTES: Record<(typeof SESSION_COMMANDS)[number], string> = {
@@ -66,6 +69,7 @@ export const SESSION_NOTES: Record<(typeof SESSION_COMMANDS)[number], string> = 
   cd: "<dir> move the session, keep the conversation",
   pwd: "the folder of the session",
   permissions: "[allow|ask|deny <rule> | remove <rule>] the rules, with their file and the working folders",
+  sandbox: "[mode auto-allow|regular|off | fallback allow|strict | exclude <pattern>] the sandbox",
   plugin: "[install|enable|disable|uninstall|update|marketplace …] the plugins and their marketplaces",
 };
 
@@ -79,6 +83,7 @@ function autocompact(arg: string): Autocompact | null {
 export function parseSlash(text: string, say: { cost: string; help: string; usage: string }): SlashResult {
   const m = /^\/([a-z-]+)\s*([\s\S]*)$/.exec(text.trim());
   const name = m?.[1] ?? "";
+  if (m && !m[2]?.trim() && (SHEET_COMMANDS as string[]).includes(name)) return { sheet: name as Sheet };
   if (!m || !(SLASH_COMMANDS as readonly string[]).includes(name)) return null;
   const arg = (m[2] ?? "").trim();
   switch (name) {

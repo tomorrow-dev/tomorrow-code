@@ -843,6 +843,18 @@ pub enum Command {
     ExcludeSandboxCommand {
         pattern: String,
     },
+    /// `/permissions allow|ask|deny <rule>` of a session: the rule goes to the file of `place`.
+    AddPermissionRule {
+        session: String,
+        behavior: RuleBehavior,
+        rule: String,
+        place: RulePlace,
+    },
+    /// `/permissions remove <rule>` of a session: the rule leaves the files of tmrw that hold it.
+    RemovePermissionRule {
+        session: String,
+        rule: String,
+    },
     SaveFile {
         project: String,
         path: String,
@@ -1602,6 +1614,45 @@ pub struct ModelChoice {
     pub name: String,
     /// The levels as `Command::Effort` names them (`low` … `max`).
     pub efforts: Vec<String>,
+}
+
+/// What a permission rule does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RuleBehavior {
+    Allow,
+    Ask,
+    Deny,
+}
+
+/// Where `/permissions` saves a rule: the project's `.tmrw/tmrw.local.jsonc` or the user's
+/// `tmrw.jsonc`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RulePlace {
+    Local,
+    User,
+}
+
+/// A rule in force, and the file it comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PermissionRuleRow {
+    pub behavior: RuleBehavior,
+    pub rule: String,
+    pub origin: String,
+}
+
+/// What the folder of a session sets: `/sandbox` and `/permissions` of the web.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SessionSettings {
+    pub sandbox: SandboxReport,
+    pub rules: Vec<PermissionRuleRow>,
+    /// The working directories, the session's first.
+    pub directories: Vec<String>,
 }
 
 /// Full state of one session at `seq`; its deltas continue from `seq + 1`.

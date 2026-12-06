@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cacheHit, missLine, skillRows } from "./context";
+import { cacheHit, missLine, rulesOf, skillRows } from "./context";
+import { parseSlash } from "./slash";
 
 describe("/context cache", () => {
   const cache = {
@@ -31,5 +32,25 @@ describe("/skills", () => {
       { name: "b", summary: "", kind: "plugin", shown: "off", tokens: 40, source: "plugin" },
     ]);
     expect(rows.map((r) => r.name)).toEqual(["b", "a"]);
+  });
+});
+
+describe("/sandbox and /permissions", () => {
+  const say = { cost: "", help: "", usage: "usage" };
+  it("open their sheet bare, and go to the host as text with arguments", () => {
+    expect(parseSlash("/sandbox", say)).toEqual({ sheet: "sandbox" });
+    expect(parseSlash("/permissions ", say)).toEqual({ sheet: "permissions" });
+    expect(parseSlash("/permissions allow Read", say)).toBeNull();
+    expect(parseSlash("/sandbox mode off", say)).toBeNull();
+  });
+
+  it("groups the rules by behavior, in the order of the files", () => {
+    const rules = [
+      { behavior: "deny", rule: "Bash(rm:*)", origin: "a" },
+      { behavior: "allow", rule: "Read", origin: "b" },
+      { behavior: "deny", rule: "WebFetch", origin: "c" },
+    ] as const;
+    expect(rulesOf([...rules], "deny").map((r) => r.rule)).toEqual(["Bash(rm:*)", "WebFetch"]);
+    expect(rulesOf([...rules], "ask")).toEqual([]);
   });
 });

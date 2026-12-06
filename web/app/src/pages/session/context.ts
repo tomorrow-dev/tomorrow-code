@@ -1,5 +1,8 @@
 import type { CommandEntry } from "../../gen/CommandEntry";
 import type { ContextCache } from "../../gen/ContextCache";
+import type { PermissionRuleRow } from "../../gen/PermissionRuleRow";
+import type { RuleBehavior } from "../../gen/RuleBehavior";
+import type { SessionSettings } from "../../gen/SessionSettings";
 
 /** The share of the input tokens the cache served, in percent; `null` before any call. */
 export function cacheHit(c: ContextCache): number | null {
@@ -61,3 +64,13 @@ export const statusKey = (
 /** The skills of `/skills`: those with a visibility, the most costly first. */
 export const skillRows = (commands: CommandEntry[]): CommandEntry[] =>
   commands.filter((c) => c.shown != null).sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0));
+
+/** What the folder of the session sets, for `/sandbox` and `/permissions`; `null` when unknown. */
+export async function loadSettings(session: string): Promise<SessionSettings | null> {
+  const res = await fetch(`/api/session/settings?${new URLSearchParams({ id: session })}`).catch(() => null);
+  return res?.ok ? ((await res.json()) as SessionSettings) : null;
+}
+
+/** The rules of `/permissions`, by behavior, in the order of the files. */
+export const rulesOf = (rules: PermissionRuleRow[], behavior: RuleBehavior): PermissionRuleRow[] =>
+  rules.filter((r) => r.behavior === behavior);

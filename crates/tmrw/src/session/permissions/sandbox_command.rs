@@ -91,6 +91,35 @@ impl Permissions {
         }
     }
 
+    /// What `/sandbox` shows, for the web: the mode, the override, the excluded commands and
+    /// what the sandbox needs on this machine.
+    pub fn sandbox_report(&self) -> tmrw_web_types::SandboxReport {
+        use tmrw_web_types::{SandboxMode as Mode, SandboxNamespaces};
+        let live = self.read();
+        let sandbox = live.policy.sandbox();
+        let enabled = sandbox.enabled();
+        let bwrap = tmrw_sandbox::bwrap_path();
+        tmrw_web_types::SandboxReport {
+            mode: match SandboxMode::of(enabled, sandbox.auto_allow_bash()) {
+                SandboxMode::AutoAllow => Mode::AutoAllow,
+                SandboxMode::Regular => Mode::Regular,
+                SandboxMode::Off => Mode::Off,
+            },
+            strict: !sandbox.allow_unsandboxed_commands(),
+            excluded: sandbox.excluded_commands().to_vec(),
+            bwrap: bwrap.as_ref().map(|path| path.display().to_string()),
+            unix_sockets: sandbox.allow_all_unix_sockets(),
+            namespaces: match (enabled, bwrap.is_some()) {
+                (false, _) => SandboxNamespaces::NotChecked,
+                (true, true) => SandboxNamespaces::Working,
+                (true, false) => SandboxNamespaces::NotWorking,
+            },
+            reason: (enabled && bwrap.is_none()).then(|| {
+                "bubblewrap (bwrap) is missing: install the bubblewrap package".to_owned()
+            }),
+        }
+    }
+
     fn current_mode(&self) -> SandboxMode {
         let live = self.read();
         let sandbox = live.policy.sandbox();

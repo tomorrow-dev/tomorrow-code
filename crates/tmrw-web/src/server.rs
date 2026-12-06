@@ -156,6 +156,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/session", get(session))
         .route("/api/session/events", get(session_events))
         .route("/api/statusline", get(status_line))
+        .route("/api/session/settings", get(session_settings))
         .route("/api/commands", post(command))
         .route("/api/terminal", get(terminal))
         .route("/api/terminals", get(terminals))
@@ -909,6 +910,19 @@ async fn status_line(State(app): State<Arc<App>>, Query(query): Query<SessionQue
     {
         Some(line) => line.into_response(),
         None => StatusCode::NO_CONTENT.into_response(),
+    }
+}
+
+/// What the folder of a session sets, for its `/sandbox` and `/permissions` sheets.
+async fn session_settings(
+    State(app): State<Arc<App>>,
+    Query(query): Query<SessionQuery>,
+) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.session_settings(&query.id)).await {
+        Ok(Some(settings)) => Json(settings).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 

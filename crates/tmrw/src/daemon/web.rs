@@ -1053,6 +1053,13 @@ impl DaemonBackend {
         self.jobs.list().into_iter().find(|card| card.id == id)
     }
 
+    /// The folder of the session `id`, whose settings its sheets read and change.
+    fn folder(&self, id: &str) -> Result<super::session_settings::SessionFolder, Rejected> {
+        self.card(id)
+            .map(|card| super::session_settings::SessionFolder::new(&card.cwd))
+            .ok_or_else(|| Rejected::new("no such session"))
+    }
+
     fn spawn(&self, project: &str, text: String, args: Vec<String>) -> Result<Reply, Rejected> {
         if !Path::new(project).is_dir() {
             return Err(Rejected::new(format!("{project} is not a folder")));
@@ -1588,6 +1595,26 @@ impl Backend for DaemonBackend {
                 super::system::change_sandbox(super::system::SandboxChange::Exclude(pattern))
                     .map_err(Rejected::new)?;
                 Ok(None)
+            }
+            Command::AddPermissionRule {
+                session,
+                behavior,
+                rule,
+                place,
+            } => {
+                let folder = self.folder(&session)?;
+                let text =
+                    tokio::task::spawn_blocking(move || folder.add_rule(behavior, &rule, place))
+                        .await
+                        .map_err(|error| Rejected::new(error.to_string()))?;
+                Ok(Some(answer(text)))
+            }
+            Command::RemovePermissionRule { session, rule } => {
+                let folder = self.folder(&session)?;
+                let text = tokio::task::spawn_blocking(move || folder.remove_rule(&rule))
+                    .await
+                    .map_err(|error| Rejected::new(error.to_string()))?;
+                Ok(Some(answer(text)))
             }
             Command::RunMaintenance { id } => {
                 super::system::run_maintenance(&self.data, &id).map_err(Rejected::new)?;
@@ -2165,6 +2192,10 @@ impl Backend for DaemonBackend {
             .map(|dirs| crate::remote::hosts(&dirs.config().join("remotes.json")))
             .unwrap_or_default();
         Some(super::system::report(&self.data, &projects, remotes, &titles).await)
+    }
+
+    fn session_settings(&self, id: &str) -> Option<tmrw_web_types::SessionSettings> {
+        self.folder(id).ok().map(|folder| folder.settings())
     }
 
     async fn delete_session(&self, id: &str) -> Result<(), Rejected> {
@@ -2917,6 +2948,14 @@ fn permission_answer(
 }
 
 /// The requests the session waits on, as decisions of the Vue.
+/// A reply that only tells `text`.
+fn answer(text: String) -> Reply {
+    Reply::Answer {
+        text,
+        actions: Vec::new(),
+    }
+}
+
 /// What `/model` offers a session on `model`: the models of its provider, and the levels of
 /// effort each takes.
 fn choices(model: &str) -> Vec<tmrw_web_types::ModelChoice> {

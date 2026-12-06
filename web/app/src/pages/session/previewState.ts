@@ -10,7 +10,7 @@ export const [panelAsk, setPanelAsk] = createSignal(0);
 /** The diff sheet of `/diff` is open on the session page. */
 export const [diffOpen, setDiffOpen] = createSignal(false);
 
-/** The sheet of `/model` or `/skills` open on the session page. */
+/** The sheet a slash command opened on the session page. */
 export const [sheet, setSheet] = createSignal<Sheet | null>(null);
 
 /** A command `!` ran in the folder of a session, shown in its feed until the page closes. */

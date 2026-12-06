@@ -137,6 +137,12 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// What the folder of the session `id` sets (`/sandbox`, `/permissions`); `None` for an
+    /// unknown session.
+    fn session_settings(&self, _id: &str) -> Option<tmrw_web_types::SessionSettings> {
+        None
+    }
+
     /// What the projects took of the spending; `None` when the backend keeps no journal.
     fn capacity(&self) -> Option<tmrw_web_types::CapacityReport> {
         None

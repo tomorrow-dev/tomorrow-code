@@ -35,6 +35,7 @@ mod routines;
 mod routing;
 mod server;
 mod service;
+mod session_settings;
 pub mod sessions;
 mod settings_page;
 pub(crate) mod system;

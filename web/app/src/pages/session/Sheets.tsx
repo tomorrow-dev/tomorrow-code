@@ -1,13 +1,26 @@
 import { createResource, createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import { send } from "../../data";
+import type { Command } from "../../gen/Command";
 import type { Effort } from "../../gen/Effort";
+import type { RuleBehavior } from "../../gen/RuleBehavior";
+import type { RulePlace } from "../../gen/RulePlace";
+import type { SandboxMode } from "../../gen/SandboxMode";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SkillShown } from "../../gen/SkillShown";
 import { t } from "../../i18n";
 import { modelPick, modelRows } from "../../models";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
-import { accountRows, type DaemonAccount, type McpServer, mcpAction, mcpRows, skillRows } from "./context";
+import {
+  accountRows,
+  type DaemonAccount,
+  loadSettings,
+  type McpServer,
+  mcpAction,
+  mcpRows,
+  rulesOf,
+  skillRows,
+} from "./context";
 
 function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
@@ -235,6 +248,161 @@ export function AccountsSheet(props: { onClose: () => void }) {
           {t(url() ? "session.accounts.finish" : "session.accounts.login")}
         </button>
       </form>
+    </Sheet>
+  );
+}
+
+const MODES: SandboxMode[] = ["auto_allow", "regular", "off"];
+
+/** `/sandbox`: the sandbox of the session's folder, its mode, override and excluded commands. */
+export function SandboxSheet(props: { d: SessionDetail; onClose: () => void }) {
+  const [settings, { refetch }] = createResource(() => props.d.head.id, loadSettings);
+  const act = async (command: Command) => {
+    if (await send(command)) void refetch();
+    else toast(t("session.settings.failed"));
+  };
+  let field: HTMLInputElement | undefined;
+  return (
+    <Sheet title="/sandbox" onClose={props.onClose}>
+      <Show when={settings()?.sandbox} fallback={<p class="muted pick-list">{t("session.settings.none")}</p>}>
+        {(s) => (
+          <ul class="pick-list">
+            <li>
+              <span class="seg sm" role="group" aria-label={t("session.sandbox.mode")}>
+                <For each={MODES}>
+                  {(m) => (
+                    <button
+                      type="button"
+                      aria-pressed={s().mode === m}
+                      onClick={() => void act({ cmd: "set_sandbox_mode", mode: m })}
+                    >
+                      {m.replace("_", "-")}
+                    </button>
+                  )}
+                </For>
+              </span>
+            </li>
+            <li>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={s().strict}
+                  onChange={(e) => void act({ cmd: "set_sandbox_strict", strict: e.currentTarget.checked })}
+                />{" "}
+                {t("session.sandbox.strict")}
+              </label>
+            </li>
+            <For each={s().excluded}>
+              {(p) => (
+                <li>
+                  <code>{p}</code>
+                </li>
+              )}
+            </For>
+            <li>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const pattern = field?.value.trim();
+                  if (pattern) void act({ cmd: "exclude_sandbox_command", pattern });
+                  if (field) field.value = "";
+                }}
+              >
+                <input
+                  ref={field}
+                  placeholder={t("session.sandbox.exclude")}
+                  aria-label={t("session.sandbox.exclude")}
+                />
+              </form>
+            </li>
+            <li class="muted">
+              bwrap: {s().bwrap ?? "—"} · {s().namespaces.replace("_", " ")}
+              {s().reason ? ` · ${s().reason}` : ""}
+            </li>
+          </ul>
+        )}
+      </Show>
+    </Sheet>
+  );
+}
+
+const BEHAVIORS: RuleBehavior[] = ["allow", "ask", "deny"];
+
+/** `/permissions`: the rules in force by behavior, each with its file; add one, remove one. */
+export function PermissionsSheet(props: { d: SessionDetail; onClose: () => void }) {
+  const session = () => props.d.head.id;
+  const [settings, { refetch }] = createResource(session, loadSettings);
+  const [behavior, setBehavior] = createSignal<RuleBehavior>("allow");
+  const [place, setPlace] = createSignal<RulePlace>("local");
+  const act = async (command: Command) => {
+    if (await send(command)) void refetch();
+    else toast(t("session.settings.failed"));
+  };
+  let field: HTMLInputElement | undefined;
+  return (
+    <Sheet title="/permissions" onClose={props.onClose}>
+      <ul class="pick-list">
+        <For each={BEHAVIORS}>
+          {(b) => (
+            <>
+              <li>
+                <strong>{b}</strong>
+              </li>
+              <For each={rulesOf(settings()?.rules ?? [], b)} fallback={<li class="muted">—</li>}>
+                {(r) => (
+                  <li>
+                    <code>{r.rule}</code>
+                    <span class="muted">{r.origin}</span>
+                    <button
+                      class="btn ghost icon"
+                      type="button"
+                      title={t("session.permissions.remove")}
+                      onClick={() =>
+                        void act({ cmd: "remove_permission_rule", session: session(), rule: r.rule })
+                      }
+                    >
+                      <Icon name="x" />
+                    </button>
+                  </li>
+                )}
+              </For>
+            </>
+          )}
+        </For>
+        <li>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const rule = field?.value.trim();
+              if (rule)
+                void act({
+                  cmd: "add_permission_rule",
+                  session: session(),
+                  behavior: behavior(),
+                  rule,
+                  place: place(),
+                });
+              if (field) field.value = "";
+            }}
+          >
+            <select
+              aria-label={t("session.permissions.behavior")}
+              onChange={(e) => setBehavior(e.currentTarget.value as RuleBehavior)}
+            >
+              <For each={BEHAVIORS}>{(b) => <option value={b}>{b}</option>}</For>
+            </select>
+            <input ref={field} placeholder="Bash(npm test:*)" aria-label={t("session.permissions.add")} />
+            <select
+              aria-label={t("session.permissions.place")}
+              onChange={(e) => setPlace(e.currentTarget.value as RulePlace)}
+            >
+              <option value="local">local</option>
+              <option value="user">user</option>
+            </select>
+          </form>
+        </li>
+        <For each={settings()?.directories ?? []}>{(d) => <li class="muted">{d}</li>}</For>
+      </ul>
     </Sheet>
   );
 }

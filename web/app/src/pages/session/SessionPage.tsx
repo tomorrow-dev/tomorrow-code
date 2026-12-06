@@ -58,6 +58,8 @@ const ModelSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.Model
 const SkillsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.SkillsSheet })));
 const McpSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.McpSheet })));
 const AccountsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.AccountsSheet })));
+const SandboxSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.SandboxSheet })));
+const PermissionsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.PermissionsSheet })));
 
 /** The share of the budget spent, once it is worth showing: from 50 %. */
 const budgetShown = (pct: number | null) => (pct !== null && pct >= 50 ? pct : null);
@@ -412,6 +414,20 @@ export default function SessionPage() {
         <Suspense>
           <AccountsSheet onClose={() => setSheet(null)} />
         </Suspense>
+      </Show>
+      <Show when={sheet() === "sandbox" && d()}>
+        {(detail) => (
+          <Suspense>
+            <SandboxSheet d={detail()} onClose={() => setSheet(null)} />
+          </Suspense>
+        )}
+      </Show>
+      <Show when={sheet() === "permissions" && d()}>
+        {(detail) => (
+          <Suspense>
+            <PermissionsSheet d={detail()} onClose={() => setSheet(null)} />
+          </Suspense>
+        )}
       </Show>
       <Show when={previewPath()}>
         {(path) => (
