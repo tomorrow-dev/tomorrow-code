@@ -110,7 +110,7 @@ impl Sink {
 
     pub(crate) fn admit(&self, connected: &Connected) {
         self.roster
-            .admit(&self.server, self.limits, &connected.tools);
+            .relist(&self.server, self.limits, &connected.tools);
         self.roster
             .relist_skills(&self.server, connected.client.peer().clone());
         self.server.set_prompts(connected.prompts.clone());

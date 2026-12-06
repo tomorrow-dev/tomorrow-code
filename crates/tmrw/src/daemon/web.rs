@@ -67,6 +67,7 @@ pub async fn start(
         work,
         dirs.data(),
         journal,
+        DaemonWorkspace::start(cwd, dirs.clone(), std::env::vars().collect()),
     ));
     let server = match WebServer::bind(&settings, backend.clone(), Devices::new(dirs.data())).await
     {
@@ -112,6 +113,33 @@ struct DaemonBackend {
     inbox: Option<tmrw_core::Inbox>,
     /// The sessions of the other tools (Claude Code, opencode), read-only.
     external: Mutex<crate::external::ExternalIndex>,
+    /// What `/api/v1` reads of the daemon's directory, its MCP servers watched and restarted.
+    workspace: Option<DaemonWorkspace>,
+}
+
+/// The workspace of the daemon with the MCP servers it keeps, which live as long as it.
+struct DaemonWorkspace {
+    read: Arc<tmrw_web::Workspace>,
+    _mcp: tmrw_mcp::Manager,
+}
+
+impl DaemonWorkspace {
+    /// The user's servers and those of `cwd`, connected in the background. Needs a Tokio runtime.
+    fn start(cwd: PathBuf, dirs: tmrw_config::Dirs, env: HashMap<String, String>) -> Option<Self> {
+        let mcp = tmrw_mcp::Manager::launch(tmrw_mcp::Settings::new(cwd.clone(), env)).ok()?;
+        let user_roots = std::iter::once(dirs.config().to_path_buf())
+            .chain(
+                std::env::home_dir()
+                    .into_iter()
+                    .flat_map(|home| [home.join(".agents"), home.join(".claude")]),
+            )
+            .collect();
+        let read = tmrw_web::Workspace::new(cwd, dirs, user_roots).with_mcp(mcp.control());
+        Some(Self {
+            read: Arc::new(read),
+            _mcp: mcp,
+        })
+    }
 }
 
 /// A session page: its projection, the deltas kept for a client that comes back, the live feed.
@@ -177,6 +205,7 @@ impl DaemonBackend {
         work: Arc<Work>,
         data: &Path,
         journal: Option<PathBuf>,
+        workspace: Option<DaemonWorkspace>,
     ) -> Self {
         let inbox = journal
             .as_ref()
@@ -200,6 +229,7 @@ impl DaemonBackend {
             external: Mutex::new(crate::external::ExternalIndex::from_env(
                 &std::env::current_dir().unwrap_or_default(),
             )),
+            workspace,
         }
     }
 
@@ -1833,6 +1863,12 @@ impl Backend for DaemonBackend {
         }
     }
 
+    fn workspace(&self) -> Option<Arc<tmrw_web::Workspace>> {
+        self.workspace
+            .as_ref()
+            .map(|workspace| workspace.read.clone())
+    }
+
     fn extensions(&self, project: Option<&str>) -> Option<tmrw_web_types::Extensions> {
         let project = project.filter(|id| self.vue().projects.contains_key(*id));
         let mut page = self.extensions_page().ok()?.list(project);
@@ -3010,6 +3046,34 @@ fn quiet_hours() -> Option<QuietHours> {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn the_daemon_api_reads_its_mcp_servers_with_their_state() {
+        let home = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        std::fs::write(
+            cwd.path().join(".mcp.json"),
+            r#"{"mcpServers":{"gone":{"command":"/nonexistent/tmrw-mcp-test"}}}"#,
+        )
+        .unwrap();
+        let env: HashMap<String, String> =
+            [("HOME".to_owned(), home.path().display().to_string())].into();
+        let dirs = tmrw_config::Dirs::from_vars(&env).unwrap();
+
+        let workspace =
+            super::DaemonWorkspace::start(cwd.path().to_owned(), dirs, env).expect("started");
+        workspace._mcp.settled().await;
+
+        let servers = workspace.read.mcp();
+        let gone = servers
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|server| server["name"] == "gone")
+            .expect("the declared server is listed");
+        assert_eq!(gone["status"], "failed");
+        assert!(gone["error"].is_string());
+    }
+
     use super::*;
 
     #[test]

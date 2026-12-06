@@ -993,6 +993,23 @@ impl Roster {
         self.changes.notify();
     }
 
+    /// The whole listing of a server that (re)connected: its tools it no longer lists leave, the
+    /// others join as [`Self::admit`] has them.
+    pub(crate) fn relist(&self, server: &Arc<Server>, limits: Limits, tools: &[rmcp::model::Tool]) {
+        let options = server.options();
+        let limits = options.limits(limits);
+        let listed = tools
+            .iter()
+            .filter(|tool| options.exposes(&tool.name))
+            .map(|tool| McpTool::new(server, limits, tool, self.jobs.clone()))
+            .collect::<Vec<_>>();
+        let mut arrived = self.arrived();
+        arrived.retire(server.name(), &listed);
+        arrived.admit(listed);
+        drop(arrived);
+        self.changes.notify();
+    }
+
     fn arrived(&self) -> MutexGuard<'_, Arrivals> {
         self.arrived.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -1033,6 +1050,13 @@ impl Arrivals {
 }
 
 impl Arrivals {
+    /// Drops the tools of `server` that `listed` no longer holds.
+    fn retire(&mut self, server: &str, listed: &[McpTool]) {
+        self.tools.retain(|kept| {
+            kept.server_name() != server || listed.iter().any(|tool| tool.same_as(kept))
+        });
+    }
+
     fn count_of(&self, server: &str) -> usize {
         self.tools
             .iter()
@@ -1161,6 +1185,36 @@ mod tests {
                 "MCP tool `a_b` of server `docs` is left out: it is named mcp__docs__a_b, like \
               `a.b` of server `docs`, which is kept"
             ]
+        );
+    }
+
+    #[test]
+    fn a_tool_gone_from_the_listing_after_a_restart_leaves() {
+        let docs = Arc::new(Server::connecting(
+            "docs".into(),
+            Scope::Project,
+            Changes::new(),
+        ));
+        let wiki = Arc::new(Server::connecting(
+            "wiki".into(),
+            Scope::Project,
+            Changes::new(),
+        ));
+        let mut arrivals = Arrivals::default();
+        arrivals.admit([
+            tool(&docs, "kept"),
+            tool(&docs, "gone"),
+            tool(&wiki, "gone"),
+        ]);
+
+        let listed = [tool(&docs, "kept"), tool(&docs, "new")];
+        arrivals.retire("docs", &listed);
+        arrivals.admit(listed);
+
+        let names = arrivals.tools.iter().map(McpTool::name).collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            ["mcp__docs__kept", "mcp__wiki__gone", "mcp__docs__new"]
         );
     }
 }
