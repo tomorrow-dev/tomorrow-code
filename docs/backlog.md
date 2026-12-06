@@ -107,10 +107,7 @@ Détail : `docs/internal/decisions.md`, « Retours d'usage : file, sous-agents, 
 - [x] P6. Flotte multi-outils en lecture (Claude Code, opencode/syacode) et « Reprendre dans tmrw ».
 - [x] P7. Serveurs MCP relancés quand ils tombent, état visible.
 - [x] P8. Restes de P1 à P7 (P8a, P8b, 2026-12-06).
-- [ ] P9. Restes de P8 : bascule de compte d'une session de fond avec un TUI attaché (aujourd'hui déplacée d'office),
-  relance qui garde toutes les options de lancement (pas seulement `--resume` et `--account`), coche de backlog pour
-  les sources GitHub, Web Push et flotte externe essayés en vrai (navigateur, vraie base opencode, daemon réel), vue
-  dédiée du fil externe dans le TUI.
+- [x] P9. Restes de P8 (code). Essais réels (Web Push, flotte externe, bascule de compte) : dans l'audit A1 et B1.
 - [ ] B1. Bascule : garde verte 3 jours, A1 sans P0/P1, semaine d'usage exclusif avec retours consignés.
 
 ### Restes des lots du 2026-12-06
