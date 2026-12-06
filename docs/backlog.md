@@ -185,12 +185,9 @@ recréées en #1 à #16.
   - `/share` ne déclenche plus l'alerte Funnel du port du daemon (`parse_serve` dans `access.rs`) ;
   - `tmrw doctor` n'échoue plus sans login Anthropic quand un autre fournisseur est connecté ;
   - `tmrw uninstall` retire aussi `tmrw.previous` et le service.
-- [ ] V9. Suite des écarts relevés par la doc : `model` (et `availableModels`, `modelOverrides`, `advisorModel`,
-  `oss_provider`, `cleanupPeriodDays`) lus dans `~/.config/tmrw/settings.json` au lieu des fichiers de réglages
-  utilisateur ; découverte du login Claude Code sans `CLAUDE_CONFIG_DIR` (`auth.rs`) ; aide de `--enable-auto-mode`
-  périmée ; `POST /api/v1/sessions` rend 201 mais l'OpenAPI dit 200 ; `action.yml` échoue au lieu de sortir 0 quand
-  la vérification d'accès échoue ; `router`, `endpoints`, `executors` hors schéma (ni `config set` ni référence) ;
-  SDK non publiés (0.0.0, `private`). Parité à resynchroniser : managed settings partiels, login Google natif livré.
+- [x] V9. Écarts relevés par la doc (réglages des modèles, login Claude Code, `--enable-auto-mode`, OpenAPI 201,
+  `action.yml`, `executors` au schéma). Reste : SDK non publiés (0.0.0, `private`) ; parité à resynchroniser (managed
+  settings partiels, login Google natif livré).
 - [x] V12. **L'autonomie tient la promesse de la vitrine** (prioritaire avant toute annonce) :
   - le service installé pilote les projets enregistrés, pas le dossier courant (unité sans `WorkingDirectory` : il pilote `~`) ;
   - l'autopilote prend aussi les issues GitHub ; `tickets.source` est câblé (`BacklogFile::locate` reçoit toujours `None`) ;
