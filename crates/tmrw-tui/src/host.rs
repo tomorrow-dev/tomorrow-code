@@ -139,6 +139,8 @@ pub struct ExternalEntry {
 pub struct ExternalTurn {
     pub assistant: bool,
     pub text: String,
+    /// The files its tools changed.
+    pub files: Vec<String>,
 }
 
 /// A prompt typed earlier, as ↑ and Ctrl+R go back to it.

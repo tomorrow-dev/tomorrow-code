@@ -1030,6 +1030,7 @@ impl SessionHost for Switcher {
             .map(|turn| tmrw_tui::ExternalTurn {
                 assistant: turn.assistant,
                 text: turn.text,
+                files: turn.files,
             })
             .collect())
     }

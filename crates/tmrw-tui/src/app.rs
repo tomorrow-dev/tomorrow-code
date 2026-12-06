@@ -338,6 +338,9 @@ pub struct App {
     teleport: Option<String>,
     /// The account the session goes on with once the screen closes (Meta+S).
     account_switch: Option<String>,
+    /// The thread of another tool's session shown read-only in place of the session's own,
+    /// which it keeps until Esc.
+    external: Option<ExternalView>,
     /// Counts the ticks of the spinner.
     frame: usize,
     /// The `/undo` or `/diff` asked of the core, until its answer comes.
@@ -477,6 +480,12 @@ struct Preparing {
 }
 
 /// What became of a key that a view over the conversation may take.
+/// The thread of another tool's session on screen, and the session's own it stands in for.
+#[derive(Debug)]
+struct ExternalView {
+    own: Conversation,
+}
+
 enum Read {
     /// The view leaves it to the screen.
     Passed,
@@ -589,6 +598,7 @@ impl App {
             exit: Exit::Closed,
             teleport: None,
             account_switch: None,
+            external: None,
             frame: 0,
             busy: None,
             pager: None,
@@ -2137,6 +2147,56 @@ impl App {
         self.leave_with(Exit::SwitchAccount);
     }
 
+    /// Shows the thread of the session of another tool `key` in place of this one, read-only, as
+    /// a thread of tmrw is shown: its messages, its tools folded. Esc comes back.
+    pub(crate) fn open_external(&mut self, key: &str, messages: &[Message]) {
+        let mut thread = Conversation::new(&self.header.model);
+        thread.replay(messages);
+        thread.notice(
+            Level::Info,
+            format!("{key} is read-only in tmrw: Esc goes back, /resume {key} --take takes it up."),
+        );
+        let own = std::mem::replace(&mut self.conversation, thread);
+        let own = match self.external.take() {
+            Some(view) => view.own,
+            None => own,
+        };
+        self.external = Some(ExternalView { own });
+        self.viewport.follow();
+    }
+
+    /// Whether the thread of another tool's session is on screen.
+    #[cfg(test)]
+    pub(crate) fn shows_external(&self) -> bool {
+        self.external.is_some()
+    }
+
+    /// Esc on the thread of another tool: the session's own comes back.
+    fn close_external(&mut self) {
+        if let Some(view) = self.external.take() {
+            self.conversation = view.own;
+            self.viewport.follow();
+        }
+    }
+
+    /// The keys on the thread of another tool: Esc goes back, nothing is typed into it.
+    fn read_external(&mut self, action: &Action) -> Read {
+        if self.external.is_none() {
+            return Read::Passed;
+        }
+        match action {
+            Action::Interrupt => self.close_external(),
+            Action::Insert(_)
+            | Action::Paste(_)
+            | Action::Newline
+            | Action::Submit
+            | Action::SendNow
+            | Action::QueueAfterTurn => {}
+            _ => return Read::Passed,
+        }
+        Read::Taken(None)
+    }
+
     /// The account the session goes on with, when Meta+S switched it.
     pub fn account_switch(&self) -> Option<&str> {
         self.account_switch.as_deref()
@@ -3530,7 +3590,10 @@ impl App {
             _ => {}
         }
         self.tasks.apply(event);
-        self.conversation.apply(event, elapsed);
+        match &mut self.external {
+            Some(view) => view.own.apply(event, elapsed),
+            None => self.conversation.apply(event, elapsed),
+        }
     }
 
     /// The nodes of the mission.
@@ -3633,6 +3696,9 @@ impl App {
         // A question of the core comes before everything else the user could be doing.
         if self.dialog.is_open() && !passes_dialog(&action) {
             return self.answer(action);
+        }
+        if let Read::Taken(command) = self.read_external(&action) {
+            return command;
         }
         if let Read::Taken(command) = self.read_agent_page(&action) {
             return command;

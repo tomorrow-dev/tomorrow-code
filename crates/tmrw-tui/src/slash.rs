@@ -2179,35 +2179,66 @@ fn external_items(lang: Lang, sessions: &[crate::ExternalEntry]) -> Vec<Item> {
         .collect()
 }
 
-/// The thread of a session of another tool, read-only, as notices.
+/// The thread of a session of another tool, read-only, in its own view: shown as a thread of
+/// tmrw, its messages and the edits of its tools folded.
 pub(crate) fn show_external(app: &mut App, key: &str) {
     let Some(host) = app.host() else {
         return;
     };
     match host.external_thread(key) {
-        Ok(turns) => {
-            let skipped = turns.len().saturating_sub(SHOWN_TURNS);
-            if skipped > 0 {
-                app.notice(Level::Info, format!("… {skipped} earlier turns"));
-            }
-            for turn in turns.into_iter().skip(skipped) {
-                let who = if turn.assistant { "assistant" } else { "you" };
-                app.notice(Level::Info, format!("{who}: {}", turn.text));
-            }
-            app.notice(
-                Level::Info,
-                format!(
-                    "{key} is read-only. /resume {key} --take goes on with it in tmrw from a \
-                     recap; --full takes a Claude Code transcript whole."
-                ),
-            );
-        }
+        Ok(turns) => app.open_external(key, &external_messages(&turns)),
         Err(message) => app.notice(Level::Error, format!("/resume failed: {message}")),
     }
 }
 
-/// The turns of a session of another tool shown at most.
-const SHOWN_TURNS: usize = 12;
+/// The turns of another tool as messages of tmrw: each file a turn's tools changed becomes a
+/// finished `Edit` call, which the thread folds as it folds its own.
+fn external_messages(turns: &[crate::ExternalTurn]) -> Vec<tmrw_provider::Message> {
+    use tmrw_provider::{ContentBlock, Message, Role, ToolContent};
+    let mut messages = Vec::new();
+    for (at, turn) in turns.iter().enumerate() {
+        if !turn.assistant {
+            messages.push(Message {
+                role: Role::User,
+                content: vec![ContentBlock::text(turn.text.clone())],
+            });
+            continue;
+        }
+        let ids: Vec<String> = (0..turn.files.len())
+            .map(|file| format!("external-{at}-{file}"))
+            .collect();
+        let mut content: Vec<ContentBlock> = ids
+            .iter()
+            .zip(&turn.files)
+            .map(|(id, file)| ContentBlock::ToolUse {
+                id: id.clone(),
+                name: "Edit".to_owned(),
+                input: serde_json::json!({ "file_path": file }),
+            })
+            .collect();
+        if !turn.text.is_empty() {
+            content.push(ContentBlock::text(turn.text.clone()));
+        }
+        messages.push(Message {
+            role: Role::Assistant,
+            content,
+        });
+        if !ids.is_empty() {
+            messages.push(Message {
+                role: Role::User,
+                content: ids
+                    .into_iter()
+                    .map(|id| ContentBlock::ToolResult {
+                        tool_use_id: id,
+                        content: ToolContent::Text(String::new()),
+                        is_error: false,
+                    })
+                    .collect(),
+            });
+        }
+    }
+    messages
+}
 
 /// `/cost` says what the session used and what it cost.
 struct Cost;
@@ -3506,10 +3537,18 @@ mod tests {
 
         fn external_thread(&self, key: &str) -> Result<Vec<crate::ExternalTurn>, String> {
             assert_eq!(key, "claude-code:cc-1");
-            Ok(vec![crate::ExternalTurn {
-                assistant: true,
-                text: "Done.".into(),
-            }])
+            Ok(vec![
+                crate::ExternalTurn {
+                    assistant: false,
+                    text: "Fix the login".into(),
+                    files: Vec::new(),
+                },
+                crate::ExternalTurn {
+                    assistant: true,
+                    text: "Done.".into(),
+                    files: vec!["src/login.rs".into()],
+                },
+            ])
         }
 
         fn adopt_external(&self, key: &str, full: bool) -> Result<String, String> {
@@ -3561,12 +3600,33 @@ mod tests {
         );
         app.apply(Action::Submit);
         assert_eq!(app.take_switch(), None, "nothing is resumed by opening it");
+        assert!(app.shows_external());
         assert!(last_notice(&app).contains("read-only"));
+        let entries = app.conversation().entries();
+        assert!(matches!(&entries[0], Entry::User(text) if text == "Fix the login"));
         assert!(
-            app.conversation()
+            entries
+                .iter()
+                .any(|entry| matches!(entry, Entry::Assistant(text) if text == "Done."))
+        );
+        assert!(
+            entries
+                .iter()
+                .any(|entry| matches!(entry, Entry::Tool(call) if call.name() == "Edit")),
+            "its edits show as folded calls"
+        );
+        for ch in "hi".chars() {
+            app.apply(Action::Insert(ch));
+        }
+        assert_eq!(app.apply(Action::Submit), None, "nothing is sent from it");
+        app.apply(Action::Interrupt);
+        assert!(!app.shows_external(), "Esc comes back");
+        assert!(
+            !app.conversation()
                 .entries()
                 .iter()
-                .any(|entry| format!("{entry:?}").contains("assistant: Done."))
+                .any(|entry| matches!(entry, Entry::Assistant(text) if text == "Done.")),
+            "the session's own thread is back"
         );
     }
 
