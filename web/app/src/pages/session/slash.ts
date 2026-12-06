@@ -13,7 +13,7 @@ export type SlashResult =
   | { find: string }
   | { branch: true }
   | { rename: string }
-  | { command: CoreCommand; diff?: boolean }
+  | { command: CoreCommand; diff?: boolean; open?: boolean }
   | { sheet: Sheet }
   | { panel: true }
   | { config: true }
@@ -85,7 +85,7 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
       return setting ? { command: { type: "autocompact", setting } } : { say: say.usage };
     }
     case "context":
-      return { command: { type: "context" } };
+      return { command: { type: "context" }, open: true };
     case "full":
       return { command: { type: "full" } };
     case "pin":

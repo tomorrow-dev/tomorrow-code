@@ -11,10 +11,11 @@ use tmrw_core::{
 };
 use tmrw_provider::{ContentBlock, ResultBlock, ToolContent, Usage};
 use tmrw_web_types::{
-    Block, BodyPart, ChangedFile, CheckoutInfo, ContextGroup, ContextItem, ContextMap,
-    DetailChange, DetailDelta, DiffKind, DiffLine, Heading, Mate, PermissionMode, Phrase,
-    QueuedItem, QuotaPace, Recap, ReviewSummary, Session, SessionDetail, SessionHead, SessionState,
-    Step, StepKind, StepStatus, TermKind, TermLine, Timestamp, Todo, Turn, UserMessage, Waiting,
+    Block, BodyPart, CacheMissCount, ChangedFile, CheckoutInfo, ContextCache, ContextGroup,
+    ContextItem, ContextMap, DetailChange, DetailDelta, DiffKind, DiffLine, Heading, Mate,
+    PermissionMode, Phrase, QueuedItem, QuotaPace, Recap, ReviewSummary, Session, SessionDetail,
+    SessionHead, SessionState, Step, StepKind, StepStatus, TermKind, TermLine, Timestamp, Todo,
+    Turn, UserMessage, Waiting,
 };
 
 /// Turns kept in memory.
@@ -119,6 +120,7 @@ impl SessionProjection {
                 compaction_k: 0,
                 groups: Vec::new(),
                 pins: Vec::new(),
+                cache: None,
             },
             context_pct: 0,
             cache_pct: 0,
@@ -1295,6 +1297,21 @@ impl SessionProjection {
                 }
             }))
             .collect(),
+            cache: Some(ContextCache {
+                turns: u32::try_from(report.cache.turns).unwrap_or(u32::MAX),
+                read_k: k(report.cache.read),
+                written_k: k(report.cache.written),
+                input_k: k(report.cache.input),
+                misses: report
+                    .cache
+                    .misses
+                    .iter()
+                    .map(|(cause, count)| CacheMissCount {
+                        cause: cause.to_string(),
+                        count: u32::try_from(*count).unwrap_or(u32::MAX),
+                    })
+                    .collect(),
+            }),
         };
         if let Some(pct) = (used * 100).checked_div(report.window) {
             self.context_pct = pct.min(100) as u8;
@@ -1768,6 +1785,46 @@ mod tests {
             3,
         );
         assert_eq!(page.proposal("r1"), None);
+    }
+
+    #[test]
+    fn context_shows_the_parts_and_the_cache() {
+        let mut page = SessionProjection::new(identity("s"));
+        let report = tmrw_core::ContextReport {
+            window: 200_000,
+            parts: tmrw_core::ContextParts {
+                system: 4_000,
+                history: 20_000,
+                ..Default::default()
+            },
+            cache: tmrw_core::CacheSummary {
+                turns: 3,
+                read: 30_000,
+                written: 8_000,
+                input: 2_000,
+                misses: vec![(tmrw_provider::MissCause::FirstTurn, 1)],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        page.apply(
+            &Event::Context {
+                session_id: SessionId("s".into()),
+                report,
+            },
+            1,
+        );
+        let context = page.detail().context;
+        let parts = &context.groups[0].items;
+        assert_eq!(parts[0].k, 4);
+        assert_eq!(parts[3].k, 20);
+        let cache = context.cache.unwrap();
+        assert_eq!(
+            (cache.turns, cache.read_k, cache.written_k, cache.input_k),
+            (3, 30, 8, 2)
+        );
+        assert_eq!(cache.misses[0].count, 1);
+        assert_eq!(page.detail().head.cache_pct, 75);
     }
 
     #[test]

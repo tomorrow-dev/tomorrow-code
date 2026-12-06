@@ -1502,6 +1502,30 @@ pub struct ContextMap {
     /// The facts pinned with `/pin`, kept word for word through the compactions.
     #[serde(default)]
     pub pins: Vec<String>,
+    /// The cache over the session, once `/context` asked for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cache: Option<ContextCache>,
+}
+
+/// The cache of a session as `/context` shows it, in thousands of tokens.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ContextCache {
+    /// Calls to the model.
+    pub turns: u32,
+    pub read_k: u32,
+    pub written_k: u32,
+    pub input_k: u32,
+    /// Why calls read nothing from the cache, and how many did.
+    pub misses: Vec<CacheMissCount>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CacheMissCount {
+    pub cause: String,
+    pub count: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

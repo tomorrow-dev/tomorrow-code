@@ -11,6 +11,7 @@ import type { SessionState } from "../../gen/SessionState";
 import { t } from "../../i18n";
 import { href } from "../../router";
 import { Icon } from "../../shell/Icon";
+import { cacheHit, missLine } from "./context";
 import { Proofs, Unverified, unverifiedTodo } from "./Feed";
 import { setPreviewPath } from "./previewState";
 
@@ -88,6 +89,20 @@ function ContextView(props: { c: ContextMap; session: string }) {
           />
         </div>
       </div>
+      <Show when={props.c.cache}>
+        {(c) => (
+          <div class="muted" style="font-size:var(--fs-xs);margin:6px 0">
+            {t("session.cache")} {cacheHit(c()) ?? "–"} % · {c().turns} {t("session.cache.calls")} ·{" "}
+            {c().read_k}k {t("session.cache.read")} · {c().written_k}k {t("session.cache.written")} ·{" "}
+            {c().input_k}k {t("session.cache.input")}
+            <Show when={c().misses.length}>
+              <div>
+                {t("session.cache.misses")} {missLine(c())}
+              </div>
+            </Show>
+          </div>
+        )}
+      </Show>
       <Show when={props.c.pins.length}>
         <div class="label">{t("session.pins")}</div>
         <ul class="pins">

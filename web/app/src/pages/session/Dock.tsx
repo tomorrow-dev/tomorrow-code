@@ -405,6 +405,7 @@ export function SessionComposer(props: { d: SessionDetail }) {
       } else if ("command" in slash) {
         void send({ cmd: "session", session: id(), command: slash.command });
         if (slash.diff) setDiffOpen(true);
+        if (slash.open) setPanelAsk(panelAsk() + 1);
       } else if ("sheet" in slash) {
         setSheet(slash.sheet);
       } else if ("prompt" in slash) {
