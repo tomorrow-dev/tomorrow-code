@@ -207,7 +207,7 @@ recréées en #1 à #16.
   - chaînes du daemon vers le web localisées (« Traite le ticket… », leviers, détections).
   Et côté sécurité/coût : jetons lisibles par le Bash sandboxé sans `denyRead` (refus par défaut des fichiers de
   secrets de tmrw), rétention 30 j contre 90 dans l'ADR 0003, doc de `tmrw-store` périmée, `router.mode` hors schéma.
-- [ ] V16. Suites de V12 : boutons « Approuver »/« Refuser » de l'inbox GitHub en français ; issue sans milestone jamais
+- [x] V16. Suites de V12 : boutons « Approuver »/« Refuser » de l'inbox GitHub en français ; issue sans milestone jamais
   prise ; `tickets.source` hors schéma ; budgets de ticket GitHub non lus par `autonomy.rs` ; écriture approuvée rejouée
   au cycle suivant seulement ; textes du daemon en anglais aussi dans l'interface française (ids traduits par le web) ;
   `review::BASE` figé à `origin/main` ; `docs/internal/specs/2-web.md` à resynchroniser.
