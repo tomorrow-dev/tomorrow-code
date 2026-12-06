@@ -436,7 +436,7 @@ impl Inner {
             return Ok(Credential::HelperKey(helper.key().await?));
         }
         Err(auth::auth_error(
-            "no Claude subscription login found (checked tmrw's auth.json, the fork's auth.json and ~/.claude/.credentials.json): run `tmrw login`",
+            "no Claude subscription login found (checked tmrw's auth.json, the fork's auth.json and Claude Code's .credentials.json): run `tmrw login`",
         ))
     }
 

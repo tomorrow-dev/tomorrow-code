@@ -475,9 +475,37 @@ pub fn gemini_cli_path() -> PathBuf {
         .join("oauth_creds.json")
 }
 
-/// Path of Claude Code's `~/.claude/.credentials.json`.
+/// Path of Claude Code's `.credentials.json`: under `$CLAUDE_CONFIG_DIR`, else the first of
+/// Claude Code's default folders that holds one (`~/.claude`, then `$XDG_CONFIG_HOME/claude`,
+/// `~/.config/claude` when unset), else `~/.claude`.
 pub fn claude_credentials_path() -> PathBuf {
-    home_dir().join(".claude").join(".credentials.json")
+    let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    claude_credentials_in(
+        var("CLAUDE_CONFIG_DIR").map(PathBuf::from),
+        &home_dir(),
+        var("XDG_CONFIG_HOME").map(PathBuf::from),
+    )
+}
+
+fn claude_credentials_in(
+    config_dir: Option<PathBuf>,
+    home: &Path,
+    xdg_config: Option<PathBuf>,
+) -> PathBuf {
+    const FILE: &str = ".credentials.json";
+    if let Some(dir) = config_dir {
+        return dir.join(FILE);
+    }
+    let default = home.join(".claude").join(FILE);
+    let xdg = xdg_config
+        .unwrap_or_else(|| home.join(".config"))
+        .join("claude")
+        .join(FILE);
+    [&default, &xdg]
+        .into_iter()
+        .find(|path| path.is_file())
+        .unwrap_or(&default)
+        .clone()
 }
 
 /// Runs the PKCE flow: `prompt` receives the authorization URL and returns the code the user
@@ -791,5 +819,35 @@ pub(crate) fn auth_error(message: impl Into<String>) -> ProviderError {
     ProviderError {
         kind: ErrorKind::Auth,
         message: message.into(),
+    }
+}
+
+#[cfg(test)]
+mod claude_credentials_tests {
+    use super::claude_credentials_in;
+
+    #[test]
+    fn claude_config_dir_wins() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = claude_credentials_in(Some(dir.path().join("cc")), dir.path(), None);
+        assert_eq!(path, dir.path().join("cc/.credentials.json"));
+    }
+
+    #[test]
+    fn without_it_the_default_folders_of_claude_code_are_searched() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path();
+        assert_eq!(
+            claude_credentials_in(None, home, None),
+            home.join(".claude/.credentials.json")
+        );
+        let xdg = home.join(".config/claude/.credentials.json");
+        std::fs::create_dir_all(xdg.parent().unwrap()).unwrap();
+        std::fs::write(&xdg, "{}").unwrap();
+        assert_eq!(claude_credentials_in(None, home, None), xdg);
+        let legacy = home.join(".claude/.credentials.json");
+        std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        std::fs::write(&legacy, "{}").unwrap();
+        assert_eq!(claude_credentials_in(None, home, None), legacy);
     }
 }
