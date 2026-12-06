@@ -108,8 +108,10 @@ Détail : `docs/internal/decisions.md`, « Retours d'usage : file, sous-agents, 
 - [x] P7. Serveurs MCP relancés quand ils tombent, état visible.
 - [x] P8. Restes de P1 à P7 (P8a, P8b, 2026-12-06).
 - [x] P9. Restes de P8 (code). Essais réels (Web Push, flotte externe, bascule de compte) : dans l'audit A1 et B1.
-- [ ] A2. Corrections de l'audit (`docs/internal/audit-web-2026-12.md`) : P0 A1-001 corrigé (`0e1586d0`), P1 A1-002 à
-  A1-007 en cours ; A1-008 et suivants (P2, P3) à cadrer ; puis une passe de l'audit sur le web réel (Web Push, flotte,
+- [ ] A2. Corrections de l'audit (`docs/internal/audit-web-2026-12.md`) : P0 A1-001 corrigé (`0e1586d0`), P1 A1-005 à A1-007
+  corrigés (`6757ce1d`, `0228e784`, `1dd4c284`), A1-002 à A1-004 prêts dans slot-4 (push à autoriser) ; restes : une
+  session au repos passe en `Done` (risque de push « fin » à chaque tour), `Project.slots` toujours 0, `?p=` par nom court
+  dans `shell/scope.ts`, cause d'un fil de sous-agent vide (A1-003), raison de « Go » sur la ligne du TUI (A1-002) ; A1-008 et suivants (P2, P3) à cadrer ; puis une passe de l'audit sur le web réel (Web Push, flotte,
   bascule de compte, PWA, hors ligne) avec un build qui embarque le front.
 - [ ] B1. Bascule : garde verte 3 jours, A1 sans P0/P1, semaine d'usage exclusif avec retours consignés.
 
