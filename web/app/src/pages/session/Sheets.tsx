@@ -14,6 +14,7 @@ import { toast } from "../../ui";
 import {
   accountRows,
   type DaemonAccount,
+  hooksByEvent,
   loadSettings,
   type McpServer,
   mcpAction,
@@ -402,6 +403,38 @@ export function PermissionsSheet(props: { d: SessionDetail; onClose: () => void 
           </form>
         </li>
         <For each={settings()?.directories ?? []}>{(d) => <li class="muted">{d}</li>}</For>
+      </ul>
+    </Sheet>
+  );
+}
+
+/** `/hooks`: the hooks of the settings files by event and matcher, with their source; read only. */
+export function HooksSheet(props: { d: SessionDetail; onClose: () => void }) {
+  const [settings] = createResource(() => props.d.head.id, loadSettings);
+  return (
+    <Sheet title="/hooks" onClose={props.onClose}>
+      <ul class="pick-list">
+        <For
+          each={hooksByEvent(settings()?.hooks ?? [])}
+          fallback={<li class="muted">{t("session.hooks.none")}</li>}
+        >
+          {([event, hooks]) => (
+            <>
+              <li>
+                <strong>{event}</strong>
+              </li>
+              <For each={hooks}>
+                {(h) => (
+                  <li title={h.file}>
+                    <code>{h.matcher}</code>
+                    <span>{h.handler}</span>
+                    <span class="muted">{h.source}</span>
+                  </li>
+                )}
+              </For>
+            </>
+          )}
+        </For>
       </ul>
     </Sheet>
   );

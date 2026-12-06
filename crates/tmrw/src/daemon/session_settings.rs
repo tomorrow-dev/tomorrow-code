@@ -1,11 +1,13 @@
 //! What the folder of a session sets, for its sheets of the web: `/sandbox` and `/permissions`,
-//! read and changed as the session's own commands do, from the files of the folder.
+//! read and changed as the session's own commands do, from the files of the folder; `/hooks`,
+//! read only.
 
 use std::path::{Path, PathBuf};
 
-use tmrw_policy::Behavior;
+use serde_json::Value;
+use tmrw_policy::{Behavior, SettingsFiles, Source};
 use tmrw_tools::RuleScope;
-use tmrw_web_types::{PermissionRuleRow, RuleBehavior, RulePlace, SessionSettings};
+use tmrw_web_types::{HookRow, PermissionRuleRow, RuleBehavior, RulePlace, SessionSettings};
 
 use crate::session::{Audience, Env, Permissions};
 
@@ -73,7 +75,76 @@ impl SessionFolder {
                 })
                 .collect(),
             directories: directories.into_iter().map(|(dir, _)| dir).collect(),
+            hooks: self.hooks(&permissions.project_root()),
         }
+    }
+
+    /// The hooks of the settings files of Claude Code and tmrw, user ones first, by event and
+    /// matcher as `/hooks` lists them.
+    fn hooks(&self, root: &Path) -> Vec<HookRow> {
+        let var = |name: &str| {
+            self.vars
+                .get(name)
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+        };
+        let config_dir =
+            var("CLAUDE_CONFIG_DIR").or_else(|| var("HOME").map(|home| home.join(".claude")));
+        let tmrw_dir = tmrw_config::Dirs::from_vars(&self.vars)
+            .ok()
+            .map(|dirs| dirs.config().to_path_buf());
+        let found: Vec<SettingsFiles> = tmrw_dir
+            .iter()
+            .map(|dir| SettingsFiles::read_user_tmrw(dir))
+            .chain(config_dir.iter().map(|dir| SettingsFiles::read(root, dir)))
+            .collect();
+        let mut rows = Vec::new();
+        for file in found.iter().flat_map(SettingsFiles::files) {
+            let Ok(json) = serde_json::from_str::<Value>(file.json()) else {
+                continue;
+            };
+            let Some(events) = json.get("hooks").and_then(Value::as_object) else {
+                continue;
+            };
+            let source = match file.source() {
+                Source::User => "user",
+                Source::Project => "project",
+                Source::Local => "local",
+                Source::Cli => "session",
+            };
+            for (event, groups) in events {
+                for group in groups.as_array().into_iter().flatten() {
+                    let matcher = group
+                        .get("matcher")
+                        .and_then(Value::as_str)
+                        .filter(|matcher| !matcher.is_empty())
+                        .unwrap_or("*");
+                    for hook in group
+                        .get("hooks")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                    {
+                        let kind = hook
+                            .get("type")
+                            .and_then(Value::as_str)
+                            .unwrap_or("command");
+                        let what = ["command", "url", "prompt"]
+                            .iter()
+                            .find_map(|key| hook.get(*key).and_then(Value::as_str))
+                            .unwrap_or_default();
+                        rows.push(HookRow {
+                            event: event.clone(),
+                            matcher: matcher.to_owned(),
+                            handler: format!("{kind}: {what}"),
+                            source: source.to_owned(),
+                            file: file.path().display().to_string(),
+                        });
+                    }
+                }
+            }
+        }
+        rows
     }
 
     /// Saves `rule` in the file of `place`: what the person is told.
@@ -151,6 +222,43 @@ mod tests {
                 .iter()
                 .any(|row| row.rule == "Bash(git push:*)")
         );
+    }
+
+    #[test]
+    fn hooks_lists_each_handler_with_its_event_matcher_and_source() {
+        let (project, home, folder) = folder();
+        std::fs::create_dir(home.path().join(".claude")).unwrap();
+        std::fs::write(
+            home.path().join(".claude/settings.json"),
+            r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"notify"}]}]}}"#,
+        )
+        .unwrap();
+        std::fs::create_dir(project.path().join(".claude")).unwrap();
+        std::fs::write(
+            project.path().join(".claude/settings.json"),
+            r#"{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"http","url":"http://x"}]}]}}"#,
+        )
+        .unwrap();
+        let hooks = folder.settings().hooks;
+        assert_eq!(hooks.len(), 2, "{hooks:?}");
+        assert_eq!(
+            (
+                hooks[0].event.as_str(),
+                hooks[0].matcher.as_str(),
+                hooks[0].source.as_str()
+            ),
+            ("Stop", "*", "user")
+        );
+        assert_eq!(hooks[0].handler, "command: notify");
+        assert_eq!(
+            (
+                hooks[1].event.as_str(),
+                hooks[1].matcher.as_str(),
+                hooks[1].source.as_str()
+            ),
+            ("PreToolUse", "Bash", "project")
+        );
+        assert_eq!(hooks[1].handler, "http: http://x");
     }
 
     #[test]

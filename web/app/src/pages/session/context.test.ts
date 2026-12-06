@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cacheHit, missLine, rulesOf, skillRows } from "./context";
+import { cacheHit, hooksByEvent, missLine, rulesOf, skillRows } from "./context";
 import { parseSlash } from "./slash";
 
 describe("/context cache", () => {
@@ -52,5 +52,26 @@ describe("/sandbox and /permissions", () => {
     ] as const;
     expect(rulesOf([...rules], "deny").map((r) => r.rule)).toEqual(["Bash(rm:*)", "WebFetch"]);
     expect(rulesOf([...rules], "ask")).toEqual([]);
+  });
+});
+
+describe("/hooks", () => {
+  it("groups the hooks by event, in the order of the files", () => {
+    const hook = (event: string, handler: string) => ({
+      event,
+      matcher: "*",
+      handler,
+      source: "user",
+      file: "f",
+    });
+    const rows = hooksByEvent([hook("Stop", "a"), hook("PreToolUse", "b"), hook("Stop", "c")]);
+    expect(rows.map(([e, hs]) => [e, hs.map((h) => h.handler)])).toEqual([
+      ["Stop", ["a", "c"]],
+      ["PreToolUse", ["b"]],
+    ]);
+  });
+
+  it("opens its sheet bare", () => {
+    expect(parseSlash("/hooks", { cost: "", help: "", usage: "" })).toEqual({ sheet: "hooks" });
   });
 });

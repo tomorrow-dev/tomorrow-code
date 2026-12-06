@@ -1,5 +1,6 @@
 import type { CommandEntry } from "../../gen/CommandEntry";
 import type { ContextCache } from "../../gen/ContextCache";
+import type { HookRow } from "../../gen/HookRow";
 import type { PermissionRuleRow } from "../../gen/PermissionRuleRow";
 import type { RuleBehavior } from "../../gen/RuleBehavior";
 import type { SessionSettings } from "../../gen/SessionSettings";
@@ -74,3 +75,10 @@ export async function loadSettings(session: string): Promise<SessionSettings | n
 /** The rules of `/permissions`, by behavior, in the order of the files. */
 export const rulesOf = (rules: PermissionRuleRow[], behavior: RuleBehavior): PermissionRuleRow[] =>
   rules.filter((r) => r.behavior === behavior);
+
+/** The hooks of `/hooks`, by event in the order first met, each event's hooks in file order. */
+export function hooksByEvent(hooks: HookRow[]): [string, HookRow[]][] {
+  const by = new Map<string, HookRow[]>();
+  for (const h of hooks) by.set(h.event, [...(by.get(h.event) ?? []), h]);
+  return [...by];
+}

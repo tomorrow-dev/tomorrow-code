@@ -1645,7 +1645,21 @@ pub struct PermissionRuleRow {
     pub origin: String,
 }
 
-/// What the folder of a session sets: `/sandbox` and `/permissions` of the web.
+/// A hook of the settings files: its event, matcher, handler and the file it comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct HookRow {
+    pub event: String,
+    /// `*` when the group names none.
+    pub matcher: String,
+    /// The command, URL or prompt, after its type (`command: ./lint.sh`).
+    pub handler: String,
+    /// `user`, `project` or `local`.
+    pub source: String,
+    pub file: String,
+}
+
+/// What the folder of a session sets: `/sandbox`, `/permissions` and `/hooks` of the web.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct SessionSettings {
@@ -1653,6 +1667,9 @@ pub struct SessionSettings {
     pub rules: Vec<PermissionRuleRow>,
     /// The working directories, the session's first.
     pub directories: Vec<String>,
+    /// The hooks of the settings files, user ones first.
+    #[serde(default)]
+    pub hooks: Vec<HookRow>,
 }
 
 /// Full state of one session at `seq`; its deltas continue from `seq + 1`.
