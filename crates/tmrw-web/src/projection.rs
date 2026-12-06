@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, VecDeque};
 
 use tmrw_config::Lang;
 use tmrw_core::{
-    Activity, EditDiff, Event, Interruption, PlanStep, Refusal, SessionId, StepState, TestReport,
-    ToolTitle, TurnRecap, WindowPace,
+    Activity, EditDiff, Event, Interruption, PlanStep, Proposal, Refusal, SessionId, StepState,
+    TestReport, ToolTitle, TurnRecap, WindowPace,
 };
 use tmrw_provider::{ContentBlock, ResultBlock, ToolContent, Usage};
 use tmrw_web_types::{
@@ -74,6 +74,10 @@ pub struct SessionProjection {
     diff: Option<tmrw_web_types::DiffSheet>,
     asks: Vec<tmrw_web_types::Ask>,
     permissions: Vec<tmrw_web_types::Permission>,
+    /// What the `Edit` and `Write` calls without a result propose, by call id.
+    proposed: BTreeMap<String, Proposal>,
+    /// What the calls that wait for a permission propose, by request id: what `e` rewrites.
+    proposals: BTreeMap<String, Proposal>,
     mission: Vec<tmrw_web_types::MissionNode>,
     /// The calls that may launch a background task, by call id, until their result names it.
     launching: BTreeMap<String, tmrw_web_types::BackgroundTask>,
@@ -128,6 +132,8 @@ impl SessionProjection {
             diff: None,
             asks: Vec::new(),
             permissions: Vec::new(),
+            proposed: BTreeMap::new(),
+            proposals: BTreeMap::new(),
             mission: Vec::new(),
             launching: BTreeMap::new(),
             tasks: Vec::new(),
@@ -147,6 +153,11 @@ impl SessionProjection {
     /// The permissions that wait for an answer.
     pub fn permissions(&self) -> &[tmrw_web_types::Permission] {
         &self.permissions
+    }
+
+    /// What the call behind the permission `request` proposes to write, when it is an edit.
+    pub fn proposal(&self, request: &str) -> Option<&Proposal> {
+        self.proposals.get(request)
     }
 
     /// The number of the last delta.
@@ -372,6 +383,9 @@ impl SessionProjection {
                 if let Some(task) = launched_task(name, input, now) {
                     self.launching.insert(id.clone(), task);
                 }
+                if let Some(proposal) = Proposal::of(name, input) {
+                    self.proposed.insert(id.clone(), proposal);
+                }
                 self.tool_call(id, name, input, now, out)
             }
             Event::ToolProgress { id, lines, .. } => self.tool_progress(id, lines, out),
@@ -392,6 +406,7 @@ impl SessionProjection {
                 refusal,
                 ..
             } => {
+                self.proposed.remove(id);
                 if let Some(mut task) = self.launching.remove(id)
                     && !*is_error
                     && let Some(launched) = launched_id(&content.text())
@@ -506,9 +521,13 @@ impl SessionProjection {
             Event::PermissionRequest {
                 id,
                 question,
+                call,
                 agent,
                 ..
             } => {
+                if let Some(proposal) = call.as_ref().and_then(|call| self.proposed.remove(call)) {
+                    self.proposals.insert(id.clone(), proposal);
+                }
                 if let Some(task) = agent.as_ref().and_then(|agent| {
                     self.tasks
                         .iter_mut()
@@ -577,6 +596,7 @@ impl SessionProjection {
                         tasks: self.tasks.clone(),
                     });
                 }
+                self.proposals.remove(id);
                 let before = self.permissions.len();
                 self.permissions.retain(|permission| &permission.id != id);
                 if self.permissions.len() != before {
@@ -871,6 +891,7 @@ impl SessionProjection {
             self.asks.clear();
             out.push(DetailChange::AsksSet { asks: Vec::new() });
         }
+        self.proposals.clear();
         if !self.permissions.is_empty() {
             self.permissions.clear();
             out.push(DetailChange::PermissionsSet {
@@ -1695,6 +1716,50 @@ mod tests {
             classifier: None,
             version: String::new(),
         }
+    }
+
+    #[test]
+    fn the_permission_of_an_edit_keeps_what_the_call_proposes_until_it_is_settled() {
+        let mut page = SessionProjection::new(identity("s"));
+        let session_id = SessionId("s".into());
+        page.apply(
+            &Event::ToolCall {
+                session_id: session_id.clone(),
+                id: "c1".into(),
+                name: "Write".into(),
+                input: json!({"file_path": "a.rs", "content": "fn a() {}"}),
+            },
+            1,
+        );
+        let question = tmrw_tools::Question {
+            tool: "Write".into(),
+            agent: None,
+            topic: tmrw_tools::Topic::Call {
+                summary: "a.rs".into(),
+                reason: String::new(),
+                rule: None,
+                caution: None,
+            },
+        };
+        page.apply(
+            &Event::PermissionRequest {
+                session_id: session_id.clone(),
+                id: "r1".into(),
+                question,
+                call: Some("c1".into()),
+                agent: None,
+            },
+            2,
+        );
+        assert_eq!(page.proposal("r1").map(Proposal::text), Some("fn a() {}"));
+        page.apply(
+            &Event::PermissionWithdrawn {
+                session_id,
+                id: "r1".into(),
+            },
+            3,
+        );
+        assert_eq!(page.proposal("r1"), None);
     }
 
     #[test]

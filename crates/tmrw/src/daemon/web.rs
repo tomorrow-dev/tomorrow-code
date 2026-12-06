@@ -584,6 +584,7 @@ impl DaemonBackend {
         id: &str,
         choice: Option<String>,
         note: Option<String>,
+        edited: Option<String>,
     ) -> Result<(), Rejected> {
         let (session, request) = id
             .split_once('/')
@@ -617,15 +618,7 @@ impl DaemonBackend {
                 .iter()
                 .any(|p| p.id == request)
             {
-                match note.filter(|note| !note.trim().is_empty()) {
-                    Some(instruction) => tmrw_tools::Answer::Deny {
-                        instruction: Some(instruction),
-                    },
-                    None if choice.as_deref() == Some("deny") => {
-                        tmrw_tools::Answer::Deny { instruction: None }
-                    }
-                    None => tmrw_tools::Answer::Allow,
-                }
+                permission_answer(choice, note, edited, page.projection.proposal(request))
             } else {
                 return Err(Rejected::new("the decision was already settled"));
             }
@@ -1414,10 +1407,13 @@ impl Backend for DaemonBackend {
                 }
             }
             Command::ResolveDecision {
-                id, choice, note, ..
+                id,
+                choice,
+                note,
+                edited,
             } => match id.strip_prefix(&format!("{INBOX}/")) {
                 Some(entry) => self.settle(entry, choice, note).await.map(|()| None),
-                None => self.resolve(&id, choice, note).map(|()| None),
+                None => self.resolve(&id, choice, note, edited).map(|()| None),
             },
             Command::SetModel { id, model } => {
                 self.jobs
@@ -2859,6 +2855,28 @@ fn inbox_answer(
     serde_json::Value::Object(answer)
 }
 
+/// The answer of the Vue to a permission: a note refuses with what to do instead; a text rewritten
+/// from the call's proposal becomes the input of the call, which the policy weighs again.
+fn permission_answer(
+    choice: Option<String>,
+    note: Option<String>,
+    edited: Option<String>,
+    proposal: Option<&tmrw_core::Proposal>,
+) -> tmrw_tools::Answer {
+    match note.filter(|note| !note.trim().is_empty()) {
+        Some(instruction) => tmrw_tools::Answer::Deny {
+            instruction: Some(instruction),
+        },
+        None if choice.as_deref() == Some("deny") => tmrw_tools::Answer::Deny { instruction: None },
+        None => match edited.zip(proposal) {
+            Some((text, proposal)) => tmrw_tools::Answer::Edited {
+                updated_input: proposal.rewritten(text),
+            },
+            None => tmrw_tools::Answer::Allow,
+        },
+    }
+}
+
 /// The requests the session waits on, as decisions of the Vue.
 fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Decision> {
     let head = projection.head();
@@ -2890,7 +2908,7 @@ fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Dec
                 Detail::Permission {
                     command: p.summary.clone(),
                     note: p.caution.clone().unwrap_or_else(|| p.reason.clone()),
-                    proposal: None,
+                    proposal: projection.proposal(&p.id).map(|x| x.text().to_owned()),
                 },
                 if p.irreversible {
                     Signal::Bad
@@ -3155,6 +3173,27 @@ mod tests {
         )
         .unwrap();
         assert_eq!(autonomy_of(&load()), Autonomy::Autonomous);
+    }
+
+    #[test]
+    fn an_edited_proposal_becomes_the_input_of_the_call() {
+        let input = serde_json::json!({"file_path": "a.rs", "content": "fn a() {}"});
+        let proposal = tmrw_core::Proposal::of("Write", &input).unwrap();
+        let answer = permission_answer(None, None, Some("fn b() {}".into()), Some(&proposal));
+        assert_eq!(
+            answer,
+            tmrw_tools::Answer::Edited {
+                updated_input: serde_json::json!({"file_path": "a.rs", "content": "fn b() {}"})
+            }
+        );
+        assert_eq!(
+            permission_answer(None, None, Some("x".into()), None),
+            tmrw_tools::Answer::Allow
+        );
+        assert!(matches!(
+            permission_answer(None, Some("non".into()), Some("x".into()), Some(&proposal)),
+            tmrw_tools::Answer::Deny { .. }
+        ));
     }
 
     fn waiting(session: &str) -> Decision {
