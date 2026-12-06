@@ -1,20 +1,33 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { send } from "../../data";
 import type { Answer } from "../../gen/Answer";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import { t } from "../../i18n";
 import { Markdown } from "./Markdown";
+import { front, step } from "./permQueue";
 
-/** The oldest call or plan that waits, one at a time: `n of N`; the letters are those of the terminal. */
+/** The calls and plans that wait, one at a time: `n of N`, ← and → move between them; the letters are those of the terminal. */
 export function PermissionCard(props: { d: SessionDetail }) {
   const [done, setDone] = createSignal<string[]>([]);
   const [text, setText] = createSignal("");
   const [noting, setNoting] = createSignal(false);
   const open = () => props.d.permissions.filter((p) => !done().includes(p.id));
-  const current = () => open()[0];
+  const [chosen, setChosen] = createSignal<string | null>(null);
+  const at = () => front(open(), chosen());
+  const current = () => open()[at()];
+  const move = (by: number) => setChosen(step(open(), at(), by));
+  const onKey = (e: KeyboardEvent) => {
+    const el = e.target as HTMLElement;
+    if (open().length < 2 || ["INPUT", "TEXTAREA"].includes(el.tagName) || el.isContentEditable) return;
+    if (e.key === "ArrowLeft") move(-1);
+    else if (e.key === "ArrowRight") move(1);
+  };
+  onMount(() => document.addEventListener("keydown", onKey));
+  onCleanup(() => document.removeEventListener("keydown", onKey));
   const answer = (id: string, a: Answer) => {
     void send({ cmd: "session", session: props.d.head.id, command: { type: "permission", id, answer: a } });
     setDone([...done(), id]);
+    setChosen(null);
     setText("");
     setNoting(false);
   };
@@ -30,7 +43,13 @@ export function PermissionCard(props: { d: SessionDetail }) {
                 ? t("session.perm.exit_title")
                 : p().tool}
             <Show when={open().length > 1}>
-              <span class="muted"> · {t("session.perm.of", { n: 1, total: open().length })}</span>
+              <span class="muted"> · {t("session.perm.of", { n: at() + 1, total: open().length })}</span>
+              <button class="btn" type="button" aria-label={t("session.perm.prev")} onClick={() => move(-1)}>
+                ←
+              </button>
+              <button class="btn" type="button" aria-label={t("session.perm.next")} onClick={() => move(1)}>
+                →
+              </button>
             </Show>
             <Show when={p().agent}>{(a) => <span class="muted"> · {a()}</span>}</Show>
           </b>
