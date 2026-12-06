@@ -1,6 +1,6 @@
 import { createMemo, createResource, For, Show } from "solid-js";
 import { state } from "../../data";
-import { projectName } from "../../format";
+import { isProject, projectName } from "../../format";
 import type { HostRoute } from "../../gen/HostRoute";
 import type { Starter } from "../../gen/Starter";
 import type { Key } from "../../i18n";
@@ -30,7 +30,8 @@ async function route(p: string): Promise<HostRoute | null> {
 }
 
 export default function Nouvelle() {
-  const [starters] = createResource(() => project(), load);
+  const scoped = () => state.projects.find((p) => isProject(p.id, project()));
+  const [starters] = createResource(() => scoped()?.id ?? project(), load);
   const [routed] = createResource(() => state.projects[pick.proj]?.path ?? project(), route);
   const hour = new Date().getHours();
   const target = () => state.projects[pick.proj];
@@ -42,7 +43,6 @@ export default function Nouvelle() {
   const full = () => !!target() && used() >= (target()?.slots ?? 0);
   const running = () => state.sessions.filter((s) => s.state === "working" && inScope(s.project)).length;
   const waiting = createMemo(() => state.decisions.filter((d) => inScope(d.project)).length);
-  const scoped = () => state.projects.find((p) => p.id === project());
   const sorted = () => {
     const all = starters() ?? [];
     return project() ? all : all.filter((_, i) => i % 2 === 0).slice(0, 4);

@@ -1370,7 +1370,10 @@ impl Harness {
                         judge.clone() as Arc<dyn tmrw_hooks::Judge>,
                     )
                 }),
-                missions: Arc::new(mission::JournalMission::new(env.journal.clone())),
+                missions: Arc::new(mission::JournalMission::new(
+                    env.journal.clone(),
+                    env.cwd.clone(),
+                )),
                 insights: Arc::new(insights::JournalReport::new(env.journal.clone())),
                 recall: Arc::new(recall::JournalRecall::new(
                     env.journal.clone(),

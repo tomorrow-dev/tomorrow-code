@@ -4,6 +4,9 @@ import { locale, t } from "./i18n";
 /** "tomorrow-code" for "/home/me/Workspace/tomorrow-code": a project as people name it. */
 export const projectName = (id: string): string => id.split("/").filter(Boolean).pop() ?? id;
 
+/** Whether the `?p=` of a link, a project id or its short name, designates the project `id`. */
+export const isProject = (id: string, p: string): boolean => !!p && (id === p || projectName(id) === p);
+
 /** "#182" for "backlog:/p/docs/backlog.md #182", nothing for a fingerprint: the short reference of a ticket. */
 export const ticketRef = (id: string): string => {
   const last = id.split(" ").pop() ?? id;

@@ -11,6 +11,7 @@ import {
 } from "solid-js";
 import { createStore } from "solid-js/store";
 import { ask, state } from "../../data";
+import { isProject } from "../../format";
 import type { Autonomy } from "../../gen/Autonomy";
 import type { Reply } from "../../gen/Reply";
 import type { TrustScreen } from "../../gen/TrustScreen";
@@ -105,7 +106,7 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
   const scopedIndex = () =>
     Math.max(
       0,
-      projects().findIndex((p) => p.id === project()),
+      projects().findIndex((p) => isProject(p.id, project())),
     );
   const selectedProject = () => projects()[pick.proj]?.id ?? "";
 
@@ -185,7 +186,8 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
     if (initialised || state.projects.length === 0) return;
     initialised = true;
     setPick("proj", scopedIndex());
-    const p = state.projects.find((x) => x.id === project()) ?? (isNew() ? state.projects[0] : undefined);
+    const p =
+      state.projects.find((x) => isProject(x.id, project())) ?? (isNew() ? state.projects[0] : undefined);
     if (p) setPick("level", LEVEL_INDEX[p.autonomy]);
   });
 
