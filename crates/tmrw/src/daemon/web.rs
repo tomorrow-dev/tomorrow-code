@@ -1489,14 +1489,14 @@ impl Backend for DaemonBackend {
                     Err(Rejected::new("the session is not connected"))
                 }
             }
-            Command::BranchSession { id } => {
+            Command::BranchSession { id, name } => {
                 let card = self
                     .card(&id)
                     .ok_or_else(|| Rejected::new("no such session"))?;
                 let branch = crate::session::uuid();
                 let launch = Launch {
                     id: branch.clone(),
-                    name: None,
+                    name: name.filter(|name| !name.trim().is_empty()),
                     cwd: card.cwd,
                     exe: exe(),
                     args: card.args,

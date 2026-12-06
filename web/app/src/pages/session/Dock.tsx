@@ -392,7 +392,7 @@ export function SessionComposer(props: { d: SessionDetail }) {
         toast(`${h.model} · ${h.permission} · ${t("session.context_pct")} ${h.context_pct} %`, { ms: 4000 });
       } else if ("config" in slash) navigate(href("/reglages", h.project));
       else if ("exit" in slash) exitSession(props.d);
-      else if ("branch" in slash) void branchSession(id());
+      else if ("branch" in slash) void branchSession(id(), slash.branch);
       else if ("rename" in slash) void renameSession(id(), slash.rename);
       else if ("find" in slash) {
         const q = slash.find.toLowerCase();

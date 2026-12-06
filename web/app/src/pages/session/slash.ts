@@ -5,13 +5,13 @@ import type { Effort } from "../../gen/Effort";
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
 /** A sheet of the session page a slash command opens. */
-export type Sheet = "model" | "skills";
+export type Sheet = "model" | "skills" | "mcp";
 
 /** What a slash command of the input becomes: a command of the core, or a line to show. */
 export type SlashResult =
   | { fresh: true }
   | { find: string }
-  | { branch: true }
+  | { branch: string }
   | { rename: string }
   | { command: CoreCommand; diff?: boolean; open?: boolean; sheet?: Sheet }
   | { sheet: Sheet }
@@ -37,6 +37,7 @@ export const SLASH_COMMANDS = [
   "effort",
   "model",
   "skills",
+  "mcp",
   "fast",
   "resume",
   "branch",
@@ -114,6 +115,8 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
         : { say: say.usage };
     case "model":
       return { sheet: "model" };
+    case "mcp":
+      return { sheet: "mcp" };
     case "skills":
       return { command: { type: "commands" }, sheet: "skills" };
     case "fast":
@@ -122,7 +125,7 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
       return arg ? { find: arg } : { command: { type: "resume" } };
     case "branch":
     case "fork":
-      return { branch: true };
+      return { branch: arg };
     case "rename":
     case "name":
       return arg ? { rename: arg } : { say: say.usage };

@@ -14,6 +14,25 @@ export const missLine = (c: ContextCache): string =>
     .map((m) => (m.count > 1 ? `${m.cause} ×${m.count}` : m.cause))
     .join(" · ");
 
+/** The live state of an MCP server, from `/api/v1/mcp`. */
+export type McpServer = {
+  name: string;
+  status: string;
+  scope?: string;
+  restarting?: { attempt: number; next_in_s: number | null };
+  error?: string;
+};
+
+/** The servers of `/mcp`: those that need a hand first, then by name. */
+export const mcpRows = (servers: McpServer[]): McpServer[] =>
+  [...servers].sort(
+    (a, b) => Number(b.status === "failed") - Number(a.status === "failed") || a.name.localeCompare(b.name),
+  );
+
+/** What `/mcp` offers for a server: enable a cut one, cut a live one, restart the rest. */
+export const mcpAction = (s: McpServer): "connect" | "disconnect" =>
+  s.status === "connected" ? "disconnect" : "connect";
+
 /** The skills of `/skills`: those with a visibility, the most costly first. */
 export const skillRows = (commands: CommandEntry[]): CommandEntry[] =>
   commands.filter((c) => c.shown != null).sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0));

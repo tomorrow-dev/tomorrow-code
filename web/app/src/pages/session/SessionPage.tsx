@@ -55,6 +55,7 @@ const DiffSheet = lazy(() => import("./DiffSheet").then((m) => ({ default: m.Dif
 const Preview = lazy(() => import("./Preview"));
 const ModelSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.ModelSheet })));
 const SkillsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.SkillsSheet })));
+const McpSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.McpSheet })));
 
 /** The share of the budget spent, once it is worth showing: from 50 %. */
 const budgetShown = (pct: number | null) => (pct !== null && pct >= 50 ? pct : null);
@@ -389,6 +390,11 @@ export default function SessionPage() {
             <SkillsSheet d={detail()} onClose={() => setSheet(null)} />
           </Suspense>
         )}
+      </Show>
+      <Show when={sheet() === "mcp"}>
+        <Suspense>
+          <McpSheet onClose={() => setSheet(null)} />
+        </Suspense>
       </Show>
       <Show when={previewPath()}>
         {(path) => (

@@ -917,10 +917,13 @@ pub enum Command {
     StartSession {
         session: NewSession,
     },
-    /// Starts a session that branches off `id` at its last message (`/branch`); the daemon answers
-    /// with `Reply::Started`.
+    /// Starts a session that branches off `id` at its last message (`/branch [name]`), under
+    /// `name` if given; the daemon answers with `Reply::Started`.
     BranchSession {
         id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        name: Option<String>,
     },
     /// Goes on with a session of another tool (`claude-code:<id>`) in a new session of tmrw in
     /// the same project, from its recap, or whole (`full`, Claude Code only); the daemon answers
@@ -2695,6 +2698,20 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&delta).unwrap(),
             r#"{"seq":7,"change":{"op":"session_remove","id":"s1"}}"#
+        );
+    }
+
+    #[test]
+    fn a_branch_takes_an_optional_name() {
+        let plain: Command = serde_json::from_str(r#"{"cmd":"branch_session","id":"s1"}"#).unwrap();
+        assert!(matches!(plain, Command::BranchSession { name: None, .. }));
+        let named = Command::BranchSession {
+            id: "s1".into(),
+            name: Some("try-b".into()),
+        };
+        assert_eq!(
+            serde_json::to_string(&named).unwrap(),
+            r#"{"cmd":"branch_session","id":"s1","name":"try-b"}"#
         );
     }
 

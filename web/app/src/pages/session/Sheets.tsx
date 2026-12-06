@@ -1,4 +1,4 @@
-import { For, type JSX, onCleanup, onMount, Show } from "solid-js";
+import { createResource, For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import { send } from "../../data";
 import type { Effort } from "../../gen/Effort";
 import type { SessionDetail } from "../../gen/SessionDetail";
@@ -7,7 +7,7 @@ import { t } from "../../i18n";
 import { modelPick, modelRows } from "../../models";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
-import { skillRows } from "./context";
+import { type McpServer, mcpAction, mcpRows, skillRows } from "./context";
 
 function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
@@ -96,6 +96,44 @@ export function SkillsSheet(props: { d: SessionDetail; onClose: () => void }) {
               >
                 <For each={SHOWN}>{(v) => <option value={v}>{v.replaceAll("_", "-")}</option>}</For>
               </select>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Sheet>
+  );
+}
+
+async function loadMcp(): Promise<McpServer[]> {
+  const res = await fetch("/api/v1/mcp").catch(() => null);
+  return res?.ok ? ((await res.json()) as McpServer[]) : [];
+}
+
+/** `/mcp`: the MCP servers of the daemon, their state, and a restart or a cut for each. */
+export function McpSheet(props: { onClose: () => void }) {
+  const [servers, { refetch }] = createResource(loadMcp);
+  const act = async (s: McpServer) => {
+    const action = mcpAction(s);
+    const res = await fetch(`/api/v1/mcp/${encodeURIComponent(s.name)}/${action}`, { method: "POST" }).catch(
+      () => null,
+    );
+    if (!res?.ok) toast(t("session.mcp.failed", { name: s.name }));
+    void refetch();
+  };
+  return (
+    <Sheet title={t("session.mcp.title")} onClose={props.onClose}>
+      <ul class="pick-list">
+        <For each={mcpRows(servers() ?? [])} fallback={<li class="muted">{t("session.mcp.none")}</li>}>
+          {(s) => (
+            <li>
+              <code>{s.name}</code>
+              <span class="muted" title={s.error}>
+                {s.scope ? `${s.scope} · ` : ""}
+                {s.restarting ? `${s.status} (${s.restarting.attempt})` : s.status}
+              </span>
+              <button class="btn ghost" type="button" onClick={() => void act(s)}>
+                {t(mcpAction(s) === "connect" ? "session.mcp.restart" : "session.mcp.disable")}
+              </button>
             </li>
           )}
         </For>
