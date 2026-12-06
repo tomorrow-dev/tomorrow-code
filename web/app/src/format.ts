@@ -105,6 +105,9 @@ export const progressGauge = (p: ProgressLine): string =>
     .filter(Boolean)
     .join(" · ");
 
+/** "Suivant : x": what the session does next, nothing when it does not know. */
+export const progressNext = (p: ProgressLine): string => (p.next ? `${t("progress.next")} : ${p.next}` : "");
+
 /** "rien n'attend", "1 question attend": what the pushed state waits for. */
 export const progressWaits = (p: ProgressLine): string =>
   p.waiting === 0

@@ -15,4 +15,8 @@ waiting: number,
 /**
  * What waits is a question.
  */
-question: boolean, };
+question: boolean, 
+/**
+ * What comes next: the next step of the plan, else the next open item of the backlog.
+ */
+next?: string, };

@@ -1,6 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import { send, state } from "../../data";
-import { duration, nowSecs, plainDate, progressGauge, progressWaits } from "../../format";
+import { duration, nowSecs, plainDate, progressGauge, progressNext, progressWaits } from "../../format";
 import type { Autopilot } from "../../gen/Autopilot";
 import type { Health } from "../../gen/Health";
 import type { Objective } from "../../gen/Objective";
@@ -139,7 +139,9 @@ function Goal(props: { o: Objective; expanded: boolean }) {
                   {(p) => (
                     <>
                       {s.status ? " · " : ""}
-                      {[progressGauge(p()), progressWaits(p())].filter(Boolean).join(" · ")}
+                      {[progressGauge(p()), progressWaits(p()), progressNext(p())]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </>
                   )}
                 </Show>

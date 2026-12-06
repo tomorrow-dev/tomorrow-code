@@ -553,6 +553,7 @@ mod tests {
                     eta_min: None,
                     waiting: 0,
                     question: false,
+                    next: None,
                 }),
             },
         };

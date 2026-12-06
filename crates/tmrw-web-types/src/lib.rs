@@ -170,6 +170,10 @@ pub struct ProgressLine {
     pub waiting: u32,
     /// What waits is a question.
     pub question: bool,
+    /// What comes next: the next step of the plan, else the next open item of the backlog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub next: Option<String>,
 }
 
 impl ProgressLine {
@@ -183,7 +187,16 @@ impl ProgressLine {
                 .map(|secs| u32::try_from(secs.div_ceil(60).max(1)).unwrap_or(u32::MAX)),
             waiting: progress.waiting(),
             question: progress.asks(),
+            next: progress.next().map(str::to_owned),
         }
+    }
+
+    /// The same line, whose next falls back on `backlog` when the session has no plan of its own.
+    pub fn or_next(mut self, backlog: impl FnOnce() -> Option<String>) -> Self {
+        if self.next.is_none() {
+            self.next = backlog();
+        }
+        self
     }
 }
 

@@ -532,7 +532,13 @@ impl DaemonBackend {
             page.take(deltas);
             let decisions = decisions(id, &page.projection, now as i64);
             drop(pages);
-            let deltas = self.vue().decide(id, decisions);
+            let mut deltas = self.vue().decide(id, decisions);
+            if let tmrw_core::Event::Progress { progress, .. } = &event {
+                let root = self.card(id).map(|card| card.cwd).unwrap_or_default();
+                let line =
+                    tmrw_web_types::ProgressLine::of(progress).or_next(|| backlog_next(&root));
+                deltas.extend(self.vue().progressed(id, line));
+            }
             for delta in deltas {
                 let _ = self.live.send(delta);
             }
@@ -675,18 +681,18 @@ impl DaemonBackend {
     /// Puts the Vue in line with the cards and the routines, and sends the deltas it took.
     fn sync(&self) {
         let cards = self.jobs.list();
-        self.pages()
-            .retain(|id, _| cards.iter().any(|card| &card.id == id));
-        let added = super::projects::ProjectList::new(&self.data).paths();
-        let queued = self.queue.list();
-        let away: Vec<Session> = super::routing::AwayFile::of(&self.data)
-            .load()
         // A session that ended well delivers the backlog item it worked on, with its proofs.
         for card in &cards {
             if card.state == JobState::Exited && card.crashes == 0 {
                 self.work.ended(&card.cwd, &card.id);
             }
         }
+        self.pages()
+            .retain(|id, _| cards.iter().any(|card| &card.id == id));
+        let added = super::projects::ProjectList::new(&self.data).paths();
+        let queued = self.queue.list();
+        let away: Vec<Session> = super::routing::AwayFile::of(&self.data)
+            .load()
             .iter()
             .map(away_row)
             .collect();
@@ -2093,6 +2099,8 @@ struct Vue {
     decisions: BTreeMap<String, Decision>,
     /// The decisions put aside (`SnoozeDecision`), until when.
     snoozed: BTreeMap<String, (std::time::Instant, Decision)>,
+    /// The state each session last pushed, which its row carries.
+    progress: BTreeMap<String, tmrw_web_types::ProgressLine>,
     kept: VecDeque<Delta>,
 }
 
@@ -2107,7 +2115,7 @@ impl Vue {
         routines: Vec<Routine>,
         added: &[String],
     ) -> Vec<Delta> {
-        let rows: BTreeMap<String, Session> = cards
+        let mut rows: BTreeMap<String, Session> = cards
             .iter()
             .map(|card| (card.id.clone(), row(card)))
             .chain(
@@ -2117,6 +2125,12 @@ impl Vue {
             )
             .chain(away.iter().map(|row| (row.id.clone(), row.clone())))
             .collect();
+        self.progress.retain(|id, _| rows.contains_key(id));
+        for (id, line) in &self.progress {
+            if let Some(row) = rows.get_mut(id) {
+                row.progress.get_or_insert_with(|| line.clone());
+            }
+        }
         let mut changes: Vec<Change> = self
             .rows
             .keys()
@@ -2188,6 +2202,20 @@ impl Vue {
         }
         changes.extend(self.wake());
         self.number(changes)
+    }
+
+    /// The session `id` pushed its state: its row carries it; the deltas it took.
+    fn progressed(&mut self, id: &str, line: tmrw_web_types::ProgressLine) -> Vec<Delta> {
+        let Some(row) = self.rows.get_mut(id) else {
+            return Vec::new();
+        };
+        self.progress.insert(id.to_owned(), line.clone());
+        if row.progress.as_ref() == Some(&line) {
+            return Vec::new();
+        }
+        row.progress = Some(line);
+        let change = Change::SessionUpsert { value: row.clone() };
+        self.number(vec![change])
     }
 
     /// Puts the decisions of `session` in line with `list`; the deltas it took.
@@ -2323,6 +2351,17 @@ fn row(card: &Card) -> Session {
         host: None,
         progress: None,
     }
+}
+
+/// The first item of the backlog of the project at `root` still to do, for a session with no
+/// plan of its own.
+fn backlog_next(root: &Path) -> Option<String> {
+    let snapshot = super::backlog_of(root)?.read().ok()?;
+    snapshot
+        .tickets()
+        .iter()
+        .find(|ticket| ticket.state() != tmrw_work::TicketState::Delivered)
+        .map(|ticket| ticket.title().to_owned())
 }
 
 /// A session this machine started on a host, as the Vue and Sessions show it: the card its host
@@ -3057,6 +3096,49 @@ mod tests {
         assert!(matches!(&back[0], Change::DecisionUpsert { value } if value.id == "s1/r1"));
         assert!(vue.decisions.contains_key("s1/r1"));
         assert!(vue.snooze("absent").is_none());
+    }
+
+    #[test]
+    fn a_session_of_the_daemon_carries_its_pushed_state_with_the_backlog_as_next() {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir(project.path().join("docs")).unwrap();
+        std::fs::write(
+            project.path().join("docs/backlog.md"),
+            "# Backlog\n\n- [x] Fait\n- [ ] Le suivant\n",
+        )
+        .unwrap();
+        let card = Card {
+            id: "s1".into(),
+            name: "t".into(),
+            cwd: project.path().to_owned(),
+            pid: None,
+            kind: super::super::jobs::Kind::Background,
+            state: JobState::Working,
+            waiting_for: None,
+            crashes: 0,
+            started: 0,
+            updated: 0,
+            args: Vec::new(),
+        };
+        let mut vue = Vue::default();
+        vue.refresh(std::slice::from_ref(&card), &[], &[], Vec::new(), &[]);
+        let progress: tmrw_core::Progress = serde_json::from_value(serde_json::json!({
+            "trigger": "turn", "done": [], "doing": [], "agents": 0,
+            "finished": 0, "total": 0, "waiting": 0
+        }))
+        .unwrap();
+        let line =
+            tmrw_web_types::ProgressLine::of(&progress).or_next(|| backlog_next(project.path()));
+        assert_eq!(line.next.as_deref(), Some("Le suivant"));
+        let deltas = vue.progressed("s1", line);
+        assert!(
+            matches!(&deltas[0].change, Change::SessionUpsert { value } if value.progress.is_some())
+        );
+        vue.refresh(&[card], &[], &[], Vec::new(), &[]);
+        assert!(
+            vue.rows["s1"].progress.is_some(),
+            "a refresh keeps the pushed state"
+        );
     }
 }
 
