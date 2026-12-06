@@ -1000,8 +1000,7 @@ impl Executor {
     fn budget_use(&self, node: &TaskNode) -> Option<(f64, f64)> {
         let journal = tmrw_store::Journal::open(&self.journal).ok()?;
         let remaining = self.remaining_budget(&journal, node.ticket.as_deref()?)?;
-        let backlog = super::backlog_of(&self.root_of_ticket(node.ticket.as_deref()))?;
-        let source = tmrw_work::TicketSource::id(&backlog).to_owned();
+        let source = super::source_id(&self.root_of_ticket(node.ticket.as_deref()))?;
         let reference = ticket_reference(node.ticket.as_deref()?, &source)?;
         let limit = journal
             .ticket_budget_usd(&source, reference.as_str())
@@ -1010,8 +1009,7 @@ impl Executor {
     }
 
     fn remaining_budget(&self, journal: &tmrw_store::Journal, ticket: &str) -> Option<f64> {
-        let backlog = super::backlog_of(&self.root_of_ticket(Some(ticket)))?;
-        let source = tmrw_work::TicketSource::id(&backlog).to_owned();
+        let source = super::source_id(&self.root_of_ticket(Some(ticket)))?;
         let reference = ticket_reference(ticket, &source)?;
         let limit = journal
             .ticket_budget_usd(&source, reference.as_str())
@@ -1478,5 +1476,24 @@ mod tests {
             Some("#12")
         );
         assert_eq!(reference("backlog:/autre.md#fp:0123456789abcdef"), None);
+    }
+
+    #[test]
+    fn the_budget_of_an_issue_reads_the_github_source() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join(".tmrw")).unwrap();
+        std::fs::write(
+            dir.path().join(".tmrw/tmrw.jsonc"),
+            r#"{ "tickets": { "source": "github:me/project" } }"#,
+        )
+        .unwrap();
+        let source = super::super::source_id(dir.path()).unwrap();
+        assert_eq!(source, "github:me/project");
+        assert_eq!(
+            ticket_reference("github:me/project##12", &source)
+                .map(|reference| reference.as_str().to_owned())
+                .as_deref(),
+            Some("#12")
+        );
     }
 }

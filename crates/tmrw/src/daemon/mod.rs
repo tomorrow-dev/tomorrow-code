@@ -319,6 +319,17 @@ pub(crate) fn backlog_of(root: &Path) -> Option<tmrw_work::BacklogFile> {
     tmrw_work::BacklogFile::locate(root, tickets_source(root).backlog())
 }
 
+/// The id of the source of tickets of the project at `root` (`github:<owner>/<repo>`, else the
+/// backlog file's), under which the journal keeps the budgets of its tickets.
+pub(crate) fn source_id(root: &Path) -> Option<String> {
+    let setting = tickets_source(root);
+    match setting.github() {
+        Some(_) => setting.value(),
+        None => tmrw_work::BacklogFile::locate(root, setting.backlog())
+            .map(|backlog| tmrw_work::TicketSource::id(&backlog).to_owned()),
+    }
+}
+
 async fn run_supervisor(paths: DaemonPaths, origin: Origin, err: &mut impl Write) -> i32 {
     if origin == Origin::Service
         && let Ok(dirs) = tmrw_config::Dirs::from_env()
