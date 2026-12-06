@@ -170,9 +170,10 @@ recréées en #1 à #16.
 - [x] V4. `tmrw docs reference` : `docs/reference/` (CLI, réglages, hooks, API) générée depuis le code, test anti-dérive.
 - [ ] V5. Doc publique anglaise complète : README vitrine (tous modèles et abonnements, VPS recommandé + Tailscale,
   « tomorrow's tool, today »), guide « VPS en 10 minutes » testé sur machine vierge, guides, concepts, FAQ.
+  Livré (README vitrine, `docs/guides/`) sauf l'essai du guide VPS sur une machine vierge.
 - [x] V6. Socle communautaire : CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, modèles d'issue et de PR, CHANGELOG,
   Discussions ; profil d'org dans `tomorrow-dev/.github`.
-- [ ] V7. senior-mode → `tomorrow-dev/tomorrow-skills` : renommage complet (marketplace, plugins, CLI, dossier
+- [x] V7. senior-mode → `tomorrow-dev/tomorrow-skills` : renommage complet (marketplace, plugins, CLI, dossier
   projet), version majeure, note de migration, README anglais seul, description et topics.
 - [x] V8. Finitions révélées par la rédaction de la doc (vitrine anglaise, VPS) :
   - `tmrw web pair` donne l'adresse Tailscale quand le port est servi (aujourd'hui `127.0.0.1`, inutile au téléphone) ;
@@ -209,9 +210,10 @@ recréées en #1 à #16.
   `review::BASE` figé à `origin/main` ; `docs/internal/specs/2-web.md` à resynchroniser.
 - [x] V13. Pipeline des visuels : données de démo (projet, journal), fournisseur scripté rejoué par un endpoint
   compatible local, `media/record.sh` (VHS, Playwright, gifski), sorties sombre et clair dans `docs/assets/media/`.
-- [ ] V14. Visuels : GIF héros du TUI et captures web bureau et téléphone dans le README et les guides de tomorrow-code ;
+- [x] V14. Visuels : GIF héros du TUI et captures web bureau et téléphone dans le README et les guides de tomorrow-code ;
   GIF d'un `/frame` puis d'une livraison TDD dans tmrw pour tomorrow-skills.
-- [ ] V15. GIF de l'autonomie en action (tickets, agents en parallèle, décision, PR), après V12.
+- [ ] V15. GIF de l'autonomie en action (tickets, agents en parallèle, décision, PR), après V12 et les corrections de A1
+  (l'interface change encore).
 - [x] V10. tomorrow-skills au même standard : doc anglaise complète, catalogue et référence générés (test dans
   `check`), notes internes sous `docs/internal/`, accroche « ship like a senior team ».
 - [x] V11. Org : `tomorrow-dev/.github` (README de profil, fichiers communautaires par défaut, Discussions de l'org),
