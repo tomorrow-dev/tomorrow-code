@@ -225,34 +225,43 @@ Fait avant ce découpage : #190 (`stream-json`, budget des sous-agents), #189 (p
 (ressources MCP). Les numéros d'issues rattachés restent ouverts jusqu'au lot qui les couvre.
 
 **P0 : la config Claude Code chargée telle quelle**
-- [ ] 1. Extensions : skills et commandes (#35, #36).
-- [ ] 2. Mémoire et instructions (CLAUDE.md, `@imports`, `rules/`, mémoire auto, #79).
-- [ ] 3. Extensions : MCP (CLI, OAuth, `/mcp`, `@ressources`, prompts, élicitation).
+- [x] 1. Extensions : skills et commandes (#35, #36). (matrice à zéro, 2026-12-06)
+- [x] 2. Mémoire et instructions (CLAUDE.md, `@imports`, `rules/`, mémoire auto, #79). (matrice à zéro, 2026-12-06)
+- [x] 3. Extensions : MCP (CLI, OAuth, `/mcp`, `@ressources`, prompts, élicitation). (matrice à zéro, 2026-12-06)
 - [x] 4. Extensions : plugins (#37) : plugins installés et `--plugin-dir` chargés tels quels (#207), `tmrw plugin`
   (#214, #218). Reste, suivi dans `parity.md` : `/plugin`, `/reload-plugins`, `update`, dépendances,
   `userConfig`, serveurs LSP, output styles.
-- [ ] 5. Extensions : hooks, le reste (#34).
-- [ ] 6. Contexte et cache (#59, #80, #83, #84, #86, TTL).
-- [ ] 7. Sous-agents et orchestration, T2 et T3 (#61, écarts de #45).
-- [ ] 8. Permissions et sandbox, T2 et T3 (#68 à #75).
+- [x] 5. Extensions : hooks, le reste (#34). (matrice à zéro, 2026-12-06)
+- [x] 6. Contexte et cache (#59, #80, #83, #84, #86, TTL). (matrice à zéro, 2026-12-06)
+- [x] 7. Sous-agents et orchestration, T2 et T3 (#61, écarts de #45). (matrice à zéro, 2026-12-06)
+- [x] 8. Permissions et sandbox, T2 et T3 (#68 à #75). (matrice à zéro, 2026-12-06)
 
 **P1 : le reste du quotidien**
-- [ ] 9. Outils (`ToolSearch`, LSP, Bash, Glob indexé, code mode #85, #187, #192).
-- [ ] 10. Sessions et historique, T2 et T3.
-- [ ] 11. TUI, T3 (ligne d'intention, palette, i18n, statusline, 100 000 fichiers) et mise en page du 2026-12-02
-  (`docs/internal/decisions.md`, « Mise en page du TUI »).
+- [x] 9. Outils (`ToolSearch`, LSP, Bash, Glob indexé, code mode #85, #187, #192). (matrice à zéro, 2026-12-06)
+- [x] 10. Sessions et historique, T2 et T3. (matrice à zéro, 2026-12-06)
+- [x] 11. TUI, T3 (ligne d'intention, palette, i18n, statusline, 100 000 fichiers) et mise en page du 2026-12-02
+  (`docs/internal/decisions.md`, « Mise en page du TUI »). (matrice à zéro, 2026-12-06)
 - [ ] 11b. Parité TUI → web : chaque fonction du TUI dans le web, test de liaison des commandes du core. Le serveur
   `tmrw-web` branché sur le core (phase 3) en est la base.
-- [ ] 12. Pilotage et modèles, T2 et T3 (#81, #82).
-- [ ] 13. Entrées et CLI, T1 à T3.
-- [ ] 14. Config, auth et installation ; Headless et SDK ; Observabilité, T1 et T2.
+  Reste (`parity.md`, « TUI → web », 18 lignes `à faire`) : file stricte fusionnée en fin de tour, accord du juge sous
+  l'appel (journal de sécurité), écran de confiance câblé au daemon, édition `e` d'une permission côté daemon, dialogue
+  de permission « n of N », `/model`, `/branch`, `/mcp`, `/login` et `/logout`, `/context`, `/skills`, `!` en tête de
+  saisie, `statusLine`, `/sandbox`, `/permissions`, `/hooks`, `/memory`, texte livré par lignes sous un hook `MessageDisplay`.
+- [x] 12. Pilotage et modèles, T2 et T3 (#81, #82). (matrice à zéro, 2026-12-06)
+- [x] 13. Entrées et CLI, T1 à T3. (matrice à zéro, 2026-12-06)
+- [x] 14. Config, auth et installation ; Headless et SDK ; Observabilité, T1 et T2. (matrice à zéro, 2026-12-06)
 
 **P2 : balayage final**
-- [ ] 15. Lignes propres à Codex ou au fork, toutes sections (commandes du fork, `--json`, `-o`, `execpolicy`,
-  modes sandbox de Codex, login ChatGPT), et le cosmétique de la TUI.
+- [x] 15. Lignes propres à Codex ou au fork, toutes sections (commandes du fork, `--json`, `-o`, `execpolicy`,
+  modes sandbox de Codex, login ChatGPT), et le cosmétique de la TUI. (matrice à zéro, 2026-12-06)
 
 Sortie : critères T1 à T3 vérifiés dans le binaire, banc refait, refontes #93, #95, #97, #99 et qualité (#62) bouclées,
 matrice T1-T3 à zéro.
+État au 2026-12-06 :
+- Critères T1 à T3 vérifiés dans le binaire : pas de passe de vérification datée dans le log, à faire.
+- Banc refait : non ; dernière base le 2026-12-03 (31c28b38), à rejouer (`bench/perf.sh`) à la clôture.
+- Refontes : non ; #13 (tools), #14 (CLI), #15 (store), #16 (provider) et qualité #7 ouvertes, constats encore présents.
+- Matrice T1-T3 à zéro : oui (`parity-totals.sh` : 0 de T1 à T6, 1 en T7) ; 18 lignes « TUI → web » restent (lot 11b).
 
 ## Phase 3 : tranche 4
 
