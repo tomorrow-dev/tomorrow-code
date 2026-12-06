@@ -54,6 +54,7 @@ const PANEL_KEY = "tmrw-panel";
 const DiffSheet = lazy(() => import("./DiffSheet").then((m) => ({ default: m.DiffSheet })));
 const Preview = lazy(() => import("./Preview"));
 const ModelSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.ModelSheet })));
+const SkillsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.SkillsSheet })));
 
 /** The share of the budget spent, once it is worth showing: from 50 %. */
 const budgetShown = (pct: number | null) => (pct !== null && pct >= 50 ? pct : null);
@@ -379,6 +380,13 @@ export default function SessionPage() {
         {(detail) => (
           <Suspense>
             <ModelSheet d={detail()} onClose={() => setSheet(null)} />
+          </Suspense>
+        )}
+      </Show>
+      <Show when={sheet() === "skills" && d()}>
+        {(detail) => (
+          <Suspense>
+            <SkillsSheet d={detail()} onClose={() => setSheet(null)} />
           </Suspense>
         )}
       </Show>

@@ -1,3 +1,4 @@
+import type { CommandEntry } from "../../gen/CommandEntry";
 import type { ContextCache } from "../../gen/ContextCache";
 
 /** The share of the input tokens the cache served, in percent; `null` before any call. */
@@ -12,3 +13,7 @@ export const missLine = (c: ContextCache): string =>
     .sort((a, b) => b.count - a.count)
     .map((m) => (m.count > 1 ? `${m.cause} ×${m.count}` : m.cause))
     .join(" · ");
+
+/** The skills of `/skills`: those with a visibility, the most costly first. */
+export const skillRows = (commands: CommandEntry[]): CommandEntry[] =>
+  commands.filter((c) => c.shown != null).sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0));

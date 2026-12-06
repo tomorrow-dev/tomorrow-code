@@ -2,10 +2,12 @@ import { For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import { send } from "../../data";
 import type { Effort } from "../../gen/Effort";
 import type { SessionDetail } from "../../gen/SessionDetail";
+import type { SkillShown } from "../../gen/SkillShown";
 import { t } from "../../i18n";
 import { modelPick, modelRows } from "../../models";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
+import { skillRows } from "./context";
 
 function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
@@ -66,6 +68,38 @@ export function ModelSheet(props: { d: SessionDetail; onClose: () => void }) {
       <div class="muted" style="padding:8px 16px">
         {props.d.head.account}
       </div>
+    </Sheet>
+  );
+}
+
+const SHOWN: SkillShown[] = ["on", "name_only", "user_invocable_only", "off"];
+
+/** `/skills`: the skills of the session, their source and cost, and how each is shown. */
+export function SkillsSheet(props: { d: SessionDetail; onClose: () => void }) {
+  const show = (name: string, shown: SkillShown) =>
+    void send({ cmd: "session", session: props.d.head.id, command: { type: "skill_shown", name, shown } });
+  return (
+    <Sheet title={t("session.skills.title")} onClose={props.onClose}>
+      <ul class="pick-list">
+        <For each={skillRows(props.d.commands)} fallback={<li class="muted">{t("session.skills.none")}</li>}>
+          {(s) => (
+            <li>
+              <code>/{s.name}</code>
+              <span class="muted">
+                {s.source ?? ""} · {s.tokens ?? 0} tok
+              </span>
+              <select
+                aria-label={s.name}
+                value={s.shown ?? "on"}
+                disabled={s.kind === "plugin"}
+                onChange={(e) => show(s.name, e.currentTarget.value as SkillShown)}
+              >
+                <For each={SHOWN}>{(v) => <option value={v}>{v.replaceAll("_", "-")}</option>}</For>
+              </select>
+            </li>
+          )}
+        </For>
+      </ul>
     </Sheet>
   );
 }

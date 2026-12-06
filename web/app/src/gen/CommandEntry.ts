@@ -25,4 +25,8 @@ tokens?: number | null,
 /**
  * About what the agent of a skill of `context: fork` reads as its instructions.
  */
-fork_tokens?: number | null, };
+fork_tokens?: number | null, 
+/**
+ * Where a skill was found: `project`, `user`, `plugin` or `bundled`; `None` for the rest.
+ */
+source?: string | null, };

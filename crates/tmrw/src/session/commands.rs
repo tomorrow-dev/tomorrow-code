@@ -1090,6 +1090,7 @@ impl tmrw_core::CommandCatalog for SessionCommands {
                         let bytes = std::fs::metadata(def.file()).ok()?.len();
                         Some(u32::try_from(bytes.div_ceil(4)).unwrap_or(u32::MAX))
                     }),
+                    source: row.map(|(.., source)| (*source).to_owned()),
                     name: command.name,
                     summary: command.summary,
                 }

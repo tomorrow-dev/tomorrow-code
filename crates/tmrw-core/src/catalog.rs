@@ -44,6 +44,9 @@ pub struct CommandEntry {
     /// About what the agent of a skill of `context: fork` reads as its instructions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fork_tokens: Option<u32>,
+    /// Where a skill was found: `project`, `user`, `plugin` or `bundled`; `None` for the rest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 /// The commands of a session, and the visibility of its skills.
@@ -53,4 +56,35 @@ pub trait CommandCatalog: Send + Sync {
 
     /// Saves how `name` is shown from now on.
     fn show(&self, name: &str, shown: SkillShown) -> Result<(), String>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_skill_carries_its_source_and_a_command_none() {
+        let skill = CommandEntry {
+            name: "review".into(),
+            summary: String::new(),
+            kind: CommandKind::Skill,
+            shown: Some(SkillShown::On),
+            tokens: Some(12),
+            fork_tokens: None,
+            source: Some("project".into()),
+        };
+        let json = serde_json::to_value(&skill).unwrap();
+        assert_eq!(json["source"], "project");
+        assert_eq!(serde_json::from_value::<CommandEntry>(json).unwrap(), skill);
+
+        let built_in = serde_json::json!({"name": "help", "summary": "", "kind": "built_in"});
+        let entry: CommandEntry = serde_json::from_value(built_in).unwrap();
+        assert_eq!(entry.source, None);
+        assert!(
+            serde_json::to_value(&entry)
+                .unwrap()
+                .get("source")
+                .is_none()
+        );
+    }
 }

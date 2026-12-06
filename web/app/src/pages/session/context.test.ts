@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cacheHit, missLine } from "./context";
+import { cacheHit, missLine, skillRows } from "./context";
 
 describe("/context cache", () => {
   const cache = {
@@ -20,5 +20,16 @@ describe("/context cache", () => {
 
   it("names the misses, most frequent first", () => {
     expect(missLine(cache)).toBe("first_turn ×2 · ttl_expired");
+  });
+});
+
+describe("/skills", () => {
+  it("lists the skills only, the most costly first", () => {
+    const rows = skillRows([
+      { name: "help", summary: "", kind: "built_in" },
+      { name: "a", summary: "", kind: "skill", shown: "on", tokens: 5, source: "user" },
+      { name: "b", summary: "", kind: "plugin", shown: "off", tokens: 40, source: "plugin" },
+    ]);
+    expect(rows.map((r) => r.name)).toEqual(["b", "a"]);
   });
 });
