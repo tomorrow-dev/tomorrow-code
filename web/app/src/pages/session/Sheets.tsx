@@ -1,4 +1,4 @@
-import { createResource, For, type JSX, onCleanup, onMount, Show } from "solid-js";
+import { createResource, createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import { send } from "../../data";
 import type { Effort } from "../../gen/Effort";
 import type { SessionDetail } from "../../gen/SessionDetail";
@@ -7,7 +7,7 @@ import { t } from "../../i18n";
 import { modelPick, modelRows } from "../../models";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
-import { type McpServer, mcpAction, mcpRows, skillRows } from "./context";
+import { accountRows, type DaemonAccount, type McpServer, mcpAction, mcpRows, skillRows } from "./context";
 
 function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
@@ -138,6 +138,103 @@ export function McpSheet(props: { onClose: () => void }) {
           )}
         </For>
       </ul>
+    </Sheet>
+  );
+}
+
+async function loadAccounts(): Promise<DaemonAccount[]> {
+  const res = await fetch("/api/v1/account").catch(() => null);
+  return res?.ok ? ((await res.json()) as DaemonAccount[]) : [];
+}
+
+const post = (path: string, body?: unknown) =>
+  fetch(`/api/v1/account/${path}`, {
+    method: "POST",
+    headers: body ? { "content-type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => null);
+
+/** `/login` and `/logout`: the accounts of the daemon, a login by link and pasted code, a logout. */
+export function AccountsSheet(props: { onClose: () => void }) {
+  const [accounts, { refetch }] = createResource(loadAccounts);
+  const [name, setName] = createSignal("");
+  const [url, setUrl] = createSignal<string | null>(null);
+  const [code, setCode] = createSignal("");
+  const begin = async () => {
+    const res = await post(`${encodeURIComponent(name())}/login`);
+    if (res?.ok) setUrl(((await res.json()) as { url: string }).url);
+    else toast(res ? await res.text() : t("session.accounts.failed"), { ms: 6000 });
+  };
+  const finish = async () => {
+    const res = await post(`${encodeURIComponent(name())}/code`, { code: code().trim() });
+    if (!res?.ok) return toast(res ? await res.text() : t("session.accounts.failed"), { ms: 6000 });
+    toast(t("session.accounts.in", { name: name() }));
+    setUrl(null);
+    setCode("");
+    void refetch();
+  };
+  const logout = async (a: DaemonAccount) => {
+    const res = await post(`${encodeURIComponent(a.name)}/logout`);
+    toast(res?.ok ? t("session.accounts.out", { name: a.name }) : t("session.accounts.failed"));
+    void refetch();
+  };
+  return (
+    <Sheet title={t("session.accounts.title")} onClose={props.onClose}>
+      <ul class="pick-list">
+        <For
+          each={accountRows(accounts() ?? [])}
+          fallback={<li class="muted">{t("session.accounts.none")}</li>}
+        >
+          {(a) => (
+            <li>
+              <code>{a.name}</code>
+              <span class="muted">
+                {a.provider} · {a.method} · {a.source}
+              </span>
+              <button class="btn ghost" type="button" onClick={() => void logout(a)}>
+                {t("session.accounts.logout")}
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+      <form
+        class="pick-list"
+        style="padding:8px 16px;display:flex;gap:8px;flex-wrap:wrap"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void (url() ? finish() : begin());
+        }}
+      >
+        <Show
+          when={url()}
+          fallback={
+            <input
+              aria-label={t("session.accounts.name")}
+              placeholder={t("session.accounts.name")}
+              value={name()}
+              onInput={(e) => setName(e.currentTarget.value)}
+            />
+          }
+        >
+          {(link) => (
+            <>
+              <a href={link()} target="_blank" rel="noopener noreferrer">
+                {t("session.accounts.open")}
+              </a>
+              <input
+                aria-label={t("session.accounts.code")}
+                placeholder={t("session.accounts.code")}
+                value={code()}
+                onInput={(e) => setCode(e.currentTarget.value)}
+              />
+            </>
+          )}
+        </Show>
+        <button class="btn" type="submit" disabled={url() ? !code().trim() : !name().trim()}>
+          {t(url() ? "session.accounts.finish" : "session.accounts.login")}
+        </button>
+      </form>
     </Sheet>
   );
 }

@@ -33,6 +33,13 @@ export const mcpRows = (servers: McpServer[]): McpServer[] =>
 export const mcpAction = (s: McpServer): "connect" | "disconnect" =>
   s.status === "connected" ? "disconnect" : "connect";
 
+/** An account of the daemon, from `/api/v1/account`: no secret, only where its tokens are. */
+export type DaemonAccount = { name: string; provider: string; method: string; source: string };
+
+/** The accounts of `/login` and `/logout`, by provider then name. */
+export const accountRows = (accounts: DaemonAccount[]): DaemonAccount[] =>
+  [...accounts].sort((a, b) => a.provider.localeCompare(b.provider) || a.name.localeCompare(b.name));
+
 /** The skills of `/skills`: those with a visibility, the most costly first. */
 export const skillRows = (commands: CommandEntry[]): CommandEntry[] =>
   commands.filter((c) => c.shown != null).sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0));

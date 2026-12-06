@@ -36,9 +36,9 @@ pub use version::{set_version, user_agent, version};
 
 pub use accounts::{
     ANTHROPIC, Account, AccountPlan, AccountRegistry, GEMINI, Imported, LoggedOut, Method, OPENAI,
-    Registry, Source, TokenState, import, import_account, is_valid_name, login_account,
-    login_account_api_key, login_account_api_key_for, login_account_default, login_account_native,
-    logout, logout_account,
+    Registry, Source, TokenState, finish_account_login, import, import_account, is_valid_name,
+    login_account, login_account_api_key, login_account_api_key_for, login_account_default,
+    login_account_native, logout, logout_account,
 };
 pub use quota::{Quota, Window};
 

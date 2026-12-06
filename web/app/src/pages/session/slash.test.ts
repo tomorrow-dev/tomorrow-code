@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mcpAction, mcpRows } from "./context";
+import { accountRows, mcpAction, mcpRows } from "./context";
 import { parseSlash } from "./slash";
 
 const say = { cost: "cost", help: "help", usage: "usage" };
@@ -22,5 +22,18 @@ describe("/branch and /mcp", () => {
     ]);
     expect(rows.map((s) => s.name)).toEqual(["c", "a", "b"]);
     expect(rows.map(mcpAction)).toEqual(["connect", "connect", "disconnect"]);
+  });
+});
+
+describe("/login and /logout", () => {
+  it("both open the accounts sheet", () => {
+    expect(parseSlash("/login", say)).toEqual({ sheet: "accounts" });
+    expect(parseSlash("/logout", say)).toEqual({ sheet: "accounts" });
+  });
+
+  it("lists the accounts by provider, then name", () => {
+    const a = (provider: string, name: string) => ({ provider, name, method: "oauth", source: "tmrw" });
+    const rows = accountRows([a("openai", "b"), a("anthropic", "z"), a("anthropic", "a")]);
+    expect(rows.map((r) => `${r.provider}/${r.name}`)).toEqual(["anthropic/a", "anthropic/z", "openai/b"]);
   });
 });

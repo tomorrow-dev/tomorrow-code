@@ -8,8 +8,8 @@
 
 use crate::ProviderError;
 use crate::auth::{
-    self, AuthStore, OAuthEndpoints, StoredCredential, TokenFile, auth_error, lock_beside, now_ms,
-    read_json, write_atomic,
+    self, AuthStore, LoginAttempt, OAuthEndpoints, StoredCredential, TokenFile, auth_error,
+    lock_beside, now_ms, read_json, write_atomic,
 };
 use crate::delegation::Delegation;
 use crate::quota::Quota;
@@ -418,6 +418,20 @@ pub async fn login_account(
 ) -> Result<Account, ProviderError> {
     let path = store_path(registry, ANTHROPIC, accounts_dir, name)?;
     auth::login_with(http, endpoints, &AuthStore::new(&path), prompt).await?;
+    register(registry, ANTHROPIC, name, Method::Oauth, path).await
+}
+
+/// [`login_account`] in two steps, for a client that cannot wait for the code in place (the web's
+/// `/login`): `attempt` gave the URL to open, `pasted` is the code the browser showed.
+pub async fn finish_account_login(
+    attempt: LoginAttempt,
+    registry: &AccountRegistry,
+    accounts_dir: &Path,
+    name: &str,
+    pasted: &str,
+) -> Result<Account, ProviderError> {
+    let path = store_path(registry, ANTHROPIC, accounts_dir, name)?;
+    attempt.finish(&AuthStore::new(&path), pasted).await?;
     register(registry, ANTHROPIC, name, Method::Oauth, path).await
 }
 

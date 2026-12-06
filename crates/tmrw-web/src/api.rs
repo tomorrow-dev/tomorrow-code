@@ -49,7 +49,7 @@ impl Modify for Bearer {
 #[derive(OpenApi)]
 #[openapi(
     info(title = "tmrw HTTP API", version = "1"),
-    paths(health, events, list, inbox, create, read, remove, messages, prompt, prompt_async, abort, session_events, permissions, reply, reject, fork, revert, unrevert, diff, todo, children, summarize, slash, shell, model, effort, mode, config, set_config, reset_config, providers, models, accounts, agents, commands, skills, mcp, mcp_connect, mcp_disconnect, find_text, find_files, file, vcs, vcs_diff),
+    paths(health, events, list, inbox, create, read, remove, messages, prompt, prompt_async, abort, session_events, permissions, reply, reject, fork, revert, unrevert, diff, todo, children, summarize, slash, shell, model, effort, mode, config, set_config, reset_config, providers, models, accounts, login, login_code, logout, agents, commands, skills, mcp, mcp_connect, mcp_disconnect, find_text, find_files, file, vcs, vcs_diff),
     modifiers(&Bearer)
 )]
 struct ApiDoc;
@@ -93,6 +93,9 @@ pub(crate) fn routes() -> Router<Arc<App>> {
         .route("/provider", get(providers))
         .route("/model", get(models))
         .route("/account", get(accounts))
+        .route("/account/{name}/login", post(login))
+        .route("/account/{name}/code", post(login_code))
+        .route("/account/{name}/logout", post(logout))
         .route("/agent", get(agents))
         .route("/command", get(commands))
         .route("/skill", get(skills))
@@ -805,6 +808,44 @@ async fn models(State(app): State<Arc<App>>) -> Response {
 #[utoipa::path(get, path = "/api/v1/account", responses((status = 200, description = "Done")))]
 async fn accounts(State(app): State<Arc<App>>) -> Response {
     read!(app, |w| json_of(w.accounts()))
+}
+
+/// Begins the OAuth login of the Anthropic account `name`: the URL to open.
+#[utoipa::path(post, path = "/api/v1/account/{name}/login", params(("name" = String, Path)), responses((status = 200, description = "Done")))]
+async fn login(State(app): State<Arc<App>>, Path(name): Path<String>) -> Response {
+    read!(app, |w| match w.login(&name) {
+        Ok(url) => Json(serde_json::json!({ "url": url })).into_response(),
+        Err(why) => refused(why),
+    })
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+struct LoginCode {
+    /// The code the browser showed after the login.
+    code: String,
+}
+
+/// Ends the login of `name` with the code the browser showed: the account is registered.
+#[utoipa::path(post, path = "/api/v1/account/{name}/code", params(("name" = String, Path)), request_body = LoginCode, responses((status = 200, description = "Done")))]
+async fn login_code(
+    State(app): State<Arc<App>>,
+    Path(name): Path<String>,
+    Json(request): Json<LoginCode>,
+) -> Response {
+    read!(app, |w| match w.finish_login(&name, &request.code).await {
+        Ok(account) => Json(account).into_response(),
+        Err(why) => refused(why),
+    })
+}
+
+/// Forgets the account `name`; tmrw's own tokens of it are deleted.
+#[utoipa::path(post, path = "/api/v1/account/{name}/logout", params(("name" = String, Path)), responses((status = 204, description = "Done")))]
+async fn logout(State(app): State<Arc<App>>, Path(name): Path<String>) -> Response {
+    read!(app, |w| match w.logout(&name).await {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => StatusCode::NOT_FOUND.into_response(),
+        Err(why) => refused(why),
+    })
 }
 
 #[utoipa::path(get, path = "/api/v1/agent", responses((status = 200, description = "Done")))]

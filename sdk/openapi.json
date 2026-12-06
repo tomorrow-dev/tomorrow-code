@@ -21,6 +21,82 @@
         }
       }
     },
+    "/api/v1/account/{name}/code": {
+      "post": {
+        "tags": [],
+        "summary": "Ends the login of `name` with the code the browser showed: the account is registered.",
+        "operationId": "login_code",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Done"
+          }
+        }
+      }
+    },
+    "/api/v1/account/{name}/login": {
+      "post": {
+        "tags": [],
+        "summary": "Begins the OAuth login of the Anthropic account `name`: the URL to open.",
+        "operationId": "login",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done"
+          }
+        }
+      }
+    },
+    "/api/v1/account/{name}/logout": {
+      "post": {
+        "tags": [],
+        "summary": "Forgets the account `name`; tmrw's own tokens of it are deleted.",
+        "operationId": "logout",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          }
+        }
+      }
+    },
     "/api/v1/agent": {
       "get": {
         "tags": [],
@@ -1044,6 +1120,18 @@
         "properties": {
           "effort": {
             "type": "string"
+          }
+        }
+      },
+      "LoginCode": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code the browser showed after the login."
           }
         }
       },

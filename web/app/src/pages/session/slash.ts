@@ -5,7 +5,7 @@ import type { Effort } from "../../gen/Effort";
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
 /** A sheet of the session page a slash command opens. */
-export type Sheet = "model" | "skills" | "mcp";
+export type Sheet = "model" | "skills" | "mcp" | "accounts";
 
 /** What a slash command of the input becomes: a command of the core, or a line to show. */
 export type SlashResult =
@@ -38,6 +38,8 @@ export const SLASH_COMMANDS = [
   "model",
   "skills",
   "mcp",
+  "login",
+  "logout",
   "fast",
   "resume",
   "branch",
@@ -117,6 +119,9 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
       return { sheet: "model" };
     case "mcp":
       return { sheet: "mcp" };
+    case "login":
+    case "logout":
+      return { sheet: "accounts" };
     case "skills":
       return { command: { type: "commands" }, sheet: "skills" };
     case "fast":

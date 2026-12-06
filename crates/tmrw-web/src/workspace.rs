@@ -2,12 +2,14 @@
 //! (no secret), agents, commands, skills, MCP servers, files and git. Everything is read from the
 //! crates that own it; the writes of the settings go through the commands the web sends.
 
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
 use tmrw_config::{Dirs, Schema, SettingsStore};
 use tmrw_mcp::{Control, Status};
-use tmrw_provider::AccountRegistry;
+use tmrw_provider::{AccountRegistry, LoginAttempt};
 use tmrw_tools::{ExtensionRoots, Glob, Grep, Skills, Tool, load_agents};
 use tmrw_web_types::{Habits, ImportedAccount, Welcome};
 use tokio::process::Command;
@@ -23,6 +25,8 @@ pub struct Workspace {
     dirs: Dirs,
     user_roots: Vec<PathBuf>,
     mcp: Option<Control>,
+    /// The `/login` begun from the web, by account name, until their code comes back.
+    logins: Mutex<HashMap<String, LoginAttempt>>,
 }
 
 impl Workspace {
@@ -34,6 +38,7 @@ impl Workspace {
             dirs,
             user_roots,
             mcp: None,
+            logins: Mutex::default(),
         }
     }
 
@@ -122,6 +127,57 @@ impl Workspace {
 
     pub fn accounts(&self) -> Result<Value, String> {
         self.accounts_json().map(Value::Array)
+    }
+
+    fn logins(&self) -> std::sync::MutexGuard<'_, HashMap<String, LoginAttempt>> {
+        self.logins.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// `/login <name>`: the URL to open to sign in to the Anthropic account `name`; the code it
+    /// shows comes back through [`Self::finish_login`].
+    pub fn login(&self, name: &str) -> Result<String, String> {
+        if !tmrw_provider::is_valid_name(name) {
+            return Err(format!(
+                "'{name}' is not an account name: use a-z, 0-9, '-' and '_'"
+            ));
+        }
+        let attempt = LoginAttempt::begin().map_err(|error| error.message)?;
+        let url = attempt.url().to_owned();
+        self.logins().insert(name.to_owned(), attempt);
+        Ok(url)
+    }
+
+    /// The code the browser showed for the `/login` of `name`: the account is registered.
+    pub async fn finish_login(&self, name: &str, code: &str) -> Result<Value, String> {
+        let attempt = self
+            .logins()
+            .remove(name)
+            .ok_or_else(|| format!("no login of '{name}' waits for a code: begin it again"))?;
+        let registry = AccountRegistry::new(self.dirs.accounts_registry());
+        let account = tmrw_provider::finish_account_login(
+            attempt,
+            &registry,
+            &self.dirs.accounts_dir(),
+            name,
+            code,
+        )
+        .await
+        .map_err(|error| error.message)?;
+        Ok(json!({"name": account.name, "provider": account.provider}))
+    }
+
+    /// `/logout <name>`: forgets the account; its tokens go with it if tmrw made them. `false`
+    /// when no account has that name.
+    pub async fn logout(&self, name: &str) -> Result<bool, String> {
+        let registry = AccountRegistry::new(self.dirs.accounts_registry());
+        let state = registry.load().map_err(|error| error.message)?;
+        let Some(account) = state.accounts.iter().find(|account| account.name == name) else {
+            return Ok(false);
+        };
+        tmrw_provider::logout_account(&registry, &account.provider, name)
+            .await
+            .map(|_| true)
+            .map_err(|error| error.message)
     }
 
     pub fn providers(&self) -> Result<Value, String> {
@@ -312,5 +368,37 @@ impl Workspace {
         } else {
             Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn workspace(home: &Path) -> Workspace {
+        let vars = HashMap::from([("HOME".to_owned(), home.display().to_string())]);
+        Workspace::new(
+            home.to_path_buf(),
+            Dirs::from_vars(&vars).unwrap(),
+            Vec::new(),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_web_login_gives_its_url_and_waits_for_the_code_of_its_own_name() {
+        let home = tempfile::tempdir().unwrap();
+        let workspace = workspace(home.path());
+
+        assert!(workspace.login("Not A Name").is_err());
+        let url = workspace.login("web").unwrap();
+        assert!(url.contains("state="), "{url}");
+        let other = workspace.finish_login("other", "code#x").await;
+        assert!(other.unwrap_err().contains("no login of 'other'"));
+    }
+
+    #[tokio::test]
+    async fn logging_out_of_an_unknown_account_says_so() {
+        let home = tempfile::tempdir().unwrap();
+        assert_eq!(workspace(home.path()).logout("ghost").await, Ok(false));
     }
 }

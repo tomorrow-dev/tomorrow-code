@@ -6,8 +6,9 @@ use common::{
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use tmrw_provider::{
-    ANTHROPIC, Account, AccountPlan, AccountRegistry, AnthropicProvider, ErrorKind, Method, Source,
-    StreamEvent, import, is_valid_name, login_account, login_account_api_key, logout,
+    ANTHROPIC, Account, AccountPlan, AccountRegistry, AnthropicProvider, ErrorKind, LoginAttempt,
+    Method, Source, StreamEvent, finish_account_login, import, is_valid_name, login_account,
+    login_account_api_key, logout,
 };
 
 const TOOLS_SSE: &str = include_str!("fixtures/message_tools.sse");
@@ -827,4 +828,29 @@ async fn a_delegation_replaces_the_login_sent_before_under_the_same_name() {
     assert_eq!(work.path, new.path);
     assert_eq!(work.method, Method::Oauth);
     assert!(work.delegation().is_some());
+}
+
+#[tokio::test]
+async fn a_login_in_two_steps_registers_the_account_once_the_code_comes_back() {
+    let server = TestServer::start(vec![Reply::json(200, TOKEN_REPLY)]).await;
+    let dir = TempDir::new();
+    let registry = registry(&dir);
+    let accounts = dir.join("data/tmrw/accounts");
+
+    let attempt = LoginAttempt::with(reqwest::Client::new(), endpoints(&server)).unwrap();
+    let state = attempt.url().split("state=").nth(1).unwrap().to_owned();
+    let account = finish_account_login(
+        attempt,
+        &registry,
+        &accounts,
+        "web",
+        &format!("pasted#{state}"),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(account.method, Method::Oauth);
+    assert_eq!(account.path, accounts.join("anthropic/web.json"));
+    assert_eq!(read(&account.path)["anthropic"]["access"], "new-access");
+    assert_eq!(registry.load().unwrap().accounts, [account]);
 }
