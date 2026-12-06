@@ -770,6 +770,24 @@ mod tests {
     }
 
     #[test]
+    fn config_set_takes_the_executors() {
+        let dirs = Dirs::new();
+        let store = dirs.store(Schema::builtin());
+        store
+            .set(
+                "executors",
+                r#"{"codex": {"command": "codex-acp"}}"#,
+                &Scope::Project,
+            )
+            .unwrap();
+        let project: Value = serde_json::from_str(&dirs.read(&Scope::Project)).unwrap();
+        assert_eq!(
+            project["executors"],
+            json!({ "codex": { "command": "codex-acp" } })
+        );
+    }
+
+    #[test]
     fn writing_keeps_the_comments_of_the_file() {
         let dirs = Dirs::new();
         let before = "// my settings\n{\n  // who pays\n  \"account\": \"old\", // since May\n  \"endpoints\": {} /* none yet */\n}\n";

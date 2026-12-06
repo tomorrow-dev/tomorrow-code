@@ -42,6 +42,16 @@ Compatible endpoints
 
 Named Chat Completions servers (`base_url`, `api_key_env`, `models`, `local`, …), called as `name/model`. The project overrides the user field by field.
 
+### `executors`
+
+External executors
+
+- Type: a JSON object of named objects
+- Default: none
+- Scopes: user, project
+
+The ACP adapter command of each executor (`codex`, `claude-code`): `command`, `args`, `env`. Without an entry, the adapter is looked up in the `PATH`. The project overrides the user field by field.
+
 ### `router.mode`
 
 Router

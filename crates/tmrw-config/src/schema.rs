@@ -486,7 +486,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 56] = [
+static SETTINGS: [Setting; 57] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -543,6 +543,21 @@ static SETTINGS: [Setting; 56] = [
              appelés par `nom/modèle`. Le projet remplace l'utilisateur champ par champ.",
             "Named Chat Completions servers (`base_url`, `api_key_env`, `models`, `local`, …), \
              called as `name/model`. The project overrides the user field by field.",
+        ),
+    ),
+    Setting::new(
+        "executors",
+        Group::Models,
+        Kind::Table,
+        USER_AND_PROJECT,
+        Localized::new("Exécutants externes", "External executors"),
+        Localized::new(
+            "Commande de l'adaptateur ACP de chaque exécutant (`codex`, `claude-code`) : \
+             `command`, `args`, `env`. Sans entrée, l'adaptateur est cherché dans le `PATH`. Le \
+             projet remplace l'utilisateur champ par champ.",
+            "The ACP adapter command of each executor (`codex`, `claude-code`): `command`, \
+             `args`, `env`. Without an entry, the adapter is looked up in the `PATH`. The \
+             project overrides the user field by field.",
         ),
     ),
     Setting::new(
@@ -1407,6 +1422,20 @@ mod tests {
         assert!(endpoints.parse(r#"{"a": 1}"#).is_err());
         assert!(endpoints.parse("[]").is_err());
         assert!(endpoints.parse("nope").is_err());
+    }
+
+    #[test]
+    fn executors_and_the_router_are_settings() {
+        let executors = setting("executors");
+        assert_eq!(
+            executors
+                .parse(r#"{"codex": {"command": "codex-acp"}}"#)
+                .unwrap(),
+            json!({ "codex": { "command": "codex-acp" } })
+        );
+        assert!(executors.parse(r#"{"codex": 1}"#).is_err());
+        assert_eq!(setting("router.mode").parse("on").unwrap(), json!("on"));
+        assert!(setting("router.mode").parse("maybe").is_err());
     }
 
     #[test]
