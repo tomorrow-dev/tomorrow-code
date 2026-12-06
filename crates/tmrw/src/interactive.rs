@@ -296,6 +296,12 @@ pub async fn run(
         app = app.with_status_command(command);
     }
     if let Some(dirs) = &dirs {
+        app = app.with_pilot_watch(Arc::new(crate::daemon::autopilot::PilotWatch::new(
+            dirs.data().to_path_buf(),
+            cwd.clone(),
+        )));
+    }
+    if let Some(dirs) = &dirs {
         // A transient daemon without the service: a line over the input offers it.
         let offer = crate::daemon::ServiceOffer::new(dirs);
         if offer.pending() {

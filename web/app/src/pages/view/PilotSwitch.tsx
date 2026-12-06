@@ -61,3 +61,20 @@ export function ProjectPilot(props: { project: string }) {
     </>
   );
 }
+
+/** « Suivant » of a group: the next independent item among the backlogs of its projects, now. */
+export function GroupNext(props: { group: string }) {
+  return (
+    <button
+      class="pill-b"
+      type="button"
+      title={t("view.next_group_title")}
+      onClick={() => {
+        void send({ cmd: "pilot_next_group", group: props.group });
+        toast(t("view.next_sent"));
+      }}
+    >
+      <span class="lbl">{t("view.next")}</span>
+    </button>
+  );
+}

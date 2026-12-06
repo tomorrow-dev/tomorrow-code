@@ -9,6 +9,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -16,6 +18,9 @@ use tmrw_web_types::Autopilot;
 
 /// The night of the `night` mode, in minutes since midnight: 22:00 → 07:00.
 const NIGHT: (u32, u32) = (22 * 60, 7 * 60);
+
+/// How long the line of a TUI keeps the stop of its pilot before reading it again.
+const WATCH_EVERY: Duration = Duration::from_secs(5);
 
 /// The version of `autopilot.json` this daemon writes.
 const VERSION: u32 = 2;
@@ -37,6 +42,9 @@ pub(super) struct Modes {
     /// The projects whose next item the person asked for (« go »).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     go: BTreeSet<String>,
+    /// The groups whose next item, among their projects, the person asked for.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    go_groups: BTreeSet<String>,
     /// Why the pilot of a project stopped, as the status line and the web show it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     stops: BTreeMap<String, String>,
@@ -55,6 +63,7 @@ impl Default for Modes {
             targets: BTreeMap::new(),
             projects: BTreeMap::new(),
             go: BTreeSet::new(),
+            go_groups: BTreeSet::new(),
             stops: BTreeMap::new(),
         }
     }
@@ -83,6 +92,16 @@ impl Modes {
     /// Whether the person asked for the next item of `project`.
     pub(super) fn asked(&self, project: &str) -> bool {
         self.go.contains(project)
+    }
+
+    /// The groups whose next item the person asked for.
+    pub(super) fn asked_groups(&self) -> impl Iterator<Item = &str> {
+        self.go_groups.iter().map(String::as_str)
+    }
+
+    /// Whether the person asked for the next item of the group `group`.
+    pub(super) fn group_asked(&self, group: &str) -> bool {
+        self.go_groups.contains(group)
     }
 
     /// Why the pilot of `project` stopped, when it did.
@@ -152,6 +171,17 @@ impl ModesFile {
         if changed { self.save(&modes) } else { Ok(()) }
     }
 
+    /// Asks for the next item of `group` among its projects (`true`), or takes the request once
+    /// served.
+    pub(super) fn set_group_go(&self, group: &str, go: bool) -> Result<(), String> {
+        let mut modes = self.load();
+        let changed = match go {
+            true => modes.go_groups.insert(group.to_owned()),
+            false => modes.go_groups.remove(group),
+        };
+        if changed { self.save(&modes) } else { Ok(()) }
+    }
+
     /// Files why the pilot of `project` stopped, or that it goes on again (`None`).
     pub(super) fn set_stop(&self, project: &str, stop: Option<&str>) -> Result<(), String> {
         let mut modes = self.load();
@@ -170,10 +200,64 @@ impl ModesFile {
             targets: modes.targets.clone(),
             projects: modes.projects.clone(),
             go: modes.go.clone(),
+            go_groups: modes.go_groups.clone(),
             stops: modes.stops.clone(),
         };
         let text = serde_json::to_string_pretty(&modes).map_err(|error| error.to_string())?;
         std::fs::write(&self.0, text).map_err(|error| format!("{}: {error}", self.0.display()))
+    }
+}
+
+/// The project of the daemon that holds `root`: the deepest one.
+fn project_of(data: &Path, root: &Path) -> Option<String> {
+    super::projects::ProjectList::new(data)
+        .paths()
+        .into_iter()
+        .filter(|project| root.starts_with(project))
+        .max_by_key(String::len)
+}
+
+/// Why the pilot of the project of a TUI session stopped, for the line over its input: read
+/// again every few seconds rather than at each frame.
+pub(crate) struct PilotWatch {
+    data: PathBuf,
+    cwd: PathBuf,
+    last: Mutex<Option<(Instant, Option<String>)>>,
+}
+
+impl std::fmt::Debug for PilotWatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PilotWatch")
+    }
+}
+
+impl PilotWatch {
+    pub(crate) fn new(data: PathBuf, cwd: PathBuf) -> Self {
+        Self {
+            data,
+            cwd,
+            last: Mutex::new(None),
+        }
+    }
+
+    fn read(&self) -> Option<String> {
+        let project = project_of(&self.data, &self.cwd)?;
+        let modes = ModesFile::new(&self.data).load();
+        modes.stop(&project).map(str::to_owned)
+    }
+}
+
+impl tmrw_tui::PilotWatch for PilotWatch {
+    fn stop(&self) -> Option<String> {
+        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((at, stop)) = last.as_ref()
+            && at.elapsed() < WATCH_EVERY
+        {
+            return stop.clone();
+        }
+        let stop = self.read();
+        *last = Some((Instant::now(), stop.clone()));
+        stop
     }
 }
 
@@ -182,11 +266,7 @@ impl ModesFile {
 /// whether its pilot goes, with why it stopped when it did.
 pub(super) fn drive(data: &Path, method: &str, params: &Value) -> Result<Value, String> {
     let root = Path::new(params["root"].as_str().unwrap_or_default());
-    let project = super::projects::ProjectList::new(data)
-        .paths()
-        .into_iter()
-        .filter(|project| root.starts_with(project))
-        .max_by_key(String::len)
+    let project = project_of(data, root)
         .ok_or("this folder is not a project of the daemon: add it to pilot its backlog")?;
     let file = ModesFile::new(data);
     if method == super::protocol::PILOT_NEXT {
@@ -228,6 +308,30 @@ pub(super) fn minute_now() -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_line_of_a_tui_in_the_project_reads_why_its_pilot_stopped() {
+        use tmrw_tui::PilotWatch as _;
+        let data = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let root = project.path().canonicalize().unwrap();
+        let folders = crate::projects::Folders::new(data.path().join("ws"), None, Vec::new());
+        super::super::projects::ProjectList::with(data.path(), folders)
+            .add(&root)
+            .unwrap();
+        let watch = PilotWatch::new(data.path().to_owned(), root.join("src"));
+        assert_eq!(watch.stop(), None);
+
+        let name = project_of(data.path(), &root).unwrap();
+        ModesFile::new(data.path())
+            .set_stop(&name, Some("pilot stopped: a question waits for you"))
+            .unwrap();
+        let fresh = PilotWatch::new(data.path().to_owned(), root.join("src"));
+        assert_eq!(
+            fresh.stop().as_deref(),
+            Some("pilot stopped: a question waits for you")
+        );
+    }
 
     #[test]
     fn a_night_objective_runs_only_at_night_and_the_switch_stops_all() {

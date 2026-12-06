@@ -83,14 +83,14 @@ impl Pilot {
 
     /// Files the planner nodes of the next independent items, up to `places` items in flight,
     /// among the items of the objectives `runs` lets go on (by their name); `go` files the next
-    /// one whatever the mode, the person asked for it.
+    /// one whatever the mode, the person asked for it. Returns whether it filed an item.
     async fn advance(
         &mut self,
         graph: &mut TaskGraph,
         runs: impl Fn(&str) -> bool,
         places: usize,
         go: bool,
-    ) -> Result<(), tmrw_store::Error> {
+    ) -> Result<bool, tmrw_store::Error> {
         let mut busy: BTreeSet<String> = BTreeSet::new();
         let mut filed: BTreeMap<String, NodeState> = BTreeMap::new();
         for node in graph.nodes().filter(|node| self.files(node)) {
@@ -108,10 +108,10 @@ impl Pilot {
             places.saturating_sub(busy.len())
         };
         if free == 0 {
-            return Ok(());
+            return Ok(false);
         }
         let Some((id, snapshot)) = self.read().await else {
-            return Ok(());
+            return Ok(false);
         };
         let reference = |ticket: &Ticket| format!("{id}#{}", ticket.reference());
         let open: Vec<&Ticket> = snapshot
@@ -137,7 +137,9 @@ impl Pilot {
             })
             .collect();
         let items: Vec<Item> = waiting.iter().map(|ticket| Item::of(ticket)).collect();
+        let mut filed_any = false;
         for index in independent(&items, &in_flight, free) {
+            filed_any = true;
             let next = waiting[index];
             graph.add(NewNode {
                 kind: NodeKind::Plan,
@@ -152,7 +154,7 @@ impl Pilot {
                 worktree: None,
             })?;
         }
-        Ok(())
+        Ok(filed_any)
     }
 
     /// The line added to the task of the executor of `pr` when it is the last PR of its item.
@@ -252,6 +254,9 @@ pub(super) struct Lane<'a> {
     pub(super) places: &'a (dyn Fn(&Path) -> usize + Sync),
     /// Whether the person asked for the next item of a project.
     pub(super) go: &'a (dyn Fn(&Path) -> bool + Sync),
+    /// The group of a project, when the person asked for the next item of that group (« Suivant »
+    /// of a group): one item among its projects.
+    pub(super) group_go: &'a (dyn Fn(&Path) -> Option<String> + Sync),
     /// The decisions that wait, of every project.
     pub(super) pending: &'a [InboxEntry],
     /// Why the quota stops the pilots, when it does.
@@ -394,9 +399,12 @@ impl Pilots {
         lane: &Lane<'_>,
     ) -> Result<Vec<(PathBuf, Option<Stop>)>, tmrw_store::Error> {
         let mut changed = Vec::new();
+        // The groups whose asked item was filed in this beat: one item each.
+        let mut served = BTreeSet::new();
         for pilot in &mut self.pilots {
             let root = pilot.root.clone();
-            let go = (lane.go)(&root);
+            let group = (lane.group_go)(&root).filter(|group| !served.contains(group));
+            let go = (lane.go)(&root) || group.is_some();
             let stop = pilot.stop(graph, lane.pending, lane.quota);
             if self.stops.get(&root) != stop.as_ref() {
                 match &stop {
@@ -409,7 +417,10 @@ impl Pilots {
                 continue;
             }
             let runs = |name: &str| (lane.runs)(&root, name);
-            pilot.advance(graph, runs, (lane.places)(&root), go).await?;
+            let filed = pilot.advance(graph, runs, (lane.places)(&root), go).await?;
+            if let Some(group) = group.filter(|_| filed) {
+                served.insert(group);
+            }
         }
         Ok(changed)
     }
@@ -477,6 +488,44 @@ mod tests {
             pilots.root_of("backlog:/a/docs/backlog.md##1"),
             Some(Path::new("/a"))
         );
+    }
+
+    #[tokio::test]
+    async fn next_of_a_group_files_one_item_among_its_projects() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+        for (root, text) in [
+            (&a, "# Backlog\n\n- [x] A1. Done\n"),
+            (&b, "# Backlog\n\n- [ ] B1. Router\n- [ ] B2. Docs\n"),
+        ] {
+            std::fs::create_dir_all(root.join("docs")).unwrap();
+            std::fs::write(root.join("docs/backlog.md"), text).unwrap();
+        }
+        let c = dir.path().join("c");
+        std::fs::create_dir_all(c.join("docs")).unwrap();
+        std::fs::write(c.join("docs/backlog.md"), "# Backlog\n\n- [ ] C1. Other\n").unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilots = Pilots::default();
+        let roots = [&a, &b, &c].map(|root| root.display().to_string());
+        pilots.refresh(&roots);
+        let (in_group, outside) = (a.clone(), b.clone());
+        let lane = Lane {
+            runs: &|_, _| false,
+            places: &|_| 4,
+            go: &|_| false,
+            group_go: &|root| (root == in_group || root == outside).then(|| "g".to_owned()),
+            pending: &[],
+            quota: None,
+        };
+
+        pilots.advance(&mut graph, &lane).await.unwrap();
+
+        let titles = graph
+            .nodes()
+            .map(|node| node.title.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(titles.len(), 1, "{titles:?}");
+        assert!(titles[0].starts_with("B1. Router"), "{titles:?}");
     }
 
     #[test]

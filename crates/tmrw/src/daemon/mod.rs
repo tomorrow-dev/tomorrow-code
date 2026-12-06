@@ -5,7 +5,7 @@ mod accounts;
 mod agents_view;
 pub mod attach;
 mod autonomy;
-mod autopilot;
+pub(crate) mod autopilot;
 pub mod batch;
 mod capacity;
 mod channels;

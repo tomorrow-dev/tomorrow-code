@@ -1607,6 +1607,21 @@ impl Backend for DaemonBackend {
                 self.modes().set_go(&project, true).map_err(Rejected::new)?;
                 Ok(None)
             }
+            Command::PilotNextGroup { group } => {
+                let known = super::projects::ProjectList::new(&self.data)
+                    .registry()
+                    .load()
+                    .is_ok_and(|registry| registry.groups().iter().any(|g| g.id() == group));
+                if !known {
+                    return Err(Rejected::new(format!(
+                        "{group} is not a group of the daemon"
+                    )));
+                }
+                self.modes()
+                    .set_group_go(&group, true)
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
             Command::JoinHost { code } => {
                 let dirs = tmrw_config::Dirs::from_env()
                     .map_err(|_| Rejected::new("there is no folder of tmrw for the hosts"))?;

@@ -179,6 +179,12 @@ pub trait Accounting: Send + Sync + fmt::Debug {
     fn standing(&self) -> Option<Standing>;
 }
 
+/// Why the backlog pilot of the project of the session stopped; read at each frame, so kept cheap
+/// by the host.
+pub trait PilotWatch: Send + Sync + fmt::Debug {
+    fn stop(&self) -> Option<String>;
+}
+
 pub trait SessionHost: Send + Sync + fmt::Debug {
     /// The models the session's provider serves, to choose from.
     fn models(&self) -> Vec<String>;

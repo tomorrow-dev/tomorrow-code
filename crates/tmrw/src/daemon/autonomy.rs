@@ -209,6 +209,11 @@ impl Executor {
                         .map_or(ceiling, |share| share.places().min(ceiling))
                 },
                 go: &|root| modes.asked(&key(root)),
+                group_go: &|root| {
+                    crate::projects::SessionGroup::of(&data, root)
+                        .map(|group| group.group().id().to_owned())
+                        .filter(|group| modes.group_asked(group))
+                },
                 pending: &pending,
                 quota: quota.as_deref(),
             };
@@ -225,6 +230,9 @@ impl Executor {
                 if modes.asked(&key(&root)) {
                     let _ = file.set_go(&key(&root), false);
                 }
+            }
+            for group in modes.asked_groups() {
+                let _ = file.set_group_go(group, false);
             }
             self.start_ready(&load).await;
             tokio::time::sleep(BEAT).await;

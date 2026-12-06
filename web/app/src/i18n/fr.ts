@@ -173,6 +173,7 @@ export const fr = {
   "view.pilot_project_off": "Pilote auto coupé sur ce projet · les sessions finissent leur pas",
   "view.next": "Suivant",
   "view.next_title": "Lance maintenant le prochain item du backlog",
+  "view.next_group_title": "Lance maintenant le prochain item indépendant parmi les dépôts du groupe",
   "view.next_sent": "Le prochain item du backlog démarre",
   "cmp.placeholder": "Demande, commande ou travail à lancer · / skill · @ agent ou fichier",
   "cmp.aria": "Message",

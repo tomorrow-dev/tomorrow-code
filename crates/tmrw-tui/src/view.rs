@@ -2833,7 +2833,11 @@ fn plan_line(plan: &tmrw_core::Plan, width: usize, theme: Theme, lang: Lang) -> 
 /// `3 agents · 2/5 · ETA 25 min · rien n'attend`, what waits in bold. The agents and the plan
 /// are read live; the ETA is the one of the last state.
 fn progress_line(app: &App, width: usize) -> Option<Line<'static>> {
-    let progress = app.progress()?;
+    let stop = app.pilot_stop();
+    let progress = app.progress();
+    if progress.is_none() && stop.is_none() {
+        return None;
+    }
     let french = app.lang() != Lang::En;
     let agents = match app.is_running() {
         true => app.conversation().team().count(),
@@ -2849,15 +2853,18 @@ fn progress_line(app: &App, width: usize) -> Option<Line<'static>> {
     if let Some(plan) = app.conversation().plan() {
         parts.push(format!("{}/{}", plan.done(), plan.total()));
     }
-    if let Some(eta) = progress.eta_secs().filter(|_| app.is_running()) {
+    if let Some(eta) = progress
+        .and_then(tmrw_core::Progress::eta_secs)
+        .filter(|_| app.is_running())
+    {
         parts.push(format!("ETA {} min", eta.div_ceil(60).max(1)));
     }
     let dialog = app.dialog();
     let asks = dialog.is_open() || dialog.waiting().next().is_some();
-    let waits = match (asks, progress.waiting()) {
-        (true, 0) if french => "1 question attend".to_owned(),
-        (true, 0) => "1 question waits".to_owned(),
-        (true, _) => progress.waits(french),
+    let waits = match (asks, progress.filter(|progress| progress.waiting() > 0)) {
+        (true, None) if french => "1 question attend".to_owned(),
+        (true, None) => "1 question waits".to_owned(),
+        (true, Some(progress)) => progress.waits(french),
         (false, _) => match french {
             true => "rien n'attend".to_owned(),
             false => "nothing waits".to_owned(),
@@ -2869,11 +2876,13 @@ fn progress_line(app: &App, width: usize) -> Option<Line<'static>> {
     if !head.is_empty() {
         head.push_str(" · ");
     }
-    let room = width.saturating_sub(waits.width()).max(1);
-    let waits_style = match asks {
-        true => Style::new().bold(),
-        false => dim,
+    // A stopped pilot waits for the person: its reason takes the place of what waits.
+    let (waits, waits_style) = match (stop, asks) {
+        (Some(stop), _) => (stop, Style::new().fg(theme.warn).bold()),
+        (None, true) => (waits, Style::new().bold()),
+        (None, false) => (waits, dim),
     };
+    let room = width.saturating_sub(waits.width()).max(1);
     Some(Line::from(vec![
         Span::styled(wrap::truncate(&head, room), dim),
         Span::styled(waits, waits_style),
@@ -5382,6 +5391,27 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let mut held = app().with_accounting(std::sync::Arc::new(Held(Some(1_800_000_000))));
         let shown = screen(&mut held, 140, 8);
         assert!(shown.contains("· resumes at "), "{shown}");
+    }
+
+    #[derive(Debug)]
+    struct Stopped;
+
+    impl crate::host::PilotWatch for Stopped {
+        fn stop(&self) -> Option<String> {
+            Some("pilot stopped: a question waits for you".into())
+        }
+    }
+
+    #[test]
+    fn the_line_over_the_input_says_why_the_pilot_stopped() {
+        let mut quiet = app();
+        assert!(!screen(&mut quiet, 120, 8).contains("pilot stopped"));
+        let mut stopped = app().with_pilot_watch(std::sync::Arc::new(Stopped));
+        let shown = screen(&mut stopped, 120, 8);
+        assert!(
+            shown.contains("pilot stopped: a question waits for you"),
+            "{shown}"
+        );
     }
 
     #[test]

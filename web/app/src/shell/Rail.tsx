@@ -7,6 +7,7 @@ import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectProposal } from "../gen/ProjectProposal";
 import { t } from "../i18n";
 import { BUILD, GLOBAL, GLOBAL_ONLY_IN_PROJECT, NEW_SESSION, type Page, PILOT } from "../nav";
+import { GroupNext } from "../pages/view/PilotSwitch";
 import { href, path, project } from "../router";
 import { cycleTheme } from "../theme";
 import { ask, setNewProjectOpen, setPaletteOpen, toast } from "../ui";
@@ -218,6 +219,7 @@ export function Rail() {
                 {(g) => (
                   <div class="grp-set">
                     <div class="nav-grp">{t("nav.group_settings")}</div>
+                    <GroupNext group={g().id} />
                     <div class="grp-colors" role="radiogroup" aria-label={t("nav.group_color")}>
                       <For each={[1, 2, 3]}>
                         {(c) => (

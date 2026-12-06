@@ -174,6 +174,7 @@ export const en: Record<CoreKey, string> = {
   "view.pilot_project_off": "Autopilot cut on this project · sessions finish their step",
   "view.next": "Next",
   "view.next_title": "Start the next item of the backlog now",
+  "view.next_group_title": "Start the next independent item among the repositories of the group now",
   "view.next_sent": "The next item of the backlog starts",
   "cmp.placeholder": "Ask, command or work to start · / skill · @ agent or file",
   "cmp.aria": "Message",

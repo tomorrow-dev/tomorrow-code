@@ -362,6 +362,7 @@ pub struct App {
     /// The wakeup that waits, shown in the status row.
     wakeups: Option<Arc<dyn crate::host::Wakeups>>,
     accounting: Option<Arc<dyn crate::host::Accounting>>,
+    pilot_watch: Option<Arc<dyn crate::host::PilotWatch>>,
     /// The files of the project, for `@`.
     files: Option<FileIndex>,
     /// A list over the conversation (`/model`, `/resume`) that the keys go to.
@@ -597,6 +598,7 @@ impl App {
             host: None,
             wakeups: None,
             accounting: None,
+            pilot_watch: None,
             files: None,
             picker: None,
             skills_panel: None,
@@ -1496,6 +1498,18 @@ impl App {
     pub fn with_accounting(mut self, accounting: Arc<dyn crate::host::Accounting>) -> Self {
         self.accounting = Some(accounting);
         self
+    }
+
+    /// Shows why the pilot of the project stopped in the line over the input.
+    #[must_use]
+    pub fn with_pilot_watch(mut self, watch: Arc<dyn crate::host::PilotWatch>) -> Self {
+        self.pilot_watch = Some(watch);
+        self
+    }
+
+    /// Why the pilot of the project stopped, when it did.
+    pub fn pilot_stop(&self) -> Option<String> {
+        self.pilot_watch.as_ref()?.stop()
     }
 
     /// The account of the session and what its windows leave.

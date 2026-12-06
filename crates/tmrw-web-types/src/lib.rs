@@ -944,6 +944,10 @@ pub enum Command {
     PilotNext {
         project: String,
     },
+    /// The next independent item among the projects of a group, now (« Suivant » of a group).
+    PilotNextGroup {
+        group: String,
+    },
     SetAutoSwitch {
         enabled: bool,
     },

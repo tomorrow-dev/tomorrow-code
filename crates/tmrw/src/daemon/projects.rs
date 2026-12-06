@@ -25,7 +25,7 @@ impl ProjectList {
     }
 
     #[cfg(test)]
-    fn with(data: &Path, folders: crate::projects::Folders) -> Self {
+    pub(super) fn with(data: &Path, folders: crate::projects::Folders) -> Self {
         Self {
             file: crate::projects::RegistryFile::new(data, folders),
         }
