@@ -38,6 +38,8 @@ const WEB_CLIENT: &str = "web";
 const DAY: i64 = 86_400;
 /// How often the Vue reads again the sessions this machine started on hosts.
 const AWAY_BEAT: std::time::Duration = std::time::Duration::from_secs(10);
+/// How often the index of the other tools' sessions may be read again, when their files moved.
+const EXTERNAL_BEAT: std::time::Duration = std::time::Duration::from_secs(10);
 /// Items of the feed a period shows.
 const FEED: u32 = 7;
 
@@ -80,6 +82,7 @@ pub async fn start(
     let follow = tokio::spawn(backend.clone().follow_cards());
     let news = tokio::spawn(backend.clone().follow_news());
     let _inbox = tokio::spawn(backend.clone().follow_inbox());
+    let _external = tokio::spawn(backend.clone().follow_external());
     let serve = tokio::spawn(async move {
         if let Err(error) = server.serve(std::future::pending()).await {
             log(&format!("[web] stopped: {error}"));
@@ -107,6 +110,8 @@ struct DaemonBackend {
     /// The inbox of the journal: what the sessions parked (budgets, escalations, notices), shown
     /// as decisions of the Vue and settled from the page.
     inbox: Option<tmrw_core::Inbox>,
+    /// The sessions of the other tools (Claude Code, opencode), read-only.
+    external: Mutex<crate::external::ExternalIndex>,
 }
 
 /// A session page: its projection, the deltas kept for a client that comes back, the live feed.
@@ -192,6 +197,9 @@ impl DaemonBackend {
             live: broadcast::channel(LIVE).0,
             pages: Mutex::default(),
             queue: super::queue::SessionQueue::new(session_cap()),
+            external: Mutex::new(crate::external::ExternalIndex::from_env(
+                &std::env::current_dir().unwrap_or_default(),
+            )),
         }
     }
 
@@ -595,6 +603,55 @@ impl DaemonBackend {
 
     fn vue(&self) -> MutexGuard<'_, Vue> {
         self.vue.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn external_index(&self) -> MutexGuard<'_, crate::external::ExternalIndex> {
+        self.external.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Reads the sessions of the other tools at the start, then again when their files move, at
+    /// most once per [`EXTERNAL_BEAT`], until the daemon ends.
+    async fn follow_external(self: Arc<Self>) {
+        use notify::Watcher as _;
+        let watched = self.external_index().watched();
+        if watched.is_empty() {
+            return;
+        }
+        let moved = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let flag = moved.clone();
+        let mut watcher = notify::recommended_watcher(move |_| {
+            flag.store(true, std::sync::atomic::Ordering::Relaxed);
+        })
+        .ok();
+        for (path, deep) in watched {
+            let mode = match deep {
+                true => notify::RecursiveMode::Recursive,
+                false => notify::RecursiveMode::NonRecursive,
+            };
+            if let Some(watcher) = watcher.as_mut() {
+                let _ = watcher.watch(&path, mode);
+            }
+        }
+        loop {
+            if moved.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                let backend = self.clone();
+                let _ = tokio::task::spawn_blocking(move || backend.refresh_external()).await;
+            }
+            tokio::time::sleep(EXTERNAL_BEAT).await;
+        }
+    }
+
+    /// One pass of the index of the other tools, with the projects of the registry and the Vue.
+    fn refresh_external(&self) {
+        let mut projects: Vec<String> = self.vue().projects.keys().cloned().collect();
+        if let Ok(registry) = crate::projects::RegistryFile::of_machine(&self.data).load() {
+            projects.extend(registry.local_paths());
+        }
+        projects.sort();
+        projects.dedup();
+        let mut index = self.external_index();
+        index.set_projects(projects);
+        index.refresh();
     }
 
     /// Turns each change of the cards into deltas of the Vue, until the daemon ends.

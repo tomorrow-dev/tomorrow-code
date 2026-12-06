@@ -18,6 +18,7 @@ pub mod debug;
 pub mod debug_log;
 pub mod desktop;
 pub mod doctor;
+pub mod external;
 pub mod github;
 pub mod headless;
 pub mod import;
