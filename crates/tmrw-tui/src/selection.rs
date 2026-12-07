@@ -44,10 +44,29 @@ impl Drawn {
         })
     }
 
+    /// Which way the view scrolls under a mouse held at row `y`: up on the first row of the
+    /// conversation or above it, down past its last row.
+    pub fn edge(&self, y: u16) -> Option<Edge> {
+        if y <= self.area.y {
+            Some(Edge::Top)
+        } else if y >= self.area.bottom() {
+            Some(Edge::Bottom)
+        } else {
+            None
+        }
+    }
+
     /// Whether the screen position is over the conversation.
     pub fn covers(&self, x: u16, y: u16) -> bool {
         self.area.contains(ratatui::layout::Position { x, y })
     }
+}
+
+/// The edge of the conversation a selection is dragged to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Edge {
+    Top,
+    Bottom,
 }
 
 /// What a press of the button selects.
@@ -403,6 +422,35 @@ mod tests {
     fn a_short_line_keeps_its_end() {
         let rows: Vec<String> = ["  un", "  deux"].map(String::from).to_vec();
         assert_eq!(text(&selection((0, 0), (1, 80)), &rows, 40), "un\ndeux");
+    }
+
+    #[test]
+    fn a_drag_scrolls_at_the_edges_only() {
+        let drawn = Drawn {
+            area: Rect::new(0, 2, 40, 10),
+            first: 0,
+            total: 100,
+        };
+        assert_eq!(drawn.edge(0), Some(Edge::Top));
+        assert_eq!(drawn.edge(2), Some(Edge::Top));
+        assert_eq!(drawn.edge(3), None);
+        assert_eq!(drawn.edge(11), None);
+        assert_eq!(drawn.edge(12), Some(Edge::Bottom));
+    }
+
+    #[test]
+    fn a_triple_click_takes_the_line_and_a_late_one_starts_over() {
+        let mut selector = Selector::default();
+        let now = Instant::now();
+        let at = Point { line: 1, col: 4 };
+        for _ in 0..3 {
+            selector.press(at, "  le verrou", now);
+        }
+        let line = selector.release().unwrap().clone();
+        assert_eq!(line.columns(1).unwrap().start, 0);
+        assert!(line.columns(1).unwrap().end > 11);
+        selector.press(at, "  le verrou", now + MULTI_CLICK);
+        assert!(selector.release().is_none());
     }
 
     #[test]

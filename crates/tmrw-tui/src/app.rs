@@ -250,6 +250,9 @@ pub struct App {
     selector: crate::selection::Selector,
     /// Where the last frame drew the conversation, when it did.
     drawn: Option<crate::selection::Drawn>,
+    /// The mouse holds a selection at an edge of the conversation, there: the view scrolls on
+    /// every tick.
+    held_at_edge: Option<(u16, u16)>,
     /// What the host reports (the servers that connect); shown while no turn runs.
     status: Option<String>,
     /// When the running turn started.
@@ -552,6 +555,7 @@ impl App {
             links: Hyperlinks::default(),
             selector: crate::selection::Selector::default(),
             drawn: None,
+            held_at_edge: None,
             status: None,
             turn_started: None,
             queue: Vec::new(),
@@ -2511,6 +2515,7 @@ impl App {
 
     /// Drops the selection; whether there was one.
     pub(crate) fn clear_selection(&mut self) -> bool {
+        self.held_at_edge = None;
         self.selector.clear()
     }
 
@@ -2523,6 +2528,9 @@ impl App {
             self.selector.clear();
             return;
         };
+        if matches!(kind, MouseEventKind::Down(_)) {
+            self.held_at_edge = None;
+        }
         match kind {
             MouseEventKind::Down(MouseButton::Left) => match drawn.covers(x, y) {
                 true => {
@@ -2539,17 +2547,11 @@ impl App {
                 }
             },
             MouseEventKind::Drag(MouseButton::Left) => {
-                // Past an edge, the view scrolls a line at a time under the mouse.
-                if y < drawn.area.y {
-                    self.viewport.scroll_up(1);
-                } else if y >= drawn.area.bottom() {
-                    self.viewport.scroll_down(1);
-                }
-                if let Some(point) = drawn.point(x, y) {
-                    self.selector.drag(point);
-                }
+                self.held_at_edge = drawn.edge(y).map(|_| (x, y));
+                self.drag_to(drawn, x, y);
             }
             MouseEventKind::Up(MouseButton::Left) => {
+                self.held_at_edge = None;
                 let Some(selection) = self.selector.release().cloned() else {
                     return;
                 };
@@ -2563,6 +2565,23 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// The selection follows the mouse to `x`, `y`; at an edge, the view scrolls a line under it.
+    fn drag_to(&mut self, drawn: crate::selection::Drawn, x: u16, y: u16) {
+        match drawn.edge(y) {
+            Some(crate::selection::Edge::Top) => self.viewport.scroll_up(1),
+            Some(crate::selection::Edge::Bottom) => self.viewport.scroll_down(1),
+            None => {}
+        }
+        if let Some(point) = drawn.point(x, y) {
+            self.selector.drag(point);
+        }
+    }
+
+    /// The mouse holds a selection at an edge: the view goes on scrolling while it stays there.
+    pub fn holds_at_edge(&self) -> bool {
+        self.held_at_edge.is_some()
     }
 
     /// The text of the lines `range` of the conversation, as the last frame wrapped them.
@@ -2891,6 +2910,9 @@ impl App {
 
     pub fn tick(&mut self) {
         self.poll_chores();
+        if let (Some((x, y)), Some(drawn)) = (self.held_at_edge, self.drawn) {
+            self.drag_to(drawn, x, y);
+        }
         if self.spinner.still() {
             return;
         }
