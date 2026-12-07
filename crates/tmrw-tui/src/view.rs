@@ -141,7 +141,8 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         }
     }
     frame.render_widget(Paragraph::new(stack), wait);
-    draw_input(
+    let total = input_lines.len();
+    let (inner, first) = draw_input(
         frame,
         input,
         input_lines,
@@ -150,6 +151,25 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         app.theme(),
         app.spinner().flat(),
     );
+    if !app.dialog().is_open() {
+        // The text of the input, its prompt aside: the mouse selects there.
+        let lead = PROMPT.width() as u16;
+        let text = Rect::new(
+            inner.x + lead,
+            inner.y,
+            inner.width.saturating_sub(lead),
+            inner.height,
+        );
+        let width = width.saturating_sub(PROMPT.width()).max(1);
+        app.set_input_drawn(
+            crate::selection::Drawn {
+                area: text,
+                first,
+                total,
+            },
+            width,
+        );
+    }
     frame.render_widget(
         Paragraph::new(status_line(app, status.width as usize)),
         status,
@@ -1807,8 +1827,8 @@ fn input_rows(app: &App, width: usize) -> (Vec<Line<'static>>, (usize, usize)) {
     let (cursor_line, cursor_col) = composer.cursor();
     let mut rows = Vec::new();
     let mut cursor = (0, lead);
-    // The selection of vim's visual mode, in characters of the whole input.
-    let selection = app.vim_selection();
+    // The selection of vim's visual mode or of the mouse, in characters of the whole input.
+    let selection = app.vim_selection().or_else(|| app.input_selection(inner));
     let mut offset = 0;
     for (index, line) in composer.lines().iter().enumerate() {
         let chars: Vec<char> = line.chars().collect();
@@ -2503,7 +2523,7 @@ fn draw_input(
     name: Option<&str>,
     theme: Theme,
     flat: bool,
-) {
+) -> (Rect, usize) {
     let edges = if flat {
         Borders::NONE
     } else {
@@ -2532,6 +2552,7 @@ fn draw_input(
             inner.y + (row - first) as u16,
         ));
     }
+    (inner, first)
 }
 
 /// The background tasks in the pile: one line each with what it does, how long it ran and, for

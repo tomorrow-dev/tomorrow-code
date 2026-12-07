@@ -526,10 +526,7 @@ mod tests {
     #[test]
     fn the_copy_goes_through_tmux_wrapped() {
         assert_eq!(osc52("hé", false), "\x1b]52;c;aMOp\x07");
-        assert_eq!(
-            osc52("hé", true),
-            "\x1bPtmux;\x1b\x1b]52;c;aMOp\x07\x1b\\"
-        );
+        assert_eq!(osc52("hé", true), "\x1bPtmux;\x1b\x1b]52;c;aMOp\x07\x1b\\");
     }
 
     /// The signals and the panic hook belong to the whole process: one loop at a time.

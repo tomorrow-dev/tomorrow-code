@@ -1,5 +1,9 @@
 //! The text being typed: several lines and a cursor, edited by character or by word.
 
+use std::ops::Range;
+
+use unicode_width::UnicodeWidthChar;
+
 use crate::wordwise::{word_back, word_end_after};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -338,6 +342,70 @@ impl Composer {
         self.lines[self.row].chars().collect()
     }
 
+    /// The rows the input shows at `width` cells, its prompt aside: where each starts and ends
+    /// in [`Composer::text`], in characters.
+    pub(crate) fn rows(&self, width: usize) -> Vec<Range<usize>> {
+        let mut rows = Vec::new();
+        let mut offset = 0;
+        for line in &self.lines {
+            rows.extend(
+                crate::wrap::chunks(line, width)
+                    .into_iter()
+                    .map(|range| offset + range.start..offset + range.end),
+            );
+            offset += line.chars().count() + 1;
+        }
+        rows
+    }
+
+    /// The text of the row `row` the input shows at `width` cells.
+    pub(crate) fn row_text(&self, width: usize, row: usize) -> String {
+        let range = self.rows(width).get(row).cloned().unwrap_or_default();
+        self.text()
+            .chars()
+            .skip(range.start)
+            .take(range.len())
+            .collect()
+    }
+
+    /// The position in [`Composer::text`] of the cell `col` of the row `row` the input shows at
+    /// `width` cells; past the text of the row, its end.
+    pub(crate) fn offset_at(&self, width: usize, row: usize, col: usize) -> usize {
+        let rows = self.rows(width);
+        let Some(range) = rows.get(row).or(rows.last()) else {
+            return 0;
+        };
+        let mut cells = 0;
+        for (at, ch) in self
+            .text()
+            .chars()
+            .enumerate()
+            .skip(range.start)
+            .take(range.len())
+        {
+            cells += ch.width().unwrap_or(0);
+            if cells > col {
+                return at;
+            }
+        }
+        range.end
+    }
+
+    /// The characters of [`Composer::text`] from the cell `from` to the cell `to`, both taken, of
+    /// the rows the input shows at `width` cells, as (row, column).
+    pub(crate) fn span(
+        &self,
+        width: usize,
+        from: (usize, usize),
+        to: (usize, usize),
+    ) -> Range<usize> {
+        let start = self.offset_at(width, from.0, from.1);
+        let end = self.rows(width).get(to.0).map_or(start, |row| {
+            (self.offset_at(width, to.0, to.1) + 1).min(row.end)
+        });
+        start..end.max(start)
+    }
+
     fn len(&self, row: usize) -> usize {
         self.lines[row].chars().count()
     }
@@ -358,6 +426,38 @@ mod tests {
         let mut composer = Composer::default();
         composer.paste(text);
         composer
+    }
+
+    #[test]
+    fn a_click_finds_its_character_in_the_wrapped_rows() {
+        let composer = typed("abcdef\nh界");
+        assert_eq!(composer.rows(4), [0..4, 4..6, 7..9]);
+        assert_eq!(composer.offset_at(4, 1, 1), 5);
+        assert_eq!(
+            composer.offset_at(4, 1, 3),
+            6,
+            "past the text, the end of the row"
+        );
+        assert_eq!(
+            composer.offset_at(4, 2, 2),
+            8,
+            "both cells of a wide character"
+        );
+        assert_eq!(
+            composer.offset_at(4, 9, 0),
+            7,
+            "below the rows, the last one"
+        );
+        assert_eq!(composer.row_text(4, 2), "h界");
+    }
+
+    #[test]
+    fn a_span_takes_its_last_cell_and_the_breaks_between() {
+        let composer = typed("abcdef\nhij");
+        assert_eq!(composer.span(4, (0, 1), (0, 2)), 1..3);
+        assert_eq!(composer.span(4, (1, 0), (2, 0)), 4..8);
+        assert_eq!(composer.span(4, (2, 0), (2, 99)), 7..10);
+        assert_eq!(&composer.text()[4..8], "ef\nh");
     }
 
     #[test]
@@ -492,7 +592,11 @@ mod tests {
         assert_eq!(composer.lines(), ["onetwo"]);
         assert_eq!(composer.cursor(), (0, 3));
         composer.line_start();
-        assert_eq!(composer.delete_word_back(), "", "nothing before the first line");
+        assert_eq!(
+            composer.delete_word_back(),
+            "",
+            "nothing before the first line"
+        );
         composer.line_end();
         assert_eq!(composer.delete_word_forward(), "");
     }

@@ -267,6 +267,12 @@ pub struct App {
     /// The mouse holds a selection at an edge of the conversation, there: the view scrolls on
     /// every tick.
     held_at_edge: Option<(u16, u16)>,
+    /// What the mouse selects in the input, in its rows as drawn.
+    input_selector: crate::selection::Selector,
+    /// Where the last frame drew the text of the input, and the width its rows wrap at.
+    input_drawn: Option<(crate::selection::Drawn, usize)>,
+    /// The button went down in the input: the selection there follows the mouse.
+    selecting_input: bool,
     /// What the host reports (the servers that connect); shown while no turn runs.
     status: Option<String>,
     /// When the running turn started.
@@ -572,6 +578,9 @@ impl App {
             selector: crate::selection::Selector::default(),
             drawn: None,
             held_at_edge: None,
+            input_selector: crate::selection::Selector::default(),
+            input_drawn: None,
+            selecting_input: false,
             status: None,
             turn_started: None,
             queue: Vec::new(),
@@ -2519,6 +2528,7 @@ impl App {
     pub(crate) fn begin_frame(&mut self) {
         self.links.begin_frame();
         self.drawn = None;
+        self.input_drawn = None;
     }
 
     /// The frame drew the conversation there.
@@ -2526,62 +2536,118 @@ impl App {
         self.drawn = Some(drawn);
     }
 
+    /// The frame drew the text of the input there, its rows wrapped at `width`.
+    pub(crate) fn set_input_drawn(&mut self, drawn: crate::selection::Drawn, width: usize) {
+        self.input_drawn = Some((drawn, width));
+    }
+
     pub(crate) fn selection(&self) -> Option<&crate::selection::Selection> {
         self.selector.selection()
+    }
+
+    /// The characters of the input the mouse selects, its rows wrapped at `width`.
+    pub(crate) fn input_selection(&self, width: usize) -> Option<(usize, usize)> {
+        let (start, end) = self.input_selector.selection()?.bounds();
+        let span = self
+            .composer
+            .span(width, (start.line, start.col), (end.line, end.col));
+        Some((span.start, span.end))
     }
 
     /// Drops the selection; whether there was one.
     pub(crate) fn clear_selection(&mut self) -> bool {
         self.held_at_edge = None;
-        self.selector.clear()
+        let input = self.input_selector.clear();
+        self.selector.clear() || input
     }
 
-    /// The left button of the mouse went down, moved or came up at `x`, `y`. The selection is
-    /// the conversation's only: a press elsewhere drops it. Coming up, the selected text goes to
-    /// the clipboard.
+    /// The left button of the mouse went down, moved or came up at `x`, `y`. The conversation and
+    /// the input each select; a press elsewhere drops the selection, a press in the input puts
+    /// its cursor there. Coming up, the selected text goes to the clipboard.
     pub(crate) fn mouse(&mut self, kind: crossterm::event::MouseEventKind, x: u16, y: u16) {
         use crossterm::event::{MouseButton, MouseEventKind};
-        let Some(drawn) = self.drawn else {
-            self.selector.clear();
-            return;
-        };
-        if matches!(kind, MouseEventKind::Down(_)) {
-            self.held_at_edge = None;
-        }
         match kind {
-            MouseEventKind::Down(MouseButton::Left) => match drawn.covers(x, y) {
-                true => {
+            MouseEventKind::Down(button) => {
+                self.held_at_edge = None;
+                self.selecting_input = false;
+                self.selector.clear();
+                self.input_selector.clear();
+                if button != MouseButton::Left {
+                    return;
+                }
+                let now = std::time::Instant::now();
+                if let Some(drawn) = self.drawn.filter(|drawn| drawn.covers(x, y)) {
                     if let Some(point) = drawn.point(x, y) {
                         let row = self
                             .rows(point.line..point.line + 1)
                             .pop()
                             .unwrap_or_default();
-                        self.selector.press(point, &row, std::time::Instant::now());
+                        self.selector.press(point, &row, now);
                     }
+                } else if let Some((drawn, width)) = self
+                    .input_drawn
+                    .filter(|(drawn, _)| (drawn.area.y..drawn.area.bottom()).contains(&y))
+                    && let Some(point) = drawn.point(x, y)
+                {
+                    let offset = self.composer.offset_at(width, point.line, point.col);
+                    self.composer.place(offset);
+                    let row = self.composer.row_text(width, point.line);
+                    self.input_selector.press(point, &row, now);
+                    self.selecting_input = true;
                 }
-                false => {
-                    self.selector.clear();
+            }
+            MouseEventKind::Drag(MouseButton::Left) if self.selecting_input => {
+                if let Some(point) = self.input_drawn.and_then(|(drawn, _)| drawn.point(x, y)) {
+                    self.input_selector.drag(point);
                 }
-            },
+            }
             MouseEventKind::Drag(MouseButton::Left) => {
-                self.held_at_edge = drawn.edge(y).map(|_| (x, y));
-                self.drag_to(drawn, x, y);
+                if let Some(drawn) = self.drawn {
+                    self.held_at_edge = drawn.edge(y).map(|_| (x, y));
+                    self.drag_to(drawn, x, y);
+                }
             }
             MouseEventKind::Up(MouseButton::Left) => {
                 self.held_at_edge = None;
-                let Some(selection) = self.selector.release().cloned() else {
-                    return;
+                let text = match self.selecting_input {
+                    true => self.input_selected(),
+                    false => self.conversation_selected(),
                 };
-                let (start, end) = selection.bounds();
-                let rows = self.rows(start.line..end.line + 1);
-                let text = crate::selection::text(&selection, &rows, drawn.area.width.into());
-                if !text.is_empty() {
+                if let Some(text) = text.filter(|text| !text.is_empty()) {
                     self.copy(text);
                     self.hint = Some(Hint::Copied);
                 }
             }
             _ => {}
         }
+    }
+
+    /// The text of the conversation the button came up on.
+    fn conversation_selected(&mut self) -> Option<String> {
+        let selection = self.selector.release().cloned()?;
+        let drawn = self.drawn?;
+        let (start, end) = selection.bounds();
+        let rows = self.rows(start.line..end.line + 1);
+        Some(crate::selection::text(
+            &selection,
+            &rows,
+            drawn.area.width.into(),
+        ))
+    }
+
+    /// The text of the input the button came up on.
+    fn input_selected(&mut self) -> Option<String> {
+        let (_, width) = self.input_drawn?;
+        self.input_selector.release()?;
+        let (from, to) = self.input_selection(width)?;
+        Some(
+            self.composer
+                .text()
+                .chars()
+                .skip(from)
+                .take(to - from)
+                .collect(),
+        )
     }
 
     /// The selection follows the mouse to `x`, `y`; at an edge, the view scrolls a line under it.
