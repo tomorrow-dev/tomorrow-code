@@ -83,8 +83,9 @@ Faits connus :
   avec `CLONE_NEW*` (`clone3` répond ENOSYS).
 - **Disponibilité :** `Sandbox::new` exécute une sonde réelle. Sans bwrap ou sans namespaces, le
   sandbox est indisponible : `failIfUnavailable` arrête, sinon avertissement et Bash sans sandbox.
-- **Par défaut (#68, 2026-12-02) :** le sandbox est actif sans réglage ; seuls les réglages utilisateur
-  (`sandbox.enabled: false`) le coupent. Bash demande comme dans Claude Code tant que l'utilisateur
+- **Par défaut (2026-12-07, remplace #68 du 2026-12-02) :** le sandbox est coupé sans réglage, comme dans
+  Claude Code ; `sandbox.enabled: true` dans les réglages utilisateur, `--sandbox` ou `TMRW_SANDBOX_ENABLED=1`
+  l'activent, et `/sandbox mode` le bascule à chaud dans la session. Bash demande comme dans Claude Code tant que l'utilisateur
   n'active pas `autoAllowBashIfSandboxed` dans ses propres réglages (un dépôt ne le peut pas). Seul un binaire qui appelle `run_helper` lance le sandbox.
   Un dépôt durcit, jamais ne relâche : désactivation, `excludedCommands`, `allowWrite`, `allowRead`,
   `allowAllUnixSockets`, `allowNestedUserNamespaces`, `failIfUnavailable: false` ne viennent que des réglages
