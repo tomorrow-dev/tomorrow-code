@@ -2192,8 +2192,17 @@ fn form_rows(
         }
         None => return (rows, None),
     };
+    // A question of a whole page keeps a quarter of the height: the choices and the keys stay shown.
+    let mut asked = wrap::words(&clean(&question.question), full);
+    let most = (height / 4).max(2);
+    if asked.len() > most {
+        asked.truncate(most);
+        if let Some(last) = asked.last_mut() {
+            *last = wrap::truncate(&format!("{last}…"), full);
+        }
+    }
     rows.extend(
-        wrap::words(&clean(&question.question), full)
+        asked
             .into_iter()
             .map(|text| Line::styled(text, Style::new().bold())),
     );
@@ -5868,5 +5877,121 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         team_at_work(&mut busy);
         busy.apply(Action::Submit);
         assert_eq!(gone(), 1, "the team at work: no go");
+    }
+
+    /// Texts no layout expects: one word of 2 000 cells, a deep path, a URL, wide characters.
+    fn extremes() -> [String; 4] {
+        [
+            "x".repeat(2000),
+            format!("/home/me/{}file.rs", "very-deep-directory/".repeat(40)),
+            format!(
+                "https://example.com/{}?q={}",
+                "segment/".repeat(60),
+                "y".repeat(200)
+            ),
+            "漢字のテキスト".repeat(120),
+        ]
+    }
+
+    /// The screen at `width`, checked cell by cell: no wide character is cut at the right edge.
+    fn whole_screen(app: &mut App, width: u16, height: u16) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(|frame| render(app, frame)).unwrap();
+        let buffer = terminal.backend().buffer().clone();
+        for y in 0..height {
+            let last = buffer[(width - 1, y)].symbol();
+            assert!(
+                unicode_width::UnicodeWidthStr::width(last) <= 1,
+                "a wide character is cut at the edge of row {y} at {width} columns"
+            );
+        }
+        screen(app, width, height)
+    }
+
+    #[test]
+    fn extreme_texts_keep_the_conversation_the_dialogs_and_the_footer_within_the_width() {
+        for width in [60, 200] {
+            for text in extremes() {
+                let mut app = app();
+                app.send(text.clone());
+                app.on_event(&super::tests::text(&text));
+                app.on_event(&tool_call(
+                    "t1",
+                    "Bash",
+                    serde_json::json!({ "command": text }),
+                ));
+                app.on_event(&tool_result("t1", &text, true));
+                app.on_event(&tool_call(
+                    "t2",
+                    "Read",
+                    serde_json::json!({ "file_path": text }),
+                ));
+                whole_screen(&mut app, width, 40);
+
+                app.on_event(&Event::PermissionRequest {
+                    session_id: session(),
+                    id: "perm-x".into(),
+                    question: Question {
+                        tool: "Bash".into(),
+                        agent: None,
+                        topic: tmrw_core::Topic::Call {
+                            summary: text.clone(),
+                            reason: text.clone(),
+                            rule: Some(format!("Bash({text}:*)")),
+                            caution: None,
+                        },
+                    },
+                    call: None,
+                    agent: None,
+                });
+                app.settle_dialog();
+                let asked = whole_screen(&mut app, width, 40);
+                assert!(asked.contains("❯ 1. Yes"), "{width}: {asked}");
+                assert!(asked.contains("Esc"), "{width}: {asked}");
+
+                let mut footer = App::new(Header {
+                    model: text.clone(),
+                    session_id: text.clone(),
+                    permission_mode: "default".into(),
+                    cwd: text.clone(),
+                    effort: None,
+                })
+                .with_depth(tmrw_core::Depth::Direct);
+                footer.send(text.clone());
+                let shown = whole_screen(&mut footer, width, 20);
+                assert!(shown.contains("shift+tab"), "{width}: {shown}");
+            }
+        }
+    }
+
+    #[test]
+    fn extreme_questions_keep_their_choices_on_screen() {
+        for width in [60, 200] {
+            for text in extremes() {
+                let mut app = asking_with(Event::PermissionRequest {
+                    session_id: session(),
+                    id: "q".into(),
+                    question: Question {
+                        tool: "AskUserQuestion".into(),
+                        agent: None,
+                        topic: Topic::Inquiry(
+                            tmrw_core::Inquiry::new(vec![tmrw_core::InquiryQuestion {
+                                question: text.clone(),
+                                header: text.clone(),
+                                options: vec![option(&text, None), option("No", None)],
+                                multi_select: false,
+                            }])
+                            .unwrap(),
+                        ),
+                    },
+                    call: None,
+                    agent: None,
+                });
+                let asked = whole_screen(&mut app, width, 40);
+                assert!(asked.contains("❯ 1. "), "{width}: {asked}");
+                assert!(asked.contains("2. No"), "{width}: {asked}");
+                assert!(asked.contains("Esc to cancel"), "{width}: {asked}");
+            }
+        }
     }
 }
