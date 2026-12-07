@@ -73,10 +73,15 @@ impl Later {
                 .filter(|def| after.contains(def.name()) && !before.contains(def.name()))
                 .cloned(),
         );
+        let sorted = |names: std::collections::hash_set::Difference<'_, String, _>| {
+            let mut names = names.cloned().collect::<Vec<_>>();
+            names.sort();
+            names
+        };
         let reloaded = Reloaded {
             available: after.len(),
-            added: after.difference(&before).count(),
-            removed: before.difference(&after).count(),
+            added: sorted(after.difference(&before)),
+            removed: sorted(before.difference(&after)),
         };
         self.reloaded = Some(fresh);
         reloaded
@@ -237,17 +242,18 @@ fn ignored_by_git(cwd: &Path, dir: &Path) -> bool {
 }
 
 /// What `/reload-skills` found.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reloaded {
     available: usize,
-    added: usize,
-    removed: usize,
+    /// The names that came and those that went, in order.
+    added: Vec<String>,
+    removed: Vec<String>,
 }
 
 impl Reloaded {
     /// What `/reload-skills` answers, in Claude Code 2.1.330's words.
     pub fn message(&self) -> String {
-        let changes = [(self.added, "added"), (self.removed, "removed")]
+        let changes = [(self.added.len(), "added"), (self.removed.len(), "removed")]
             .into_iter()
             .filter(|(count, _)| *count > 0)
             .map(|(count, what)| format!("{count} {what}"))
@@ -264,6 +270,16 @@ impl Reloaded {
             "Reloaded skills: {} {skills} available ({changes}).",
             self.available
         )
+    }
+
+    /// The names of the skills the reload made available.
+    pub fn added(&self) -> &[String] {
+        &self.added
+    }
+
+    /// The names of the skills the reload took away.
+    pub fn removed(&self) -> &[String] {
+        &self.removed
     }
 }
 

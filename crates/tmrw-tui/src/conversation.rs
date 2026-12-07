@@ -1496,6 +1496,9 @@ impl Conversation {
                 self.end_turn(Outcome::Failed);
             }
             Event::HookWarning { message, .. } => self.notice(Level::Warning, message.clone()),
+            Event::SkillsChanged { added, removed, .. } => {
+                self.notice(Level::Info, tmrw_core::skills_changed(added, removed));
+            }
             Event::Findings { findings, .. } => self.push(Entry::Findings {
                 findings: Box::new(findings.clone()),
                 zoom: FindingsZoom::Lines,

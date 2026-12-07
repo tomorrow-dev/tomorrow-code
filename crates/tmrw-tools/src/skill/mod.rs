@@ -514,6 +514,16 @@ impl ExtensionRoots {
         }
     }
 
+    /// The folders whose changes on disk the skills and commands are read again for: the
+    /// `skills` and `commands` of each root, and the skill folders of `--add-dir`.
+    pub fn watched(&self) -> Vec<PathBuf> {
+        self.roots
+            .iter()
+            .flat_map(|root| [root.join("skills"), root.join("commands")])
+            .chain(self.added.iter().cloned())
+            .collect()
+    }
+
     /// Adds the skills of `dir`, a directory added after the start: stored first, as the last
     /// directory of [`Self::with_added`] is, so that a skill of an earlier directory keeps its
     /// name.

@@ -85,6 +85,14 @@
     "message": "m"
   },
   {
+    "type": "skills_changed",
+    "session_id": "s1",
+    "added": [
+      "review"
+    ],
+    "removed": []
+  },
+  {
     "type": "waiting",
     "session_id": "s1",
     "sessions": [

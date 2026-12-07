@@ -265,18 +265,27 @@ impl SkillSource {
 
     /// Reads the skills again into `skills`, and says what changed.
     fn reload(&self, skills: &Skills) -> String {
-        let roots = self
-            .roots
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        let fresh = Skills::load(&roots);
-        self.permissions.gate_skills(fresh.gated());
-        match skills.reload(fresh) {
+        match self.reread(skills) {
             Some(reloaded) => reloaded.message(),
             // `--disable-slash-commands`: there is nothing to read.
             None => "Reloaded skills: 0 skills available (none added or removed).".to_owned(),
         }
+    }
+
+    /// Reads the skills again into `skills`: what changed, `None` without slash commands.
+    pub(super) fn reread(&self, skills: &Skills) -> Option<tmrw_tools::Reloaded> {
+        let roots = self.roots();
+        let fresh = Skills::load(&roots);
+        self.permissions.gate_skills(fresh.gated());
+        skills.reload(fresh)
+    }
+
+    /// The roots the skills are read from now.
+    pub(super) fn roots(&self) -> ExtensionRoots {
+        self.roots
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 }
 

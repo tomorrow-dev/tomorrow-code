@@ -60,6 +60,7 @@ mod services;
 mod share_tunnel;
 mod shell;
 mod skill_doctor;
+mod skill_watch;
 mod subagent_modes;
 mod subagents;
 mod switcher;
@@ -972,6 +973,7 @@ impl Harness {
         let skill_source =
             commands::SkillSource::new(roots, permissions.clone()).with_plugins(reader);
         skill_source.reload_on_hook(guard.hooks(), &skills);
+        let watched_skills = (skill_source.clone(), skills.clone());
         let (shells, background) = (services.shells(), services.background());
         guard.hooks().on_background_tasks(move || {
             let mut tasks = shells.in_flight();
@@ -1442,6 +1444,14 @@ impl Harness {
                 message_display::MessageDisplay::wrap(guard.hooks().clone(), events)
             }
             Audience::Headless | Audience::Inbox => events,
+        };
+        // A run of `-p` ends before a skill would change on disk.
+        let events = match audience {
+            Audience::Terminal | Audience::Inbox => {
+                let (source, skills) = watched_skills;
+                skill_watch::SkillWatch::new(source, skills, switcher.clone()).wrap(events)
+            }
+            Audience::Headless => events,
         };
         let info = SessionInfo {
             id: session_id,

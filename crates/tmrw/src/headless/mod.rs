@@ -894,6 +894,7 @@ impl Turns {
                 | Event::Title { .. }
                 | Event::History { .. }
                 | Event::Commands { .. }
+                | Event::SkillsChanged { .. }
                 | Event::MissionView { .. }
                 | Event::TaskCreated { .. }
                 | Event::TaskStarted { .. }

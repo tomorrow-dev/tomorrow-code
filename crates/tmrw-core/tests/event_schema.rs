@@ -80,6 +80,11 @@ fn events() -> Vec<Event> {
             session_id: session(),
             message: "m".into(),
         },
+        Event::SkillsChanged {
+            session_id: session(),
+            added: vec!["review".into()],
+            removed: Vec::new(),
+        },
         Event::Waiting {
             session_id: session(),
             sessions: vec![WaitingSession::new("fix the parser".into(), 7)],

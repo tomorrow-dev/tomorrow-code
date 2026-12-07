@@ -847,6 +847,9 @@ impl SessionProjection {
                 out,
             ),
             Event::HookWarning { message, .. } => self.notice("warn", message.clone(), out),
+            Event::SkillsChanged { added, removed, .. } => {
+                self.notice("info", tmrw_core::skills_changed(added, removed), out);
+            }
             Event::PromptStopped { message, .. } => self.notice("warn", message.clone(), out),
             Event::WorktreeConflict {
                 file,
@@ -1707,6 +1710,7 @@ fn event_session(event: &Event) -> Option<&SessionId> {
         SkillForked,
         Subtask,
         HookWarning,
+        SkillsChanged,
         SubagentUsage,
         SubagentActivity,
         AgentTranscript,
