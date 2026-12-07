@@ -1,4 +1,4 @@
-import { createEffect, createRoot, createSignal, on } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
 import type { DetailDelta } from "../../gen/DetailDelta";
 import type { SessionDetail } from "../../gen/SessionDetail";
@@ -9,8 +9,10 @@ const HIDDEN_CUTOFF_MS = 30_000;
 export type DetailLoad = "loading" | "ready" | "missing" | "error";
 
 /** One session: its snapshot, then its numbered deltas; the stream is cut after 30 s on a hidden tab. */
-export function createSessionDetail(id: () => string) {
+export function createSessionDetail(param: () => string) {
   return createRoot((dispose) => {
+    // The URL changes for other reasons (project, filters): only another session loads again.
+    const id = createMemo(param);
     const [detail, setDetail] = createStore<{ value: SessionDetail | null }>({ value: null });
     const [load, setLoad] = createSignal<DetailLoad>("loading");
     const [connected, setConnected] = createSignal(false);
