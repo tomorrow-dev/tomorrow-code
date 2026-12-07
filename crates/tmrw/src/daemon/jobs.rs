@@ -1015,8 +1015,12 @@ impl Jobs {
                 self.write_card(&job.card);
             }
         }
-        if job.card.kind == Kind::Interactive {
-            inner.owners.insert(connection, id);
+        if job.card.kind == Kind::Interactive
+            && let Some(left) = inner.owners.insert(connection, id.clone())
+            && left != id
+        {
+            // `/clear` or `/resume` in the terminal: the session it left is no longer shown.
+            inner.jobs.remove(&left);
         }
         self.broadcast(&mut inner);
     }

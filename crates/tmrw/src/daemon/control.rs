@@ -26,6 +26,9 @@ const RECONNECT_TERMINAL: Duration = Duration::from_secs(5);
 /// What the session says of itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Published {
+    /// The session the screen shows: a terminal's changes with `/clear` and `/resume`, a
+    /// worker's stays the job's.
+    id: String,
     state: JobState,
     waiting_for: Option<String>,
 }
@@ -49,6 +52,7 @@ impl Control {
     /// Opens the channel to the daemon's `socket` in the background.
     pub fn start(socket: PathBuf, id: String, cwd: PathBuf) -> Self {
         let (state, changes) = watch::channel(Published {
+            id,
             state: JobState::Idle,
             waiting_for: None,
         });
@@ -61,7 +65,7 @@ impl Control {
             waiting,
             ordered,
         };
-        tokio::spawn(Self::run(socket, id, cwd, link));
+        tokio::spawn(Self::run(socket, cwd, link));
         Self {
             state: Arc::new(state),
             news,
@@ -72,9 +76,9 @@ impl Control {
 
     fn report(published: &watch::Sender<Published>, state: JobState, waiting_for: Option<String>) {
         published.send_if_modified(|published| {
-            let next = Published { state, waiting_for };
-            let changed = *published != next;
-            *published = next;
+            let changed = published.state != state || published.waiting_for != waiting_for;
+            published.state = state;
+            published.waiting_for = waiting_for;
             changed
         });
     }
@@ -82,7 +86,7 @@ impl Control {
     /// Talks to the daemon as long as the session lives, and connects again to the next daemon
     /// when one went or none ran yet: a worker (its guardian kept it through a restart) at once,
     /// a terminal session every few seconds, one `connect` on a socket each time.
-    async fn run(socket: PathBuf, id: String, cwd: PathBuf, mut link: Link) {
+    async fn run(socket: PathBuf, cwd: PathBuf, mut link: Link) {
         let pause = if std::env::var_os("TMRW_JOB_ID").is_some() {
             RECONNECT
         } else {
@@ -91,7 +95,7 @@ impl Control {
         let mut stream = UnixStream::connect(&socket).await.ok();
         loop {
             if let Some(stream) = stream.take()
-                && Self::serve(stream, &id, &cwd, &mut link).await
+                && Self::serve(stream, &cwd, &mut link).await
             {
                 return;
             }
@@ -115,7 +119,7 @@ impl Control {
 
     /// One connection to the daemon: `true` when the session ended, `false` when the daemon
     /// went.
-    async fn serve(stream: UnixStream, id: &str, cwd: &Path, link: &mut Link) -> bool {
+    async fn serve(stream: UnixStream, cwd: &Path, link: &mut Link) -> bool {
         let Link {
             changes,
             told,
@@ -135,7 +139,7 @@ impl Control {
         };
         let state_line = |published: &Published| {
             json!({
-                "id": id,
+                "id": published.id,
                 "state": published.state,
                 "waiting_for": published.waiting_for,
                 "cwd": cwd,
@@ -158,8 +162,12 @@ impl Control {
                     let params = state_line(&changes.borrow_and_update());
                     send(protocol::JOB_STATE, params)
                 }
-                _ = beat.tick() => send(protocol::JOB_BEAT, json!({ "id": id })),
+                _ = beat.tick() => {
+                    let id = changes.borrow().id.clone();
+                    send(protocol::JOB_BEAT, json!({ "id": id }))
+                }
                 Some(news) = told.recv() => {
+                    let id = changes.borrow().id.clone();
                     let params = match news {
                         News::Event(event) => json!({ "id": id, "event": event }),
                         News::Prompt(text) => json!({ "id": id, "prompt": text }),
@@ -230,6 +238,15 @@ impl Control {
         mut events: mpsc::Receiver<Event>,
         commands: mpsc::Sender<Command>,
     ) -> (mpsc::Receiver<Event>, mpsc::Sender<Command>) {
+        // A terminal goes on with the session `/clear` or `/resume` opened: the daemon lists that
+        // one. A worker stays the job the daemon launched.
+        if std::env::var_os("TMRW_JOB_ID").is_none() {
+            self.state.send_if_modified(|published| {
+                let changed = published.id != session.0;
+                published.id.clone_from(&session.0);
+                changed
+            });
+        }
         let state = self.state.clone();
         let news = self.news.clone();
         let waiting = self.waiting.clone();
