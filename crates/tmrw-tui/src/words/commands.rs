@@ -232,6 +232,7 @@ const FRENCH: &[(&str, &str)] = &[
         "tasks",
         "Affiche et gère le travail de fond de cette session",
     ),
+    ("team", "affiche ou masque l'équipe et le plan détaillé"),
     (
         "teleport",
         "Envoie cette session sur un autre hôte ; le terminal se ferme",
