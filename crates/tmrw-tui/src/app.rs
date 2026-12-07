@@ -116,7 +116,7 @@ pub enum Action {
     KillAgents,
     /// Ctrl+G: the input opens in the user's editor and comes back edited.
     ExternalEditor,
-    /// Ctrl+L: empties the input.
+    /// Ctrl+L: empties the input and draws the screen whole again, as in Claude Code.
     ClearInput,
     /// Ctrl+S: puts the input aside, or brings it back.
     Stash,
@@ -160,6 +160,8 @@ pub enum Action {
     Yank,
     /// Ctrl+Z: tmrw stops in the background of the shell (SIGTSTP) until `fg`.
     Suspend,
+    /// `app:redraw` (no key by default; Ctrl+L does it too): the screen drawn whole again.
+    Redraw,
     /// Escape: cuts the turn that runs; with a permission question open, answers no.
     Interrupt,
     /// Shift+Tab: the next permission mode.
@@ -170,7 +172,7 @@ pub enum Action {
     TogglePilot,
     /// Meta+S: goes on with the account the status line offers, its own being nearly full.
     SwitchAccount,
-    /// Ctrl+F: back from the summary of the last chapter to the full history.
+    /// Ctrl+X Ctrl+F: back from the summary of the last chapter to the full history.
     FullHistory,
     /// Tab: takes the suggestion under the cursor.
     Complete,
@@ -333,6 +335,8 @@ pub struct App {
     cut: String,
     /// Ctrl+Z was pressed: the loop of the screen stops the process once.
     suspending: bool,
+    /// Ctrl+L was pressed: the loop of the screen clears the terminal once.
+    redrawing: bool,
     /// The help bar shows the keys under the input (`?` on an empty input).
     help: bool,
     /// The work of the session in the background (`/tasks`).
@@ -614,6 +618,7 @@ impl App {
             undo: Vec::new(),
             cut: String::new(),
             suspending: false,
+            redrawing: false,
             help: false,
             tasks: Tasks::default(),
             chores: Vec::new(),
@@ -2824,6 +2829,11 @@ impl App {
         self.clipboard.take()
     }
 
+    /// Whether Ctrl+L asked to draw the screen whole again, once.
+    pub(crate) fn take_redraw(&mut self) -> bool {
+        std::mem::take(&mut self.redrawing)
+    }
+
     /// Whether Ctrl+Z asked to stop the process, once.
     pub(crate) fn take_suspend(&mut self) -> bool {
         std::mem::take(&mut self.suspending)
@@ -4068,7 +4078,9 @@ impl App {
             Action::ExternalEditor => self.edit_input(),
             Action::ClearInput => {
                 self.composer.take();
+                self.redrawing = true;
             }
+            Action::Redraw => self.redrawing = true,
             Action::Stash => self.stash(),
             Action::Effort(up) => return self.step_effort(up),
             Action::ModelPicker => return slash::run(self, "model"),

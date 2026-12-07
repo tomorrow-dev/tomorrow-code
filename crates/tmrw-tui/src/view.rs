@@ -1169,7 +1169,7 @@ fn entry_lines(
             if *opaque {
                 text.push_str(" · summary not displayable");
             }
-            text.push_str(" · ctrl+f for the full history");
+            text.push_str(" · ctrl+x ctrl+f for the full history");
             lines.push(dim(text, theme));
         }
         Entry::Command { command, output } => {

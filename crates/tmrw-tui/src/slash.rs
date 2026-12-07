@@ -2680,7 +2680,7 @@ impl SlashCommand for Compact {
 }
 
 /// `/full` goes back from the summary of the last chapter to the whole history, and redoes the
-/// turn with it. The same as Ctrl+F.
+/// turn with it. The same as Ctrl+X Ctrl+F.
 struct Full;
 
 impl SlashCommand for Full {

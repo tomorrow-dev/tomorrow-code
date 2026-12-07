@@ -19,6 +19,11 @@ const DETAILS: Localized = Localized::new("équipe et plan", "team and plan");
 const KILL: Localized = Localized::new("arrête les agents", "stop agents");
 const IMAGE: Localized = Localized::new("colle une image", "paste image");
 const SIDE: Localized = Localized::new("panneau", "side panel");
+const FULL_HISTORY: Localized = Localized::new("historique complet", "full history");
+const DELETE_WORD: Localized = Localized::new("efface le mot", "delete word");
+const KILL_LINE: Localized = Localized::new("coupe jusqu'au début", "cut to line start");
+const YANK: Localized = Localized::new("recolle", "paste back");
+const SUSPEND: Localized = Localized::new("suspend", "suspend");
 const PALETTE: Localized = Localized::new("palette", "palette");
 const PALETTE_TITLE: Localized = Localized::new(
     "Palette : commandes, skills, sessions, modèles",
@@ -123,6 +128,11 @@ pub(crate) fn name(lang: Lang, action: &Action) -> Option<&'static str> {
         Action::PasteImage => IMAGE,
         Action::Palette => PALETTE,
         Action::SidePanel => SIDE,
+        Action::FullHistory => FULL_HISTORY,
+        Action::DeleteWordBack => DELETE_WORD,
+        Action::KillToStart => KILL_LINE,
+        Action::Yank => YANK,
+        Action::Suspend => SUSPEND,
         _ => return None,
     };
     Some(words.get(lang))

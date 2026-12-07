@@ -62,6 +62,7 @@ const ACTIONS: &[(&str, Action)] = &[
     ("chat:killLineEnd", Action::KillToEnd),
     ("chat:yank", Action::Yank),
     ("app:suspend", Action::Suspend),
+    ("app:redraw", Action::Redraw),
     ("chat:pageUp", Action::PageUp),
     ("chat:pageDown", Action::PageDown),
     ("scroll:pageUp", Action::PageUp),
@@ -110,7 +111,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("ctrl+v", "chat:imagePaste"),
     ("meta+v", "voice:pushToTalk"),
     ("escape", "chat:cancel"),
-    ("ctrl+f", "chat:fullHistory"),
+    ("ctrl+x ctrl+f", "chat:fullHistory"),
     ("ctrl+x ctrl+d", "chat:toggleDepth"),
     ("meta+a", "chat:togglePilot"),
     ("meta+s", "chat:switchAccount"),
@@ -121,6 +122,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("left", "chat:cursorLeft"),
     ("right", "chat:cursorRight"),
     ("ctrl+b", "chat:cursorLeft"),
+    ("ctrl+f", "chat:cursorRight"),
     // Ctrl+Backspace reaches the program as Ctrl+H (0x08) on gnome-terminal and xterm, as
     // Alt+Backspace on some others, as itself with the keyboard protocol (kitty).
     ("ctrl+backspace", "chat:deleteWordBack"),
@@ -296,12 +298,17 @@ const HELP: &[Action] = &[
     Action::CycleMode,
     Action::ToggleDepth,
     Action::TogglePilot,
+    Action::FullHistory,
     Action::Transcript,
     Action::Details,
     Action::KillAgents,
     Action::PasteImage,
     Action::Palette,
     Action::SidePanel,
+    Action::DeleteWordBack,
+    Action::KillToStart,
+    Action::Yank,
+    Action::Suspend,
 ];
 
 /// The keys of the screen and what they do.
@@ -665,6 +672,9 @@ mod tests {
             (KeyCode::Char('p'), ctrl, Action::Up),
             (KeyCode::Char('n'), ctrl, Action::Down),
             (KeyCode::Char('z'), ctrl, Action::Suspend),
+            (KeyCode::Char('f'), ctrl, Action::Right),
+            (KeyCode::Char('l'), ctrl, Action::ClearInput),
+            (KeyCode::Char('t'), ctrl, Action::Details),
         ] {
             assert_eq!(press(&mut map, code, modifiers), Some(action), "{code:?}");
         }
@@ -840,6 +850,8 @@ mod sequences {
         let help = map.help(Lang::En);
         assert!(help.contains("ctrl+b stash"), "{help}");
         assert!(help.contains("ctrl+x ctrl+e edit in $EDITOR"), "{help}");
+        assert!(help.contains("ctrl+x ctrl+f full history"), "{help}");
+        assert!(help.contains("ctrl+backspace delete word"), "{help}");
         assert!(Keymap::template().contains("\"ctrl+x ctrl+k\": \"chat:killAgents\""));
     }
 }

@@ -90,7 +90,7 @@ A session you leave idle ends its turn with a warm cache. Shortly before the ent
 - **Keep it warm** with a minimal read of the prefix, at most three times in a row by default (`context.keepalive`).
 - **Prepare a relay:** read the warm prefix once more to write a summary, at most twice per absence by default (`context.relay`).
 
-If you come back before the expiry, the session continues and any prepared summary is thrown away. If you come back after it, the engine picks the cheapest of continuing after cleanup, a cold compaction, or a new chapter that starts from the prepared summary. A chapter shows a separator in the conversation; the old chapter stays in the journal, and the model can read it back with `Read` or `Grep` on `chapter:<n>`. Until your second prompt in the new chapter, `/full` or `Ctrl+F` sends the same prompt again with the full history.
+If you come back before the expiry, the session continues and any prepared summary is thrown away. If you come back after it, the engine picks the cheapest of continuing after cleanup, a cold compaction, or a new chapter that starts from the prepared summary. A chapter shows a separator in the conversation; the old chapter stays in the journal, and the model can read it back with `Read` or `Grep` on `chapter:<n>`. Until your second prompt in the new chapter, `/full` or `Ctrl+X Ctrl+F` sends the same prompt again with the full history.
 
 The relay and keepalive serve sessions a person comes back to: `tmrw -p` relays nothing and has no `/full`. On a provider whose cache lifetime is unknown, such as the implicit cache of Gemini, there is no ping, relay or lifetime to choose.
 

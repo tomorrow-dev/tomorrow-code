@@ -284,6 +284,9 @@ async fn drive<W: Write>(
                 }
             }
         }
+        if app.take_redraw() {
+            terminal.clear()?;
+        }
         if app.take_suspend() {
             input.pause();
             let resumed = terminal::stop();
