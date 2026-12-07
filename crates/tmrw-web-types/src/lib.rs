@@ -2658,6 +2658,11 @@ pub struct TerminalInfo {
 pub struct Detection {
     pub ok: bool,
     pub text: String,
+    /// What it is, for a page that says it in its own language: `git`, `github`, `no_github`,
+    /// `no_git`, `claude_dir`, `no_claude_dir`, `claude_md`, `backlog`.
+    pub key: String,
+    /// The branch, the repository or the file the line names; empty otherwise.
+    pub arg: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

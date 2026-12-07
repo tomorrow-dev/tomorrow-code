@@ -10,6 +10,7 @@ import {
   Switch,
 } from "solid-js";
 import { refusal, state } from "../data";
+import type { Detection } from "../gen/Detection";
 import type { Discovery } from "../gen/Discovery";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
 import { t } from "../i18n";
@@ -19,6 +20,18 @@ import { Icon, Logo } from "./Icon";
 import { currentGroup } from "./scope";
 
 type Tab = "new" | "open" | "clone";
+
+/** The kinds of line of the "Detected" box the daemon names (`detect` in `projects/create.rs`). */
+const DETECTIONS = [
+  "git",
+  "github",
+  "no_github",
+  "no_git",
+  "claude_dir",
+  "no_claude_dir",
+  "claude_md",
+  "backlog",
+] as const;
 
 const ASCII: Record<string, string> = { æ: "ae", œ: "oe", ß: "ss", ø: "o" };
 
@@ -73,7 +86,8 @@ export default function NewProject() {
   const [github, setGithub] = createSignal(!!currentGroup()?.org);
   const [claudeMd, setClaudeMd] = createSignal(true);
   const [folder, setFolder] = createSignal<string | null>(null);
-  const [repo, setRepo] = createSignal<string | null>(null);
+  // The clone tab opens empty: what is typed names the repository and filters the list.
+  const [repo, setRepo] = createSignal("");
   let root!: HTMLDivElement;
 
   const slug = () => slugOf(name());
@@ -104,13 +118,22 @@ export default function NewProject() {
   const folders = () => found()?.folders ?? [];
   const repos = () => found()?.repos ?? [];
   const folderValue = () => folder() ?? folders()[pick()]?.path ?? "";
-  const repoValue = () => repo() ?? repos()[pick()] ?? repos()[0] ?? "";
+  const repoValue = () => repo().trim();
+  const shownRepos = () => {
+    const query = repoValue().toLowerCase();
+    return repos().filter((r) => r.toLowerCase().includes(query));
+  };
+  /** A line of the "Detected" box in the language of the page; the daemon's own words otherwise. */
+  const detection = (d: Detection) =>
+    DETECTIONS.includes(d.key as (typeof DETECTIONS)[number])
+      ? t(`np.det.${d.key as (typeof DETECTIONS)[number]}` as const, { arg: d.arg })
+      : d.text;
   const close = () => setNewProjectOpen(false);
   const select = (next: Tab) => {
     setTab(next);
     setPick(0);
     setFolder(null);
-    setRepo(null);
+    setRepo("");
   };
 
   const [going, go] = inFlight(async () => {
@@ -268,7 +291,7 @@ export default function NewProject() {
                     {(d) => (
                       <li class={d.ok ? "ok" : "muted"}>
                         <Icon name={d.ok ? "check" : "minus"} />
-                        {d.text}
+                        {detection(d)}
                       </li>
                     )}
                   </For>
@@ -288,15 +311,14 @@ export default function NewProject() {
                 />
               </label>
               <div class="np-list">
-                <For each={repos()}>
-                  {(r, i) => (
+                <For each={shownRepos()}>
+                  {(r) => (
                     <button
                       type="button"
-                      class={i() === pick() && repo() === null ? "on" : ""}
+                      class={repoValue() === r ? "on" : ""}
                       title={linked() ? t("np.clone_now") : r}
                       onClick={() => {
-                        setPick(i());
-                        setRepo(null);
+                        setRepo(r);
                         // A repository of the org of the group is cloned in one click.
                         if (linked()) void go();
                       }}
@@ -342,7 +364,7 @@ export default function NewProject() {
                   setGroup(e.currentTarget.value);
                   setGithub(!!known()?.find((g) => g.id === e.currentTarget.value)?.org);
                   setPick(0);
-                  setRepo(null);
+                  setRepo("");
                 }}
               >
                 <option value="">{t("np.no_group")}</option>
@@ -357,7 +379,12 @@ export default function NewProject() {
           <button
             class="btn primary"
             type="button"
-            disabled={!host() || going() || (tab() === "new" && nameProblem() !== null)}
+            disabled={
+              !host() ||
+              going() ||
+              (tab() === "new" && nameProblem() !== null) ||
+              (tab() === "clone" && !repoValue())
+            }
             aria-busy={going()}
             onClick={() => void go()}
           >

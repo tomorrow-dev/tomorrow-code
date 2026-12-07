@@ -178,6 +178,8 @@ fn detect(folder: &Path) -> Vec<Detection> {
         .map(|line| Detection {
             ok: line.ok,
             text: line.text,
+            key: line.key.to_owned(),
+            arg: line.arg,
         })
         .collect()
 }

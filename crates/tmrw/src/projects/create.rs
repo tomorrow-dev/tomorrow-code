@@ -45,11 +45,14 @@ pub enum GitHub {
     Org(String),
 }
 
-/// What a folder holds that tmrw uses.
+/// What a folder holds that tmrw uses: `text` for the terminal, `key` and `arg` for a page that
+/// says it in its own language.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Detected {
     pub ok: bool,
     pub text: String,
+    pub key: &'static str,
+    pub arg: String,
 }
 
 /// Brings projects in: makes or clones the folder, then registers it, in its group if any.
@@ -343,7 +346,12 @@ pub fn slug(name: &str) -> String {
 
 /// What the folder holds that tmrw uses: git, GitHub, `.claude/`, `CLAUDE.md`, a backlog.
 pub fn detect(folder: &Path) -> Vec<Detected> {
-    let line = |ok: bool, text: String| Detected { ok, text };
+    let line = |ok: bool, key: &'static str, arg: &str, text: String| Detected {
+        ok,
+        text,
+        key,
+        arg: arg.to_owned(),
+    };
     let mut found = Vec::new();
     match std::fs::read_to_string(folder.join(".git/HEAD")) {
         Ok(head) => {
@@ -352,24 +360,35 @@ pub fn detect(folder: &Path) -> Vec<Detected> {
                 .strip_prefix("ref: refs/heads/")
                 .unwrap_or("detached HEAD")
                 .to_owned();
-            found.push(line(true, format!("git · branch {branch}")));
+            found.push(line(true, "git", &branch, format!("git · branch {branch}")));
             match github_remote(folder) {
-                Some(repo) => found.push(line(true, format!("GitHub: {repo}"))),
-                None => found.push(line(false, "no GitHub repository".to_owned())),
+                Some(repo) => found.push(line(true, "github", &repo, format!("GitHub: {repo}"))),
+                None => found.push(line(
+                    false,
+                    "no_github",
+                    "",
+                    "no GitHub repository".to_owned(),
+                )),
             }
         }
-        Err(_) => found.push(line(false, "no git: tmrw can initialize it".to_owned())),
+        Err(_) => found.push(line(
+            false,
+            "no_git",
+            "",
+            "no git: tmrw can initialize it".to_owned(),
+        )),
     }
     if folder.join(".claude").is_dir() {
-        found.push(line(true, ".claude/".to_owned()));
+        found.push(line(true, "claude_dir", "", ".claude/".to_owned()));
     } else {
-        found.push(line(false, "no .claude/".to_owned()));
+        found.push(line(false, "no_claude_dir", "", "no .claude/".to_owned()));
     }
     if folder.join("CLAUDE.md").is_file() {
-        found.push(line(true, "CLAUDE.md".to_owned()));
+        found.push(line(true, "claude_md", "", "CLAUDE.md".to_owned()));
     }
-    if folder.join(tmrw_work::BacklogFile::DEFAULT).is_file() {
-        found.push(line(true, tmrw_work::BacklogFile::DEFAULT.to_owned()));
+    let backlog = tmrw_work::BacklogFile::DEFAULT;
+    if folder.join(backlog).is_file() {
+        found.push(line(true, "backlog", backlog, backlog.to_owned()));
     }
     found
 }

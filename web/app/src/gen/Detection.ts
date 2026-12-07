@@ -3,4 +3,13 @@
 /**
  * One thing the daemon found in a folder, shown as a checked or muted line.
  */
-export type Detection = { ok: boolean, text: string, };
+export type Detection = { ok: boolean, text: string, 
+/**
+ * What it is, for a page that says it in its own language: `git`, `github`, `no_github`,
+ * `no_git`, `claude_dir`, `no_claude_dir`, `claude_md`, `backlog`.
+ */
+key: string, 
+/**
+ * The branch, the repository or the file the line names; empty otherwise.
+ */
+arg: string, };

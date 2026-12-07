@@ -16,27 +16,27 @@ export const DISCOVERY: Discovery = {
     {
       path: "~/Workspace/sycode-site",
       detected: [
-        { ok: true, text: "git · branche main" },
-        { ok: true, text: "GitHub : sycatle/sycode-site" },
-        { ok: true, text: ".claude/ : 2 skills, 1 agent" },
-        { ok: true, text: "CLAUDE.md" },
-        { ok: true, text: "4 milestones GitHub → objectifs" },
+        { ok: true, text: "git · branche main", key: "git", arg: "main" },
+        { ok: true, text: "GitHub : sycatle/sycode-site", key: "github", arg: "sycatle/sycode-site" },
+        { ok: true, text: ".claude/ : 2 skills, 1 agent", key: "claude_dir", arg: "" },
+        { ok: true, text: "CLAUDE.md", key: "claude_md", arg: "" },
+        { ok: true, text: "4 milestones GitHub → objectifs", key: "milestones", arg: "" },
       ],
     },
     {
       path: "~/Workspace/notes-cli",
       detected: [
-        { ok: true, text: "git · branche dev" },
-        { ok: false, text: "pas de dépôt GitHub" },
-        { ok: true, text: "docs/backlog.md → 2 objectifs" },
-        { ok: false, text: "pas de .claude/" },
+        { ok: true, text: "git · branche dev", key: "git", arg: "dev" },
+        { ok: false, text: "pas de dépôt GitHub", key: "no_github", arg: "" },
+        { ok: true, text: "docs/backlog.md → 2 objectifs", key: "backlog", arg: "docs/backlog.md" },
+        { ok: false, text: "pas de .claude/", key: "no_claude_dir", arg: "" },
       ],
     },
     {
       path: "~/Downloads/proto-3d",
       detected: [
-        { ok: false, text: "pas de git : tmrw peut l'initialiser" },
-        { ok: false, text: "aucun ticket trouvé" },
+        { ok: false, text: "pas de git : tmrw peut l'initialiser", key: "no_git", arg: "" },
+        { ok: false, text: "aucun ticket trouvé", key: "tickets", arg: "" },
       ],
     },
   ],
