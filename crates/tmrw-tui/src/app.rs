@@ -3675,6 +3675,11 @@ impl App {
                     .push(id.clone(), question.clone(), call.clone(), typing);
             }
             Event::PermissionWithdrawn { id, .. } => self.dialog.withdraw(id),
+            // Answered here or in another client: the dialog lets it go either way.
+            Event::PermissionResolved { id, .. } => {
+                self.dialog.withdraw(id);
+                self.dialog.withdraw(&format!("{INBOUND}{id}"));
+            }
             // A message of another session waits for approval: the same dialog asks, and the
             // answer goes to the desk that holds it.
             Event::InboundHeld {
@@ -5833,6 +5838,47 @@ mod tests {
 
         assert!(app.composer().is_empty());
         assert!(app.dialog().is_open());
+    }
+
+    #[test]
+    fn an_answer_given_elsewhere_closes_only_its_question() {
+        let mut app = asking(Arc::new(Fake::default()));
+        app.on_event(&request("perm-2", None));
+        let inquiry = tmrw_core::Inquiry::new(vec![tmrw_core::InquiryQuestion {
+            question: "Which?".into(),
+            header: "H".into(),
+            options: ["a", "b"]
+                .map(|label| tmrw_core::InquiryOption {
+                    label: label.into(),
+                    description: "-".into(),
+                    preview: None,
+                })
+                .to_vec(),
+            multi_select: false,
+        }])
+        .unwrap();
+        app.on_event(&Event::PermissionRequest {
+            session_id: SessionId("s".into()),
+            id: "perm-3".into(),
+            question: Question {
+                tool: "AskUserQuestion".into(),
+                agent: None,
+                topic: tmrw_core::Topic::Inquiry(inquiry),
+            },
+            call: None,
+            agent: None,
+        });
+        let resolved = |id: &str| Event::PermissionResolved {
+            session_id: SessionId("s".into()),
+            id: id.into(),
+        };
+
+        app.on_event(&resolved("perm-1"));
+        assert!(app.dialog().is_open());
+        app.on_event(&resolved("perm-3"));
+        assert!(app.dialog().form().is_none(), "the question went");
+        app.on_event(&resolved("perm-2"));
+        assert!(!app.dialog().is_open());
     }
 
     #[test]

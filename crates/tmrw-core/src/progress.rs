@@ -333,7 +333,7 @@ impl ProgressWatch {
                 self.permissions.insert(id.clone(), call.clone());
                 Some(ProgressTrigger::Permission)
             }
-            Event::PermissionWithdrawn { id, .. } => {
+            Event::PermissionWithdrawn { id, .. } | Event::PermissionResolved { id, .. } => {
                 self.permissions.remove(id);
                 None
             }

@@ -855,6 +855,7 @@ impl Turns {
                 // the `--permission-prompt-tool`, before they would.
                 Event::PermissionRequest { .. }
                 | Event::PermissionWithdrawn { .. }
+                | Event::PermissionResolved { .. }
                 | Event::InboundHeld { .. } => {}
                 // `-p` parks nothing: it refuses as `claude -p` does.
                 Event::DecisionParked { .. } | Event::DecisionSettled { .. } => {}

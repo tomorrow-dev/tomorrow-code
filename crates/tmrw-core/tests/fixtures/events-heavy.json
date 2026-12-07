@@ -54,6 +54,11 @@
     "id": "p1"
   },
   {
+    "type": "permission_resolved",
+    "session_id": "s1",
+    "id": "p1"
+  },
+  {
     "type": "inbound_held",
     "session_id": "s1",
     "id": "m1",

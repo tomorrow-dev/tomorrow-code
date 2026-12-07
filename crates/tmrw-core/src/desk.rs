@@ -55,7 +55,8 @@ impl Desk {
         self
     }
 
-    /// Gives `answer` to the call that waits for `id`. Nothing happens when none does. An
+    /// Gives `answer` to the call that waits for `id`, and tells the hosts with
+    /// `Event::PermissionResolved`. Nothing happens when none waits. An
     /// answer the question does not take (a mode to work in, for a call) is a refusal: no client
     /// changes what the question does not offer.
     pub(crate) fn answer(&self, id: &str, answer: Answer) {
@@ -65,6 +66,11 @@ impl Desk {
                 true => answer,
                 false => refused(),
             };
+            // Before the call resumes: the hosts let the question go ahead of what follows.
+            let _ = self.shared.events.try_send(Event::PermissionResolved {
+                session_id: self.shared.session.clone(),
+                id: id.to_owned(),
+            });
             // The call was cancelled meanwhile: nobody needs the answer.
             let _ = reply.send(answer);
         }
@@ -228,6 +234,10 @@ mod tests {
         assert_eq!(agent, None, "the session itself asks");
         desk.answer(&id, Answer::Allow);
         asked.await.unwrap();
+        assert!(matches!(
+            sent.recv().await,
+            Some(Event::PermissionResolved { .. })
+        ));
 
         let asking = desk.clone();
         let call_question = question.clone();
@@ -239,6 +249,10 @@ mod tests {
         assert_eq!(agent.as_deref(), Some("agent-7"));
         desk.answer(&id, Answer::Allow);
         asked.await.unwrap();
+        assert!(matches!(
+            sent.recv().await,
+            Some(Event::PermissionResolved { .. })
+        ));
 
         let asked = tokio::spawn(desk.ask(question));
         let Some(Event::PermissionRequest { id, call, .. }) = sent.recv().await else {
@@ -247,6 +261,48 @@ mod tests {
         assert_eq!(call, None, "outside a call");
         desk.answer(&id, Answer::Allow);
         asked.await.unwrap();
+        assert!(matches!(
+            sent.recv().await,
+            Some(Event::PermissionResolved { .. })
+        ));
+    }
+
+    #[tokio::test]
+    async fn an_answer_is_told_to_every_host() {
+        let (events, mut sent) = mpsc::channel(4);
+        let desk = Desk::new(SessionId("s".into()), events);
+        let call = Topic::Call {
+            summary: "ls".into(),
+            reason: "r".into(),
+            rule: None,
+            caution: None,
+        };
+        let question = |topic: Topic| Question {
+            tool: "t".into(),
+            agent: None,
+            topic,
+        };
+        let first = tokio::spawn(desk.ask(question(call.clone())));
+        let Some(Event::PermissionRequest { id: one, .. }) = sent.recv().await else {
+            panic!("a question is sent");
+        };
+        let second = tokio::spawn(desk.ask(question(call)));
+        let Some(Event::PermissionRequest { id: two, .. }) = sent.recv().await else {
+            panic!("a question is sent");
+        };
+        desk.answer(&two, Answer::Allow);
+        let Some(Event::PermissionResolved { id, .. }) = sent.recv().await else {
+            panic!("the answer is told");
+        };
+        assert_eq!(id, two, "only the question answered goes");
+        second.await.unwrap();
+        desk.answer(&two, Answer::Allow);
+        desk.answer(&one, Answer::Allow);
+        first.await.unwrap();
+        let Some(Event::PermissionResolved { id, .. }) = sent.recv().await else {
+            panic!("the answer is told");
+        };
+        assert_eq!(id, one, "an answer given twice is told once");
     }
 
     #[tokio::test]

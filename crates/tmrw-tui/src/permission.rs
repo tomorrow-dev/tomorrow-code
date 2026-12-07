@@ -580,11 +580,16 @@ impl Dialog {
         }
     }
 
-    /// The question `id` needs no answer any more: it leaves, and the next one comes to the front.
+    /// The question `id` needs no answer any more (a call, or an inquiry of the form): it leaves,
+    /// and the next one comes to the front.
     pub fn withdraw(&mut self, id: &str) {
         let front = self.queue.front().is_some_and(|pending| pending.id == id);
         self.queue.retain(|pending| pending.id != id);
         self.waiting.retain(|pending| pending.id != id);
+        self.form.withdraw(id);
+        if self.form.is_empty() {
+            self.held = false;
+        }
         if front {
             self.selected = 0;
             self.instruction = None;

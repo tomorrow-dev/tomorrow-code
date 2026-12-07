@@ -422,6 +422,24 @@ impl Form {
         *self = Self::default();
     }
 
+    /// The inquiry `id` needs no answer any more (answered in another client): its tabs go, and
+    /// the form starts over on the first tab left.
+    pub fn withdraw(&mut self, id: &str) {
+        let Some(gone) = self.asks.iter().position(|ask| ask.id == id) else {
+            return;
+        };
+        self.asks.remove(gone);
+        self.tabs.retain(|tab| tab.ask != gone);
+        for tab in &mut self.tabs {
+            if tab.ask > gone {
+                tab.ask -= 1;
+            }
+        }
+        self.at = 0;
+        self.selected = 0;
+        self.noting = false;
+    }
+
     fn question(&self, tab: &Tab) -> &InquiryQuestion {
         &self.asks[tab.ask].questions[tab.index]
     }

@@ -225,7 +225,7 @@ impl Tasks {
                     task.asking = Some(id.clone());
                 }
             }
-            Event::PermissionWithdrawn { id, .. } => {
+            Event::PermissionWithdrawn { id, .. } | Event::PermissionResolved { id, .. } => {
                 for task in &mut self.tasks {
                     if task.asking.as_ref() == Some(id) {
                         task.asking = None;

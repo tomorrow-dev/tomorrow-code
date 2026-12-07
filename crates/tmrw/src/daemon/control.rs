@@ -198,7 +198,10 @@ impl Control {
     /// What `event` makes of the state, with what the session waits for.
     fn state_after(event: &Event) -> Option<(JobState, Option<String>)> {
         match event {
-            Event::TurnStarted { .. } | Event::ToolResult { .. } => Some((JobState::Working, None)),
+            Event::TurnStarted { .. }
+            | Event::ToolResult { .. }
+            | Event::PermissionResolved { .. }
+            | Event::PermissionWithdrawn { .. } => Some((JobState::Working, None)),
             Event::PermissionRequest { question, .. } => {
                 let what = match &question.topic {
                     Topic::Inquiry(_) => "a question".to_owned(),

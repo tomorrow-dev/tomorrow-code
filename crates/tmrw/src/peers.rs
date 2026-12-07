@@ -143,6 +143,15 @@ impl Hosted {
             InboundOutcome::Refused
         };
         self.desk.drop_held(&id);
+        // Answered or expired, the message waits no more: every client lets it go.
+        if let (true, Some(events)) = (shown, &route.events) {
+            let _ = events
+                .send(Event::PermissionResolved {
+                    session_id: session.clone(),
+                    id: id.clone(),
+                })
+                .await;
+        }
         match outcome {
             InboundOutcome::Approved => {
                 let _ = route.commands.send(message.into_command()).await;

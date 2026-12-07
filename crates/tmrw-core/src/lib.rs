@@ -804,6 +804,13 @@ pub enum Event {
         session_id: SessionId,
         id: String,
     },
+    /// The question `id` has its answer: a `PermissionRequest` (a call, a question of
+    /// `AskUserQuestion`, a plan) answered by `Command::Permission`, or a message of
+    /// `InboundHeld` settled. Every host that shows it lets it go, whoever answered.
+    PermissionResolved {
+        session_id: SessionId,
+        id: String,
+    },
     /// A message from another session waits for the user: `preview` is its first line. The
     /// terminal asks, the web shows it; the answer goes to the host's `InboundDesk`.
     InboundHeld {

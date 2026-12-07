@@ -94,6 +94,11 @@ pub struct SessionProjection {
     progress: Option<tmrw_web_types::ProgressLine>,
     /// The fast tier is on, which keeps the auto mode out of reach.
     fast: bool,
+    /// The messages of other sessions held for the user, by id.
+    inbound: Vec<String>,
+    /// The state and status the session had before it waited for the user: what it goes back to
+    /// once nothing waits any more.
+    resume: Option<(SessionState, String)>,
 }
 
 impl SessionProjection {
@@ -150,6 +155,8 @@ impl SessionProjection {
             story: None,
             progress: None,
             fast: false,
+            inbound: Vec::new(),
+            resume: None,
         }
     }
 
@@ -604,7 +611,7 @@ impl SessionProjection {
                         permissions: self.permissions.clone(),
                     });
                 }
-                self.state = SessionState::Waiting;
+                self.wait();
                 self.status = Phrase::new("daemon.waits_answer")
                     .with(&question.tool)
                     .into();
@@ -617,27 +624,8 @@ impl SessionProjection {
                 });
                 out.push(DetailChange::HeadSet { head: self.head() });
             }
-            Event::PermissionWithdrawn { id, .. } => {
-                let mut settled = false;
-                for task in &mut self.tasks {
-                    if task.asking.as_ref() == Some(id) {
-                        task.asking = None;
-                        settled = true;
-                    }
-                }
-                if settled {
-                    out.push(DetailChange::TasksSet {
-                        tasks: self.tasks.clone(),
-                    });
-                }
-                self.proposals.remove(id);
-                let before = self.permissions.len();
-                self.permissions.retain(|permission| &permission.id != id);
-                if self.permissions.len() != before {
-                    out.push(DetailChange::PermissionsSet {
-                        permissions: self.permissions.clone(),
-                    });
-                }
+            Event::PermissionWithdrawn { id, .. } | Event::PermissionResolved { id, .. } => {
+                self.settle(id, out);
             }
             Event::Rewound {
                 head_moved: Some(moved),
@@ -653,8 +641,9 @@ impl SessionProjection {
                 conversation: Ok(Some(prompt)),
                 ..
             } => self.rewind_cut(prompt, out),
-            Event::InboundHeld { from, .. } => {
-                self.state = SessionState::Waiting;
+            Event::InboundHeld { id, from, .. } => {
+                self.inbound.push(id.clone());
+                self.wait();
                 self.status = Phrase::new("daemon.waits_message").with(from).into();
                 self.waiting = Some(Waiting {
                     what: self.status.clone(),
@@ -920,7 +909,64 @@ impl SessionProjection {
         );
     }
 
+    /// The session waits for the user: what it did before is kept for when nothing waits.
+    fn wait(&mut self) {
+        if self.state != SessionState::Waiting {
+            self.resume = Some((self.state, self.status.clone()));
+        }
+        self.state = SessionState::Waiting;
+    }
+
+    /// The question `id` needs no answer any more, answered or withdrawn: only it goes, and the
+    /// session goes back to what it did once nothing else waits.
+    fn settle(&mut self, id: &str, out: &mut Vec<DetailChange>) {
+        let mut settled = false;
+        for task in &mut self.tasks {
+            if task.asking.as_deref() == Some(id) {
+                task.asking = None;
+                settled = true;
+            }
+        }
+        if settled {
+            out.push(DetailChange::TasksSet {
+                tasks: self.tasks.clone(),
+            });
+        }
+        self.proposals.remove(id);
+        let before = self.permissions.len();
+        self.permissions.retain(|permission| permission.id != id);
+        if self.permissions.len() != before {
+            out.push(DetailChange::PermissionsSet {
+                permissions: self.permissions.clone(),
+            });
+        }
+        let before = self.asks.len();
+        self.asks.retain(|ask| ask.id != id);
+        if self.asks.len() != before {
+            out.push(DetailChange::AsksSet {
+                asks: self.asks.clone(),
+            });
+        }
+        self.inbound.retain(|held| held != id);
+        if self.state == SessionState::Waiting && self.nothing_waits() {
+            let (state, status) = self
+                .resume
+                .take()
+                .unwrap_or((SessionState::Working, "working".into()));
+            self.state = state;
+            self.status = status;
+            self.waiting = None;
+            out.push(DetailChange::WaitingSet { waiting: None });
+            out.push(DetailChange::HeadSet { head: self.head() });
+        }
+    }
+
+    fn nothing_waits(&self) -> bool {
+        self.permissions.is_empty() && self.asks.is_empty() && self.inbound.is_empty()
+    }
+
     fn clear_asks(&mut self, out: &mut Vec<DetailChange>) {
+        self.resume = None;
         if !self.asks.is_empty() {
             self.asks.clear();
             out.push(DetailChange::AsksSet { asks: Vec::new() });
@@ -1222,11 +1268,12 @@ impl SessionProjection {
                 });
             }
         });
-        if self.state == SessionState::Waiting {
+        // A call that ran while others wait for an answer does not settle them.
+        if self.state == SessionState::Waiting && self.nothing_waits() {
             self.state = SessionState::Working;
             self.status = "working".into();
             self.waiting = None;
-            self.clear_asks(out);
+            self.resume = None;
             out.push(DetailChange::WaitingSet { waiting: None });
             out.push(DetailChange::HeadSet { head: self.head() });
         }
@@ -1615,6 +1662,7 @@ fn event_session(event: &Event) -> Option<&SessionId> {
         ContextDecision,
         PermissionRequest,
         PermissionWithdrawn,
+        PermissionResolved,
         InboundHeld,
         DecisionParked,
         DecisionSettled,
@@ -1815,6 +1863,104 @@ mod tests {
             3,
         );
         assert_eq!(page.proposal("r1"), None);
+    }
+
+    #[test]
+    fn an_answer_settles_only_its_request() {
+        let mut page = SessionProjection::new(identity("s"));
+        let session_id = SessionId("s".into());
+        page.apply(
+            &Event::TurnStarted {
+                session_id: session_id.clone(),
+                at: 1,
+            },
+            1,
+        );
+        let call = tmrw_tools::Question {
+            tool: "Bash".into(),
+            agent: None,
+            topic: tmrw_tools::Topic::Call {
+                summary: "ls".into(),
+                reason: String::new(),
+                rule: None,
+                caution: None,
+            },
+        };
+        let inquiry = tmrw_tools::Question {
+            tool: "AskUserQuestion".into(),
+            agent: None,
+            topic: tmrw_tools::Topic::Inquiry(
+                tmrw_tools::Inquiry::new(vec![tmrw_tools::InquiryQuestion {
+                    question: "Which?".into(),
+                    header: "H".into(),
+                    options: ["a", "b"]
+                        .map(|label| tmrw_tools::InquiryOption {
+                            label: label.into(),
+                            description: "-".into(),
+                            preview: None,
+                        })
+                        .to_vec(),
+                    multi_select: false,
+                }])
+                .unwrap(),
+            ),
+        };
+        for (id, question) in [("r1", &call), ("r2", &call), ("r3", &inquiry)] {
+            page.apply(
+                &Event::PermissionRequest {
+                    session_id: session_id.clone(),
+                    id: id.into(),
+                    question: question.clone(),
+                    call: None,
+                    agent: None,
+                },
+                2,
+            );
+        }
+        let resolved = |id: &str| Event::PermissionResolved {
+            session_id: session_id.clone(),
+            id: id.into(),
+        };
+        let ids = |page: &SessionProjection| {
+            page.permissions()
+                .iter()
+                .map(|p| p.id.clone())
+                .collect::<Vec<_>>()
+        };
+
+        let deltas = page.apply(&resolved("r1"), 3);
+        assert_eq!(ids(&page), ["r2"]);
+        assert!(
+            deltas
+                .iter()
+                .any(|d| matches!(&d.change, DetailChange::PermissionsSet { permissions } if permissions.len() == 1))
+        );
+        page.apply(
+            &Event::ToolResult {
+                session_id: session_id.clone(),
+                id: "c1".into(),
+                content: ToolContent::Text("ok".into()),
+                is_error: false,
+                refusal: None,
+                masked: 0,
+            },
+            4,
+        );
+        assert_eq!(ids(&page), ["r2"], "a result settles nothing");
+        assert_eq!(page.asks().len(), 1);
+        assert_eq!(page.head().state, SessionState::Waiting);
+
+        page.apply(&resolved("r3"), 5);
+        assert!(page.asks().is_empty());
+        assert_eq!(page.head().state, SessionState::Waiting);
+        let deltas = page.apply(&resolved("r2"), 6);
+        assert!(page.permissions().is_empty());
+        assert_eq!(page.head().state, SessionState::Working);
+        assert!(
+            deltas
+                .iter()
+                .any(|d| matches!(d.change, DetailChange::WaitingSet { waiting: None }))
+        );
     }
 
     #[test]

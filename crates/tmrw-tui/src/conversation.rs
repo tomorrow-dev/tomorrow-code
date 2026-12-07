@@ -1364,6 +1364,7 @@ impl Conversation {
             // The dialog shows it, not the conversation.
             Event::PermissionRequest { .. }
             | Event::PermissionWithdrawn { .. }
+            | Event::PermissionResolved { .. }
             | Event::InboundHeld { .. } => {}
             // The inbox shows them in its own places, not in the conversation.
             Event::DecisionParked { .. } | Event::DecisionSettled { .. } => {}

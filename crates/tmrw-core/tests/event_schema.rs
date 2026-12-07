@@ -245,6 +245,10 @@ fn heavy() -> Vec<Event> {
             session_id: session(),
             id: "p1".into(),
         },
+        Event::PermissionResolved {
+            session_id: session(),
+            id: "p1".into(),
+        },
         Event::InboundHeld {
             session_id: session(),
             id: "m1".into(),
