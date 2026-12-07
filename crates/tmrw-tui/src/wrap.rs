@@ -98,9 +98,35 @@ pub fn truncate(text: &str, width: usize) -> String {
     out
 }
 
+/// The end of `text` that fits in `width` cells, `…` first when the start is cut: what a field
+/// shows of a long entry, its cursor at the end.
+pub fn tail(text: &str, width: usize) -> String {
+    if text.width() <= width {
+        return text.to_owned();
+    }
+    let mut kept = Vec::new();
+    let mut used = 1;
+    for ch in text.chars().rev() {
+        let cells = ch.width().unwrap_or(0);
+        if used + cells > width {
+            break;
+        }
+        kept.push(ch);
+        used += cells;
+    }
+    std::iter::once('…').chain(kept.into_iter().rev()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tail_keeps_the_end_and_never_cuts_a_wide_character() {
+        assert_eq!(tail("abcdef", 4), "…def");
+        assert_eq!(tail("漢字漢字", 6), "…漢字");
+        assert_eq!(tail("abc", 4), "abc");
+    }
 
     #[test]
     fn words_break_at_spaces_and_keep_the_indentation() {

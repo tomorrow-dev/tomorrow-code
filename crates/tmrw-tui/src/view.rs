@@ -562,7 +562,10 @@ fn draw_picker(app: &mut App, frame: &mut Frame, area: Rect) {
         )),
         Line::from(vec![
             Span::raw(PROMPT),
-            Span::raw(clean(picker.filter())),
+            Span::raw(wrap::tail(
+                &clean(picker.filter()),
+                width.saturating_sub(PROMPT.width() + 1),
+            )),
             Span::styled("▏", Style::new().fg(theme.dim)),
         ]),
     ];
@@ -624,7 +627,10 @@ fn draw_skills(app: &mut App, frame: &mut Frame, area: Rect) {
     );
     let field = match panel.filter() {
         "" => Span::styled("Search skills…", Style::new().fg(theme.dim)),
-        filter => Span::raw(clean(filter)),
+        filter => Span::raw(wrap::tail(
+            &clean(filter),
+            width.saturating_sub(PROMPT.width()),
+        )),
     };
     let mut rows = vec![
         Line::from(Span::styled(
@@ -706,7 +712,13 @@ fn draw_agents(app: &App, frame: &mut Frame, area: Rect) {
                     false => Line::from(text),
                 }
             }
-            Drawn::Field(text) => Line::from(vec![Span::raw(PROMPT), Span::raw(clean(&text))]),
+            Drawn::Field(text) => Line::from(vec![
+                Span::raw(PROMPT),
+                Span::raw(wrap::tail(
+                    &clean(&text),
+                    width.saturating_sub(PROMPT.width()),
+                )),
+            ]),
             Drawn::Note(text) => dim(wrap::truncate(&format!("  {text}"), width), theme),
         })
         .collect::<Vec<_>>();
@@ -5994,6 +6006,146 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
                 assert!(asked.contains("❯ 1. "), "{width}: {asked}");
                 assert!(asked.contains("2. No"), "{width}: {asked}");
                 assert!(asked.contains("Esc to cancel"), "{width}: {asked}");
+            }
+        }
+    }
+
+    /// A host whose skills, agents, commands and MCP resources all carry `text`.
+    #[derive(Debug)]
+    struct Extreme(String);
+
+    impl crate::skills::SlashCommands for Extreme {
+        fn knows(&self, _name: &str) -> bool {
+            true
+        }
+
+        fn menu(&self) -> Vec<crate::skills::MenuCommand> {
+            vec![crate::skills::MenuCommand {
+                name: format!("s{}", self.0),
+                summary: self.0.clone(),
+                origin: crate::skills::Origin::Mcp,
+            }]
+        }
+
+        fn skill_rows(&self) -> Option<Vec<crate::skills::SkillRow>> {
+            Some(vec![crate::skills::SkillRow {
+                name: self.0.clone(),
+                source: self.0.clone(),
+                tokens: 123_456_789,
+                shown: crate::skills::Shown::On,
+                plugin: false,
+            }])
+        }
+
+        fn agent_rows(&self) -> Option<Vec<crate::agents_panel::AgentRow>> {
+            Some(vec![crate::agents_panel::AgentRow {
+                name: self.0.clone(),
+                description: self.0.clone(),
+                source: crate::agents_panel::AgentSource::Project,
+                file: Some(self.0.clone().into()),
+                tools: Some(vec![self.0.clone()]),
+                model: Some(self.0.clone()),
+                color: None,
+                prompt: self.0.clone(),
+            }])
+        }
+
+        fn expand(
+            &self,
+            _: &str,
+            _: &str,
+        ) -> futures::future::BoxFuture<'static, crate::skills::Expanded> {
+            Box::pin(async { crate::skills::Expanded::Local(String::new()) })
+        }
+    }
+
+    impl crate::mcp::McpServers for Extreme {
+        fn command(&self, _args: String) {}
+
+        fn read_resource(
+            &self,
+            _server: String,
+            _uri: String,
+        ) -> futures::future::BoxFuture<'static, Option<Result<String, String>>> {
+            Box::pin(async { None })
+        }
+
+        fn resources(&self) -> Vec<(String, String)> {
+            vec![(format!("srv:{}", self.0), self.0.clone())]
+        }
+    }
+
+    fn typed(app: &mut App, text: &str) {
+        text.chars().for_each(|ch| {
+            app.apply(Action::Insert(ch));
+        });
+    }
+
+    #[test]
+    fn extreme_texts_keep_the_lists_and_panels_within_the_width() {
+        for width in [60, 200] {
+            for text in extremes() {
+                let host = Arc::new(Extreme(text.clone()));
+                let hosted = || app().with_commands(host.clone()).with_mcp(host.clone());
+
+                let mut skills = hosted();
+                typed(&mut skills, "/skills");
+                skills.apply(Action::Submit);
+                let shown = whole_screen(&mut skills, width, 30);
+                assert!(shown.contains("Skills ·"), "{width}: {shown}");
+
+                let mut agents = hosted();
+                typed(&mut agents, "/agents");
+                agents.apply(Action::Submit);
+                let shown = whole_screen(&mut agents, width, 30);
+                assert!(shown.contains("❯"), "{width}: {shown}");
+                agents.apply(Action::Down);
+                agents.apply(Action::Submit);
+                whole_screen(&mut agents, width, 30);
+
+                let mut menu = hosted();
+                typed(&mut menu, "/s");
+                whole_screen(&mut menu, width, 30);
+                let mut mention = hosted();
+                typed(&mut mention, "@srv");
+                whole_screen(&mut mention, width, 30);
+
+                let mut picked = app();
+                picked.pick(crate::picker::Picker::new(
+                    text.clone(),
+                    vec![
+                        crate::picker::Item::new(
+                            crate::picker::Choice::Prompt(text.clone()),
+                            text.clone(),
+                            text.clone(),
+                        ),
+                        crate::picker::Item::new(crate::picker::Choice::NeverMind, "short", ""),
+                    ],
+                ));
+                typed(
+                    &mut picked,
+                    &text[..text.char_indices().nth(80).map_or(text.len(), |(at, _)| at)],
+                );
+                let shown = whole_screen(&mut picked, width, 30);
+                assert!(!shown.contains("No match"), "{width}: {shown}");
+                assert!(
+                    shown.contains('▏'),
+                    "the cursor of the filter stays shown: {shown}"
+                );
+
+                let mut team = app();
+                team.send("go".into());
+                team.on_event(&tool_call(
+                    "a",
+                    "Task",
+                    serde_json::json!({"description": text, "subagent_type": text}),
+                ));
+                team.on_event(&tool_call(
+                    "p",
+                    "TodoWrite",
+                    serde_json::json!({"todos": [{"content": text, "status": "in_progress", "activeForm": text}]}),
+                ));
+                whole_screen(&mut team, width, 30);
             }
         }
     }
