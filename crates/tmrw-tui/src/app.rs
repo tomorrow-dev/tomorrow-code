@@ -158,6 +158,8 @@ pub enum Action {
     KillToEnd,
     /// Ctrl+Y: puts back what the last cut took.
     Yank,
+    /// Ctrl+Z: tmrw stops in the background of the shell (SIGTSTP) until `fg`.
+    Suspend,
     /// Escape: cuts the turn that runs; with a permission question open, answers no.
     Interrupt,
     /// Shift+Tab: the next permission mode.
@@ -191,6 +193,7 @@ fn passes_dialog(action: &Action) -> bool {
             | Action::EndOfInput
             | Action::Transcript
             | Action::CycleMode
+            | Action::Suspend
             | Action::ScrollUp(_)
             | Action::ScrollDown(_)
             | Action::PageUp
@@ -328,6 +331,8 @@ pub struct App {
     undo: Vec<Composer>,
     /// What the last cut of the input took (Ctrl+W, Ctrl+U, Ctrl+K), for Ctrl+Y.
     cut: String,
+    /// Ctrl+Z was pressed: the loop of the screen stops the process once.
+    suspending: bool,
     /// The help bar shows the keys under the input (`?` on an empty input).
     help: bool,
     /// The work of the session in the background (`/tasks`).
@@ -608,6 +613,7 @@ impl App {
             stash: None,
             undo: Vec::new(),
             cut: String::new(),
+            suspending: false,
             help: false,
             tasks: Tasks::default(),
             chores: Vec::new(),
@@ -1868,7 +1874,7 @@ impl App {
             return false;
         };
         let outcome = match action {
-            Action::Quit | Action::EndOfInput => return false,
+            Action::Quit | Action::EndOfInput | Action::Suspend => return false,
             Action::Up | Action::ScrollUp(_) | Action::PageUp => {
                 panel.up();
                 MemoryOutcome::Stay
@@ -2092,7 +2098,7 @@ impl App {
             return false;
         };
         match action {
-            Action::Quit | Action::EndOfInput => return false,
+            Action::Quit | Action::EndOfInput | Action::Suspend => return false,
             Action::Insert(ch) => panel.type_char(*ch),
             Action::Paste(text) => text.chars().for_each(|ch| panel.type_char(ch)),
             Action::Backspace => panel.backspace(),
@@ -2816,6 +2822,11 @@ impl App {
     /// What the user copied, once: the loop of the screen hands it to the terminal.
     pub fn take_clipboard(&mut self) -> Option<String> {
         self.clipboard.take()
+    }
+
+    /// Whether Ctrl+Z asked to stop the process, once.
+    pub(crate) fn take_suspend(&mut self) -> bool {
+        std::mem::take(&mut self.suspending)
     }
 
     /// The file to open in the user's editor, once.
@@ -4127,6 +4138,7 @@ impl App {
                 let cut = self.cut.clone();
                 self.composer.paste(&cut);
             }
+            Action::Suspend => self.suspending = true,
             Action::Interrupt if self.is_running() => return Some(Command::Interrupt),
             Action::Interrupt if self.shell_run.is_busy() => self.interrupt_shell(),
             // Esc twice on an empty input opens `/rewind`, as in Claude Code.
@@ -4489,7 +4501,7 @@ impl App {
             return false;
         };
         match action {
-            Action::Quit | Action::EndOfInput => return false,
+            Action::Quit | Action::EndOfInput | Action::Suspend => return false,
             Action::ScrollUp(lines) => pager.scroll_up(*lines),
             Action::ScrollDown(lines) => pager.scroll_down(*lines),
             Action::Up => pager.scroll_up(1),
@@ -4675,7 +4687,7 @@ impl App {
             return false;
         };
         match action {
-            Action::Quit | Action::EndOfInput => return false,
+            Action::Quit | Action::EndOfInput | Action::Suspend => return false,
             // `s` in `/effort`: the level for this session only, as in Claude Code.
             Action::Insert('s') if matches!(picker.chosen(), Some(Picked::Effort(_))) => {
                 if let Some(Picked::Effort(effort)) = picker.chosen().cloned() {
@@ -4844,6 +4856,7 @@ impl App {
             Action::Quit
             | Action::EndOfInput
             | Action::CycleMode
+            | Action::Suspend
             | Action::ScrollUp(_)
             | Action::ScrollDown(_)
             | Action::PageUp

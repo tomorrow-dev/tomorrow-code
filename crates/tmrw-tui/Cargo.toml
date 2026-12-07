@@ -17,6 +17,7 @@ crossterm.workspace = true
 futures.workspace = true
 ignore.workspace = true
 jiff.workspace = true
+nix.workspace = true
 ratatui.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

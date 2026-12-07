@@ -141,6 +141,17 @@ pub fn resume() -> io::Result<()> {
     take().inspect_err(|_| restore())
 }
 
+/// Ctrl+Z: gives the terminal back to the shell and stops the process (SIGTSTP); once `fg`
+/// continues it, takes the terminal back. The caller draws the screen whole again.
+///
+/// # Errors
+/// The terminal cannot be put back in full-screen mode.
+pub fn stop() -> io::Result<()> {
+    restore();
+    let _ = nix::sys::signal::raise(nix::sys::signal::Signal::SIGTSTP);
+    resume()
+}
+
 /// Undoes everything `enter` did. Each step goes on whatever the others returned.
 fn restore() {
     ACTIVE.store(false, Ordering::Release);

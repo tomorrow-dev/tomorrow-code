@@ -284,6 +284,13 @@ async fn drive<W: Write>(
                 }
             }
         }
+        if app.take_suspend() {
+            input.pause();
+            let resumed = terminal::stop();
+            input.resume();
+            resumed?;
+            terminal.clear()?;
+        }
         if !opening
             && let Some(switch) = app.take_switch()
             && let Some(host) = app.host()

@@ -54,6 +54,14 @@ const ACTIONS: &[(&str, Action)] = &[
     ("chat:lineEnd", Action::LineEnd),
     ("chat:cursorLeft", Action::Left),
     ("chat:cursorRight", Action::Right),
+    ("chat:deleteWordBack", Action::DeleteWordBack),
+    ("chat:deleteWordForward", Action::DeleteWordForward),
+    ("chat:wordLeft", Action::WordLeft),
+    ("chat:wordRight", Action::WordRight),
+    ("chat:killLineStart", Action::KillToStart),
+    ("chat:killLineEnd", Action::KillToEnd),
+    ("chat:yank", Action::Yank),
+    ("app:suspend", Action::Suspend),
     ("chat:pageUp", Action::PageUp),
     ("chat:pageDown", Action::PageDown),
     ("scroll:pageUp", Action::PageUp),
@@ -103,7 +111,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("meta+v", "voice:pushToTalk"),
     ("escape", "chat:cancel"),
     ("ctrl+f", "chat:fullHistory"),
-    ("meta+d", "chat:toggleDepth"),
+    ("ctrl+x ctrl+d", "chat:toggleDepth"),
     ("meta+a", "chat:togglePilot"),
     ("meta+s", "chat:switchAccount"),
     ("shift+tab", "chat:cycleMode"),
@@ -112,8 +120,26 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("delete", "chat:delete"),
     ("left", "chat:cursorLeft"),
     ("right", "chat:cursorRight"),
+    ("ctrl+b", "chat:cursorLeft"),
+    // Ctrl+Backspace reaches the program as Ctrl+H (0x08) on gnome-terminal and xterm, as
+    // Alt+Backspace on some others, as itself with the keyboard protocol (kitty).
+    ("ctrl+backspace", "chat:deleteWordBack"),
+    ("alt+backspace", "chat:deleteWordBack"),
+    ("ctrl+h", "chat:deleteWordBack"),
+    ("ctrl+w", "chat:deleteWordBack"),
+    ("alt+d", "chat:deleteWordForward"),
+    ("ctrl+delete", "chat:deleteWordForward"),
+    ("ctrl+left", "chat:wordLeft"),
+    ("alt+b", "chat:wordLeft"),
+    ("ctrl+right", "chat:wordRight"),
+    ("alt+f", "chat:wordRight"),
+    ("ctrl+u", "chat:killLineStart"),
+    ("ctrl+y", "chat:yank"),
+    ("ctrl+z", "app:suspend"),
     ("up", "history:previous"),
     ("down", "history:next"),
+    ("ctrl+p", "history:previous"),
+    ("ctrl+n", "history:next"),
     ("ctrl+r", "history:search"),
     ("home", "chat:lineStart"),
     ("end", "chat:lineEnd"),
@@ -593,12 +619,62 @@ mod tests {
         assert_eq!(press(&mut map, KeyCode::Tab, ctrl), None);
         assert_eq!(press(&mut map, KeyCode::Esc, none), Some(Action::Interrupt));
         assert_eq!(
-            press(&mut map, KeyCode::Left, ctrl),
-            Some(Action::Left),
+            press(&mut map, KeyCode::Up, ctrl),
+            Some(Action::Up),
             "bare key's action"
         );
         assert_eq!(press(&mut map, KeyCode::Char('x'), ctrl), None);
         assert_eq!(press(&mut map, KeyCode::F(5), none), None);
+    }
+
+    #[test]
+    fn ctrl_backspace_cuts_a_word_however_the_terminal_sends_it() {
+        let mut map = Keymap::default();
+        for (code, modifiers) in [
+            (KeyCode::Backspace, KeyModifiers::CONTROL),
+            (KeyCode::Backspace, KeyModifiers::ALT),
+            (KeyCode::Char('h'), KeyModifiers::CONTROL),
+            (KeyCode::Char('w'), KeyModifiers::CONTROL),
+        ] {
+            assert_eq!(
+                press(&mut map, code, modifiers),
+                Some(Action::DeleteWordBack),
+                "{code:?} {modifiers:?}"
+            );
+        }
+        assert_eq!(
+            press(&mut map, KeyCode::Backspace, KeyModifiers::NONE),
+            Some(Action::Backspace)
+        );
+    }
+
+    #[test]
+    fn the_readline_keys_edit_the_input() {
+        let mut map = Keymap::default();
+        let (ctrl, alt) = (KeyModifiers::CONTROL, KeyModifiers::ALT);
+        for (code, modifiers, action) in [
+            (KeyCode::Char('d'), alt, Action::DeleteWordForward),
+            (KeyCode::Delete, ctrl, Action::DeleteWordForward),
+            (KeyCode::Left, ctrl, Action::WordLeft),
+            (KeyCode::Char('b'), alt, Action::WordLeft),
+            (KeyCode::Right, ctrl, Action::WordRight),
+            (KeyCode::Char('f'), alt, Action::WordRight),
+            (KeyCode::Char('u'), ctrl, Action::KillToStart),
+            (KeyCode::Char('y'), ctrl, Action::Yank),
+            (KeyCode::Char('b'), ctrl, Action::Left),
+            (KeyCode::Char('p'), ctrl, Action::Up),
+            (KeyCode::Char('n'), ctrl, Action::Down),
+            (KeyCode::Char('z'), ctrl, Action::Suspend),
+        ] {
+            assert_eq!(press(&mut map, code, modifiers), Some(action), "{code:?}");
+        }
+        let table = json!({ "ctrl+w": null, "ctrl+t": "chat:deleteWordBack" });
+        let mut map = map.with_table(table.as_object().unwrap(), "t", &mut Vec::new());
+        assert_eq!(press(&mut map, KeyCode::Char('w'), ctrl), None, "freed");
+        assert_eq!(
+            press(&mut map, KeyCode::Char('t'), ctrl),
+            Some(Action::DeleteWordBack)
+        );
     }
 
     #[test]
