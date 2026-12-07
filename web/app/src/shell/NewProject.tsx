@@ -67,7 +67,7 @@ export default function NewProject() {
   const [found] = createResource((): [string, string] => [host(), linked()], discover);
   const [tab, setTab] = createSignal<Tab>("new");
   const [pick, setPick] = createSignal(0);
-  const [name, setName] = createSignal("mon-projet");
+  const [typed, setName] = createSignal<string | null>(null);
   const [git, setGit] = createSignal(true);
   // In a group linked to an org, the new project gets its private repository there.
   const [github, setGithub] = createSignal(!!currentGroup()?.org);
@@ -84,6 +84,14 @@ export default function NewProject() {
     state.projects.find((p) => p.repo)?.repo?.split("/")[0] ??
     "";
   const path = () => `${workspace()}/${slug()}`;
+  /** The name offered before one is typed: `mon-projet`, else the first of `mon-projet-2`, `-3`… that is free. */
+  const freeName = () => {
+    const taken = new Set(found()?.taken ?? []);
+    let name = "mon-projet";
+    for (let n = 2; taken.has(`${workspace()}/${name}`); n++) name = `mon-projet-${n}`;
+    return name;
+  };
+  const name = () => typed() ?? freeName();
   /** Why the name cannot be created, checked as it is typed; the daemon checks it again. */
   const nameProblem = (): "empty" | "dot" | "slash" | "taken" | null => {
     const raw = name().trim();
