@@ -176,7 +176,7 @@ impl Permissions {
             false => "creating Unix sockets refused",
         };
         text.push_str(&format!("  seccomp filter: built in, {sockets}\n"));
-        text.push_str(&match &self.sandbox {
+        text.push_str(&match &*self.sandbox_state() {
             SandboxState::On(_) => {
                 "  namespaces: working\n\nStatus: commands run in the sandbox".to_owned()
             }
@@ -213,7 +213,7 @@ impl Permissions {
                 "\nThis project's settings keep {} here",
                 now.label()
             ));
-        } else if enabled && !matches!(self.sandbox, SandboxState::On(_)) {
+        } else if enabled && !matches!(&*self.sandbox_state(), SandboxState::On(_)) {
             text.push_str("\nCommands run in the sandbox from the next session");
         }
         text

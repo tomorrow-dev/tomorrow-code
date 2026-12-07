@@ -44,11 +44,25 @@ pub(crate) fn allowed_domains_property() -> Value {
     })
 }
 
+/// Where the commands find their sandbox when they start: the session can turn it on or off while
+/// it runs.
+pub trait SandboxSource: Send + Sync {
+    /// The sandbox commands run in now; `None` when they run without one.
+    fn current(&self) -> Option<Arc<Sandbox>>;
+}
+
+/// A sandbox that stays as it is for the whole session.
+impl SandboxSource for Arc<Sandbox> {
+    fn current(&self) -> Option<Arc<Sandbox>> {
+        Some(self.clone())
+    }
+}
+
 #[derive(Clone)]
 pub struct Bash {
     /// Where each session's commands run: `cd` in one command holds for the next ones.
     dirs: Arc<WorkingDirs>,
-    sandbox: Option<Arc<Sandbox>>,
+    sandbox: Option<Arc<dyn SandboxSource>>,
     shells: Option<Arc<Shells>>,
     /// The number of the next output file.
     next: Arc<AtomicUsize>,
@@ -160,10 +174,20 @@ impl Bash {
     /// Commands run in the sandbox, unless a call sets `dangerouslyDisableSandbox`. The caller
     /// decides, with the permissions, which calls may.
     pub fn sandboxed(cwd: PathBuf, sandbox: Arc<Sandbox>) -> Self {
+        Self::in_sandbox_of(cwd, Arc::new(sandbox))
+    }
+
+    /// Commands run in the sandbox `source` has when they start, unless a call sets
+    /// `dangerouslyDisableSandbox`: the sandbox can be turned on or off while the session runs.
+    pub fn in_sandbox_of(cwd: PathBuf, source: Arc<dyn SandboxSource>) -> Self {
         Self {
-            sandbox: Some(sandbox),
+            sandbox: Some(source),
             ..Self::new(cwd)
         }
+    }
+
+    fn current_sandbox(&self) -> Option<Arc<Sandbox>> {
+        self.sandbox.as_ref().and_then(|source| source.current())
     }
 
     /// The script `bash -c` runs: stderr merged into stdout inside the shell when `merged`,
@@ -253,8 +277,8 @@ impl Bash {
         sandboxed: bool,
         hosts: Vec<String>,
     ) -> Result<(Command, Option<tmrw_sandbox::Run>, Option<Arc<Sandbox>>), String> {
-        let sandbox = self.sandbox.as_ref().filter(|_| sandboxed);
-        let (mut command, run) = match sandbox {
+        let sandbox = self.current_sandbox().filter(|_| sandboxed);
+        let (mut command, run) = match &sandbox {
             Some(sandbox) => {
                 let worktree = self.dirs.sandbox_place(session);
                 let (command, run) = sandbox
@@ -286,7 +310,7 @@ impl Bash {
             Some(cap) => cap.confine(command),
             None => command,
         };
-        Ok((command, run, sandbox.cloned()))
+        Ok((command, run, sandbox))
     }
 
     /// The process of a monitor of the calling session: `command` in the session's directory,
@@ -385,7 +409,7 @@ impl Tool for Bash {
                     minutes, or the timeout you pass (2 hours at most)."
             });
         }
-        if self.sandbox.is_some() {
+        if self.current_sandbox().is_some() {
             spec.input_schema["properties"]["dangerouslyDisableSandbox"] = json!({
                 "type": "boolean",
                 "description": "Set this to true to dangerously override sandbox mode and run \

@@ -20,8 +20,8 @@ use tmrw_sandbox::{Checking, Gate, NotAbsolute, Sandbox, Unavailable, Verdict, W
 use tmrw_tools::security::{CallGranted, CallSeen, Grantor, UntrustedContent, Verdict as Answered};
 use tmrw_tools::{
     Answer, ApprovedMode, Bash, BashEditDiff, CALLER, Caller, Failure, OutputLimit, Question,
-    Refusal, Reported, ReportedCall, RuleScope, SecurityEvent, SkillTurns, Tool, Topic,
-    WorkingDirs, ask_user,
+    Refusal, Reported, ReportedCall, RuleScope, SandboxSource, SecurityEvent, SkillTurns, Tool,
+    Topic, WorkingDirs, ask_user,
 };
 
 use super::Env;
@@ -121,7 +121,9 @@ impl Live {
 #[derive(Debug, Clone)]
 pub struct Permissions {
     live: Arc<RwLock<Live>>,
-    sandbox: SandboxState,
+    /// The sandbox built for the commands, shared by the clones: the person can turn it on while
+    /// the session runs.
+    sandbox: Arc<RwLock<SandboxState>>,
     /// What the person is told at the start: the directories of `--add-dir` refused, then the
     /// sandbox rules the sandbox does not apply, one warning each.
     warnings: Vec<String>,
@@ -155,6 +157,8 @@ pub struct Permissions {
     exposure: Arc<Exposure>,
     /// `~/.claude`, or `$CLAUDE_CONFIG_DIR`: where the user's settings are.
     config_dir: Option<PathBuf>,
+    /// `$HOME`, which the sandbox hides from the commands.
+    home: Option<PathBuf>,
     /// The fast tier is on, which keeps the auto mode out of Shift+Tab.
     fast: Arc<AtomicBool>,
     /// The person accepted the auto mode once (`autoMode.accepted` of the user's `tmrw.jsonc`),
@@ -182,6 +186,29 @@ enum SandboxState {
     Off,
     On(Arc<Sandbox>),
     Unavailable(String),
+}
+
+/// The sandbox the commands run in now: the one built, while the settings keep it on. Turned off,
+/// the commands that start run without it at once; turned on again, in it.
+struct SessionSandbox {
+    state: Arc<RwLock<SandboxState>>,
+    live: Arc<RwLock<Live>>,
+}
+
+impl SandboxSource for SessionSandbox {
+    fn current(&self) -> Option<Arc<Sandbox>> {
+        let enabled = self
+            .live
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .policy
+            .sandbox()
+            .enabled();
+        match &*self.state.read().unwrap_or_else(|poisoned| poisoned.into_inner()) {
+            SandboxState::On(sandbox) if enabled => Some(sandbox.clone()),
+            _ => None,
+        }
+    }
 }
 
 impl std::fmt::Debug for SandboxState {
@@ -320,6 +347,7 @@ impl Permissions {
         }
         permissions.warnings = refused;
         permissions.config_dir.clone_from(&config_dir);
+        permissions.home.clone_from(&home);
         permissions.start_sandbox(cwd, home.as_deref(), config_dir.as_deref());
         permissions
     }
@@ -347,7 +375,7 @@ impl Permissions {
                 subagents: SubagentModes::default(),
                 record: None,
             })),
-            sandbox: SandboxState::Off,
+            sandbox: Arc::new(RwLock::new(SandboxState::Off)),
             warnings: Vec::new(),
             audience,
             prompter: Arc::default(),
@@ -357,6 +385,7 @@ impl Permissions {
             dirs: Arc::new(WorkingDirs::new(cwd.to_path_buf())),
             planning,
             config_dir: None,
+            home: None,
             roots: Arc::default(),
             skill_turns: SkillTurns::default(),
             hosts: Arc::default(),
@@ -938,27 +967,63 @@ impl Permissions {
         self.write().policy.open_memory_directory(dir);
     }
 
-    /// Builds the sandbox the settings ask for, if this machine can run it.
+    /// Builds the sandbox the settings ask for, if this machine can run it, and tells what it
+    /// leaves out among the warnings of the start.
     fn start_sandbox(&mut self, cwd: &Path, home: Option<&Path>, config_dir: Option<&Path>) {
+        let notes = self.build_sandbox(cwd, home, config_dir);
+        self.warnings.extend(notes);
+    }
+
+    /// Builds the sandbox the settings ask for, if this machine can run it: at the start, or when
+    /// the person turns it on. What it leaves out is returned, to be told.
+    fn build_sandbox(
+        &self,
+        cwd: &Path,
+        home: Option<&Path>,
+        config_dir: Option<&Path>,
+    ) -> Vec<String> {
         if !self.read().policy.sandbox().enabled() {
-            return;
+            return Vec::new();
         }
+        let mut notes = Vec::new();
         let built = match self.sandbox_config(cwd, home, config_dir) {
             Ok((config, ignored)) => {
-                self.warnings.extend(ignored.into_warnings());
+                notes.extend(ignored.into_warnings());
                 Sandbox::new(config)
             }
             Err(error) => Err(Unavailable(format!("invalid sandbox rule: {error}"))),
         };
-        self.sandbox = match built {
+        let state = match built {
             Ok(sandbox) => {
-                self.warnings.extend(sandbox.notes().iter().cloned());
+                notes.extend(sandbox.notes().iter().cloned());
                 SandboxState::On(Arc::new(sandbox))
             }
             Err(unavailable) => SandboxState::Unavailable(unavailable.0),
         };
-        let available = matches!(self.sandbox, SandboxState::On(_));
+        let available = matches!(state, SandboxState::On(_));
+        *self.sandbox_state_mut() = state;
         self.write().policy.set_sandbox_available(available);
+        notes
+    }
+
+    fn sandbox_state(&self) -> RwLockReadGuard<'_, SandboxState> {
+        self.sandbox
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn sandbox_state_mut(&self) -> RwLockWriteGuard<'_, SandboxState> {
+        self.sandbox
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// The sandbox the commands run in now, for the tools that start them.
+    fn session_sandbox(&self) -> SessionSandbox {
+        SessionSandbox {
+            state: self.sandbox.clone(),
+            live: self.live.clone(),
+        }
     }
 
     /// The sandbox rules that do not apply, one warning each: a rule that is not an absolute path
@@ -968,7 +1033,7 @@ impl Permissions {
     /// Whether commands run in the sandbox: then the programs Read runs on a PDF do too, in one
     /// of their own.
     pub fn sandboxed(&self) -> bool {
-        matches!(self.sandbox, SandboxState::On(_))
+        self.session_sandbox().current().is_some()
     }
 
     /// What the sandbox's proxy asks before a command connects, for the HTTP hooks to ask too;
@@ -985,10 +1050,7 @@ impl Permissions {
 
     /// The sandbox the executors of a session run in, when commands do.
     pub fn sandbox_handle(&self) -> Option<Arc<Sandbox>> {
-        match &self.sandbox {
-            SandboxState::On(sandbox) => Some(sandbox.clone()),
-            _ => None,
-        }
+        self.session_sandbox().current()
     }
 
     pub fn warnings(&self) -> &[String] {
@@ -1083,28 +1145,21 @@ impl Permissions {
         Ok((config, ignored))
     }
 
-    /// The Bash tool, in the sandbox when the settings ask for it. Without a working sandbox it
-    /// runs unsandboxed and a warning goes to `warnings`, unless `failIfUnavailable` says to stop.
+    /// The Bash tool, in the sandbox while the settings keep it on: turned on or off during the
+    /// session, the commands that start follow. Without a working sandbox it runs unsandboxed and
+    /// a warning goes to `warnings`, unless `failIfUnavailable` says to stop.
     pub fn bash(&self, cwd: PathBuf, warnings: &mut Vec<String>) -> Result<Bash, String> {
-        match &self.sandbox {
-            SandboxState::Off => Ok(Bash::new(cwd).with_dirs(self.dirs.clone())),
-            SandboxState::On(sandbox) => {
-                Ok(Bash::sandboxed(cwd, sandbox.clone()).with_dirs(self.dirs.clone()))
-            }
-            SandboxState::Unavailable(reason)
-                if self.read().policy.sandbox().fail_if_unavailable() =>
-            {
-                Err(format!(
+        if let SandboxState::Unavailable(reason) = &*self.sandbox_state() {
+            if self.read().policy.sandbox().fail_if_unavailable() {
+                return Err(format!(
                     "sandbox.failIfUnavailable is set and the sandbox is unavailable: {reason}"
-                ))
-            }
-            SandboxState::Unavailable(reason) => {
-                warnings.push(format!(
-                    "the sandbox is unavailable ({reason}); Bash commands run without it"
                 ));
-                Ok(Bash::new(cwd).with_dirs(self.dirs.clone()))
             }
+            warnings.push(format!(
+                "the sandbox is unavailable ({reason}); Bash commands run without it"
+            ));
         }
+        Ok(Bash::in_sandbox_of(cwd, Arc::new(self.session_sandbox())).with_dirs(self.dirs.clone()))
     }
 
     /// The person who answers the call that runs answers for the hosts its commands reach, at a
@@ -2667,7 +2722,7 @@ mod tests {
         let mut p = with_relative_rules();
         p.start_sandbox(Path::new(CWD), None, None);
         // Without `bwrap` on the machine the sandbox is unavailable for that reason only.
-        if let SandboxState::Unavailable(reason) = &p.sandbox {
+        if let SandboxState::Unavailable(reason) = &*p.sandbox_state() {
             assert!(!reason.contains("invalid sandbox rule"), "{reason}");
         }
     }

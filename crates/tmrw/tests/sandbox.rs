@@ -594,3 +594,64 @@ async fn an_unavailable_sandbox_warns_or_fails_by_failifunavailable() {
     let warning = run(r#"{"sandbox":{"enabled":true}}"#);
     assert!(String::from_utf8_lossy(&warning.stderr).contains("sandbox is unavailable"));
 }
+
+impl Project {
+    /// The permissions of a session in this project, as the terminal builds them, and its Bash.
+    fn session(&self) -> (tmrw::session::Permissions, tmrw_tools::Bash) {
+        let env = Env {
+            cwd: self.work(),
+            journal: self.dir.path().join("data").join("journal.db"),
+            stdin: None,
+            vars: std::collections::HashMap::from([(
+                "HOME".to_string(),
+                self.dir.path().join("home").display().to_string(),
+            )]),
+            account: None,
+            local: false,
+            trust: Default::default(),
+            host: None,
+            sdk_mcp: None,
+        };
+        let permissions = tmrw::session::Permissions::new(
+            None,
+            &[],
+            &[],
+            &[],
+            &env,
+            &tmrw_policy::SettingLayers::default(),
+            tmrw::session::Audience::Terminal,
+        );
+        let bash = permissions.bash(self.work(), &mut Vec::new()).unwrap();
+        (permissions, bash)
+    }
+
+    /// Whether `bash` could write a file in the directory outside the project, which the sandbox
+    /// keeps read-only.
+    async fn writes_outside(&self, bash: &tmrw_tools::Bash) -> bool {
+        use tmrw_tools::Tool;
+        let path = self.outside().join("escaped");
+        let command = format!("touch {} 2>/dev/null; true", path.display());
+        bash.call(json!({ "command": command })).await.unwrap();
+        let written = path.exists();
+        let _ = std::fs::remove_file(&path);
+        written
+    }
+}
+
+#[tokio::test]
+async fn the_sandbox_turned_off_in_the_session_lets_the_next_command_out_at_once() {
+    if which("bwrap").is_none() {
+        eprintln!("skipped: `bwrap` is not installed");
+        return;
+    }
+    let project = Project::new(json!({}), json!({ "sandbox": { "enabled": true } }));
+    let (permissions, bash) = project.session();
+    if !permissions.sandboxed() {
+        eprintln!("skipped: the sandbox is unavailable on this machine");
+        return;
+    }
+    assert!(!project.writes_outside(&bash).await, "confined at the start");
+    permissions.sandbox_command("mode off");
+    assert!(!permissions.sandboxed());
+    assert!(project.writes_outside(&bash).await, "not confined once off");
+}
