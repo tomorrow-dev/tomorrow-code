@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -271,7 +271,8 @@ fn store_secret(path: &Path, text: &str) -> io::Result<()> {
 pub struct Pusher {
     vapid: Vapid,
     devices: Arc<Devices>,
-    client: reqwest::Client,
+    /// Built at the first notice: its TLS roots cost a server that never pushes ~170 KiB.
+    client: OnceLock<reqwest::Client>,
 }
 
 impl Pusher {
@@ -279,7 +280,7 @@ impl Pusher {
         Ok(Self {
             vapid: Vapid::load_or_create(devices.dir())?,
             devices,
-            client: reqwest::Client::new(),
+            client: OnceLock::new(),
         })
     }
 
@@ -332,7 +333,12 @@ impl Pusher {
         let Ok(request) = reqwest::Request::try_from(request) else {
             return false;
         };
-        match self.client.execute(request).await {
+        match self
+            .client
+            .get_or_init(reqwest::Client::new)
+            .execute(request)
+            .await
+        {
             Ok(response) if response.status().is_success() => true,
             Ok(response) if matches!(response.status().as_u16(), 404 | 410) => {
                 self.devices.unsubscribe(device);
