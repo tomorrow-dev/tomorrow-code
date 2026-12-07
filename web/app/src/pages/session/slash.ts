@@ -93,6 +93,7 @@ function autocompact(arg: string): Autocompact | null {
 
 /** Parses `/name args`; `null` when the text is not one of the commands the web carries. */
 export function parseSlash(text: string, say: { cost: string; help: string; usage: string }): SlashResult {
+  if (/^(exit|quit)$/.test(text.trim())) return { exit: true };
   const m = /^\/([a-z-]+)\s*([\s\S]*)$/.exec(text.trim());
   const name = m?.[1] ?? "";
   if (m && !m[2]?.trim() && (SHEET_COMMANDS as string[]).includes(name)) return { sheet: name as Sheet };

@@ -140,6 +140,10 @@ pub(crate) enum Dispatch {
 
 /// Runs `line` if it is a command of the list.
 pub(crate) fn dispatch(app: &mut App, line: &str) -> Dispatch {
+    // `exit` or `quit` alone leaves as `/exit` does, as in Claude Code.
+    if matches!(line.trim(), "exit" | "quit") {
+        return dispatch(app, "/exit");
+    }
     let Some((name, args)) = parse(line) else {
         return Dispatch::Prompt;
     };
@@ -3848,6 +3852,18 @@ mod tests {
         assert!(!app.should_quit());
         submit(&mut app, "/exit");
         assert!(app.should_quit());
+    }
+
+    #[test]
+    fn exit_or_quit_typed_alone_leaves_as_slash_exit_does() {
+        for line in ["exit", "  quit "] {
+            let mut app = hosted(&[], &[]);
+            submit(&mut app, line);
+            assert!(app.should_quit(), "{line}");
+        }
+        let mut app = hosted(&[], &[]);
+        submit(&mut app, "exit now");
+        assert!(!app.should_quit());
     }
 
     #[derive(Default)]

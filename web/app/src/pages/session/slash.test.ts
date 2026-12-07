@@ -58,3 +58,12 @@ describe("! and statusLine", () => {
     expect(statusKey({ ...h, model: "haiku" }, 1)).not.toBe(statusKey(h, 1));
   });
 });
+
+describe("exit", () => {
+  it("exit or quit alone leaves as /exit does", () => {
+    expect(parseSlash("/exit", say)).toEqual({ exit: true });
+    expect(parseSlash(" exit ", say)).toEqual({ exit: true });
+    expect(parseSlash("quit", say)).toEqual({ exit: true });
+    expect(parseSlash("exit now", say)).toBeNull();
+  });
+});
