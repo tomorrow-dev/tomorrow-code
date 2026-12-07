@@ -1,8 +1,13 @@
 import type { DetailChange } from "./gen/DetailChange.ts";
 import type { DetailDelta } from "./gen/DetailDelta.ts";
 import type { SessionDetail } from "./gen/SessionDetail.ts";
+import { put } from "./state.ts";
 
-/** Applies one change of the session stream in place (a store draft on the client, a plain object in the dev daemon). */
+/**
+ * Applies one change of the session stream in place (a store draft on the client, a plain object in
+ * the dev daemon). Values are merged, not replaced: what did not change keeps its identity, so the
+ * page does not rebuild a block that streams.
+ */
 export function applyDetailChange(d: SessionDetail, c: DetailChange): void {
   switch (c.op) {
     case "turn_add":
@@ -17,61 +22,61 @@ export function applyDetailChange(d: SessionDetail, c: DetailChange): void {
       const turn = d.turns.find((t) => t.id === c.turn);
       if (!turn) break;
       if (c.index >= turn.blocks.length) turn.blocks.push(c.block);
-      else turn.blocks[c.index] = c.block;
+      else put(turn.blocks, c.index, c.block);
       break;
     }
     case "recap_set": {
       const turn = d.turns.find((t) => t.id === c.turn);
-      if (turn) turn.recap = c.recap;
+      if (turn) put(turn, "recap", c.recap);
       break;
     }
     case "head_set":
-      d.head = c.head;
+      put(d, "head", c.head);
       break;
     case "team_set":
-      d.team = c.team;
+      put(d, "team", c.team);
       break;
     case "todos_set":
-      d.todos = c.todos;
+      put(d, "todos", c.todos);
       break;
     case "files_set":
-      d.files = c.files;
+      put(d, "files", c.files);
       break;
     case "context_set":
-      d.context = c.context;
+      put(d, "context", c.context);
       break;
     case "queued_set":
-      d.queued = c.queued;
+      put(d, "queued", c.queued);
       break;
     case "waiting_set":
-      d.waiting = c.waiting;
+      put(d, "waiting", c.waiting);
       break;
     case "asks_set":
-      d.asks = c.asks;
+      put(d, "asks", c.asks);
       break;
     case "permissions_set":
-      d.permissions = c.permissions;
+      put(d, "permissions", c.permissions);
       break;
     case "diff_set":
-      d.diff = c.diff;
+      put(d, "diff", c.diff);
       break;
     case "mission_set":
-      d.mission = c.mission;
+      put(d, "mission", c.mission);
       break;
     case "tasks_set":
-      d.tasks = c.tasks;
+      put(d, "tasks", c.tasks);
       break;
     case "commands_set":
-      d.commands = c.commands;
+      put(d, "commands", c.commands);
       break;
     case "history_set":
-      d.history = c.history;
+      put(d, "history", c.history);
       break;
     case "story_set":
-      d.story = c.story;
+      put(d, "story", c.story);
       break;
     case "progress_set":
-      d.progress = c.progress;
+      put(d, "progress", c.progress);
       break;
   }
 }

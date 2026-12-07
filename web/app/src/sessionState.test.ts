@@ -55,6 +55,40 @@ describe("applyDetailDelta", () => {
     expect(d.turns[0]?.blocks).toEqual([{ block: "text", text: "b" }]);
   });
 
+  it("keeps the identity of a block that streams, and of the head", () => {
+    const d = empty();
+    const text = (t: string, seq: number) =>
+      applyDetailDelta(d, {
+        seq,
+        change: { op: "block_set", turn: "t", index: 0, block: { block: "text", text: t } },
+      });
+    text("a", 2);
+    const turn = d.turns[0];
+    const block = turn?.blocks[0];
+    const head = d.head;
+    text("ab", 3);
+    applyDetailDelta(d, { seq: 4, change: { op: "head_set", head: { ...head, title: "x" } } });
+    expect(d.turns[0]).toBe(turn);
+    expect(d.turns[0]?.blocks[0]).toBe(block);
+    expect(block).toEqual({ block: "text", text: "ab" });
+    expect(d.head).toBe(head);
+    expect(d.head.title).toBe("x");
+  });
+
+  it("replaces a block whose kind changes", () => {
+    const d = empty();
+    applyDetailDelta(d, {
+      seq: 2,
+      change: { op: "block_set", turn: "t", index: 0, block: { block: "text", text: "a" } },
+    });
+    const block = d.turns[0]?.blocks[0];
+    applyDetailDelta(d, {
+      seq: 3,
+      change: { op: "block_set", turn: "t", index: 0, block: { block: "intent", text: "a" } },
+    });
+    expect(d.turns[0]?.blocks[0]).not.toBe(block);
+  });
+
   it("turns the queue into the one message of the turn that merges it", () => {
     const d = empty();
     d.queued = [

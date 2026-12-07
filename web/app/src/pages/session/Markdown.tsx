@@ -1,4 +1,4 @@
-import { createMemo, createResource, For, type JSX, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, type JSX, Show } from "solid-js";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
 import { type Inline, type Item, type Node, parse } from "./md";
@@ -54,12 +54,31 @@ function Span(props: { x: Inline }): JSX.Element {
   }
 }
 
-/** A fenced block, highlighted by lezer once its grammar has loaded; plain text until then. */
+type Lit = { v: string; spans: [string, string][] };
+/** The last highlighting done: a block that streams is built again at each piece and starts from it. */
+let last: Lit | null = null;
+
+/**
+ * A fenced block, highlighted by lezer once its grammar has loaded; plain text until then. While the
+ * block streams, the last highlighting stays on screen, the new tail in plain text, until the next pass.
+ */
 function Code(props: { lang: string; v: string }) {
-  const [spans] = createResource(
-    () => [props.v, props.lang] as const,
-    async ([v, lang]) => (await import("./highlight")).highlight(v, lang),
-  );
+  const [done, setDone] = createSignal<Lit | null>(last);
+  createEffect(() => {
+    const v = props.v;
+    const lang = props.lang;
+    void import("./highlight")
+      .then((m) => m.highlight(v, lang))
+      .then((spans) => {
+        // A pass that finishes behind the stream still shows: its text is the start of the block.
+        if (lang !== props.lang || !props.v.startsWith(v) || (done()?.v.length ?? -1) > v.length) return;
+        setDone((last = spans && { v, spans }));
+      });
+  });
+  const shown = () => {
+    const d = done();
+    return d && props.v.startsWith(d.v) ? { spans: d.spans, tail: props.v.slice(d.v.length) } : null;
+  };
   return (
     <div class="md-code-w">
       <button
@@ -73,8 +92,13 @@ function Code(props: { lang: string; v: string }) {
       </button>
       <pre class="md-code">
         <code>
-          <Show when={spans()} fallback={props.v}>
-            {(s) => <For each={s()}>{([text, cls]) => (cls ? <span class={cls}>{text}</span> : text)}</For>}
+          <Show when={shown()} fallback={props.v}>
+            {(s) => (
+              <>
+                <For each={s().spans}>{([text, cls]) => (cls ? <span class={cls}>{text}</span> : text)}</For>
+                {s().tail}
+              </>
+            )}
           </Show>
         </code>
       </pre>
@@ -172,10 +196,31 @@ function BlockNode(props: { n: Node }): JSX.Element {
 
 /** Markdown (an answer, a plan) rendered from plain data; `code` spans and path links open their file. */
 export function Markdown(props: { text: string; class?: string }) {
-  const nodes = createMemo(() => parse(props.text));
+  const nodes = createMemo<Node[]>((prev) => share(prev, parse(props.text)), []);
   return (
     <div class={`md ${props.class ?? ""}`}>
       <Blocks nodes={nodes()} />
     </div>
   );
+}
+
+/** `next` with the parts equal to `prev` taken from `prev`, so that a new parse only touches what changed. */
+function share<T>(prev: unknown, next: T): T {
+  if (
+    prev === next ||
+    typeof next !== "object" ||
+    next === null ||
+    typeof prev !== "object" ||
+    prev === null ||
+    Array.isArray(prev) !== Array.isArray(next)
+  )
+    return next;
+  const was = prev as Record<string, unknown>;
+  const out: Record<string, unknown> = Array.isArray(next) ? ([] as never) : {};
+  let same = Object.keys(was).length === Object.keys(next).length;
+  for (const [k, v] of Object.entries(next)) {
+    out[k] = share(was[k], v);
+    same &&= out[k] === was[k];
+  }
+  return (same ? prev : out) as T;
 }

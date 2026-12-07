@@ -51,4 +51,31 @@ describe("applyDelta", () => {
     expect(applyDelta(s, { seq: 5, change: { op: "decision_remove", id: "x" } })).toBe(false);
     expect(s.seq).toBe(1);
   });
+
+  it("merges an upsert into the object already there", () => {
+    const s = empty();
+    applyDelta(s, { seq: 2, change: { op: "decision_upsert", value: decision("a", 1) } });
+    applyDelta(s, { seq: 3, change: { op: "decision_upsert", value: decision("b", 5) } });
+    const a = s.decisions[1];
+    const detail = a?.detail;
+    applyDelta(s, { seq: 4, change: { op: "decision_upsert", value: { ...decision("a", 9), title: "A" } } });
+    expect(s.decisions[0]).toBe(a);
+    expect(s.decisions[0]?.detail).toBe(detail);
+    expect(s.decisions.map((d) => [d.id, d.title])).toEqual([
+      ["a", "A"],
+      ["b", "b"],
+    ]);
+  });
+
+  it("merges the settings in place", () => {
+    const s = empty();
+    s.settings = { autopilot: true, auto_switch: true, quiet_hours: null };
+    const settings = s.settings;
+    applyDelta(s, {
+      seq: 2,
+      change: { op: "settings_set", value: { autopilot: false, auto_switch: true, quiet_hours: null } },
+    });
+    expect(s.settings).toBe(settings);
+    expect(s.settings.autopilot).toBe(false);
+  });
 });
