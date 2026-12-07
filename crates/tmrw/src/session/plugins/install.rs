@@ -1134,3 +1134,101 @@ pub(super) fn now() -> String {
         rest % 60
     )
 }
+
+#[cfg(test)]
+mod skill_tests {
+    use super::*;
+
+    fn git_repo(dir: &Path) {
+        for args in [
+            &["init", "--quiet"][..],
+            &["add", "."],
+            &["commit", "--quiet", "-m", "skills"],
+        ] {
+            let status = Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t", "-C"])
+                .arg(dir)
+                .args(args)
+                .status()
+                .unwrap();
+            assert!(status.success());
+        }
+    }
+
+    fn skill(dir: &Path, name: &str) {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(
+            dir.join("SKILL.md"),
+            format!("---\nname: {name}\ndescription: d\n---\nBody.\n"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn the_skills_of_a_repository_are_copied_and_one_already_there_kept() {
+        let work = tempfile::tempdir().unwrap();
+        let repo = work.path().join("repo");
+        skill(&repo.join("skills/review"), "review");
+        skill(&repo.join("skills/deploy"), "deploy");
+        std::fs::create_dir_all(repo.join("skills/notes")).unwrap();
+        git_repo(&repo);
+        let skills = work.path().join("home/.claude/skills");
+        skill(&skills.join("deploy"), "mine");
+        let home = PluginHome::new(&work.path().join("home/.claude"), work.path()).in_session();
+
+        let url = format!("file://{}", repo.display());
+        let said = home.install_skills(&url, false, &skills).unwrap();
+
+        assert_eq!(said, "Skills added: review — already there, kept: deploy");
+        assert!(skills.join("review/SKILL.md").is_file());
+        assert!(!skills.join("review/.git").exists());
+        let kept = std::fs::read_to_string(skills.join("deploy/SKILL.md")).unwrap();
+        assert!(kept.contains("name: mine"));
+        assert!(!skills.join("notes").exists());
+    }
+
+    #[test]
+    fn a_repository_that_is_one_skill_is_named_after_it() {
+        let work = tempfile::tempdir().unwrap();
+        let repo = work.path().join("lint-skill");
+        skill(&repo, "lint");
+        let skills = work.path().join("skills");
+
+        let said = copy_skills(&repo, "https://example.com/me/lint-skill.git", &skills).unwrap();
+
+        assert_eq!(said, "Skills added: lint-skill");
+        assert!(skills.join("lint-skill/SKILL.md").is_file());
+        assert!(copy_skills(&work.path().join("none"), "x/y", &skills).is_err());
+    }
+
+    #[test]
+    fn a_marketplace_already_cloned_is_moved_in_place_not_cloned_again() {
+        let work = tempfile::tempdir().unwrap();
+        let claude = work.path().join(".claude");
+        let home = PluginHome::new(&claude, work.path()).in_session();
+        let cloned = claude.join("plugins/.skills-test");
+        std::fs::create_dir_all(cloned.join(".claude-plugin")).unwrap();
+        std::fs::write(
+            cloned.join(".claude-plugin/marketplace.json"),
+            r#"{"name":"tools","plugins":[{"name":"lint","description":"Lints","source":"./lint"}]}"#,
+        )
+        .unwrap();
+
+        // `owner/repo` would be cloned from GitHub: the copy given in its place is taken.
+        let report = home
+            .add_market_cloned("me/tools", PluginScope::User, &[], Some(cloned.clone()))
+            .unwrap();
+
+        assert!(report.succeeded(), "{}", report.message());
+        assert!(!cloned.exists());
+        assert!(
+            claude
+                .join("plugins/marketplaces/tools/.claude-plugin/marketplace.json")
+                .is_file()
+        );
+        assert_eq!(
+            home.offered(),
+            [("lint@tools".to_owned(), "Lints".to_owned())]
+        );
+    }
+}

@@ -69,7 +69,10 @@ impl ExtensionsPage {
     /// `user`, `plugin:<name>` or `project`, for the skill `def` of the sessions of `project`.
     fn scope_of(def: &SkillDef, project: Option<&str>) -> String {
         if def.is_plugin() {
-            let plugin = def.name().split_once(':').map_or(def.name(), |(plugin, _)| plugin);
+            let plugin = def
+                .name()
+                .split_once(':')
+                .map_or(def.name(), |(plugin, _)| plugin);
             return format!("plugin:{plugin}");
         }
         match project {
@@ -80,7 +83,12 @@ impl ExtensionsPage {
 
     /// The skill `name` the sessions of `project` load, and its scope; a user's skill only when
     /// `user` says so, a project's only when it does not, either when `None`.
-    fn find(&self, project: Option<&str>, name: &str, user: Option<bool>) -> Option<(SkillDef, String)> {
+    fn find(
+        &self,
+        project: Option<&str>,
+        name: &str,
+        user: Option<bool>,
+    ) -> Option<(SkillDef, String)> {
         Skills::load(&self.roots(&Self::root(project)))
             .iter()
             .filter(|def| def.name() == name && !def.is_bundled() && !def.is_mcp())
@@ -110,11 +118,15 @@ impl ExtensionsPage {
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
             && !name.starts_with('.');
         if !named {
-            return Err(format!("{name:?} is not a skill name: letters, digits, - _ ."));
+            return Err(format!(
+                "{name:?} is not a skill name: letters, digits, - _ ."
+            ));
         }
         let file = match self.find(project, name, Some(project.is_none())) {
             Some((def, _)) if def.is_plugin() => {
-                return Err(format!("{name} comes from a plugin, which an update would undo"));
+                return Err(format!(
+                    "{name} comes from a plugin, which an update would undo"
+                ));
             }
             Some((def, _)) => def.file().to_path_buf(),
             None => self.skills_dir(project).join(name).join("SKILL.md"),
@@ -128,11 +140,9 @@ impl ExtensionsPage {
     /// `InstallSkill`: the skills of `source` installed for `project`, or for the user.
     pub(super) fn install(&self, project: Option<&str>, source: &str) -> Result<String, String> {
         let root = Self::root(project);
-        PluginHome::new(&self.claude, &root).in_session().install_skills(
-            source,
-            project.is_some(),
-            &self.skills_dir(project),
-        )
+        PluginHome::new(&self.claude, &root)
+            .in_session()
+            .install_skills(source, project.is_some(), &self.skills_dir(project))
     }
 
     /// The plugins the known marketplaces offer.
@@ -161,7 +171,10 @@ impl ExtensionsPage {
         }
         let to = self.skills_dir(to_project.then_some(project));
         // A skill is the folder of its `SKILL.md`; a command, its own file.
-        let skill = def.file().file_name().is_some_and(|file| file == "SKILL.md");
+        let skill = def
+            .file()
+            .file_name()
+            .is_some_and(|file| file == "SKILL.md");
         let from = match skill {
             true => def.file().parent().unwrap_or(def.file()).to_path_buf(),
             false => def.file().to_path_buf(),
@@ -413,5 +426,62 @@ mod tests {
         );
         assert!(page.set("CLAUDE.md", Some(&id), false).is_err());
         assert!(page.set("nothing", Some(&id), false).is_err());
+    }
+
+    fn page(home: &Path) -> ExtensionsPage {
+        ExtensionsPage {
+            tmrw: home.join("tmrw"),
+            claude: home.join(".claude"),
+            home: Some(home.to_path_buf()),
+            env: HashMap::from([("HOME".to_owned(), home.display().to_string())]),
+        }
+    }
+
+    const SKILL: &str = "---\nname: review\ndescription: Reviews\n---\nRead the diff.\n";
+
+    #[test]
+    fn a_skill_is_made_then_edited_in_its_own_file() {
+        let home = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let page = page(home.path());
+        let id = project.path().display().to_string();
+
+        page.save(Some(&id), "review", SKILL).unwrap();
+        let file = project.path().join(".claude/skills/review/SKILL.md");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), SKILL);
+        let read = page.skill(Some(&id), "review").unwrap();
+        assert_eq!((read.scope.as_str(), read.editable), (id.as_str(), true));
+
+        let edited = SKILL.replace("Read the diff.", "Read it twice.");
+        page.save(Some(&id), "review", &edited).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), edited);
+
+        page.save(None, "review", SKILL).unwrap();
+        assert!(home.path().join(".claude/skills/review/SKILL.md").is_file());
+        assert_eq!(page.skill(None, "review").unwrap().scope, USER);
+
+        assert!(page.save(None, "../out", SKILL).is_err());
+        assert!(page.save(None, "", SKILL).is_err());
+    }
+
+    #[test]
+    fn a_skill_is_copied_to_the_project_then_moved_back() {
+        let home = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let page = page(home.path());
+        let id = project.path().display().to_string();
+        page.save(None, "review", SKILL).unwrap();
+        let user = home.path().join(".claude/skills/review");
+        let here = project.path().join(".claude/skills/review");
+
+        page.relocate(&id, "review", true, true).unwrap();
+        assert!(user.join("SKILL.md").is_file() && here.join("SKILL.md").is_file());
+        // The project's copy is there now: copying again would replace it.
+        assert!(page.relocate(&id, "review", true, true).is_err());
+
+        std::fs::remove_dir_all(&user).unwrap();
+        page.relocate(&id, "review", false, false).unwrap();
+        assert!(user.join("SKILL.md").is_file() && !here.exists());
+        assert!(page.relocate(&id, "nothing", true, false).is_err());
     }
 }
