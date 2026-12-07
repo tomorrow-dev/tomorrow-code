@@ -51,3 +51,1118 @@ Since the first release, `v0.1.0-nightly.202612051353`:
 - **Calmer screens:** metadata moves to details, one accent for what waits for you, tool calls fold into one line, the
   terminal footer keeps mode, model, context and your status line.
 - **`su - user`** finds the user's daemon; `tmrw doctor` reports an inherited environment.
+
+## 0.1.0 (2026-12-07)
+
+### Features
+
+- feat(web): visual pass of the épure: keyboard hints and help texts leave the pages for ?, no impact pill, full gauges amber rather than red; the web spec records the rules of the épure
+- feat(web): the Sessions and Tickets lists are pared down: no figures in the header, a session row is state, title, project, motive when it waits, then the time or the action; the places fold into one line under the list; a ticket row is number, title, project and action, its source in a tooltip
+- feat(sandbox): the ACP executors take their sandbox when they start, as Bash does
+- feat(tui): short menus pick by number and move with j/k, as in Claude Code
+- feat(web): the session page is pared down: Interrompre and « … » in the header, details in the panel, each tool call on one folded line (reads and searches grouped, errors open, ctrl+o), the recap in one line, the composer options under « … », a one-line foot with quotas past 75 %
+- feat(web): a skill changed on disk shows a toast on every page and refreshes the Extensions list live
+- feat(tui,web): the notice of a skill that came or went is in the language of the screen
+- feat(web): the Detected box of a folder speaks French; the clone tab opens empty, its list filtered as one types
+- feat(web): the name a new project is offered is always free: mon-projet, else mon-projet-2, -3…
+- feat(web,daemon): a new project's name becomes an ASCII slug for its folder and its repository
+- feat(web): the name of a new project is checked as it is typed
+- feat(web): Alt+T shows or hides the task list where the browser keeps Ctrl+T
+- feat(tui): the effort over the input and the session name in its frame leave the screen
+- feat(tui): the footer shows the mode, the model and the context at the left, the user's status line at the right
+- feat(tui): reads and searches in a row fold into one line, a call shows what it ran only in ctrl+o or on error
+- feat(tui): the masthead keeps the mark and shows only the folder and the branch under it
+- feat(web): the Vue is pared down: counters gone from the rail except Vue, KPIs in one sentence, the composer keeps the project and « … », the queue grouped by lot without impact or estimate, keys behind ?, Comptes past 75 %, Fil left to Journal
+- feat(core,tui,web): the model picked on the web switches the running session as /model does
+- feat(web): no request fails in silence: one network module shows every failure
+- feat(web): the Extensions page manages the skills: plugins listed, SKILL.md written with a preview, installs, copies between global and project
+- feat(skills): a skill written, copied or removed on disk reloads in every open session
+- feat(core,tui,web): mode, model, effort and sandbox change live and every client shows them
+- feat(web): the daemon log names each refused web command and each 401/403 of the gate, with its reason
+- feat(tui,web): ctrl+t shows or hides the task list alone over the input, as in Claude Code; the team and plan view moves to ctrl+x ctrl+t and /team
+- feat(sandbox): /sandbox mode turned on starts the sandbox in the running session
+- feat(sandbox): /sandbox mode off lets the next commands out at once
+- feat(web): ctrl/cmd+k no longer opens the palette from a text field; in the composer, escape interrupts a working turn and ctrl+t opens the plan, as in Claude Code
+- feat(tui): j and k move among the choices of a permission question, select:* action names rebind the keys of lists and questions
+- feat(tui): keys aligned on Claude Code: ctrl+f moves right, the full history moves to ctrl+x ctrl+f, ctrl+l also redraws the screen, app:redraw; the help bar names the editing keys
+- feat(tui,web): exit or quit typed alone closes the session as /exit does, as in Claude Code
+- feat(tui): readline keys by default: ctrl+backspace, alt+backspace, ctrl+h and ctrl+w cut the word before, alt+d the word after, ctrl/alt arrows move by word, ctrl+u, ctrl+y, ctrl+b, ctrl+p, ctrl+n, ctrl+z suspends
+- feat(cli): --sandbox, --no-sandbox and TMRW_SANDBOX_ENABLED turn the sandbox on or off for a run
+- feat(policy): the sandbox is off by default, as in Claude Code
+- feat(tui): the mouse selects in the input too and copies on release, a click there puts the cursor under it
+- feat(tui): actions to cut and move by word, kill to the line start and yank, in the input, dialogs, forms and lists
+- feat(tui): the input cuts and moves by word, kills to the start or end of its line
+- feat(tui): a selection held at an edge of the conversation keeps scrolling it, a line per tick
+- feat(tui): the copy of a selection goes through tmux to the outer terminal (OSC 52 passthrough)
+- feat(web): the System page shows the tailnet address of the web or the Serve activation link
+- feat(daemon): offer Tailscale Serve for the web at install, retry until the tailnet enables it, show it in doctor
+- feat(web): /memory lists the instruction and memory files of the session and edits them
+- feat(web): /hooks lists the hooks by event and matcher with their source
+- feat(web): /sandbox and /permissions open the sandbox and the rules of the session's folder
+- feat(web): ! at the head of the input runs a shell command of the session, shown in the feed and told to the model with the next prompt; the user's statusLine shows in the footer
+- feat(web): /login and /logout list the daemon's accounts, sign in by link and pasted code, and sign out
+- feat(web): /branch takes a name for the new session, /mcp lists the daemon's MCP servers and restarts or cuts each
+- feat(web): /skills lists the skills with their source and cost, and sets how each is shown
+- feat(web): /context opens the context panel with the cache: hit rate, read, written, misses
+- feat(web): /model lists the provider's models with their efforts in one sheet
+- feat(web): a session in a folder never trusted waits on the trust screen
+- feat(daemon): a permission edited from the web becomes the input of the call
+- feat(web,daemon): the daemon sends its texts as phrases the web translates (fr and en): the Approve and Refuse of a GitHub issue write, inbox titles and options, goal reasons and levers, plan B, queued and waiting statuses, notices, starters
+- feat(config): tickets.source is in the schema, so config set takes it and the reference lists it
+- feat(web): prompts merged at the end of a turn open the next turn as one message
+- feat(web): the narrative keeps the lines a MessageDisplay hook delivered once the message is whole
+- feat(web): the security journal reads an accord of the judge as Allowed by judge with its reason
+- feat(web): move between waiting permission requests, n of N
+- feat(config): executors is in the schema, so config set takes it and the reference documents it beside endpoints and router.mode
+- feat(tui): the thread of a session of Claude Code or opencode opens in its own read-only view, shown as a thread of tmrw (messages, edits folded), Esc back to the session
+- feat(daemon): a session of the daemon that ends on a GitHub issue comments its proofs there through gh, and closes the issue when its pull request is merged
+- feat(daemon,tui): a relaunch keeps every option the session was launched with (model, permission mode, added folders, settings, MCP), the flag it changes replaced in both of its spellings; Meta+S resumes with them too
+- feat(daemon,tui): a background session past 85 % with a screen attached is offered the account with room there (Meta+S relaunches it in its worker), the steward moves it only once nobody watches
+- feat(tui,daemon): a watched session past 85 % is offered the account with room in the status line (Meta+S), never moved; a relaunch hides the exit between stop and start from the executor
+- feat(daemon,mcp): the daemon keeps its MCP servers, so /api/v1/mcp and Extensions show their real state and Restart works; a tool gone after a restart leaves the list
+- feat(pilot): the stop of the pilot in the TUI status line, Next of a group starts one independent item among its projects
+- feat(daemon,web): the Vue shows « reprise à HH:MM » on a session waiting for its account's window, kept live by the card deltas
+- feat(daemon,web): the cards of the daemon's sessions carry their pushed state, whose next falls back on the next open item of the project's backlog
+- feat(core,daemon): the pushed state takes its proofs from Event::Proof only; a session of the daemon that ends checks its backlog item with the proofs it made, else leaves it unchecked with the reason
+- feat(fleet): take up a session of Claude Code or opencode in tmrw
+- feat(tui,web): list the sessions of other tools beside those of tmrw, read-only
+- feat(daemon): index the sessions of Claude Code and opencode, read-only
+- feat(config): fleet.external chooses the other tools whose sessions are listed read-only
+- feat(web): push the pushed state when a session finishes an element
+- feat(config,web): notifications.push.* by event, push devices and test on the System page
+- feat(web): notifications of the daemon in the PWA, answered from the notification
+- feat(web): push a new question or permission, a failed session and the end of a batch
+- feat(web): Web Push of the daemon, VAPID keys and a subscription per paired device
+- feat(core,tui,web): the pushed state takes the proofs of the plan; an element done without proof shows not verified in amber in the terminal, on the web and in its notification
+- feat(tui,web): proofs open from where they show: Enter in Ctrl+O opens the diff of a commit or the output of a verification in place and a pull request or a capture outside; on the web a click opens them, through /api/commit and /api/capture
+- feat(tui,web,daemon): nothing shows done without proof: a done todo or a turn recap without proof shows not verified in amber, and a backlog box the daemon would check without proof stays unchecked with the reason
+- feat(notify): each pushed state goes to the desktop and the daemon channels
+- feat(web): the progress line on the session page and in the Vue, the pushed state in the feed
+- feat(tui): a fixed progress line over the input and the pushed state in the story
+- feat(core): push the session state as Event::Progress
+- feat(tui,web): show MCP servers being restarted
+- feat(mcp): restart servers that go down, with backoff and one log line per change
+- feat(pilot): Meta+A cuts or restarts the pilot of the project in the TUI, a switch and Next on the project page of the web; Enter on an empty input says go when no question waits and nothing runs
+- feat(tui,web): the footer and the session head show the account, what its 5 h and 7 d windows leave and the hour the queue resumes (SessionHead.standing)
+- feat(daemon): at the reopening of its window the queue resumes by itself, sessions with --resume and the pilot, the queue kept across restarts
+- feat(daemon): past 85 % a wrapped-up session moves to an account with room, else waits in the after-reopening queue, and so does the pilot
+- feat(core): past 85 % of a usage window the model is told once to finish, commit and write where the work stands
+- feat(pilot): chains the items and starts the independent ones in parallel up to the places (project, group, host); stops only on a question, two failures in a row, an irreversible action or the quota, with its reason on the goal and in the inbox
+- feat(pilot): autopilot.default (on by default) decides the mode of a goal never set; an older autopilot.json keeps the manual chosen by hand
+- feat(core): a todo marked completed without proof gets a short system reminder asking for the verification, once per todo
+- feat(core): one proof model (commit, green verification, PR, capture) taken from the calls the session really made; a todo completed carries the proofs made since it went in progress
+- feat(tui): the offer of the service is a line over the input, answered by i or n then Enter, instead of a question before the screen
+- feat(tui): the head of the story, the User-Agent and the clientInfo carry the build's TMRW_VERSION
+- feat(core): a permission request names the subagent that asks, whose line turns amber at once in the TUI and the web
+- feat(tui): the wait line names the command a call runs without a description
+- feat(web): the sessions the desk started on hosts appear in the Vue and Sessions with their host, and their review page shows the diff their host gives by session.diff
+- feat(projects): the desk follows the sessions it started on hosts and calls session.return once a turn ends with new commits, or when a delivery is asked (session.return with the id), never twice for the same head
+- feat(remote): the desk renews and pushes a delegated token once a host has used three quarters of its lifetime, not a minute before it expires; a host back online gets one at the first look
+- feat(tui): tmrw --host <name> starts the session on that host through the daemon and attaches this terminal to it; the route is shown at the start when it is not this machine
+- feat(projects): the free places of a host are its own ceiling (maxConcurrent, now in its status) less its running sessions, instead of the default 8
+- feat(web): Add a host offers the local build (--dev) and shows the daemon's own cause when it fails
+- feat(web): the offer to install the service shows as a quiet banner across the app until it is answered
+- feat(web): the head of the feed shows the version of tmrw, from the build (SessionHead.version)
+- feat(web): a Markdown code block offers Copy on hover, always shown on touch screens
+- feat(groups): /ticket repos <ticket> <repository…> in the TUI chooses the repositories of the group a ticket touches, through the daemon's ticket.repos, the same choice as the web's
+- feat(groups): a group ticket works on one branch per repository it touches, deduced or chosen, and its delivery opens one pull request per repository, cross-linked and followed as a set that merges in order once all are ready, a failure holding the others with a question in the inbox; Tickets and Goals show the repositories and each pull request
+- feat(projects): the work of a remote session comes back through the git remote (pushed by the host) or is fetched over SSH without GitHub; its diff is read from the host's daemon over the bridge (session.diff, session.return)
+- feat(projects): a session that goes to a host without a copy clones the project there at the same path relative to the workspace (GitHub remote, else a bundle sent over SSH) and records the copy
+- feat(projects): route a new session to the preferred host of its project or group, else the online host with the most free places, the desk first; shown and changeable before the start (web host picker, tmrw --bg --host, tmrw project host)
+- feat(groups): the view of a group linked to an org lists its repositories not cloned yet and clones one in a click
+- feat(groups): rename, merge, detach and archive from the rail ask in the app's modal and leave with an undo, and no native prompt is left in the web client
+- feat(groups): the group folder's tmrw.jsonc goes through Config and SettingsStore between the user's and the project's, so autonomy and maxConcurrent of a group apply to its projects
+- feat(projects): workspace is a setting (TMRW_WORKSPACE still wins), ~ in a folder from the web is the home, and /project clone runs in the background with its line in the pile
+- feat(groups): a group linked to a GitHub org lists the repositories not cloned yet and clones one in a click or with tmrw group clone; New project in it creates the private repository in the org
+- feat(groups): a session in a project of a group reads the CLAUDE.md, skills and settings of the group's folder between the user's and the project's; one in the group's folder works in all its projects
+- feat(groups): a group is a context that filters every page, with a color, a session budget and agent places that launches respect between the user's and the project's
+- feat(groups): rename, merge and leave groups and archive projects from the rail; tmrw group list|rename|merge|detach
+- feat(remote): the desk pushes fresh access tokens to its hosts over the bridge it opens (account.delegated, account.delegate); the host never connects back; ChatGPT and Google logins are delegated too
+- feat(remote): a Claude login goes to a host as a delegation; the host asks the desk's daemon for fresh access tokens over the SSH bridge (account.token)
+- feat(provider): delegated OAuth accounts: access token only, renewed by the holder through an injectable TokenHolder, kept while unreachable, routed past once expired
+- feat(tui): /project new|add|clone|list|remove, and a discreet line when the repository tmrw is launched in joins the projects
+- feat(web): New project picks the group the project joins, made in its folder; the clone goes to the group of its org by default
+- feat(projects): tmrw project new|add|clone|list|remove through the registry, in the folder of a group, with an optional private GitHub repository; the daemon creates projects the same way
+- feat(projects): lock registry.json.lock around every change of the registry, so the daemon and the TUI never overwrite each other
+- feat(web): Système > Hôtes adds a host over SSH through the daemon (add_host), with the accounts ticked sent
+- feat(remote): tmrw remote add bootstraps a host over SSH: signed binary of its arch, service, updates on this machine's channel, chosen accounts over stdin; idempotent
+- feat(web): the composer's auto mode says why it is unavailable and asks its accord once
+- feat(permissions,tui): auto in the Shift+Tab cycle after plan, accepted once, passed by with its reason when the classifier is missing
+- feat(web): Claude.ai-style feed: centred prose, bubbles, one-line steps, clamped outputs, hover actions
+- feat(web): render GFM Markdown with marked, lezer highlighting and clickable paths
+- feat(web): the rail lists the projects by group, with the proposals to accept or refuse
+- feat(daemon,web): the daemon serves the registry of projects (GET /api/projects, proposals answered, groups renamed, merged, detached, projects archived); the TUI adds the repository it is launched in
+- feat(projects): registry of projects by git identity, with copies per host, groups proposed once and the migration from the journal
+- feat(release): install-dev.sh installs a local release build labelled -dev+sha
+- feat(tmrw): stamp version, commit and build date, dev builds as X.Y.Z-dev+sha
+- feat(release): number releases automatically, stable commits Cargo.toml and CHANGELOG.md
+- feat(release): compute the next stable and nightly versions from conventional commits
+- feat(web): live line per subagent in the Tasks panel, a click opens its live story
+- feat(tui): open a subagent's live story from Ctrl+T or Enter
+- feat(tui): live line per subagent with its current action, last tool and state
+- feat(web): steps titled in words in the interface's language, raw detail in grey
+- feat(tui): actions titled in words, raw detail in grey under them
+- feat(tools): every built-in tool takes a short description of the call
+- feat(core): human title for every tool call, localized
+- feat(daemon): a transient daemon without the service offers its install in the TUI, tmrw doctor and the System page, answered once and remembered
+- feat(daemon): the web port is socket-activated: tmrw.socket installed and removed with the service, the daemon serves the inherited listener
+- feat(daemon): install takes over a running transient daemon, its sessions adopted by the service, and the unit keeps the log file
+- feat(web): each queued prompt shows in full at the bottom of the feed, greyed
+- feat(tui): each queued prompt shows in full at the bottom of the conversation, greyed
+- feat(core): a queued prompt leaves the queue at the end of each call and of a streamed answer
+- feat(tui,web): the Horizon masthead leads the story and scrolls with it
+- feat(tui,web): finished turns keep prompt and answer, only their steps fold
+- feat(media): the demo world stages its host from demo/host.json, so the System page shows no real machine
+- feat(media): a pipeline records the showcase GIFs and screenshots from the real binary on demo data
+- feat(daemon): before the merge, the daemon pushes the branch and opens its pull request when it has none
+- feat(daemon): after a merge, the project checkout fast-forwards when clean and on its default branch, else a notice asks the person
+- feat(daemon): the autopilot pilots every project of the daemon, each in its own folder, so the installed service no longer depends on its working directory
+- feat(work): the autopilot picks GitHub issues, tickets.source is wired and persists a connected source, Connect GitHub shows, issue writes on a public repo go to the inbox
+- feat(work): budget:<usd> tags on backlog lines are ticket budgets, and an attempt fails only when it meets no new criterion
+- feat(config): router.mode is a setting (shadow, on, off), settable with tmrw config set and documented; a dotted key is a nested field
+- feat(autonomy): the engine reads executorModel and strongModel, and an executor moves to the strong model after two failed attempts
+- feat(docs): tmrw docs reference generates the CLI, settings and hooks reference, and a test keeps it in sync
+- feat(doctor): tmrw doctor says whether the updates are automatic or frozen, and where the last check left them
+- feat(release): nightly.sh, the 3-hour guard of the release machine: when main has moved since the last release it runs fmt, clippy and the tests on it and, when green, publishes it on the latest channel; a red commit is not guarded twice; nightly.sh install sets up the user timer
+- feat(release): install.sh installs tmrw in one line (curl | sh): it picks the build of the host, checks the minisign signature when minisign is there, sets the channel or freezes a version, and installs the background service that keeps it up to date
+- feat(daemon): the installed daemon updates itself: it checks the channel every hour, downloads and verifies the release, checks that it runs, puts it in place once no session is in a turn and restarts on it while the workers stay under their guardians; the previous binary is kept and a version that fails to start three times is rolled back and never taken again; autoUpdates (on by default) or DISABLE_AUTOUPDATER freezes the version; System > Maintenance shows the state and its button checks now
+- feat(release): signed static binaries for x86_64 and aarch64: release.sh builds the exact commit in its own worktree with cargo-zigbuild (dist profile), stamps the version there only, signs each binary with the new minisign key and publishes the release; the workspace is at 0.1.0
+- feat(tui): a calmer screen: the warnings of the opening gather by kind with where to act, a failed MCP server says its cause in a word, the instruction files are a count; the status line keeps short gauges with the hour of the limit only at risk, and none while the side panel shows them; the side panel hides its empty sections; the language follows Claude Code's language setting before the locale
+- feat(tui): the answers render their Markdown as Claude Code does, with more air: bold, italic, code, links and struck text; headings after a blank row, bullets, quotes, rules, tables with thin rules, code blocks on a tinted surface with their language; each answer starts with ⏺ and a prompt lies on the surface
+- feat(tui): the mouse selects the conversation as in Claude Code: drag, double click for a word, triple for a line; on release the text goes to the clipboard (OSC 52, and wl-copy or xclip locally) without the marks, the margin or the cuts of the wrapping
+- feat(web,daemon): terminal sessions are followed by the web with two clients: the TUI reconnects to a daemon that starts or restarts, its page replays the journal (the rows were read as whole messages and every replay came out empty), a prompt from the web goes over the control channel and shows in the terminal (Event::RemotePrompt), and the projects list every folder of the journal
+- feat(work): giving a GitHub ticket to an agent marks it taken at the source and the synchronisation remembers the write; the source moving it elsewhere afterwards is a notice in the inbox (the source has the last word), journaled with the observation
+- feat(plan-b): the daemon applies the answer of a refused credit to every parked session: the API key relaunches each on that account, another provider relaunches each on its first model, which compacts the conversation it takes over then goes on; the web shows the ways out by name (provider and its use); test: a session resumed on another provider sends its history there
+- feat(tui): a big intention that no daemon takes is framed in the session: plan mode, the open questions in one form with a tab each, then a short plan to approve before any change
+- feat(api): the output of /shell reaches the model with the next prompt of the session, as after ! in the terminal; integration test of the API with a script token (shell, prompt_async, unknown session, forged token)
+- feat(workflow): `tmrw workflow <script|name>` runs a workflow outside a conversation (a saved one from .claude/workflows), each agent() a tmrw -p of its own on the places of the machine, every call journaled by position so --resume reuses a stopped run, --bg makes it a job of the daemon; the body of a script runs in an async function, so its top-level return is the result (deep-research ended on one and failed)
+- feat(remote): join the fleet by a six-digit code: `tmrw daemon --join` keeps one five minutes, the System page sends it (JoinHost), the daemon asks each host of ~/.ssh/config over SSH which holds it and adds that one with the extensions of ~/.claude; every web command is now served
+- feat(objectives): a target per objective (autopilot.json), at risk when the forecast passes it by two days, with its levers from the least expensive (the pilot day and night, then the target moved to the forecast); ApplyLever applies one
+- feat(daemon): queue of sessions beyond the places of agents (maxConcurrent, eight by default): a session asked for when all are taken waits as queued, starts when one frees, moves up (MoveUp) or starts beyond the ceiling (StartNow)
+- feat(teams): a teammate shows in the team of its lead and its task as teammate; the daemon opens its page read only from the journal (its turns, calls and state), linked from the web panel
+- feat(skills): /claude-api with its body and 111 reference files, and update-config with the settings of Claude Code 2.1.332: All Settings and one schema/<key>.json per key; the bundled skills are written once per build (stamp)
+- feat(context): while a background task or monitor of the conversation runs, Proactive's line after each step says to end the turn and wait for the notification, as Claude Code 2.1.332 says it
+- feat(hooks): the chapter the relay opens at the return is a compaction for the hooks: PreCompact (auto) may block it, the conversation then goes on whole, and PostCompact reads its summary
+- feat(hooks): a PreModelSwitch ask is confirmed in a picker at the TUI, and the switch then goes without asking the hooks again; set_model of the SDK reads source sdk, as in Claude Code 2.1.332
+- feat(router): in on mode the Router moves the conversation to another model at a frontier (cold cache, new session, compaction) through the Switcher, on odds the journal learned; PreModelSwitch reads source auto, a chosen model stays
+- feat(sdk): Python client of /api/v1 (sdk/python, standard library only): the calls of the TypeScript client, the event streams and create_tmrw that starts the daemon
+- feat(teams): in tmux mode each teammate gets a pane that follows its transcript in the journal (tmrw teammate-pane), closed with the session
+- feat(plugins): /plugin in a session runs the commands of tmrw plugin and answers with their output, at the TUI and from the web composer; no terminal question from a session
+- feat(plugins): a marketplace's command source is shown, run once accepted (-y, --accept-command <sha256>) and its printed folder checked, copied or linked; Bash sets CLAUDECODE=1
+- feat(web): the composer offers /permissions, which the host of the session answers with the rules and changes them
+- feat(web): the journal sets each session's cost beside the estimate of its plan before the launch, with the gap
+- feat(chrome): TMRW_CHROME_BACKEND=obscura runs the Obscura headless browser as the browser server of --chrome
+- feat(web): the extensions page lists each plugin with the tokens it put in the requests over 7 days
+- feat(web): a notice that names a file offers it for download from the drawer of the Vue
+- feat(mcp): tmrw mcp serve --transport http refuses a misplaced transport and says which hooks of the settings it never runs
+- feat(daemon): an executor that got stuck or left a question unanswered calls the supervisor; spec 1 T5 says when it is called
+- feat(tui,daemon): a session moved to the background in the middle of a turn goes on with it in the worker
+- feat(daemon,web): taking the third rung of an escalation from the Vue puts the strong model and the brief on the ticket, read by its next session
+- feat(daemon,web): what the inbox holds is decided from the Vue: budgets, escalations, notices, framing and parked questions
+- feat(headless): an initialize read before the session opens tells the output style its settings choose
+- feat(daemon,session): the task list is required in autonomous work: the executor keeps one, and a node that ends with an open task goes back to it
+- feat(web,daemon): the backlog pilot follows a mode per objective and a global switch the web sets (SetAutopilot, SetAutopilotGlobal)
+- feat(web,daemon): the System page lists the hosts of remotes.json and forgets one (ForgetHost)
+- feat(web,daemon): the objectives of the web come from the headings and milestones of the tickets, with their pace and forecast (GET /api/objective, snapshot)
+- feat(web,daemon): the daemon serves the delivery of a pull request (GET /api/delivery?pr=), read from gh and the journal
+- feat(web,daemon): the web connects a project to its backlog file or its GitHub issues, and shows the source (ConnectSource)
+- feat(web,daemon): starting a queued line now gives its ticket to an agent (StartNow)
+- feat(web,daemon): the web turns the failover of the accounts on or off and trusts a folder (SetAutoSwitch, AnswerTrust)
+- feat(web,daemon): the web changes a session's model, permission mode or account; the daemon restarts it from its journal with the new flag
+- feat(web,daemon): a snoozed decision leaves the page for an hour, then comes back if its session still waits
+- feat(web,daemon): the Vue lists the accounts of the registry with their last windows, and SwitchAccount changes the default one
+- feat(web,daemon): the web syncs the tickets, gives a ticket to an agent and reruns the failed checks of a pull request
+- feat(web,daemon): the Capacity page reads each project's share of the spending, the daily load and cache hit rate, and the costliest sessions from the journal
+- feat(web,daemon): the New project dialog discovers the workspace's folders and adds a project the daemon keeps (AddProject)
+- feat(web,daemon): the PR page lists the open pull requests of each project through gh, and merges one (MergePr)
+- feat(web,daemon,store): the Journal page reads the history and the review of a period from the journal
+- feat(web,daemon): the Tickets page reads the tickets the daemon journals from each project's sources
+- feat(web): the New page suggests the paused sessions and the recent failures (/api/starters)
+- feat(web,daemon): the daemon keeps the files the web attaches and names them in the new session's prompt
+- feat(web,daemon,mcp): the daemon lists the extensions of the web and turns skills and servers off (SetExtension)
+- feat(web,daemon): the daemon serves the Code page (tree, file, preview, files, search, git, SaveFile, Commit)
+- feat(web,daemon,store): the System page backs the journal up (RunMaintenance)
+- feat(web,daemon): the System page's sandbox commands change the user's settings
+- feat(web,daemon,config): the daemon serves the Settings page from the schema of tmrw-config
+- feat(web,daemon): the daemon serves the System page (/api/system) and cleans the worktree pools
+- feat(tui,permissions): /permissions dialog with tabs and the review of auto mode's blocks
+- feat(ide,core): diff of an edit opened in the IDE (openDiff) while the person is asked
+- feat(tui): syntax highlighting of code blocks and edit diffs, Ctrl+T in /theme toggles it
+- feat(mcp,headless): SDK-hosted MCP servers (sdkMcpServers, mcp_message both ways, mcp_set_servers)
+- feat(session): no reminder under --bare or CLAUDE_CODE_DISABLE_ATTACHMENTS
+- feat(web): the page keeps the configured quiet hours
+- feat(web): cost and cache hit of each period on the Vue
+- feat(daemon): a pty guardian per worker, adopted again by a restarted daemon
+- feat(share): publish /share links through Tailscale Funnel
+- feat(rewind): warn when the user's git HEAD moved since the snapshot
+- feat(ide): the lines selected in the IDE reach the model with the next prompt, as Claude Code words them
+- feat(tui): CLAUDE_CODE_ACCESSIBILITY drops the borders of the trust dialog, the Code Mode dialog and the preview of the agents view
+- feat(agents): p pauses or resumes the selected routine in the agents view, a paused one shows as paused
+- feat(session): the task tools reminder of Claude Code after ten model messages without TaskCreate or TaskUpdate
+- feat(tools): --bare and CLAUDE_CODE_DISABLE_BACKGROUND_TASKS run commands and agents in the foreground
+- feat(web): the daemon's Vue sums today, since the last visit, the week and the month from the work digest
+- feat(web): a /rewind of the conversation cuts the rewound turns from the session page
+- feat(tui): a /rewind of the conversation drops the rewound turns from the screen
+- feat(tmrw): --bare probes no provider in the background
+- feat(worktree): worktree.symlinkDirectories links directories of the main checkout, .worktreeinclude copies the ignored files it names
+- feat(provider): a proxy URL that does not parse stops the launch, a plain host:port in HTTPS_PROXY is repaired without a terminal unless CLAUDE_CODE_DISABLE_PROXY_SCHEME_REPAIR
+- feat(hooks): in verbose mode, the end of a background hook is told among the hook notices
+- feat(daemon): the Vue lists the projects of the sessions and the requests they wait on, which resolve_decision answers in the session
+- feat(daemon): session pages carry their turns; workers send their events and prompts, web clients' session commands reach the worker
+- feat(web): the keys line of the session foot follows the context (idle, working, a request waiting)
+- feat(web): the 5 h and 7 d bars of Capacité carry the even-pace mark
+- feat(web): the palette offers what waits, the commands and skills of the session on screen and the models
+- feat(web): Ctrl-G or Ctrl-X Ctrl-E grows the input into a full-screen editor, Esc shrinks it
+- feat(web): Full history button on the compaction notice, as /full
+- feat(web): pinned facts listed under the context map of the session panel
+- feat(web): Ctrl-R searches the prompts already sent from the composer
+- feat(web): ? outside a field opens the help of the keys (palette, pages, session keys)
+- feat(web): New session button in the session header, as /clear
+- feat(web): the plan to approve is rendered as Markdown (headings, lists, code blocks)
+- feat(otel): user_prompt event for each prompt, in interactive and headless runs
+- feat(tmrw): Notification auth_success when /login succeeds in a session
+- feat(tmrw): --settings hands its theme, keybindings and statusLine to Config::load
+- feat(web): intention line launches autonomous work (framing reply), Meta+D flips depth, /cd and /debug notes in the menu
+- feat(tools): bundled dataviz references (form, marks, components, anti-patterns) and keybindings-help context and action tables
+- feat(core,web): title event and prompt history command/event in the core, with web bindings
+- feat(tmrw): leaving a session inside a worktree removes it when empty, asks to keep or remove it otherwise
+- feat(core,tui): a busy or spent fast tier drops the session to standard speed and says why
+- feat(tmrw): /worktree, and the model hears of the environment and CLAUDE.md of the worktree it enters or leaves
+- feat(tmrw): plugin update, details and configure, with the managed scope on update
+- feat(tmrw): rewind_files control request in stream-json headless runs
+- feat(tui): flat rendering says the state of a tool call in a word
+- feat(tmrw,tmrw-tui): clipboard, focus and presence helpers run under the commands' memory cap
+- feat(tui): /tasks lists the background tasks of earlier runs from the journal; the view of a running subagent re-reads its story every second
+- feat(tmrw): projects of settings.json mark a folder as trusted (Codex trust_level)
+- feat(provider): encrypted client key through CLAUDE_CODE_CLIENT_KEY_PASSPHRASE, proxy from CLAUDE_CODE_PROXY_URL
+- feat(tmrw): confirm the command that fetches a plugin (npm pack, git clone) on a terminal
+- feat(hooks,tmrw): HTTP hooks ask the sandbox's network gate before connecting
+- feat(tui,perf): the screen drops the entries of folded turns far behind and re-reads them from the journal; 10 000-turn scenario in bench/perf.sh
+- feat(tmrw): plugin install picks the newest compatible version among the catalog's versions
+- feat(core,web): command list carried by a core event, with fork skill tokens and visibility toggle, in the web / menu
+- feat(tmrw,tools,hooks): ${user_config.*} in plugin skills, commands, agents and servers, and inline manifest commands
+- feat(hooks,tmrw): jev hook type answered by Jev, the host's model when Jev is absent
+- feat(plugins): install --config and --marketplace, npm and git-subdir plugin sources
+- feat(tmrw): Notification agent_needs_input when the model asks the person a question
+- feat(core,tui): PreModelSwitch reads source picker when the model comes from the picker
+- feat(core,provider,store,config): thinking tokens in the usage journal, effort level in AssistantMessage, thinking toggle in /config
+- feat(tools,core): REPL late output reaches PostToolUse hooks, T2 test for a Grep+Read script
+- feat(tmrw): structured PostToolUse tool_response for WebFetch, WebSearch, TodoWrite, NotebookEdit and Task
+- feat(core): subagents are told of plan mode while the session that launched them is in it
+- feat(store,tmrw): cost per plugin in the cockpit
+- feat(core,web): /insights as a core command with its web binding, /chrome from the web composer
+- feat(web): HTTP API picks the agent of a new session and serves /inbox, the permissions and questions waiting across sessions
+- feat(otel): export metrics, events and traces in interactive mode too
+- feat(web): pin artifacts on the page, no system notification in the default quiet hours
+- feat(headless): initialize tells the account and the model list
+- feat(mcp): IDE notifications, at_mentioned queues an @path#L reference and selection_changed keeps the selection
+- feat(daemon,web): the Vue lists the routines of the watched projects and the daemon runs, pauses and deletes them for the client
+- feat(tools,hooks): a TeammateIdle hook that exits 2 resumes the teammate with its feedback
+- feat(core,daemon): propose the switchover in the inbox once the parity matrix is complete
+- feat(store,daemon): routines, pauses, run history and triggers in the journal, agents view calls the daemon
+- feat(acp): switch the model inside a session and list the MCP prompts as commands
+- feat(headless): -p hosts the session crons and wakeups
+- feat(memory): the post-mortem logs the failed steps, words the repeated motifs with the small model at the end of the work, journals each write and /memory lists them
+- feat(daemon): plan nodes carry their node card and the planner and executor launch on the role models
+- feat(tui,web): show the plan estimate announcement as a notice, warning when over budget
+- feat(workflow): CLAUDE_CODE_WORKFLOW_PREFIX_STAGGER_MS sets the fan-out stagger, a run must be stopped before it is resumed
+- feat(doctor,perf): worktree pool state in doctor and a pool micro-bench in perf.sh
+- feat(daemon): tomorrow.boundary.sizes sends a ticket of a decided size to a person, the executant report is filed in the mission ledger
+- feat(daemon): the engine calls the supervisor on a merge conflict and when the ticket budget reaches 80 %
+- feat(web): worktree conflict and pool purge shown as notices in the session
+- feat(daemon): an attaching terminal gets the OSC 7501 state of the session after the replay
+- feat(tui): /cockpit shows to decide, in progress, delivered, cost, objective progress, cache hit and the work.visit digest
+- feat: tmrw usage --jev, and a notice in the inbox when a background session ends
+- feat: /auto-mode-setup skill and the classifier denial text of Claude Code 2.1.330
+- feat(core): the Router applies its effort choice at a context frontier
+- feat(provider): the watchdog waits for the reset hour of an exhausted quota
+- feat(tui): the status row shows the next wakeup of the session
+- feat: /insights asks the small model for the kind of work of each session
+- feat: tmrw debug lsp lists the plugin language servers and finds their programs
+- feat(tui): a desktop notification outside kitty raises the terminal window on click
+- feat(plugins): tmrw plugin validate
+- feat(mcp): form answers are checked against the schema's string formats, skill load failures are reported
+- feat(plugins): marketplace add --sparse and remove --scope
+- feat: the intention line files autonomous work as a planner node (intent.launch), Meta+D switches the depth
+- feat(hooks): allowManagedHooksOnly, and the managed settings' hooks and enabledPlugins
+- feat(plugin): install asks the required userConfig options on a terminal
+- feat(plugin): uninstall --prune removes the dependencies no other plugin needs
+- feat(hooks): a running command hook reports its output every second as hook_progress
+- feat(teams): fire TaskCompleted with teammate_name when a teammate ends its turn
+- feat(hooks): ConfigChange fires when a settings file changes
+- feat: channel meta and ids are bounded, the hosts a sandboxed Bash call opens count as reached
+- feat(tui): subagent view, read from the journal, written to, stopped with Esc
+- feat(hooks): hooks start under shell_environment_policy
+- feat(sandbox): exclude_tmpdir_env_var and exclude_slash_tmp, registry user names scrubbed
+- feat(core): fast_mode_changed event on /fast, automatic effort off while fast is on
+- feat(tui): flat rendering leaves out the rules of the input and the side panel for a screen reader
+- feat: ultrathink_effort system message after the prompt, the word colored in the input
+- feat(tui): /redo takes back the last undo or rewind of the files
+- feat(repl): Poll reports the dispatched REPL scripts as a repl-status element
+- feat(mcp): the @ menu also offers resource templates
+- feat: /cd renders a fresh environment block; default_permissions and permissions in the settings schema
+- feat(sandbox): plugin clones and the tmux server of teammate panes join the memory cap unless excluded
+- feat(headless): apply_flag_settings and seed_read_state control requests
+- feat(tmrw): --tmux opens iTerm2 native panes (tmux -CC), --tmux=classic keeps plain tmux
+- feat(desktop): tmrw desktop starts the daemon when none runs
+- feat(otel): console exporter for metrics and traces, lines_of_code.count
+- feat(cli): tmrw serve --http runs the daemon backend in the foreground, serving /api/v1 on 127.0.0.1
+- feat(headless): initialize takes jsonSchema, systemPrompt, appendSystemPrompt and agents
+- feat(plugins): tokens per plugin and per turn in the journal, shown in /context and the web context map
+- feat(acp): agent sessions (list, load, resume, close, fork) and the MCP servers and directories of the client
+- feat(teams): fire the TeammateIdle hook when a teammate ends its turn
+- feat(cli): TMRW_CHROME_BACKEND=wayland adds the wayland computer-use MCP server to --chrome
+- feat(acp): sessions open the Claude Code and Codex executors in the sandbox, their permission requests go to the session's desk
+- feat(web): the daemon serves /share/{token} from the journal
+- feat(web): artifacts page in the cockpit, daemon backend serves the journal's pages
+- feat(mcp): /ide <port|name> joins an IDE at runtime (an 'ide' slot is always declared, hidden until joined)
+- feat(acp): agent permissions (allow_once, allow_always, reject), modes, effort option, commands, usage and edits pushed to the client
+- feat(session): relay permission prompts to channels that declare claude/channel/permission; first answer wins
+- feat(headless): schedule_wakeup and loop_wakeup on the stream-json started line
+- feat(web): POST /hooks/{id} fires a webhook trigger on the loopback; tmrw trigger does it from the CLI
+- feat(mcp): tools/call results echo the request _meta
+- feat(cli): tmrw worker <host> <prompt> runs a mission on a remote daemon
+- feat(cli): tmrw apply --host replays the diff of a remote session
+- feat(daemon): guard profiles (guardProfile fast|safe, fast by default) and build-cache cleanup of idle worktrees when the disk is short
+- feat(daemon): plugin tomorrow.proofs run before review and tomorrow.boundary.commands send the merge to a person
+- feat(autonomy): node cards (4 KB, stored with the node, numbered-section extractor) and models by role with escalation after two failures
+- feat(autonomy): announce the plan estimate to clients, budget decision to the inbox when it exceeds the ticket budget
+- feat(core): CleanWorktrees command purges the worktree pool, answered with WorktreesCleaned, with its web gesture
+- feat(daemon): delivery re-reads the proofs and is refused while one exits non-zero
+- feat(core): an unattended session that works with no todo list is told once to keep one
+- feat(core): WorktreeConflict event when two agents change the same file, shown as a TUI notice
+- feat(cli): tmrw auto loops -p runs until --until, --budget, --quota-threshold or --max-iterations
+- feat(autonomy): a fresh executor starts from the ledger and the git state, one criterion per session
+- feat(store): journal row for post-mortem memory writes (Journal::memory_written)
+- feat(core): cold reviewer and security agents (tomorrow.role) judge the diff before a turn that did work ends
+- feat(daemon): the engine calls the supervisor when a PR spends its attempts, writes its decision to the ledger, parks to the inbox
+- feat(tools): Workflow tool runs a script in the background, its agents inherit the session budget, end notified
+- feat(cli): tmrw usage and tmrw stats read the journal
+- feat(session): a session with nobody to ask parks its questions in the inbox and goes on
+- feat(daemon): work.visit returns the digest since the last visit (to decide, in progress, delivered, cost)
+- feat(daemon): /background, --bg and /fork refuse when a sign-in by file descriptor would not follow
+- feat(cli): tmrw auto-mode defaults/reset
+- feat(core): wrap-up at 85 % then 95 % of an account window, no background command and a lower effort except on decisive steps
+- feat(web): Sandbox card in the System page, mode, strict fallback, excluded commands and bwrap, seccomp and namespaces state
+- feat(web): a session started from the web honours its budget and effort; the side panel shows the tree budget
+- feat(router): a model that gave way is left out of the Router's candidates for five minutes
+- feat(peers): /clear and /resume publish the new session in the directory of live sessions
+- feat(tui): /rate-limit-options lists the windows and the ways out of a spent one
+- feat(daemon): an attached terminal that resizes resizes the session's pty
+- feat(web): message a live session from the palette
+- feat(cli): tmrw agent list/create, tmrw db path/query, tmrw debug scrap
+- feat(task): the launch of a background agent names its output_file
+- feat(session): the card of a live session follows its title in the journal
+- feat(web): colorblind theme, blue and orange in place of green and red
+- feat(sandbox): sandbox_mode and sandbox_workspace_write of the user settings
+- feat(web): composer prompt history on up/down, draft kept per session, Ctrl-S keeps and Ctrl-L clears
+- feat(web): Export in the session header, Copy on each answer, the narrative of a background subagent in its full page
+- feat(config): read ~/.codex and ~/.config/opencode as read-only extension folders
+- feat(web): session composer takes @file mentions, pasted or dropped images and /cd, /pwd
+- feat(provider): CLAUDE_CODE_CERT_STORE system bundle, OAuth and account clients use the environment network config
+- feat(web): Tasks section in the panel, background subagents and commands with duration, output and Stop
+- feat(tui): /stats totals of the recent sessions from the journal
+- feat(tui): /stats sums up the session: turns, time, tokens, cache hit rate
+- feat(config): managed tmrw.jsonc level that wins over user, project and --config
+- feat(tui): the small model suggests the next prompt at the end of a turn, Tab takes it
+- feat(web): the / menu of the input lists the web commands, /init, /debug and the enabled skills
+- feat(tui): /terminal-setup turns on Option as Meta in Apple Terminal
+- feat(web): Extensions search and token cost of each skill
+- feat(tui): /usage shows the budget, the terminal is told when a background task ends
+- feat(web): Key bindings setting in Settings, Appearance
+- feat(tui): the accounts of the host show in the Ctrl-K palette and open /login
+- feat(headless): a deferred call next to other calls of its message is resumed
+- feat(tui): /debug-config, /experimental and /warnings
+- feat(web): rewind code only, rewind before a prompt from each turn, pin a selection of the narrative
+- feat(tui): chat:undo on ctrl+_, the Transcript, Select, Footer, Attachments and HistorySearch contexts of keybindings.json are read, /keymap opens the shortcuts file
+- feat(web): /rename and a double-click on the session title name the session in the journal
+- feat(web): compaction threshold in the context card, compaction and its failure as notices in the narrative
+- feat(headless): reload_plugins control request reloads plugins, skills and commands
+- feat(plugins): engines[claude-code] gates install and load, dependencies and optionalDependencies install transitively within version ranges
+- feat(web): GET /api/welcome on the server, Adjust leads to Settings from the welcome page
+- feat(skills): skills served by MCP servers carry the MCP label in the / menu
+- feat(mcp): Stop lists the MCP calls moved to the background and still running as mcp_tool tasks
+- feat(plugins): /reload-plugins [--force] reloads the enabled plugins, refusing without --force when it would invalidate the prompt cache
+- feat(plugins): install saves userConfig defaults to pluginConfigs and names the required options left to set
+- feat(skills): bundled plugin-authoring skill
+- feat(web): /status opens the panel, /config opens project settings, /exit and End button recap and leave
+- feat(plugins): tmrw plugin marketplace update [name]
+- feat(web): permission card in the session page, one call at a time, plan to approve and plan mode entry
+- feat(skills): the command entries of opencode.json are custom commands
+- feat(hooks): plugin hooks get ${user_config.*} and CLAUDE_PLUGIN_OPTION_* from pluginConfigs
+- feat(headless): --include-hook-events emits system/hook_progress with the output of each hook before its response
+- feat(web): /resume <id or text>, /branch and Branch here on the last turn
+- feat(sandbox): allowed_domains on Bash and Monitor open hosts for one command
+- feat(hooks): Notification idle_prompt after a minute without a prompt
+- feat(hooks): SessionStart source fork on /branch
+- feat(headless): initialize answers with the output style in force and the available ones
+- feat(tui): automatic depth, direct or autonomous, announced and switched with /depth
+- feat(tui): /tasks reopens an ended subagent by pre-filling a message to it
+- feat(bash): shell_environment_policy filters the environment of Bash commands
+- feat(web): narrative notices for account switch, model fallback, hook warning, refused prompt and error
+- feat(subagent): background subagent notification carries output-file with its report
+- feat(agents): read tomorrow.role (reviewer, security) from agent frontmatter
+- feat(web): /clear, /reset and /new open a new session in the same project, /help lists commands with their summary
+- feat(cli): tmrw sandbox <cmd> runs one command in the sandbox
+- feat(policy): a Bash command that is not read-only asks about absolute operands outside the working directories
+- feat(context): image budget at compaction, instruction files delivered again after it
+- feat(web): agent questions form with tabs, review, recommended mark and a, free field, notes, side previews, several agents in one form
+- feat(config): fastMode entry in /config
+- feat(web): e opens the text an Edit or a Write proposes in the editor, Save and allow answers with the rewritten text
+- feat(policy): default_permissions selects a named profile from permissions.profiles
+- feat(tui): /rewind puts the permission mode back with the conversation
+- feat(config): oss_provider setting picks the local server --oss goes to
+- feat(context): table of system prompt layers by model, over the family layer
+- feat(store): tmrw db prune erases the sessions older than the retention period
+- feat(context): compact_prompt replaces the default summary request
+- feat(web): sessions waiting for you, counted at the right of the foot and linked to the decisions
+- feat(session): reminder that nobody can answer, told once in a session without a person
+- feat(web): /diff opens the changes of the last turn or of the session in a full-screen sheet
+- feat(web): interrupted turn card (kept, cut) with Resume, Undo, Stop background, and the r/u/s letters of the input
+- feat(tui): /raw mode, session name in the input box and the terminal title, /rewind context
+- feat(web): the daemon binds tmrw-web on 127.0.0.1 with a backend on its sessions
+- feat(tui): line numbers on edit diffs, prompt history honours cleanupPeriodDays
+- feat(session): archive and unarchive sessions, /archive and /delete, delete by name, tmrw archive/unarchive
+- feat(web): the accord of the gray-zone judge shows under the call, Allowed by judge with its reason
+- feat(tui,store): PR link of a session in the /resume picker, /branch --turns N picks the branching point
+- feat(web): file paths of the narrative are links that open the preview
+- feat(web): visible prompt queue with recall, move-first and drop, queue button, /usage card
+- feat(web): resume point on the empty session and the new session page, branch and git state, sessions that wait, last sessions of the folder
+- feat(tmrw): ExitWorktree refuses to remove a worktree while background tasks run
+- feat(mcp,tmrw): --settings counts for disabledMcpjsonServers and the other MCP choices
+- feat(provider): resend without the earlier web searches when the API cannot decrypt them
+- feat(mcp): resource templates of the servers (resources/templates/list) offered to the @ menu
+- feat(web): exit card at the head of a finished session, turns, time, cost, files, last tests, what stays open, resume command
+- feat(tmrw): /cd tells when the new folder was never trusted, its hooks and MCP servers stay off
+- feat(web): permission mode in Claude Code's words at the foot, Shift-Tab cycles it, effort pill
+- feat(tmrw): codex fork [--last], cleanupPeriodDays 0 keeps sessions in memory only, -r and -c work with --no-session-persistence
+- feat(tools): request_user_input of Codex, offered in place of AskUserQuestion to apply_patch models
+- feat(sandbox): put the helper commands (apiKeyHelper, status line) under the tool memory cap when asked
+- feat(web): a refused call says who blocked it, rule and file, hook, sandbox, mode, policy
+- feat(tmrw,tui): /worktree asks for EnterWorktree, --tmux=classic is accepted and other values refused
+- feat(tui,web): show the diff of the files a Bash command changed
+- feat(sdk): HTTP TypeScript SDK in sdk/ts, types generated from sdk/openapi.json, createTmrwClient and createTmrw, test-models and full-cycle scripts ported
+- feat(tools,store,web): Artifact tool publishes HTML or Markdown pages, versioned in the journal and served at /a/<id> behind the device token under a strict CSP
+- feat(web,tmrw): OpenAPI 3.1 schema derived from the /api/v1 handlers, tmrw api openapi, committed in sdk/openapi.json
+- feat(store,web,tui,tmrw): /share makes a read-only link to the session (30 days, one session), /share revoke closes it, /share/{token} page served by tmrw-web
+- feat(tmrw,config): --teammate-mode and teammateMode, auto resolves to tmux inside tmux, tmux pane helper on a dedicated socket
+- feat(tools): agent teams in-process, TeamCreate and TeamDelete, team file and task directory, teammates launched by Task with team_name and name share the leader's task board
+- feat(tmrw): tmrw github run answers the event of a workflow, tmrw pr <n> checks the branch out and resumes the linked session
+- feat(tmrw): tmrw github install and /install-github-app, composite action answering @tmrw for authors with write access
+- feat(store,tui,tmrw): /insights writes an HTML report of the recent sessions from the journal
+- feat(tmrw): tmrw plugin eval, cases of evals/<case>/prompt.md or case.yaml run with and without the plugin on the bench engine
+- feat(web): HTTP API v1 catalog and workspace, config (read, set, reset through SetSetting), providers, models, accounts without secret, agents, commands, skills, MCP servers (connect, disconnect), find by glob and grep, file read, git status and diff
+- feat(tmrw): tmrw as the claudeProcessWrapper of the Claude Code IDE extension, the claude path it passes first is dropped
+- feat(tui): /update, /release-notes and /restart slash commands
+- feat(core,tui,web): mission view, nodes by state with dependencies and cost, pause, resume and stop of a node or of the mission as Command::Task*, Ctrl-T list and summary line in the TUI, session panel in the web
+- feat(tmrw): federation of the hosts of remotes.json, PR nodes placed on a host with the code package of the teleportation, branch brought back through the tunnel, a host that falls pauses its nodes
+- feat(web): HTTP API v1 session interactions, pending permissions with reply and reject, fork, revert and unrevert, diff, todo, children, summarize, slash command, shell, model, effort and mode
+- feat(web,tmrw): script tokens listed and revoked, DeviceKind::Script shown in the devices list, tmrw web devices and tmrw web revoke
+- feat(tmrw,hooks): SDK host hooks declared in initialize run as hook_callback control requests, pid in the initialize response
+- feat(tmrw,web): desktop shell opens on the scheduled view, system notification when a scheduled run ends, click opens its session
+- feat(web,tmrw): HTTP API v1 under /api/v1, sessions, prompt (sync and async), abort, paginated messages, SSE streams with Last-Event-ID, bearer tokens from tmrw web pair --token
+- feat(tui,web): scheduled block in the Vue and in tmrw agents, Scheduled filter in Sessions, routine contract (Routine, RunRoutine, PauseRoutine, DeleteRoutine)
+- feat(tmrw,tui): tmrw teleport <host> [session], tmrw --teleport <session> [--remote <host>], /teleport and /tp, source frozen read-only with its destination, symmetric round trip
+- feat(tmrw,web): tmrw desktop in a Chromium app window with its own profile, install/uninstall of the .desktop entry, --desktop, /desktop and /app, system notification for a new decision
+- feat(store,daemon): session package for teleportation, journal records of the session and its subsessions, git bundle, uncommitted diff and untracked files, teleport.export and teleport.import
+- feat(web): phone access by Tailscale Serve or SSH tunnel, read from the tailscale CLI, MagicDNS name admitted by the gate, Funnel requests refused with 403
+- feat(perf): web sobriety bench adds a slow client fed 4000 deltas then cut (daemon growth bounded) and a resync check for a lost seq
+- feat(core,tmrw): integrated method and plugin method, tomorrow.method read from the plugins, its skills called by phase in planner, executor and reviewer tasks, unknown version ignored with a warning
+- feat(daemon): backlog pilot, the first unchecked item goes to the planner, the next starts once its PRs are merged green, the last PR checks the box in its own diff
+- feat(core): supervisor on event, fresh session with a bounded brief, closed actions (retry, raise model, split, park) read from a JSON schema
+- feat(tmrw): attach and agents --remote <host> over the SSH bridge, host named in the banner, tmrw remote sync
+- feat(daemon,mcp,config): channels of the daemon, decisions of the inbox sent as tomorrow/decision and settled by the answer that cites them, notices paced by notify mode and quiet hours, outgoing webhooks with 3 attempts
+- feat(tmrw): tmrw schedule --host, routines created, listed, removed and run on the daemon of a remote through its SSH bridge
+- feat(daemon,context): executor per PR in its own worktree, proof guard, cold reviewer on the diff since the base, squash merge when green, dependency changes asked to the inbox
+- feat(core): best-of-N on hard tickets, N executors raced under a success threshold, winner by proofs then verdict then diff and cost, every try journaled
+- feat(tmrw): tmrw remote add/list/rm over an SSH stdio bridge (tmrw daemon connect), remote.ssh_command
+- feat(core,tmrw): estimate of a plan before launch, Router expected cost per phase summed over the PRs, journaled with its calculation
+- feat(tmrw): ACP client for Claude Code and Codex executors in the tmrw sandbox, permission requests through an Authority, headless fallback signaled
+- feat(core): /batch merge queue, green units squash-merged one at a time after a rebase and replayed proofs, conflicts resolved by a fresh agent then reviewed, frontier units to the inbox, file overlaps told to both
+- feat(core,context,daemon): planner cuts a goal into PRs of size M, validated plan graph, criteria in the registry, questions batched to the inbox, answers open the gated PRs
+- feat(tools): bundled workflow-authoring skill and /deep-research built-in workflow
+- feat(daemon,tools): /batch skill and tmrw batch, units filed as graph nodes each in its own worktree and ending in its own pull request
+- feat(core,store): workflow run engine, agent() calls journaled by position, positional cache for resumeFromRunId
+- feat(core): post-mortem of a PR, repeated failure motifs written once to the project auto memory with secrets masked
+- feat(tmrw,work): event triggers of .tmrw/triggers.json, inotify file watch with patterns and debounce, GitHub events polled with ETag, webhook on the daemon socket with a token per routine
+- feat(repl): workflow script runtime on QuickJS, meta block, agent/parallel/pipeline/phase, args, determinism guards
+- feat(tui): --no-alt-screen, axScreenReader setting, French spinner tips
+- feat(tools): bundled /steward and /ship skills, PR watch by scheduled /steward --tend, never merges
+- feat(tui,core): pin from Ctrl+O, /compact preview, /rollout, /auto-review
+- feat(tmrw): app-server, core Command and Event framed as JSON-RPC 2.0 over a Transport trait, stdio first
+- feat(tmrw): tmrw run with the flags of opencode run, tmrw session list/delete on the journal, tmrw debug agent|config|file|lsp|ripgrep|skill|snapshot|startup
+- feat(context,core): the end of a task, every task closed, is a moment to weigh a compaction that keeps only the summary
+- feat(provider,tmrw): ChatGPT device-code login (--device-auth) and tmrw logout
+- feat(store): event rows capped at 64 KiB, each call to the model journaled with the split of its request and the step it belongs to
+- feat(context,core): small-model summary of cut tool outputs, context.tool_output.summarize (off by default)
+- feat(tools,tmrw): skill listing within skillListingMaxDescChars and skillListingBudgetFraction, shortening signaled
+- feat(tools): gc of the shadow snapshot repository, orphan alternates dropped, no retry after an unreadable-object failure
+- feat(policy): execpolicy .rules files, tmrw policy check and --ignore-rules
+- feat(config): --config key=value, --strict-config and --ignore-user-config overrides of tmrw.jsonc
+- feat(daemon,core): task graph executor in the daemon and adaptive concurrency, admission on load, memory, disk and quota pace, Event::Task*, maxConcurrent
+- feat(tmrw): exec --json (Codex events), -o last message file, --color, -i image files
+- feat(worktree): files changed by two agents of a repository are told to both when a subagent's turn ends
+- feat(tmrw): tmrw schedule add/list/rm/run on the routines of the project
+- feat(worktree): tmrw-worktree service for every worktree, WorktreeCreate and WorktreeRemove hooks, worktree.baseRef and worktree.sparsePaths, warm pool of pool-<n> places, overlap of files between agents
+- feat(tools,tmrw): bundled code-review skill and tmrw review, findings in tomorrow.findings of the json result
+- feat(daemon): scheduler hosted by the daemon, due jobs become Routine nodes of the task graph and run in background sessions, one catch-up after a wake or a downtime journaled as catch_up
+- feat(perf): 50 sessions in the real daemon, memory per session against the 10 MiB target, informational
+- feat(store): mission criteria registry and ledger in the journal, structured executant report filed as entries, Markdown projection for fresh sessions
+- feat(tmrw): /fewer-permission-prompts proposes the read-only calls of the project journal that ask, and writes the chosen allow rules to .tmrw/tmrw.jsonc
+- feat(core): Router signals from Jev at the frontiers: first step (ambiguity, deferred tool preload, one plan reminder) and masking sort, journaled with their cost, applied when router.mode is on
+- feat(core,policy,tui,tmrw): inbound policy for messages between sessions, crossSessionInbound and dialogExpiry, held messages ask the user, refusals and expiry told to the sender
+- feat(store): durable task graph in the journal, TaskGraph with ready, start, finish, park and rebuild at start
+- feat(tools): PushNotification and SendUserFile, routed to the terminal or the inbox
+- feat(tmrw): tmrw agents --json in the shape of claude agents --json (sessionId, status, costUsd, gitBranch), daemon fields under tomorrow
+- feat(tui): /fork copies the conversation into a new background session, /branch keeps its own name
+- feat(core): Plan B OAuth, a refused subscription parks the sessions and one decision with its options waits in the inbox
+- feat(advisor): --advisor, advisorModel and /advisor offer the Anthropic advisor server tool (advisor-tool-2026-03-01), advisor_tool_result kept, tmrw bench --advisor-b compares it to the Router alone
+- feat(web): trust screen of a folder in the web contract and client, same content as the TUI's
+- feat(tmrw): guard against prompt injection, Jev reads WebFetch outputs (MCP on request), a fixed warning, session marked 10 minutes, auto mode approves nothing alone meanwhile
+- feat(web): TUI parity on the session page: full narrative (o) with cursor, failure jumps, copy, rerun and open in Code; two-column turn review with revert by hunk or file; plan, team and summary (t) with subagent view; double Escape rewind
+- feat(core): three-rung escalation of a stuck session: effort, bounded brief to a strong subagent, inbox handoff on the strong model, each rung journaled
+- feat(web): persistent terminals in the daemon: /api/terminal WebSocket to a PTY it owns, bounded replayed history, resize frames, per-project list, session binding, ended with the daemon
+- feat(web): slash commands of the input, strict queue on Alt-Enter, foot with mode and gauges at 70/85/95 and quota pace
+- feat(daemon): periodic work sync per project, typed WorkEvent deltas, work.watch/sync/visit, last visit per client
+- feat(tools,tmrw): ListAgents and SendMessage reach the live sessions, /list-agents and /peers, tmrw queue
+- feat(tui): tmrw agents full-screen view of background sessions: groups, output preview, reply without attaching, attach, stop, rm, new session in a worktree
+- feat(daemon): recovery after a cut: background sessions that were running restart from the journal, crash loop stops after 3, stale cards removed
+- feat(tui,tmrw): /background, /bg and /stop, leaving with work in flight hands the session to a daemon worker
+- feat(core): RequestEffort, a deferred tool offered when the Router is on; granted or refused against budget and windows, journaled, effort told for the turn
+- feat(core): routed subagents, the role's effort without inheriting the parent's, Explore on the small model, other agents on the Router's pair when router.mode is on
+- feat(policy): autonomy setting, Prudent/Equilibre/Autonome as presets of the permission modes
+- feat(daemon): background sessions in PTY workers: --bg, attach, logs, stop, rm, respawn, agents, published state
+- feat(policy): auto mode classifier rules every call no rule settles, autoMode.environment feeds it, sandbox_escape stays with the person
+- feat(core): Router cost model in shadow, expected cost per (model, effort) with Beta odds per cell, journaled at each step, router.mode in tmrw.jsonc
+- feat(inbox): unattended sessions park AskUserQuestion in the inbox, recommendation applies after the delay, parked questions answered in the TUI dialog
+- feat(core): ticket budget, the model is told and the inbox gets a budget entry at 80 %, the session concludes at 100 % and stops at 120 %
+- feat(core): stagnation signals raise the effort with hysteresis, failing commands and refused edits join the detector
+- feat(web): projection of the events of a session into SessionDetail and DetailDelta, with quota, checkout, review, refusal and interruption in the contract
+- feat(work): GitHub adapter writes states with an updated_at precondition, policy for tracker writes
+- feat(tmrw): /doctor prompt-audit and tmrw doctor prompt, the model audits the instruction files with measured facts
+- feat(web): device authentication: one-time pairing codes, hashed 256-bit device tokens in a cookie, 401 without it, revocation that cuts open streams, tmrw web and tmrw web pair
+- feat(work): backlog file edits, sync engine with conflicts, tmrw --ticket links a session to a ticket
+- feat(work): GitHub Issues adapter, read only: milestones, issues, sub-issues, ETag polling, merged PRs as delivery proof
+- feat(perf): the load bench runs on the real window and lets sessions compact; baseline redone, #59 target met
+- feat(mcp): ws-ide and sse-ide transports, IDE lock discovery, --ide and /ide
+- feat(tmrw): daemon install, uninstall, start and restart (systemd user unit, linger), transient daemon on demand, --no-daemon, daemon health in doctor
+- feat(tmrw): tmrw skill eval runs the evals of a skill with and without it on the bench engine
+- feat(store,cli): --from-pr resumes the session linked to a pull request
+- feat(tmrw): Discord Rich Presence through an external adapter fed JSON lines
+- feat(tmrw): --chrome and --no-chrome add the browser MCP server, /chrome shows and toggles it
+- feat(tui): /voice dictation with push-to-talk, recorder and transcription command
+- feat(model): availableModels, modelOverrides, default model setting and tmrw models
+- feat(mcp): --channels, MCP servers push messages into the session as claude/channel
+- feat(tmrw): OpenTelemetry export of metrics, events and traces under CLAUDE_CODE_ENABLE_TELEMETRY and the OTEL_* variables
+- feat(store,cli): tmrw export and tmrw import --session, a session as a JSON-lines or Markdown file
+- feat(acp): tmrw acp serves ACP on stdio: initialize, authenticate, session/new, prompt with session/update, cancel
+- feat(tmrw): tmrw apply replays the diff of a session worktree with git apply --3way
+- feat(provider): native ChatGPT and Google OAuth login (PKCE, local redirect, pasted code), Gemini prices past 200k tokens
+- feat(mcp): tmrw mcp serve over stdio and HTTP, core tools under the policy of the folder
+- feat(provider): LM Studio loaded context, inline <think> and <tool_call> in local streams, {} for argument-less Responses replay
+- feat(core): executor interface, models claude-code/<model> and codex/<model> run the turn on an external executor, executors in tmrw.jsonc
+- feat(bench): codex harness, codex exec --json run in the throwaway worktrees
+- feat(hooks): statusMessage on the wait line while a hook runs, /hooks lists the hooks by event and matcher with their source
+- feat(reasoning): showThinkingSummaries shows the summary in place of the folded thought, reasoning.summary and includeThoughts asked only when shown
+- feat(core): the core's protocol in JSON-RPC 2.0 and tmrw serve --stdio
+- feat(effort): CLAUDE_EFFORT in the environment of commands and ${CLAUDE_EFFORT} in skills
+- feat(tmrw): tmrw install, update and uninstall from signed GitHub releases, autoUpdatesChannel, local release script
+- feat(bench): A/B of two prompt versions, tmrw-b harness and a side-by-side report
+- feat(hooks): background hooks start and end in the hook events, a repeated SessionStart text is injected once
+- feat(skills): /loop, fixed interval through CronCreate, self-paced through ScheduleWakeup, loop sentinels expanded when a job fires
+- feat(perf): friction corpus in default mode, tmrw-perf friction check/baseline/suggest
+- feat(memory): Auto-dream: consolidation of the auto memory and extraction in the background, off unless autoDreamEnabled, row in /memory
+- feat(hooks): Notification for permission prompts and MCP elicitation dialogs
+- feat(core): a compaction drops the Read outputs of files read again or changed later in the kept turns
+- feat(tools): ScheduleWakeup, one wakeup per session, fired as a scheduled-wakeup prompt
+- feat(hooks): PreModelSwitch carries context_tokens, prompt_cache_warm, cache_ttl, estimated_cache_write_usd and pricing
+- feat(tui): intent line on the welcome: sessions of the folder in the last day, who waits, cost
+- feat(store): each call to the model writes its tokens, cache and list-price cost to turn_usage at the end of its step
+- feat(tui): outputStyle in /config and output_style.name in the status line payload
+- feat(tui): /config key=value, /settings alias, /help [command]
+- feat(tools): CronCreate, CronDelete, CronList on the session scheduler, session_crons of the Stop hook
+- feat(store): messages_page reads the journal of a session by pages
+- feat(tools): ReportFindings tool, Event::Findings, TUI and web rendering
+- feat(net): one HTTP client builder with the proxy, authorities and client certificate of the environment for hooks, WebFetch and MCP HTTP
+- feat(session): an outputStyle changed in the settings outside the session is taken at the next step
+- feat(store): journal retention with kept aggregates, tmrw db (path, check, prune, query) and tmrw purge, cleanupPeriodDays
+- feat(config): read the tomorrow.* fields v1 of plugin.json and agent frontmatter
+- feat(goal): /goal as Claude Code, SetGoal/ClearGoal, active_goal event, stop check by the small model, set_goal tool, footer indicator
+- feat(core): subagent plan reminders, reminders told again after a compaction, changed-on-disk note, inline tool_addition/tool_removal when deferred tools join or leave
+- feat(schedule): tmrw-schedule, cron, jitter, expiry and .claude/scheduled_tasks.json in Claude Code's format
+- feat(tui): the alternate-screen switch is read through Env, so TMRW_DISABLE_ALTERNATE_SCREEN works
+- feat(tui): theme:editCustom opens the file of the current custom theme
+- feat(hooks): Stop lists the background commands, monitors and subagents in background_tasks
+- feat(policy): content from outside marks the turn, what could send it out goes to the judge or the person
+- feat(tui): the /memory dialog: Auto-memory toggle, files opened in the editor, memory folders
+- feat(tui): /scroll-speed and scrollSpeed, CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN draws on the terminal's own screen
+- feat(provider): LLM gateways, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS, NODE_EXTRA_CA_CERTS and the client certificate of mutual TLS
+- feat(tui): /compact [instructions] with Claude Code's texts, /context all unfolds the page
+- feat(tui): spinnerVerbs, spinner tips about tmrw, prefersReducedMotion and CLAUDE_CODE_ACCESSIBILITY
+- feat(config): Env, the one reader of the environment: every CLAUDE_CODE_X also read as TMRW_X, which wins
+- feat(reasoning): alwaysThinkingEnabled, CLAUDE_CODE_DISABLE_THINKING and MAX_THINKING_TOKENS reach the request, /fast and fastMode
+- feat(audit): every security decision is a SecurityEvent of the journal, tmrw audit lists them
+- feat(hooks): MessageDisplay on each batch of completed lines of an assistant message
+- feat(tmrw): /init asks and sets up CLAUDE.md, CLAUDE.local.md, skills and hooks with CLAUDE_CODE_NEW_INIT
+- feat(core): stagnation detector and replanning reminder
+- feat(provider): retries of 429, 529 and server failures, CLAUDE_CODE_RETRY_WATCHDOG for unattended runs
+- feat(tui): /theme picks and saves the theme, auto from the terminal background, custom themes and high contrast
+- feat(hooks): PreSkillShellCommand before each ! command of a skill
+- feat(context): an instruction file delivered on demand that changes is told after the next prompt
+- feat(context): the rules with paths: of a folder /add-dir adds load on demand
+- feat(peers): directory of live sessions and transport between sessions
+- feat(budget): tree budget of a session, concluding at 100 % and stopping at 120 %
+- feat(tmrw): /subtask sends a fork of the conversation off in the background
+- feat(perf): tmrw-perf tools measures the block of tools a request sends
+- feat(tui): vim mode of the input, /vim and editorMode, -- INSERT -- under the input and vim.mode in the status line
+- feat(tmrw): -w/--worktree [name] launches the session in a git worktree, --tmux in a tmux session there
+- feat(effort): ultrathink announces its deeper turn, --effort ultracode and /effort ultracode [on|off]
+- feat(tools): the REPL async lane, a long script is dispatched and its output comes later
+- feat(headless): heartbeat of -p: tool_progress and keep_alive every 30 s, a stderr line while stdin is awaited
+- feat(tui): the first-launch screen offers the setups of the other agents to import and the login
+- feat(effort): effortLevel, modelSettings and maxEffortLevel of the settings, /effort auto and s, the effort table by kind of step, ultrathink for a turn
+- feat(mcp): skills served by MCP servers join the session as server:skill
+- feat(headless): control_request for MCP servers, settings and context: mcp_status, mcp_reconnect, mcp_toggle, get_settings, get_context_usage
+- feat(hooks): PreToolUse defer ends a -p turn with stop_reason tool_deferred and deferred_tool_use, -p --resume runs the deferred call
+- feat(tui): statusLine padding and refreshInterval, /statusline sets the status line up
+- feat(core): cost of the session tree, counted in the core
+- feat(tmrw): Code Mode, the REPL mode of Claude Code, on opt-in
+- feat(tmrw): tmrw import and /import bring in Codex, Gemini CLI, Cursor and opencode setups
+- feat(headless): control_request from the SDK client while the run goes: interrupt, mode, model, thinking, tasks, end
+- feat(mcp): a call the server runs as a task moves to the background, TaskStop cancels it
+- feat(store): step outcomes, route_decisions and route_cells, the journal of the Router
+- feat(policy): the irreversible is classified and asked about in every mode
+- feat(jev): Jev as one shared service with a time limit and a circuit breaker
+- feat(sandbox): the proxy re-signs AWS SigV4 requests made with a masked key
+- feat(tui): a long command shows its last five lines in grey while it runs
+- feat(headless): plugin_errors in the stream-json init
+- feat(tmrw): tmrw doctor, /doctor and /checkup check the logins and the settings files
+- feat(headless): system/status, command_lifecycle, rate_limit_event and timestamps in stream-json
+- feat(sandbox): sandbox.credentials masks JWTs by claim with decode "jwt" and maskClaims
+- feat(web): tmrw-web, the daemon's axum server with the embedded front and snapshot + deltas over SSE
+- feat(inbox): durable inbox, a decisions table and the Inbox object of the core
+- feat(mcp): tools, toolPermissions, request_timeout_ms, displayName and alwaysLoad of a server entry
+- feat(tui): /focus shows only the prompts, responses and summaries, /tui answers fullscreen, o in Ctrl+O shows a call's whole output from the journal
+- feat(tui): the tab title says what waits, a notification calls back when the terminal is away, /terminal-setup
+- feat(sandbox): sandbox.credentials masks files and variables with sentinels the proxy swaps back
+- feat(tui): the @ menu offers the resources of the connected MCP servers as server:uri
+- feat(tmrw): /cd moves the sandbox with the session and tells the new folder's CLAUDE.md
+- feat(work): tmrw-work crate, the model of the work and the backlog file read
+- feat(aside): /btw asks a side question on the cached conversation, /recap and the recap after an absence
+- feat(mcp): bareElicitationCapability, form content checked against its schema, Elicitation and ElicitationResult hooks
+- feat(tools): REPL tool, a script calls the session's tools one by one as they are registered
+- feat(tui): /add-dir asks whether to add the folder for this session or remember it
+- feat(store): ticket observations, session-ticket links and the cost of each turn
+- feat(sandbox): sandbox.network.tlsTerminate in the embedded proxy
+- feat(daemon): foreground supervisor on a 0600 socket, JSON-RPC handshake, daemon run/status/stop/logs
+- feat(tui): an irreversible command is asked about in red; the welcome shows the Horizon mark
+- feat(tmrw): --verbose keeps the turns open at the terminal and gives every message in -p json
+- feat(tui): /agents lists the agents by source, views, edits in $EDITOR, deletes and creates one
+- feat(hooks): SessionStart initialUserMessage opens the session before the queued prompts, reloadSkills reads the skills and commands again
+- feat(web-types): core commands on the wire, passed as they are, and the TUI to web binding test
+- feat(repl): code mode engine, a QuickJS context kept from one script to the next
+- feat(tui): attached images say their cost in tokens; ↓ selects them, Tab previews, Delete removes
+- feat(plugins): --plugin-dir on a .zip and --plugin-url
+- feat(sandbox): /sandbox shows the mode, the override, the excluded commands and the dependencies, and changes them
+- feat(agents): autoCompactWindow, color and criticalSystemReminder_EXPERIMENTAL of agent definitions
+- feat(agents): the main agent's initialPrompt, permissionMode and hooks, and the agent setting
+- feat(hooks): InstructionsLoaded on lazy loads (nested_traversal, path_glob_match with globs and trigger_file_path) and after a compaction (compact)
+- feat(tui): /export [filename] writes the conversation as text to a file or the clipboard, /copy [N] copies a response
+- feat(headless): mcp_servers and mcp_server_errors in the stream-json init
+- feat(tui): /model chooses the model with ↑↓ and its effort with ←→ in one list
+- feat(permissions): /permissions lists the rules with their file and the working directories, adds and removes a rule
+- feat(hooks): SessionStart after a compaction and its sessionTitle, CLAUDE_ENV_FILE given to hooks and sourced by Bash, CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS
+- feat(tui): a compaction leaves a marker with its time, gain and what it kept; a wait of the API or the quota shows in amber
+- feat(queue): Ctrl+Enter or Enter on an empty input stops the turn and sends the queue now, Alt+Up moves a queued prompt to the front
+- feat(tmrw): /add-dir tells the model the folder's CLAUDE.md, loads a subfolder's skills, counts failed hooks
+- feat(provider): WebSearch reaches the GPT models as the Responses API's web_search
+- feat(tui): background agents' permission requests name their agent, wait while the person types and come in tabs
+- feat(tui): /tasks (alias /bashes) lists the background work with model, effort and runtime, the pile counts it
+- feat(sandbox): the env scrub needs bwrap and makes tmrw non-dumpable, reaches MCP servers and the status line, and masks password= assignments
+- feat(tmrw): /cd, /pwd and -C/--cd
+- feat(tools): AskUserQuestion's "Chat about this" and "(no option selected)" of Claude Code 2.1.330
+- feat(skills): second lot of bundled skills: simplify, security-review, verify, dataviz
+- feat(hooks): UserPromptSubmit sessionTitle and suppressOriginalPrompt, UserPromptExpansion on MCP prompts and plugin or bundled sources
+- feat(tmrw): --debug [filter], --debug-file and /debug
+- feat(tui): prompt history on up and down, Ctrl+R to search it, the unsent input kept across a crash or a switch
+- feat(mcp): ReadMcpResourceDirTool lists a directory resource with resources/directory/read
+- feat(tools): web search budget of the session, shared by every agent, refilled where a person prompts
+- feat(tui): a running tool line counts its time
+- feat(hooks): PermissionDenied fires on a refusal of the judge in mode on, a retry: true tells the model it may retry
+- feat(tmrw): --restricted
+- feat(skills): bundled skills ship in the binary: update-config, keybindings-help, run, run-skill-generator
+- feat(rewind): /rewind (aliases /checkpoint, /undo) and Esc twice pick a prompt and restore the code, the conversation or both
+- feat(tui): side panel with changed files, plan, team, context and account, Ctrl+\ or from 180 columns
+- feat(tools): SendMessage reaches the background subagents of the session, by agentId or name, and main from a subagent
+- feat(tools): EnterWorktree and ExitWorktree move the session into a git worktree and back
+- feat(tmrw): --bare and --safe-mode
+- feat(tui): sessions grouped by state in /resume and the Ctrl-K palette
+- feat(sandbox): Read and Edit rules join denyRead, denyWrite and allowWrite, the read block hides the home folder from commands
+- feat(hooks): transcript_path and agent_transcript_path point at .jsonl transcripts in Claude Code's format
+- feat(hooks): systemMessage, non-blocking errors and a tool hook's stop are shown at the terminal and in -p
+- feat(policy): Bash commands that change files outside the working directories ask, and the blocks refuse them
+- feat(tmrw): --settings and --setting-sources
+- feat(tools): Glob leaves out the files a Read deny rule covers and then says there are more than 100
+- feat(tui): Ctrl-K palette over what waits, commands, skills, sessions and models; @ menu says file sizes
+- feat(hooks): model hooks default to the small fast model, run 12 at once at most, and their cost counts
+- feat(skills): /skill-doctor reports each skill's uses, 7-day tokens and idle skills, servers and plugins
+- feat(sessions): /branch [name] and --fork-session go on in a branch that reads its source by reference
+- feat(sandbox): CLAUDE_CODE_TOOL_MEMORY_CGROUP_EXCLUDE puts MCP, LSP and hook processes under the memory cap of the commands
+- feat(trust): hooks of the project's skills and agents are on the trust screen and in its fingerprint
+- feat(tui): Claude Code's key table, key sequences, /keybindings and the help bar
+- feat(core): subagent_type "fork" opens with the parent's history, system prompt and tools, on its model and effort
+- feat(hooks): mcp_tool hooks call a tool of a connected MCP server, model hooks end the turn on a block unless continueOnBlock
+- feat(lsp): servers stop with shutdown then exit within shutdownTimeout, subagent edits are shown to them, and diagnostics follow Claude Code's conditions
+- feat(tui): /skills opens Claude Code's skills dialog, search, cost order and visibility toggle
+- feat(tmrw): --no-session-persistence (alias --ephemeral) keeps the session in a temporary journal gone at exit
+- feat(headless): --permission-prompt-tool stdio puts the questions to the SDK client (can_use_tool)
+- feat(tui): /continue, /reset and /new aliases, /clear <name> names the new session, /resume <search> opens the list filtered
+- feat(sessions): -n/--name, /rename and a title from the small model, shown in the /resume picker and found by -r <name>
+- feat(tmrw): system prompt files, subagent prompt addition and --autocompact
+- feat(tools): deferred tools of a big server told as one row, told again after a compaction, and those of a disconnected server told as gone
+- feat(tui): the / menu lists the session's skills, custom and plugin commands and MCP prompts
+- feat(skills): a context: fork skill typed as /name runs in its agent, in the terminal and in -p
+- feat(session): a resumed session goes on in the permission mode it was left in
+- feat(tui): EN/FR catalogue per part of the screen, lang setting forces the language
+- feat(core): a subagent's end goes to the journal, TaskStop stops background agents by id or name
+- feat(policy): Tool(param:value) rules under each tool's own name, warning for a Bash wildcard before the subcommand (#319)
+- feat(provider): web search citations are kept on text blocks, streamed and sent back (#317)
+- feat(policy): the judge's opinions, latency and cost go to the session journal and the bench, its accords show in ctrl+o (#316)
+- feat(agents): a subagent with isolation: "worktree" works in a git worktree of its own, kept with its branch when it changed something (#315)
+- feat(tui): interruption choices typed in the input, review note told by the core (#310)
+- feat(tools): Glob stops at Claude Code's time limit, refuses a null byte and counts its matches exactly (#307)
+- feat(lsp): diagnostics the language servers publish are told to the model after each step (#306)
+- feat(tools): LSP tool over the language servers plugins declare (#305)
+- feat(tui): d in Ctrl+O reviews the turn under the cursor (#304)
+- feat(tui): e on an edit's permission rewrites it in the editor (#302)
+- feat(policy): a judge weighs the calls no rule settles, in shadow by default, never granting on failure (#301)
+- feat(trust): a folder's hooks, MCP servers, helpers and allow rules run once the person trusts it (#300)
+- feat(tui): an interruption says what the turn kept and cut, r resumes it, u undoes it, s stops the background tasks too (#299)
+- feat(agents): an agent's own MCP servers start for it and stop at its end (#298)
+- feat(tui): /diff and d in ctrl+o review the last turn, a hunk or a file taken back at a key (#297)
+- feat(sandbox): CLAUDE_CODE_SUBPROCESS_ENV_SCRUB withholds credentials from Bash, Monitor and hooks (#296)
+- feat(agents): an agent's skills are loaded into its context after its task (#295)
+- feat(policy): secrets in tool results are masked before the model, the journal and the screen (#290)
+- feat(agents): --agent runs the main conversation as the named agent, with its prompt, tools and model (#288)
+- feat(tui): leaving prints what the session did, what it leaves open and how to resume it (#287)
+- feat(agents): a subagent runs in the permission mode its definition names, within its parent's (#286)
+- feat(tui): a refused call says on one line what blocked it (#285)
+- feat(policy): a file that looks like it holds secrets is read only once a person agrees (#284)
+- feat(tui): ctrl+o opens the element's file in the editor, reruns a turn, and paths are clickable (#283)
+- feat(agents): an agent with memory keeps it from one run to the next (#282)
+- feat(sandbox): a host no list names is put to the person at the screen (#280)
+- feat(tui): ctrl+o opens every turn and folds them back on leaving, the default mode shows as manual mode (#279)
+- feat(hooks): the systemMessage of DirectoryAdded hooks reaches the model (#278)
+- feat(tui): the questions of the agents come in tabs with their recommendation, a free field, notes and previews (#275)
+- feat(skills): a skill run in a subagent applies its effort and its model (#276)
+- feat(permissions): a refusal says what refused the call, a rule with its file (#274)
+- feat(memory): a resumed session delivers an on-demand instruction file again only if it changed (#273)
+- feat(tools): the memory cap of the commands works under cgroup v1 and hybrid systems (#271)
+- feat(session): /add-dir, DirectoryAdded hooks and additional_directories of system/init (#269)
+- feat(tools): Glob keeps a per-session index, with Claude Code's order and limits (#270)
+- feat(tui): ctrl+o shows the story with a tinted cursor, enter reopens a folded turn (#268)
+- feat(tui): the welcome is a point of resumption: branch, git state, waiting and last sessions (#267)
+- feat(tui): the footer shows the mode alone in Claude Code's words, the effort stands over the input (#266)
+- feat(permissions): a rule that looks like it holds a secret is kept for the session only (#265)
+- feat(tui): ctrl+t shows the whole team and the plan step by step, timed by the core (#264)
+- feat(context): output styles, /output-style and outputStyle as in Claude Code (#261)
+- feat(core): test outputs of cargo nextest, Vitest and go test are read too (#263)
+- feat(tui): the footer names the worktree and the branch, /usage shows each window against its pace (#260)
+- feat(tui): ctrl+q holds a prompt for the end of the turn, queued prompts go merged (#259)
+- feat(tools): an idle session short of memory has its background commands reaped (#258)
+- feat(permissions): keep an allowed rule for the session, the project or the user, edited with Tab (#252)
+- feat(memory): an instruction file changed between two sessions is told at the resume (#255)
+- feat(tools): CLAUDE_CODE_TOOL_MEMORY_LIMIT caps the memory of the commands in one cgroup (#253)
+- feat(tui): the status row shows the context and the quota windows at their pace (#254)
+- feat(tui): a prompt sent during a turn steers it from the queue over the input (#251)
+- feat(dirs): --add-dir opens folders, names them in the environment, brings their skills and CLAUDE.md (#250)
+- feat(tools): Bash reports the files a command changed (bashEditDiffEnabled) (#245)
+- feat(sandbox): on by default, Bash still asks, leaving it is put to the person (#247)
+- feat(memory): /memory lists the memory files and the auto memory at the terminal (#246)
+- feat(skills): the Skill tool is always offered, as in Claude Code (#243)
+- feat(tui): the plan, the team and the wait stand over the input (#242)
+- feat(memory): /init asks the model for a CLAUDE.md in Claude Code's words (#240)
+- feat(tui): finished turns fold on their recap, reads group, edits show their counted diff, the wait is explained (#239)
+- feat(skills): skillOverrides, /skills and /reload-skills, as in Claude Code (#238)
+- feat(skills): skills with paths and the skills of a monorepo's subfolders join the session (#237)
+- feat(tui): the don't-ask-again choice is worded as in Claude Code (parity T2) (#235)
+- feat(skills): a context: fork skill runs in its agent, as Claude Code (#233)
+- feat(permissions): blockWritesOutsideWorkingDirectories and blockReadsOutsideWorkingDirectories, as in Claude Code (parity T2) (#232)
+- feat(tools): ToolSearch texts of Claude Code 2.1.330, deferred tools named as they join (#230)
+- feat(skills): allowed-tools, disallowed-tools, effort and model of a skill for its turn (#229)
+- feat(permissions): the settings' defaultMode picks the mode a session starts in (parity T2) (#228)
+- feat(cli): --agents defines the session's agents in JSON, as Claude Code (#226)
+- feat(policy): read-only commands run with no question, as in Claude Code 2.1.330 (parity T2) (#225)
+- feat(subagents): maxTurns, background and omitClaudeMd of an agent definition (#224)
+- feat(subagents): model and effort of a call, background by default (#221)
+- feat(mcp): elicitation forms and pages put to the person of the call (#219)
+- feat(plugins): tmrw plugin install and marketplace add (plugins 3) (#218)
+- feat(context): a shorter last try for a summary cut short, loaded skills come back after a compaction (parity T3) (#217)
+- feat(subagents): Claude Code's limits, 20 at once and 3 layers deep (#216)
+- feat(mcp): a stdio server known from its last session starts on first use (#213)
+- feat(plugins): tmrw plugin list, enable, disable, uninstall and marketplace list, remove (plugins 2) (#214)
+- feat(subagents): built-in agents of Claude Code 2.1.330 (#212)
+- feat(context): environment block in Claude Code's words, frozen per session, and the prompt version in the journal (parity T2) (#211)
+- feat(mcp): prompts as /mcp__server__prompt commands and @server:uri resource mentions (#210)
+- feat(context): promptCacheTtl, subagentPromptCacheTtl and an agent's experimental.cacheTtl (parity T2) (#209)
+- feat(mcp): roots/list with list_changed, and tools a server adds later join the session (#208)
+- feat(plugins): load the installed Claude Code plugins and --plugin-dir (plugins 1) (#207)
+- feat(memory): nested instructions and paths rules on demand, mid-session instruction changes (parity T2/T3) (#206)
+- feat(mcp): OAuth sign-in for HTTP and SSE servers (mcp login/logout, /mcp login) (#205)
+- feat(hooks): UserPromptExpansion and InstructionsLoaded (hooks 10) (#204)
+- feat(hooks): FileChanged and watchPaths (hooks 9) (#203)
+- feat(memory): managed, local and rules instruction files, claudeMdExcludes and auto memory (parity T2/T3) (#201)
+- feat(tui): /name runs the session's skills and custom commands (parity skills 2) (#202)
+- feat(skills): custom commands, arguments, ! injection and /name prompts of Claude Code (parity skills 1) (#200)
+- feat(hooks): TaskCreated, TaskCompleted, CwdChanged, PreModelSwitch and PostModelSwitch (hooks 8) (#198)
+- feat(mcp): /mcp lists, reconnects, enables and disables the servers (#197)
+- feat(mcp): reset-project-choices and debug, rejected and disabled servers stay off (#196)
+- feat(headless): assistant lines per block, partial events closer to the API, subagents in the budget (parity T1) (#190)
+- feat(mcp): ListMcpResourcesTool, ReadMcpResourceTool and WaitForMcpServers of Claude Code 2.1.330 (#191)
+- feat(core): subagents share the prefix of the main conversation in the cache (C1) (#189)
+- feat(hooks): hooks of skill and agent frontmatter, once (hooks 7) (#183)
+- feat(hooks): --include-hook-events in stream-json (hooks 6) (#179)
+- feat(tools): Monitor of Claude Code 2.1.330 (parity monitor 1) (#181)
+- feat(hooks): hooks of enabled Claude Code plugins (parity hooks 5) (#177)
+- feat(hooks): async, asyncRewake, PreCompact, PostCompact, SessionEnd (parity hooks 4) (#173)
+- feat(hooks): http, prompt and agent handlers (parity hooks 3) (#170)
+- feat(tools): AskUserQuestion of Claude Code 2.1.330 with its TUI dialog (parity tools 5) (#171)
+- feat(tools): Read images, PDFs, notebooks and allow_large; tool names off by case (parity tools 1) (#164)
+- feat(hooks): session, prompt, turn and subagent events (parity hooks 2) (#167)
+- feat(tui): plan approval dialog with Claude Code's choices (parity plan 2) (#178)
+- feat(tools): Grep as Claude Code 2.1.330: descriptions, -o, context, offset, --max-columns (parity tools 3) (#168)
+- feat(plan): plan mode policy, reminders, plan file, EnterPlanMode and ExitPlanMode (parity plan 1) (#176)
+- feat(hooks): hook engine, command handler and tool events (parity hooks 1) (#165)
+- feat(tools): TaskCreate, TaskGet, TaskList and TaskUpdate of Claude Code 2.1.330 (parity tools 4) (#169)
+- feat(headless): stream-json input as the turns go, replay, partial messages, --json-schema, --max-budget-usd, --permission-prompt-tool (#160)
+- feat(tools): Bash keeps its directory, CLAUDE_ENV_FILE, tool output limits complete (parity tools 2) (#166)
+- feat(cli): session flags, permissions and auth (parity tranche 1) (#159)
+- feat(context,core): relay summary, chapters, /full, keep-alive pings and staggered fan-out (ADR 0018, lot 7) (#150)
+- feat(provider,core): system messages in the conversation, effort per message, size of the view after a server summary (ADR 0018, lot 5) (#149)
+- feat(web): aperçu de fichier dans Session, état vide de Système
+- feat(web): saisie avec @ et /, pièces jointes réelles et dictée
+- feat(web): Bienvenue, Nouveau projet et états vides
+- feat(web): espace Code (arbre, recherche, git, éditeur CodeMirror, terminaux xterm, panneau projet)
+- feat(web): page Nouvelle session (W9)
+- feat(web): pages Réglages et Système (W8)
+- feat(web): pages Pull requests, Livraison et Extensions (W7)
+- feat(web): pages Tickets, Capacité et Journal (W6)
+- feat(web): pages Objectifs et Objectif, sources de tickets, chaînes par page (W4)
+- feat(web): pages Sessions et Session, API sous /api, alertes sticky (W3)
+- feat(web): la Vue fidèle aux maquettes, splash, squelette et file virtualisée (W2)
+- feat(web): squelette du client, PWA et banc front (W1)
+- feat(web): contrat tmrw-web-types, squelette web/app et faux daemon (W0)
+- feat(provider,core): Anthropic context management, server compaction at the ceiling, 4 cache breakpoints and adaptive TTL (ADR 0018, lot 5) (#146)
+- feat(tui): /effort, the effort in /status and the status line, cache lifetimes by provider in /context (#145)
+- feat(provider,core): OpenAI cache follow-ups (breakpoints, lifetimes, prices, effort update) (#144)
+- feat(context): cost model for context rewrites, cold clean-up, pinned facts, /autocompact and /pin (#142)
+- feat(core,provider): OpenAI server compaction and explicit cache, Gemini short-turn telemetry, OpenAI simulator (#141)
+- feat(store,provider,tmrw): image follow-ups: light /resume titles, multi-message stream-json input, Ollama vision probe (#140)
+- feat(core,provider,store,tui,tmrw): prompt images reach the model, journaled once and replayed byte for byte (#139)
+- feat(tui,config): comfort — ! shell mode, statusLine, themes, keybindings, image paste (#135)
+- feat(core,provider,store,tui,bench): cache telemetry per turn, /context and bench cache metrics (ADR 0018 lot 3) (#134)
+- feat(config,tui): machine profile, auto settings, tmrw doctor and welcome screen (#133)
+- feat(context,tools,store,core,config): bounded tool outputs with output:<id> references (ADR 0018 lot 2) (#130)
+- feat: suites de /undo, config utilisateur et /model (#127)
+- feat(config,tui): typed settings schema, tmrw config and /config (#126)
+- feat(tui): slash commands, /model /resume selectors and @ file mentions (#123)
+- feat(sandbox,policy): protect .agents, read permissions of shared .tmrw/tmrw.jsonc (ADR 0019) (#121)
+- feat(config,context,tools): project surfaces under .tmrw, AGENTS.md first, shared extension roots (ADR 0019) (#119)
+- feat(tui): interactive permission dialog, rule saving and Shift+Tab mode cycling (#113)
+- feat(context,core,store,provider): compaction and masking of the projected context, rewrite policy per model (#59, ADR 0018 lot 1) (#112)
+- feat(tui): /undo and /diff over a shadow git snapshot taken before each turn that changes files (#111)
+- feat(tui): full-screen terminal client, MCP in the background, frozen CLAUDE.md (#109)
+- feat(core): per-session isolation, journal service and multi-thread runtime (#88)
+- feat(provider): gemini, openai-compatible endpoints and local model profiles (#65)
+- feat(provider): OpenAI Responses adapter, GPT profile and apply_patch (#49)
+- feat(provider): named accounts and quota failover (#39) (#44)
+- feat(tools): WebSearch, NotebookEdit, background Bash with TaskStop, Skill (#43)
+- feat(mcp): MCP client with deferred tools, ToolSearch and tmrw mcp commands (#29)
+- feat(sandbox): bwrap, seccomp and domain-filtering proxy for Bash (#28)
+- feat(core): Task tool and subagents (#24) (#27)
+- feat(bench): add tmrw bench runner against claude -p (#22)
+- feat(tools): add Edit, Write, TodoWrite, WebFetch and output limits (#21)
+- feat(policy): Claude Code allow, ask and deny rules with per-subcommand Bash evaluation (#20)
+- feat(provider): cache breakpoints, deterministic prefix and cache-miss diagnostics (#19)
+- feat(cli): add claude -p compatible headless mode (#15)
+- feat(bench): add evaluation corpus manifest (#14)
+- feat: add provider contract, agent loop and Anthropic subscription provider (#11)
+
+### Fixes
+
+- fix(web): a model the terminal refused is always said, as a toast before the first turn; « {model} au prochain tour » waits for the terminal to take it
+- fix(core,tui,web): a model the terminal refused is said in the language of the web page
+- fix(core,tui,web): a model the web asks for while the terminal cannot switch is refused back to the web
+- fix(tui): /team has its French words
+- fix(config): under su from root the daemon's socket is still found
+- fix(cli): tmrw --sandbox "a prompt" runs that prompt with the sandbox on
+- fix(skills): a git repository that is a marketplace is cloned once, and an https or file:// address without .git installs too
+- fix(web): the skills pages go through net.ts too
+- fix(web): the fields of the New project dialog have an id, a name and a label for them
+- fix(tui): presence and OpenTelemetry follow the conversations /model, /clear and /resume open
+- fix(daemon): after /clear or /resume the control channel names the session the terminal shows
+- fix(daemon): a web page that falls behind the news feed resumes, and only the sessions whose news were lost reload
+- fix(web,daemon): a new project says why it fails, in its dialog, and a failure leaves nothing behind
+- fix(tui): a command that needs the daemon says so instead of doing nothing
+- fix(web-types): the head of a session change is boxed, the enum stays small (clippy large_enum_variant)
+- fix(tui): a long filter or field shows its end with its cursor; tests of the lists and panels at 60 and 200 columns
+- fix(tui): a question of a whole page keeps a quarter of the height, its choices and keys stay on screen
+- fix(web): long texts never widen their box: titles on 2 lines, buttons, chips and selects capped, paths and code break anywhere
+- fix(web): the Code page reads the files of its own project, never the first one
+- fix(core,tui,web): a permission, question or plan answered in one client leaves every client
+- fix(web): no unknown value on screen, inline code of titles in monospace without its backticks
+- fix(web): a question of the queue says a short verb on its button and its recommended option under the title
+- fix(web): the pieces of a streaming block go out every 50 ms, the live feeds hold more, a tab back resumes its stream without a new snapshot
+- fix(web): the session page loads again only when the session changes, not on every change of the URL
+- fix(web): live updates merge into the state instead of replacing it, a streaming answer keeps its node and its highlighting
+- fix(tui): no mouse capture on the main screen, the terminal keeps its own selection and scrollback
+- fix(web): New session says the places are taken only when a project, group or host ceiling is reached, never without a cap (A1-006)
+- fix(web): New session starts in the project of ?p= (id or short name), and a session's mission shows only its own project's backlog items (A1-005)
+- fix(web): an idle session no longer counts as a decision waiting for you, only questions, permissions and reviews do (A1-007)
+- fix(release): the nightly unit carries a lasting path to node and pnpm, which the release now needs for the web client
+- fix(config): the model settings of a headless run find Claude Code's settings through the run's environment
+- fix(review): the diff of a PR starts at the default branch of the repository (origin/HEAD, else gh), not a fixed origin/main
+- fix(work): an approved write of an issue goes at once, its source read again as the decision is settled
+- fix(autonomy): the budget of a GitHub ticket is read under its source, as a backlog item's
+- fix(pilot): an issue without a milestone is taken, under the mode of its project
+- fix(release): the released binary embeds the web client, built before the two targets (A1-001)
+- fix(api): the OpenAPI document of POST /api/v1/sessions says 201, as the handler answers
+- fix(action): a failed check of the author's access ends the run with a message and exit 0 instead of failing it
+- fix(provider): the login of Claude Code is found in its default folders (~/.claude, then $XDG_CONFIG_HOME/claude) when CLAUDE_CONFIG_DIR is unset, and under CLAUDE_CONFIG_DIR when it is
+- fix(config): model, availableModels, modelOverrides, advisorModel, oss_provider and cleanupPeriodDays are read from tmrw.jsonc and the settings of Claude Code; ~/.config/tmrw/settings.json is still read, with a warning once
+- fix(web): the pilot switch of the Vue loads lazily and Next of a group lives in the Rail, back under the 45 KB budget
+- fix(clippy): collapsed ifs in the external sessions and the switcher
+- fix(clippy): the tests of the footer words close their file, no drop of a closure in the pilot test
+- fix(tui): French words of /project
+- fix(peers): a published session follows its title in its own journal, not the default one
+- fix(worktree): a session worktree adds /.claude/worktrees/ to the repository's info/exclude, once, so the person's git status stays clean
+- fix(web): the page of a session on a host carries the version field of the session identity
+- fix(doctor): count the worktree pool on a thread of its own, no runtime nested in the runtime
+- fix(update): never replace a build with an older one, a dev build only by a release whose commit contains it
+- fix(web): the grey detail of a tool step sits under its human title, cut to one line
+- fix(web): the session header fits a phone, its actions in a … menu, and the side panel opens as a drawer over a veil below 1280 px
+- fix(groups): a pull request set is delivered once its session is idle too, not only exited or gone, and waits while nothing is committed
+- fix(groups): a group ticket opens its branches in session worktrees of the pool, given to the session as its folders, so the person's copy keeps its branch, index and files; the worktrees go back to the pool once the set merged
+- fix(session): tell a session reopened by a switch about unheard subagents
+- fix(core): journal live subagents as stopped at process exit
+- fix(tmrw): order releases by SemVer in updates, nightly counter over dated nightlies
+- fix(tui): the wait line stays above the input while the side panel is open, so a wide terminal still shows that the agent works
+- fix(session): tell a resumed session about subagents it never heard end
+- fix(sandbox): never fail on a bind source removed since the plan
+- fix(tui): queued prompts follow the new lead argument of prompt_lines
+- fix(daemon): a session page names the model its worker started on until the journal records a call
+- fix(daemon): a stopped session opens from the journal in read mode, with the model it last called
+- fix(web): a project without a known cap shows its working sessions, never "0 / 0 slots · full"
+- fix(web): the composer shows the model the session runs on, even when the fixed list lacks it
+- fix(web): durations count days as "d" in the English client, "j" only in French
+- fix(media): GIFs that stay over 3 MB fail the run, and the skills scene ends on green tests
+- fix(test): the settings list shows router.mode, and the terminal tests box the session future so a test that starts two sessions keeps its stack
+- fix(web): the daemon sends English to the web client and to agents
+- fix(daemon): the merge question waits under Deliveries, and the engine's reversible recommendations apply after the inbox delay
+- fix(sandbox): tmrw's own token files (auth.json, accounts/) are hidden from sandboxed commands unless allowRead names them
+- fix(web): the composer's Autonomy choice sets the permission mode of the session, and projects, deliveries and goals show the autonomy setting
+- fix(autonomy): a merge that adds a dependency goes to a person in the fast profile too
+- fix(db): prune keeps 90 days by default, as ADR 0003 says, and the store's module doc says where masking happens
+- fix(install): an existing service is restarted on the new binary, and freezing an old version points at the unit's environment, where the daemon reads DISABLE_AUTOUPDATER; V8 done
+- fix(web): the security journal labels, the sizes, the remote host and warm worktrees notes, the device detail and the session statuses in English from the daemon; V8
+- fix(cli): tmrw uninstall also removes the background service and ~/.local/bin/tmrw.previous; V8
+- fix(doctor): no Anthropic login is a problem only when no provider, API key or endpoint is usable; V8
+- fix(web): English from the daemon for the updater and the Maintenance rows, the web titles them by id; the pairing errors and the manifest in English; V8
+- fix(daemon): a refused loginctl enable-linger is told, with the sudo command, and the install still succeeds; V8
+- fix(web): the gate reads the Tailscale name again, at most every 10 s, when a Host does not match, so Tailscale coming up after the daemon no longer gets 403; V8
+- fix(web): tmrw web pair gives the Tailscale Serve address when Serve covers the daemon's port, not the loopback a phone cannot reach; V8
+- fix(web): the Funnel alert and the Serve address count only a mount that proxies the client's port, so a /share Funnel on its own port no longer raises them; V8
+- fix(cli): the help of --json-schema sits on its option, not on --image, and --model reads as one paragraph; the reference regenerated; V2, V4 and V6 done
+- fix(tui): the Esc check folds into the match arm of the selection (clippy collapsible_match)
+- fix(web): the Tickets page loads the strings of its no-source card (it showed nosource.title), the card and the switcher name the project, a project keeps a color drawn from its path (all were the same), the meta of a ticket aligns its icon, and the code of a title shows as code
+- fix(web): the projects show their name, not their path, in the rail, the switcher and the pages; a ticket shows its reference (#182, none for a fingerprint) instead of an id that overflowed its title, a file icon for a backlog line instead of GitHub's; the snapshot names the local host, so the switcher lists the projects again; a ticket of an ordered list loses its number
+- fix(import): a skill of another tool is linked where it is, not copied; the seo skill of opencode (virtualenv and Playwright browsers) made a 2.2 GB copy that froze the first-launch screen for three minutes
+- fix(web): tmrw web, tmrw desktop and the share link take the port of web.port, not always 7420
+- fix(web,daemon): the snapshot no longer takes the lock of the Vue twice; since 4ba56ed4 every GET /api/snapshot hung and froze the page, so the Vue stayed empty and no session could start
+- fix(tui): Ctrl+C clears what is typed before arming the quit, as in Claude Code; the built-in commands, /help, the unknown command, the list keys and the depth announcement speak French; found by the T3.8 walkthrough
+- fix(perf): the daemon measurement stops the 50 sessions it started with the daemon; their pty guards outlive a daemon on purpose and 200 processes (1 Go) stayed after each perf.sh
+- fix(depth): a big intention is recognised in French too, and by two project-wide words in a short sentence ("ajoute un système de comptes avec tests" was started direct); found by the T3.2 walkthrough
+- fix: the retours before the switch: -p offers no task tool unless CLAUDE_CODE_ENABLE_TASKS is true (as claude -p 2.1.332), a GitHub milestone's due date is its objective's target unless the person set one, the hooks of one event are checked in any order, scratchpad_dir (added by the parent Claude Code session) is left out of the recorded fixtures
+- fix(work): the policy of a GitHub write reads /repos/<repo> (the trailing slash was a 404, so every real write failed); test: the synchronisation against a real repository, ignored unless TMRW_SYNC_SANDBOX names one (conflict seen, write on a moved issue refused, write after a fresh read done)
+- fix(hooks): inputs recorded from claude 2.1.332 for Elicitation, ElicitationResult, Notification, TaskCreated, TaskCompleted, WorktreeCreate, WorktreeRemove; these carry no permission_mode, ElicitationResult no content when the answer has none, and the answer is told to Notification (elicitation_response)
+- fix(daemon): the budget of a ticket applies to the sessions the backlog pilot starts
+- fix(provider): Anthropic declares deferred tools, ToolSearch answers with tool_reference blocks alone
+- fix(session): no task tools reminder under -p, where Claude Code offers no task tool
+- fix(tmrw): exec --json belongs to exec, so bench --json <file> no longer panics on a clap type mismatch
+- fix(schedule): a session without durable jobs takes no scheduler lock (doctor prompt wrote .claude/scheduled_tasks.lock); T2.2 check accepts TaskCreate as Claude Code 2.1.330
+- fix(tmrw): debug config prints the merged settings as JSON, import names Claude Code read in place; T3.3 and T3.4 checks green
+- fix: phase 3 guard, boxed headless run future (stack overflow in tests), SessionStart and five more hooks without permission_mode as Claude Code, tests follow the picker switch and the thinking setting
+- fix: phase 3 guard, fmt, clippy (collapsed ifs, Option::map, Copy jitter), wire snapshots with insights and commands, NewSession.ts regenerated
+- fix(perf): the worktree pool micro-bench runs last, its background refill counted under the secret masking benches
+- fix: cargo fmt, collapse the budget-at-80 % check (clippy)
+- fix: phase 4 guard, fmt and clippy (redundant binding, collapsed match arm, denial_text before the tests)
+- fix: phase 4 guard, fmt, clippy then_some, Command snapshot and generated CoreCommand with redo
+- fix(perf): the resync probe keeps the bytes read with the stream opening
+- fix: tmrw-core exports the node card and role models, the ide slot stays out of the server list until joined, clippy
+- fix(cli): clone the worktree pool before the engine takes it
+- fix(cli): drop the duplicated module lines left by a merge in lib.rs
+- fix(cli): checked division in tmrw usage stats (clippy)
+- fix: one /stats (session, then the journal's last days), cargo fmt, clippy
+- fix(web): the Vue loads Planned, Work, Accounts and Feed on demand, first load back under 40 Ko; biome fixes
+- fix(web): reuse the exit recap keys
+- fix(web): tmrw web starts or joins the daemon before handing out a pairing link
+- fix(web): allow the esbuild build script, pnpm install no longer fails on ERR_PNPM_IGNORED_BUILDS
+- fix: workspace clippy and fmt after the latest merges, tool lists with Artifact and the team tools
+- fix: guard green again, tests follow the tool sets, effort and hook framings, sandbox stubs skip read-only dirs, clap id clashes
+- fix(daemon): planner nodes carry no branch nor worktree
+- fix: ACP over a JSON-RPC of its own, serde_json keeps sorted maps again; workspace clippy and fmt
+- fix(web): dev session fixture back to main's
+- fix(store): writer drops the import of the removed retention module
+- fix(tools): the scheduler crate restored after a stale commit removed it; one export, no retention module
+- fix(tools): ExtensionRoots::none sets the bundled skill fields
+- fix(policy): only real credentials ask before they are read; configuration files are read and masked (#294)
+- fix(agents): a subagent's permission mode is forgotten when its run ends (#291)
+- fix(permissions): a rule is never written to a local file git tracks (#281)
+- fix(permissions): a repository's settings close hosts, never open one (#277)
+- fix(sandbox): a repository tightens the sandbox, never loosens it (#262)
+- fix(tools): a read after an edit of the context gives the content again (#236)
+- fix(tui): welcome screen tests follow the subagent limit of #216 (#222)
+- fix(store): wait 30 s for the journal lock, not 5 (#186)
+- fix(tests): the run's HOME bounds the permissions, not the process's (#185)
+- fix(sandbox): warn about each sandbox rule that is not an absolute path (#152)
+- fix(mcp): keep the first of the servers and tools whose names normalize alike, and warn (#151)
+- fix(store): retry the switch to WAL, which SQLite refuses at once to a concurrent opener (#156)
+- fix(provider): Gemini onboardUser, finishReason, thinking levels and quota classification; price catalogue verified against the official pages (#76) (#78)
+- fix(web): hauteur bornée de la Vue sous charge, chargement paresseux, menu de contexte
+- fix(web): le faux daemon écrit un commentaire à l'ouverture du flux (le proxy de Vite attendait le premier message)
+- fix(web): fond opaque et plus foncé pour les alertes sticky
+- fix(provider): align the OpenAI and Gemini adapters with the official docs (#143)
+- fix(tools,tmrw): keep the machine's subagent limit out of the Task spec (#138)
+- fix(core,mcp,store,tui,provider,tools): review fixes — deterministic MCP note, journal flush, non-blocking TUI, cache TTL/ledger, Read caps, shadow git lock/redo (#137)
+- fix(policy,sandbox,config,context,tui,tmrw): security review fixes (#136)
+- fix(provider): prefix_mismatch_behavior under thinking.block_binding with its beta header (#115)
+- fix(store): resume safely after kill -9 and strip ANSI from tool output (#42)
+- fix(headless): text output prints only the final answer (#33)
+- fix: Read tool errors, per-session memory and list-price cost (#23)
+
+### Other
+
+- perf(bench): refresh the baseline for Event::Progress and the code since 79603d0c
+- perf(web): build the Web Push HTTP client at the first notice, not at bind
+- perf: the journal writer takes its write lock first; baseline redone
+- refactor(tmrw): typed launch options, RunOptions and SessionChoice
+- perf(policy): the secret scanner holds 2.5 KB instead of 2.3 MB (#303)
+- perf(core): an idle session no longer holds its turn twice, stream events shrink back (#292)
+- refactor(core): the snapshots of the files live in the core, /undo and /diff are commands (#293)
+- perf(provider): tool specs serialized once per adapter (#174)
+- perf(bench): baseline refreshed on main after #159 to #166 (#172)
+- perf(context,provider): bench cycle 1, prompt shared across worktrees, short tail headless, Claude priced by generation (#162)
+- refactor(core): allowed_tools cuts the tool registry when the session opens (#153)
+- perf(bench): deterministic solo_turn_instr and turn heap peak in the load bench (#157)
+- perf(provider): tail breakpoints written in the serialized bytes, compaction iteration in usage, summary breakpoint (#147)
+- perf(bench): baseline refreshed on main at idle (#155)
+- perf(web): tiroir et palette chargés à l'ouverture (JS initial 36,9 Ko)
+- refactor(mcp): ADR 0017 object design (#94) (#104)
+- refactor(policy): ADR 0017 object design (#92) (#103)
+- refactor(sandbox): ADR 0017 object design (#91) (#102)
+- refactor(context): ADR 0017 object design (#90) (#101)
+- refactor(config): ADR 0017 object design (#89) (#100)
+- perf(provider): history serialized once and shared, requests in O(new messages) (#96)
+- perf(build): release profile, mimalloc, file logging and an instruction-based guard (#77)
+- perf(bench): banc de charge 50 sessions et garde bloquante (#66)
+
