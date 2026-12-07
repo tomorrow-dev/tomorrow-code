@@ -5,6 +5,7 @@ import type { DiffScope } from "./DiffScope";
 import type { Effort } from "./Effort";
 import type { ForkedSkill } from "./ForkedSkill";
 import type { ImageSource } from "./ImageSource";
+import type { ModelRefusal } from "./ModelRefusal";
 import type { SkillShown } from "./SkillShown";
 import type { JsonValue } from "./serde_json/JsonValue";
 
@@ -41,4 +42,4 @@ prepared?: string | null,
  * Sends now (`chat:sendNow`, Ctrl+Enter): the turn that runs is interrupted and the
  * whole queue, this prompt last, opens the next turn at once.
  */
-now?: boolean, } | { "type": "unqueue", id: number, to?: number | null, } | { "type": "autocompact", setting: Autocompact, } | { "type": "pin", text: string, } | { "type": "compact_preview" } | { "type": "effort", effort: Effort, } | { "type": "mode", mode: string, } | { "type": "model", model: string, } | { "type": "model_refused", model: string, reason: string, } | { "type": "sandbox", mode: string, } | { "type": "auto_effort" } | { "type": "fast", on: boolean, } | { "type": "context" } | { "type": "full" } | { "type": "permission", id: string, answer: Answer, } | { "type": "undo" } | { "type": "redo" } | { "type": "rewind", back: number, conversation: boolean, code_since: number | null, } | { "type": "diff", scope: DiffScope, } | { "type": "review", snapshot?: string | null, } | { "type": "revert", path: string, hunk?: number | null, snapshot?: string | null, } | { "type": "decide", id: string, answer: JsonValue, } | { "type": "mission_view" } | { "type": "task_pause", node?: number | null, } | { "type": "task_resume", node?: number | null, } | { "type": "task_stop", node?: number | null, };
+now?: boolean, } | { "type": "unqueue", id: number, to?: number | null, } | { "type": "autocompact", setting: Autocompact, } | { "type": "pin", text: string, } | { "type": "compact_preview" } | { "type": "effort", effort: Effort, } | { "type": "mode", mode: string, } | { "type": "model", model: string, } | { "type": "model_refused", model: string, reason: ModelRefusal, } | { "type": "sandbox", mode: string, } | { "type": "auto_effort" } | { "type": "fast", on: boolean, } | { "type": "context" } | { "type": "full" } | { "type": "permission", id: string, answer: Answer, } | { "type": "undo" } | { "type": "redo" } | { "type": "rewind", back: number, conversation: boolean, code_since: number | null, } | { "type": "diff", scope: DiffScope, } | { "type": "review", snapshot?: string | null, } | { "type": "revert", path: string, hunk?: number | null, snapshot?: string | null, } | { "type": "decide", id: string, answer: JsonValue, } | { "type": "mission_view" } | { "type": "task_pause", node?: number | null, } | { "type": "task_resume", node?: number | null, } | { "type": "task_stop", node?: number | null, };

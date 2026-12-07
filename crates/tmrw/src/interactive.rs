@@ -87,7 +87,10 @@ enum Remote {
     /// A client asked for this model.
     Model(String),
     /// The screen kept its model, and says why.
-    Refused { model: String, reason: String },
+    Refused {
+        model: String,
+        reason: tmrw_core::ModelRefusal,
+    },
 }
 
 /// Tells the screen and the daemon the permission mode and the sandbox mode at the start and at

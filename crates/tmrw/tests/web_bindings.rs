@@ -129,7 +129,7 @@ fn every() -> Vec<Command> {
         },
         Command::ModelRefused {
             model: "opus".into(),
-            reason: "a turn is running".into(),
+            reason: tmrw_core::ModelRefusal::Turn,
         },
         Command::Sandbox { mode: "off".into() },
         Command::CompactPreview,

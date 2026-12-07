@@ -3595,7 +3595,7 @@ mod tests {
             panic!("no refusal sent back");
         };
         assert_eq!(model, "opus");
-        assert!(reason.contains("A turn is running"), "{reason}");
+        assert_eq!(reason, tmrw_core::ModelRefusal::Turn);
     }
 
     #[test]

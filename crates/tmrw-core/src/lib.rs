@@ -169,6 +169,22 @@ pub(crate) fn uuid() -> std::sync::Arc<str> {
     std::str::from_utf8(&text).map_or_else(|_| "".into(), Into::into)
 }
 
+/// Why the terminal kept its model when another client asked for one ([`Command::ModelRefused`]);
+/// each client says it in its own language.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "why", rename_all = "snake_case")]
+pub enum ModelRefusal {
+    /// A turn is running.
+    Turn,
+    /// A task of the terminal (`/diff`, `/rewind`…) is still running.
+    Busy { task: String },
+    /// A `!` command is still running.
+    Shell,
+    /// The terminal cannot switch models in this session.
+    Unavailable,
+}
+
 /// What a session is told. The session is the one of the channel: [`Core::open`] gives each its own.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(export, rename = "CoreCommand"))]
@@ -349,7 +365,7 @@ pub enum Command {
     /// why: the host tells every client with [`Event::ModelRefused`]; the core does nothing.
     ModelRefused {
         model: String,
-        reason: String,
+        reason: ModelRefusal,
     },
     /// `/sandbox mode auto-allow|regular|off`: the sandbox of the session from now on. The host
     /// that owns the permissions applies it and answers with [`Event::SandboxChanged`]; the core
@@ -1176,7 +1192,7 @@ pub enum Event {
     ModelRefused {
         session_id: SessionId,
         model: String,
-        reason: String,
+        reason: ModelRefusal,
     },
     /// The answer to [`Command::Recap`]; `None` when the model gave none, or the conversation is
     /// empty.

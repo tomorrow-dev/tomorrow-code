@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use tmrw_config::{Lang, Report, Scope, SettingsStore};
 use tmrw_core::{
     Answer, ApprovedMode, AutoUnavailable, Checkout, Command, Delivery, DiffScope, EditDiff, Event,
-    Gauge, InboxKind, MissionNode, PlanStep, Proposal, Question, QueuedPrompt, RuleScope,
-    SnapshotError, Topic, TreeCost, TurnReview, WaitingSession, WindowPace,
+    Gauge, InboxKind, MissionNode, ModelRefusal, PlanStep, Proposal, Question, QueuedPrompt,
+    RuleScope, SnapshotError, Topic, TreeCost, TurnReview, WaitingSession, WindowPace,
 };
 use tmrw_provider::{Effort, ImageSource, Message, Usage};
 
@@ -1694,9 +1694,9 @@ impl App {
 
     /// Whether a command that changes session or model cannot go on, and says why.
     pub(crate) fn refuses_to_switch(&mut self, command: &str) -> bool {
-        match self.switch_refusal(command) {
+        match self.switch_refusal() {
             Some(why) => {
-                self.notice(Level::Warning, why);
+                self.notice(Level::Warning, refusal_text(&why, command));
                 true
             }
             None => false,
@@ -1704,25 +1704,20 @@ impl App {
     }
 
     /// Why a command that changes session or model cannot go on now, if it cannot.
-    fn switch_refusal(&self, command: &str) -> Option<String> {
+    fn switch_refusal(&self) -> Option<ModelRefusal> {
         if self.is_running() {
-            return Some(format!(
-                "A turn is running: wait for it, or press Esc, before {command}."
-            ));
+            return Some(ModelRefusal::Turn);
         }
         if let Some(busy) = self.busy {
-            return Some(format!(
-                "{} is still running: wait for it before {command}.",
-                busy.name()
-            ));
+            return Some(ModelRefusal::Busy {
+                task: busy.name().to_owned(),
+            });
         }
         if self.shell_run.is_busy() {
-            return Some(format!(
-                "A ! command is still running: wait for it, or press Esc, before {command}."
-            ));
+            return Some(ModelRefusal::Shell);
         }
         if self.host.is_none() {
-            return Some(format!("{command} is not available in this session."));
+            return Some(ModelRefusal::Unavailable);
         }
         None
     }
@@ -3682,10 +3677,10 @@ impl App {
             Event::PermissionWithdrawn { id, .. } => self.dialog.withdraw(id),
             // The web chose a model: the same switch as `/model <name>` typed here. Refused, the
             // web is told why, and its picker goes back to the model in force.
-            Event::RemoteModel { model, .. } => match self.switch_refusal("/model") {
+            Event::RemoteModel { model, .. } => match self.switch_refusal() {
                 None => self.request(Switch::Model(model.clone())),
                 Some(reason) => {
-                    self.notice(Level::Warning, reason.clone());
+                    self.notice(Level::Warning, refusal_text(&reason, "/model"));
                     self.ask(Command::ModelRefused {
                         model: model.clone(),
                         reason,
@@ -5409,6 +5404,21 @@ pub(crate) fn open_with_system(path: &Path) -> std::io::Result<()> {
         .map(drop)
 }
 
+/// What the screen says when `command` cannot change session or model now, for `why`.
+fn refusal_text(why: &ModelRefusal, command: &str) -> String {
+    match why {
+        ModelRefusal::Turn => {
+            format!("A turn is running: wait for it, or press Esc, before {command}.")
+        }
+        ModelRefusal::Busy { task } => {
+            format!("{task} is still running: wait for it before {command}.")
+        }
+        ModelRefusal::Shell => {
+            format!("A ! command is still running: wait for it, or press Esc, before {command}.")
+        }
+        ModelRefusal::Unavailable => format!("{command} is not available in this session."),
+    }
+}
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;

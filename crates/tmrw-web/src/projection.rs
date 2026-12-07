@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, VecDeque};
 
 use tmrw_config::Lang;
 use tmrw_core::{
-    Activity, EditDiff, Event, Interruption, PlanStep, Proposal, Refusal, SessionId, StepState,
-    TestReport, ToolTitle, TurnRecap, WindowPace,
+    Activity, EditDiff, Event, Interruption, ModelRefusal, PlanStep, Proposal, Refusal, SessionId,
+    StepState, TestReport, ToolTitle, TurnRecap, WindowPace,
 };
 use tmrw_provider::{ContentBlock, ResultBlock, ToolContent, Usage};
 use tmrw_web_types::{
@@ -658,7 +658,17 @@ impl SessionProjection {
             }
             // The terminal kept its model: the pickers go back to it, and the page says why.
             Event::ModelRefused { model, reason, .. } => {
-                self.notice("warn", format!("{model} was not taken: {reason}"), out);
+                let text = match reason {
+                    ModelRefusal::Turn => Phrase::new("daemon.model_refused_turn").with(model),
+                    ModelRefusal::Busy { task } => Phrase::new("daemon.model_refused_busy")
+                        .with(model)
+                        .with(task),
+                    ModelRefusal::Shell => Phrase::new("daemon.model_refused_shell").with(model),
+                    ModelRefusal::Unavailable => {
+                        Phrase::new("daemon.model_refused_unavailable").with(model)
+                    }
+                };
+                self.notice("warn", text.into(), out);
                 out.push(DetailChange::HeadSet {
                     head: Box::new(self.head()),
                 });
@@ -1910,6 +1920,34 @@ mod tests {
             classifier: None,
             version: String::new(),
         }
+    }
+
+    #[test]
+    fn a_model_the_terminal_refused_is_said_in_the_language_of_the_page_and_the_head_is_sent() {
+        let mut page = SessionProjection::new(identity("s"));
+        page.apply(
+            &Event::TurnStarted {
+                session_id: SessionId("s".into()),
+                at: 1,
+            },
+            1,
+        );
+        let changes = page.apply(
+            &Event::ModelRefused {
+                session_id: SessionId("s".into()),
+                model: "opus".into(),
+                reason: ModelRefusal::Busy {
+                    task: "/undo".into(),
+                },
+            },
+            2,
+        );
+        let wire = serde_json::to_string(&changes).unwrap();
+        assert!(
+            wire.contains("daemon.model_refused_busy\\u001fopus\\u001f/undo"),
+            "{wire}"
+        );
+        assert!(wire.contains("head_set"), "{wire}");
     }
 
     #[test]
