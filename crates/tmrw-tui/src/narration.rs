@@ -17,9 +17,11 @@ const WAITING: Localized = Localized::new("Attend le modèle", "Waiting for the 
 const ASKING: Localized = Localized::new("Attend ta réponse", "Waits for your answer");
 const FILES: Localized = Localized::new("{} fichiers", "{} files");
 const FILE: Localized = Localized::new("1 fichier", "1 file");
-const SEARCHES: Localized = Localized::new("{} recherches", "{} searches");
-const SEARCH: Localized = Localized::new("1 recherche", "1 search");
-const EXPLORED: Localized = Localized::new("Exploré", "Explored");
+const UNFOLD: Localized = Localized::new("(ctrl+o pour déplier)", "(ctrl+o to expand)");
+const READ_FILES: Localized = Localized::new("lu {} fichiers", "read {} files");
+const READ_FILE: Localized = Localized::new("lu 1 fichier", "read 1 file");
+const SEARCHED: Localized = Localized::new("cherché {} motifs", "searched {} patterns");
+const SEARCHED_ONE: Localized = Localized::new("cherché 1 motif", "searched 1 pattern");
 const TESTS_OK: Localized = Localized::new("{} tests ok", "{} tests ok");
 const PASSED: Localized = Localized::new("{} réussis", "{} passed");
 const FAILED: Localized = Localized::new("{} en échec", "{} failed");
@@ -120,20 +122,28 @@ pub fn doing(lang: Lang, doing: Doing<'_>, asking: bool) -> String {
     }
 }
 
-/// `Explored`, then how many files and searches: `9 files, 2 searches`.
-pub fn explored(lang: Lang, files: usize, searches: usize) -> (&'static str, String) {
+/// The key that shows what a line folds.
+pub fn unfold(lang: Lang) -> &'static str {
+    UNFOLD.get(lang)
+}
+
+/// What reads and searches in a row did: `Read 9 files, searched 2 patterns`.
+pub fn explored(lang: Lang, files: usize, searches: usize) -> String {
     let files = match files {
         0 => None,
-        1 => Some(FILE.get(lang).to_owned()),
-        count => Some(fill(FILES, lang, count)),
+        1 => Some(READ_FILE.get(lang).to_owned()),
+        count => Some(fill(READ_FILES, lang, count)),
     };
     let searches = match searches {
         0 => None,
-        1 => Some(SEARCH.get(lang).to_owned()),
-        count => Some(fill(SEARCHES, lang, count)),
+        1 => Some(SEARCHED_ONE.get(lang).to_owned()),
+        count => Some(fill(SEARCHED, lang, count)),
     };
-    let counts = files.into_iter().chain(searches).collect::<Vec<_>>();
-    (EXPLORED.get(lang), counts.join(", "))
+    let text = files.into_iter().chain(searches).collect::<Vec<_>>().join(", ");
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map_or(String::new(), |first| first.to_uppercase().chain(chars).collect())
 }
 
 /// The parts of the recap of a turn, in order: files changed, tests, time, cost.
@@ -456,13 +466,6 @@ fn local(at: u64, format: &str) -> String {
         .to_string()
 }
 
-/// The last part of a path.
-pub fn file_name(path: &str) -> &str {
-    path.rsplit(['/', '\\'])
-        .find(|part| !part.is_empty())
-        .unwrap_or(path)
-}
-
 /// How many files: `1 file`, `3 files`.
 pub fn files(lang: Lang, count: usize) -> String {
     match count {
@@ -494,12 +497,10 @@ mod tests {
     fn the_words_follow_the_language() {
         assert_eq!(
             explored(Lang::En, 9, 2),
-            ("Explored", "9 files, 2 searches".to_owned())
+            "Read 9 files, searched 2 patterns"
         );
-        assert_eq!(
-            explored(Lang::Fr, 1, 0),
-            ("Exploré", "1 fichier".to_owned())
-        );
+        assert_eq!(explored(Lang::Fr, 1, 0), "Lu 1 fichier");
+        assert_eq!(explored(Lang::Fr, 2, 1), "Lu 2 fichiers, cherché 1 motif");
         let read = tmrw_core::ToolTitle::of(
             "Read",
             &serde_json::json!({"file_path": "crates/a/src/date.rs"}),

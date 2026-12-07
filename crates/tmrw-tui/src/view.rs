@@ -981,9 +981,10 @@ fn shown_lines(
             spans.extend(recap_spans(turn, theme, lang));
             vec![Line::from(spans), Line::from("")]
         }
-        Shown::Explored(entries) => explored_lines(entries, width, theme, lang),
-        Shown::Judged(entry, reason) => {
-            let mut lines = entry_lines(entry, width, theme, lang, raw, flat, links);
+        Shown::Explored(entries) => explored_lines(entries, theme, lang),
+        Shown::Open(call) => tool_lines(call, width, theme, lang, flat, true, links),
+        Shown::Judged(call, reason) => {
+            let mut lines = tool_lines(call, width, theme, lang, flat, true, links);
             lines.push(judged_line(reason, width, theme, lang));
             lines
         }
@@ -1052,74 +1053,34 @@ fn recap_spans(turn: &Turn, theme: Theme, lang: Lang) -> Vec<Span<'static>> {
     spans
 }
 
-/// Reads and searches in a row: `⏺ Explored 9 files, 2 searches`, then what they looked at, in
-/// grey, cut to the width.
-fn explored_lines(entries: &[Entry], width: usize, theme: Theme, lang: Lang) -> Vec<Line<'static>> {
+/// Reads and searches in a row, on one line: `⏺ Read 9 files, searched 2 patterns`; Ctrl+O shows
+/// each of them, and so does a failure.
+fn explored_lines(entries: &[Entry], theme: Theme, lang: Lang) -> Vec<Line<'static>> {
     let mut files: Vec<&str> = Vec::new();
-    let mut searches: Vec<String> = Vec::new();
+    let mut searches = 0;
     let mut running = false;
-    let mut failed = false;
     for entry in entries {
         let Entry::Tool(call) = entry else {
             continue;
         };
         running |= *call.state() == ToolState::Running;
-        failed |= matches!(call.state(), ToolState::Failed(_) | ToolState::Denied(_));
         match call.activity() {
             tmrw_core::Activity::Reading { path } => {
-                let name = narration::file_name(path);
-                if !files.contains(&name) {
-                    files.push(name);
+                if !files.contains(&path.as_str()) {
+                    files.push(path);
                 }
             }
-            tmrw_core::Activity::Searching { pattern } => {
-                searches.push(format!("\"{}\"", clean(pattern)))
-            }
+            tmrw_core::Activity::Searching { .. } => searches += 1,
             _ => {}
         }
     }
-    let color = match (running, failed) {
-        (true, _) => theme.warn,
-        (false, true) => theme.error,
-        (false, false) => theme.ok,
-    };
-    let (verb, counts) = narration::explored(lang, files.len(), searches.len());
-    let mut lines = vec![Line::from(vec![
+    let color = if running { theme.warn } else { theme.ok };
+    vec![Line::from(vec![
         Span::raw("  "),
         Span::styled("⏺", Style::new().fg(color)),
-        Span::raw(format!(" {verb} ")),
-        Span::styled(counts, Style::new().bold()),
-    ])];
-    let names = fit_names(&files, &searches, width.saturating_sub(7));
-    lines.push(Line::from(vec![
-        Span::styled("    ⎿  ", Style::new().fg(theme.dim)),
-        Span::styled(names, Style::new().fg(theme.dim)),
-    ]));
-    lines
-}
-
-/// The files, then the searches, in `width`: the files that do not fit become `+N`.
-fn fit_names(files: &[&str], searches: &[String], width: usize) -> String {
-    let searched = searches.join(", ");
-    for shown in (0..=files.len()).rev() {
-        let mut text = files[..shown].join(", ");
-        if shown < files.len() {
-            if !text.is_empty() {
-                text.push_str(", ");
-            }
-            text.push_str(&format!("+{}", files.len() - shown));
-        }
-        if !searched.is_empty() {
-            if !text.is_empty() {
-                text.push_str(" · ");
-            }
-            text.push_str(&searched);
-        }
-        if text.width() <= width || shown == 0 {
-            return wrap::truncate(&clean(&text), width.max(1));
-        }
-    }
-    String::new()
+        Span::raw(format!(" {}", narration::explored(lang, files.len(), searches))),
+        Span::styled(format!(" {}", narration::unfold(lang)), Style::new().fg(theme.dim)),
+    ])]
 }
 
 /// The rows of one entry, with the blank row that separates it from the next.
@@ -1151,7 +1112,9 @@ fn entry_lines(
         Entry::Thinking { chars, .. } => {
             lines.push(dim(format!("  ✻ thinking ({chars} characters)"), theme));
         }
-        Entry::Tool(call) => lines.extend(tool_lines(call, width, theme, lang, flat, links)),
+        Entry::Tool(call) => {
+            lines.extend(tool_lines(call, width, theme, lang, flat, false, links));
+        }
         Entry::Notice { level, text } => {
             lines.extend(block(text, width, "  ", notice_style(*level, theme)));
         }
@@ -1501,14 +1464,17 @@ const DIFF_ROWS: usize = 8;
 /// The most failed tests listed under a test run.
 const FAILURE_ROWS: usize = 5;
 
+/// A call on one line; `open` (Ctrl+O) or a failure adds what it ran and printed under it.
 fn tool_lines(
     call: &ToolCall,
     width: usize,
     theme: Theme,
     lang: Lang,
     flat: bool,
+    open: bool,
     links: &mut Vec<Link>,
 ) -> Vec<Line<'static>> {
+    let open = open || matches!(call.state(), ToolState::Failed(_) | ToolState::Denied(_));
     let (mark, color) = match call.state() {
         ToolState::Running => ("⏺", theme.warn),
         ToolState::Done(_) => ("⏺", theme.ok),
@@ -1524,8 +1490,9 @@ fn tool_lines(
         (_, ToolState::Denied(_)) => "denied: ",
         (_, ToolState::Cancelled) => "cancelled: ",
     };
-    // The title of the call, in words; what it runs or reads stays in grey under it.
-    let head = format!("{said}{}", clean(&call.title().title(lang)));
+    // The title of the call, in words, with the command a shell runs when the model gave it no
+    // description; open, what it runs or reads in grey under it.
+    let head = format!("{said}{}", clean(&call.title().progress(lang)));
     let diff = call.diff();
     let tests = call.tests();
     let tail = match call.state() {
@@ -1587,7 +1554,7 @@ fn tool_lines(
     let mut lines = vec![Line::from(first)];
     // The raw detail of the call (the command, the path), in grey, unless the title says it.
     let detail = clean(call.summary());
-    if !detail.is_empty() && !head.contains(&detail) {
+    if open && !detail.is_empty() && !head.contains(&detail) {
         const LEAD: &str = "    ";
         let text = wrap::truncate(&detail, width.saturating_sub(LEAD.width()).max(1));
         // The path of a read or an edit, when it shows whole.
@@ -1602,8 +1569,8 @@ fn tool_lines(
             Style::new().fg(theme.dim),
         ));
     }
-    // A long command shows the last lines it printed, in grey, until it ends.
-    for (at, printed) in call.tail().iter().enumerate() {
+    // Open, a long command shows the last lines it printed, in grey, until it ends.
+    for (at, printed) in call.tail().iter().enumerate().filter(|_| open) {
         let lead = if at == 0 { "    ⎿ " } else { "      " };
         let text = wrap::truncate(&clean(printed), width.saturating_sub(lead.width()).max(1));
         lines.push(Line::styled(
@@ -3545,8 +3512,8 @@ mod tests {
 
         assert!(screen.contains("› list the files"), "{screen}");
         assert!(screen.contains("I will look."), "{screen}");
-        assert!(screen.contains("⏺ Running a command"), "{screen}");
-        assert!(screen.contains("\n    ls -la\n"), "{screen}");
+        assert!(screen.contains("⏺ Running ls -la"), "{screen}");
+        assert!(!screen.contains("\n    ls -la\n"), "{screen}");
         assert!(screen.contains("  ✓ <$0.01"), "{screen}");
         assert!(!screen.contains("esc to interrupt"), "{screen}");
     }
@@ -3940,7 +3907,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn reads_and_searches_in_a_row_show_as_one_line_with_their_names() {
+    fn reads_and_searches_in_a_row_show_as_one_line_that_ctrl_o_or_a_failure_opens() {
         let mut app = app();
         app.send("look".into());
         let reads = [
@@ -3959,16 +3926,22 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             serde_json::json!({"file_path": "a.rs"}),
         ));
 
-        let screen = screen(&mut app, 80, 16);
+        let folded = screen(&mut app, 80, 16);
 
-        assert!(screen.contains("⏺ Explored 3 files, 1 search"), "{screen}");
         assert!(
-            screen.contains("⎿  date.rs, cli.rs, a.rs · \"parse_offset\""),
-            "{screen}"
+            folded.contains("⏺ Read 3 files, searched 1 pattern (ctrl+o to expand)"),
+            "{folded}"
         );
-        assert!(!screen.contains("Read("), "{screen}");
-        let narrow = screen_of(&mut app, 30);
-        assert!(narrow.contains("+"), "the names give way: {narrow}");
+        assert!(!folded.contains("cli.rs"), "{folded}");
+        app.apply(Action::Transcript);
+        let open = screen(&mut app, 80, 16);
+        assert!(open.contains("Reading cli.rs"), "{open}");
+        assert!(!open.contains("Read 3 files"), "{open}");
+        app.apply(Action::Transcript);
+        app.on_event(&tool_result("e", "no such file", true));
+        let failed = screen(&mut app, 80, 16);
+        assert!(failed.contains("Reading a.rs — error: no such file"), "{failed}");
+        assert!(failed.contains("Reading cli.rs"), "{failed}");
     }
 
     fn screen_of(app: &mut App, width: u16) -> String {
@@ -4246,7 +4219,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let accord = "⎿  Allowed by judge · runs the project's tests";
 
         let story = screen(&mut app, 100, 14);
-        assert!(story.contains("Running a command"), "{story}");
+        assert!(story.contains("Running cargo test"), "{story}");
         assert!(!story.contains("Allowed by judge"), "{story}");
         app.apply(Action::Transcript);
         let transcript = screen(&mut app, 100, 14);
@@ -4336,7 +4309,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         app.on_event(&tool_result("t1", "done", false));
         app.on_event(&text("gamma"));
         let wide = screen(&mut app, 80, 12);
-        assert!(wide.contains("Running a command — done"), "{wide}");
+        assert!(wide.contains("Running ls — done"), "{wide}");
         assert!(wide.contains("⏺ gamma"), "{wide}");
 
         let narrow = screen(&mut app, 8, 12);

@@ -345,8 +345,10 @@ pub enum Shown<'a> {
     Step(&'a Entry),
     /// Reads and searches in a row, the calls between `Thinking` entries.
     Explored(&'a [Entry]),
+    /// A call that shows whole, what it ran and printed under it: in Ctrl+O.
+    Open(&'a ToolCall),
     /// In Ctrl+O, a call the judge let run, with its reason.
-    Judged(&'a Entry, &'a str),
+    Judged(&'a ToolCall, &'a str),
     /// The end of a turn that shows whole.
     Ended(&'a Turn),
     Hidden,
@@ -578,18 +580,41 @@ impl Conversation {
             return Shown::Hidden;
         }
         match (self.places[at], entry) {
-            (Place::Inside, _) => Shown::Hidden,
-            (Place::Explores(last), _) => Shown::Explored(&self.entries[at..=last]),
+            (Place::Inside, _) if !self.inside_open(at) => Shown::Hidden,
+            (Place::Explores(last), _) if !self.group_open(at, last) => {
+                Shown::Explored(&self.entries[at..=last])
+            }
             (Place::Heads(turn), Entry::User(text)) => Shown::Prompt(text, &self.turns[turn]),
             (Place::Folds(turn), Entry::User(text)) => Shown::Folded(text, &self.turns[turn]),
             (_, Entry::Tool(_) | Entry::Command { .. }) if self.stepped[at] => Shown::Step(entry),
             (_, Entry::TurnEnd(turn)) => Shown::Ended(&self.turns[*turn]),
             (_, Entry::Tool(call)) if self.detailed => match call.judged() {
-                Some(reason) => Shown::Judged(entry, reason),
-                None => Shown::Entry(entry),
+                Some(reason) => Shown::Judged(call, reason),
+                None => Shown::Open(call),
             },
             _ => Shown::Entry(entry),
         }
+    }
+
+    /// Whether the group of reads `first..=last` shows its calls one by one: in Ctrl+O, or once
+    /// one of them failed, since an error always shows.
+    fn group_open(&self, first: usize, last: usize) -> bool {
+        self.detailed
+            || self.entries[first..=last].iter().any(|entry| {
+                matches!(entry, Entry::Tool(call)
+                    if matches!(call.state, ToolState::Failed(_) | ToolState::Denied(_)))
+            })
+    }
+
+    /// Whether the group the entry `at`, inside it, belongs to shows its calls one by one.
+    fn inside_open(&self, at: usize) -> bool {
+        self.places[..at]
+            .iter()
+            .rposition(|place| *place != Place::Inside)
+            .is_some_and(|first| match self.places[first] {
+                Place::Explores(last) => self.group_open(first, last),
+                _ => false,
+            })
     }
 
     /// The plan the model wrote last, while steps of it are left.
@@ -947,20 +972,20 @@ impl Conversation {
         }
     }
 
-    /// Shows what only Ctrl+O shows (the accords of the judge), or hides it again.
+    /// Shows what only Ctrl+O shows (what the calls ran and printed, each read of a group, the
+    /// accords of the judge), or hides it again.
     pub fn detail(&mut self, shown: bool) {
         if self.detailed == shown {
             return;
         }
         self.detailed = shown;
-        let judged = (0..self.entries.len())
-            .filter(|at| match &self.entries[*at] {
-                Entry::Tool(call) => call.judged.is_some(),
-                Entry::Proof { .. } => true,
-                _ => false,
+        let changed = (0..self.entries.len())
+            .filter(|at| {
+                matches!(self.entries[*at], Entry::Tool(_) | Entry::Proof { .. })
+                    || self.places[*at] != Place::Own
             })
             .collect::<Vec<_>>();
-        for at in judged {
+        for at in changed {
             self.touch(at);
         }
     }
@@ -1717,13 +1742,17 @@ impl Conversation {
         let diff = call.diff().cloned();
         let tests = call.tests().cloned();
         self.touch(at);
-        // The leader of a group of reads draws its members.
+        // The leader of a group of reads draws its members; a failure opens the group.
         if let Some(first) = self.places[..at]
             .iter()
             .rposition(|place| *place != Place::Inside)
-            && matches!(self.places[first], Place::Explores(last) if last >= at)
+            && let Place::Explores(last) = self.places[first]
+            && last >= at
         {
-            self.touch(first);
+            let to = if self.group_open(first, last) { last } else { first };
+            for member in first..=to {
+                self.touch(member);
+            }
         }
         if let Some(turn) = self.turns.last_mut() {
             if let Some(diff) = &diff {
