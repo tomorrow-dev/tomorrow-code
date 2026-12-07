@@ -655,3 +655,23 @@ async fn the_sandbox_turned_off_in_the_session_lets_the_next_command_out_at_once
     assert!(!permissions.sandboxed());
     assert!(project.writes_outside(&bash).await, "not confined once off");
 }
+
+#[tokio::test]
+async fn the_sandbox_turned_on_in_the_session_confines_the_next_command_at_once() {
+    if which("bwrap").is_none() {
+        eprintln!("skipped: `bwrap` is not installed");
+        return;
+    }
+    // Off by default: the session starts without it.
+    let project = Project::new(json!({}), json!({}));
+    let (permissions, bash) = project.session();
+    assert!(!permissions.sandboxed());
+    assert!(project.writes_outside(&bash).await, "not confined at the start");
+    let told = permissions.sandbox_command("mode regular");
+    assert!(!told.contains("next session"), "{told}");
+    if !permissions.sandboxed() {
+        eprintln!("skipped: the sandbox is unavailable on this machine: {told}");
+        return;
+    }
+    assert!(!project.writes_outside(&bash).await, "confined once on");
+}

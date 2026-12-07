@@ -202,6 +202,11 @@ impl Permissions {
         }
         let block = json!({ "enabled": enabled, "autoAllowBashIfSandboxed": auto_allow });
         self.apply_sandbox(Source::User, block);
+        let built = matches!(&*self.sandbox_state(), SandboxState::On(_));
+        let notes = match self.read().policy.sandbox().enabled() && !built {
+            true => self.build_sandbox(&self.cwd, self.home.as_deref(), self.config_dir.as_deref()),
+            false => Vec::new(),
+        };
         let mut text = format!(
             "Sandbox mode: {} (saved in {}, for every project)",
             mode.label(),
@@ -213,8 +218,15 @@ impl Permissions {
                 "\nThis project's settings keep {} here",
                 now.label()
             ));
-        } else if enabled && !matches!(&*self.sandbox_state(), SandboxState::On(_)) {
-            text.push_str("\nCommands run in the sandbox from the next session");
+        } else if let SandboxState::Unavailable(reason) = &*self.sandbox_state()
+            && enabled
+        {
+            text.push_str(&format!(
+                "\nThe sandbox is unavailable ({reason}); Bash commands run without it"
+            ));
+        }
+        for note in notes {
+            text.push_str(&format!("\n{note}"));
         }
         text
     }
