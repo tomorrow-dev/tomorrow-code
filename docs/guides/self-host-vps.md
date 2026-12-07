@@ -188,19 +188,33 @@ The daemon's web client listens on `127.0.0.1:7420` only. Tailscale Serve publis
 
    Open the URL it prints to add the server to your tailnet.
 
-2. Let your user operate Tailscale, so that `tmrw` can read what is served and show it in the web client:
+2. Let your user operate Tailscale, so that `tmrw` can serve the web client without `sudo`:
 
    ```sh
    sudo tailscale set --operator="$USER"
    ```
 
-3. Serve the web client:
+3. Publish the web client:
 
    ```sh
-   tailscale serve --bg http://127.0.0.1:7420
+   tmrw daemon install --serve
    ```
 
-   If Tailscale asks you to enable HTTPS certificates for your tailnet, follow the link it prints, then run the command again. It prints the address, `https://<machine>.<tailnet>.ts.net`.
+   When Tailscale is installed and connected before you run the installer, the installer asks the question itself (`Publish the web on your tailnet only ... [Y/n]`): answer yes and skip this step. `--serve` publishes without asking, `--no-serve` never asks.
+
+   What it does:
+
+   - Runs `tailscale serve --bg --https=443 http://127.0.0.1:7420`: directly when your user is the Tailscale operator, through `sudo -n` when sudo needs no password, and otherwise prints the exact command to run as root. It never turns on Funnel, and never waits more than 10 seconds.
+   - Adds the Tailscale name of the machine to `web.allowedHosts` in your user settings.
+   - Prints the address, `https://<machine>.<tailnet>.ts.net`, which `tmrw web pair` and the **System** page then use.
+
+   If Serve is not enabled on your tailnet, it prints the activation link that Tailscale gives (`https://login.tailscale.com/f/serve?node=...`) and a sentence to send to the admin of the tailnet. Nothing blocks: the daemon tries again on its own every 10 minutes and at each start, and shows `Serve waiting for activation: <link>` in the **System** page and in `tmrw doctor`. As soon as the admin follows the link, the address appears in **System** and in `tmrw web pair`.
+
+   Manual fallback, as root, when `tmrw` cannot run it:
+
+   ```sh
+   sudo tailscale serve --bg --https=443 http://127.0.0.1:7420
+   ```
 
    The daemon notices the Tailscale name on its own: no restart needed.
 
@@ -285,6 +299,7 @@ Check that:
 - **Auth** lists the accounts you connected.
 - **Daemon** says `Service: installed` and `Daemon: running`, with origin `service`.
 - **Updates** says `automatic, by the installed daemon`.
+- **Web** says `served on the tailnet: https://<machine>.<tailnet>.ts.net`, or `Serve waiting for activation: <link>` while the admin has not turned Serve on. `Funnel detected` is a problem: turn it off with `tailscale funnel reset`.
 - There is no **Problems** section. The command exits with code 0 when there is none.
 
 ## What happens next

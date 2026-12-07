@@ -1262,11 +1262,16 @@ tmrw daemon connect [OPTIONS]
 
 ## tmrw daemon install
 
-Install and start the systemd user service
+Install and start the systemd user service; with Tailscale, offer to publish the web on the tailnet
 
 ```text
 tmrw daemon install [OPTIONS]
 ```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `--serve` |  |  |  | Publish the web on the tailnet with `tailscale serve` (HTTPS, never Funnel), unasked |
+| `--no-serve` |  |  |  | Do not offer to publish the web on the tailnet |
 
 ## tmrw daemon uninstall
 
