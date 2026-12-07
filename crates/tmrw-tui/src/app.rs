@@ -132,8 +132,10 @@ pub enum Action {
     Palette,
     /// Ctrl+\: the side panel, open or closed.
     SidePanel,
-    /// Ctrl+T: the whole team and the detailed plan over the conversation, or back.
+    /// Ctrl+X Ctrl+T, `/team`: the whole team and the detailed plan over the conversation, or back.
     Details,
+    /// Ctrl+T: the task list alone over the input, or not, as in Claude Code.
+    Todos,
     /// Ctrl+O: the whole story with a cursor, or back.
     Transcript,
     Backspace,
@@ -337,6 +339,8 @@ pub struct App {
     suspending: bool,
     /// Ctrl+L was pressed: the loop of the screen clears the terminal once.
     redrawing: bool,
+    /// The task list stands over the input (Ctrl+T).
+    todos: bool,
     /// The help bar shows the keys under the input (`?` on an empty input).
     help: bool,
     /// The work of the session in the background (`/tasks`).
@@ -619,6 +623,7 @@ impl App {
             cut: String::new(),
             suspending: false,
             redrawing: false,
+            todos: false,
             help: false,
             tasks: Tasks::default(),
             chores: Vec::new(),
@@ -2918,6 +2923,18 @@ impl App {
         true
     }
 
+    /// Ctrl+X Ctrl+T, `/team`: the team and the detailed plan over the conversation, or back;
+    /// opened, they ask the core for the mission.
+    pub(crate) fn toggle_details(&mut self) -> Option<Command> {
+        self.details = !self.details;
+        self.details.then_some(Command::MissionView)
+    }
+
+    /// Whether the task list stands over the input (Ctrl+T).
+    pub fn shows_todos(&self) -> bool {
+        self.todos
+    }
+
     /// Whether the team and the detailed plan stand over the conversation.
     pub fn shows_details(&self) -> bool {
         self.details
@@ -4100,12 +4117,8 @@ impl App {
                 let cut = self.composer.kill_to_end();
                 self.keep_cut(cut);
             }
-            Action::Details => {
-                self.details = !self.details;
-                if self.details {
-                    return Some(Command::MissionView);
-                }
-            }
+            Action::Details => return self.toggle_details(),
+            Action::Todos => self.todos = !self.todos,
             Action::Transcript => self.transcript = Transcript::open(&mut self.conversation),
             Action::Backspace => self.composer.backspace(),
             Action::Delete => self.composer.delete(),
@@ -4717,7 +4730,7 @@ impl App {
                 }
             }
             // Ctrl+T in `/theme`, as in Claude Code: the code coloured or not.
-            Action::Details if matches!(picker.chosen(), Some(Picked::Theme(_))) => {
+            Action::Todos if matches!(picker.chosen(), Some(Picked::Theme(_))) => {
                 self.toggle_syntax();
             }
             Action::Insert(ch) => picker.type_char(*ch),

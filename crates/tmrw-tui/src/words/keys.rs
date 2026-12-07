@@ -16,6 +16,7 @@ const PILOT: Localized = Localized::new("pilote", "pilot");
 const ACCOUNT_SWITCH: Localized = Localized::new("change de compte", "switch account");
 const TRANSCRIPT: Localized = Localized::new("récit", "transcript");
 const DETAILS: Localized = Localized::new("équipe et plan", "team and plan");
+const TODOS: Localized = Localized::new("tâches", "tasks");
 const KILL: Localized = Localized::new("arrête les agents", "stop agents");
 const IMAGE: Localized = Localized::new("colle une image", "paste image");
 const SIDE: Localized = Localized::new("panneau", "side panel");
@@ -124,6 +125,7 @@ pub(crate) fn name(lang: Lang, action: &Action) -> Option<&'static str> {
         Action::SwitchAccount => ACCOUNT_SWITCH,
         Action::Transcript => TRANSCRIPT,
         Action::Details => DETAILS,
+        Action::Todos => TODOS,
         Action::KillAgents => KILL,
         Action::PasteImage => IMAGE,
         Action::Palette => PALETTE,

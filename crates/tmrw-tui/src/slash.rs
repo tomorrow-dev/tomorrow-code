@@ -92,6 +92,7 @@ const COMMANDS: &[&dyn SlashCommand] = &[
     &Recap,
     &Depth,
     &Full,
+    &Team,
     &Tasks,
     &Mcp,
     &Ide,
@@ -2676,6 +2677,26 @@ impl SlashCommand for Compact {
             return;
         }
         app.compact((!args.is_empty()).then(|| args.to_owned()));
+    }
+}
+
+/// `/team` shows the whole team and the detailed plan over the conversation, or hides them: the
+/// same as Ctrl+X Ctrl+T.
+struct Team;
+
+impl SlashCommand for Team {
+    fn name(&self) -> &'static str {
+        "team"
+    }
+
+    fn summary(&self) -> &'static str {
+        "show or hide the team and the detailed plan"
+    }
+
+    fn run(&self, app: &mut App, _args: &str) {
+        if let Some(command) = app.toggle_details() {
+            app.ask(command);
+        }
     }
 }
 

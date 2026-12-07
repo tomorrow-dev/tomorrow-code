@@ -22,7 +22,7 @@ import { Icon } from "../../shell/Icon";
 import { setSessionCommands, toast } from "../../ui";
 import { Resume } from "../shared/Resume";
 import { AskForm } from "./AskForm";
-import { Queued, SessionComposer, Team } from "./Dock";
+import { Queued, SessionComposer, Team, Todos } from "./Dock";
 import { exitSession } from "./exit";
 import { exportSession } from "./exportText";
 import { ExitCard, Masthead, TurnView } from "./Feed";
@@ -115,9 +115,14 @@ export default function SessionPage() {
   );
 
   const [overlay, setOverlay] = createSignal<Overlay | null>(null);
+  const [todosOpen, setTodosOpen] = createSignal(false);
   let lastEsc = 0;
   const onKey = (e: KeyboardEvent) => {
     if (overlay()) return;
+    if (e.ctrlKey && e.key === "t") {
+      e.preventDefault();
+      return setTodosOpen(!todosOpen());
+    }
     const el = e.target as HTMLElement;
     if (
       ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) ||
@@ -370,14 +375,13 @@ export default function SessionPage() {
                 </Show>
                 <div class="dock">
                   <div class="dock-in">
+                    <Show when={todosOpen()}>
+                      <Todos todos={detail().todos} />
+                    </Show>
                     <Team team={detail().team} />
                     <PermissionCard d={detail()} />
                     <AskForm d={detail()} />
-                    <SessionComposer
-                      d={detail()}
-                      onInterrupt={interrupt}
-                      onTasks={() => setOverlay("plan")}
-                    />
+                    <SessionComposer d={detail()} onInterrupt={interrupt} />
                   </div>
                 </div>
               </div>

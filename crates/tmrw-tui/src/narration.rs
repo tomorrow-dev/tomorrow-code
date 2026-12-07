@@ -85,7 +85,7 @@ const TEAM: Localized = Localized::new("Équipe", "Team");
 const PILE_AGENTS: Localized = Localized::new("Agents", "Agents");
 const AGENTS_KEYS: Localized =
     Localized::new("↑↓ choisit · entrée ouvre", "↑↓ choose · enter opens");
-const DETAILS_CLOSE: Localized = Localized::new("ctrl+t ferme", "ctrl+t closes");
+const DETAILS_CLOSE: Localized = Localized::new("ctrl+x ctrl+t ferme", "ctrl+x ctrl+t closes");
 const NO_PLAN: Localized = Localized::new("Pas de plan pour l'instant.", "No plan yet.");
 const EXPECTED: Localized = Localized::new("attendu {}", "expected {}");
 const RESETS: Localized = Localized::new("remise à zéro {}", "resets {}");

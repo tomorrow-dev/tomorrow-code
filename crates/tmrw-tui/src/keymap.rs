@@ -37,7 +37,8 @@ const ACTIONS: &[(&str, Action)] = &[
     ("theme:editCustom", Action::EditTheme),
     ("app:palette", Action::Palette),
     ("app:toggleSidePanel", Action::SidePanel),
-    ("app:toggleTodos", Action::Details),
+    ("app:toggleTodos", Action::Todos),
+    ("app:toggleTeam", Action::Details),
     ("app:toggleTranscript", Action::Transcript),
     ("chat:newline", Action::Newline),
     ("chat:cycleMode", Action::CycleMode),
@@ -107,6 +108,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("ctrl+x =", "chat:increaseEffort"),
     ("ctrl+x -", "chat:decreaseEffort"),
     ("ctrl+t", "app:toggleTodos"),
+    ("ctrl+x ctrl+t", "app:toggleTeam"),
     ("ctrl+o", "app:toggleTranscript"),
     ("shift+enter", "chat:newline"),
     ("alt+enter", "chat:newline"),
@@ -307,6 +309,7 @@ const HELP: &[Action] = &[
     Action::TogglePilot,
     Action::FullHistory,
     Action::Transcript,
+    Action::Todos,
     Action::Details,
     Action::KillAgents,
     Action::PasteImage,
@@ -681,7 +684,7 @@ mod tests {
             (KeyCode::Char('z'), ctrl, Action::Suspend),
             (KeyCode::Char('f'), ctrl, Action::Right),
             (KeyCode::Char('l'), ctrl, Action::ClearInput),
-            (KeyCode::Char('t'), ctrl, Action::Details),
+            (KeyCode::Char('t'), ctrl, Action::Todos),
         ] {
             assert_eq!(press(&mut map, code, modifiers), Some(action), "{code:?}");
         }
@@ -849,6 +852,11 @@ mod sequences {
             Some(Action::KillAgents)
         );
         assert_eq!(map.pending(), None);
+        press(&mut map, KeyCode::Char('x'), ctrl);
+        assert_eq!(
+            press(&mut map, KeyCode::Char('t'), ctrl),
+            Some(Action::Details)
+        );
         press(&mut map, KeyCode::Char('x'), ctrl);
         assert_eq!(press(&mut map, KeyCode::Char('z'), ctrl), None);
         assert_eq!(

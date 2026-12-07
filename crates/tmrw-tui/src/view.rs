@@ -69,6 +69,9 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     }
     if !app.dialog().is_open() {
         stack.extend(image_row(app, width));
+        if app.shows_todos() {
+            stack.splice(0..0, todo_rows(app, width, area.height));
+        }
     }
     let [conversation, wait, input, status] = Layout::vertical([
         Constraint::Min(1),
@@ -357,6 +360,20 @@ fn draw_details(app: &App, frame: &mut Frame, area: Rect) {
     if app.steps().is_empty() {
         rows.push(Line::styled(narration::no_plan(lang), dim));
     }
+    rows.extend(step_rows(app, width));
+    rows.extend(mission_rows(app, width));
+    rows.truncate(area.height as usize);
+    frame.render_widget(Paragraph::new(rows), area);
+}
+
+/// The plan step by step: how long each done step took, the step in progress in bold with who
+/// carries it and since when, the subagent a delegated step went to.
+fn step_rows(app: &App, width: usize) -> Vec<Line<'static>> {
+    let theme = app.theme();
+    let lang = app.lang();
+    let dim = Style::new().fg(theme.dim);
+    let bold = Style::new().add_modifier(Modifier::BOLD);
+    let mut rows = Vec::new();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
@@ -400,9 +417,28 @@ fn draw_details(app: &App, frame: &mut Frame, area: Rect) {
         ]);
         rows.push(beside(line, right, width, theme));
     }
-    rows.extend(mission_rows(app, width));
-    rows.truncate(area.height as usize);
-    frame.render_widget(Paragraph::new(rows), area);
+    rows
+}
+
+/// Ctrl+T over the input: the task list alone, as in Claude Code, a third of the screen at most.
+fn todo_rows(app: &App, width: usize, height: u16) -> Vec<Line<'static>> {
+    let lang = app.lang();
+    let done = app
+        .steps()
+        .iter()
+        .filter(|step| matches!(step.state(), StepState::Done))
+        .count();
+    let head = format!("{} · {done}/{}", narration::plan(lang), app.steps().len());
+    let mut rows = vec![Line::styled(head, Style::new().add_modifier(Modifier::BOLD))];
+    match app.steps().is_empty() {
+        true => rows.push(Line::styled(
+            narration::no_plan(lang),
+            Style::new().fg(app.theme().dim),
+        )),
+        false => rows.extend(step_rows(app, width)),
+    }
+    rows.truncate((height / 3).max(2) as usize);
+    rows
 }
 
 /// The mission under the plan: the nodes grouped by state (running, ready, waiting, delivered
@@ -5524,7 +5560,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
                 .trim_end()
                 .to_owned()
         };
-        row("Plan · ctrl+t closes");
+        row("Plan · ctrl+x ctrl+t closes");
         assert!(row("✓ Find the crash").ends_with("3m"), "{screen}");
         assert!(
             row("? Read the logs").ends_with("not verified"),
@@ -5538,6 +5574,10 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         assert!(row("● explore  finding the other callers").ends_with("working"));
         app.apply(Action::Details);
         assert!(!screen_of(&mut app, 80).contains("ctrl+t closes"));
+        app.apply(Action::Todos);
+        let todos = screen_of(&mut app, 80);
+        assert!(todos.contains("Plan · 2/4"), "{todos}");
+        assert!(todos.contains("✓ Find the crash"), "{todos}");
     }
 
     #[test]

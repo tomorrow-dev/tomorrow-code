@@ -9,6 +9,7 @@ import type { PermissionMode } from "../../gen/PermissionMode";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SessionState } from "../../gen/SessionState";
 import type { SettingsDoc } from "../../gen/SettingsDoc";
+import type { Todo } from "../../gen/Todo";
 import { loadStrings, t } from "../../i18n";
 import { modelsFor } from "../../models";
 import { NEW_SESSION } from "../../nav";
@@ -72,6 +73,28 @@ export function Team(props: { team: Mate[] }) {
   );
 }
 
+/** Ctrl+T over the input: the task list alone, as in Claude Code. */
+export function Todos(props: { todos: Todo[] }) {
+  const done = () => props.todos.filter((x) => x.state === "done").length;
+  return (
+    <div class="team open">
+      <div class="head">
+        <span class="label">
+          {t("session.todos")} <span class="n">{`${done()}/${props.todos.length}`}</span>
+        </span>
+      </div>
+      <For each={props.todos} fallback={<div class="mate muted">{t("session.plan.empty")}</div>}>
+        {(x) => (
+          <div class="mate">
+            <span class={`st ${x.state === "done" ? "ok" : x.state === "working" ? "run" : "wait"}`} />
+            <span class="what">{x.text}</span>
+          </div>
+        )}
+      </For>
+    </div>
+  );
+}
+
 interface Option {
   label: string;
   note?: string;
@@ -132,7 +155,7 @@ function Pill(props: {
 /** Steer the turn at its next safe point, or wait for its end. */
 type SendMode = "steer" | "queue";
 
-export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => void; onTasks: () => void }) {
+export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => void }) {
   const [text, setText] = createSignal("");
   const [effort, setEffort] = createSignal("auto");
   const efforts = (): Option[] =>
@@ -595,10 +618,6 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
           if (e.key === "Escape" && props.d.head.state === "working") {
             e.stopPropagation();
             return props.onInterrupt();
-          }
-          if (e.ctrlKey && e.key === "t") {
-            e.preventDefault();
-            return props.onTasks();
           }
           if (e.ctrlKey && (e.key === "l" || e.key === "s")) {
             e.preventDefault();
