@@ -13,18 +13,19 @@ import { reached } from "../sessions/slots";
 import { Resume } from "../shared/Resume";
 import { Composer, host, pick, setHost } from "../view/Composer";
 import "./nouvelle.css";
+import { http } from "../../net";
 
 const LEVELS = ["cautious", "balanced", "autonomous"] as const;
 const STARTER_ICON: Record<Starter["kind"], IconName> = { paused: "pause", ticket: "target", failed: "x" };
 
 async function load(p: string): Promise<Starter[]> {
-  const res = await fetch(`/api/starters?p=${encodeURIComponent(p)}`);
+  const res = await http(`/api/starters?p=${encodeURIComponent(p)}`);
   return res.ok ? ((await res.json()) as Starter[]) : [];
 }
 
 /** Where a session of `p` would start; the choice is preselected and stays changeable. */
 async function route(p: string): Promise<HostRoute | null> {
-  const res = await fetch(`/api/route?p=${encodeURIComponent(p)}`);
+  const res = await http(`/api/route?p=${encodeURIComponent(p)}`);
   const routed = res.ok ? ((await res.json()) as HostRoute) : null;
   setHost(routed?.host ?? "");
   return routed;

@@ -9,6 +9,7 @@ import type { Turn } from "../../gen/Turn";
 import type { Waiting } from "../../gen/Waiting";
 import type { WorkProof } from "../../gen/WorkProof";
 import { say, t } from "../../i18n";
+import { http } from "../../net";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { branchSession } from "./branch";
@@ -154,7 +155,7 @@ export function Proofs(props: { proofs: WorkProof[]; project: string }) {
     if (proof.kind === "check") return setText(`$ ${proof.command}  → ${proof.exit_code}\n${proof.excerpt}`);
     if (proof.kind !== "commit") return;
     setText("…");
-    const res = await fetch(query("commit", `q=${encodeURIComponent(proof.sha)}`));
+    const res = await http(query("commit", `q=${encodeURIComponent(proof.sha)}`));
     setText(res.ok ? await res.json() : t("session.proof.missing"));
   };
   const label = (proof: WorkProof) =>

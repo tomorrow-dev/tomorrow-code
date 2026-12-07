@@ -10,9 +10,10 @@ import { toast } from "../../ui";
 import { Rich } from "../session/Rich";
 import { Part } from "../session/Step";
 import "./delivery.css";
+import { http } from "../../net";
 
 async function load(pr: string): Promise<Delivery | null> {
-  const res = await fetch(`/api/delivery?pr=${pr}`);
+  const res = await http(`/api/delivery?pr=${pr}`);
   return res.ok ? ((await res.json()) as Delivery) : null;
 }
 

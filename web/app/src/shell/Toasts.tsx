@@ -4,7 +4,13 @@ import { toastNow } from "../ui";
 
 export function Toasts() {
   return (
-    <div class="toast" id="toast" role="status" hidden={!toastNow()}>
+    <div
+      class="toast"
+      classList={{ error: !!toastNow()?.error }}
+      id="toast"
+      role={toastNow()?.error ? "alert" : "status"}
+      hidden={!toastNow()}
+    >
       <Show when={toastNow()}>
         {(item) => (
           <>
@@ -18,6 +24,11 @@ export function Toasts() {
               </span>
               <button type="button" onClick={() => item().undo?.()}>
                 {t("toast.undo")}
+              </button>
+            </Show>
+            <Show when={item().retry}>
+              <button type="button" onClick={() => item().retry?.()}>
+                {t("toast.retry")}
               </button>
             </Show>
           </>

@@ -11,6 +11,7 @@ import { Icon, Logo } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
 import "./prs.css";
+import { http } from "../../net";
 
 const GROUPS: { state: PrState; label: Key; hint: Key }[] = [
   { state: "ready", label: "prs.g.ready", hint: "prs.g.ready_hint" },
@@ -23,7 +24,7 @@ const number = (n: number) => new Intl.NumberFormat(locale()).format(n);
 const CHECK: Record<string, string> = { ok: "ok", bad: "bad", running: "run", todo: "" };
 
 async function load(): Promise<PullRequests> {
-  const res = await fetch("/api/prs");
+  const res = await http("/api/prs");
   return res.ok ? ((await res.json()) as PullRequests) : { items: [], auto_merge: [] };
 }
 

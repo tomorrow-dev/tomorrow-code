@@ -15,6 +15,7 @@ import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
 import { EmptyBig } from "../shared/EmptyBig";
 import "./journal.css";
+import { http } from "../../net";
 
 const ST: Record<SessionState, string> = {
   waiting: "att",
@@ -28,13 +29,13 @@ const PERIODS: BilanPeriod[] = ["day", "week", "month"];
 const STUCK_ST = { failed: "bad", drift: "pause", waiting: "att" } as const;
 
 async function loadBilan(period: BilanPeriod): Promise<Bilan | null> {
-  const res = await fetch(`/api/bilan?period=${period}`);
+  const res = await http(`/api/bilan?period=${period}`);
   return res.ok ? ((await res.json()) as Bilan) : null;
 }
 
 async function loadExternal(key: string): Promise<ExternalThread | null> {
   if (!key) return null;
-  const res = await fetch(`/api/external?${new URLSearchParams({ key })}`);
+  const res = await http(`/api/external?${new URLSearchParams({ key })}`);
   return res.ok ? ((await res.json()) as ExternalThread) : null;
 }
 
@@ -42,7 +43,7 @@ async function loadExternal(key: string): Promise<ExternalThread | null> {
 async function adopt(key: string, full: boolean) {
   const reply = await ask({ cmd: "adopt_external", key, full });
   if (reply?.reply === "started") navigate(`/session?s=${reply.session}`);
-  else toast(t("journal.ext.failed"));
+  else if (reply) toast(t("journal.ext.failed"), { error: true });
 }
 
 /** The thread of a session of another tool, read-only. */
@@ -93,7 +94,7 @@ async function loadHistory(p: {
   repo: string;
   source: string;
 }): Promise<History | null> {
-  const res = await fetch(`/api/history?${new URLSearchParams(p)}`);
+  const res = await http(`/api/history?${new URLSearchParams(p)}`);
   return res.ok ? ((await res.json()) as History) : null;
 }
 

@@ -1,5 +1,6 @@
 import { createMemo, createResource, createSignal, For, onMount, Show } from "solid-js";
 import { t } from "../../i18n";
+import { http } from "../../net";
 import { Icon } from "../../shell/Icon";
 
 const fuzzy = (q: string, s: string): boolean => {
@@ -9,7 +10,7 @@ const fuzzy = (q: string, s: string): boolean => {
 };
 
 async function files(project: string): Promise<string[]> {
-  const res = await fetch(`/api/files?p=${encodeURIComponent(project)}`);
+  const res = await http(`/api/files?p=${encodeURIComponent(project)}`);
   return res.ok ? ((await res.json()) as string[]) : [];
 }
 

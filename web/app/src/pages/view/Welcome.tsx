@@ -2,12 +2,13 @@ import { createResource, For, type JSX, Show } from "solid-js";
 import { send, state } from "../../data";
 import type { Welcome as WelcomeData } from "../../gen/Welcome";
 import { t } from "../../i18n";
+import { http } from "../../net";
 import { navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { setNewProjectOpen, toast } from "../../ui";
 
 async function load(): Promise<WelcomeData | null> {
-  const res = await fetch("/api/welcome");
+  const res = await http("/api/welcome");
   return res.ok ? ((await res.json()) as WelcomeData) : null;
 }
 

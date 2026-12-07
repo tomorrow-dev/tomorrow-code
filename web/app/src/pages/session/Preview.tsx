@@ -1,10 +1,11 @@
 import { createResource, For, onCleanup, onMount, Show } from "solid-js";
 import type { FilePreview } from "../../gen/FilePreview";
 import { t } from "../../i18n";
+import { http } from "../../net";
 import { Icon } from "../../shell/Icon";
 
 async function load(path: string): Promise<FilePreview | null> {
-  const res = await fetch(`/api/preview?path=${encodeURIComponent(path)}`);
+  const res = await http(`/api/preview?path=${encodeURIComponent(path)}`);
   return res.ok ? ((await res.json()) as FilePreview) : null;
 }
 

@@ -2,6 +2,7 @@ import { createEffect, createMemo, createRoot, createSignal, on } from "solid-js
 import { createStore, produce, reconcile } from "solid-js/store";
 import type { DetailDelta } from "../../gen/DetailDelta";
 import type { SessionDetail } from "../../gen/SessionDetail";
+import { http } from "../../net";
 import { applyDetailDelta } from "../../sessionState";
 
 const HIDDEN_CUTOFF_MS = 30_000;
@@ -30,7 +31,7 @@ export function createSessionDetail(param: () => string) {
       const target = id();
       current = target;
       try {
-        const res = await fetch(`/api/session?id=${encodeURIComponent(target)}`);
+        const res = await http(`/api/session?id=${encodeURIComponent(target)}`, undefined, { expect: [404] });
         if (target !== current) return;
         if (res.status === 404) {
           setLoad("missing");

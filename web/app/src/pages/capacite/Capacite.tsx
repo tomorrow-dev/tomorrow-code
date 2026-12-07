@@ -13,6 +13,7 @@ import { hideTip, showTip, tip } from "../../tip";
 import { toast } from "../../ui";
 import { EmptyBig } from "../shared/EmptyBig";
 import "./capacite.css";
+import { http } from "../../net";
 
 const W = 520;
 const H = 160;
@@ -21,7 +22,7 @@ const HOT = 85;
 const FULL = 95;
 
 async function load(): Promise<CapacityReport | null> {
-  const res = await fetch("/api/capacity");
+  const res = await http("/api/capacity");
   return res.ok ? ((await res.json()) as CapacityReport) : null;
 }
 

@@ -2,6 +2,7 @@ import { createResource, createSignal, Show } from "solid-js";
 import { etat, loadState, online, send, start } from "../data";
 import type { SystemReport } from "../gen/SystemReport";
 import { t } from "../i18n";
+import { http } from "../net";
 import { toast } from "../ui";
 import { Icon } from "./Icon";
 
@@ -14,7 +15,7 @@ function withoutEtat(): string {
 /** The offer to install the service of a daemon started by hand, until it is answered (U7). */
 function ServiceOffer() {
   const [report] = createResource(async () => {
-    const res = await fetch("/api/system").catch(() => null);
+    const res = await http("/api/system", undefined, { background: true }).catch(() => null);
     return res?.ok ? ((await res.json()) as SystemReport) : null;
   });
   const [answered, setAnswered] = createSignal(false);

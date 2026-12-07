@@ -1,6 +1,7 @@
 // What the input only needs once it is used: suggestions after `@` and `/`, uploads, dictation.
 import type { Extensions } from "../../gen/Extensions";
 import { locale, t } from "../../i18n";
+import { http } from "../../net";
 import type { IconName } from "../../shell/icons";
 import type { Attached } from "./tray";
 
@@ -25,7 +26,7 @@ const cache = new Map<string, Promise<unknown>>();
 function once<T>(url: string, fallback: T): Promise<T> {
   let hit = cache.get(url) as Promise<T> | undefined;
   if (!hit) {
-    hit = fetch(url)
+    hit = http(url, undefined, { background: true })
       .then((r) => (r.ok ? (r.json() as Promise<T>) : fallback))
       .catch(() => fallback);
     cache.set(url, hit);
@@ -109,7 +110,7 @@ async function suggest(sigil: "@" | "/", query: string, project: string): Promis
 /** Sends a file to the daemon and returns the id the session start refers to. */
 export async function upload(file: File): Promise<string | null> {
   try {
-    const res = await fetch(`/api/upload?name=${encodeURIComponent(file.name || "capture.png")}`, {
+    const res = await http(`/api/upload?name=${encodeURIComponent(file.name || "capture.png")}`, {
       method: "POST",
       body: file,
     });

@@ -13,6 +13,7 @@ import type { Todo } from "../../gen/Todo";
 import { loadStrings, t } from "../../i18n";
 import { modelsFor } from "../../models";
 import { NEW_SESSION } from "../../nav";
+import { http } from "../../net";
 import { href, navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
@@ -220,7 +221,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
   const [extensions] = createResource(
     () => props.d.head.project,
     async (p) => {
-      const res = await fetch(`/api/extensions?p=${encodeURIComponent(p ?? "")}`);
+      const res = await http(`/api/extensions?p=${encodeURIComponent(p ?? "")}`);
       return res.ok ? ((await res.json()) as Extensions) : { items: [], suggestion: null };
     },
   );
@@ -376,7 +377,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     toast(t("session.t.perm", { name: label }), { ms: 1800 });
   };
   const autoAccepted = async (): Promise<boolean> => {
-    const res = await fetch("/api/settings?scope=global");
+    const res = await http("/api/settings?scope=global");
     if (!res.ok) return false;
     const doc = (await res.json()) as SettingsDoc;
     const value = doc.sections.flatMap((s) => s.items).find((s) => s.key === "autoMode.accepted")?.value;
@@ -403,12 +404,12 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
 
   /** `!command`: runs in the folder of the session; the model hears of it with the next prompt. */
   const runShell = async (command: string) => {
-    const res = await fetch(`/api/v1/sessions/${encodeURIComponent(id())}/shell`, {
+    const res = await http(`/api/v1/sessions/${encodeURIComponent(id())}/shell`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ command }),
     }).catch(() => null);
-    if (!res?.ok) return toast(res ? await res.text() : t("session.shell_failed"), { ms: 4000 });
+    if (!res?.ok) return;
     const reply = (await res.json()) as { code: number | null; stdout: string; stderr: string };
     setShellRuns([...shellRuns(), { session: id(), command, code: reply.code, output: shellOutput(reply) }]);
   };

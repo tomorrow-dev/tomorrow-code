@@ -5,6 +5,7 @@ import type { MemoryFile } from "../../gen/MemoryFile";
 import type { PermissionRuleRow } from "../../gen/PermissionRuleRow";
 import type { RuleBehavior } from "../../gen/RuleBehavior";
 import type { SessionSettings } from "../../gen/SessionSettings";
+import { http } from "../../net";
 
 /** The share of the input tokens the cache served, in percent; `null` before any call. */
 export function cacheHit(c: ContextCache): number | null {
@@ -69,7 +70,7 @@ export const skillRows = (commands: CommandEntry[]): CommandEntry[] =>
 
 /** What the folder of the session sets, for `/sandbox` and `/permissions`; `null` when unknown. */
 export async function loadSettings(session: string): Promise<SessionSettings | null> {
-  const res = await fetch(`/api/session/settings?${new URLSearchParams({ id: session })}`).catch(() => null);
+  const res = await http(`/api/session/settings?${new URLSearchParams({ id: session })}`).catch(() => null);
   return res?.ok ? ((await res.json()) as SessionSettings) : null;
 }
 

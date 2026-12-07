@@ -11,6 +11,7 @@ import { Icon } from "../../shell/Icon";
 import { ask, toast } from "../../ui";
 import { run } from "./skills";
 import "./extensions.css";
+import { http } from "../../net";
 
 const SkillEditor = lazy(() => import("./SkillEditor"));
 const SkillInstall = lazy(() => import("./SkillInstall"));
@@ -33,7 +34,7 @@ type McpState = {
 };
 
 async function loadMcp(): Promise<Record<string, McpState>> {
-  const res = await fetch("/api/v1/mcp").catch(() => null);
+  const res = await http("/api/v1/mcp").catch(() => null);
   if (!res?.ok) return {};
   const servers = (await res.json()) as McpState[];
   return Object.fromEntries(servers.map((s) => [s.name, s]));
@@ -50,7 +51,7 @@ function mcpLabel(s: McpState): string {
 }
 
 async function load(p: string): Promise<Extensions> {
-  const res = await fetch(`/api/extensions?p=${encodeURIComponent(p)}`);
+  const res = await http(`/api/extensions?p=${encodeURIComponent(p)}`);
   return res.ok ? ((await res.json()) as Extensions) : { items: [], suggestion: null };
 }
 
@@ -184,9 +185,7 @@ export default function ExtensionsPage() {
   const timer = setInterval(() => void refetchMcp(), 3000);
   onCleanup(() => clearInterval(timer));
   const restart = (name: string) => {
-    void fetch(`/api/v1/mcp/${encodeURIComponent(name)}/connect`, { method: "POST" }).then(() =>
-      refetchMcp(),
-    );
+    void http(`/api/v1/mcp/${encodeURIComponent(name)}/connect`, { method: "POST" }).then(() => refetchMcp());
   };
   const [query, setQuery] = createSignal("");
   const items = () => data()?.items ?? [];

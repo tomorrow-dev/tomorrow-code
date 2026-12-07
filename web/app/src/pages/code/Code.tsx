@@ -11,6 +11,7 @@ import { Center, ProgramIcon } from "./Center";
 import { Files, GitPane, SearchPane } from "./Tree";
 import { createWorkspace, type Program } from "./workspace";
 import "./code.css";
+import { http } from "../../net";
 
 const QuickOpen = lazy(() => import("./QuickOpen"));
 
@@ -35,7 +36,7 @@ const LANGUAGE: Record<string, string> = {
 };
 
 async function fetchJson<T>(url: string): Promise<T | null> {
-  const res = await fetch(url);
+  const res = await http(url);
   return res.ok ? ((await res.json()) as T) : null;
 }
 

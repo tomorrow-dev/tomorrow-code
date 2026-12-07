@@ -6,6 +6,7 @@ import type { GitMark } from "../../gen/GitMark";
 import type { GitState } from "../../gen/GitState";
 import type { TreeEntry } from "../../gen/TreeEntry";
 import { t } from "../../i18n";
+import { http, inFlight } from "../../net";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import type { Workspace } from "./workspace";
@@ -21,7 +22,7 @@ const ST = {
 } as const;
 
 async function fetchJson<T>(url: string, fallback: T): Promise<T> {
-  const res = await fetch(url);
+  const res = await http(url);
   return res.ok ? ((await res.json()) as T) : fallback;
 }
 
@@ -182,14 +183,15 @@ export function GitPane(props: {
 }) {
   const git = () => props.git;
   const [msg, setMsg] = createSignal("");
-  const commit = async () => {
+  const [committing, commit] = inFlight(async () => {
     const branch = git()?.branch ?? "";
     if (!msg().trim() || !(await send({ cmd: "commit", project: props.project, message: msg().trim() })))
       return;
     toast(t("code.committed", { branch }));
     setMsg("");
     props.refetch();
-  };
+  });
+
   return (
     <Show when={git()}>
       {(g) => (
@@ -201,7 +203,13 @@ export function GitPane(props: {
               onInput={(e) => setMsg(e.currentTarget.value)}
             />
             <div class="row">
-              <button class="btn primary sm" type="button" disabled={!msg().trim()} onClick={commit}>
+              <button
+                class="btn primary sm"
+                type="button"
+                disabled={!msg().trim() || committing()}
+                aria-busy={committing()}
+                onClick={() => void commit()}
+              >
                 {t("code.commit")}
               </button>
             </div>

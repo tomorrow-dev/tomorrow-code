@@ -3,6 +3,7 @@ import { state } from "../../data";
 import type { QuotaPace } from "../../gen/QuotaPace";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import { t } from "../../i18n";
+import { http } from "../../net";
 import { href } from "../../router";
 import { statusKey } from "./context";
 
@@ -56,7 +57,9 @@ export function UsageCard(props: { quota: QuotaPace[] }) {
 /** The first line of the user's `statusLine` command for the session; empty without one. */
 async function statusLine(key: string): Promise<string> {
   const id = key.split("|")[0] ?? "";
-  const res = await fetch(`/api/statusline?id=${encodeURIComponent(id)}`).catch(() => null);
+  const res = await http(`/api/statusline?id=${encodeURIComponent(id)}`, undefined, {
+    background: true,
+  }).catch(() => null);
   return res?.status === 200 ? await res.text() : "";
 }
 

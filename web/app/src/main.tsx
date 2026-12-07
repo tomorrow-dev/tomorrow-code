@@ -7,6 +7,7 @@ import { Shell } from "./shell/Shell";
 import { applyTheme, theme } from "./theme";
 import { installTips } from "./tip";
 import "./styles.css";
+import { http } from "./net";
 
 applyTheme(theme());
 interceptLinks();
@@ -18,7 +19,7 @@ async function pairHere(): Promise<boolean> {
   const code = location.hash.slice(1);
   const shell = new URLSearchParams(location.search).get("shell") === "1";
   const phone = !shell && /android|iphone|ipad/i.test(navigator.userAgent);
-  const res = await fetch("/api/pair", {
+  const res = await http("/api/pair", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({

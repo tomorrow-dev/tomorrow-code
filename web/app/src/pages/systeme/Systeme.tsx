@@ -19,6 +19,7 @@ import { toast } from "../../ui";
 import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
 import "./systeme.css";
+import { http } from "../../net";
 
 const KIND: Record<AuditKind, [string, string]> = {
   human: ["", "human"],
@@ -37,7 +38,7 @@ const FILTERS: [string, Key][] = [
 ];
 
 async function load(): Promise<SystemReport | null> {
-  const res = await fetch("/api/system");
+  const res = await http("/api/system");
   return res.ok ? ((await res.json()) as SystemReport) : null;
 }
 
@@ -76,11 +77,20 @@ function AddOverSsh(p: { done: () => void }) {
     setWhy("");
     toast(t("sys.ssh_adding", { host: name }));
     // The daemon rejects a failed bootstrap with its cause as the body: shown as is.
-    const cause = await fetch("/api/commands", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ cmd: "add_host", host: name, accounts: chosen(), dev: dev() } satisfies Command),
-    })
+    const cause = await http(
+      "/api/commands",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          cmd: "add_host",
+          host: name,
+          accounts: chosen(),
+          dev: dev(),
+        } satisfies Command),
+      },
+      { expect: [422] },
+    )
       .then(async (res) => {
         if (!res.ok) return (await res.text()) || String(res.status);
         const reply = (await res.json()) as Reply;
@@ -91,7 +101,7 @@ function AddOverSsh(p: { done: () => void }) {
     setBusy(false);
     if (cause) {
       setWhy(cause);
-      toast(t("sys.ssh_failed", { host: name }));
+      toast(t("sys.ssh_failed", { host: name }), { error: true });
     } else p.done();
   };
   return (
@@ -339,7 +349,7 @@ export default function Systeme() {
   const empty = () => isEmpty() && !skip();
   const [pair, setPair] = createSignal<Pairing | null>(null);
   const [access] = createResource(async () => {
-    const res = await fetch("/api/access");
+    const res = await http("/api/access");
     return res.ok ? ((await res.json()) as Access) : null;
   });
   const [ttl, setTtl] = createSignal(299);
@@ -348,7 +358,7 @@ export default function Systeme() {
   onCleanup(() => clearInterval(timer));
 
   const openPair = async () => {
-    const res = await fetch("/api/pairing");
+    const res = await http("/api/pairing");
     if (!res.ok) return;
     const p = (await res.json()) as Pairing;
     setPair(p);
@@ -438,7 +448,7 @@ export default function Systeme() {
                                   toast(t("sys.joined", { host: reply.text }));
                                   void refetch();
                                 } else {
-                                  toast(t("sys.join_failed"));
+                                  if (reply) toast(t("sys.join_failed"), { error: true });
                                 }
                               });
                             }

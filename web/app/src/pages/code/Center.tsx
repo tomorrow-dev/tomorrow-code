@@ -5,6 +5,7 @@ import type { DiffLine } from "../../gen/DiffLine";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SessionState } from "../../gen/SessionState";
 import { say, t } from "../../i18n";
+import { http } from "../../net";
 import { href } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { toast } from "../../ui";
@@ -164,7 +165,7 @@ function TermView(props: {
 }
 
 async function loadDetail(id: string): Promise<SessionDetail | null> {
-  const res = await fetch(`/api/session?id=${encodeURIComponent(id)}`);
+  const res = await http(`/api/session?id=${encodeURIComponent(id)}`);
   return res.ok ? ((await res.json()) as SessionDetail) : null;
 }
 

@@ -14,6 +14,7 @@ import { toast } from "../../ui";
 import { NoSource } from "../shared/NoSource";
 import { TicketRepos } from "../shared/TicketRepos";
 import "./tickets.css";
+import { http } from "../../net";
 
 const PAGE = 25;
 const ST: Record<SessionState, string> = {
@@ -34,7 +35,7 @@ const GROUPS: { state: SessionState; label: Key }[] = [
 const short = (name: string) => name.split(" :")[0]?.split(" (")[0] ?? name;
 
 async function load(): Promise<Ticket[]> {
-  const res = await fetch("/api/tickets");
+  const res = await http("/api/tickets");
   return res.ok ? ((await res.json()) as Ticket[]) : [];
 }
 

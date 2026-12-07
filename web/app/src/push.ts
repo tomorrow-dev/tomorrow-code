@@ -1,5 +1,7 @@
 // Web Push on this device: the permission, asked only on a gesture of the person, and the subscription to the daemon.
 
+import { http } from "./net";
+
 const OFFER = "tmrw.push.offer";
 
 export const pushSupported = (): boolean =>
@@ -39,7 +41,7 @@ export async function enablePush(): Promise<boolean> {
   dismissPushOffer();
   if (!pushSupported() || (await Notification.requestPermission()) !== "granted") return false;
   try {
-    const res = await fetch("/api/push");
+    const res = await http("/api/push");
     if (!res.ok) return false;
     const { key } = (await res.json()) as { key: string };
     const registration = await navigator.serviceWorker.ready;
@@ -49,7 +51,7 @@ export async function enablePush(): Promise<boolean> {
         userVisibleOnly: true,
         applicationServerKey: keyBytes(key),
       }));
-    const saved = await fetch("/api/push/subscribe", {
+    const saved = await http("/api/push/subscribe", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(subscription.toJSON()),
@@ -65,10 +67,10 @@ export async function disablePush(): Promise<void> {
     const registration = await navigator.serviceWorker.ready;
     await (await registration.pushManager.getSubscription())?.unsubscribe();
   } catch {}
-  await fetch("/api/push/unsubscribe", { method: "POST" }).catch(() => null);
+  await http("/api/push/unsubscribe", { method: "POST" }).catch(() => null);
 }
 
 export async function testPush(): Promise<boolean> {
-  const res = await fetch("/api/push/test", { method: "POST" }).catch(() => null);
+  const res = await http("/api/push/test", { method: "POST" }).catch(() => null);
   return res?.ok ?? false;
 }

@@ -13,6 +13,7 @@ import { tip } from "../../tip";
 import { toast } from "../../ui";
 import { TicketRepos } from "../shared/TicketRepos";
 import "./objectif.css";
+import { http } from "../../net";
 
 const CLASS = { on_track: "ok", at_risk: "risk", blocked: "blocked" } as const;
 const ST: Record<SessionState, string> = {
@@ -33,7 +34,7 @@ const GROUPS: { state: SessionState; label: Key }[] = [
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 async function load(id: string): Promise<ObjectiveDetail | null> {
-  const res = await fetch(`/api/objective?id=${encodeURIComponent(id)}`);
+  const res = await http(`/api/objective?id=${encodeURIComponent(id)}`);
   return res.ok ? ((await res.json()) as ObjectiveDetail) : null;
 }
 

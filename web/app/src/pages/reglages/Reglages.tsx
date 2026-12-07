@@ -22,9 +22,10 @@ import type { IconName } from "../../shell/icons";
 import { toast } from "../../ui";
 import { NoSource } from "../shared/NoSource";
 import "./reglages.css";
+import { http } from "../../net";
 
 async function load(scope: string): Promise<SettingsDoc | null> {
-  const res = await fetch(`/api/settings?scope=${encodeURIComponent(scope)}`);
+  const res = await http(`/api/settings?scope=${encodeURIComponent(scope)}`);
   return res.ok ? ((await res.json()) as SettingsDoc) : null;
 }
 
@@ -38,7 +39,7 @@ function ExtTable(props: { project: string }) {
   const [data, { mutate }] = createResource(
     () => props.project,
     async (p) => {
-      const res = await fetch(`/api/extensions?p=${encodeURIComponent(p)}`);
+      const res = await http(`/api/extensions?p=${encodeURIComponent(p)}`);
       return res.ok ? ((await res.json()) as Extensions) : { items: [], suggestion: null };
     },
   );

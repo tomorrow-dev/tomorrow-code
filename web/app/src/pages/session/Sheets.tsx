@@ -9,6 +9,7 @@ import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SkillShown } from "../../gen/SkillShown";
 import { t } from "../../i18n";
 import { modelPick, modelRows } from "../../models";
+import { http, inFlight } from "../../net";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import {
@@ -120,7 +121,7 @@ export function SkillsSheet(props: { d: SessionDetail; onClose: () => void }) {
 }
 
 async function loadMcp(): Promise<McpServer[]> {
-  const res = await fetch("/api/v1/mcp").catch(() => null);
+  const res = await http("/api/v1/mcp").catch(() => null);
   return res?.ok ? ((await res.json()) as McpServer[]) : [];
 }
 
@@ -129,10 +130,9 @@ export function McpSheet(props: { onClose: () => void }) {
   const [servers, { refetch }] = createResource(loadMcp);
   const act = async (s: McpServer) => {
     const action = mcpAction(s);
-    const res = await fetch(`/api/v1/mcp/${encodeURIComponent(s.name)}/${action}`, { method: "POST" }).catch(
+    const res = await http(`/api/v1/mcp/${encodeURIComponent(s.name)}/${action}`, { method: "POST" }).catch(
       () => null,
     );
-    if (!res?.ok) toast(t("session.mcp.failed", { name: s.name }));
     void refetch();
   };
   return (
@@ -158,12 +158,12 @@ export function McpSheet(props: { onClose: () => void }) {
 }
 
 async function loadAccounts(): Promise<DaemonAccount[]> {
-  const res = await fetch("/api/v1/account").catch(() => null);
+  const res = await http("/api/v1/account").catch(() => null);
   return res?.ok ? ((await res.json()) as DaemonAccount[]) : [];
 }
 
 const post = (path: string, body?: unknown) =>
-  fetch(`/api/v1/account/${path}`, {
+  http(`/api/v1/account/${path}`, {
     method: "POST",
     headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
@@ -178,19 +178,19 @@ export function AccountsSheet(props: { onClose: () => void }) {
   const begin = async () => {
     const res = await post(`${encodeURIComponent(name())}/login`);
     if (res?.ok) setUrl(((await res.json()) as { url: string }).url);
-    else toast(res ? await res.text() : t("session.accounts.failed"), { ms: 6000 });
   };
   const finish = async () => {
     const res = await post(`${encodeURIComponent(name())}/code`, { code: code().trim() });
-    if (!res?.ok) return toast(res ? await res.text() : t("session.accounts.failed"), { ms: 6000 });
+    if (!res?.ok) return;
     toast(t("session.accounts.in", { name: name() }));
     setUrl(null);
     setCode("");
     void refetch();
   };
+  const [sending, submit] = inFlight(() => (url() ? finish() : begin()));
   const logout = async (a: DaemonAccount) => {
     const res = await post(`${encodeURIComponent(a.name)}/logout`);
-    toast(res?.ok ? t("session.accounts.out", { name: a.name }) : t("session.accounts.failed"));
+    if (res?.ok) toast(t("session.accounts.out", { name: a.name }));
     void refetch();
   };
   return (
@@ -218,7 +218,7 @@ export function AccountsSheet(props: { onClose: () => void }) {
         style="padding:8px 16px;display:flex;gap:8px;flex-wrap:wrap"
         onSubmit={(e) => {
           e.preventDefault();
-          void (url() ? finish() : begin());
+          void submit();
         }}
       >
         <Show
@@ -246,7 +246,12 @@ export function AccountsSheet(props: { onClose: () => void }) {
             </>
           )}
         </Show>
-        <button class="btn" type="submit" disabled={url() ? !code().trim() : !name().trim()}>
+        <button
+          class="btn"
+          type="submit"
+          disabled={sending() || (url() ? !code().trim() : !name().trim())}
+          aria-busy={sending()}
+        >
           {t(url() ? "session.accounts.finish" : "session.accounts.login")}
         </button>
       </form>
@@ -261,7 +266,6 @@ export function SandboxSheet(props: { d: SessionDetail; onClose: () => void }) {
   const [settings, { refetch }] = createResource(() => props.d.head.id, loadSettings);
   const act = async (command: Command) => {
     if (await send(command)) void refetch();
-    else toast(t("session.settings.failed"));
   };
   let field: HTMLInputElement | undefined;
   return (
@@ -346,7 +350,6 @@ export function PermissionsSheet(props: { d: SessionDetail; onClose: () => void 
   const [place, setPlace] = createSignal<RulePlace>("local");
   const act = async (command: Command) => {
     if (await send(command)) void refetch();
-    else toast(t("session.settings.failed"));
   };
   let field: HTMLInputElement | undefined;
   return (
@@ -460,7 +463,7 @@ export function MemorySheet(props: { d: SessionDetail; onClose: () => void }) {
       toast(t("session.memory.saved"));
       setOpen(null);
       void refetch();
-    } else toast(t("session.settings.failed"));
+    }
   };
   return (
     <Sheet title="/memory" onClose={props.onClose}>

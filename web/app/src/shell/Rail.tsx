@@ -7,6 +7,7 @@ import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectProposal } from "../gen/ProjectProposal";
 import { t } from "../i18n";
 import { BUILD, GLOBAL, GLOBAL_ONLY_IN_PROJECT, NEW_SESSION, type Page, PILOT } from "../nav";
+import { http } from "../net";
 import { href, path, project } from "../router";
 import { cycleTheme } from "../theme";
 import { ask, setNewProjectOpen, setPaletteOpen, toast } from "../ui";
@@ -42,7 +43,7 @@ function OrgRepos(props: { group: ProjectGroup }) {
   const [found, { refetch }] = createResource(
     (): [string, string] => [host(), props.group.id],
     async ([h, g]): Promise<Discovery | null> => {
-      const res = await fetch(
+      const res = await http(
         `/api/discover?host=${encodeURIComponent(h)}&group=${encodeURIComponent(g)}`,
       ).catch(() => null);
       return res?.ok ? ((await res.json()) as Discovery) : null;

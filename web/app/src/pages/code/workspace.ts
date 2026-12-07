@@ -1,6 +1,7 @@
 import { batch, createEffect, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
 import type { FileContent } from "../../gen/FileContent";
+import { http } from "../../net";
 
 export type Program = "claude" | "codex" | "tmrw" | "shell";
 
@@ -83,7 +84,7 @@ export function createWorkspace(project: () => string) {
   async function load(path: string): Promise<void> {
     if (buffers[path]) return;
     const p = project();
-    const res = await fetch(`/api/file?p=${encodeURIComponent(p)}&path=${encodeURIComponent(path)}`);
+    const res = await http(`/api/file?p=${encodeURIComponent(p)}&path=${encodeURIComponent(path)}`);
     if (p !== project()) return;
     if (!res.ok) return void setBuffers(path, "missing");
     const file = (await res.json()) as FileContent;

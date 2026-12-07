@@ -5,6 +5,10 @@ export interface ToastItem {
   /** Present only when the action can be undone: the toast then shows a gauge and "Undo". */
   undo?: () => void;
   ms: number;
+  /** A failure: shown in the color of errors. */
+  error?: boolean;
+  /** Present when the failed action can be tried again: the toast then shows "Retry". */
+  retry?: () => void;
 }
 
 export interface ToastOptions {
@@ -13,6 +17,8 @@ export interface ToastOptions {
   /** Called when the delay is over without undo (or when a newer toast replaces this one). */
   commit?: () => void;
   ms?: number;
+  error?: boolean;
+  retry?: () => void;
 }
 
 const DEFAULT_MS = 5000;
@@ -29,6 +35,14 @@ export function toast(message: string, opts: ToastOptions = {}): void {
   setCurrent({
     message,
     ms,
+    error: opts.error,
+    retry: opts.retry
+      ? () => {
+          clearTimeout(timer);
+          setCurrent(null);
+          opts.retry?.();
+        }
+      : undefined,
     undo: opts.undo
       ? () => {
           clearTimeout(timer);

@@ -1,5 +1,6 @@
 import { createMemo, createResource, createSignal, For, Show } from "solid-js";
 import { t } from "../../i18n";
+import { http } from "../../net";
 
 interface Row {
   id: string;
@@ -11,7 +12,7 @@ interface Row {
 }
 
 async function load(): Promise<Row[]> {
-  const res = await fetch("/api/artifacts");
+  const res = await http("/api/artifacts");
   return res.ok ? ((await res.json()) as Row[]) : [];
 }
 

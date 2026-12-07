@@ -5,6 +5,7 @@ import type { Delta } from "./gen/Delta";
 import type { Reply } from "./gen/Reply";
 import type { Snapshot } from "./gen/Snapshot";
 import { t } from "./i18n";
+import { http } from "./net";
 import { param } from "./router";
 import { applyDelta } from "./state";
 
@@ -60,7 +61,7 @@ let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function resync(): Promise<void> {
   try {
-    const res = await fetch("/api/snapshot");
+    const res = await http("/api/snapshot", undefined, { background: true });
     if (res.status === 401) {
       document.body.textContent = t("pair.unpaired");
       throw new Error("unpaired");
@@ -123,29 +124,34 @@ export function watchVisibility(): void {
   });
 }
 
-/** Sends an intent and returns the daemon's reply; null when the daemon did not answer. */
+const post = (command: Command): RequestInit => ({
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(command),
+});
+
+/** Sends an intent and returns the daemon's reply; null when the daemon did not answer (said in a toast). */
 export async function ask(command: Command): Promise<Reply | null> {
   try {
-    const res = await fetch("/api/commands", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(command),
-    });
+    const res = await http("/api/commands", post(command));
     return res.ok ? ((await res.json()) as Reply) : null;
   } catch {
     return null;
   }
 }
 
+/** Sends an intent; a refusal shows the daemon's reason in an error toast, wherever it was sent from. */
 export async function send(command: Command): Promise<boolean> {
+  return (await refusal(command)) === null;
+}
+
+/** Sends an intent: `null` when the daemon took it, else its reason, also shown in an error toast. */
+export async function refusal(command: Command): Promise<string | null> {
   try {
-    const res = await fetch("/api/commands", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(command),
-    });
-    return res.ok;
+    const res = await http("/api/commands", post(command), { retry: () => void send(command) });
+    if (res.ok) return null;
+    return (await res.text().catch(() => "")).trim() || t("toast.failed", { status: String(res.status) });
   } catch {
-    return false;
+    return t("toast.unreachable");
   }
 }
