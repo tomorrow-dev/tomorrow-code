@@ -1,6 +1,7 @@
 import { createResource, createSignal, onCleanup, onMount, Show } from "solid-js";
 import type { SkillText } from "../../gen/SkillText";
 import { t } from "../../i18n";
+import { http } from "../../net";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { Markdown } from "../session/Markdown";
@@ -9,7 +10,7 @@ import { run, split } from "./skills";
 const TEMPLATE = "---\nname: {name}\ndescription: {description}\n---\n\n";
 
 async function load(q: { name: string; project: string }): Promise<SkillText | null> {
-  const res = await fetch(`/api/skill?p=${encodeURIComponent(q.project)}&name=${encodeURIComponent(q.name)}`);
+  const res = await http(`/api/skill?p=${encodeURIComponent(q.project)}&name=${encodeURIComponent(q.name)}`);
   return res.ok ? ((await res.json()) as SkillText) : null;
 }
 

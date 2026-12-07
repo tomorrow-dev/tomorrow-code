@@ -1,12 +1,13 @@
 import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { MarketPlugin } from "../../gen/MarketPlugin";
 import { t } from "../../i18n";
+import { http } from "../../net";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { run } from "./skills";
 
 async function offered(): Promise<MarketPlugin[]> {
-  const res = await fetch("/api/marketplace");
+  const res = await http("/api/marketplace");
   return res.ok ? ((await res.json()) as MarketPlugin[]) : [];
 }
 

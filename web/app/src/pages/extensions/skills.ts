@@ -1,14 +1,20 @@
 import type { Command } from "../../gen/Command";
 import type { Reply } from "../../gen/Reply";
+import { http } from "../../net";
 
 /** Sends a command of the skills; its reply's text, or why the daemon refused it. */
 export async function run(command: Command): Promise<{ ok: boolean; text: string }> {
   try {
-    const res = await fetch("/api/commands", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(command),
-    });
+    // The caller shows a refusal itself, near its form.
+    const res = await http(
+      "/api/commands",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(command),
+      },
+      { expect: [422] },
+    );
     if (!res.ok) return { ok: false, text: await res.text() };
     if (res.status === 204) return { ok: true, text: "" };
     const reply = (await res.json()) as Reply;
