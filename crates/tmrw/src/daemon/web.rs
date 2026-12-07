@@ -77,6 +77,7 @@ pub async fn start(
             return None;
         }
     };
+    let port = settings.port();
     if let Ok(address) = server.local_addr() {
         log(&format!("[web] listening on http://{address}"));
     }
@@ -84,6 +85,11 @@ pub async fn start(
     let news = tokio::spawn(backend.clone().follow_news());
     let _inbox = tokio::spawn(backend.clone().follow_inbox());
     let _external = tokio::spawn(backend.clone().follow_external());
+    let log = Arc::new(log);
+    let retry_log = Arc::clone(&log);
+    let _tailnet = tokio::spawn(super::tailnet::retry(dirs.clone(), port, move |line| {
+        retry_log(line);
+    }));
     let serve = tokio::spawn(async move {
         if let Err(error) = server.serve(std::future::pending()).await {
             log(&format!("[web] stopped: {error}"));

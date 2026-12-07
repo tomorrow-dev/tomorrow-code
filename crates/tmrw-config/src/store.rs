@@ -345,6 +345,65 @@ impl SettingsStore {
         write(&file, document.text())
     }
 
+    /// Adds `item` to the list `field` of the setting `key` in `scope` (`web` and `allowedHosts`),
+    /// once: whether it was added. A missing list is created; the file keeps its comments.
+    ///
+    /// # Errors
+    /// The key is not a setting, the scope is not one of its scopes, the value in the file is not
+    /// a list, or the file cannot be read, understood or written.
+    pub fn add_to_list(
+        &self,
+        key: &str,
+        field: &str,
+        item: &str,
+        scope: &Scope,
+    ) -> Result<bool, SettingsError> {
+        let setting = self
+            .schema
+            .get(key)
+            .ok_or_else(|| SettingsError::UnknownKey(key.to_owned()))?;
+        if !setting.allows(scope) {
+            return Err(SettingsError::Scope {
+                key: setting.key(),
+                scope: scope.clone(),
+            });
+        }
+        let file = self.file_of(scope);
+        let mut path = setting_path(setting, scope);
+        path.push(field);
+        let current = path
+            .iter()
+            .fold(read_object(&file)?, |value, part| value[*part].clone());
+        let mut items = match current {
+            Value::Null => Vec::new(),
+            Value::Array(items) => items,
+            _ => {
+                return Err(SettingsError::Invalid {
+                    file,
+                    message: format!("{key}.{field} is not a list"),
+                });
+            }
+        };
+        if items.iter().any(|value| value.as_str() == Some(item)) {
+            return Ok(false);
+        }
+        items.push(Value::String(item.to_owned()));
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(source) => return Err(SettingsError::Unreadable { file, source }),
+        };
+        let mut document = Document::new(text);
+        document
+            .set(&path, &Value::Array(items))
+            .map_err(|error: EditError| SettingsError::Invalid {
+                file: file.clone(),
+                message: error.to_string(),
+            })?;
+        write(&file, document.text())?;
+        Ok(true)
+    }
+
     /// Writes `tickets.source` in the project file (`source`), or takes it out (`None`): the
     /// source of tickets the daemon connected stays after a restart.
     ///
@@ -1013,5 +1072,31 @@ mod tests {
         assert_eq!(tuning.workers(), 1);
         assert_eq!(tuning.local_model(), Some("llama3.2:1b"));
         assert_eq!(tuning.subagents(), 7);
+    }
+
+    #[test]
+    fn an_item_joins_a_list_once_and_keeps_the_rest() {
+        let dirs = Dirs::new();
+        dirs.write(
+            &Scope::User,
+            "{\n  // mine\n  \"web\": { \"port\": 7421 }\n}\n",
+        );
+        let store = dirs.store(Schema::builtin());
+        let add = |host| {
+            store
+                .add_to_list("web", "allowedHosts", host, &Scope::User)
+                .unwrap()
+        };
+        assert!(add("box.tail1.ts.net"));
+        assert!(!add("box.tail1.ts.net"));
+        assert!(add("other"));
+        let text = dirs.read(&Scope::User);
+        assert!(text.contains("// mine"));
+        let value: Value = serde_json::from_str(&crate::jsonc::to_json(&text)).unwrap();
+        assert_eq!(value["web"]["port"], json!(7421));
+        assert_eq!(
+            value["web"]["allowedHosts"],
+            json!(["box.tail1.ts.net", "other"])
+        );
     }
 }

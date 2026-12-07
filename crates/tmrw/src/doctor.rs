@@ -123,6 +123,12 @@ impl Checkup {
         );
         push(&mut text, "Daemon", &daemon);
         problems.extend(daemon_problems);
+        let (web, web_problems) =
+            crate::daemon::web_health(&self.dirs, crate::web_pair::port(&self.cwd), lang);
+        if !web.is_empty() {
+            push(&mut text, "Web", &web);
+        }
+        problems.extend(web_problems);
         let automatic = crate::update::automatic(&self.dirs);
         push(
             &mut text,

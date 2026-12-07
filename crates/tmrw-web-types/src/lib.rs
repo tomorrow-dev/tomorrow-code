@@ -2480,6 +2480,8 @@ pub struct Access {
     pub install_url: String,
     /// The port is open to the public Internet through Funnel: refused, shown in red.
     pub funnel: bool,
+    /// Serve is off on the tailnet: the link its admin follows; the daemon tries again by itself.
+    pub activation_url: Option<String>,
 }
 
 /// A one-time pairing code, valid for five minutes, with the QR code drawn by the daemon.

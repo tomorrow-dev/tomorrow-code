@@ -39,6 +39,7 @@ mod session_settings;
 pub mod sessions;
 mod settings_page;
 pub(crate) mod system;
+mod tailnet;
 pub mod teleport;
 pub mod terminals;
 mod triggers;
@@ -57,6 +58,7 @@ pub use client::{CallError, Client};
 pub use protocol::{DaemonStatus, Origin, RpcError, VERSION, format_uptime};
 pub use server::{StartError, Supervisor};
 pub use service::{Service, ServiceOffer, ensure, health};
+pub use tailnet::health as web_health;
 pub use updater::Status as UpdateStatus;
 
 /// How long `daemon stop` waits for the daemon to go.
@@ -84,8 +86,16 @@ enum DaemonCommand {
     },
     /// Bridge stdin and stdout to the daemon's socket (what `ssh <host> tmrw daemon connect` runs)
     Connect,
-    /// Install and start the systemd user service
-    Install,
+    /// Install and start the systemd user service; with Tailscale, offer to publish the web on the
+    /// tailnet
+    Install {
+        /// Publish the web on the tailnet with `tailscale serve` (HTTPS, never Funnel), unasked
+        #[arg(long, conflicts_with = "no_serve")]
+        serve: bool,
+        /// Do not offer to publish the web on the tailnet
+        #[arg(long)]
+        no_serve: bool,
+    },
     /// Stop and remove the systemd user service
     Uninstall,
     /// Start the installed service
@@ -250,15 +260,20 @@ pub async fn run(
     match command {
         DaemonCommand::Run { origin } => run_supervisor(paths, origin, err).await,
         DaemonCommand::Connect => connect_bridge(&paths, err).await,
-        DaemonCommand::Install => {
+        DaemonCommand::Install { serve, no_serve } => {
             if let Err(error) = service::hand_over(&paths, STOP_WAIT, out).await {
                 let _ = writeln!(err, "{error}");
                 return 1;
             }
-            service_call(dirs, out, err, |service, out| {
-                let port = crate::web_pair::port(&std::env::current_dir().unwrap_or_default());
+            let port = crate::web_pair::port(&std::env::current_dir().unwrap_or_default());
+            let code = service_call(dirs, out, err, |service, out| {
                 service.install(paths.log(), port, out)
-            })
+            });
+            if code == 0 {
+                let choice = (serve || no_serve).then_some(serve);
+                tailnet::offer(choice, dirs, port, out).await;
+            }
+            code
         }
         DaemonCommand::Uninstall => {
             service_call(dirs, out, err, |service, out| service.uninstall(out))

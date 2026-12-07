@@ -48,6 +48,10 @@ impl WebSettings {
             allowed_hosts,
         }
     }
+
+    pub fn port(&self) -> u16 {
+        self.port
+    }
 }
 
 impl Default for WebSettings {
@@ -334,7 +338,8 @@ async fn pairing(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
 
 /// How a phone reaches this machine, read from the `tailscale` CLI each time.
 async fn access(State(app): State<Arc<App>>) -> Response {
-    Json(access::detect(app.port).await).into_response()
+    let activation = access::ServeActivation::new(app.devices.dir()).link();
+    Json(access::detect(app.port, activation).await).into_response()
 }
 
 /// What the welcome page shows: the account and habits found on the machine.

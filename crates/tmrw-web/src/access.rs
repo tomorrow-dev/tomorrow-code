@@ -3,6 +3,8 @@
 //! serves, and tells the user the command to run. The public Funnel is accepted only for a `/share`
 //! link, which `/share` publishes on its own port.
 
+use std::path::{Path, PathBuf};
+
 use serde_json::Value;
 use tmrw_web_types::{Access, AccessState};
 use tokio::process::Command;
@@ -14,8 +16,59 @@ const INSTALL_URL: &str = "https://tailscale.com/download";
 /// Header that Tailscale adds to a request coming through its public Funnel.
 pub(crate) const FUNNEL_HEADER: &str = "tailscale-funnel-request";
 
+/// What Tailscale prints when Serve is off on the tailnet, before the link that turns it on.
+const NOT_ENABLED: &str = "Serve is not enabled on your tailnet";
+
+/// The link that turns Serve on for the tailnet, kept while the daemon waits for its admin to
+/// follow it (`serve-activation` in the data folder): the web and `tmrw doctor` show it.
+#[derive(Debug, Clone)]
+pub struct ServeActivation {
+    file: PathBuf,
+}
+
+impl ServeActivation {
+    /// The file under `dir` (`~/.local/share/tmrw`).
+    pub fn new(dir: &Path) -> Self {
+        Self {
+            file: dir.join("serve-activation"),
+        }
+    }
+
+    /// The link waited on, when Serve waits for its activation.
+    pub fn link(&self) -> Option<String> {
+        let text = std::fs::read_to_string(&self.file).ok()?;
+        let link = text.trim();
+        (!link.is_empty()).then(|| link.to_owned())
+    }
+
+    /// Keeps `link` until Serve answers.
+    pub fn wait(&self, link: &str) -> std::io::Result<()> {
+        if let Some(dir) = self.file.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(&self.file, link)
+    }
+
+    /// Serve answered: nothing to wait for anymore.
+    pub fn clear(&self) {
+        let _ = std::fs::remove_file(&self.file);
+    }
+
+    /// The activation link in what `tailscale serve` printed, when it says Serve is off on the
+    /// tailnet.
+    pub fn link_in(output: &str) -> Option<String> {
+        if !output.contains(NOT_ENABLED) {
+            return None;
+        }
+        output
+            .split_whitespace()
+            .find(|word| word.starts_with("https://"))
+            .map(|word| word.trim_end_matches(['.', ',', ')']).to_owned())
+    }
+}
+
 /// The MagicDNS name of this machine, when Tailscale is running and online.
-pub(crate) async fn dns_name() -> Option<String> {
+pub async fn dns_name() -> Option<String> {
     let status = tailscale(&["status", "--json"]).await?;
     parse_dns_name(&status)
 }
@@ -29,8 +82,9 @@ pub async fn served_url(port: u16) -> Option<String> {
         .then(|| format!("https://{name}"))
 }
 
-/// What the phone can use right now, for the port the server listens on.
-pub(crate) async fn detect(port: u16) -> Access {
+/// What the phone can use right now, for the port the server listens on; `activation` is the
+/// link Serve waits on, if any.
+pub async fn detect(port: u16, activation: Option<String>) -> Access {
     let ssh_command = format!("ssh -L {port}:127.0.0.1:{port} <host>");
     let serve_command = format!("tailscale serve --bg http://127.0.0.1:{port}");
     let Some(name) = dns_name().await else {
@@ -42,6 +96,7 @@ pub(crate) async fn detect(port: u16) -> Access {
             ssh_command,
             install_url: INSTALL_URL.to_owned(),
             funnel: false,
+            activation_url: None,
         };
     };
     let serve = tailscale(&["serve", "status", "--json"]).await;
@@ -61,6 +116,7 @@ pub(crate) async fn detect(port: u16) -> Access {
         ssh_command,
         install_url: INSTALL_URL.to_owned(),
         funnel,
+        activation_url: activation.filter(|_| !served),
     }
 }
 
@@ -162,6 +218,36 @@ mod tests {
             parse_serve(&only_share, "box.tail1.ts.net", 7777),
             (false, false)
         );
+    }
+
+    #[test]
+    fn the_activation_link_is_read_from_the_refusal_of_serve() {
+        let refusal = "Serve is not enabled on your tailnet.\nTo enable, visit:\n\n         \
+                       https://login.tailscale.com/f/serve?node=nAbC123\n";
+        assert_eq!(
+            ServeActivation::link_in(refusal).as_deref(),
+            Some("https://login.tailscale.com/f/serve?node=nAbC123")
+        );
+        assert_eq!(
+            ServeActivation::link_in("Available within your tailnet:\nhttps://box.tail1.ts.net/"),
+            None
+        );
+    }
+
+    #[test]
+    fn the_activation_link_is_kept_until_cleared() {
+        let dir = tempfile::tempdir().unwrap();
+        let activation = ServeActivation::new(dir.path());
+        assert_eq!(activation.link(), None);
+        activation
+            .wait("https://login.tailscale.com/f/serve?node=n1")
+            .unwrap();
+        assert_eq!(
+            activation.link().as_deref(),
+            Some("https://login.tailscale.com/f/serve?node=n1")
+        );
+        activation.clear();
+        assert_eq!(activation.link(), None);
     }
 
     #[test]

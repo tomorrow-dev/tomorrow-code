@@ -20,7 +20,7 @@ mod terminal;
 mod uploads;
 mod workspace;
 
-pub use access::served_url;
+pub use access::{ServeActivation, detect as detect_access, dns_name, served_url};
 pub use api::openapi;
 pub use backend::{Backend, Follow, Rejected};
 pub use code::Code;
