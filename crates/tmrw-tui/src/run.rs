@@ -348,11 +348,22 @@ async fn edit(place: Place, cwd: PathBuf, input: &mut impl Keys) -> io::Result<R
     })
 }
 
+/// The OSC 52 sequence that puts `text` on the clipboard of the terminal. Under tmux, it goes
+/// through to the outer terminal wrapped in a passthrough, its escapes doubled.
+fn osc52(text: &str, tmux: bool) -> String {
+    let encoded = base64::engine::general_purpose::STANDARD.encode(text);
+    let sequence = format!("\x1b]52;c;{encoded}\x07");
+    match tmux {
+        true => format!("\x1bPtmux;{}\x1b\\", sequence.replace('\x1b', "\x1b\x1b")),
+        false => sequence,
+    }
+}
+
 /// Hands `text` to the clipboard of the terminal (OSC 52), which works over SSH and tmux too;
 /// on a local desktop, to `wl-copy` or `xclip` as well, for the terminals that ignore OSC 52.
 fn copy(out: &mut impl Write, text: &str) -> io::Result<()> {
-    let encoded = base64::engine::general_purpose::STANDARD.encode(text);
-    write!(out, "\x1b]52;c;{encoded}\x07")?;
+    let tmux = std::env::var_os("TMUX").is_some_and(|value| !value.is_empty());
+    out.write_all(osc52(text, tmux).as_bytes())?;
     out.flush()?;
     if std::env::var_os("SSH_CONNECTION").is_none() {
         let program: Option<(&str, &[&str])> = if std::env::var_os("WAYLAND_DISPLAY").is_some() {
@@ -510,6 +521,15 @@ mod tests {
     impl Keys for futures::channel::mpsc::UnboundedReceiver<io::Result<Input>> {
         fn pause(&mut self) {}
         fn resume(&mut self) {}
+    }
+
+    #[test]
+    fn the_copy_goes_through_tmux_wrapped() {
+        assert_eq!(osc52("hé", false), "\x1b]52;c;aMOp\x07");
+        assert_eq!(
+            osc52("hé", true),
+            "\x1bPtmux;\x1b\x1b]52;c;aMOp\x07\x1b\\"
+        );
     }
 
     /// The signals and the panic hook belong to the whole process: one loop at a time.
