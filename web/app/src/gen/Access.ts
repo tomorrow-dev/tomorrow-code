@@ -8,4 +8,8 @@ export type Access = { state: AccessState, url: string | null, qr_svg: string | 
 /**
  * The port is open to the public Internet through Funnel: refused, shown in red.
  */
-funnel: boolean, };
+funnel: boolean, 
+/**
+ * Serve is off on the tailnet: the link its admin follows; the daemon tries again by itself.
+ */
+activation_url: string | null, };

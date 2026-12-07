@@ -35,6 +35,8 @@ export const fr = {
   "sys.devices": "Appareils",
   "sys.access": "Accès depuis le téléphone",
   "sys.served": "Servi en HTTPS par Tailscale :",
+  "sys.activation":
+    "Serve en attente d'activation (le daemon réessaie toutes les 10 min ; l'admin du tailnet ouvre ce lien) :",
   "sys.not_served": "Tailscale est là, le port n'est pas servi. Lance :",
   "sys.absent": "Pas de Tailscale. Depuis le téléphone, ouvre un tunnel SSH :",
   "sys.install": "Installer Tailscale",
@@ -144,6 +146,8 @@ export const en: Record<keyof typeof fr, string> = {
   "sys.devices": "Devices",
   "sys.access": "Phone access",
   "sys.served": "Served over HTTPS by Tailscale:",
+  "sys.activation":
+    "Serve waiting for activation (the daemon tries again every 10 min; the tailnet admin opens this link):",
   "sys.not_served": "Tailscale is here, the port is not served. Run:",
   "sys.absent": "No Tailscale. From the phone side, open an SSH tunnel:",
   "sys.install": "Install Tailscale",

@@ -570,7 +570,17 @@ export default function Systeme() {
                             {t("sys.served")} <code>{a().url}</code>
                           </p>
                         </Show>
-                        <Show when={a().state === "not_served"}>
+                        <Show when={a().activation_url}>
+                          {(link) => (
+                            <p class="muted">
+                              {t("sys.activation")}{" "}
+                              <a href={link()} target="_blank" rel="noreferrer">
+                                {link()}
+                              </a>
+                            </p>
+                          )}
+                        </Show>
+                        <Show when={a().state === "not_served" && !a().activation_url}>
                           <p class="muted">{t("sys.not_served")}</p>
                           <p>
                             <code>{a().serve_command}</code>
