@@ -25,4 +25,14 @@ auto_unavailable: AutoUnavailable | null,
  * The account the session runs on, what its windows leave and when the queue « after the
  * reopening » resumes; `None` off a subscription.
  */
-standing: AccountStanding | null, };
+standing: AccountStanding | null, 
+/**
+ * The reasoning effort of the next calls (`low` … `max`, or `auto`); `None` before the
+ * session said.
+ */
+effort: string | null, 
+/**
+ * The sandbox mode of the session (`auto-allow`, `regular`, `off`); `None` before the
+ * session said.
+ */
+sandbox: string | null, };

@@ -90,6 +90,8 @@ struct Live {
     subagents: SubagentModes,
     /// Where each change of `mode` is noted, once the session is open in the journal.
     record: Option<ModeRecord>,
+    /// Ticks at each change of the mode or of the sandbox, for the clients to hear of it.
+    changes: tokio::sync::watch::Sender<()>,
 }
 
 impl Live {
@@ -111,6 +113,7 @@ impl Live {
         self.planning
             .store(mode == PermissionMode::Plan, Ordering::Relaxed);
         self.policy.set_mode(policy_mode(mode));
+        self.changes.send_replace(());
     }
 }
 
@@ -374,6 +377,7 @@ impl Permissions {
                 planning: planning.clone(),
                 subagents: SubagentModes::default(),
                 record: None,
+                changes: tokio::sync::watch::Sender::new(()),
             })),
             sandbox: Arc::new(RwLock::new(SandboxState::Off)),
             warnings: Vec::new(),
@@ -868,6 +872,11 @@ impl Permissions {
     /// The mode of the main conversation: the one the person sees and switches.
     pub fn mode(&self) -> PermissionMode {
         self.read().mode
+    }
+
+    /// Ticks at each change of the mode or of the sandbox, in any clone.
+    pub fn changes(&self) -> tokio::sync::watch::Receiver<()> {
+        self.read().changes.subscribe()
     }
 
     /// The subagent `child`, launched by the conversation `parent`, runs in the mode its

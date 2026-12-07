@@ -96,6 +96,9 @@ pub struct SessionProjection {
     fast: bool,
     /// The messages of other sessions held for the user, by id.
     inbound: Vec<String>,
+    /// The effort and the sandbox mode the session last told.
+    effort: Option<String>,
+    sandbox: Option<String>,
     /// The state and status the session had before it waited for the user: what it goes back to
     /// once nothing waits any more.
     resume: Option<(SessionState, String)>,
@@ -156,6 +159,8 @@ impl SessionProjection {
             progress: None,
             fast: false,
             inbound: Vec::new(),
+            effort: None,
+            sandbox: None,
             resume: None,
         }
     }
@@ -306,6 +311,8 @@ impl SessionProjection {
                 false => id.classifier,
             },
             standing: self.standing.clone(),
+            effort: self.effort.clone(),
+            sandbox: self.sandbox.clone(),
         }
     }
 
@@ -626,6 +633,26 @@ impl SessionProjection {
             }
             Event::PermissionWithdrawn { id, .. } | Event::PermissionResolved { id, .. } => {
                 self.settle(id, out);
+            }
+            Event::ModeChanged { mode, .. } => {
+                self.identity.permission = match mode.as_str() {
+                    "plan" => PermissionMode::Plan,
+                    "default" | "manual" => PermissionMode::Ask,
+                    _ => PermissionMode::Auto,
+                };
+                out.push(DetailChange::HeadSet { head: self.head() });
+            }
+            Event::ModelChanged { model, .. } => {
+                self.identity.model = model.clone();
+                out.push(DetailChange::HeadSet { head: self.head() });
+            }
+            Event::EffortChanged { effort, .. } => {
+                self.effort = Some(effort.map_or("auto", |e| e.as_str()).to_owned());
+                out.push(DetailChange::HeadSet { head: self.head() });
+            }
+            Event::SandboxChanged { mode, .. } => {
+                self.sandbox = Some(mode.clone());
+                out.push(DetailChange::HeadSet { head: self.head() });
             }
             Event::Rewound {
                 head_moved: Some(moved),
@@ -1663,6 +1690,10 @@ fn event_session(event: &Event) -> Option<&SessionId> {
         PermissionRequest,
         PermissionWithdrawn,
         PermissionResolved,
+        ModeChanged,
+        ModelChanged,
+        EffortChanged,
+        SandboxChanged,
         InboundHeld,
         DecisionParked,
         DecisionSettled,

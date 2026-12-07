@@ -275,8 +275,16 @@ export function SandboxSheet(props: { d: SessionDetail; onClose: () => void }) {
                   {(m) => (
                     <button
                       type="button"
-                      aria-pressed={s().mode === m}
-                      onClick={() => void act({ cmd: "set_sandbox_mode", mode: m })}
+                      aria-pressed={
+                        (props.d.head.sandbox ?? s().mode.replace("_", "-")) === m.replace("_", "-")
+                      }
+                      onClick={() =>
+                        void act({
+                          cmd: "session",
+                          session: props.d.head.id,
+                          command: { type: "sandbox", mode: m.replace("_", "-") },
+                        })
+                      }
                     >
                       {m.replace("_", "-")}
                     </button>

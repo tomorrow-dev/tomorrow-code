@@ -1603,6 +1603,14 @@ pub struct SessionHead {
     /// reopening » resumes; `None` off a subscription.
     #[serde(default)]
     pub standing: Option<AccountStanding>,
+    /// The reasoning effort of the next calls (`low` … `max`, or `auto`); `None` before the
+    /// session said.
+    #[serde(default)]
+    pub effort: Option<String>,
+    /// The sandbox mode of the session (`auto-allow`, `regular`, `off`); `None` before the
+    /// session said.
+    #[serde(default)]
+    pub sandbox: Option<String>,
 }
 
 /// The account of a session and what its usage windows leave (Quota géré).

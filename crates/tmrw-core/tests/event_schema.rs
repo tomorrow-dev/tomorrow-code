@@ -249,6 +249,22 @@ fn heavy() -> Vec<Event> {
             session_id: session(),
             id: "p1".into(),
         },
+        Event::ModeChanged {
+            session_id: session(),
+            mode: "plan".into(),
+        },
+        Event::ModelChanged {
+            session_id: session(),
+            model: "m".into(),
+        },
+        Event::EffortChanged {
+            session_id: session(),
+            effort: None,
+        },
+        Event::SandboxChanged {
+            session_id: session(),
+            mode: "off".into(),
+        },
         Event::InboundHeld {
             session_id: session(),
             id: "m1".into(),

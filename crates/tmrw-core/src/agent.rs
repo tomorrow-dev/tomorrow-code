@@ -887,7 +887,9 @@ impl Queued {
             | Command::Enqueue { .. }
             | Command::Unqueue { .. }
             | Command::Diff { .. }
-            | Command::Review { .. } => None,
+            | Command::Review { .. }
+            | Command::Mode { .. }
+            | Command::Sandbox { .. } => None,
         }
     }
 
@@ -1424,6 +1426,15 @@ async fn drive_session(
     let mut working = session.tools.background().map(Background::working);
     // Before the first prompt, which waits in the queue; an interrupt cancels the hooks.
     if let Some(start) = start {
+        if matches!(start, Opening::Switched(_)) {
+            let changed = Event::ModelChanged {
+                session_id: session.id.clone(),
+                model: session.model.clone(),
+            };
+            if session.emit(changed).await.is_err() {
+                return;
+            }
+        }
         let model = session.model.clone();
         let hooks = &mut session.hooks;
         let opened = async move {
@@ -1721,10 +1732,24 @@ async fn drive_session(
             // The effort travels after the prefix: the summary of the wait still holds.
             Queued::Effort(effort) => {
                 session.set_effort(effort).await;
+                let changed = Event::EffortChanged {
+                    session_id: session.id.clone(),
+                    effort: Some(effort),
+                };
+                if session.emit(changed).await.is_err() {
+                    return;
+                }
                 continue;
             }
             Queued::AutoEffort => {
                 session.effort.automatic();
+                let changed = Event::EffortChanged {
+                    session_id: session.id.clone(),
+                    effort: None,
+                };
+                if session.emit(changed).await.is_err() {
+                    return;
+                }
                 continue;
             }
             // The fast tier has its own cache: the next call writes the prefix again.

@@ -1541,6 +1541,12 @@ impl Harness {
         self.services.mcp_servers()
     }
 
+    /// Puts `rewire` between each conversation `/model`, `/clear` or `/resume` opens and the
+    /// screen, as the host did with the first one.
+    pub(crate) fn rewire(&self, rewire: switcher::Rewire) {
+        self.switcher.rewire(rewire);
+    }
+
     /// What the terminal client asks to change the session or its model.
     pub fn host(&self) -> Arc<dyn SessionHost> {
         Arc::new(self.switcher.clone())

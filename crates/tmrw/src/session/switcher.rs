@@ -448,6 +448,20 @@ struct Current {
     model: String,
 }
 
+/// What the host puts between each conversation it opens and the screen: the relays that tell
+/// the daemon and the other clients what the conversation does.
+pub type Rewire = Arc<
+    dyn Fn(
+            tmrw_core::SessionId,
+            tokio::sync::mpsc::Receiver<Event>,
+            tokio::sync::mpsc::Sender<tmrw_core::Command>,
+        ) -> (
+            tokio::sync::mpsc::Receiver<Event>,
+            tokio::sync::mpsc::Sender<tmrw_core::Command>,
+        ) + Send
+        + Sync,
+>;
+
 struct Inner {
     template: Template,
     journal: PathBuf,
@@ -479,6 +493,8 @@ struct Inner {
     last_call: Mutex<Option<(SwitchCall, std::time::Instant)>>,
     /// The sessions of other tools, read the first time `/resume` asks, then incrementally.
     external: Mutex<Option<crate::external::ExternalIndex>>,
+    /// The relays of the host, put on each conversation opened after the first.
+    rewire: std::sync::OnceLock<Rewire>,
 }
 
 impl Switcher {
@@ -583,6 +599,7 @@ impl Switcher {
                 compacted: std::sync::atomic::AtomicBool::default(),
                 asked: Mutex::default(),
                 external: Mutex::default(),
+                rewire: std::sync::OnceLock::new(),
                 active: setup.active,
                 boards: setup.boards,
                 shells: setup.shells,
@@ -592,6 +609,12 @@ impl Switcher {
                 }),
             }),
         }
+    }
+
+    /// Puts `rewire` between each conversation opened from now on and the screen. Only the first
+    /// one set counts.
+    pub(super) fn rewire(&self, rewire: Rewire) {
+        let _ = self.inner.rewire.set(rewire);
     }
 
     /// The core of the session the client starts on.
@@ -1478,6 +1501,10 @@ impl SessionHost for Switcher {
                 inner: inner.clone(),
             }
             .watch(events);
+            let (events, commands) = match inner.rewire.get() {
+                Some(rewire) => rewire(SessionId(id.clone()), events, commands),
+                None => (events, commands),
+            };
             let left = std::mem::replace(
                 &mut *inner.current(),
                 Current {

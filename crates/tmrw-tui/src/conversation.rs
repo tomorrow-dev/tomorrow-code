@@ -1365,6 +1365,10 @@ impl Conversation {
             Event::PermissionRequest { .. }
             | Event::PermissionWithdrawn { .. }
             | Event::PermissionResolved { .. }
+            | Event::ModeChanged { .. }
+            | Event::ModelChanged { .. }
+            | Event::EffortChanged { .. }
+            | Event::SandboxChanged { .. }
             | Event::InboundHeld { .. } => {}
             // The inbox shows them in its own places, not in the conversation.
             Event::DecisionParked { .. } | Event::DecisionSettled { .. } => {}

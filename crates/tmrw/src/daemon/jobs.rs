@@ -457,6 +457,21 @@ impl Jobs {
             .is_some_and(|subscriber| subscriber.sender.send(line).is_ok())
     }
 
+    /// Hands `command` to every session with a control channel.
+    pub fn command_all(&self, command: &tmrw_core::Command) {
+        let line = json!({
+            "jsonrpc": "2.0",
+            "method": "command",
+            "params": { "command": command },
+        })
+        .to_string();
+        for subscriber in self.lock().subscribers.values() {
+            if subscriber.session.is_some() {
+                let _ = subscriber.sender.send(line.clone());
+            }
+        }
+    }
+
     /// Wakes on each change of a card.
     pub fn changes(&self) -> watch::Receiver<()> {
         self.changed.subscribe()

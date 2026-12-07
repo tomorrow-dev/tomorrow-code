@@ -31,6 +31,8 @@ export const bindings: Record<CoreCommand["type"], string> = {
   pin: "Session composer: /pin <fact>",
   effort: "Session composer: effort picker",
   auto_effort: "Session composer: effort picker, auto (the table decides)",
+  mode: "Session composer: the permission pill; the daemon sends it for `set_permission`",
+  sandbox: "Session /sandbox sheet: the mode, auto-allow, regular or off",
   fast: "Session composer: /fast [on|off]",
   context: "Session page: context panel",
   full: "Session page: back to the full history of a chapter",

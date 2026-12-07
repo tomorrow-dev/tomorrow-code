@@ -268,6 +268,8 @@ export function detailFor(s: Session): SessionDetail {
       budget_pct: null,
       auto_unavailable: null,
       standing: null,
+      effort: null,
+      sandbox: null,
       version: "0.4.0-dev+demo",
       title: s.title,
       state: s.state,

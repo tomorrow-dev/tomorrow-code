@@ -3675,6 +3675,13 @@ impl App {
                     .push(id.clone(), question.clone(), call.clone(), typing);
             }
             Event::PermissionWithdrawn { id, .. } => self.dialog.withdraw(id),
+            // Shift+Tab here, a plan, or a web client: the footer shows the mode in force.
+            Event::ModeChanged { mode, .. } => {
+                if self.header.permission_mode != *mode {
+                    self.header.permission_mode = mode.clone();
+                    self.status_line.invalidate();
+                }
+            }
             // Answered here or in another client: the dialog lets it go either way.
             Event::PermissionResolved { id, .. } => {
                 self.dialog.withdraw(id);

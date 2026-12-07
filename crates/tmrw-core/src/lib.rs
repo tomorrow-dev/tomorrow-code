@@ -333,6 +333,18 @@ pub enum Command {
     Effort {
         effort: Effort,
     },
+    /// Shift+Tab, or the mode picker of the web: the permission mode of the session from now on
+    /// (`default`, `acceptEdits`, `plan`, `auto`, `bypassPermissions`). The host that owns the
+    /// permissions applies it and answers with [`Event::ModeChanged`]; the core does nothing.
+    Mode {
+        mode: String,
+    },
+    /// `/sandbox mode auto-allow|regular|off`: the sandbox of the session from now on. The host
+    /// that owns the permissions applies it and answers with [`Event::SandboxChanged`]; the core
+    /// does nothing.
+    Sandbox {
+        mode: String,
+    },
     /// `/effort auto`: no level is chosen any more, and the table of the kinds of step decides
     /// the effort of each call (decision L12-1). Queued like a prompt, answered with nothing.
     AutoEffort,
@@ -667,6 +679,30 @@ pub enum Event {
         /// Why the session left the fast tier by itself: absent when the user chose.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         loss: Option<FastLoss>,
+    },
+    /// The permission mode of the session from now on (`default`, `acceptEdits`, `plan`, `auto`,
+    /// `bypassPermissions`), whoever changed it: sent by the host at the start and at each change.
+    ModeChanged {
+        session_id: SessionId,
+        mode: String,
+    },
+    /// The conversation goes on with `model`, after `/model` or a switch of the Router.
+    ModelChanged {
+        session_id: SessionId,
+        model: String,
+    },
+    /// The reasoning effort of the next calls: `None` when the table of the kinds of step
+    /// decides (`/effort auto`).
+    EffortChanged {
+        session_id: SessionId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        effort: Option<Effort>,
+    },
+    /// The sandbox mode of the session from now on (`auto-allow`, `regular`, `off`): sent by the
+    /// host at the start and at each change.
+    SandboxChanged {
+        session_id: SessionId,
+        mode: String,
     },
     /// A turn begins, at `at` (Unix time in seconds): the time a host shows beside its prompt.
     TurnStarted {

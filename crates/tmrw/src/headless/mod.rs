@@ -856,6 +856,10 @@ impl Turns {
                 Event::PermissionRequest { .. }
                 | Event::PermissionWithdrawn { .. }
                 | Event::PermissionResolved { .. }
+                | Event::ModeChanged { .. }
+                | Event::ModelChanged { .. }
+                | Event::EffortChanged { .. }
+                | Event::SandboxChanged { .. }
                 | Event::InboundHeld { .. } => {}
                 // `-p` parks nothing: it refuses as `claude -p` does.
                 Event::DecisionParked { .. } | Event::DecisionSettled { .. } => {}

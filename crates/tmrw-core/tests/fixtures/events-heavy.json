@@ -59,6 +59,25 @@
     "id": "p1"
   },
   {
+    "type": "mode_changed",
+    "session_id": "s1",
+    "mode": "plan"
+  },
+  {
+    "type": "model_changed",
+    "session_id": "s1",
+    "model": "m"
+  },
+  {
+    "type": "effort_changed",
+    "session_id": "s1"
+  },
+  {
+    "type": "sandbox_changed",
+    "session_id": "s1",
+    "mode": "off"
+  },
+  {
     "type": "inbound_held",
     "session_id": "s1",
     "id": "m1",

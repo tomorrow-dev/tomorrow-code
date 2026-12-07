@@ -5,13 +5,14 @@
 //! the commands of a web client come back.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use tmrw_core::{Command, Event, SessionId, Topic, WaitingSession};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{Mutex, mpsc, watch};
 
 use super::jobs::{BEAT_EVERY, JobState};
 use super::protocol::{self, Request};
@@ -35,12 +36,13 @@ enum News {
     Prompt(String),
 }
 
-/// The session's end of the channel.
+/// The session's end of the channel. It relays the conversation on the screen, and the next one
+/// after `/model`, `/clear` or `/resume`: one relay at a time hears the daemon.
 pub struct Control {
-    state: watch::Sender<Published>,
+    state: Arc<watch::Sender<Published>>,
     news: mpsc::UnboundedSender<News>,
-    waiting: mpsc::UnboundedReceiver<Vec<WaitingSession>>,
-    orders: mpsc::UnboundedReceiver<Command>,
+    waiting: Arc<Mutex<mpsc::UnboundedReceiver<Vec<WaitingSession>>>>,
+    orders: Arc<Mutex<mpsc::UnboundedReceiver<Command>>>,
 }
 
 impl Control {
@@ -61,10 +63,10 @@ impl Control {
         };
         tokio::spawn(Self::run(socket, id, cwd, link));
         Self {
-            state,
+            state: Arc::new(state),
             news,
-            waiting: listed,
-            orders,
+            waiting: Arc::new(Mutex::new(listed)),
+            orders: Arc::new(Mutex::new(orders)),
         }
     }
 
@@ -220,19 +222,18 @@ impl Control {
     /// Passes the events of the session on, publishing its state as they say it and the events
     /// themselves, and adds the [`Event::Waiting`] that the daemon's list makes. The commands go
     /// through the returned sender, which tells the daemon the prompts; those of a web client
-    /// join them.
+    /// join them. A relay of the next conversation takes over from this one once the screen
+    /// lets this one go.
     pub fn relay(
-        self,
+        &self,
         session: SessionId,
         mut events: mpsc::Receiver<Event>,
         commands: mpsc::Sender<Command>,
     ) -> (mpsc::Receiver<Event>, mpsc::Sender<Command>) {
-        let Self {
-            state,
-            news,
-            mut waiting,
-            mut orders,
-        } = self;
+        let state = self.state.clone();
+        let news = self.news.clone();
+        let waiting = self.waiting.clone();
+        let orders = self.orders.clone();
         let (sender, relayed) = mpsc::channel(events.max_capacity());
         let (typed, mut heard) = mpsc::channel(commands.max_capacity());
         let prompts = news.clone();
@@ -251,9 +252,13 @@ impl Control {
             }
         });
         tokio::spawn(async move {
+            let mut waiting = waiting.lock_owned().await;
+            let mut orders = orders.lock_owned().await;
             let mut ordering = true;
             loop {
                 let event = tokio::select! {
+                    // The screen went on with another conversation: its relay hears the daemon.
+                    () = sender.closed() => return,
                     event = events.recv() => match event {
                         Some(event) => {
                             if let Some((now, waiting_for)) = Self::state_after(&event) {

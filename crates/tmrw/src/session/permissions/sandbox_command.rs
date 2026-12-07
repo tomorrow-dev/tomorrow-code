@@ -120,6 +120,11 @@ impl Permissions {
         }
     }
 
+    /// The sandbox mode in force, as `/sandbox mode` names it: `auto-allow`, `regular` or `off`.
+    pub fn sandbox_mode(&self) -> &'static str {
+        self.current_mode().word()
+    }
+
     fn current_mode(&self) -> SandboxMode {
         let live = self.read();
         let sandbox = live.policy.sandbox();
@@ -285,7 +290,9 @@ impl Permissions {
     fn apply_sandbox(&self, source: Source, block: Value) {
         let settings = json!({ "sandbox": block }).to_string();
         let cwd = self.cwd.clone();
-        let _ = self.write().policy.add_settings(source, &cwd, &settings);
+        let mut live = self.write();
+        let _ = live.policy.add_settings(source, &cwd, &settings);
+        live.changes.send_replace(());
     }
 
     fn user_file_shown(&self) -> String {

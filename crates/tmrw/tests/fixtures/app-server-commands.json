@@ -100,6 +100,14 @@
     "type": "auto_effort"
   },
   {
+    "type": "mode",
+    "mode": "plan"
+  },
+  {
+    "type": "sandbox",
+    "mode": "off"
+  },
+  {
     "type": "compact_preview"
   },
   {

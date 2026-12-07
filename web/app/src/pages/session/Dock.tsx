@@ -157,7 +157,9 @@ type SendMode = "steer" | "queue";
 
 export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => void }) {
   const [text, setText] = createSignal("");
-  const [effort, setEffort] = createSignal("auto");
+  // The session says its effort, whoever changed it; the pick shows until it does.
+  const [picked, setEffort] = createSignal<string | null>(null);
+  const effort = () => props.d.head.effort ?? picked() ?? "auto";
   const efforts = (): Option[] =>
     ["auto", "low", "medium", "high", "xhigh", "max"].map((e) => ({ label: e, value: e }));
   const cyclePermission = () => {

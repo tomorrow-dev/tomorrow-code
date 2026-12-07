@@ -1485,11 +1485,14 @@ impl Backend for DaemonBackend {
                     tmrw_web_types::PermissionMode::Auto => "auto",
                     tmrw_web_types::PermissionMode::Plan => "plan",
                 };
-                self.jobs
-                    .relaunch_with(&id, exe(), "permission-mode", mode)
-                    .await
-                    .map_err(refused)?;
-                Ok(None)
+                // At once, in the running session: it answers with `ModeChanged`, which every
+                // client applies.
+                let command = tmrw_core::Command::Mode { mode: mode.into() };
+                if self.jobs.command(&id, &command) {
+                    Ok(None)
+                } else {
+                    Err(Rejected::new("the session is not connected"))
+                }
             }
             Command::SetSessionAccount { id, account } => {
                 let name = account
@@ -1606,6 +1609,14 @@ impl Backend for DaemonBackend {
             Command::SetSandboxMode { mode } => {
                 super::system::change_sandbox(super::system::SandboxChange::Mode(mode))
                     .map_err(Rejected::new)?;
+                // The sessions that run switch at once, as `/sandbox mode` does, and answer with
+                // `SandboxChanged`.
+                let mode = match mode {
+                    tmrw_web_types::SandboxMode::AutoAllow => "auto-allow",
+                    tmrw_web_types::SandboxMode::Regular => "regular",
+                    tmrw_web_types::SandboxMode::Off => "off",
+                };
+                self.jobs.command_all(&tmrw_core::Command::Sandbox { mode: mode.into() });
                 Ok(None)
             }
             Command::SetSandboxStrict { strict } => {

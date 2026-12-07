@@ -82,6 +82,84 @@ impl PermissionControl for Controls {
     }
 }
 
+/// Tells the screen and the daemon the permission mode and the sandbox mode at the start and at
+/// each change, whoever made it (Shift+Tab, a plan, `/sandbox`, a web client), and applies the
+/// `Command::Mode` and `Command::Sandbox` of a client, which the core does not own.
+fn sync_modes(
+    permissions: Permissions,
+    session: tmrw_core::SessionId,
+    mut events: mpsc::Receiver<tmrw_core::Event>,
+    commands: mpsc::Sender<tmrw_core::Command>,
+) -> (mpsc::Receiver<tmrw_core::Event>, mpsc::Sender<tmrw_core::Command>) {
+    use clap::ValueEnum;
+    use tmrw_core::{Command, Event};
+    let (sender, relayed) = mpsc::channel(events.max_capacity());
+    let (typed, mut heard) = mpsc::channel(commands.max_capacity());
+    let applying = permissions.clone();
+    tokio::spawn(async move {
+        while let Some(command) = heard.recv().await {
+            match command {
+                Command::Mode { mode } => {
+                    match crate::cli::PermissionMode::from_str(&mode, false) {
+                        Ok(mode) => {
+                            if let Err(error) = applying.choose(mode) {
+                                tracing::warn!("permission mode {mode:?}: {error}");
+                            }
+                        }
+                        Err(error) => tracing::warn!("permission mode {mode}: {error}"),
+                    }
+                }
+                Command::Sandbox { mode } => {
+                    applying.sandbox_command(&format!("mode {mode}"));
+                }
+                command => {
+                    if commands.send(command).await.is_err() {
+                        return;
+                    }
+                }
+            }
+        }
+    });
+    tokio::spawn(async move {
+        let mut changes = permissions.changes();
+        changes.mark_changed();
+        let (mut mode, mut sandbox) = (String::new(), "");
+        loop {
+            let mut out = Vec::new();
+            tokio::select! {
+                event = events.recv() => match event {
+                    Some(event) => out.push(event),
+                    None => return,
+                },
+                Ok(()) = changes.changed() => {
+                    let now = permissions.mode().name();
+                    if now != mode {
+                        mode = now.to_owned();
+                        out.push(Event::ModeChanged {
+                            session_id: session.clone(),
+                            mode: mode.clone(),
+                        });
+                    }
+                    let now = permissions.sandbox_mode();
+                    if now != sandbox {
+                        sandbox = now;
+                        out.push(Event::SandboxChanged {
+                            session_id: session.clone(),
+                            mode: sandbox.to_owned(),
+                        });
+                    }
+                }
+            }
+            for event in out {
+                if sender.send(event).await.is_err() {
+                    return;
+                }
+            }
+        }
+    });
+    (relayed, typed)
+}
+
 /// Runs the terminal client until the user quits and returns the exit code. `preflight` is what
 /// the provider can tell about the model once it has been asked: it is awaited beside the screen.
 pub async fn run(
@@ -202,18 +280,28 @@ pub async fn run(
         &commands,
         events,
     );
-    let (events, commands) = match tmrw_config::Dirs::from_env() {
-        Ok(dirs) => {
-            let paths = crate::daemon::DaemonPaths::from_dirs(&dirs, None);
-            crate::daemon::control::Control::start(
-                paths.socket().to_owned(),
-                info.id.clone(),
-                PathBuf::from(&info.cwd),
-            )
-            .relay(tmrw_core::SessionId(info.id.clone()), events, commands)
+    // The modes reach the screen and the daemon as events; the conversations `/model`, `/clear`
+    // and `/resume` open later go through the same relays.
+    let control = tmrw_config::Dirs::from_env().ok().map(|dirs| {
+        let paths = crate::daemon::DaemonPaths::from_dirs(&dirs, None);
+        crate::daemon::control::Control::start(
+            paths.socket().to_owned(),
+            info.id.clone(),
+            PathBuf::from(&info.cwd),
+        )
+    });
+    let permissions = harness.permissions();
+    let wire = move |session: tmrw_core::SessionId,
+                     events: mpsc::Receiver<tmrw_core::Event>,
+                     commands: mpsc::Sender<tmrw_core::Command>| {
+        let (events, commands) = sync_modes(permissions.clone(), session.clone(), events, commands);
+        match &control {
+            Some(control) => control.relay(session, events, commands),
+            None => (events, commands),
         }
-        Err(_) => (events, commands),
     };
+    let (events, commands) = wire(tmrw_core::SessionId(info.id.clone()), events, commands);
+    harness.rewire(Arc::new(wire));
     let events = match interface
         .presence_command
         .as_deref()
