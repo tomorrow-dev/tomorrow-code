@@ -184,11 +184,6 @@ impl Switch {
         Self::new(false, false)
     }
 
-    /// On unless the user turns it off; a repository can only keep it on.
-    const fn on_by_default() -> Self {
-        Self::new(true, true)
-    }
-
     /// Off unless turned on, which a repository can do too: on is the safe value.
     const fn tightening() -> Self {
         Self::new(true, false)
@@ -251,12 +246,12 @@ pub(crate) struct SandboxSettings {
     pub(crate) unapplied: Vec<String>,
 }
 
-/// The sandbox is on unless the user turns it off (decision of 2026-12-02, #68): Bash still asks
-/// as in Claude Code, `autoAllowBashIfSandboxed` stays off until the user sets it.
+/// The sandbox is off unless turned on, as in Claude Code (decision of 2026-12-07): a repository can
+/// turn it on, only the user turns it off; `autoAllowBashIfSandboxed` stays off until the user sets it.
 impl Default for SandboxSettings {
     fn default() -> Self {
         Self {
-            enabled: Switch::on_by_default(),
+            enabled: Switch::tightening(),
             fail_if_unavailable: Switch::tightening(),
             auto_allow_bash_if_sandboxed: Switch::off(),
             allow_unsandboxed_commands: true,
@@ -779,7 +774,7 @@ mod tests {
         });
         for source in [Source::Project, Source::Local] {
             let settings = merged(&[(source, loose.clone())]);
-            assert!(settings.enabled.on());
+            assert!(!settings.enabled.on());
             assert!(!settings.auto_allow_bash_if_sandboxed.on());
             assert!(!settings.allow_nested_user_namespaces.on());
             assert!(!settings.allow_all_unix_sockets.on());
@@ -950,32 +945,38 @@ mod tests {
     }
 
     #[test]
-    fn the_sandbox_is_on_by_default_and_only_the_user_turns_it_off() {
-        let off = serde_json::json!({ "sandbox": { "enabled": false } }).to_string();
-        let enabled = |source| {
+    fn the_sandbox_is_off_by_default_and_only_the_user_turns_it_off() {
+        let set = |source, on: bool| {
+            let settings = serde_json::json!({ "sandbox": { "enabled": on } }).to_string();
             let mut policy = Policy::new(Mode::Default, Path::new("/work/app"), None);
             policy
-                .add_settings(source, Path::new("/work/app"), &off)
+                .add_settings(source, Path::new("/work/app"), &settings)
                 .unwrap();
             policy.sandbox().enabled()
         };
         assert!(
-            Policy::new(Mode::Default, Path::new("/work/app"), None)
+            !Policy::new(Mode::Default, Path::new("/work/app"), None)
                 .sandbox()
                 .enabled()
         );
-        assert!(enabled(Source::Project));
-        assert!(enabled(Source::Local));
-        assert!(!enabled(Source::User));
-        assert!(!enabled(Source::Cli));
-        // On by default, Bash still asks as in Claude Code, whatever a repository says.
-        let plain = policy(Mode::Default, serde_json::json!({}));
+        assert!(set(Source::Project, true));
+        assert!(set(Source::Local, true));
+        assert!(set(Source::User, true));
+        assert!(set(Source::Cli, true));
+        assert!(!set(Source::Project, false));
+        assert!(!set(Source::User, false));
+        assert!(!set(Source::Cli, false));
+        // Turned on, Bash still asks as in Claude Code, whatever a repository says.
+        let plain = policy(
+            Mode::Default,
+            serde_json::json!({ "sandbox": { "enabled": true } }),
+        );
         assert!(plain.sandbox_active());
         assert!(matches!(
             plain.check("Bash", &call("npm test")),
             Decision::Ask(_)
         ));
-        let auto = serde_json::json!({ "sandbox": { "autoAllowBashIfSandboxed": true } });
+        let auto = serde_json::json!({ "sandbox": { "enabled": true, "autoAllowBashIfSandboxed": true } });
         assert!(matches!(
             policy(Mode::Default, auto.clone()).check("Bash", &call("npm test")),
             Decision::Ask(_)

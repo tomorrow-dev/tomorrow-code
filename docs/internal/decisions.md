@@ -588,6 +588,7 @@ l'ADR 0010.
   Amendé le 2026-12-02 (#68) : le sandbox reste actif par défaut, mais Bash demande comme dans Claude Code ;
   passer sans question dans le sandbox demande d'activer soi-même `sandbox.autoAllowBashIfSandboxed`. tmrw n'est
   jamais plus permissif que Claude Code par défaut.
+  Remplacé le 2026-12-07 (« Sandbox désactivée par défaut ») : le sandbox est coupé par défaut.
   Précisé le 2026-12-02 : un dépôt peut durcir le sandbox (l'activer, ajouter des interdits), jamais le relâcher.
   `excludedCommands`, `allowAllUnixSockets`, `allowNestedUserNamespaces`, `allowWrite` et la désactivation ne sont lus
   que dans les réglages de l'utilisateur (`~/.claude`, `~/.config/tmrw`), de la même façon pour les deux.
@@ -1544,3 +1545,12 @@ parallélisme géré à la main. État de tmrw : pas prêt comme outil unique (g
   le web (`tailscale serve --bg --https=443 http://127.0.0.1:7420`, avec sudo ou en root, ou sans quand l'utilisateur
   est opérateur Tailscale), ajoute le nom Tailscale à `web.allowedHosts` et affiche l'adresse ; si Serve n'est pas activé
   sur le tailnet, il donne le lien d'activation et réessaie seul ensuite (daemon). Le guide VPS suit.
+
+## Sandbox désactivée par défaut (2026-12-07)
+
+- **Défaut :** `sandbox.enabled` vaut `false`, comme dans Claude Code ; remplace la posture « sandbox actif » du
+  2026-12-02. Un dépôt peut toujours l'activer, seul l'utilisateur le coupe ; `autoAllowBashIfSandboxed` reste à activer
+  soi-même. Le masquage des secrets et l'audit restent actifs.
+- **Activer ou couper :** réglages, `--sandbox` / `--no-sandbox` et `TMRW_SANDBOX_ENABLED=0|1` (source CLI, comme
+  `--settings`), `/sandbox mode` et l'interrupteur du web. La bascule prend effet dans la session en cours, dans les deux
+  sens.
