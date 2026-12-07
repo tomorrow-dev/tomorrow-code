@@ -66,7 +66,7 @@ const typing = (el: EventTarget | null) =>
 function useShortcuts() {
   let chord = 0;
   const onKey = (e: KeyboardEvent) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !typing(e.target)) {
       e.preventDefault();
       setPaletteOpen(true);
       return;

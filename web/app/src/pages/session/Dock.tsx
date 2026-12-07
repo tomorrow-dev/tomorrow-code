@@ -132,7 +132,7 @@ function Pill(props: {
 /** Steer the turn at its next safe point, or wait for its end. */
 type SendMode = "steer" | "queue";
 
-export function SessionComposer(props: { d: SessionDetail }) {
+export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => void; onTasks: () => void }) {
   const [text, setText] = createSignal("");
   const [effort, setEffort] = createSignal("auto");
   const efforts = (): Option[] =>
@@ -592,6 +592,14 @@ export function SessionComposer(props: { d: SessionDetail }) {
             return setSearch(null);
           }
           if (searching) setSearch(null);
+          if (e.key === "Escape" && props.d.head.state === "working") {
+            e.stopPropagation();
+            return props.onInterrupt();
+          }
+          if (e.ctrlKey && e.key === "t") {
+            e.preventDefault();
+            return props.onTasks();
+          }
           if (e.ctrlKey && (e.key === "l" || e.key === "s")) {
             e.preventDefault();
             if (e.key === "s") keep(draftKey(), text());

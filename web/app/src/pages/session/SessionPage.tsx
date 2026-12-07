@@ -373,7 +373,11 @@ export default function SessionPage() {
                     <Team team={detail().team} />
                     <PermissionCard d={detail()} />
                     <AskForm d={detail()} />
-                    <SessionComposer d={detail()} />
+                    <SessionComposer
+                      d={detail()}
+                      onInterrupt={interrupt}
+                      onTasks={() => setOverlay("plan")}
+                    />
                   </div>
                 </div>
               </div>
