@@ -7,7 +7,6 @@ use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use clap::Parser;
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use serde_json::{Value, json};
@@ -109,7 +108,7 @@ impl Project {
             input,
             calls: Mutex::new(0),
         });
-        let cli = Cli::try_parse_from(
+        let cli = Cli::read(
             [
                 "tmrw",
                 "-p",

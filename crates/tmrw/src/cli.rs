@@ -182,7 +182,7 @@ pub struct Cli {
     #[arg(
         long,
         visible_aliases = ["dangerously-bypass-approvals-and-sandbox", "yolo"],
-        conflicts_with_all = ["ask_for_approval", "sandbox", "enable_auto_mode"]
+        conflicts_with_all = ["ask_for_approval", "codex_sandbox", "enable_auto_mode"]
     )]
     pub dangerously_skip_permissions: bool,
 
@@ -206,20 +206,18 @@ pub struct Cli {
     )]
     pub ask_for_approval: Option<ApprovalPolicy>,
 
-    /// Without a value, turn tmrw's sandbox on for this run (also TMRW_SANDBOX_ENABLED=1). With
-    /// one, Codex's sandbox mode, as a permission mode: `read-only` is plan, `workspace-write`
-    /// acceptEdits, `danger-full-access` bypassPermissions unless `-a` gives the approvals;
-    /// tmrw's sandbox stays as the settings say
-    #[arg(
-        short = 's',
-        long,
-        value_enum,
-        value_name = "MODE",
-        num_args = 0..=1,
-        conflicts_with = "permission_mode",
-        overrides_with = "no_sandbox"
-    )]
-    pub sandbox: Option<Option<SandboxMode>>,
+    /// Turn tmrw's sandbox on for this run (also TMRW_SANDBOX_ENABLED=1); goes with
+    /// `--permission-mode` and `--yolo`. Followed by `read-only`, `workspace-write` or
+    /// `danger-full-access`, Codex's sandbox mode instead, as a permission mode: `read-only` is
+    /// plan, `workspace-write` acceptEdits, `danger-full-access` bypassPermissions unless `-a`
+    /// gives the approvals; tmrw's sandbox then stays as the settings say. Any other word after
+    /// it is the prompt: `tmrw --sandbox "fix the tests"`
+    #[arg(short = 's', long, overrides_with = "no_sandbox")]
+    pub sandbox: bool,
+
+    /// Codex's `--sandbox <MODE>`, as [`Cli::codex_sandbox_argv`] rewrites it
+    #[arg(long, value_enum, value_name = "MODE", hide = true, conflicts_with = "permission_mode")]
+    pub codex_sandbox: Option<SandboxMode>,
 
     /// Turn tmrw's sandbox off for this run (also TMRW_SANDBOX_ENABLED=0)
     #[arg(long, overrides_with = "sandbox")]
@@ -1012,6 +1010,52 @@ pub enum SandboxMode {
     DangerFullAccess,
 }
 
+impl Cli {
+    /// Parses a command line as `tmrw` reads it: Codex's `--sandbox <MODE>` told apart from tmrw's
+    /// `--sandbox` followed by the prompt.
+    pub fn read<I, T>(args: I) -> Result<Self, clap::Error>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString>,
+    {
+        Self::try_parse_from(Self::codex_sandbox_argv(
+            args.into_iter().map(Into::into).collect(),
+        ))
+    }
+
+    /// The command line with Codex's `-s/--sandbox <MODE>` as `--codex-sandbox <MODE>`: only one
+    /// of Codex's three modes is one. Any other word after `--sandbox` stays where it is, so that
+    /// `tmrw --sandbox "a prompt"` runs that prompt with tmrw's sandbox on.
+    fn codex_sandbox_argv(args: Vec<std::ffi::OsString>) -> Vec<std::ffi::OsString> {
+        let mode = |arg: &std::ffi::OsString| {
+            arg.to_str()
+                .is_some_and(|arg| SandboxMode::from_str(arg, false).is_ok())
+        };
+        let mut out = Vec::with_capacity(args.len());
+        let mut args = args.into_iter().peekable();
+        while let Some(arg) = args.next() {
+            if arg == "--" {
+                out.push(arg);
+                out.extend(args);
+                break;
+            }
+            let flag = arg == "--sandbox" || arg == "-s";
+            if flag && args.peek().is_some_and(mode) {
+                out.push("--codex-sandbox".into());
+            } else if let Some(value) = arg
+                .to_str()
+                .and_then(|arg| arg.strip_prefix("--sandbox="))
+                .filter(|value| SandboxMode::from_str(value, false).is_ok())
+            {
+                out.push(format!("--codex-sandbox={value}").into());
+            } else {
+                out.push(arg);
+            }
+        }
+        out
+    }
+}
+
 #[derive(Debug, Subcommand)]
 pub enum ConfigCommand {
     /// Every setting, with its value in effect and where the value comes from
@@ -1148,7 +1192,7 @@ impl Cli {
         if self.enable_auto_mode {
             return Some(PermissionMode::Auto);
         }
-        Some(match (self.sandbox.flatten(), self.ask_for_approval) {
+        Some(match (self.codex_sandbox, self.ask_for_approval) {
             (Some(SandboxMode::ReadOnly), _) => PermissionMode::Plan,
             (Some(SandboxMode::WorkspaceWrite), _) => PermissionMode::AcceptEdits,
             (Some(SandboxMode::DangerFullAccess), None) => PermissionMode::BypassPermissions,
@@ -1167,7 +1211,7 @@ impl Cli {
         if self.no_sandbox {
             return Some(false);
         }
-        if self.sandbox == Some(None) {
+        if self.sandbox {
             return Some(true);
         }
         match vars.get("TMRW_SANDBOX_ENABLED").map(|value| value.trim()) {
@@ -1764,8 +1808,12 @@ mod tests {
 
     use super::*;
 
+    fn try_parse<'a>(args: impl IntoIterator<Item = &'a str>) -> Result<Cli, clap::Error> {
+        Cli::read(args)
+    }
+
     fn parse(args: &[&str]) -> Cli {
-        Cli::try_parse_from(std::iter::once("tmrw").chain(args.iter().copied()))
+        try_parse(std::iter::once("tmrw").chain(args.iter().copied()))
             .unwrap_or_else(|error| panic!("{args:?}: {error}"))
     }
 
@@ -1847,7 +1895,7 @@ mod tests {
                 &["--enable-auto-mode"],
             ] {
                 let args = ["tmrw", flag].into_iter().chain(other.iter().copied());
-                assert!(Cli::try_parse_from(args).is_err(), "{flag} {other:?}");
+                assert!(try_parse(args).is_err(), "{flag} {other:?}");
             }
         }
         // Claude Code's flag makes `auto` available: it never bypasses.
@@ -1904,7 +1952,7 @@ mod tests {
             assert_eq!(parse(&args).mode(), Some(mode), "{args:?}");
         }
         assert!(
-            Cli::try_parse_from(["tmrw", "--permission-mode", "plan", "-s", "read-only"]).is_err()
+            try_parse(["tmrw", "--permission-mode", "plan", "-s", "read-only"]).is_err()
         );
     }
 
@@ -1932,6 +1980,32 @@ mod tests {
         let codex = parse(&["--sandbox", "read-only"]);
         assert_eq!(codex.mode(), Some(PermissionMode::Plan));
         assert_eq!(codex.sandbox_enabled(&none), None);
+        assert_eq!(
+            parse(&["--sandbox=workspace-write"]).mode(),
+            Some(PermissionMode::AcceptEdits)
+        );
+    }
+
+    #[test]
+    fn a_word_after_sandbox_that_is_no_codex_mode_is_the_prompt() {
+        let none = std::collections::HashMap::new();
+        let run = parse(&["--sandbox", "fix the tests"]);
+        assert_eq!(run.sandbox_enabled(&none), Some(true));
+        assert_eq!(run.prompt.as_deref(), Some("fix the tests"));
+        assert_eq!(run.mode(), None);
+        let run = parse(&["-s", "read-only-ish", "--model", "opus"]);
+        assert_eq!(run.prompt.as_deref(), Some("read-only-ish"));
+        assert_eq!(run.sandbox_enabled(&none), Some(true));
+
+        // tmrw's sandbox goes with any permission mode, Codex's modes do not.
+        let yolo = parse(&["--yolo", "--sandbox", "go"]);
+        assert_eq!(yolo.mode(), Some(PermissionMode::BypassPermissions));
+        assert_eq!(yolo.sandbox_enabled(&none), Some(true));
+        let plan = parse(&["--permission-mode", "plan", "--sandbox"]);
+        assert_eq!(plan.mode(), Some(PermissionMode::Plan));
+        assert_eq!(plan.sandbox_enabled(&none), Some(true));
+        assert!(try_parse(["tmrw", "--yolo", "--sandbox", "read-only"]).is_err());
+        assert!(try_parse(["tmrw", "--permission-mode", "plan", "-s", "read-only"]).is_err());
     }
 
     #[test]

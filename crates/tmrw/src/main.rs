@@ -96,7 +96,7 @@ async fn end_subagents_on_signal() {
 
 async fn run() -> ExitCode {
     let mut cli =
-        match Cli::try_parse_from(tmrw::wrapper::argv_without_claude_path(std::env::args_os())) {
+        match Cli::read(tmrw::wrapper::argv_without_claude_path(std::env::args_os())) {
             Ok(cli) => cli,
             Err(error) => {
                 // Claude Code exits 1 on a usage error where clap exits 2; help and version stay 0.

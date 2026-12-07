@@ -4,7 +4,6 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
-use clap::Parser;
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use serde_json::Value;
@@ -69,7 +68,7 @@ impl Project {
 
     /// Runs `tmrw <args>`; a subcommand that stands for a session is folded in, as `main` does.
     async fn run(&self, args: &[&str]) -> Outcome {
-        let mut cli = Cli::try_parse_from(std::iter::once("tmrw").chain(args.iter().copied()))
+        let mut cli = Cli::read(std::iter::once("tmrw").chain(args.iter().copied()))
             .expect("the test arguments parse");
         let cli = match cli.command.take() {
             Some(Command::Exec(exec)) => cli.exec(exec),
