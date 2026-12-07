@@ -2994,70 +2994,18 @@ fn wait_line(app: &App, width: usize) -> Line<'static> {
     ])
 }
 
-/// The footer: the mode at the left in Claude Code's words, then the keys or the news of the
-/// moment; at the right, the gauges past their threshold, then the sessions that wait for the
-/// user or, failing them, the worktree and the branch.
+/// The footer: at the left the mode in Claude Code's words, the model and how full the context
+/// is, then the keys or the news of the moment; at the right the alerts, then what the user's
+/// status line printed. `?` shows there what `/status` tells too.
 fn status_line(app: &App, width: usize) -> Line<'static> {
     let theme = app.theme();
     let lang = app.lang();
     let dim = Style::new().fg(theme.dim);
     let side = app.shows_side() && width > crate::side_panel::WIDTH as usize * 2;
-    let mut right = gauges(app, side);
-    if let Some(standing) = app.standing() {
-        if !right.is_empty() {
-            right.push(Span::styled(" · ", dim));
-        }
-        right.push(Span::styled(
-            words::footer::standing(
-                lang,
-                &clean(&standing.account),
-                standing.five_hour_left,
-                standing.seven_day_left,
-            ),
-            dim,
-        ));
-        if let Some(to) = &standing.switch_to {
-            right.push(Span::styled(" · ", dim));
-            let key = app
-                .keymap()
-                .key_for(&crate::app::Action::SwitchAccount)
-                .unwrap_or_else(|| "meta+s".to_owned());
-            right.push(Span::styled(
-                words::footer::switch_offer(lang, &key, &clean(to)),
-                Style::new().fg(theme.warn).bold(),
-            ));
-        }
-        if let Some(at) = standing.resumes_at {
-            right.push(Span::styled(" · ", dim));
-            right.push(Span::styled(
-                words::footer::resumes(lang, &narration::clock(at)),
-                Style::new().fg(theme.warn),
-            ));
-        }
-    }
-    if let Some(at) = app.next_wakeup() {
-        if !right.is_empty() {
-            right.push(Span::styled(" · ", dim));
-        }
-        right.push(Span::styled(
-            words::footer::wakes(lang, &narration::clock(at)),
-            dim,
-        ));
-    }
-    let place = if let Some(waiting) = waiting_label(app) {
-        Some(Span::styled(waiting, Style::new().bold()))
-    } else {
-        app.checkout()
-            .map(|checkout| Span::styled(checkout_label(checkout), dim))
-    };
-    if let Some(place) = place {
-        if !right.is_empty() {
-            right.push(Span::styled(" · ", dim));
-        }
-        right.push(place);
-    }
-    let right_width: usize = right.iter().map(|span| span.content.width()).sum();
-    let budget = width.saturating_sub(right_width + 1);
+    let help = app.shows_help();
+    let alerts = alerts(app, side, help);
+    let alerts_width = spans_width(&alerts);
+    let budget = width.saturating_sub(alerts_width + 1);
 
     let mut left: Vec<Span<'static>> = Vec::new();
     if let Some(indicator) = app.vim_indicator() {
@@ -3115,16 +3063,12 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
             dim,
         )]
     } else if app.is_running() {
-        // The dialog says its own keys; while the agent works, the key that holds a message
-        // for the end of the turn.
-        match app.dialog().is_open() {
+        // The dialog says its own keys; while the agent works, how to take back the prompts that
+        // wait, once some do.
+        match app.dialog().is_open() || app.queued().is_empty() {
             true => Vec::new(),
-            false if !app.queued().is_empty() => vec![Span::styled(
-                wrap::truncate(words::footer::queued_keys(lang), room),
-                dim,
-            )],
             false => vec![Span::styled(
-                wrap::truncate(words::footer::queue_key(lang), room),
+                wrap::truncate(words::footer::queued_keys(lang), room),
                 dim,
             )],
         }
@@ -3135,28 +3079,78 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
             wrap::truncate(words::welcome::resume_keys(lang), room),
             dim,
         )]
-    } else if let Some(text) = app.status_text() {
-        // What the user's status line printed, while nothing else has something to say, after
-        // the spaces of its `padding`.
-        let padding = app.status_padding().min(room.saturating_sub(1));
-        let mut spans = vec![Span::raw(" ".repeat(padding))];
-        spans.extend(text.spans(room - padding));
-        spans
     } else if let Some(status) = app.status() {
         vec![Span::styled(wrap::truncate(&clean(status), room), dim)]
     } else {
         Vec::new()
     };
+    // The model and the context, while they fit beside the keys or the news.
+    let mut facts = vec![(model_label(&app.header().model), dim)];
+    if let Some(context) = app.context_gauge() {
+        let color = severity_color(context.severity(), theme).unwrap_or(theme.dim);
+        facts.push((
+            format!("ctx {}%", context.percent()),
+            Style::new().fg(color),
+        ));
+    }
+    for (text, style) in facts {
+        let lead = if left.is_empty() { "" } else { " · " };
+        let after = spans_width(&middle) + if middle.is_empty() { 0 } else { 3 };
+        if spans_width(&left) + lead.width() + text.width() + after > budget {
+            break;
+        }
+        if !lead.is_empty() {
+            left.push(Span::styled(lead, dim));
+        }
+        left.push(Span::styled(text, style));
+    }
+    let dot = if left.is_empty() { "" } else { " · " };
     if !middle.is_empty() && !dot.is_empty() {
         left.push(Span::styled(dot, dim));
     }
     left.extend(middle);
-    let used: usize = left.iter().map(|span| span.content.width()).sum();
-    let gap = width.saturating_sub(used + right_width);
+    let used = spans_width(&left);
+    // What the user's status line printed, after the alerts, in what the rest leaves, after the
+    // spaces of its `padding`.
+    let mut right = alerts;
+    if !help && let Some(text) = app.status_text() {
+        let lead = if right.is_empty() { "" } else { " · " };
+        let room = width.saturating_sub(used + alerts_width + lead.width() + 1);
+        let padding = app.status_padding().min(room.saturating_sub(1));
+        if room > padding {
+            if !lead.is_empty() {
+                right.push(Span::styled(lead, dim));
+            }
+            right.push(Span::raw(" ".repeat(padding)));
+            right.extend(text.spans(room - padding));
+        }
+    }
+    let gap = width.saturating_sub(used + spans_width(&right));
     let mut spans = left;
     spans.push(Span::raw(" ".repeat(gap)));
     spans.extend(right);
     Line::from(spans)
+}
+
+/// `sonnet 4.5` for `claude-sonnet-4-5-20250929`: the family and the version; any other name as
+/// it is.
+fn model_label(model: &str) -> String {
+    let name = model.strip_prefix("claude-").unwrap_or(model);
+    let mut parts: Vec<&str> = name.split('-').collect();
+    if parts.len() > 1
+        && parts
+            .last()
+            .is_some_and(|date| date.len() == 8 && date.bytes().all(|b| b.is_ascii_digit()))
+    {
+        parts.pop();
+    }
+    let number = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let versions = parts.iter().rev().take_while(|part| number(part)).count();
+    if name == model || versions == 0 || versions == parts.len() {
+        return clean(model);
+    }
+    let (family, version) = parts.split_at(parts.len() - versions);
+    clean(&format!("{} {}", family.join("-"), version.join(".")))
 }
 
 /// `● fix the date parser waits`, `● 2 sessions wait`: the other sessions that wait for the user.
@@ -3181,44 +3175,98 @@ fn effort_label(app: &App) -> Option<String> {
     Some(format!("● {} · /effort", effort.as_str()))
 }
 
-/// The right of the status row: the context, the windows of the subscription and the cost
-/// against the budget, each only once the core says it is worth showing, in the colour of its
-/// severity.
-/// The gauges at the right of the status line; the windows of the account stay in the side
-/// panel when it shows (`side`).
-fn gauges(app: &App, side: bool) -> Vec<Span<'static>> {
-    let theme = app.theme();
-    let mut spans = Vec::new();
-    let mut push = |text: String, severity: Severity| {
-        let color = match severity {
-            Severity::Quiet => return,
-            Severity::Shown => theme.dim,
-            Severity::Warning => theme.warn,
-            Severity::Critical => theme.error,
-        };
-        if !spans.is_empty() {
-            spans.push(Span::styled(" · ", Style::new().fg(theme.dim)));
-        }
-        spans.push(Span::styled(text, Style::new().fg(color)));
-    };
-    if let Some(context) = app.context_gauge() {
-        push(format!("ctx {}%", context.percent()), context.severity());
+/// The colour of a gauge, `None` when it keeps quiet.
+fn severity_color(severity: Severity, theme: Theme) -> Option<ratatui::style::Color> {
+    match severity {
+        Severity::Quiet => None,
+        Severity::Shown => Some(theme.dim),
+        Severity::Warning => Some(theme.warn),
+        Severity::Critical => Some(theme.error),
     }
+}
+
+/// The right of the footer: what changes a decision, in the colour of its severity (a window used
+/// past 75 % or on its way to the limit, a budget past its threshold, a window of the account
+/// nearly empty, the account to switch to, the reopening, the sessions that wait). With `help`,
+/// what `/status` tells too: the windows, the cost, the account, the wake-up, the worktree and the
+/// branch. The windows stay in the side panel when it shows (`side`).
+fn alerts(app: &App, side: bool, help: bool) -> Vec<Span<'static>> {
+    let theme = app.theme();
+    let lang = app.lang();
+    let dim = Style::new().fg(theme.dim);
+    let mut spans = Vec::new();
+    let mut push = |text: String, style: Style| {
+        if !spans.is_empty() {
+            spans.push(Span::styled(" · ", dim));
+        }
+        spans.push(Span::styled(text, style));
+    };
     for pace in app.quota().iter().filter(|_| !side) {
+        let severity = pace.severity();
+        let color = severity_color(severity, theme);
+        let alarming = pace.used().percent() > 75 || severity >= Severity::Warning;
+        if !(alarming || help && color.is_some()) {
+            continue;
+        }
         let mut text = format!("{} {}%", pace.window().label(), pace.used().percent());
         if let Some(limit_at) = pace.limit_before_reset() {
             text.push(' ');
-            text.push_str(&narration::pace(app.lang(), limit_at));
+            text.push_str(&narration::pace(lang, limit_at));
         }
-        push(text, pace.severity());
+        let color = match severity < Severity::Warning && pace.used().percent() > 75 {
+            true => theme.warn,
+            false => color.unwrap_or(theme.dim),
+        };
+        push(text, Style::new().fg(color));
     }
     if let Some(cost) = app.tree_cost()
         && let Some(limit) = cost.limit_usd()
+        && let Some(color) = severity_color(cost.severity(), theme)
+        && (help || cost.severity() >= Severity::Warning)
     {
         push(
             format!("${:.2}/${limit:.2}", cost.spent_usd()),
-            cost.severity(),
+            Style::new().fg(color),
         );
+    }
+    if let Some(standing) = app.standing() {
+        let low = standing.five_hour_left < 25 || standing.seven_day_left < 25;
+        if help || low {
+            let style = if low { Style::new().fg(theme.warn) } else { dim };
+            push(
+                words::footer::standing(
+                    lang,
+                    &clean(&standing.account),
+                    standing.five_hour_left,
+                    standing.seven_day_left,
+                ),
+                style,
+            );
+        }
+        if let Some(to) = &standing.switch_to {
+            let key = app
+                .keymap()
+                .key_for(&crate::app::Action::SwitchAccount)
+                .unwrap_or_else(|| "meta+s".to_owned());
+            push(
+                words::footer::switch_offer(lang, &key, &clean(to)),
+                Style::new().fg(theme.warn).bold(),
+            );
+        }
+        if let Some(at) = standing.resumes_at {
+            push(
+                words::footer::resumes(lang, &narration::clock(at)),
+                Style::new().fg(theme.warn),
+            );
+        }
+    }
+    if help && let Some(at) = app.next_wakeup() {
+        push(words::footer::wakes(lang, &narration::clock(at)), dim);
+    }
+    if let Some(waiting) = waiting_label(app) {
+        push(waiting, Style::new().bold());
+    } else if help && let Some(checkout) = app.checkout() {
+        push(checkout_label(checkout), dim);
     }
     spans
 }
@@ -3479,7 +3527,10 @@ mod tests {
         assert!(screen.contains("tmrw"), "{screen}");
         assert!(screen.contains("/work"), "{screen}");
         let footer = screen.split('\n').next_back().unwrap_or_default();
-        assert_eq!(footer, "⏸ manual mode (shift+tab to cycle)", "{screen}");
+        assert_eq!(
+            footer, "⏸ manual mode (shift+tab to cycle) · sonnet 4.5",
+            "{screen}"
+        );
         assert_eq!(
             color_of(&mut app, "⏸ manual mode"),
             Some(app.theme().dim),
@@ -4608,7 +4659,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let screen = screen(&mut app, 80, 10);
 
         assert!(screen.contains("· 0s · esc to interrupt"), "{screen}");
-        assert!(screen.contains("ctrl+q queue after the turn"), "{screen}");
+        assert!(!screen.contains("ctrl+q"), "the help says it: {screen}");
     }
 
     #[test]
@@ -5005,8 +5056,8 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let screen = screen(&mut app, 100, 10);
 
         let footer = screen.split('\n').next_back().unwrap_or_default();
-        assert!(
-            footer.starts_with("⏸ plan mode on (shift+tab to cycle) · ctrl+q queue after the turn"),
+        assert_eq!(
+            footer, "⏸ plan mode on (shift+tab to cycle) · sonnet 4.5",
             "{screen}"
         );
         assert!(!footer.contains("claude-sonnet-4-5"), "{screen}");
@@ -5168,16 +5219,16 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         assert!(screen(&mut app, 100, 8).ends_with("● 2 sessions wait"));
 
         app.on_event(&waits(&[]));
-        assert!(screen(&mut app, 100, 8).ends_with("slot-1 · main"));
+        assert!(!screen(&mut app, 100, 8).contains("slot-1"));
     }
 
     #[test]
-    fn what_the_status_command_printed_replaces_the_session_summary_when_idle() {
+    fn what_the_status_command_printed_shows_at_the_right_of_the_footer() {
         let mut app = app().with_status_command(crate::statusline::StatusCommand::new("x"));
         let plain = screen(&mut app, 80, 8);
         assert_eq!(
             plain.split('\n').next_back().unwrap_or_default(),
-            "⏸ manual mode (shift+tab to cycle)",
+            "⏸ manual mode (shift+tab to cycle) · sonnet 4.5",
             "{plain}"
         );
 
@@ -5185,17 +5236,21 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         app.finish_status(Some(crate::statusline::Styled::parse("branch main")));
 
         let custom = screen(&mut app, 80, 8);
-        assert!(custom.contains("branch main"), "{custom}");
+        let footer = custom.split('\n').next_back().unwrap_or_default();
+        assert!(
+            footer.starts_with("⏸ manual mode (shift+tab to cycle) · sonnet 4.5 "),
+            "{custom}"
+        );
+        assert!(footer.ends_with(" branch main"), "at the right: {custom}");
 
         app.update(Update::Status(None));
         app.apply(Action::Insert('a'));
         app.apply(Action::Submit);
         let working = screen(&mut app, 80, 8);
         assert!(
-            working.contains("ctrl+q queue after the turn"),
-            "a turn takes the row back: {working}"
+            working.ends_with(" branch main"),
+            "it stays while a turn runs: {working}"
         );
-        assert!(!working.contains("branch main"), "{working}");
     }
 
     /// A host whose models hold 10k tokens.
@@ -5346,10 +5401,18 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn the_context_shows_in_the_status_from_70_percent_amber_from_85() {
+    fn the_context_shows_in_the_status_amber_from_85_percent() {
         let mut app = app().with_host(Arc::new(SmallWindow));
         answered(&mut app, 6_900);
-        assert!(!screen(&mut app, 120, 8).contains("ctx"));
+        assert!(
+            screen(&mut app, 120, 8).contains("· sonnet 4.5 · ctx 69%"),
+            "{}",
+            screen(&mut app, 120, 8)
+        );
+        assert_eq!(
+            status_colour(&mut app, "ctx 69%"),
+            Some(Theme::default().dim)
+        );
 
         answered(&mut app, 7_000);
         assert_eq!(
@@ -5558,17 +5621,38 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn the_footer_names_the_worktree_and_the_branch() {
+    fn the_footer_names_the_worktree_and_the_branch_under_help_only() {
         let mut app = app();
         app.on_event(&Event::Checkout {
             session_id: session(),
             checkout: tmrw_core::Checkout::new("slot-1".into(), Some("parity/x".into()), 2, 3),
         });
+        assert!(!screen(&mut app, 100, 8).contains("slot-1"));
 
+        app.apply(Action::Insert('?'));
         let screen = screen(&mut app, 100, 8);
 
         let last = screen.split('\n').next_back().unwrap_or_default();
         assert!(last.ends_with("slot-1 · parity/x ↑2 ~3"), "{screen}");
+    }
+
+    #[test]
+    fn the_footer_keeps_only_the_windows_past_75_percent() {
+        let mut app = app();
+        quota(&mut app, 0.7, 600);
+        assert!(!screen(&mut app, 120, 8).contains("5h"));
+
+        quota(&mut app, 0.8, 600);
+        assert!(screen(&mut app, 120, 8).contains("5h 80%"));
+    }
+
+    #[test]
+    fn model_labels_keep_the_family_and_the_version() {
+        assert_eq!(model_label("claude-sonnet-4-5"), "sonnet 4.5");
+        assert_eq!(model_label("claude-opus-4-7-20260101"), "opus 4.7");
+        assert_eq!(model_label("gpt-5"), "gpt-5");
+        assert_eq!(model_label("o3"), "o3");
+        assert_eq!(model_label("gemini-2.5-pro"), "gemini-2.5-pro");
     }
 
     #[test]

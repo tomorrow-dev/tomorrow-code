@@ -2529,7 +2529,38 @@ impl SlashCommand for Status {
             header.cwd,
             if app.is_running() { "running" } else { "idle" }
         );
-        // What the masthead and the footer leave out: the checkout.
+        // What the masthead and the footer leave out: the windows, the cost, the account, the
+        // wake-up, the checkout.
+        if let Some(context) = app.context_gauge() {
+            text.push_str(&format!("\nContext: {}%", context.percent()));
+        }
+        for pace in app.quota() {
+            text.push_str(&format!(
+                "\nWindow {}: {}% used",
+                pace.window().label(),
+                pace.used().percent()
+            ));
+        }
+        if let Some(cost) = app.tree_cost() {
+            text.push_str(&format!("\nCost: ${:.2}", cost.spent_usd()));
+            if let Some(limit) = cost.limit_usd() {
+                text.push_str(&format!(" of ${limit:.2}"));
+            }
+        }
+        if let Some(standing) = app.standing() {
+            text.push_str(&format!(
+                "\nAccount: {}",
+                crate::words::footer::standing(
+                    app.lang(),
+                    &standing.account,
+                    standing.five_hour_left,
+                    standing.seven_day_left,
+                )
+            ));
+        }
+        if let Some(at) = app.next_wakeup() {
+            text.push_str(&format!("\nWakes at: {}", crate::narration::clock(at)));
+        }
         if let Some(checkout) = app.checkout() {
             text.push_str(&format!(
                 "\nWorktree: {}\nBranch: {}",
