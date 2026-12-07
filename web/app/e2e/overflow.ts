@@ -1,5 +1,5 @@
 // Débordements : faux daemon aux textes extrêmes + Vite + Chrome sans tête (CDP), chaque page à 375, 1024 et 1440 px.
-// Échoue si la page défile en largeur ou si un élément dépasse de sa boîte sans défilement voulu.
+// Échoue si la page défile en largeur, si un élément dépasse de sa boîte ou y est coupé sans défilement voulu.
 // Usage : node e2e/overflow.ts [--chrome /usr/bin/google-chrome]
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -46,7 +46,11 @@ async function waitFor(url: string): Promise<void> {
   throw new Error(`${url} ne répond pas`);
 }
 
-/** Runs in the page: what overflows, as `selector: scrollWidth > clientWidth`. */
+/**
+ * Runs in the page: what overflows, as `selector: scrollWidth > clientWidth` (sideways) or `selector: ↕ scrollHeight >
+ * clientHeight` (cut at the bottom). A box that scrolls, a text that ends in `…` and a title clamped on purpose
+ * (`line-clamp`) are wanted; a `pre` must scroll or wrap.
+ */
 const PROBE = `(() => {
   const out = [];
   const root = document.scrollingElement;
@@ -55,13 +59,17 @@ const PROBE = `(() => {
     [...el.classList].slice(0, 3).map((c) => "." + c).join("");
   const path = (el) => [el.parentElement, el].filter(Boolean).map(name).join(" > ");
   for (const el of document.body.querySelectorAll("*")) {
-    if (!(el instanceof HTMLElement) || el.closest(".xterm, .cm-editor, svg, pre, [hidden]")) continue;
+    if (!(el instanceof HTMLElement) || el.closest(".xterm, .cm-editor, svg, [hidden]")) continue;
+    if (el.parentElement?.closest("pre")) continue;
     const cs = getComputedStyle(el);
     if (cs.display === "inline" || cs.display === "none" || cs.display === "contents") continue;
-    if (el.clientWidth === 0 || el.scrollWidth <= el.clientWidth + 1) continue;
-    if (/auto|scroll/.test(cs.overflowX)) continue;
-    if (cs.textOverflow === "ellipsis") continue;
-    out.push(path(el) + ": " + el.scrollWidth + " > " + el.clientWidth);
+    if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && !/auto|scroll/.test(cs.overflowX)
+        && cs.textOverflow !== "ellipsis")
+      out.push(path(el) + ": " + el.scrollWidth + " > " + el.clientWidth);
+    const clamped = cs.webkitLineClamp !== "none" && cs.webkitLineClamp !== "";
+    if (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2 && /hidden|clip/.test(cs.overflowY)
+        && !clamped && el.textContent.trim())
+      out.push(path(el) + ": ↕ " + el.scrollHeight + " > " + el.clientHeight);
   }
   return out;
 })()`;
@@ -124,7 +132,8 @@ try {
       await sleep(700);
       const out = (await send("Runtime.evaluate", { expression: PROBE, returnByValue: true }, sid)).result
         ?.result?.value as string[] | undefined;
-      for (const line of out ?? []) found.push(`${width}px ${page} ${line}`);
+      if (!Array.isArray(out)) throw new Error(`la sonde n'a pas tourné sur ${page} à ${width} px`);
+      for (const line of out) found.push(`${width}px ${page} ${line}`);
     }
   }
 } catch (e) {

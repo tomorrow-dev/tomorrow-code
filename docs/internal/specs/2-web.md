@@ -881,7 +881,8 @@ la palette.
   - le bouton d'une ligne porte un verbe court (« Accepter ») ; l'option recommandée s'affiche sous le
     titre (« Recommandé : … ») ;
   - `pnpm -C web/app e2e:overflow` vérifie toutes les pages à 375, 1024 et 1440 px avec des textes
-    extrêmes : il échoue si la page défile en largeur ou si un élément dépasse de sa boîte.
+    extrêmes : il échoue si la page défile en largeur, si un élément dépasse de sa boîte ou y est coupé en
+    hauteur sans défilement, ou si un `pre` ne défile pas.
 
 ## 8. Téléphone
 
