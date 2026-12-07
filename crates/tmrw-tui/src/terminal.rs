@@ -91,8 +91,8 @@ impl Drop for TerminalGuard {
     }
 }
 
-/// Puts the terminal in full-screen mode: raw, on the alternate screen, with the mouse, the
-/// pastes and the keys reported apart.
+/// Puts the terminal in full-screen mode: raw, on the alternate screen, with the mouse (not on the
+/// main screen), the pastes and the keys reported apart.
 fn take() -> io::Result<()> {
     enable_raw_mode()?;
     ACTIVE.store(true, Ordering::Release);
@@ -109,7 +109,6 @@ fn take() -> io::Result<()> {
         out,
         // The title of the tab as it was, given back on leaving (XTWINOPS 22 and 23).
         crossterm::style::Print("\x1b[22;0t"),
-        EnableMouseCapture,
         EnableBracketedPaste,
         // The terminal says when it gains or loses the focus: a notification goes out only
         // while it has not.
@@ -118,7 +117,13 @@ fn take() -> io::Result<()> {
         // terminals that do not know the protocol ignore the sequence, so there is no need to
         // ask them first: the answer takes up to two seconds to give up.
         PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
-    )
+    )?;
+    // On the terminal's own screen, the mouse stays the terminal's: it selects and scrolls the
+    // scrollback as usual.
+    if !*MAIN_SCREEN {
+        execute!(out, EnableMouseCapture)?;
+    }
+    Ok(())
 }
 
 /// Lends the terminal to another program (the user's editor): it gets the screen as it was
