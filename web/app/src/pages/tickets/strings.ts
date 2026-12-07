@@ -1,11 +1,9 @@
 export const fr = {
-  "tickets.sub": "{n} tickets · {todo} à faire · {done} livrés ce mois",
   "tickets.sync": "Synchroniser",
   "tickets.synced": "Synchronisé · 2 tickets fermés sur GitHub, 1 nouveau",
   "tickets.new": "Nouveau ticket",
   "tickets.new_github": "Nouvelle issue créée sur GitHub",
   "tickets.new_file": "Ajouté à docs/backlog.md",
-  "tickets.read_now": "lu à l'instant",
   "tickets.synced_ago": "synchronisé {when}",
   "tickets.filter": "Filtrer",
   "tickets.filter_ph": "Filtrer : titre, #numéro, label…",
@@ -20,9 +18,6 @@ export const fr = {
   "tickets.g.pause": "En pause",
   "tickets.g.todo": "À faire",
   "tickets.g.ok": "Livrés",
-  "tickets.me": "toi",
-  "tickets.agent": "agent",
-  "tickets.no_goal": "sans objectif",
   "tickets.give": "Confier à un agent",
   "tickets.given": "{id} confié à un agent · en file, démarre dès qu'une place se libère",
   "tickets.undone": "Annulé",
@@ -30,19 +25,15 @@ export const fr = {
   "tickets.more": "Afficher {n} de plus",
   "tickets.none": "Aucun ticket",
   "tickets.none_hint": "Rien ne correspond à ces filtres.",
-  "tickets.note":
-    "tmrw lit et écrit les tickets là où vit le projet ; il ne les copie pas. Une étiquette, un jalon ou une fermeture faits sur GitHub apparaissent ici à la synchronisation suivante.",
   "tickets.decide": "Trancher",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
-  "tickets.sub": "{n} tickets · {todo} to do · {done} delivered this month",
   "tickets.sync": "Sync",
   "tickets.synced": "Synced · 2 tickets closed on GitHub, 1 new",
   "tickets.new": "New ticket",
   "tickets.new_github": "New issue created on GitHub",
   "tickets.new_file": "Added to docs/backlog.md",
-  "tickets.read_now": "read just now",
   "tickets.synced_ago": "synced {when}",
   "tickets.filter": "Filter",
   "tickets.filter_ph": "Filter: title, #number, label…",
@@ -57,9 +48,6 @@ export const en: Record<keyof typeof fr, string> = {
   "tickets.g.pause": "Paused",
   "tickets.g.todo": "To do",
   "tickets.g.ok": "Delivered",
-  "tickets.me": "you",
-  "tickets.agent": "agent",
-  "tickets.no_goal": "no goal",
   "tickets.give": "Hand to an agent",
   "tickets.given": "{id} handed to an agent · queued, starts as soon as a slot frees up",
   "tickets.undone": "Undone",
@@ -67,7 +55,5 @@ export const en: Record<keyof typeof fr, string> = {
   "tickets.more": "Show {n} more",
   "tickets.none": "No ticket",
   "tickets.none_hint": "Nothing matches these filters.",
-  "tickets.note":
-    "tmrw reads and writes tickets where the project keeps them; it does not copy them. A label, a milestone or a closing done on GitHub shows up here at the next sync.",
   "tickets.decide": "Decide",
 };

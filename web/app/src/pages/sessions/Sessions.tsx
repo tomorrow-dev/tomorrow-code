@@ -9,7 +9,7 @@ import { say, t } from "../../i18n";
 import { Lazy } from "../../lazy";
 import { Code } from "../../rich";
 import { href, navigate, param, project } from "../../router";
-import { Icon, ProviderLogo } from "../../shell/Icon";
+import { Icon } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
 import { RoutineList } from "../shared/Routines";
@@ -24,85 +24,94 @@ const ST: Record<SessionState, string> = {
   done: "ok",
   failed: "bad",
 };
-const GROUPS: { state: SessionState; label: Key; hint: Key }[] = [
-  { state: "waiting", label: "sessions.g.att", hint: "sessions.g.att_hint" },
-  { state: "working", label: "sessions.g.run", hint: "sessions.g.run_hint" },
-  { state: "queued", label: "sessions.g.wait", hint: "sessions.g.wait_hint" },
-  { state: "paused", label: "sessions.g.pause", hint: "sessions.g.pause_hint" },
-  { state: "failed", label: "sessions.g.bad", hint: "sessions.g.bad_hint" },
-  { state: "done", label: "sessions.g.ok", hint: "sessions.g.ok_hint" },
+const GROUPS: { state: SessionState; label: Key }[] = [
+  { state: "waiting", label: "sessions.g.att" },
+  { state: "working", label: "sessions.g.run" },
+  { state: "queued", label: "sessions.g.wait" },
+  { state: "paused", label: "sessions.g.pause" },
+  { state: "failed", label: "sessions.g.bad" },
+  { state: "done", label: "sessions.g.ok" },
 ];
 const PAGE = 25;
-const short = (name: string) => name.split(" :")[0]?.split(" (")[0] ?? name;
 
+/** One line under the list: the places taken; the cards per project and host open under it. */
 function Places() {
   const projects = () => state.projects.filter((p) => inScope(p.id));
   const host = () => state.hosts[0];
   const runs = () => state.sessions.filter((s) => s.state === "working").length;
+  const cap = () => host()?.slots ?? projects().reduce((n, p) => n + p.slots, 0);
+  const full = () =>
+    projects().some((p) =>
+      ["full", "over"].includes(
+        slotState(state.sessions.filter((s) => s.project === p.id && s.state === "working").length, p.slots),
+      ),
+    );
   return (
-    <div class="places">
-      <For each={projects()}>
-        {(p) => {
-          const used = () => state.sessions.filter((s) => s.project === p.id && s.state === "working").length;
-          const u = () => Math.min(used(), p.slots);
-          const st = () => slotState(used(), p.slots);
-          return (
+    <details class="places-line">
+      <summary classList={{ warn: full() }}>{t("sessions.places_line", { n: runs(), cap: cap() })}</summary>
+      <div class="places">
+        <For each={projects()}>
+          {(p) => {
+            const used = () =>
+              state.sessions.filter((s) => s.project === p.id && s.state === "working").length;
+            const u = () => Math.min(used(), p.slots);
+            const st = () => slotState(used(), p.slots);
+            return (
+              <div class="pl">
+                <b>
+                  <span class={`pdot p${p.color}`} />
+                  {p.id}
+                </b>
+                <Show
+                  when={st() !== "uncapped"}
+                  fallback={<span class="num">{t("sessions.uncapped", { n: used() })}</span>}
+                >
+                  <span class="num" classList={{ full: st() === "full" || st() === "over" }}>
+                    {t("sessions.places", { u: u(), cap: p.slots })}
+                    <Show when={st() === "over"}> · +{used() - p.slots}</Show>
+                  </span>
+                  <span class="slots">
+                    <For each={Array.from({ length: p.slots })}>
+                      {(_, i) => <i classList={{ on: i() < u() }} />}
+                    </For>
+                  </span>
+                </Show>
+                <a href={href("/reglages")}>
+                  {st() === "over"
+                    ? t("sessions.over", { n: used() - p.slots })
+                    : st() === "full"
+                      ? t("sessions.full")
+                      : t("sessions.tune")}
+                </a>
+              </div>
+            );
+          }}
+        </For>
+        <Show when={host()}>
+          {(h) => (
             <div class="pl">
               <b>
-                <span class={`pdot p${p.color}`} />
-                {p.id}
+                <Icon name="server" />
+                {h().name}
               </b>
-              <Show
-                when={st() !== "uncapped"}
-                fallback={<span class="num">{t("sessions.uncapped", { n: used() })}</span>}
-              >
-                <span class="num" classList={{ full: st() === "full" || st() === "over" }}>
-                  {t("sessions.places", { u: u(), cap: p.slots })}
-                  <Show when={st() === "over"}> · +{used() - p.slots}</Show>
-                </span>
-                <span class="slots">
-                  <For each={Array.from({ length: p.slots })}>
-                    {(_, i) => <i classList={{ on: i() < u() }} />}
-                  </For>
-                </span>
-              </Show>
-              <a href={href("/reglages")}>
-                {st() === "over"
-                  ? t("sessions.over", { n: used() - p.slots })
-                  : st() === "full"
-                    ? t("sessions.full")
-                    : t("sessions.tune")}
-              </a>
+              <span class="num">{t("sessions.total", { n: runs(), cap: h().slots })}</span>
+              <span class="slots">
+                <For each={Array.from({ length: h().slots })}>
+                  {(_, i) => <i classList={{ on: i() < runs() }} />}
+                </For>
+              </span>
+              <a href={href("/systeme")}>{t("sessions.cpu", { n: h().cpu_pct })}</a>
             </div>
-          );
-        }}
-      </For>
-      <Show when={host()}>
-        {(h) => (
-          <div class="pl">
-            <b>
-              <Icon name="server" />
-              {h().name}
-            </b>
-            <span class="num">{t("sessions.total", { n: runs(), cap: h().slots })}</span>
-            <span class="slots">
-              <For each={Array.from({ length: h().slots })}>
-                {(_, i) => <i classList={{ on: i() < runs() }} />}
-              </For>
-            </span>
-            <a href={href("/systeme")}>{t("sessions.cpu", { n: h().cpu_pct })}</a>
-          </div>
-        )}
-      </Show>
-    </div>
+          )}
+        </Show>
+      </div>
+    </details>
   );
 }
 
 function Row(props: { s: Session; index: number }) {
   const s = () => props.s;
   const p = () => state.projects.find((x) => x.id === s().project);
-  const acc = () => state.accounts.find((a) => a.id === s().account);
-  const goal = () => state.objectives.find((o) => o.id === s().objective);
   const why = () =>
     s().state === "paused" || s().state === "queued" ? "warn" : s().state === "failed" ? "bad" : "";
   const dur = () => (s().state === "queued" ? "—" : duration((s().ended_at ?? nowSecs()) - s().started_at));
@@ -135,27 +144,13 @@ function Row(props: { s: Session; index: number }) {
         </b>
         <small>
           <Show when={p()}>{(x) => <span class={`pdot p${x().color}`} />}</Show>
-          {project() ? "" : `${s().project} · `}
-          <Show when={s().host}>{(h) => `${h()} · `}</Show>
-          {s().ticket ?? ""}
-          {goal() ? ` · ${short(goal()?.name ?? "")}` : ""} ·{" "}
-          <span class={`why ${why()}`}>{say(s().status)}</span>
+          {project() ? "" : s().project}
+          <Show when={s().state === "waiting" || s().state === "failed"}>
+            {project() ? "" : " · "}
+            <span class={`why ${why()}`}>{say(s().status)}</span>
+          </Show>
         </small>
       </span>
-      <span class="br" title={t("sessions.worktree")}>
-        {s().branch}
-      </span>
-      <span class="ses-acc">
-        <Show when={acc()}>
-          {(a) => (
-            <>
-              <ProviderLogo provider={a().provider} />
-              {a().name}
-            </>
-          )}
-        </Show>
-      </span>
-      <span class="num">{dur()}</span>
       <span class="sa">
         <Show when={s().state === "working"}>
           <button
@@ -195,6 +190,11 @@ function Row(props: { s: Session; index: number }) {
           >
             {t("sessions.a.now")}
           </button>
+        </Show>
+      </span>
+      <span class="end">
+        <Show when={!["paused", "failed", "waiting"].includes(s().state)}>
+          <span class="num">{dur()}</span>
         </Show>
         <Show when={s().state === "paused"}>
           <button
@@ -255,7 +255,6 @@ export default function Sessions() {
       <header class="page-head">
         <div>
           <h1>{t("nav.sessions")}</h1>
-          <p>{t("sessions.sub", { run: count("working"), att: count("waiting"), wait: count("queued") })}</p>
         </div>
         <div class="actions">
           <a class="btn primary" href={href("/nouvelle")}>
@@ -276,8 +275,6 @@ export default function Sessions() {
           </p>
         )}
       </Show>
-      <Places />
-
       <div class="bar-f">
         <div class="chips" role="group" aria-label={t("sessions.state")}>
           <button
@@ -286,7 +283,7 @@ export default function Sessions() {
             aria-pressed={filter() === "all"}
             onClick={() => setFilter("all")}
           >
-            {t("sessions.all")} <span class="muted">{scoped().length}</span>
+            {t("sessions.all")}
           </button>
           <For each={GROUPS.filter((g) => count(g.state) > 0)}>
             {(g) => (
@@ -296,7 +293,11 @@ export default function Sessions() {
                 aria-pressed={filter() === g.state}
                 onClick={() => setFilter(g.state)}
               >
-                {t(g.label)} <span class="muted">{count(g.state)}</span>
+                {t(g.label)}
+                <Show when={g.state === "waiting"}>
+                  {" "}
+                  <span class="muted">{count(g.state)}</span>
+                </Show>
               </button>
             )}
           </For>
@@ -307,7 +308,7 @@ export default function Sessions() {
               aria-pressed={filter() === "planned"}
               onClick={() => setFilter("planned")}
             >
-              {t("plan.filter")} <span class="muted">{state.routines.length}</span>
+              {t("plan.filter")}
             </button>
           </Show>
         </div>
@@ -335,7 +336,6 @@ export default function Sessions() {
                   <div class="grp-h">
                     <b>{t(g.label)}</b>
                     <span class="muted">{xs().length}</span>
-                    <small>{t(g.hint)}</small>
                   </div>
                   <div class="list">
                     <For each={xs().slice(0, shown())}>{(s, i) => <Row s={s} index={i()} />}</For>
@@ -357,6 +357,7 @@ export default function Sessions() {
               );
             }}
           </For>
+          <Places />
           <Show when={list().length === 0 && filter() !== "planned"}>
             <div class="card empty">
               <b>{t("sessions.none")}</b>

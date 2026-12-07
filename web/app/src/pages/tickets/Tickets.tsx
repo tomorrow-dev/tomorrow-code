@@ -8,7 +8,6 @@ import { t } from "../../i18n";
 import { Lazy } from "../../lazy";
 import { Code } from "../../rich";
 import { href, project } from "../../router";
-import { Icon, Logo } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
 import { NoSource } from "../shared/NoSource";
@@ -42,31 +41,13 @@ async function load(): Promise<Ticket[]> {
 function Row(props: { tk: Ticket; onChange: () => void }) {
   const tk = () => props.tk;
   const p = () => state.projects.find((x) => x.id === tk().project);
-  const goal = () => state.objectives.find((o) => o.id === tk().objective);
   const session = () => state.sessions.find((s) => s.id === tk().session);
-  const who = () =>
-    tk().mine ? (
-      <span class="who me">
-        <Icon name="user" />
-        {t("tickets.me")}
-      </span>
-    ) : session() ? (
-      <span class="who">
-        <Icon name="bot" />
-        {session()?.account}
-      </span>
-    ) : tk().state === "queued" ? (
-      <span class="who">—</span>
-    ) : (
-      <span class="who">
-        <Icon name="bot" />
-        {t("tickets.agent")}
-      </span>
-    );
   return (
     <div class="tr">
       <span class={`st ${ST[tk().state]}`} />
-      <span class="id">{ticketRef(tk().id)}</span>
+      <span class="id" title={tk().source}>
+        {ticketRef(tk().id)}
+      </span>
       <span class="tx">
         <b>
           <Code text={tk().title} />
@@ -76,24 +57,9 @@ function Row(props: { tk: Ticket; onChange: () => void }) {
             <span class={`pdot p${p()?.color ?? 0}`} />
             {projectName(tk().project)}
           </Show>
-          <For each={tk().labels}>{(l) => <span class="lb">{l}</span>}</For>
           <TicketRepos tk={tk()} choose onChange={props.onChange} />
-          <Show when={tk().source}>
-            <span>
-              <Show when={/^(issue|PR) /.test(tk().source)} fallback={<Icon name="file" />}>
-                <Logo name="github" />
-              </Show>
-              {tk().source}
-            </span>
-          </Show>
         </small>
       </span>
-      <span class="ob">
-        <Show when={goal()} fallback={<span class="muted">{t("tickets.no_goal")}</span>}>
-          {short(goal()?.name ?? "")}
-        </Show>
-      </span>
-      {who()}
       <span class="act">
         <Show when={tk().state === "queued" && !tk().mine}>
           <button
@@ -160,21 +126,28 @@ export default function Tickets() {
       );
     }),
   );
-  const count = (s: SessionState) =>
-    (all() ?? []).filter((tk) => inScope(tk.project) && tk.state === s).length;
-  const total = () => (all() ?? []).filter((tk) => inScope(tk.project)).length;
+  /** Where the tickets come from, in the title of « Synchroniser » rather than over the list. */
+  const sources = () =>
+    projects()
+      .filter((p) => p.ticket_source !== "none")
+      .map((p) =>
+        p.github
+          ? `${p.repo} · Issues · ${t("tickets.synced_ago", { when: ago(p.synced_at ?? 0) })}`
+          : `${projectName(p.id)} · ${p.backlog_file ?? "docs/backlog.md"}`,
+      )
+      .join("\n");
 
   return (
     <main class="page pg-tickets">
       <header class="page-head">
         <div>
           <h1>{t("nav.tickets")}</h1>
-          <p>{t("tickets.sub", { n: total(), todo: count("queued"), done: count("done") })}</p>
         </div>
         <div class="actions">
           <button
             class="btn"
             type="button"
+            title={sources()}
             onClick={() => {
               void send({ cmd: "sync_tickets", project: project() || null });
               toast(t("tickets.synced"));
@@ -197,27 +170,6 @@ export default function Tickets() {
         when={scoped()?.ticket_source !== "none"}
         fallback={<NoSource project={scoped() as NonNullable<ReturnType<typeof scoped>>} />}
       >
-        <div class="src">
-          <For each={projects().filter((p) => p.ticket_source !== "none")}>
-            {(p) => (
-              <span>
-                <Show
-                  when={p.github}
-                  fallback={
-                    <>
-                      <Icon name="file" />
-                      <b title={p.path}>{projectName(p.id)}</b> · {p.backlog_file ?? "docs/backlog.md"} ·{" "}
-                      {t("tickets.read_now")}
-                    </>
-                  }
-                >
-                  <Logo name="github" />
-                  <b>{p.repo}</b> · Issues · {t("tickets.synced_ago", { when: ago(p.synced_at ?? 0) })}
-                </Show>
-              </span>
-            )}
-          </For>
-        </div>
         <div class="bar-f">
           <input
             class="input"
@@ -281,7 +233,6 @@ export default function Tickets() {
             </div>
           </Show>
         </div>
-        <p class="note">{t("tickets.note")}</p>
       </Show>
     </main>
   );
