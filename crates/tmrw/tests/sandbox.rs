@@ -510,7 +510,7 @@ async fn an_excluded_command_runs_outside_the_sandbox() {
 
 #[tokio::test]
 async fn a_repository_cannot_loosen_the_sandbox() {
-    let user = json!({ "sandbox": { "autoAllowBashIfSandboxed": true } });
+    let user = json!({ "sandbox": { "enabled": true, "autoAllowBashIfSandboxed": true } });
     let Some((project, _)) = Project::sandboxed_with(json!({}), user.clone(), "true", &[]).await
     else {
         return;
