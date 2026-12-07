@@ -700,7 +700,10 @@ mod tests {
             press(&mut map, KeyCode::Char('t'), ctrl),
             Some(Action::DeleteWordBack)
         );
-        assert_eq!(press(&mut map, KeyCode::Char('j'), ctrl), Some(Action::Down));
+        assert_eq!(
+            press(&mut map, KeyCode::Char('j'), ctrl),
+            Some(Action::Down)
+        );
         assert_eq!(press(&mut map, KeyCode::Char('k'), ctrl), Some(Action::Up));
     }
 

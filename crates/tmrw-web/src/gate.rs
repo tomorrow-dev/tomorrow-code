@@ -188,11 +188,13 @@ mod tests {
         let gate = Gate::new(&["box.tail1.ts.net".to_owned()], Tailnet::new(None, down));
         assert!(
             gate.admits(&Method::GET, "/", &headers("127.0.0.1:7420", None))
-                .await.is_ok()
+                .await
+                .is_ok()
         );
         assert!(
             gate.admits(&Method::GET, "/", &headers("localhost:7420", None))
-                .await.is_ok()
+                .await
+                .is_ok()
         );
         assert!(
             gate.admits(
@@ -200,7 +202,8 @@ mod tests {
                 "/",
                 &headers("box.tail1.ts.net", Some("https://box.tail1.ts.net"))
             )
-            .await.is_ok()
+            .await
+            .is_ok()
         );
     }
 
@@ -210,7 +213,8 @@ mod tests {
         assert!(
             !gate
                 .admits(&Method::GET, "/", &headers("evil.example:7420", None))
-                .await.is_ok()
+                .await
+                .is_ok()
         );
         assert!(
             !gate
@@ -219,19 +223,27 @@ mod tests {
                     "/",
                     &headers("127.0.0.1:7420", Some("https://evil.example"))
                 )
-                .await.is_ok()
+                .await
+                .is_ok()
         );
         assert!(
             !gate
                 .admits(&Method::POST, "/", &headers("127.0.0.1:7420", None))
-                .await.is_ok()
+                .await
+                .is_ok()
         );
         assert!(
             !gate
                 .admits(&Method::GET, "/", &headers("127.0.0.1:7420", Some("null")))
-                .await.is_ok()
+                .await
+                .is_ok()
         );
-        assert!(!gate.admits(&Method::GET, "/", &HeaderMap::new()).await.is_ok());
+        assert!(
+            !gate
+                .admits(&Method::GET, "/", &HeaderMap::new())
+                .await
+                .is_ok()
+        );
     }
 
     #[tokio::test]
@@ -239,10 +251,24 @@ mod tests {
         let gate = Gate::new(&[], Tailnet::new(Some("box.tail1.ts.net".to_owned()), down));
         let mut funnel = headers("box.tail1.ts.net:8443", None);
         funnel.insert(crate::access::FUNNEL_HEADER, HeaderValue::from_static("?1"));
-        assert!(gate.admits(&Method::GET, "/share/abc", &funnel).await.is_ok());
-        assert!(!gate.admits(&Method::POST, "/share/abc", &funnel).await.is_ok());
+        assert!(
+            gate.admits(&Method::GET, "/share/abc", &funnel)
+                .await
+                .is_ok()
+        );
+        assert!(
+            !gate
+                .admits(&Method::POST, "/share/abc", &funnel)
+                .await
+                .is_ok()
+        );
         assert!(!gate.admits(&Method::GET, "/", &funnel).await.is_ok());
-        assert!(!gate.admits(&Method::GET, "/api/snapshot", &funnel).await.is_ok());
+        assert!(
+            !gate
+                .admits(&Method::GET, "/api/snapshot", &funnel)
+                .await
+                .is_ok()
+        );
     }
 
     #[tokio::test]
@@ -253,14 +279,16 @@ mod tests {
         assert!(
             !gate
                 .admits(&Method::GET, "/", &headers("evil.example", None))
-                .await.is_ok()
+                .await
+                .is_ok()
         );
 
         let fresh = Gate::new(&[], Tailnet::new(None, up));
         assert!(
             !fresh
                 .admits(&Method::GET, "/", &headers("box.tail1.ts.net", None))
-                .await.is_ok(),
+                .await
+                .is_ok(),
             "a fresh reading is not read again"
         );
     }

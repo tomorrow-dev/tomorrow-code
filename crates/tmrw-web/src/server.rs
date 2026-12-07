@@ -988,7 +988,12 @@ fn command_name(command: &Command) -> String {
 /// A 422 carrying the reason, noted in the daemon's log.
 fn rejected(command: &str, why: String) -> Response {
     let status = StatusCode::UNPROCESSABLE_ENTITY;
-    tracing::warn!(command, status = status.as_u16(), why, "web: command rejected");
+    tracing::warn!(
+        command,
+        status = status.as_u16(),
+        why,
+        "web: command rejected"
+    );
     (status, why).into_response()
 }
 

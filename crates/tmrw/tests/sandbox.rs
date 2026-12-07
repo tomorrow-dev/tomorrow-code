@@ -650,7 +650,10 @@ async fn the_sandbox_turned_off_in_the_session_lets_the_next_command_out_at_once
         eprintln!("skipped: the sandbox is unavailable on this machine");
         return;
     }
-    assert!(!project.writes_outside(&bash).await, "confined at the start");
+    assert!(
+        !project.writes_outside(&bash).await,
+        "confined at the start"
+    );
     permissions.sandbox_command("mode off");
     assert!(!permissions.sandboxed());
     assert!(project.writes_outside(&bash).await, "not confined once off");
@@ -666,7 +669,10 @@ async fn the_sandbox_turned_on_in_the_session_confines_the_next_command_at_once(
     let project = Project::new(json!({}), json!({}));
     let (permissions, bash) = project.session();
     assert!(!permissions.sandboxed());
-    assert!(project.writes_outside(&bash).await, "not confined at the start");
+    assert!(
+        project.writes_outside(&bash).await,
+        "not confined at the start"
+    );
     let told = permissions.sandbox_command("mode regular");
     assert!(!told.contains("next session"), "{told}");
     if !permissions.sandboxed() {

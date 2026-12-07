@@ -119,7 +119,9 @@ fn every() -> Vec<Command> {
             effort: Effort::High,
         },
         Command::AutoEffort,
-        Command::Mode { mode: "plan".into() },
+        Command::Mode {
+            mode: "plan".into(),
+        },
         Command::Sandbox { mode: "off".into() },
         Command::CompactPreview,
         Command::Fast { on: true },

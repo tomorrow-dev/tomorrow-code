@@ -429,7 +429,10 @@ fn todo_rows(app: &App, width: usize, height: u16) -> Vec<Line<'static>> {
         .filter(|step| matches!(step.state(), StepState::Done))
         .count();
     let head = format!("{} · {done}/{}", narration::plan(lang), app.steps().len());
-    let mut rows = vec![Line::styled(head, Style::new().add_modifier(Modifier::BOLD))];
+    let mut rows = vec![Line::styled(
+        head,
+        Style::new().add_modifier(Modifier::BOLD),
+    )];
     match app.steps().is_empty() {
         true => rows.push(Line::styled(
             narration::no_plan(lang),

@@ -1160,7 +1160,10 @@ impl Cli {
 
     /// Whether tmrw's sandbox is on for this run: `--sandbox` or `--no-sandbox`, else
     /// `TMRW_SANDBOX_ENABLED` (`1` or `0`) in `vars`. `None` when neither says: the settings decide.
-    pub fn sandbox_enabled(&self, vars: &std::collections::HashMap<String, String>) -> Option<bool> {
+    pub fn sandbox_enabled(
+        &self,
+        vars: &std::collections::HashMap<String, String>,
+    ) -> Option<bool> {
         if self.no_sandbox {
             return Some(false);
         }
@@ -1916,7 +1919,10 @@ mod tests {
         assert_eq!(parse(&["--no-sandbox"]).sandbox_enabled(&none), Some(false));
         assert_eq!(parse(&[]).sandbox_enabled(&vars("1")), Some(true));
         assert_eq!(parse(&[]).sandbox_enabled(&vars("0")), Some(false));
-        assert_eq!(parse(&["--sandbox"]).sandbox_enabled(&vars("0")), Some(true));
+        assert_eq!(
+            parse(&["--sandbox"]).sandbox_enabled(&vars("0")),
+            Some(true)
+        );
         assert_eq!(
             parse(&["--sandbox", "--no-sandbox"]).sandbox_enabled(&none),
             Some(false)

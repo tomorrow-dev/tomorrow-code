@@ -2188,7 +2188,11 @@ mod tests {
             },
             1,
         );
-        assert_eq!(page.apply(&piece("a"), 1).len(), 1, "a new block shows at once");
+        assert_eq!(
+            page.apply(&piece("a"), 1).len(),
+            1,
+            "a new block shows at once"
+        );
         assert!(page.apply(&piece("b"), 1).is_empty());
         assert!(page.apply(&piece("c"), 1).is_empty());
         let seq = page.seq();

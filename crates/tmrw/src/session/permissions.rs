@@ -207,7 +207,11 @@ impl SandboxSource for SessionSandbox {
             .policy
             .sandbox()
             .enabled();
-        match &*self.state.read().unwrap_or_else(|poisoned| poisoned.into_inner()) {
+        match &*self
+            .state
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        {
             SandboxState::On(sandbox) if enabled => Some(sandbox.clone()),
             _ => None,
         }

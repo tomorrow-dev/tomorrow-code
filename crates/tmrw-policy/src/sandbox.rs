@@ -976,7 +976,8 @@ mod tests {
             plain.check("Bash", &call("npm test")),
             Decision::Ask(_)
         ));
-        let auto = serde_json::json!({ "sandbox": { "enabled": true, "autoAllowBashIfSandboxed": true } });
+        let auto =
+            serde_json::json!({ "sandbox": { "enabled": true, "autoAllowBashIfSandboxed": true } });
         assert!(matches!(
             policy(Mode::Default, auto.clone()).check("Bash", &call("npm test")),
             Decision::Ask(_)

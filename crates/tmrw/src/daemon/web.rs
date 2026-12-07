@@ -1616,7 +1616,8 @@ impl Backend for DaemonBackend {
                     tmrw_web_types::SandboxMode::Regular => "regular",
                     tmrw_web_types::SandboxMode::Off => "off",
                 };
-                self.jobs.command_all(&tmrw_core::Command::Sandbox { mode: mode.into() });
+                self.jobs
+                    .command_all(&tmrw_core::Command::Sandbox { mode: mode.into() });
                 Ok(None)
             }
             Command::SetSandboxStrict { strict } => {

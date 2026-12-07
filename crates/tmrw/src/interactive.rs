@@ -90,7 +90,10 @@ fn sync_modes(
     session: tmrw_core::SessionId,
     mut events: mpsc::Receiver<tmrw_core::Event>,
     commands: mpsc::Sender<tmrw_core::Command>,
-) -> (mpsc::Receiver<tmrw_core::Event>, mpsc::Sender<tmrw_core::Command>) {
+) -> (
+    mpsc::Receiver<tmrw_core::Event>,
+    mpsc::Sender<tmrw_core::Command>,
+) {
     use clap::ValueEnum;
     use tmrw_core::{Command, Event};
     let (sender, relayed) = mpsc::channel(events.max_capacity());

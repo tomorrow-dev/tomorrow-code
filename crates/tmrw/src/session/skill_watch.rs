@@ -40,17 +40,19 @@ impl SkillWatch {
         let folders = self.source.roots().watched();
         let (changed, mut changes) = mpsc::unbounded_channel::<()>();
         let watched = folders.clone();
-        let Ok(mut watcher) = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-            let relevant = event.is_ok_and(|event| {
-                event
-                    .paths
-                    .iter()
-                    .any(|path| watched.iter().any(|folder| path.starts_with(folder)))
-            });
-            if relevant {
-                let _ = changed.send(());
-            }
-        }) else {
+        let Ok(mut watcher) =
+            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+                let relevant = event.is_ok_and(|event| {
+                    event
+                        .paths
+                        .iter()
+                        .any(|path| watched.iter().any(|folder| path.starts_with(folder)))
+                });
+                if relevant {
+                    let _ = changed.send(());
+                }
+            })
+        else {
             return events;
         };
         let mut armed = Vec::<PathBuf>::new();
