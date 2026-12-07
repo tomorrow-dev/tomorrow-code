@@ -656,6 +656,13 @@ impl SessionProjection {
                     head: Box::new(self.head()),
                 });
             }
+            // The terminal kept its model: the pickers go back to it, and the page says why.
+            Event::ModelRefused { model, reason, .. } => {
+                self.notice("warn", format!("{model} was not taken: {reason}"), out);
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
+            }
             Event::EffortChanged { effort, .. } => {
                 self.effort = Some(effort.map_or("auto", |e| e.as_str()).to_owned());
                 out.push(DetailChange::HeadSet {
@@ -1745,6 +1752,7 @@ fn event_session(event: &Event) -> Option<&SessionId> {
         EffortChanged,
         SandboxChanged,
         RemoteModel,
+        ModelRefused,
         InboundHeld,
         DecisionParked,
         DecisionSettled,

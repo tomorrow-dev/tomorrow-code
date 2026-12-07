@@ -82,10 +82,19 @@ impl PermissionControl for Controls {
     }
 }
 
+/// A model switch between a client and the screen.
+enum Remote {
+    /// A client asked for this model.
+    Model(String),
+    /// The screen kept its model, and says why.
+    Refused { model: String, reason: String },
+}
+
 /// Tells the screen and the daemon the permission mode and the sandbox mode at the start and at
 /// each change, whoever made it (Shift+Tab, a plan, `/sandbox`, a web client), and applies the
 /// `Command::Mode` and `Command::Sandbox` of a client, which the core does not own; a
-/// `Command::Model` goes to the screen as [`tmrw_core::Event::RemoteModel`], which switches.
+/// `Command::Model` goes to the screen as [`tmrw_core::Event::RemoteModel`], which switches, or
+/// answers with `Command::ModelRefused`, which goes to the clients as `Event::ModelRefused`.
 fn sync_modes(
     permissions: Permissions,
     session: tmrw_core::SessionId,
@@ -99,14 +108,17 @@ fn sync_modes(
     use tmrw_core::{Command, Event};
     let (sender, relayed) = mpsc::channel(events.max_capacity());
     let (typed, mut heard) = mpsc::channel(commands.max_capacity());
-    let (asked, mut models) = mpsc::unbounded_channel::<String>();
+    let (asked, mut models) = mpsc::unbounded_channel::<Remote>();
     let applying = permissions.clone();
     tokio::spawn(async move {
         while let Some(command) = heard.recv().await {
             match command {
-                // The screen switches, as `/model <name>` does there.
+                // The screen switches, as `/model <name>` does there, or refuses and says why.
                 Command::Model { model } => {
-                    let _ = asked.send(model);
+                    let _ = asked.send(Remote::Model(model));
+                }
+                Command::ModelRefused { model, reason } => {
+                    let _ = asked.send(Remote::Refused { model, reason });
                 }
                 Command::Mode { mode } => {
                     match crate::cli::PermissionMode::from_str(&mode, false) {
@@ -140,9 +152,16 @@ fn sync_modes(
                     Some(event) => out.push(event),
                     None => return,
                 },
-                Some(model) = models.recv() => out.push(Event::RemoteModel {
-                    session_id: session.clone(),
-                    model,
+                Some(remote) = models.recv() => out.push(match remote {
+                    Remote::Model(model) => Event::RemoteModel {
+                        session_id: session.clone(),
+                        model,
+                    },
+                    Remote::Refused { model, reason } => Event::ModelRefused {
+                        session_id: session.clone(),
+                        model,
+                        reason,
+                    },
                 }),
                 Ok(()) = changes.changed() => {
                     let now = permissions.mode().name();

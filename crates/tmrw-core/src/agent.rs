@@ -890,6 +890,7 @@ impl Queued {
             | Command::Review { .. }
             | Command::Mode { .. }
             | Command::Model { .. }
+            | Command::ModelRefused { .. }
             | Command::Sandbox { .. } => None,
         }
     }

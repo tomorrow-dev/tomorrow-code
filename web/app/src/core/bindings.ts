@@ -33,6 +33,7 @@ export const bindings: Record<CoreCommand["type"], string> = {
   auto_effort: "Session composer: effort picker, auto (the table decides)",
   mode: "Session composer: the permission pill; the daemon sends it for `set_permission`",
   model: "Session composer: the model pill and the palette; the daemon sends it for `set_model`",
+  model_refused: "None: the terminal's answer to `model` while it cannot switch; the session page shows why",
   sandbox: "Session /sandbox sheet: the mode, auto-allow, regular or off",
   fast: "Session composer: /fast [on|off]",
   context: "Session page: context panel",

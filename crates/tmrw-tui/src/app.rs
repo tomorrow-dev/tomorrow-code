@@ -1694,40 +1694,37 @@ impl App {
 
     /// Whether a command that changes session or model cannot go on, and says why.
     pub(crate) fn refuses_to_switch(&mut self, command: &str) -> bool {
+        match self.switch_refusal(command) {
+            Some(why) => {
+                self.notice(Level::Warning, why);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Why a command that changes session or model cannot go on now, if it cannot.
+    fn switch_refusal(&self, command: &str) -> Option<String> {
         if self.is_running() {
-            self.notice(
-                Level::Warning,
-                format!("A turn is running: wait for it, or press Esc, before {command}."),
-            );
-            return true;
+            return Some(format!(
+                "A turn is running: wait for it, or press Esc, before {command}."
+            ));
         }
         if let Some(busy) = self.busy {
-            self.notice(
-                Level::Warning,
-                format!(
-                    "{} is still running: wait for it before {command}.",
-                    busy.name()
-                ),
-            );
-            return true;
+            return Some(format!(
+                "{} is still running: wait for it before {command}.",
+                busy.name()
+            ));
         }
         if self.shell_run.is_busy() {
-            self.notice(
-                Level::Warning,
-                format!(
-                    "A ! command is still running: wait for it, or press Esc, before {command}."
-                ),
-            );
-            return true;
+            return Some(format!(
+                "A ! command is still running: wait for it, or press Esc, before {command}."
+            ));
         }
         if self.host.is_none() {
-            self.notice(
-                Level::Warning,
-                format!("{command} is not available in this session."),
-            );
-            return true;
+            return Some(format!("{command} is not available in this session."));
         }
-        false
+        None
     }
 
     /// Asks `request` of the core's snapshots; the screen waits for the answer
@@ -3683,12 +3680,18 @@ impl App {
                     .push(id.clone(), question.clone(), call.clone(), typing);
             }
             Event::PermissionWithdrawn { id, .. } => self.dialog.withdraw(id),
-            // The web chose a model: the same switch as `/model <name>` typed here.
-            Event::RemoteModel { model, .. } => {
-                if !self.refuses_to_switch("/model") {
-                    self.request(Switch::Model(model.clone()));
+            // The web chose a model: the same switch as `/model <name>` typed here. Refused, the
+            // web is told why, and its picker goes back to the model in force.
+            Event::RemoteModel { model, .. } => match self.switch_refusal("/model") {
+                None => self.request(Switch::Model(model.clone())),
+                Some(reason) => {
+                    self.notice(Level::Warning, reason.clone());
+                    self.ask(Command::ModelRefused {
+                        model: model.clone(),
+                        reason,
+                    });
                 }
-            }
+            },
             // Shift+Tab here, a plan, or a web client: the footer shows the mode in force.
             Event::ModeChanged { mode, .. } => {
                 if self.header.permission_mode != *mode {

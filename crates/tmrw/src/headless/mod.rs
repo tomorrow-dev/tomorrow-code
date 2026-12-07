@@ -861,6 +861,7 @@ impl Turns {
                 | Event::EffortChanged { .. }
                 | Event::SandboxChanged { .. }
                 | Event::RemoteModel { .. }
+                | Event::ModelRefused { .. }
                 | Event::InboundHeld { .. } => {}
                 // `-p` parks nothing: it refuses as `claude -p` does.
                 Event::DecisionParked { .. } | Event::DecisionSettled { .. } => {}

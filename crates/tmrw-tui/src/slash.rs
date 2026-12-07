@@ -3582,6 +3582,23 @@ mod tests {
     }
 
     #[test]
+    fn a_model_chosen_on_the_web_during_a_turn_is_refused_back_to_the_web() {
+        let mut app = hosted(&[], &[]);
+        app.compact(None);
+        app.take_asked();
+        app.on_event(&tmrw_core::Event::RemoteModel {
+            session_id: tmrw_core::SessionId("s".into()),
+            model: "opus".into(),
+        });
+        assert_eq!(app.take_switch(), None);
+        let Some(tmrw_core::Command::ModelRefused { model, reason }) = app.take_asked() else {
+            panic!("no refusal sent back");
+        };
+        assert_eq!(model, "opus");
+        assert!(reason.contains("A turn is running"), "{reason}");
+    }
+
+    #[test]
     fn a_model_given_to_the_command_is_asked_for_at_once() {
         let mut app = hosted(&[], &[]);
 

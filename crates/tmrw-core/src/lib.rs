@@ -345,6 +345,12 @@ pub enum Command {
     Model {
         model: String,
     },
+    /// The terminal's answer to an [`Event::RemoteModel`] it cannot apply now, `reason` saying
+    /// why: the host tells every client with [`Event::ModelRefused`]; the core does nothing.
+    ModelRefused {
+        model: String,
+        reason: String,
+    },
     /// `/sandbox mode auto-allow|regular|off`: the sandbox of the session from now on. The host
     /// that owns the permissions applies it and answers with [`Event::SandboxChanged`]; the core
     /// does nothing.
@@ -1164,6 +1170,13 @@ pub enum Event {
     RemoteModel {
         session_id: SessionId,
         model: String,
+    },
+    /// The terminal kept its model instead of `model` ([`Command::ModelRefused`]), for `reason`:
+    /// the client that asked says so and shows the model in force. The host sends it.
+    ModelRefused {
+        session_id: SessionId,
+        model: String,
+        reason: String,
     },
     /// The answer to [`Command::Recap`]; `None` when the model gave none, or the conversation is
     /// empty.

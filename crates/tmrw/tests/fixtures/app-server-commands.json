@@ -108,6 +108,11 @@
     "model": "opus"
   },
   {
+    "type": "model_refused",
+    "model": "opus",
+    "reason": "a turn is running"
+  },
+  {
     "type": "sandbox",
     "mode": "off"
   },

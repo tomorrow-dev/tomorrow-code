@@ -156,6 +156,8 @@ async fn drive<W: Write>(
                         app.on_event(&event);
                     }
                     commands.extend(app.take_agent_refresh());
+                    // An event answered with a command: a model the web asked for and refused.
+                    commands.extend(app.take_asked());
                 }
                 None => {
                     agent_open = false;
