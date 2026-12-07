@@ -100,6 +100,18 @@ impl PluginHome {
         scope: PluginScope,
         sparse: &[String],
     ) -> Result<Report, String> {
+        self.add_market_cloned(text, scope, sparse, None)
+    }
+
+    /// `marketplace add`, the repository already cloned in `cloned` when given: it is moved in
+    /// place instead of cloned again.
+    fn add_market_cloned(
+        &self,
+        text: &str,
+        scope: PluginScope,
+        sparse: &[String],
+        cloned: Option<PathBuf>,
+    ) -> Result<Report, String> {
         let mut report = Report::new("marketplace-add", "Failed to add marketplace".to_owned());
         let source = match MarketSource::parse(text, &self.cwd) {
             Ok(source) => source,
@@ -127,12 +139,19 @@ impl PluginHome {
             }
             MarketSource::File(file) => (file.clone(), file.clone()),
             MarketSource::GitHub(_) | MarketSource::Git(_) => {
-                let url = source.clone_url().unwrap_or_default();
-                let temp = copies.join(format!(".adding-{}", std::process::id()));
+                let temp = match cloned {
+                    Some(dir) => dir,
+                    None => {
+                        let url = source.clone_url().unwrap_or_default();
+                        let temp = copies.join(format!(".adding-{}", std::process::id()));
+                        if let Err(message) = clone(&url, &temp, sparse) {
+                            drop(Staged(temp));
+                            return Ok(report.failed(message, "add_failed"));
+                        }
+                        temp
+                    }
+                };
                 staged = Some(Staged(temp.clone()));
-                if let Err(message) = clone(&url, &temp, sparse) {
-                    return Ok(report.failed(message, "add_failed"));
-                }
                 (temp.clone(), temp.join(".claude-plugin/marketplace.json"))
             }
         };
@@ -157,6 +176,9 @@ impl PluginHome {
             Some(_) => {
                 let target = copies.join(&name);
                 super::remove_dir(&target)?;
+                // A copy cloned elsewhere comes in a folder that may not exist yet.
+                std::fs::create_dir_all(&copies)
+                    .map_err(|error| format!("{}: {error}", copies.display()))?;
                 std::fs::rename(&location, &target)
                     .map_err(|error| format!("{}: {error}", target.display()))?;
                 drop(staged);
@@ -540,10 +562,15 @@ impl PluginHome {
 
     /// Installs skills from `source` for the user, or for the project (`project`): a plugin of a
     /// marketplace (`name@marketplace`) is installed and enabled; a git repository (`owner/repo`,
-    /// a URL) is added as a marketplace when it is one, and its skills are copied into `skills`
+    /// an `https://` or `file://` URL) is added as a marketplace when it is one, and its skills are copied into `skills`
     /// otherwise: the folder that holds a `SKILL.md`, the repository's own or those of `skills/`.
     /// What was done.
-    pub fn install_skills(&self, source: &str, project: bool, skills: &Path) -> Result<String, String> {
+    pub fn install_skills(
+        &self,
+        source: &str,
+        project: bool,
+        skills: &Path,
+    ) -> Result<String, String> {
         let scope = match project {
             true => PluginScope::Project,
             false => PluginScope::User,
@@ -555,18 +582,29 @@ impl PluginHome {
         let report = match plugin {
             true => self.install(source, scope, &[])?,
             false => {
-                let url = match MarketSource::parse(source, &self.cwd) {
+                // An `https://` address without `.git` is a repository too, as `git clone` takes it.
+                let repository = match source.starts_with("https://") && !source.ends_with(".git") {
+                    true => format!("{}.git", source.trim_end_matches('/')),
+                    false => source.to_owned(),
+                };
+                let url = match MarketSource::parse(&repository, &self.cwd) {
+                    _ if source.starts_with("file://") => source.to_owned(),
                     Ok(repository @ (MarketSource::GitHub(_) | MarketSource::Git(_))) => {
                         repository.clone_url().unwrap_or_default()
                     }
-                    _ if source.starts_with("https://") => source.to_owned(),
-                    _ => return Err(format!("{source} is neither name@marketplace nor a git repository")),
+                    _ => {
+                        return Err(format!(
+                            "{source} is neither name@marketplace nor a git repository"
+                        ));
+                    }
                 };
-                let temp = self.plugins_dir().join(format!(".skills-{}", std::process::id()));
+                let temp = self
+                    .plugins_dir()
+                    .join(format!(".skills-{}", std::process::id()));
                 let _staged = Staged(temp.clone());
                 clone(&url, &temp, &[])?;
                 if temp.join(".claude-plugin/marketplace.json").is_file() {
-                    self.add_market(source, scope, &[])?
+                    self.add_market_cloned(&repository, scope, &[], Some(temp.clone()))?
                 } else {
                     return copy_skills(&temp, source, skills);
                 }
@@ -603,7 +641,9 @@ fn copy_skills(repo: &Path, source: &str, skills: &Path) -> Result<String, Strin
             .collect(),
     };
     if found.is_empty() {
-        return Err(format!("{source} holds no SKILL.md, at its root or in skills/"));
+        return Err(format!(
+            "{source} holds no SKILL.md, at its root or in skills/"
+        ));
     }
     let (mut added, mut kept) = (Vec::new(), Vec::new());
     for (name, dir) in found {
