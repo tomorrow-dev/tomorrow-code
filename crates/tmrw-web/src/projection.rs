@@ -55,6 +55,9 @@ pub struct SessionProjection {
     turn_cost: f64,
     streaming_text: Option<String>,
     thinking: Option<String>,
+    /// The last state of the block that streams, not sent yet: the caller sends it with the next
+    /// change or on its beat ([`SessionProjection::flush`]), not at every piece.
+    held: Option<DetailChange>,
     recap: TurnRecap,
     edits: BTreeMap<String, EditDiff>,
     calls: BTreeMap<String, usize>,
@@ -108,6 +111,7 @@ impl SessionProjection {
             turn_cost: 0.0,
             streaming_text: None,
             thinking: None,
+            held: None,
             recap: TurnRecap::default(),
             edits: BTreeMap::new(),
             calls: BTreeMap::new(),
@@ -363,6 +367,26 @@ impl SessionProjection {
         if event_session(event) == Some(&self.identity.id) {
             self.project(event, now, &mut changes);
         }
+        if !changes.is_empty()
+            && let Some(held) = self.held.take()
+        {
+            changes.insert(0, held);
+        }
+        self.number(changes)
+    }
+
+    /// Whether a piece of the block that streams waits for [`SessionProjection::flush`].
+    pub fn holding(&self) -> bool {
+        self.held.is_some()
+    }
+
+    /// The last state of the block that streams, when some pieces were not sent yet.
+    pub fn flush(&mut self) -> Vec<DetailDelta> {
+        let held = self.held.take().into_iter().collect();
+        self.number(held)
+    }
+
+    fn number(&mut self, changes: Vec<DetailChange>) -> Vec<DetailDelta> {
         changes
             .into_iter()
             .map(|change| {
@@ -973,7 +997,8 @@ impl SessionProjection {
         self.set_streaming(Block::Step { step }, out);
     }
 
-    /// Replaces the last block when it is the one that streams, else appends.
+    /// Replaces the last block when it is the one that streams, else appends. A replacement is
+    /// held: the pieces of one block go out together ([`SessionProjection::flush`]).
     fn set_streaming(&mut self, block: Block, out: &mut Vec<DetailChange>) {
         let Some(turn) = self.turns.back_mut() else {
             return;
@@ -989,11 +1014,16 @@ impl SessionProjection {
         } else {
             turn.blocks.push(block.clone());
         }
-        out.push(DetailChange::BlockSet {
+        let change = DetailChange::BlockSet {
             turn: turn.id.clone(),
             index: index as u32,
             block,
-        });
+        };
+        if streaming {
+            self.held = Some(change);
+        } else {
+            out.push(change);
+        }
     }
 
     fn close_thinking(&mut self, out: &mut Vec<DetailChange>) {
@@ -1960,5 +1990,55 @@ mod tests {
         let turns = page.detail().turns;
         assert_eq!(turns.len(), 1);
         assert_eq!(turns[0].user.text, "then the docs\nread @a.rs");
+    }
+
+    #[test]
+    fn the_pieces_of_a_streaming_block_go_out_together() {
+        let mut page = SessionProjection::new(identity("s"));
+        let session_id = SessionId("s".into());
+        let piece = |text: &str| Event::TextDelta {
+            session_id: session_id.clone(),
+            text: text.into(),
+        };
+        page.apply(
+            &Event::TurnStarted {
+                session_id: session_id.clone(),
+                at: 1,
+            },
+            1,
+        );
+        assert_eq!(page.apply(&piece("a"), 1).len(), 1, "a new block shows at once");
+        assert!(page.apply(&piece("b"), 1).is_empty());
+        assert!(page.apply(&piece("c"), 1).is_empty());
+        let seq = page.seq();
+        let flushed = page.flush();
+        assert!(
+            matches!(
+                flushed.as_slice(),
+                [DetailDelta { seq: next, change: DetailChange::BlockSet { index: 0, block: Block::Text { text }, .. } }]
+                    if *next == seq + 1 && text == "abc"
+            ),
+            "{flushed:?}"
+        );
+        assert!(page.flush().is_empty());
+        assert!(page.apply(&piece("d"), 1).is_empty());
+        let deltas = page.apply(
+            &Event::ToolCall {
+                session_id,
+                id: "c1".into(),
+                name: "Read".into(),
+                input: json!({"file_path": "a.rs"}),
+            },
+            1,
+        );
+        assert!(
+            matches!(
+                deltas.first(),
+                Some(DetailDelta { change: DetailChange::BlockSet { block: Block::Text { text }, .. }, .. })
+                    if text == "abcd"
+            ),
+            "the held piece goes out before the next change: {deltas:?}"
+        );
+        assert!(!page.holding());
     }
 }

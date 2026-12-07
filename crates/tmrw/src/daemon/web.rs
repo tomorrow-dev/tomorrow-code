@@ -32,7 +32,9 @@ const KEPT: usize = 512;
 /// How long a decision put aside stays out of the page.
 const SNOOZE: std::time::Duration = std::time::Duration::from_secs(3600);
 /// Room of the live feeds; a client further behind starts over from a snapshot.
-const LIVE: usize = 256;
+const LIVE: usize = 1024;
+/// How long the pieces of a streaming block gather before they go to the pages.
+const HOLD: std::time::Duration = std::time::Duration::from_millis(50);
 /// The name of the web in the daemon's visits, and the length of a day in seconds.
 const WEB_CLIENT: &str = "web";
 const DAY: i64 = 86_400;
@@ -534,12 +536,26 @@ impl DaemonBackend {
     /// leaves holes: the pages start over.
     async fn follow_news(self: Arc<Self>) {
         let mut news = self.jobs.follow_news();
+        let mut beat = tokio::time::interval(HOLD);
+        beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
-            match news.recv().await {
-                Ok(item) => self.hear(&item),
-                Err(broadcast::error::RecvError::Lagged(_)) => self.pages().clear(),
-                Err(broadcast::error::RecvError::Closed) => return,
+            let holding = self.pages().values().any(|page| page.projection.holding());
+            tokio::select! {
+                received = news.recv() => match received {
+                    Ok(item) => self.hear(&item),
+                    Err(broadcast::error::RecvError::Lagged(_)) => self.pages().clear(),
+                    Err(broadcast::error::RecvError::Closed) => return,
+                },
+                _ = beat.tick(), if holding => self.flush(),
             }
+        }
+    }
+
+    /// Sends the streaming blocks the pages held since the last beat.
+    fn flush(&self) {
+        for page in self.pages().values_mut() {
+            let deltas = page.projection.flush();
+            page.take(deltas);
         }
     }
 

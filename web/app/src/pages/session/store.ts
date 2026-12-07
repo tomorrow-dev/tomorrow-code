@@ -41,27 +41,30 @@ export function createSessionDetail(param: () => string) {
         if (detail.value && detail.value.head.id === target) setDetail("value", reconcile(snapshot));
         else setDetail("value", snapshot);
         setLoad("ready");
-        close();
-        source = new EventSource(
-          `/api/session/events?id=${encodeURIComponent(target)}&since=${snapshot.seq}`,
-        );
-        source.onopen = () => setConnected(true);
-        source.onerror = () => setConnected(false);
-        source.addEventListener("resync", () => void start());
-        source.onmessage = (e) => {
-          const delta: DetailDelta = JSON.parse(e.data);
-          let ok = true;
-          setDetail(
-            produce((draft) => {
-              if (draft.value) ok = applyDetailDelta(draft.value, delta);
-            }),
-          );
-          if (!ok) void start();
-        };
+        listen(target, snapshot.seq);
       } catch {
         setLoad("error");
         setConnected(false);
       }
+    }
+
+    /** The deltas after `since`; the daemon sends `resync` when it no longer holds them. */
+    function listen(target: string, since: number): void {
+      close();
+      source = new EventSource(`/api/session/events?id=${encodeURIComponent(target)}&since=${since}`);
+      source.onopen = () => setConnected(true);
+      source.onerror = () => setConnected(false);
+      source.addEventListener("resync", () => void start());
+      source.onmessage = (e) => {
+        const delta: DetailDelta = JSON.parse(e.data);
+        let ok = true;
+        setDetail(
+          produce((draft) => {
+            if (draft.value) ok = applyDetailDelta(draft.value, delta);
+          }),
+        );
+        if (!ok) void start();
+      };
     }
 
     createEffect(
@@ -77,7 +80,11 @@ export function createSessionDetail(param: () => string) {
       if (document.hidden) hiddenTimer = setTimeout(close, HIDDEN_CUTOFF_MS);
       else {
         clearTimeout(hiddenTimer);
-        if (!source) void start();
+        // Back on the tab: the stream resumes where the page stands, a snapshot only if deltas were lost.
+        const d = detail.value;
+        if (source) return;
+        if (d && d.head.id === id() && load() === "ready") listen(id(), d.seq);
+        else void start();
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
