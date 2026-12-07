@@ -15,9 +15,7 @@ export function Kpis() {
         state.sessions.filter((x) => x.state === "working" && inScope(x.project)).map((x) => x.objective),
       ).size,
   );
-  const minutes = createMemo(() =>
-    Math.max(1, Math.round(queue().reduce((n, d) => n + d.estimate_secs, 0) / 60)),
-  );
+  const minutes = createMemo(() => Math.round(queue().reduce((n, d) => n + d.estimate_secs, 0) / 60));
   const topAccount = createMemo(() => {
     let best: { name: string; pct: number } | undefined;
     for (const a of state.accounts)
@@ -94,7 +92,11 @@ export function Kpis() {
           <b>{queue().length}</b>
         </span>
         <span class="n">
-          {queue().length ? t("kpi.waiting_sub", { min: minutes() }) : t("kpi.waiting_none")}
+          {queue().length
+            ? minutes() > 0
+              ? t("kpi.waiting_sub", { min: minutes() })
+              : ""
+            : t("kpi.waiting_none")}
         </span>
       </div>
       <div class="kpi warn">

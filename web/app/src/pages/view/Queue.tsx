@@ -17,6 +17,7 @@ import type { Decision } from "../../gen/Decision";
 import type { DecisionKind } from "../../gen/DecisionKind";
 import type { Key } from "../../i18n";
 import { say, t } from "../../i18n";
+import { Code } from "../../rich";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { openDecision, setOpenDecision } from "./openDecision";
@@ -79,6 +80,11 @@ const toggle = (id: string) =>
 
 function Row(props: { q: Decision; index: number }) {
   const q = () => props.q;
+  /** The recommended option of a question, otherwise the context. */
+  const second = () => {
+    const option = q().recommended;
+    return option ? t("queue.recommended", { option: say(option) }) : q().context;
+  };
   return (
     <div
       class="qr"
@@ -105,27 +111,17 @@ function Row(props: { q: Decision; index: number }) {
         <input class="ck" type="checkbox" checked={picked().has(q().id)} aria-label={t("queue.select")} />
       </span>
       <span class="tx">
-        <b title={say(q().title)}>{say(q().title)}</b>
-        <Show
-          when={q().recommended}
-          fallback={
-            <small title={q().context}>
-              {projDot(q().project)}
-              <span>{q().context}</span>
-            </small>
-          }
-        >
-          {(option) => (
-            <small title={say(option())}>
-              {projDot(q().project)}
-              <span>{t("queue.recommended", { option: say(option()) })}</span>
-            </small>
-          )}
-        </Show>
+        <b title={say(q().title)}>
+          <Code text={say(q().title)} />
+        </b>
+        <small title={second()}>
+          {projDot(q().project)}
+          <span>{second()}</span>
+        </small>
       </span>
       <span class="meta">
-        <span class={`imp ${q().signal}`}>{q().impact_label}</span>
-        <span class="num">{estimate(q().estimate_secs)}</span>
+        {q().impact_label && <span class={`imp ${q().signal}`}>{q().impact_label}</span>}
+        {q().estimate_secs > 0 && <span class="num">{estimate(q().estimate_secs)}</span>}
       </span>
       <button
         class="btn sm"

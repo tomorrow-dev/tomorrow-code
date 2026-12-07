@@ -7,6 +7,7 @@ import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
 import { say, t } from "../../i18n";
 import { Lazy } from "../../lazy";
+import { Code } from "../../rich";
 import { href, navigate, param, project } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
@@ -129,7 +130,9 @@ function Row(props: { s: Session; index: number }) {
         <span class={`st ${ST[s().state]}`} />
       )}
       <span class="tx">
-        <b>{s().title}</b>
+        <b title={s().title}>
+          <Code text={s().title} />
+        </b>
         <small>
           <Show when={p()}>{(x) => <span class={`pdot p${x().color}`} />}</Show>
           {project() ? "" : `${s().project} · `}

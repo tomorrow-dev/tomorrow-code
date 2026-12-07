@@ -3,6 +3,7 @@ import { send } from "../../data";
 import { clock, duration } from "../../format";
 import type { Delivery } from "../../gen/Delivery";
 import { locale, t } from "../../i18n";
+import { Code } from "../../rich";
 import { href, navigate, param } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { toast } from "../../ui";
@@ -43,7 +44,9 @@ export default function DeliveryPage() {
             </a>
             <header class="page-head" style="margin-bottom:16px">
               <div>
-                <h1>{d().title}</h1>
+                <h1>
+                  <Code text={d().title} />
+                </h1>
                 <div class="tags">
                   <a class="tag mono" href="#" style="text-decoration:none">
                     <Icon name="pr" />

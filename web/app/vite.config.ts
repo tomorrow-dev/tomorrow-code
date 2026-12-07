@@ -55,7 +55,15 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rollupOptions: {
       // One runtime chunk: left to itself the bundler splits solid-js into core, web and store, which compresses worse.
-      output: { manualChunks: (id) => (id.includes("/solid-js/") ? "solid" : undefined) },
+      // The text helpers share one chunk: the first screen and most pages need both.
+      output: {
+        manualChunks: (id) =>
+          id.includes("/solid-js/")
+            ? "solid"
+            : /\/src\/(format\.ts|rich\.tsx)$/.test(id)
+              ? "text"
+              : undefined,
+      },
     },
   },
   server: { proxy: { "/api": { target: DEV_SERVER, ws: true } } },

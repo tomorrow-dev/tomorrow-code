@@ -16,6 +16,7 @@ import { queue, resolve, snooze } from "../../decisions";
 import { age } from "../../format";
 import type { Decision } from "../../gen/Decision";
 import { say, t } from "../../i18n";
+import { Code } from "../../rich";
 import { navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import { openDecision, setOpenDecision } from "./openDecision";
@@ -273,7 +274,9 @@ export default function Drawer() {
                 </button>
               </div>
               <div class="dr-b">
-                <h3>{say(d().title)}</h3>
+                <h3>
+                  <Code text={say(d().title)} />
+                </h3>
                 <p class="lead">{d().context}</p>
                 <Body d={d()} />
                 <Show when={sendingBack()}>
