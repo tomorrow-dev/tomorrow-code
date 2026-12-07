@@ -1386,6 +1386,7 @@ impl SlashCommand for Model {
             return;
         }
         let Some(host) = app.host() else {
+            app.notice(Level::Warning, format!("/{} is not available in this session.", self.name()));
             return;
         };
         let current = app.header().model.clone();
@@ -2139,6 +2140,7 @@ pub(crate) fn pick_session(app: &mut App, search: &str) {
 /// The sessions of the project grouped by state, those finished today one by one when `unfold`.
 pub(crate) fn pick_sessions(app: &mut App, search: &str, unfold: bool) {
     let Some(host) = app.host() else {
+        app.notice(Level::Warning, "/resume is not available in this session.");
         return;
     };
     let here = app.header().session_id.clone();
@@ -2188,6 +2190,7 @@ fn external_items(lang: Lang, sessions: &[crate::ExternalEntry]) -> Vec<Item> {
 /// tmrw, its messages and the edits of its tools folded.
 pub(crate) fn show_external(app: &mut App, key: &str) {
     let Some(host) = app.host() else {
+        app.notice(Level::Warning, "/resume is not available in this session.");
         return;
     };
     match host.external_thread(key) {
@@ -2309,6 +2312,7 @@ impl SlashCommand for Stats {
             ),
         );
         let Some(host) = app.host() else {
+            app.notice(Level::Warning, format!("/{} is not available in this session.", self.name()));
             return;
         };
         let days = args.trim().parse().unwrap_or(30);
@@ -2333,6 +2337,7 @@ impl SlashCommand for Cockpit {
 
     fn run(&self, app: &mut App, _args: &str) {
         let Some(host) = app.host() else {
+            app.notice(Level::Warning, format!("/{} is not available in this session.", self.name()));
             return;
         };
         match host.cockpit() {
@@ -2356,6 +2361,7 @@ impl SlashCommand for Insights {
 
     fn run(&self, app: &mut App, args: &str) {
         let Some(host) = app.host() else {
+            app.notice(Level::Warning, format!("/{} is not available in this session.", self.name()));
             return;
         };
         let days = args.trim().parse().unwrap_or(30);
@@ -2387,6 +2393,7 @@ impl SlashCommand for Share {
 
     fn run(&self, app: &mut App, args: &str) {
         let Some(host) = app.host() else {
+            app.notice(Level::Warning, format!("/{} is not available in this session.", self.name()));
             return;
         };
         match host.share(app.session_id(), args.trim() == "revoke") {
@@ -2410,6 +2417,7 @@ impl SlashCommand for Project {
 
     fn run(&self, app: &mut App, args: &str) {
         let Some(host) = app.host() else {
+            app.notice(Level::Warning, format!("/{} is not available in this session.", self.name()));
             return;
         };
         // A clone runs in the background, with its line in the pile: the screen stays free.

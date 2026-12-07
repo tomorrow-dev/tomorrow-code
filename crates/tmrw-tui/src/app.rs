@@ -4224,10 +4224,14 @@ impl App {
             .map(|commands| commands.menu())
             .unwrap_or_default();
         let host = self.host();
-        let sessions = host
-            .as_ref()
-            .and_then(|host| host.sessions().ok())
-            .unwrap_or_default();
+        let sessions = match host.as_ref().map(|host| host.sessions()) {
+            Some(Ok(sessions)) => sessions,
+            Some(Err(message)) => {
+                self.notice(Level::Warning, format!("The sessions cannot be listed: {message}"));
+                Vec::new()
+            }
+            None => Vec::new(),
+        };
         let models = host.as_ref().map(|host| host.models()).unwrap_or_default();
         let accounts = host
             .as_ref()
