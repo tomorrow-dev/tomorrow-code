@@ -19,6 +19,25 @@ import { Icon, Logo } from "./Icon";
 import { currentGroup } from "./scope";
 
 type Tab = "new" | "open" | "clone";
+
+const ASCII: Record<string, string> = { æ: "ae", œ: "oe", ß: "ss", ø: "o" };
+
+/**
+ * The name of a new project as its folder and its repository take it, the rule of the daemon
+ * (`slug` in `projects/create.rs`): accents off, lowercase, anything but `[a-z0-9._-]` a dash,
+ * dashes run together and trimmed.
+ */
+export function slugOf(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[æœßø]/g, (ch) => ASCII[ch] ?? ch)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9._-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
 const TABS: Tab[] = ["new", "open", "clone"];
 
 /** The folders of the workspace and the repositories to clone: those of the org of `group` when it has one. */
@@ -57,7 +76,7 @@ export default function NewProject() {
   const [repo, setRepo] = createSignal<string | null>(null);
   let root!: HTMLDivElement;
 
-  const slug = () => name().trim().replace(/\s+/g, "-").toLowerCase() || "mon-projet";
+  const slug = () => slugOf(name());
   const workspace = () =>
     known()?.find((g) => g.id === group())?.folder ?? found()?.workspace ?? "~/Workspace";
   const owner = () =>
@@ -68,7 +87,7 @@ export default function NewProject() {
   /** Why the name cannot be created, checked as it is typed; the daemon checks it again. */
   const nameProblem = (): "empty" | "dot" | "slash" | "taken" | null => {
     const raw = name().trim();
-    if (!raw) return "empty";
+    if (!raw || !slug()) return "empty";
     if (/[/\\]/.test(raw)) return "slash";
     if (raw.startsWith(".")) return "dot";
     if (found()?.taken.includes(path())) return "taken";

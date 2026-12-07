@@ -63,8 +63,8 @@ impl<'a> Creator<'a> {
         Self { file, runner }
     }
 
-    /// A new folder `name` in the folder of `group`, else the workspace, with git when `git` or
-    /// a GitHub repository is asked, and a starting `CLAUDE.md` when `claude_md`.
+    /// A new folder `name`, as its [`slug`], in the folder of `group`, else the workspace, with
+    /// git when `git` or a GitHub repository is asked, and a starting `CLAUDE.md` when `claude_md`.
     pub fn create(
         &self,
         name: &str,
@@ -73,7 +73,8 @@ impl<'a> Creator<'a> {
         github: GitHub,
         claude_md: bool,
     ) -> Result<(ProjectId, PathBuf), String> {
-        let name = plain(name)?;
+        let name = slug(name);
+        let name = plain(&name)?;
         let (group, parent, org) = self.place(group)?;
         let folder = parent.join(name);
         if folder.exists() {
@@ -301,6 +302,45 @@ fn plain(name: &str) -> Result<&str, String> {
     }
 }
 
+/// The name of a new project as its folder and its repository take it: accents off, lowercase,
+/// anything but `[a-z0-9._-]` a dash, dashes run together and trimmed. The web dialog applies the
+/// same rule (`slugOf` in `NewProject.tsx`).
+pub fn slug(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    for ch in name.trim().to_lowercase().chars() {
+        let ascii = match ch {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' => "a",
+            'æ' => "ae",
+            'ç' | 'ć' | 'č' => "c",
+            'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ę' | 'ě' => "e",
+            'ì' | 'í' | 'î' | 'ï' | 'ī' => "i",
+            'ñ' | 'ń' | 'ň' => "n",
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' => "o",
+            'œ' => "oe",
+            'ß' => "ss",
+            'ś' | 'š' => "s",
+            'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' => "u",
+            'ý' | 'ÿ' => "y",
+            'ź' | 'ż' | 'ž' => "z",
+            'a'..='z' | '0'..='9' | '.' | '_' | '-' => {
+                out.push(ch);
+                continue;
+            }
+            _ => "-",
+        };
+        if !(ascii == "-" && out.ends_with('-')) {
+            out.push_str(ascii);
+        }
+    }
+    let mut compact = String::with_capacity(out.len());
+    for ch in out.chars() {
+        if !(ch == '-' && compact.ends_with('-')) {
+            compact.push(ch);
+        }
+    }
+    compact.trim_matches('-').to_owned()
+}
+
 /// What the folder holds that tmrw uses: git, GitHub, `.claude/`, `CLAUDE.md`, a backlog.
 pub fn detect(folder: &Path) -> Vec<Detected> {
     let line = |ok: bool, text: String| Detected { ok, text };
@@ -398,6 +438,15 @@ pub(crate) mod tests {
         let workspace = dir.join("Workspace");
         std::fs::create_dir_all(&workspace).unwrap();
         RegistryFile::new(&dir.join("data"), Folders::new(workspace, None, vec![]))
+    }
+
+    #[test]
+    fn a_name_becomes_an_ascii_slug() {
+        assert_eq!(slug("  Mon Élève d'Été  "), "mon-eleve-d-ete");
+        assert_eq!(slug("a//b__c..d"), "a-b__c..d");
+        assert_eq!(slug("Œuvre & Straße"), "oeuvre-strasse");
+        assert_eq!(slug("---"), "");
+        assert!(plain(&slug(".cache")).is_err(), "still no hidden folder");
     }
 
     #[test]
