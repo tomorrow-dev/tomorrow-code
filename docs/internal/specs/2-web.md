@@ -868,6 +868,20 @@ la palette.
   - tout est coupé par `prefers-reduced-motion`.
 - **Logo :** « Horizon ». Un « t » dont la barre est l'horizon, avec un soleil qui se lève. Le soleil
   passe en sarcelle et monte quand un agent travaille (menu, rail, favicon).
+- **Textes longs** (décision du 2026-12-07) :
+  - un titre tient sur 2 lignes au plus (`line-clamp`), puis points de suspension ; une ligne de liste
+    virtualisée (file « T'attend ») garde 1 ligne ;
+  - une métadonnée tient sur 1 ligne, avec points de suspension ;
+  - le texte complet reste en infobulle (`title`) et dans le détail ;
+  - aucun bouton, puce ou badge n'élargit son conteneur (`max-width`, `min-width: 0`) ; chemins, URL et
+    code se coupent n'importe où (`overflow-wrap: anywhere`) ;
+  - une valeur inconnue (estimation 0, impact vide) ne s'affiche pas ;
+  - le code inline d'un titre passe en monospace sans ses backticks, par le rendu commun `Code`
+    (`web/app/src/rich.tsx`) ;
+  - le bouton d'une ligne porte un verbe court (« Accepter ») ; l'option recommandée s'affiche sous le
+    titre (« Recommandé : … ») ;
+  - `pnpm -C web/app e2e:overflow` vérifie toutes les pages à 375, 1024 et 1440 px avec des textes
+    extrêmes : il échoue si la page défile en largeur ou si un élément dépasse de sa boîte.
 
 ## 8. Téléphone
 

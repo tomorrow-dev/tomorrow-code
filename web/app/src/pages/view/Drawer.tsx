@@ -274,7 +274,7 @@ export default function Drawer() {
                 </button>
               </div>
               <div class="dr-b">
-                <h3>
+                <h3 class="title2" title={say(d().title)}>
                   <Code text={say(d().title)} />
                 </h3>
                 <p class="lead">{d().context}</p>

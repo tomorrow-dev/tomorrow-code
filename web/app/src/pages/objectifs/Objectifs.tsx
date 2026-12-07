@@ -93,7 +93,9 @@ function Card(props: { o: Objective }) {
           <span class="sw" />
         </button>
       </span>
-      <b>{o().name}</b>
+      <b class="title2" title={o().name}>
+        {o().name}
+      </b>
       <span class="pb">
         <Show when={o().health === "at_risk"}>
           <i class="fc" style={{ width: `${Math.min(100, pct() + 22)}%` }} />

@@ -44,7 +44,7 @@ export default function DeliveryPage() {
             </a>
             <header class="page-head" style="margin-bottom:16px">
               <div>
-                <h1>
+                <h1 class="title2" title={d().title}>
                   <Code text={d().title} />
                 </h1>
                 <div class="tags">
