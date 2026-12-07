@@ -2956,6 +2956,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let sandboxed = |audience| {
             let mut policy = Policy::new(Mode::BypassPermissions, dir.path(), None);
+            let settings = json!({ "sandbox": { "enabled": true } }).to_string();
+            policy
+                .add_settings(tmrw_policy::Source::User, dir.path(), &settings)
+                .unwrap();
             policy.set_sandbox_available(true);
             let mode = PermissionMode::BypassPermissions;
             Permissions::with_flags(policy, mode, &[], &[], audience, dir.path())
