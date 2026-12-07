@@ -76,9 +76,35 @@ impl<'a> Creator<'a> {
         let name = plain(name)?;
         let (group, parent, org) = self.place(group)?;
         let folder = parent.join(name);
+        if folder.exists() {
+            return Err(format!(
+                "{} already exists: choose another name, or open that folder as a project",
+                folder.display()
+            ));
+        }
         std::fs::create_dir_all(&parent)
             .map_err(|error| format!("{}: {error}", parent.display()))?;
         std::fs::create_dir(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+        // A failure past this point takes the folder away: trying again starts clean.
+        self.fill(&folder, name, group, org, git, github, claude_md)
+            .inspect_err(|_| {
+                let _ = std::fs::remove_dir_all(&folder);
+            })
+    }
+
+    /// What `create` puts in the new `folder`, then its registration.
+    #[allow(clippy::too_many_arguments)]
+    fn fill(
+        &self,
+        folder: &Path,
+        name: &str,
+        group: Option<String>,
+        org: Option<String>,
+        git: bool,
+        github: GitHub,
+        claude_md: bool,
+    ) -> Result<(ProjectId, PathBuf), String> {
+        let folder = folder.to_path_buf();
         if claude_md {
             std::fs::write(folder.join("CLAUDE.md"), format!("# {name}\n"))
                 .map_err(|error| error.to_string())?;
@@ -339,6 +365,8 @@ pub(crate) mod tests {
         pub(crate) calls: Mutex<Vec<String>>,
         /// What `gh repo list` prints.
         pub(crate) listing: String,
+        /// `gh repo create` fails.
+        pub(crate) no_github: bool,
     }
 
     impl Runner for Fake {
@@ -357,6 +385,9 @@ pub(crate) mod tests {
                     );
                 }
                 ("gh", ["repo", "list", ..]) => return Ok(self.listing.clone()),
+                ("gh", ["repo", "create", ..]) if self.no_github => {
+                    return Err("gh: not logged in".to_owned());
+                }
                 _ => {}
             }
             Ok(String::new())
@@ -367,6 +398,32 @@ pub(crate) mod tests {
         let workspace = dir.join("Workspace");
         std::fs::create_dir_all(&workspace).unwrap();
         RegistryFile::new(&dir.join("data"), Folders::new(workspace, None, vec![]))
+    }
+
+    #[test]
+    fn a_failed_creation_takes_its_folder_away_and_an_existing_one_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = file(dir.path());
+        let workspace = dir.path().join("Workspace");
+        let fake = Fake {
+            no_github: true,
+            ..Fake::default()
+        };
+        let creator = Creator::new(&file, &fake);
+
+        let failed = creator.create("neuf", None, true, GitHub::Org("me".into()), true);
+        assert_eq!(failed.unwrap_err(), "gh: not logged in");
+        assert!(!workspace.join("neuf").exists(), "nothing left to bump into");
+        assert!(file.load().unwrap().projects().is_empty());
+
+        creator
+            .create("neuf", None, true, GitHub::Off, false)
+            .unwrap();
+        let again = creator
+            .create("neuf", None, false, GitHub::Off, false)
+            .unwrap_err();
+        assert!(again.contains("already exists"), "{again}");
+        assert!(workspace.join("neuf/.git").exists(), "the first one is kept");
     }
 
     #[test]

@@ -1971,7 +1971,12 @@ impl Backend for DaemonBackend {
                     .map_err(Rejected::new)?;
                 Ok(None)
             }
-            Command::AddProject { project, .. } => {
+            Command::AddProject { host, project } => {
+                if !host.is_empty() && host != crate::projects::LOCAL {
+                    return Err(Rejected::new(format!(
+                        "a project is only made on this machine, not on {host}"
+                    )));
+                }
                 let list = super::projects::ProjectList::new(&self.data);
                 super::projects::add(&list, project)
                     .await

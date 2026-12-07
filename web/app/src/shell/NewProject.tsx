@@ -9,10 +9,11 @@ import {
   Show,
   Switch,
 } from "solid-js";
-import { send, state } from "../data";
+import { refusal, state } from "../data";
 import type { Discovery } from "../gen/Discovery";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
 import { t } from "../i18n";
+import { http, inFlight } from "../net";
 import { setNewProjectOpen, toast } from "../ui";
 import { Icon, Logo } from "./Icon";
 import { currentGroup } from "./scope";
@@ -23,19 +24,23 @@ const TABS: Tab[] = ["new", "open", "clone"];
 /** The folders of the workspace and the repositories to clone: those of the org of `group` when it has one. */
 async function discover([host, group]: [string, string]): Promise<Discovery | null> {
   const linked = group ? `&group=${encodeURIComponent(group)}` : "";
-  const res = await fetch(`/api/discover?host=${encodeURIComponent(host)}${linked}`);
+  const res = await http(`/api/discover?host=${encodeURIComponent(host)}${linked}`);
   return res.ok ? ((await res.json()) as Discovery) : null;
 }
 
 async function groups(): Promise<ProjectRegistry["groups"]> {
-  const res = await fetch("/api/projects").catch(() => null);
+  const res = await http("/api/projects").catch(() => null);
   return res?.ok ? ((await res.json()) as ProjectRegistry).groups : [];
 }
 
 /** The three ways to add a project: a new folder in the workspace, an existing folder, a repository to clone. */
 export default function NewProject() {
-  const online = () => state.hosts.filter((h) => h.online);
-  const [host, setHost] = createSignal(online()[0]?.id ?? state.hosts[0]?.id ?? "");
+  // The daemon makes a project on its own machine only.
+  const online = () => state.hosts.filter((h) => h.online && h.id === "local");
+  const [chosen, setHost] = createSignal<string | null>(null);
+  // Read again while `state.hosts` fills: the dialog may open before the first snapshot.
+  const host = () => chosen() ?? online()[0]?.id ?? "";
+  const [failed, setFailed] = createSignal<string | null>(null);
   const [known] = createResource(groups);
   // The group in scope by default: its folder, its org.
   const [group, setGroup] = createSignal(currentGroup()?.id ?? "");
@@ -71,7 +76,7 @@ export default function NewProject() {
     setRepo(null);
   };
 
-  const go = async () => {
+  const [going, go] = inFlight(async () => {
     const g = group() || null;
     const project =
       tab() === "new"
@@ -86,10 +91,12 @@ export default function NewProject() {
         : tab() === "open"
           ? { source: "open" as const, path: folderValue(), group: g }
           : { source: "clone" as const, repo: repoValue(), group: g };
-    if (!(await send({ cmd: "add_project", host: host(), project }))) return;
+    setFailed(null);
+    const reason = await refusal({ cmd: "add_project", host: host(), project });
+    if (reason !== null) return setFailed(reason);
     toast(t(tab() === "clone" ? "np.cloning" : "np.added"), { ms: 3500 });
     close();
-  };
+  });
 
   const keys = (e: KeyboardEvent) => e.key === "Escape" && close();
   onMount(() => {
@@ -235,12 +242,18 @@ export default function NewProject() {
             </Match>
           </Switch>
         </div>
+        <Show when={failed()}>
+          <p class="np-err" role="alert">
+            {failed()}
+          </p>
+        </Show>
         <div class="np-f">
           <label class="np-host">
             {t("np.host")}{" "}
             <select value={host()} onChange={(e) => setHost(e.currentTarget.value)}>
               <For each={online()}>{(h) => <option value={h.id}>{h.name}</option>}</For>
-            </select>
+            </select>{" "}
+            <span class="muted">{t("np.host_local")}</span>
           </label>
           <Show when={(known()?.length ?? 0) > 0}>
             <label class="np-host">
@@ -263,7 +276,13 @@ export default function NewProject() {
           <button class="btn ghost" type="button" onClick={close}>
             {t("np.cancel")}
           </button>
-          <button class="btn primary" type="button" disabled={!host()} onClick={go}>
+          <button
+            class="btn primary"
+            type="button"
+            disabled={!host() || going()}
+            aria-busy={going()}
+            onClick={() => void go()}
+          >
             {goLabel()}
           </button>
         </div>
