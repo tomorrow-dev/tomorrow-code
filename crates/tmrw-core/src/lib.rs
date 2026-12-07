@@ -638,20 +638,6 @@ impl FastLoss {
     }
 }
 
-/// What an [`Event::SkillsChanged`] tells the person: `Skill review added`, `Skills a, b
-/// removed`, one line for each.
-pub fn skills_changed(added: &[String], removed: &[String]) -> String {
-    [(added, "added"), (removed, "removed")]
-        .into_iter()
-        .filter(|(names, _)| !names.is_empty())
-        .map(|(names, what)| {
-            let noun = if names.len() == 1 { "Skill" } else { "Skills" };
-            format!("{noun} {} {what}", names.join(", "))
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {

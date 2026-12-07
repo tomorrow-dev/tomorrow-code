@@ -868,7 +868,16 @@ impl SessionProjection {
             ),
             Event::HookWarning { message, .. } => self.notice("warn", message.clone(), out),
             Event::SkillsChanged { added, removed, .. } => {
-                self.notice("info", tmrw_core::skills_changed(added, removed), out);
+                let sides = [
+                    (added, "daemon.skills_added"),
+                    (removed, "daemon.skills_removed"),
+                ];
+                for (names, key) in sides {
+                    if !names.is_empty() {
+                        let text = Phrase::new(key).with(names.join(", "));
+                        self.notice("info", text.into(), out);
+                    }
+                }
             }
             Event::PromptStopped { message, .. } => self.notice("warn", message.clone(), out),
             Event::WorktreeConflict {

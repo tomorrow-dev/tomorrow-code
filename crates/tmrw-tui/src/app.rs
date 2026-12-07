@@ -3530,6 +3530,12 @@ impl App {
                 }
             }
             Event::Queue { prompts, .. } => prompts.clone_into(&mut self.queue),
+            // Told by the app, which knows the language of the screen.
+            Event::SkillsChanged { added, removed, .. } => {
+                for line in words::skills::changed(self.lang, added, removed) {
+                    self.notice(Level::Info, line);
+                }
+            }
             Event::FastModeChanged { on, .. } => {
                 self.fast = Some(*on);
                 if let Some(control) = &self.control {
