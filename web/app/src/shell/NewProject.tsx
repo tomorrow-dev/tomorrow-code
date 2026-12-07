@@ -64,6 +64,16 @@ export default function NewProject() {
     known()?.find((g) => g.id === group())?.org ??
     state.projects.find((p) => p.repo)?.repo?.split("/")[0] ??
     "";
+  const path = () => `${workspace()}/${slug()}`;
+  /** Why the name cannot be created, checked as it is typed; the daemon checks it again. */
+  const nameProblem = (): "empty" | "dot" | "slash" | "taken" | null => {
+    const raw = name().trim();
+    if (!raw) return "empty";
+    if (/[/\\]/.test(raw)) return "slash";
+    if (raw.startsWith(".")) return "dot";
+    if (found()?.taken.includes(path())) return "taken";
+    return null;
+  };
   const folders = () => found()?.folders ?? [];
   const repos = () => found()?.repos ?? [];
   const folderValue = () => folder() ?? folders()[pick()]?.path ?? "";
@@ -139,9 +149,27 @@ export default function NewProject() {
                   onInput={(e) => setName(e.currentTarget.value)}
                 />
               </label>
-              <p class="np-path mono">
-                {workspace()}/{slug()}
-              </p>
+              <p class="np-path mono">{path()}</p>
+              <Show when={nameProblem()}>
+                {(problem) => (
+                  <p class="np-err" role="alert">
+                    {t(`np.name_${problem()}` as const)}{" "}
+                    <Show when={problem() === "taken"}>
+                      <button
+                        class="btn sm"
+                        type="button"
+                        onClick={() => {
+                          const existing = path();
+                          select("open");
+                          setFolder(existing);
+                        }}
+                      >
+                        {t("np.add_existing")}
+                      </button>
+                    </Show>
+                  </p>
+                )}
+              </Show>
               <label for="np-git" class="np-opt">
                 <input
                   id="np-git"
@@ -302,7 +330,7 @@ export default function NewProject() {
           <button
             class="btn primary"
             type="button"
-            disabled={!host() || going()}
+            disabled={!host() || going() || (tab() === "new" && nameProblem() !== null)}
             aria-busy={going()}
             onClick={() => void go()}
           >

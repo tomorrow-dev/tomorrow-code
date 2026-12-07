@@ -128,9 +128,22 @@ pub(super) fn view(registry: &crate::projects::Registry) -> tmrw_web_types::Proj
     }
 }
 
-/// The folders of `workspace` that are not projects yet, with what each holds, and `repos` to
-/// clone.
-pub(super) fn discover(workspace: &Path, known: &[String], repos: Vec<String>) -> Discovery {
+/// The folders of `workspace` that are not projects yet, with what each holds, `repos` to clone,
+/// and what already is in `places` (the workspace and the folders of the groups), which a new
+/// project cannot be named after. Reads only.
+pub(super) fn discover(
+    workspace: &Path,
+    places: &[PathBuf],
+    known: &[String],
+    repos: Vec<String>,
+) -> Discovery {
+    let mut taken: Vec<String> = places
+        .iter()
+        .flat_map(|place| std::fs::read_dir(place).into_iter().flatten().flatten())
+        .map(|entry| entry.path().display().to_string())
+        .collect();
+    taken.sort();
+    taken.dedup();
     let mut folders: Vec<FoundFolder> = std::fs::read_dir(workspace)
         .into_iter()
         .flatten()
@@ -154,6 +167,7 @@ pub(super) fn discover(workspace: &Path, known: &[String], repos: Vec<String>) -
         workspace: workspace.display().to_string(),
         folders,
         repos,
+        taken,
     }
 }
 
@@ -265,8 +279,9 @@ mod tests {
         );
         let list = ProjectList::with(dir.path(), folders);
 
-        let found = discover(&workspace, &[], Vec::new());
+        let found = discover(&workspace, std::slice::from_ref(&workspace), &[], Vec::new());
         assert_eq!(found.folders.len(), 1);
+        assert_eq!(found.taken, [workspace.join("old").display().to_string()]);
         let texts: Vec<&str> = found.folders[0]
             .detected
             .iter()
@@ -291,7 +306,8 @@ mod tests {
         assert!(made.join(".git").is_dir() && made.join("CLAUDE.md").is_file());
         assert_eq!(list.paths(), [made.display().to_string()]);
         let known = list.paths();
-        let again = discover(&workspace, &known, Vec::new());
+        let again = discover(&workspace, std::slice::from_ref(&workspace), &known, Vec::new());
+        assert!(again.taken.contains(&made.display().to_string()), "a new name is checked");
         assert_eq!(
             again.folders.len(),
             1,

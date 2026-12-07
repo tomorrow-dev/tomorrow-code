@@ -2674,6 +2674,9 @@ pub struct Discovery {
     pub workspace: String,
     pub folders: Vec<FoundFolder>,
     pub repos: Vec<String>,
+    /// The paths already in the workspace and the folders of the groups: a new project cannot
+    /// take one.
+    pub taken: Vec<String>,
 }
 
 /// The registry of the projects (decision « Projets, groupes et hôtes »): the projects, their

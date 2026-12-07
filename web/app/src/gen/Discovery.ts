@@ -4,4 +4,9 @@ import type { FoundFolder } from "./FoundFolder";
 /**
  * What the "New project" dialog offers on a host: its workspace folder, existing folders and repositories to clone.
  */
-export type Discovery = { workspace: string, folders: Array<FoundFolder>, repos: Array<string>, };
+export type Discovery = { workspace: string, folders: Array<FoundFolder>, repos: Array<string>, 
+/**
+ * The paths already in the workspace and the folders of the groups: a new project cannot
+ * take one.
+ */
+taken: Array<string>, };

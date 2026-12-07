@@ -41,6 +41,7 @@ export const DISCOVERY: Discovery = {
     },
   ],
   repos: ["sycatle/sycode-site", "sycatle/dotfiles", "lowpoly-labs/tools", "lowpoly-labs/studio"],
+  taken: ["~/Workspace/sycode-site", "~/Workspace/notes-cli", "~/Workspace/mon-projet"],
 };
 
 /** The project a dev command adds: its name comes from the folder, the repository or the typed name. */

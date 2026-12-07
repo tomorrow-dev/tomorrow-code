@@ -2165,8 +2165,19 @@ impl Backend for DaemonBackend {
             Some(group) => super::projects::org_repos(&list, group).await,
             None => super::projects::repos().await,
         };
+        let workspace = list.registry().folders().workspace().to_path_buf();
+        let mut places = vec![workspace.clone()];
+        if let Ok(registry) = list.registry().load() {
+            places.extend(
+                registry
+                    .groups()
+                    .iter()
+                    .filter_map(|group| group.folder().map(PathBuf::from)),
+            );
+        }
         Some(super::projects::discover(
-            list.registry().folders().workspace(),
+            &workspace,
+            &places,
             &known,
             repos,
         ))
