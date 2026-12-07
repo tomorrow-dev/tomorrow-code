@@ -144,6 +144,20 @@ pub enum Action {
     Down,
     LineStart,
     LineEnd,
+    /// Ctrl+Backspace, Alt+Backspace, Ctrl+W: cuts the word before the cursor.
+    DeleteWordBack,
+    /// Alt+D: cuts the word after the cursor.
+    DeleteWordForward,
+    /// Ctrl+Left, Alt+B: the cursor to the start of the word before it.
+    WordLeft,
+    /// Ctrl+Right, Alt+F: the cursor to the end of the word after it.
+    WordRight,
+    /// Ctrl+U: cuts the line up to the cursor.
+    KillToStart,
+    /// Cuts the line from the cursor on (Ctrl+K does it on a typed input).
+    KillToEnd,
+    /// Ctrl+Y: puts back what the last cut took.
+    Yank,
     /// Escape: cuts the turn that runs; with a permission question open, answers no.
     Interrupt,
     /// Shift+Tab: the next permission mode.
@@ -306,6 +320,8 @@ pub struct App {
     stash: Option<String>,
     /// The input as it was before each edit, for `chat:undo`.
     undo: Vec<Composer>,
+    /// What the last cut of the input took (Ctrl+W, Ctrl+U, Ctrl+K), for Ctrl+Y.
+    cut: String,
     /// The help bar shows the keys under the input (`?` on an empty input).
     help: bool,
     /// The work of the session in the background (`/tasks`).
@@ -582,6 +598,7 @@ impl App {
             prompt_file: None,
             stash: None,
             undo: Vec::new(),
+            cut: String::new(),
             help: false,
             tasks: Tasks::default(),
             chores: Vec::new(),
@@ -3874,6 +3891,8 @@ impl App {
                 | Action::Right
                 | Action::LineStart
                 | Action::LineEnd
+                | Action::WordLeft
+                | Action::WordRight
                 | Action::PageUp
                 | Action::PageDown
         ) || self.undo.last() == Some(&self.composer)
@@ -3884,6 +3903,13 @@ impl App {
             self.undo.remove(0);
         }
         self.undo.push(self.composer.clone());
+    }
+
+    /// Keeps what a cut took for Ctrl+Y; a cut that took nothing leaves the last one.
+    fn keep_cut(&mut self, cut: String) {
+        if !cut.is_empty() {
+            self.cut = cut;
+        }
     }
 
     /// `chat:undo`: the input as it was before its last edit.
@@ -3981,8 +4007,9 @@ impl App {
             }
             Action::SidePanel => self.side = Some(!self.shows_side()),
             Action::Palette if self.composer.is_empty() => self.open_palette(),
-            Action::Palette => {
-                self.composer.kill_to_end();
+            Action::Palette | Action::KillToEnd => {
+                let cut = self.composer.kill_to_end();
+                self.keep_cut(cut);
             }
             Action::Details => {
                 self.details = !self.details;
@@ -4016,6 +4043,24 @@ impl App {
             Action::SearchHistory => self.search_history(),
             Action::LineStart => self.composer.line_start(),
             Action::LineEnd => self.composer.line_end(),
+            Action::WordLeft => self.composer.word_left(),
+            Action::WordRight => self.composer.word_right(),
+            Action::DeleteWordBack => {
+                let cut = self.composer.delete_word_back();
+                self.keep_cut(cut);
+            }
+            Action::DeleteWordForward => {
+                let cut = self.composer.delete_word_forward();
+                self.keep_cut(cut);
+            }
+            Action::KillToStart => {
+                let cut = self.composer.kill_to_start();
+                self.keep_cut(cut);
+            }
+            Action::Yank => {
+                let cut = self.cut.clone();
+                self.composer.paste(&cut);
+            }
             Action::Interrupt if self.is_running() => return Some(Command::Interrupt),
             Action::Interrupt if self.shell_run.is_busy() => self.interrupt_shell(),
             // Esc twice on an empty input opens `/rewind`, as in Claude Code.
@@ -4417,6 +4462,14 @@ impl App {
                 self.dialog.backspace();
                 None
             }
+            Action::DeleteWordBack => {
+                self.dialog.delete_word();
+                None
+            }
+            Action::KillToStart => {
+                self.dialog.clear_typed();
+                None
+            }
             Action::Up => {
                 self.dialog.up();
                 None
@@ -4451,6 +4504,7 @@ impl App {
             Action::Insert(ch) => Input::Key(ch),
             Action::Paste(text) => Input::Paste(text),
             Action::Backspace => Input::Backspace,
+            Action::DeleteWordBack => Input::DeleteWord,
             Action::Up => Input::Up,
             Action::Down => Input::Down,
             Action::Left => Input::Previous,
@@ -4570,6 +4624,8 @@ impl App {
             Action::Insert(ch) => picker.type_char(*ch),
             Action::Paste(text) => text.chars().for_each(|ch| picker.type_char(ch)),
             Action::Backspace => picker.backspace(),
+            Action::DeleteWordBack => picker.delete_word(),
+            Action::KillToStart => picker.clear_filter(),
             Action::Up | Action::ScrollUp(_) | Action::PageUp => picker.up(),
             Action::Down | Action::ScrollDown(_) | Action::PageDown => picker.down(),
             Action::Interrupt => self.picker = None,

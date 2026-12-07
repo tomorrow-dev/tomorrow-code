@@ -223,6 +223,18 @@ impl Picker {
         }
     }
 
+    /// Ctrl+W: the last word of the filter goes.
+    pub fn delete_word(&mut self) {
+        crate::wordwise::pop_word(&mut self.filter);
+        self.refilter();
+    }
+
+    /// Ctrl+U: the filter is emptied.
+    pub fn clear_filter(&mut self) {
+        self.filter.clear();
+        self.refilter();
+    }
+
     pub fn up(&mut self) {
         self.selected = self.selected.saturating_sub(1);
     }

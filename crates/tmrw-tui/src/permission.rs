@@ -464,6 +464,20 @@ impl Dialog {
         }
     }
 
+    /// Ctrl+W: the last word of the text being typed goes.
+    pub fn delete_word(&mut self) {
+        if let Some(typed) = self.draft.as_mut().or(self.instruction.as_mut()) {
+            crate::wordwise::pop_word(typed);
+        }
+    }
+
+    /// Ctrl+U: the text being typed is emptied.
+    pub fn clear_typed(&mut self) {
+        if let Some(typed) = self.draft.as_mut().or(self.instruction.as_mut()) {
+            typed.clear();
+        }
+    }
+
     /// Whether the keys go to a text: what to do instead, or the rule.
     pub fn typing(&self) -> bool {
         self.instruction.is_some() || self.draft.is_some()

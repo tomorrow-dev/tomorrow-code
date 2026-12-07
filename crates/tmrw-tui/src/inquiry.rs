@@ -38,6 +38,8 @@ pub enum Input {
     Key(char),
     Paste(String),
     Backspace,
+    /// Ctrl+W: the last word of the field or the note.
+    DeleteWord,
     Up,
     Down,
     /// ←: the tab before.
@@ -252,6 +254,7 @@ impl Form {
             Input::Key(ch) => return self.key(ch).unwrap_or_default(),
             Input::Paste(text) => self.insert(&text),
             Input::Backspace => self.backspace(),
+            Input::DeleteWord => self.delete_word(),
             Input::Up => self.up(),
             Input::Down => self.down(),
             Input::Previous => self.previous(),
@@ -328,6 +331,16 @@ impl Form {
                 true => tab.note.pop(),
                 false => tab.typed.pop(),
             };
+        }
+    }
+
+    fn delete_word(&mut self) {
+        let noting = self.noting;
+        if let Some(tab) = self.tabs.get_mut(self.at) {
+            crate::wordwise::pop_word(match noting {
+                true => &mut tab.note,
+                false => &mut tab.typed,
+            });
         }
     }
 
