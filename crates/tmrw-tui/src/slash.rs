@@ -2520,7 +2520,7 @@ impl SlashCommand for Status {
 
     fn run(&self, app: &mut App, _args: &str) {
         let header = app.header();
-        let text = format!(
+        let mut text = format!(
             "Model: {}\nEffort: {}\nSession: {}\nPermissions: {}\nDirectory: {}\nTurn: {}",
             header.model,
             header.effort.map_or("model default", Reasoning::as_str),
@@ -2529,6 +2529,23 @@ impl SlashCommand for Status {
             header.cwd,
             if app.is_running() { "running" } else { "idle" }
         );
+        // What the masthead and the footer leave out: the checkout.
+        if let Some(checkout) = app.checkout() {
+            text.push_str(&format!(
+                "\nWorktree: {}\nBranch: {}",
+                checkout.worktree(),
+                checkout.branch().unwrap_or("HEAD")
+            ));
+            if checkout.ahead() > 0 {
+                text.push_str(&format!(" ↑{}", checkout.ahead()));
+            }
+            if checkout.changed() > 0 {
+                text.push_str(&format!(
+                    " · {}",
+                    crate::narration::changed_files(app.lang(), checkout.changed())
+                ));
+            }
+        }
         app.notice(Level::Info, text);
     }
 }

@@ -906,32 +906,15 @@ fn welcome(app: &App, width: usize) -> Vec<Line<'static>> {
     lines
 }
 
-/// The head of the story: the Horizon mark, the version, the model, the folder and the branch. It
-/// leads the conversation and scrolls with it.
+/// The head of the story: the Horizon mark and the version, then the folder and the branch. The
+/// model shows in the footer, the state of the checkout in `/status`. It leads the conversation
+/// and scrolls with it.
 fn masthead(app: &App, width: usize) -> Vec<Line<'static>> {
-    let header = app.header();
     let theme = app.theme();
-    let lang = app.lang();
     let dim_style = Style::new().fg(theme.dim);
-    let mut place = vec![
-        Span::styled(format!(" {}", header.model), dim_style),
-        Span::raw(clean(&home_relative(&header.cwd))),
-    ];
+    let mut place = clean(&home_relative(&app.header().cwd));
     if let Some(checkout) = app.checkout() {
-        place.push(Span::styled(" · ", dim_style));
-        place.push(Span::raw(clean(checkout.branch().unwrap_or("HEAD"))));
-        let mut state = String::new();
-        if checkout.ahead() > 0 {
-            state.push_str(&format!(" ↑{}", checkout.ahead()));
-        }
-        if checkout.changed() > 0 {
-            if !state.is_empty() {
-                state.push_str(" ·");
-            }
-            state.push(' ');
-            state.push_str(&narration::changed_files(lang, checkout.changed()));
-        }
-        place.push(Span::styled(state, dim_style));
+        place.push_str(&format!(" ({})", clean(checkout.branch().unwrap_or("HEAD"))));
     }
     // The Horizon mark: a t whose bar is the horizon, and a sun that rises in teal while an agent
     // works, as in the web.
@@ -946,22 +929,20 @@ fn masthead(app: &App, width: usize) -> Vec<Line<'static>> {
         Span::styled("tmrw", Style::new().add_modifier(Modifier::BOLD)),
         Span::styled(format!(" v{}", tmrw_provider::version()), dim_style),
     ];
-    let mut horizon = vec![Span::raw("▀▀█▀▀▀▀▀▀▀ ")];
-    horizon.push(place.remove(0));
-    let mut foot = vec![Span::raw("  ▀▄▄       ")];
-    foot.extend(place);
+    let place = Span::styled(place, dim_style);
+    let mut lines = vec![Line::from("")];
     if width < 40 {
         first.drain(..3);
-        horizon.remove(0);
-        foot.remove(0);
+        lines.extend([Line::from(first), Line::from(place)]);
+    } else {
+        lines.extend([
+            Line::from(first),
+            Line::from(vec![Span::raw("▀▀█▀▀▀▀▀▀▀ "), place]),
+            Line::from("  ▀▄▄"),
+        ]);
     }
-    vec![
-        Line::from(""),
-        Line::from(first),
-        Line::from(horizon),
-        Line::from(foot),
-        Line::from(""),
-    ]
+    lines.push(Line::from(""));
+    lines
 }
 
 /// The most rows of a `!` command's output the conversation shows.
@@ -3529,7 +3510,6 @@ mod tests {
         let screen = screen(&mut app, 100, 12);
 
         assert!(screen.contains("tmrw"), "{screen}");
-        assert!(screen.contains("claude-sonnet-4-5\n"), "{screen}");
         assert!(screen.contains("/work"), "{screen}");
         let footer = screen.split('\n').next_back().unwrap_or_default();
         assert_eq!(footer, "⏸ manual mode (shift+tab to cycle)", "{screen}");
@@ -5315,7 +5295,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
 
         let shown = screen(&mut app, 80, 20);
 
-        assert!(shown.contains("/work · main ↑2 · 3 changed"), "{shown}");
+        assert!(shown.contains("/work (main)\n"), "{shown}");
         assert!(shown.contains("● tests waits for you · "), "{shown}");
         assert!(shown.contains("  Resume"), "{shown}");
         let chosen = shown
