@@ -802,6 +802,16 @@ impl DaemonBackend {
         ))
     }
 
+    /// `project` when it is one of the projects; refused otherwise, never taken for the user's.
+    fn known_project(&self, project: Option<String>) -> Result<Option<String>, Rejected> {
+        match project {
+            Some(id) if !self.vue().projects.contains_key(&id) => {
+                Err(Rejected::new(format!("{id} is not a project")))
+            }
+            project => Ok(project),
+        }
+    }
+
     fn extensions_page(&self) -> Result<super::extensions::ExtensionsPage, Rejected> {
         let dirs = tmrw_config::Dirs::from_env()
             .map_err(|_| Rejected::new("there is no folder of tmrw for the extensions"))?;
@@ -1711,6 +1721,47 @@ impl Backend for DaemonBackend {
                     .map_err(Rejected::new)?;
                 Ok(None)
             }
+            Command::SaveSkill {
+                name,
+                project,
+                text,
+            } => {
+                let page = self.extensions_page()?;
+                let project = self.known_project(project)?;
+                tokio::task::spawn_blocking(move || page.save(project.as_deref(), &name, &text))
+                    .await
+                    .map_err(|error| Rejected::new(error.to_string()))?
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
+            Command::InstallSkill { source, project } => {
+                let page = self.extensions_page()?;
+                let project = self.known_project(project)?;
+                let text = tokio::task::spawn_blocking(move || page.install(project.as_deref(), &source))
+                    .await
+                    .map_err(|error| Rejected::new(error.to_string()))?
+                    .map_err(Rejected::new)?;
+                Ok(Some(Reply::Answer {
+                    text,
+                    actions: Vec::new(),
+                }))
+            }
+            Command::MoveSkill {
+                name,
+                project,
+                to_project,
+                keep,
+            } => {
+                let page = self.extensions_page()?;
+                let project = self
+                    .known_project(Some(project))?
+                    .unwrap_or_default();
+                tokio::task::spawn_blocking(move || page.relocate(&project, &name, to_project, keep))
+                    .await
+                    .map_err(|error| Rejected::new(error.to_string()))?
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
             Command::SetAutopilot { objective, mode } => {
                 let project = objective.split_once('#').map_or("", |(project, _)| project);
                 if !self.piloted_roots().iter().any(|root| root == project) {
@@ -1971,6 +2022,15 @@ impl Backend for DaemonBackend {
         self.workspace
             .as_ref()
             .map(|workspace| workspace.read.clone())
+    }
+
+    fn skill(&self, project: Option<&str>, name: &str) -> Option<Option<tmrw_web_types::SkillText>> {
+        let project = project.filter(|id| self.vue().projects.contains_key(*id));
+        Some(self.extensions_page().ok()?.skill(project, name))
+    }
+
+    fn marketplace(&self) -> Option<Vec<tmrw_web_types::MarketPlugin>> {
+        Some(self.extensions_page().ok()?.marketplace())
     }
 
     fn extensions(&self, project: Option<&str>) -> Option<tmrw_web_types::Extensions> {

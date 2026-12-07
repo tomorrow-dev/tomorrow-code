@@ -25,6 +25,7 @@ use tmrw_tools::PluginParts;
 pub(crate) use archive::PluginArchive;
 pub use choices::PluginChoices;
 pub use manage::PluginHome;
+pub(crate) use manage::copy_dir;
 
 use crate::trust::{FolderTrust, Kind};
 

@@ -44,6 +44,7 @@ mod planning;
 mod plugins;
 mod reasoning_settings;
 pub use plugins::PluginHome;
+pub(crate) use plugins::copy_dir;
 pub(crate) use plugins::method_of;
 mod injection;
 mod insights;
@@ -135,6 +136,29 @@ pub fn plugin_lsp_servers(
         warnings,
     );
     plugins.lsp_servers(&vars, cwd, warnings)
+}
+
+/// The skills, commands and agents of the plugins the sessions of `root` load, for the
+/// extensions page; `claude_dir` is `~/.claude`, `tmrw_dir` the directory of tmrw's settings.
+pub fn plugin_parts(
+    root: &Path,
+    claude_dir: &Path,
+    tmrw_dir: &Path,
+) -> Vec<tmrw_tools::PluginParts> {
+    let mut warnings = Vec::new();
+    plugins::Plugins::load(
+        &plugins::PluginSources {
+            config_dir: Some(claude_dir),
+            tmrw_dir: Some(tmrw_dir),
+            root,
+            cwd: root,
+            dirs: &[],
+            layers: &tmrw_policy::SettingLayers::default(),
+        },
+        &crate::trust::FolderTrust::default(),
+        &mut warnings,
+    )
+    .parts(&mut warnings)
 }
 
 const DEFAULT_SYSTEM: &str = "You are Tomorrow Code, a coding agent running in a terminal. \

@@ -1314,6 +1314,7 @@ fn market_json(name: &str, entry: Option<&Node>) -> Node {
 mod inspect;
 #[path = "install.rs"]
 mod install;
+pub(crate) use install::copy_dir;
 #[path = "update.rs"]
 mod update;
 

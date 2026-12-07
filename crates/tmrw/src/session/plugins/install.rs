@@ -515,6 +515,116 @@ impl PluginHome {
     }
 }
 
+/// What the extensions page of the web installs.
+impl PluginHome {
+    /// The plugins the known marketplaces offer: `name@marketplace` and its description.
+    pub fn offered(&self) -> Vec<(String, String)> {
+        let known = read_json(&self.known_file())
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let markets = known.as_object().map(|markets| markets.keys()).into_iter();
+        markets
+            .flatten()
+            .filter_map(|name| Some((name, Market::open(&known, name)?)))
+            .flat_map(|(name, market)| {
+                let plugins = market.catalog["plugins"].as_array().cloned();
+                plugins.into_iter().flatten().filter_map(move |plugin| {
+                    let id = format!("{}@{name}", plugin["name"].as_str()?);
+                    let description = plugin["description"].as_str().unwrap_or_default();
+                    Some((id, description.to_owned()))
+                })
+            })
+            .collect()
+    }
+
+    /// Installs skills from `source` for the user, or for the project (`project`): a plugin of a
+    /// marketplace (`name@marketplace`) is installed and enabled; a git repository (`owner/repo`,
+    /// a URL) is added as a marketplace when it is one, and its skills are copied into `skills`
+    /// otherwise: the folder that holds a `SKILL.md`, the repository's own or those of `skills/`.
+    /// What was done.
+    pub fn install_skills(&self, source: &str, project: bool, skills: &Path) -> Result<String, String> {
+        let scope = match project {
+            true => PluginScope::Project,
+            false => PluginScope::User,
+        };
+        let source = source.trim();
+        let plugin = source.split_once('@').is_some_and(|(name, market)| {
+            one_component(name) && one_component(market) && !source.contains(':')
+        });
+        let report = match plugin {
+            true => self.install(source, scope, &[])?,
+            false => {
+                let url = match MarketSource::parse(source, &self.cwd) {
+                    Ok(repository @ (MarketSource::GitHub(_) | MarketSource::Git(_))) => {
+                        repository.clone_url().unwrap_or_default()
+                    }
+                    _ if source.starts_with("https://") => source.to_owned(),
+                    _ => return Err(format!("{source} is neither name@marketplace nor a git repository")),
+                };
+                let temp = self.plugins_dir().join(format!(".skills-{}", std::process::id()));
+                let _staged = Staged(temp.clone());
+                clone(&url, &temp, &[])?;
+                if temp.join(".claude-plugin/marketplace.json").is_file() {
+                    self.add_market(source, scope, &[])?
+                } else {
+                    return copy_skills(&temp, source, skills);
+                }
+            }
+        };
+        match report.succeeded() {
+            true => Ok(report.message().to_owned()),
+            false => Err(report.message().to_owned()),
+        }
+    }
+}
+
+/// Copies the skills of the repository cloned in `repo` into `skills`: the repository itself when
+/// it holds a `SKILL.md` (named after `source`), else each folder of `skills/` that holds one. A
+/// skill of the same name is kept as it is.
+fn copy_skills(repo: &Path, source: &str, skills: &Path) -> Result<String, String> {
+    let found: Vec<(String, PathBuf)> = match repo.join("SKILL.md").is_file() {
+        true => {
+            let name = source
+                .trim_end_matches('/')
+                .trim_end_matches(".git")
+                .rsplit(['/', ':'])
+                .next()
+                .unwrap_or(source);
+            vec![(name.to_owned(), repo.to_path_buf())]
+        }
+        false => std::fs::read_dir(repo.join("skills"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|dir| dir.join("SKILL.md").is_file())
+            .filter_map(|dir| Some((dir.file_name()?.to_str()?.to_owned(), dir)))
+            .collect(),
+    };
+    if found.is_empty() {
+        return Err(format!("{source} holds no SKILL.md, at its root or in skills/"));
+    }
+    let (mut added, mut kept) = (Vec::new(), Vec::new());
+    for (name, dir) in found {
+        let target = skills.join(&name);
+        if !one_component(&name) || target.exists() {
+            kept.push(name);
+            continue;
+        }
+        copy_dir(&dir, &target)?;
+        added.push(name);
+    }
+    let mut message = match added.is_empty() {
+        true => "No skill added".to_owned(),
+        false => format!("Skills added: {}", added.join(", ")),
+    };
+    if !kept.is_empty() {
+        message.push_str(&format!(" — already there, kept: {}", kept.join(", ")));
+    }
+    Ok(message)
+}
+
 /// Why the folder of a plugin could not be had.
 pub(super) enum Sourcing {
     /// A command source that was not accepted, or whose run failed: the report says it.
@@ -935,7 +1045,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
 }
 
 /// Copies the folder `from` to `to`, but its `.git`; symbolic links stay links.
-pub(super) fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
+pub(crate) fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
     let fail = |path: &Path, error: std::io::Error| format!("{}: {error}", path.display());
     std::fs::create_dir_all(to).map_err(|error| fail(to, error))?;
     for entry in std::fs::read_dir(from).map_err(|error| fail(from, error))? {

@@ -807,6 +807,28 @@ pub enum Command {
         project: Option<String>,
         enabled: bool,
     },
+    /// Writes the `SKILL.md` of the skill `name`, the user's without `project`, made when there
+    /// is none.
+    SaveSkill {
+        name: String,
+        project: Option<String>,
+        text: String,
+    },
+    /// Installs skills for the user, or for `project`: `source` is a plugin of a marketplace
+    /// (`name@marketplace`), or a git repository (`owner/repo`, URL), added as a marketplace
+    /// when it is one, its skills copied otherwise. The reply says what came.
+    InstallSkill {
+        source: String,
+        project: Option<String>,
+    },
+    /// Copies the skill `name` from the user's skills to those of `project` (`to_project`), or
+    /// back; `keep: false` moves it.
+    MoveSkill {
+        name: String,
+        project: String,
+        to_project: bool,
+        keep: bool,
+    },
     RevokeDevice {
         name: String,
     },
@@ -2225,6 +2247,28 @@ pub struct Extension {
     /// The tokens it put in the requests of the sessions over the last 7 days.
     pub tokens_7d: Option<u64>,
     pub enabled: bool,
+}
+
+/// A skill as its page edits it (`GET /api/skill?p=&name=`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SkillText {
+    pub name: String,
+    /// As [`Extension::scope`].
+    pub scope: String,
+    /// Its `SKILL.md`, or the file of a command.
+    pub text: String,
+    /// A plugin's skill is read only: an update of the plugin would undo the change.
+    pub editable: bool,
+}
+
+/// A plugin a known marketplace offers (`GET /api/marketplace`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MarketPlugin {
+    /// `name@marketplace`, what [`Command::InstallSkill`] takes.
+    pub id: String,
+    pub description: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -119,6 +119,17 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// The skill `name` of the sessions of `project` (the user's without one), as its page edits
+    /// it; `None` when the backend keeps none, `Some(None)` when there is no such skill.
+    fn skill(&self, _project: Option<&str>, _name: &str) -> Option<Option<tmrw_web_types::SkillText>> {
+        None
+    }
+
+    /// The plugins the known marketplaces offer; `None` when the backend keeps none.
+    fn marketplace(&self) -> Option<Vec<tmrw_web_types::MarketPlugin>> {
+        None
+    }
+
     /// The sessions of the history by day, those that match `q`, `state`, `repo` and `source`
     /// (`tmrw`, `claude-code`, `opencode`); `None` when the backend keeps no journal.
     fn history(

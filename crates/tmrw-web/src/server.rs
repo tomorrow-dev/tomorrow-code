@@ -175,6 +175,8 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/system", get(system))
         .route("/api/settings", get(settings))
         .route("/api/extensions", get(extensions))
+        .route("/api/skill", get(skill))
+        .route("/api/marketplace", get(marketplace))
         .route("/api/starters", get(starters))
         .route("/api/route", get(route))
         .route("/api/tickets", get(tickets))
@@ -699,6 +701,34 @@ async fn extensions(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>)
     let backend = Arc::clone(&app.backend);
     match tokio::task::spawn_blocking(move || backend.extensions(project.as_deref())).await {
         Ok(Some(extensions)) => Json(extensions).into_response(),
+        Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct SkillQuery {
+    p: Option<String>,
+    name: String,
+}
+
+/// A skill of a project's sessions (`p`), or of the user's without one, as its page edits it.
+async fn skill(State(app): State<Arc<App>>, Query(query): Query<SkillQuery>) -> Response {
+    let project = query.p.filter(|p| !p.is_empty());
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.skill(project.as_deref(), &query.name)).await {
+        Ok(Some(Some(skill))) => Json(skill).into_response(),
+        Ok(Some(None)) => StatusCode::NOT_FOUND.into_response(),
+        Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The plugins the known marketplaces offer.
+async fn marketplace(State(app): State<Arc<App>>) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.marketplace()).await {
+        Ok(Some(plugins)) => Json(plugins).into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

@@ -1,13 +1,17 @@
 //! The extensions of the web (`GET /api/extensions?p=`, `SetExtension`): the skills, agents, MCP
 //! servers and instruction files the user's sessions load, the user's and one project's, and the
-//! switch that turns a skill or a server off as `/skills` and `/mcp disable` do.
+//! switch that turns a skill or a server off as `/skills` and `/mcp disable` do. The skills are
+//! also read and written there (`GET /api/skill`, `SaveSkill`), installed (`InstallSkill`, from
+//! a marketplace or a git repository) and copied between the user and a project (`MoveSkill`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use tmrw_tools::{ExtensionRoots, SkillOverrides, Skills, Visibility, load_agents};
-use tmrw_web_types::{Extension, ExtensionKind, Extensions};
+use tmrw_tools::{ExtensionRoots, SkillDef, SkillOverrides, Skills, Visibility, load_agents};
+use tmrw_web_types::{Extension, ExtensionKind, Extensions, MarketPlugin, SkillText};
+
+use crate::session::PluginHome;
 
 /// The scope of what the user brings, for every project.
 const USER: &str = "user";
@@ -45,9 +49,145 @@ impl ExtensionsPage {
         PathBuf::from(project.unwrap_or("/"))
     }
 
+    /// Where the sessions of `root` read their skills, the plugins' included.
+    fn roots(&self, root: &Path) -> ExtensionRoots {
+        ExtensionRoots::new(root, &self.user_roots()).with_plugins(crate::session::plugin_parts(
+            root,
+            &self.claude,
+            &self.tmrw,
+        ))
+    }
+
+    /// The folder of the skills of `project`, or of the user's without one.
+    fn skills_dir(&self, project: Option<&str>) -> PathBuf {
+        match project {
+            Some(id) => Self::root(Some(id)).join(".claude").join("skills"),
+            None => self.claude.join("skills"),
+        }
+    }
+
+    /// `user`, `plugin:<name>` or `project`, for the skill `def` of the sessions of `project`.
+    fn scope_of(def: &SkillDef, project: Option<&str>) -> String {
+        if def.is_plugin() {
+            let plugin = def.name().split_once(':').map_or(def.name(), |(plugin, _)| plugin);
+            return format!("plugin:{plugin}");
+        }
+        match project {
+            Some(id) if def.file().starts_with(Self::root(Some(id))) => id.to_owned(),
+            _ => USER.to_owned(),
+        }
+    }
+
+    /// The skill `name` the sessions of `project` load, and its scope; a user's skill only when
+    /// `user` says so, a project's only when it does not, either when `None`.
+    fn find(&self, project: Option<&str>, name: &str, user: Option<bool>) -> Option<(SkillDef, String)> {
+        Skills::load(&self.roots(&Self::root(project)))
+            .iter()
+            .filter(|def| def.name() == name && !def.is_bundled() && !def.is_mcp())
+            .map(|def| (def.clone(), Self::scope_of(def, project)))
+            .find(|(_, scope)| user.is_none_or(|user| (scope == USER) == user))
+    }
+
+    /// `GET /api/skill`: the skill `name` of the sessions of `project`, its project's first.
+    pub(super) fn skill(&self, project: Option<&str>, name: &str) -> Option<SkillText> {
+        let (def, scope) = self
+            .find(project, name, Some(false))
+            .or_else(|| self.find(project, name, None))?;
+        Some(SkillText {
+            name: name.to_owned(),
+            editable: !def.is_plugin(),
+            text: std::fs::read_to_string(def.file()).ok()?,
+            scope,
+        })
+    }
+
+    /// `SaveSkill`: writes the `SKILL.md` of the skill `name` of `project`, or of the user's;
+    /// a new skill gets its folder in `.claude/skills`.
+    pub(super) fn save(&self, project: Option<&str>, name: &str, text: &str) -> Result<(), String> {
+        let named = !name.is_empty()
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            && !name.starts_with('.');
+        if !named {
+            return Err(format!("{name:?} is not a skill name: letters, digits, - _ ."));
+        }
+        let file = match self.find(project, name, Some(project.is_none())) {
+            Some((def, _)) if def.is_plugin() => {
+                return Err(format!("{name} comes from a plugin, which an update would undo"));
+            }
+            Some((def, _)) => def.file().to_path_buf(),
+            None => self.skills_dir(project).join(name).join("SKILL.md"),
+        };
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+        }
+        std::fs::write(&file, text).map_err(|error| format!("{}: {error}", file.display()))
+    }
+
+    /// `InstallSkill`: the skills of `source` installed for `project`, or for the user.
+    pub(super) fn install(&self, project: Option<&str>, source: &str) -> Result<String, String> {
+        let root = Self::root(project);
+        PluginHome::new(&self.claude, &root).in_session().install_skills(
+            source,
+            project.is_some(),
+            &self.skills_dir(project),
+        )
+    }
+
+    /// The plugins the known marketplaces offer.
+    pub(super) fn marketplace(&self) -> Vec<MarketPlugin> {
+        PluginHome::new(&self.claude, Path::new("/"))
+            .offered()
+            .into_iter()
+            .map(|(id, description)| MarketPlugin { id, description })
+            .collect()
+    }
+
+    /// `MoveSkill`: the skill `name` copied from the user's skills to those of `project`
+    /// (`to_project`) or back, its folder whole; `keep: false` removes it where it was.
+    pub(super) fn relocate(
+        &self,
+        project: &str,
+        name: &str,
+        to_project: bool,
+        keep: bool,
+    ) -> Result<(), String> {
+        let (def, _) = self
+            .find(Some(project), name, Some(to_project))
+            .ok_or_else(|| format!("{name} is not a skill of that side"))?;
+        if def.is_plugin() {
+            return Err(format!("{name} comes from a plugin"));
+        }
+        let to = self.skills_dir(to_project.then_some(project));
+        // A skill is the folder of its `SKILL.md`; a command, its own file.
+        let skill = def.file().file_name().is_some_and(|file| file == "SKILL.md");
+        let from = match skill {
+            true => def.file().parent().unwrap_or(def.file()).to_path_buf(),
+            false => def.file().to_path_buf(),
+        };
+        let target = to.join(from.file_name().unwrap_or_default());
+        if target.exists() {
+            return Err(format!("{} already exists", target.display()));
+        }
+        std::fs::create_dir_all(&to).map_err(|error| error.to_string())?;
+        match skill {
+            true => crate::session::copy_dir(&from, &target)?,
+            false => std::fs::copy(&from, &target)
+                .map(drop)
+                .map_err(|error| error.to_string())?,
+        }
+        match (keep, skill) {
+            (true, _) => Ok(()),
+            (false, true) => std::fs::remove_dir_all(&from).map_err(|error| error.to_string()),
+            (false, false) => std::fs::remove_file(&from).map_err(|error| error.to_string()),
+        }
+    }
+
     /// What the sessions of `project` load, the user's included; only the user's without one.
     pub(super) fn list(&self, project: Option<&str>) -> Extensions {
         let root = Self::root(project);
+        let roots = self.roots(&root);
         let scope = |file: Option<&Path>| match (project, file) {
             (Some(id), Some(file)) if file.starts_with(&root) => id.to_owned(),
             _ => USER.to_owned(),
@@ -62,16 +202,15 @@ impl ExtensionsPage {
             tokens_7d: None,
             enabled,
         };
-        let roots = ExtensionRoots::new(&root, &self.user_roots());
         let overrides = self.overrides(&root);
         let mut items: Vec<Extension> = Skills::load(&roots)
             .iter()
-            .filter(|def| !def.is_bundled() && !def.is_mcp() && !def.is_plugin())
+            .filter(|def| !def.is_bundled() && !def.is_mcp())
             .map(|def| {
                 item(
                     ExtensionKind::Skill,
                     def.name(),
-                    scope(Some(def.file())),
+                    Self::scope_of(def, project),
                     def.description(),
                     overrides.of(def) != Visibility::Off,
                 )
@@ -84,7 +223,10 @@ impl ExtensionsPage {
                 ..item(
                     ExtensionKind::Agent,
                     &agent.name,
-                    scope(Some(file)),
+                    match agent.name.split_once(':') {
+                        Some((plugin, _)) => format!("plugin:{plugin}"),
+                        None => scope(Some(file)),
+                    },
                     &agent.description,
                     true,
                 )

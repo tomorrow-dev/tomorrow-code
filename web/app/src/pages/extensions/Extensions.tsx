@@ -1,14 +1,19 @@
-import { createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, lazy, onCleanup, Show } from "solid-js";
 import { send } from "../../data";
 import type { Extension } from "../../gen/Extension";
 import type { ExtensionKind } from "../../gen/ExtensionKind";
 import type { Extensions } from "../../gen/Extensions";
 import type { Key } from "../../i18n";
 import { t } from "../../i18n";
+import { Lazy } from "../../lazy";
 import { href, project } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { toast } from "../../ui";
+import { ask, toast } from "../../ui";
+import { run } from "./skills";
 import "./extensions.css";
+
+const SkillEditor = lazy(() => import("./SkillEditor"));
+const SkillInstall = lazy(() => import("./SkillInstall"));
 
 const SECTIONS: { kind: ExtensionKind; title: Key; prefix: string; hint: Key }[] = [
   { kind: "skill", title: "ext.skills", prefix: "/", hint: "ext.skills_hint" },
@@ -64,11 +69,13 @@ function Row(props: {
   onToggle: (on: boolean) => void;
   mcp?: McpState;
   onRestart?: () => void;
+  onEdit?: () => void;
+  onMove?: () => void;
 }) {
   const x = () => props.x;
   const isRepo = () => !!project() && x().scope === project();
   return (
-    <div class="xr" classList={{ off: !x().enabled }}>
+    <div class="xr" classList={{ off: !x().enabled, sk: !!props.onEdit }}>
       <span class="nm">
         <b>
           {props.prefix}
@@ -76,6 +83,9 @@ function Row(props: {
         </b>
         <Show when={isRepo()}>
           <span class="tg repo">{t("ext.repo")}</span>
+        </Show>
+        <Show when={x().scope.startsWith("plugin:")}>
+          <span class="tg">{x().scope.slice("plugin:".length)}</span>
         </Show>
         <Show when={x().model}>
           <span class="tg">{x().model}</span>
@@ -112,6 +122,28 @@ function Row(props: {
           <b>{x().uses_7d}</b> {t("ext.uses")}
         </Show>
       </span>
+      <Show when={props.onEdit}>
+        <span class="xa">
+          <button
+            class="btn ghost icon sm"
+            type="button"
+            title={t("ext.edit")}
+            onClick={() => props.onEdit?.()}
+          >
+            <Icon name="pencil" />
+          </button>
+          <Show when={props.onMove}>
+            <button
+              class="btn ghost icon sm"
+              type="button"
+              title={isRepo() ? t("ext.to_user") : t("ext.to_project")}
+              onClick={() => props.onMove?.()}
+            >
+              <Icon name={isRepo() ? "up" : "down"} />
+            </button>
+          </Show>
+        </span>
+      </Show>
       <button
         class="sw-btn"
         type="button"
@@ -126,7 +158,28 @@ function Row(props: {
 }
 
 export default function ExtensionsPage() {
-  const [data, { mutate }] = createResource(() => project(), load);
+  const [data, { mutate, refetch }] = createResource(() => project(), load);
+  const [editing, setEditing] = createSignal<{ name: string | null } | null>(null);
+  const [installing, setInstalling] = createSignal(false);
+  const move = async (x: Extension) => {
+    const toProject = x.scope === "user";
+    const copy = t("ext.copy");
+    const choice = await ask(toProject ? t("ext.to_project") : t("ext.to_user"), {
+      choices: [copy, t("ext.move")],
+    });
+    if (!choice) return;
+    const keep = choice === copy;
+    const done = await run({
+      cmd: "move_skill",
+      name: x.name,
+      project: project(),
+      to_project: toProject,
+      keep,
+    });
+    if (!done.ok) return toast(done.text || t("ext.move_failed"));
+    toast(t(keep ? "ext.copied" : "ext.moved", { name: x.name }));
+    void refetch();
+  };
   const [mcp, { refetch: refetchMcp }] = createResource(loadMcp);
   const timer = setInterval(() => void refetchMcp(), 3000);
   onCleanup(() => clearInterval(timer));
@@ -172,8 +225,11 @@ export default function ExtensionsPage() {
           </p>
         </div>
         <div class="actions">
-          <button class="btn" type="button" onClick={() => toast(t("ext.discover_hint"))}>
-            {t("ext.discover")}
+          <button class="btn" type="button" onClick={() => setInstalling(true)}>
+            {t("ext.install")}
+          </button>
+          <button class="btn primary" type="button" onClick={() => setEditing({ name: null })}>
+            {t("ext.skill_new")}
           </button>
         </div>
       </header>
@@ -201,9 +257,9 @@ export default function ExtensionsPage() {
       </Show>
       <div>
         <For each={SECTIONS}>
-          {(sec) => {
+          {(sec, i) => {
             const xs = () => items().filter((x) => x.kind === sec.kind && found(x));
-            return (
+            const section = (
               <Show when={xs().length > 0}>
                 <section class="sec">
                   <div class="sec-h">
@@ -220,6 +276,12 @@ export default function ExtensionsPage() {
                           onToggle={(on) => toggle(x, on)}
                           mcp={sec.kind === "mcp" ? mcp()?.[x.name] : undefined}
                           onRestart={() => restart(x.name)}
+                          onEdit={sec.kind === "skill" ? () => setEditing({ name: x.name }) : undefined}
+                          onMove={
+                            sec.kind === "skill" && project() && !x.scope.startsWith("plugin:")
+                              ? () => void move(x)
+                              : undefined
+                          }
                         />
                       )}
                     </For>
@@ -227,9 +289,27 @@ export default function ExtensionsPage() {
                 </section>
               </Show>
             );
+            return i() === 0 ? section : <Lazy height={160}>{section}</Lazy>;
           }}
         </For>
       </div>
+      <Show when={editing()}>
+        {(e) => (
+          <SkillEditor
+            name={e().name}
+            project={project()}
+            onClose={() => setEditing(null)}
+            onSaved={() => void refetch()}
+          />
+        )}
+      </Show>
+      <Show when={installing()}>
+        <SkillInstall
+          project={project()}
+          onClose={() => setInstalling(false)}
+          onInstalled={() => void refetch()}
+        />
+      </Show>
     </main>
   );
 }
