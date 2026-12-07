@@ -121,7 +121,11 @@ pub trait Backend: Send + Sync + 'static {
 
     /// The skill `name` of the sessions of `project` (the user's without one), as its page edits
     /// it; `None` when the backend keeps none, `Some(None)` when there is no such skill.
-    fn skill(&self, _project: Option<&str>, _name: &str) -> Option<Option<tmrw_web_types::SkillText>> {
+    fn skill(
+        &self,
+        _project: Option<&str>,
+        _name: &str,
+    ) -> Option<Option<tmrw_web_types::SkillText>> {
         None
     }
 

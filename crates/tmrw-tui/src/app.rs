@@ -4241,7 +4241,10 @@ impl App {
         let sessions = match host.as_ref().map(|host| host.sessions()) {
             Some(Ok(sessions)) => sessions,
             Some(Err(message)) => {
-                self.notice(Level::Warning, format!("The sessions cannot be listed: {message}"));
+                self.notice(
+                    Level::Warning,
+                    format!("The sessions cannot be listed: {message}"),
+                );
                 Vec::new()
             }
             None => Vec::new(),

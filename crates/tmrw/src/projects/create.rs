@@ -481,7 +481,10 @@ pub(crate) mod tests {
 
         let failed = creator.create("neuf", None, true, GitHub::Org("me".into()), true);
         assert_eq!(failed.unwrap_err(), "gh: not logged in");
-        assert!(!workspace.join("neuf").exists(), "nothing left to bump into");
+        assert!(
+            !workspace.join("neuf").exists(),
+            "nothing left to bump into"
+        );
         assert!(file.load().unwrap().projects().is_empty());
 
         creator
@@ -491,7 +494,10 @@ pub(crate) mod tests {
             .create("neuf", None, false, GitHub::Off, false)
             .unwrap_err();
         assert!(again.contains("already exists"), "{again}");
-        assert!(workspace.join("neuf/.git").exists(), "the first one is kept");
+        assert!(
+            workspace.join("neuf/.git").exists(),
+            "the first one is kept"
+        );
     }
 
     #[test]

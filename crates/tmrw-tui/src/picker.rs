@@ -424,7 +424,10 @@ mod tests {
         assert!(menu.is_menu());
         assert!(menu.select_number(2));
         assert_eq!(chosen(&menu).as_deref(), Some("claude-sonnet-4-5"));
-        assert!(!menu.select_number(0) && !menu.select_number(9), "no such item");
+        assert!(
+            !menu.select_number(0) && !menu.select_number(9),
+            "no such item"
+        );
         assert_eq!(chosen(&menu).as_deref(), Some("claude-sonnet-4-5"));
     }
 }

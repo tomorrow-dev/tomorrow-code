@@ -1747,7 +1747,11 @@ impl Conversation {
             && let Place::Explores(last) = self.places[first]
             && last >= at
         {
-            let to = if self.group_open(first, last) { last } else { first };
+            let to = if self.group_open(first, last) {
+                last
+            } else {
+                first
+            };
             for member in first..=to {
                 self.touch(member);
             }

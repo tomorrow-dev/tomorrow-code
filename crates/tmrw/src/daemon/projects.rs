@@ -281,7 +281,12 @@ mod tests {
         );
         let list = ProjectList::with(dir.path(), folders);
 
-        let found = discover(&workspace, std::slice::from_ref(&workspace), &[], Vec::new());
+        let found = discover(
+            &workspace,
+            std::slice::from_ref(&workspace),
+            &[],
+            Vec::new(),
+        );
         assert_eq!(found.folders.len(), 1);
         assert_eq!(found.taken, [workspace.join("old").display().to_string()]);
         let texts: Vec<&str> = found.folders[0]
@@ -308,8 +313,16 @@ mod tests {
         assert!(made.join(".git").is_dir() && made.join("CLAUDE.md").is_file());
         assert_eq!(list.paths(), [made.display().to_string()]);
         let known = list.paths();
-        let again = discover(&workspace, std::slice::from_ref(&workspace), &known, Vec::new());
-        assert!(again.taken.contains(&made.display().to_string()), "a new name is checked");
+        let again = discover(
+            &workspace,
+            std::slice::from_ref(&workspace),
+            &known,
+            Vec::new(),
+        );
+        assert!(
+            again.taken.contains(&made.display().to_string()),
+            "a new name is checked"
+        );
         assert_eq!(
             again.folders.len(),
             1,

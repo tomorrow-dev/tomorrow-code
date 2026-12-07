@@ -648,18 +648,42 @@ pub struct Snapshot {
 #[serde(tag = "op", rename_all = "snake_case")]
 #[ts(export)]
 pub enum Change {
-    DecisionUpsert { value: Decision },
-    DecisionRemove { id: String },
-    SessionUpsert { value: Session },
-    SessionRemove { id: String },
-    ObjectiveUpsert { value: Objective },
-    AccountUpsert { value: Account },
-    FeedAdd { value: FeedItem },
-    DeliveredAdd { value: Delivered },
-    SettingsSet { value: Settings },
-    ProjectUpsert { value: Project },
-    RoutineUpsert { value: Routine },
-    RoutineRemove { id: String },
+    DecisionUpsert {
+        value: Decision,
+    },
+    DecisionRemove {
+        id: String,
+    },
+    SessionUpsert {
+        value: Session,
+    },
+    SessionRemove {
+        id: String,
+    },
+    ObjectiveUpsert {
+        value: Objective,
+    },
+    AccountUpsert {
+        value: Account,
+    },
+    FeedAdd {
+        value: FeedItem,
+    },
+    DeliveredAdd {
+        value: Delivered,
+    },
+    SettingsSet {
+        value: Settings,
+    },
+    ProjectUpsert {
+        value: Project,
+    },
+    RoutineUpsert {
+        value: Routine,
+    },
+    RoutineRemove {
+        id: String,
+    },
     /// The skills read again as they changed on disk, in one session or more: the names that came
     /// and those that went. Nothing of the state changes; the page says it and lists them again.
     SkillsChanged {

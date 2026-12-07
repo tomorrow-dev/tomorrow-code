@@ -563,9 +563,7 @@ impl DaemonBackend {
     /// Starts over the pages that missed news between `heard` and `next`.
     fn lost(&self, heard: Option<u64>, next: u64) {
         match heard.and_then(|heard| self.jobs.lost_news(heard, next)) {
-            Some(sessions) => self
-                .pages()
-                .retain(|id, _| !sessions.contains(id.as_str())),
+            Some(sessions) => self.pages().retain(|id, _| !sessions.contains(id.as_str())),
             None => self.pages().clear(),
         }
     }
@@ -1761,10 +1759,11 @@ impl Backend for DaemonBackend {
             Command::InstallSkill { source, project } => {
                 let page = self.extensions_page()?;
                 let project = self.known_project(project)?;
-                let text = tokio::task::spawn_blocking(move || page.install(project.as_deref(), &source))
-                    .await
-                    .map_err(|error| Rejected::new(error.to_string()))?
-                    .map_err(Rejected::new)?;
+                let text =
+                    tokio::task::spawn_blocking(move || page.install(project.as_deref(), &source))
+                        .await
+                        .map_err(|error| Rejected::new(error.to_string()))?
+                        .map_err(Rejected::new)?;
                 Ok(Some(Reply::Answer {
                     text,
                     actions: Vec::new(),
@@ -1777,13 +1776,13 @@ impl Backend for DaemonBackend {
                 keep,
             } => {
                 let page = self.extensions_page()?;
-                let project = self
-                    .known_project(Some(project))?
-                    .unwrap_or_default();
-                tokio::task::spawn_blocking(move || page.relocate(&project, &name, to_project, keep))
-                    .await
-                    .map_err(|error| Rejected::new(error.to_string()))?
-                    .map_err(Rejected::new)?;
+                let project = self.known_project(Some(project))?.unwrap_or_default();
+                tokio::task::spawn_blocking(move || {
+                    page.relocate(&project, &name, to_project, keep)
+                })
+                .await
+                .map_err(|error| Rejected::new(error.to_string()))?
+                .map_err(Rejected::new)?;
                 Ok(None)
             }
             Command::SetAutopilot { objective, mode } => {
@@ -2053,7 +2052,11 @@ impl Backend for DaemonBackend {
             .map(|workspace| workspace.read.clone())
     }
 
-    fn skill(&self, project: Option<&str>, name: &str) -> Option<Option<tmrw_web_types::SkillText>> {
+    fn skill(
+        &self,
+        project: Option<&str>,
+        name: &str,
+    ) -> Option<Option<tmrw_web_types::SkillText>> {
         let project = project.filter(|id| self.vue().projects.contains_key(*id));
         Some(self.extensions_page().ok()?.skill(project, name))
     }
@@ -2179,10 +2182,7 @@ impl Backend for DaemonBackend {
             );
         }
         Some(super::projects::discover(
-            &workspace,
-            &places,
-            &known,
-            repos,
+            &workspace, &places, &known, repos,
         ))
     }
 
@@ -2381,7 +2381,9 @@ impl Vue {
     fn skills_changed(&mut self, added: &[String], removed: &[String]) -> Vec<Delta> {
         let now = std::time::Instant::now();
         let told = self.skills.as_ref().is_some_and(|(a, r, at)| {
-            a == added && r == removed && now.duration_since(*at) < std::time::Duration::from_secs(5)
+            a == added
+                && r == removed
+                && now.duration_since(*at) < std::time::Duration::from_secs(5)
         });
         if told {
             return Vec::new();

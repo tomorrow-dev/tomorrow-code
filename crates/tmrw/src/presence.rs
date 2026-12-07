@@ -72,7 +72,10 @@ impl Presence {
     /// Passes the events of a conversation of the session on, telling the adapter when the
     /// activity changes. `/model`, `/clear` and `/resume` relay the next conversation through the
     /// same adapter; the activity ends with the events of the last one.
-    pub fn relay(this: &Arc<Mutex<Self>>, mut events: mpsc::Receiver<Event>) -> mpsc::Receiver<Event> {
+    pub fn relay(
+        this: &Arc<Mutex<Self>>,
+        mut events: mpsc::Receiver<Event>,
+    ) -> mpsc::Receiver<Event> {
         fn lock<T>(this: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
             this.lock().unwrap_or_else(PoisonError::into_inner)
         }

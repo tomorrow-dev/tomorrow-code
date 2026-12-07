@@ -139,11 +139,15 @@ pub fn explored(lang: Lang, files: usize, searches: usize) -> String {
         1 => Some(SEARCHED_ONE.get(lang).to_owned()),
         count => Some(fill(SEARCHED, lang, count)),
     };
-    let text = files.into_iter().chain(searches).collect::<Vec<_>>().join(", ");
+    let text = files
+        .into_iter()
+        .chain(searches)
+        .collect::<Vec<_>>()
+        .join(", ");
     let mut chars = text.chars();
-    chars
-        .next()
-        .map_or(String::new(), |first| first.to_uppercase().chain(chars).collect())
+    chars.next().map_or(String::new(), |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
 }
 
 /// The parts of the recap of a turn, in order: files changed, tests, time, cost.

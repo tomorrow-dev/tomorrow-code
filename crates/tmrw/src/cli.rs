@@ -216,7 +216,13 @@ pub struct Cli {
     pub sandbox: bool,
 
     /// Codex's `--sandbox <MODE>`, as [`Cli::codex_sandbox_argv`] rewrites it
-    #[arg(long, value_enum, value_name = "MODE", hide = true, conflicts_with = "permission_mode")]
+    #[arg(
+        long,
+        value_enum,
+        value_name = "MODE",
+        hide = true,
+        conflicts_with = "permission_mode"
+    )]
     pub codex_sandbox: Option<SandboxMode>,
 
     /// Turn tmrw's sandbox off for this run (also TMRW_SANDBOX_ENABLED=0)
@@ -1951,9 +1957,7 @@ mod tests {
         for (args, mode) in cases {
             assert_eq!(parse(&args).mode(), Some(mode), "{args:?}");
         }
-        assert!(
-            try_parse(["tmrw", "--permission-mode", "plan", "-s", "read-only"]).is_err()
-        );
+        assert!(try_parse(["tmrw", "--permission-mode", "plan", "-s", "read-only"]).is_err());
     }
 
     #[test]

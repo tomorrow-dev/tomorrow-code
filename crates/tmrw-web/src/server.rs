@@ -716,7 +716,8 @@ struct SkillQuery {
 async fn skill(State(app): State<Arc<App>>, Query(query): Query<SkillQuery>) -> Response {
     let project = query.p.filter(|p| !p.is_empty());
     let backend = Arc::clone(&app.backend);
-    match tokio::task::spawn_blocking(move || backend.skill(project.as_deref(), &query.name)).await {
+    match tokio::task::spawn_blocking(move || backend.skill(project.as_deref(), &query.name)).await
+    {
         Ok(Some(Some(skill))) => Json(skill).into_response(),
         Ok(Some(None)) => StatusCode::NOT_FOUND.into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),

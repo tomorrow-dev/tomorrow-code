@@ -911,7 +911,10 @@ fn masthead(app: &App, width: usize) -> Vec<Line<'static>> {
     let dim_style = Style::new().fg(theme.dim);
     let mut place = clean(&home_relative(&app.header().cwd));
     if let Some(checkout) = app.checkout() {
-        place.push_str(&format!(" ({})", clean(checkout.branch().unwrap_or("HEAD"))));
+        place.push_str(&format!(
+            " ({})",
+            clean(checkout.branch().unwrap_or("HEAD"))
+        ));
     }
     // The Horizon mark: a t whose bar is the horizon, and a sun that rises in teal while an agent
     // works, as in the web.
@@ -1075,8 +1078,14 @@ fn explored_lines(entries: &[Entry], theme: Theme, lang: Lang) -> Vec<Line<'stat
     vec![Line::from(vec![
         Span::raw("  "),
         Span::styled("⏺", Style::new().fg(color)),
-        Span::raw(format!(" {}", narration::explored(lang, files.len(), searches))),
-        Span::styled(format!(" {}", narration::unfold(lang)), Style::new().fg(theme.dim)),
+        Span::raw(format!(
+            " {}",
+            narration::explored(lang, files.len(), searches)
+        )),
+        Span::styled(
+            format!(" {}", narration::unfold(lang)),
+            Style::new().fg(theme.dim),
+        ),
     ])]
 }
 
@@ -3216,7 +3225,11 @@ fn alerts(app: &App, side: bool, help: bool) -> Vec<Span<'static>> {
     if let Some(standing) = app.standing() {
         let low = standing.five_hour_left < 25 || standing.seven_day_left < 25;
         if help || low {
-            let style = if low { Style::new().fg(theme.warn) } else { dim };
+            let style = if low {
+                Style::new().fg(theme.warn)
+            } else {
+                dim
+            };
             push(
                 words::footer::standing(
                     lang,
@@ -3975,7 +3988,10 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         app.apply(Action::Transcript);
         app.on_event(&tool_result("e", "no such file", true));
         let failed = screen(&mut app, 80, 16);
-        assert!(failed.contains("Reading a.rs — error: no such file"), "{failed}");
+        assert!(
+            failed.contains("Reading a.rs — error: no such file"),
+            "{failed}"
+        );
         assert!(failed.contains("Reading cli.rs"), "{failed}");
     }
 
