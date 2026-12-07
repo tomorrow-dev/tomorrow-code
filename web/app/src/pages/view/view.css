@@ -613,11 +613,17 @@
   min-width: 0;
 }
 .pg-view .ob-h .pg .row {
+  min-width: 0;
   display: flex;
   justify-content: space-between;
   gap: 8px;
   font-size: var(--fs-xs);
   white-space: nowrap;
+}
+.pg-view .ob-h .pg .row > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pg-view .ob-h .pg .row.muted span {
   overflow: hidden;

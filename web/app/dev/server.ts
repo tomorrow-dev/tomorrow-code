@@ -21,7 +21,7 @@ import type { SystemReport } from "../src/gen/SystemReport.ts";
 import { applyDetailChange } from "../src/sessionState.ts";
 import { attachTerminals, files, git, preview, readFile, saveFile, search, tree } from "./code.ts";
 import { DISCOVERY, projectFrom, WELCOME } from "./project.ts";
-import { extra, makeDecision, makeSession, type Scenario, snapshot } from "./scenarios.ts";
+import { extra, extremize, makeDecision, makeSession, type Scenario, snapshot } from "./scenarios.ts";
 import { detailFor, liveScript } from "./session.ts";
 import { setSetting, settingsDoc } from "./settings.ts";
 
@@ -34,6 +34,8 @@ const { values } = parseArgs({
   },
 });
 const latency = Number(values.latency);
+/** The payloads besides the snapshot: as they are, or their texts made extreme. */
+const shown = <T>(v: T): T => (values.scenario === "extreme" ? extremize(v) : v);
 const state: Snapshot = snapshot(values.scenario as Scenario, 1);
 const log: Delta[] = [];
 const clients = new Set<ServerResponse>();
@@ -127,7 +129,7 @@ function detailStream(id: string): DetailStream | undefined {
   if (d) return d;
   const session = state.sessions.find((x) => x.id === id);
   if (!session) return undefined;
-  d = { detail: detailFor(session), log: [], clients: new Set() };
+  d = { detail: shown(detailFor(session)), log: [], clients: new Set() };
   details.set(id, d);
   if (id === "sse") {
     for (const { at, change } of liveScript()) {
@@ -186,7 +188,7 @@ const server = createServer(async (req, res) => {
     const detail: ObjectiveDetail = {
       objective: o,
       levers: o.health === "at_risk" ? (extra.levers[o.id] ?? []) : [],
-      tickets,
+      tickets: shown(tickets),
       more_done: Math.max(0, o.done - tickets.filter((t) => t.state === "done").length),
       feed: state.feed.filter((f) => f.objective === o.id),
     };
@@ -244,7 +246,7 @@ const server = createServer(async (req, res) => {
     prs.items = prs.items.map((p) => ({ ...p, created_at: t + p.created_at }));
     prs.auto_merge = prs.auto_merge.map((a) => ({ ...a, since: t + a.since }));
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(prs));
+    res.end(JSON.stringify(shown(prs)));
   } else if (url.pathname === "/api/delivery") {
     const del = JSON.parse(
       readFileSync(new URL("./fixtures/delivery.json", import.meta.url), "utf8"),
@@ -253,7 +255,7 @@ const server = createServer(async (req, res) => {
     del.waiting_since = del.waiting_since === null ? null : t + del.waiting_since;
     del.timeline = del.timeline.map((e) => ({ ...e, at: t + e.at }));
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(del));
+    res.end(JSON.stringify(shown(del)));
   } else if (url.pathname === "/api/extensions") {
     const raw = JSON.parse(
       readFileSync(new URL("./fixtures/extensions.json", import.meta.url), "utf8"),
@@ -353,7 +355,7 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify(report));
   } else if (url.pathname === "/api/tickets") {
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(extra.tickets));
+    res.end(JSON.stringify(shown(extra.tickets)));
   } else if (url.pathname === "/api/session") {
     const stream = detailStream(url.searchParams.get("id") ?? "");
     if (!stream) {

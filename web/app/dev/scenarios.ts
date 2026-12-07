@@ -125,3 +125,36 @@ function extreme(base: Snapshot): Snapshot {
   out.delivered = out.delivered.map((d, i) => ({ ...d, title: pick(i) || pick(i + 1) }));
   return out;
 }
+
+/** The free texts a page shows, by field name: the ones `extremize` replaces. */
+const TEXT_KEYS = new Set([
+  "title",
+  "summary",
+  "text",
+  "what",
+  "body",
+  "command",
+  "excerpt",
+  "branch",
+  "path",
+  "worktree",
+  "ticket",
+  "author",
+  "changes",
+  "pins",
+  "labels",
+  "detail",
+]);
+
+/** Any payload of the fake daemon (session detail, tickets, PRs, delivery), its free texts made extreme. */
+export function extremize<T>(value: T): T {
+  let n = 0;
+  const walk = (v: unknown, key?: string): unknown => {
+    if (typeof v === "string") return key && TEXT_KEYS.has(key) ? EXTREMES[n++ % EXTREMES.length] : v;
+    if (Array.isArray(v)) return v.map((x) => walk(x, key));
+    if (v && typeof v === "object")
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]));
+    return v;
+  };
+  return walk(value) as T;
+}

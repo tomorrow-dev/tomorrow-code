@@ -24,6 +24,7 @@ const PAGES = [
   "/systeme",
   "/nouvelle",
   "/session?s=sse",
+  "/session?s=bench",
 ];
 const children: ChildProcess[] = [];
 const run = (cmd: string, args: string[]) => {
@@ -117,7 +118,10 @@ try {
     );
     for (const page of PAGES) {
       await send("Page.navigate", { url: `http://127.0.0.1:5198${page}` }, sid);
-      await sleep(2500);
+      await sleep(2000);
+      // Brings in the lazy sections below the fold.
+      await send("Runtime.evaluate", { expression: "window.scrollTo(0, document.body.scrollHeight)" }, sid);
+      await sleep(700);
       const out = (await send("Runtime.evaluate", { expression: PROBE, returnByValue: true }, sid)).result
         ?.result?.value as string[] | undefined;
       for (const line of out ?? []) found.push(`${width}px ${page} ${line}`);

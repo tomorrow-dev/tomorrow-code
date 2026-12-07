@@ -201,6 +201,8 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "cv11", "ss01";
+  /* A word longer than its box (path, URL, hash) breaks rather than widening the box. */
+  overflow-wrap: anywhere;
 }
 a {
   color: inherit;
@@ -226,12 +228,15 @@ code,
 }
 select,
 .btn,
-.chip {
+.chip,
+.tag,
+.page-head > * {
   max-width: 100%;
   min-width: 0;
 }
 .btn,
-.chip {
+.chip,
+.tag {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
