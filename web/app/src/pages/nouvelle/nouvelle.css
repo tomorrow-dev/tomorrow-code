@@ -95,15 +95,6 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
-.pg-nouvelle .tips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 16px;
-  margin-top: 18px;
-  color: var(--faint);
-  font-size: var(--fs-xs);
-}
 @media (max-width: 640px) {
   .pg-nouvelle .home {
     justify-content: flex-start;
@@ -114,9 +105,6 @@
   }
   .pg-nouvelle .starters {
     grid-template-columns: 1fr;
-  }
-  .pg-nouvelle .tips {
-    display: none;
   }
 }
 .pg-nouvelle .route {

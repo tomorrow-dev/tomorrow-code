@@ -356,7 +356,6 @@ function SessionsView() {
           value={q()}
           onInput={(e) => setQ(e.currentTarget.value)}
         />
-        <kbd class="hide-sm">/</kbd>
       </div>
       <div class="filters">
         <div class="chips" role="group" aria-label={t("journal.state")}>

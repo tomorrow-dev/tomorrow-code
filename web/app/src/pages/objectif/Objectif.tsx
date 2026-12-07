@@ -158,7 +158,6 @@ export default function Objectif() {
               <section class="sec">
                 <div class="sec-h">
                   <h2>{t("goal.levers")}</h2>
-                  <span class="r">{t("goal.levers_hint")}</span>
                 </div>
                 <div class="levers">
                   <For each={detail()?.levers}>
@@ -315,7 +314,6 @@ export default function Objectif() {
               <section class="sec">
                 <div class="sec-h">
                   <h2>{t("goal.rules")}</h2>
-                  <span class="r">{t("goal.rules_hint")}</span>
                   <a class="btn sm" href={href(`/reglages?s=o:${obj().id}`)} style="margin-left:12px">
                     {t("goal.tune")}
                   </a>

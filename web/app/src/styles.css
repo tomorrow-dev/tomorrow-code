@@ -3039,29 +3039,6 @@ body.compact-rail .rail-foot .btn {
 .sig-run {
   color: var(--run);
 }
-.imp {
-  padding: 1px 7px;
-  border-radius: 99px;
-  border: 1px solid var(--border);
-  color: var(--text);
-  white-space: nowrap;
-}
-.imp.good {
-  color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
-  background: var(--ok-bg);
-}
-.imp.warn,
-.imp.hot {
-  color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
-  background: var(--warn-bg);
-}
-.imp.bad {
-  color: var(--bad);
-  border-color: color-mix(in srgb, var(--bad) 40%, var(--border));
-  background: var(--bad-bg);
-}
 .i.logo {
   stroke: none;
 }

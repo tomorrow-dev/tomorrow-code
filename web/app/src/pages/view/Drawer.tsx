@@ -316,7 +316,7 @@ export default function Drawer() {
                             setEditing(true);
                           }}
                         >
-                          {t("drawer.edit", { n: (proposal() ?? "").split("\n").length })} <kbd>e</kbd>
+                          {t("drawer.edit", { n: (proposal() ?? "").split("\n").length })}
                         </button>
                       </Show>
                       <Show when={d().kind === "delivery"}>

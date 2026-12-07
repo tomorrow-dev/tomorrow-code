@@ -786,14 +786,11 @@
   width: 1px;
   background: currentColor;
 }
-.foot .gauge.warn {
-  color: #b7791f;
-}
-.foot .gauge.hot {
-  color: #dd6b20;
-}
+/* A full gauge is a risk, not an error: amber, never red. */
+.foot .gauge.warn,
+.foot .gauge.hot,
 .foot .gauge.bad {
-  color: #c53030;
+  color: var(--warn);
 }
 .foot {
   flex-wrap: nowrap;
@@ -801,12 +798,10 @@
   overflow: hidden;
 }
 .foot .ctx.warn,
+.foot .ctx.hot,
+.foot .ctx.bad,
 .foot .warn {
   color: var(--warn);
-}
-.foot .ctx.hot,
-.foot .ctx.bad {
-  color: var(--bad);
 }
 .foot .status-line {
   margin-left: auto;

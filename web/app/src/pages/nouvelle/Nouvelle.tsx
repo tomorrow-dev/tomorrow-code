@@ -160,19 +160,6 @@ export default function Nouvelle() {
             )}
           </For>
         </div>
-        <div class="tips">
-          <span>
-            <kbd>@</kbd> {t("new.tip_file")}
-          </span>
-          <span>
-            <kbd>/</kbd> {t("new.tip_cmd")}
-          </span>
-          <span>{t("new.tip_drop")}</span>
-          <span>
-            <kbd>↵</kbd> {t("new.tip_send")} · <kbd>⇧</kbd>
-            <kbd>↵</kbd> {t("new.tip_line")}
-          </span>
-        </div>
       </main>
     </div>
   );

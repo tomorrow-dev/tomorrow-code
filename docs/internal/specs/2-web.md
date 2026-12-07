@@ -883,6 +883,32 @@ la palette.
   - `pnpm -C web/app e2e:overflow` vérifie toutes les pages à 375, 1024 et 1440 px avec des textes
     extrêmes : il échoue si la page défile en largeur, si un élément dépasse de sa boîte ou y est coupé en
     hauteur sans défilement, ou si un `pre` ne défile pas.
+- **Épure modérée** (décision du 2026-12-07, maquette `web/mockups/epure.html`) : même structure, même
+  navigation ; on retire ou déplace de l'information, jamais une fonction. Ce qui sort d'une vue reste dans le
+  détail, le panneau, le menu « … », `?` ou la page dédiée.
+  - **Métadonnées dans le détail :** l'impact, l'estimation, le coût, les tokens, les chemins, les
+    identifiants, l'hôte, la branche et le compte sortent des listes. Exception : ce qui change la décision
+    (action irréversible, budget au-delà de 80 %, quota au-delà de 75 %, échec).
+  - **Compteurs :** seul « Vue » en garde un dans le rail (ce qui t'attend) ; dans une liste, seul le filtre
+    qui demande une action (« T'attendent »).
+  - **Aides clavier derrière `?` :** aucune ligne de raccourcis permanente (file, pied de session, menus) ;
+    la feuille `?` (`KeyHelp`) les liste toutes. Les textes d'aide explicatifs sont supprimés.
+  - **Un seul accent**, pour « à toi de jouer » (compteur de Vue, point « attend », action « Trancher ») ;
+    le rouge seulement pour les erreurs et l'irréversible. Pas de barre d'impact, de pastille décorative ni
+    de sparkline.
+  - **Vue :** une phrase (« n livrés · n agents au travail · n t'attendent ») au lieu des cartes ; la saisie
+    garde le champ, le projet, « … » et Envoyer ; la file regroupe questions et permissions d'un projet en
+    lot ; « Comptes » n'apparaît qu'au-delà de 75 % ; le « Fil » est dans Journal ; « Pilote auto » est dans
+    le menu de contexte.
+  - **Session :** en-tête = retour, état, titre, « Interrompre » pendant le travail, « … », panneau ; la
+    branche, le projet, le ticket, le coût, le budget et l'avancement sont dans le panneau « Détails ». Chaque
+    appel d'outil tient sur une ligne repliée, les lectures et recherches consécutives sont regroupées
+    (« Lu 2 fichiers, cherché 1 motif ») ; un clic ou ctrl+o déplie ; une erreur reste dépliée. Le récap
+    d'un tour dit « n fichiers modifiés », le reste se déplie. Le pied tient sur une ligne : mode, modèle,
+    contexte, statusLine.
+  - **Listes :** Sessions = état, titre, projet, motif s'il attend, puis la durée ou l'action ; les places
+    deviennent une ligne repliable sous la liste. Tickets = numéro, titre, projet, action ; la source passe en
+    infobulle de « Synchroniser » et du numéro.
 
 ## 8. Téléphone
 

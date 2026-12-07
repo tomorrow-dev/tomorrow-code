@@ -19,7 +19,7 @@ import { Markdown } from "./Markdown";
 import { Rich } from "./Rich";
 import { StepView } from "./Step";
 
-/** What an interrupted turn kept and cut; the buttons are the letters `r`, `u` and `s` of the input. */
+/** What an interrupted turn kept and cut; the buttons are also the letters `r`, `u` and `s` of the input (see `?`). */
 function InterruptCard(props: { session: string; b: Extract<Block, { block: "interrupted" }> }) {
   const run = (type: "resume" | "undo" | "stop_background") =>
     void send({ cmd: "session", session: props.session, command: { type } });
@@ -30,14 +30,14 @@ function InterruptCard(props: { session: string; b: Extract<Block, { block: "int
       <span class="muted">{t("session.int.cut", { n: props.b.cut_calls, bg: props.b.background })}</span>
       <span class="acts">
         <button class="btn" type="button" onClick={() => run("resume")}>
-          {t("session.int.resume")} <kbd>r</kbd>
+          {t("session.int.resume")}
         </button>
         <button class="btn" type="button" onClick={() => run("undo")}>
-          {t("session.int.undo")} <kbd>u</kbd>
+          {t("session.int.undo")}
         </button>
         <Show when={props.b.background > 0}>
           <button class="btn" type="button" onClick={() => run("stop_background")}>
-            {t("session.int.stop")} <kbd>s</kbd>
+            {t("session.int.stop")}
           </button>
         </Show>
       </span>
