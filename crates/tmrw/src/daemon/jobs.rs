@@ -3,7 +3,7 @@
 //! daemon alone. An interactive session in the foreground only announces its state on the
 //! control channel and is forgotten when the channel closes.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -31,6 +31,9 @@ const TERM_WAIT: Duration = Duration::from_secs(5);
 const MAX_CRASHES: u32 = 3;
 /// Room of the news feed; a listener further behind loses some and says so.
 const NEWS: usize = 4096;
+/// How many news the log remembers the session of, so that a listener that fell behind learns
+/// whose it lost.
+const NEWS_LOG: usize = 64 * 1024;
 const CRASH_LOOP: &str = "worker crashed repeatedly; use respawn to try again";
 /// What a worker is told when it takes a session over in the middle of a turn: recovered after
 /// a crash, or handed over by a screen that closed (`/background`).
@@ -265,7 +268,50 @@ pub struct Jobs {
     /// Where the end of a background session is parked, once the daemon has a journal.
     ends: OnceLock<Inbox>,
     /// What the sessions do, event by event, for the web pages: `{id, event}` or `{id, prompt}`.
-    news: broadcast::Sender<Value>,
+    news: broadcast::Sender<News>,
+    log: Mutex<NewsLog>,
+}
+
+/// A news of a session, numbered from 1 in the order of the feed.
+#[derive(Clone, Debug)]
+pub struct News {
+    pub seq: u64,
+    pub item: Value,
+}
+
+/// The session of each of the last [`NEWS_LOG`] news, by number.
+#[derive(Debug, Default)]
+struct NewsLog {
+    last: u64,
+    sessions: VecDeque<(u64, Option<String>)>,
+}
+
+impl NewsLog {
+    fn note(&mut self, session: Option<&str>) -> u64 {
+        self.last += 1;
+        if self.sessions.len() == NEWS_LOG {
+            self.sessions.pop_front();
+        }
+        self.sessions
+            .push_back((self.last, session.map(str::to_owned)));
+        self.last
+    }
+
+    /// The sessions of the news numbered strictly between `after` and `before`; `None` when the
+    /// log no longer reaches back to them.
+    fn between(&self, after: u64, before: u64) -> Option<HashSet<String>> {
+        let first = self.sessions.front().map_or(self.last + 1, |(seq, _)| *seq);
+        if after + 1 < first {
+            return None;
+        }
+        Some(
+            self.sessions
+                .iter()
+                .filter(|(seq, _)| *seq > after && *seq < before)
+                .filter_map(|(_, session)| session.clone())
+                .collect(),
+        )
+    }
 }
 
 impl std::fmt::Debug for Jobs {
@@ -296,6 +342,7 @@ impl Jobs {
             changed: watch::channel(()).0,
             ends: OnceLock::new(),
             news: broadcast::channel(NEWS).0,
+            log: Mutex::default(),
         });
         let entries = std::fs::read_dir(&jobs.dir).into_iter().flatten().flatten();
         let mut inner = jobs.lock();
@@ -433,13 +480,24 @@ impl Jobs {
     /// What a session did, as it said it; nobody may listen.
     pub fn news(&self, params: Value) {
         if self.news.receiver_count() > 0 {
-            let _ = self.news.send(params);
+            let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
+            let seq = log.note(params["id"].as_str());
+            let _ = self.news.send(News { seq, item: params });
         }
     }
 
     /// The news of the sessions, from now on.
-    pub fn follow_news(&self) -> broadcast::Receiver<Value> {
+    pub fn follow_news(&self) -> broadcast::Receiver<News> {
         self.news.subscribe()
+    }
+
+    /// The sessions whose news numbered strictly between `after` and `before` a listener that fell
+    /// behind lost; `None` when that is no longer known.
+    pub fn lost_news(&self, after: u64, before: u64) -> Option<HashSet<String>> {
+        self.log
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .between(after, before)
     }
 
     /// Hands `command` to the session `id` over its control channel; `false` when it has none.
@@ -1178,6 +1236,21 @@ pub fn plain(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_news_log_names_the_sessions_a_late_listener_lost() {
+        let mut log = NewsLog::default();
+        for session in ["a", "b", "a", "c"] {
+            log.note(Some(session));
+        }
+        let lost = log.between(1, 4).unwrap();
+        assert_eq!(lost, HashSet::from(["b".to_owned(), "a".to_owned()]));
+        assert!(log.between(3, 4).unwrap().is_empty(), "nothing lost");
+        for _ in 0..NEWS_LOG {
+            log.note(None);
+        }
+        assert!(log.between(1, 6).is_none(), "beyond the log");
+    }
 
     #[test]
     fn plain_text_drops_escapes_and_blank_runs() {

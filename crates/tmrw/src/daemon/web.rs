@@ -533,21 +533,40 @@ impl DaemonBackend {
     }
 
     /// Projects what the sessions do on their pages, until the daemon ends. A feed that lagged
-    /// leaves holes: the pages start over.
+    /// goes on from the next news it holds: only the pages of the sessions whose news were lost
+    /// start over (their clients take a snapshot), all of them when that is no longer known.
     async fn follow_news(self: Arc<Self>) {
         let mut news = self.jobs.follow_news();
         let mut beat = tokio::time::interval(HOLD);
         beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut heard = None;
+        let mut lagged = false;
         loop {
             let holding = self.pages().values().any(|page| page.projection.holding());
             tokio::select! {
                 received = news.recv() => match received {
-                    Ok(item) => self.hear(&item),
-                    Err(broadcast::error::RecvError::Lagged(_)) => self.pages().clear(),
+                    Ok(item) => {
+                        if std::mem::take(&mut lagged) {
+                            self.lost(heard, item.seq);
+                        }
+                        heard = Some(item.seq);
+                        self.hear(&item.item);
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => lagged = true,
                     Err(broadcast::error::RecvError::Closed) => return,
                 },
                 _ = beat.tick(), if holding => self.flush(),
             }
+        }
+    }
+
+    /// Starts over the pages that missed news between `heard` and `next`.
+    fn lost(&self, heard: Option<u64>, next: u64) {
+        match heard.and_then(|heard| self.jobs.lost_news(heard, next)) {
+            Some(sessions) => self
+                .pages()
+                .retain(|id, _| !sessions.contains(id.as_str())),
+            None => self.pages().clear(),
         }
     }
 
