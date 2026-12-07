@@ -1,5 +1,5 @@
 import { createMemo, createResource, createSignal, For, lazy, onCleanup, Show } from "solid-js";
-import { send } from "../../data";
+import { send, skillsSeen } from "../../data";
 import type { Extension } from "../../gen/Extension";
 import type { ExtensionKind } from "../../gen/ExtensionKind";
 import type { Extensions } from "../../gen/Extensions";
@@ -159,7 +159,10 @@ function Row(props: {
 }
 
 export default function ExtensionsPage() {
-  const [data, { mutate, refetch }] = createResource(() => project(), load);
+  const [data, { mutate, refetch }] = createResource(
+    () => ({ p: project(), seen: skillsSeen() }),
+    (q) => load(q.p),
+  );
   const [editing, setEditing] = createSignal<{ name: string | null } | null>(null);
   const [installing, setInstalling] = createSignal(false);
   const move = async (x: Extension) => {

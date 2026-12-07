@@ -4,10 +4,11 @@ import type { Command } from "./gen/Command";
 import type { Delta } from "./gen/Delta";
 import type { Reply } from "./gen/Reply";
 import type { Snapshot } from "./gen/Snapshot";
-import { t } from "./i18n";
+import { say, t } from "./i18n";
 import { http } from "./net";
 import { param } from "./router";
 import { applyDelta } from "./state";
+import { toast } from "./ui";
 
 const HIDDEN_CUTOFF_MS = 30_000;
 
@@ -95,7 +96,20 @@ function openStream(): void {
       }),
     );
     if (!ok) void start();
+    else if (delta.change.op === "skills_changed") told(delta.change.added, delta.change.removed);
   };
+}
+
+/** Bumped each time the skills change on disk: the pages that list them read them again. */
+export const [skillsSeen, setSkillsSeen] = createSignal(0);
+
+function told(added: string[], removed: string[]): void {
+  const lines = [
+    added.length ? say(`daemon.skills_added\u001f${added.join(", ")}`) : "",
+    removed.length ? say(`daemon.skills_removed\u001f${removed.join(", ")}`) : "",
+  ];
+  toast(lines.filter(Boolean).join(" · "));
+  setSkillsSeen(skillsSeen() + 1);
 }
 
 export async function start(): Promise<void> {

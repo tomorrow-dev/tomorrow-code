@@ -83,6 +83,8 @@ export function applyChange(state: Snapshot, change: Change): void {
     case "settings_set":
       put(state, "settings", change.value);
       break;
+    case "skills_changed":
+      break;
   }
 }
 

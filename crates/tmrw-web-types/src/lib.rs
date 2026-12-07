@@ -660,6 +660,12 @@ pub enum Change {
     ProjectUpsert { value: Project },
     RoutineUpsert { value: Routine },
     RoutineRemove { id: String },
+    /// The skills read again as they changed on disk, in one session or more: the names that came
+    /// and those that went. Nothing of the state changes; the page says it and lists them again.
+    SkillsChanged {
+        added: Vec<String>,
+        removed: Vec<String>,
+    },
 }
 
 /// One server-sent event: numbered, so a client resumes with `since=seq` or `Last-Event-ID`.

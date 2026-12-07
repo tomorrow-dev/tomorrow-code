@@ -616,6 +616,9 @@ impl DaemonBackend {
                     tmrw_web_types::ProgressLine::of(progress).or_next(|| backlog_next(&root));
                 deltas.extend(self.vue().progressed(id, line));
             }
+            if let tmrw_core::Event::SkillsChanged { added, removed, .. } = &event {
+                deltas.extend(self.vue().skills_changed(added, removed));
+            }
             for delta in deltas {
                 let _ = self.live.send(delta);
             }
@@ -2368,9 +2371,28 @@ struct Vue {
     /// The state each session last pushed, which its row carries.
     progress: BTreeMap<String, tmrw_web_types::ProgressLine>,
     kept: VecDeque<Delta>,
+    /// The last change of the skills told, and when: the sessions that saw the same one on disk
+    /// tell it once.
+    skills: Option<(Vec<String>, Vec<String>, std::time::Instant)>,
 }
 
 impl Vue {
+    /// The skills changed on disk: a delta, unless another session told the same change just before.
+    fn skills_changed(&mut self, added: &[String], removed: &[String]) -> Vec<Delta> {
+        let now = std::time::Instant::now();
+        let told = self.skills.as_ref().is_some_and(|(a, r, at)| {
+            a == added && r == removed && now.duration_since(*at) < std::time::Duration::from_secs(5)
+        });
+        if told {
+            return Vec::new();
+        }
+        self.skills = Some((added.to_vec(), removed.to_vec(), now));
+        self.number(vec![Change::SkillsChanged {
+            added: added.to_vec(),
+            removed: removed.to_vec(),
+        }])
+    }
+
     /// Puts the rows in line with the cards; the deltas it took.
     /// `added` are the projects added by hand, which have no session yet.
     fn refresh(
