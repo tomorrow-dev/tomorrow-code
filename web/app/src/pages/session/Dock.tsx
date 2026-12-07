@@ -169,6 +169,8 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     void send({ cmd: "set_permission", id: id(), mode: next });
   };
   const [mode, setMode] = createSignal<SendMode>("steer");
+  /** Model, account, permissions, effort and the send mode, under « … ». */
+  const [extra, setExtra] = createSignal(false);
   const [usage, setUsage] = createSignal(false);
   let field: HTMLTextAreaElement | undefined;
   let fileInput: HTMLInputElement | undefined;
@@ -655,95 +657,111 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
           }
         }}
       />
-      <div class="cmp-bar">
-        <button class="ib" type="button" title={t("cmp.attach")} onClick={() => fileInput?.click()}>
-          <Icon name="clip" />
-        </button>
-        <input
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          ref={fileInput}
-          onChange={(e) => {
-            addImages(e.currentTarget.files ?? []);
-            e.currentTarget.value = "";
-          }}
-        />
-        <Pill
-          icon="bot"
-          title={t("session.pill.model")}
-          options={models()}
-          value={props.d.head.model}
-          onPick={(o) => {
-            void send({ cmd: "set_model", id: id(), model: o.value });
-            toast(t("session.t.model", { model: o.label }));
-          }}
-        />
-        <Pill
-          icon="user"
-          title={t("cmp.pill.account")}
-          options={accounts()}
-          value={props.d.head.account}
-          onPick={(o) => {
-            void send({ cmd: "set_session_account", id: id(), account: o.value });
-            toast(t("session.t.account", { name: o.label }));
-          }}
-        />
-        <Pill
-          icon="lock"
-          title={t("session.pill.perm")}
-          options={perms()}
-          value={props.d.head.permission}
-          onPick={(o) => void pickPermission(o.value as PermissionMode)}
-        />
-        <Show when={consent()}>
-          <div class="cmp-pop" role="dialog" style="left:0;bottom:calc(100% + 6px);top:auto;max-width:28rem">
-            <strong>{t("session.perm.consent_title")}</strong>
-            <p>{t("session.perm.consent")}</p>
-            <button class="pill" type="button" onClick={() => void acceptAuto()}>
-              {t("session.perm.accept")}
+      <Show when={extra()}>
+        <div class="cmp-bar cmp-extra">
+          <button class="ib" type="button" title={t("cmp.attach")} onClick={() => fileInput?.click()}>
+            <Icon name="clip" />
+          </button>
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            ref={fileInput}
+            onChange={(e) => {
+              addImages(e.currentTarget.files ?? []);
+              e.currentTarget.value = "";
+            }}
+          />
+          <Pill
+            icon="bot"
+            title={t("session.pill.model")}
+            options={models()}
+            value={props.d.head.model}
+            onPick={(o) => {
+              void send({ cmd: "set_model", id: id(), model: o.value });
+              toast(t("session.t.model", { model: o.label }));
+            }}
+          />
+          <Pill
+            icon="user"
+            title={t("cmp.pill.account")}
+            options={accounts()}
+            value={props.d.head.account}
+            onPick={(o) => {
+              void send({ cmd: "set_session_account", id: id(), account: o.value });
+              toast(t("session.t.account", { name: o.label }));
+            }}
+          />
+          <Pill
+            icon="lock"
+            title={t("session.pill.perm")}
+            options={perms()}
+            value={props.d.head.permission}
+            onPick={(o) => void pickPermission(o.value as PermissionMode)}
+          />
+          <Pill
+            icon="bot"
+            title={t("session.pill.effort")}
+            options={efforts()}
+            value={effort()}
+            onPick={(o) => {
+              setEffort(o.value);
+              void send({
+                cmd: "session",
+                session: id(),
+                command:
+                  o.value === "auto"
+                    ? { type: "auto_effort" }
+                    : { type: "effort", effort: o.value as Effort },
+              });
+            }}
+          />
+          <span class="sp" />
+          <div class="seg sm" role="group" aria-label={t("session.send_mode")}>
+            <button type="button" aria-pressed={mode() === "steer"} onClick={() => setMode("steer")}>
+              {t("session.mode.steer")}
             </button>
-            <button class="pill" type="button" onClick={() => setConsent(false)}>
-              {t("session.perm.refuse")}
+            <button type="button" aria-pressed={mode() === "queue"} onClick={() => setMode("queue")}>
+              {t("session.mode.queue")}
             </button>
           </div>
-        </Show>
-        <Pill
-          icon="bot"
-          title={t("session.pill.effort")}
-          options={efforts()}
-          value={effort()}
-          onPick={(o) => {
-            setEffort(o.value);
-            void send({
-              cmd: "session",
-              session: id(),
-              command:
-                o.value === "auto" ? { type: "auto_effort" } : { type: "effort", effort: o.value as Effort },
-            });
-          }}
-        />
-        <span class="sp" />
-        <div class="seg sm" role="group" aria-label={t("session.send_mode")}>
-          <button type="button" aria-pressed={mode() === "steer"} onClick={() => setMode("steer")}>
-            {t("session.mode.steer")}
+          <button class="btn" type="button" onClick={() => submit(true)}>
+            {t("session.enqueue")}
           </button>
-          <button type="button" aria-pressed={mode() === "queue"} onClick={() => setMode("queue")}>
-            {t("session.mode.queue")}
+          <button class="ib" type="button" title={t("cmp.mic")} disabled>
+            <Icon name="mic" />
           </button>
         </div>
-        <button class="btn" type="button" onClick={() => submit(true)}>
-          {t("session.enqueue")}
+      </Show>
+      <Show when={consent()}>
+        <div class="cmp-pop" role="dialog" style="left:0;bottom:calc(100% + 6px);top:auto;max-width:28rem">
+          <strong>{t("session.perm.consent_title")}</strong>
+          <p>{t("session.perm.consent")}</p>
+          <button class="pill" type="button" onClick={() => void acceptAuto()}>
+            {t("session.perm.accept")}
+          </button>
+          <button class="pill" type="button" onClick={() => setConsent(false)}>
+            {t("session.perm.refuse")}
+          </button>
+        </div>
+      </Show>
+      <div class="cmp-bar">
+        <button
+          class="ib"
+          type="button"
+          aria-expanded={extra()}
+          title={t("session.more_opts")}
+          onClick={() => setExtra(!extra())}
+        >
+          <Icon name="more" />
         </button>
-        <button class="ib" type="button" title={t("cmp.mic")} disabled>
-          <Icon name="mic" />
-        </button>
+        <span class="sp" />
         <button class="btn primary icon send" type="submit" title={t("cmp.send")}>
           <Icon name="up" />
         </button>
       </div>
-      <Foot d={props.d} effort={effort()} />
+      <Foot d={props.d} />
     </form>
   );
 }

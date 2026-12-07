@@ -11,7 +11,6 @@ import {
   Suspense,
 } from "solid-js";
 import { send } from "../../data";
-import { progressGauge, progressWaits } from "../../format";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SessionState } from "../../gen/SessionState";
 import { t } from "../../i18n";
@@ -25,7 +24,7 @@ import { AskForm } from "./AskForm";
 import { Queued, SessionComposer, Team, Todos } from "./Dock";
 import { exitSession } from "./exit";
 import { exportSession } from "./exportText";
-import { ExitCard, Masthead, TurnView } from "./Feed";
+import { ExitCard, TurnView } from "./Feed";
 import { type Overlay, Overlays } from "./Inspect";
 import { Panel } from "./Panel";
 import { PermissionCard } from "./PermissionCard";
@@ -63,8 +62,8 @@ const HooksSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.Hooks
 const MemorySheet = lazy(() => import("./Sheets").then((m) => ({ default: m.MemorySheet })));
 const PermissionsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.PermissionsSheet })));
 
-/** The share of the budget spent, once it is worth showing: from 50 %. */
-const budgetShown = (pct: number | null) => (pct !== null && pct >= 50 ? pct : null);
+/** The share of the budget spent, in the header once it changes a decision: from 80 %; the panel always has it. */
+const budgetAlert = (pct: number | null) => (pct !== null && pct >= 80 ? pct : null);
 /** Amber from 85 %, red from 100 %, as the footer of the TUI. */
 const budgetClass = (pct: number) => (pct >= 100 ? "bad" : pct >= 85 ? "warn" : "");
 
@@ -126,6 +125,13 @@ export default function SessionPage() {
     if (tasks) {
       e.preventDefault();
       return setTodosOpen(!todosOpen());
+    }
+    if (e.ctrlKey && e.key === "o") {
+      e.preventDefault();
+      const steps = [...(feed?.querySelectorAll<HTMLDetailsElement>("details.z, details.zg") ?? [])];
+      const open = steps.some((x) => !x.open);
+      for (const x of steps) x.open = open;
+      return;
     }
     const el = e.target as HTMLElement;
     if (
@@ -222,35 +228,19 @@ export default function SessionPage() {
                     >
                       {detail().head.title}
                     </h1>
-                    <span class="s-acts">
-                      <a class="btn" href={href(NEW_SESSION.path)} title={t("session.new_title")}>
-                        <Icon name="plus" />
-                        <span class="txt-sm">{t("session.new")}</span>
-                      </a>
-                      <button class="btn" type="button" title={t("session.undo_title")} onClick={undoTurn}>
-                        <Icon name="undo" />
-                        <span class="txt-sm">{t("session.undo")}</span>
+                    <Show when={detail().head.state === "working"}>
+                      <button class="btn" type="button" title={t("session.stop_title")} onClick={interrupt}>
+                        <Icon name="stop" />
+                        <span class="txt-sm">{t("session.stop")}</span>
                       </button>
-                    </span>
-                    <button
-                      class="btn"
-                      type="button"
-                      title={t("session.stop_title")}
-                      disabled={detail().head.state !== "working"}
-                      onClick={interrupt}
-                    >
-                      <Icon name="stop" />
-                      <span class="txt-sm">{t("session.stop")}</span>
-                    </button>
-                    <span class="s-acts">
-                      <For each={actions(detail())}>
-                        {(a) => (
-                          <button class="btn" type="button" title={a.title} onClick={a.run}>
-                            <span class="txt-sm">{a.label}</span>
-                          </button>
-                        )}
-                      </For>
-                    </span>
+                    </Show>
+                    <Show when={budgetAlert(detail().head.budget_pct)}>
+                      {(pct) => (
+                        <span class={`s-budget ${budgetClass(pct())}`}>
+                          {pct()} % {t("session.budget")}
+                        </span>
+                      )}
+                    </Show>
                     <span class="s-more">
                       <button
                         class="btn icon"
@@ -287,52 +277,9 @@ export default function SessionPage() {
                       <Icon name="panel" />
                     </button>
                   </div>
-                  <Show when={detail().progress}>
-                    {(p) => (
-                      <p class="s-progress">
-                        <span class="muted">{progressGauge(p())}</span>
-                        <Show when={progressGauge(p())}> · </Show>
-                        <span classList={{ muted: p().waiting === 0 }}>
-                          {p().waiting > 0 ? <b>{progressWaits(p())}</b> : progressWaits(p())}
-                        </span>
-                      </p>
-                    )}
-                  </Show>
-                  <div class="s-meta">
-                    <span class="tag mono">
-                      <Icon name="branch" />
-                      {detail().head.branch}
-                    </span>
-                    <span class="tag mono hide-m">{detail().head.project}</span>
-                    <Show when={detail().head.ticket}>
-                      <a class="tag mono hide-m" href={href("/tickets")} style="text-decoration:none">
-                        {detail().head.ticket}
-                      </a>
-                    </Show>
-                    <span class="sb">
-                      <span>
-                        {t("session.context_pct")} <b>{detail().head.context_pct} %</b>
-                      </span>
-                      <span>
-                        {t("session.cache_pct")} <b>{detail().head.cache_pct} %</b>
-                      </span>
-                      <span>
-                        {t("session.cost")} <b>{detail().head.cost}</b>
-                        <Show when={budgetShown(detail().head.budget_pct)}>
-                          {(pct) => (
-                            <>
-                              {" · "}
-                              <b class={budgetClass(pct())}>{pct()} %</b> {t("session.budget")}
-                            </>
-                          )}
-                        </Show>
-                      </span>
-                    </span>
-                  </div>
                 </header>
 
                 <div class="feed" ref={feed} onScroll={onScroll} onMouseUp={grabSelection}>
-                  <Masthead d={detail()} />
                   <Show when={detail().head.state === "done" || detail().head.state === "failed"}>
                     <ExitCard d={detail()} />
                   </Show>

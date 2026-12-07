@@ -53,7 +53,6 @@ export function UsageCard(props: { quota: QuotaPace[] }) {
   );
 }
 
-/** The foot of the input: mode, effort, the gauges of the context and of the windows, the keys. */
 /** The first line of the user's `statusLine` command for the session; empty without one. */
 async function statusLine(key: string): Promise<string> {
   const id = key.split("|")[0] ?? "";
@@ -63,33 +62,34 @@ async function statusLine(key: string): Promise<string> {
   return res?.status === 200 ? await res.text() : "";
 }
 
-export function Foot(props: { d: SessionDetail; effort?: string }) {
+/** A window of the subscription shows in the foot past this share; `/usage` always has them. */
+const QUOTA_SHOWN = 75;
+
+/** The foot of the input, on one line: mode, model, context and the user's statusLine. Only alerts join it: a quota
+ * past 75 %, the resume time, the other sessions that wait. The keys are behind `?`. */
+export function Foot(props: { d: SessionDetail }) {
   const others = () => state.sessions.filter((x) => x.state === "waiting" && x.id !== props.d.head.id).length;
   const [line] = createResource(() => statusKey(props.d.head, props.d.turns.length), statusLine);
   return (
     <div class="foot">
-      <Show when={line.latest}>
-        <span class="status-line">{line.latest}</span>
-      </Show>
       <span class={`mode ${props.d.head.permission}`}>
         {t(`session.footmode.${props.d.head.permission}` as never)}
-        <Show when={props.effort}> · {props.effort}</Show>
       </span>
-      <Gauge label={t("session.context_pct")} pct={props.d.head.context_pct} />
-      <For each={props.d.quota ?? []}>
+      <span class="mono">{props.d.head.model}</span>
+      <span class={`ctx ${gaugeLevel(props.d.head.context_pct)}`}>ctx {props.d.head.context_pct} %</span>
+      <For each={(props.d.quota ?? []).filter((q) => q.used_pct > QUOTA_SHOWN)}>
         {(q) => <Gauge label={q.window} pct={q.used_pct} mark={q.expected_pct} note={paceNote(q)} />}
       </For>
-      <span class="keys">
-        {props.d.permissions.length || props.d.asks.length
-          ? t("session.keys_waiting")
-          : props.d.head.state === "working"
-            ? t("session.keys_working")
-            : t("session.keys")}
-      </span>
+      <Show when={props.d.head.standing?.resumes_at}>
+        {(at) => <span class="warn">{t("session.resumes", { at: hour(at()) })}</span>}
+      </Show>
       <Show when={others() > 0}>
         <a class="waits" href={href("/")}>
           {t("session.waiting_others", { n: others() })}
         </a>
+      </Show>
+      <Show when={line.latest}>
+        <span class="status-line">{line.latest}</span>
       </Show>
     </div>
   );

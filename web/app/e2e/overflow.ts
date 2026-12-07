@@ -48,8 +48,8 @@ async function waitFor(url: string): Promise<void> {
 
 /**
  * Runs in the page: what overflows, as `selector: scrollWidth > clientWidth` (sideways) or `selector: ↕ scrollHeight >
- * clientHeight` (cut at the bottom). A box that scrolls, a text that ends in `…` and a title clamped on purpose
- * (`line-clamp`) are wanted; a `pre` must scroll or wrap.
+ * clientHeight` (cut at the bottom). A box that scrolls, a text that ends in `…`, a title clamped on purpose
+ * (`line-clamp`) and an output cut at twelve lines with « Afficher tout » are wanted; a `pre` must scroll or wrap.
  */
 const PROBE = `(() => {
   const out = [];
@@ -66,7 +66,8 @@ const PROBE = `(() => {
     if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && !/auto|scroll/.test(cs.overflowX)
         && cs.textOverflow !== "ellipsis")
       out.push(path(el) + ": " + el.scrollWidth + " > " + el.clientWidth);
-    const clamped = cs.webkitLineClamp !== "none" && cs.webkitLineClamp !== "";
+    // An output cut at twelve lines has its « Afficher tout » under it: cut on purpose too.
+    const clamped = (cs.webkitLineClamp !== "none" && cs.webkitLineClamp !== "") || el.matches(".clamp.cut > pre");
     if (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2 && /hidden|clip/.test(cs.overflowY)
         && !clamped && el.textContent.trim())
       out.push(path(el) + ": ↕ " + el.scrollHeight + " > " + el.clientHeight);

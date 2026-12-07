@@ -158,15 +158,10 @@ export function Part(props: { p: BodyPart }) {
   );
 }
 
-/** Diffs start open and a failure stays open (spec 5.6); in a folded turn only the failure does. Reasoning and
- * command output start folded, even while running. The state is then the user's. */
-const opensByDefault = (s: Step, folded: boolean) =>
-  s.status === "failed" ||
-  (s.kind !== "reasoning" && s.kind !== "bash" && s.status !== "done") ||
-  (!folded && s.body.some((b) => b.part === "diff"));
-
-export function StepView(props: { step: Step; folded?: boolean }) {
-  const open = untrack(() => opensByDefault(props.step, props.folded ?? false));
+/** A tool call holds on one folded line; a click or ctrl+o opens it. A failure stays open (spec 5.6). The state is
+ * then the user's. */
+export function StepView(props: { step: Step }) {
+  const open = untrack(() => props.step.status === "failed");
   const side = () => {
     const s = props.step;
     if (s.added || s.removed) {

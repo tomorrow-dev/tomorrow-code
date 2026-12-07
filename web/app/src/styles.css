@@ -1645,9 +1645,7 @@ button.item:hover {
   color: var(--strong);
 }
 .z > summary .what .detail {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin-left: 8px;
   font-size: var(--fs-sm);
   color: var(--muted);
 }

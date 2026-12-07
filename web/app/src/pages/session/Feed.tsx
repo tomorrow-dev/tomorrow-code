@@ -4,6 +4,7 @@ import { clock, exact, nowSecs } from "../../format";
 import type { Block } from "../../gen/Block";
 import type { Recap } from "../../gen/Recap";
 import type { SessionDetail } from "../../gen/SessionDetail";
+import type { Step } from "../../gen/Step";
 import type { Todo } from "../../gen/Todo";
 import type { Turn } from "../../gen/Turn";
 import type { Waiting } from "../../gen/Waiting";
@@ -58,7 +59,7 @@ function BlockView(props: { b: Block; session: string; folded: boolean }) {
         {(x) => <Markdown class="prose" text={x().text} />}
       </Match>
       <Match when={props.b.block === "step" ? (props.b as Extract<Block, { block: "step" }>) : null}>
-        {(x) => <StepView step={x().step} folded={props.folded} />}
+        {(x) => <StepView step={x().step} />}
       </Match>
       <Match when={props.b.block === "findings" ? (props.b as Extract<Block, { block: "findings" }>) : null}>
         {(x) => (
@@ -210,10 +211,11 @@ export function Unverified() {
   return <span class="unverified">{t("session.unverified")}</span>;
 }
 
+/** « n fichiers modifiés »; the tests, the proofs, the time and the cost open under it. */
 function RecapView(props: { r: Recap; project: string }) {
   return (
-    <div class="recap">
-      <span>{t("session.recap_files", { n: props.r.files })}</span>
+    <details class="recap">
+      <summary>{t("session.recap_files", { n: props.r.files })}</summary>
       <Show when={props.r.tests}>
         <span>{props.r.tests}</span>
       </Show>
@@ -223,7 +225,7 @@ function RecapView(props: { r: Recap; project: string }) {
       <Proofs proofs={props.r.proofs} project={props.project} />
       <span class="num">{exact(props.r.secs)}</span>
       <span class="num">{props.r.cost}</span>
-    </div>
+    </details>
   );
 }
 
@@ -240,6 +242,43 @@ function WaitingView(props: { w: Waiting }) {
         <b>{say(props.w.what)}</b> · <span class="num">{Math.max(0, now() - props.w.since)} s</span>
       </span>
     </div>
+  );
+}
+
+/** A read or a search that went well: consecutive ones share one line. */
+const explores = (b: Block) =>
+  b.block === "step" && (b.step.kind === "read" || b.step.kind === "grep") && b.step.status === "done";
+
+/** The blocks of a turn, consecutive reads and searches brought together; every other block alone. */
+function runs(blocks: Block[]): Block[][] {
+  const out: Block[][] = [];
+  for (const b of blocks) {
+    const last = out.at(-1);
+    if (last && explores(b) && explores(last[0] as Block)) last.push(b);
+    else out.push([b]);
+  }
+  return out;
+}
+
+/** « Lu 2 fichiers, cherché 1 motif » on one folded line; open, each step as usual. */
+function StepGroup(props: { steps: Step[] }) {
+  const count = (kind: Step["kind"]) => props.steps.filter((s) => s.kind === kind).length;
+  const label = () =>
+    [
+      count("read") ? t("session.group.read", { n: count("read") }) : "",
+      count("grep") ? t("session.group.grep", { n: count("grep") }) : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  return (
+    <details class="z zg">
+      <summary>
+        <span class="what">{label()}</span>
+      </summary>
+      <div class="body">
+        <For each={props.steps}>{(step) => <StepView step={step} />}</For>
+      </div>
+    </details>
   );
 }
 
@@ -298,9 +337,20 @@ export function TurnView(props: {
       </div>
       <div class="agent">
         {/* A finished turn behind the last one keeps its prompt and answer; its steps shrink to their line. */}
-        <For each={props.turn.blocks}>
-          {(b) => (
-            <BlockView b={b} session={props.session} folded={!props.last && props.turn.recap !== null} />
+        <For each={runs(props.turn.blocks)}>
+          {(run) => (
+            <Show
+              when={run.length > 1 ? (run as Extract<Block, { block: "step" }>[]) : null}
+              fallback={
+                <BlockView
+                  b={run[0] as Block}
+                  session={props.session}
+                  folded={!props.last && props.turn.recap !== null}
+                />
+              }
+            >
+              {(steps) => <StepGroup steps={steps().map((b) => b.step)} />}
+            </Show>
           )}
         </For>
         <Show when={answerText(props.turn) || props.turn.recap}>
@@ -355,44 +405,6 @@ export function ExitCard(props: { d: SessionDetail }) {
         <span class="open">{t("session.exit_open", { todos: open().length, agents: working().length })}</span>
       </Show>
       <code>tmrw --resume {h().id}</code>
-    </div>
-  );
-}
-
-/** The head of the feed, as in the TUI: the Horizon mark (its sun rises while the session works), the version, the model,
- * the project and the branch. It leads the turns and scrolls with them. */
-export function Masthead(props: { d: SessionDetail }) {
-  return (
-    <div class="masthead">
-      <span class="logo" classList={{ busy: props.d.head.state === "working" }}>
-        <span class="word">
-          <span class="txt">tmrw</span>
-          <svg class="hz" viewBox="0 0 40 14" aria-hidden="true">
-            <path d="M1 11h38" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            <path class="sun" d="M13 11a7 7 0 0 1 14 0z" />
-          </svg>
-        </span>
-      </span>
-      <Show when={props.d.head.version}>
-        <span class="mono faint">v{props.d.head.version}</span>
-      </Show>
-      <span class="mono muted">
-        {props.d.head.model} · {props.d.head.project} · {props.d.head.branch}
-      </span>
-      <Show when={props.d.head.standing}>
-        {(s) => (
-          <span class="mono faint">
-            {t("session.standing", {
-              account: s().account,
-              five: s().five_hour_left,
-              seven: s().seven_day_left,
-            })}
-            <Show when={s().resumes_at}>
-              {(at) => <span class="warn"> · {t("session.resumes", { at: clock(at()) })}</span>}
-            </Show>
-          </span>
-        )}
-      </Show>
     </div>
   );
 }
