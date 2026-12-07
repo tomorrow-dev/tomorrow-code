@@ -1735,6 +1735,7 @@ fn event_session(event: &Event) -> Option<&SessionId> {
         ModelChanged,
         EffortChanged,
         SandboxChanged,
+        RemoteModel,
         InboundHeld,
         DecisionParked,
         DecisionSettled,

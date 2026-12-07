@@ -3500,6 +3500,16 @@ mod tests {
     }
 
     #[test]
+    fn a_model_chosen_on_the_web_switches_as_slash_model_does() {
+        let mut app = hosted(&[], &[]);
+        app.on_event(&tmrw_core::Event::RemoteModel {
+            session_id: tmrw_core::SessionId("s".into()),
+            model: "opus".into(),
+        });
+        assert_eq!(app.take_switch(), Some(Switch::Model("opus".into())));
+    }
+
+    #[test]
     fn a_model_given_to_the_command_is_asked_for_at_once() {
         let mut app = hosted(&[], &[]);
 

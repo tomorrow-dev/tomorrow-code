@@ -3675,6 +3675,12 @@ impl App {
                     .push(id.clone(), question.clone(), call.clone(), typing);
             }
             Event::PermissionWithdrawn { id, .. } => self.dialog.withdraw(id),
+            // The web chose a model: the same switch as `/model <name>` typed here.
+            Event::RemoteModel { model, .. } => {
+                if !self.refuses_to_switch("/model") {
+                    self.request(Switch::Model(model.clone()));
+                }
+            }
             // Shift+Tab here, a plan, or a web client: the footer shows the mode in force.
             Event::ModeChanged { mode, .. } => {
                 if self.header.permission_mode != *mode {

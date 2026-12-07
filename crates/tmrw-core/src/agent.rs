@@ -889,6 +889,7 @@ impl Queued {
             | Command::Diff { .. }
             | Command::Review { .. }
             | Command::Mode { .. }
+            | Command::Model { .. }
             | Command::Sandbox { .. } => None,
         }
     }

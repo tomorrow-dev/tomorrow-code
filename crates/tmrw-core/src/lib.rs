@@ -339,6 +339,12 @@ pub enum Command {
     Mode {
         mode: String,
     },
+    /// The model picker of the web: the conversation goes on with `model`, as `/model <model>`
+    /// in the terminal. The host switches and the core answers with [`Event::ModelChanged`]; the
+    /// core does nothing with the command.
+    Model {
+        model: String,
+    },
     /// `/sandbox mode auto-allow|regular|off`: the sandbox of the session from now on. The host
     /// that owns the permissions applies it and answers with [`Event::SandboxChanged`]; the core
     /// does nothing.
@@ -1166,6 +1172,12 @@ pub enum Event {
     RemotePrompt {
         session_id: SessionId,
         text: String,
+    },
+    /// Another client of the session asked for `model` ([`Command::Model`]): the terminal
+    /// switches as `/model <model>` does. The core never sends it; the host does.
+    RemoteModel {
+        session_id: SessionId,
+        model: String,
     },
     /// The answer to [`Command::Recap`]; `None` when the model gave none, or the conversation is
     /// empty.

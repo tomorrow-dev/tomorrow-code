@@ -1501,12 +1501,14 @@ impl Backend for DaemonBackend {
                 Some(entry) => self.settle(entry, choice, note).await.map(|()| None),
                 None => self.resolve(&id, choice, note, edited).map(|()| None),
             },
+            // At once, in the running session, as `/model` there: it answers with
+            // `ModelChanged`, which every client applies.
             Command::SetModel { id, model } => {
-                self.jobs
-                    .relaunch_with(&id, exe(), "model", &model)
-                    .await
-                    .map_err(refused)?;
-                Ok(None)
+                if self.jobs.command(&id, &tmrw_core::Command::Model { model }) {
+                    Ok(None)
+                } else {
+                    Err(Rejected::new("the session is not connected"))
+                }
             }
             Command::SetPermission { id, mode } => {
                 let mode = match mode {

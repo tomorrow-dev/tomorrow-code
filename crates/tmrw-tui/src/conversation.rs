@@ -1369,6 +1369,7 @@ impl Conversation {
             | Event::ModelChanged { .. }
             | Event::EffortChanged { .. }
             | Event::SandboxChanged { .. }
+            | Event::RemoteModel { .. }
             | Event::InboundHeld { .. } => {}
             // The inbox shows them in its own places, not in the conversation.
             Event::DecisionParked { .. } | Event::DecisionSettled { .. } => {}

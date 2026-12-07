@@ -36,6 +36,7 @@ fn tag(command: &Command) -> &'static str {
         Command::Effort { .. } => "effort",
         Command::AutoEffort => "auto_effort",
         Command::Mode { .. } => "mode",
+        Command::Model { .. } => "model",
         Command::Sandbox { .. } => "sandbox",
         Command::Fast { .. } => "fast",
         Command::Context => "context",
@@ -121,6 +122,9 @@ fn every() -> Vec<Command> {
         Command::AutoEffort,
         Command::Mode {
             mode: "plan".into(),
+        },
+        Command::Model {
+            model: "opus".into(),
         },
         Command::Sandbox { mode: "off".into() },
         Command::CompactPreview,

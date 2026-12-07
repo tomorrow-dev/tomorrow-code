@@ -104,6 +104,10 @@
     "mode": "plan"
   },
   {
+    "type": "model",
+    "model": "opus"
+  },
+  {
     "type": "sandbox",
     "mode": "off"
   },
