@@ -3981,7 +3981,9 @@ impl App {
             }
             Action::SidePanel => self.side = Some(!self.shows_side()),
             Action::Palette if self.composer.is_empty() => self.open_palette(),
-            Action::Palette => self.composer.kill_to_end(),
+            Action::Palette => {
+                self.composer.kill_to_end();
+            }
             Action::Details => {
                 self.details = !self.details;
                 if self.details {

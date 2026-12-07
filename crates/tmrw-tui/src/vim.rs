@@ -4,6 +4,7 @@
 
 use crate::app::Action;
 use crate::composer::Composer;
+use crate::wordwise::{Class, class, word_back, word_forward};
 
 /// The mode of the input, as the status line's JSON and the indicator under the input name it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -460,53 +461,6 @@ fn vertical(text: &[char], at: usize, down: bool) -> usize {
     };
     let end = line_end(text, target);
     (target + col).min(end.saturating_sub(1).max(target))
-}
-
-#[derive(PartialEq, Eq)]
-enum Class {
-    Blank,
-    Word,
-    Punct,
-}
-
-fn class(c: char) -> Class {
-    if c.is_whitespace() {
-        Class::Blank
-    } else if c.is_alphanumeric() || c == '_' {
-        Class::Word
-    } else {
-        Class::Punct
-    }
-}
-
-fn word_forward(text: &[char], at: usize) -> usize {
-    let mut i = at;
-    if i >= text.len() {
-        return at;
-    }
-    let first = class(text[i]);
-    while i < text.len() && class(text[i]) == first && first != Class::Blank {
-        i += 1;
-    }
-    while i < text.len() && class(text[i]) == Class::Blank {
-        i += 1;
-    }
-    i.min(text.len())
-}
-
-fn word_back(text: &[char], at: usize) -> usize {
-    let mut i = at;
-    while i > 0 && class(text[i - 1]) == Class::Blank {
-        i -= 1;
-    }
-    if i == 0 {
-        return 0;
-    }
-    let kind = class(text[i - 1]);
-    while i > 0 && class(text[i - 1]) == kind {
-        i -= 1;
-    }
-    i
 }
 
 fn word_end(text: &[char], at: usize) -> usize {

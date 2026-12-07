@@ -66,6 +66,7 @@ mod vim;
 mod voice;
 mod welcome_panel;
 mod words;
+mod wordwise;
 mod wrap;
 
 pub use agents_panel::{AgentDraft, AgentRow, AgentSource};

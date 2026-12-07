@@ -1,4 +1,6 @@
-//! The text being typed: several lines and a cursor, edited by character.
+//! The text being typed: several lines and a cursor, edited by character or by word.
+
+use crate::wordwise::{word_back, word_end_after};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Composer {
@@ -189,10 +191,60 @@ impl Composer {
         self.col = self.col - count + text.chars().count();
     }
 
-    /// Ctrl+K: cuts what follows the cursor on its line.
-    pub fn kill_to_end(&mut self) {
-        let from = self.byte_at(self.col);
-        self.lines[self.row].truncate(from);
+    /// Ctrl+K: cuts what follows the cursor on its line; at its end, the line break. Returns
+    /// what it cut.
+    pub fn kill_to_end(&mut self) -> String {
+        if self.col == self.len(self.row) {
+            return self.join_next();
+        }
+        self.cut(self.col, self.len(self.row))
+    }
+
+    /// Ctrl+U: cuts what precedes the cursor on its line; at its start, the line break. Returns
+    /// what it cut.
+    pub fn kill_to_start(&mut self) -> String {
+        if self.col == 0 {
+            return self.join_previous();
+        }
+        self.cut(0, self.col)
+    }
+
+    /// Ctrl+W, Ctrl+Backspace: cuts the word before the cursor, with the blanks after it; at the
+    /// start of a line, the line break. Returns what it cut.
+    pub fn delete_word_back(&mut self) -> String {
+        if self.col == 0 {
+            return self.join_previous();
+        }
+        let from = word_back(&self.chars(), self.col);
+        self.cut(from, self.col)
+    }
+
+    /// Alt+D: cuts the word after the cursor, with the blanks before it; at the end of a line,
+    /// the line break. Returns what it cut.
+    pub fn delete_word_forward(&mut self) -> String {
+        if self.col == self.len(self.row) {
+            return self.join_next();
+        }
+        let to = word_end_after(&self.chars(), self.col);
+        self.cut(self.col, to)
+    }
+
+    /// Ctrl+Left, Alt+B: to the start of the word before the cursor, or of the line before.
+    pub fn word_left(&mut self) {
+        if self.col == 0 {
+            self.left();
+        } else {
+            self.col = word_back(&self.chars(), self.col);
+        }
+    }
+
+    /// Ctrl+Right, Alt+F: to the end of the word after the cursor, or of the line after.
+    pub fn word_right(&mut self) {
+        if self.col == self.len(self.row) {
+            self.right();
+        } else {
+            self.col = word_end_after(&self.chars(), self.col);
+        }
     }
 
     /// Removes the first `text` found on a line, with one blank after it, and keeps the cursor
@@ -253,6 +305,37 @@ impl Composer {
 
     pub fn line_end(&mut self) {
         self.col = self.len(self.row);
+    }
+
+    /// Removes the columns `from..to` of the line of the cursor, which lands on `from`.
+    fn cut(&mut self, from: usize, to: usize) -> String {
+        let (start, end) = (self.byte_at(from), self.byte_at(to));
+        let cut = self.lines[self.row][start..end].to_owned();
+        self.lines[self.row].replace_range(start..end, "");
+        self.col = from;
+        cut
+    }
+
+    /// Backspace at the start of a line: the line break it removes, if any.
+    fn join_previous(&mut self) -> String {
+        if self.row == 0 {
+            return String::new();
+        }
+        self.backspace();
+        "\n".to_owned()
+    }
+
+    /// Delete at the end of a line: the line break it removes, if any.
+    fn join_next(&mut self) -> String {
+        if self.row + 1 == self.lines.len() {
+            return String::new();
+        }
+        self.delete();
+        "\n".to_owned()
+    }
+
+    fn chars(&self) -> Vec<char> {
+        self.lines[self.row].chars().collect()
     }
 
     fn len(&self, row: usize) -> usize {
@@ -387,6 +470,64 @@ mod tests {
         assert_eq!(composer.text(), "look at @src/é.rs and more");
         assert_eq!(composer.cursor(), (0, 17));
         assert_eq!(composer.before_cursor(), "look at @src/é.rs");
+    }
+
+    #[test]
+    fn words_are_cut_before_and_after_the_cursor() {
+        let mut composer = typed("git commit -m fix");
+        assert_eq!(composer.delete_word_back(), "fix");
+        assert_eq!(composer.delete_word_back(), "m ");
+        assert_eq!(composer.text(), "git commit -");
+        composer.line_start();
+        assert_eq!(composer.delete_word_forward(), "git");
+        assert_eq!(composer.delete_word_forward(), " commit");
+        assert_eq!(composer.text(), " -");
+    }
+
+    #[test]
+    fn cutting_a_word_at_the_edge_of_a_line_joins_the_lines() {
+        let mut composer = typed("one\ntwo");
+        composer.line_start();
+        assert_eq!(composer.delete_word_back(), "\n");
+        assert_eq!(composer.lines(), ["onetwo"]);
+        assert_eq!(composer.cursor(), (0, 3));
+        composer.line_start();
+        assert_eq!(composer.delete_word_back(), "", "nothing before the first line");
+        composer.line_end();
+        assert_eq!(composer.delete_word_forward(), "");
+    }
+
+    #[test]
+    fn the_cursor_moves_by_word_and_crosses_lines_at_their_edge() {
+        let mut composer = typed("ab cd\néf");
+        composer.word_left();
+        assert_eq!(composer.cursor(), (1, 0));
+        composer.word_left();
+        assert_eq!(composer.cursor(), (0, 5));
+        composer.word_left();
+        assert_eq!(composer.cursor(), (0, 3));
+        composer.word_right();
+        assert_eq!(composer.cursor(), (0, 5));
+        composer.word_right();
+        assert_eq!(composer.cursor(), (1, 0));
+        composer.word_right();
+        assert_eq!(composer.cursor(), (1, 2));
+    }
+
+    #[test]
+    fn the_line_is_cut_to_its_start_or_its_end() {
+        let mut composer = typed("hello world\nnext");
+        composer.up();
+        composer.line_start();
+        for _ in 0..6 {
+            composer.right();
+        }
+        assert_eq!(composer.kill_to_end(), "world");
+        assert_eq!(composer.kill_to_end(), "\n");
+        assert_eq!(composer.text(), "hello next");
+        assert_eq!(composer.kill_to_start(), "hello ");
+        assert_eq!(composer.text(), "next");
+        assert_eq!(composer.cursor(), (0, 0));
     }
 
     #[test]
