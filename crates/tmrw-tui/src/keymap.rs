@@ -70,6 +70,13 @@ const ACTIONS: &[(&str, Action)] = &[
     ("history:previous", Action::Up),
     ("history:next", Action::Down),
     ("history:search", Action::SearchHistory),
+    // The lists and the questions take the keys of the input: ↑↓, Enter, Esc.
+    ("select:next", Action::Down),
+    ("select:previous", Action::Up),
+    ("select:accept", Action::Submit),
+    ("select:cancel", Action::Interrupt),
+    ("select:pageUp", Action::PageUp),
+    ("select:pageDown", Action::PageDown),
     ("autocomplete:accept", Action::Complete),
     ("app:interrupt", Action::Quit),
     ("app:exit", Action::EndOfInput),
@@ -678,13 +685,20 @@ mod tests {
         ] {
             assert_eq!(press(&mut map, code, modifiers), Some(action), "{code:?}");
         }
-        let table = json!({ "ctrl+w": null, "ctrl+t": "chat:deleteWordBack" });
+        let table = json!({
+            "ctrl+w": null,
+            "ctrl+t": "chat:deleteWordBack",
+            "ctrl+j": "select:next",
+            "ctrl+k": "select:previous",
+        });
         let mut map = map.with_table(table.as_object().unwrap(), "t", &mut Vec::new());
         assert_eq!(press(&mut map, KeyCode::Char('w'), ctrl), None, "freed");
         assert_eq!(
             press(&mut map, KeyCode::Char('t'), ctrl),
             Some(Action::DeleteWordBack)
         );
+        assert_eq!(press(&mut map, KeyCode::Char('j'), ctrl), Some(Action::Down));
+        assert_eq!(press(&mut map, KeyCode::Char('k'), ctrl), Some(Action::Up));
     }
 
     #[test]

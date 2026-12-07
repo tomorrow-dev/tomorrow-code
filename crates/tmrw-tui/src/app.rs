@@ -4537,6 +4537,15 @@ impl App {
             return None;
         }
         let decision = match action {
+            // j and k move among the choices, as in the lists of Claude Code.
+            Action::Insert('j') if !self.dialog.typing() => {
+                self.dialog.down();
+                None
+            }
+            Action::Insert('k') if !self.dialog.typing() => {
+                self.dialog.up();
+                None
+            }
             Action::Insert(ch) => match ch.to_digit(10).and_then(|n| usize::try_from(n).ok()) {
                 Some(number) if !self.dialog.typing() => self.dialog.pick(number),
                 _ => {
@@ -5930,6 +5939,25 @@ mod tests {
         app.apply(Action::PageUp);
 
         assert_eq!(app.dialog().scroll(), PLAN_PAGE);
+    }
+
+    #[test]
+    fn j_and_k_move_among_the_choices_of_a_permission() {
+        let mut app = asking(Arc::new(Fake::default()));
+
+        app.apply(Action::Insert('j'));
+        app.apply(Action::Insert('j'));
+        app.apply(Action::Insert('k'));
+        let command = app.apply(Action::Submit);
+
+        assert_eq!(
+            command,
+            Some(Command::Permission {
+                id: "perm-1".into(),
+                answer: Answer::Allow
+            }),
+            "the second choice, as 2 picks it"
+        );
     }
 
     #[test]
