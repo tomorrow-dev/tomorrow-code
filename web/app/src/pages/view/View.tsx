@@ -13,13 +13,10 @@ import { labels, summary } from "./period";
 import { Bulk, Queue } from "./Queue";
 import "./view.css";
 
-const PilotSwitch = lazy(() => import("./PilotSwitch").then((m) => ({ default: m.PilotSwitch })));
-
 const Drawer = lazy(() => import("./Drawer"));
 const Planned = lazy(() => import("../shared/Routines").then((m) => ({ default: m.Planned })));
 const Work = lazy(() => import("./Work").then((m) => ({ default: m.Work })));
 const Accounts = lazy(() => import("./Side").then((m) => ({ default: m.Accounts })));
-const Feed = lazy(() => import("./Side").then((m) => ({ default: m.Feed })));
 const Welcome = lazy(() => Promise.all([loadStrings("onboarding"), import("./Welcome")]).then(([, m]) => m));
 
 export default function View() {
@@ -31,7 +28,6 @@ export default function View() {
         <div>
           <h1>{sub()?.title ?? t("per.today.title")}</h1>
           <p class="head-sub">
-            <span>{sub()?.sub ?? ""}</span>
             <Show when={scoped()}>
               {(p) => (
                 <span class="scope">
@@ -47,7 +43,6 @@ export default function View() {
         </div>
         <div class="actions">
           <PeriodMenu />
-          <PilotSwitch />
         </div>
       </header>
       <Show
@@ -69,11 +64,8 @@ export default function View() {
           </div>
           <aside>
             <Planned />
-            <Lazy height={260}>
+            <Lazy height={0}>
               <Accounts />
-            </Lazy>
-            <Lazy height={320}>
-              <Feed />
             </Lazy>
           </aside>
         </div>

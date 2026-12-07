@@ -12,7 +12,6 @@ import {
   settle,
   snooze,
 } from "../../decisions";
-import { estimate } from "../../format";
 import type { Decision } from "../../gen/Decision";
 import type { DecisionKind } from "../../gen/DecisionKind";
 import type { Key } from "../../i18n";
@@ -65,8 +64,38 @@ const counts = createMemo(
     >,
 );
 const topCount = () => (phone() ? TOP_PHONE : TOP_DESKTOP);
+/** Questions and permissions of one project form a lot, shown under one line. */
+const lotKey = (d: Decision) =>
+  d.kind === "question" || d.kind === "permission" ? `${d.kind}\u0000${d.project ?? ""}` : null;
+const lotSizes = createMemo(() => {
+  const n = new Map<string, number>();
+  for (const d of queue()) {
+    const k = lotKey(d);
+    if (k) n.set(k, (n.get(k) ?? 0) + 1);
+  }
+  return n;
+});
+const lotOf = (d: Decision) => {
+  const k = lotKey(d);
+  return k && (lotSizes().get(k) ?? 0) > 1 ? k : null;
+};
+/** The highest impact rows, those of a lot brought together under its first one. */
+const top = createMemo(() => {
+  const head = queue().slice(0, topCount());
+  const out: Decision[] = [];
+  const seen = new Set<string>();
+  for (const d of head) {
+    const k = lotOf(d);
+    if (!k) out.push(d);
+    else if (!seen.has(k)) {
+      seen.add(k);
+      out.push(...head.filter((x) => lotOf(x) === k));
+    }
+  }
+  return out;
+});
 /** Rows shown in the compact list: all of them when a filter is on, otherwise the highest impact ones. */
-const compact = createMemo(() => (filter() === "all" ? queue().slice(0, topCount()) : filtered()));
+const compact = createMemo(() => (filter() === "all" ? top() : filtered()));
 const rest = createMemo(() => (filter() === "all" && !expanded() ? queue().slice(topCount()) : []));
 /** Rows the keyboard walks through, in screen order. */
 const visible = createMemo(() => (expanded() || filter() !== "all" ? filtered() : compact()));
@@ -78,7 +107,7 @@ const toggle = (id: string) =>
     return next;
   });
 
-function Row(props: { q: Decision; index: number }) {
+function Row(props: { q: Decision; index: number; lotted?: boolean }) {
   const q = () => props.q;
   /** The recommended option of a question, otherwise the context. */
   const second = () => {
@@ -89,6 +118,7 @@ function Row(props: { q: Decision; index: number }) {
     <div
       class="qr"
       classList={{
+        lotted: !!props.lotted,
         sel: picked().has(q().id),
         focus: props.index === focus(),
         leaving: isLeaving(q().id),
@@ -119,17 +149,7 @@ function Row(props: { q: Decision; index: number }) {
           <span>{second()}</span>
         </small>
       </span>
-      <span class="meta">
-        {q().impact_label && <span class={`imp ${q().signal}`}>{q().impact_label}</span>}
-        {q().estimate_secs > 0 && <span class="num">{estimate(q().estimate_secs)}</span>}
-      </span>
-      <button
-        class="btn sm"
-        classList={{ primary: props.index === 0 && filter() === "all" }}
-        type="button"
-        data-act
-        title={say(q().action)}
-      >
+      <button class="btn sm" type="button" data-act title={say(q().action)}>
         {say(q().action)}
       </button>
     </div>
@@ -192,6 +212,21 @@ function VirtualList(props: { items: Decision[]; height: number; scroller?: (el:
           <span>{t("queue.more_below", { n: below() })}</span>
         </div>
       </Show>
+    </div>
+  );
+}
+
+/** The line over the rows of a lot: how many, which project, and a button to see them all. */
+function LotHead(props: { q: Decision }) {
+  const n = () => lotSizes().get(lotKey(props.q) ?? "") ?? 0;
+  return (
+    <div class="q-lot">
+      <span class="st att" />
+      <b>{t(props.q.kind === "question" ? "queue.lot.question" : "queue.lot.permission", { n: n() })}</b>
+      <small>{props.q.project}</small>
+      <button class="btn sm" type="button" onClick={() => setFilter(props.q.kind)}>
+        {t("queue.lot.open")}
+      </button>
     </div>
   );
 }
@@ -300,10 +335,6 @@ export function Queue() {
         <div class="sec-h">
           <h2 id="h-q">{t("queue.title")}</h2>
           <span class="n">{queue().length || ""}</span>
-          <span class="r hide-sm">
-            <kbd>J</kbd> <kbd>K</kbd> {t("queue.hint_browse")} · <kbd>↵</kbd> {t("queue.hint_open")} ·{" "}
-            <kbd>X</kbd> {t("queue.hint_select")} · <kbd>A</kbd> {t("queue.hint_accept")}
-          </span>
         </div>
         <Show when={expanded() || filter() !== "all" || full()}>
           <Chips />
@@ -331,7 +362,21 @@ export function Queue() {
           >
             <Show
               when={bounded()}
-              fallback={<For each={compact()}>{(q, i) => <Row q={q} index={i()} />}</For>}
+              fallback={
+                <For each={compact()}>
+                  {(q, i) => {
+                    const lot = () => filter() === "all" && lotOf(q);
+                    return (
+                      <>
+                        <Show when={lot() && (i() === 0 || lotOf(compact()[i() - 1] as Decision) !== lot())}>
+                          <LotHead q={q} />
+                        </Show>
+                        <Row q={q} index={i()} lotted={!!lot()} />
+                      </>
+                    );
+                  }}
+                </For>
+              }
             >
               <Show
                 when={filtered().length > 0}

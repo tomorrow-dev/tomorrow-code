@@ -120,7 +120,7 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
     { label: t("cmp.acc_auto"), note: "Router" },
     ...state.accounts.map((a) => ({ label: a.name, note: a.plan, logo: a.provider })),
   ]);
-  const pills = createMemo<PillDef[]>(() => [
+  const choices = createMemo<PillDef[]>(() => [
     { id: "proj", icon: "folder", title: t("cmp.pill.project"), options: projects().map((p) => p.opt) },
     { id: "obj", icon: "target", title: t("cmp.pill.goal"), options: objectives() },
     {
@@ -131,7 +131,10 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
     },
     { id: "acc", icon: "user", title: t("cmp.pill.account"), options: accounts() },
   ]);
+  /** On the home page only the project stays in view; the other choices go under « … ». */
+  const pills = () => (isNew() ? choices() : choices().slice(0, 1));
   const more = createMemo<PillDef[]>(() => [
+    ...(isNew() ? [] : choices().slice(1)),
     {
       id: "model",
       icon: "more",
@@ -177,6 +180,19 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
         ...(isNew() ? [{ label: t("cmp.more.after") }] : []),
       ],
     },
+    ...(isNew()
+      ? []
+      : [
+          {
+            id: "act",
+            icon: "more" as const,
+            title: t("cmp.more.actions"),
+            options: [
+              { label: t("cmp.attach"), icon: "clip" as const },
+              { label: t("cmp.mic"), icon: "mic" as const },
+            ],
+          },
+        ]),
   ]);
 
   // Start on the project in scope, with its autonomy level.
@@ -207,23 +223,6 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
   };
   const pillIcon = (def: PillDef): IconName =>
     def.options[pick[def.id as keyof typeof pick]]?.icon ?? def.icon;
-
-  const will = () => {
-    const value = text().trim();
-    if (!value) return null;
-    if (QUESTION.test(value)) return { icon: "bot" as const, body: <span>{t("cmp.will_answer")}</span> };
-    const p = projNow();
-    if (!p) return { icon: "help" as const, body: <span>{t("cmp.will_ask")}</span> };
-    return {
-      icon: "right" as const,
-      body: (
-        <span>
-          {t("cmp.will_run_pre")} <b>{p === WS ? t("cmp.workspace_lower") : p}</b> ·{" "}
-          {t(LEVELS[pick.level]?.label ?? "cmp.level.balanced").toLowerCase()} · {accounts()[pick.acc]?.label}
-        </span>
-      ),
-    };
-  };
 
   const grow = () => {
     if (!field) return;
@@ -277,6 +276,12 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
             grow();
           });
         });
+      return;
+    }
+    if (it.pid === "act") {
+      setPop(null);
+      if (it.i === 0) fileInput?.click();
+      else void toggleMic();
       return;
     }
     setPick(it.pid as keyof typeof pick, it.i);
@@ -446,12 +451,6 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
     document.removeEventListener("mousedown", onDown);
   });
 
-  const suggestions = () =>
-    (project()
-      ? (["sugg.q1", "sugg.lance", "sugg.pause"] as const)
-      : (["sugg.q1", "sugg.deps", "sugg.pause", "sugg.cost"] as const)
-    ).map((k) => t(k));
-
   return (
     <div class={isNew() ? "" : "intent"}>
       <div>
@@ -497,7 +496,6 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
             <svg class="i cmp-lead" viewBox="0 0 24 24" aria-hidden="true">
               <path d="m9 18 6-6-6-6" />
             </svg>
-            <kbd class="cmp-k">/</kbd>
           </Show>
           <textarea
             ref={field}
@@ -556,9 +554,11 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
             </Suspense>
           </Show>
           <div class="cmp-bar">
-            <button class="ib" type="button" title={t("cmp.attach")} onClick={() => fileInput?.click()}>
-              <Icon name="clip" />
-            </button>
+            <Show when={isNew()}>
+              <button class="ib" type="button" title={t("cmp.attach")} onClick={() => fileInput?.click()}>
+                <Icon name="clip" />
+              </button>
+            </Show>
             <input
               type="file"
               multiple
@@ -593,14 +593,16 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
               <Icon name="more" />
             </button>
             <span class="sp" />
-            <button
-              class={`ib ${rec() === null ? "" : "on"}`}
-              type="button"
-              title={t("cmp.mic")}
-              onClick={toggleMic}
-            >
-              <Icon name="mic" />
-            </button>
+            <Show when={isNew() || rec() !== null}>
+              <button
+                class={`ib ${rec() === null ? "" : "on"}`}
+                type="button"
+                title={t("cmp.mic")}
+                onClick={toggleMic}
+              >
+                <Icon name="mic" />
+              </button>
+            </Show>
             <button class="btn primary icon send" type="submit" title={t("cmp.send")}>
               <Icon name="up" />
             </button>
@@ -649,25 +651,6 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
         </form>
       </div>
       <Show when={!isNew()}>
-        <div class="will">
-          <Show when={will()}>
-            {(w) => (
-              <>
-                <Icon name={w().icon} />
-                {w().body}
-              </>
-            )}
-          </Show>
-        </div>
-        <div class="sugg">
-          <For each={suggestions()}>
-            {(s) => (
-              <button type="button" onClick={() => submit(s)}>
-                {s}
-              </button>
-            )}
-          </For>
-        </div>
         <Show when={trust()}>
           {(q) => (
             <Suspense>

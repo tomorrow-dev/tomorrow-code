@@ -35,8 +35,6 @@ function Link(props: { page: Page; label?: string; to?: string; right?: JSX.Elem
   );
 }
 
-const nn = (n: number | string): JSX.Element => (n ? <span class="nn">{n}</span> : null);
-
 /** The repositories of the org of `group` not cloned yet, each cloned in a click on the first host online. */
 function OrgRepos(props: { group: ProjectGroup }) {
   const host = () => (state.hosts.find((h) => h.online) ?? state.hosts[0])?.id ?? "";
@@ -74,17 +72,8 @@ function OrgRepos(props: { group: ProjectGroup }) {
 }
 
 export function Rail() {
-  const projectTag = (id: string) => {
-    const p = state.projects.find((x) => x.id === id);
-    if (!p) return null;
-    if (p.mode === "night") return t("tag.night");
-    return p.autonomy === "cautious" ? t("tag.cautious") : null;
-  };
-  const runs = (id: string) => state.sessions.filter((s) => s.project === id && s.state === "working").length;
   const waits = (id: string) =>
     state.sessions.filter((s) => s.project === id && s.state === "waiting").length;
-  const tickets = () =>
-    currentProject() ? currentProject()?.tickets : state.projects.reduce((n, p) => n + p.tickets, 0);
 
   /** The projects of the Vue under their group; those without one last. */
   const grouped = createMemo((): [ProjectGroup | null, Project[]][] => {
@@ -168,16 +157,6 @@ export function Rail() {
         <Show when={waits(p.id) > 0}>
           <span class="pa" title={t("ctx.waiting_n", { n: waits(p.id) })} />
         </Show>
-        <Show
-          when={runs(p.id) > 0}
-          fallback={
-            <Show when={projectTag(p.id)}>
-              <span class="tg">{projectTag(p.id)}</span>
-            </Show>
-          }
-        >
-          <span class="pr">{runs(p.id)}</span>
-        </Show>
       </a>
       <span class="row-acts">
         <Show when={registered(p)?.group}>
@@ -201,16 +180,9 @@ export function Rail() {
       <div class="nav">
         <div class="nav-grp">{t("nav.pilot")}</div>
         <Link page={PILOT[0] as Page} right={<span class="count">{inScopeCounts.waiting() || ""}</span>} />
-        <Link page={PILOT[1] as Page} right={nn(inScopeCounts.goals())} />
-        <Link page={PILOT[2] as Page} right={nn(tickets() ?? 0)} />
-        <Link
-          page={PILOT[3] as Page}
-          right={
-            <Show when={inScopeCounts.working() > 0}>
-              <span class="rn">{inScopeCounts.working()}</span>
-            </Show>
-          }
-        />
+        <Link page={PILOT[1] as Page} />
+        <Link page={PILOT[2] as Page} />
+        <Link page={PILOT[3] as Page} />
         <Show
           when={currentProject()}
           fallback={
@@ -350,17 +322,13 @@ export function Rail() {
             </>
           }
         >
-          {(p) => (
-            <>
-              <div class="nav-grp">{t("nav.build")}</div>
-              <Link page={BUILD[0] as Page} right={nn(p().ahead ? `↑${p().ahead}` : "")} />
-              <Link page={BUILD[1] as Page} right={nn(p().pull_requests)} />
-              <Link page={BUILD[2] as Page} right={nn(p().extensions)} />
-              <div class="nav-grp">{t("nav.project")}</div>
-              <Link page={GLOBAL[1] as Page} label={t("nav.project_journal")} />
-              <Link page={GLOBAL[2] as Page} label={t("nav.project_settings")} />
-            </>
-          )}
+          <div class="nav-grp">{t("nav.build")}</div>
+          <Link page={BUILD[0] as Page} />
+          <Link page={BUILD[1] as Page} />
+          <Link page={BUILD[2] as Page} />
+          <div class="nav-grp">{t("nav.project")}</div>
+          <Link page={GLOBAL[1] as Page} label={t("nav.project_journal")} />
+          <Link page={GLOBAL[2] as Page} label={t("nav.project_settings")} />
         </Show>
       </div>
       <div class="rail-sys">
@@ -386,7 +354,6 @@ export function Rail() {
           >
             <Icon name="search" />
             <span class="txt">{t("nav.search")}</span>
-            <kbd class="kbd-hint">⌃K</kbd>
           </button>
           <button class="btn icon" type="button" title={t("nav.theme")} onClick={cycleTheme}>
             <Icon name="contrast" />

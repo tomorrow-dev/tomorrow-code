@@ -1,6 +1,6 @@
 import { createMemo, createRoot, createSignal } from "solid-js";
 import { state } from "../../data";
-import { dayClock, HOUR, longDay, nowSecs, shortDate } from "../../format";
+import { HOUR, nowSecs } from "../../format";
 import type { PeriodId } from "../../gen/PeriodId";
 import type { PeriodSummary } from "../../gen/PeriodSummary";
 import { t } from "../../i18n";
@@ -31,23 +31,7 @@ export const summary = createRoot(() =>
 
 export const fromTs = createRoot(() => createMemo(() => summary()?.from ?? 0));
 
-/** Texts of a period: page title, line under it, segment label, short range and sum. */
+/** Texts of a period: page title and segment label. */
 export function labels(p: PeriodSummary) {
-  const range =
-    p.id === "today"
-      ? shortDate(p.to)
-      : p.id === "since_visit"
-        ? dayClock(p.from)
-        : `${shortDate(p.from)} → ${shortDate(p.to)}`;
-  const sub =
-    p.id === "today"
-      ? longDay(p.to)
-      : p.id === "since_visit"
-        ? `${dayClock(p.from)} → ${t("per.now")}`
-        : `${shortDate(p.from)} → ${shortDate(p.to)}`;
-  const sum =
-    p.id === "since_visit"
-      ? t("per.sum_visit", { n: p.delivered, r: p.repaired })
-      : t("per.sum", { n: p.delivered });
-  return { title: t(`per.${p.id}.title` as const), seg: t(`per.${p.id}.seg` as const), range, sub, sum };
+  return { title: t(`per.${p.id}.title` as const), seg: t(`per.${p.id}.seg` as const) };
 }

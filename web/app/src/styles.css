@@ -569,6 +569,12 @@ svg.i {
   font-size: var(--fs-xs);
   color: var(--faint);
 }
+.ctx-pilot {
+  display: flex;
+  padding: 6px 4px 0;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+}
 .ctx-foot {
   display: flex;
   gap: 4px;
@@ -863,47 +869,11 @@ svg.i {
 .tab .count:empty {
   display: none;
 }
-.nav .nn {
-  margin-left: auto;
-  font: 500 11px var(--mono);
-  color: var(--faint);
-}
-.nav .rn {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font: 500 11px var(--mono);
-  color: var(--run);
-}
-.nav .rn::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--run);
-}
-.nav a.proj .tg {
-  margin-left: auto;
-  font-size: 10.5px;
-  padding: 0 5px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--faint);
-  line-height: 16px;
-}
-.nav a.proj .pa + .tg,
-.nav a.proj .pa + .pr {
-  margin-left: 6px;
-}
 .nav a.proj .pa {
   margin-left: auto;
 }
 .rail-sys .nav-grp {
   margin-top: 0;
-}
-.nav a.proj .pr {
-  margin-left: auto;
 }
 .nav a.proj {
   height: 30px;
@@ -1893,12 +1863,8 @@ button.item:hover {
   .rail-sys .txt {
     display: none;
   }
-  .nav a.proj .pr,
   .nav a.proj .pa,
-  .nav a.add,
-  .nav .nn,
-  .nav .rn,
-  .nav a.proj .tg {
+  .nav a.add {
     display: none;
   }
   .rail-sys .nav-grp {
@@ -1930,8 +1896,7 @@ button.item:hover {
     font-size: 10px;
     line-height: 15px;
   }
-  .rail-foot .btn .txt,
-  .rail-foot .kbd-hint {
+  .rail-foot .btn .txt {
     display: none;
   }
   .rail-foot .row-btns {
@@ -1984,12 +1949,8 @@ body.compact-rail .nav a .txt,
 body.compact-rail .rail-sys .txt {
   display: none;
 }
-body.compact-rail .nav a.proj .pr,
 body.compact-rail .nav a.proj .pa,
-body.compact-rail .nav a.add,
-body.compact-rail .nav .nn,
-body.compact-rail .nav .rn,
-body.compact-rail .nav a.proj .tg {
+body.compact-rail .nav a.add {
   display: none;
 }
 body.compact-rail .rail-sys .nav-grp {
@@ -2021,8 +1982,7 @@ body.compact-rail .nav .count {
   font-size: 10px;
   line-height: 15px;
 }
-body.compact-rail .rail-foot .btn .txt,
-body.compact-rail .rail-foot .kbd-hint {
+body.compact-rail .rail-foot .btn .txt {
   display: none;
 }
 body.compact-rail .rail-foot .row-btns {
@@ -2207,27 +2167,6 @@ body.compact-rail .rail-foot .btn {
 .tip .row span:last-child {
   font-family: var(--mono);
   color: var(--strong);
-}
-
-/* Sparkline */
-.spark {
-  width: 56px;
-  height: 16px;
-  flex: none;
-  overflow: visible;
-}
-.spark polyline {
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.spark circle {
-  fill: var(--strong);
-}
-.item.att .spark polyline {
-  stroke: var(--faint);
 }
 
 /* Frise des sessions */
@@ -3313,12 +3252,6 @@ body.compact-rail .rail-foot .btn {
   pointer-events: none;
   transition: color var(--t);
 }
-.cmp.compact .cmp-k {
-  position: absolute;
-  right: 12px;
-  top: 13px;
-  pointer-events: none;
-}
 .cmp.compact:not(.open) .cmp-bar {
   display: none;
 }
@@ -3328,9 +3261,6 @@ body.compact-rail .rail-foot .btn {
 }
 .cmp.compact.open .cmp-lead {
   color: var(--strong);
-}
-.cmp.compact.open .cmp-k {
-  display: none;
 }
 .cmp.compact.open textarea {
   padding-right: 14px;

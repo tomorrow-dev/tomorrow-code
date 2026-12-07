@@ -4,12 +4,16 @@ import { projectName } from "../format";
 import type { Project } from "../gen/Project";
 import type { Session } from "../gen/Session";
 import { t } from "../i18n";
+import { PilotSwitch } from "../pages/view/PilotSwitch";
 import { href, navigate, project } from "../router";
 import { contextOpen, setContextOpen, setNewProjectOpen } from "../ui";
 import { Icon, Logo } from "./Icon";
 import { currentGroup, currentProject, registry } from "./scope";
 
 const dot = (p: Project) => `pdot p${p.color}`;
+/** « nuit » or « prudent »: the mode of a project, shown in this menu rather than in the rail. */
+const tag = (p: Project) =>
+  p.mode === "night" ? t("tag.night") : p.autonomy === "cautious" ? t("tag.cautious") : "";
 
 /** Whether the folder `path` is a project of the group `id`. */
 const groupHas = (id: string, path: string): boolean =>
@@ -42,7 +46,6 @@ export function ContextMenu() {
   onMount(() => document.addEventListener("mousedown", onDown));
   onCleanup(() => document.removeEventListener("mousedown", onDown));
   const host = (p: Project) => state.hosts.find((h) => h.id === p.host) ?? state.hosts[0];
-  const online = createMemo(() => state.hosts.filter((h) => h.online).length);
   const pick = (id: string) => {
     setContextOpen(false);
     navigate(location.pathname, { project: id });
@@ -74,13 +77,9 @@ export function ContextMenu() {
               ? projectName(currentProject()?.id ?? "")
               : (currentGroup()?.name ?? t("ctx.all"))}
           </b>
-          <small>
-            {currentProject()
-              ? [host(currentProject() as Project)?.name, currentProject()?.branch]
-                  .filter(Boolean)
-                  .join(" · ")
-              : t("ctx.summary", { projects: state.projects.length, hosts: online() })}
-          </small>
+          <Show when={currentProject()}>
+            {(p) => <small>{[host(p())?.name, p().branch].filter(Boolean).join(" · ")}</small>}
+          </Show>
         </span>
         <Icon name="sel" />
       </button>
@@ -157,7 +156,7 @@ export function ContextMenu() {
                       <span class={dot(p)} />
                       <span class="l">
                         <b>{projectName(p.id)}</b>
-                        <small>{p.path}</small>
+                        <small>{[p.path, tag(p)].filter(Boolean).join(" · ")}</small>
                       </span>
                       <Show when={p.github}>
                         <Logo name="github" class="gh" />
@@ -181,6 +180,9 @@ export function ContextMenu() {
             );
           }}
         </For>
+        <div class="ctx-pilot">
+          <PilotSwitch />
+        </div>
         <div class="ctx-foot">
           <button
             type="button"

@@ -76,7 +76,6 @@ export function PeriodMenu() {
         <Icon name="calendar" />
         <span class="l">
           <b>{summary() ? labels(summary() as NonNullable<ReturnType<typeof summary>>).seg : ""}</b>
-          <small>{summary() ? labels(summary() as NonNullable<ReturnType<typeof summary>>).range : ""}</small>
         </span>
         <Icon name="down" class="chev" />
       </button>
@@ -106,11 +105,7 @@ export function PeriodMenu() {
                         <span class="nw">{t("per.absence", { h: absent() })}</span>
                       </Show>
                     </b>
-                    <small>
-                      {l().range} · {l().sum}
-                    </small>
                   </span>
-                  <kbd>{i() + 1}</kbd>
                   <Show when={period() === p.id} fallback={<span class="ck" />}>
                     <Icon name="check" class="ck" />
                   </Show>
@@ -119,7 +114,6 @@ export function PeriodMenu() {
             );
           }}
         </For>
-        <div class="ft">{t("per.footer")}</div>
       </div>
     </div>
   );
