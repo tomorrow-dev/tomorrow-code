@@ -123,6 +123,7 @@ impl Checkup {
         );
         push(&mut text, "Daemon", &daemon);
         problems.extend(daemon_problems);
+        problems.extend(self.dirs.runtime_note().map(str::to_owned));
         let (web, web_problems) =
             crate::daemon::web_health(&self.dirs, crate::web_pair::port(&self.cwd), lang);
         if !web.is_empty() {
