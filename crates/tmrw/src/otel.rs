@@ -3,6 +3,7 @@
 //! is built, and no event is looked at, when it is off.
 
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use opentelemetry::KeyValue;
@@ -117,6 +118,8 @@ pub struct Otel {
     spent: f64,
     turn: Option<Instant>,
     calls: HashMap<String, (String, Instant, serde_json::Value)>,
+    /// The number of the last conversation relayed: only its end sends what the exporters hold.
+    latest: u64,
 }
 
 impl Otel {
@@ -194,6 +197,7 @@ impl Otel {
             spent: 0.0,
             turn: None,
             calls: HashMap::new(),
+            latest: 0,
         };
         otel.metrics.sessions.add(1, &otel.attributes);
         Some(otel)
@@ -422,14 +426,34 @@ impl Otel {
     /// The commands go through as well: each prompt the person sends is logged as a
     /// `user_prompt` event. They pass in a task of their own, so that a full channel on one side
     /// never holds the other.
+    ///
+    /// `/model`, `/clear` and `/resume` relay the next conversation through the same exporters,
+    /// with its `session.id`; the end of the last one sends what they hold.
     pub fn relay(
-        mut self,
+        this: &Arc<Mutex<Self>>,
+        session: &tmrw_core::SessionId,
         mut events: tokio::sync::mpsc::Receiver<Event>,
         commands: tokio::sync::mpsc::Sender<tmrw_core::Command>,
     ) -> (
         tokio::sync::mpsc::Receiver<Event>,
         tokio::sync::mpsc::Sender<tmrw_core::Command>,
     ) {
+        fn lock<T>(this: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+            this.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+        let generation = {
+            let mut otel = lock(this);
+            otel.latest += 1;
+            if let Some(id) = otel
+                .attributes
+                .iter_mut()
+                .find(|attribute| attribute.key.as_str() == "session.id")
+            {
+                *id = KeyValue::new("session.id", session.0.clone());
+            }
+            otel.latest
+        };
+        let this = this.clone();
         let (sender, relayed) = tokio::sync::mpsc::channel(events.max_capacity());
         let (typed, mut heard) = tokio::sync::mpsc::channel(commands.max_capacity());
         let (prompts, mut said) = tokio::sync::mpsc::unbounded_channel::<String>();
@@ -449,19 +473,39 @@ impl Otel {
                 tokio::select! {
                     event = events.recv() => {
                         let Some(event) = event else { break };
-                        self.observe(&event);
+                        lock(&this).observe(&event);
                         if sender.send(event).await.is_err() {
                             break;
                         }
                     }
                     text = said.recv(), if listening => match text {
-                        Some(text) => self.prompt(&text),
+                        Some(text) => lock(&this).prompt(&text),
                         None => listening = false,
                     },
                 }
             }
+            let otel = lock(&this);
+            if otel.latest == generation {
+                otel.flush();
+            }
         });
         (relayed, typed)
+    }
+}
+
+impl Otel {
+    /// Sends what the exporters hold, off the async runtime: the blocking HTTP client may not
+    /// run on it.
+    fn flush(&self) {
+        std::thread::scope(|scope| {
+            let _ = scope
+                .spawn(|| {
+                    let _ = self.meters.force_flush();
+                    let _ = self.loggers.force_flush();
+                    let _ = self.tracers.force_flush();
+                })
+                .join();
+        });
     }
 }
 

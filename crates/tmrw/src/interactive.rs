@@ -293,30 +293,33 @@ pub async fn run(
             PathBuf::from(&info.cwd),
         )
     });
+    let presence = interface
+        .presence_command
+        .as_deref()
+        .and_then(|command| crate::presence::Presence::start(command, Path::new(&info.cwd)))
+        .map(|presence| Arc::new(std::sync::Mutex::new(presence)));
+    let otel = crate::otel::Otel::from_env(&info.id, &info.model)
+        .map(|otel| Arc::new(std::sync::Mutex::new(otel)));
     let permissions = harness.permissions();
     let wire = move |session: tmrw_core::SessionId,
                      events: mpsc::Receiver<tmrw_core::Event>,
                      commands: mpsc::Sender<tmrw_core::Command>| {
         let (events, commands) = sync_modes(permissions.clone(), session.clone(), events, commands);
-        match &control {
-            Some(control) => control.relay(session, events, commands),
+        let (events, commands) = match &control {
+            Some(control) => control.relay(session.clone(), events, commands),
+            None => (events, commands),
+        };
+        let events = match &presence {
+            Some(presence) => crate::presence::Presence::relay(presence, events),
+            None => events,
+        };
+        match &otel {
+            Some(otel) => crate::otel::Otel::relay(otel, &session, events, commands),
             None => (events, commands),
         }
     };
     let (events, commands) = wire(tmrw_core::SessionId(info.id.clone()), events, commands);
     harness.rewire(Arc::new(wire));
-    let events = match interface
-        .presence_command
-        .as_deref()
-        .and_then(|command| crate::presence::Presence::start(command, Path::new(&info.cwd)))
-    {
-        Some(presence) => presence.relay(events),
-        None => events,
-    };
-    let (events, commands) = match crate::otel::Otel::from_env(&info.id, &info.model) {
-        Some(otel) => otel.relay(events, commands),
-        None => (events, commands),
-    };
     let _schedule = crate::schedule_host::ScheduleHost::start(
         harness.schedule(),
         commands.clone(),

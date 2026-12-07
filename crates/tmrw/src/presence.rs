@@ -6,6 +6,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc as std_mpsc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
@@ -18,6 +19,8 @@ pub struct Presence {
     project: String,
     started: u64,
     state: &'static str,
+    /// The number of the last conversation relayed: only its end ends the activity.
+    latest: u64,
 }
 
 impl Presence {
@@ -60,24 +63,38 @@ impl Presence {
             project,
             started,
             state: "idle",
+            latest: 0,
         };
         presence.send(None);
         Some(presence)
     }
 
-    /// Passes the session's events on, telling the adapter when the activity changes; the adapter
-    /// is closed when the events end.
-    pub fn relay(mut self, mut events: mpsc::Receiver<Event>) -> mpsc::Receiver<Event> {
+    /// Passes the events of a conversation of the session on, telling the adapter when the
+    /// activity changes. `/model`, `/clear` and `/resume` relay the next conversation through the
+    /// same adapter; the activity ends with the events of the last one.
+    pub fn relay(this: &Arc<Mutex<Self>>, mut events: mpsc::Receiver<Event>) -> mpsc::Receiver<Event> {
+        fn lock<T>(this: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+            this.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+        let generation = {
+            let mut presence = lock(this);
+            presence.latest += 1;
+            presence.latest
+        };
         let (sender, relayed) = mpsc::channel(events.max_capacity());
+        let this = this.clone();
         tokio::spawn(async move {
             while let Some(event) = events.recv().await {
-                self.observe(&event);
+                lock(&this).observe(&event);
                 if sender.send(event).await.is_err() {
                     break;
                 }
             }
-            self.state = "ended";
-            self.send(None);
+            let mut presence = lock(&this);
+            if presence.latest == generation {
+                presence.state = "ended";
+                presence.send(None);
+            }
         });
         relayed
     }
