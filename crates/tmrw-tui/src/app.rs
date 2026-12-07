@@ -2365,6 +2365,7 @@ impl App {
         ];
         self.pick(
             Picker::new("A PreModelSwitch hook asks to confirm the switch", items)
+                .menu()
                 .with_note(reason),
         );
     }
@@ -2766,6 +2767,7 @@ impl App {
                 ];
                 self.pick(
                     Picker::new(crate::mode::CONSENT_TITLE.get(lang), items)
+                        .menu()
                         .with_note(crate::mode::CONSENT.get(lang).to_owned()),
                 );
             }
@@ -4761,6 +4763,17 @@ impl App {
             Action::Todos if matches!(picker.chosen(), Some(Picked::Theme(_))) => {
                 self.toggle_syntax();
             }
+            // A menu has no filter: j and k move, a digit picks, as in Claude Code.
+            Action::Insert('j') if picker.is_menu() => picker.down(),
+            Action::Insert('k') if picker.is_menu() => picker.up(),
+            Action::Insert(ch) if picker.is_menu() => {
+                let number = ch.to_digit(10).and_then(|n| usize::try_from(n).ok());
+                if number.is_some_and(|number| picker.select_number(number)) {
+                    return self.choose(&Action::Submit);
+                }
+            }
+            Action::Paste(_) | Action::Backspace | Action::DeleteWordBack | Action::KillToStart
+                if picker.is_menu() => {}
             Action::Insert(ch) => picker.type_char(*ch),
             Action::Paste(text) => text.chars().for_each(|ch| picker.type_char(ch)),
             Action::Backspace => picker.backspace(),
@@ -5303,10 +5316,7 @@ impl App {
             ),
             Item::new(Picked::NeverMind, "No", ""),
         ];
-        self.pick(Picker::new(
-            format!("Add directory to workspace: {path}"),
-            items,
-        ));
+        self.pick(Picker::new(format!("Add directory to workspace: {path}"), items).menu());
         true
     }
 

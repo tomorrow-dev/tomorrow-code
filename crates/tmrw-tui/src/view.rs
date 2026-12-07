@@ -544,20 +544,21 @@ fn draw_picker(app: &mut App, frame: &mut Frame, area: Rect) {
         &crate::words::keys::list_title(lang, &clean(picker.title())),
         width,
     );
-    let mut rows = vec![
-        Line::from(Span::styled(
-            title,
-            Style::new().add_modifier(Modifier::BOLD),
-        )),
-        Line::from(vec![
+    let mut rows = vec![Line::from(Span::styled(
+        title,
+        Style::new().add_modifier(Modifier::BOLD),
+    ))];
+    let menu = picker.is_menu();
+    if !menu {
+        rows.push(Line::from(vec![
             Span::raw(PROMPT),
             Span::raw(wrap::tail(
                 &clean(picker.filter()),
                 width.saturating_sub(PROMPT.width() + 1),
             )),
             Span::styled("▏", Style::new().fg(theme.dim)),
-        ]),
-    ];
+        ]));
+    }
     if let Some((levels, chosen)) = picker.effort() {
         let line = match chosen {
             Some(chosen) => {
@@ -581,8 +582,15 @@ fn draw_picker(app: &mut App, frame: &mut Frame, area: Rect) {
         rows.push(dim("  No match", theme));
     }
     let height = (area.height as usize).saturating_sub(rows.len());
-    for (item, selected) in picker.window(height) {
-        let mark = if item.current { "● " } else { "  " };
+    let top = picker.scroll(height);
+    for (row, (item, selected)) in picker.window(height).into_iter().enumerate() {
+        let mark = match (menu, item.current) {
+            (true, current) if top + row < 9 => {
+                format!("{}{}. ", if current { "●" } else { " " }, top + row + 1)
+            }
+            (_, true) => "● ".to_owned(),
+            (_, false) => "  ".to_owned(),
+        };
         let detail = if item.detail.is_empty() {
             String::new()
         } else {

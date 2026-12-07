@@ -303,7 +303,7 @@ impl SlashCommand for Tasks {
                 "ctrl+x ctrl+k",
             ));
         }
-        app.pick(Picker::new("Background tasks", items));
+        app.pick(Picker::new("Background tasks", items).menu());
     }
 }
 
@@ -475,7 +475,7 @@ impl SlashCommand for Export {
             Item::new(Choice::ExportFile, "Save to file", name),
             Item::new(Choice::NeverMind, "Cancel", ""),
         ];
-        app.pick(Picker::new("Export conversation", items));
+        app.pick(Picker::new("Export conversation", items).menu());
     }
 }
 
@@ -934,7 +934,7 @@ pub(crate) fn open_rewind(app: &mut App) {
             }
         })
         .collect();
-    app.pick(Picker::new("Rewind to before a prompt", items));
+    app.pick(Picker::new("Rewind to before a prompt", items).menu());
 }
 
 /// The choices of what to restore from before the prompt `back` (counted from the last one).
@@ -950,7 +950,7 @@ pub(crate) fn rewind_choices(app: &mut App, back: usize) {
         Item::new(restore(false, true), "Restore code", ""),
         Item::new(Choice::NeverMind, "Never mind", ""),
     ];
-    app.pick(Picker::new("Rewind", items));
+    app.pick(Picker::new("Rewind", items).menu());
 }
 
 /// Asks the core to restore what was chosen from before the prompt `back`.
@@ -1465,10 +1465,13 @@ impl SlashCommand for Effort {
                     }
                 })
                 .collect();
-            app.pick(Picker::new(
-                "Effort for the next calls · Enter to remember · s for this session only",
-                items,
-            ));
+            app.pick(
+                Picker::new(
+                    "Effort for the next calls · Enter to remember · s for this session only",
+                    items,
+                )
+                .menu(),
+            );
             return;
         }
         if args.eq_ignore_ascii_case("auto") {

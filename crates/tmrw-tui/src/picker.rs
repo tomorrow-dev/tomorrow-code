@@ -103,6 +103,8 @@ pub(crate) struct Picker {
     efforts: Option<(Efforts, Option<Effort>)>,
     /// A line under the search field: in `/theme`, whether the code is coloured.
     note: Option<String>,
+    /// A short menu without a search field: `j`/`k` move, a digit picks, as in Claude Code.
+    menu: bool,
 }
 
 /// The efforts each model offers, by model.
@@ -125,6 +127,7 @@ impl Picker {
             top: 0,
             efforts: None,
             note: None,
+            menu: false,
         };
         picker.refilter();
         picker.selected = picker
@@ -133,6 +136,28 @@ impl Picker {
             .position(|at| picker.items[*at].current)
             .unwrap_or(0);
         picker
+    }
+
+    /// A menu: no search field, `j`/`k` move and a digit picks the item of that number.
+    #[must_use]
+    pub fn menu(mut self) -> Self {
+        self.menu = true;
+        self
+    }
+
+    pub fn is_menu(&self) -> bool {
+        self.menu
+    }
+
+    /// Puts the cursor on the item numbered `number` (from 1); `false` when there is none.
+    pub fn select_number(&mut self, number: usize) -> bool {
+        match number.checked_sub(1).filter(|at| *at < self.shown.len()) {
+            Some(at) => {
+                self.selected = at;
+                true
+            }
+            None => false,
+        }
     }
 
     #[must_use]
@@ -251,13 +276,20 @@ impl Picker {
     }
 
     /// The rows that fit `height`, scrolled so that the cursor is among them.
-    pub fn window(&mut self, height: usize) -> Vec<Row<'_>> {
+    /// Scrolls so that the cursor is among `height` rows; the first row drawn.
+    pub fn scroll(&mut self, height: usize) -> usize {
         let height = height.max(1);
         if self.selected < self.top {
             self.top = self.selected;
         } else if self.selected >= self.top + height {
             self.top = self.selected + 1 - height;
         }
+        self.top
+    }
+
+    pub fn window(&mut self, height: usize) -> Vec<Row<'_>> {
+        let height = height.max(1);
+        self.scroll(height);
         self.shown
             .iter()
             .enumerate()
@@ -352,6 +384,7 @@ mod tests {
         }
         assert_eq!(picker.filter(), "");
         assert_eq!(picker.len(), 3);
+        assert!(!picker.is_menu(), "a list to search");
         assert_eq!(
             chosen(&picker).as_deref(),
             Some("claude-opus-4-5"),
@@ -383,5 +416,15 @@ mod tests {
             picker.up();
         }
         assert_eq!(picker.window(5)[0].0.label, "session 0");
+    }
+
+    #[test]
+    fn a_menu_picks_by_number_and_keeps_no_filter() {
+        let mut menu = models().menu();
+        assert!(menu.is_menu());
+        assert!(menu.select_number(2));
+        assert_eq!(chosen(&menu).as_deref(), Some("claude-sonnet-4-5"));
+        assert!(!menu.select_number(0) && !menu.select_number(9), "no such item");
+        assert_eq!(chosen(&menu).as_deref(), Some("claude-sonnet-4-5"));
     }
 }
