@@ -2386,6 +2386,14 @@ async fn a_typed_skill_in_context_fork_runs_in_its_agent_and_its_report_follows_
     let (id, question) = session.request().await;
     assert_eq!(question.agent.as_deref(), Some("Explore"));
     session.reply(&id, Answer::Allow).await;
+    // The answer leaves every client.
+    assert_eq!(
+        session.next().await,
+        Event::PermissionResolved {
+            session_id: sid(),
+            id: id.clone(),
+        }
+    );
     assert_eq!(
         session.next().await,
         Event::SkillForked {
