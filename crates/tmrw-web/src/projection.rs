@@ -418,7 +418,9 @@ impl SessionProjection {
             Event::TurnStarted { at, .. } => self.begin_turn(*at, out),
             Event::FastModeChanged { on, .. } => {
                 self.fast = *on;
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             Event::TextDelta { text, .. } => self.text_delta(text, out),
             Event::ThinkingDelta { text, .. } => self.thinking_delta(text, out),
@@ -536,7 +538,9 @@ impl SessionProjection {
             Event::TurnEnd { usage, .. } => self.end_turn(usage, now, out),
             Event::ExecutorTurn { model, .. } => {
                 self.identity.model = model.clone();
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             Event::Context { report, .. } => self.context_report(report, out),
             Event::ContextChanged {
@@ -629,7 +633,9 @@ impl SessionProjection {
                 out.push(DetailChange::WaitingSet {
                     waiting: self.waiting.clone(),
                 });
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             Event::PermissionWithdrawn { id, .. } | Event::PermissionResolved { id, .. } => {
                 self.settle(id, out);
@@ -640,19 +646,27 @@ impl SessionProjection {
                     "default" | "manual" => PermissionMode::Ask,
                     _ => PermissionMode::Auto,
                 };
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             Event::ModelChanged { model, .. } => {
                 self.identity.model = model.clone();
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             Event::EffortChanged { effort, .. } => {
                 self.effort = Some(effort.map_or("auto", |e| e.as_str()).to_owned());
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             Event::SandboxChanged { mode, .. } => {
                 self.sandbox = Some(mode.clone());
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             Event::Rewound {
                 head_moved: Some(moved),
@@ -679,7 +693,9 @@ impl SessionProjection {
                 out.push(DetailChange::WaitingSet {
                     waiting: self.waiting.clone(),
                 });
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             Event::SubagentUsage { model, usage, .. } => {
                 *self.subagents.entry(model.clone()).or_default() +=
@@ -689,7 +705,9 @@ impl SessionProjection {
             Event::Cost { cost, .. } => {
                 self.cost = money(cost.spent_usd());
                 self.budget_pct = cost.percent();
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             Event::Quota { windows, .. } => {
                 self.quota = Some(windows.iter().map(quota_pace).collect());
@@ -759,7 +777,9 @@ impl SessionProjection {
                 if let Some(checkout) = self.checkout.clone() {
                     out.push(DetailChange::CheckoutSet { checkout });
                 }
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             // The prompts held for the end of the turn, merged, open the next one as one message.
             Event::Delivered {
@@ -892,7 +912,9 @@ impl SessionProjection {
                     && *title != self.identity.title
                 {
                     self.identity.title = title.clone();
-                    out.push(DetailChange::HeadSet { head: self.head() });
+                    out.push(DetailChange::HeadSet {
+                        head: Box::new(self.head()),
+                    });
                 }
             }
             Event::History { prompts, .. } => {
@@ -914,7 +936,9 @@ impl SessionProjection {
                 self.state = SessionState::Failed;
                 self.status = message.clone();
                 self.fail_running(out);
-                out.push(DetailChange::HeadSet { head: self.head() });
+                out.push(DetailChange::HeadSet {
+                    head: Box::new(self.head()),
+                });
             }
             _ => {}
         }
@@ -987,7 +1011,9 @@ impl SessionProjection {
             self.status = status;
             self.waiting = None;
             out.push(DetailChange::WaitingSet { waiting: None });
-            out.push(DetailChange::HeadSet { head: self.head() });
+            out.push(DetailChange::HeadSet {
+                head: Box::new(self.head()),
+            });
         }
     }
 
@@ -1045,7 +1071,9 @@ impl SessionProjection {
         out.push(DetailChange::WaitingSet {
             waiting: self.waiting.clone(),
         });
-        out.push(DetailChange::HeadSet { head: self.head() });
+        out.push(DetailChange::HeadSet {
+            head: Box::new(self.head()),
+        });
     }
 
     fn text_delta(&mut self, text: &str, out: &mut Vec<DetailChange>) {
@@ -1151,7 +1179,9 @@ impl SessionProjection {
         if let Some(pct) = (usage.cache_read_input_tokens * 100).checked_div(total) {
             self.cache_pct = pct as u8;
         }
-        out.push(DetailChange::HeadSet { head: self.head() });
+        out.push(DetailChange::HeadSet {
+            head: Box::new(self.head()),
+        });
     }
 
     fn tool_call(
@@ -1305,7 +1335,9 @@ impl SessionProjection {
             self.waiting = None;
             self.resume = None;
             out.push(DetailChange::WaitingSet { waiting: None });
-            out.push(DetailChange::HeadSet { head: self.head() });
+            out.push(DetailChange::HeadSet {
+                head: Box::new(self.head()),
+            });
         }
     }
 
@@ -1340,7 +1372,9 @@ impl SessionProjection {
         self.waiting = None;
         self.clear_asks(out);
         out.push(DetailChange::WaitingSet { waiting: None });
-        out.push(DetailChange::HeadSet { head: self.head() });
+        out.push(DetailChange::HeadSet {
+            head: Box::new(self.head()),
+        });
     }
 
     fn interrupted(&mut self, interruption: &Interruption, out: &mut Vec<DetailChange>) {
@@ -1359,7 +1393,9 @@ impl SessionProjection {
         self.waiting = None;
         self.clear_asks(out);
         out.push(DetailChange::WaitingSet { waiting: None });
-        out.push(DetailChange::HeadSet { head: self.head() });
+        out.push(DetailChange::HeadSet {
+            head: Box::new(self.head()),
+        });
     }
 
     fn context_report(&mut self, report: &tmrw_core::ContextReport, out: &mut Vec<DetailChange>) {
@@ -1431,7 +1467,9 @@ impl SessionProjection {
         out.push(DetailChange::ContextSet {
             context: self.context.clone(),
         });
-        out.push(DetailChange::HeadSet { head: self.head() });
+        out.push(DetailChange::HeadSet {
+            head: Box::new(self.head()),
+        });
     }
 
     /// Appends a block to the current turn; its index.

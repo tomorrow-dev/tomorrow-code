@@ -1785,7 +1785,7 @@ pub enum DetailChange {
         recap: Recap,
     },
     HeadSet {
-        head: SessionHead,
+        head: Box<SessionHead>,
     },
     TeamSet {
         team: Vec<Mate>,
