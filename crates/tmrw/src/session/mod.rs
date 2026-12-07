@@ -1421,7 +1421,7 @@ impl Harness {
                 }),
                 executors: Arc::new(crate::acp::client::Executors::new(
                     user_dir_for_executors(&env.cwd, tmrw_dir.as_deref()),
-                    permissions.sandbox_handle(),
+                    Some(permissions.sandbox_source()),
                     env.cwd.clone(),
                 )),
                 signals: tmrw_jev(&judge_vars),

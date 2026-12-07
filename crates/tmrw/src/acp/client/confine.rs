@@ -4,11 +4,14 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 
-use tmrw_sandbox::{Run, Sandbox, Worktree};
+use tmrw_sandbox::{Run, Worktree};
+use tmrw_tools::SandboxSource;
 use tokio::process::{Child, Command};
 
+/// Where an executor's process starts: in the sandbox the session has when it starts, as Bash's
+/// commands; `/sandbox mode` turns it on or off for the next ones.
 pub struct Confine {
-    sandbox: Option<Arc<Sandbox>>,
+    sandbox: Option<Arc<dyn SandboxSource>>,
     cwd: PathBuf,
     worktree: Option<Worktree>,
 }
@@ -20,7 +23,11 @@ pub struct Started {
 }
 
 impl Confine {
-    pub fn new(sandbox: Option<Arc<Sandbox>>, cwd: PathBuf, worktree: Option<Worktree>) -> Self {
+    pub fn new(
+        sandbox: Option<Arc<dyn SandboxSource>>,
+        cwd: PathBuf,
+        worktree: Option<Worktree>,
+    ) -> Self {
         Self {
             sandbox,
             cwd,
@@ -39,7 +46,7 @@ impl Confine {
         args: &[String],
         env: &[(String, String)],
     ) -> std::io::Result<Started> {
-        let (mut command, run) = match &self.sandbox {
+        let (mut command, run) = match self.sandbox.as_ref().and_then(|source| source.current()) {
             Some(sandbox) => {
                 let script = script(&self.cwd, program, args, env);
                 let (command, run) = sandbox.wrap_in(&script, self.worktree.as_ref()).await?;

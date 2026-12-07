@@ -13,7 +13,7 @@ use std::sync::Arc;
 use futures::future::BoxFuture;
 use serde_json::{Map, Value};
 use tmrw_core::{Executor, ExecutorFactory, ExecutorSpec};
-use tmrw_sandbox::Sandbox;
+use tmrw_tools::SandboxSource;
 use tmrw_tools::{Answer, Approver, Question, Topic};
 
 pub use confine::Confine;
@@ -23,12 +23,16 @@ pub use session::Authority;
 /// going to the approver of the session.
 pub struct Executors {
     settings: Map<String, Value>,
-    sandbox: Option<Arc<Sandbox>>,
+    sandbox: Option<Arc<dyn SandboxSource>>,
     cwd: PathBuf,
 }
 
 impl Executors {
-    pub fn new(settings: Map<String, Value>, sandbox: Option<Arc<Sandbox>>, cwd: PathBuf) -> Self {
+    pub fn new(
+        settings: Map<String, Value>,
+        sandbox: Option<Arc<dyn SandboxSource>>,
+        cwd: PathBuf,
+    ) -> Self {
         Self {
             settings,
             sandbox,

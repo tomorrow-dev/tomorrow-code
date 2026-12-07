@@ -1061,9 +1061,10 @@ impl Permissions {
         })
     }
 
-    /// The sandbox the executors of a session run in, when commands do.
-    pub fn sandbox_handle(&self) -> Option<Arc<Sandbox>> {
-        self.session_sandbox().current()
+    /// Where the executors of a session find their sandbox when they start, as Bash does:
+    /// `/sandbox mode` concerns them too.
+    pub fn sandbox_source(&self) -> Arc<dyn SandboxSource> {
+        Arc::new(self.session_sandbox())
     }
 
     pub fn warnings(&self) -> &[String] {
