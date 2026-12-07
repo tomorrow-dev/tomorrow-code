@@ -1,11 +1,37 @@
 import { createEffect, createMemo, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
+import type { DetailChange } from "../../gen/DetailChange";
 import type { DetailDelta } from "../../gen/DetailDelta";
 import type { SessionDetail } from "../../gen/SessionDetail";
+import { say, t } from "../../i18n";
 import { http } from "../../net";
 import { applyDetailDelta } from "../../sessionState";
+import { toast } from "../../ui";
 
 const HIDDEN_CUTOFF_MS = 30_000;
+
+/** A model asked from the page and not confirmed yet: the session, and the model it had. */
+let asked: { session: string; from: string } | null = null;
+
+/** Says « {model} au prochain tour » once the terminal took the model, not when it is asked. */
+export function awaitModel(session: string, from: string): void {
+  asked = { session, from };
+}
+
+const refused = (text: string) => text.startsWith("daemon.model_refused_");
+
+/** What a new change says by itself: the model taken, a refusal, a notice with no turn. */
+function announce(session: string, c: DetailChange): void {
+  if (c.op === "notice") {
+    if (refused(c.text)) asked = null;
+    toast(say(c.text), { error: c.level !== "info" });
+  } else if (c.op === "block_set" && c.block.block === "notice" && refused(c.block.text)) {
+    asked = null;
+  } else if (c.op === "head_set" && asked?.session === session && c.head.model !== asked.from) {
+    asked = null;
+    toast(t("session.t.model", { model: c.head.model }));
+  }
+}
 
 export type DetailLoad = "loading" | "ready" | "missing" | "error";
 
@@ -58,6 +84,7 @@ export function createSessionDetail(param: () => string) {
       source.addEventListener("resync", () => void start());
       source.onmessage = (e) => {
         const delta: DetailDelta = JSON.parse(e.data);
+        if (delta.seq > (detail.value?.seq ?? Number.POSITIVE_INFINITY)) announce(target, delta.change);
         let ok = true;
         setDetail(
           produce((draft) => {

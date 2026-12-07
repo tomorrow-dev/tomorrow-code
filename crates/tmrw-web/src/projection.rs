@@ -668,7 +668,18 @@ impl SessionProjection {
                         Phrase::new("daemon.model_refused_unavailable").with(model)
                     }
                 };
-                self.notice("warn", text.into(), out);
+                let text: String = text.into();
+                let block = Block::Notice {
+                    level: "warn".into(),
+                    text: text.clone(),
+                };
+                // Before the first prompt there is no turn to hold it: the page still says it.
+                if self.add_block(block, out).is_none() {
+                    out.push(DetailChange::Notice {
+                        level: "warn".into(),
+                        text,
+                    });
+                }
                 out.push(DetailChange::HeadSet {
                     head: Box::new(self.head()),
                 });
@@ -1948,6 +1959,25 @@ mod tests {
             "{wire}"
         );
         assert!(wire.contains("head_set"), "{wire}");
+    }
+
+    #[test]
+    fn a_model_refused_before_the_first_turn_still_reaches_the_page() {
+        let mut page = SessionProjection::new(identity("s"));
+        let changes = page.apply(
+            &Event::ModelRefused {
+                session_id: SessionId("s".into()),
+                model: "opus".into(),
+                reason: ModelRefusal::Turn,
+            },
+            1,
+        );
+        let wire = serde_json::to_string(&changes).unwrap();
+        assert!(wire.contains("\"op\":\"notice\""), "{wire}");
+        assert!(
+            wire.contains("daemon.model_refused_turn\\u001fopus"),
+            "{wire}"
+        );
     }
 
     #[test]

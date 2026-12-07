@@ -25,6 +25,7 @@ import { Foot, UsageCard } from "./Foot";
 import { panelAsk, setDiffOpen, setPanelAsk, setSheet, setShellRuns, shellRuns } from "./previewState";
 import { renameSession } from "./rename";
 import { parseSlash, SESSION_COMMANDS, SESSION_NOTES, SLASH_COMMANDS } from "./slash";
+import { awaitModel } from "./store";
 
 const ST: Record<SessionState, string> = {
   waiting: "att",
@@ -679,8 +680,8 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
             options={models()}
             value={props.d.head.model}
             onPick={(o) => {
+              awaitModel(id(), props.d.head.model);
               void send({ cmd: "set_model", id: id(), model: o.value });
-              toast(t("session.t.model", { model: o.label }));
             }}
           />
           <Pill

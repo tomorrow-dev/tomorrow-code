@@ -78,6 +78,9 @@ export function applyDetailChange(d: SessionDetail, c: DetailChange): void {
     case "progress_set":
       put(d, "progress", c.progress);
       break;
+    // A notice with no turn to hold it is shown by the page, never kept.
+    case "notice":
+      break;
   }
 }
 

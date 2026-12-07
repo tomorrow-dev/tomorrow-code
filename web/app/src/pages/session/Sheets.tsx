@@ -24,6 +24,7 @@ import {
   rulesOf,
   skillRows,
 } from "./context";
+import { awaitModel } from "./store";
 
 function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
@@ -53,8 +54,11 @@ function Sheet(props: { title: string; onClose: () => void; children: JSX.Elemen
 export function ModelSheet(props: { d: SessionDetail; onClose: () => void }) {
   const current = () => props.d.head.model;
   const pick = async (name: string, effort: Effort | "auto" | null) => {
+    // A new model is said once the terminal took it (store.ts); an effort alone is said now.
+    const same = name === current();
+    if (!same) awaitModel(props.d.head.id, current());
     for (const command of modelPick(props.d.head.id, current(), name, effort)) await send(command);
-    toast(t("session.t.model", { model: effort ? `${name} · ${effort}` : name }));
+    if (same) toast(t("session.t.model", { model: effort ? `${name} · ${effort}` : name }));
     props.onClose();
   };
   return (

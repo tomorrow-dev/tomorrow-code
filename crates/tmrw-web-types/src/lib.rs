@@ -1893,6 +1893,12 @@ pub enum DetailChange {
     ProgressSet {
         progress: ProgressLine,
     },
+    /// A notice with no turn to hold it (a model refused before the first prompt): the page shows it
+    /// once, as a toast, and keeps nothing of it.
+    Notice {
+        level: String,
+        text: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
