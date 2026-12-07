@@ -30,19 +30,24 @@ impl Gate {
 
     /// A request whose `Host` is ours and whose `Origin`, required unless it reads, is the same
     /// host. One that came through the public Funnel is only let read a shared link
-    /// (`/share/<token>`): nothing else is published.
-    pub(crate) async fn admits(&self, method: &Method, path: &str, headers: &HeaderMap) -> bool {
+    /// (`/share/<token>`): nothing else is published. A refusal says why, for the daemon's log.
+    pub(crate) async fn admits(
+        &self,
+        method: &Method,
+        path: &str,
+        headers: &HeaderMap,
+    ) -> Result<(), &'static str> {
         if headers.contains_key(crate::access::FUNNEL_HEADER)
             && !(path.starts_with("/share/") && matches!(*method, Method::GET | Method::HEAD))
         {
-            return false;
+            return Err("through the public Funnel, only a shared link is published");
         }
         let Some(host) = headers
             .get(header::HOST)
             .and_then(|value| value.to_str().ok())
             .map(hostname)
         else {
-            return false;
+            return Err("no readable Host header");
         };
         if !self
             .hosts
@@ -50,15 +55,21 @@ impl Gate {
             .any(|known| known.eq_ignore_ascii_case(host))
             && !self.tailnet.names(host).await
         {
-            return false;
+            return Err("unknown Host (not this machine, an allowed name nor its Tailscale name)");
         }
-        match headers.get(header::ORIGIN).map(|value| value.to_str()) {
-            None => matches!(*method, Method::GET | Method::HEAD),
+        let same = match headers.get(header::ORIGIN).map(|value| value.to_str()) {
+            None if matches!(*method, Method::GET | Method::HEAD) => return Ok(()),
+            None => return Err("a write without an Origin header"),
             Some(Ok(origin)) => origin
                 .strip_prefix("http://")
                 .or_else(|| origin.strip_prefix("https://"))
                 .is_some_and(|authority| hostname(authority).eq_ignore_ascii_case(host)),
             Some(Err(_)) => false,
+        };
+        if same {
+            Ok(())
+        } else {
+            Err("Origin is not the Host")
         }
     }
 }
@@ -177,11 +188,11 @@ mod tests {
         let gate = Gate::new(&["box.tail1.ts.net".to_owned()], Tailnet::new(None, down));
         assert!(
             gate.admits(&Method::GET, "/", &headers("127.0.0.1:7420", None))
-                .await
+                .await.is_ok()
         );
         assert!(
             gate.admits(&Method::GET, "/", &headers("localhost:7420", None))
-                .await
+                .await.is_ok()
         );
         assert!(
             gate.admits(
@@ -189,7 +200,7 @@ mod tests {
                 "/",
                 &headers("box.tail1.ts.net", Some("https://box.tail1.ts.net"))
             )
-            .await
+            .await.is_ok()
         );
     }
 
@@ -199,7 +210,7 @@ mod tests {
         assert!(
             !gate
                 .admits(&Method::GET, "/", &headers("evil.example:7420", None))
-                .await
+                .await.is_ok()
         );
         assert!(
             !gate
@@ -208,19 +219,19 @@ mod tests {
                     "/",
                     &headers("127.0.0.1:7420", Some("https://evil.example"))
                 )
-                .await
+                .await.is_ok()
         );
         assert!(
             !gate
                 .admits(&Method::POST, "/", &headers("127.0.0.1:7420", None))
-                .await
+                .await.is_ok()
         );
         assert!(
             !gate
                 .admits(&Method::GET, "/", &headers("127.0.0.1:7420", Some("null")))
-                .await
+                .await.is_ok()
         );
-        assert!(!gate.admits(&Method::GET, "/", &HeaderMap::new()).await);
+        assert!(!gate.admits(&Method::GET, "/", &HeaderMap::new()).await.is_ok());
     }
 
     #[tokio::test]
@@ -228,28 +239,28 @@ mod tests {
         let gate = Gate::new(&[], Tailnet::new(Some("box.tail1.ts.net".to_owned()), down));
         let mut funnel = headers("box.tail1.ts.net:8443", None);
         funnel.insert(crate::access::FUNNEL_HEADER, HeaderValue::from_static("?1"));
-        assert!(gate.admits(&Method::GET, "/share/abc", &funnel).await);
-        assert!(!gate.admits(&Method::POST, "/share/abc", &funnel).await);
-        assert!(!gate.admits(&Method::GET, "/", &funnel).await);
-        assert!(!gate.admits(&Method::GET, "/api/snapshot", &funnel).await);
+        assert!(gate.admits(&Method::GET, "/share/abc", &funnel).await.is_ok());
+        assert!(!gate.admits(&Method::POST, "/share/abc", &funnel).await.is_ok());
+        assert!(!gate.admits(&Method::GET, "/", &funnel).await.is_ok());
+        assert!(!gate.admits(&Method::GET, "/api/snapshot", &funnel).await.is_ok());
     }
 
     #[tokio::test]
     async fn the_tailscale_name_is_read_again_when_tailscale_comes_up_later() {
         let gate = Gate::new(&[], stale(None, up));
         let tailnet = headers("box.tail1.ts.net", Some("https://box.tail1.ts.net"));
-        assert!(gate.admits(&Method::POST, "/", &tailnet).await);
+        assert!(gate.admits(&Method::POST, "/", &tailnet).await.is_ok());
         assert!(
             !gate
                 .admits(&Method::GET, "/", &headers("evil.example", None))
-                .await
+                .await.is_ok()
         );
 
         let fresh = Gate::new(&[], Tailnet::new(None, up));
         assert!(
             !fresh
                 .admits(&Method::GET, "/", &headers("box.tail1.ts.net", None))
-                .await,
+                .await.is_ok(),
             "a fresh reading is not read again"
         );
     }

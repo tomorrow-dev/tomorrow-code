@@ -222,11 +222,12 @@ async fn guard(State(app): State<Arc<App>>, mut request: Request, next: Next) ->
     } else {
         request.method()
     };
-    if !app
+    if let Err(why) = app
         .gate
         .admits(method, request.uri().path(), request.headers())
         .await
     {
+        tracing::warn!(method = %request.method(), path = request.uri().path(), why, "web: 403");
         return StatusCode::FORBIDDEN.into_response();
     }
     // The front and the exchange of a code are open: the page that pairs must load first.
@@ -234,15 +235,20 @@ async fn guard(State(app): State<Arc<App>>, mut request: Request, next: Next) ->
     if !(path.starts_with("/api/") || path.starts_with("/a/")) || path == "/api/pair" {
         return next.run(request).await;
     }
-    match token(request.headers())
-        .or_else(|| bearer(request.headers()))
-        .and_then(|token| app.devices.identify(&token))
-    {
+    let Some(token) = token(request.headers()).or_else(|| bearer(request.headers())) else {
+        tracing::warn!(method = %request.method(), path, why = "no device token", "web: 401");
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    match app.devices.identify(&token) {
         Some(identity) => {
             request.extensions_mut().insert(identity);
             next.run(request).await
         }
-        None => StatusCode::UNAUTHORIZED.into_response(),
+        None => {
+            let why = "unknown or revoked device token";
+            tracing::warn!(method = %request.method(), path, why, "web: 401");
+            StatusCode::UNAUTHORIZED.into_response()
+        }
     }
 }
 
@@ -957,17 +963,33 @@ async fn command(
     Extension(me): Extension<Identity>,
     Json(command): Json<Command>,
 ) -> Response {
-    if let Command::RevokeDevice { name } = &command {
-        return match app.devices.revoke(name, &me) {
+    let name = command_name(&command);
+    if let Command::RevokeDevice { name: device } = &command {
+        return match app.devices.revoke(device, &me) {
             Ok(()) => StatusCode::NO_CONTENT.into_response(),
-            Err(why) => (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
+            Err(why) => rejected(&name, why),
         };
     }
     match app.backend.execute(app.shell_notes.told(command)).await {
         Ok(Some(reply)) => Json(reply).into_response(),
         Ok(None) => StatusCode::NO_CONTENT.into_response(),
-        Err(rejected) => (StatusCode::UNPROCESSABLE_ENTITY, rejected.to_string()).into_response(),
+        Err(why) => rejected(&name, why.to_string()),
     }
+}
+
+/// The tag of a command (`add_project`…), never its fields: they may hold a secret.
+fn command_name(command: &Command) -> String {
+    serde_json::to_value(command)
+        .ok()
+        .and_then(|value| value.get("cmd")?.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// A 422 carrying the reason, noted in the daemon's log.
+fn rejected(command: &str, why: String) -> Response {
+    let status = StatusCode::UNPROCESSABLE_ENTITY;
+    tracing::warn!(command, status = status.as_u16(), why, "web: command rejected");
+    (status, why).into_response()
 }
 
 /// The page of a shared session: the token of the link is the only key, read only.
