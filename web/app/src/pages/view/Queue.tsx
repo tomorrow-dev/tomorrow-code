@@ -105,11 +105,23 @@ function Row(props: { q: Decision; index: number }) {
         <input class="ck" type="checkbox" checked={picked().has(q().id)} aria-label={t("queue.select")} />
       </span>
       <span class="tx">
-        <b>{say(q().title)}</b>
-        <small>
-          {projDot(q().project)}
-          <span>{q().context}</span>
-        </small>
+        <b title={say(q().title)}>{say(q().title)}</b>
+        <Show
+          when={q().recommended}
+          fallback={
+            <small title={q().context}>
+              {projDot(q().project)}
+              <span>{q().context}</span>
+            </small>
+          }
+        >
+          {(option) => (
+            <small title={say(option())}>
+              {projDot(q().project)}
+              <span>{t("queue.recommended", { option: say(option()) })}</span>
+            </small>
+          )}
+        </Show>
       </span>
       <span class="meta">
         <span class={`imp ${q().signal}`}>{q().impact_label}</span>
@@ -120,6 +132,7 @@ function Row(props: { q: Decision; index: number }) {
         classList={{ primary: props.index === 0 && filter() === "all" }}
         type="button"
         data-act
+        title={say(q().action)}
       >
         {say(q().action)}
       </button>

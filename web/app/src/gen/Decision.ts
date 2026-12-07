@@ -6,4 +6,12 @@ import type { Signal } from "./Signal";
 /**
  * One entry of the "waits for you" queue. `impact` orders the queue, highest first.
  */
-export type Decision = { id: string, kind: DecisionKind, title: string, context: string, impact: number, impact_label: string, signal: Signal, estimate_secs: number, created_at: number, action: string, objective: string | null, project: string | null, outside_envelope: boolean, detail: Detail, };
+export type Decision = { id: string, kind: DecisionKind, title: string, context: string, impact: number, impact_label: string, signal: Signal, estimate_secs: number, created_at: number, 
+/**
+ * The short verb of the row button (`daemon.accept`, `daemon.allow`…), never a whole option.
+ */
+action: string, 
+/**
+ * The option the button picks, when it is not the verb itself: shown under the title.
+ */
+recommended?: string, objective: string | null, project: string | null, outside_envelope: boolean, detail: Detail, };

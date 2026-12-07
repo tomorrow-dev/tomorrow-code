@@ -266,6 +266,7 @@ export const fr = {
   "queue.filtered_none": "Aucune décision de ce type.",
   "queue.close": "Fermer",
   "queue.collapse": "Réduire",
+  "queue.recommended": "Recommandé : {option}",
   "lots.more_short": "{n} de plus",
   "queue.kind.delivery": "Livraisons",
   "queue.kind.scoping": "Cadrages",

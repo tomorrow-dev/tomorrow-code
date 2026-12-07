@@ -480,6 +480,7 @@ mod tests {
                 estimate_secs: 0,
                 created_at: 0,
                 action: String::new(),
+                recommended: None,
                 objective: None,
                 project: Some("/home/me/tmrw".into()),
                 outside_envelope: false,

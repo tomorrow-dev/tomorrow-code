@@ -267,6 +267,7 @@ export const en: Record<CoreKey, string> = {
   "queue.filtered_none": "No decision of this type.",
   "queue.close": "Close",
   "queue.collapse": "Collapse",
+  "queue.recommended": "Recommended: {option}",
   "lots.more_short": "{n} more",
   "queue.kind.delivery": "Deliveries",
   "queue.kind.scoping": "Scoping",

@@ -90,7 +90,12 @@ pub struct Decision {
     pub signal: Signal,
     pub estimate_secs: u32,
     pub created_at: Timestamp,
+    /// The short verb of the row button (`daemon.accept`, `daemon.allow`…), never a whole option.
     pub action: String,
+    /// The option the button picks, when it is not the verb itself: shown under the title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub recommended: Option<String>,
     pub objective: Option<String>,
     pub project: Option<String>,
     pub outside_envelope: bool,

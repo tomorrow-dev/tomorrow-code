@@ -2904,7 +2904,18 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
         signal,
         estimate_secs: 0,
         created_at: entry.created_at / 1000,
-        action: options.first().cloned().unwrap_or_default(),
+        // A notice and an escalation answer with a short phrase; any other entry picks its first
+        // option, which can be a whole sentence: the button says the verb, the row the option.
+        action: match entry.kind {
+            InboxKind::Notice | InboxKind::Escalation => {
+                options.first().cloned().unwrap_or_default()
+            }
+            _ => Phrase::new("daemon.accept").into(),
+        },
+        recommended: match entry.kind {
+            InboxKind::Notice | InboxKind::Escalation => None,
+            _ => options.first().cloned(),
+        },
         objective: None,
         project: Some(entry.project.clone()),
         outside_envelope: !entry.reversible && entry.kind != InboxKind::Notice,
@@ -3022,6 +3033,7 @@ fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Dec
         estimate_secs: 0,
         created_at: now,
         action,
+        recommended: None,
         objective: None,
         project: Some(head.project.clone()),
         outside_envelope: false,
@@ -3351,6 +3363,7 @@ mod tests {
             estimate_secs: 0,
             created_at: 0,
             action: "Allow".to_owned(),
+            recommended: None,
             objective: None,
             project: None,
             outside_envelope: false,
@@ -3554,7 +3567,8 @@ mod inbox_tests {
         );
         let decision = inbox_decision(&asked).unwrap();
         assert_eq!(decision.title, "Quelle base ?");
-        assert_eq!(decision.action, "SQLite");
+        assert_eq!(decision.action, "daemon.accept");
+        assert_eq!(decision.recommended.as_deref(), Some("SQLite"));
         let answer = inbox_answer(&asked, Some("Postgres".to_owned()), None);
         let answer: tmrw_tools::Answer = serde_json::from_value(answer).unwrap();
         let tmrw_tools::Answer::Replied { replies, .. } = answer else {
