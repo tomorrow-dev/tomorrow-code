@@ -57,16 +57,6 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         true => Vec::new(),
         false => stack_rows(app, width, tall),
     });
-    if let Some(effort) = effort_label(app).filter(|_| !app.dialog().is_open() && !side) {
-        // A short terminal puts it beside the one line of the pile, room permitting.
-        match stack.pop() {
-            Some(last) if !tall => stack.push(beside(last, effort, width, app.theme())),
-            last => {
-                stack.extend(last);
-                stack.push(beside(Line::default(), effort, width, app.theme()));
-            }
-        }
-    }
     if !app.dialog().is_open() {
         stack.extend(image_row(app, width));
         if app.shows_todos() {
@@ -150,7 +140,6 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         input,
         input_lines,
         cursor,
-        app.session_name(),
         app.theme(),
         app.spinner().flat(),
     );
@@ -2528,7 +2517,6 @@ fn draw_input(
     area: Rect,
     rows: Vec<Line<'static>>,
     cursor: Option<(usize, usize)>,
-    name: Option<&str>,
     theme: Theme,
     flat: bool,
 ) -> (Rect, usize) {
@@ -2543,15 +2531,9 @@ fn draw_input(
     let anchor = cursor.map_or(rows.len().saturating_sub(1), |(row, _)| row);
     let first = (anchor + 1).saturating_sub(visible.max(1));
     let shown: Vec<Line> = rows.into_iter().skip(first).collect();
-    let mut block = Block::new()
+    let block = Block::new()
         .borders(edges)
         .border_style(Style::new().fg(theme.dim));
-    // The name of the session, at the bottom right of the box, as Claude Code shows it.
-    if let Some(name) = name {
-        let room = (area.width as usize).saturating_sub(4).max(1);
-        let name = wrap::truncate(&clean(name), room);
-        block = block.title_bottom(Line::from(format!(" {name} ")).right_aligned());
-    }
     let inner = block.inner(area);
     frame.render_widget(Paragraph::new(shown).block(block), area);
     if let Some((row, col)) = cursor {
@@ -3167,12 +3149,6 @@ fn waiting_label(app: &App) -> Option<String> {
             words::footer::sessions_wait(lang, many.len())
         )),
     }
-}
-
-/// `● high · /effort` at the right over the input, while the model takes an effort.
-fn effort_label(app: &App) -> Option<String> {
-    let effort = app.header().effort?;
-    Some(format!("● {} · /effort", effort.as_str()))
 }
 
 /// The colour of a gauge, `None` when it keeps quiet.
@@ -5183,17 +5159,16 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn the_effort_shows_at_the_right_over_the_input() {
+    fn the_effort_stays_off_the_screen_and_in_status() {
         let mut app = app();
-        assert!(!screen(&mut app, 80, 8).contains("/effort"));
-
         app.set_effort(tmrw_provider::Effort::XHigh);
 
-        let screen = screen(&mut app, 80, 8);
-        let rows: Vec<&str> = screen.split('\n').collect();
-        let over = rows.len() - 5;
-        assert!(rows[over].ends_with("● xhigh · /effort"), "{screen}");
-        assert!(rows[over + 1].starts_with('─'), "{screen}");
+        assert!(!screen(&mut app, 80, 8).contains("● xhigh"));
+        for ch in "/status".chars() {
+            app.apply(Action::Insert(ch));
+        }
+        app.apply(Action::Submit);
+        assert!(screen(&mut app, 80, 16).contains("Effort: xhigh"));
     }
 
     #[test]

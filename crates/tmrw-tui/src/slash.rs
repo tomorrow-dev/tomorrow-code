@@ -2530,7 +2530,7 @@ impl SlashCommand for Status {
             if app.is_running() { "running" } else { "idle" }
         );
         // What the masthead and the footer leave out: the windows, the cost, the account, the
-        // wake-up, the checkout.
+        // wake-up, the checkout, the name of the session.
         if let Some(context) = app.context_gauge() {
             text.push_str(&format!("\nContext: {}%", context.percent()));
         }
@@ -2560,6 +2560,9 @@ impl SlashCommand for Status {
         }
         if let Some(at) = app.next_wakeup() {
             text.push_str(&format!("\nWakes at: {}", crate::narration::clock(at)));
+        }
+        if let Some(name) = app.session_name() {
+            text.push_str(&format!("\nName: {name}"));
         }
         if let Some(checkout) = app.checkout() {
             text.push_str(&format!(
