@@ -114,9 +114,10 @@ Détail : `docs/internal/decisions.md`, « Retours d'usage : file, sous-agents, 
   dans `shell/scope.ts`, cause d'un fil de sous-agent vide (A1-003), raison de « Go » sur la ligne du TUI (A1-002), `tmrw update` à la main ne redémarre pas le daemon (le web servi reste
   l'ancien jusqu'à `tmrw daemon restart`) ; A1-008 et suivants (P2, P3) à cadrer ; puis une passe de l'audit sur le web réel (Web Push, flotte,
   bascule de compte, PWA, hors ligne) avec un build qui embarque le front.
-- [ ] T1. Web d'un VPS sur son tailnet (décision du 2026-12-07) : `install.sh` et `tmrw daemon install` proposent
+- [x] T1. Web d'un VPS sur son tailnet (décision du 2026-12-07) : `install.sh` et `tmrw daemon install` proposent
   `tailscale serve` (HTTPS, tailnet seul), ajoutent le nom à `web.allowedHosts`, donnent le lien d'activation de Serve
-  et réessaient seuls ; guide VPS à jour. Puis le VPS de sam une fois Serve activé par sam.
+  et réessaient seuls ; guide VPS à jour. Livré (`e66adda6`, `c821e052`, `e01653dd`). Reste : `install.sh` sur un service déjà installé
+  ne propose pas Serve ; le VPS de sam une fois Serve activé par sam.
 - [ ] B1. Bascule : garde verte 3 jours, A1 sans P0/P1, semaine d'usage exclusif avec retours consignés.
 
 ### Restes des lots du 2026-12-06
