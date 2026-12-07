@@ -17,6 +17,7 @@ export function KeyHelp() {
     ["p", t("keys.panel")],
     ["o", t("keys.inspect")],
     ["t", t("keys.plan")],
+    ["Alt T · Ctrl T", t("keys.tasks")],
     [t("keys.esc"), t("keys.esc_what")],
     [`${t("keys.esc")} ${t("keys.esc")}`, t("keys.rewind")],
     ["?", t("keys.help")],

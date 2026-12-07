@@ -58,6 +58,7 @@ export const en: Record<CoreKey, string> = {
   "keys.panel": "Session: side panel",
   "keys.inspect": "Session: inspect the turn",
   "keys.plan": "Session: tasks and plan",
+  "keys.tasks": "Session: the task list over the input (Ctrl T only in the installed app)",
   "keys.esc": "Esc",
   "keys.esc_what": "Closes; in a session, stops the running turn",
   "keys.rewind": "Session: rewind to a prompt",

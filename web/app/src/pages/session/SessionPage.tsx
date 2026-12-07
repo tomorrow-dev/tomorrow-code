@@ -119,7 +119,11 @@ export default function SessionPage() {
   let lastEsc = 0;
   const onKey = (e: KeyboardEvent) => {
     if (overlay()) return;
-    if (e.ctrlKey && e.key === "t") {
+    // Ctrl+T as in Claude Code, where the browser lets it through (an installed app); Alt+T everywhere.
+    const tasks =
+      (e.ctrlKey && !e.altKey && e.key === "t") ||
+      (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyT");
+    if (tasks) {
       e.preventDefault();
       return setTodosOpen(!todosOpen());
     }

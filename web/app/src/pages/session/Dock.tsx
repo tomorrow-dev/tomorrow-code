@@ -74,7 +74,7 @@ export function Team(props: { team: Mate[] }) {
   );
 }
 
-/** Ctrl+T over the input: the task list alone, as in Claude Code. */
+/** Ctrl+T (Alt+T in a browser tab) over the input: the task list alone, as in Claude Code. */
 export function Todos(props: { todos: Todo[] }) {
   const done = () => props.todos.filter((x) => x.state === "done").length;
   return (

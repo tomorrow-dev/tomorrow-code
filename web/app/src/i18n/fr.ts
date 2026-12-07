@@ -57,6 +57,7 @@ export const fr = {
   "keys.panel": "Session : panneau latéral",
   "keys.inspect": "Session : inspecter le tour",
   "keys.plan": "Session : tâches et plan",
+  "keys.tasks": "Session : la liste des tâches sur la saisie (Ctrl T seulement dans l'app installée)",
   "keys.esc": "Échap",
   "keys.esc_what": "Ferme ; en session, arrête le tour en cours",
   "keys.rewind": "Session : revenir à un prompt",
