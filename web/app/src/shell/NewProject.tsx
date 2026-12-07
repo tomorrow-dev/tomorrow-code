@@ -128,9 +128,11 @@ export default function NewProject() {
         <div class="np-b">
           <Switch>
             <Match when={tab() === "new"}>
-              <label class="fld">
+              <label for="np-name" class="fld">
                 <span>{t("np.name")}</span>
                 <input
+                  id="np-name"
+                  name="np-name"
                   class="input"
                   value={name()}
                   spellcheck={false}
@@ -140,12 +142,20 @@ export default function NewProject() {
               <p class="np-path mono">
                 {workspace()}/{slug()}
               </p>
-              <label class="np-opt">
-                <input type="checkbox" checked={git()} onChange={(e) => setGit(e.currentTarget.checked)} />{" "}
+              <label for="np-git" class="np-opt">
+                <input
+                  id="np-git"
+                  name="np-git"
+                  type="checkbox"
+                  checked={git()}
+                  onChange={(e) => setGit(e.currentTarget.checked)}
+                />{" "}
                 {t("np.init_git")}
               </label>
-              <label class="np-opt">
+              <label for="np-github" class="np-opt">
                 <input
+                  id="np-github"
+                  name="np-github"
                   type="checkbox"
                   checked={github()}
                   onChange={(e) => setGithub(e.currentTarget.checked)}
@@ -155,8 +165,10 @@ export default function NewProject() {
                   {t("np.gh_note", { repo: `${owner() ? `${owner()}/` : ""}${slug()}` })}
                 </span>
               </label>
-              <label class="np-opt">
+              <label for="np-claude-md" class="np-opt">
                 <input
+                  id="np-claude-md"
+                  name="np-claude-md"
                   type="checkbox"
                   checked={claudeMd()}
                   onChange={(e) => setClaudeMd(e.currentTarget.checked)}
@@ -166,9 +178,11 @@ export default function NewProject() {
               <p class="np-hint">{t("np.ws_hint")}</p>
             </Match>
             <Match when={tab() === "open"}>
-              <label class="fld">
+              <label for="np-folder" class="fld">
                 <span>{t("np.folder")}</span>
                 <input
+                  id="np-folder"
+                  name="np-folder"
                   class="input mono"
                   value={folderValue()}
                   spellcheck={false}
@@ -207,9 +221,11 @@ export default function NewProject() {
               </Show>
             </Match>
             <Match when={tab() === "clone"}>
-              <label class="fld">
+              <label for="np-repo" class="fld">
                 <span>{t("np.repo")}</span>
                 <input
+                  id="np-repo"
+                  name="np-repo"
                   class="input mono"
                   value={repoValue()}
                   spellcheck={false}
@@ -248,17 +264,24 @@ export default function NewProject() {
           </p>
         </Show>
         <div class="np-f">
-          <label class="np-host">
+          <label for="np-host" class="np-host">
             {t("np.host")}{" "}
-            <select value={host()} onChange={(e) => setHost(e.currentTarget.value)}>
+            <select
+              id="np-host"
+              name="np-host"
+              value={host()}
+              onChange={(e) => setHost(e.currentTarget.value)}
+            >
               <For each={online()}>{(h) => <option value={h.id}>{h.name}</option>}</For>
             </select>{" "}
             <span class="muted">{t("np.host_local")}</span>
           </label>
           <Show when={(known()?.length ?? 0) > 0}>
-            <label class="np-host">
+            <label for="np-group" class="np-host">
               {t("np.group")}{" "}
               <select
+                id="np-group"
+                name="np-group"
                 value={group()}
                 onChange={(e) => {
                   setGroup(e.currentTarget.value);
