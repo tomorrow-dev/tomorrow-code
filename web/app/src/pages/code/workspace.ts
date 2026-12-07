@@ -1,5 +1,5 @@
-import { batch, createSignal } from "solid-js";
-import { createStore, produce } from "solid-js/store";
+import { batch, createEffect, createSignal, on } from "solid-js";
+import { createStore, produce, reconcile } from "solid-js/store";
 import type { FileContent } from "../../gen/FileContent";
 
 export type Program = "claude" | "codex" | "tmrw" | "shell";
@@ -23,8 +23,9 @@ export interface Buffer {
 
 const STORAGE = "tmrw.tree-open";
 
-/** The open tabs of the Code page: at most two groups side by side, file buffers, and the tree's open folders. */
-export function createWorkspace() {
+/** The open tabs of the Code page: at most two groups side by side, file buffers, and the tree's open folders.
+ * The file tabs and buffers belong to `project`: they close when it changes. */
+export function createWorkspace(project: () => string) {
   const [tabs, setTabs] = createStore<Record<string, Tab>>({});
   const [groups, setGroups] = createStore<Group[]>([{ list: [], active: null }]);
   const [buffers, setBuffers] = createStore<Record<string, Buffer | "missing">>({});
@@ -58,9 +59,32 @@ export function createWorkspace() {
     });
   };
 
+  createEffect(
+    on(
+      project,
+      () =>
+        batch(() => {
+          const files = new Set(Object.values(tabs).flatMap((x) => (x.kind === "file" ? [x.id] : [])));
+          setGroups(
+            produce((all) => {
+              for (const g of all) {
+                g.list = g.list.filter((id) => !files.has(id));
+                if (g.active && files.has(g.active)) g.active = g.list[g.list.length - 1] ?? null;
+              }
+            }),
+          );
+          setTabs(produce((all) => files.forEach((id) => delete all[id])));
+          setBuffers(reconcile({}));
+        }),
+      { defer: true },
+    ),
+  );
+
   async function load(path: string): Promise<void> {
     if (buffers[path]) return;
-    const res = await fetch(`/api/file?path=${encodeURIComponent(path)}`);
+    const p = project();
+    const res = await fetch(`/api/file?p=${encodeURIComponent(p)}&path=${encodeURIComponent(path)}`);
+    if (p !== project()) return;
     if (!res.ok) return void setBuffers(path, "missing");
     const file = (await res.json()) as FileContent;
     setBuffers(path, { text: file.text, saved: file.text, language: file.language });

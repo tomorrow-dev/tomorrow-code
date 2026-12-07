@@ -2188,12 +2188,8 @@ impl Backend for DaemonBackend {
     }
 
     fn code_root(&self, project: Option<&str>) -> Option<(String, PathBuf)> {
-        let vue = self.vue();
-        let id = project
-            .filter(|id| vue.projects.contains_key(*id))
-            .map(str::to_owned)
-            .or_else(|| vue.projects.keys().next().cloned())?;
-        Some((id.clone(), PathBuf::from(id)))
+        let id = project.filter(|id| self.vue().projects.contains_key(*id))?;
+        Some((id.to_owned(), PathBuf::from(id)))
     }
 
     fn settings(&self, scope: &str) -> Option<Result<tmrw_web_types::SettingsDoc, Rejected>> {

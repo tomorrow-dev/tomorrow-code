@@ -40,8 +40,8 @@ async function fetchJson<T>(url: string): Promise<T | null> {
 }
 
 export default function Code() {
-  const ws = createWorkspace();
   const pid = () => project() || state.projects[0]?.id || "";
+  const ws = createWorkspace(pid);
   const proj = () => state.projects.find((p) => p.id === pid());
   const host = () => state.hosts.find((h) => h.id === proj()?.host)?.name ?? state.hosts[0]?.name ?? "";
   const [git, { refetch }] = createResource(pid, (p) =>
@@ -247,10 +247,10 @@ export default function Code() {
           </div>
           <div class="tp-body">
             <Show when={pane() === "files"}>
-              <Files ws={ws} />
+              <Files project={pid()} ws={ws} />
             </Show>
             <Show when={pane() === "search"}>
-              <SearchPane ws={ws} onOpen={() => setShowTree(false)} />
+              <SearchPane project={pid()} ws={ws} onOpen={() => setShowTree(false)} />
             </Show>
             <Show when={pane() === "git"}>
               <GitPane
@@ -404,7 +404,7 @@ export default function Code() {
         </footer>
       </div>
       <Show when={quick()}>
-        <QuickOpen onPick={(p) => ws.openFile(p)} onClose={() => setQuick(false)} />
+        <QuickOpen project={pid()} onPick={(p) => ws.openFile(p)} onClose={() => setQuick(false)} />
       </Show>
     </div>
   );

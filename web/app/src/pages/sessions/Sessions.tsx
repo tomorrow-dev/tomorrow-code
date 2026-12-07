@@ -170,7 +170,7 @@ function Row(props: { s: Session; index: number }) {
           >
             {t("sessions.a.pause")}
           </button>
-          <a class="btn sm ghost" href={href("/code")}>
+          <a class="btn sm ghost" href={href("/code", s().project)}>
             {t("sessions.a.terminal")}
           </a>
         </Show>

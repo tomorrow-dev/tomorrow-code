@@ -1,5 +1,5 @@
-import { createSignal, For, Index, onCleanup, Show } from "solid-js";
-import { createStore } from "solid-js/store";
+import { createEffect, createSignal, For, Index, onCleanup, Show } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 import { send, state } from "../../data";
 import type { FileHits } from "../../gen/FileHits";
 import type { GitMark } from "../../gen/GitMark";
@@ -25,15 +25,22 @@ async function fetchJson<T>(url: string, fallback: T): Promise<T> {
   return res.ok ? ((await res.json()) as T) : fallback;
 }
 
-/** The directories read so far: a folder's children are fetched when it opens. */
+/** The directories of `shown` read so far: a folder's children are fetched when it opens. */
 const [dirs, setDirs] = createStore<Record<string, TreeEntry[]>>({});
 const asked = new Set<string>();
-function read(dir: string): void {
+let shown = "";
+function read(project: string, dir: string): void {
+  if (project !== shown) {
+    shown = project;
+    asked.clear();
+    setDirs(reconcile({}));
+  }
   if (asked.has(dir)) return;
   asked.add(dir);
-  void fetchJson<TreeEntry[]>(`/api/tree?dir=${encodeURIComponent(dir)}`, []).then((rows) =>
-    setDirs(dir, rows),
-  );
+  const p = encodeURIComponent(project);
+  void fetchJson<TreeEntry[]>(`/api/tree?p=${p}&dir=${encodeURIComponent(dir)}`, []).then((rows) => {
+    if (project === shown) setDirs(dir, rows);
+  });
 }
 
 /** The session that modifies this file in its worktree, once its folder has been read. */
@@ -41,8 +48,8 @@ export const sessionOf = (path: string): string | null =>
   dirs[path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ""]?.find((e) => e.path === path)
     ?.session ?? null;
 
-function Nodes(props: { dir: string; depth: number; ws: Workspace }) {
-  read(props.dir);
+function Nodes(props: { project: string; dir: string; depth: number; ws: Workspace }) {
+  createEffect(() => read(props.project, props.dir));
   return (
     <For each={dirs[props.dir]}>
       {(e) => {
@@ -84,7 +91,7 @@ function Nodes(props: { dir: string; depth: number; ws: Workspace }) {
               </div>
             </Show>
             <Show when={open()}>
-              <Nodes dir={e.path} depth={props.depth + 1} ws={props.ws} />
+              <Nodes project={props.project} dir={e.path} depth={props.depth + 1} ws={props.ws} />
             </Show>
           </>
         );
@@ -93,8 +100,8 @@ function Nodes(props: { dir: string; depth: number; ws: Workspace }) {
   );
 }
 
-export function Files(props: { ws: Workspace }) {
-  return <Nodes dir="" depth={0} ws={props.ws} />;
+export function Files(props: { project: string; ws: Workspace }) {
+  return <Nodes project={props.project} dir="" depth={0} ws={props.ws} />;
 }
 
 function Mark(props: { text: string; q: string }) {
@@ -108,7 +115,7 @@ function Mark(props: { text: string; q: string }) {
   );
 }
 
-export function SearchPane(props: { ws: Workspace; onOpen: () => void }) {
+export function SearchPane(props: { project: string; ws: Workspace; onOpen: () => void }) {
   const [q, setQ] = createSignal("");
   const [hits, setHits] = createSignal<FileHits[]>([]);
   let timer = 0;
@@ -119,7 +126,8 @@ export function SearchPane(props: { ws: Workspace; onOpen: () => void }) {
     if (value.trim().length < 2) return setHits([]);
     timer = window.setTimeout(async () => {
       const mine = ++seq;
-      const rows = await fetchJson<FileHits[]>(`/api/search?q=${encodeURIComponent(value)}`, []);
+      const p = encodeURIComponent(props.project);
+      const rows = await fetchJson<FileHits[]>(`/api/search?p=${p}&q=${encodeURIComponent(value)}`, []);
       if (mine === seq) setHits(rows);
     }, 200);
   };

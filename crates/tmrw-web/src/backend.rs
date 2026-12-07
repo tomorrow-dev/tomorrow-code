@@ -201,8 +201,8 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
-    /// The project the Code page reads, its id and its folder: `project` when the backend knows it,
-    /// else its first one; `None` when it has none.
+    /// The project the Code page reads, its id and its folder: `project` when the backend knows it;
+    /// `None` otherwise, without guessing one.
     fn code_root(&self, _project: Option<&str>) -> Option<(String, std::path::PathBuf)> {
         None
     }

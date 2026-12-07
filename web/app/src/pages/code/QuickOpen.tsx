@@ -8,14 +8,18 @@ const fuzzy = (q: string, s: string): boolean => {
   return i === q.length;
 };
 
-async function files(): Promise<string[]> {
-  const res = await fetch("/api/files");
+async function files(project: string): Promise<string[]> {
+  const res = await fetch(`/api/files?p=${encodeURIComponent(project)}`);
   return res.ok ? ((await res.json()) as string[]) : [];
 }
 
 /** Ctrl-P: fuzzy search on the project's paths. */
-export default function QuickOpen(props: { onPick: (path: string) => void; onClose: () => void }) {
-  const [all] = createResource(files);
+export default function QuickOpen(props: {
+  project: string;
+  onPick: (path: string) => void;
+  onClose: () => void;
+}) {
+  const [all] = createResource(() => props.project, files);
   const [query, setQuery] = createSignal("");
   const [sel, setSel] = createSignal(0);
   let input!: HTMLInputElement;

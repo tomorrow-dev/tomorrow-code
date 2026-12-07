@@ -3,7 +3,7 @@ import { send, state } from "../data";
 import { locale, setLocale, t } from "../i18n";
 import { MODELS } from "../models";
 import { ALL_PAGES } from "../nav";
-import { navigate, param, path } from "../router";
+import { navigate, param, path, project } from "../router";
 import { applyTheme, THEMES } from "../theme";
 import { paletteOpen, sessionCommands, setComposerInsert, setPaletteOpen, toast } from "../ui";
 
@@ -25,7 +25,7 @@ export default function Palette() {
   let input: HTMLInputElement | undefined;
 
   const entries = createMemo<Entry[]>(() => [
-    ...ALL_PAGES.filter((p) => p.id !== "new").map((p) => ({
+    ...ALL_PAGES.filter((p) => p.id !== "new" && (p.id !== "code" || project())).map((p) => ({
       group: t("palette.go"),
       label: t(p.label),
       hint: p.key ? `g ${p.key}` : "",

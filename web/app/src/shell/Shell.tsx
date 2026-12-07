@@ -14,7 +14,7 @@ import { loadStrings, type Namespace, t } from "../i18n";
 import { ALL_PAGES } from "../nav";
 import View from "../pages/view/View";
 import { pushOffered } from "../push";
-import { navigate, path } from "../router";
+import { navigate, path, project } from "../router";
 import { cycleTheme } from "../theme";
 import {
   keysOpen,
@@ -81,7 +81,7 @@ function useShortcuts() {
     if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (chord && Date.now() - chord < 800) {
       chord = 0;
-      const page = ALL_PAGES.find((p) => p.key === e.key);
+      const page = ALL_PAGES.find((p) => p.key === e.key && (p.id !== "code" || project()));
       if (page) {
         e.preventDefault();
         navigate(page.path);

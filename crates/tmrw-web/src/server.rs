@@ -439,7 +439,7 @@ fn escape(text: &str) -> String {
 
 #[derive(Deserialize)]
 struct CodeQuery {
-    /// The project; the backend's first one when the page gives none.
+    /// The project; the request is refused without it.
     p: Option<String>,
     #[serde(default)]
     dir: String,
@@ -455,7 +455,10 @@ async fn on_code<T: serde::Serialize + Send + 'static>(
     project: Option<&str>,
     read: impl FnOnce(crate::Code, String) -> Result<T, String> + Send + 'static,
 ) -> Response {
-    let Some((id, root)) = app.backend.code_root(project) else {
+    let Some(project) = project else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let Some((id, root)) = app.backend.code_root(Some(project)) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     match tokio::task::spawn_blocking(move || read(crate::Code::new(root), id)).await {
@@ -737,7 +740,10 @@ async fn code_commit(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>
 
 /// The image of a capture that proves work done, when it lies in the project.
 async fn code_capture(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>) -> Response {
-    let Some((_, root)) = app.backend.code_root(query.p.as_deref()) else {
+    let Some(project) = query.p.as_deref() else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let Some((_, root)) = app.backend.code_root(Some(project)) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let read = tokio::task::spawn_blocking(move || crate::Code::new(root).capture(&query.path));
