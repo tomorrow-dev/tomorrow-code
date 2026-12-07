@@ -1,5 +1,5 @@
 // Faux daemon pour le développement du front : même contrat que `tmrw-web`, données factices.
-// Usage : node dev/server.ts [--scenario default|load|empty] [--latency ms] [--tick ms]
+// Usage : node dev/server.ts [--scenario default|load|empty|extreme] [--latency ms] [--tick ms]
 import { readFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { parseArgs } from "node:util";

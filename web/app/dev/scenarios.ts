@@ -5,7 +5,7 @@ import type { Session } from "../src/gen/Session.ts";
 import type { Snapshot } from "../src/gen/Snapshot.ts";
 import type { Ticket } from "../src/gen/Ticket.ts";
 
-export type Scenario = "default" | "load" | "empty";
+export type Scenario = "default" | "load" | "empty" | "extreme";
 
 /** Fixture of the default scenario: timestamps are offsets in seconds from "now", rebased on load. */
 const fixture = JSON.parse(
@@ -80,5 +80,48 @@ export function snapshot(scenario: Scenario, seq: number): Snapshot {
       sessions: [...base.sessions, ...Array.from({ length: 106 }, (_, i) => makeSession(i + 100))],
     };
   }
+  if (scenario === "extreme") return extreme(base);
   return base;
+}
+
+/** Texts no layout expects: one word of 2 000 characters, a deep path, a URL, inline code, nothing. */
+const EXTREMES = [
+  "x".repeat(2000),
+  `/home/someone/${"very-deep-directory/".repeat(40)}file.rs`,
+  `https://example.com/${"segment/".repeat(60)}?q=${"y".repeat(200)}`,
+  `Run \`cargo test -p ${"tmrw-".repeat(60)}core\` then \`${"z".repeat(300)}\``,
+  "",
+];
+
+/** The default snapshot, its free texts replaced by the extreme ones and its numbers set to zero. */
+function extreme(base: Snapshot): Snapshot {
+  const out = structuredClone(base);
+  const pick = (i: number) => EXTREMES[i % EXTREMES.length] as string;
+  out.decisions = out.decisions.map((d, i) => ({
+    ...d,
+    title: pick(i) || pick(i + 1),
+    context: pick(i + 1),
+    impact_label: "",
+    estimate_secs: 0,
+    action: pick(i + 2),
+    recommended: pick(i + 3),
+  }));
+  out.sessions = out.sessions.map((x, i) => ({
+    ...x,
+    title: pick(i) || pick(i + 1),
+    branch: pick(i + 1),
+    status: pick(i + 2),
+    ticket: pick(i + 3),
+  }));
+  out.projects = out.projects.map((p, i) => ({
+    ...p,
+    path: pick(i + 1),
+    branch: pick(i),
+    repo: pick(i + 2),
+  }));
+  out.objectives = out.objectives.map((o, i) => ({ ...o, name: pick(i) || pick(i + 1) }));
+  out.hosts = out.hosts.map((h, i) => ({ ...h, detail: pick(i + 1) }));
+  out.feed = out.feed.map((f, i) => ({ ...f, text: pick(i) }));
+  out.delivered = out.delivered.map((d, i) => ({ ...d, title: pick(i) || pick(i + 1) }));
+  return out;
 }

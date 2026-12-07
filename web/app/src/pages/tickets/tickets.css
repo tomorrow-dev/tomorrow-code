@@ -6,6 +6,9 @@
 }
 .pg-tickets .src span {
   display: inline-flex;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
   align-items: center;
   gap: 6px;
   height: 28px;
@@ -16,6 +19,9 @@
   color: var(--muted);
 }
 .pg-tickets .src span b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text);
   font-weight: 500;
 }
@@ -88,6 +94,11 @@
   color: var(--strong);
   font-weight: 500;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-tickets .tr .tx small > * {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }

@@ -13,6 +13,7 @@ nice cargo clippy --workspace --all-targets -- -D warnings                      
 nice cargo test --workspace --no-fail-fast -- --test-threads=4
 bench/perf.sh                                                                    # en clôture de phase seulement
 pnpm -C web/app check && git diff --exit-code web/app/src/gen  # si web/ ou tmrw-web-types change
+pnpm -C web/app e2e:overflow                                     # débordements web (Chrome sans tête), si une mise en page change
 tmrw api openapi | diff - sdk/openapi.json                                       # si l'API /api/v1 change
 release/release.sh [--stable]                                                    # release signée, x86_64 et aarch64
 ```

@@ -36,7 +36,7 @@
 }
 .pg-extensions .xr {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 170px 90px 44px;
+  grid-template-columns: minmax(0, 1fr) 170px 90px minmax(44px, auto);
   gap: 12px;
   align-items: center;
   padding: 9px 14px;
