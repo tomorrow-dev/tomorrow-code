@@ -155,7 +155,8 @@ impl RunOptions {
             cli.setting_sources.as_deref(),
             cli.settings.as_deref(),
             &std::env::current_dir().unwrap_or_default(),
-        )?;
+        )?
+        .with_sandbox(cli.sandbox_enabled(vars));
         if cli.restricted {
             if cli.mode() == Some(PermissionMode::BypassPermissions)
                 || cli.allow_dangerously_skip_permissions

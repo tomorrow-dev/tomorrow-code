@@ -206,17 +206,24 @@ pub struct Cli {
     )]
     pub ask_for_approval: Option<ApprovalPolicy>,
 
-    /// Codex's sandbox mode, as a permission mode: `read-only` is plan, `workspace-write`
+    /// Without a value, turn tmrw's sandbox on for this run (also TMRW_SANDBOX_ENABLED=1). With
+    /// one, Codex's sandbox mode, as a permission mode: `read-only` is plan, `workspace-write`
     /// acceptEdits, `danger-full-access` bypassPermissions unless `-a` gives the approvals;
-    /// tmrw's sandbox stays
+    /// tmrw's sandbox stays as the settings say
     #[arg(
         short = 's',
         long,
         value_enum,
         value_name = "MODE",
-        conflicts_with = "permission_mode"
+        num_args = 0..=1,
+        conflicts_with = "permission_mode",
+        overrides_with = "no_sandbox"
     )]
-    pub sandbox: Option<SandboxMode>,
+    pub sandbox: Option<Option<SandboxMode>>,
+
+    /// Turn tmrw's sandbox off for this run (also TMRW_SANDBOX_ENABLED=0)
+    #[arg(long, overrides_with = "sandbox")]
+    pub no_sandbox: bool,
 
     /// The model; `gpt-…`, `codex-…` and `o3`-style names go to OpenAI, `gemini-…` to Google,
     /// `endpoint/model` (`ollama/qwen3:8b`, `openrouter/openai/gpt-5`) to the named endpoint of
@@ -1141,7 +1148,7 @@ impl Cli {
         if self.enable_auto_mode {
             return Some(PermissionMode::Auto);
         }
-        Some(match (self.sandbox, self.ask_for_approval) {
+        Some(match (self.sandbox.flatten(), self.ask_for_approval) {
             (Some(SandboxMode::ReadOnly), _) => PermissionMode::Plan,
             (Some(SandboxMode::WorkspaceWrite), _) => PermissionMode::AcceptEdits,
             (Some(SandboxMode::DangerFullAccess), None) => PermissionMode::BypassPermissions,
@@ -1149,6 +1156,22 @@ impl Cli {
             (_, Some(_)) => PermissionMode::Default,
             (None, None) => return self.permission_mode,
         })
+    }
+
+    /// Whether tmrw's sandbox is on for this run: `--sandbox` or `--no-sandbox`, else
+    /// `TMRW_SANDBOX_ENABLED` (`1` or `0`) in `vars`. `None` when neither says: the settings decide.
+    pub fn sandbox_enabled(&self, vars: &std::collections::HashMap<String, String>) -> Option<bool> {
+        if self.no_sandbox {
+            return Some(false);
+        }
+        if self.sandbox == Some(None) {
+            return Some(true);
+        }
+        match vars.get("TMRW_SANDBOX_ENABLED").map(|value| value.trim()) {
+            Some("1") => Some(true),
+            Some("0") => Some(false),
+            _ => None,
+        }
     }
 
     /// The run `tmrw exec [resume]` stands for: `-p`, with `-r` or `-c` to resume.
@@ -1880,6 +1903,29 @@ mod tests {
         assert!(
             Cli::try_parse_from(["tmrw", "--permission-mode", "plan", "-s", "read-only"]).is_err()
         );
+    }
+
+    #[test]
+    fn sandbox_flags_and_the_variable_turn_the_sandbox_on_or_off() {
+        let vars = |value: &str| {
+            std::collections::HashMap::from([("TMRW_SANDBOX_ENABLED".to_owned(), value.to_owned())])
+        };
+        let none = std::collections::HashMap::new();
+        assert_eq!(parse(&[]).sandbox_enabled(&none), None);
+        assert_eq!(parse(&["--sandbox"]).sandbox_enabled(&none), Some(true));
+        assert_eq!(parse(&["--no-sandbox"]).sandbox_enabled(&none), Some(false));
+        assert_eq!(parse(&[]).sandbox_enabled(&vars("1")), Some(true));
+        assert_eq!(parse(&[]).sandbox_enabled(&vars("0")), Some(false));
+        assert_eq!(parse(&["--sandbox"]).sandbox_enabled(&vars("0")), Some(true));
+        assert_eq!(
+            parse(&["--sandbox", "--no-sandbox"]).sandbox_enabled(&none),
+            Some(false)
+        );
+        // A bare `--sandbox` names no permission mode; Codex's value still does.
+        assert_eq!(parse(&["--sandbox"]).mode(), None);
+        let codex = parse(&["--sandbox", "read-only"]);
+        assert_eq!(codex.mode(), Some(PermissionMode::Plan));
+        assert_eq!(codex.sandbox_enabled(&none), None);
     }
 
     #[test]

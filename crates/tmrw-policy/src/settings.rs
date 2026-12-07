@@ -191,6 +191,8 @@ pub struct SettingLayers {
     skipped: Vec<Source>,
     /// `--settings`, its JSONC already turned into JSON.
     flag: Option<(PathBuf, String)>,
+    /// `--sandbox`, `--no-sandbox` or `TMRW_SANDBOX_ENABLED`: `sandbox.enabled` over every file.
+    sandbox: Option<bool>,
     /// `--ignore-rules`: the `.rules` files are not read.
     rules_ignored: bool,
     /// The folder of the group of the project, whose settings come between the user's and the
@@ -262,6 +264,7 @@ impl SettingLayers {
         Ok(Self {
             skipped,
             flag,
+            sandbox: None,
             rules_ignored: false,
             group: None,
         })
@@ -284,6 +287,13 @@ impl SettingLayers {
     /// (`.claude/settings*.json`, `.tmrw/tmrw*.jsonc`) apply above the user's, below the project's.
     pub fn in_group(mut self, folder: &Path) -> Self {
         self.group = Some(folder.to_path_buf());
+        self
+    }
+
+    /// `--sandbox` or `--no-sandbox`: the sandbox on or off, over `--settings` too. Like `--settings`, it
+    /// counts as the user's own setting.
+    pub fn with_sandbox(mut self, enabled: Option<bool>) -> Self {
+        self.sandbox = enabled;
         self
     }
 
@@ -326,6 +336,14 @@ impl SettingLayers {
                 path: anchor.join("<--settings>"),
                 anchor: anchor.clone(),
                 json: json.clone(),
+            });
+        }
+        if let Some(enabled) = self.sandbox {
+            files.files.push(SettingsFile {
+                source: Source::User,
+                path: PathBuf::from("<--sandbox>"),
+                anchor: PathBuf::new(),
+                json: serde_json::json!({ "sandbox": { "enabled": enabled } }).to_string(),
             });
         }
         files
