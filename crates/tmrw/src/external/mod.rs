@@ -165,12 +165,10 @@ impl ExternalIndex {
         }
     }
 
-    /// The tools of `setting` (`fleet.external`) found on this machine: `home` holds
-    /// `.claude/projects` (else `$CLAUDE_CONFIG_DIR`), `data_home` holds `opencode/`.
-    pub fn of_machine(setting: &str, home: &Path, data_home: &Path) -> Self {
-        let claude = std::env::var_os("CLAUDE_CONFIG_DIR")
-            .map_or_else(|| home.join(".claude"), PathBuf::from)
-            .join("projects");
+    /// The tools of `setting` (`fleet.external`) found on this machine: `claude_dir` is the
+    /// configuration folder of Claude Code (holding `projects/`), `data_home` holds `opencode/`.
+    pub fn of_machine(setting: &str, claude_dir: &Path, data_home: &Path) -> Self {
+        let claude = claude_dir.join("projects");
         let opencode = data_home.join("opencode").join("opencode-v1.db");
         let sources = Tool::enabled(setting)
             .into_iter()
@@ -199,7 +197,9 @@ impl ExternalIndex {
             .unwrap_or_default();
         let data_home = std::env::var_os("XDG_DATA_HOME")
             .map_or_else(|| home.join(".local/share"), PathBuf::from);
-        Self::of_machine(&setting, &home, &data_home)
+        let claude_dir = std::env::var_os("CLAUDE_CONFIG_DIR")
+            .map_or_else(|| home.join(".claude"), PathBuf::from);
+        Self::of_machine(&setting, &claude_dir, &data_home)
     }
 
     /// Whether no tool is read.
