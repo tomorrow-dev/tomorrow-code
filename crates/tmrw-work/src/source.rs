@@ -1,7 +1,9 @@
-//! Where the tickets of a project live: the seam each adapter implements (backlog file, GitHub).
+//! Where the tickets of a project live: the seam each adapter implements (backlog file, GitHub,
+//! trackers, programs).
 
 use std::future::Future;
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::{Error, Snapshot, TicketRef, TicketState};
 
@@ -25,25 +27,42 @@ pub struct TicketEdit {
 }
 
 /// The source of a project the `tickets.source` setting names: a backlog file by its path
-/// relative to the root (`docs/backlog.md` when unset), or the issues of `github:<owner>/<repo>`.
+/// relative to the root (`docs/backlog.md` when unset), the issues of `github:<owner>/<repo>`, a
+/// project board `github-project:<owner>/<number>`, a Linear team `linear:<TEAM>`, a Jira project
+/// `jira:<site>/<KEY>`, or a program that speaks the protocol of `cmd:<exe> [args]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SourceSetting {
     Backlog(Option<String>),
     Github(String),
+    GithubProject(String),
+    Linear(String),
+    Jira(String),
+    Command(String),
 }
 
 impl SourceSetting {
+    const PREFIXES: [(&'static str, fn(String) -> Self); 5] = [
+        ("github:", Self::Github),
+        ("github-project:", Self::GithubProject),
+        ("linear:", Self::Linear),
+        ("jira:", Self::Jira),
+        ("cmd:", Self::Command),
+    ];
+
     pub fn parse(setting: Option<&str>) -> Self {
-        match setting.map(str::trim) {
-            Some(value) => match value.strip_prefix("github:") {
-                Some(repo) => Self::Github(repo.to_owned()),
-                None => Self::Backlog(Some(value.to_owned())),
-            },
-            None => Self::Backlog(None),
-        }
+        let Some(value) = setting.map(str::trim) else {
+            return Self::Backlog(None);
+        };
+        Self::PREFIXES
+            .iter()
+            .find_map(|(prefix, make)| {
+                let rest = value.strip_prefix(prefix)?.trim();
+                Some(make(rest.to_owned()))
+            })
+            .unwrap_or_else(|| Self::Backlog(Some(value.to_owned())))
     }
 
-    /// The path of the backlog file it names, `None` for the default one. A GitHub source keeps
+    /// The path of the backlog file it names, `None` for the default one. A remote source keeps
     /// the default backlog file beside it.
     pub fn backlog(&self) -> Option<&Path> {
         match self {
@@ -56,17 +75,39 @@ impl SourceSetting {
     pub fn github(&self) -> Option<&str> {
         match self {
             Self::Github(repo) => Some(repo),
-            Self::Backlog(_) => None,
+            _ => None,
         }
     }
 
-    /// What the setting holds for this source.
-    pub fn value(&self) -> Option<String> {
-        match self {
-            Self::Backlog(path) => path.clone(),
-            Self::Github(repo) => Some(format!("github:{repo}")),
-        }
+    /// Whether it names a source away from the repository: a tracker or a program.
+    pub fn is_remote(&self) -> bool {
+        !matches!(self, Self::Backlog(_))
     }
+
+    /// What the setting holds for this source; for a remote source, its id too.
+    pub fn value(&self) -> Option<String> {
+        let (prefix, rest) = match self {
+            Self::Backlog(path) => return path.clone(),
+            Self::Github(rest) => ("github:", rest),
+            Self::GithubProject(rest) => ("github-project:", rest),
+            Self::Linear(rest) => ("linear:", rest),
+            Self::Jira(rest) => ("jira:", rest),
+            Self::Command(rest) => ("cmd:", rest),
+        };
+        Some(format!("{prefix}{rest}"))
+    }
+
+    /// The remote source it names, reading its tokens from `keys` and running a program in
+    /// `root`; `None` for a backlog file.
+    pub fn open(&self, root: &Path, keys: Arc<dyn Keyring>) -> Option<crate::Remote> {
+        crate::Remote::open(self, root, keys)
+    }
+}
+
+/// Where an adapter finds the token of a tracker (`github`, `linear`, `jira`), read at each use
+/// and never kept.
+pub trait Keyring: Send + Sync {
+    fn token(&self, tracker: &str) -> Option<String>;
 }
 
 /// A source of tickets. It is the truth: [`TicketSource::snapshot`] reads it as it is now, and

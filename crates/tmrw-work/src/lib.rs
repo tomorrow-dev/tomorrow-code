@@ -3,20 +3,31 @@
 //!
 //! The source is the truth: tmrw reads a [`Snapshot`] of it and journals what it saw, it never
 //! keeps a copy to edit. An epic is a parent ticket, without an entity of its own ([`Epic`]). Each
-//! source is a [`TicketSource`]; the first one is the backlog file of the project
-//! ([`BacklogFile`]).
+//! source is a [`TicketSource`]: the backlog file of the project ([`BacklogFile`]), or a
+//! [`Remote`] one (GitHub issues or board, Linear, Jira, any program).
 
 mod backlog;
+mod command;
 mod github;
+mod jira;
+mod linear;
 mod model;
+mod projects;
+mod remote;
 mod source;
 mod sync;
 mod tracked;
+mod tracker;
 
 pub use backlog::{BacklogFile, DeliveryDates};
+pub use command::CommandSource;
 pub use github::{GithubEvent, GithubEvents, GithubSource};
+pub use jira::JiraSource;
+pub use linear::LinearSource;
 pub use model::{Epic, Objective, Snapshot, Ticket, TicketRef, TicketState};
-pub use source::{NewTicket, SourceSetting, TicketEdit, TicketSource};
+pub use projects::GithubProjectSource;
+pub use remote::Remote;
+pub use source::{Keyring, NewTicket, SourceSetting, TicketEdit, TicketSource};
 pub use sync::{Changes, Conflict, Sync};
 pub use tracked::{
     Criterion, Horizon, Imported, Item, Link, LinkKind, Milestone, NewItem, PilotMode, Placement, Problem, ProblemKind,
@@ -43,6 +54,7 @@ pub enum Error {
     Approval(String),
     #[error("{0}")]
     Invalid(String),
+    Tracker(String),
     #[error("no ticket {0}")]
     UnknownTicket(String),
 }

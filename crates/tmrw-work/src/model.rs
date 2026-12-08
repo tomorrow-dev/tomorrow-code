@@ -39,8 +39,8 @@ impl TicketState {
     }
 }
 
-/// A ticket in its source: a reference it cites (`#87`), or the fingerprint of a backlog line
-/// that cites none (decision D3).
+/// A ticket in its source: a reference it cites (`#87`, a tracker's key such as `ENG-42`), or the
+/// fingerprint of a backlog line that cites none (decision D3).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TicketRef(String);
 
@@ -60,6 +60,15 @@ impl TicketRef {
         Self(format!("fp:{hash:016x}"))
     }
 
+    /// The key a tracker gives a ticket (`ENG-42`, `owner/repo#7`): a word without spaces nor
+    /// `:`, which ids of sources hold.
+    pub fn key(key: &str) -> Option<Self> {
+        let valid = key.len() <= 200
+            && key.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && key.bytes().all(|b| b.is_ascii_graphic() && b != b':');
+        valid.then(|| Self(key.to_owned()))
+    }
+
     /// A reference as the journal stored it.
     pub fn parse(stored: &str) -> Option<Self> {
         let cited = stored
@@ -74,12 +83,16 @@ impl TicketRef {
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         });
-        (cited || fingerprint || item).then(|| Self(stored.to_owned()))
+        match cited || fingerprint || item {
+            true => Some(Self(stored.to_owned())),
+            false => Self::key(stored),
+        }
     }
 
-    /// Whether the source cites it (`#87`), rather than tmrw working it out from the text.
+    /// Whether the source cites it (`#87`, `ENG-42`), rather than tmrw working it out from the
+    /// text.
     pub fn is_cited(&self) -> bool {
-        self.0.starts_with('#') || self.0.starts_with("item:")
+        !self.0.starts_with("fp:")
     }
 
     pub fn as_str(&self) -> &str {

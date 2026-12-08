@@ -18,7 +18,8 @@ pub use events::{GithubEvent, GithubEvents};
 use reqwest::Method;
 use serde_json::{Value, json};
 use tmrw_policy::{Decision, TrackerWrite, tracker_write};
-use wire::{Client, Issue, WORKING_LABEL};
+pub(crate) use wire::{Client, parse_time};
+use wire::{Issue, WORKING_LABEL};
 
 /// The issues of one repository.
 pub struct GithubSource {
