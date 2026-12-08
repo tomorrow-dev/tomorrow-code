@@ -161,7 +161,7 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 
 Détail : `docs/internal/decisions.md`, « Rigueur, console propre et TUI épuré ».
 
-- [ ] Q1. Garde console dans `e2e/cdp.ts` (console, exceptions, 4xx/5xx, requêtes perdues) pour tous les bancs ; le faux
+- [x] Q1. Garde console dans `e2e/cdp.ts` (console, exceptions, 4xx/5xx, requêtes perdues) pour tous les bancs ; le faux
   daemon répond à toutes les routes appelées ; corrections de ce qu'elle révèle.
 - [ ] Q2. Contrat d'erreur : cartes d'erreur avec « Réessayer » sur chaque page, banc `e2e:errors` (500, 404, coupure).
 - [ ] Q3. Remontée : journal des erreurs client dans le daemon, ligne par erreur dans Système, bouton « Signaler » (issue
