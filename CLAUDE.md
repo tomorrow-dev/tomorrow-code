@@ -7,6 +7,7 @@ Conception : tout le code suit l'ADR 0017 (objet, SOLID, encapsulation) ; un age
 ## Commandes
 
 ```sh
+git config core.hooksPath .githooks                                              # une fois par clone : refuse > 1000 lignes nettes supprimées sans allow-mass-delete
 nice -n 19 cargo check -j 6 -p <crates touchées> --all-targets                   # avant chaque push (seule garde en chemin)
 cargo fmt --all --check                                                          # garde complète : toutes les 3 h
 nice cargo clippy --workspace --all-targets -- -D warnings                       #   et en clôture de phase

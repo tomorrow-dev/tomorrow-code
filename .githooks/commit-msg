@@ -1,0 +1,11 @@
+#!/bin/sh
+# Refuses a commit that deletes more than 1000 lines net (95544dec, built on a stale base, reverted
+# earlier work without a word), unless its message says `allow-mass-delete`.
+limit=1000
+grep -q 'allow-mass-delete' "$1" && exit 0
+net=$(git diff --cached --numstat | awk '$1 != "-" { net += $2 - $1 } END { print net + 0 }')
+if [ "$net" -gt "$limit" ]; then
+    echo "commit-msg: this commit deletes $net lines net (more than $limit)." >&2
+    echo "Check that it is not built on a stale base; add allow-mass-delete to the message if intended." >&2
+    exit 1
+fi
