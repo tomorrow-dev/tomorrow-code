@@ -490,7 +490,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
       else if ("ticket" in slash) void addTicket(slash.ticket);
       else if ("stop" in slash) void send({ cmd: "pause_session", id: id() });
       else if ("exit" in slash) exitSession(props.d);
-      else if ("branch" in slash) void branchSession(id(), slash.branch);
+      else if ("branch" in slash) void branchSession(id(), slash.branch, slash.turns);
       else if ("rename" in slash) void renameSession(id(), slash.rename);
       else if ("find" in slash) {
         const q = slash.find.toLowerCase();

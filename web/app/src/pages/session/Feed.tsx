@@ -297,6 +297,8 @@ export function TurnView(props: {
   last: boolean;
   waiting: Waiting | null;
   back: number;
+  /** The prompts up to this turn, which a branch from here keeps. */
+  turns: number;
 }) {
   const runs = runsOf();
   const rewind = () => {
@@ -308,11 +310,13 @@ export function TurnView(props: {
     toast(t("session.rewind.done"));
   };
   const branch = () => (
-    <Show when={props.last}>
-      <button class="linkish" type="button" onClick={() => void branchSession(props.session)}>
-        {t("session.branch")}
-      </button>
-    </Show>
+    <button
+      class="linkish"
+      type="button"
+      onClick={() => void branchSession(props.session, "", props.last ? undefined : props.turns)}
+    >
+      {t("session.branch")}
+    </button>
   );
   return (
     <div class="turn">

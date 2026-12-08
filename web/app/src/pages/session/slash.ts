@@ -14,7 +14,7 @@ const SHEET_COMMANDS: Sheet[] = ["sandbox", "permissions", "hooks", "memory"];
 export type SlashResult =
   | { fresh: true }
   | { find: string }
-  | { branch: string }
+  | { branch: string; turns?: number }
   | { rename: string }
   | { command: CoreCommand; diff?: boolean; open?: boolean; sheet?: Sheet }
   | { sheet: Sheet }
@@ -180,8 +180,10 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
     case "resume":
       return arg ? { find: arg } : { command: { type: "resume" } };
     case "branch":
-    case "fork":
-      return { branch: arg };
+    case "fork": {
+      const at = /^--turns\s+(\d+)\s*([\s\S]*)$/.exec(arg);
+      return at ? { branch: (at[2] ?? "").trim(), turns: Number(at[1]) } : { branch: arg };
+    }
     case "rename":
     case "name":
       return arg ? { rename: arg } : { say: say.usage };

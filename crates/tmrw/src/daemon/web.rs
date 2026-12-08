@@ -1654,11 +1654,29 @@ impl Backend for DaemonBackend {
                     Err(Rejected::new("the session is not connected"))
                 }
             }
-            Command::BranchSession { id, name } => {
+            Command::BranchSession { id, name, turns } => {
                 let card = self
                     .card(&id)
                     .ok_or_else(|| Rejected::new("no such session"))?;
                 let branch = crate::session::uuid();
+                // At an earlier turn, the branch is written in the journal first, then resumed.
+                let from = match turns {
+                    Some(turns) => {
+                        tmrw_store::Journal::open(self.data.join("journal.db"))
+                            .and_then(|journal| {
+                                journal.open_fork(
+                                    &branch,
+                                    &id,
+                                    &card.cwd.display().to_string(),
+                                    None,
+                                    Some(turns as usize),
+                                )
+                            })
+                            .map_err(|error| Rejected::new(error.to_string()))?;
+                        branch.clone()
+                    }
+                    None => id,
+                };
                 let launch = Launch {
                     id: branch.clone(),
                     name: name.filter(|name| !name.trim().is_empty()),
@@ -1669,7 +1687,7 @@ impl Backend for DaemonBackend {
                     env: std::env::vars()
                         .filter(|(name, _)| name != "TMRW_JOB_ID")
                         .collect(),
-                    resume_from: Some(id),
+                    resume_from: Some(from),
                 };
                 self.jobs.spawn(launch).map_err(refused)?;
                 Ok(Some(Reply::Started { session: branch }))

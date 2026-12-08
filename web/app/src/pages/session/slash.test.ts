@@ -8,6 +8,7 @@ describe("/branch and /mcp", () => {
   it("/branch takes an optional name, /fork too", () => {
     expect(parseSlash("/branch", say)).toEqual({ branch: "" });
     expect(parseSlash("/fork try b", say)).toEqual({ branch: "try b" });
+    expect(parseSlash("/branch --turns 2 early", say)).toEqual({ branch: "early", turns: 2 });
   });
 
   it("/mcp opens the servers sheet", () => {
