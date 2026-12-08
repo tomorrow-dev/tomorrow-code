@@ -326,7 +326,7 @@ Le squelette est le même dans les deux contextes ; seul le contenu change.
 
 | Groupe | Vue globale | Dans un projet | Touche |
 |---|---|---|---|
-| Piloter | Vue, Objectifs, Tickets, Sessions | idem, filtrés | `g a` `g o` `g t` `g e` |
+| Piloter | Vue, Objectifs, Tickets, Sessions, En cours (seulement quand quelque chose tourne) | idem, filtrés | `g a` `g o` `g t` `g e` |
 | Projets | liste des projets avec leur état, « Nouveau projet » | — | |
 | Construire | — | Code, Pull requests, Extensions | `g k` `g p` `g x` |
 | Projet | — | Journal du projet, Réglages du projet | |
@@ -516,7 +516,11 @@ La page répond à : qui travaille où, qui attend, et qu'est-ce qui part ensuit
   - « plein · la file attend », ou au-delà « N lancée au-delà, à la main » ;
   - plus la charge de l'hôte (places totales, processeur).
 - **Groupes :** T'attendent, Au travail, En file (dans l'ordre de départ), En pause, À relancer (avec le
-  diagnostic de l'agent), Finies aujourd'hui.
+  diagnostic de l'agent), Au repos (tour fini, attend un message : ni décision, ni « finie »), Finies aujourd'hui.
+- **En cours** (`/en-cours`, entrée du menu visible seulement quand quelque chose tourne, avec le compte) :
+  les sessions au travail et, sous chacune, ses sous-agents et commandes en arrière-plan (une commande au
+  premier plan y passe seule après 10 s) ; chaque ligne a Journal (la session) et Arrêter (`interrupt` pour
+  la session, `agent_stop` pour une tâche).
 - **Filtres :** par état et par compte, plus « Planifiées » (visible dès qu'une routine existe, `?f=planned`) :
   - chaque routine y est une carte : son horaire, son prochain tir, ses 5 derniers runs (heure, issue, coût),
     chaque run ouvrant sa session ;

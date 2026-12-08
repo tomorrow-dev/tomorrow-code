@@ -35,6 +35,11 @@ export const fr = {
   "sessions.goal_filter": "Objectif : {name}",
   "sessions.clear_filter": "tout afficher",
   "sessions.more": "Afficher {n} de plus",
+  "sessions.run_logs": "Journal",
+  "sessions.run_stop": "Arrêter",
+  "sessions.run_stopped": "{name} arrêté",
+  "sessions.run_interrupted": "{name} interrompue",
+  "sessions.run_none": "Rien ne tourne.",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -74,4 +79,9 @@ export const en: Record<keyof typeof fr, string> = {
   "sessions.goal_filter": "Goal: {name}",
   "sessions.clear_filter": "show all",
   "sessions.more": "Show {n} more",
+  "sessions.run_logs": "Logs",
+  "sessions.run_stop": "Stop",
+  "sessions.run_stopped": "{name} stopped",
+  "sessions.run_interrupted": "{name} interrupted",
+  "sessions.run_none": "Nothing runs.",
 };
