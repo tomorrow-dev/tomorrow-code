@@ -35,10 +35,8 @@ const TITLE_MAX: usize = 80;
 pub enum PushKind {
     Question,
     Permission,
-    /// A pushed state of the work (fait, en cours, suivant).
-    Progress,
     Failure,
-    /// The end of a batch.
+    /// An objective finished.
     Batch,
     /// The test of the System page.
     Test,
@@ -50,7 +48,7 @@ impl PushKind {
         match self {
             Self::Question | Self::Permission => "high",
             Self::Failure | Self::Test => "normal",
-            Self::Progress | Self::Batch => "low",
+            Self::Batch => "low",
         }
     }
 
@@ -59,7 +57,7 @@ impl PushKind {
         match self {
             Self::Question | Self::Permission => Duration::from_secs(24 * 3600),
             Self::Failure => Duration::from_secs(12 * 3600),
-            Self::Progress | Self::Batch => Duration::from_secs(3600),
+            Self::Batch => Duration::from_secs(3600),
             Self::Test => Duration::from_secs(300),
         }
     }
@@ -108,14 +106,16 @@ impl PushNotice {
     }
 }
 
-/// What of the Vue becomes a notice: a new question or permission, a session that fails, a
-/// session that ends. The title is the name of the project only: the notification shows the kind
+/// What of the Vue becomes a notice: what blocks (a new question or permission, a session that
+/// fails) and an objective that finishes; nothing else. The title is the name of the project only: the notification shows the kind
 /// in the language of the device, and never the text of a command, of a file or of a question.
 #[derive(Default)]
 pub(crate) struct Watch {
     decisions: HashSet<String>,
-    /// The state of each session and the elements its pushed state counts as finished.
-    sessions: HashMap<String, (SessionState, u32)>,
+    /// The state of each session.
+    sessions: HashMap<String, SessionState>,
+    /// The objectives that are finished.
+    finished: HashSet<String>,
 }
 
 impl Watch {
@@ -126,7 +126,13 @@ impl Watch {
             sessions: snapshot
                 .sessions
                 .iter()
-                .map(|session| (session.id.clone(), (session.state, finished(session))))
+                .map(|session| (session.id.clone(), session.state))
+                .collect(),
+            finished: snapshot
+                .objectives
+                .iter()
+                .filter(|objective| complete(objective))
+                .map(|objective| objective.id.clone())
                 .collect(),
         }
     }
@@ -158,30 +164,22 @@ impl Watch {
                 None
             }
             Change::SessionUpsert { value } => {
-                let now = (value.state, finished(value));
-                let before = self.sessions.insert(value.id.clone(), now);
-                let project = project_name(Some(&value.project));
-                let kind = match (before.map(|(state, _)| state), value.state) {
-                    (before, SessionState::Failed) if before != Some(SessionState::Failed) => {
-                        PushKind::Failure
-                    }
-                    (Some(before), SessionState::Done) if before != SessionState::Done => {
-                        PushKind::Batch
-                    }
-                    (Some(_), SessionState::Working | SessionState::Waiting)
-                        if before.is_some_and(|(_, done)| now.1 > done) =>
-                    {
-                        let title = value.progress.as_ref().map_or_else(
-                            || project.to_owned(),
-                            |line| format!("{project} · {}/{}", line.finished, line.total),
-                        );
-                        return Some(
-                            PushNotice::new(PushKind::Progress, &title).in_session(&value.id),
-                        );
-                    }
-                    _ => return None,
-                };
-                Some(PushNotice::new(kind, project).in_session(&value.id))
+                let before = self.sessions.insert(value.id.clone(), value.state);
+                (value.state == SessionState::Failed && before != Some(SessionState::Failed)).then(
+                    || {
+                        PushNotice::new(PushKind::Failure, project_name(Some(&value.project)))
+                            .in_session(&value.id)
+                    },
+                )
+            }
+            Change::ObjectiveUpsert { value } => {
+                if !complete(value) {
+                    self.finished.remove(&value.id);
+                    return None;
+                }
+                self.finished.insert(value.id.clone()).then(|| {
+                    PushNotice::new(PushKind::Batch, project_name(Some(&value.project)))
+                })
             }
             Change::SessionRemove { id } => {
                 self.sessions.remove(id);
@@ -192,9 +190,9 @@ impl Watch {
     }
 }
 
-/// The elements the pushed state of `session` counts as finished.
-fn finished(session: &tmrw_web_types::Session) -> u32 {
-    session.progress.as_ref().map_or(0, |line| line.finished)
+/// Whether every ticket of the objective is closed.
+fn complete(objective: &tmrw_web_types::Objective) -> bool {
+    objective.total > 0 && objective.done >= objective.total
 }
 
 /// The last component of a project's path.
@@ -538,7 +536,7 @@ mod tests {
     }
 
     #[test]
-    fn a_session_tells_its_failure_and_its_end_once() {
+    fn a_session_tells_its_failure_once_and_only_a_finished_objective_its_end() {
         let mut watch = Watch::default();
         let session = |state, finished| Change::SessionUpsert {
             value: tmrw_web_types::Session {
@@ -570,17 +568,42 @@ mod tests {
         };
         assert!(watch.notice(&session(SessionState::Working, 1)).is_none());
         assert!(watch.notice(&session(SessionState::Working, 1)).is_none());
-        let progress = watch.notice(&session(SessionState::Working, 2)).unwrap();
-        assert_eq!(
-            (progress.kind, progress.title.as_str()),
-            (PushKind::Progress, "app · 2/5")
-        );
-        let done = watch.notice(&session(SessionState::Done, 5)).unwrap();
-        assert_eq!((done.kind, done.title.as_str()), (PushKind::Batch, "app"));
+        assert!(watch.notice(&session(SessionState::Working, 2)).is_none());
         assert!(watch.notice(&session(SessionState::Done, 5)).is_none());
         let failed = watch.notice(&session(SessionState::Failed, 5)).unwrap();
         assert_eq!(failed.kind, PushKind::Failure);
         assert!(watch.notice(&session(SessionState::Failed, 5)).is_none());
+        let objective = |done| Change::ObjectiveUpsert {
+            value: tmrw_web_types::Objective {
+                id: "app#v1".into(),
+                project: "/w/app".into(),
+                name: "v1".into(),
+                done,
+                total: 5,
+                health: tmrw_web_types::Health::OnTrack,
+                due: 0,
+                forecast: None,
+                autopilot: tmrw_web_types::Autopilot::Auto,
+                agents: 0,
+                reason: None,
+                source: tmrw_web_types::Source::Milestone,
+                started_at: 0,
+                pace: vec![],
+                lever: None,
+                envelope: tmrw_web_types::Envelope {
+                    max_agents: 1,
+                    accounts: String::new(),
+                    autonomy: tmrw_web_types::Autonomy::Balanced,
+                    always_mine: vec![],
+                    modified: vec![],
+                    learned: None,
+                },
+            },
+        };
+        assert!(watch.notice(&objective(4)).is_none());
+        let finished = watch.notice(&objective(5)).unwrap();
+        assert_eq!((finished.kind, finished.title.as_str()), (PushKind::Batch, "app"));
+        assert!(watch.notice(&objective(5)).is_none());
     }
 
     #[test]
