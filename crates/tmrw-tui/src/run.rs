@@ -178,6 +178,9 @@ async fn drive<W: Write>(
                 Finished::Expanded(expanded) => commands.extend(app.finish_expansion(expanded)),
                 Finished::Dictated(text) => commands.extend(app.finish_dictation(text)),
                 Finished::Suggested(text) => app.finish_suggestion(text),
+                Finished::CopyFailed(why) => {
+                    app.update(Update::Notice(Level::Warning, format!("Copy failed: {why}")));
+                }
             },
             Some((switch, result)) = arrivals.recv() => {
                 opening = false;
@@ -272,7 +275,7 @@ async fn drive<W: Write>(
             start_status(command, payload, done.clone());
         }
         if let Some(text) = app.take_clipboard() {
-            copy(terminal.backend_mut(), &text)?;
+            copy(terminal.backend_mut(), &text, done.clone())?;
         }
         if let Some(place) = app.take_editor() {
             let cwd = PathBuf::from(&app.header().cwd);
@@ -372,38 +375,62 @@ fn osc52(text: &str, tmux: bool) -> String {
 }
 
 /// Hands `text` to the clipboard of the terminal (OSC 52), which works over SSH and tmux too;
-/// on a local desktop, to `wl-copy` or `xclip` as well, for the terminals that ignore OSC 52.
-fn copy(out: &mut impl Write, text: &str) -> io::Result<()> {
+/// on a local desktop, to `wl-copy` or `xclip` as well, for the terminals that ignore OSC 52,
+/// both to the clipboard (Ctrl+V) and to the primary selection (middle click). A helper that
+/// fails says so in the conversation: a copy never fails in silence.
+fn copy(out: &mut impl Write, text: &str, done: UnboundedSender<Finished>) -> io::Result<()> {
     let tmux = std::env::var_os("TMUX").is_some_and(|value| !value.is_empty());
     out.write_all(osc52(text, tmux).as_bytes())?;
     out.flush()?;
-    if std::env::var_os("SSH_CONNECTION").is_none() {
-        let program: Option<(&str, &[&str])> = if std::env::var_os("WAYLAND_DISPLAY").is_some() {
-            Some(("wl-copy", &[]))
-        } else if std::env::var_os("DISPLAY").is_some() {
-            Some(("xclip", &["-selection", "clipboard"]))
-        } else {
-            None
-        };
-        if let Some((program, args)) = program {
-            let text = text.to_owned();
-            std::thread::spawn(move || {
-                let child = std::process::Command::new(program)
-                    .args(args)
-                    .stdin(std::process::Stdio::piped())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .spawn();
-                if let Ok(mut child) = child {
-                    if let Some(mut stdin) = child.stdin.take() {
-                        let _ = stdin.write_all(text.as_bytes());
-                    }
-                    let _ = child.wait();
-                }
-            });
-        }
+    if std::env::var_os("SSH_CONNECTION").is_some() {
+        return Ok(());
     }
+    let programs: [(&str, &[&str]); 2] = if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        [("wl-copy", &[]), ("wl-copy", &["--primary"])]
+    } else if std::env::var_os("DISPLAY").is_some() {
+        [
+            ("xclip", &["-selection", "clipboard"]),
+            ("xclip", &["-selection", "primary"]),
+        ]
+    } else {
+        return Ok(());
+    };
+    let text = text.to_owned();
+    std::thread::spawn(move || {
+        for (program, args) in programs {
+            if let Err(why) = run_helper(program, args, &text) {
+                let _ = done.send(Finished::CopyFailed(format!(
+                    "{program} {}: {why}",
+                    args.join(" ")
+                )));
+                return;
+            }
+        }
+    });
     Ok(())
+}
+
+/// Runs a clipboard helper with `text` on its input; why it failed, if it did.
+fn run_helper(program: &str, args: &[&str], text: &str) -> Result<(), String> {
+    let mut child = std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|why| why.to_string())?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(text.as_bytes()).map_err(|why| why.to_string())?;
+    }
+    let output = child.wait_with_output().map_err(|why| why.to_string())?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let said = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+    Err(match said.is_empty() {
+        true => output.status.to_string(),
+        false => said,
+    })
 }
 
 /// What the tasks the loop starts come to.
@@ -418,6 +445,8 @@ enum Finished {
     Dictated(Result<String, String>),
     /// The small model's guess of the next prompt.
     Suggested(Option<String>),
+    /// A clipboard helper refused the copy, and why.
+    CopyFailed(String),
 }
 
 /// Has the host load a `/name` prompt, and sends what it made of it to `done`.
