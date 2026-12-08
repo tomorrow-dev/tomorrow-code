@@ -802,7 +802,12 @@ impl DaemonBackend {
             &added,
             &resumes,
         );
-        for delta in deltas {
+        let placed = self.vue().placed(|path| {
+            let places = share_of(&self.data, Path::new(path))
+                .map_or_else(session_cap, |share| share.places());
+            u32::try_from(places).unwrap_or(u32::MAX)
+        });
+        for delta in deltas.into_iter().chain(placed) {
             let _ = self.live.send(delta);
         }
     }
@@ -2745,6 +2750,25 @@ impl Vue {
             }
         }
         changes
+    }
+
+    /// Gives each project the places its sessions share (`places`); the deltas of those whose
+    /// places changed.
+    fn placed(&mut self, places: impl Fn(&str) -> u32) -> Vec<Delta> {
+        let changes = self
+            .projects
+            .values_mut()
+            .filter_map(|project| {
+                let slots = places(&project.path);
+                (project.slots != slots).then(|| {
+                    project.slots = slots;
+                    Change::ProjectUpsert {
+                        value: project.clone(),
+                    }
+                })
+            })
+            .collect();
+        self.number(changes)
     }
 
     fn number(&mut self, changes: Vec<Change>) -> Vec<Delta> {
