@@ -190,7 +190,9 @@ pub(crate) fn prune(conn: &mut Connection, request: &Prune) -> Result<Pruned, Er
     for table in &tables {
         rows += count(
             &tx,
-            &format!("SELECT COUNT(*) FROM {table} WHERE session_id IN (SELECT id FROM temp.pruned_ids)"),
+            &format!(
+                "SELECT COUNT(*) FROM {table} WHERE session_id IN (SELECT id FROM temp.pruned_ids)"
+            ),
         )?;
     }
     rows += count(
@@ -289,7 +291,11 @@ fn candidates(conn: &Connection, request: &Prune) -> Result<Vec<(String, String)
          ORDER BY last",
     )?;
     let found = statement.query_map([&project], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?))
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, i64>(2)?,
+        ))
     })?;
     let mut selected = Vec::new();
     for row in found {
@@ -408,7 +414,18 @@ fn retain_metrics(conn: &Connection) -> Result<(), Error> {
         ))
     })?;
     for row in rows {
-        let (cell, [sessions, calls, input, output, cache_read, cache_written, cost]) = row?;
+        let (
+            cell,
+            [
+                sessions,
+                calls,
+                input,
+                output,
+                cache_read,
+                cache_written,
+                cost,
+            ],
+        ) = row?;
         let totals = cells.entry(cell).or_default();
         totals.sessions += sessions;
         totals.calls += calls;
@@ -434,7 +451,12 @@ fn retain_metrics(conn: &Connection) -> Result<(), Error> {
     })?;
     for row in rows {
         let (cell, outcome, n) = row?;
-        *cells.entry(cell).or_default().outcomes.entry(outcome).or_default() += n;
+        *cells
+            .entry(cell)
+            .or_default()
+            .outcomes
+            .entry(outcome)
+            .or_default() += n;
     }
     let mut insert = conn.prepare(
         "INSERT INTO retained_metrics (day, project, model, account, sessions, calls,

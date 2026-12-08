@@ -1321,7 +1321,8 @@ impl Routes {
             return Ok(());
         };
         let condition = goal.clear();
-        self.tell_goal(goal, GoalNotice::Cleared { condition }).await
+        self.tell_goal(goal, GoalNotice::Cleared { condition })
+            .await
     }
 
     async fn tell_goal(&self, goal: &SessionGoal, notice: GoalNotice) -> Result<(), Closed> {

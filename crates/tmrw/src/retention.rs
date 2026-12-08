@@ -133,7 +133,12 @@ pub async fn run_purge(
         },
         false => {
             let base = args.path.clone().unwrap_or_else(|| cwd.to_path_buf());
-            vec![base.canonicalize().unwrap_or(base).to_string_lossy().into_owned()]
+            vec![
+                base.canonicalize()
+                    .unwrap_or(base)
+                    .to_string_lossy()
+                    .into_owned(),
+            ]
         }
     };
     let writer = match Writer::start(&path) {
@@ -168,7 +173,8 @@ pub async fn run_purge(
         }
         match writer.prune(Prune::project(&project)).await {
             Ok(done) => {
-                let repo = ShadowRepo::for_project(&dirs.data().join("shadow"), Path::new(&project));
+                let repo =
+                    ShadowRepo::for_project(&dirs.data().join("shadow"), Path::new(&project));
                 let _ = std::fs::remove_dir_all(repo.git_dir());
                 let _ = TrustStore::in_dir(dirs.config()).forget(Path::new(&project));
                 report(&done, false, out);

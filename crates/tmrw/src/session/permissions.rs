@@ -841,7 +841,10 @@ impl Permissions {
         if mode == PermissionMode::BypassPermissions {
             let mut live = self.write();
             if live.restricted {
-                return Err("Cannot set permission mode to bypassPermissions in a --restricted session".into());
+                return Err(
+                    "Cannot set permission mode to bypassPermissions in a --restricted session"
+                        .into(),
+                );
             }
             live.bypass_offered = true;
         }
@@ -3649,12 +3652,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let p = at_terminal(dir.path(), PermissionMode::Default);
         assert!(p.choose(PermissionMode::BypassPermissions).is_err());
-        p.choose_as_owner(PermissionMode::BypassPermissions).unwrap();
+        p.choose_as_owner(PermissionMode::BypassPermissions)
+            .unwrap();
         assert_eq!(p.mode(), PermissionMode::BypassPermissions);
 
         let restricted = at_terminal(dir.path(), PermissionMode::Default);
         restricted.restrict();
-        assert!(restricted.choose_as_owner(PermissionMode::BypassPermissions).is_err());
+        assert!(
+            restricted
+                .choose_as_owner(PermissionMode::BypassPermissions)
+                .is_err()
+        );
         assert_eq!(restricted.mode(), PermissionMode::Default);
     }
 

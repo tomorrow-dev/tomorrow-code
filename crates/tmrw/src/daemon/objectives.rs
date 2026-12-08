@@ -28,7 +28,9 @@ pub(super) fn list(tickets: &[Ticket], journal: Option<&Journal>, now: i64) -> V
     let delivered = journal
         .map(|journal| delivered(journal, now))
         .unwrap_or_default();
-    let seen = journal.map(|journal| first_seen(journal, tickets)).unwrap_or_default();
+    let seen = journal
+        .map(|journal| first_seen(journal, tickets))
+        .unwrap_or_default();
     let mut grouped: BTreeMap<&str, Vec<&Ticket>> = BTreeMap::new();
     for ticket in tickets {
         if let Some(objective) = ticket.objective.as_deref() {

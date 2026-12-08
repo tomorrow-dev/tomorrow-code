@@ -526,9 +526,14 @@ impl GrayZone {
             .first()
             .and_then(|file| serde_json::from_str::<Value>(file.json()).ok());
         let vars = std::env::vars().collect();
-        Self::configured(settings.as_ref(), &vars, Arc::new(Unasked), Arc::new(Unasked))
-            .0
-            .unavailable()
+        Self::configured(
+            settings.as_ref(),
+            &vars,
+            Arc::new(Unasked),
+            Arc::new(Unasked),
+        )
+        .0
+        .unavailable()
     }
 
     /// Why the auto mode has no classifier: no judge, or one the user switched off.

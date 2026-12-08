@@ -747,8 +747,12 @@ impl Connection {
 
     /// Adds a ticket to the source of the project of `root`, registered on the way.
     async fn capture(state: &State, params: &Value) -> Result<Value, RpcError> {
-        let (Some(folder), Some(title)) = (params["root"].as_str(), params["title"].as_str()) else {
-            return Err(RpcError::new(INVALID_REQUEST, "ticket.create needs a root and a title"));
+        let (Some(folder), Some(title)) = (params["root"].as_str(), params["title"].as_str())
+        else {
+            return Err(RpcError::new(
+                INVALID_REQUEST,
+                "ticket.create needs a root and a title",
+            ));
         };
         let folder = std::path::Path::new(folder);
         let root = crate::projects::Checkout::root_of(folder).unwrap_or_else(|| folder.to_owned());
@@ -771,7 +775,10 @@ impl Connection {
             None => super::backlog_of(&root)
                 .map(|file| {
                     let path = file.path();
-                    path.strip_prefix(&root).unwrap_or(path).display().to_string()
+                    path.strip_prefix(&root)
+                        .unwrap_or(path)
+                        .display()
+                        .to_string()
                 })
                 .unwrap_or_else(|| "docs/backlog.md".to_owned()),
         };

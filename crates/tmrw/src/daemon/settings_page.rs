@@ -159,7 +159,13 @@ impl SettingsPage {
     }
 
     /// `autonomy` at a project's scope: the user's level for the project when there is one.
-    fn users_own(&self, mut item: Setting, store: &SettingsStore, at: &Scope, scope: &str) -> Setting {
+    fn users_own(
+        &self,
+        mut item: Setting,
+        store: &SettingsStore,
+        at: &Scope,
+        scope: &str,
+    ) -> Setting {
         if item.key != AUTONOMY || *at != Scope::Project {
             return item;
         }
@@ -373,12 +379,26 @@ mod tests {
                 .expect("autonomy is on the page")
         };
 
-        page.set(&id, AUTONOMY, &SettingValue::Text { v: "autonomous".into() })
-            .unwrap();
+        page.set(
+            &id,
+            AUTONOMY,
+            &SettingValue::Text {
+                v: "autonomous".into(),
+            },
+        )
+        .unwrap();
         let item = level(&page);
-        assert_eq!(item.value, SettingValue::Text { v: "autonomous".into() });
+        assert_eq!(
+            item.value,
+            SettingValue::Text {
+                v: "autonomous".into()
+            }
+        );
         assert!(item.modified);
-        assert!(!project.path().join(".tmrw").exists(), "nothing in the repository");
+        assert!(
+            !project.path().join(".tmrw").exists(),
+            "nothing in the repository"
+        );
         let user = std::fs::read_to_string(home.path().join("tmrw/tmrw.jsonc")).unwrap();
         assert!(user.contains(&id), "{user}");
 
