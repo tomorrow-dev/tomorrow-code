@@ -1590,3 +1590,14 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
   détail. Le TUI reste l'outil du développeur technique, en parité Claude Code.
 - **Navigation web :** Accueil, Roadmap (le backlog de la source, par jalon, en résultats), Réglages ; tout le
   technique (sessions, PR, code, extensions, système) sous un seul menu « Atelier ».
+- **Moteur de backlog :** un modèle interne normalisé (jalon, élément, critères d'acceptation, état, ordre) et des
+  connecteurs bidirectionnels (GitHub Projects, Linear, Jira) ; la source de l'utilisateur reste la vérité. Sans outil,
+  le moteur intégré stocke dans le dépôt (`backlog.md`, `.tmrw/`), lisible et versionné.
+- **Méthode par défaut :** Kanban (flux continu, limite d'en-cours par projet, délai de bout en bout mesuré) et une
+  roadmap Maintenant / Ensuite / Plus tard. Chaque jalon a un « appétit » (temps ou budget maximal, emprunté à Shape
+  Up) ; le dépasser est une décision humaine. Ni sprints, ni points d'estimation ; la revue devient le résumé du soir.
+- **Critères d'acceptation :** à la prise d'un élément, l'agent écrit des critères vérifiables dans la source ; sans
+  réponse ils valent acceptés (comme une question recommandée), l'utilisateur peut les corriger. Ils conditionnent la
+  fusion automatique.
+- **Priorités :** l'ordre est celui de l'utilisateur. tmrw signale dans le résumé un conflit (dépendance inversée,
+  jalon qui dépassera son appétit) avec une proposition, sans réordonner.
