@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 pub use delivery::DeliveryDates;
 
-use crate::{Error, NewTicket, Snapshot, Ticket, TicketRef, TicketSource, TicketState};
+use crate::{Error, NewTicket, Snapshot, Ticket, TicketEdit, TicketRef, TicketSource, TicketState};
 
 /// The backlog file of a project: `##` objectives, `- [ ]` and `- [x]` tickets.
 #[derive(Debug, Clone)]
@@ -109,6 +109,44 @@ impl TicketSource for BacklogFile {
         Ok(())
     }
 
+    async fn update(&mut self, ticket: &TicketRef, edit: TicketEdit) -> Result<(), Error> {
+        let mut text = self.text()?;
+        let at = self.line_of(&text, ticket)?;
+        if let Some(state) = edit.state
+            && let Some(edited) = write::with_box(&text, &self.previous, ticket, state)?
+        {
+            text = edited;
+        }
+        if let Some(title) = edit.title.as_deref().map(str::trim) {
+            text = write::with_title(&text, at, title);
+        }
+        if let Some(objective) = &edit.objective {
+            text = write::with_objective(&text, at, objective.as_deref());
+        }
+        self.store(&text)?;
+        self.read().map(drop)
+    }
+
+    async fn reorder(&mut self, order: &[TicketRef]) -> Result<(), Error> {
+        let text = self.text()?;
+        let lines = self.lines(&text);
+        let ats = order
+            .iter()
+            .map(|reference| {
+                lines
+                    .iter()
+                    .find(|(found, _)| found == reference)
+                    .map(|(_, at)| *at)
+                    .ok_or_else(|| Error::UnknownTicket(reference.to_string()))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let edited = write::reordered(&text, &ats);
+        if edited != text {
+            self.store(&edited)?;
+        }
+        Ok(())
+    }
+
     async fn assign(&mut self, _ticket: &TicketRef, _assignee: Option<&str>) -> Result<(), Error> {
         Err(Error::ReadOnly("the assignee of a backlog line"))
     }
@@ -130,16 +168,32 @@ impl BacklogFile {
     }
 
     fn line_of(&self, text: &str, reference: &TicketRef) -> Result<usize, Error> {
+        self.lines(text)
+            .into_iter()
+            .find(|(found, _)| found == reference)
+            .map(|(_, at)| at)
+            .ok_or_else(|| Error::UnknownTicket(reference.to_string()))
+    }
+
+    /// The reference of each ticket of `text` and its line, in the order of the file.
+    fn lines(&self, text: &str) -> Vec<(TicketRef, usize)> {
         let (_, lines) = parse::parse(text);
         let tickets = identity::reconcile(
             &self.previous,
             lines.iter().map(|line| line.ticket.clone()).collect(),
         );
         tickets
-            .iter()
-            .position(|ticket| ticket.reference() == reference)
-            .map(|index| lines[index].at)
-            .ok_or_else(|| Error::UnknownTicket(reference.to_string()))
+            .into_iter()
+            .zip(&lines)
+            .map(|(ticket, line)| (ticket.reference().clone(), line.at))
+            .collect()
+    }
+
+    /// The references of the tickets of the file, in its order, without reading their dates: the
+    /// order the pilot takes them in.
+    pub fn order(&self) -> Result<Vec<TicketRef>, Error> {
+        let text = self.text()?;
+        Ok(self.lines(&text).into_iter().map(|(reference, _)| reference).collect())
     }
 
     fn io(&self, source: std::io::Error) -> Error {

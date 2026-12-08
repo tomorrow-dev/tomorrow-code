@@ -38,20 +38,73 @@ async function load(): Promise<Ticket[]> {
   return res.ok ? ((await res.json()) as Ticket[]) : [];
 }
 
-function Row(props: { tk: Ticket; onChange: () => void }) {
+/** The name of the objective `id` (`<project>#<name>`). */
+const goalName = (id: string, project: string) =>
+  id.startsWith(`${project}#`) ? id.slice(project.length + 1) : id;
+
+/** The reordering of a group by dragging, when it has one. */
+type Drag = { start: (id: string) => void; drop: (id: string) => void };
+
+function Row(props: { tk: Ticket; onChange: () => void; drag?: Drag }) {
   const tk = () => props.tk;
   const p = () => state.projects.find((x) => x.id === tk().project);
   const session = () => state.sessions.find((s) => s.id === tk().session);
+  const [editing, setEditing] = createSignal(false);
+  const goals = () => state.objectives.filter((o) => o.project === tk().project);
+  const edit = async (title: string | null, objective: string | null, done: boolean | null) => {
+    setEditing(false);
+    if (await send({ cmd: "update_ticket", ticket: tk().id, title, done, objective })) props.onChange();
+  };
   return (
-    <div class="tr">
+    <div
+      class="tr"
+      draggable={!!props.drag && !editing()}
+      onDragStart={(e) => {
+        e.dataTransfer?.setData("text/plain", tk().id);
+        props.drag?.start(tk().id);
+      }}
+      onDragOver={(e) => props.drag && e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        props.drag?.drop(tk().id);
+      }}
+    >
       <span class={`st ${ST[tk().state]}`} />
       <span class="id" title={tk().source}>
         {ticketRef(tk().id)}
       </span>
       <span class="tx">
-        <b>
-          <Code text={tk().title} />
-        </b>
+        <Show
+          when={editing()}
+          fallback={
+            <b onDblClick={() => setEditing(true)} title={t("tickets.edit_hint")}>
+              <Code text={tk().title} />
+            </b>
+          }
+        >
+          <span class="edit">
+            <input
+              class="input"
+              aria-label={t("tickets.title")}
+              value={tk().title}
+              ref={(el) => queueMicrotask(() => el.focus())}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setEditing(false);
+                const title = e.currentTarget.value.trim();
+                if (e.key === "Enter" && title) void edit(title === tk().title ? null : title, null, null);
+              }}
+            />
+            <select
+              class="select"
+              aria-label={t("tickets.goal")}
+              value={tk().objective ?? ""}
+              onChange={(e) => void edit(null, goalName(e.currentTarget.value, tk().project), null)}
+            >
+              <option value="">{t("tickets.no_goal")}</option>
+              <For each={goals()}>{(o) => <option value={o.id}>{short(o.name)}</option>}</For>
+            </select>
+          </span>
+        </Show>
         <small>
           <Show when={!project()}>
             <span class={`pdot p${p()?.color ?? 0}`} />
@@ -72,6 +125,9 @@ function Row(props: { tk: Ticket; onChange: () => void }) {
           >
             {t("tickets.give")}
           </button>
+          <button class="btn sm ghost on-hover" type="button" onClick={() => void edit(null, null, true)}>
+            {t("tickets.done")}
+          </button>
         </Show>
         <Show when={session()}>
           <a class="btn sm ghost" href={href(`/session?s=${tk().session}`)}>
@@ -88,8 +144,30 @@ function Row(props: { tk: Ticket; onChange: () => void }) {
   );
 }
 
-function Group(props: { label: Key; items: Ticket[]; onChange: () => void }) {
+function Group(props: {
+  label: Key;
+  items: Ticket[];
+  onChange: () => void;
+  reorder?: (ids: string[]) => void;
+}) {
   const [shown, setShown] = createSignal(PAGE);
+  let dragged = "";
+  const drag = (): Drag | undefined => {
+    const reorder = props.reorder;
+    if (!reorder) return undefined;
+    return {
+      start: (id) => {
+        dragged = id;
+      },
+      drop: (id) => {
+        if (!dragged || dragged === id) return;
+        const ids = props.items.map((tk) => tk.id).filter((x) => x !== dragged);
+        ids.splice(ids.indexOf(id), 0, dragged);
+        dragged = "";
+        reorder(ids);
+      },
+    };
+  };
   return (
     <>
       <div class="grp-h">
@@ -97,7 +175,9 @@ function Group(props: { label: Key; items: Ticket[]; onChange: () => void }) {
         <span class="muted">{props.items.length}</span>
       </div>
       <div class="list">
-        <For each={props.items.slice(0, shown())}>{(tk) => <Row tk={tk} onChange={props.onChange} />}</For>
+        <For each={props.items.slice(0, shown())}>
+          {(tk) => <Row tk={tk} onChange={props.onChange} drag={drag()} />}
+        </For>
         <Show when={props.items.length > shown()}>
           <button class="more-rows" type="button" onClick={() => setShown(shown() + PAGE)}>
             {t("tickets.more", { n: props.items.length - shown() })}
@@ -115,6 +195,23 @@ export default function Tickets() {
   const [who, setWho] = createSignal<"all" | "agent" | "me">("all");
   const scoped = () => state.projects.find((p) => p.id === project());
   const projects = () => state.projects.filter((p) => inScope(p.id));
+  const [adding, setAdding] = createSignal(false);
+  /** Where a new ticket goes: the project in scope, else the first one. */
+  const target = () => scoped() ?? projects()[0];
+  const create = async (title: string) => {
+    const p = target();
+    if (!p) return;
+    const objective = goal() ? goalName(goal(), p.id) : null;
+    if (await send({ cmd: "create_ticket", project: p.id, title, objective })) {
+      toast(p.ticket_source === "github_issues" ? t("tickets.new_github") : t("tickets.new_file"));
+      void refetch();
+    }
+  };
+  /** Drag-and-drop in « À faire » orders the tickets of the project in scope. */
+  const reorder = async (ids: string[]) => {
+    const p = scoped();
+    if (p && (await send({ cmd: "reorder_tickets", project: p.id, tickets: ids }))) void refetch();
+  };
   const visible = createMemo(() =>
     (all() ?? []).filter((tk) => {
       const needle = q().trim().toLowerCase();
@@ -155,16 +252,30 @@ export default function Tickets() {
           >
             {t("tickets.sync")}
           </button>
-          <button
-            class="btn primary"
-            type="button"
-            disabled={scoped()?.ticket_source === "none"}
-            onClick={() => toast(scoped()?.github ? t("tickets.new_github") : t("tickets.new_file"))}
-          >
+          <button class="btn primary" type="button" disabled={!target()} onClick={() => setAdding(true)}>
             {t("tickets.new")}
           </button>
         </div>
       </header>
+      <Show when={adding()}>
+        <div class="bar-f">
+          <input
+            class="input new-tk"
+            aria-label={t("tickets.new")}
+            placeholder={t("tickets.new_ph", { project: projectName(target()?.id ?? "") })}
+            ref={(el) => queueMicrotask(() => el.focus())}
+            onBlur={() => setAdding(false)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setAdding(false);
+              const title = e.currentTarget.value.trim();
+              if (e.key === "Enter" && title) {
+                e.currentTarget.value = "";
+                void create(title);
+              }
+            }}
+          />
+        </div>
+      </Show>
 
       <Show
         when={scoped()?.ticket_source !== "none"}
@@ -216,10 +327,22 @@ export default function Tickets() {
                 <Show when={items().length > 0}>
                   <Show
                     when={gi() >= 2}
-                    fallback={<Group label={g.label} items={items()} onChange={refetch} />}
+                    fallback={
+                      <Group
+                        label={g.label}
+                        items={items()}
+                        onChange={refetch}
+                        reorder={g.state === "queued" && scoped() ? reorder : undefined}
+                      />
+                    }
                   >
                     <Lazy height={Math.min(items().length, PAGE) * 56 + 60}>
-                      <Group label={g.label} items={items()} onChange={refetch} />
+                      <Group
+                        label={g.label}
+                        items={items()}
+                        onChange={refetch}
+                        reorder={g.state === "queued" && scoped() ? reorder : undefined}
+                      />
                     </Lazy>
                   </Show>
                 </Show>

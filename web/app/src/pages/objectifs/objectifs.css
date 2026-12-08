@@ -306,3 +306,8 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 220px;
 }
+.pg-objectifs .new-goal .input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+}

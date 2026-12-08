@@ -13,7 +13,7 @@ mod wire;
 
 use std::collections::HashMap;
 
-use crate::{Error, NewTicket, Snapshot, TicketRef, TicketSource, TicketState};
+use crate::{Error, NewTicket, Snapshot, TicketEdit, TicketRef, TicketSource, TicketState};
 pub use events::{GithubEvent, GithubEvents};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -103,6 +103,32 @@ impl GithubSource {
         Ok(())
     }
 
+    /// The number of the milestone `title`, made when the repository has none of that title.
+    async fn milestone(&mut self, title: &str) -> Result<u64, Error> {
+        let milestones = self
+            .client
+            .pages(&self.path("milestones?state=all"))
+            .await?;
+        if let Some(number) = milestones
+            .iter()
+            .find(|m| m["title"] == title)
+            .and_then(|m| m["number"].as_u64())
+        {
+            return Ok(number);
+        }
+        let made = self
+            .client
+            .send(
+                Method::POST,
+                &self.path("milestones"),
+                Some(json!({ "title": title })),
+            )
+            .await?;
+        made["number"]
+            .as_u64()
+            .ok_or_else(|| Error::Github("the created milestone has no number".to_owned()))
+    }
+
     async fn patch(&mut self, number: u64, body: Value) -> Result<(), Error> {
         let path = self.path(&format!("issues/{number}"));
         self.client.send(Method::PATCH, &path, Some(body)).await?;
@@ -155,15 +181,7 @@ impl TicketSource for GithubSource {
         self.permit(TrackerWrite::Create).await?;
         let mut body = json!({ "title": ticket.title });
         if let Some(objective) = &ticket.objective {
-            let milestones = self
-                .client
-                .pages(&self.path("milestones?state=all"))
-                .await?;
-            let number = milestones
-                .iter()
-                .find(|m| m["title"] == objective.as_str())
-                .and_then(|m| m["number"].as_u64());
-            body["milestone"] = json!(number);
+            body["milestone"] = json!(self.milestone(objective).await?);
         }
         let made = self
             .client
@@ -224,6 +242,35 @@ impl TicketSource for GithubSource {
             }
         }
         self.remembered(number).await
+    }
+
+    async fn update(&mut self, ticket: &TicketRef, edit: TicketEdit) -> Result<(), Error> {
+        let number = Self::number(ticket)?;
+        if let Some(state) = edit.state {
+            let approved = self.approved;
+            self.set_state(ticket, state).await?;
+            self.approved = approved;
+        }
+        let mut body = json!({});
+        if let Some(title) = edit.title {
+            body["title"] = json!(title.trim());
+        }
+        if let Some(objective) = edit.objective {
+            body["milestone"] = match objective {
+                Some(name) => json!(self.milestone(&name).await?),
+                None => Value::Null,
+            };
+        }
+        if body.as_object().is_none_or(serde_json::Map::is_empty) {
+            return Ok(());
+        }
+        self.permit(TrackerWrite::Take).await?;
+        self.fresh(number).await?;
+        self.patch(number, body).await
+    }
+
+    async fn reorder(&mut self, _order: &[TicketRef]) -> Result<(), Error> {
+        Err(Error::ReadOnly("the order of GitHub issues"))
     }
 
     async fn assign(&mut self, ticket: &TicketRef, assignee: Option<&str>) -> Result<(), Error> {

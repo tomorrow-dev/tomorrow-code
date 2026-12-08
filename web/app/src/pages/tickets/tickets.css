@@ -131,3 +131,23 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 56px;
 }
+.pg-tickets .tr:not(:hover):not(:focus-within) .on-hover {
+  visibility: hidden;
+}
+.pg-tickets .tr[draggable="true"] {
+  cursor: grab;
+}
+.pg-tickets .tr .edit {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.pg-tickets .tr .edit .input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+}
+.pg-tickets .bar-f .new-tk {
+  flex: 1;
+  width: auto;
+}
