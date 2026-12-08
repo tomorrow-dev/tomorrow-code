@@ -450,13 +450,13 @@ Ouverture : cadrage et élagage.
 
 ## Phase 4 : tranche 5
 
-- [ ] Méthode intégrée : cadrage groupé, plan court, registre de critères, une session par critère.
+- [x] Méthode intégrée : cadrage groupé, plan court, registre de critères, une session par PR (vérifié 2026-12-08 : `autonomy::planner`, `autonomy::method`, `tmrw-store/src/mission.rs`, parity l.352 fait ; spec 1 T5 amendée).
 - [ ] Moteur d'autonomie (décision du 2026-12-03) : graphe de tâches durable dans le daemon, planificateur, exécutant
   neuf par PR, relecteur, superviseur sur événement, concurrence adaptative.
 - [ ] Tâches planifiées, ponctuelles et récurrentes, et déclencheurs (avancées de la tranche 6) : `CronCreate`,
   `ScheduleWakeup`, `/loop`, `/schedule`, rattrapage au réveil, daemon distant.
 - [ ] Mission durable, ledger, reset au jalon, `/goal`, boucle `auto`.
-- [ ] Preuves, DoD, reviewer froid, merge autonome au vert.
+- [x] Preuves, DoD, reviewer froid, merge autonome au vert (vérifié 2026-12-08 : parity l.311, 346, 438 faites ; `daemon/autonomy.rs` garde, relecteur, `merge_queue.rs`, `066b9ecf`). Reste : la proposition « fusion seule après 10 livraisons » (D4a) n'est pas construite, le profil `guardProfile` fusionne déjà seul au vert.
 - [ ] Pool de worktrees chauds, conflits notifiés, isolation en worktree, hooks `WorktreeCreate`.
 - [ ] `/batch`, workflows, `/code-review`, `/security-review`, `ReportFindings`.
 - [ ] Backlog piloté, post-mortem, estimation et best-of-N, méthode de plugin `tomorrow.*`.

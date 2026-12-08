@@ -188,8 +188,8 @@ matrice. La bascule n'a lieu qu'à 100 %.
 ### Tranche 5 : autonomie
 
 - Étant donné une intention jugée grosse, quand elle est lancée, alors `tmrw` pose les questions de
-  cadrage groupées, écrit un plan court et un registre JSON de critères, puis lance une session par
-  critère, qui commit et s'arrête.
+  cadrage groupées, écrit un plan court et un registre JSON de critères, puis lance une session neuve par
+  PR (décision du 2026-12-03), dont chaque critère devient une preuve, et qui commit et s'arrête.
 - Étant donné un travail autonome, quand l'agent veut le marquer « Livré », alors il ne le peut que si
   les vérifications déclarées (`tomorrow.proofs`, AGENTS.md, détection Cargo ou package.json) sortent
   à 0, et si le reviewer est d'accord quand il est configuré. Hors frontière de décision, l'agent
