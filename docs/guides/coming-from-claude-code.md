@@ -76,7 +76,7 @@ tmrw adds its own settings file, `tmrw.jsonc`, for what Claude Code has no key f
 | Project, shared | `.tmrw/tmrw.jsonc` |
 | Project, personal | `.tmrw/tmrw.local.jsonc` |
 
-The rules you approve with "don't ask again" go to `.tmrw/tmrw.local.jsonc`, not to your `.claude/settings.local.json`. Skills and commands are also read from `.tmrw/` and `.agents/`; on a name clash, `.tmrw` wins over `.agents`, which wins over `.claude`. `AGENTS.md` is read beside `CLAUDE.md`. The [settings reference](../reference/settings.md) lists every key.
+tmrw never creates, changes or deletes a file of Claude Code or Codex (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `~/.claude.json`, `~/.codex/`): it reads them, and what it writes goes to `.tmrw/`, `~/.config/tmrw/` and its data folder. The rules you approve with "don't ask again" go to `.tmrw/tmrw.local.jsonc`, not to your `.claude/settings.local.json`. The same goes for scheduled tasks (`.tmrw/scheduled_tasks.json`), MCP servers added with `tmrw mcp add` (`.tmrw/mcp.json`, `~/.config/tmrw/mcp.json`), plugins (`~/.config/tmrw/plugins`), memory, `/init` (`.tmrw/AGENTS.md`) and worktrees (`.tmrw/worktrees`). What Claude Code already holds is still read, and tmrw's own files win over it. Skills and commands are also read from `.tmrw/` and `.agents/`; on a name clash, `.tmrw` wins over `.agents`, which wins over `.claude`. `AGENTS.md` is read beside `CLAUDE.md`. The [settings reference](../reference/settings.md) lists every key.
 
 ### Safety defaults
 

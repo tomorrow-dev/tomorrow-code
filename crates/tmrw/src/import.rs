@@ -89,7 +89,10 @@ impl Item {
 pub struct Importer {
     root: PathBuf,
     home: PathBuf,
+    /// Claude Code's folder: read where it is, never written.
     claude_dir: PathBuf,
+    /// The user's folder of tmrw, where the commands, agents, skills and instructions go.
+    tmrw_dir: PathBuf,
     codex: PathBuf,
     gemini: PathBuf,
     opencode: PathBuf,
@@ -106,8 +109,13 @@ impl Importer {
         };
         let home = var("HOME")?;
         let root = tmrw_config::project_root(cwd, Some(&home));
+        let tmrw_dir = tmrw_config::Dirs::from_vars(vars)
+            .ok()?
+            .config()
+            .to_path_buf();
         Some(Self {
             claude_dir: var("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home.join(".claude")),
+            tmrw_dir,
             codex: var("CODEX_HOME").unwrap_or_else(|| home.join(".codex")),
             gemini: var("GEMINI_CLI_HOME")
                 .map_or_else(|| home.join(".gemini"), |dir| dir.join(".gemini")),
@@ -175,7 +183,7 @@ impl Importer {
         let items = self.plan(&sources);
         let claude = if self.claude_dir.is_dir() {
             format!(
-                "Claude Code: read in place from {}, nothing to import.\n",
+                "Claude Code: read in place from {}, nothing to import (what is imported goes to tmrw's own folders).\n",
                 self.claude_dir.display()
             )
         } else {
@@ -260,11 +268,12 @@ impl Importer {
     }
 
     fn user_commands(&self) -> PathBuf {
-        self.claude_dir.join("commands")
+        self.tmrw_dir.join("commands")
     }
 
-    fn project_claude(&self) -> PathBuf {
-        self.root.join(".claude")
+    /// The folder of tmrw in the project, where what is imported goes.
+    fn project_tmrw(&self) -> PathBuf {
+        self.root.join(".tmrw")
     }
 
     /// `~/.codex/AGENTS.md`, the project's `AGENTS.md`, the servers of `config.toml`, the prompts
@@ -296,7 +305,7 @@ impl Importer {
                 items.push(file_item(source, "command", from, to, content));
             }
         }
-        self.skills(items, source, &self.codex.join("skills"), &self.claude_dir);
+        self.skills(items, source, &self.codex.join("skills"), &self.tmrw_dir);
     }
 
     /// `GEMINI.md`, the servers of `settings.json`, the TOML commands, the agents and the skills,
@@ -315,8 +324,8 @@ impl Importer {
             }
         }
         for (dir, claude) in [
-            (&self.gemini, &self.claude_dir),
-            (&project, &self.project_claude()),
+            (&self.gemini, &self.tmrw_dir),
+            (&project, &self.project_tmrw()),
         ] {
             for (from, name) in files_deep(&dir.join("commands"), "toml") {
                 let Some(content) = std::fs::read_to_string(&from)
@@ -342,10 +351,7 @@ impl Importer {
         self.project_instructions(items, source, ".cursorrules");
         for (from, name) in files(&project.join("rules"), "mdc") {
             if let Ok(text) = std::fs::read_to_string(&from) {
-                let to = self
-                    .project_claude()
-                    .join("rules")
-                    .join(format!("{name}.md"));
+                let to = self.project_tmrw().join("rules").join(format!("{name}.md"));
                 items.push(file_item(source, "rule", from, to, cursor_rule(&text)));
             }
         }
@@ -357,10 +363,7 @@ impl Importer {
                 }
             }
         }
-        for (dir, claude) in [
-            (&user, &self.claude_dir),
-            (&project, &self.project_claude()),
-        ] {
+        for (dir, claude) in [(&user, &self.tmrw_dir), (&project, &self.project_tmrw())] {
             for (from, name) in files(&dir.join("commands"), "md") {
                 if let Ok(content) = std::fs::read_to_string(&from) {
                     let to = claude.join("commands").join(format!("{name}.md"));
@@ -388,8 +391,8 @@ impl Importer {
             }
         }
         for (dir, claude) in [
-            (&self.opencode, &self.claude_dir),
-            (&project, &self.project_claude()),
+            (&self.opencode, &self.tmrw_dir),
+            (&project, &self.project_tmrw()),
         ] {
             for folder in ["command", "commands"] {
                 for (from, name) in files(&dir.join(folder), "md") {
@@ -408,7 +411,7 @@ impl Importer {
         }
     }
 
-    /// The user's instructions of a tool, imported by the user's `CLAUDE.md`.
+    /// The user's instructions of a tool, imported by the user's `AGENTS.md` of tmrw.
     fn user_instructions(&self, items: &mut Vec<Item>, source: Source, file: &Path) {
         if file.is_file() {
             items.push(Item {
@@ -416,19 +419,22 @@ impl Importer {
                 kind: "instructions",
                 from: file.to_path_buf(),
                 change: Change::Instructions {
-                    claude_md: self.claude_dir.join("CLAUDE.md"),
+                    claude_md: self.tmrw_dir.join("AGENTS.md"),
                     line: format!("@{}", file.display()),
                 },
             });
         }
     }
 
-    /// The project's instructions of a tool, imported by the project's `CLAUDE.md`. Nothing when
-    /// the project's `CLAUDE.md` already names the file.
+    /// The project's instructions of a tool, imported by the `.tmrw/AGENTS.md` of the project.
+    /// Nothing when the project's `CLAUDE.md` or that file already names the file: those of other
+    /// tools are read, never written.
     fn project_instructions(&self, items: &mut Vec<Item>, source: Source, name: &str) {
         let file = self.root.join(name);
-        let claude_md = self.root.join("CLAUDE.md");
-        let named = std::fs::read_to_string(&claude_md).is_ok_and(|text| text.contains(name));
+        let claude_md = self.project_tmrw().join("AGENTS.md");
+        let named = [self.root.join("CLAUDE.md"), claude_md.clone()]
+            .iter()
+            .any(|file| std::fs::read_to_string(file).is_ok_and(|text| text.contains(name)));
         if file.is_file() && !named {
             items.push(Item {
                 source,
@@ -436,7 +442,7 @@ impl Importer {
                 from: file,
                 change: Change::Instructions {
                     claude_md,
-                    line: format!("@{name}"),
+                    line: format!("@../{name}"),
                 },
             });
         }

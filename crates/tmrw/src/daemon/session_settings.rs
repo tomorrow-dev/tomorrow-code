@@ -106,6 +106,13 @@ impl SessionFolder {
                 path.display()
             ));
         }
+        if belongs_to_another_tool(path) {
+            return Err(format!(
+                "{} belongs to another tool, which tmrw reads and never writes: keep the \
+                 instructions in .tmrw/AGENTS.md or ~/.config/tmrw/AGENTS.md",
+                path.display()
+            ));
+        }
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)
                 .map_err(|error| format!("{}: {error}", parent.display()))?;
@@ -201,6 +208,26 @@ impl SessionFolder {
     }
 }
 
+/// Whether `path` is a file of Claude Code, Codex or another tool: in their folders, or an
+/// instruction file at the root of a project, outside the folders of tmrw.
+fn belongs_to_another_tool(path: &Path) -> bool {
+    let named = |name: &str| path.components().any(|part| part.as_os_str() == name);
+    let tmrw = named(".tmrw")
+        || path
+            .parent()
+            .and_then(Path::file_name)
+            .is_some_and(|dir| dir == "tmrw");
+    named(".claude")
+        || named(".codex")
+        || (!tmrw
+            && path.file_name().is_some_and(|name| {
+                matches!(
+                    name.to_str(),
+                    Some("CLAUDE.md" | "CLAUDE.local.md" | "AGENTS.md")
+                )
+            }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,24 +286,30 @@ mod tests {
     }
 
     #[test]
-    fn memory_lists_the_files_of_the_session_and_writes_them_only() {
+    fn memory_lists_the_files_of_the_session_and_writes_only_those_of_tmrw() {
         let (project, _home, folder) = folder();
         std::fs::write(project.path().join("CLAUDE.md"), "Be brief.").unwrap();
+        std::fs::create_dir_all(project.path().join(".tmrw")).unwrap();
+        std::fs::write(project.path().join(".tmrw/AGENTS.md"), "Be short.").unwrap();
         let memory = folder.settings().memory;
+        let own = project.path().join(".tmrw/AGENTS.md").display().to_string();
         let claude = project.path().join("CLAUDE.md").display().to_string();
-        let row = memory.iter().find(|file| file.path == claude).unwrap();
+        let row = memory.iter().find(|file| file.path == own).unwrap();
         assert_eq!(
             (row.scope.as_str(), row.text.as_deref()),
-            ("Project", Some("Be brief."))
+            ("Project", Some("Be short."))
         );
+        assert!(memory.iter().any(|file| file.path == claude), "read");
         assert!(
             memory
                 .iter()
                 .any(|file| file.scope == "User" && file.text.is_none())
         );
 
-        folder.save_memory(&claude, "Be terse.").unwrap();
-        assert_eq!(std::fs::read_to_string(&claude).unwrap(), "Be terse.");
+        folder.save_memory(&own, "Be terse.").unwrap();
+        assert_eq!(std::fs::read_to_string(&own).unwrap(), "Be terse.");
+        assert!(folder.save_memory(&claude, "Be terse.").is_err());
+        assert_eq!(std::fs::read_to_string(&claude).unwrap(), "Be brief.");
         let elsewhere = project.path().join("notes.md").display().to_string();
         assert!(folder.save_memory(&elsewhere, "x").is_err());
         assert!(!project.path().join("notes.md").exists());

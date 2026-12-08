@@ -56,7 +56,7 @@ impl Fixture {
             }),
         );
         std::fs::write(
-            fixture.path("claude/settings.json"),
+            fixture.path("claude/plugins/settings.json"),
             "{\n  \"theme\": \"dark\",\n  \"enabledPlugins\": {\n    \"gh@hub\": true,\n    \
              \"demo@mk\": true\n  }\n}\n",
         )
@@ -103,7 +103,7 @@ fn disable_then_enable_writes_the_user_settings_in_their_order() {
     assert_eq!(code, 0);
     assert_eq!(out, "✔ Successfully disabled plugin: demo (scope: user)\n");
     assert_eq!(
-        std::fs::read_to_string(fixture.path("claude/settings.json")).unwrap(),
+        std::fs::read_to_string(fixture.path("claude/plugins/settings.json")).unwrap(),
         "{\n  \"theme\": \"dark\",\n  \"enabledPlugins\": {\n    \"gh@hub\": true,\n    \
          \"demo@mk\": false\n  }\n}\n"
     );
@@ -134,7 +134,7 @@ fn disable_then_enable_writes_the_user_settings_in_their_order() {
 fn a_plugin_the_project_enables_is_disabled_in_the_project() {
     let fixture = Fixture::new();
     fixture.write(
-        "work/.claude/settings.json",
+        "work/.tmrw/plugins.json",
         json!({"enabledPlugins": {"demo@mk": true}}),
     );
 
@@ -146,11 +146,11 @@ fn a_plugin_the_project_enables_is_disabled_in_the_project() {
         "✔ Successfully disabled plugin: demo (scope: project)\n"
     );
     assert_eq!(
-        fixture.read("work/.claude/settings.json"),
+        fixture.read("work/.tmrw/plugins.json"),
         json!({"enabledPlugins": {"demo@mk": false}})
     );
     assert_eq!(
-        fixture.read("claude/settings.json")["enabledPlugins"]["demo@mk"],
+        fixture.read("claude/plugins/settings.json")["enabledPlugins"]["demo@mk"],
         true
     );
 }
@@ -207,7 +207,7 @@ fn uninstall_drops_the_record_the_setting_and_the_data() {
     assert!(installed["plugins"].get("gh@hub").is_none());
     assert!(installed["plugins"].get("demo@mk").is_some());
     assert!(
-        fixture.read("claude/settings.json")["enabledPlugins"]
+        fixture.read("claude/plugins/settings.json")["enabledPlugins"]
             .get("gh@hub")
             .is_none()
     );
@@ -286,7 +286,7 @@ fn an_enabled_plugin_whose_folder_is_gone_fails_to_load() {
 fn removing_a_marketplace_uninstalls_its_plugins() {
     let fixture = Fixture::new();
     fixture.write(
-        "work/.claude/settings.json",
+        "work/.tmrw/plugins.json",
         json!({"enabledPlugins": {"gh@hub": true},
                "extraKnownMarketplaces": {"hub": {"source": {"source": "github", "repo": "a/hub"}}}}),
     );
@@ -313,7 +313,7 @@ fn removing_a_marketplace_uninstalls_its_plugins() {
             .is_none()
     );
     assert_eq!(
-        fixture.read("work/.claude/settings.json"),
+        fixture.read("work/.tmrw/plugins.json"),
         json!({"enabledPlugins": {}, "extraKnownMarketplaces": {}})
     );
     assert!(!fixture.path("claude/plugins/marketplaces/hub").exists());
@@ -402,7 +402,7 @@ fn a_folder_marketplace_is_added_and_its_plugin_installed_from_it() {
     );
     assert_eq!(known["gm"]["installLocation"], dir);
     assert_eq!(
-        fixture.read("claude/settings.json")["extraKnownMarketplaces"]["gm"],
+        fixture.read("claude/plugins/settings.json")["extraKnownMarketplaces"]["gm"],
         json!({"source": {"source": "directory", "path": dir}})
     );
 
@@ -420,7 +420,7 @@ fn a_folder_marketplace_is_added_and_its_plugin_installed_from_it() {
     assert_eq!(record["version"], "1.2.0");
     assert_eq!(record["gitCommitSha"].as_str().unwrap().len(), 40);
     assert_eq!(
-        fixture.read("claude/settings.json")["enabledPlugins"]["demo@gm"],
+        fixture.read("claude/plugins/settings.json")["enabledPlugins"]["demo@gm"],
         true
     );
 
@@ -436,7 +436,7 @@ fn a_folder_marketplace_is_added_and_its_plugin_installed_from_it() {
         fixture.path("work").display().to_string()
     );
     assert_eq!(
-        fixture.read("work/.claude/settings.json"),
+        fixture.read("work/.tmrw/plugins.json"),
         json!({"enabledPlugins": {"demo@gm": true}})
     );
 
@@ -506,7 +506,7 @@ fn a_version_that_is_a_path_never_names_a_folder_outside_the_cache() {
         err.contains("cannot name a folder of the plugin cache"),
         "{err}"
     );
-    assert!(fixture.path("claude/settings.json").is_file());
+    assert!(fixture.path("claude/plugins/settings.json").is_file());
 }
 
 #[test]

@@ -375,6 +375,12 @@ impl SettingLayers {
 const TMRW_SHARED: &str = ".tmrw/tmrw.jsonc";
 /// The personal settings file of tmrw in a project, from its root.
 const TMRW_LOCAL: &str = ".tmrw/tmrw.local.jsonc";
+/// The plugins `tmrw plugin` enables for a project (`enabledPlugins`, `extraKnownMarketplaces`),
+/// shared and personal, in plain JSON: tmrw never writes them in the settings of another tool.
+const TMRW_PLUGINS: &str = ".tmrw/plugins.json";
+const TMRW_PLUGINS_LOCAL: &str = ".tmrw/plugins.local.json";
+/// The same for the user, in the folder of tmrw.
+const TMRW_USER_PLUGINS: &str = "plugins/settings.json";
 /// The settings file of tmrw in the user's directory of tmrw.
 const TMRW_USER: &str = "tmrw.jsonc";
 
@@ -418,8 +424,10 @@ impl SettingsFiles {
             (Source::User, config_dir.join("settings.json"), config_dir),
             (Source::Project, project.join("settings.json"), root),
             (Source::Project, root.join(TMRW_SHARED), root),
+            (Source::Project, root.join(TMRW_PLUGINS), root),
             (Source::Local, project.join("settings.local.json"), root),
             (Source::Local, root.join(TMRW_LOCAL), root),
+            (Source::Local, root.join(TMRW_PLUGINS_LOCAL), root),
         ])
     }
 
@@ -430,8 +438,10 @@ impl SettingsFiles {
         Self::from_candidates([
             (Source::Project, project.join("settings.json"), root),
             (Source::Project, root.join(TMRW_SHARED), root),
+            (Source::Project, root.join(TMRW_PLUGINS), root),
             (Source::Local, project.join("settings.local.json"), root),
             (Source::Local, root.join(TMRW_LOCAL), root),
+            (Source::Local, root.join(TMRW_PLUGINS_LOCAL), root),
         ])
     }
 
@@ -454,7 +464,31 @@ impl SettingsFiles {
     /// user settings file: its path rules are relative to `tmrw_dir` (ADR 0019). A missing file is
     /// skipped.
     pub fn read_user_tmrw(tmrw_dir: &Path) -> Self {
-        Self::from_candidates([(Source::User, tmrw_dir.join(TMRW_USER), tmrw_dir)])
+        Self::from_candidates([
+            (Source::User, tmrw_dir.join(TMRW_USER), tmrw_dir),
+            (Source::User, tmrw_dir.join(TMRW_USER_PLUGINS), tmrw_dir),
+        ])
+    }
+
+    /// The user's own file of tmrw added just after the user's file of the other tool, so that
+    /// it wins over it and loses to the project's: what tmrw writes for the user is read back
+    /// without ever being written in `~/.claude`.
+    #[must_use]
+    pub fn with_user_tmrw(mut self, tmrw_dir: Option<&Path>) -> Self {
+        let Some(tmrw_dir) = tmrw_dir else {
+            return self;
+        };
+        let mut own = Self::read_user_tmrw(tmrw_dir);
+        let at = self
+            .files
+            .iter()
+            .rposition(|file| file.source == Source::User)
+            .map_or(0, |at| at + 1);
+        self.files.splice(at..at, own.files.drain(..));
+        if self.unreadable.is_none() {
+            self.unreadable = own.unreadable;
+        }
+        self
     }
 
     /// The files that were read, from the least specific (the user's) to the most (local).

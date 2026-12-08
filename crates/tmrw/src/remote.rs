@@ -508,7 +508,8 @@ pub(crate) async fn join(dirs: &Dirs, code: &str) -> Result<String, String> {
     Ok(host)
 }
 
-/// The extensions of `~/.claude` that exist, as a tar stream into the host's `~/.claude`.
+/// The extensions of `~/.claude` that exist, read, as a tar stream into the host's folder of tmrw
+/// (`~/.config/tmrw`): tmrw writes in no folder of another tool, on that host either.
 async fn copy_extensions(ssh: &Ssh, host: &str) -> Result<(), String> {
     let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
     let folder = Path::new(&home).join(".claude");
@@ -537,7 +538,11 @@ async fn copy_extensions(ssh: &Ssh, host: &str) -> Result<(), String> {
     let status = ssh
         .command(
             host,
-            &["sh", "-c", "'mkdir -p .claude && tar -C .claude -xf -'"],
+            &[
+                "sh",
+                "-c",
+                "'mkdir -p .config/tmrw && tar -C .config/tmrw -xf -'",
+            ],
         )
         .stdin(stdout)
         .status()

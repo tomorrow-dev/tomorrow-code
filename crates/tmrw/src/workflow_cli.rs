@@ -119,7 +119,8 @@ impl WorkflowArgs {
     }
 }
 
-/// The script `named`: a file, else `.claude/workflows/<name>.js` of the project then of `home`.
+/// The script `named`: a file, else `<name>.js` in `.tmrw/workflows` or `.claude/workflows` (read
+/// only) of the project then of `home`.
 fn source(named: &str, cwd: &Path, home: Option<&Path>) -> Result<String, String> {
     let file = cwd.join(named);
     if file.is_file() {
@@ -127,7 +128,10 @@ fn source(named: &str, cwd: &Path, home: Option<&Path>) -> Result<String, String
     }
     let found = std::iter::once(cwd)
         .chain(home)
-        .map(|root| root.join(".claude/workflows").join(format!("{named}.js")))
+        .flat_map(|root| {
+            [".tmrw/workflows", ".claude/workflows"]
+                .map(|folder| root.join(folder).join(format!("{named}.js")))
+        })
         .find(|path| path.is_file())
         .ok_or_else(|| format!("no workflow file or saved workflow named {named}"))?;
     std::fs::read_to_string(&found).map_err(|e| format!("{}: {e}", found.display()))

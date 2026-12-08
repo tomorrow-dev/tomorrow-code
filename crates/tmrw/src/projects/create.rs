@@ -110,8 +110,12 @@ impl<'a> Creator<'a> {
     ) -> Result<(ProjectId, PathBuf), String> {
         let folder = folder.to_path_buf();
         if claude_md {
-            std::fs::write(folder.join("CLAUDE.md"), format!("# {name}\n"))
-                .map_err(|error| error.to_string())?;
+            std::fs::create_dir_all(folder.join(".tmrw")).map_err(|error| error.to_string())?;
+            std::fs::write(
+                folder.join(".tmrw").join("AGENTS.md"),
+                format!("# {name}\n"),
+            )
+            .map_err(|error| error.to_string())?;
         }
         if git || github != GitHub::Off {
             self.runner.run(&folder, "git", &["init", "--quiet"])?;
@@ -520,7 +524,8 @@ pub(crate) mod tests {
             .create("neuf", Some("dev"), true, GitHub::OfGroup, true)
             .unwrap();
         assert_eq!(made, workspace.join("dev/neuf"));
-        assert!(made.join("CLAUDE.md").is_file());
+        assert!(made.join(".tmrw/AGENTS.md").is_file());
+        assert!(!made.join("CLAUDE.md").exists());
         let (_, alone) = creator
             .create("solo", None, false, GitHub::Off, false)
             .unwrap();

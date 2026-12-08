@@ -25,13 +25,14 @@ impl MemorySettings {
     pub(super) fn read(
         root: &Path,
         config_dir: Option<&Path>,
+        tmrw_dir: Option<&Path>,
         layers: &tmrw_policy::SettingLayers,
     ) -> Self {
         let mut settings = Self::default();
         let Some(config_dir) = config_dir else {
             return settings;
         };
-        let found = layers.apply(SettingsFiles::read(root, config_dir));
+        let found = layers.apply(SettingsFiles::read(root, config_dir).with_user_tmrw(tmrw_dir));
         // From the most specific: the first value found wins.
         for file in found.files().iter().rev() {
             if let Ok(json) = serde_json::from_str::<Value>(file.json()) {
@@ -83,16 +84,22 @@ impl MemorySettings {
         if !forced.or(self.enabled).unwrap_or(true) {
             return None;
         }
-        let dir = match &self.dir {
-            Some(dir) => AutoMemory::named_dir(dir, home),
-            None => AutoMemory::project_dir(config_dir?, cwd),
-        };
-        AutoMemory::open(dir).ok()
+        match &self.dir {
+            Some(dir) => AutoMemory::open(AutoMemory::named_dir(dir, home)).ok(),
+            None => {
+                // tmrw keeps the notes in its data folder; the folder Claude Code gave the
+                // project is copied in the first time, and never written.
+                let data = tmrw_config::Dirs::from_vars(vars).ok()?;
+                let legacy = config_dir.map(|dir| AutoMemory::project_dir(dir, cwd));
+                AutoMemory::open_from(AutoMemory::project_dir(data.data(), cwd), legacy.as_deref())
+                    .ok()
+            }
+        }
     }
 }
 
 /// The instruction and memory files a session of `cwd` reads, with the scope Claude Code names
-/// each by, the user's and the project's `CLAUDE.md` first even before they exist; and the folder
+/// each by, the user's and the project's instructions of tmrw (`AGENTS.md` of its folder and of `.tmrw`) first even before they exist; and the folder
 /// of its auto memory, unless it is off. What `/memory` of the web lists.
 pub fn session_memory(
     cwd: &Path,
@@ -115,10 +122,15 @@ pub fn session_memory(
         .iter()
         .cloned()
         .chain(home.as_ref().map(|home| home.join(".agents")))
-        .chain(tmrw_dir)
+        .chain(tmrw_dir.clone())
         .collect();
     let user_dirs: Vec<&Path> = user_dirs.iter().map(PathBuf::as_path).collect();
-    let settings = MemorySettings::read(root, config_dir.as_deref(), &Default::default());
+    let settings = MemorySettings::read(
+        root,
+        config_dir.as_deref(),
+        tmrw_dir.as_deref(),
+        &Default::default(),
+    );
     let auto = settings.auto_memory(vars, config_dir.as_deref(), home.as_deref(), cwd);
     let instructions = Instructions::load(&Sources {
         managed: Some(tmrw_context::managed_dir()),
@@ -130,10 +142,10 @@ pub fn session_memory(
         memory: auto.as_ref(),
         group: None,
     });
-    let mut files: Vec<(&'static str, PathBuf)> = config_dir
-        .map(|dir| ("User", dir.join("CLAUDE.md")))
+    let mut files: Vec<(&'static str, PathBuf)> = tmrw_dir
+        .map(|dir| ("User", dir.join("AGENTS.md")))
         .into_iter()
-        .chain([("Project", cwd.join("CLAUDE.md"))])
+        .chain([("Project", cwd.join(".tmrw").join("AGENTS.md"))])
         .collect();
     for file in instructions.loaded() {
         if !files.iter().any(|(_, known)| known == file.path) {
@@ -177,7 +189,7 @@ mod tests {
                 "autoMemoryEnabled": true}"#,
         );
 
-        let settings = MemorySettings::read(&root, Some(&user), &Default::default());
+        let settings = MemorySettings::read(&root, Some(&user), None, &Default::default());
 
         assert_eq!(settings.excludes(), ["/l/**", "/p/**", "/u/**"]);
         let vars = HashMap::new();
@@ -199,20 +211,36 @@ mod tests {
     }
 
     #[test]
-    fn without_settings_the_memory_is_on_in_the_config_directory() {
+    fn without_settings_the_memory_is_on_in_the_data_folder_of_tmrw_and_the_old_one_is_copied() {
         let tree = tempfile::tempdir().unwrap();
         let config = tree.path().join(".claude");
-        let settings = MemorySettings::read(tree.path(), Some(&config), &Default::default());
+        let data = tree.path().join("data");
+        let vars = HashMap::from([
+            ("XDG_DATA_HOME".to_owned(), data.display().to_string()),
+            ("HOME".to_owned(), tree.path().display().to_string()),
+        ]);
+        let work = tree.path().join("work");
+        fs::create_dir_all(&work).unwrap();
+        let old = AutoMemory::project_dir(&config, &work);
+        write(&old.join("MEMORY.md"), "- [a](a.md)");
+        let settings = MemorySettings::read(tree.path(), Some(&config), None, &Default::default());
 
         let memory = settings
-            .auto_memory(&HashMap::new(), Some(&config), None, tree.path())
+            .auto_memory(&vars, Some(&config), None, &work)
             .unwrap();
 
-        assert!(memory.dir().starts_with(config.join("projects")));
-        let off = HashMap::from([("CLAUDE_CODE_DISABLE_AUTO_MEMORY".into(), "1".into())]);
+        assert!(memory.dir().starts_with(data.join("tmrw/projects")));
         assert_eq!(
-            settings.auto_memory(&off, Some(&config), None, tree.path()),
-            None
+            fs::read_to_string(memory.dir().join("MEMORY.md")).unwrap(),
+            "- [a](a.md)",
+            "the notes of the other tool are copied in"
         );
+        write(&memory.dir().join("new.md"), "mine");
+        assert!(
+            !old.join("new.md").exists(),
+            "the old folder is not written"
+        );
+        let off = HashMap::from([("CLAUDE_CODE_DISABLE_AUTO_MEMORY".into(), "1".into())]);
+        assert_eq!(settings.auto_memory(&off, Some(&config), None, &work), None);
     }
 }

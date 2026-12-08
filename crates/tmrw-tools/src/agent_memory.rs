@@ -1,5 +1,5 @@
-//! Where an agent keeps its memory from one run to the next (`memory:` of its definition), as
-//! Claude Code 2.1.330 places it.
+//! Where an agent keeps its memory from one run to the next (`memory:` of its definition), in
+//! tmrw's folders (one Claude Code kept is copied in, never written).
 
 use std::path::{Path, PathBuf};
 
@@ -25,11 +25,37 @@ impl MemoryScope {
         }
     }
 
-    /// The folder of the memory of `agent`: `agent-memory/<name>` of the user's configuration
-    /// folder `config_dir`, `.claude/agent-memory/<name>` or `.claude/agent-memory-local/<name>`
-    /// of the project `root`. Each character of the name other than a letter, a digit, `-` or
-    /// `_` is turned to `-`. `None` for the user's scope without a configuration folder.
-    pub fn dir(self, agent: &str, config_dir: Option<&Path>, root: &Path) -> Option<PathBuf> {
+    /// The folder of the memory of `agent`: `agent-memory/<name>` of the user's folder of tmrw
+    /// `tmrw_dir`, `.tmrw/agent-memory/<name>` or `.tmrw/agent-memory-local/<name>` of the
+    /// project `root`. Each character of the name other than a letter, a digit, `-` or `_` is
+    /// turned to `-`. `None` for the user's scope without a folder of tmrw.
+    pub fn dir(self, agent: &str, tmrw_dir: Option<&Path>, root: &Path) -> Option<PathBuf> {
+        let name = Self::folder_name(agent);
+        Some(match self {
+            Self::User => tmrw_dir?.join("agent-memory").join(name),
+            Self::Project => root.join(".tmrw/agent-memory").join(name),
+            Self::Local => root.join(".tmrw/agent-memory-local").join(name),
+        })
+    }
+
+    /// The folder Claude Code kept the memory in, `agent-memory/<name>` of `config_dir`,
+    /// `.claude/agent-memory/<name>` or `.claude/agent-memory-local/<name>` of `root`: read to
+    /// bring its notes along, never written.
+    pub fn legacy_dir(
+        self,
+        agent: &str,
+        config_dir: Option<&Path>,
+        root: &Path,
+    ) -> Option<PathBuf> {
+        let name = Self::folder_name(agent);
+        Some(match self {
+            Self::User => config_dir?.join("agent-memory").join(name),
+            Self::Project => root.join(".claude/agent-memory").join(name),
+            Self::Local => root.join(".claude/agent-memory-local").join(name),
+        })
+    }
+
+    fn folder_name(agent: &str) -> String {
         let name = agent
             .chars()
             .map(|ch| match ch {
@@ -37,16 +63,11 @@ impl MemoryScope {
                 _ => '-',
             })
             .collect::<String>();
-        let name = if name.is_empty() {
+        if name.is_empty() {
             "unknown".to_owned()
         } else {
             name
-        };
-        Some(match self {
-            Self::User => config_dir?.join("agent-memory").join(name),
-            Self::Project => root.join(".claude/agent-memory").join(name),
-            Self::Local => root.join(".claude/agent-memory-local").join(name),
-        })
+        }
     }
 
     /// How the memories of the scope are to be written, in Claude Code's words.
@@ -74,20 +95,26 @@ mod tests {
 
     #[test]
     fn each_scope_has_its_folder_and_the_name_is_made_safe() {
-        let (config, root) = (Some(Path::new("/home/u/.claude")), Path::new("/w"));
+        let (config, root) = (Some(Path::new("/home/u/.config/tmrw")), Path::new("/w"));
         let dir = |scope: MemoryScope, name: &str, config| scope.dir(name, config, root);
         assert_eq!(
             dir(MemoryScope::User, "plug:rev iew", config).unwrap(),
-            Path::new("/home/u/.claude/agent-memory/plug-rev-iew")
+            Path::new("/home/u/.config/tmrw/agent-memory/plug-rev-iew")
         );
         assert_eq!(dir(MemoryScope::User, "reviewer", None), None);
         assert_eq!(
             dir(MemoryScope::Project, "reviewer", config).unwrap(),
-            Path::new("/w/.claude/agent-memory/reviewer")
+            Path::new("/w/.tmrw/agent-memory/reviewer")
         );
         assert_eq!(
             dir(MemoryScope::Local, "reviewer", None).unwrap(),
-            Path::new("/w/.claude/agent-memory-local/reviewer")
+            Path::new("/w/.tmrw/agent-memory-local/reviewer")
+        );
+        assert_eq!(
+            MemoryScope::Project
+                .legacy_dir("reviewer", None, root)
+                .unwrap(),
+            Path::new("/w/.claude/agent-memory/reviewer")
         );
         assert_eq!(MemoryScope::parse(" local "), Some(MemoryScope::Local));
         assert_eq!(MemoryScope::parse("team"), None);

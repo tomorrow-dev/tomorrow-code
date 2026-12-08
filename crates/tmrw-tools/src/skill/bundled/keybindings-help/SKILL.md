@@ -7,11 +7,15 @@ user-invocable: false
 
 # Keybindings Skill
 
-Create or modify `~/.claude/keybindings.json` to customize keyboard shortcuts.
+Customize keyboard shortcuts. tmrw never writes in `~/.claude/keybindings.json` (it reads it): put
+the changes in the `keybindings` setting of `~/.config/tmrw/tmrw.jsonc`, a table of
+`"ctrl+e": "chat:externalEditor"` entries (`null` frees a key), which wins over that file. The rest
+of this skill describes the keys, contexts and action names of the file of Claude Code: use them,
+but write them in tmrw's table.
 
 ## CRITICAL: Read Before Write
 
-**Always read `~/.claude/keybindings.json` first** (it may not exist yet). Merge changes with existing bindings — never replace the entire file.
+**Always read `~/.config/tmrw/tmrw.jsonc` and `~/.claude/keybindings.json` first** (they may not exist yet). Merge changes with existing bindings — never replace the entire file.
 
 - Use **Edit** tool for modifications to existing files
 - Use **Write** tool only if the file does not exist yet

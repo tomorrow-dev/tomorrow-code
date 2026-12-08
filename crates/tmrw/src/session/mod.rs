@@ -57,6 +57,7 @@ mod reminders;
 mod router_signals;
 mod rule_secret;
 mod rules;
+pub(crate) use rules::RuleFile;
 mod selection;
 mod services;
 mod share_tunnel;
@@ -469,12 +470,14 @@ impl Harness {
         let effort_settings = Arc::new(effort_settings::EffortSettings::read(
             &project_root,
             config_dir.as_deref().filter(|_| discovery.customizes()),
+            tmrw_dir.as_deref(),
             options.layers(),
             &env.vars,
         ));
         let reasoning = reasoning_settings::ReasoningSettings::read(
             &project_root,
             config_dir.as_deref().filter(|_| discovery.customizes()),
+            tmrw_dir.as_deref(),
             options.layers(),
             &env.vars,
         );
@@ -487,6 +490,7 @@ impl Harness {
             )),
             &project_root,
             config_dir.as_deref().filter(|_| discovery.customizes()),
+            tmrw_dir.as_deref(),
             options.layers(),
         );
         // The folders of `--add-dir` that exist: their skills load, and their instruction files
@@ -579,6 +583,7 @@ impl Harness {
             .with_overrides(skill_overrides(
                 &project_root,
                 config_dir.as_deref(),
+                tmrw_dir.as_deref(),
                 options.layers(),
             ))
             .with_listing_limits(listing_limits(
@@ -592,6 +597,7 @@ impl Harness {
             let user_dirs = user_dirs.iter().rev().cloned().collect::<Vec<_>>();
             let (home, cwd, root) = (home.clone(), env.cwd.clone(), project_root.clone());
             let (config_dir, vars) = (config_dir.clone(), env.vars.clone());
+            let tmrw_dir = tmrw_dir.clone();
             let group = options.group_folder().map(Path::to_path_buf);
             let layers = options.layers().clone();
             let discovers = discovery.discovers();
@@ -605,7 +611,12 @@ impl Harness {
             tokio::task::spawn_blocking(move || {
                 let user_dirs = user_dirs.iter().map(PathBuf::as_path).collect::<Vec<_>>();
                 let additional = added.iter().map(PathBuf::as_path).collect::<Vec<_>>();
-                let settings = memory::MemorySettings::read(&root, config_dir.as_deref(), &layers);
+                let settings = memory::MemorySettings::read(
+                    &root,
+                    config_dir.as_deref(),
+                    tmrw_dir.as_deref(),
+                    &layers,
+                );
                 let auto_memory = settings
                     .auto_memory(&vars, config_dir.as_deref(), home.as_deref(), &cwd)
                     .filter(|_| discovers);
@@ -892,8 +903,7 @@ impl Harness {
             let file = found.files().first()?;
             serde_json::from_str::<serde_json::Value>(file.json()).ok()
         });
-        let (zone, judge_warnings) =
-            gray_zone::GrayZone::configured(
+        let (zone, judge_warnings) = gray_zone::GrayZone::configured(
             user_settings.as_ref(),
             &judge_vars,
             Arc::new(main),
@@ -1109,8 +1119,8 @@ impl Harness {
             ))
             .with_memory(
                 commands::MemoryFiles::new(
-                    config_dir.as_ref().map(|dir| dir.join("CLAUDE.md")),
-                    env.cwd.join("CLAUDE.md"),
+                    tmrw_dir.as_ref().map(|dir| dir.join("AGENTS.md")),
+                    env.cwd.join(".tmrw").join("AGENTS.md"),
                     instructions.loaded().map(|file| {
                         (
                             file.memory_type,
@@ -1135,11 +1145,11 @@ impl Harness {
                                 tmrw_tools::MemoryScope::Project => "project",
                                 tmrw_tools::MemoryScope::Local => "local",
                             };
-                            let dir =
-                                scope.dir(&agent.name, config_dir.as_deref(), &project_root)?;
+                            let dir = scope.dir(&agent.name, tmrw_dir.as_deref(), &project_root)?;
                             Some((agent.name.clone(), name, dir))
                         })
                         .collect(),
+                    tmrw_dir.as_ref().map(|dir| dir.join("tmrw.jsonc")),
                     config_dir.as_ref().map(|dir| dir.join("settings.json")),
                     (discovery == Discovery::Safe).then(|| {
                         "off in safe mode · restart without --safe-mode to re-enable".to_owned()
@@ -1161,7 +1171,10 @@ impl Harness {
         services.deferred().add([
             Arc::new(Guarded::new(session_worktrees.enter_tool(), &guard)) as Arc<dyn Tool>,
             Arc::new(Guarded::new(session_worktrees.exit_tool(), &guard)),
-            Arc::new(Guarded::new(goal::GetGoal::new(session_goal.clone()), &guard)),
+            Arc::new(Guarded::new(
+                goal::GetGoal::new(session_goal.clone()),
+                &guard,
+            )),
         ]);
         // `claude -p` disables the plan tools: nobody is there to approve.
         services.background().searches().configure(&search_vars);
@@ -2060,12 +2073,14 @@ fn bundled_disabled(root: &Path, config_dir: Option<&Path>) -> bool {
 fn skill_overrides(
     root: &Path,
     config_dir: Option<&Path>,
+    tmrw_dir: Option<&Path>,
     layers: &tmrw_policy::SettingLayers,
 ) -> tmrw_tools::SkillOverrides {
     let Some(config_dir) = config_dir else {
         return tmrw_tools::SkillOverrides::default();
     };
-    let found = layers.apply(tmrw_policy::SettingsFiles::read(root, config_dir));
+    let found =
+        layers.apply(tmrw_policy::SettingsFiles::read(root, config_dir).with_user_tmrw(tmrw_dir));
     let settings = found
         .files()
         .iter()

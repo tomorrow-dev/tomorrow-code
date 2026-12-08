@@ -31,16 +31,17 @@ pub struct EffortSettings {
     max: Option<Effort>,
     /// `modelSettings`, the most specific file winning field by field; `/effort` writes here too.
     models: Mutex<HashMap<String, ModelEffort>>,
-    /// The user's `settings.json`, where `/effort` remembers a level.
+    /// The user's `tmrw.jsonc`, where `/effort` remembers a level.
     user: Option<PathBuf>,
 }
 
 impl EffortSettings {
-    /// Reads the settings files of the project `root` and of the user's `config_dir`, and the
-    /// environment `vars`.
+    /// Reads the settings files of the project `root`, of the user's `config_dir` and of the
+    /// user's folder of tmrw `tmrw_dir`, and the environment `vars`.
     pub fn read(
         root: &Path,
         config_dir: Option<&Path>,
+        tmrw_dir: Option<&Path>,
         layers: &SettingLayers,
         vars: &HashMap<String, String>,
     ) -> Self {
@@ -48,13 +49,13 @@ impl EffortSettings {
             env: vars
                 .get("CLAUDE_CODE_EFFORT_LEVEL")
                 .and_then(|text| Self::level(&Value::from(text.as_str()))),
-            user: config_dir.map(|dir| dir.join("settings.json")),
+            user: tmrw_dir.map(|dir| dir.join("tmrw.jsonc")),
             ..Self::default()
         };
         let Some(config_dir) = config_dir else {
             return settings;
         };
-        let found = layers.apply(SettingsFiles::read(root, config_dir));
+        let found = layers.apply(SettingsFiles::read(root, config_dir).with_user_tmrw(tmrw_dir));
         let models = settings
             .models
             .get_mut()
@@ -174,20 +175,30 @@ mod tests {
             r#"{"maxEffortLevel": "medium"}"#,
         )
         .unwrap();
+        let tmrw = dir.path().join("tmrw");
         let settings = EffortSettings::read(
             dir.path(),
             Some(&home),
+            Some(&tmrw),
             &SettingLayers::default(),
             &HashMap::new(),
         );
         assert_eq!(settings.chosen("opus"), Some(Effort::Max));
         assert_eq!(settings.chosen("sonnet"), Some(Effort::Low));
         assert_eq!(settings.capped("opus", Effort::Max), Effort::Medium);
+        let theirs = std::fs::read_to_string(home.join("settings.json")).unwrap();
         settings.remember("opus", None).unwrap();
         assert_eq!(settings.chosen("opus"), None);
+        assert_eq!(
+            std::fs::read_to_string(home.join("settings.json")).unwrap(),
+            theirs,
+            "the file of the other tool is not written"
+        );
+        assert!(tmrw.join("tmrw.jsonc").is_file());
         let again = EffortSettings::read(
             dir.path(),
             Some(&home),
+            Some(&tmrw),
             &SettingLayers::default(),
             &HashMap::new(),
         );

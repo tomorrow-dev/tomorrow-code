@@ -525,14 +525,17 @@ impl Reader {
         self.read_file(path, scope, depth, None, None);
     }
 
-    /// The files of one level of the project: `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, the
+    /// The files of one level of the project: `AGENTS.md`, `.tmrw/AGENTS.md` (where tmrw writes), `CLAUDE.md`, `.claude/CLAUDE.md`, the
     /// rules of `.claude/rules`, then `CLAUDE.local.md`.
     pub(crate) fn project_level(&mut self, dir: &Path) {
         self.read(&dir.join("AGENTS.md"), Scope::Project, 0);
+        self.read(&dir.join(".tmrw").join("AGENTS.md"), Scope::Project, 0);
         self.read(&dir.join("CLAUDE.md"), Scope::Project, 0);
         self.read(&dir.join(".claude").join("CLAUDE.md"), Scope::Project, 0);
         self.rules(&dir.join(".claude").join("rules"), Scope::Project);
+        self.rules(&dir.join(".tmrw").join("rules"), Scope::Project);
         self.read(&dir.join("CLAUDE.local.md"), Scope::Local, 0);
+        self.read(&dir.join(".tmrw").join("AGENTS.local.md"), Scope::Local, 0);
     }
 
     /// The files of a directory of `--add-dir`, as Claude Code reads them: no `AGENTS.md`.

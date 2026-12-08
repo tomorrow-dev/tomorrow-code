@@ -166,7 +166,7 @@ const IGNORED: &str = ".tmrw/tmrw.local.jsonc";
 /// A settings file of tmrw that keeps the allow rules a person gives, never one of `.claude/`
 /// (ADR 0019).
 #[derive(Debug, Clone)]
-pub(super) struct RuleFile {
+pub(crate) struct RuleFile {
     path: PathBuf,
     kind: RuleFileKind,
 }
@@ -184,7 +184,7 @@ enum RuleFileKind {
 
 impl RuleFile {
     /// The shared file of the project rooted at `cwd`.
-    pub(super) fn project(cwd: &Path) -> Self {
+    pub(crate) fn project(cwd: &Path) -> Self {
         Self {
             path: cwd.join(".tmrw/tmrw.jsonc"),
             kind: RuleFileKind::Project,
@@ -192,7 +192,7 @@ impl RuleFile {
     }
 
     /// The personal file of the project rooted at `cwd`.
-    pub(super) fn local(cwd: &Path) -> Self {
+    pub(crate) fn local(cwd: &Path) -> Self {
         Self {
             path: cwd.join(IGNORED),
             kind: RuleFileKind::Local {
@@ -202,7 +202,7 @@ impl RuleFile {
     }
 
     /// The `tmrw.jsonc` of the user's folder of tmrw (`~/.config/tmrw`).
-    pub(super) fn user(config_dir: &Path) -> Self {
+    pub(crate) fn user(config_dir: &Path) -> Self {
         Self {
             path: config_dir.join("tmrw.jsonc"),
             kind: RuleFileKind::User,
@@ -257,7 +257,7 @@ impl RuleFile {
     }
 
     /// Sets `section.key` to `value`.
-    pub(super) fn set(&self, path: [&str; 2], value: Value) -> Result<(), String> {
+    pub(crate) fn set(&self, path: [&str; 2], value: Value) -> Result<(), String> {
         self.edit_at(path, |current| {
             Ok((current != Some(&value)).then_some(value))
         })

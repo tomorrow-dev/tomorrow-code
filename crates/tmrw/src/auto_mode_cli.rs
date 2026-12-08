@@ -8,19 +8,20 @@ use serde_json::{Value, json};
 
 use crate::cli::AutoModeCommand;
 
-/// The user's `settings.json`, where `autoMode` lives (`$CLAUDE_CONFIG_DIR` or `~/.claude`).
+/// The user's `tmrw.jsonc`, where `autoMode` lives (`~/.config/tmrw`): the only file the
+/// classifier reads it from, and the only one `tmrw auto-mode` writes.
 pub struct AutoModeSettings {
     file: PathBuf,
 }
 
 impl AutoModeSettings {
     pub fn new() -> Option<Self> {
-        let dir = std::env::var_os("CLAUDE_CONFIG_DIR")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".claude")))?;
-        Some(Self {
-            file: dir.join("settings.json"),
-        })
+        let dirs = tmrw_config::Dirs::from_env().ok()?;
+        Some(Self::at(dirs.config().join("tmrw.jsonc")))
+    }
+
+    fn at(file: PathBuf) -> Self {
+        Self { file }
     }
 
     /// Runs `command`.
@@ -59,22 +60,36 @@ impl AutoModeSettings {
         })
     }
 
-    /// Removes `autoMode` from the settings; says what it did.
+    /// Removes the rules of `autoMode` from the settings of tmrw, `accepted` aside; says what it
+    /// did. A file of another tool is never written.
     fn reset(&self) -> Result<String, Box<dyn std::error::Error>> {
+        const NONE: &str = "No custom auto mode rules to reset.";
         let Ok(text) = std::fs::read_to_string(&self.file) else {
-            return Ok("No custom auto mode rules to reset.".to_owned());
+            return Ok(NONE.to_owned());
         };
-        let mut settings: Value = serde_json::from_str(&text)?;
-        let removed = settings
-            .as_object_mut()
-            .and_then(|map| map.remove("autoMode"))
-            .is_some();
-        if !removed {
-            return Ok("No custom auto mode rules to reset.".to_owned());
+        let settings: Value = serde_json::from_str(&tmrw_config::jsonc_to_json(&text))?;
+        let rules: Vec<String> = settings
+            .get("autoMode")
+            .and_then(Value::as_object)
+            .map(|map| {
+                map.keys()
+                    .filter(|key| *key != "accepted")
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        if rules.is_empty() {
+            return Ok(NONE.to_owned());
         }
-        std::fs::write(&self.file, serde_json::to_string_pretty(&settings)? + "\n")?;
+        let mut document = tmrw_config::Document::new(text);
+        for key in &rules {
+            document
+                .remove(&["autoMode", key.as_str()])
+                .map_err(|error| error.to_string())?;
+        }
+        std::fs::write(&self.file, document.text())?;
         Ok(format!(
-            "Removed `autoMode` from {}: the default rules apply.",
+            "Removed the `autoMode` rules from {}: the default rules apply.",
             self.file.display()
         ))
     }

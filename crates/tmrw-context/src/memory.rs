@@ -20,11 +20,12 @@ pub struct AutoMemory {
 }
 
 impl AutoMemory {
-    /// The folder Claude Code gives the project of `cwd`: `projects/<root>/memory` in its config
-    /// directory, where `<root>` is the git repository that holds `cwd` (the main one for a linked
-    /// worktree, so that every worktree shares it), else `cwd`, each character other than a
-    /// letter, a digit, `-` or `_` turned to `-`.
-    pub fn project_dir(config_dir: &Path, cwd: &Path) -> PathBuf {
+    /// The folder of the project of `cwd`: `projects/<root>/memory` in `base`, where `<root>` is the
+    /// git repository that holds `cwd` (the main one for a linked worktree, so that every worktree
+    /// shares it), else `cwd`, each character other than a letter, a digit, `-` or `_` turned to
+    /// `-`. `base` is tmrw's data folder, or Claude Code's config directory for the folder it
+    /// gave the project, which tmrw only reads (see [`Self::open_from`]).
+    pub fn project_dir(base: &Path, cwd: &Path) -> PathBuf {
         let root = project_root(cwd);
         let key = root
             .to_string_lossy()
@@ -34,7 +35,7 @@ impl AutoMemory {
                 _ => '-',
             })
             .collect::<String>();
-        config_dir.join("projects").join(key).join("memory")
+        base.join("projects").join(key).join("memory")
     }
 
     /// A folder the settings name (`autoMemoryDirectory`), `~/` for the home directory.
@@ -52,6 +53,18 @@ impl AutoMemory {
     pub fn open(dir: PathBuf) -> std::io::Result<Self> {
         std::fs::create_dir_all(&dir)?;
         Ok(Self { dir })
+    }
+
+    /// [`Self::open`], the notes of `legacy` (the folder another tool kept) copied in first when
+    /// `dir` does not exist yet: that folder is read, never written.
+    ///
+    /// # Errors
+    /// The folder cannot be created.
+    pub fn open_from(dir: PathBuf, legacy: Option<&Path>) -> std::io::Result<Self> {
+        if let Some(legacy) = legacy {
+            copy_if_new(legacy, &dir);
+        }
+        Self::open(dir)
     }
 
     pub fn dir(&self) -> &Path {
@@ -86,16 +99,31 @@ pub struct AgentMemory {
     dir: PathBuf,
     /// How the memories of its scope are to be written.
     guideline: &'static str,
+    legacy: Option<PathBuf>,
 }
 
 impl AgentMemory {
     pub fn new(dir: PathBuf, guideline: &'static str) -> Self {
-        Self { dir, guideline }
+        Self {
+            dir,
+            guideline,
+            legacy: None,
+        }
+    }
+
+    /// The folder another tool kept for the agent: its notes are copied into the agent's own
+    /// folder the first time that one is made; it is never written.
+    #[must_use]
+    pub fn migrating_from(self, legacy: Option<PathBuf>) -> Self {
+        Self { legacy, ..self }
     }
 
     /// The section the agent's prompt ends with. The folder is created first, as the model is
     /// told it exists; the index is read as the auto memory's is.
     pub fn prompt(&self) -> String {
+        if let Some(legacy) = &self.legacy {
+            copy_if_new(legacy, &self.dir);
+        }
         // A folder that cannot be made fails the first write, which says why.
         let _ = std::fs::create_dir_all(&self.dir);
         let index = std::fs::read_to_string(self.dir.join(INDEX))
@@ -112,6 +140,29 @@ impl AgentMemory {
             self.guideline
         )
     }
+}
+
+/// Copies the tree `from` to `to` when `to` does not exist and `from` is a folder; what cannot be
+/// copied is left out.
+fn copy_if_new(from: &Path, to: &Path) {
+    if to.exists() || !from.is_dir() {
+        return;
+    }
+    fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(to)?;
+        for entry in std::fs::read_dir(from)?.flatten() {
+            let target = to.join(entry.file_name());
+            match entry.file_type()? {
+                kind if kind.is_dir() => copy(&entry.path(), &target)?,
+                kind if kind.is_file() => {
+                    std::fs::copy(entry.path(), target)?;
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+    let _ = copy(from, to);
 }
 
 const GUIDANCE_OPENING: &str = "# Memory\n\nYou have a persistent file-based memory at ";

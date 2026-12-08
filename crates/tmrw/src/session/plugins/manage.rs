@@ -1,7 +1,9 @@
-//! `tmrw plugin`: the plugins Claude Code installed listed, enabled, disabled and uninstalled,
-//! its marketplaces listed and removed. It writes what `claude plugin` 2.1.330 writes
-//! (`enabledPlugins` of the settings, `installed_plugins.json`, `known_marketplaces.json`) and
-//! says what it says, `--json` included; the files keep the order of their keys.
+//! `tmrw plugin`: the plugins installed listed, enabled, disabled and uninstalled, its
+//! marketplaces listed and removed. It keeps what `claude plugin` 2.1.330 keeps
+//! (`enabledPlugins`, `installed_plugins.json`, `known_marketplaces.json`) and says what it says,
+//! `--json` included; the files keep the order of their keys. They are tmrw's own, in its folder
+//! (`~/.config/tmrw/plugins`) and in `.tmrw/plugins.json` of the project: tmrw never writes in
+//! the folder or the settings of Claude Code.
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -15,12 +17,12 @@ use super::range::dependencies;
 use super::{data_folder, read_json};
 use crate::cli::{MarketplaceCommand, PluginCommand, PluginScope};
 
-/// The files `tmrw plugin` reads and writes: those of `~/.claude` and of the project.
+/// The files `tmrw plugin` reads and writes: those of the folder of tmrw and of the project.
 #[derive(Clone)]
 pub struct PluginHome {
-    /// `~/.claude`, or `$CLAUDE_CONFIG_DIR`.
+    /// `~/.config/tmrw`, where the plugins are installed.
     config_dir: PathBuf,
-    /// The project root, whose `.claude` holds the project and local settings.
+    /// The project root, whose `.tmrw` holds the project and local settings of the plugins.
     root: PathBuf,
     /// What a marketplace's relative path is relative to.
     cwd: PathBuf,
@@ -41,14 +43,14 @@ impl PluginHome {
         }
     }
 
-    /// The home of the process's variables and of `cwd`; `None` without `HOME` nor
-    /// `CLAUDE_CONFIG_DIR`.
+    /// The home of the process's variables and of `cwd`; `None` without `HOME`.
     pub fn from_env(cwd: &Path, vars: &HashMap<String, String>) -> Option<Self> {
         let var = |name: &str| vars.get(name).filter(|value| !value.is_empty());
         let home = var("HOME").map(PathBuf::from);
-        let config_dir = var("CLAUDE_CONFIG_DIR")
-            .map(PathBuf::from)
-            .or_else(|| home.as_ref().map(|home| home.join(".claude")))?;
+        let config_dir = tmrw_config::Dirs::from_vars(vars)
+            .ok()?
+            .config()
+            .to_path_buf();
         let root = tmrw_config::project_root(cwd, home.as_deref());
         Some(Self {
             cwd: cwd.to_path_buf(),
@@ -58,9 +60,9 @@ impl PluginHome {
 
     fn settings_file(&self, scope: PluginScope) -> PathBuf {
         match scope {
-            PluginScope::User => self.config_dir.join("settings.json"),
-            PluginScope::Project => self.root.join(".claude/settings.json"),
-            PluginScope::Local => self.root.join(".claude/settings.local.json"),
+            PluginScope::User => self.config_dir.join("plugins/settings.json"),
+            PluginScope::Project => self.root.join(".tmrw/plugins.json"),
+            PluginScope::Local => self.root.join(".tmrw/plugins.local.json"),
         }
     }
 

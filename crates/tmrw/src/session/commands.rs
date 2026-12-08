@@ -34,7 +34,8 @@ enum Own {
     Reload,
     /// `/reload-plugins [--force]` reads the enabled plugins again.
     ReloadPlugins,
-    /// `/init` asks the model for a `CLAUDE.md`, in the words of Claude Code 2.1.330.
+    /// `/init` asks the model for a `.tmrw/AGENTS.md`, in the words of Claude Code 2.1.330 but for
+    /// the file: tmrw never writes in the files of another tool.
     Init,
     /// `/skill-doctor` reports the use and cost of the skills.
     Doctor,
@@ -73,7 +74,7 @@ impl Own {
             Self::List => "List available skills",
             Self::Reload => "Reload skills from disk",
             Self::ReloadPlugins => "Reload plugins from disk",
-            Self::Init => "Initialize a new CLAUDE.md file with codebase documentation",
+            Self::Init => "Initialize a new .tmrw/AGENTS.md file with codebase documentation",
             Self::Doctor => "Report on skill usage and token cost",
             Self::Debug => "Enable debug logging for this session and help diagnose issues",
             Self::Statusline => "Set up Claude Code's status line UI",
@@ -174,7 +175,7 @@ const NEW_INIT_PROMPT: &str = include_str!("init-new.md");
 
 /// What the `/` menu says of `/init` with `CLAUDE_CODE_NEW_INIT`.
 const NEW_INIT_SUMMARY: &str =
-    "Initialize new CLAUDE.md file(s) and optional skills/hooks with codebase documentation";
+    "Initialize new .tmrw/AGENTS.md file(s) and optional skills/hooks with codebase documentation";
 
 /// The prompt of `/statusline`, `{request}` what the person asks.
 const STATUSLINE_PROMPT: &str = include_str!("statusline.md");
@@ -337,29 +338,18 @@ fn costs(
         .collect()
 }
 
-/// Writes the visibilities of `changes` into `skillOverrides` of the project's local settings,
-/// the rest of the file as it was.
+/// Writes the visibilities of `changes` into `skillOverrides` of the project's local settings of
+/// tmrw (`.tmrw/tmrw.local.jsonc`), the rest of the file as it was; the files of other tools are
+/// read, never written.
 fn save_overrides(root: &std::path::Path, changes: &[(String, Shown)]) -> Result<(), String> {
-    let local = root.join(".claude").join("settings.local.json");
-    let text = match std::fs::read_to_string(&local) {
-        Ok(text) if !text.trim().is_empty() => text,
-        Ok(_) => "{}".to_owned(),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "{}".to_owned(),
-        Err(error) => return Err(error.to_string()),
-    };
-    let mut document = tmrw_config::Document::new(text);
+    let local = super::RuleFile::local(root);
     for (name, shown) in changes {
-        document
-            .set(
-                &["skillOverrides", name.as_str()],
-                &serde_json::Value::from(shown.name()),
-            )
-            .map_err(|error| error.to_string())?;
+        local.set(
+            ["skillOverrides", name.as_str()],
+            serde_json::Value::from(shown.name()),
+        )?;
     }
-    if let Some(dir) = local.parent() {
-        std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
-    }
-    std::fs::write(&local, document.text()).map_err(|error| error.to_string())
+    Ok(())
 }
 
 #[derive(Clone)]
@@ -1153,8 +1143,11 @@ pub struct MemoryFiles {
     home: Option<PathBuf>,
     /// The memory folders of the agents: name, scope and folder.
     agents: Vec<(String, &'static str, PathBuf)>,
-    /// The user's `settings.json`, where the dialog turns the auto memory on or off.
+    /// The user's `tmrw.jsonc`, where the dialog turns the auto memory on or off.
     settings: Option<PathBuf>,
+    /// The user's `settings.json` of the other tool, read for `autoDreamEnabled` when tmrw's
+    /// file says nothing, never written.
+    claude_settings: Option<PathBuf>,
     /// Why the auto memory cannot change here (safe mode).
     held: Option<String>,
     /// The state the dialog last gave the auto memory.
@@ -1164,15 +1157,20 @@ pub struct MemoryFiles {
 }
 
 impl MemoryFiles {
-    /// `user` and `project` are where the user and project `CLAUDE.md` are or would be;
-    /// `loaded`, the files the session read, with their scope and their importer.
+    /// `user` and `project` are where the user and project instructions of tmrw are or would be
+    /// (`AGENTS.md` of its folder, `.tmrw/AGENTS.md`), never a file of another tool; `loaded`, the
+    /// files the session read, with their scope and their importer.
     pub fn new(
         user: Option<PathBuf>,
         project: PathBuf,
         loaded: impl IntoIterator<Item = (&'static str, PathBuf, Option<PathBuf>)>,
         auto: Option<PathBuf>,
     ) -> Self {
-        let cwd = project.parent().map(PathBuf::from).unwrap_or_default();
+        let cwd = project
+            .ancestors()
+            .nth(2)
+            .map(PathBuf::from)
+            .unwrap_or_default();
         let mut files = user
             .map(|path| ("User", path, None))
             .into_iter()
@@ -1190,6 +1188,7 @@ impl MemoryFiles {
             home: None,
             agents: Vec::new(),
             settings: None,
+            claude_settings: None,
             held: None,
             toggled: Arc::default(),
             written: None,
@@ -1205,19 +1204,22 @@ impl MemoryFiles {
     }
 
     /// The same files, for the dialog: `home` shortens the paths, `agents` gives the memory
-    /// folders of the agents, `settings` is the user's `settings.json` and `held` why the auto
-    /// memory cannot change.
+    /// folders of the agents, `settings` is the user's `tmrw.jsonc`, `claude_settings` the
+    /// `settings.json` of the other tool (read only) and `held` why the auto memory cannot
+    /// change.
     pub fn for_dialog(
         self,
         home: Option<PathBuf>,
         agents: Vec<(String, &'static str, PathBuf)>,
         settings: Option<PathBuf>,
+        claude_settings: Option<PathBuf>,
         held: Option<String>,
     ) -> Self {
         Self {
             home,
             agents,
             settings,
+            claude_settings,
             held,
             ..self
         }
@@ -1265,7 +1267,8 @@ impl MemoryFiles {
                     .as_deref()
                     .map_or(0, |parent| depths.get(parent).copied().unwrap_or(0) + 1);
                 depths.insert(path, depth);
-                let project = *scope == "Project" && *path == self.cwd.join("CLAUDE.md");
+                let project =
+                    *scope == "Project" && *path == self.cwd.join(".tmrw").join("AGENTS.md");
                 let label = match (at, *scope) {
                     (0, "User") => "User instructions".to_owned(),
                     _ if project => "Project instructions".to_owned(),
@@ -1275,11 +1278,11 @@ impl MemoryFiles {
                     _ => self.shown(path),
                 };
                 let description = if *scope == "User" {
-                    "Saved in ~/.claude/CLAUDE.md".to_owned()
+                    "Saved in ~/.config/tmrw/AGENTS.md".to_owned()
                 } else if project {
                     match in_git {
-                        true => "Checked in at ./CLAUDE.md".to_owned(),
-                        false => "Saved in ./CLAUDE.md".to_owned(),
+                        true => "Checked in at ./.tmrw/AGENTS.md".to_owned(),
+                        false => "Saved in ./.tmrw/AGENTS.md".to_owned(),
                     }
                 } else if parent.is_some() {
                     "@-imported".to_owned()
@@ -1346,13 +1349,17 @@ impl MemoryFiles {
         self.auto.clone().map(tmrw_context::Dream::new)
     }
 
-    /// `autoDreamEnabled` of the user's `settings.json`, off unless it is true.
+    /// `autoDreamEnabled` of the user's `tmrw.jsonc`, else of the `settings.json` of the other
+    /// tool; off unless it is true.
     fn dream_enabled(&self) -> bool {
-        self.settings
-            .as_ref()
-            .and_then(|file| std::fs::read_to_string(file).ok())
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-            .and_then(|json| json.get("autoDreamEnabled")?.as_bool())
+        [&self.settings, &self.claude_settings]
+            .into_iter()
+            .flatten()
+            .filter_map(|file| std::fs::read_to_string(file).ok())
+            .filter_map(|text| {
+                serde_json::from_str::<serde_json::Value>(&tmrw_config::jsonc_to_json(&text)).ok()
+            })
+            .find_map(|json| json.get("autoDreamEnabled")?.as_bool())
             .unwrap_or(false)
     }
 
@@ -1370,14 +1377,14 @@ impl MemoryFiles {
             .then(|| dream.extraction_prompt())
     }
 
-    /// Writes `autoMemoryEnabled` in the user's `settings.json`.
+    /// Writes `autoMemoryEnabled` in the user's `tmrw.jsonc`.
     fn set_auto_memory(&self, on: bool) -> Result<(), String> {
         self.write_flag("autoMemoryEnabled", on)?;
         *self.toggled.lock().unwrap_or_else(PoisonError::into_inner) = Some(on);
         Ok(())
     }
 
-    /// Writes the boolean `key` in the user's `settings.json`.
+    /// Writes the boolean `key` in the user's `tmrw.jsonc`.
     fn write_flag(&self, key: &str, on: bool) -> Result<(), String> {
         if let Some(held) = &self.held {
             return Err(held.clone());
@@ -1411,10 +1418,11 @@ mod tests {
     fn memory_lists_the_user_and_project_files_even_missing_then_the_others_and_the_auto_memory() {
         let dir = tempfile::tempdir().unwrap();
         let (user, project, rule) = (
-            dir.path().join("home/CLAUDE.md"),
-            dir.path().join("CLAUDE.md"),
+            dir.path().join("home/AGENTS.md"),
+            dir.path().join(".tmrw/AGENTS.md"),
             dir.path().join(".claude/rules/style.md"),
         );
+        std::fs::create_dir_all(project.parent().unwrap()).unwrap();
         std::fs::write(&project, "be brief").unwrap();
         let files = MemoryFiles::new(
             Some(user.clone()),

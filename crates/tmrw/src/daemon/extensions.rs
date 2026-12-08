@@ -11,7 +11,7 @@ use serde_json::Value;
 use tmrw_tools::{ExtensionRoots, SkillDef, SkillOverrides, Skills, Visibility, load_agents};
 use tmrw_web_types::{Extension, ExtensionKind, Extensions, MarketPlugin, SkillText};
 
-use crate::session::PluginHome;
+use crate::session::{PluginHome, RuleFile};
 
 /// The scope of what the user brings, for every project.
 const USER: &str = "user";
@@ -61,8 +61,8 @@ impl ExtensionsPage {
     /// The folder of the skills of `project`, or of the user's without one.
     fn skills_dir(&self, project: Option<&str>) -> PathBuf {
         match project {
-            Some(id) => Self::root(Some(id)).join(".claude").join("skills"),
-            None => self.claude.join("skills"),
+            Some(id) => Self::root(Some(id)).join(".tmrw").join("skills"),
+            None => self.tmrw.join("skills"),
         }
     }
 
@@ -110,7 +110,8 @@ impl ExtensionsPage {
     }
 
     /// `SaveSkill`: writes the `SKILL.md` of the skill `name` of `project`, or of the user's;
-    /// a new skill gets its folder in `.claude/skills`.
+    /// a new skill gets its folder in `.tmrw/skills`, and so does the edit of a skill another tool
+    /// keeps: tmrw never writes in the files of another tool, its copy wins.
     pub(super) fn save(&self, project: Option<&str>, name: &str, text: &str) -> Result<(), String> {
         let named = !name.is_empty()
             && name
@@ -128,8 +129,10 @@ impl ExtensionsPage {
                     "{name} comes from a plugin, which an update would undo"
                 ));
             }
-            Some((def, _)) => def.file().to_path_buf(),
-            None => self.skills_dir(project).join(name).join("SKILL.md"),
+            Some((def, _)) if def.file().starts_with(self.skills_dir(project)) => {
+                def.file().to_path_buf()
+            }
+            _ => self.skills_dir(project).join(name).join("SKILL.md"),
         };
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
@@ -140,14 +143,14 @@ impl ExtensionsPage {
     /// `InstallSkill`: the skills of `source` installed for `project`, or for the user.
     pub(super) fn install(&self, project: Option<&str>, source: &str) -> Result<String, String> {
         let root = Self::root(project);
-        PluginHome::new(&self.claude, &root)
+        PluginHome::new(&self.tmrw, &root)
             .in_session()
             .install_skills(source, project.is_some(), &self.skills_dir(project))
     }
 
     /// The plugins the known marketplaces offer.
     pub(super) fn marketplace(&self) -> Vec<MarketPlugin> {
-        PluginHome::new(&self.claude, Path::new("/"))
+        PluginHome::new(&self.tmrw, Path::new("/"))
             .offered()
             .into_iter()
             .map(|(id, description)| MarketPlugin { id, description })
@@ -189,6 +192,12 @@ impl ExtensionsPage {
             false => std::fs::copy(&from, &target)
                 .map(drop)
                 .map_err(|error| error.to_string())?,
+        }
+        let own = [self.skills_dir(None), self.skills_dir(Some(project))];
+        if !keep && !own.iter().any(|dir| from.starts_with(dir)) {
+            return Err(format!(
+                "{name} is copied; the original is a file of another tool, which tmrw does not remove"
+            ));
         }
         match (keep, skill) {
             (true, _) => Ok(()),
@@ -293,7 +302,8 @@ impl ExtensionsPage {
 
     /// The `skillOverrides` of the settings of `root` and of the user, the most specific first.
     fn overrides(&self, root: &Path) -> SkillOverrides {
-        let found = tmrw_policy::SettingsFiles::read(root, &self.claude);
+        let found =
+            tmrw_policy::SettingsFiles::read(root, &self.claude).with_user_tmrw(Some(&self.tmrw));
         let settings: Vec<Value> = found
             .files()
             .iter()
@@ -326,8 +336,8 @@ impl ExtensionsPage {
         match found.kind {
             ExtensionKind::Skill => {
                 let file = match project {
-                    Some(_) => root.join(".claude").join("settings.local.json"),
-                    None => self.claude.join("settings.json"),
+                    Some(_) => RuleFile::local(&root),
+                    None => RuleFile::user(&self.tmrw),
                 };
                 set_override(&file, name, enabled)
             }
@@ -344,27 +354,14 @@ impl ExtensionsPage {
     }
 }
 
-/// Writes `skillOverrides.<name>: "off"` in `file`, or takes the entry out to show the skill again.
-fn set_override(file: &Path, name: &str, enabled: bool) -> Result<(), String> {
-    let text = match std::fs::read_to_string(file) {
-        Ok(text) if !text.trim().is_empty() => text,
-        Ok(_) => "{}".to_owned(),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "{}".to_owned(),
-        Err(error) => return Err(error.to_string()),
+/// Writes `skillOverrides.<name>` in a file of tmrw: `off` to hide the skill, `on` to show it
+/// again, which also wins over a hiding that a file of another tool says.
+fn set_override(file: &RuleFile, name: &str, enabled: bool) -> Result<(), String> {
+    let visibility = match enabled {
+        true => Visibility::On,
+        false => Visibility::Off,
     };
-    let mut document = tmrw_config::Document::new(text);
-    let path = ["skillOverrides", name];
-    if enabled {
-        document.remove(&path).map_err(|error| error.to_string())?;
-    } else {
-        document
-            .set(&path, &Value::from(Visibility::Off.name()))
-            .map_err(|error| error.to_string())?;
-    }
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
-    }
-    std::fs::write(file, document.text()).map_err(|error| error.to_string())
+    file.set(["skillOverrides", name], Value::from(visibility.name()))
 }
 
 #[cfg(test)]
@@ -447,7 +444,7 @@ mod tests {
         let id = project.path().display().to_string();
 
         page.save(Some(&id), "review", SKILL).unwrap();
-        let file = project.path().join(".claude/skills/review/SKILL.md");
+        let file = project.path().join(".tmrw/skills/review/SKILL.md");
         assert_eq!(std::fs::read_to_string(&file).unwrap(), SKILL);
         let read = page.skill(Some(&id), "review").unwrap();
         assert_eq!((read.scope.as_str(), read.editable), (id.as_str(), true));
@@ -457,8 +454,21 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).unwrap(), edited);
 
         page.save(None, "review", SKILL).unwrap();
-        assert!(home.path().join(".claude/skills/review/SKILL.md").is_file());
+        assert!(home.path().join("tmrw/skills/review/SKILL.md").is_file());
         assert_eq!(page.skill(None, "review").unwrap().scope, USER);
+
+        // A skill another tool keeps is edited in a copy of tmrw, which wins: it is not written.
+        let theirs = home.path().join(".claude/skills/other");
+        std::fs::create_dir_all(&theirs).unwrap();
+        let other = SKILL.replace("review", "other");
+        std::fs::write(theirs.join("SKILL.md"), &other).unwrap();
+        page.save(None, "other", &other.replace("diff", "tree"))
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(theirs.join("SKILL.md")).unwrap(),
+            other
+        );
+        assert!(home.path().join("tmrw/skills/other/SKILL.md").is_file());
 
         assert!(page.save(None, "../out", SKILL).is_err());
         assert!(page.save(None, "", SKILL).is_err());
@@ -471,8 +481,8 @@ mod tests {
         let page = page(home.path());
         let id = project.path().display().to_string();
         page.save(None, "review", SKILL).unwrap();
-        let user = home.path().join(".claude/skills/review");
-        let here = project.path().join(".claude/skills/review");
+        let user = home.path().join("tmrw/skills/review");
+        let here = project.path().join(".tmrw/skills/review");
 
         page.relocate(&id, "review", true, true).unwrap();
         assert!(user.join("SKILL.md").is_file() && here.join("SKILL.md").is_file());

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
 use futures::future::BoxFuture;
 use serde_json::json;
-use tmrw_context::{AgentMemory, EditFormat, Environment, ToolSet};
+use tmrw_context::{EditFormat, Environment, ToolSet};
 use tmrw_core::{
     Child, ContextPolicy, Inherited, Journal, SubagentHost, Subagents, ToolFactory,
     ToolOutputBudget,
@@ -751,8 +751,15 @@ impl SubagentHost for Host {
 
     fn memory(&self, agent: &AgentDef) -> Option<String> {
         let scope = agent.memory?;
-        let dir = scope.dir(&agent.name, self.config_dir.as_deref(), &self.cwd)?;
-        Some(AgentMemory::new(dir, scope.guideline()).prompt())
+        Some(
+            super::main_agent::agent_memory(
+                scope,
+                &agent.name,
+                self.config_dir.as_deref(),
+                &self.cwd,
+            )?
+            .prompt(),
+        )
     }
 
     fn open<'a>(&'a self, run: &'a SubagentRun) -> BoxFuture<'a, Result<Child, String>> {

@@ -24,6 +24,7 @@ impl ReasoningSettings {
     pub fn read(
         root: &Path,
         config_dir: Option<&Path>,
+        tmrw_dir: Option<&Path>,
         layers: &SettingLayers,
         vars: &HashMap<String, String>,
     ) -> Self {
@@ -31,7 +32,8 @@ impl ReasoningSettings {
         let mut summaries = false;
         let (mut fast, mut per_session) = (false, false);
         if let Some(config_dir) = config_dir {
-            let found = layers.apply(SettingsFiles::read(root, config_dir));
+            let found =
+                layers.apply(SettingsFiles::read(root, config_dir).with_user_tmrw(tmrw_dir));
             for file in found.files() {
                 let Ok(json) = serde_json::from_str::<Value>(file.json()) else {
                     continue;
@@ -65,7 +67,7 @@ impl ReasoningSettings {
             },
             fast: fast && !per_session,
             per_session,
-            user: config_dir.map(|dir| dir.join("settings.json")),
+            user: tmrw_dir.map(|dir| dir.join("tmrw.jsonc")),
         }
     }
 

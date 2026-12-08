@@ -1,6 +1,6 @@
 //! Agent teams of Claude Code 2.1.330, in-process mode: `TeamCreate` and `TeamDelete`, the team
-//! file `teams/<team>/config.json` and the task directory `tasks/<team>/` of the config
-//! directory. The teammates are the named subagents the leader launches with `team_name`; they
+//! file `teams/<team>/config.json` and the task directory `tasks/<team>/` of the data folder of tmrw
+//! (never of another tool). The teammates are the named subagents the leader launches with `team_name`; they
 //! share its task board and write to each other with `SendMessage`.
 
 use std::path::{Path, PathBuf};
@@ -20,7 +20,7 @@ pub struct Teams {
 }
 
 impl Teams {
-    /// The teams kept under `root`, `~/.claude` or `$CLAUDE_CONFIG_DIR`.
+    /// The teams kept under `root`, the data folder of tmrw.
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self {
             root: root.into(),
@@ -28,12 +28,18 @@ impl Teams {
         }
     }
 
-    /// The config directory of Claude Code.
+    /// The data folder of tmrw, `$XDG_DATA_HOME/tmrw` (`~/.local/share/tmrw`): the teams are
+    /// kept there, never in the folder of another tool.
     pub fn open() -> Option<Self> {
-        let root = std::env::var_os("CLAUDE_CONFIG_DIR")
+        let data = std::env::var_os("XDG_DATA_HOME")
+            .filter(|dir| !dir.is_empty())
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".claude")))?;
-        Some(Self::new(root))
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .filter(|home| !home.is_empty())
+                    .map(|home| Path::new(&home).join(".local/share"))
+            })?;
+        Some(Self::new(data.join("tmrw")))
     }
 
     /// The team the leader leads now.

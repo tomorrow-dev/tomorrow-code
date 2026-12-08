@@ -1339,7 +1339,7 @@ Subcommands: [`new`](#tmrw-project-new), [`add`](#tmrw-project-add), [`clone`](#
 
 ## tmrw project new
 
-Create a folder in the workspace (or the folder of a group) with git and a starting CLAUDE.md
+Create a folder in the workspace (or the folder of a group) with git and a starting .tmrw/AGENTS.md
 
 ```text
 tmrw project new [OPTIONS] <NAME>

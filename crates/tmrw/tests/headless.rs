@@ -4939,14 +4939,14 @@ async fn init_asks_the_model_for_a_claude_md_in_claude_code_s_words() {
     assert!(
         prompt.starts_with(
             "<command-message>init</command-message>\n<command-name>/init</command-name>\n\
-             Please analyze this codebase and create a CLAUDE.md file, which will be given to \
+             Please analyze this codebase and create a .tmrw/AGENTS.md file, which will be given to \
              future instances of Claude Code to operate in this repository.\n\nWhat to add:\n"
         ),
         "{prompt}"
     );
     assert!(!prompt.contains("````"));
     assert!(prompt.contains(
-        "```\n# CLAUDE.md\n\nThis file provides guidance to Claude Code (claude.ai/code) when \
+        "```\n# AGENTS.md\n\nThis file provides guidance to Claude Code (claude.ai/code) when \
          working with code in this repository.\n```"
     ));
 }

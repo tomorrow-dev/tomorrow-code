@@ -73,7 +73,7 @@ the app. Checking that assertions match source is code review.
 
 ## Get a handle
 
-**Check `.claude/skills/` first — even if you already know how to
+**Check `.tmrw/skills/` and `.claude/skills/` first — even if you already know how to
 build and run.** A matching `verifier-*` skill is the repo's
 evidence-capture protocol: it wraps the session so a reviewer can
 replay what you saw (recording, screenshots). Drive the surface
@@ -81,11 +81,11 @@ without it and you get a verdict with no replay.
 
 Skills live at the repo root **and** in the package/app dirs the
 diff touches — in a monorepo the unlock for `apps/desktop/` is
-usually `apps/desktop/.claude/skills/`, not the root. Probe both:
+usually `apps/desktop/.tmrw/skills/` or `.claude/skills/`, not the root. Probe both:
 
 ```bash
-ls .claude/skills/                    # repo root
-ls <touched-dir>/.claude/skills/      # each dir level the diff names
+ls .tmrw/skills/ .claude/skills/                  # repo root
+ls <touched-dir>/.tmrw/skills/ <touched-dir>/.claude/skills/   # each dir level the diff names
 ```
 
 - **`verifier-*` matching your surface** (CLI verifier for a CLI
@@ -98,9 +98,9 @@ ls <touched-dir>/.claude/skills/      # each dir level the diff names
 - **Neither** → cold start from README/package.json/Makefile. Timebox
   ~15min. Stuck → BLOCKED with exactly where, plus a filled-in
   `/run-skill-generator` prompt. Got through → **persist what you
-  learned**: create `.claude/skills/verify/SKILL.md` at the level you
+  learned**: create `.tmrw/skills/verify/SKILL.md` at the level you
   probed above — repo root for a single-package repo; the touched
-  package/app dir (`apps/desktop/.claude/skills/verify/SKILL.md`) in
+  package/app dir (`apps/desktop/.tmrw/skills/verify/SKILL.md`) in
   a monorepo where verification is per-package — capturing the
   build/launch/drive recipe that worked, so the next session skips
   this cold start. Keep it short: the commands that worked, the

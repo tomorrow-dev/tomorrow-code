@@ -338,7 +338,7 @@ mod tests {
         )
         .await
         .unwrap();
-        assert!(made.join(".git").is_dir() && made.join("CLAUDE.md").is_file());
+        assert!(made.join(".git").is_dir() && made.join(".tmrw/AGENTS.md").is_file());
         assert_eq!(list.paths(), [made.display().to_string()]);
         let known = list.paths();
         let again = discover(

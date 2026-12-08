@@ -1,12 +1,12 @@
 Set up the status line of this terminal: {request}
 
-The status line is a command that gets the session as JSON on its standard input and prints one line; its first line shows at the bottom of the screen. It is the `statusLine` setting of `~/.claude/settings.json`:
+The status line is a command that gets the session as JSON on its standard input and prints one line; its first line shows at the bottom of the screen. It is the `statusLine` setting of `~/.config/tmrw/tmrw.jsonc` (tmrw reads `~/.claude/settings.json` too, but never writes it):
 
 ```json
 {
   "statusLine": {
     "type": "command",
-    "command": "~/.claude/statusline-command.sh",
+    "command": "~/.config/tmrw/statusline-command.sh",
     "padding": 0,
     "refreshInterval": 5
   }
@@ -42,8 +42,8 @@ The JSON on its standard input:
 
 How to proceed:
 1. When the request is to follow the shell's prompt, read the shell's configuration in this order: `~/.zshrc`, `~/.bashrc`, `~/.bash_profile`, `~/.profile`, and take its `PS1`. Translate its escapes into shell commands (`\u` is `$(whoami)`, `\h` is `$(hostname -s)`, `\w` is the current directory, `\W` its last part, `\$` is `$`, and so on), and use `cwd` from the JSON rather than the process' own directory. Keep the colours (ANSI codes); drop a trailing `$` or `>`.
-2. A command longer than one line goes into a script, `~/.claude/statusline-command.sh`, made executable; it reads the JSON with `jq` (or another tool the machine has).
-3. Edit `~/.claude/settings.json` to set `statusLine`, keeping every other setting. Create the file if it does not exist.
-4. Tell the person what the line shows, the file you wrote, and that a later change goes through the same setting. Note that a `statusLine` of tmrw's own settings (`tmrw.jsonc`) wins over this one.
+2. A command longer than one line goes into a script, `~/.config/tmrw/statusline-command.sh`, made executable; it reads the JSON with `jq` (or another tool the machine has).
+3. Edit `~/.config/tmrw/tmrw.jsonc` to set `statusLine`, keeping every other setting. Create the file if it does not exist.
+4. Tell the person what the line shows, the file you wrote, and that a later change goes through the same setting. Note that this is tmrw's own file, which wins over the `statusLine` of Claude Code's settings.
 
-Only read files under the home folder, and only edit `~/.claude/settings.json` and the script.
+Only read files under the home folder, and only edit `~/.config/tmrw/tmrw.jsonc` and the script.

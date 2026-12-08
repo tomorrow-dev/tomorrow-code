@@ -83,20 +83,36 @@ fn children_with_manifest(dir: &Path) -> Vec<PathBuf> {
     children
 }
 
-/// What Claude Code installed: `installed_plugins.json`, `known_marketplaces.json` and
-/// `blocklist.json` of `~/.claude/plugins`.
+/// What was installed: `installed_plugins.json`, `known_marketplaces.json` and `blocklist.json` of
+/// a `plugins` folder, tmrw's (`~/.config/tmrw/plugins`) or Claude Code's (`~/.claude/plugins`),
+/// which is only read.
 pub(super) struct Installed {
-    /// `~/.claude/plugins`.
+    /// The `plugins` folder.
     dir: PathBuf,
+    /// Where the data of the plugins is kept: always tmrw's own.
+    data: PathBuf,
     /// The project root: its own installs win over the user's.
     root: PathBuf,
+    /// A plugin this folder does not install is left to the next folder, without a word.
+    lenient: bool,
 }
 
 impl Installed {
-    pub(super) fn new(plugins_dir: &Path, root: &Path) -> Self {
+    pub(super) fn new(plugins_dir: &Path, data: &Path, root: &Path) -> Self {
         Self {
             dir: plugins_dir.to_path_buf(),
+            data: data.to_path_buf(),
             root: root.to_path_buf(),
+            lenient: false,
+        }
+    }
+
+    /// The same, saying nothing of the plugins it does not install.
+    #[must_use]
+    pub(super) fn lenient(self) -> Self {
+        Self {
+            lenient: true,
+            ..self
         }
     }
 
@@ -121,6 +137,7 @@ impl Installed {
         let path = self.dir.join("installed_plugins.json");
         let installed = match read_json(&path) {
             Ok(Some(installed)) => installed,
+            Ok(None) if self.lenient => return Vec::new(),
             Ok(None) => {
                 warnings.push(format!(
                     "plugins {} are enabled but none is installed ({} is missing)",
@@ -139,6 +156,9 @@ impl Installed {
         let blocklist = self.optional("blocklist.json", warnings);
         let mut loaded = Vec::new();
         for id in ids {
+            if self.lenient && installed["plugins"][id].is_null() {
+                continue;
+            }
             if blocked(&blocklist, id, warnings, errors)
                 || !known_market(&known, choices, id, warnings, errors)
             {
@@ -197,7 +217,7 @@ impl Installed {
                 PathBuf::from(path)
             }
         };
-        LoadedPlugin::open(id, &root, &self.dir.join("data"), warnings, errors)
+        LoadedPlugin::open(id, &root, &self.data, warnings, errors)
     }
 }
 

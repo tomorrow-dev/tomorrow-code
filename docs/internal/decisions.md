@@ -1777,3 +1777,22 @@ D'après l'étude des concurrents (Hermes Agent de Nous Research, opencode, Amp,
   Une surcharge de tmrw n'est jamais écrite dans le fichier qu'elle surcharge.
 - **Garde :** un test en tmrw lance les commandes qui écrivent (permissions, planification, mémoire, init) sur un dossier
   projet et un `HOME` témoins et échoue si un fichier d'un autre outil change ou apparaît.
+- **Chemins de tmrw (livré, lot Q5) :** tâches planifiées `.tmrw/scheduled_tasks.json` et `.lock` (le fichier de Claude
+  Code est lu tant que celui de tmrw n'existe pas, puis le fichier de tmrw gagne) ; `.tmrw/loop.md` avant
+  `.claude/loop.md` ; surcharges de skills, style de sortie : `.tmrw/tmrw.local.jsonc` (projet) ; niveau d'effort, mode
+  rapide, mémoire automatique, rêve : `~/.config/tmrw/tmrw.jsonc` ; serveurs MCP : `.tmrw/mcp.json` et
+  `~/.config/tmrw/mcp.json` (même forme que `.mcp.json` et `~/.claude.json`, qui restent lus, ceux de tmrw gagnent par
+  nom) ; choix sur les serveurs coupés ou remis : entrée du projet de `~/.config/tmrw/mcp.json` ; mémoire automatique :
+  dossier de données de tmrw `projects/<racine>/memory` (le dossier de Claude Code est copié une fois, jamais écrit) ;
+  mémoire des agents : `.tmrw/agent-memory[-local]/<nom>` et `~/.config/tmrw/agent-memory/<nom>` ; équipes : dossier
+  de données `teams/` et `tasks/` ; instructions écrites par tmrw (`/init`, `/memory`, `tmrw import`, nouveau projet) :
+  `.tmrw/AGENTS.md`, `.tmrw/AGENTS.local.md`, `.tmrw/rules/` et `~/.config/tmrw/AGENTS.md` (lus avec les fichiers des
+  autres outils) ; commandes, agents et skills importés ou édités : `.tmrw/` et `~/.config/tmrw/` ; plugins :
+  `~/.config/tmrw/plugins/` (installés, marchés, données, secrets) et réglages `plugins/settings.json`,
+  `.tmrw/plugins.json`, `.tmrw/plugins.local.json` ; worktrees : `.tmrw/worktrees/` (ceux de `.claude/worktrees/` sont
+  toujours reconnus) ; `tmrw remote add` copie vers `~/.config/tmrw` de l'hôte. Les skills livrés (`update-config`,
+  `statusline`, `keybindings-help`, `auto-mode-setup`, `/init`) disent au modèle d'écrire dans ces fichiers.
+- **Reste (à décider) :** les logins partagés (`~/.claude/.credentials.json`, `~/.codex/auth.json`,
+  `~/.gemini/oauth_creds.json`) sont rafraîchis en place, avec un verrou voisin, car le jeton de rafraîchissement est
+  à usage unique : cesser d'y écrire invalide le login de l'autre outil dès qu'il tourne ; le déplacement demande une
+  décision (copie dans le magasin de tmrw au premier rafraîchissement).

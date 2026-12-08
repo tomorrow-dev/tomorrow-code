@@ -17,7 +17,7 @@ pub struct ProjectArgs {
 
 #[derive(Debug, Subcommand)]
 enum ProjectCommand {
-    /// Create a folder in the workspace (or the folder of a group) with git and a starting CLAUDE.md
+    /// Create a folder in the workspace (or the folder of a group) with git and a starting .tmrw/AGENTS.md
     New {
         name: String,
         /// The group it joins, by id or name
@@ -373,7 +373,7 @@ mod tests {
                 &"gh repo create acme/lib --private --source . --remote origin".to_owned()
             )
         );
-        assert!(workspace.join("app/CLAUDE.md").is_file());
+        assert!(workspace.join("app/.tmrw/AGENTS.md").is_file());
     }
 
     #[derive(Parser)]

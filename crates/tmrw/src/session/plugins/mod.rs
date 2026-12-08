@@ -31,9 +31,9 @@ use crate::trust::{FolderTrust, Kind};
 
 /// Where the plugins of a session are looked for.
 pub struct PluginSources<'a> {
-    /// `~/.claude`, or `$CLAUDE_CONFIG_DIR`.
+    /// `~/.claude`, or `$CLAUDE_CONFIG_DIR`: read, never written.
     pub config_dir: Option<&'a Path>,
-    /// `~/.config/tmrw`, whose settings may enable plugins too.
+    /// `~/.config/tmrw`, where `tmrw plugin` installs plugins and whose settings enable them.
     pub tmrw_dir: Option<&'a Path>,
     /// The project root: its own installs win over the user's.
     pub root: &'a Path,
@@ -102,26 +102,35 @@ impl Plugins {
         trust: &FolderTrust,
         warnings: &mut Vec<String>,
     ) -> Self {
-        let plugins_dir = sources.config_dir.map_or_else(
-            || std::env::temp_dir().join("tmrw-plugins"),
-            |dir| dir.join("plugins"),
-        );
+        // What `tmrw plugin` installs is kept in the folder of tmrw, and so are the data of every
+        // plugin; what Claude Code installed is read where it is, never written.
+        let own_dir = sources.tmrw_dir.map(|dir| dir.join("plugins"));
+        let data = own_dir.clone().unwrap_or_else(|| {
+            sources.config_dir.map_or_else(
+                || std::env::temp_dir().join("tmrw-plugins"),
+                |dir| dir.join("plugins"),
+            )
+        });
+        let data = data.join("data");
         let mut errors = Vec::new();
-        let mut loaded = catalog::inline(
-            sources.dirs,
-            sources.cwd,
-            &plugins_dir.join("data"),
-            warnings,
-            &mut errors,
-        );
-        if sources.config_dir.is_some() {
-            let taken = loaded
+        let mut loaded = catalog::inline(sources.dirs, sources.cwd, &data, warnings, &mut errors);
+        if sources.config_dir.is_some() || sources.tmrw_dir.is_some() {
+            let mut taken = loaded
                 .iter()
                 .map(|plugin| plugin.name().to_owned())
                 .collect::<HashSet<_>>();
             let choices = Self::choices(sources, trust, warnings);
-            let installed = catalog::Installed::new(&plugins_dir, sources.root);
-            loaded.extend(installed.load(&choices, &taken, warnings, &mut errors));
+            if let Some(own) = &own_dir {
+                let installed = catalog::Installed::new(own, &data, sources.root).lenient();
+                let found = installed.load(&choices, &taken, warnings, &mut errors);
+                taken.extend(found.iter().map(|plugin| plugin.name().to_owned()));
+                loaded.extend(found);
+            }
+            if let Some(config_dir) = sources.config_dir {
+                let installed =
+                    catalog::Installed::new(&config_dir.join("plugins"), &data, sources.root);
+                loaded.extend(installed.load(&choices, &taken, warnings, &mut errors));
+            }
         }
         for plugin in &loaded {
             let data = plugin.hooks_plugin().data();
@@ -294,10 +303,13 @@ pub(crate) fn method_of(
                 .map(|home| PathBuf::from(home).join(".claude"))
         });
     let layers = tmrw_policy::SettingLayers::default();
+    let tmrw_dir = tmrw_config::Dirs::from_vars(vars)
+        .ok()
+        .map(|dirs| dirs.config().to_path_buf());
     let plugins = Plugins::load(
         &PluginSources {
             config_dir: config_dir.as_deref(),
-            tmrw_dir: None,
+            tmrw_dir: tmrw_dir.as_deref(),
             root,
             cwd: root,
             dirs: &[],

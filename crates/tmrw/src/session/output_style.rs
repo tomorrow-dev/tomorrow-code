@@ -15,44 +15,60 @@ const LISTING: [&str; 16] = [
     "describe", "print", "version", "about", "status", "?",
 ];
 
+/// What the settings are read again from: the project root, the config directory of the other
+/// tool, tmrw's own, and the layers.
+type Source = (
+    PathBuf,
+    PathBuf,
+    Option<PathBuf>,
+    tmrw_policy::SettingLayers,
+);
+
 /// The styles of the session and the one its settings choose, shared by `/output-style` and
 /// what the model is told after each step.
 #[derive(Debug, Clone)]
 pub struct StyleChoice {
     styles: Arc<OutputStyles>,
     chosen: Arc<Mutex<String>>,
-    /// Where `/output-style` saves the choice: `.claude/settings.local.json` of the project.
+    /// Where `/output-style` saves the choice: `.tmrw/tmrw.local.jsonc` of the project.
     local: PathBuf,
     /// Where the settings are read again: a change made outside the session counts at the next
     /// step.
-    source: Option<(PathBuf, PathBuf, tmrw_policy::SettingLayers)>,
+    source: Option<Source>,
 }
 
 impl StyleChoice {
-    /// `outputStyle` of the most specific settings file of the project `root` and of the user's
-    /// `config_dir` that sets it, else `default`.
+    /// `outputStyle` of the most specific settings file of the project `root`, of the user's
+    /// `config_dir` and of the user's folder of tmrw that sets it, else `default`.
     pub fn read(
         styles: OutputStyles,
         root: &Path,
         config_dir: Option<&Path>,
+        tmrw_dir: Option<&Path>,
         layers: &tmrw_policy::SettingLayers,
     ) -> Self {
-        let source = config_dir.map(|dir| (root.to_owned(), dir.to_owned(), layers.clone()));
+        let source = config_dir.map(|dir| {
+            (
+                root.to_owned(),
+                dir.to_owned(),
+                tmrw_dir.map(Path::to_owned),
+                layers.clone(),
+            )
+        });
         let chosen =
             Self::settings_choice(source.as_ref()).unwrap_or_else(|| DEFAULT_STYLE.to_owned());
         Self {
             styles: Arc::new(styles),
             chosen: Arc::new(Mutex::new(chosen)),
-            local: root.join(".claude").join("settings.local.json"),
+            local: root.join(".tmrw").join("tmrw.local.jsonc"),
             source,
         }
     }
 
-    fn settings_choice(
-        source: Option<&(PathBuf, PathBuf, tmrw_policy::SettingLayers)>,
-    ) -> Option<String> {
-        let (root, config_dir, layers) = source?;
-        let found = layers.apply(SettingsFiles::read(root, config_dir));
+    fn settings_choice(source: Option<&Source>) -> Option<String> {
+        let (root, config_dir, tmrw_dir, layers) = source?;
+        let found =
+            layers.apply(SettingsFiles::read(root, config_dir).with_user_tmrw(tmrw_dir.as_deref()));
         found.files().iter().rev().find_map(|file| {
             let json = serde_json::from_str::<Value>(file.json()).ok()?;
             json.get("outputStyle")?
@@ -88,6 +104,9 @@ impl StyleChoice {
         let config_dir =
             set("CLAUDE_CONFIG_DIR").or_else(|| home.as_ref().map(|home| home.join(".claude")));
         let root = tmrw_config::project_root(cwd, home.as_deref());
+        let tmrw_dir = tmrw_config::Dirs::from_vars(vars)
+            .ok()
+            .map(|dirs| dirs.config().to_path_buf());
         Self::read(
             OutputStyles::load(&tmrw_context::StyleFolders::new(
                 config_dir.as_deref(),
@@ -97,6 +116,7 @@ impl StyleChoice {
             )),
             &root,
             config_dir.as_deref(),
+            tmrw_dir.as_deref(),
             layers,
         )
         .told()
@@ -244,13 +264,15 @@ mod tests {
     #[test]
     fn output_style_lists_the_styles_then_saves_the_one_named_in_the_local_settings() {
         let dir = tempfile::tempdir().unwrap();
-        let local = dir.path().join(".claude/settings.local.json");
+        let local = dir.path().join(".tmrw/tmrw.local.jsonc");
         std::fs::create_dir_all(local.parent().unwrap()).unwrap();
         std::fs::write(&local, "{\n  \"model\": \"opus\"\n}\n").unwrap();
+        let claude = dir.path().join(".claude/settings.local.json");
         let choice = StyleChoice::read(
             OutputStyles::builtin(),
             dir.path(),
             Some(&dir.path().join("home")),
+            None,
             &Default::default(),
         );
 
@@ -269,6 +291,8 @@ mod tests {
             "Unknown output style \"pirate\". Available styles: default, Proactive, Concise, \
              Explanatory, Learning"
         );
+        std::fs::create_dir_all(claude.parent().unwrap()).unwrap();
+        std::fs::write(&claude, "{\"outputStyle\": \"Concise\"}\n").unwrap();
         assert_eq!(
             choice.command("explanatory"),
             "Output style set to Explanatory"
@@ -284,12 +308,18 @@ mod tests {
             choice.command("Explanatory"),
             "Output style is already Explanatory"
         );
+        assert_eq!(
+            std::fs::read_to_string(&claude).unwrap(),
+            "{\"outputStyle\": \"Concise\"}\n",
+            "the file of the other tool is not touched"
+        );
         let again = StyleChoice::read(
             OutputStyles::builtin(),
             dir.path(),
             Some(&dir.path().join("home")),
+            None,
             &Default::default(),
         );
-        assert_eq!(again.chosen(), "Explanatory");
+        assert_eq!(again.chosen(), "Explanatory", "tmrw's file wins");
     }
 }
