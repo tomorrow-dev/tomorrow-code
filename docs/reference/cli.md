@@ -1565,7 +1565,7 @@ tmrw worker [OPTIONS] <HOST> <PROMPT>
 
 ## tmrw attach
 
-Open the terminal of a background session (Ctrl+Z or Ctrl+D to detach)
+Open the terminal of a background session (Ctrl+Z to detach)
 
 ```text
 tmrw attach [OPTIONS] <TARGET>

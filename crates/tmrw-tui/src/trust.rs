@@ -208,6 +208,9 @@ enum Step {
 struct Cursor {
     choice: usize,
     scroll: u16,
+    /// A worker of the daemon (`TMRW_JOB_ID`): Ctrl+D does nothing, since an attached client
+    /// whose input closes writes it, and quitting would end the session nobody watches.
+    worker: bool,
 }
 
 impl Cursor {
@@ -217,6 +220,7 @@ impl Cursor {
         }
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
         match key.code {
+            KeyCode::Char('d') if control && self.worker => Step::Stay,
             KeyCode::Char('c' | 'd') if control => Step::Answer(TrustAnswer::Quit),
             KeyCode::Char('o') if control => Step::Open,
             KeyCode::Up | KeyCode::Char('k') => {
@@ -259,6 +263,7 @@ pub async fn ask_trust(prompt: &TrustPrompt, theme: Theme) -> io::Result<TrustAn
     let mut cursor = Cursor {
         choice: 1,
         scroll: 0,
+        worker: std::env::var_os("TMRW_JOB_ID").is_some(),
     };
     let mut keys = EventStream::new();
     let answer = loop {
@@ -370,6 +375,7 @@ mod tests {
         let mut cursor = Cursor {
             choice: 1,
             scroll: 0,
+            worker: false,
         };
         assert!(matches!(
             cursor.key(key(KeyCode::Enter)),
@@ -389,6 +395,26 @@ mod tests {
         assert!(matches!(
             cursor.key(ctrl('c')),
             Step::Answer(TrustAnswer::Quit)
+        ));
+        assert!(matches!(
+            cursor.key(ctrl('d')),
+            Step::Answer(TrustAnswer::Quit)
+        ));
+    }
+
+    #[test]
+    fn a_worker_ignores_ctrl_d_on_the_trust_screen() {
+        let mut cursor = Cursor {
+            choice: 1,
+            scroll: 0,
+            worker: true,
+        };
+        let ctrl = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
+        // An attached client whose input closes writes Ctrl+D: the session stays on the screen.
+        assert!(matches!(cursor.key(ctrl('d')), Step::Stay));
+        assert!(matches!(
+            cursor.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            Step::Answer(TrustAnswer::No)
         ));
     }
 }

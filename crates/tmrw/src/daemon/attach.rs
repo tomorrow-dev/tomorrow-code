@@ -1,7 +1,6 @@
 //! `tmrw attach`: the terminal of a background session on the person's own. The daemon replays
 //! the screen so far and the connection then carries bytes both ways, untouched. Ctrl+Z
-//! detaches and leaves the session running; so does the end of the client's input, never passed
-//! on to the session as a key.
+//! detaches and leaves the session running.
 
 use std::io::Write;
 
@@ -15,18 +14,6 @@ use super::{CallError, DaemonPaths};
 
 /// Ctrl+Z, the key that detaches.
 const DETACH: u8 = 0x1a;
-/// The end of file of a terminal in raw mode: what `script` and other relays write when their own
-/// input ends. Passed on, it would answer the session's screen (Ctrl+D quits the trust screen).
-const EOF: u8 = 0x04;
-
-/// What of `typed` goes to the session, and whether the client detaches after it: everything up
-/// to Ctrl+Z or the end of file, which stay with the client.
-fn forwarded(typed: &[u8]) -> (&[u8], bool) {
-    match typed.iter().position(|byte| matches!(*byte, DETACH | EOF)) {
-        Some(end) => (&typed[..end], true),
-        None => (typed, false),
-    }
-}
 
 /// Opens the frame that tells the daemon the new size of the terminal: `ESC ] 7502 ; cols x rows BEL`.
 pub(super) const RESIZE_PREFIX: &[u8] = b"\x1b]7502;";
@@ -79,7 +66,7 @@ pub async fn run(
     }
     let _ = writeln!(
         err,
-        "Attached to {} ({}){}. Ctrl+Z or Ctrl+D to detach.",
+        "Attached to {} ({}){}. Ctrl+Z to detach.",
         short(&id),
         card["name"].as_str().unwrap_or_default(),
         paths
@@ -118,11 +105,12 @@ pub async fn run(
             input = stdin.read(&mut typed) => match input {
                 Ok(0) | Err(_) => break true,
                 Ok(count) => {
-                    let (keep, detach) = forwarded(&typed[..count]);
-                    if !keep.is_empty() && write.write_all(keep).await.is_err() {
+                    let end = typed[..count].iter().position(|byte| *byte == DETACH);
+                    let keep = end.unwrap_or(count);
+                    if keep > 0 && write.write_all(&typed[..keep]).await.is_err() {
                         break false;
                     }
-                    if detach {
+                    if end.is_some() {
                         break true;
                     }
                 }
@@ -143,18 +131,4 @@ pub async fn run(
         )
     };
     0
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_end_of_the_input_detaches_and_never_reaches_the_session() {
-        assert_eq!(forwarded(b"yes\r"), (&b"yes\r"[..], false));
-        // `script` with its input closed writes the terminal's end of file.
-        assert_eq!(forwarded(&[EOF]), (&b""[..], true));
-        assert_eq!(forwarded(b"ab\x04\x1b"), (&b"ab"[..], true));
-        assert_eq!(forwarded(b"\x1a"), (&b""[..], true));
-    }
 }
