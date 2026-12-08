@@ -102,6 +102,15 @@ impl Live {
         self.subagents.mode_of(session, self.mode)
     }
 
+    /// The mode the policy checks a call in under `mode`: `auto` checks as `bypassPermissions`,
+    /// but as `default` in a `--restricted` session, which bypass never reaches either.
+    fn checked(&self, mode: PermissionMode) -> Mode {
+        match (mode, self.restricted) {
+            (PermissionMode::Auto, true) => Mode::Default,
+            (mode, _) => policy_mode(mode),
+        }
+    }
+
     /// Changes the mode of every check from now on, remembers the mode plan mode is entered from,
     /// and notes the change in the journal.
     fn switch(&mut self, mode: PermissionMode) {
@@ -114,7 +123,8 @@ impl Live {
         self.mode = mode;
         self.planning
             .store(mode == PermissionMode::Plan, Ordering::Relaxed);
-        self.policy.set_mode(policy_mode(mode));
+        let checked = self.checked(mode);
+        self.policy.set_mode(checked);
         self.changes.send_replace(());
     }
 }
@@ -468,6 +478,8 @@ impl Permissions {
         if live.mode == PermissionMode::BypassPermissions {
             live.switch(PermissionMode::Default);
         }
+        let checked = live.checked(live.mode);
+        live.policy.set_mode(checked);
     }
 
     /// Has Shift+Tab go through `bypassPermissions`, after `plan`, for every clone.
@@ -1253,7 +1265,7 @@ impl Permissions {
     fn decide(&self, tool: &str, input: &Value) -> Result<(), Failure> {
         let (decision, mode) = {
             let live = self.read();
-            (live.policy.check(tool, input), policy_mode(live.mode))
+            (live.policy.check(tool, input), live.checked(live.mode))
         };
         match decision {
             Decision::Allow => Ok(()),
@@ -1389,7 +1401,7 @@ impl Permissions {
         let turn = self.skill_turns.current(&session);
         let (decision, mode, exposed) = {
             let live = self.read();
-            let mode = policy_mode(live.mode_of(&session));
+            let mode = live.checked(live.mode_of(&session));
             let decision = match turn.allowed().is_empty() && turn.disallowed().is_empty() {
                 true => live
                     .policy
@@ -1807,7 +1819,7 @@ impl Permissions {
             .unwrap_or_default();
         let decision = {
             let live = self.read();
-            let mode = policy_mode(live.mode_of(&session));
+            let mode = live.checked(live.mode_of(&session));
             live.policy
                 .check_for(&session, mode, tool, &updated, current)
         };
@@ -2067,7 +2079,7 @@ impl Permissions {
     /// What the policy decides for a call of `session`, before any question.
     pub(crate) fn check_as(&self, session: &str, tool: &str, input: &Value) -> Result<(), String> {
         let live = self.read();
-        let mode = policy_mode(live.mode_of(session));
+        let mode = live.checked(live.mode_of(session));
         let root = self.dirs.root(session);
         match live.policy.check_for(session, mode, tool, input, &root) {
             Decision::Allow => Ok(()),
@@ -2088,12 +2100,14 @@ fn auto_accepted_in(dir: &Path) -> bool {
         })
 }
 
-/// `manual` is Claude Code's name for `default`; `auto` has no classifier yet, so it asks.
+/// `manual` is Claude Code's name for `default`. `auto` checks as `bypassPermissions` (decision
+/// of 2026-12-08): what cannot be taken back and the `boundary` rules still ask, and after
+/// content from outside a call that could send something out goes to the judge.
 fn policy_mode(mode: PermissionMode) -> Mode {
     match mode {
-        PermissionMode::Default | PermissionMode::Manual | PermissionMode::Auto => Mode::Default,
+        PermissionMode::Default | PermissionMode::Manual => Mode::Default,
         PermissionMode::AcceptEdits => Mode::AcceptEdits,
-        PermissionMode::BypassPermissions => Mode::BypassPermissions,
+        PermissionMode::BypassPermissions | PermissionMode::Auto => Mode::BypassPermissions,
         PermissionMode::DontAsk => Mode::DontAsk,
         PermissionMode::Plan => Mode::Plan,
     }
@@ -2634,13 +2648,18 @@ mod tests {
     }
 
     #[test]
-    fn bypass_allows_every_tool_and_the_other_modes_ask() {
-        let bypass = permissions(PermissionMode::BypassPermissions, &[], &[]);
-        assert!(bypass.check("Bash", &bash("rm x")).is_ok());
+    fn bypass_and_auto_allow_every_tool_and_the_other_modes_ask() {
+        for mode in [PermissionMode::BypassPermissions, PermissionMode::Auto] {
+            let p = permissions(mode, &[], &[]);
+            assert!(p.check("Bash", &bash("rm x")).is_ok(), "{mode:?}");
+            assert!(
+                p.check("Edit", &json!({ "file_path": "a" })).is_ok(),
+                "{mode:?}"
+            );
+        }
         for mode in [
             PermissionMode::Plan,
             PermissionMode::DontAsk,
-            PermissionMode::Auto,
             PermissionMode::Manual,
         ] {
             let p = permissions(mode, &[], &[]);
@@ -3012,7 +3031,7 @@ mod tests {
     async fn the_judge_reads_what_the_person_asked_in_the_scope_of_the_call() {
         use super::super::gray_zone::JudgeMode;
         let dir = tempfile::tempdir().unwrap();
-        let p = at_terminal(dir.path(), PermissionMode::Auto);
+        let p = at_terminal(dir.path(), PermissionMode::Default);
         let reading = Arc::new(Reading::default());
         p.judge_with(GrayZone::with(
             JudgeMode::On,
