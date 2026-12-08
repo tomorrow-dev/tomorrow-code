@@ -169,6 +169,9 @@ Détail : `docs/internal/decisions.md`, « Rigueur, console propre et TUI épur�
 - [ ] Q4. TUI épuré : sans marge gauche, saisie entre filets, ligne d'état minimale, agents en bas, appels d'outils
   empilés en ligne résumée dépliable ; `/status` pour le détail.
 - [ ] Q5. Aucune écriture dans les fichiers d'un autre outil : audit de tous les points d'écriture (`.claude/scheduled_tasks.json`, règles de permission, mémoire, init…), déplacement vers `.tmrw/` et `~/.config/tmrw/`, priorité des réglages de tmrw, test de garde sur dossier et HOME témoins.
+- [ ] Q6. Bancs navigateur plus rapides : un seul parcours (console, débordement, repos), `vite preview` au lieu du serveur
+  de dev, attentes sur événement plutôt que délais fixes, ports par banc pour en lancer deux en parallèle ; garde réduite
+  par lot (le banc concerné), complète à la garde nocturne.
 
 ### Retours d'usage (prioritaire, décision du 2026-12-06)
 
