@@ -13,7 +13,9 @@ use std::time::{Duration, Instant};
 
 use tmrw_core::{InboxEntry, InboxKind};
 use tmrw_store::{NewNode, NodeKind, NodeState, TaskGraph, TaskNode};
-use tmrw_work::{BacklogFile, Snapshot, SourceSetting, Ticket, TicketState, TicketSource, TrackedStore};
+use tmrw_work::{
+    BacklogFile, Snapshot, SourceSetting, Ticket, TicketSource, TicketState, TrackedStore,
+};
 
 /// What the ticket of a node starts with when it comes from a backlog file.
 const SOURCE: &str = "backlog:";
@@ -284,9 +286,11 @@ impl Pilot {
         }
         let setting = super::tickets_source(&self.root);
         setting.is_remote()
-            && setting
-                .value()
-                .is_some_and(|id| ticket.strip_prefix(&id).is_some_and(|rest| rest.starts_with('#')))
+            && setting.value().is_some_and(|id| {
+                ticket
+                    .strip_prefix(&id)
+                    .is_some_and(|rest| rest.starts_with('#'))
+            })
     }
 }
 
@@ -641,7 +645,10 @@ mod tests {
             .nodes()
             .map(|node| (node.title.clone(), node.ticket.clone()))
             .collect();
-        assert_eq!(nodes, [("Router".to_owned(), Some(format!("{source}#T-1")))]);
+        assert_eq!(
+            nodes,
+            [("Router".to_owned(), Some(format!("{source}#T-1")))]
+        );
         assert!(pilot.owns(&format!("{source}#T-1")));
     }
 
@@ -775,6 +782,25 @@ mod tests {
             why.contains(".tmrw/backlog") && why.contains("github:me/p"),
             "{why}"
         );
+        for tracker in [
+            "linear:ENG",
+            "jira:PROJ",
+            "github-project:me/1",
+            "cmd:./tickets.sh",
+        ] {
+            std::fs::write(
+                root.join(".tmrw/tmrw.jsonc"),
+                format!(r#"{{ "tickets": {{ "source": "{tracker}" }} }}"#),
+            )
+            .unwrap();
+            let Some(Stop::Sources(why)) = pilot.stop(&graph, &[], None) else {
+                panic!("{tracker} and .tmrw/backlog must stop the pilot");
+            };
+            assert!(
+                why.contains(".tmrw/backlog") && why.contains(tracker),
+                "{why}"
+            );
+        }
     }
 
     fn entry(project: &str, kind: InboxKind, reversible: bool) -> InboxEntry {

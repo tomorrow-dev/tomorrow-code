@@ -145,8 +145,8 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 - [ ] P12. Productivité : parallélisme calculé (RAM, CPU, disque, quotas), enchaînement sans attente, préparation des
   éléments suivants, modèle par tâche avec escalade, cache de compilation commun et tests ciblés, nettoyage disque
   automatique, reprise sans perte et mise à jour du daemon sans attendre les tours.
-- [ ] P13. Mode externe : connecteur GitHub Projects (miroir, la source gagne, écritures ciblées, tests de contrat),
-  import ponctuel ; Linear et Jira ensuite.
+- [x] P13. Mode externe : connecteur GitHub Projects (miroir, la source gagne, écritures ciblées, tests de contrat),
+  import ponctuel ; Linear et Jira ensuite. (tmrw-work: sources externes livrées)
 - [ ] P14. Autopilote en workflow (décision « Autopilote : un script de workflow par élément ») : correctif de « Go » qui
   ne lance rien (A1-002) et de l'état au repos passé en `Done`, puis nœud de graphe dont le travail est un script de
   workflow (modèle par défaut remplaçable par projet), `/batch` et workflows sur ce chemin, concurrence adaptative,

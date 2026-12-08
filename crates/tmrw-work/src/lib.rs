@@ -30,8 +30,8 @@ pub use remote::Remote;
 pub use source::{Keyring, NewTicket, SourceSetting, TicketEdit, TicketSource};
 pub use sync::{Changes, Conflict, Sync};
 pub use tracked::{
-    Criterion, Horizon, Imported, Item, Link, LinkKind, Milestone, NewItem, PilotMode, Placement, Problem, ProblemKind,
-    Status, TrackedStore, between, check,
+    Criterion, Horizon, Imported, Item, Link, LinkKind, Milestone, NewItem, PilotMode, Placement,
+    Problem, ProblemKind, Status, TrackedStore, between, check,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -54,6 +54,7 @@ pub enum Error {
     Approval(String),
     #[error("{0}")]
     Invalid(String),
+    #[error("{0}")]
     Tracker(String),
     #[error("no ticket {0}")]
     UnknownTicket(String),
