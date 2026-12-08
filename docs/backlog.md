@@ -151,6 +151,13 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   ne lance rien (A1-002) et de l'état au repos passé en `Done`, puis nœud de graphe dont le travail est un script de
   workflow (modèle par défaut remplaçable par projet), `/batch` et workflows sur ce chemin, concurrence adaptative,
   échelle d'escalade, journal de productivité (délai, premier coup, coût, inactivité) dans le résumé du soir.
+  Livré (tranche 1) : « Go » sans élément à prendre dit pourquoi dans la note du pilote (A1-002) ; l'état au repos
+  n'est plus `Done` (`web.rs` `row`) ; échelle d'escalade déjà en place (2 essais moyen, fort, superviseur) et
+  l'élément parqué par le superviseur passe en Bloqué avec sa raison ; journal `productivity.jsonl` (début, livraison,
+  premier coup, coût, modèle) et son calcul de débit, délai médian et inactivité. Reste : le résumé du soir qui le
+  lit (aucun résumé du soir n'existe encore), nœud de graphe dont le travail est un script de workflow (modèle par
+  défaut remplaçable par projet), `/batch` et workflows sur ce chemin, concurrence adaptative (RAM, CPU, disque,
+  quota, jeton de builds lourds), réglage de la concurrence et du modèle d'après le journal.
 - [ ] P15. Skills proposés en fin d'élément (`.tmrw/skills-proposed/`, validés en un geste).
 - [ ] P16. Passerelle Telegram (après P3) : carte de décision et résumé du soir.
 - [ ] P17. Dogfooding : le backlog de tomorrow-code sur `.tmrw/backlog` (après P4c et P5).

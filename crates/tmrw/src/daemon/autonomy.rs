@@ -249,6 +249,7 @@ impl Executor {
                 let _ = file.set_note(&key(&root), &note);
             }
             for ticket in self.pilots.take_filed() {
+                self.productivity().started(&ticket, now_secs());
                 self.transitions
                     .record(&ticket, Change::Status(Status::Doing));
             }
@@ -261,6 +262,30 @@ impl Executor {
             }
             tokio::time::sleep(BEAT).await;
         }
+    }
+
+    fn productivity(&self) -> super::productivity::Productivity {
+        super::productivity::Productivity::new(self.journal.parent().unwrap_or(Path::new(".")))
+    }
+
+    /// Journals the delivery of the item `ticket` the PR `pr` closed: whether it passed at the
+    /// first try, its cost and the model that finished it.
+    fn log_delivery(&self, pr: &TaskNode, ticket: &str) {
+        let failures = review::Failures::of(&self.journal, pr.id.0).count();
+        let first_try = failures == 0 && !self.supervised(pr.id);
+        let cost = self
+            .graph
+            .runs(pr.id)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|run| run.cost_micro_usd)
+            .sum();
+        let model = self
+            .models
+            .tier(tmrw_core::Role::Executor, failures)
+            .model;
+        self.productivity()
+            .delivered(ticket, now_secs(), first_try, cost, &model);
     }
 
     fn publish(&self, event: &Event) {
@@ -818,6 +843,7 @@ impl Executor {
                 {
                     let proofs = proofs_of(&self.journal, &Self::mission_of(pr));
                     self.transitions.record(ticket, Change::Proofs(proofs));
+                    self.log_delivery(pr, ticket);
                     self.transitions
                         .record(ticket, Change::Status(Status::Done));
                 }
@@ -1494,6 +1520,12 @@ belongs to a fresh session: the journal is the memory, not this conversation.",
             git(&["status", "--short"])
         )
     }
+}
+
+fn now_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
 }
 
 /// Whether no other PR of the ticket of `pr` is left to merge.
