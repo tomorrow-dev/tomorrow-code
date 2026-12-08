@@ -409,7 +409,11 @@ impl DaemonBackend {
             })
             .await
             .unwrap_or_default();
-            let decisions = entries.iter().filter_map(inbox_decision).collect();
+            let decisions = entries
+                .iter()
+                .filter(|entry| blocks(entry))
+                .filter_map(inbox_decision)
+                .collect();
             let deltas = self.vue().decide(INBOX, decisions);
             for delta in deltas {
                 let _ = self.live.send(delta);
@@ -2994,6 +2998,24 @@ const INBOX: &str = "inbox";
 const INBOX_SHOWN: usize = 50;
 const INBOX_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 
+/// Whether an entry of the inbox waits for a person, the only ones « T'attend » shows: a budget
+/// reached, a notice, and a decision whose recommendation never applies by itself. A delivery
+/// waits on its page of PRs, not in the queue.
+fn blocks(entry: &tmrw_core::InboxEntry) -> bool {
+    use tmrw_core::InboxKind;
+    match entry.kind {
+        InboxKind::Budget | InboxKind::Notice => true,
+        InboxKind::Merge | InboxKind::Permission => false,
+        InboxKind::Question | InboxKind::Framing | InboxKind::Escalation | InboxKind::PlanB => {
+            entry.due_at.is_none()
+        }
+    }
+}
+
+/// The mark of the option the model recommends: a question that has one in each of its questions
+/// takes it by itself when nobody answers in time.
+const RECOMMENDED: &str = "(Recommended)";
+
 /// An entry the inbox holds, as a decision of the Vue: what channels show of it (title, context,
 /// options), its choices offered as answers, the recommended one first.
 fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
@@ -3274,7 +3296,20 @@ fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Dec
             d
         })
         .collect();
+    // Questions whose every question has a recommendation apply it by themselves: they block
+    // nobody.
+    let recommended = |ask: &tmrw_web_types::Ask| {
+        ask.questions.iter().all(|question| {
+            question
+                .options
+                .iter()
+                .any(|option| option.label.contains(RECOMMENDED))
+        })
+    };
     list.extend(projection.asks().iter().filter_map(|ask| {
+        if recommended(ask) {
+            return None;
+        }
         let first = ask.questions.first()?;
         Some(decision(
             &ask.id,
@@ -3767,6 +3802,20 @@ mod inbox_tests {
             created_at: 5_000,
             updated_at: 5_000,
         }
+    }
+
+    #[test]
+    fn only_what_waits_for_a_person_is_in_the_queue() {
+        let due = |kind, recommendation: Option<serde_json::Value>| InboxEntry {
+            due_at: recommendation.as_ref().map(|_| 9_000),
+            ..entry(kind, json!({}), recommendation)
+        };
+        assert!(!blocks(&due(InboxKind::Question, Some(json!("a")))));
+        assert!(blocks(&due(InboxKind::Question, None)));
+        assert!(!blocks(&due(InboxKind::Framing, Some(json!("a")))));
+        assert!(blocks(&due(InboxKind::Framing, None)));
+        assert!(!blocks(&due(InboxKind::Merge, None)));
+        assert!(blocks(&due(InboxKind::Budget, Some(json!("hold")))));
     }
 
     #[test]
