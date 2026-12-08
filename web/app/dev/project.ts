@@ -60,6 +60,7 @@ export function projectFrom(host: string, source: NewProject, existing: Project[
     color: existing.length % 3,
     branch: "main",
     mode: null,
+    pilot: "always",
     autonomy: "balanced",
     ticket_source: "none",
     repo: source.source === "clone" ? source.repo : null,

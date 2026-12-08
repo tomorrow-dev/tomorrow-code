@@ -1,4 +1,6 @@
+import { createSignal, For } from "solid-js";
 import { send, state } from "../../data";
+import type { Pilot } from "../../gen/Pilot";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
 
@@ -25,28 +27,59 @@ export function PilotSwitch() {
   );
 }
 
-/** The pilot of one project: its switch, and « Suivant », the next item of its backlog now. */
+const PILOTS: Pilot[] = ["off", "validate", "day", "always"];
+
+/** The pilot of one project as one choice (off, « Je valide », by day, day and night), its guard
+ * profile under « Avancé », and « Suivant », the next item of its backlog now. */
 export function ProjectPilot(props: { project: string }) {
-  const on = () => state.projects.find((p) => p.id === props.project)?.mode !== "manual";
+  const pilot = () => state.projects.find((p) => p.id === props.project)?.pilot ?? "always";
+  const [guard, setGuard] = createSignal<string | null>(null);
+  const choose = (next: Pilot) => {
+    const was = pilot();
+    if (next === was) return;
+    void send({ cmd: "set_pilot", project: props.project, pilot: next });
+    toast(t("view.pilot_set", { mode: t(`view.pilot.${next}`) }), {
+      undo: () => void send({ cmd: "set_pilot", project: props.project, pilot: was }),
+      ms: 5000,
+    });
+  };
+  const setProfile = (profile: string) => {
+    setGuard(profile);
+    void send({
+      cmd: "set_setting",
+      scope: props.project,
+      key: "guardProfile",
+      value: { t: "text", v: profile },
+    });
+  };
   return (
     <>
-      <button
-        class="sw-btn"
-        type="button"
-        aria-pressed={on()}
-        title={t("view.pilot_project_title")}
-        onClick={() => {
-          const next = !on();
-          void send({ cmd: "set_project_pilot", project: props.project, enabled: next });
-          toast(next ? t("view.pilot_project_on") : t("view.pilot_project_off"), {
-            undo: () => void send({ cmd: "set_project_pilot", project: props.project, enabled: !next }),
-            ms: 5000,
-          });
-        }}
-      >
-        <span class="sw" />
-        <span class="txt-sm">{t("view.pilot")}</span>
-      </button>
+      <span class="seg sm" role="group" aria-label={t("view.pilot_project_title")}>
+        <For each={PILOTS}>
+          {(p) => (
+            <button type="button" aria-pressed={pilot() === p} onClick={() => choose(p)}>
+              {t(`view.pilot.${p}`)}
+            </button>
+          )}
+        </For>
+      </span>
+      <details class="pilot-adv">
+        <summary class="txt-sm">{t("view.pilot_advanced")}</summary>
+        <span class="seg sm" role="group" aria-label={t("view.guard")}>
+          <For each={["fast", "safe"]}>
+            {(g) => (
+              <button
+                type="button"
+                aria-pressed={guard() === g}
+                title={t(`view.guard.${g as "fast" | "safe"}`)}
+                onClick={() => setProfile(g)}
+              >
+                {g}
+              </button>
+            )}
+          </For>
+        </span>
+      </details>
       <button
         class="pill-b"
         type="button"

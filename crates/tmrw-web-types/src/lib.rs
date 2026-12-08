@@ -329,6 +329,18 @@ pub enum Autopilot {
     Manual,
 }
 
+/// How far the pilot of a project goes on its own, as one choice: off, each merge asked
+/// (« Je valide »), by day only, or day and night.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Pilot {
+    Off,
+    Validate,
+    Day,
+    #[default]
+    Always,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -501,6 +513,7 @@ pub struct Project {
     pub color: u8,
     pub branch: String,
     pub mode: Option<Autopilot>,
+    pub pilot: Pilot,
     pub autonomy: Autonomy,
     /// Where the tickets of the project live; `None` when it has no source.
     pub ticket_source: TicketSource,
@@ -1093,6 +1106,11 @@ pub enum Command {
     SetProjectPilot {
         project: String,
         enabled: bool,
+    },
+    /// Sets how far the pilot of one project goes on its own.
+    SetPilot {
+        project: String,
+        pilot: Pilot,
     },
     /// The next item of the project's backlog, now (« go »).
     PilotNext {

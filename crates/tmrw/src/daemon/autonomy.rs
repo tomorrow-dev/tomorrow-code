@@ -449,7 +449,9 @@ impl Executor {
                     ledger.record_proof(&mission, &criterion.id, true)?;
                 }
             }
-            if let Some(why) = review::merge_hold(&worktree, &self.mechanics, true) {
+            if let Some(why) = review::merge_hold(&worktree, &self.mechanics, true)
+                .or_else(|| self.validated_by_hand(node))
+            {
                 return self.ask_merge(node, &mission, why);
             }
             return self.merge(node, &card.id);
@@ -536,7 +538,9 @@ impl Executor {
                 ledger.record_proof(&mission, &criterion.id, true)?;
             }
         }
-        if let Some(why) = review::merge_hold(&worktree, &self.mechanics, false) {
+        if let Some(why) = review::merge_hold(&worktree, &self.mechanics, false)
+            .or_else(|| self.validated_by_hand(&pr))
+        {
             return self.ask_merge(&pr, &mission, why);
         }
         self.merge(&pr, &card.id)
@@ -1160,6 +1164,15 @@ impl Executor {
     /// the folder the daemon runs in.
     fn root_of(&self, node: &TaskNode) -> PathBuf {
         self.root_of_ticket(node.ticket.as_deref())
+    }
+
+    /// Why the PR of `node` waits for the person: its project's pilot is « Je valide ».
+    fn validated_by_hand(&self, node: &TaskNode) -> Option<&'static str> {
+        let data = self.journal.parent()?;
+        let project = self.root_of(node).display().to_string();
+        (super::autopilot::ModesFile::new(data).load().pilot(&project)
+            == tmrw_web_types::Pilot::Validate)
+            .then_some("waits for your validation (pilot « Je valide »)")
     }
 
     fn root_of_ticket(&self, ticket: Option<&str>) -> PathBuf {

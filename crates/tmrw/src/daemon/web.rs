@@ -1407,6 +1407,7 @@ impl Backend for DaemonBackend {
                     } else {
                         tmrw_web_types::Autopilot::Manual
                     });
+                    project.pilot = modes.pilot(&project.path);
                     project
                 })
                 .collect(),
@@ -1868,6 +1869,13 @@ impl Backend for DaemonBackend {
                 self.piloted_project(&project)?;
                 self.modes()
                     .set_project(&project, enabled)
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
+            Command::SetPilot { project, pilot } => {
+                self.piloted_project(&project)?;
+                self.modes()
+                    .set_pilot(&project, pilot)
                     .map_err(Rejected::new)?;
                 Ok(None)
             }
@@ -3104,6 +3112,7 @@ fn project(path: &str) -> Project {
         color: 1 + (path.bytes().map(u32::from).sum::<u32>() % 3) as u8,
         branch,
         mode: None,
+        pilot: tmrw_web_types::Pilot::default(),
         autonomy: autonomy(root),
         ticket_source: TicketSource::None,
         repo: None,
