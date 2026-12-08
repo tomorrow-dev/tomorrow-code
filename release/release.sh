@@ -26,7 +26,20 @@ work="${TMRW_RELEASE_DIR:-$HOME/.cache/tmrw-release}"
 git -C "$root" fetch -q --tags origin
 version="$("$root/release/version.sh" next "$rev")"
 if $stable; then
+  # The short « Nouveautés » / « What's new » of `## Unreleased` go to the new section (decision of
+  # 2026-12-08); a stable without them does not ship, a nightly never needs them.
+  news="$(git -C "$root" show "$rev:CHANGELOG.md" | awk '
+    /^## / { in_unreleased = ($0 ~ /^## Unreleased/); show = 0 }
+    in_unreleased && /^#### / { show = ($0 == "#### Nouveautés" || $0 == "#### What'"'"'s new") }
+    in_unreleased && show { print }')"
+  for heading in "#### Nouveautés" "#### What's new"; do
+    if ! grep -qxF "$heading" <<<"$news" || ! grep -A20 -xF "$heading" <<<"$news" | grep -q '^- '; then
+      echo "error: CHANGELOG.md has no \"$heading\" section with lines under ## Unreleased on $rev; write the news of $version first" >&2
+      exit 1
+    fi
+  done
   notes="$("$root/release/version.sh" changelog "$rev")"
+  notes="$(NEWS="$news" awk 'NR == 1 { print; print ""; print ENVIRON["NEWS"]; next } { print }' <<<"$notes")"
 else
   notes="tmrw $version"
 fi
@@ -48,6 +61,11 @@ if $stable; then
     CHANGELOG.md >"$section.md"
   mv "$section.md" CHANGELOG.md
   rm -f "$section"
+  # What moved to the new section leaves `## Unreleased`.
+  awk '/^## / { in_unreleased = ($0 ~ /^## Unreleased/); skip = 0 }
+    in_unreleased && /^#### / { skip = ($0 == "#### Nouveautés" || $0 == "#### What'"'"'s new") }
+    !skip { print }' CHANGELOG.md >CHANGELOG.tmp
+  mv CHANGELOG.tmp CHANGELOG.md
   git add Cargo.toml Cargo.lock CHANGELOG.md
   git commit -q -m "chore(release): v$version"
   git push -q origin HEAD:main
