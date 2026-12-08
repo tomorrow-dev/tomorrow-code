@@ -43,7 +43,7 @@ impl Host {
             .filter(|card| card.state != JobState::Exited)
             .count();
         self.online
-            && Admission::new(self.load.cores, None)
+            && Admission::new(None)
                 .admit(running + self.reserved, &self.load)
                 .is_ok()
     }

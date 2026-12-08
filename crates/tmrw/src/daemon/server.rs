@@ -225,7 +225,6 @@ impl Supervisor {
             .max_concurrent()
             .ok()
             .flatten();
-        let cores = std::thread::available_parallelism().map_or(1, usize::from);
         let mut warnings = Vec::new();
         let (method, mechanics) =
             crate::session::method_of(&std::env::vars().collect(), &cwd, &mut warnings);
@@ -258,7 +257,7 @@ impl Supervisor {
             graph,
             self.state.jobs.clone(),
             self.state.work.sender(),
-            tmrw_core::Admission::new(cores, configured),
+            tmrw_core::Admission::new(configured),
             tmrw_provider::AccountRegistry::new(dirs.accounts_registry()),
             method,
             mechanics,

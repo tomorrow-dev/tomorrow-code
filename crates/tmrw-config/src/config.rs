@@ -715,6 +715,7 @@ impl Settings {
             push: PushSettings::from_value(file, value),
             max_concurrent: match &value["maxConcurrent"] {
                 Value::Null => Ok(None),
+                Value::String(text) if text == crate::schema::AUTO => Ok(None),
                 other => other
                     .as_u64()
                     .filter(|count| (1..=64).contains(count))
@@ -722,7 +723,7 @@ impl Settings {
                     .ok_or_else(|| ConfigError::Context {
                         file: file.into(),
                         field: "maxConcurrent".into(),
-                        expected: "a whole number from 1 to 64",
+                        expected: "`auto` or a whole number from 1 to 64",
                     }),
             },
             ask_timeout_minutes: match &value["askTimeoutMinutes"] {

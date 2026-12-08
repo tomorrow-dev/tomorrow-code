@@ -200,11 +200,11 @@ Minutes of autonomous work after which a session pushes its state (done, running
 
 Parallel nodes
 
-- Type: a whole number from 1 to 64
-- Default: `4`
+- Type: auto or a whole number from 1 to 64
+- Default: `auto`
 - Scopes: user, project, objective
 
-Ceiling of the task graph nodes the engine runs at once. With no value: the smaller of 4 and a quarter of the cores. A node starts only if the load, the memory, the disk and the subscription windows allow it.
+Optional ceiling of the task graph nodes the engine runs at once. `auto`: no ceiling, as many nodes as the free cores and memory hold. A node starts only if the load, the memory, the disk and the subscription windows allow it.
 
 ### `executorModel`
 
