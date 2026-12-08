@@ -71,10 +71,6 @@ const MINUTES_AGO: Localized = Localized::new("il y a {} min", "{} min ago");
 const HOURS_AGO: Localized = Localized::new("il y a {} h", "{} h ago");
 const DAYS_AGO: Localized = Localized::new("il y a {} j", "{} d ago");
 const PACE: Localized = Localized::new("→ limite {}", "→ limit {}");
-const PACE_DETAIL: Localized = Localized::new(
-    "à ce rythme : limite à {}, {} avant la remise à zéro",
-    "at this pace: limit at {}, {} before the reset",
-);
 const MAIN: Localized = Localized::new("principal", "main");
 const MISSION: Localized = Localized::new("Mission", "Mission");
 const MISSION_GROUPS: [Localized; 4] = [
@@ -89,8 +85,7 @@ const AGENTS_KEYS: Localized =
     Localized::new("↑↓ choisit · entrée ouvre", "↑↓ choose · enter opens");
 const DETAILS_CLOSE: Localized = Localized::new("ctrl+x ctrl+t ferme", "ctrl+x ctrl+t closes");
 const NO_PLAN: Localized = Localized::new("Pas de plan pour l'instant.", "No plan yet.");
-const EXPECTED: Localized = Localized::new("attendu {}", "expected {}");
-const RESETS: Localized = Localized::new("remise à zéro {}", "resets {}");
+const RESETS: Localized = Localized::new("reprise {}", "reset {}");
 const NO_QUOTA: Localized = Localized::new(
     "Aucun quota rapporté pour l'instant : il vient avec la réponse d'un abonnement.",
     "No quota reported yet: it comes with an answer of a subscription.",
@@ -100,7 +95,7 @@ const RATE_LIMIT_OPTIONS: Localized = Localized::new(
     "When the limit is reached:\n  1. wait for the reset (CLAUDE_CODE_RETRY_WATCHDOG=1 resumes by itself)\n  2. switch account: tmrw auth login\n  3. switch model: /model",
 );
 /// The cells of the bar of a window of quota.
-const BAR: usize = 12;
+const BAR: usize = 15;
 const MORE_FAILURES: Localized = Localized::new("… {} autres", "… {} more");
 
 fn fill(template: Localized, lang: Lang, value: impl std::fmt::Display) -> String {
@@ -312,40 +307,19 @@ pub fn now_ms() -> i64 {
 }
 
 /// One window of quota, its bar marked where the use would be at an even pace:
-/// `5h ▓▓▓▓▓▓▓│░░░░ 62% · expected 45% · resets 17:30`, and the hour of the limit when the pace
-/// reaches it before the reset.
+/// `5h ███████░░░░|░░░░ 42%  reset 15:40`.
 pub fn window(lang: Lang, pace: &WindowPace) -> String {
-    let used = usize::from(pace.used().percent()) * BAR / 100;
-    let expected = (usize::from(pace.expected().percent()) * BAR / 100).min(BAR - 1);
-    let bar: String = (0..BAR)
-        .map(|cell| match cell {
-            _ if cell == expected => '│',
-            _ if cell < used => '▓',
-            _ => '░',
-        })
-        .collect();
     let reset = match pace.window() {
         QuotaWindow::FiveHour => clock(pace.reset()),
         QuotaWindow::SevenDay => day_clock(pace.reset()),
     };
-    let mut line = format!(
-        "{} {bar} {}% · {} · {}",
+    format!(
+        "{} {} {}%  {}",
         pace.window().label(),
+        pace.bar(BAR),
         pace.used().percent(),
-        fill(EXPECTED, lang, format!("{}%", pace.expected().percent())),
         fill(RESETS, lang, reset),
-    );
-    if let Some(limit_at) = pace.limit_before_reset() {
-        line.push_str("\n   ");
-        let before = Duration::from_secs(pace.reset().saturating_sub(limit_at));
-        line.push_str(
-            &PACE_DETAIL
-                .get(lang)
-                .replacen("{}", &clock(limit_at), 1)
-                .replacen("{}", &short(before), 1),
-        );
-    }
-    line
+    )
 }
 
 /// The title of the mission in the detailed plan.

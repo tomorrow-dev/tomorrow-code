@@ -5582,10 +5582,9 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let screen = screen(&mut app, 120, 12);
 
         assert!(
-            screen.contains("5h ▓▓▓▓│▓▓░░░░░ 60% · expected 40% · resets "),
+            screen.contains("5h ██████|███░░░░░░ 60%  reset "),
             "{screen}"
         );
-        assert!(screen.contains("at this pace: limit at "), "{screen}");
     }
 
     #[test]
