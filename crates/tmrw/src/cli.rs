@@ -650,6 +650,8 @@ pub enum Command {
     /// Maintain the journal of the sessions
     #[command(subcommand)]
     Db(DbCommand),
+    /// Delete the local state of a project: its sessions, snapshots, prompt history and trust
+    Purge(crate::retention::PurgeArgs),
     /// List the subagent definitions, or create one
     #[command(subcommand)]
     Agent(AgentCommand),
@@ -829,6 +831,8 @@ pub struct UsageArgs {
 pub enum DbCommand {
     /// Where the journal is
     Path,
+    /// Check the integrity of the journal, and tell its schema version and size
+    Check,
     /// Run a read-only SQL query on the journal and print the rows, tab-separated
     Query {
         /// A `SELECT`

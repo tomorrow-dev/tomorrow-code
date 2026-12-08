@@ -83,6 +83,7 @@ pub fn run_db(command: &DbCommand, journal: &Path, out: &mut impl Write) -> Resu
             return writeln!(out, "{}", journal.display()).map_err(|e| e.to_string());
         }
         DbCommand::Query { sql } => return query(journal, sql, out),
+        DbCommand::Check => return check(journal, out),
         DbCommand::Prune {
             older_than_days,
             dry_run,
@@ -106,6 +107,27 @@ pub fn run_db(command: &DbCommand, journal: &Path, out: &mut impl Write) -> Resu
         format!("Erased {count} sessions")
     };
     writeln!(out, "{line}").map_err(|error| error.to_string())
+}
+
+/// Prints the integrity, schema version, size and sessions of the journal; fails when it is
+/// damaged.
+fn check(path: &Path, out: &mut impl Write) -> Result<(), String> {
+    let health = Journal::open_read_only(path)
+        .and_then(|journal| journal.health(path))
+        .map_err(|error| format!("cannot read the journal: {error}"))?;
+    writeln!(
+        out,
+        "integrity: {}\nschema version: {}\nsize: {} bytes\nsessions: {}",
+        health.integrity.join("; "),
+        health.version,
+        health.bytes,
+        health.sessions
+    )
+    .map_err(|error| error.to_string())?;
+    match health.integrity == ["ok"] {
+        true => Ok(()),
+        false => Err("the journal is damaged".to_owned()),
+    }
 }
 
 fn query(journal: &Path, sql: &str, out: &mut impl Write) -> Result<(), String> {
