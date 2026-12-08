@@ -1,0 +1,8 @@
+---
+id: p3fx
+title: "V5. Doc publique anglaise complète : README vitrine (tous modèles et abonnements, VPS recommandé + Tailscale, « tomorrow's tool, today »), guide « VPS en 10 minutes » testé sur machine vierge, guides, concepts, FAQ. Livré (README vitrine, `docs/guides/`) sauf l'essai du guide VPS sur une machine vierge."
+status: todo
+milestone: phase-2-fin-de-t1-t2-et
+rank: zzzzzzzzzzzzzzzzzzzzzzzzzz
+---
+Section: Vitrine publique et organisation (décision du 2026-12-05)
