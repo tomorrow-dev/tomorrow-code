@@ -584,6 +584,14 @@ impl Conversation {
             (Place::Explores(last), _) if !self.group_open(at, last) => {
                 Shown::Explored(&self.entries[at..=last])
             }
+            // Out of Ctrl+O, a call is its line alone, but for a failure, and thinking hides.
+            (_, Entry::Thinking { .. }) if !self.detailed => Shown::Hidden,
+            (_, Entry::Tool(call))
+                if !self.detailed
+                    && !matches!(call.state, ToolState::Failed(_) | ToolState::Denied(_)) =>
+            {
+                Shown::Step(entry)
+            }
             (Place::Heads(turn), Entry::User(text)) => Shown::Prompt(text, &self.turns[turn]),
             (Place::Folds(turn), Entry::User(text)) => Shown::Folded(text, &self.turns[turn]),
             (_, Entry::Tool(_) | Entry::Command { .. }) if self.stepped[at] => Shown::Step(entry),
