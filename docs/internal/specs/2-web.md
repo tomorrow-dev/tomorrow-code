@@ -14,8 +14,7 @@ Ce document décrit l'état actuel de la direction produit du client web. On le 
 dans la même modification que les maquettes. `docs/internal/decisions.md` garde l'historique daté (le pourquoi au
 moment du choix). Ici, on ne trouve que ce qui est en vigueur, avec la raison quand elle compte.
 
-Les maquettes `web/mockups/` illustrent ce document. Si une maquette et ce texte divergent, le texte fait
-foi, et l'écart va dans « Écarts connus » (§ 10) jusqu'à correction.
+Ce texte fait foi : il n'y a plus de maquettes (retirées le 2026-12-08), le code et ce document suffisent.
 
 ## 1. Rôle
 
@@ -883,7 +882,7 @@ la palette.
   - `pnpm -C web/app e2e:overflow` vérifie toutes les pages à 375, 1024 et 1440 px avec des textes
     extrêmes : il échoue si la page défile en largeur, si un élément dépasse de sa boîte ou y est coupé en
     hauteur sans défilement, ou si un `pre` ne défile pas.
-- **Épure modérée** (décision du 2026-12-07, maquette `web/mockups/epure.html`) : même structure, même
+- **Épure modérée** (décision du 2026-12-07) : même structure, même
   navigation ; on retire ou déplace de l'information, jamais une fonction. Ce qui sort d'une vue reste dans le
   détail, le panneau, le menu « … », `?` ou la page dédiée.
   - **Métadonnées dans le détail :** l'impact, l'estimation, le coût, les tokens, les chemins, les
@@ -996,9 +995,7 @@ Choix faits puis remplacés, pour ne pas les rouvrir sans raison. Le détail est
 ## 13. Construction (décidée le 2026-11-30)
 
 Le front avance en parallèle du core, sur un contrat figé et un faux serveur ; le branchement au daemon réel
-se fait en tranche 4 sans refaire les écrans. Les maquettes sont réécrites en composants Solid (jetons de
-`style.css` repris), page par page, et les écarts du § 10 se corrigent au portage. Les planches de choix
-sont dans `web/mockups/archive/`.
+se fait en tranche 4 sans refaire les écrans.
 
 - **W0, contrat et outillage :** types `ts-rs` des événements et commandes de la Vue, `web/app/` (Vite, Solid,
   TypeScript), faux serveur SSE et POST, `pnpm dev|build|check`, feature `web`.

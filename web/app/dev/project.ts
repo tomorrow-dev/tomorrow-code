@@ -1,4 +1,4 @@
-// First launch and new project, for development: fixed findings, as the mockups show them.
+// First launch and new project, for development: fixed findings.
 import type { Discovery } from "../src/gen/Discovery.ts";
 import type { NewProject } from "../src/gen/NewProject.ts";
 import type { Project } from "../src/gen/Project.ts";
