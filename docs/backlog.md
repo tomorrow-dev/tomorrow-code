@@ -288,9 +288,8 @@ Détail : `docs/internal/decisions.md`, « Retours d'usage : file, sous-agents, 
 - [x] P9. Restes de P8 (code). Essais réels (Web Push, flotte externe, bascule de compte) : dans l'audit A1 et B1.
 - [ ] A2. Corrections de l'audit (`docs/internal/audit-web-2026-12.md`) : P0 A1-001 corrigé (`0e1586d0`), P1 A1-005 à A1-007
   corrigés (`6757ce1d`, `0228e784`, `1dd4c284`), A1-002 à A1-004 prêts dans slot-4 (push à autoriser) ; restes : une
-  session au repos passe en `Done` (risque de push « fin » à chaque tour), `Project.slots` toujours 0, `?p=` par nom court
-  dans `shell/scope.ts`, cause d'un fil de sous-agent vide (A1-003), raison de « Go » sur la ligne du TUI (A1-002), `tmrw update` à la main ne redémarre pas le daemon (le web servi reste
-  l'ancien jusqu'à `tmrw daemon restart`) ; A1-008 et suivants (P2, P3) à cadrer ; puis une passe de l'audit sur le web réel (Web Push, flotte,
+  session au repos passe en `Done` (risque de push « fin » à chaque tour), cause d'un fil de sous-agent vide (A1-003), raison de « Go » sur la ligne du TUI (A1-002), A1-008 et suivants : A1-021 (états de session), A1-037, A1-039 livrés, le reste listé et cadré dans `a-trancher.md` (2026-12-09) ;
+  livrés le 2026-12-09 : `?p=` par nom court, `tmrw update` redémarre le service installé, `Project.slots` (`e6eeea52`) ; puis une passe de l'audit sur le web réel (Web Push, flotte,
   bascule de compte, PWA, hors ligne) avec un build qui embarque le front.
 - [x] T1. Web d'un VPS sur son tailnet (décision du 2026-12-07) : `install.sh` et `tmrw daemon install` proposent
   `tailscale serve` (HTTPS, tailnet seul), ajoutent le nom à `web.allowedHosts`, donnent le lien d'activation de Serve
@@ -474,7 +473,7 @@ Ouverture : cadrage et élagage.
 - [x] Tâches planifiées, ponctuelles et récurrentes, et déclencheurs (avancées de la tranche 6) : `CronCreate`,
   `ScheduleWakeup`, `/loop`, `/schedule`, rattrapage au réveil (vérifié 2026-12-08 : parity l.322-334 faites, `tmrw-schedule` verte). Reste : daemon distant (tranche 6, Remote).
 - [x] Mission durable, ledger, reset au jalon, `/goal`, boucle `auto` (vérifié 2026-12-08 : parity l.331, 332, 344, 345 faites).
-- [x] Preuves, DoD, reviewer froid, merge autonome au vert (vérifié 2026-12-08 : parity l.311, 346, 438 faites ; `daemon/autonomy.rs` garde, relecteur, `merge_queue.rs`, `066b9ecf`). Reste : la proposition « fusion seule après 10 livraisons » (D4a) n'est pas construite, le profil `guardProfile` fusionne déjà seul au vert.
+- [x] Preuves, DoD, reviewer froid, merge autonome au vert (vérifié 2026-12-08 : parity l.311, 346, 438 faites ; `daemon/autonomy.rs` garde, relecteur, `merge_queue.rs`, `066b9ecf`). Reste : la proposition « fusion seule après 10 livraisons » (D4a) est cadrée dans `a-trancher.md` (défaut `fast` contre D4a à trancher), pas construite, le profil `guardProfile` fusionne déjà seul au vert.
 - [x] Pool de worktrees chauds, conflits notifiés, isolation en worktree, hooks `WorktreeCreate` (vérifié 2026-12-08 : parity l.298, 305, 396 faites, `tmrw-worktree` verte, Système sert l'état du pool et `CleanWorktrees`).
 - [ ] `/batch`, workflows, `/code-review`, `/security-review`, `ReportFindings`.
 - [ ] Backlog piloté, post-mortem, estimation et best-of-N, méthode de plugin `tomorrow.*`.
