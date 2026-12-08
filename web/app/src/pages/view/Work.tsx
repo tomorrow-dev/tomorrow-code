@@ -79,7 +79,7 @@ function Goal(props: { o: Objective; expanded: boolean }) {
       ? say(o().reason ?? "")
       : o().forecast
         ? t("work.fin", { eta: plainDate(o().forecast ?? 0), due: plainDate(o().due) })
-        : t("work.no_due");
+        : "";
   const x = (ts: number) => Math.max(0, ((ts - (nowSecs() - LANE)) / LANE) * 100);
   return (
     <div class={`ob ${HEALTH_CLASS[o().health]}`}>
@@ -116,9 +116,11 @@ function Goal(props: { o: Objective; expanded: boolean }) {
             </Show>
             <i style={{ width: `${pct()}%` }} />
           </span>
-          <span class="row muted">
-            <span>{when()}</span>
-          </span>
+          <Show when={when()}>
+            <span class="row muted">
+              <span>{when()}</span>
+            </span>
+          </Show>
         </span>
         <button
           class="au"

@@ -27,8 +27,12 @@ export function Resume(props: { project: string | undefined; checkout?: Checkout
       <section class="resume" tabindex="0" onKeyDown={onKey}>
         <div class="resume-git">
           <b class="mono">{branch() ?? t("new.detached")}</b>
-          <span>{t("new.git_ahead", { n: ahead() })}</span>
-          <Show when={props.checkout}>{(c) => <span>{t("new.git_changed", { n: c().changed })}</span>}</Show>
+          <Show when={ahead() > 0}>
+            <span>{t("new.git_ahead", { n: ahead() })}</span>
+          </Show>
+          <Show when={(props.checkout?.changed ?? 0) > 0}>
+            <span>{t("new.git_changed", { n: props.checkout?.changed ?? 0 })}</span>
+          </Show>
         </div>
         <Show when={waiting().length > 0}>
           <div class="resume-list">

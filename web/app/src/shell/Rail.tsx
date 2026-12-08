@@ -238,7 +238,9 @@ export function Rail() {
                   </div>
                 )}
               </Show>
-              <div class="nav-grp">{t("nav.projects")}</div>
+              <Show when={state.projects.length > 1}>
+                <div class="nav-grp">{t("nav.projects")}</div>
+              </Show>
               <For each={grouped()}>
                 {([group, projects]) => (
                   <>
@@ -277,7 +279,9 @@ export function Rail() {
                 )}
               </For>
               <Show when={(registry()?.proposals.length ?? 0) > 0}>
-                <div class="nav-grp">{t("nav.proposals")}</div>
+                <Show when={(registry()?.proposals.length ?? 0) > 1}>
+                  <div class="nav-grp">{t("nav.proposals")}</div>
+                </Show>
                 <For each={registry()?.proposals}>
                   {(proposal) => (
                     <div class="prop" title={proposal.members.join("\n") || (proposal.folder ?? "")}>

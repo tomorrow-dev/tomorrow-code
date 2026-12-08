@@ -35,7 +35,7 @@ function Diff(props: { hunk: string; lines: DiffLine[] }) {
   const cls = (k: DiffLine["kind"]) => (k === "added" ? "a" : k === "removed" ? "d" : "");
   const sides = () => splitSides(props.lines);
   return (
-    <>
+    <div class="diffbox">
       <div class="diff-tools">
         <div class="seg" role="group" aria-label={t("session.diff_view")}>
           <button type="button" aria-pressed={!split()} onClick={() => setSplit(false)}>
@@ -59,7 +59,7 @@ function Diff(props: { hunk: string; lines: DiffLine[] }) {
           )}
         </For>
       </div>
-    </>
+    </div>
   );
 }
 

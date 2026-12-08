@@ -19,6 +19,7 @@ import { say, t } from "../../i18n";
 import { Code } from "../../rich";
 import { navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
+import { QuotaBars, subscriptionLines } from "../shared/QuotaBars";
 import { openDecision, setOpenDecision } from "./openDecision";
 
 const [editing, setEditing] = createSignal(false);
@@ -30,21 +31,18 @@ const short = (name: string) => name.split(" :")[0]?.split(" (")[0] ?? name;
 
 function Gauge(props: { name: string }) {
   const a = () => state.accounts.find((x) => x.name === props.name || x.id === props.name);
-  const pct = () =>
-    a()?.usage.kind === "subscription" ? (a()?.usage as { window_5h: number }).window_5h : 0;
+  const lines = () => {
+    const u = a()?.usage;
+    return u?.kind === "subscription" ? subscriptionLines(u, "5h", "7d") : [];
+  };
   return (
     <div class="gauge">
       <div class="top">
         <span>
-          <ProviderLogo provider={a()?.provider ?? ""} /> {props.name} · {t("drawer.window5")}
-        </span>
-        <span class="num" classList={{ "sig-warn": pct() >= 85, muted: pct() < 85 }}>
-          {pct()} %
+          <ProviderLogo provider={a()?.provider ?? ""} /> {props.name}
         </span>
       </div>
-      <div class="bar" classList={{ hot: pct() >= 85 }}>
-        <i style={{ width: `${pct()}%` }} />
-      </div>
+      <QuotaBars lines={lines()} />
     </div>
   );
 }

@@ -681,31 +681,9 @@
 .pg-view .acc .bar {
   grid-column: 2 / -1;
 }
-.pg-view .router {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-top: 1px solid var(--border);
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-.pg-view .router .sw-btn {
-  margin-left: auto;
-  height: 24px;
-  padding: 0 8px;
-  font-size: var(--fs-xs);
-}
-.pg-view .router .sw {
-  width: 22px;
-  height: 13px;
-}
-.pg-view .router .sw::after {
-  width: 9px;
-  height: 9px;
-}
-.pg-view .router [aria-pressed="true"] > .sw::after {
-  left: 11px;
+.pg-view .acc .qrow {
+  grid-column: 2 / -1;
+  min-width: 0;
 }
 .pg-view .hdot {
   width: 8px;

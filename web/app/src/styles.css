@@ -1491,6 +1491,62 @@ button.item:hover {
 .gauge + .gauge {
   margin-top: 10px;
 }
+/* Quota windows: label, bar with the steady-pace mark, use, time to the reset; colour only when hot. */
+.qbars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.qbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.qbar .ql {
+  flex-shrink: 0;
+  color: var(--strong);
+}
+.qtrack {
+  position: relative;
+  flex: 1;
+  min-width: 32px;
+  height: 6px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.qtrack i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--strong);
+}
+.qtrack b {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--muted);
+}
+.qbar .qp,
+.qbar .qr {
+  flex-shrink: 0;
+}
+.qbar .qp {
+  color: var(--strong);
+}
+/* A full window is a risk, not an error: amber, never red. */
+.qbar.warning .qtrack i,
+.qbar.error .qtrack i {
+  background: var(--warn);
+}
+.qbar.warning .qp,
+.qbar.error .qp {
+  color: var(--warn);
+}
 .gauge .top {
   display: flex;
   justify-content: space-between;
@@ -2449,6 +2505,10 @@ body.compact-rail .rail-foot .btn {
   display: flex;
   justify-content: flex-end;
   margin-bottom: -2px;
+}
+/* The view toggle shows on hover or focus only. */
+.diffbox:not(:hover, :focus-within) .diff-tools {
+  opacity: 0;
 }
 .diff-tools .seg button {
   height: 22px;

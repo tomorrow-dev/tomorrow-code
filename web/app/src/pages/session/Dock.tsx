@@ -66,7 +66,7 @@ export function Team(props: { team: Mate[] }) {
               <span class={`st ${ST[m.state]}`} />
               <span class="who">{m.name}</span>
               <span class="what">{m.what}</span>
-              <span class="num muted">{m.time ?? "—"}</span>
+              <span class="num muted">{m.time ?? ""}</span>
             </div>
           )}
         </For>
@@ -766,9 +766,6 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
           </div>
           <button class="btn" type="button" onClick={() => submit(true)}>
             {t("session.enqueue")}
-          </button>
-          <button class="ib" type="button" title={t("cmp.mic")} disabled>
-            <Icon name="mic" />
           </button>
         </div>
       </Show>

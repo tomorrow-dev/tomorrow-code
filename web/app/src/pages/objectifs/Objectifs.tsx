@@ -74,7 +74,7 @@ function Card(props: { o: Objective }) {
       ? t("goals.forecast_due", { eta: plainDate(o().forecast ?? 0), due: plainDate(o().due) })
       : o().due
         ? t("goals.due", { due: plainDate(o().due) })
-        : t("work.no_due");
+        : "";
   return (
     <a class={`oc ${CLASS[o().health]}`} href={href(`/objectif?o=${encodeURIComponent(o().id)}`)}>
       <span class="top">
@@ -106,9 +106,11 @@ function Card(props: { o: Objective }) {
         <span class="h">{t(`health.${o().health}` as Key)}</span>
         <span class="num">{t("goals.tickets", { done: o().done, total: o().total })}</span>
       </span>
-      <span class="row">
-        <span>{dates()}</span>
-      </span>
+      <Show when={dates()}>
+        <span class="row">
+          <span>{dates()}</span>
+        </span>
+      </Show>
       <span class="why">
         <Why o={o()} />
       </span>

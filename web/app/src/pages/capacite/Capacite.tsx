@@ -1,6 +1,6 @@
 import { createMemo, createResource, createSignal, For, Show } from "solid-js";
 import { isEmpty, send, state } from "../../data";
-import { duration, remaining, shortDate, weekday, weekdayLong } from "../../format";
+import { duration, shortDate, weekday, weekdayLong } from "../../format";
 import type { Account } from "../../gen/Account";
 import type { AccountReport } from "../../gen/AccountReport";
 import type { CapacityReport } from "../../gen/CapacityReport";
@@ -12,6 +12,7 @@ import { inScope } from "../../shell/scope";
 import { hideTip, showTip, tip } from "../../tip";
 import { toast } from "../../ui";
 import { EmptyBig } from "../shared/EmptyBig";
+import { QuotaBars, subscriptionLines } from "../shared/QuotaBars";
 import "./capacite.css";
 import { http } from "../../net";
 
@@ -29,11 +30,7 @@ async function load(): Promise<CapacityReport | null> {
 const money = (cents: number) =>
   new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
 
-/** Share of a window's time gone, the use at an even pace: what the mark on its bar shows. */
-const expected = (resetsAt: number, windowSecs: number, now: number) =>
-  Math.round(Math.min(100, Math.max(0, (1 - (resetsAt - now) / windowSecs) * 100)));
-
-function Gauge(props: { label: string; pct: number; right: string; mark?: number }) {
+function Gauge(props: { label: string; pct: number; right: string }) {
   const cls = () => (props.pct >= FULL ? "full" : props.pct >= HOT ? "hot" : "");
   return (
     <div class="gauge">
@@ -41,15 +38,8 @@ function Gauge(props: { label: string; pct: number; right: string; mark?: number
         <span>{props.label}</span>
         <span class={`num ${cls() ? "warn" : "muted"}`}>{props.right}</span>
       </div>
-      <div class={`bar ${cls()}`} style="position:relative;overflow:visible">
+      <div class={`bar ${cls()}`}>
         <i style={{ width: `${Math.min(props.pct, 100)}%` }} />
-        <Show when={props.mark !== undefined}>
-          <b
-            class="pace-mark"
-            style={{ left: `${props.mark ?? 0}%` }}
-            title={t("cap.expected", { pct: props.mark ?? 0 })}
-          />
-        </Show>
       </div>
     </div>
   );
@@ -69,7 +59,6 @@ function AccountCard(props: { a: Account; r: AccountReport | undefined; now: num
         ? `${money(sum)} $`
         : t("cap.requests", { n: sum });
   };
-  const when = (ts: number) => remaining(ts);
   const unit = () =>
     a().usage.kind === "subscription"
       ? t("cap.share_week")
@@ -99,18 +88,7 @@ function AccountCard(props: { a: Account; r: AccountReport | undefined; now: num
         if (u.kind === "subscription")
           return (
             <>
-              <Gauge
-                label={t("cap.window5")}
-                pct={u.window_5h}
-                mark={expected(u.window_5h_resets_at, 5 * 3600, props.now)}
-                right={t("cap.reset", { pct: u.window_5h, when: when(u.window_5h_resets_at) })}
-              />
-              <Gauge
-                label={t("cap.window7")}
-                pct={u.window_7d}
-                mark={expected(u.window_7d_resets_at, 7 * 86400, props.now)}
-                right={t("cap.reset", { pct: u.window_7d, when: when(u.window_7d_resets_at) })}
-              />
+              <QuotaBars lines={subscriptionLines(u, t("cap.window5"), t("cap.window7"))} />
               <Show when={r()?.forecast_pct != null}>
                 <div class="fc-line">
                   <span>{t("cap.forecast")}</span>
@@ -417,6 +395,20 @@ export default function Capacite() {
               </p>
               <div class="label">
                 {t("cap.accounts")} <span class="n">{state.accounts.length}</span>
+                <span class="sp" />
+                <button
+                  class="btn sm ghost"
+                  type="button"
+                  aria-pressed={state.settings.auto_switch}
+                  onClick={() => {
+                    const next = !state.settings.auto_switch;
+                    void send({ cmd: "set_auto_switch", enabled: next });
+                    toast(next ? t("accounts.switch_on") : t("accounts.switch_off"));
+                  }}
+                >
+                  {t("accounts.auto_switch")} ·{" "}
+                  {state.settings.auto_switch ? t("accounts.active") : t("accounts.cut")}
+                </button>
               </div>
               <div class="accs">
                 <For each={state.accounts}>
