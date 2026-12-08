@@ -290,7 +290,7 @@ export default function Code() {
             {(o) => (
               <a
                 class="ob"
-                href={href(`/objectif?id=${o.id}`, pid())}
+                href={href(`/objectif?o=${encodeURIComponent(o.id)}`, pid())}
                 style={{ color: "inherit", "text-decoration": "none" }}
               >
                 <span class="row">

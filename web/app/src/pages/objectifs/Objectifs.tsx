@@ -76,7 +76,7 @@ function Card(props: { o: Objective }) {
         ? t("goals.due", { due: plainDate(o().due) })
         : t("work.no_due");
   return (
-    <a class={`oc ${CLASS[o().health]}`} href={href(`/objectif?o=${o().id}`)}>
+    <a class={`oc ${CLASS[o().health]}`} href={href(`/objectif?o=${encodeURIComponent(o().id)}`)}>
       <span class="top">
         <span class={`pdot p${dot()?.color ?? 0}`} />
         <span class="pn">{o().project}</span>
@@ -142,7 +142,7 @@ function Calendar(props: { list: Objective[] }) {
         {(o) => {
           const doneFrom = () => Math.max(origin(), o.started_at);
           return (
-            <a class={`g-row ${CLASS[o.health]}`} href={href(`/objectif?o=${o.id}`)}>
+            <a class={`g-row ${CLASS[o.health]}`} href={href(`/objectif?o=${encodeURIComponent(o.id)}`)}>
               <span class="n">
                 <span class={`pdot p${state.projects.find((p) => p.id === o.project)?.color ?? 0}`} />
                 <span>{o.name}</span>

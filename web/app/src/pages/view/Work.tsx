@@ -83,7 +83,7 @@ function Goal(props: { o: Objective; expanded: boolean }) {
   const x = (ts: number) => Math.max(0, ((ts - (nowSecs() - LANE)) / LANE) * 100);
   return (
     <div class={`ob ${HEALTH_CLASS[o().health]}`}>
-      <a class="ob-h" href={href(`/objectif?o=${o().id}`)}>
+      <a class="ob-h" href={href(`/objectif?o=${encodeURIComponent(o().id)}`)}>
         <span class="nm">
           <b>{o().name}</b>
           <small>
