@@ -41,13 +41,15 @@ PR) :
 **À faire**
 - [ ] Minimalisme, restes TUI : les tâches de fond finies restent quelques secondes, ligne de mission au repos,
   bandeau du démon sans service, `$` dans le récap de tour, liste des touches de Ctrl+O.
-- [ ] Minimalisme, restes web : réglages d'autocompaction toujours visibles, pastilles compte et effort à fusionner,
-  en-tête de groupe d'un projet unique.
-- [ ] Objectifs, restes : déposer un ticket dans la section d'un autre objectif l'y déplace aussi ; écritures GitHub
+- [x] Minimalisme, restes web : réglages d'autocompaction repliés, pastilles compte et effort fusionnées (compte nommé
+  seulement s'il y en a plusieurs), puces et blocs « par projet » masqués pour un projet unique.
+- [ ] Objectifs, restes (le dépôt d'un ticket parmi ceux d'un autre objectif l'y déplace : livré) : écritures GitHub
   depuis le web acceptées d'avance ; « Avancé » n'affiche pas le profil de garde en vigueur ; bascules d'objectif
   absentes du TUI ; `tmrw goal|ticket|pilot` en CLI.
-- [ ] « En cours » web : journal de la commande en direct au lieu d'un lien vers le journal de session.
-- [ ] Notifications push : sur blocage et sur objectif terminé seulement.
+- [x] « En cours » web : journal de la commande en direct (`/api/session/task`, relu toutes les 2 s) au lieu d'un lien
+  vers le journal de session ; les sous-agents gardent le lien.
+- [x] Notifications push : sur blocage (question, permission, échec) et sur objectif terminé (`batch`) seulement ;
+  `progress` n'existe plus (la clé de config `notifications.push.progress` reste acceptée, sans effet).
 - [ ] Maquettes premium (`glow-up`) : design system et 3 écrans (chat, objectifs, usage), à valider avant de les
   produire.
 - [ ] Vitesse perçue mesurée : première saisie ≤ 50 ms, aucun spinner de plus de 300 ms sans texte, ouverture de
