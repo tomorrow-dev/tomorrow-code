@@ -658,6 +658,7 @@ struct Settings {
     push: Result<PushSettings, ConfigError>,
     router_mode: Result<Option<String>, ConfigError>,
     max_concurrent: Result<Option<usize>, ConfigError>,
+    ask_timeout_minutes: Result<Option<u64>, ConfigError>,
     progress_interval: Result<Option<u64>, ConfigError>,
     executor_model: Result<Option<String>, ConfigError>,
     strong_model: Result<Option<String>, ConfigError>,
@@ -722,6 +723,18 @@ impl Settings {
                         file: file.into(),
                         field: "maxConcurrent".into(),
                         expected: "a whole number from 1 to 64",
+                    }),
+            },
+            ask_timeout_minutes: match &value["askTimeoutMinutes"] {
+                Value::Null => Ok(None),
+                other => other
+                    .as_u64()
+                    .filter(|minutes| *minutes <= 10_080)
+                    .map(Some)
+                    .ok_or_else(|| ConfigError::Context {
+                        file: file.into(),
+                        field: "askTimeoutMinutes".into(),
+                        expected: "a whole number of minutes from 0 (never) to 10080",
                     }),
             },
             executor_model: Self::model_from(file, &value["executorModel"], "executorModel"),
@@ -1161,6 +1174,17 @@ impl Config {
         Ok(None)
     }
 
+    /// `askTimeoutMinutes` of the nearest file that sets it: after how many minutes nobody
+    /// answering a question applies its recommended option, 0 never; `None` is 30 minutes.
+    pub fn ask_timeout_minutes(&self) -> Result<Option<u64>, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(minutes) = layer.settings()?.ask_timeout_minutes.as_ref()? {
+                return Ok(Some(*minutes));
+            }
+        }
+        Ok(None)
+    }
+
     /// `maxConcurrent` of the nearest file that sets it: the ceiling of nodes the engine runs at
     /// once; `None` leaves it to the machine.
     pub fn max_concurrent(&self) -> Result<Option<usize>, &ConfigError> {
@@ -1531,12 +1555,18 @@ mod tests {
         write_in_tmrw(
             group.path(),
             FILE,
-            r#"{ "autonomy": "autonomous", "maxConcurrent": 2 }"#,
+            r#"{ "autonomy": "autonomous", "maxConcurrent": 2, "askTimeoutMinutes": 10 }"#,
         );
         assert_eq!(load().autonomy().ok(), Some("autonomous"));
         assert_eq!(load().max_concurrent().ok().flatten(), Some(2));
-        write_in_tmrw(project.path(), FILE, r#"{ "maxConcurrent": 3 }"#);
+        assert_eq!(load().ask_timeout_minutes().ok().flatten(), Some(10));
+        write_in_tmrw(
+            project.path(),
+            FILE,
+            r#"{ "maxConcurrent": 3, "askTimeoutMinutes": 0 }"#,
+        );
         assert_eq!(load().max_concurrent().ok().flatten(), Some(3));
+        assert_eq!(load().ask_timeout_minutes().ok().flatten(), Some(0));
         assert_eq!(load().autonomy().ok(), Some("autonomous"));
     }
 

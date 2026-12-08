@@ -139,6 +139,9 @@ pub struct Core {
     catalog: Option<Arc<dyn CommandCatalog>>,
     /// The project of the sessions this opens without a client: their questions go to the inbox.
     unattended: Option<String>,
+    /// How long a question with a recommendation waits for a person before it takes it
+    /// (`askTimeoutMinutes`), whether a client is attached or not.
+    ask_delay: Duration,
     /// What parks the sessions when the OAuth credit of their provider is refused.
     plan_b: Option<PlanB>,
     /// The budget, in dollars, of each session this opens with its subagents; `None` sets none.
@@ -196,6 +199,7 @@ impl Core {
             catalog: None,
             plan_b: None,
             unattended: None,
+            ask_delay: crate::inbox::DEFAULT_DELAY,
             budget_usd: None,
             ticket_budget: None,
             effort_table: false,
@@ -318,6 +322,13 @@ impl Core {
     /// Needs [`Self::with_inbox`].
     pub fn with_unattended(mut self, project: impl Into<String>) -> Self {
         self.unattended = Some(project.into());
+        self
+    }
+
+    /// How long a question of the sessions this opens waits for a person before its recommended
+    /// options apply, as if the person had picked them; [`Duration::ZERO`] waits for ever.
+    pub fn with_ask_delay(mut self, delay: Duration) -> Self {
+        self.ask_delay = delay;
         self
     }
 
@@ -491,7 +502,7 @@ impl Core {
                     command_tx.downgrade(),
                 )
             });
-        let mut desk = Desk::new(id.clone(), event_tx.clone());
+        let mut desk = Desk::new(id.clone(), event_tx.clone()).with_delay(self.ask_delay);
         if let Some(parking) = &parking {
             parking.resume();
             desk = desk.unattended(parking.clone());

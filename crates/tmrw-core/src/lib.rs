@@ -107,7 +107,7 @@ pub use hooked::{ModelSwitch, PromptStop, SessionStart, SwitchCall};
 pub use inbound::{InboundAnswer, InboundDesk, Outcome as InboundOutcome};
 pub use inbox::{
     DEFAULT_DELAY, INBOX_PAGE, Inbox, InboxEntry, InboxKind, InboxPage, InboxState, InboxStore,
-    Parked, SettledBy,
+    Parked, SettledBy, ask_delay,
 };
 pub use insights::InsightsReport;
 pub use interruption::Interruption;

@@ -130,6 +130,10 @@ export function AskForm(props: { d: SessionDetail }) {
                   <Show when={s().ask.agent}>
                     {(a) => <small class="mono"> · {t("session.ask.from", { agent: a() })}</small>}
                   </Show>
+                  <Show when={recommended(s()).length}>
+                    <br />
+                    <small class="muted">{t("session.ask.auto")}</small>
+                  </Show>
                 </p>
                 <div class="ask-cols">
                   <div class="ask-options">

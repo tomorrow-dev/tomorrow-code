@@ -2175,6 +2175,13 @@ fn form_rows(
             .into_iter()
             .map(|text| Line::styled(text, Style::new().bold())),
     );
+    let recommended = inquiry::recommended(question);
+    if recommended.is_some() {
+        rows.push(Line::styled(
+            wrap::truncate(words::question::applied_alone(lang), full),
+            dim_style,
+        ));
+    }
     rows.push(Line::default());
     let previews = question
         .options
@@ -2187,7 +2194,6 @@ fn form_rows(
     };
     // The list, the field and the note: the left column when the preview stands beside.
     let mut list = Vec::new();
-    let recommended = inquiry::recommended(question);
     for (at, option) in question.options.iter().enumerate() {
         let selected = at == form.selected();
         let mark = match selected {

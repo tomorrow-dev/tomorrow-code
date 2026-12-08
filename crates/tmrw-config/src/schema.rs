@@ -486,7 +486,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 58] = [
+static SETTINGS: [Setting; 59] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -738,6 +738,23 @@ static SETTINGS: [Setting; 58] = [
              en cours, suivant, ETA) quand rien d'autre ne l'a poussé.",
             "Minutes of autonomous work after which a session pushes its state (done, running, \
              next, ETA) when nothing else pushed it.",
+        ),
+    ),
+    Setting::new(
+        "askTimeoutMinutes",
+        Group::Agents,
+        Kind::Integer {
+            min: 0,
+            max: 10_080,
+            default: 30,
+        },
+        USER_AND_PROJECT,
+        Localized::new("Délai des questions", "Question timeout"),
+        Localized::new(
+            "Minutes au bout desquelles une question de l'agent restée sans réponse prend \
+             l'option recommandée, comme si vous l'aviez choisie. 0 : jamais.",
+            "Minutes after which a question of the agent nobody answered takes the recommended \
+             option, as if you had picked it. 0: never.",
         ),
     ),
     Setting::new(

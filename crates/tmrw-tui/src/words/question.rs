@@ -13,6 +13,10 @@ const THE_SESSION: Localized = Localized::new("la session", "the session");
 const WHILE: Localized = Localized::new("pendant : {}", "while {}");
 const CONTEXT_KEY: Localized = Localized::new("ctrl+o contexte", "ctrl+o context");
 const RECOMMENDED: Localized = Localized::new("recommandé", "recommended");
+const APPLIED_ALONE: Localized = Localized::new(
+    "Recommandé · appliqué seul après 30 min",
+    "Recommended · applied by itself after 30 min",
+);
 const TYPE_SOMETHING: Localized = Localized::new("Écris ta réponse.", "Type something.");
 const NEXT: Localized = Localized::new("Suivant", "Next");
 const SUBMIT: Localized = Localized::new("Envoyer", "Submit");
@@ -85,6 +89,11 @@ pub(crate) fn context_key(lang: Lang) -> &'static str {
 
 pub(crate) fn recommended(lang: Lang) -> &'static str {
     RECOMMENDED.get(lang)
+}
+
+/// Under a question with a recommendation: nobody answering takes it.
+pub(crate) fn applied_alone(lang: Lang) -> &'static str {
+    APPLIED_ALONE.get(lang)
 }
 
 pub(crate) fn type_something(lang: Lang) -> &'static str {

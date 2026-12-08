@@ -354,6 +354,9 @@ pub(super) struct Template {
     pub budget_usd: Option<f64>,
     /// The budget of the ticket the session works on, with the inbox its 80 % entry goes to.
     pub ticket_budget: Option<(tmrw_core::TicketBudget, tmrw_core::Inbox)>,
+    /// How long a question waits for a person before its recommended option applies
+    /// (`askTimeoutMinutes`).
+    pub ask_delay: std::time::Duration,
     /// The project and inbox of a session nobody attends: its questions park there.
     pub unattended: Option<(String, tmrw_core::Inbox)>,
     /// The auto memory folder and the small model of the post-mortem an unattended session
@@ -396,6 +399,7 @@ impl Template {
         .with_effort_table(self.framing.chosen(model).is_none())
         .with_stagnation(self.stagnation)
         .with_progress_interval(self.progress)
+        .with_ask_delay(self.ask_delay)
         .with_router(self.router)
         .with_signals(self.signals.clone())
         .with_thinking(self.framing.reasoning.thinking())

@@ -10,7 +10,9 @@ use serde::Deserialize;
 use serde_json::Value;
 use tmrw_provider::ToolSpec;
 
-use crate::approval::{Answer, Inquiry, Question, Reply, Topic, ask_user, park_user};
+use crate::approval::{
+    Answer, Answered, Inquiry, Question, Reply, Topic, ask_or_recommend, park_user,
+};
 use crate::{Tool, parse_input};
 
 pub(crate) const NAME: &str = "AskUserQuestion";
@@ -59,6 +61,9 @@ const REFUSED: &str = "The user doesn't want to proceed with this tool use. The 
 const REFUSED_SAYING: &str = "The user doesn't want to proceed with this tool use. The tool use \
     was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell \
     you how to proceed, the user said:\n";
+
+/// What the model reads first when nobody answered in time and the recommendations applied.
+const TIMED_OUT: &str = "No one answered in time: the recommended options were taken.";
 
 /// What an answer left empty but annotated reads as, in Claude Code.
 const NO_OPTION: &str = "(no option selected)";
@@ -149,22 +154,28 @@ impl Tool for AskUserQuestion {
             if let Some(parked) = park_user(question.clone()).await {
                 return parked.map(|id| parked_text(&id));
             }
-            match ask_user(question).await {
+            match ask_or_recommend(question).await {
                 None => Err(
                     "No one can answer questions in this session: decide with what \
                      you know, and say what you assumed."
                         .into(),
                 ),
-                Some(Answer::Replied { replies, notes }) => Ok(result(&inquiry, &replies, &notes)),
-                // A mode to work in or an input does not answer questions: a refusal, as the host
-                // makes it.
-                Some(Answer::Deny {
-                    instruction: Some(said),
-                }) if !said.trim().is_empty() => Err(format!("{REFUSED_SAYING}{said}")),
-                Some(Answer::Deny { .. } | Answer::AllowIn { .. } | Answer::Edited { .. }) => {
-                    Err(REFUSED.into())
-                }
-                Some(Answer::Allow) => Ok("The user did not answer the questions.".into()),
+                Some(Answered {
+                    answer,
+                    by_delay: true,
+                }) => Ok(decision_text(&inquiry, &answer, true)),
+                Some(Answered { answer, .. }) => match answer {
+                    Answer::Replied { replies, notes } => Ok(result(&inquiry, &replies, &notes)),
+                    // A mode to work in or an input does not answer questions: a refusal, as the host
+                    // makes it.
+                    Answer::Deny {
+                        instruction: Some(said),
+                    } if !said.trim().is_empty() => Err(format!("{REFUSED_SAYING}{said}")),
+                    Answer::Deny { .. } | Answer::AllowIn { .. } | Answer::Edited { .. } => {
+                        Err(REFUSED.into())
+                    }
+                    Answer::Allow => Ok("The user did not answer the questions.".into()),
+                },
             }
         })
     }
@@ -299,13 +310,15 @@ impl Tool for RequestUserInput {
             if let Some(parked) = park_user(question.clone()).await {
                 return parked.map(|id| parked_text(&id));
             }
-            match ask_user(question).await {
-                None => Err(
+            let Some(Answered { answer, by_delay }) = ask_or_recommend(question).await else {
+                return Err(
                     "No one can answer questions in this session: decide with what \
                      you know, and say what you assumed."
                         .into(),
-                ),
-                Some(Answer::Replied { replies, notes }) => {
+                );
+            };
+            match answer {
+                Answer::Replied { replies, notes } => {
                     let mut answers = serde_json::Map::new();
                     for (text, id) in &ids {
                         let mut given = match replies.get(text) {
@@ -318,15 +331,19 @@ impl Tool for RequestUserInput {
                         }
                         answers.insert(id.clone(), serde_json::json!({ "answers": given }));
                     }
-                    Ok(serde_json::json!({ "answers": answers }).to_string())
+                    let answers = serde_json::json!({ "answers": answers }).to_string();
+                    Ok(match by_delay {
+                        true => format!("{TIMED_OUT} {answers}"),
+                        false => answers,
+                    })
                 }
-                Some(Answer::Deny {
+                Answer::Deny {
                     instruction: Some(said),
-                }) if !said.trim().is_empty() => Err(format!("{REFUSED_SAYING}{said}")),
-                Some(Answer::Deny { .. } | Answer::AllowIn { .. } | Answer::Edited { .. }) => {
+                } if !said.trim().is_empty() => Err(format!("{REFUSED_SAYING}{said}")),
+                Answer::Deny { .. } | Answer::AllowIn { .. } | Answer::Edited { .. } => {
                     Err(REFUSED.into())
                 }
-                Some(Answer::Allow) => Ok("The user did not answer the questions.".into()),
+                Answer::Allow => Ok("The user did not answer the questions.".into()),
             }
         })
     }
@@ -353,7 +370,7 @@ pub fn decision_text(inquiry: &Inquiry, answer: &Answer, by_delay: bool) -> Stri
         _ => REFUSED.to_owned(),
     };
     match by_delay {
-        true => format!("No one answered in time: the recommended options were taken. {said}"),
+        true => format!("{TIMED_OUT} {said}"),
         false => said,
     }
 }
@@ -602,13 +619,58 @@ mod tests {
         assert_eq!(error, NO_RECOMMENDATION);
     }
 
+    /// Nobody answers: the approver applies the recommendation once its delay runs out.
+    struct Nobody;
+
+    impl Approver for Nobody {
+        fn ask(&self, _: Question) -> BoxFuture<'static, Answer> {
+            unreachable!("the tool asks through ask_or_recommend")
+        }
+
+        fn ask_or_recommend(&self, question: Question) -> BoxFuture<'static, Answered> {
+            let Topic::Inquiry(inquiry) = question.topic else {
+                unreachable!()
+            };
+            let replies = inquiry.recommended().unwrap();
+            Box::pin(async move {
+                Answered {
+                    answer: Answer::Replied {
+                        replies,
+                        notes: BTreeMap::new(),
+                    },
+                    by_delay: true,
+                }
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn the_model_is_told_when_the_recommendation_applied_for_nobody_answering() {
+        let result = APPROVER
+            .scope(Arc::new(Nobody), AskUserQuestion::new().call(input()))
+            .await
+            .unwrap();
+        assert!(
+            result.starts_with(
+                "No one answered in time: the recommended options were taken. Your questions \
+                 have been answered: \"Which library?\"=\"chrono (Recommended)\""
+            ),
+            "{result}"
+        );
+    }
+
     #[test]
     fn every_session_is_told_to_recommend_an_option() {
         let attended = AskUserQuestion::new().spec().description;
         assert!(attended.ends_with(RECOMMEND), "{attended}");
         let unattended = AskUserQuestion::new().unattended().spec().description;
         assert!(unattended.ends_with(UNATTENDED), "{unattended}");
-        assert!(RequestUserInput::new().spec().description.ends_with(RECOMMEND));
+        assert!(
+            RequestUserInput::new()
+                .spec()
+                .description
+                .ends_with(RECOMMEND)
+        );
     }
 
     #[test]

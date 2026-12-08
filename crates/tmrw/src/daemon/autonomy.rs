@@ -72,9 +72,11 @@ pub(super) struct Executor {
     account: Option<String>,
 }
 
-/// When a reversible recommendation filed at `now` applies by itself, as one a session parks.
-fn due(now: i64) -> i64 {
-    now.saturating_add(i64::try_from(tmrw_core::DEFAULT_DELAY.as_millis()).unwrap_or(i64::MAX))
+/// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
+/// session parks; `None` when it never does (`askTimeoutMinutes: 0`).
+fn due(now: i64, delay: Duration) -> Option<i64> {
+    (!delay.is_zero())
+        .then(|| now.saturating_add(i64::try_from(delay.as_millis()).unwrap_or(i64::MAX)))
 }
 
 impl Executor {
@@ -746,7 +748,7 @@ impl Executor {
                     question: json!({ "text": question, "mission": mission }),
                     recommendation: Some(json!(recommendation)),
                     reversible: true,
-                    due_at: Some(due(now)),
+                    due_at: due(now, crate::session::ask_delay(&self.root_of(&pr))),
                     state: InboxState::Pending,
                     answer: None,
                     settled_by: None,
@@ -985,7 +987,7 @@ impl Executor {
                 }),
                 recommendation: Some(json!("hold")),
                 reversible: true,
-                due_at: Some(due(now)),
+                due_at: due(now, crate::session::ask_delay(&self.root_of_ticket(ticket))),
                 state: InboxState::Pending,
                 answer: None,
                 settled_by: None,
@@ -1429,7 +1431,11 @@ mod tests {
 
     #[test]
     fn a_reversible_recommendation_of_the_engine_is_due_after_the_inbox_delay() {
-        assert_eq!(due(1_000), 1_000 + 3_600_000);
+        assert_eq!(
+            due(1_000, tmrw_core::DEFAULT_DELAY),
+            Some(1_000 + 1_800_000)
+        );
+        assert_eq!(due(1_000, Duration::ZERO), None);
     }
 
     #[test]

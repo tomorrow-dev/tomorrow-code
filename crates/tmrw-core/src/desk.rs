@@ -7,9 +7,10 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use futures::future::BoxFuture;
-use tmrw_tools::{Answer, Approver, CALLER, Question};
+use tmrw_tools::{Answer, Answered, Approver, CALLER, Question, Topic};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::parking::Parking;
@@ -26,6 +27,9 @@ pub(crate) struct Desk {
     shared: Arc<Shared>,
     /// Where the questions go when nobody attends the session.
     parking: Option<Parking>,
+    /// How long a question with a recommendation waits for a person before it takes it;
+    /// [`Duration::ZERO`] waits for ever.
+    delay: Duration,
 }
 
 struct Shared {
@@ -46,7 +50,14 @@ impl Desk {
                 next: AtomicU64::new(1),
             }),
             parking: None,
+            delay: crate::inbox::DEFAULT_DELAY,
         }
+    }
+
+    /// How long a question with a recommendation waits for a person (`askTimeoutMinutes`).
+    pub(crate) fn with_delay(mut self, delay: Duration) -> Self {
+        self.delay = delay;
+        self
     }
 
     /// The questions of a session nobody attends go to the inbox.
@@ -60,26 +71,33 @@ impl Desk {
     /// answer the question does not take (a mode to work in, for a call) is a refusal: no client
     /// changes what the question does not offer.
     pub(crate) fn answer(&self, id: &str, answer: Answer) {
-        let waiting = self.shared.pending().remove(id);
-        if let Some(Waiter { question, reply }) = waiting {
-            let answer = match question.accepts(&answer) {
-                true => answer,
-                false => refused(),
-            };
-            // Before the call resumes: the hosts let the question go ahead of what follows.
-            let _ = self.shared.events.try_send(Event::PermissionResolved {
-                session_id: self.shared.session.clone(),
-                id: id.to_owned(),
-            });
-            // The call was cancelled meanwhile: nobody needs the answer.
-            let _ = reply.send(answer);
-        }
+        self.shared.answer(id, answer);
     }
 }
 
 impl Shared {
     fn pending(&self) -> std::sync::MutexGuard<'_, HashMap<String, Waiter>> {
         self.pending.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// See [`Desk::answer`]; `false` when no question waited for `id`.
+    fn answer(&self, id: &str, answer: Answer) -> bool {
+        let waiting = self.pending().remove(id);
+        let Some(Waiter { question, reply }) = waiting else {
+            return false;
+        };
+        let answer = match question.accepts(&answer) {
+            true => answer,
+            false => refused(),
+        };
+        // Before the call resumes: the hosts let the question go ahead of what follows.
+        let _ = self.events.try_send(Event::PermissionResolved {
+            session_id: self.session.clone(),
+            id: id.to_owned(),
+        });
+        // The call was cancelled meanwhile: nobody needs the answer.
+        let _ = reply.send(answer);
+        true
     }
 }
 
@@ -112,7 +130,24 @@ impl Approver for Desk {
     }
 
     fn ask(&self, question: Question) -> BoxFuture<'static, Answer> {
+        let asked = self.ask_or_recommend(question);
+        Box::pin(async move { asked.await.answer })
+    }
+
+    /// A question of the model with a recommendation takes it once nobody answered within the
+    /// delay, through [`Desk::answer`]: the hosts withdraw it as if a person had answered.
+    fn ask_or_recommend(&self, question: Question) -> BoxFuture<'static, Answered> {
         let shared = self.shared.clone();
+        let recommended = match &question.topic {
+            Topic::Inquiry(inquiry) if !self.delay.is_zero() => {
+                inquiry.recommended().map(|replies| Answer::Replied {
+                    replies,
+                    notes: Default::default(),
+                })
+            }
+            _ => None,
+        };
+        let delay = self.delay;
         let (call, agent) = CALLER
             .try_with(|caller| {
                 let agent = (caller.depth > 0).then(|| caller.session.to_string());
@@ -130,7 +165,7 @@ impl Approver for Desk {
                 reply: answer,
             };
             shared.pending().insert(id.clone(), waiter);
-            let _waiting = Waiting {
+            let waiting = Waiting {
                 shared: shared.clone(),
                 id: id.clone(),
             };
@@ -141,10 +176,27 @@ impl Approver for Desk {
                 call,
                 agent,
             };
+            let answered = |answer| Answered {
+                answer,
+                by_delay: false,
+            };
             if shared.events.send(request).await.is_err() {
-                return refused();
+                return answered(refused());
             }
-            reply.await.unwrap_or_else(|_| refused())
+            let Some(recommended) = recommended else {
+                return answered(reply.await.unwrap_or_else(|_| refused()));
+            };
+            let mut reply = reply;
+            tokio::select! {
+                given = &mut reply => answered(given.unwrap_or_else(|_| refused())),
+                () = tokio::time::sleep(delay) => {
+                    let by_delay = shared.answer(&waiting.id, recommended);
+                    Answered {
+                        answer: reply.await.unwrap_or_else(|_| refused()),
+                        by_delay,
+                    }
+                }
+            }
         })
     }
 }
@@ -303,6 +355,58 @@ mod tests {
             panic!("the answer is told");
         };
         assert_eq!(id, one, "an answer given twice is told once");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_question_nobody_answers_takes_its_recommendation_and_is_withdrawn() {
+        let option = |label: &str| tmrw_tools::InquiryOption {
+            label: label.into(),
+            description: "-".into(),
+            preview: None,
+        };
+        let question = Question {
+            tool: "AskUserQuestion".into(),
+            agent: None,
+            topic: Topic::Inquiry(
+                tmrw_tools::Inquiry::new(vec![tmrw_tools::InquiryQuestion {
+                    question: "Which?".into(),
+                    header: "H".into(),
+                    options: vec![option("a (Recommended)"), option("b")],
+                    multi_select: false,
+                }])
+                .unwrap(),
+            ),
+        };
+        let (events, mut sent) = mpsc::channel(4);
+        let desk = Desk::new(SessionId("s".into()), events).with_delay(Duration::from_secs(60));
+        let asked = tokio::spawn(desk.ask_or_recommend(question.clone()));
+        let Some(Event::PermissionRequest { id: asked_id, .. }) = sent.recv().await else {
+            panic!("a question is sent");
+        };
+        let answered = asked.await.unwrap();
+        assert!(answered.by_delay);
+        assert_eq!(
+            answered.answer,
+            Answer::Replied {
+                replies: [(
+                    "Which?".to_owned(),
+                    tmrw_tools::Reply::Picked(vec!["a (Recommended)".into()])
+                )]
+                .into(),
+                notes: Default::default(),
+            }
+        );
+        let Some(Event::PermissionResolved { id, .. }) = sent.recv().await else {
+            panic!("the hosts withdraw the question");
+        };
+        assert_eq!(id, asked_id);
+
+        let asked = tokio::spawn(desk.ask_or_recommend(question));
+        let Some(Event::PermissionRequest { id, .. }) = sent.recv().await else {
+            panic!("a question is sent");
+        };
+        desk.answer(&id, Answer::Deny { instruction: None });
+        assert!(!asked.await.unwrap().by_delay, "a person answered first");
     }
 
     #[tokio::test]

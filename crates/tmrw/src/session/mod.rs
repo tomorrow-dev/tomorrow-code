@@ -963,6 +963,7 @@ impl Harness {
         );
         let router = router_mode(&env.cwd, tmrw_dir.as_deref(), warnings);
         let progress = progress_interval(&env.cwd, tmrw_dir.as_deref(), warnings);
+        let ask_delay = ask_delay(&env.cwd);
         let mut context_policy = ContextPolicy {
             cache_ttl,
             ..policy
@@ -1359,7 +1360,7 @@ impl Harness {
                 )),
                 notifier: Some((
                     Arc::new(crate::notifier::SessionNotifier::new(
-                        tmrw_core::Inbox::new(Arc::new(writer.clone())),
+                        tmrw_core::Inbox::new(Arc::new(writer.clone())).with_delay(ask_delay),
                         SessionId(session_id.clone()),
                         PathBuf::from(&cwd),
                         audience == Audience::Terminal,
@@ -1396,6 +1397,7 @@ impl Harness {
                 context_policy,
                 stagnation,
                 progress,
+                ask_delay,
                 router,
                 reminders,
                 hooks: guard.hooks().clone(),
@@ -1407,14 +1409,21 @@ impl Harness {
                 checkpoints: checkpoints.clone(),
                 forker: tools.forker,
                 // `-p` keeps Claude Code's `--max-budget-usd` alone.
-                ticket_budget: ticket_budget
-                    .map(|budget| (budget, tmrw_core::Inbox::new(Arc::new(writer.clone())))),
+                ticket_budget: ticket_budget.map(|budget| {
+                    (
+                        budget,
+                        tmrw_core::Inbox::new(Arc::new(writer.clone())).with_delay(ask_delay),
+                    )
+                }),
                 unattended: (audience == Audience::Inbox).then(|| {
                     let project = env
                         .cwd
                         .file_name()
                         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-                    (project, tmrw_core::Inbox::new(Arc::new(writer.clone())))
+                    (
+                        project,
+                        tmrw_core::Inbox::new(Arc::new(writer.clone())).with_delay(ask_delay),
+                    )
                 }),
                 postmortem: auto_memory.as_ref().map(|memory| {
                     (
@@ -1440,7 +1449,7 @@ impl Harness {
                 plan_b: tmrw_config::Dirs::from_vars(&judge_vars).ok().map(|dirs| {
                     let registry = dirs.accounts_registry();
                     tmrw_core::PlanB::new(
-                        tmrw_core::Inbox::new(Arc::new(writer.clone())),
+                        tmrw_core::Inbox::new(Arc::new(writer.clone())).with_delay(ask_delay),
                         move || crate::accounts::plan_b_choices(&registry),
                     )
                 }),
@@ -1933,6 +1942,24 @@ fn router_mode(
             tmrw_core::RouterMode::default()
         }
     }
+}
+
+/// `askTimeoutMinutes` of the settings of `root`, its group's folder between the project and the
+/// user: how long a question waits for a person before its recommended option applies, with a
+/// client or without; 30 minutes unless `tmrw.jsonc` says, [`Duration::ZERO`] never.
+pub(crate) fn ask_delay(root: &std::path::Path) -> std::time::Duration {
+    let Ok(dirs) = tmrw_config::Dirs::from_env() else {
+        return tmrw_core::DEFAULT_DELAY;
+    };
+    let config = tmrw_config::Config::load(root, dirs.config());
+    let config = match crate::projects::SessionGroup::of(dirs.data(), root)
+        .as_ref()
+        .and_then(crate::projects::SessionGroup::folder)
+    {
+        Some(folder) => config.in_group(folder),
+        None => config,
+    };
+    tmrw_core::ask_delay(config.ask_timeout_minutes().ok().flatten())
 }
 
 /// `progress.interval`: how often autonomous work pushes its state, every 30 minutes unless

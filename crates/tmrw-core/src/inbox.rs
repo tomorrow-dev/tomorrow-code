@@ -16,9 +16,17 @@ use serde_json::Value;
 
 use crate::{SessionId, uuid};
 
-/// How long a recommendation waits before it applies by itself (`inbox.delay`): the 1 h of the
-/// cache the waiting session keeps warm.
-pub const DEFAULT_DELAY: Duration = Duration::from_secs(3600);
+/// How long a recommendation waits before it applies by itself, unless `askTimeoutMinutes`
+/// says: 30 minutes.
+pub const DEFAULT_DELAY: Duration = Duration::from_secs(30 * 60);
+
+/// The delay `askTimeoutMinutes` sets: `None` keeps the default, 0 never applies a
+/// recommendation by itself ([`Duration::ZERO`]).
+pub fn ask_delay(minutes: Option<u64>) -> Duration {
+    minutes.map_or(DEFAULT_DELAY, |minutes| {
+        Duration::from_secs(minutes.saturating_mul(60))
+    })
+}
 
 /// Entries read per query: what a host holds of the inbox stays bounded by the page.
 pub const INBOX_PAGE: usize = 256;
@@ -204,7 +212,8 @@ impl Inbox {
         }
     }
 
-    /// How long a recommendation waits before it applies by itself.
+    /// How long a recommendation waits before it applies by itself; [`Duration::ZERO`] never
+    /// applies it.
     pub fn with_delay(mut self, delay: Duration) -> Self {
         self.delay = delay;
         self
@@ -214,8 +223,10 @@ impl Inbox {
     /// the delay only when it is reversible.
     pub async fn park(&self, parked: Parked) -> Result<InboxEntry, String> {
         let now = now_ms();
-        let due_at = (parked.reversible && parked.recommendation.is_some())
-            .then(|| now.saturating_add(i64::try_from(self.delay.as_millis()).unwrap_or(i64::MAX)));
+        let due_at = (parked.reversible
+            && parked.recommendation.is_some()
+            && !self.delay.is_zero())
+        .then(|| now.saturating_add(i64::try_from(self.delay.as_millis()).unwrap_or(i64::MAX)));
         let entry = InboxEntry {
             id: uuid().to_string(),
             session: parked.session,

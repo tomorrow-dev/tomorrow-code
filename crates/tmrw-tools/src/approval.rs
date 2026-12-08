@@ -321,6 +321,25 @@ pub trait Approver: Send + Sync {
     /// Resolves with the answer of the person. A question nobody can answer any more is a
     /// refusal.
     fn ask(&self, question: Question) -> BoxFuture<'static, Answer>;
+
+    /// Asks as [`Self::ask`] does; an approver with a delay gives an [`Inquiry`] its
+    /// recommendation once nobody answered in time, and says so.
+    fn ask_or_recommend(&self, question: Question) -> BoxFuture<'static, Answered> {
+        let asked = self.ask(question);
+        Box::pin(async move {
+            Answered {
+                answer: asked.await,
+                by_delay: false,
+            }
+        })
+    }
+}
+
+/// An answer, and whether the delay gave it: nobody answered and the recommendation applied.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answered {
+    pub answer: Answer,
+    pub by_delay: bool,
 }
 
 /// Asks the approver of the running call. `None` when the call has none: nobody can be asked.
@@ -334,6 +353,13 @@ pub async fn park_user(question: Question) -> Option<Result<String, String>> {
 pub async fn ask_user(question: Question) -> Option<Answer> {
     let approver = APPROVER.try_with(Arc::clone).ok()?;
     Some(approver.ask(question).await)
+}
+
+/// Asks the approver of the running call, which may apply the recommendation of an [`Inquiry`]
+/// nobody answers in time. `None` when the call has none.
+pub async fn ask_or_recommend(question: Question) -> Option<Answered> {
+    let approver = APPROVER.try_with(Arc::clone).ok()?;
+    Some(approver.ask_or_recommend(question).await)
 }
 
 /// The approver of the running call, for a session it starts: a subagent asks through it.
