@@ -174,6 +174,8 @@ Détail : `docs/internal/decisions.md`, « Rigueur, console propre et TUI épur�
 - [ ] Q8. Garde rouge connue : `reference.rs` et `cli::tests::the_completion_of_each_shell_covers_the_commands_and_options`
   (conflit clap `-i` de la commande `purge`), `external::tests::the_setting_chooses_the_tools` ; `tmrw docs reference`
   à relancer.
+- [ ] Q9. Jetons par agent dans le pied du TUI : le cœur n'attribue pas `SubagentUsage` à un agent ; changement de cœur et
+  du schéma d'événement, puis affichage par ligne d'agent (suite de Q4).
 - [ ] Q6. Bancs navigateur plus rapides : un seul parcours (console, débordement, repos), `vite preview` au lieu du serveur
   de dev, attentes sur événement plutôt que délais fixes, ports par banc pour en lancer deux en parallèle ; garde réduite
   par lot (le banc concerné), complète à la garde nocturne.
