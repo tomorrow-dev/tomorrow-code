@@ -163,7 +163,7 @@ Détail : `docs/internal/decisions.md`, « Rigueur, console propre et TUI épur�
 
 - [x] Q1. Garde console dans `e2e/cdp.ts` (console, exceptions, 4xx/5xx, requêtes perdues) pour tous les bancs ; le faux
   daemon répond à toutes les routes appelées ; corrections de ce qu'elle révèle.
-- [ ] Q2. Contrat d'erreur : cartes d'erreur avec « Réessayer » sur chaque page, banc `e2e:errors` (500, 404, coupure).
+- [x] Q2. Contrat d'erreur : cartes d'erreur avec « Réessayer » sur chaque page, banc `e2e:errors` (500, 404, coupure).
 - [x] Q3. Remontée : journal des erreurs client dans le daemon, ligne par erreur dans Système, bouton « Signaler » (issue
   préremplie par `gh`). Reste : test e2e « provoque une erreur et la retrouve dans Système » (aucun banc existant ne s'y prête sans nouveau banc ; le faux daemon est prêt).
 - [x] Q4. TUI épuré : sans marge gauche, saisie entre filets, ligne d'état minimale, agents en bas, appels d'outils
