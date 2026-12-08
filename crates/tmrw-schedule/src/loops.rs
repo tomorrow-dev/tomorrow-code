@@ -33,10 +33,11 @@ pub struct LoopFile {
 }
 
 impl LoopFile {
-    /// The tasks of `<project>/.claude/loop.md`, else of `<user>/loop.md`; `None` when neither
-    /// says anything.
+    /// The tasks of `<project>/.tmrw/loop.md`, else of `<project>/.claude/loop.md` (read only),
+    /// else of `<user>/loop.md`; `None` when none says anything.
     pub fn find(project: &Path, user: Option<&Path>) -> Option<Self> {
-        Self::read(&project.join(".claude").join("loop.md"))
+        Self::read(&project.join(".tmrw").join("loop.md"))
+            .or_else(|| Self::read(&project.join(".claude").join("loop.md")))
             .or_else(|| user.and_then(|dir| Self::read(&dir.join("loop.md"))))
     }
 

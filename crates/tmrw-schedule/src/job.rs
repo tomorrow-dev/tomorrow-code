@@ -63,7 +63,7 @@ pub enum Kind {
     },
 }
 
-/// Who wrote a durable job, as `.claude/scheduled_tasks.json` records it.
+/// Who wrote a durable job, as `.tmrw/scheduled_tasks.json` records it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Origin {
     pub(crate) session: Option<String>,
@@ -251,7 +251,7 @@ impl Job {
         age != i64::MAX && self.recurring && !self.permanent && now - self.created_at >= age
     }
 
-    /// The entry of `.claude/scheduled_tasks.json`.
+    /// The entry of `.tmrw/scheduled_tasks.json`.
     pub(crate) fn to_entry(&self) -> Value {
         let mut entry = self.rest.clone();
         entry.insert("id".into(), self.id.clone().into());

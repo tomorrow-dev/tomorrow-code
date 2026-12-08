@@ -21,7 +21,7 @@ fn describe(job: &Job, max_age_days: i64) -> String {
     let human = job.cron().human();
     match (job.recurring(), job.durable()) {
         (true, true) => format!(
-            "Scheduled recurring job {} ({human}). Persisted to .claude/scheduled_tasks.json. \
+            "Scheduled recurring job {} ({human}). Persisted to .tmrw/scheduled_tasks.json. \
             Auto-expires after {max_age_days} days. Use CronDelete to cancel sooner.",
             job.id()
         ),
@@ -32,7 +32,7 @@ fn describe(job: &Job, max_age_days: i64) -> String {
             job.id()
         ),
         (false, true) => format!(
-            "Scheduled one-shot task {} ({human}). Persisted to .claude/scheduled_tasks.json. \
+            "Scheduled one-shot task {} ({human}). Persisted to .tmrw/scheduled_tasks.json. \
             It will fire once then auto-delete.",
             job.id()
         ),
@@ -81,7 +81,7 @@ impl Tool for CronCreate {
                 0 or 30. Only use minute 0 or 30 when the user names that exact time and \
                 clearly means it.\n\n## Durability\n\nBy default (durable: false) the job \
                 lives only in this session. Pass durable: true to persist it to \
-                .claude/scheduled_tasks.json so it survives restarts.\n\nJobs only fire \
+                .tmrw/scheduled_tasks.json so it survives restarts.\n\nJobs only fire \
                 while the session is idle. Recurring tasks auto-expire after a number of \
                 days: they fire one final time, then are deleted. Tell the user about the \
                 limit when scheduling recurring jobs.\n\nReturns a job ID you can pass to \
@@ -104,7 +104,7 @@ impl Tool for CronCreate {
                     },
                     "durable": {
                         "type": "boolean",
-                        "description": "true = persist to .claude/scheduled_tasks.json and survive restarts. false (default) = in-memory only, dies when this Claude session ends."
+                        "description": "true = persist to .tmrw/scheduled_tasks.json and survive restarts. false (default) = in-memory only, dies when this Claude session ends."
                     }
                 },
                 "required": ["cron", "prompt"],
@@ -153,7 +153,7 @@ impl Tool for CronDelete {
             defer_loading: false,
             name: "CronDelete".into(),
             description: "Cancel a cron job previously scheduled with CronCreate. Removes it \
-                from .claude/scheduled_tasks.json (durable jobs) or the in-memory session \
+                from .tmrw/scheduled_tasks.json (durable jobs) or the in-memory session \
                 store (session-only jobs)."
                 .into(),
             input_schema: json!({
@@ -195,7 +195,7 @@ impl Tool for CronList {
             defer_loading: false,
             name: "CronList".into(),
             description: "List all cron jobs scheduled via CronCreate, both durable \
-                (.claude/scheduled_tasks.json) and session-only."
+                (.tmrw/scheduled_tasks.json) and session-only."
                 .into(),
             input_schema: json!({
                 "type": "object",

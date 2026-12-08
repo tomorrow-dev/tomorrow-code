@@ -1,5 +1,7 @@
-//! `.claude/scheduled_tasks.json` and its `.lock`, in Claude Code 2.1.330's format: the durable
-//! jobs of a project, and which session runs them.
+//! `.tmrw/scheduled_tasks.json` and its `.lock`, in Claude Code 2.1.330's format: the durable
+//! jobs of a project, and which session runs them. tmrw never writes in `.claude/`: a
+//! `.claude/scheduled_tasks.json` that exists is read while tmrw has no file of its own, and
+//! everything is written in `.tmrw/`.
 
 use std::fs;
 use std::io::{self, Write};
@@ -13,7 +15,7 @@ use crate::job::Job;
 const MAX_BYTES: u64 = 1 << 20;
 
 /// Claude Code's message when the file cannot be read for a change.
-pub const UNREADABLE: &str = "The scheduled tasks file (.claude/scheduled_tasks.json) could not be read as a list of tasks, so it was not changed. Check or repair that file, then try again.";
+pub const UNREADABLE: &str = "The scheduled tasks file (.tmrw/scheduled_tasks.json) could not be read as a list of tasks, so it was not changed. Check or repair that file, then try again.";
 
 /// The file could not be read as a list of tasks; it is left as it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,27 +32,39 @@ pub(crate) struct Tasks {
 #[derive(Debug, Clone)]
 pub(crate) struct TaskFile {
     path: PathBuf,
+    /// Claude Code's file, read while `path` does not exist, never written.
+    legacy: PathBuf,
 }
 
 impl TaskFile {
     pub(crate) fn new(project: &Path) -> Self {
         Self {
-            path: project.join(".claude").join("scheduled_tasks.json"),
+            path: project.join(".tmrw").join("scheduled_tasks.json"),
+            legacy: project.join(".claude").join("scheduled_tasks.json"),
         }
     }
 
-    /// Whether the file is there: without it, there is no durable job to run.
+    /// Whether a file is there: without one, there is no durable job to run.
     pub(crate) fn exists(&self) -> bool {
-        self.path.exists()
+        self.path.exists() || self.legacy.exists()
+    }
+
+    /// The file read: tmrw's, else Claude Code's.
+    fn source(&self) -> &Path {
+        match self.path.exists() {
+            true => &self.path,
+            false => &self.legacy,
+        }
     }
 
     /// The tasks; a missing or empty file has none.
     pub(crate) fn read(&self) -> Result<Tasks, Unreadable> {
-        let text = match fs::metadata(&self.path) {
+        let source = self.source();
+        let text = match fs::metadata(source) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Tasks::default()),
             Err(_) => return Err(Unreadable),
             Ok(meta) if !meta.is_file() || meta.len() > MAX_BYTES => return Err(Unreadable),
-            Ok(_) => fs::read_to_string(&self.path).map_err(|_| Unreadable)?,
+            Ok(_) => fs::read_to_string(source).map_err(|_| Unreadable)?,
         };
         if text.trim().is_empty() {
             return Ok(Tasks::default());
@@ -72,7 +86,7 @@ impl TaskFile {
 
     /// Writes `jobs` and the entries kept, pretty, through a file beside it renamed in place.
     pub(crate) fn write(&self, tasks: &Tasks) -> io::Result<()> {
-        let dir = self.path.parent().expect("the file sits in .claude");
+        let dir = self.path.parent().expect("the file sits in .tmrw");
         fs::create_dir_all(dir)?;
         let entries: Vec<Value> = tasks
             .jobs
@@ -91,7 +105,7 @@ impl TaskFile {
     }
 }
 
-/// `.claude/scheduled_tasks.lock`: the one session of a project that runs its durable jobs.
+/// `.tmrw/scheduled_tasks.lock`: the one session of a project that runs its durable jobs.
 #[derive(Debug, Clone)]
 pub(crate) struct SchedulerLock {
     path: PathBuf,
@@ -100,7 +114,7 @@ pub(crate) struct SchedulerLock {
 impl SchedulerLock {
     pub(crate) fn new(project: &Path) -> Self {
         Self {
-            path: project.join(".claude").join("scheduled_tasks.lock"),
+            path: project.join(".tmrw").join("scheduled_tasks.lock"),
         }
     }
 
@@ -176,4 +190,50 @@ pub(crate) fn alive(pid: u32) -> bool {
 
 pub(crate) fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(id: &str) -> Value {
+        json!({ "id": id, "unknown": true })
+    }
+
+    #[test]
+    fn the_file_of_claude_code_is_read_but_what_is_written_goes_to_tmrw() {
+        let project = tempfile::tempdir().unwrap();
+        let legacy = project.path().join(".claude/scheduled_tasks.json");
+        fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        let theirs = serde_json::to_string_pretty(&json!({ "tasks": [entry("old")] })).unwrap();
+        fs::write(&legacy, &theirs).unwrap();
+        let file = TaskFile::new(project.path());
+
+        assert!(file.exists());
+        assert_eq!(file.read().unwrap().kept, [entry("old")]);
+
+        file.write(&Tasks {
+            jobs: Vec::new(),
+            kept: vec![entry("new")],
+        })
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(&legacy).unwrap(), theirs, "left alone");
+        assert!(project.path().join(".tmrw/scheduled_tasks.json").is_file());
+        assert_eq!(file.read().unwrap().kept, [entry("new")], "tmrw's wins");
+    }
+
+    #[test]
+    fn the_lock_is_tmrws_and_nothing_appears_in_claude() {
+        let project = tempfile::tempdir().unwrap();
+        let lock = SchedulerLock::new(project.path());
+
+        assert!(lock.acquire("one"));
+        assert!(project.path().join(".tmrw/scheduled_tasks.lock").is_file());
+        assert!(!project.path().join(".claude").exists());
+        TaskFile::new(project.path())
+            .write(&Tasks::default())
+            .unwrap();
+        assert!(!project.path().join(".claude").exists());
+    }
 }

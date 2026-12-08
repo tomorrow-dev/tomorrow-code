@@ -1,6 +1,6 @@
 [package]
 name = "tmrw-schedule"
-description = "Scheduled prompts of a session: cron, jitter, expiry and .claude/scheduled_tasks.json, as Claude Code keeps them"
+description = "Scheduled prompts of a session: cron, jitter, expiry and .tmrw/scheduled_tasks.json, as Claude Code keeps them"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
