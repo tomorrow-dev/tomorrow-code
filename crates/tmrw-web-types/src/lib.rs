@@ -1319,6 +1319,8 @@ pub struct QuotaPace {
     pub reset: Timestamp,
     /// When the use reaches the limit at the pace so far.
     pub limit_at: Option<Timestamp>,
+    /// How the use reads against the time gone; a host shows the window unasked from `warning`.
+    pub level: tmrw_core::PaceLevel,
 }
 
 /// Where the working copy of the session stands.

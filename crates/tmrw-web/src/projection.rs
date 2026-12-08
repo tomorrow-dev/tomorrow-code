@@ -1887,6 +1887,7 @@ fn quota_pace(pace: &WindowPace) -> QuotaPace {
         expected_pct: pace.expected().percent(),
         reset: pace.reset() as i64,
         limit_at: pace.limit_before_reset().map(|at| at as i64),
+        level: pace.level(),
     }
 }
 
