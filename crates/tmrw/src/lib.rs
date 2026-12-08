@@ -11,6 +11,7 @@ pub mod audit;
 pub mod auto_cli;
 pub mod auto_mode_cli;
 pub mod backlog_cli;
+pub mod skills_proposed;
 pub mod bench;
 mod bootstrap;
 pub mod cli;

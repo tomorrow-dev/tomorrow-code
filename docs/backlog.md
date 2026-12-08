@@ -133,8 +133,12 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 - [ ] P8. Livraison : fusion seule quand tests et revue d'agent sont verts, contrôle de la prévisualisation après
   fusion, annulation automatique si `main` casse, « Annuler » en un geste ; lien de prévisualisation et captures
   avant/après (données de démo, en local) par élément.
-- [ ] P8b. Skill `run` (lancer l'app et montrer le changement en marche, d'après Claude Code) : il fournit les captures
+- [x] P8b. Skill `run` (lancer l'app et montrer le changement en marche, d'après Claude Code) : il fournit les captures
   avant/après et le lien à tester de P8, et sert de preuve de livraison par élément.
+  Livré : le skill `run` embarqué décrit la preuve de livraison (`.tmrw/proofs/<id>/` : `before.png`, `after.png`,
+  `result.md` avec le lien à tester et une phrase sans mot technique) ; le script par défaut de l'élément
+  (`item_default.js`) a une phase `Show` qui le suit, le dossier lui est passé (`args.proof`). Reste : afficher les
+  captures sur la carte de l'élément (web et TUI) et le contrôle de la prévisualisation après fusion (P8).
 - [ ] P9. Résumé du soir (18 h, réglable) : livré avec liens, en cours, ce qui attend, « décidé pour toi » annulable,
   temps gagné estimé ; notification et carte en tête de l'accueil. Nouveautés après mise à jour : section du CHANGELOG
   embarquée, bloc sous le logo du TUI, carte web, `/release-notes` et alias `/changelog`.
@@ -169,9 +173,15 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   exécuteur au modèle fort d'emblée si le moyen passe rarement du premier coup) ; résumé du jour lu du journal
   (`GET /api/summary`, carte en tête de l'accueil web). Reste : jeton de builds lourds (2 au plus), workflows
   lancés à la main comme nœuds du graphe.
-- [ ] P15. Skills proposés en fin d'élément (`.tmrw/skills-proposed/`, validés en un geste).
+- [x] P15. Skills proposés en fin d'élément (`.tmrw/skills-proposed/`, validés en un geste).
+  Livré : phase `Learn` du script par défaut (0 à 2 skills, jamais de réécriture d'un skill existant) ;
+  `tmrw skills proposed|accept <nom>|reject <nom>` (accepter déplace vers `.tmrw/skills/`, rejeter supprime).
+  Reste : le geste « Garder / Écarter » sur la carte web de l'élément et dans le TUI (`/inbox`).
 - [ ] P16. Passerelle Telegram (après P3) : carte de décision et résumé du soir.
-- [ ] P17. Dogfooding : le backlog de tomorrow-code sur `.tmrw/backlog` (après P4c et P5).
+- [x] P17. Dogfooding : le backlog de tomorrow-code sur `.tmrw/backlog` (après P4c et P5).
+  Livré : `tmrw backlog import` garde désormais la section et le parent de chaque ligne dans le corps de l'élément ;
+  `.tmrw/backlog` et `.tmrw/roadmap` de ce dépôt sont importés de ce fichier, qui reste l'archive du texte libre et de
+  l'historique. Reste : la bascule (question dans `docs/internal/a-trancher.md`, « Dogfooding P17 »).
 - [ ] P18. Page « Preuves » du README : banc de compatibilité Claude Code, perf, console propre, mise à jour par la garde
   nocturne.
 

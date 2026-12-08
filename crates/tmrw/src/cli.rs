@@ -603,6 +603,8 @@ pub enum Command {
     Pr(crate::github::PrArgs),
     /// Check the backlog files of the project (`.tmrw/backlog`, `.tmrw/roadmap`)
     Backlog(crate::backlog_cli::BacklogArgs),
+    /// The skills the agent proposes at the end of an item: list, accept or reject them
+    Skills(crate::skills_proposed::SkillsArgs),
     /// Add, list, remove and run the routines of the project
     Schedule(crate::schedule_cli::ScheduleArgs),
     /// Fire a webhook trigger of the project (`.tmrw/triggers.json`) with its token

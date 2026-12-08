@@ -69,3 +69,15 @@ If the fallback pattern didn't work out of the box - you had to
 install packages, set env vars, patch config, or write a driver -
 recommend `/run-skill-generator` in your report so that work gets
 captured as a project skill. If it just worked, don't.
+
+## Delivery proof of a backlog item
+
+When an item of the pilot asks for the proof of its delivery (the `Show` step of the item
+script), run the app as above and leave, in the folder given by the task (`.tmrw/proofs/<id>/`):
+
+- `before.png` and `after.png`: the screen concerned, on `main` then on this branch, same size
+  (1024 wide) and same demo data. Look at both before keeping them.
+- `result.md`: first the link to test (the local address, or the preview of the branch), then one
+  plain sentence of what the person will see, without technical words (no PR, branch, merge, CI).
+
+Nothing visible (a refactor, a daemon fix): write only the sentence of result.

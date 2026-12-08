@@ -74,6 +74,7 @@ impl TrackedStore {
                     .iter()
                     .find(|(_, name)| Some(name.as_str()) == ticket.objective())
                     .map(|(id, _)| id.clone()),
+                body: context(snapshot, ticket),
                 ..NewItem::default()
             })?;
         }
@@ -83,6 +84,25 @@ impl TrackedStore {
             milestones: milestones.into_iter().map(|(_, name)| name).collect(),
         })
     }
+}
+
+/// What the line of the file said besides its text: the section it stood in and the item it was
+/// nested under, so that the migration loses no information.
+fn context(snapshot: &Snapshot, ticket: &crate::Ticket) -> String {
+    let mut body = String::new();
+    if let Some(section) = ticket.section() {
+        body.push_str(&format!("Section: {section}\n"));
+    }
+    let parent = ticket.parent().and_then(|parent| {
+        snapshot
+            .tickets()
+            .iter()
+            .find(|other| other.reference() == parent)
+    });
+    if let Some(parent) = parent {
+        body.push_str(&format!("Nested under: {}\n", parent.title()));
+    }
+    body
 }
 
 /// The slug of `name`, made unique among `taken`.
@@ -122,7 +142,7 @@ mod tests {
         std::fs::create_dir_all(dir.path().join("docs")).unwrap();
         std::fs::write(
             dir.path().join("docs/backlog.md"),
-            "# Backlog\n\n- [ ] Loose\n\n## Launch lot\n\n- [x] Shipped\n- [ ] Next one\n\n## Later\n\n- [ ] Far\n",
+            "# Backlog\n\n- [ ] Loose\n\n## Launch lot\n\n### Part A\n\n- [x] Shipped\n  - [ ] Child\n- [ ] Next one\n\n## Later\n\n- [ ] Far\n",
         )
         .unwrap();
         let snapshot = BacklogFile::at(dir.path().join("docs/backlog.md"))
@@ -133,17 +153,19 @@ mod tests {
         assert_eq!(
             summary,
             Imported {
-                items: 4,
+                items: 5,
                 done: 1,
                 milestones: vec!["Launch lot".into(), "Later".into()],
             }
         );
         let items = store.items().unwrap();
         let titles = items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>();
-        assert_eq!(titles, ["Loose", "Shipped", "Next one", "Far"]);
+        assert_eq!(titles, ["Loose", "Shipped", "Child", "Next one", "Far"]);
         assert_eq!(items[0].milestone, None);
         assert_eq!(items[1].status, Status::Done);
-        assert_eq!(items[2].milestone.as_deref(), Some("launch-lot"));
+        assert!(items[2].body.contains("Section: Part A"));
+        assert!(items[2].body.contains("Nested under: Shipped"));
+        assert_eq!(items[3].milestone.as_deref(), Some("launch-lot"));
         let milestones = store.milestones().unwrap();
         assert_eq!(milestones[0].horizon, Horizon::Now);
         assert_eq!(milestones[1].horizon, Horizon::Next);

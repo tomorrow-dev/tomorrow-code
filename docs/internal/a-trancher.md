@@ -20,3 +20,15 @@ Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé 
   P10 (navigation) n'a pas de sens avant la page Roadmap.
 - Pour reprendre : libérer de la place (`cargo clean` ou `rm -rf target/debug/incremental` dans slot-3, 7,9 Go de cache
   régénérable) ou rendre `sya-dev-01` joignable. Rien n'a été supprimé.
+
+
+## Dogfooding P17 : bascule du backlog de tomorrow-code (2026-12-08)
+
+- **Question :** quand `.tmrw/backlog` devient-il la seule source, et que devient `docs/backlog.md` ? Tant que d'autres
+  agents cochent `docs/backlog.md` en parallèle, deux copies divergent.
+- **Fait :** `tmrw backlog import` a rempli `.tmrw/backlog` et `.tmrw/roadmap` d'après `docs/backlog.md` (section et
+  parent gardés dans le corps de chaque élément) ; `docs/backlog.md` est conservé tel quel (texte libre, notes
+  « Livré / Reste », historique) et n'est pas lu comme source quand `.tmrw/backlog` existe.
+- **Recommandation :** après la clôture des lots en cours, supprimer `docs/backlog.md` des cochages (le Kanban devient
+  l'outil), le garder en lecture seule comme archive, et refaire un import à vide si un écart apparaît (`rm -r
+  .tmrw/backlog .tmrw/roadmap` puis `tmrw backlog import`).

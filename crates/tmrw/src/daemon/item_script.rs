@@ -26,13 +26,24 @@ pub fn script_of(root: &Path, config: Option<&Path>) -> String {
         .map_or_else(|| BUILTIN.to_owned(), |path| path.display().to_string())
 }
 
+/// The folder, relative to the worktree, where the item keeps the proof of its delivery: the
+/// before and after captures and the sentence of result.
+pub fn proof_dir(item: Option<&str>) -> String {
+    let id: String = item
+        .unwrap_or("item")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+        .collect();
+    format!(".tmrw/proofs/{id}")
+}
+
 /// The command line, after the options of the client, that runs `script` on `task` with `model`.
-pub fn argv(script: &str, task: &str, model: &str) -> Vec<String> {
+pub fn argv(script: &str, task: &str, model: &str, item: Option<&str>) -> Vec<String> {
     vec![
         "workflow".to_owned(),
         script.to_owned(),
         "--args".to_owned(),
-        json!({ "task": task, "model": model }).to_string(),
+        json!({ "task": task, "model": model, "proof": proof_dir(item) }).to_string(),
     ]
 }
 
@@ -53,6 +64,12 @@ mod tests {
         std::fs::write(project.path().join(".tmrw/workflows/item.js"), "x").unwrap();
         let own = script_of(project.path(), Some(config.path()));
         assert!(own.starts_with(project.path().to_str().unwrap()));
+    }
+
+    #[test]
+    fn the_proof_folder_is_named_after_the_item() {
+        assert_eq!(proof_dir(Some("backlog:K7m2")), ".tmrw/proofs/backlog-k7m2");
+        assert_eq!(proof_dir(None), ".tmrw/proofs/item");
     }
 
     #[test]

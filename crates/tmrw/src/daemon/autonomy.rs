@@ -1432,7 +1432,12 @@ impl Executor {
                     &self.root_of(node),
                     config.as_ref().map(|dirs| dirs.config()),
                 );
-                args.extend(super::item_script::argv(&script, &task, &model));
+                args.extend(super::item_script::argv(
+                    &script,
+                    &task,
+                    &model,
+                    node.ticket.as_deref(),
+                ));
                 workflow = true;
             }
             NodeKind::Review => {
