@@ -2,18 +2,11 @@ import { createMemo, createRoot } from "solid-js";
 import { state } from "../data";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
-import { http } from "../net";
+import { getJson } from "../net";
 import { createResource } from "../resource";
 import { project } from "../router";
 
-async function loadRegistry(): Promise<ProjectRegistry | null> {
-  try {
-    const res = await http("/api/projects");
-    return res.ok ? ((await res.json()) as ProjectRegistry) : null;
-  } catch {
-    return null;
-  }
-}
+const loadRegistry = (): Promise<ProjectRegistry> => getJson("/api/projects");
 
 const derived = createRoot(() => {
   // The registry, read again when the projects of the Vue change or a group is changed.

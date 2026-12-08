@@ -54,6 +54,13 @@ export async function http(input: string, init?: RequestInit, opts: HttpOptions 
   return res;
 }
 
+/** A page read: the JSON of `url`, or an error when the daemon refuses or is unreachable (the resource then has `.error`). */
+export async function getJson<T>(url: string): Promise<T> {
+  const res = await http(url, undefined, { background: true });
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return (await res.json()) as T;
+}
+
 /**
  * A long action that must not be sent twice: `busy()` while it runs, for the `disabled` and
  * `aria-busy` of its button; a second call meanwhile does nothing.

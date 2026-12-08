@@ -2,6 +2,7 @@ export const fr = {
   "cap.sub": "Ce que tes comptes peuvent encore porter",
   "cap.order": "Ordre et bascule",
   "cap.add": "Ajouter un compte",
+  "cap.what": "la capacité",
   "cap.add_hint": "Ajout d'un compte : tmrw login sur l'hôte, puis il apparaît ici",
   "cap.alert":
     "{name} est à {pct} % de sa fenêtre 5 h avec {n} sessions dessus. La bascule automatique les passera sur {target} à {thr} %.",
@@ -53,6 +54,7 @@ export const en: Record<keyof typeof fr, string> = {
   "cap.sub": "What your accounts can still carry",
   "cap.order": "Order and switch",
   "cap.add": "Add an account",
+  "cap.what": "the capacity",
   "cap.add_hint": "Adding an account: tmrw login on the host, then it shows up here",
   "cap.alert":
     "{name} is at {pct} % of its 5 h window with {n} sessions on it. The automatic switch will move them to {target} at {thr} %.",

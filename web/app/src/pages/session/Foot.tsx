@@ -41,8 +41,9 @@ async function statusLine(key: string): Promise<string> {
   const id = key.split("|")[0] ?? "";
   const res = await http(`/api/statusline?id=${encodeURIComponent(id)}`, undefined, {
     background: true,
-  }).catch(() => null);
-  return res?.status === 200 ? await res.text() : "";
+  });
+  if (!res.ok) throw new Error(`statusline: ${res.status}`);
+  return res.status === 200 ? await res.text() : "";
 }
 
 /** The foot of the input, on one line: the model and the user's statusLine. Only alerts join it: a mode other than
@@ -50,7 +51,7 @@ async function statusLine(key: string): Promise<string> {
  * wait. The keys are behind `?`. */
 export function Foot(props: { d: SessionDetail }) {
   const others = () => state.sessions.filter((x) => x.state === "waiting" && x.id !== props.d.head.id).length;
-  const [line] = createResource(() => statusKey(props.d.head, props.d.turns.length), statusLine);
+  const [line, { refetch }] = createResource(() => statusKey(props.d.head, props.d.turns.length), statusLine);
   return (
     <div class="foot">
       <Show when={props.d.head.permission !== "ask"}>
@@ -68,6 +69,14 @@ export function Foot(props: { d: SessionDetail }) {
         <a class="waits" href={href("/")}>
           {t("session.waiting_others", { n: others() })}
         </a>
+      </Show>
+      <Show when={line.error}>
+        <span class="warn" role="alert">
+          {t("session.statusline_failed")}{" "}
+          <button class="linkish" type="button" onClick={() => void refetch()}>
+            {t("state.retry")}
+          </button>
+        </span>
       </Show>
       <Show when={line.latest}>
         <span class="status-line">{line.latest}</span>

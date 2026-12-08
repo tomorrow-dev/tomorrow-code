@@ -23,12 +23,13 @@ export function createResource(...args: unknown[]): Steady<unknown, unknown> {
   const [raw, actions] = (solidResource as (...a: unknown[]) => [Raw, ResourceActions<unknown, unknown>])(
     ...args,
   );
-  const read = () => (raw.state === "refreshing" ? raw.latest : raw());
+  // A failed load reads as `undefined`, never throws into the render: the page tells it from `.error`, with an ErrorCard.
+  const read = () => (raw.state === "refreshing" ? raw.latest : raw.state === "errored" ? undefined : raw());
   Object.defineProperties(read, {
     state: { get: () => raw.state },
     loading: { get: () => raw.loading },
     error: { get: () => raw.error },
-    latest: { get: () => raw.latest },
+    latest: { get: () => (raw.state === "errored" ? undefined : raw.latest) },
   });
   return [read as Steady<unknown, unknown>[0], actions];
 }

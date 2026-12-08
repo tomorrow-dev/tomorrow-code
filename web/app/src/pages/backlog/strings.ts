@@ -14,7 +14,7 @@ export const fr = {
   "kb.none_hint":
     "Le backlog suivi est vide. Les agents y proposent des éléments, ou tu peux passer par les tickets.",
   "kb.to_tickets": "Voir les tickets",
-  "kb.error": "Le backlog n'a pas pu être chargé.",
+  "kb.what": "le backlog",
   "kb.criteria": "Critères prouvés",
   "kb.proven": "{done} sur {total}",
   "rm.now": "Maintenant",
@@ -47,7 +47,7 @@ export const en: Record<keyof typeof fr, string> = {
   "kb.none": "No tracked item",
   "kb.none_hint": "The tracked backlog is empty. Agents propose items there, or you can use the tickets.",
   "kb.to_tickets": "See the tickets",
-  "kb.error": "The backlog could not be loaded.",
+  "kb.what": "the backlog",
   "kb.criteria": "Criteria proven",
   "kb.proven": "{done} of {total}",
   "rm.now": "Now",

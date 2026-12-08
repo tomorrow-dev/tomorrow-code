@@ -9,6 +9,7 @@ import { navigate, project } from "../../router";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
 import { Badge } from "../../ui/Badge";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
@@ -244,16 +245,7 @@ export default function Kanban() {
       <Show when={data() !== null} fallback={<Skeletons />}>
         <Show
           when={data() !== "error"}
-          fallback={
-            <div class="card empty-big" role="alert">
-              <b>{t("kb.error")}</b>
-              <div class="ob-acts">
-                <button class="btn sm primary" type="button" onClick={() => void refetch()}>
-                  {t("state.retry")}
-                </button>
-              </div>
-            </div>
-          }
+          fallback={<ErrorCard what={t("kb.what")} retry={() => void refetch()} />}
         >
           <Show
             when={items().length > 0}

@@ -12,14 +12,13 @@ import { href, navigate, param } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
 import { toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { NoSource } from "../shared/NoSource";
 import "./reglages.css";
-import { http } from "../../net";
+import { getJson } from "../../net";
 
-async function load(scope: string): Promise<SettingsDoc | null> {
-  const res = await http(`/api/settings?scope=${encodeURIComponent(scope)}`);
-  return res.ok ? ((await res.json()) as SettingsDoc) : null;
-}
+const load = (scope: string): Promise<SettingsDoc> =>
+  getJson(`/api/settings?scope=${encodeURIComponent(scope)}`);
 
 const num = (v: SettingValue): number => (v.t === "number" ? v.v : 0);
 const list = (v: SettingValue): string[] => (v.t === "list" ? v.v : []);
@@ -28,12 +27,9 @@ const text = (v: SettingValue): string =>
 
 function ExtTable(props: { project: string }) {
   const [tab, setTab] = createSignal<"skill" | "agent" | "mcp">("skill");
-  const [data, { mutate }] = createResource(
+  const [data, { mutate, refetch }] = createResource(
     () => props.project,
-    async (p) => {
-      const res = await http(`/api/extensions?p=${encodeURIComponent(p)}`);
-      return res.ok ? ((await res.json()) as Extensions) : { items: [], suggestion: null };
-    },
+    (p) => getJson<Extensions>(`/api/extensions?p=${encodeURIComponent(p)}`),
   );
   const rows = () => (data()?.items ?? []).filter((x) => x.kind === tab());
   const count = (k: string) => (data()?.items ?? []).filter((x) => x.kind === k).length;
@@ -65,6 +61,9 @@ function ExtTable(props: { project: string }) {
           )}
         </For>
       </div>
+      <Show when={data.error}>
+        <ErrorCard what={t("ext.what")} retry={() => void refetch()} />
+      </Show>
       <table class="ext-t">
         <tbody>
           <For each={rows()}>
@@ -453,6 +452,9 @@ export default function Reglages() {
             </For>
           </select>
         </label>
+        <Show when={doc.error}>
+          <ErrorCard what={t("set.what")} retry={() => void refetch()} />
+        </Show>
         <Show when={doc()}>
           {(d) => (
             <p class="scope-note">

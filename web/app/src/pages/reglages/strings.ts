@@ -2,6 +2,7 @@ export const fr = {
   "settings.sub":
     "Tout se règle ici. Une valeur posée sur un projet ou un objectif remplace celle du dessus.",
   "settings.view": "Affichage",
+  "set.what": "les réglages",
   "settings.form": "Formulaire",
   "settings.file": "Fichier",
   "settings.search": "Chercher un réglage",
@@ -41,6 +42,7 @@ export const fr = {
 export const en: Record<keyof typeof fr, string> = {
   "settings.sub": "Everything is set here. A value set on a project or a goal overrides the one above.",
   "settings.view": "Display",
+  "set.what": "the settings",
   "settings.form": "Form",
   "settings.file": "File",
   "settings.search": "Search a setting",

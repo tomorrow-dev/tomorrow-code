@@ -11,8 +11,9 @@ import { href, project } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import "./prs.css";
-import { http } from "../../net";
+import { getJson } from "../../net";
 
 const GROUPS: { state: PrState; label: Key; hint: Key }[] = [
   { state: "ready", label: "prs.g.ready", hint: "prs.g.ready_hint" },
@@ -24,10 +25,7 @@ const CLASS: Record<PrState, string> = { ready: "ready", review: "review", block
 const number = (n: number) => new Intl.NumberFormat(locale()).format(n);
 const CHECK: Record<string, string> = { ok: "ok", bad: "bad", running: "run", todo: "" };
 
-async function load(): Promise<PullRequests> {
-  const res = await http("/api/prs");
-  return res.ok ? ((await res.json()) as PullRequests) : { items: [], auto_merge: [] };
-}
+const load = (): Promise<PullRequests> => getJson("/api/prs");
 
 function Row(props: { pr: PullRequest }) {
   const pr = () => props.pr;
@@ -107,7 +105,7 @@ function Row(props: { pr: PullRequest }) {
 }
 
 export default function Prs() {
-  const [data] = createResource(load);
+  const [data, { refetch }] = createResource(load);
   const items = () => (data()?.items ?? []).filter((p) => inScope(p.project));
   const ready = () => items().filter((p) => p.state === "ready").length;
   const scoped = () => state.projects.find((p) => p.id === project());
@@ -163,7 +161,10 @@ export default function Prs() {
             );
           }}
         </For>
-        <Show when={items().length === 0 && !data.loading}>
+        <Show when={data.error}>
+          <ErrorCard what={t("prs.what")} retry={() => void refetch()} />
+        </Show>
+        <Show when={items().length === 0 && !data.loading && !data.error}>
           <div class="card empty">
             <b>{t("prs.none")}</b>
             {scoped() && !scoped()?.github ? t("prs.none_local") : t("prs.none_hint")}

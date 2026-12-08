@@ -14,9 +14,10 @@ import { href, navigate, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { EmptyBig } from "../shared/EmptyBig";
 import "./journal.css";
-import { http } from "../../net";
+import { getJson, http } from "../../net";
 
 const ST: Record<SessionState, string> = {
   waiting: "att",
@@ -30,10 +31,7 @@ const ST: Record<SessionState, string> = {
 const PERIODS: BilanPeriod[] = ["day", "week", "month"];
 const STUCK_ST = { failed: "bad", drift: "pause", waiting: "att" } as const;
 
-async function loadBilan(period: BilanPeriod): Promise<Bilan | null> {
-  const res = await http(`/api/bilan?period=${period}`);
-  return res.ok ? ((await res.json()) as Bilan) : null;
-}
+const loadBilan = (period: BilanPeriod): Promise<Bilan> => getJson(`/api/bilan?period=${period}`);
 
 async function loadExternal(key: string): Promise<ExternalThread | null> {
   if (!key) return null;
@@ -90,14 +88,8 @@ function ExternalView(props: { id: string; onClose: () => void }) {
   );
 }
 
-async function loadHistory(p: {
-  q: string;
-  state: string;
-  repo: string;
-  source: string;
-}): Promise<History | null> {
-  const res = await http(`/api/history?${new URLSearchParams(p)}`);
-  return res.ok ? ((await res.json()) as History) : null;
+async function loadHistory(p: { q: string; state: string; repo: string; source: string }): Promise<History> {
+  return getJson(`/api/history?${new URLSearchParams(p)}`);
 }
 
 const delta = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0);
@@ -122,7 +114,7 @@ function Mark(props: { text: string; needle: string }) {
 
 function BilanView() {
   const [period, setPeriod] = createSignal<BilanPeriod>("week");
-  const [bilan] = createResource(period, loadBilan);
+  const [bilan, { refetch }] = createResource(period, loadBilan);
   const [md, setMd] = createSignal<string | null>(null);
   const label = (b: Bilan) =>
     b.period === "day"
@@ -186,6 +178,9 @@ function BilanView() {
           {t("journal.export")}
         </button>
       </div>
+      <Show when={bilan.error}>
+        <ErrorCard what={t("journal.what_bilan")} retry={() => void refetch()} />
+      </Show>
       <Show when={bilan()}>
         {(b) => (
           <>
@@ -319,7 +314,7 @@ function SessionsView() {
   const [repo, setRepo] = createSignal(project());
   const [source, setSource] = createSignal("");
   const [open, setOpen] = createSignal("");
-  const [history] = createResource(
+  const [history, { refetch }] = createResource(
     () => ({ q: q().trim(), state: st(), repo: repo(), source: source() }),
     loadHistory,
   );
@@ -419,12 +414,17 @@ function SessionsView() {
         <For
           each={h()?.days}
           fallback={
-            <Show when={!history.loading}>
-              <div class="card empty">
-                <b>{t("journal.none")}</b>
-                {t("journal.none_hint")}
-              </div>
-            </Show>
+            <>
+              <Show when={history.error}>
+                <ErrorCard what={t("journal.what_history")} retry={() => void refetch()} />
+              </Show>
+              <Show when={!history.loading && !history.error}>
+                <div class="card empty">
+                  <b>{t("journal.none")}</b>
+                  {t("journal.none_hint")}
+                </div>
+              </Show>
+            </>
           }
         >
           {(d, i) => (

@@ -9,6 +9,7 @@ import { createResource } from "../../resource";
 import { href, navigate, project } from "../../router";
 import { inScope } from "../../shell/scope";
 import { Badge } from "../../ui/Badge";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
 import { loadBacklog } from "../backlog/backlog";
@@ -81,19 +82,7 @@ export default function Home() {
   };
 
   return (
-    <Show
-      when={data() !== "error"}
-      fallback={
-        <div class="card empty-big" role="alert">
-          <b>{t("kb.error")}</b>
-          <div class="ob-acts">
-            <button class="btn sm primary" type="button" onClick={() => void refetch()}>
-              {t("state.retry")}
-            </button>
-          </div>
-        </div>
-      }
-    >
+    <Show when={data() !== "error"} fallback={<ErrorCard what={t("kb.what")} retry={() => void refetch()} />}>
       <Show when={loaded()} fallback={<Skeletons />}>
         <Show
           when={!none()}

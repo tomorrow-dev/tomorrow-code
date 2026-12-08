@@ -10,32 +10,32 @@ import { href, param, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
 import { groupOf, inScope } from "../../shell/scope";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { reached } from "../sessions/slots";
 import { Resume } from "../shared/Resume";
 import { Composer, host, pick, setHost } from "../view/Composer";
 import "./nouvelle.css";
-import { http } from "../../net";
+import { getJson } from "../../net";
 
 const LEVELS = ["cautious", "balanced", "autonomous"] as const;
 const STARTER_ICON: Record<Starter["kind"], IconName> = { paused: "pause", ticket: "target", failed: "x" };
 
-async function load(p: string): Promise<Starter[]> {
-  const res = await http(`/api/starters?p=${encodeURIComponent(p)}`);
-  return res.ok ? ((await res.json()) as Starter[]) : [];
-}
+const load = (p: string): Promise<Starter[]> => getJson(`/api/starters?p=${encodeURIComponent(p)}`);
 
 /** Where a session of `p` would start; the choice is preselected and stays changeable. */
-async function route(p: string): Promise<HostRoute | null> {
-  const res = await http(`/api/route?p=${encodeURIComponent(p)}`);
-  const routed = res.ok ? ((await res.json()) as HostRoute) : null;
-  setHost(routed?.host ?? "");
+async function route(p: string): Promise<HostRoute> {
+  const routed = await getJson<HostRoute>(`/api/route?p=${encodeURIComponent(p)}`);
+  setHost(routed.host);
   return routed;
 }
 
 export default function Nouvelle() {
   const scoped = () => state.projects.find((p) => isProject(p.id, project()));
-  const [starters] = createResource(() => scoped()?.id ?? project(), load);
-  const [routed] = createResource(() => state.projects[pick.proj]?.path ?? project(), route);
+  const [starters, { refetch: refetchStarters }] = createResource(() => scoped()?.id ?? project(), load);
+  const [routed, { refetch: refetchRoute }] = createResource(
+    () => state.projects[pick.proj]?.path ?? project(),
+    route,
+  );
   const hour = new Date().getHours();
   const target = () => state.projects[pick.proj];
   const level = () => LEVELS[pick.level] ?? "balanced";
@@ -118,6 +118,12 @@ export default function Nouvelle() {
           </Show>
         </div>
 
+        <Show when={routed.error}>
+          <ErrorCard what={t("new.what_route")} retry={() => void refetchRoute()} />
+        </Show>
+        <Show when={starters.error}>
+          <ErrorCard what={t("new.what_starters")} retry={() => void refetchStarters()} />
+        </Show>
         <Show when={routed()}>
           {(r) => (
             <label class="route">

@@ -13,7 +13,7 @@ import type { Todo } from "../../gen/Todo";
 import { loadStrings, t } from "../../i18n";
 import { modelPick, modelRows } from "../../models";
 import { NEW_SESSION } from "../../nav";
-import { http } from "../../net";
+import { getJson, http } from "../../net";
 import { createResource } from "../../resource";
 import { href, navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
@@ -232,12 +232,9 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
       });
     }
   };
-  const [extensions] = createResource(
+  const [extensions, { refetch: refetchExtensions }] = createResource(
     () => props.d.head.project,
-    async (p) => {
-      const res = await http(`/api/extensions?p=${encodeURIComponent(p ?? "")}`);
-      return res.ok ? ((await res.json()) as Extensions) : { items: [], suggestion: null };
-    },
+    (p) => getJson<Extensions>(`/api/extensions?p=${encodeURIComponent(p ?? "")}`),
   );
   /** The `/` menu: the commands of the web, the session commands the host reads, the enabled skills. */
   const slashMenu = () => {
@@ -592,6 +589,14 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
               : t("cmp.search_none", { query: q().query })}
           </p>
         )}
+      </Show>
+      <Show when={extensions.error}>
+        <small class="txt-sm" role="alert" style="color:var(--warn)">
+          {t("session.extensions_failed")}{" "}
+          <button class="linkish" type="button" onClick={() => void refetchExtensions()}>
+            {t("state.retry")}
+          </button>
+        </small>
       </Show>
       <textarea
         ref={field}

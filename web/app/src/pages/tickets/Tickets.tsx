@@ -11,10 +11,11 @@ import { Code } from "../../rich";
 import { href, project } from "../../router";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { NoSource } from "../shared/NoSource";
 import { TicketRepos } from "../shared/TicketRepos";
 import "./tickets.css";
-import { http } from "../../net";
+import { getJson } from "../../net";
 
 const PAGE = 25;
 const ST: Record<SessionState, string> = {
@@ -35,10 +36,7 @@ const GROUPS: { state: SessionState; label: Key }[] = [
 ];
 const short = (name: string) => name.split(" :")[0]?.split(" (")[0] ?? name;
 
-async function load(): Promise<Ticket[]> {
-  const res = await http("/api/tickets");
-  return res.ok ? ((await res.json()) as Ticket[]) : [];
-}
+const load = (): Promise<Ticket[]> => getJson("/api/tickets");
 
 /** The name of the objective `id` (`<project>#<name>`). */
 const goalName = (id: string, project: string) =>
@@ -267,6 +265,9 @@ export default function Tickets() {
           </button>
         </div>
       </header>
+      <Show when={all.error}>
+        <ErrorCard what={t("tickets.what")} retry={() => void refetch()} />
+      </Show>
       <Show when={adding()}>
         <div class="bar-f">
           <input

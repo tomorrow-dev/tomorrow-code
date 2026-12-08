@@ -154,6 +154,10 @@ export const fr = {
   "service.installing": "Installation du service · les sessions de fond passent au service",
   "state.offline": "Hors ligne. Dernier état reçu, actions désactivées, reconnexion automatique.",
   "state.retry": "Réessayer",
+  "state.registry_error":
+    "La liste des projets n'a pas pu être lue : les filtres par projet peuvent être faux.",
+  "err.title": "Impossible de charger {what}.",
+  "err.cause": "Le daemon n'a pas répondu comme prévu. Vérifie qu'il tourne, puis réessaie.",
   "state.simulated": "État simulé : {state}",
   "state.empty": "Rien ici pour l'instant.",
   "page.coming": "Cette page arrive dans un prochain lot.",

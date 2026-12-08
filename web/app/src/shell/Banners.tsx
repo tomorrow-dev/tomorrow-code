@@ -6,6 +6,7 @@ import { http } from "../net";
 import { createResource } from "../resource";
 import { toast } from "../ui";
 import { Icon } from "./Icon";
+import { refetchRegistry, registry } from "./scope";
 
 function withoutEtat(): string {
   const u = new URL(location.href);
@@ -48,6 +49,16 @@ export function Banners() {
   return (
     <>
       <ServiceOffer />
+      <Show when={registry.error}>
+        <div class="banner err" role="alert">
+          <Icon name="alert" />
+          <span>{t("state.registry_error")}</span>
+          <span style="margin-left:auto" />
+          <button class="btn sm" type="button" onClick={refetchRegistry}>
+            {t("state.retry")}
+          </button>
+        </div>
+      </Show>
       <Show when={loadState() === "error"}>
         <div class="banner err" role="alert">
           <Icon name="alert" />

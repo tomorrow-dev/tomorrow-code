@@ -10,9 +10,10 @@ import { createResource } from "../../resource";
 import { href, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { ask, toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { run } from "./skills";
 import "./extensions.css";
-import { http } from "../../net";
+import { getJson, http } from "../../net";
 
 const SkillEditor = lazy(() => import("./SkillEditor"));
 const SkillInstall = lazy(() => import("./SkillInstall"));
@@ -35,9 +36,7 @@ type McpState = {
 };
 
 async function loadMcp(): Promise<Record<string, McpState>> {
-  const res = await http("/api/v1/mcp").catch(() => null);
-  if (!res?.ok) return {};
-  const servers = (await res.json()) as McpState[];
+  const servers = await getJson<McpState[]>("/api/v1/mcp");
   return Object.fromEntries(servers.map((s) => [s.name, s]));
 }
 
@@ -51,10 +50,7 @@ function mcpLabel(s: McpState): string {
   return s.status === "failed" ? t("ext.mcp_down") : t("ext.mcp_connected");
 }
 
-async function load(p: string): Promise<Extensions> {
-  const res = await http(`/api/extensions?p=${encodeURIComponent(p)}`);
-  return res.ok ? ((await res.json()) as Extensions) : { items: [], suggestion: null };
-}
+const load = (p: string): Promise<Extensions> => getJson(`/api/extensions?p=${encodeURIComponent(p)}`);
 
 /** The cost of a skill in the prompt: its listing line, about four characters a token. */
 const tokens = (x: Extension): number => Math.ceil((x.name.length + x.description.length) / 4);
@@ -244,6 +240,12 @@ export default function ExtensionsPage() {
         value={query()}
         onInput={(e) => setQuery(e.currentTarget.value)}
       />
+      <Show when={data.error}>
+        <ErrorCard what={t("ext.what")} retry={() => void refetch()} />
+      </Show>
+      <Show when={mcp.error}>
+        <ErrorCard what={t("ext.what_mcp")} retry={() => void refetchMcp()} />
+      </Show>
       <Show when={data()?.suggestion}>
         {(s) => (
           <div class="sugg">

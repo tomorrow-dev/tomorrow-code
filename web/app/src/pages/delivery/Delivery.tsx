@@ -8,22 +8,20 @@ import { Code } from "../../rich";
 import { href, navigate, param } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { Rich } from "../session/Rich";
 import { Part } from "../session/Step";
 import "./delivery.css";
-import { http } from "../../net";
+import { getJson } from "../../net";
 
-async function load(pr: string): Promise<Delivery | null> {
-  const res = await http(`/api/delivery?pr=${pr}`);
-  return res.ok ? ((await res.json()) as Delivery) : null;
-}
+const load = (pr: string): Promise<Delivery> => getJson(`/api/delivery?pr=${pr}`);
 
 const money = (cents: number) =>
   `≈ ${new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)} $`;
 const number = (n: number) => new Intl.NumberFormat(locale()).format(n);
 
 export default function DeliveryPage() {
-  const [data] = createResource(() => param("pr") ?? "", load);
+  const [data, { refetch }] = createResource(() => param("pr") ?? "", load);
   const [merged, setMerged] = createSignal(false);
   const isMerged = () => merged() || data()?.merged;
   return (
@@ -31,11 +29,16 @@ export default function DeliveryPage() {
       <Show
         when={data()}
         fallback={
-          <div class="box">
-            <div class="calm">
-              <span>{data.loading ? t("state.loading") : t("delivery.missing")}</span>
+          <Show
+            when={!data.error}
+            fallback={<ErrorCard what={t("delivery.what")} retry={() => void refetch()} />}
+          >
+            <div class="box">
+              <div class="calm">
+                <span>{data.loading ? t("state.loading") : t("delivery.missing")}</span>
+              </div>
             </div>
-          </div>
+          </Show>
         }
       >
         {(d) => (

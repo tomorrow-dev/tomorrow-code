@@ -18,10 +18,11 @@ import { createResource } from "../../resource";
 import { href } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
 import "./systeme.css";
-import { http } from "../../net";
+import { getJson, http } from "../../net";
 
 const KIND: Record<AuditKind, [string, string]> = {
   human: ["", "human"],
@@ -39,15 +40,8 @@ const FILTERS: [string, Key][] = [
   ["data", "sys.f.data"],
 ];
 
-async function load(): Promise<SystemReport | null> {
-  const res = await http("/api/system");
-  return res.ok ? ((await res.json()) as SystemReport) : null;
-}
-
-async function loadProblems(): Promise<ClientError[]> {
-  const res = await http("/api/client-errors", undefined, { background: true }).catch(() => null);
-  return res?.ok ? ((await res.json()) as ClientError[]) : [];
-}
+const load = (): Promise<SystemReport> => getJson("/api/system");
+const loadProblems = (): Promise<ClientError[]> => getJson("/api/client-errors");
 
 /** The issue form of the project, filled with what the daemon kept of the error: no personal data. */
 export function issueUrl(e: ClientError): string {
@@ -358,17 +352,14 @@ function Sandbox(props: { s: SandboxReport; mutate: () => void }) {
 
 export default function Systeme() {
   const [report, { refetch }] = createResource(load);
-  const [problems] = createResource(loadProblems);
+  const [problems, { refetch: refetchProblems }] = createResource(loadProblems);
   // A session told another sandbox mode (`/sandbox` in a terminal): the switches follow it.
   createEffect(on(sandboxSeen, () => void refetch(), { defer: true }));
   const [adding, setAdding] = createSignal(false);
   const [skip, setSkip] = createSignal(false);
   const empty = () => isEmpty() && !skip();
   const [pair, setPair] = createSignal<Pairing | null>(null);
-  const [access] = createResource(async () => {
-    const res = await http("/api/access");
-    return res.ok ? ((await res.json()) as Access) : null;
-  });
+  const [access, { refetch: refetchAccess }] = createResource(() => getJson<Access>("/api/access"));
   const [ttl, setTtl] = createSignal(299);
   const [filter, setFilter] = createSignal("all");
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -419,6 +410,9 @@ export default function Systeme() {
           />
         }
       >
+        <Show when={report.error}>
+          <ErrorCard what={t("sys.what")} retry={() => void refetch()} />
+        </Show>
         <Show when={report()}>
           {(r) => (
             <>
@@ -581,6 +575,9 @@ export default function Systeme() {
                     <small class="muted">{t("sys.push_types")}</small>
                   </div>
                 </Show>
+                <Show when={access.error}>
+                  <ErrorCard what={t("sys.what_access")} retry={() => void refetchAccess()} />
+                </Show>
                 <Show when={access()}>
                   {(a) => (
                     <div class="card pair">
@@ -692,6 +689,9 @@ export default function Systeme() {
                 </div>
               </section>
 
+              <Show when={problems.error}>
+                <ErrorCard what={t("sys.what_problems")} retry={() => void refetchProblems()} />
+              </Show>
               <Show when={problems()?.length}>
                 <section class="section" id="problemes">
                   <div class="label">

@@ -19,6 +19,7 @@ import { NEW_SESSION } from "../../nav";
 import { href, param } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { setSessionCommands, toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { Resume } from "../shared/Resume";
 import { AskForm } from "./AskForm";
 import { Queued, SessionComposer, Team, Todos } from "./Dock";
@@ -71,6 +72,13 @@ const budgetClass = (pct: number) => (pct >= 100 ? "bad" : pct >= 85 ? "warn" : 
 export default function SessionPage() {
   const session = createSessionDetail(() => param("s") ?? "");
   onCleanup(() => session.dispose());
+  // The stream of a loaded session that stays cut for a moment: said on the page, with a way to take it up again.
+  const [cut, setCut] = createSignal(false);
+  createEffect(() => {
+    if (session.connected() || session.load() !== "ready") return setCut(false);
+    const timer = setTimeout(() => setCut(true), 1500);
+    onCleanup(() => clearTimeout(timer));
+  });
   const d = () => session.detail();
   createEffect(() =>
     setSessionCommands(d()?.commands.map((c) => ({ name: c.name, summary: c.summary })) ?? []),
@@ -201,11 +209,16 @@ export default function SessionPage() {
               <Show
                 when={session.load() === "loading"}
                 fallback={
-                  <div class="box">
-                    <div class="calm">
-                      <span>{session.load() === "missing" ? t("session.missing") : t("state.error")}</span>
+                  <Show
+                    when={session.load() === "missing"}
+                    fallback={<ErrorCard what={t("session.what")} retry={session.retry} />}
+                  >
+                    <div class="box" role="alert">
+                      <div class="calm">
+                        <span>{t("session.missing")}</span>
+                      </div>
                     </div>
-                  </div>
+                  </Show>
                 }
               >
                 <div class="box" style="min-height:64px" />
@@ -217,6 +230,15 @@ export default function SessionPage() {
           {(detail) => (
             <div class="sess" classList={{ "with-panel": panelOpen() }}>
               <div class="s-col">
+                <Show when={cut()}>
+                  <div class="banner err" role="alert">
+                    <span>{t("session.stream_cut")}</span>
+                    <span style="margin-left:auto" />
+                    <button class="btn sm" type="button" onClick={session.retry}>
+                      {t("state.retry")}
+                    </button>
+                  </div>
+                </Show>
                 <header class="s-head">
                   <div class="s-title">
                     <a class="btn ghost icon" href={href("/")} title={t("nav.view")}>

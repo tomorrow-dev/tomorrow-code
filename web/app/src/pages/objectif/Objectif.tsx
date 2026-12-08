@@ -12,9 +12,10 @@ import { href, param } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { tip } from "../../tip";
 import { toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { TicketRepos } from "../shared/TicketRepos";
 import "./objectif.css";
-import { http } from "../../net";
+import { getJson } from "../../net";
 
 const CLASS = { on_track: "ok", at_risk: "risk", blocked: "blocked" } as const;
 const ST: Record<SessionState, string> = {
@@ -35,13 +36,10 @@ const GROUPS: { state: SessionState; label: Key }[] = [
 ];
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
-async function load(id: string): Promise<ObjectiveDetail | null> {
-  const res = await http(`/api/objective?id=${encodeURIComponent(id)}`);
-  return res.ok ? ((await res.json()) as ObjectiveDetail) : null;
-}
+const load = (id: string): Promise<ObjectiveDetail> => getJson(`/api/objective?id=${encodeURIComponent(id)}`);
 
 export default function Objectif() {
-  const [detail] = createResource(() => param("o") ?? "", load);
+  const [detail, { refetch }] = createResource(() => param("o") ?? "", load);
   // The list in the snapshot stays live (pilot, health); the detail only adds levers, tickets and feed.
   const live = createMemo(
     () => state.objectives.find((o) => o.id === (param("o") ?? "")) ?? detail()?.objective,
@@ -89,11 +87,16 @@ export default function Objectif() {
         when={o()}
         fallback={
           <main class="page read">
-            <div class="box">
-              <div class="calm">
-                <span>{detail.loading ? t("state.loading") : t("goal.missing")}</span>
+            <Show
+              when={!detail.error}
+              fallback={<ErrorCard what={t("goal.what")} retry={() => void refetch()} />}
+            >
+              <div class="box">
+                <div class="calm">
+                  <span>{detail.loading ? t("state.loading") : t("goal.missing")}</span>
+                </div>
               </div>
-            </div>
+            </Show>
           </main>
         }
       >
@@ -103,6 +106,9 @@ export default function Objectif() {
               <Icon name="left" />
               {t("nav.goals")}
             </a>
+            <Show when={detail.error}>
+              <ErrorCard what={t("goal.what")} retry={() => void refetch()} />
+            </Show>
             <div class="o-top">
               <span class={`pdot p${project()?.color ?? 0}`} />
               {obj().project}

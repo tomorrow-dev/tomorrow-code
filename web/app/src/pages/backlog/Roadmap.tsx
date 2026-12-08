@@ -6,6 +6,7 @@ import { type Key, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { project } from "../../router";
 import { inScope } from "../../shell/scope";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
@@ -81,16 +82,7 @@ export default function Roadmap() {
       >
         <Show
           when={data() !== "error"}
-          fallback={
-            <div class="card empty-big" role="alert">
-              <b>{t("kb.error")}</b>
-              <div class="ob-acts">
-                <button class="btn sm primary" type="button" onClick={() => void refetch()}>
-                  {t("state.retry")}
-                </button>
-              </div>
-            </div>
-          }
+          fallback={<ErrorCard what={t("kb.what")} retry={() => void refetch()} />}
         >
           <Show
             when={all().length > 0}

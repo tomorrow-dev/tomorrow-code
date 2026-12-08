@@ -12,10 +12,11 @@ import { Icon, ProviderLogo } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { hideTip, showTip, tip } from "../../tip";
 import { toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { EmptyBig } from "../shared/EmptyBig";
 import { QuotaBars, subscriptionLines } from "../shared/QuotaBars";
 import "./capacite.css";
-import { http } from "../../net";
+import { getJson } from "../../net";
 
 const W = 520;
 const H = 160;
@@ -23,10 +24,7 @@ const PAD = { l: 34, r: 4, t: 8, b: 20 };
 const HOT = 85;
 const FULL = 95;
 
-async function load(): Promise<CapacityReport | null> {
-  const res = await http("/api/capacity");
-  return res.ok ? ((await res.json()) as CapacityReport) : null;
-}
+const load = (): Promise<CapacityReport> => getJson("/api/capacity");
 
 const money = (cents: number) =>
   new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
@@ -304,7 +302,7 @@ function HitChart(props: { report: CapacityReport }) {
 }
 
 export default function Capacite() {
-  const [report] = createResource(load);
+  const [report, { refetch }] = createResource(load);
   const now = () => Math.floor(Date.now() / 1000);
   const r = () => report();
   const avgLoad = createMemo(() => {
@@ -339,6 +337,9 @@ export default function Capacite() {
           </button>
         </div>
       </header>
+      <Show when={report.error}>
+        <ErrorCard what={t("cap.what")} retry={() => void refetch()} />
+      </Show>
       <Show
         when={!isEmpty()}
         fallback={
