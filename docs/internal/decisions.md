@@ -1590,9 +1590,16 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
   détail. Le TUI reste l'outil du développeur technique, en parité Claude Code.
 - **Navigation web :** Accueil, Roadmap (le backlog de la source, par jalon, en résultats), Réglages ; tout le
   technique (sessions, PR, code, extensions, système) sous un seul menu « Atelier ».
-- **Moteur de backlog :** un modèle interne normalisé (jalon, élément, critères d'acceptation, état, ordre) et des
-  connecteurs bidirectionnels (GitHub Projects, Linear, Jira) ; la source de l'utilisateur reste la vérité. Sans outil,
-  le moteur intégré stocke dans le dépôt (`backlog.md`, `.tmrw/`), lisible et versionné.
+- **Source du backlog, une seule par projet :** tmrw par défaut (nouveau projet) ; en option le mode externe pour une
+  équipe déjà sur Linear, Jira ou GitHub Projects (la source reste la leur : tmrw en garde une copie rafraîchie et
+  n'écrit que des opérations ciblées — statut en cours/fait, critères, lien de PR, propositions ; en cas d'écart la
+  source gagne), ou un import ponctuel pour passer en mode tmrw. Jamais deux sources sur un même projet. L'état
+  d'exécution des agents (sessions, journaux, coût) reste chez tmrw.
+- **Stockage en mode tmrw :** un fichier Markdown par élément sous `.tmrw/backlog/` (frontmatter : statut, jalon,
+  ordre, critères), versionné avec le code, lisible par les humains et les agents ; le daemon l'indexe pour des vues
+  Kanban et Roadmap fluides et en temps réel.
+- **GitHub :** le daemon passe par l'authentification `gh` de l'utilisateur (PR, checks, Actions, commits, issues) ;
+  branche et PR portent l'id de l'élément, qui s'y rattache seul. Une GitHub App (webhooks, équipe) viendra ensuite.
 - **Méthode par défaut :** Kanban (flux continu, limite d'en-cours par projet, délai de bout en bout mesuré) et une
   roadmap Maintenant / Ensuite / Plus tard. Chaque jalon a un « appétit » (temps ou budget maximal, emprunté à Shape
   Up) ; le dépasser est une décision humaine. Ni sprints, ni points d'estimation ; la revue devient le résumé du soir.
@@ -1601,3 +1608,13 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
   fusion automatique.
 - **Priorités :** l'ordre est celui de l'utilisateur. tmrw signale dans le résumé un conflit (dépendance inversée,
   jalon qui dépassera son appétit) avec une proposition, sans réordonner.
+- **Décision sur téléphone :** un écran — la question en une phrase et en mots métier, la recommandation
+  pré-sélectionnée avec son pourquoi en une ligne, ce que change un non ; trois gestes : « OK », « Autre choix »,
+  « Plus tard ». Le contexte technique est replié sous « Détails ».
+- **Visuel :** calme et typographique ; fond neutre, de l'air, le texte d'abord ; un seul accent, réservé à « à toi »,
+  le rouge seulement pour l'irréversible ; ni graphique ni jauge sur l'accueil ; aucune animation hors entrée et sortie
+  d'une carte.
+- **Objectifs :** la page fusionne dans Roadmap. Un objectif est un jalon, rangé en Maintenant / Ensuite / Plus tard
+  avec sa prévision et son appétit ; le pilote automatique devient un réglage du jalon.
+- **TUI :** il reste l'outil du développeur (parité Claude Code) ; il n'ajoute qu'une mention « à toi : N » dans le
+  pied quand quelque chose attend ailleurs, et `/inbox` pour traiter les décisions. Pas de roadmap dans le TUI.
