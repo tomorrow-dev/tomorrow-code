@@ -11,7 +11,7 @@ import type { SandboxMode } from "../../gen/SandboxMode";
 import type { SandboxReport } from "../../gen/SandboxReport";
 import type { SystemReport } from "../../gen/SystemReport";
 import type { Key } from "../../i18n";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { disablePush, enablePush, pushSupported, testPush } from "../../push";
 import { href } from "../../router";
 import { Icon } from "../../shell/Icon";
@@ -650,7 +650,7 @@ export default function Systeme() {
                       <div class="row">
                         <span>
                           <b>{t(`sys.m.${m.id}_title` as Key)}</b>
-                          <small>{m.detail}</small>
+                          <small>{say(m.detail)}</small>
                         </span>
                         <Show
                           when={m.id === "retention"}

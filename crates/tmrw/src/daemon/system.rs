@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use tmrw_tools::security::Grantor;
 use tmrw_tools::{Refusal, SecurityEvent};
 use tmrw_web_types::{
-    AuditEvent, AuditKind, HostReport, MaintenanceRow, Rich, SandboxMode, SandboxNamespaces,
-    SandboxReport, SystemReport,
+    AuditEvent, AuditKind, HostReport, MaintenanceRow, Phrase, Rich, SandboxMode,
+    SandboxNamespaces, SandboxReport, SystemReport,
 };
 
 /// How far back the security journal goes, and how many decisions it shows.
@@ -339,38 +339,37 @@ const BACKUPS_KEPT: usize = 5;
 
 /// What the daemon keeps up by itself, as the page lists it.
 fn maintenance(data: &Path) -> Vec<MaintenanceRow> {
-    let last = backups(data).pop().map_or_else(
-        || "none yet".to_owned(),
-        |file| {
+    let kept = |key| {
+        Phrase::new(key)
+            .with(data.join("backups").display())
+            .with(BACKUPS_KEPT)
+    };
+    let backup = match backups(data).pop() {
+        Some(file) => {
             let size = std::fs::metadata(&file).map_or(0, |meta| meta.len());
-            format!(
-                "latest: {} ({})",
-                file.file_stem().unwrap_or_default().to_string_lossy(),
-                gigabytes(size / (1 << 20))
-            )
-        },
-    );
+            kept("daemon.backup_latest")
+                .with(file.file_stem().unwrap_or_default().to_string_lossy())
+                .with(gigabytes(size / (1 << 20)))
+        }
+        None => kept("daemon.backup_detail"),
+    };
     vec![
         MaintenanceRow {
             id: "backup".to_owned(),
             title: "Journal backup".to_owned(),
-            detail: format!(
-                "Consistent copy in {}, the {BACKUPS_KEPT} latest kept · {last}",
-                data.join("backups").display()
-            ),
+            detail: backup.into(),
         },
         MaintenanceRow {
             id: "update".to_owned(),
             title: "Update".to_owned(),
-            detail: super::updater::Status::read(data).detail(),
+            detail: super::updater::Status::read(data).phrase(),
         },
         MaintenanceRow {
             id: "retention".to_owned(),
             title: "Retention".to_owned(),
-            detail: format!(
-                "Journal in {} · `tmrw db prune` erases the old sessions",
-                data.join("journal.db").display()
-            ),
+            detail: Phrase::new("daemon.retention_detail")
+                .with(data.join("journal.db").display())
+                .into(),
         },
     ]
 }
@@ -535,11 +534,9 @@ mod tests {
                 .any(|file| file.ends_with("journal-20200100-000000.db"))
         );
         assert!(tmrw_store::Journal::open(kept.last().unwrap()).is_ok());
-        assert!(
-            maintenance(data.path())[0]
-                .detail
-                .contains("latest: journal-")
-        );
+        let detail = &maintenance(data.path())[0].detail;
+        assert!(detail.starts_with("daemon.backup_latest\u{1f}"));
+        assert!(detail.contains("\u{1f}journal-"));
         assert!(run_maintenance(data.path(), "diag").is_err());
     }
 

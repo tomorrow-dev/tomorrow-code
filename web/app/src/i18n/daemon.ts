@@ -42,6 +42,14 @@ export const fr = {
   "daemon.worktree_conflict": "Conflit probable de worktree sur {0} : {1} et {2} l'ont modifié",
   "daemon.worktrees_cleaned": "{0} worktrees du pool nettoyés",
   "daemon.interrupted": "interrompu",
+  "daemon.update_waiting": "Version {0} · {1} prête, attend que {2} finisse son tour",
+  "daemon.update_ready": "Version {0} · {1} prête, mise en place dès qu'aucune session n'est en plein tour",
+  "daemon.update_failed": "Version {0} · dernière tentative échouée : {1}",
+  "daemon.update_checked": "Version {0} · à jour, vérifié le {1}",
+  "daemon.update_hourly": "Version {0} · vérifiée chaque heure par le daemon installé",
+  "daemon.backup_detail": "Copie cohérente dans {0}, les {1} dernières gardées · aucune pour l'instant",
+  "daemon.backup_latest": "Copie cohérente dans {0}, les {1} dernières gardées · dernière : {2} ({3})",
+  "daemon.retention_detail": "Journal dans {0} · `tmrw db prune` efface les anciennes sessions",
 };
 
 export const en: typeof fr = {
@@ -86,4 +94,12 @@ export const en: typeof fr = {
   "daemon.worktree_conflict": "Likely worktree conflict on {0}: {1} and {2} both changed it",
   "daemon.worktrees_cleaned": "{0} pool worktrees cleaned",
   "daemon.interrupted": "interrupted",
+  "daemon.update_waiting": "Version {0} · {1} ready, waiting for {2} to end a turn",
+  "daemon.update_ready": "Version {0} · {1} ready, put in place once no session is mid-turn",
+  "daemon.update_failed": "Version {0} · last attempt failed: {1}",
+  "daemon.update_checked": "Version {0} · up to date, checked {1}",
+  "daemon.update_hourly": "Version {0} · checked every hour by the installed daemon",
+  "daemon.backup_detail": "Consistent copy in {0}, the {1} latest kept · none yet",
+  "daemon.backup_latest": "Consistent copy in {0}, the {1} latest kept · latest: {2} ({3})",
+  "daemon.retention_detail": "Journal in {0} · `tmrw db prune` erases the old sessions",
 };

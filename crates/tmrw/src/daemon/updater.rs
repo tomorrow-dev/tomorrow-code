@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use tmrw_web_types::Phrase;
+
 use super::jobs::Jobs;
 use super::protocol::VERSION;
 
@@ -64,7 +66,30 @@ impl Status {
         }
     }
 
-    /// The line of the Maintenance section.
+    /// The line of the Maintenance section, as a phrase the page words in its language.
+    pub fn phrase(&self) -> String {
+        let phrase = match (&self.available, &self.error, &self.checked) {
+            (Some(version), _, _) if !self.held_by.is_empty() => {
+                Phrase::new("daemon.update_waiting")
+                    .with(VERSION)
+                    .with(version)
+                    .with(self.held_by.join(", "))
+            }
+            (Some(version), _, _) => Phrase::new("daemon.update_ready")
+                .with(VERSION)
+                .with(version),
+            (None, Some(error), _) => Phrase::new("daemon.update_failed")
+                .with(VERSION)
+                .with(error),
+            (None, None, Some(checked)) => Phrase::new("daemon.update_checked")
+                .with(VERSION)
+                .with(checked),
+            (None, None, None) => Phrase::new("daemon.update_hourly").with(VERSION),
+        };
+        phrase.to_string()
+    }
+
+    /// The line of `tmrw doctor`.
     pub fn detail(&self) -> String {
         let state = match (&self.available, &self.error, &self.checked) {
             (Some(version), _, _) if !self.held_by.is_empty() => format!(
@@ -382,6 +407,10 @@ mod tests {
         );
         status.held_by.clear();
         assert!(status.detail().ends_with("once no session is mid-turn"));
+        assert_eq!(
+            status.phrase(),
+            format!("daemon.update_ready\u{1f}{VERSION}\u{1f}0.1.1")
+        );
     }
 
     #[test]
@@ -400,6 +429,6 @@ mod tests {
             (status.available.as_deref(), status.held_by.len()),
             (None, 0)
         );
-        assert!(status.detail().contains("up to date"));
+        assert!(status.phrase().starts_with("daemon.update_checked"));
     }
 }
