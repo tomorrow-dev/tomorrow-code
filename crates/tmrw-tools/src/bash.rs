@@ -531,7 +531,7 @@ impl Tool for Bash {
                     .timeout
                     .map_or(DEFAULT_LIMIT, Duration::from_millis)
                     .min(MAX_LIMIT);
-                let started = shells.take_over(child, path, &input.command, limit, move || {
+                let started = shells.take_over(child, path, &input.command, limit, marker, move || {
                     let _sandbox = sandbox;
                     let blocked = finish(run);
                     (!blocked.is_empty()).then(|| tmrw_sandbox::blocked_note(&blocked))
