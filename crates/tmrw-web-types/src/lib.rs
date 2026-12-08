@@ -1770,6 +1770,10 @@ pub struct BackgroundTask {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub asking: Option<String>,
+    /// The file a background command writes its output to: the live journal of the command reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub output: Option<String>,
 }
 
 /// One line of the story of a subagent: `role` is `user`, `assistant` or `tool`.

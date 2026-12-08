@@ -36,4 +36,8 @@ seen_at?: number,
 /**
  * The permission request the agent waits on, by its id: it is stuck until it goes on.
  */
-asking?: string, };
+asking?: string, 
+/**
+ * The file a background command writes its output to: the live journal of the command reads it.
+ */
+output?: string, };

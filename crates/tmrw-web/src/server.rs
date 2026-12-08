@@ -159,6 +159,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/events", get(events))
         .route("/api/session", get(session))
         .route("/api/session/events", get(session_events))
+        .route("/api/session/task", get(task_output))
         .route("/api/statusline", get(status_line))
         .route("/api/session/settings", get(session_settings))
         .route("/api/commands", post(command))
@@ -990,6 +991,44 @@ async fn session(State(app): State<Arc<App>>, Query(query): Query<SessionQuery>)
     match app.backend.session(&query.id) {
         Some(detail) => Json(detail).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct TaskQuery {
+    id: String,
+    task: String,
+}
+
+/// The most of a command's output the live journal sends: its end.
+const TASK_TAIL: u64 = 32 * 1024;
+
+/// The end of the output of a background command of a session, as it is written now. Only the
+/// file the command's launch named is read, never a path the browser gives.
+async fn task_output(State(app): State<Arc<App>>, Query(query): Query<TaskQuery>) -> Response {
+    let path = app.backend.session(&query.id).and_then(|detail| {
+        detail
+            .tasks
+            .into_iter()
+            .find(|task| task.id == query.task)
+            .and_then(|task| task.output)
+    });
+    let Some(path) = path else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let read = tokio::task::spawn_blocking(move || {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut file = std::fs::File::open(path)?;
+        let len = file.metadata()?.len();
+        file.seek(SeekFrom::Start(len.saturating_sub(TASK_TAIL)))?;
+        let mut bytes = Vec::new();
+        file.take(TASK_TAIL).read_to_end(&mut bytes)?;
+        Ok::<_, std::io::Error>(String::from_utf8_lossy(&bytes).into_owned())
+    })
+    .await;
+    match read {
+        Ok(Ok(text)) => text.into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
 

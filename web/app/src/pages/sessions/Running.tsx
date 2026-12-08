@@ -1,15 +1,51 @@
-import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { send, state } from "../../data";
 import { duration, nowSecs, projectName } from "../../format";
 import type { BackgroundTask } from "../../gen/BackgroundTask";
 import type { Session } from "../../gen/Session";
 import { t } from "../../i18n";
+import { http } from "../../net";
 import { href } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import "./sessions.css";
 
+/** The end of the output of a command, read again every two seconds while it is open and runs. */
+function Journal(props: { session: string; task: BackgroundTask }) {
+  const [text, setText] = createSignal("");
+  let pre: HTMLPreElement | undefined;
+  const read = async () => {
+    const res = await http(
+      `/api/session/task?id=${encodeURIComponent(props.session)}&task=${encodeURIComponent(props.task.id)}`,
+      undefined,
+      { expect: [404] },
+    );
+    if (!res.ok) return;
+    setText(await res.text());
+    queueMicrotask(() => pre?.scrollTo({ top: pre.scrollHeight }));
+  };
+  void read();
+  const timer = setInterval(() => {
+    if (props.task.ended_at === null) void read();
+  }, 2000);
+  onCleanup(() => clearInterval(timer));
+  createEffect(() => {
+    if (props.task.ended_at !== null) void read();
+  });
+  return (
+    <pre
+      ref={pre}
+      class="muted mono"
+      style="white-space:pre-wrap;font-size:var(--fs-xs);max-height:16rem;overflow:auto;margin:0 0 8px"
+    >
+      {text() || t("session.tasks_running")}
+    </pre>
+  );
+}
+
 function Task(props: { session: Session; task: BackgroundTask; now: number }) {
+  const [open, setOpen] = createSignal(false);
+  const live = () => props.task.kind === "command" && !!props.task.output;
   const stop = () => {
     void send({
       cmd: "session",
@@ -19,23 +55,37 @@ function Task(props: { session: Session; task: BackgroundTask; now: number }) {
     toast(t("sessions.run_stopped", { name: props.task.label || props.task.name }));
   };
   return (
-    <div class="ses">
-      <Icon name={props.task.kind === "command" ? "terminal" : "bot"} />
-      <span class="tx">
-        <b>{props.task.label || props.task.name}</b>{" "}
-        <span class="dim mono">
-          {props.task.kind === "command" ? props.task.name : (props.task.doing ?? props.task.name)}
+    <>
+      <div class="ses">
+        <Icon name={props.task.kind === "command" ? "terminal" : "bot"} />
+        <span class="tx">
+          <b>{props.task.label || props.task.name}</b>{" "}
+          <span class="dim mono">
+            {props.task.kind === "command" ? props.task.name : (props.task.doing ?? props.task.name)}
+          </span>
         </span>
-      </span>
-      <span class="dim">{duration(Math.max(0, props.now - props.task.started_at))}</span>
-      <a class="btn ghost" href={href(`/session?s=${props.session.id}`)}>
-        {t("sessions.run_logs")}
-      </a>
-      <button class="btn ghost" type="button" onClick={stop}>
-        <Icon name="stop" />
-        {t("sessions.run_stop")}
-      </button>
-    </div>
+        <span class="dim">{duration(Math.max(0, props.now - props.task.started_at))}</span>
+        <Show
+          when={live()}
+          fallback={
+            <a class="btn ghost" href={href(`/session?s=${props.session.id}`)}>
+              {t("sessions.run_logs")}
+            </a>
+          }
+        >
+          <button class="btn ghost" type="button" aria-expanded={open()} onClick={() => setOpen(!open())}>
+            {t("sessions.run_logs")}
+          </button>
+        </Show>
+        <button class="btn ghost" type="button" onClick={stop}>
+          <Icon name="stop" />
+          {t("sessions.run_stop")}
+        </button>
+      </div>
+      <Show when={open()}>
+        <Journal session={props.session.id} task={props.task} />
+      </Show>
+    </>
   );
 }
 

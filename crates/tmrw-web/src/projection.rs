@@ -463,6 +463,7 @@ impl SessionProjection {
                     && let Some(launched) = launched_id(&content.text())
                 {
                     task.id = launched;
+                    task.output = launched_output(&content.text());
                     self.tasks.push(task);
                     out.push(DetailChange::TasksSet {
                         tasks: self.tasks.clone(),
@@ -1669,7 +1670,16 @@ fn launched_task(
         tool: None,
         seen_at: Some(now as i64),
         asking: None,
+        output: None,
     })
+}
+
+/// The file a background command writes its output to, as its launch result names it.
+fn launched_output(text: &str) -> Option<String> {
+    let marker = "Output is being written to: ";
+    let rest = &text[text.find(marker)? + marker.len()..];
+    let path = rest.lines().next()?.trim();
+    (!path.is_empty()).then(|| path.to_owned())
 }
 
 /// The id a background launch names in its result.
