@@ -117,6 +117,10 @@ const FRENCH: &[(&str, &str)] = &[
         "full",
         "revient du résumé à l'historique complet et refait le tour",
     ),
+    (
+        "goal",
+        "fixe un objectif vers lequel Claude travaille jusqu'à l'atteindre",
+    ),
     ("help", "liste les commandes"),
     ("hooks", "Affiche la configuration des hooks des outils"),
     ("ide", "Les IDE détectés et la connexion à chacun"),
