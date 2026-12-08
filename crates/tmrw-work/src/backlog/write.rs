@@ -174,7 +174,10 @@ fn reindented(rows: &[&str], from: usize, to: usize) -> String {
 fn placed(rows: &[&str], objective: Option<&str>, lines: &str) -> String {
     let section = |row: &str| row.starts_with("## ");
     let Some(name) = objective else {
-        let end = rows.iter().position(|row| section(row)).unwrap_or(rows.len());
+        let end = rows
+            .iter()
+            .position(|row| section(row))
+            .unwrap_or(rows.len());
         return insert(rows, end, lines);
     };
     match rows

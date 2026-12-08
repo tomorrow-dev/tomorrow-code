@@ -55,9 +55,15 @@ mod tests {
     fn the_managed_value_wins_then_the_most_specific_valid_one() {
         let user = json!({"cleanupPeriodDays": 30});
         let project = json!({"cleanupPeriodDays": 0});
-        assert_eq!(RetentionPeriod::from_settings([&user, &project], None).days(), 30);
+        assert_eq!(
+            RetentionPeriod::from_settings([&user, &project], None).days(),
+            30
+        );
         let managed = json!({"cleanupPeriodDays": 7});
-        assert_eq!(RetentionPeriod::from_settings([&user], Some(&managed)).days(), 7);
+        assert_eq!(
+            RetentionPeriod::from_settings([&user], Some(&managed)).days(),
+            7
+        );
         assert_eq!(RetentionPeriod::from_settings([], None).days(), 90);
     }
 }

@@ -1243,7 +1243,10 @@ impl Config {
             .as_ref()?
             .iter()
             .find(|(path, _)| {
-                path == root || real.as_ref().is_some_and(|real| path.canonicalize().ok().as_ref() == Some(real))
+                path == root
+                    || real
+                        .as_ref()
+                        .is_some_and(|real| path.canonicalize().ok().as_ref() == Some(real))
             })
             .map(|(_, level)| level.as_str()))
     }
@@ -1587,11 +1590,27 @@ mod tests {
             &serde_json::json!({ "projects": { key: { "autonomy": "balanced" } } }).to_string(),
         );
         let config = Config::load(project.path(), user.path());
-        assert_eq!(config.project_autonomy(project.path()).ok().flatten(), Some("autonomous"));
-        assert_eq!(config.project_autonomy(Path::new("/elsewhere")).ok().flatten(), None);
+        assert_eq!(
+            config.project_autonomy(project.path()).ok().flatten(),
+            Some("autonomous")
+        );
+        assert_eq!(
+            config
+                .project_autonomy(Path::new("/elsewhere"))
+                .ok()
+                .flatten(),
+            None
+        );
 
-        write(user.path(), r#"{ "projects": { "relative": { "autonomy": "balanced" } } }"#);
-        assert!(Config::load(project.path(), user.path()).project_autonomy(project.path()).is_err());
+        write(
+            user.path(),
+            r#"{ "projects": { "relative": { "autonomy": "balanced" } } }"#,
+        );
+        assert!(
+            Config::load(project.path(), user.path())
+                .project_autonomy(project.path())
+                .is_err()
+        );
     }
 
     fn write_in_tmrw(dir: &Path, file: &str, text: &str) {

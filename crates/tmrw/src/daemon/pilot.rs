@@ -594,7 +594,10 @@ mod tests {
             .advance(&mut graph, |_| true, 1, false, &[])
             .await
             .unwrap();
-        let first = graph.nodes().map(|node| node.title.clone()).collect::<Vec<_>>();
+        let first = graph
+            .nodes()
+            .map(|node| node.title.clone())
+            .collect::<Vec<_>>();
         assert_eq!(first, ["Loose"]);
 
         let mut graph = TaskGraph::open(dir.path().join("journal2.db")).unwrap();
@@ -604,7 +607,10 @@ mod tests {
             .advance(&mut graph, |_| true, 1, false, &ranked)
             .await
             .unwrap();
-        let first = graph.nodes().map(|node| node.title.clone()).collect::<Vec<_>>();
+        let first = graph
+            .nodes()
+            .map(|node| node.title.clone())
+            .collect::<Vec<_>>();
         assert_eq!(first, ["Framed (objective: Goal)"]);
     }
 

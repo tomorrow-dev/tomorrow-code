@@ -892,8 +892,7 @@ impl Harness {
             let file = found.files().first()?;
             serde_json::from_str::<serde_json::Value>(file.json()).ok()
         });
-        let (zone, judge_warnings) =
-            gray_zone::GrayZone::configured(
+        let (zone, judge_warnings) = gray_zone::GrayZone::configured(
             user_settings.as_ref(),
             &judge_vars,
             Arc::new(main),
@@ -1161,7 +1160,10 @@ impl Harness {
         services.deferred().add([
             Arc::new(Guarded::new(session_worktrees.enter_tool(), &guard)) as Arc<dyn Tool>,
             Arc::new(Guarded::new(session_worktrees.exit_tool(), &guard)),
-            Arc::new(Guarded::new(goal::GetGoal::new(session_goal.clone()), &guard)),
+            Arc::new(Guarded::new(
+                goal::GetGoal::new(session_goal.clone()),
+                &guard,
+            )),
         ]);
         // `claude -p` disables the plan tools: nobody is there to approve.
         services.background().searches().configure(&search_vars);

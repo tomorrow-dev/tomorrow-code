@@ -72,7 +72,6 @@ pub(crate) fn resume_keys(lang: Lang) -> &'static str {
     RESUME_KEYS.get(lang)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

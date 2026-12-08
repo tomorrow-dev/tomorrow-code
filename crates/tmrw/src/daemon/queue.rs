@@ -54,7 +54,6 @@ pub(super) struct SessionQueue {
 }
 
 impl SessionQueue {
-
     fn waiting(&self) -> MutexGuard<'_, VecDeque<Queued>> {
         self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -144,7 +143,10 @@ mod tests {
             Some("c")
         );
         queue.push(queued("c"));
-        assert_eq!(queue.next(1, 2, |_| true).map(|q| q.id).as_deref(), Some("a"));
+        assert_eq!(
+            queue.next(1, 2, |_| true).map(|q| q.id).as_deref(),
+            Some("a")
+        );
         assert_eq!(queue.take("b").map(|q| q.id).as_deref(), Some("b"));
         assert_eq!(queue.list().len(), 1);
     }

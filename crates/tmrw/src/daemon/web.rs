@@ -820,8 +820,7 @@ impl DaemonBackend {
         );
         let cap = session_cap(self.running());
         let placed = self.vue().placed(|path| {
-            let places =
-                share_of(&self.data, Path::new(path)).map_or(cap, |share| share.places());
+            let places = share_of(&self.data, Path::new(path)).map_or(cap, |share| share.places());
             u32::try_from(places).unwrap_or(u32::MAX)
         });
         for delta in deltas.into_iter().chain(placed) {
@@ -985,7 +984,10 @@ impl DaemonBackend {
             })
             .collect();
         tickets.sort_by_cached_key(|ticket| {
-            (ticket.project.clone(), ranks.get(&ticket.id).copied().unwrap_or(usize::MAX))
+            (
+                ticket.project.clone(),
+                ranks.get(&ticket.id).copied().unwrap_or(usize::MAX),
+            )
         });
         tickets
     }
@@ -1211,8 +1213,11 @@ impl DaemonBackend {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |elapsed| elapsed.as_secs()),
         };
-        if self.queue.has_room(self.running(), session_cap(self.running()))
-            && self.share_has_room(Path::new(project)) {
+        if self
+            .queue
+            .has_room(self.running(), session_cap(self.running()))
+            && self.share_has_room(Path::new(project))
+        {
             return self.launch(queued);
         }
         // Every place is taken: it starts as soon as one frees, in its turn.
@@ -2109,12 +2114,15 @@ impl Backend for DaemonBackend {
                         true => tmrw_work::TicketState::Delivered,
                         false => tmrw_work::TicketState::Todo,
                     }),
-                    objective: objective.map(|name| {
-                        Some(name.trim().to_owned()).filter(|name| !name.is_empty())
-                    }),
+                    objective: objective
+                        .map(|name| Some(name.trim().to_owned()).filter(|name| !name.is_empty())),
                 };
                 self.work
-                    .ask(&root, Some(&source), super::work::Ask::Update(reference, edit))
+                    .ask(
+                        &root,
+                        Some(&source),
+                        super::work::Ask::Update(reference, edit),
+                    )
                     .await
                     .map_err(Rejected::new)?;
                 Ok(None)
@@ -2133,8 +2141,8 @@ impl Backend for DaemonBackend {
                 let mut order = Vec::new();
                 let mut source = None;
                 for id in &tickets {
-                    let (of, reference) = split_ticket(id)
-                        .ok_or_else(|| Rejected::new(format!("no ticket {id}")))?;
+                    let (of, reference) =
+                        split_ticket(id).ok_or_else(|| Rejected::new(format!("no ticket {id}")))?;
                     source.get_or_insert_with(|| of.to_owned());
                     order.push(reference);
                 }
@@ -2685,9 +2693,8 @@ impl Vue {
             .decisions
             .keys()
             .filter(|id| {
-                id.split_once('/').is_none_or(|(session, _)| {
-                    session != INBOX && !self.rows.contains_key(session)
-                })
+                id.split_once('/')
+                    .is_none_or(|(session, _)| session != INBOX && !self.rows.contains_key(session))
             })
             .cloned()
             .collect();

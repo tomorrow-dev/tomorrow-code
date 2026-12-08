@@ -190,7 +190,10 @@ impl Progress {
         let parts = [
             (words("Fait :", "Done:"), done.join(", ")),
             (words("En cours :", "Running:"), self.doing.join(", ")),
-            (words("Suivant :", "Next:"), self.next.clone().unwrap_or_default()),
+            (
+                words("Suivant :", "Next:"),
+                self.next.clone().unwrap_or_default(),
+            ),
         ];
         parts
             .into_iter()

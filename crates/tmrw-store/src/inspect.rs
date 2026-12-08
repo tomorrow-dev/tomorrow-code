@@ -46,7 +46,9 @@ impl Journal {
             bytes: std::fs::metadata(path)?.len(),
             sessions: self
                 .conn
-                .query_row("SELECT COUNT(*) FROM sessions", [], |row| row.get::<_, i64>(0))
+                .query_row("SELECT COUNT(*) FROM sessions", [], |row| {
+                    row.get::<_, i64>(0)
+                })
                 .unwrap_or(0)
                 .max(0) as u64,
         })
@@ -71,7 +73,10 @@ impl Journal {
                     ValueRef::Real(x) => Value::from(x),
                     ValueRef::Text(text) => Value::from(String::from_utf8_lossy(text)),
                     ValueRef::Blob(bytes) => Value::from(
-                        bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>(),
+                        bytes
+                            .iter()
+                            .map(|byte| format!("{byte:02x}"))
+                            .collect::<String>(),
                     ),
                 };
                 object.insert(name.clone(), value);

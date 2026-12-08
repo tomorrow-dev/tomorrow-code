@@ -1174,7 +1174,9 @@ impl Executor {
     fn validated_by_hand(&self, node: &TaskNode) -> Option<&'static str> {
         let data = self.journal.parent()?;
         let project = self.root_of(node).display().to_string();
-        (super::autopilot::ModesFile::new(data).load().pilot(&project)
+        (super::autopilot::ModesFile::new(data)
+            .load()
+            .pilot(&project)
             == tmrw_web_types::Pilot::Validate)
             .then_some("waits for your validation (pilot « Je valide »)")
     }
