@@ -204,7 +204,15 @@ export default function Tickets() {
     if (!p) return;
     const objective = goal() ? goalName(goal(), p.id) : null;
     if (await send({ cmd: "create_ticket", project: p.id, title, objective })) {
-      toast(p.ticket_source === "github_issues" ? t("tickets.new_github") : t("tickets.new_file"));
+      toast(
+        t(
+          p.ticket_source === "github_issues"
+            ? "tickets.new_github"
+            : p.ticket_source === "backlog_file"
+              ? "tickets.new_file"
+              : "tickets.new_tracker",
+        ),
+      );
       void refetch();
     }
   };

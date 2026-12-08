@@ -403,7 +403,15 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
     const p = state.projects.find((x) => x.id === projNow()) ?? state.projects[0];
     if (!p) return toast(t("composer.error"));
     if (await send({ cmd: "create_ticket", project: p.id, title, objective: null }))
-      toast(p.ticket_source === "github_issues" ? t("tickets.new_github") : t("tickets.new_file"));
+      toast(
+        t(
+          p.ticket_source === "github_issues"
+            ? "tickets.new_github"
+            : p.ticket_source === "backlog_file"
+              ? "tickets.new_file"
+              : "tickets.new_tracker",
+        ),
+      );
     else toast(t("composer.error"));
   };
 

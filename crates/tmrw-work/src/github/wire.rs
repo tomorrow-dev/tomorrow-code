@@ -11,7 +11,7 @@ use crate::{Error, Objective, Snapshot, Ticket, TicketRef, TicketState};
 pub(super) const WORKING_LABEL: &str = "tmrw:working";
 
 /// A reqwest client that remembers the ETag and the answer of each page it read.
-pub(super) struct Client {
+pub(crate) struct Client {
     api: String,
     http: reqwest::Client,
     cache: HashMap<String, (String, Vec<Value>)>,
@@ -27,7 +27,7 @@ impl Client {
     }
 
     /// `gh auth token`, then `GH_TOKEN`; read at each use, never stored.
-    async fn token() -> Option<String> {
+    pub(crate) async fn token() -> Option<String> {
         let gh = tokio::process::Command::new("gh")
             .args(["auth", "token"])
             .output()
@@ -301,7 +301,7 @@ pub(super) fn snapshot(
 }
 
 /// `2026-12-03T10:00:00Z` as milliseconds since the epoch.
-fn parse_time(text: &str) -> Option<i64> {
+pub(crate) fn parse_time(text: &str) -> Option<i64> {
     let (date, time) = text.split_once('T').unwrap_or((text, "00:00:00"));
     let mut d = date.split('-').map(|n| n.parse::<i64>());
     let (y, m, day) = (d.next()?.ok()?, d.next()?.ok()?, d.next()?.ok()?);

@@ -152,7 +152,31 @@ A project with a GitHub remote can read its issues instead: milestones become go
 
 GitHub issues feed the **Tickets** and **Goals** pages, **Hand to an agent** and the autopilot: once GitHub is connected, the autopilot takes the first open issue of a running goal (milestone), and the last pull request of an issue says `Closes #n`, so its merge closes it. Connecting writes `tickets.source` (`github:<owner>/<repo>`) to the project's `.tmrw/tmrw.jsonc`, so the choice survives a restart; the same setting can also name another backlog file, by its path from the project root. On a public repository, closing or reopening an issue asks you first: the question lands in **Waits for you**, and the write is done once you approve it. When you hand an issue to an agent, tmrw adds the `tmrw:working` label. Before each write, it checks that the issue has not changed since it last read it; if it has, nothing is written and the conflict is reported.
 
-GitHub Projects and Linear appear in the interface but are not supported by the daemon: connecting them is refused.
+### Trackers: GitHub Projects, Linear, Jira
+
+**Tickets** and **Goals** offer, for a project without a source, a **Connect** form per tracker: the name of the source and a token, kept in tmrw's auth file (`~/.local/share/tmrw/auth.json`, mode 0600) and read at each use. Connecting writes `tickets.source`:
+
+| Tracker | `tickets.source` | Goal | State | Token |
+| --- | --- | --- | --- | --- |
+| GitHub Projects v2 | `github-project:<owner>/<number>` | The iteration of the item, else the milestone of its issue | The `Status` field: done-like options are delivered, in-progress-like ones are in progress | `github` entry, else `gh auth token`, else `GH_TOKEN` (scope `project`) |
+| Linear | `linear:<TEAM>` | The project of the issue, else its cycle | Completed or canceled is delivered, started is in progress | `linear` entry, else `LINEAR_API_KEY` |
+| Jira Cloud | `jira:<site>/<KEY>` (`acme.atlassian.net/ENG`) | The fix version of the issue, else its epic | The status category: done is delivered, in progress is in progress | `jira` entry as `email:api-token`, else `JIRA_EMAIL` and `JIRA_API_TOKEN` |
+
+Tickets keep the order of the tracker (board order, Linear sort order, Jira rank), and reordering them in **Tickets** writes that order back. A ticket's reference is the tracker's key (`ENG-42`, `owner/repo#7`, the item id of a draft). A new ticket on a GitHub board is a draft item. When an agent delivers a ticket with its proofs, tmrw moves it to the delivered state of the tracker.
+
+### Any program (`cmd:`)
+
+`tickets.source: "cmd:<exe> [args]"` makes any program a source: a script, or a bridge to an MCP server. tmrw runs it in the project folder once per request, writes one JSON request on its standard input and reads one JSON answer on its standard output (60 s at most). The protocol is in [the `tomorrow.*` fields](../internal/specs/3-tomorrow-fields.md#source-de-tickets-cmd). A minimal source that lists two tickets:
+
+```sh
+#!/bin/sh
+read -r request
+case "$request" in
+  *'"op":"list"'*) echo '{"tickets":[{"ref":"T-1","title":"Login","state":"todo","goal":"Beta"}]}' ;;
+  *'"op":"goals"'*) echo '{"goals":[{"name":"Beta","due":"2026-12-31"}]}' ;;
+  *) echo '{"error":"read-only"}' ;;
+esac
+```
 
 > [!NOTE]
 > The web client offers **Connect GitHub** only for a project with a GitHub remote.
