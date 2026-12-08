@@ -8,6 +8,7 @@ commit what changed in `docs/assets/media/`.
 media/record.sh all                      # terminal GIFs and web screenshots, dark and light
 media/record.sh tui                      # only the terminal GIFs
 media/record.sh web                      # only the web screenshots
+media/record.sh autonomy                 # the autopilot taking the demo backlog (AUTONOMY_SECONDS, 60 by default)
 media/record.sh skills --skills ../tomorrow-skills   # the Tomorrow Skills GIF, into that repository
 media/record.sh world                    # a demo world to explore by hand, until Ctrl-C
 ```
@@ -43,6 +44,7 @@ from the Playwright cache (`~/.cache/ms-playwright`), or `CHROME`.
 | `provider.py` | The scripted model |
 | `demo/` | The demo project, its settings and the scripts of the model |
 | `tapes/*.tape`, `tapes/*.json` | The terminal scenes (VHS) and the two terminal themes, from the web client's colors |
+| `autonomy.mjs` | The video of the autopilot at work (Playwright), turned into a GIF by `record.sh` |
 | `web.mjs` | The web screenshots (Playwright): desktop 1440×900 and phone 390×844 |
 | `trim.py` | Cuts still screens to 1.2 s in the GIFs, holds the last one 3 s |
 

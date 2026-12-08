@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Records the showcase visuals of Tomorrow Code: the real binary, demo data, a scripted model.
-# See media/README.md. Usage: media/record.sh [all|tui|web|skills|world] [--bin PATH] [--skills DIR]
+# See media/README.md. Usage: media/record.sh [all|tui|web|autonomy|skills|world] [--bin PATH] [--skills DIR]
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -278,6 +278,25 @@ record_web() {
   log "web: $(find "$out" -name 'web-*.png' | wc -l) screenshots"
 }
 
+# The autopilot at work: the demo project registered, the global switch on, the daemon taking the
+# tickets of its backlog with the scripted model. A video of the web client, one GIF per theme.
+record_autonomy() {
+  local theme root code
+  for theme in dark light; do
+    root=$(world "$theme")
+    echo '{"global": true}' >"$root/home/demo/.local/share/tmrw/autopilot.json"
+    daemon "$root"
+    "$root/enter" tmrw project add /home/demo/invoice-api >/dev/null
+    code=$("$root/enter" tmrw web pair | sed -n 's/^Code: \([0-9a-f]*\).*/\1/p')
+    MEDIA_NODE=$cache/node node "$here/autonomy.mjs" "http://127.0.0.1:$web_port" "$code" "$scratch" \
+      "$theme" "${AUTONOMY_SECONDS:-60}" >/dev/null
+    gif "$scratch/autonomy-$theme.webm" "$out/autonomy-$theme.gif"
+    "$root/enter" tmrw daemon stop --any >/dev/null 2>&1 || true
+    wait "$daemon_pid" 2>/dev/null || true
+    daemon_pid=""
+  done
+}
+
 # Tomorrow Skills, installed from its repository into the world the way its guide says, on a
 # project whose discount bug a first session already fixed. Out to that repository's media.
 record_skills() {
@@ -308,6 +327,7 @@ provider
 case $what in
   tui) record_tui ;;
   web) record_web ;;
+  autonomy) record_autonomy ;;
   skills) record_skills ;;
   all) record_tui; record_web ;;
   world)

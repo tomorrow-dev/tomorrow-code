@@ -357,7 +357,7 @@ recréées en #1 à #16.
 - [x] V4. `tmrw docs reference` : `docs/reference/` (CLI, réglages, hooks, API) générée depuis le code, test anti-dérive.
 - [ ] V5. Doc publique anglaise complète : README vitrine (tous modèles et abonnements, VPS recommandé + Tailscale,
   « tomorrow's tool, today »), guide « VPS en 10 minutes » testé sur machine vierge, guides, concepts, FAQ.
-  Livré (README vitrine, `docs/guides/`) sauf l'essai du guide VPS sur une machine vierge.
+  Livré (README vitrine, `docs/guides/`) et le script de l'essai (`release/vps-trial.sh <root@hôte>` : étapes chronométrées, pauses pour les logins et Tailscale, verdict sous 600 s). Reste : le lancer sur une machine vierge.
 - [x] V6. Socle communautaire : CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, modèles d'issue et de PR, CHANGELOG,
   Discussions ; profil d'org dans `tomorrow-dev/.github`.
 - [x] V7. senior-mode → `tomorrow-dev/tomorrow-skills` : renommage complet (marketplace, plugins, CLI, dossier
@@ -401,6 +401,7 @@ recréées en #1 à #16.
   GIF d'un `/frame` puis d'une livraison TDD dans tmrw pour tomorrow-skills.
 - [ ] V15. GIF de l'autonomie en action (tickets, agents en parallèle, décision, PR), après V12 et les corrections de A1
   (l'interface change encore).
+  Livré : `media/record.sh autonomy` (`autonomy.mjs`, script `discount.json`), non exécuté (build release web lourd, à lancer sur `sya-dev-01`), rien de publié. Reste : l'exécuter, relire le GIF, l'insérer dans le README.
 - [x] V10. tomorrow-skills au même standard : doc anglaise complète, catalogue et référence générés (test dans
   `check`), notes internes sous `docs/internal/`, accroche « ship like a senior team ».
 - [x] V11. Org : `tomorrow-dev/.github` (README de profil, fichiers communautaires par défaut, Discussions de l'org),
