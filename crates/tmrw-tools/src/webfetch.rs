@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use futures::StreamExt;
 use futures::future::BoxFuture;
 use reqwest::header::{ACCEPT, CONTENT_TYPE, LOCATION};
-use reqwest::{Client, Url, redirect};
+use reqwest::{Url, redirect};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tmrw_provider::{ContentBlock, Message, Provider, Request, Role, StreamEvent, ToolSpec};
@@ -202,7 +202,7 @@ enum Fetched {
 
 async fn fetch(mut url: Url) -> Result<Fetched, String> {
     // Redirects are followed here, so that a change of host can be handed back to the model.
-    let client = Client::builder()
+    let client = tmrw_provider::http_client_builder()
         .redirect(redirect::Policy::none())
         .timeout(REQUEST_TIMEOUT)
         .user_agent("tmrw-webfetch")
