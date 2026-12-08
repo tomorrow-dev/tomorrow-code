@@ -16,6 +16,7 @@ bench/perf.sh                                                                   
 pnpm -C web/app check && git diff --exit-code web/app/src/gen  # si web/ ou tmrw-web-types change
 pnpm -C web/app e2e                                              # fumée Chrome ; tout banc e2e échoue sur une erreur, un warning ou un 4xx/5xx en console (E2E_SHIFT=n décale les ports)
 pnpm -C web/app e2e:overflow                                     # débordements web (Chrome sans tête), si une mise en page change
+pnpm -C web/app e2e:errors                                       # contrat d'erreur : 500, 404, coupure sur chaque route (faux daemon --fail), si une page ou un chargement change
 pnpm -C web/app e2e:rest                                         # DOM au repos : aucune mutation sans événement, si une page ou un rafraîchissement change
 tmrw api openapi | diff - sdk/openapi.json                                       # si l'API /api/v1 change
 release/release.sh [--stable]                                                    # release signée, x86_64 et aarch64

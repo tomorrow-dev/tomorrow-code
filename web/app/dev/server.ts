@@ -37,6 +37,8 @@ const { values } = parseArgs({
     /** Re-sends every session and decision unchanged every `echo` ms, as the daemon's refreshes do. */
     echo: { type: "string", default: "0" },
     port: { type: "string", default: "8787" },
+    /** Makes a route fail: `<route>:<500|404|drop>`, repeatable (`--fail /api/prs:500`). */
+    fail: { type: "string", multiple: true, default: [] },
   },
 });
 const latency = Number(values.latency);
@@ -229,10 +231,44 @@ function fakeQr(): string {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** The routes made to fail, by path: a 500, a 404, or `drop` (the connection is cut without a reply). */
+const failing = new Map<string, "500" | "404" | "drop">();
+/** The routes the client called since the last change of `failing`. */
+const hit = new Set<string>();
+function setFailing(specs: string[]): void {
+  failing.clear();
+  hit.clear();
+  for (const spec of specs.filter(Boolean)) {
+    const at = spec.lastIndexOf(":");
+    const mode = spec.slice(at + 1);
+    if (at < 0 || !["500", "404", "drop"].includes(mode))
+      throw new Error(`--fail ${spec}: <route>:<500|404|drop>`);
+    failing.set(spec.slice(0, at), mode as "500" | "404" | "drop");
+  }
+}
+setFailing(values.fail ?? []);
+
 const server = createServer(async (req, res) => {
   if (latency) await sleep(latency);
   const url = new URL(req.url ?? "/", "http://x");
-  if (url.pathname === "/api/snapshot") {
+  if (!url.pathname.startsWith("/api/__dev/")) hit.add(url.pathname);
+  const mode = failing.get(url.pathname);
+  if (mode) {
+    if (mode === "drop") req.socket.destroy();
+    else {
+      res.statusCode = Number(mode);
+      res.end();
+    }
+    return;
+  }
+  if (url.pathname === "/api/__dev/fail") {
+    // The bench changes the failing routes without restarting: `?spec=<route>:<mode>`, empty to restore.
+    setFailing([url.searchParams.get("spec") ?? ""]);
+    res.end("ok");
+  } else if (url.pathname === "/api/__dev/hits") {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify([...hit]));
+  } else if (url.pathname === "/api/snapshot") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(state));
   } else if (url.pathname === "/api/objective") {

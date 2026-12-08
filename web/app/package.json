@@ -13,6 +13,7 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm size",
     "e2e": "node e2e/smoke.ts",
     "bench": "node bench/run.ts",
+    "e2e:errors": "node e2e/errors.ts",
     "e2e:load": "node e2e/smoke.ts --scenario load",
     "e2e:overflow": "node e2e/overflow.ts",
     "e2e:rest": "node e2e/rest.ts",
