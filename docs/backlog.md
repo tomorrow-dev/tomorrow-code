@@ -17,6 +17,47 @@ Règles :
 - **Ouverture de tranche :** un lot de questions de cadrage (ce que ni la spec ni `decisions.md` ne
   tranchent) et une passe d'élagage. **Fermeture :** critères d'acceptation vérifiés dans le vrai binaire.
 
+## Usage quotidien : premium, minimaliste, autonome (cadré le 2026-12-08)
+
+Plan : `~/.config/tmrw/plans/tu-es-l-agent-de-tomorrow-code-eager-lantern.md`. Règle d'interface : ADR 0020 (rien au
+repos). Livraison : tomorrow-skills refuse le push direct sur main ; on passe par une branche, une PR, puis
+`gh pr merge --rebase` aussitôt. Déjà livré : restauration de 95544dec, minimalisme TUI et web (#17), objectifs et
+tickets (#20), arrière-plan et parallélisme (#21).
+
+**Travail arrêté le 2026-12-08, commité dans des worktrees mais pas encore fusionné** (se remettre sur main, garde,
+PR) :
+- [ ] Garde complète au vert (`~/.cache/tmrw-work/fixes`, 6 commits) : conflit `-i` de `tmrw purge`, snapshot
+  `web_bindings` avec `set_goal`/`clear_goal`, ligne de dossier retirée de la sortie Bash passée en fond, file de
+  sessions qui suit la machine en `maxConcurrent: auto`, `cargo fmt`, lints clippy. Relancer clippy et les tests
+  complets avant de fusionner.
+- [ ] Connecteurs de tickets (`~/.cache/tmrw-work/trackers`, 3 commits) : `cmd:` (JSON sur stdin/stdout),
+  GitHub Projects v2, Linear, Jira, formulaire « Connecter », pilote sur toutes les sources. Pas encore éprouvé sur
+  les vraies API.
+- [ ] Parité web (`~/.cache/tmrw-work/webparity`, 3 commits et 10 fichiers non commités) : édition et portée de la
+  règle proposée (`e`), commandes du TUI dans la zone de saisie, `/memory`. Reste à finir : pages `/permissions`
+  et `/memory`, statusLine, commandes `!` avec sortie enregistrée, `/login`, écran de confiance du dossier, et les
+  lignes « à faire » de `parity.md`. Budget JS du premier chargement à surveiller.
+
+**À faire**
+- [ ] Minimalisme, restes TUI : les tâches de fond finies restent quelques secondes, ligne de mission au repos,
+  bandeau du démon sans service, `$` dans le récap de tour, liste des touches de Ctrl+O.
+- [ ] Minimalisme, restes web : réglages d'autocompaction toujours visibles, pastilles compte et effort à fusionner,
+  en-tête de groupe d'un projet unique.
+- [ ] Objectifs, restes : déposer un ticket dans la section d'un autre objectif l'y déplace aussi ; écritures GitHub
+  depuis le web acceptées d'avance ; « Avancé » n'affiche pas le profil de garde en vigueur ; bascules d'objectif
+  absentes du TUI ; `tmrw goal|ticket|pilot` en CLI.
+- [ ] « En cours » web : journal de la commande en direct au lieu d'un lien vers le journal de session.
+- [ ] Notifications push : sur blocage et sur objectif terminé seulement.
+- [ ] Maquettes premium (`glow-up`) : design system et 3 écrans (chat, objectifs, usage), à valider avant de les
+  produire.
+- [ ] Vitesse perçue mesurée : première saisie ≤ 50 ms, aucun spinner de plus de 300 ms sans texte, ouverture de
+  session instantanée, flux sans saccade ; le web en banc aussi.
+- [ ] Audit A1-002 (raison du « Go » dans la ligne du TUI) et A1-003 (fil de sous-agent vide), `tmrw update` qui
+  relance le démon.
+- [ ] Docs : `autonomous-work.md` (limites périmées, parcours simplifié), `CLAUDE.md` (livraison par PR fusionnée
+  aussitôt, plus de push direct), recaler `parity.md` sur le code et les tranches 5 de ce fichier.
+- [ ] Rejouer en conditions réelles : chaque friction rencontrée devient un ticket « dogfood », corrigé le jour même.
+
 ## Phase 0 : stabiliser (faite le 2026-12-01)
 
 - [x] Train web #105, W0-W13 : rebasé sur main et fusionné par avance rapide (`f57285d`), PR empilées fermées.
