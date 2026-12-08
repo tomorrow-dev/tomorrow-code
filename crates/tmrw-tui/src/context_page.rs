@@ -74,7 +74,7 @@ impl fmt::Display for ContextPage<'_> {
                 grouped(*tokens),
                 *tokens as f64 * 100.0 / (*window).max(1) as f64
             )?,
-            None => writeln!(f, "Last call: none yet")?,
+            None => {}
         }
         writeln!(f)?;
         writeln!(f, "Request now (estimated from its size)")?;
@@ -375,7 +375,7 @@ mod tests {
             ..ContextReport::default()
         });
 
-        assert!(page.contains("Last call: none yet"), "{page}");
+        assert!(!page.contains("Last call"), "{page}");
         assert!(page.contains("Read from the cache: n/a"), "{page}");
         assert!(page.contains("unknown, no price"), "{page}");
         assert!(page.contains("Misses: none"), "{page}");
