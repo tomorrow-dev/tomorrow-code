@@ -3,9 +3,9 @@ id: 3
 title: Champs tomorrow.*, version 1
 status: accepted
 size: S
-paths: ["crates/tmrw-config/**", "crates/tmrw-core/**"]
+paths: ["crates/tmrw-config/**", "crates/tmrw-core/**", "crates/tmrw-work/src/command.rs"]
 parent: 1
-updated: 2026-12-03
+updated: 2026-12-08
 ---
 
 # Champs `tomorrow.*`, version 1
@@ -104,6 +104,33 @@ recevoir les décisions de l'inbox. Les autres harness ignorent l'extension ; un
 - Le webhook sortant (`channels.webhooks`) reçoit en POST JSON la même charge utile, avec `event` valant
   `decision_request` ou `notice`. Mêmes règles de rythme : `channels.notify` (`immediate`, `grouped` toutes les
   15 min, `never`) et `channels.quietHours` (`{from, to}`, 22:00 → 08:00 par défaut).
+
+## Source de tickets `cmd:`
+
+`tickets.source: "cmd:<exe> [args]"` (`tmrw.jsonc`) fait d'un programme la source de tickets d'un projet (ADR 0009) : un
+script, ou un pont vers un serveur MCP. Les arguments sont séparés par les espaces, sans guillemets. `tmrw` lance le
+programme dans le dossier du projet, une fois par requête : une ligne JSON sur son entrée standard, une réponse JSON
+sur sa sortie standard, en 60 s au plus. Un code de sortie non nul, ou une réponse `{"error": "…"}`, est un échec
+rapporté à la personne. L'id de la source est la valeur du réglage (`cmd:<exe> [args]`).
+
+| Requête | Réponse |
+| --- | --- |
+| `{"op": "list"}` | `{"tickets": [ticket…]}`, dans l'ordre de priorité |
+| `{"op": "goals"}` | `{"goals": [{"name", "due"?}…]}` |
+| `{"op": "create", "title", "goal", "parent"}` | `{"ref"}` du ticket créé ; `goal` et `parent` valent `null` sans objet |
+| `{"op": "update", "ref", "title"?, "state"?, "goal"?, "assignee"?}` | `{}` ; un champ absent est gardé, `goal` ou `assignee` à `null` l'enlève |
+| `{"op": "reorder", "refs": [ref…]}` | `{}` ; ces tickets dans cet ordre, les autres gardent leur place |
+
+Un ticket vaut `{"ref", "title", "state", "goal"?, "parent"?, "labels"?, "assignee"?, "url"?, "body"?,
+"delivered_at"?}` :
+- `ref` : un mot sans espace ni `:` qui commence par une lettre ou un chiffre (`T-12`, `ENG-42`), ou `#<n>` ;
+- `state` : `todo`, `working`, `waiting`, `paused` ou `delivered` (`todo` par défaut) ;
+- `goal` : le nom de l'objectif ; `parent` : la `ref` de l'epic ;
+- `body` : le texte écrit par des personnes, traité comme une donnée et masqué de ses secrets ;
+- `delivered_at` et `due` : millisecondes depuis l'époque, ou date ISO 8601 (`2026-12-31`, `2026-12-31T10:00:00Z`).
+
+Les champs inconnus sont ignorés, un ticket sans `ref` ou `title` valides est sauté. Un programme peut ignorer la
+requête qu'il ne sait pas faire en répondant `{"error": "…"}`.
 
 ## Évolution
 
