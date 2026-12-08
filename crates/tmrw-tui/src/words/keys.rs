@@ -14,7 +14,8 @@ const EFFORT: Localized = Localized::new("effort", "effort");
 const MODE: Localized = Localized::new("mode", "mode");
 const PILOT: Localized = Localized::new("pilote", "pilot");
 const ACCOUNT_SWITCH: Localized = Localized::new("change de compte", "switch account");
-const TRANSCRIPT: Localized = Localized::new("récit", "transcript");
+const TRANSCRIPT: Localized =
+    Localized::new("récit, déplie les appels", "transcript, expands tool calls");
 const DETAILS: Localized = Localized::new("équipe et plan", "team and plan");
 const TODOS: Localized = Localized::new("tâches", "tasks");
 const KILL: Localized = Localized::new("arrête les agents", "stop agents");

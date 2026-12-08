@@ -31,6 +31,10 @@ use crate::words;
 use crate::wrap;
 
 const PROMPT: &str = "› ";
+/// The context shows in the status line past this share of the window.
+const CONTEXT_SHOWN: u8 = 60;
+/// A window of the quota shows unasked from this share used.
+const QUOTA_ALERT: u8 = 85;
 /// Rows the input grows to before it scrolls.
 const MAX_INPUT_ROWS: usize = 8;
 
@@ -50,8 +54,9 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     };
     let input_height = input_lines.len().clamp(1, max_rows) as u16 + 2;
     let tall = area.height > STACKED;
-    // The panel says what the pile would: the pile goes while it shows, but for the wait line,
-    // the one sign that the agent works.
+    // Nothing stands over the input: the pile (the wait, the progress, the agents) hangs under
+    // the status line. The panel says what the pile would: the pile goes while it shows, but for
+    // the wait line, the one sign that the agent works.
     let mut stack: Vec<Line<'static>> = progress_line(app, width).into_iter().collect();
     stack.extend(match side {
         true if app.is_running() && !app.dialog().is_open() => vec![wait_line(app, width)],
@@ -64,11 +69,11 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             stack.splice(0..0, todo_rows(app, width, area.height));
         }
     }
-    let [conversation, wait, input, status] = Layout::vertical([
+    let [conversation, input, status, wait] = Layout::vertical([
         Constraint::Min(1),
-        Constraint::Length(stack.len() as u16),
         Constraint::Length(input_height),
         Constraint::Length(1),
+        Constraint::Length(stack.len() as u16),
     ])
     .areas(area);
     let conversation = match side {
@@ -281,11 +286,7 @@ fn draw_pager(app: &mut App, frame: &mut Frame, area: Rect) {
         return;
     };
     let width = area.width as usize;
-    let hints = if agent {
-        ""
-    } else {
-        " · Esc"
-    };
+    let hints = if agent { "" } else { " · Esc" };
     let title = wrap::truncate(&format!("{}{hints}", clean(pager.title())), width);
     let mut rows = vec![Line::from(Span::styled(
         title,
@@ -604,10 +605,7 @@ fn draw_skills(app: &mut App, frame: &mut Frame, area: Rect) {
     };
     let width = area.width as usize;
     let title = wrap::truncate(
-        &format!(
-            "Skills · {} · ←→ visibility · Esc",
-            panel.len()
-        ),
+        &format!("Skills · {} · ←→ visibility · Esc", panel.len()),
         width,
     );
     let field = match panel.filter() {
@@ -844,10 +842,7 @@ fn welcome(app: &App, width: usize) -> Vec<Line<'static>> {
     if !app.waiting().is_empty() {
         for session in app.waiting() {
             lines.push(Line::from(vec![
-                Span::styled(
-                    format!("  ● {}", clean(session.title())),
-                    Style::new().bold(),
-                ),
+                Span::styled(format!("● {}", clean(session.title())), Style::new().bold()),
                 Span::raw(format!(" {}", narration::waits(lang))),
                 Span::styled(
                     format!(
@@ -861,12 +856,12 @@ fn welcome(app: &App, width: usize) -> Vec<Line<'static>> {
         lines.push(Line::from(""));
     }
     if let Some(point) = app.resume_point() {
-        lines.push(dim(format!("  {}", words::welcome::resume(lang)), theme));
+        lines.push(dim(words::welcome::resume(lang).to_owned(), theme));
         for (at, session) in point.sessions().iter().enumerate() {
             let chosen = at == point.selected();
             let age = narration::age(lang, now, session.last_active_ms);
             let room = width.saturating_sub(age.width() + 8).max(1);
-            let lead = if chosen { "  ❯ " } else { "    " };
+            let lead = if chosen { "❯ " } else { "  " };
             let title = format!("{lead}{}", wrap::truncate(&clean(&session.title), room));
             let line = beside(Line::raw(title), age, width.saturating_sub(2), theme);
             lines.push(match chosen {
@@ -952,9 +947,7 @@ fn shown_lines(
             .take(1)
             .collect(),
         Shown::Ended(turn) => {
-            let mut spans = vec![Span::raw("  ")];
-            spans.extend(recap_spans(turn, theme, lang));
-            vec![Line::from(spans), Line::from("")]
+            vec![Line::from(recap_spans(turn, theme, lang)), Line::from("")]
         }
         Shown::Explored(entries) => explored_lines(entries, theme, lang),
         Shown::Open(call) => tool_lines(call, width, theme, lang, flat, true, links),
@@ -969,7 +962,7 @@ fn shown_lines(
 /// Why the judge let a call run, under it in Ctrl+O: `⎿  Allowed by judge · runs the tests`, the
 /// word in green, the rest in grey, cut to the width.
 fn judged_line(reason: &str, width: usize, theme: Theme, lang: Lang) -> Line<'static> {
-    const LEAD: &str = "    ⎿  ";
+    const LEAD: &str = "  ⎿  ";
     let dim = Style::new().fg(theme.dim);
     let (allowed, by) = narration::allowed_by_judge(lang);
     let used = LEAD.width() + allowed.width() + by.width();
@@ -1033,6 +1026,7 @@ fn recap_spans(turn: &Turn, theme: Theme, lang: Lang) -> Vec<Span<'static>> {
 fn explored_lines(entries: &[Entry], theme: Theme, lang: Lang) -> Vec<Line<'static>> {
     let mut files: Vec<&str> = Vec::new();
     let mut searches = 0;
+    let mut commands = 0;
     let mut running = false;
     for entry in entries {
         let Entry::Tool(call) = entry else {
@@ -1046,16 +1040,16 @@ fn explored_lines(entries: &[Entry], theme: Theme, lang: Lang) -> Vec<Line<'stat
                 }
             }
             tmrw_core::Activity::Searching { .. } => searches += 1,
+            tmrw_core::Activity::Running { .. } => commands += 1,
             _ => {}
         }
     }
     let color = if running { theme.warn } else { theme.ok };
     vec![Line::from(vec![
-        Span::raw("  "),
         Span::styled("⏺", Style::new().fg(color)),
         Span::raw(format!(
             " {}",
-            narration::explored(lang, files.len(), searches)
+            narration::explored(lang, files.len(), searches, commands)
         )),
         Span::styled(
             format!(" {}", narration::unfold(lang)),
@@ -1083,21 +1077,16 @@ fn entry_lines(
         }
         Entry::Assistant(text) => lines.extend(answer_lines(text, width, theme)),
         Entry::Thinking { text, .. } if !text.trim().is_empty() => {
-            lines.extend(block(
-                text.trim(),
-                width,
-                "  ✻ ",
-                Style::new().fg(theme.dim),
-            ));
+            lines.extend(block(text.trim(), width, "✻ ", Style::new().fg(theme.dim)));
         }
         Entry::Thinking { chars, .. } => {
-            lines.push(dim(format!("  ✻ thinking ({chars} characters)"), theme));
+            lines.push(dim(format!("✻ thinking ({chars} characters)"), theme));
         }
         Entry::Tool(call) => {
             lines.extend(tool_lines(call, width, theme, lang, flat, false, links));
         }
         Entry::Notice { level, text } => {
-            lines.extend(block(text, width, "  ", notice_style(*level, theme)));
+            lines.extend(block(text, width, "", notice_style(*level, theme)));
         }
         Entry::Interrupted { interruption, cut } => {
             lines.push(interrupted_line(interruption, cut, width, theme, lang));
@@ -1107,12 +1096,12 @@ fn entry_lines(
         // A short marker: the summary and the numbers are in Ctrl+O and `/context`.
         Entry::Compacted { at, .. } => {
             lines.push(dim(
-                format!("  ── compacted {}", narration::clock(*at)),
+                format!("── compacted {}", narration::clock(*at)),
                 theme,
             ));
         }
         Entry::Chapter { chapter, .. } => {
-            lines.push(dim(format!("  ── chapter {chapter}"), theme));
+            lines.push(dim(format!("── chapter {chapter}"), theme));
         }
         Entry::Command { command, output } => {
             lines.extend(command_lines(command, output.as_ref(), width, theme));
@@ -1123,7 +1112,7 @@ fn entry_lines(
         Entry::Progress(progress) => lines.extend(progress_lines(progress, width, theme, lang)),
         Entry::Proof { proof, opened } => {
             lines.push(Line::from(vec![
-                Span::styled("  ✓ ", Style::new().fg(theme.ok)),
+                Span::styled("✓ ", Style::new().fg(theme.ok)),
                 Span::styled(
                     wrap::truncate(&clean(&proof.label()), width.saturating_sub(4).max(1)),
                     Style::new().fg(theme.dim),
@@ -1131,7 +1120,7 @@ fn entry_lines(
             ]));
             for line in opened.iter().flat_map(|text| text.lines()) {
                 lines.push(dim(
-                    wrap::truncate(&format!("    {}", clean(line)), width.max(1)),
+                    wrap::truncate(&format!("  {}", clean(line)), width.max(1)),
                     theme,
                 ));
             }
@@ -1153,7 +1142,7 @@ fn findings_lines(
     theme: Theme,
     links: &mut Vec<Link>,
 ) -> Vec<Line<'static>> {
-    const LEAD: &str = "    ";
+    const LEAD: &str = "  ";
     let dim = Style::new().fg(theme.dim);
     let list = findings.findings();
     // A review without findings is its line alone.
@@ -1169,7 +1158,6 @@ fn findings_lines(
         head.push_str(&format!(" · {}", level.as_str()));
     }
     let mut lines = vec![Line::from(vec![
-        Span::raw("  "),
         Span::styled("⏺", Style::new().fg(theme.ok)),
         Span::styled(" Review", Style::new().bold()),
         Span::styled(head, dim),
@@ -1247,7 +1235,7 @@ fn interrupted_line(
     theme: Theme,
     lang: Lang,
 ) -> Line<'static> {
-    const LEAD: &str = "  ⎿  ";
+    const LEAD: &str = "⎿  ";
     let cut: Vec<String> = cut.iter().map(|call| clean(call)).collect();
     let mut parts = words::interruption::left_behind(lang, interruption, &cut).into_iter();
     let head = parts.next().unwrap_or_default();
@@ -1270,7 +1258,7 @@ fn command_lines(
 ) -> Vec<Line<'static>> {
     let mut lines = block(command, width, "! ", Style::new().bold());
     let Some(output) = output else {
-        lines.push(dim("    running…", theme));
+        lines.push(dim("  running…", theme));
         return lines;
     };
     let style = if output.ok {
@@ -1282,12 +1270,12 @@ fn command_lines(
     if text.is_empty() {
         return lines;
     }
-    let rows = block(text, width, "    ", style);
+    let rows = block(text, width, "  ", style);
     let total = rows.len();
     lines.extend(rows.into_iter().take(COMMAND_ROWS));
     if total > COMMAND_ROWS {
         lines.push(dim(
-            format!("    … {} more rows", total - COMMAND_ROWS),
+            format!("  … {} more rows", total - COMMAND_ROWS),
             theme,
         ));
     }
@@ -1478,22 +1466,21 @@ fn tool_lines(
         .sum();
     let text = wrap::truncate(
         &format!("{head}{tail}"),
-        width.saturating_sub(4 + counts_width),
+        width.saturating_sub(2 + counts_width),
     );
     let mut first = vec![
-        Span::raw("  "),
         Span::styled(mark, Style::new().fg(color)),
         Span::raw(format!(" {text}")),
     ];
     if let (Some(tint), Activity::Delegating { agent, .. }) = (call.color(), call.activity()) {
         let agent = clean(agent);
-        first.truncate(2);
+        first.truncate(1);
         first.push(Span::raw(" "));
         first.push(Span::styled(agent.clone(), Style::new().fg(tint).bold()));
         first.push(Span::raw(wrap::truncate(
             &format!(" · {text}"),
             width
-                .saturating_sub(5 + agent.width() + counts_width)
+                .saturating_sub(3 + agent.width() + counts_width)
                 .max(1),
         )));
     }
@@ -1502,7 +1489,7 @@ fn tool_lines(
     // The raw detail of the call (the command, the path), in grey, unless the title says it.
     let detail = clean(call.summary());
     if open && !detail.is_empty() && !head.contains(&detail) {
-        const LEAD: &str = "    ";
+        const LEAD: &str = "  ";
         let text = wrap::truncate(&detail, width.saturating_sub(LEAD.width()).max(1));
         // The path of a read or an edit, when it shows whole.
         if let Activity::Reading { path } | Activity::Editing { path } = call.activity()
@@ -1518,7 +1505,7 @@ fn tool_lines(
     }
     // Open, a long command shows the last lines it printed, in grey, until it ends.
     for (at, printed) in call.tail().iter().enumerate().filter(|_| open) {
-        let lead = if at == 0 { "    ⎿ " } else { "      " };
+        let lead = if at == 0 { "  ⎿ " } else { "    " };
         let text = wrap::truncate(&clean(printed), width.saturating_sub(lead.width()).max(1));
         lines.push(Line::styled(
             format!("{lead}{text}"),
@@ -1532,7 +1519,7 @@ fn tool_lines(
             }
             None => {
                 let style = Style::new().fg(theme.error);
-                lines.extend(block(&clean(denial.reason()), width, "    ⎿ ", style));
+                lines.extend(block(&clean(denial.reason()), width, "  ⎿ ", style));
             }
         }
     }
@@ -1559,7 +1546,7 @@ fn blocked_line(
 ) -> Line<'static> {
     let dim = Style::new().fg(theme.dim);
     let mut spans = vec![
-        Span::styled("    ⎿  ", dim),
+        Span::styled("  ⎿  ", dim),
         Span::styled(blocked, Style::new().fg(theme.error)),
         Span::styled(by, dim),
     ];
@@ -1650,7 +1637,7 @@ fn diff_lines(
     }
     if changed.len() > DIFF_ROWS {
         return vec![dim(
-            format!("    ⎿  {}", narration::changed_lines(lang, changed.len())),
+            format!("  ⎿  {}", narration::changed_lines(lang, changed.len())),
             theme,
         )];
     }
@@ -1660,14 +1647,14 @@ fn diff_lines(
         .max()
         .map_or(0, |most| most.to_string().len());
     let inner = width
-        .saturating_sub(7 + digits + usize::from(digits > 0))
+        .saturating_sub(5 + digits + usize::from(digits > 0))
         .max(1);
     let mut highlighter = grammar.map(crate::syntax::Highlighter::new);
     changed
         .iter()
         .enumerate()
         .map(|(row, line)| {
-            let lead = if row == 0 { "    ⎿  " } else { "       " };
+            let lead = if row == 0 { "  ⎿  " } else { "     " };
             let (sign, tint) = match line.change {
                 Change::Added => ('+', theme.added),
                 Change::Removed => ('-', theme.removed),
@@ -1717,7 +1704,7 @@ fn test_lines(
 ) -> Vec<Line<'static>> {
     let (passed, failed) = narration::tests(lang, tests.passed(), tests.failed());
     let mut head = vec![
-        Span::styled("    ⎿  ", Style::new().fg(theme.dim)),
+        Span::styled("  ⎿  ", Style::new().fg(theme.dim)),
         Span::raw(passed),
     ];
     if let Some(failed) = failed {
@@ -1726,9 +1713,9 @@ fn test_lines(
     }
     let mut lines = vec![Line::from(head)];
     for failure in tests.failures().iter().take(FAILURE_ROWS) {
-        let name = wrap::truncate(&clean(&failure.name), width.saturating_sub(9).max(1));
+        let name = wrap::truncate(&clean(&failure.name), width.saturating_sub(7).max(1));
         let mut spans = vec![
-            Span::raw("       "),
+            Span::raw("     "),
             Span::styled("✕", Style::new().fg(theme.error)),
             Span::raw(format!(" {name}")),
         ];
@@ -1756,7 +1743,7 @@ fn test_lines(
     if tests.failures().len() > FAILURE_ROWS {
         lines.push(dim(
             format!(
-                "       {}",
+                "     {}",
                 narration::more_failures(lang, tests.failures().len() - FAILURE_ROWS)
             ),
             theme,
@@ -2674,6 +2661,24 @@ fn stack_rows(app: &App, width: usize, tall: bool) -> Vec<Line<'static>> {
     if let Some(plan) = conversation.plan().filter(|_| app.is_running()) {
         rows.push(plan_line(plan, width, theme, lang));
     }
+    rows.extend(task_rows(app, width));
+    rows.extend(mission_line(app, width));
+    if waits {
+        rows.push(wait_line(app, width));
+        if let Some(tip) = app
+            .spinner()
+            .tip(conversation.turn_count(), app.lang() == Lang::En)
+        {
+            let tip = match app.spinner().flat() {
+                true => format!("Tip: {tip}"),
+                false => format!("⎿ Tip: {tip}"),
+            };
+            rows.push(Line::styled(
+                wrap::truncate(&tip, width.max(1)),
+                Style::new().fg(theme.dim),
+            ));
+        }
+    }
     if team > TEAM_ROWS {
         rows.push(Line::from(vec![
             Span::styled("●", Style::new().fg(theme.working)),
@@ -2689,11 +2694,11 @@ fn stack_rows(app: &App, width: usize, tall: bool) -> Vec<Line<'static>> {
             .map(|(agent, _)| agent.width())
             .max()
             .unwrap_or(0);
-        for (agent, task) in conversation.team() {
+        for (agent, task, ran) in conversation.team_calls() {
             let asks = asker == Some(agent);
             let state = match asks {
-                true => narration::waits(lang),
-                false => narration::at_work(lang),
+                true => narration::waits(lang).to_owned(),
+                false => narration::short(ran),
             };
             let pad = " ".repeat(name_width - agent.width());
             let room = width.saturating_sub(name_width + state.width() + 6).max(1);
@@ -2711,24 +2716,6 @@ fn stack_rows(app: &App, width: usize, tall: bool) -> Vec<Line<'static>> {
                 Span::styled(format!("{pad}  {task}{gap}"), style),
                 Span::styled(state, if asks { style } else { dim }),
             ]));
-        }
-    }
-    rows.extend(task_rows(app, width));
-    rows.extend(mission_line(app, width));
-    if waits {
-        rows.push(wait_line(app, width));
-        if let Some(tip) = app
-            .spinner()
-            .tip(conversation.turn_count(), app.lang() == Lang::En)
-        {
-            let tip = match app.spinner().flat() {
-                true => format!("  Tip: {tip}"),
-                false => format!("  ⎿ Tip: {tip}"),
-            };
-            rows.push(Line::styled(
-                wrap::truncate(&tip, width.max(1)),
-                Style::new().fg(theme.dim),
-            ));
         }
     }
     rows
@@ -2885,7 +2872,7 @@ fn progress_lines(
         if text.is_empty() {
             continue;
         }
-        let head = format!("  ⎿  {label} ");
+        let head = format!("⎿  {label} ");
         let room = width.saturating_sub(head.width()).max(1);
         // An element done without proof turns the line of what was done amber.
         let style = match row == 0 && unverified {
@@ -3033,17 +3020,25 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
     } else {
         Vec::new()
     };
-    // The model and the context, while they fit beside the keys or the news.
+    // The model, the context past 60 % and the branch when it is not `main`, while they fit
+    // beside the keys or the news.
     let mut facts = vec![(model_label(&app.header().model), dim)];
     if let Some(context) = app
         .context_gauge()
-        .filter(|context| context.severity() >= Severity::Shown)
+        .filter(|context| context.percent() > CONTEXT_SHOWN)
     {
         let color = severity_color(context.severity(), theme).unwrap_or(theme.dim);
         facts.push((
             format!("ctx {}%", context.percent()),
             Style::new().fg(color),
         ));
+    }
+    if let Some(branch) = app
+        .checkout()
+        .and_then(tmrw_core::Checkout::branch)
+        .filter(|branch| *branch != "main")
+    {
+        facts.push((clean(branch), dim));
     }
     for (text, style) in facts {
         let lead = if left.is_empty() { "" } else { " · " };
@@ -3150,7 +3145,8 @@ fn alerts(app: &App, side: bool, help: bool) -> Vec<Span<'static>> {
     for pace in app.quota().iter().filter(|_| !side) {
         let severity = pace.severity();
         let color = severity_color(severity, theme);
-        if !(pace.alarming() || help && color.is_some()) {
+        let alert = pace.used().percent() >= QUOTA_ALERT;
+        if !(alert || help && color.is_some()) {
             continue;
         }
         let mut text = format!("{} {}%", pace.window().label(), pace.used().percent());
@@ -3176,7 +3172,8 @@ fn alerts(app: &App, side: bool, help: bool) -> Vec<Span<'static>> {
         );
     }
     if let Some(standing) = app.standing() {
-        let low = standing.five_hour_left < 25 || standing.seven_day_left < 25;
+        let low = standing.five_hour_left <= 100 - QUOTA_ALERT
+            || standing.seven_day_left <= 100 - QUOTA_ALERT;
         if help || low {
             let style = if low {
                 Style::new().fg(theme.warn)
@@ -3510,7 +3507,7 @@ mod tests {
         assert!(screen.contains("I will look."), "{screen}");
         assert!(screen.contains("⏺ Running ls -la"), "{screen}");
         assert!(!screen.contains("\n    ls -la\n"), "{screen}");
-        assert!(screen.contains("  ✓ <$0.01"), "{screen}");
+        assert!(screen.contains("✓ <$0.01"), "{screen}");
         assert!(!screen.contains("esc to interrupt"), "{screen}");
     }
 
@@ -3613,7 +3610,7 @@ mod tests {
 
         let screen = screen(&mut app, 100, 20);
 
-        assert!(screen.contains("  ? 1 file · not verified"), "{screen}");
+        assert!(screen.contains("? 1 file · not verified"), "{screen}");
     }
 
     #[test]
@@ -3622,7 +3619,7 @@ mod tests {
         editing_turn(&mut app, "add the --agents flag", 1_000);
         let open = screen(&mut app, 100, 20);
         assert!(open.contains("⏺ Editing date.rs  +3 −1"), "{open}");
-        assert!(open.contains("  ✓ 1 file · 112 tests ok"), "{open}");
+        assert!(open.contains("✓ 1 file · 112 tests ok"), "{open}");
 
         app.send("fix the date parser".into());
         app.on_event(&started(2_000));
@@ -3634,7 +3631,7 @@ mod tests {
             .unwrap();
         assert!(first.starts_with("▸ add the --agents flag"), "{screen}");
         assert!(first.ends_with(&narration::clock(1_000)), "{screen}");
-        assert!(screen.contains("  ✓ 1 file · 112 tests ok"), "{screen}");
+        assert!(screen.contains("✓ 1 file · 112 tests ok"), "{screen}");
         assert!(screen.contains("Done."), "the answer stays: {screen}");
         assert!(
             screen.contains("Editing date.rs  +3 −1"),
@@ -3974,7 +3971,10 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let screen = screen(&mut app, 80, 16);
 
         assert!(screen.contains("⏺ Writing new.rs  +12"), "{screen}");
-        assert!(!screen.contains("changed lines"), "the diff is in Ctrl+O: {screen}");
+        assert!(
+            !screen.contains("changed lines"),
+            "the diff is in Ctrl+O: {screen}"
+        );
         assert!(screen.contains("⎿  46 passed · 2 failed"), "{screen}");
         assert!(
             screen.contains("✕ date::dst_gap  src/date.rs:141"),
@@ -4079,16 +4079,17 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             .iter()
             .position(|row| row.starts_with("☐ Plan 1/3 · Fixing"))
             .unwrap();
-        assert!(
-            rows[plan + 1].starts_with("● explore  finding the other callers"),
-            "{screen}"
-        );
-        assert!(rows[plan + 1].ends_with("working"), "{screen}");
-        assert!(rows[plan + 2].starts_with("● tests"), "{screen}");
-        assert!(
-            rows[plan + 3].contains("adding zone cases · 0s"),
-            "{screen}"
-        );
+        let wait = rows
+            .iter()
+            .position(|row| row.contains("adding zone cases · 0s"))
+            .unwrap();
+        let explore = rows
+            .iter()
+            .position(|row| row.starts_with("● explore  finding the other callers"))
+            .unwrap();
+        assert!(plan < wait && wait < explore, "{screen}");
+        assert!(rows[explore].ends_with(" 0s"), "{screen}");
+        assert!(rows[explore + 1].starts_with("● tests"), "{screen}");
     }
 
     #[test]
@@ -4179,7 +4180,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let screen = screen(&mut app, 80, 14);
 
         assert!(screen.contains("⏺ Writing a.txt — denied"), "{screen}");
-        assert!(screen.contains("\n    /work/a.txt\n"), "{screen}");
+        assert!(screen.contains("\n  /work/a.txt\n"), "{screen}");
         assert!(
             screen.contains("⎿ tmrw cannot ask for approval yet"),
             "{screen}"
@@ -5002,7 +5003,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
 
         let screen = screen(&mut app, 100, 10);
 
-        let footer = screen.split('\n').next_back().unwrap_or_default();
+        let footer = status_row(&screen);
         assert_eq!(footer, "⏸ plan mode on · sonnet 4.5", "{screen}");
         assert!(!footer.contains("claude-sonnet-4-5"), "{screen}");
         assert!(screen.contains("esc to interrupt"), "{screen}");
@@ -5098,7 +5099,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             text: "total 0\nfile\n".into(),
         }));
         assert!(done.contains("! ls -l"), "{done}");
-        assert!(done.contains("    total 0"), "{done}");
+        assert!(done.contains("  total 0"), "{done}");
         assert!(!done.contains("running…"), "{done}");
 
         let silent = command_screen(Some(ShellOutput {
@@ -5179,7 +5180,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         app.finish_status(Some(crate::statusline::Styled::parse("branch main")));
 
         let custom = screen(&mut app, 80, 8);
-        let footer = custom.split('\n').next_back().unwrap_or_default();
+        let footer = status_row(&custom);
         assert!(footer.starts_with("sonnet 4.5 "), "{custom}");
         assert!(footer.ends_with(" branch main"), "at the right: {custom}");
 
@@ -5188,7 +5189,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         app.apply(Action::Submit);
         let working = screen(&mut app, 80, 8);
         assert!(
-            working.ends_with(" branch main"),
+            status_row(&working).ends_with(" branch main"),
             "it stays while a turn runs: {working}"
         );
     }
@@ -5265,13 +5266,13 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
 
         assert!(shown.contains("/work (main)\n"), "{shown}");
         assert!(shown.contains("● tests waits for you · "), "{shown}");
-        assert!(shown.contains("  Resume"), "{shown}");
+        assert!(shown.contains("\nResume\n"), "{shown}");
         let chosen = shown
             .lines()
             .find(|row| row.contains("❯ fix the date parser"))
             .expect("the last session is chosen");
         assert!(chosen.ends_with("2 h ago"), "{shown}");
-        assert!(shown.contains("    add the --agents flag"), "{shown}");
+        assert!(shown.contains("\n  add the --agents flag"), "{shown}");
         assert!(shown.contains("enter resume · ↑↓ choose"), "{shown}");
         assert_eq!(
             background_of(&mut app, "❯ fix the date parser"),
@@ -5328,32 +5329,52 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         });
     }
 
-    /// The colour of the first cell of `text` on the last row.
+    /// The status row of a screen: the one under the second rule that frames the input.
+    fn status_row(screen: &str) -> &str {
+        let rows: Vec<&str> = screen.split('\n').collect();
+        let second = rows
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| row.starts_with('─'))
+            .nth(1)
+            .map_or(rows.len() - 1, |(at, _)| at);
+        rows.get(second + 1).copied().unwrap_or_default()
+    }
+
+    /// The colour of the first cell of `text` on the status row.
     fn status_colour(app: &mut App, text: &str) -> Option<ratatui::style::Color> {
         let backend = TestBackend::new(120, 8);
         let mut terminal = Terminal::new(backend).unwrap();
         terminal.draw(|frame| render(app, frame)).unwrap();
         let buffer = terminal.backend().buffer();
-        let row: String = (0..120).map(|x| buffer[(x, 7)].symbol()).collect();
-        let at = row.find(text)?;
-        let x = row[..at].chars().count() as u16;
-        buffer[(x, 7)].fg.into()
+        let rows: Vec<String> = (0..8)
+            .map(|y| (0..120).map(|x| buffer[(x, y)].symbol()).collect())
+            .collect();
+        let status = rows
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| row.starts_with('─'))
+            .nth(1)
+            .map(|(at, _)| at + 1)?;
+        let at = rows[status].find(text)?;
+        let x = rows[status][..at].chars().count() as u16;
+        buffer[(x, status as u16)].fg.into()
     }
 
     #[test]
-    fn the_context_shows_in_the_status_amber_from_85_percent() {
+    fn the_context_shows_in_the_status_past_60_percent_amber_from_85() {
         let mut app = app().with_host(Arc::new(SmallWindow));
-        answered(&mut app, 6_900);
+        answered(&mut app, 6_000);
         assert!(
             !screen(&mut app, 120, 8).contains("ctx"),
             "{}",
             screen(&mut app, 120, 8)
         );
 
-        answered(&mut app, 7_000);
-        assert!(screen(&mut app, 120, 8).contains("sonnet 4.5 · ctx 70%"));
+        answered(&mut app, 6_100);
+        assert!(screen(&mut app, 120, 8).contains("sonnet 4.5 · ctx 61%"));
         assert_eq!(
-            status_colour(&mut app, "ctx 70%"),
+            status_colour(&mut app, "ctx 61%"),
             Some(Theme::default().dim)
         );
         answered(&mut app, 8_600);
@@ -5394,19 +5415,19 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn a_window_that_runs_out_before_its_reset_shows_amber_with_the_hour() {
+    fn a_window_that_runs_out_before_its_reset_shows_red_with_the_hour() {
         let mut app = app();
-        // Half the time gone, 30 % used: on pace, under the thresholds.
+        // Half the time gone, 30 % used: on pace, under the threshold.
         quota(&mut app, 0.3, 9_000);
         assert!(!screen(&mut app, 120, 8).contains("5h"));
 
-        // Two hours gone, 60 % used: the limit after 3h20, 1h40 before the reset.
-        quota(&mut app, 0.6, 3 * 3600);
+        // Two hours gone, 86 % used: past the alert, and the limit comes before the reset.
+        quota(&mut app, 0.86, 3 * 3600);
         let screen = screen(&mut app, 120, 8);
-        assert!(screen.contains("5h 60% → limit "), "{screen}");
+        assert!(screen.contains("5h 86% → limit "), "{screen}");
         assert_eq!(
-            status_colour(&mut app, "5h 60%"),
-            Some(Theme::default().warn)
+            status_colour(&mut app, "5h 86%"),
+            Some(Theme::default().error)
         );
     }
 
@@ -5573,13 +5594,132 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn the_footer_keeps_only_the_windows_from_70_percent() {
+    fn the_footer_keeps_only_the_windows_from_85_percent() {
         let mut app = app();
-        quota(&mut app, 0.69, 600);
+        quota(&mut app, 0.84, 600);
         assert!(!screen(&mut app, 120, 8).contains("5h"));
 
-        quota(&mut app, 0.7, 600);
-        assert!(screen(&mut app, 120, 8).contains("5h 70%"));
+        quota(&mut app, 0.85, 600);
+        assert!(screen(&mut app, 120, 8).contains("5h 85%"));
+    }
+
+    #[test]
+    fn the_status_line_names_the_branch_unless_it_is_main() {
+        let mut app = app();
+        let on = |app: &mut App, branch: &str| {
+            app.on_event(&Event::Checkout {
+                session_id: session(),
+                checkout: tmrw_core::Checkout::new("slot-1".into(), Some(branch.into()), 0, 0),
+            });
+            status_row(&screen(app, 100, 8)).to_owned()
+        };
+        assert_eq!(on(&mut app, "main"), "sonnet 4.5");
+        assert_eq!(on(&mut app, "parity/x"), "sonnet 4.5 · parity/x");
+    }
+
+    #[test]
+    fn nothing_stands_over_the_input_and_the_agents_hang_under_the_status_line() {
+        let mut app = app();
+        app.send("go".into());
+        app.on_event(&tool_call(
+            "t",
+            "Task",
+            serde_json::json!({"subagent_type": "explore", "description": "map the parser"}),
+        ));
+
+        let rows: Vec<String> = screen(&mut app, 80, 45)
+            .split('\n')
+            .map(str::to_owned)
+            .collect();
+
+        let rule = |row: &String| row.starts_with('─');
+        let top = rows.iter().position(rule).expect("top rule");
+        let status = top + 3;
+        assert!(rows[top + 1].starts_with('›'), "{rows:?}");
+        assert!(rule(&rows[top + 2]), "{rows:?}");
+        assert!(rows[status].starts_with("sonnet 4.5"), "{rows:?}");
+        let agent = rows
+            .iter()
+            .position(|row| row.starts_with("● explore  map the parser"))
+            .expect("agent row");
+        assert!(agent > status, "{rows:?}");
+        assert!(
+            rows[top.saturating_sub(1)..top]
+                .iter()
+                .all(|row| !row.contains("working") && !row.contains("explore")),
+            "{rows:?}"
+        );
+    }
+
+    #[test]
+    fn calls_in_a_row_stack_into_one_line_that_an_edit_or_an_answer_cuts() {
+        let mut app = app();
+        app.send("work".into());
+        let calls = [
+            ("a", "Read", serde_json::json!({"file_path": "src/a.rs"})),
+            ("b", "Read", serde_json::json!({"file_path": "src/b.rs"})),
+            ("c", "Read", serde_json::json!({"file_path": "src/c.rs"})),
+            ("d", "Bash", serde_json::json!({"command": "cargo check"})),
+            ("e", "Bash", serde_json::json!({"command": "cargo test"})),
+            (
+                "f",
+                "Edit",
+                serde_json::json!({"file_path": "src/z.rs", "old_string": "a", "new_string": "b"}),
+            ),
+        ];
+        for (id, name, input) in calls {
+            app.on_event(&tool_call(id, name, input));
+            app.on_event(&tool_result(id, "ok", false));
+        }
+        app.on_event(&text("Done."));
+        app.on_event(&tool_call(
+            "g",
+            "Bash",
+            serde_json::json!({"command": "git status"}),
+        ));
+        app.on_event(&tool_result("g", "ok", false));
+        app.on_event(&tool_call(
+            "h",
+            "Bash",
+            serde_json::json!({"command": "git log"}),
+        ));
+        app.on_event(&tool_result("h", "ok", false));
+
+        let folded = screen(&mut app, 100, 24);
+
+        assert!(
+            folded.contains("⏺ Read 3 files, ran 2 commands (ctrl+o to expand)"),
+            "{folded}"
+        );
+        assert!(
+            folded.contains("⏺ Ran 2 commands (ctrl+o to expand)"),
+            "{folded}"
+        );
+        assert!(folded.contains("Done."), "{folded}");
+        assert!(!folded.contains("cargo test"), "{folded}");
+        app.apply(Action::Transcript);
+        let open = screen(&mut app, 100, 40);
+        assert!(!open.contains("Ran 2 commands"), "{open}");
+        assert!(open.contains("cargo test"), "{open}");
+    }
+
+    #[test]
+    fn the_story_has_no_margin_at_the_left() {
+        let mut app = app();
+        app.send("look".into());
+        app.on_event(&tool_call(
+            "a",
+            "Read",
+            serde_json::json!({"file_path": "src/a.rs"}),
+        ));
+        app.on_event(&tool_result("a", "x", false));
+
+        let screen = screen(&mut app, 80, 12);
+
+        assert!(
+            screen.split('\n').any(|row| row.starts_with("⏺ ")),
+            "{screen}"
+        );
     }
 
     #[test]

@@ -584,9 +584,10 @@ impl SlashCommand for Goal {
 
     fn run(&self, app: &mut App, args: &str) {
         if args.is_empty() {
-            let status = app
-                .goal()
-                .map_or_else(|| tmrw_core::NO_GOAL.to_owned(), tmrw_core::ActiveGoal::status);
+            let status = app.goal().map_or_else(
+                || tmrw_core::NO_GOAL.to_owned(),
+                tmrw_core::ActiveGoal::status,
+            );
             app.notice(Level::Info, status);
             return;
         }
@@ -2649,6 +2650,12 @@ impl SlashCommand for Status {
                 pace.used().percent()
             ));
         }
+        let (usage, _) = app.totals();
+        text.push_str(&format!(
+            "\nTokens: {} in, {} out",
+            usage.context_tokens(),
+            usage.output_tokens
+        ));
         if let Some(cost) = app.tree_cost() {
             text.push_str(&format!("\nCost: ${:.2}", cost.spent_usd()));
             if let Some(limit) = cost.limit_usd() {

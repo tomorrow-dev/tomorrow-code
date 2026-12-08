@@ -166,7 +166,7 @@ Détail : `docs/internal/decisions.md`, « Rigueur, console propre et TUI épur�
 - [ ] Q2. Contrat d'erreur : cartes d'erreur avec « Réessayer » sur chaque page, banc `e2e:errors` (500, 404, coupure).
 - [x] Q3. Remontée : journal des erreurs client dans le daemon, ligne par erreur dans Système, bouton « Signaler » (issue
   préremplie par `gh`). Reste : test e2e « provoque une erreur et la retrouve dans Système » (aucun banc existant ne s'y prête sans nouveau banc ; le faux daemon est prêt).
-- [ ] Q4. TUI épuré : sans marge gauche, saisie entre filets, ligne d'état minimale, agents en bas, appels d'outils
+- [x] Q4. TUI épuré : sans marge gauche, saisie entre filets, ligne d'état minimale, agents en bas, appels d'outils
   empilés en ligne résumée dépliable ; `/status` pour le détail.
 - [x] Q5. Aucune écriture dans les fichiers d'un autre outil : audit de tous les points d'écriture (`.claude/scheduled_tasks.json`, règles de permission, mémoire, init…), déplacement vers `.tmrw/` et `~/.config/tmrw/`, priorité des réglages de tmrw, test de garde sur dossier et HOME témoins.
 - [ ] Q7. Connexion propre à tmrw (décision « Jetons OAuth des autres outils ») : `TokenFile::write` n'écrit plus dans

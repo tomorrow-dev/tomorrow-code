@@ -87,9 +87,12 @@ impl Activity {
         }
     }
 
-    /// A read or a search: what a run of them in a row tells in one line.
+    /// A read, a search or a command: what a run of them in a row tells in one line.
     pub fn explores(&self) -> bool {
-        matches!(self, Self::Reading { .. } | Self::Searching { .. })
+        matches!(
+            self,
+            Self::Reading { .. } | Self::Searching { .. } | Self::Running { .. }
+        )
     }
 }
 
@@ -1078,6 +1081,7 @@ mod tests {
         );
         assert!(Activity::of("Read", &json!({"file_path": "a.rs"})).explores());
         assert!(Activity::of("Grep", &json!({"pattern": "x"})).explores());
+        assert!(Activity::of("Bash", &json!({"command": "ls"})).explores());
         assert!(!Activity::of("Edit", &json!({"file_path": "a.rs"})).explores());
         assert_eq!(
             Activity::of("Mystery", &json!({})),

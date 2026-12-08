@@ -22,6 +22,8 @@ const READ_FILES: Localized = Localized::new("lu {} fichiers", "read {} files");
 const READ_FILE: Localized = Localized::new("lu 1 fichier", "read 1 file");
 const SEARCHED: Localized = Localized::new("cherché {} motifs", "searched {} patterns");
 const SEARCHED_ONE: Localized = Localized::new("cherché 1 motif", "searched 1 pattern");
+const RAN: Localized = Localized::new("lancé {} commandes", "ran {} commands");
+const RAN_ONE: Localized = Localized::new("lancé 1 commande", "ran 1 command");
 const TESTS_OK: Localized = Localized::new("{} tests ok", "{} tests ok");
 const PASSED: Localized = Localized::new("{} réussis", "{} passed");
 const FAILED: Localized = Localized::new("{} en échec", "{} failed");
@@ -120,8 +122,8 @@ pub fn unfold(lang: Lang) -> &'static str {
     UNFOLD.get(lang)
 }
 
-/// What reads and searches in a row did: `Read 9 files, searched 2 patterns`.
-pub fn explored(lang: Lang, files: usize, searches: usize) -> String {
+/// What the calls in a row did: `Read 9 files, searched 2 patterns, ran 2 commands`.
+pub fn explored(lang: Lang, files: usize, searches: usize, commands: usize) -> String {
     let files = match files {
         0 => None,
         1 => Some(READ_FILE.get(lang).to_owned()),
@@ -132,9 +134,15 @@ pub fn explored(lang: Lang, files: usize, searches: usize) -> String {
         1 => Some(SEARCHED_ONE.get(lang).to_owned()),
         count => Some(fill(SEARCHED, lang, count)),
     };
+    let commands = match commands {
+        0 => None,
+        1 => Some(RAN_ONE.get(lang).to_owned()),
+        count => Some(fill(RAN, lang, count)),
+    };
     let text = files
         .into_iter()
         .chain(searches)
+        .chain(commands)
         .collect::<Vec<_>>()
         .join(", ");
     let mut chars = text.chars();
@@ -462,11 +470,19 @@ mod tests {
     #[test]
     fn the_words_follow_the_language() {
         assert_eq!(
-            explored(Lang::En, 9, 2),
+            explored(Lang::En, 9, 2, 0),
             "Read 9 files, searched 2 patterns"
         );
-        assert_eq!(explored(Lang::Fr, 1, 0), "Lu 1 fichier");
-        assert_eq!(explored(Lang::Fr, 2, 1), "Lu 2 fichiers, cherché 1 motif");
+        assert_eq!(
+            explored(Lang::Fr, 3, 0, 2),
+            "Lu 3 fichiers, lancé 2 commandes"
+        );
+        assert_eq!(explored(Lang::En, 0, 0, 1), "Ran 1 command");
+        assert_eq!(explored(Lang::Fr, 1, 0, 0), "Lu 1 fichier");
+        assert_eq!(
+            explored(Lang::Fr, 2, 1, 0),
+            "Lu 2 fichiers, cherché 1 motif"
+        );
         let read = tmrw_core::ToolTitle::of(
             "Read",
             &serde_json::json!({"file_path": "crates/a/src/date.rs"}),

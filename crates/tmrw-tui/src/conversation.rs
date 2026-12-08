@@ -632,13 +632,22 @@ impl Conversation {
 
     /// The subagents of the turn that runs, at work: their kind and their task.
     pub fn team(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.team_calls().map(|(agent, task, _)| (agent, task))
+    }
+
+    /// The subagents at work, with how long each has run.
+    pub fn team_calls(&self) -> impl Iterator<Item = (&str, &str, Duration)> {
         let from = match self.turns.last() {
             Some(turn) if turn.end.is_none() => turn.head.unwrap_or(self.entries.len()),
             _ => self.entries.len(),
         };
         self.entries[from..].iter().filter_map(|entry| match entry {
             Entry::Tool(call) if call.state == ToolState::Running => match &call.activity {
-                Activity::Delegating { agent, task } => Some((agent.as_str(), task.as_str())),
+                Activity::Delegating { agent, task } => Some((
+                    agent.as_str(),
+                    task.as_str(),
+                    call.running_for().unwrap_or_default(),
+                )),
                 _ => None,
             },
             _ => None,
@@ -1510,7 +1519,8 @@ impl Conversation {
             Event::Subtask { .. } => {}
             // The screen shows them over the conversation, out of it.
             Event::RemotePrompt { text, .. } => self.say(text.clone()),
-            Event::AsideAnswer { .. } | Event::Recap { .. }
+            Event::AsideAnswer { .. }
+            | Event::Recap { .. }
             | Event::ActiveGoal { .. }
             | Event::Goal { .. } => {}
             // The report of a skill the person typed answers in place of the model.
