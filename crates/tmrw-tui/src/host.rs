@@ -292,13 +292,6 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
         receiver
     }
 
-    /// The sessions of the project that moved since `since_ms` and what their calls cost in
-    /// millionths of a dollar: the intent line of the welcome. `None` when the host does not
-    /// know.
-    fn activity_since(&self, _since_ms: i64) -> Option<(u64, u64)> {
-        None
-    }
-
     /// The efforts the user can choose for `model`, lowest first; none when the model takes no
     /// effort or the host does not know.
     fn efforts(&self, _model: &str) -> Vec<Effort> {

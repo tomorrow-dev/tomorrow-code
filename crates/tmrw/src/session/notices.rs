@@ -1,6 +1,6 @@
 //! What the terminal says when a session opens, kept short: one line per kind of warning with
-//! where to act, a server that failed in a few words, the instruction files as a count. The
-//! detail stays in `/warnings`, `/mcp` and `/memory`.
+//! where to act, a server that failed in a few words. The detail stays in `/warnings` and
+//! `/mcp`.
 
 use tmrw_config::{Lang, Localized};
 
@@ -99,16 +99,6 @@ impl Notices {
     /// The repository tmrw is launched in was new and joined the projects.
     pub fn project_added(&self) -> &'static str {
         PROJECT_ADDED.get(self.lang)
-    }
-
-    /// `5 instruction files · /memory`.
-    pub fn instructions(&self, count: usize) -> String {
-        match (self.lang, count) {
-            (Lang::Fr, 1) => "1 fichier d'instructions · /memory".to_owned(),
-            (Lang::Fr, count) => format!("{count} fichiers d'instructions · /memory"),
-            (Lang::En, 1) => "1 instruction file · /memory".to_owned(),
-            (Lang::En, count) => format!("{count} instruction files · /memory"),
-        }
     }
 }
 

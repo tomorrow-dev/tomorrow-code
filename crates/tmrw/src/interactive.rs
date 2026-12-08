@@ -1,7 +1,7 @@
 //! `tmrw` with no `-p`: the full-screen terminal client.
 //!
 //! The session is wired by the same [`Harness`] as `tmrw -p`; this module only gives the screen
-//! its header and its first lines (the resumed past, the warnings, the instructions loaded) and
+//! its header and its first lines (the resumed past, the warnings) and
 //! hands the channels to `tmrw-tui`. A permission that would ask is put to the user in a dialog;
 //! what the user allows for good goes to the project's `.tmrw/tmrw.local.jsonc`. A call that asks
 //! to leave the sandbox is put to the user alone, with no rule to save.
@@ -661,13 +661,9 @@ fn opening_screen(
     });
     if !past.is_empty() {
         app.replay(past);
-        app.notice(Level::Info, format!("Resumed session {}", info.id));
     }
     for warning in notices.warnings(warnings) {
         app.notice(Level::Warning, warning);
-    }
-    if !info.instructions.is_empty() {
-        app.notice(Level::Info, notices.instructions(info.instructions.len()));
     }
     app
 }

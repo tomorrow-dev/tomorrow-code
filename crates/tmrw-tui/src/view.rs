@@ -854,17 +854,6 @@ fn welcome(app: &App, width: usize) -> Vec<Line<'static>> {
     let dim_style = Style::new().fg(theme.dim);
     let mut lines = masthead(app, width);
     let now = narration::now_ms();
-    if let Some((sessions, cost)) = app.day().filter(|(sessions, _)| *sessions > 0) {
-        let waiting = app.waiting().len();
-        lines.push(dim(
-            format!(
-                "  {}",
-                words::welcome::intent(lang, sessions, waiting, cost)
-            ),
-            theme,
-        ));
-        lines.push(Line::from(""));
-    }
     if !app.waiting().is_empty() {
         for session in app.waiting() {
             lines.push(Line::from(vec![
@@ -900,11 +889,10 @@ fn welcome(app: &App, width: usize) -> Vec<Line<'static>> {
         }
         lines.push(Line::from(""));
     }
-    lines.extend(words::welcome::help(lang).map(|line| dim(format!("  {line}"), theme)));
     lines
 }
 
-/// The head of the story: the Horizon mark and the version, then the folder and the branch. The
+/// The head of the story: the Horizon mark, then the folder and the branch. The
 /// model shows in the footer, the state of the checkout in `/status`. It leads the conversation
 /// and scrolls with it.
 fn masthead(app: &App, width: usize) -> Vec<Line<'static>> {
@@ -928,7 +916,6 @@ fn masthead(app: &App, width: usize) -> Vec<Line<'static>> {
         Span::styled(sun, sun_style),
         Span::raw("  "),
         Span::styled("tmrw", Style::new().add_modifier(Modifier::BOLD)),
-        Span::styled(format!(" v{}", tmrw_provider::version()), dim_style),
     ];
     let place = Span::styled(place, dim_style);
     let mut lines = vec![Line::from("")];

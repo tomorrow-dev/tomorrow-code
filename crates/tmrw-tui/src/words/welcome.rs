@@ -27,43 +27,11 @@ const NOTES: [Localized; 2] = [
         "A value set by hand wins. `tmrw doctor` shows this profile again.",
     ),
 ];
-const INTENT_SESSIONS: Localized = Localized::new("{} session(s) en 24 h", "{} session(s) in 24 h");
-const INTENT_WAITING: Localized = Localized::new("{} attend", "{} waiting");
-
-/// The intent line: what moved in the folder in the last day, what waits for the person.
-pub(crate) fn intent(lang: Lang, sessions: u64, waiting: usize, cost_micro_usd: u64) -> String {
-    let mut parts = vec![INTENT_SESSIONS.fill(lang, &[&sessions])];
-    if waiting > 0 {
-        parts.push(INTENT_WAITING.fill(lang, &[&waiting]));
-    }
-    if cost_micro_usd > 0 {
-        parts.push(format!("${:.2}", cost_micro_usd as f64 / 1_000_000.0));
-    }
-    parts.join(" · ")
-}
-
 const RESUME: Localized = Localized::new("Reprendre", "Resume");
 const RESUME_KEYS: Localized = Localized::new(
     "entrée reprend · ↑↓ choisit · /resume toutes",
     "enter resume · ↑↓ choose · /resume all",
 );
-const HELP: [Localized; 3] = [
-    Localized::new(
-        "Entrée envoie · Maj+Entrée ou Alt+Entrée ajoute une ligne · Échap interrompt · Ctrl+C \
-         deux fois quitte",
-        "Enter sends · Shift+Enter or Alt+Enter adds a line · Esc interrupts · Ctrl+C twice quits",
-    ),
-    Localized::new(
-        "Maj+Tab change le mode de permission : default, acceptEdits, plan",
-        "Shift+Tab changes the permission mode: default, acceptEdits, plan",
-    ),
-    Localized::new(
-        "/ commandes (/help) · @ cite un fichier · ! lance une commande shell · Ctrl+V colle une \
-         image",
-        "/ commands (/help) · @ mentions a file · ! runs a shell command · Ctrl+V pastes an image",
-    ),
-];
-
 /// The title of the panel of the first launch.
 pub(crate) fn title(lang: Lang) -> &'static str {
     TITLE.get(lang)
@@ -104,19 +72,13 @@ pub(crate) fn resume_keys(lang: Lang) -> &'static str {
     RESUME_KEYS.get(lang)
 }
 
-/// The lines that tell the keys at the foot of the welcome.
-pub(crate) fn help(lang: Lang) -> impl Iterator<Item = &'static str> {
-    HELP.iter().map(move |line| line.get(lang))
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn the_help_has_its_lines_in_both_languages() {
-        assert_eq!(help(Lang::En).count(), help(Lang::Fr).count());
-        assert!(help(Lang::Fr).next().unwrap().starts_with("Entrée envoie"));
+    fn the_title_says_welcome() {
         assert_eq!(title(Lang::En), "Welcome to tmrw");
     }
 }
