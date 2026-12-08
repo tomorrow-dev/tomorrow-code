@@ -406,6 +406,15 @@ impl AuthStore {
         }
     }
 
+    /// The store of the token of the ticket tracker `tracker` (`github`, `linear`, `jira`): an
+    /// API key. `None` for another name.
+    pub fn tracker(path: impl Into<PathBuf>, tracker: &str) -> Option<Self> {
+        let key = ["github", "linear", "jira"]
+            .into_iter()
+            .find(|known| *known == tracker)?;
+        Some(Self::for_entry(path, key))
+    }
+
     fn for_entry(path: impl Into<PathBuf>, key: &'static str) -> Self {
         Self {
             file: TokenFile {

@@ -2005,13 +2005,28 @@ impl Backend for DaemonBackend {
                     .map_err(Rejected::new)?;
                 Ok(None)
             }
-            Command::ConnectSource { project, source } => {
+            Command::ConnectSource {
+                project,
+                source,
+                target,
+                token,
+            } => {
                 let root = PathBuf::from(&project);
                 if !self.vue().projects.contains_key(&project) {
                     return Err(Rejected::new(format!("{project} is not a project")));
                 }
-                let github = match source {
-                    TicketSource::None => None,
+                use tmrw_work::SourceSetting;
+                let target = target
+                    .map(|target| target.trim().to_owned())
+                    .filter(|target| !target.is_empty());
+                let named = |make: fn(String) -> SourceSetting, what: &str| {
+                    target
+                        .clone()
+                        .map(make)
+                        .ok_or_else(|| Rejected::new(format!("connecting {what} needs its name")))
+                };
+                let (remote, tracker) = match source {
+                    TicketSource::None => (None, None),
                     TicketSource::BacklogFile => {
                         let file = root.join(tmrw_work::BacklogFile::DEFAULT);
                         if super::backlog_of(&root).is_none() {
@@ -2022,21 +2037,37 @@ impl Backend for DaemonBackend {
                             std::fs::write(&file, "# Backlog\n")
                                 .map_err(|e| Rejected::new(e.to_string()))?;
                         }
-                        Some(None)
+                        (Some(None), None)
                     }
                     TicketSource::GithubIssues => {
                         let repo = super::projects::github_remote(&root).ok_or_else(|| {
                             Rejected::new(format!("{project} has no GitHub remote"))
                         })?;
-                        Some(Some(repo))
+                        (Some(Some(SourceSetting::Github(repo))), Some("github"))
                     }
-                    TicketSource::GithubProjects | TicketSource::Linear => {
-                        return Err(Rejected::new(
-                            "the daemon reads tickets from a backlog file or GitHub issues only",
-                        ));
-                    }
+                    TicketSource::GithubProjects => (
+                        Some(Some(named(SourceSetting::GithubProject, "a GitHub board")?)),
+                        Some("github"),
+                    ),
+                    TicketSource::Linear => (
+                        Some(Some(named(SourceSetting::Linear, "a Linear team")?)),
+                        Some("linear"),
+                    ),
+                    TicketSource::Jira => (
+                        Some(Some(named(SourceSetting::Jira, "a Jira project")?)),
+                        Some("jira"),
+                    ),
+                    TicketSource::Command => (
+                        Some(Some(named(SourceSetting::Command, "a program")?)),
+                        None,
+                    ),
                 };
-                self.work.connect(root, github).map_err(Rejected::new)?;
+                if let (Some(tracker), Some(token)) =
+                    (tracker, token.as_deref().filter(|token| !token.trim().is_empty()))
+                {
+                    super::save_tracker_token(tracker, token).map_err(Rejected::new)?;
+                }
+                self.work.connect(root, remote).map_err(Rejected::new)?;
                 Ok(None)
             }
             Command::SyncTickets { project } => {

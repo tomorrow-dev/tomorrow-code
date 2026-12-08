@@ -14,7 +14,7 @@ use tmrw_core::WorkEvent;
 use tmrw_store::{Journal, ObservedTicket, TicketObservation};
 use tmrw_web_types::Phrase;
 use tmrw_work::{
-    BacklogFile, GithubSource, NewTicket, Snapshot, Sync, Ticket, TicketEdit, TicketRef,
+    BacklogFile, NewTicket, Remote, Snapshot, SourceSetting, Sync, Ticket, TicketEdit, TicketRef,
     TicketSource, TicketState,
 };
 use tokio::sync::{Notify, broadcast};
@@ -187,8 +187,8 @@ struct Project {
     now: Arc<Notify>,
     writes: tokio::sync::mpsc::UnboundedSender<Write>,
     task: JoinHandle<()>,
-    /// The id of its GitHub source, when it has one.
-    github: Option<String>,
+    /// The id of its remote source (GitHub, a tracker, a program), when it has one.
+    remote: Option<String>,
 }
 
 /// The last state the journal saw of a ticket of a watched project.
@@ -225,8 +225,9 @@ impl Work {
     }
 
     /// The session `session`, heard working in the project at `root`, ended well: the box of
-    /// the backlog item it worked on is checked with the proofs it made, or stays unchecked with
-    /// the reason when it made none. False when it worked on no backlog item.
+    /// the backlog item it worked on is checked with the proofs it made (a ticket of a tracker is
+    /// delivered), or stays unchecked with the reason when it made none. False when it worked on
+    /// no ticket.
     pub(super) fn ended(&self, root: &Path, session: &str) -> bool {
         let Some(proofs) = self
             .proofs
@@ -257,7 +258,9 @@ impl Work {
             });
             return true;
         }
-        source.starts_with("backlog:")
+        // A backlog item gets its box checked, a ticket of a tracker or a program its delivered
+        // state, through the task of the project.
+        !source.starts_with("github:")
             && self.write(root, &source, &reference, TicketState::Delivered, proofs)
     }
 
@@ -289,8 +292,9 @@ impl Work {
         self.attached.fetch_sub(1, Ordering::Relaxed);
     }
 
-    /// Starts the task of the project at `root`, or reads it again at once if it runs.
-    pub(super) fn watch(&self, root: PathBuf, github: Option<String>) -> Result<(), String> {
+    /// Starts the task of the project at `root`, with `remote` as its remote source (by default
+    /// the one its `tickets.source` names), or reads it again at once if it runs.
+    pub(super) fn watch(&self, root: PathBuf, remote: Option<SourceSetting>) -> Result<(), String> {
         let journal = self
             .journal
             .clone()
@@ -300,14 +304,16 @@ impl Work {
             project.now.notify_one();
             return Ok(());
         }
-        let github = github.or_else(|| super::tickets_source(&root).github().map(str::to_owned));
+        let remote = remote
+            .or_else(|| Some(super::tickets_source(&root)))
+            .filter(SourceSetting::is_remote);
         let now = Arc::new(Notify::new());
         let (writes, wanted) = tokio::sync::mpsc::unbounded_channel();
-        let source = github.as_ref().map(|repo| format!("github:{repo}"));
+        let source = remote.as_ref().and_then(SourceSetting::value);
         let task = tokio::spawn(
             Synchroniser {
                 root: root.clone(),
-                github,
+                remote,
                 journal,
                 events: self.events.clone(),
                 attached: self.attached.clone(),
@@ -322,7 +328,7 @@ impl Work {
                 now,
                 writes,
                 task,
-                github: source,
+                remote: source,
             },
         );
         Ok(())
@@ -354,17 +360,18 @@ impl Work {
         })
     }
 
-    /// Watches `root` again with `github` as its only remote source, or stops watching it. The
-    /// choice is written to `tickets.source` of the project, so it outlives the daemon.
+    /// Watches `root` again with `remote` as its only remote source (`Some(None)`: its backlog
+    /// file alone), or stops watching it. The choice is written to `tickets.source` of the
+    /// project, so it outlives the daemon.
     pub(super) fn connect(
         &self,
         root: PathBuf,
-        github: Option<Option<String>>,
+        remote: Option<Option<SourceSetting>>,
     ) -> Result<(), String> {
         let setting = super::tickets_source(&root);
-        let wanted = match &github {
-            Some(Some(repo)) => Some(tmrw_work::SourceSetting::Github(repo.clone()).value()),
-            _ if setting.github().is_some() => Some(None),
+        let wanted = match &remote {
+            Some(Some(source)) => Some(source.value()),
+            _ if setting.is_remote() => Some(None),
             _ => None,
         };
         if let Some(value) = wanted {
@@ -376,28 +383,28 @@ impl Work {
         if let Some(project) = self.lock().remove(&root) {
             project.task.abort();
         }
-        match github {
-            Some(github) => self.watch(root, github),
+        match remote {
+            Some(remote) => self.watch(root, remote),
             None => Ok(()),
         }
     }
 
-    /// The source of tickets of `root` the page shows: its GitHub repository when it has one,
-    /// else its backlog file when it is watched.
+    /// The source of tickets of `root` the page shows: its remote source when it has one (with
+    /// the repository of GitHub issues), else its backlog file when it is watched.
     pub(super) fn source(&self, root: &Path) -> (tmrw_web_types::TicketSource, Option<String>) {
         use tmrw_web_types::TicketSource as Shown;
         let projects = self.lock();
         let Some(project) = projects.get(root) else {
             return (Shown::None, None);
         };
-        match project
-            .github
-            .as_deref()
-            .and_then(|id| id.strip_prefix("github:"))
-        {
-            Some(repo) => (Shown::GithubIssues, Some(repo.to_owned())),
-            None if super::backlog_of(root).is_some() => (Shown::BacklogFile, None),
-            None => (Shown::None, None),
+        match project.remote.as_deref().map(|id| SourceSetting::parse(Some(id))) {
+            Some(SourceSetting::Github(repo)) => (Shown::GithubIssues, Some(repo)),
+            Some(SourceSetting::GithubProject(_)) => (Shown::GithubProjects, None),
+            Some(SourceSetting::Linear(_)) => (Shown::Linear, None),
+            Some(SourceSetting::Jira(_)) => (Shown::Jira, None),
+            Some(SourceSetting::Command(_)) => (Shown::Command, None),
+            _ if super::backlog_of(root).is_some() => (Shown::BacklogFile, None),
+            _ => (Shown::None, None),
         }
     }
 
@@ -418,10 +425,10 @@ impl Work {
         let mut tickets = Vec::new();
         for root in roots {
             let backlog = super::backlog_of(root).map(|file| TicketSource::id(&file).to_owned());
-            let github = projects
+            let remote = projects
                 .get(root)
-                .and_then(|project| project.github.clone());
-            for source in backlog.into_iter().chain(github) {
+                .and_then(|project| project.remote.clone());
+            for source in backlog.into_iter().chain(remote) {
                 for row in remembered(&journal, &source) {
                     let session = journal
                         .ticket_sessions(&source, &row.ticket.reference, PAGE)
@@ -448,13 +455,19 @@ impl Work {
         ask: Ask,
     ) -> Result<Option<TicketRef>, String> {
         let setting = super::tickets_source(root);
-        let repo = match source {
-            Some(id) => id.strip_prefix("github:").map(str::to_owned),
-            None => setting.github().map(str::to_owned),
+        let remote = match source {
+            Some(id) => Some(SourceSetting::parse(Some(id))).filter(SourceSetting::is_remote),
+            None => Some(setting.clone()).filter(SourceSetting::is_remote),
         };
-        let made = match repo {
-            Some(repo) => {
-                let mut remote = GithubSource::new(repo);
+        // Only the source the project names is written: a program runs on this machine.
+        if let Some(asked) = &remote
+            && asked.value() != setting.value()
+            && asked.github().is_none()
+        {
+            return Err(format!("{} is not the source of {}", asked.value().unwrap_or_default(), root.display()));
+        }
+        let made = match remote.and_then(|remote| super::remote_of(root, &remote)) {
+            Some(mut remote) => {
                 remote.approve_next();
                 ask.on(&mut remote).await
             }
@@ -624,7 +637,7 @@ struct Memory {
 /// The task of one project.
 struct Synchroniser {
     root: PathBuf,
-    github: Option<String>,
+    remote: Option<SourceSetting>,
     journal: PathBuf,
     events: broadcast::Sender<String>,
     attached: Arc<AtomicUsize>,
@@ -644,22 +657,25 @@ impl Synchroniser {
                     .collect(),
             );
         }
-        let mut github = self.github.clone().map(GithubSource::new);
+        let mut remote = self
+            .remote
+            .as_ref()
+            .and_then(|setting| super::remote_of(&self.root, setting));
         let mut memories: HashMap<String, Memory> = HashMap::new();
         // The writes the policy asked a person about, by the id of their decision in the inbox.
         let mut asked: HashMap<String, Write> = HashMap::new();
         loop {
             for (write, approved) in self.answered(&mut asked) {
-                if let (true, Some(remote)) = (approved, github.as_mut()) {
-                    remote.approve_next();
-                    self.apply(&mut backlog, &mut github, write, &mut memories, &mut asked)
+                if let (true, Some(source)) = (approved, remote.as_mut()) {
+                    source.approve_next();
+                    self.apply(&mut backlog, &mut remote, write, &mut memories, &mut asked)
                         .await;
                 }
             }
             if let Some(source) = backlog.as_mut() {
                 self.read(source, &mut memories).await;
             }
-            if let Some(source) = github.as_mut() {
+            if let Some(source) = remote.as_mut() {
                 self.read(source, &mut memories).await;
             }
             let every = if self.attached.load(Ordering::Relaxed) > 0 {
@@ -671,7 +687,7 @@ impl Synchroniser {
                 () = tokio::time::sleep(every) => {}
                 () = self.now.notified() => {}
                 Some(write) = wanted.recv() => {
-                    self.apply(&mut backlog, &mut github, write, &mut memories, &mut asked)
+                    self.apply(&mut backlog, &mut remote, write, &mut memories, &mut asked)
                         .await;
                 }
             }
@@ -683,7 +699,7 @@ impl Synchroniser {
     async fn apply(
         &self,
         backlog: &mut Option<BacklogFile>,
-        github: &mut Option<GithubSource>,
+        remote: &mut Option<Remote>,
         write: Write,
         memories: &mut HashMap<String, Memory>,
         asked: &mut HashMap<String, Write>,
@@ -698,7 +714,7 @@ impl Synchroniser {
             let _ = self.events.send(line.to_string());
             return;
         }
-        let done = match (backlog, github) {
+        let done = match (backlog, remote) {
             (Some(file), _) if TicketSource::id(file) == write.source => {
                 file.set_state(&write.reference, write.state).await
             }
@@ -1249,7 +1265,7 @@ mod tests {
         assert!(tickets.iter().all(|ticket| ticket.root == root));
         let shown = |work: &Work| work.source(&root).0;
         assert_eq!(shown(&work), tmrw_web_types::TicketSource::BacklogFile);
-        work.connect(root.clone(), Some(Some("me/project".to_owned())))
+        work.connect(root.clone(), Some(Some(SourceSetting::Github("me/project".to_owned()))))
             .unwrap();
         assert_eq!(
             work.source(&root),
@@ -1269,6 +1285,12 @@ mod tests {
             "the connected source outlives the daemon"
         );
         restarted.shutdown();
+        work.connect(
+            root.clone(),
+            Some(Some(SourceSetting::Command("/bin/true".to_owned()))),
+        )
+        .unwrap();
+        assert_eq!(shown(&work), tmrw_web_types::TicketSource::Command);
         work.connect(root.clone(), None).unwrap();
         assert_eq!(shown(&work), tmrw_web_types::TicketSource::None);
         assert_eq!(

@@ -1,5 +1,5 @@
-//! The backlog pilot: with a source of tickets (the backlog file, or the GitHub issues
-//! `tickets.source` names) and an objective, the open tickets are given to the planner, the
+//! The backlog pilot: with a source of tickets (the backlog file, or the remote source
+//! `tickets.source` names: GitHub issues or board, Linear, Jira, a program) and an objective, the open tickets are given to the planner, the
 //! independent ones in parallel (no declared dependency, no file known to both) up to the free
 //! places of the project. It stops only on an exception (a question that waits, two failures in a
 //! row on an item, an irreversible action submitted to the person, the quota) and says why; it
@@ -13,9 +13,7 @@ use std::time::{Duration, Instant};
 
 use tmrw_core::{InboxEntry, InboxKind};
 use tmrw_store::{NewNode, NodeKind, NodeState, TaskGraph, TaskNode};
-use tmrw_work::{
-    BacklogFile, GithubSource, Snapshot, Ticket, TicketSource, TicketState, TrackedStore,
-};
+use tmrw_work::{BacklogFile, Snapshot, SourceSetting, Ticket, TicketState, TicketSource, TrackedStore};
 
 /// What the ticket of a node starts with when it comes from a backlog file.
 const SOURCE: &str = "backlog:";
@@ -23,19 +21,19 @@ const SOURCE: &str = "backlog:";
 const TRACKED: &str = "tracked:";
 /// What the ticket of a node starts with when it comes from GitHub issues.
 const GITHUB: &str = "github:";
-/// How long a reading of the GitHub issues stands before the pilot reads them again.
-const GITHUB_EVERY: Duration = Duration::from_secs(60);
+/// How long a reading of a remote source stands before the pilot reads it again.
+const REMOTE_EVERY: Duration = Duration::from_secs(60);
 
 struct Pilot {
     root: PathBuf,
     file: Option<BacklogFile>,
-    github: Option<Remote>,
+    remote: Option<Remote>,
 }
 
-/// The GitHub source the pilot follows, with its last reading.
+/// The remote source the pilot follows, with its last reading.
 struct Remote {
-    source: GithubSource,
-    repo: String,
+    source: tmrw_work::Remote,
+    setting: SourceSetting,
     last: Option<(Instant, Snapshot)>,
 }
 
@@ -44,7 +42,7 @@ impl Pilot {
         Self {
             root,
             file: None,
-            github: None,
+            remote: None,
         }
     }
 
@@ -221,7 +219,7 @@ impl Pilot {
         ))
     }
 
-    /// The id and the tickets of the source `tickets.source` names: its GitHub issues (read at
+    /// The id and the tickets of the source `tickets.source` names: its remote source (read at
     /// most once a minute), else its backlog file.
     async fn read(&mut self) -> Option<(String, Snapshot)> {
         let mut tracked = TrackedStore::open(&self.root);
@@ -232,30 +230,30 @@ impl Pilot {
             return Some((tracked.id().to_owned(), tracked.snapshot().await.ok()?));
         }
         let setting = super::tickets_source(&self.root);
-        let Some(repo) = setting.github() else {
-            self.github = None;
+        if !setting.is_remote() {
+            self.remote = None;
             if self.file.is_none() {
                 self.file = BacklogFile::locate(&self.root, setting.backlog());
             }
             let file = self.file.as_mut()?;
             return Some((file.id().to_owned(), file.read().ok()?));
-        };
+        }
         if self
-            .github
+            .remote
             .as_ref()
-            .is_none_or(|remote| remote.repo != repo)
+            .is_none_or(|remote| remote.setting != setting)
         {
-            self.github = Some(Remote {
-                source: GithubSource::new(repo),
-                repo: repo.to_owned(),
+            self.remote = Some(Remote {
+                source: super::remote_of(&self.root, &setting)?,
+                setting,
                 last: None,
             });
         }
-        let remote = self.github.as_mut()?;
+        let remote = self.remote.as_mut()?;
         let stale = remote
             .last
             .as_ref()
-            .is_none_or(|(at, _)| at.elapsed() >= GITHUB_EVERY);
+            .is_none_or(|(at, _)| at.elapsed() >= REMOTE_EVERY);
         if stale && let Ok(snapshot) = remote.source.snapshot().await {
             remote.last = Some((Instant::now(), snapshot));
         }
@@ -263,8 +261,8 @@ impl Pilot {
         Some((remote.source.id().to_owned(), snapshot.clone()))
     }
 
-    /// A node this pilot filed: its ticket comes from the backlog file or GitHub issues of its
-    /// project.
+    /// A node this pilot filed: its ticket comes from the backlog file or the remote source of
+    /// its project.
     fn files(&self, node: &TaskNode) -> bool {
         node.ticket
             .as_deref()
@@ -272,7 +270,7 @@ impl Pilot {
     }
 
     /// Whether `ticket` comes from a source of this pilot's project: a backlog file under its
-    /// folder, or the GitHub repository its `tickets.source` names.
+    /// folder, or the remote source its `tickets.source` names.
     fn owns(&self, ticket: &str) -> bool {
         if let Some(rest) = ticket.strip_prefix(TRACKED) {
             return rest
@@ -284,11 +282,11 @@ impl Pilot {
                 .split_once('#')
                 .is_some_and(|(file, _)| Path::new(file).starts_with(&self.root));
         }
-        ticket.strip_prefix(GITHUB).is_some_and(|rest| {
-            super::tickets_source(&self.root)
-                .github()
-                .is_some_and(|repo| rest.split_once('#').is_some_and(|(of, _)| of == repo))
-        })
+        let setting = super::tickets_source(&self.root);
+        setting.is_remote()
+            && setting
+                .value()
+                .is_some_and(|id| ticket.strip_prefix(&id).is_some_and(|rest| rest.starts_with('#')))
     }
 }
 
@@ -619,6 +617,32 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(titles.len(), 1, "{titles:?}");
         assert!(titles[0].starts_with("P1. Router"), "{titles:?}");
+    }
+
+    #[tokio::test]
+    async fn the_pilot_files_the_tickets_of_a_program_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        std::fs::create_dir_all(&root).unwrap();
+        // A system binary answers each request: no script is written then run.
+        let answer = r#"{"tickets":[{"ref":"T-1","title":"Router","state":"todo"},{"ref":"T-2","title":"Done","state":"delivered"}]}"#;
+        let source = format!("cmd:/bin/echo {answer}");
+        let dirs = tmrw_config::Dirs::from_env().unwrap();
+        tmrw_config::SettingsStore::open(tmrw_config::Schema::builtin(), &root, dirs.config())
+            .set_tickets_source(Some(&source))
+            .unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilot = Pilot::new(root.clone());
+        pilot
+            .advance(&mut graph, |_| true, 4, false, &[])
+            .await
+            .unwrap();
+        let nodes: Vec<(String, Option<String>)> = graph
+            .nodes()
+            .map(|node| (node.title.clone(), node.ticket.clone()))
+            .collect();
+        assert_eq!(nodes, [("Router".to_owned(), Some(format!("{source}#T-1")))]);
+        assert!(pilot.owns(&format!("{source}#T-1")));
     }
 
     #[tokio::test]

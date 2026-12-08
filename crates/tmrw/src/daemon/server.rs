@@ -736,7 +736,9 @@ impl Connection {
         let root = params["root"]
             .as_str()
             .ok_or_else(|| RpcError::new(INVALID_REQUEST, "work.watch needs a root"))?;
-        let github = params["github"].as_str().map(str::to_owned);
+        let github = params["github"]
+            .as_str()
+            .map(|repo| tmrw_work::SourceSetting::Github(repo.to_owned()));
         state.routines.watch(root.into());
         state
             .work

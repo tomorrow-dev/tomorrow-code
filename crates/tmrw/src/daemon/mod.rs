@@ -332,6 +332,34 @@ pub(crate) fn tickets_source(root: &Path) -> tmrw_work::SourceSetting {
     tmrw_work::SourceSetting::parse(setting.as_deref())
 }
 
+/// The tokens of the trackers, in tmrw's auth file: read at each use, never kept.
+struct TrackerKeys;
+
+impl tmrw_work::Keyring for TrackerKeys {
+    fn token(&self, tracker: &str) -> Option<String> {
+        let store = tmrw_provider::AuthStore::tracker(tmrw_provider::AuthStore::default_path(), tracker)?;
+        match store.load().ok()?? {
+            tmrw_provider::StoredCredential::ApiKey(key) => Some(key.expose().to_owned()),
+            tmrw_provider::StoredCredential::OAuth(_) => None,
+        }
+    }
+}
+
+/// Keeps the token of `tracker` (`github`, `linear`, `jira`) in tmrw's auth file.
+pub(crate) fn save_tracker_token(tracker: &str, token: &str) -> Result<(), String> {
+    let store = tmrw_provider::AuthStore::tracker(tmrw_provider::AuthStore::default_path(), tracker)
+        .ok_or_else(|| format!("no tracker {tracker}"))?;
+    store
+        .save_api_key(&tmrw_provider::Secret::new(token.trim()))
+        .map_err(|error| error.to_string())
+}
+
+/// The remote source of tickets of the project at `root` (a tracker, a program), when its
+/// `tickets.source` names one.
+pub(crate) fn remote_of(root: &Path, setting: &tmrw_work::SourceSetting) -> Option<tmrw_work::Remote> {
+    setting.open(root, std::sync::Arc::new(TrackerKeys))
+}
+
 /// The backlog file of the project at `root`, where `tickets.source` puts it.
 pub(crate) fn backlog_of(root: &Path) -> Option<tmrw_work::BacklogFile> {
     tmrw_work::BacklogFile::locate(root, tickets_source(root).backlog())
@@ -357,15 +385,15 @@ pub(crate) fn ensure_backlog(root: &Path) -> Result<tmrw_work::BacklogFile, Stri
 }
 
 /// Why the project at `root` has two sources of tickets, when it has: `.tmrw/backlog` and, set by
-/// `tickets.source`, a backlog file that exists or GitHub issues. The daemon activates none then.
+/// `tickets.source`, a backlog file that exists or a remote source (GitHub issues, a tracker, a program). The daemon activates none then.
 pub(crate) fn source_conflict(root: &Path) -> Option<String> {
     if !tmrw_work::TrackedStore::open(root).exists() {
         return None;
     }
     let setting = tickets_source(root);
-    let other = match setting.github() {
-        Some(repo) => format!("github:{repo}"),
-        None => backlog_of(root)
+    let other = match setting.is_remote() {
+        true => setting.value()?,
+        false => backlog_of(root)
             .filter(|_| setting.backlog().is_some())
             .map(|file| {
                 tmrw_work::TicketSource::id(&file)
@@ -378,17 +406,17 @@ pub(crate) fn source_conflict(root: &Path) -> Option<String> {
     ))
 }
 
-/// The id of the source of tickets of the project at `root` (`github:<owner>/<repo>`, else the
-/// backlog file's), under which the journal keeps the budgets of its tickets.
+/// The id of the source of tickets of the project at `root` (`github:<owner>/<repo>`, a
+/// tracker's, else the backlog file's), under which the journal keeps the budgets of its tickets.
 pub(crate) fn source_id(root: &Path) -> Option<String> {
     let tracked = tmrw_work::TrackedStore::open(root);
     if tracked.exists() && source_conflict(root).is_none() {
         return Some(tmrw_work::TicketSource::id(&tracked).to_owned());
     }
     let setting = tickets_source(root);
-    match setting.github() {
-        Some(_) => setting.value(),
-        None => tmrw_work::BacklogFile::locate(root, setting.backlog())
+    match setting.is_remote() {
+        true => setting.value(),
+        false => tmrw_work::BacklogFile::locate(root, setting.backlog())
             .map(|backlog| tmrw_work::TicketSource::id(&backlog).to_owned()),
     }
 }
