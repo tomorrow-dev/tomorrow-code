@@ -1,0 +1,98 @@
+---
+name: backlog
+description: "Read and write the tracked backlog of a project: one Markdown file per item under `.tmrw/backlog/`, one per milestone under `.tmrw/roadmap/`. Use it before creating, editing, ordering or importing items, or when `tmrw backlog check` reports a problem."
+---
+
+# The tracked backlog
+
+The backlog lives in the repository, versioned with the code. The daemon, the web client and the
+pilot read these files; they are the truth.
+
+## Files
+
+- `.tmrw/backlog/<id>-<slug>.md`: one item. The id is 4 characters of `a-z2-7`, unique; the slug
+  comes from the title.
+- `.tmrw/roadmap/<id>.md`: one milestone.
+- `.tmrw/archive/<milestone>/`: the done items of an archived milestone.
+
+A file is a frontmatter between two `---` lines, then a free Markdown body. A value is written
+plain when it holds only letters, digits, `_` and `-`, else as a JSON string (`"Fix: login"`). A
+list is a key alone, then one `  - ` line per entry.
+
+## An item
+
+```item
+---
+id: k7m2
+title: "Add the login page"
+status: todo
+milestone: launch
+rank: n
+criteria:
+  - {"text":"The page shows an email field and a password field"}
+  - {"text":"A wrong password shows an error","proof":"cargo test login_error"}
+links:
+  - {"kind":"pr","url":"https://github.com/me/app/pull/12"}
+---
+Free text: context, notes, what to avoid.
+```
+
+```item
+---
+id: p3q4
+title: "Redirect after login"
+status: proposed
+milestone: launch
+rank: t
+after:
+  - k7m2
+---
+```
+
+- `status`: `proposed` (suggested, the person has not accepted it), `todo`, `doing`, `test` (waits
+  for the person to try it), `done`, `blocked`.
+- `milestone`: the id of a milestone; omit it for an item outside any.
+- `after`: the ids of the items that must be `done` before this one starts. The pilot takes an item
+  only then, and starts independent items together. An unknown id or a cycle is a problem.
+- `criteria`: what proves the item is done, one JSON object per line: `text`, and `proof` (a test
+  or a command that was run and passed) once it holds. Write criteria a person can check.
+- `links`: `kind` is `pr`, `issue` or `preview`.
+
+## A milestone
+
+```milestone
+---
+id: launch
+title: "Launch"
+horizon: now
+appetite: 12
+due: "2027-01-31"
+pilot: auto
+---
+Notes.
+```
+
+- `horizon`: `now`, `next` or `later`. `appetite`: days. `due`: `YYYY-MM-DD`.
+- `pilot` (optional): `auto`, `manual` or `night`, how the pilot works on its items.
+
+## The rank: never by hand
+
+`rank` orders the items by a fractional key, so that moving an item rewrites its file only.
+Never edit or invent a rank by hand: ask for the move (the web client, or the store through the
+daemon). A new item takes the last place by itself. Two items with the same rank are a problem.
+
+## Commands
+
+- `tmrw backlog check`: lists what is wrong (unreadable frontmatter, invalid status, duplicate id
+  or rank, unknown milestone, unknown `after`, cycle). Exit code 1 when there is any. Run it after
+  every edit of these files.
+- `tmrw backlog import [--from docs/backlog.md]`: turns a backlog file into items (a milestone per
+  section, `done` for the checked boxes). It keeps the old file and refuses a backlog that already
+  has items. A project has one source of tickets: after an import, drop `tickets.source`, or the
+  pilot stops and says why.
+
+## Rules
+
+- One file per element; never rewrite the others to change one.
+- Keep ids, never reuse one. Do not rename a file by hand: the slug follows the title.
+- Set `status: done` only when every criterion holds, with its proof.

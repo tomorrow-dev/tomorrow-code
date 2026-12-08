@@ -78,3 +78,67 @@ fn import(root: &Path, from: Option<&Path>, out: &mut dyn Write) -> i32 {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use tmrw_work::{Horizon, PilotMode, Status, TrackedStore};
+
+    /// The fenced blocks of `skill` whose info string is `kind`.
+    fn blocks<'a>(skill: &'a str, kind: &str) -> Vec<&'a str> {
+        let open = format!("```{kind}\n");
+        skill
+            .split(&open)
+            .skip(1)
+            .filter_map(|rest| rest.split_once("```").map(|(block, _)| block))
+            .collect()
+    }
+
+    fn write(root: &Path, path: &str, text: &str) {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn the_backlog_skill_describes_the_format_the_parser_reads() {
+        let data = tempfile::tempdir().unwrap();
+        let skills = tmrw_tools::bundled::materialize(data.path()).unwrap();
+        let skill = std::fs::read_to_string(skills.join("backlog/SKILL.md")).unwrap();
+
+        let project = tempfile::tempdir().unwrap();
+        let items = blocks(&skill, "item");
+        assert!(
+            items.len() >= 2,
+            "the skill shows an item and one that waits for it"
+        );
+        for (n, item) in items.iter().enumerate() {
+            write(project.path(), &format!(".tmrw/backlog/{n}.md"), item);
+        }
+        let milestones = blocks(&skill, "milestone");
+        assert_eq!(milestones.len(), 1);
+        write(project.path(), ".tmrw/roadmap/launch.md", milestones[0]);
+
+        let store = TrackedStore::open(project.path());
+        let items = store.items().unwrap();
+        assert_eq!(items[0].status, Status::Todo);
+        assert_eq!(items[0].criteria.len(), 2);
+        assert_eq!(items[0].links.len(), 1);
+        assert_eq!(items[1].after, [items[0].id.clone()]);
+        let milestone = &store.milestones().unwrap()[0];
+        assert_eq!(milestone.horizon, Horizon::Now);
+        assert_eq!(milestone.pilot, Some(PilotMode::Auto));
+        let problems = tmrw_work::check(project.path());
+        assert!(problems.is_empty(), "{problems:?}");
+
+        // Each status the parser knows is named, and so are the commands.
+        for status in Status::ALL {
+            assert!(skill.contains(&format!("`{status}`")), "{status}");
+        }
+        for command in ["tmrw backlog check", "tmrw backlog import"] {
+            assert!(skill.contains(command), "{command}");
+        }
+        assert!(skill.contains("Never edit or invent a rank"));
+    }
+}
