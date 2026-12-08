@@ -1,4 +1,4 @@
-import { createResource, For, lazy, Match, Show, Suspense, Switch } from "solid-js";
+import { For, lazy, Match, Show, Suspense, Switch } from "solid-js";
 import { state } from "../../data";
 import { duration, nowSecs } from "../../format";
 import type { DiffLine } from "../../gen/DiffLine";
@@ -6,6 +6,7 @@ import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SessionState } from "../../gen/SessionState";
 import { say, t } from "../../i18n";
 import { http } from "../../net";
+import { createResource } from "../../resource";
 import { href } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { toast } from "../../ui";

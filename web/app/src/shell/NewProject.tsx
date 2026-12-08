@@ -1,20 +1,11 @@
-import {
-  createMemo,
-  createResource,
-  createSignal,
-  For,
-  Match,
-  onCleanup,
-  onMount,
-  Show,
-  Switch,
-} from "solid-js";
+import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { refusal, state } from "../data";
 import type { Detection } from "../gen/Detection";
 import type { Discovery } from "../gen/Discovery";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
 import { say, t } from "../i18n";
 import { http, inFlight } from "../net";
+import { createResource } from "../resource";
 import { setNewProjectOpen, toast } from "../ui";
 import { Icon, Logo } from "./Icon";
 import { currentGroup } from "./scope";

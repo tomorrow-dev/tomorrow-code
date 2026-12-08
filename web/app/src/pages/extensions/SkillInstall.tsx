@@ -1,7 +1,8 @@
-import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { MarketPlugin } from "../../gen/MarketPlugin";
 import { t } from "../../i18n";
 import { http } from "../../net";
+import { createResource } from "../../resource";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { run } from "./skills";

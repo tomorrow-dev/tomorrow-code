@@ -1,4 +1,4 @@
-import { createResource, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { send, state } from "../../data";
 import { age, projectName } from "../../format";
 import type { PrState } from "../../gen/PrState";
@@ -6,6 +6,7 @@ import type { PullRequest } from "../../gen/PullRequest";
 import type { PullRequests } from "../../gen/PullRequests";
 import type { Key } from "../../i18n";
 import { locale, t } from "../../i18n";
+import { createResource } from "../../resource";
 import { href, project } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";

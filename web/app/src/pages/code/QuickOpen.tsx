@@ -1,6 +1,7 @@
-import { createMemo, createResource, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { t } from "../../i18n";
 import { http } from "../../net";
+import { createResource } from "../../resource";
 import { Icon } from "../../shell/Icon";
 
 const fuzzy = (q: string, s: string): boolean => {

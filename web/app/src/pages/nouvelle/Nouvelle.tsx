@@ -1,10 +1,11 @@
-import { createMemo, createResource, For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { state } from "../../data";
 import { isProject, projectName } from "../../format";
 import type { HostRoute } from "../../gen/HostRoute";
 import type { Starter } from "../../gen/Starter";
 import type { Key } from "../../i18n";
 import { say, t } from "../../i18n";
+import { createResource } from "../../resource";
 import { href, param, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";

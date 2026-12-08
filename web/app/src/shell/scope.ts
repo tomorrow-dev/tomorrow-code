@@ -1,8 +1,9 @@
-import { createMemo, createResource, createRoot } from "solid-js";
+import { createMemo, createRoot } from "solid-js";
 import { state } from "../data";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
 import { http } from "../net";
+import { createResource } from "../resource";
 import { project } from "../router";
 
 async function loadRegistry(): Promise<ProjectRegistry | null> {

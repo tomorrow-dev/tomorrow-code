@@ -1,4 +1,4 @@
-import { createMemo, createResource, For, type JSX, Show } from "solid-js";
+import { createMemo, For, type JSX, Show } from "solid-js";
 import { send, state } from "../data";
 import { projectName } from "../format";
 import type { Discovery } from "../gen/Discovery";
@@ -8,6 +8,7 @@ import type { ProjectProposal } from "../gen/ProjectProposal";
 import { t } from "../i18n";
 import { BUILD, GLOBAL, GLOBAL_ONLY_IN_PROJECT, NEW_SESSION, type Page, PILOT, RUNNING } from "../nav";
 import { http } from "../net";
+import { createResource } from "../resource";
 import { href, path, project } from "../router";
 import { cycleTheme } from "../theme";
 import { ask, setNewProjectOpen, setPaletteOpen, toast } from "../ui";

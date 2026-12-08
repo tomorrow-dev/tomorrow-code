@@ -35,11 +35,12 @@ export function KeyHelp() {
       <div class="palette keyhelp" role="dialog" aria-label={t("keys.title")}>
         <p class="keyhelp-title">{t("keys.title")}</p>
         <ul>
-          <For each={rows()}>
-            {([key, what]) => (
+          {/* Keyed by their text: a list recomputed the same keeps its rows. */}
+          <For each={rows().map(([key, what]) => `${key}\t${what}`)}>
+            {(row) => (
               <li>
-                <kbd>{key}</kbd>
-                <span>{what}</span>
+                <kbd>{row.split("\t")[0]}</kbd>
+                <span>{row.split("\t")[1]}</span>
               </li>
             )}
           </For>

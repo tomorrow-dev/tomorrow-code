@@ -1,7 +1,8 @@
-import { createResource, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import type { SkillText } from "../../gen/SkillText";
 import { t } from "../../i18n";
 import { http } from "../../net";
+import { createResource } from "../../resource";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { Markdown } from "../session/Markdown";

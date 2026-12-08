@@ -1,13 +1,4 @@
-import {
-  createEffect,
-  createMemo,
-  createResource,
-  createSignal,
-  For,
-  onCleanup,
-  onMount,
-  Show,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { send, state } from "../../data";
 import type { Extension } from "../../gen/Extension";
 import type { Extensions } from "../../gen/Extensions";
@@ -15,6 +6,7 @@ import type { Setting } from "../../gen/Setting";
 import type { SettingsDoc } from "../../gen/SettingsDoc";
 import type { SettingValue } from "../../gen/SettingValue";
 import { t } from "../../i18n";
+import { createResource } from "../../resource";
 import { Bold } from "../../rich";
 import { href, navigate, param } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";

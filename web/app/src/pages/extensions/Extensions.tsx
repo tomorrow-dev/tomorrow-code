@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, lazy, onCleanup, Show } from "solid-js";
+import { createMemo, createSignal, For, lazy, onCleanup, Show } from "solid-js";
 import { send, skillsSeen } from "../../data";
 import type { Extension } from "../../gen/Extension";
 import type { ExtensionKind } from "../../gen/ExtensionKind";
@@ -6,6 +6,7 @@ import type { Extensions } from "../../gen/Extensions";
 import type { Key } from "../../i18n";
 import { t } from "../../i18n";
 import { Lazy } from "../../lazy";
+import { createResource } from "../../resource";
 import { href, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { ask, toast } from "../../ui";

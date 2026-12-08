@@ -1,8 +1,9 @@
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { send } from "../../data";
 import { clock, duration } from "../../format";
 import type { Delivery } from "../../gen/Delivery";
 import { locale, t } from "../../i18n";
+import { createResource } from "../../resource";
 import { Code } from "../../rich";
 import { href, navigate, param } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";

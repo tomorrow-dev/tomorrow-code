@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import { send } from "../../data";
 import type { Command } from "../../gen/Command";
 import type { Effort } from "../../gen/Effort";
@@ -10,6 +10,7 @@ import type { SkillShown } from "../../gen/SkillShown";
 import { t } from "../../i18n";
 import { modelPick, modelRows } from "../../models";
 import { http, inFlight } from "../../net";
+import { createResource } from "../../resource";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import {

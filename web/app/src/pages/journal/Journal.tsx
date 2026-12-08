@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { ask, isEmpty, state } from "../../data";
 import { clock, dayClock, duration, longDay, plainDate } from "../../format";
 import type { Bilan } from "../../gen/Bilan";
@@ -8,6 +8,7 @@ import type { History } from "../../gen/History";
 import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
 import { locale, t } from "../../i18n";
+import { createResource } from "../../resource";
 import { Bold } from "../../rich";
 import { href, navigate, project } from "../../router";
 import { Icon } from "../../shell/Icon";

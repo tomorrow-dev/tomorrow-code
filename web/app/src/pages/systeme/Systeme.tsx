@@ -1,4 +1,4 @@
-import { createEffect, createResource, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { ask, isEmpty, sandboxSeen, send, state } from "../../data";
 import { ago, clock, dayUnit, nowSecs, projectName } from "../../format";
 import type { Access } from "../../gen/Access";
@@ -13,6 +13,7 @@ import type { SystemReport } from "../../gen/SystemReport";
 import type { Key } from "../../i18n";
 import { say, t } from "../../i18n";
 import { disablePush, enablePush, pushSupported, testPush } from "../../push";
+import { createResource } from "../../resource";
 import { href } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";

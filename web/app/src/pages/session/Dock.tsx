@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createResource, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import { refusal, send, state } from "../../data";
 import type { CoreCommand } from "../../gen/CoreCommand";
 import type { Effort } from "../../gen/Effort";
@@ -14,6 +14,7 @@ import { loadStrings, t } from "../../i18n";
 import { modelPick, modelRows } from "../../models";
 import { NEW_SESSION } from "../../nav";
 import { http } from "../../net";
+import { createResource } from "../../resource";
 import { href, navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";

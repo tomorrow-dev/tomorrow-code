@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { send, state } from "../../data";
 import { ago, projectName, ticketRef } from "../../format";
 import type { SessionState } from "../../gen/SessionState";
@@ -6,6 +6,7 @@ import type { Ticket } from "../../gen/Ticket";
 import type { Key } from "../../i18n";
 import { t } from "../../i18n";
 import { Lazy } from "../../lazy";
+import { createResource } from "../../resource";
 import { Code } from "../../rich";
 import { href, project } from "../../router";
 import { inScope } from "../../shell/scope";

@@ -1,6 +1,7 @@
-import { createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { t } from "../../i18n";
 import { http } from "../../net";
+import { createResource } from "../../resource";
 
 interface Row {
   id: string;

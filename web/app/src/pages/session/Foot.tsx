@@ -1,10 +1,11 @@
-import { createResource, Show } from "solid-js";
+import { Show } from "solid-js";
 import { state } from "../../data";
 import type { QuotaPace } from "../../gen/QuotaPace";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import { t } from "../../i18n";
 import { http } from "../../net";
 import { FIVE_HOUR, SEVEN_DAY } from "../../quota";
+import { createResource } from "../../resource";
 import { href } from "../../router";
 import { QuotaBars, type QuotaLine } from "../shared/QuotaBars";
 import { FOOTMODE, statusKey } from "./context";

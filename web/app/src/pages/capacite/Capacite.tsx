@@ -1,10 +1,11 @@
-import { createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { isEmpty, send, state } from "../../data";
 import { duration, shortDate, weekday, weekdayLong } from "../../format";
 import type { Account } from "../../gen/Account";
 import type { AccountReport } from "../../gen/AccountReport";
 import type { CapacityReport } from "../../gen/CapacityReport";
 import { locale, t } from "../../i18n";
+import { createResource } from "../../resource";
 import { Bold } from "../../rich";
 import { href, navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";

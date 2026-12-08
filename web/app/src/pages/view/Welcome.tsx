@@ -1,8 +1,9 @@
-import { createResource, For, type JSX, Show } from "solid-js";
+import { For, type JSX, Show } from "solid-js";
 import { send, state } from "../../data";
 import type { Welcome as WelcomeData } from "../../gen/Welcome";
 import { t } from "../../i18n";
 import { http } from "../../net";
+import { createResource } from "../../resource";
 import { navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { setNewProjectOpen, toast } from "../../ui";

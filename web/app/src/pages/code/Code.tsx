@@ -1,8 +1,9 @@
-import { createResource, createSignal, For, lazy, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, lazy, onCleanup, onMount, Show } from "solid-js";
 import { send, state } from "../../data";
 import type { Extensions } from "../../gen/Extensions";
 import type { GitState } from "../../gen/GitState";
 import { t } from "../../i18n";
+import { createResource } from "../../resource";
 import { href, navigate, param, project } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { toast } from "../../ui";
