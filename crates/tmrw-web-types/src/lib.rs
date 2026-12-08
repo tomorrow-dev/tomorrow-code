@@ -678,6 +678,10 @@ pub enum Change {
     ProjectUpsert {
         value: Project,
     },
+    /// The project left the registry (`tmrw project remove`) and no session works in it.
+    ProjectRemove {
+        id: String,
+    },
     RoutineUpsert {
         value: Routine,
     },

@@ -67,6 +67,13 @@ describe("applyDelta", () => {
     ]);
   });
 
+  it("drops a project the registry no longer holds", () => {
+    const s = empty();
+    s.projects = [{ id: "/p/a" }, { id: "/p/b" }] as Snapshot["projects"];
+    applyDelta(s, { seq: 2, change: { op: "project_remove", id: "/p/b" } });
+    expect(s.projects.map((p) => p.id)).toEqual(["/p/a"]);
+  });
+
   it("merges the settings in place", () => {
     const s = empty();
     s.settings = { autopilot: true, auto_switch: true, quiet_hours: null };

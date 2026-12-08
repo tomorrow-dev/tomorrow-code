@@ -13,7 +13,7 @@ import { refusal, state } from "../data";
 import type { Detection } from "../gen/Detection";
 import type { Discovery } from "../gen/Discovery";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
-import { t } from "../i18n";
+import { say, t } from "../i18n";
 import { http, inFlight } from "../net";
 import { setNewProjectOpen, toast } from "../ui";
 import { Icon, Logo } from "./Icon";
@@ -337,7 +337,7 @@ export default function NewProject() {
         </div>
         <Show when={failed()}>
           <p class="np-err" role="alert">
-            {failed()}
+            {say(failed() ?? "")}
           </p>
         </Show>
         <div class="np-f">

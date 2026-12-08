@@ -74,6 +74,9 @@ export function applyChange(state: Snapshot, change: Change): void {
     case "project_upsert":
       upsert(state.projects, change.value);
       break;
+    case "project_remove":
+      remove(state.projects, change.id);
+      break;
     case "routine_upsert":
       upsert(state.routines, change.value);
       break;

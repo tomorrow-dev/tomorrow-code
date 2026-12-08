@@ -235,7 +235,14 @@ async fn add_with(
         let creator = crate::projects::Creator::new(&file, runner.as_ref());
         match source {
             NewProject::Open { path, group } => {
-                creator.add(&file.folders().expand(&path), group.as_deref())
+                let folder = file.folders().expand(&path);
+                if !folder.is_dir() {
+                    // Worded by the dialog, in the language of the page.
+                    return Err(tmrw_web_types::Phrase::new("daemon.np_not_a_folder")
+                        .with(folder.display())
+                        .into());
+                }
+                creator.add(&folder, group.as_deref())
             }
             NewProject::Create {
                 name,
@@ -262,6 +269,27 @@ async fn add_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_missing_folder_is_refused_with_a_phrase_of_the_dialog() {
+        let dir = tempfile::tempdir().unwrap();
+        let folders = crate::projects::Folders::new(dir.path().to_path_buf(), None, Vec::new());
+        let list = ProjectList::with(dir.path(), folders);
+        let gone = dir.path().join("gone");
+        let refused = add(
+            &list,
+            NewProject::Open {
+                path: gone.display().to_string(),
+                group: None,
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            refused,
+            format!("daemon.np_not_a_folder\u{1f}{}", gone.display())
+        );
+    }
 
     #[tokio::test]
     async fn a_created_project_is_kept_and_no_longer_offered() {

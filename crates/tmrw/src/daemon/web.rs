@@ -2487,6 +2487,12 @@ impl Vue {
             projects.insert(path, project);
         }
         changes.extend(
+            self.projects
+                .keys()
+                .filter(|id| !projects.contains_key(*id))
+                .map(|id| Change::ProjectRemove { id: id.clone() }),
+        );
+        changes.extend(
             projects
                 .iter()
                 .filter(|(id, project)| self.projects.get(*id) != Some(project))
@@ -3514,6 +3520,18 @@ mod tests {
                 proposal: None,
             },
         }
+    }
+
+    #[test]
+    fn a_project_gone_from_the_registry_leaves_the_pages() {
+        let mut vue = Vue::default();
+        let both = ["/p/a".to_owned(), "/p/b".to_owned()];
+        let none = BTreeMap::new();
+        vue.refresh(&[], &[], &[], Vec::new(), &both, &none);
+        let deltas = vue.refresh(&[], &[], &[], Vec::new(), &both[..1], &none);
+        assert!(
+            matches!(&deltas[..], [Delta { change: Change::ProjectRemove { id }, .. }] if id == "/p/b")
+        );
     }
 
     #[test]
