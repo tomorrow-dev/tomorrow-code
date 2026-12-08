@@ -1697,3 +1697,24 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
   suffixe `-nightly` ; remplace le calcul d'après les commits conventionnels de « Versions automatiques ». La stable
   est seulement marquée `--latest` ; son CHANGELOG couvre les commits depuis la stable précédente (dernière section
   du CHANGELOG).
+
+## Rigueur, console propre et TUI épuré (2026-12-08)
+
+- **Console propre :** aucune erreur, aucun warning ni réponse 4xx/5xx dans la console du navigateur. `e2e/cdp.ts` écoute
+  la console, les exceptions, les réponses en échec et les requêtes perdues ; tout banc (`rest`, `overflow`, `shots`,
+  `smoke`) échoue à la première occurrence, sauf exception justifiée dans le code. Le faux daemon répond à toutes les
+  routes que le client appelle.
+- **Test de bug :** chaque correctif embarque, dans le même commit, un test qui échouait avant lui ; sinon la ligne du
+  commit dit `test: n/a, <raison>`. L'agent de revue le vérifie.
+- **Contrat d'erreur :** toute action échouée dit la cause en mots simples avec « Réessayer » ; toute page dont une
+  requête échoue montre une carte d'erreur, jamais du vide ni du silence. Un banc `e2e:errors` fait répondre 500, 404 et
+  une coupure à chaque route du faux daemon et le vérifie sur chaque page.
+- **Remontée en usage :** le client envoie ses erreurs au daemon, qui les journalise (visibles dans Système, une ligne
+  par erreur) ; un bouton « Signaler » ouvre une issue préremplie par `gh`. Rien d'automatique, rien hors de la machine ;
+  une issue automatique viendra si le besoin se confirme (deux utilisateurs aujourd'hui).
+- **TUI épuré, d'après Claude Code :** plus de marge à gauche ; la saisie entre deux filets ; sous elle une ligne d'état
+  (mode, modèle, contexte seulement au-delà de 60 %, branche si ce n'est pas `main`) puis les agents en cours, un par
+  ligne (nom, tâche, durée, jetons), tout en bas ; plus rien au-dessus de la saisie. Coût, jetons, compte et quotas
+  passent à la demande (`/status`) ou n'apparaissent qu'en alerte (quota à 85 %).
+- **Empilement :** les appels d'outils consécutifs forment une ligne résumée repliée (« Lu 3 fichiers, lancé 2
+  commandes ») qui se déplie d'une touche ; une édition ou une réponse du modèle coupe le groupe.

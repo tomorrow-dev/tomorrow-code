@@ -141,6 +141,18 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 - [ ] P13. Mode externe : connecteur GitHub Projects (miroir, la source gagne, écritures ciblées, tests de contrat),
   import ponctuel ; Linear et Jira ensuite.
 
+### Rigueur et TUI épuré (prioritaire, décision du 2026-12-08)
+
+Détail : `docs/internal/decisions.md`, « Rigueur, console propre et TUI épuré ».
+
+- [ ] Q1. Garde console dans `e2e/cdp.ts` (console, exceptions, 4xx/5xx, requêtes perdues) pour tous les bancs ; le faux
+  daemon répond à toutes les routes appelées ; corrections de ce qu'elle révèle.
+- [ ] Q2. Contrat d'erreur : cartes d'erreur avec « Réessayer » sur chaque page, banc `e2e:errors` (500, 404, coupure).
+- [ ] Q3. Remontée : journal des erreurs client dans le daemon, ligne par erreur dans Système, bouton « Signaler » (issue
+  préremplie par `gh`).
+- [ ] Q4. TUI épuré : sans marge gauche, saisie entre filets, ligne d'état minimale, agents en bas, appels d'outils
+  empilés en ligne résumée dépliable ; `/status` pour le détail.
+
 ### Retours d'usage (prioritaire, décision du 2026-12-06)
 
 Détail : `docs/internal/decisions.md`, « Retours d'usage : file, sous-agents, récit du TUI ». TUI et web dans le même lot.
