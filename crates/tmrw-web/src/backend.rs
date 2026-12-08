@@ -211,6 +211,12 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// The tracked backlogs and roadmaps of the projects, or of `project` alone when given;
+    /// `None` when the backend follows no project.
+    fn backlog(&self, _project: Option<&str>) -> Option<tmrw_web_types::Backlog> {
+        None
+    }
+
     /// Where the files attached to a new session are kept; `None` when the backend takes none.
     fn uploads(&self) -> Option<crate::Uploads> {
         None

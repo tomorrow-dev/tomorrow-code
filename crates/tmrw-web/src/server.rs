@@ -180,6 +180,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/starters", get(starters))
         .route("/api/route", get(route))
         .route("/api/tickets", get(tickets))
+        .route("/api/backlog", get(backlog))
         .route("/api/history", get(history))
         .route("/api/external", get(external))
         .route("/api/prs", get(pull_requests))
@@ -644,6 +645,17 @@ async fn tickets(State(app): State<Arc<App>>) -> Response {
     let backend = Arc::clone(&app.backend);
     match tokio::task::spawn_blocking(move || backend.tickets()).await {
         Ok(Some(tickets)) => Json(tickets).into_response(),
+        Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The tracked backlogs and roadmaps of every project, of the project `p` when given.
+async fn backlog(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>) -> Response {
+    let backend = Arc::clone(&app.backend);
+    let project = query.p.filter(|p| !p.is_empty());
+    match tokio::task::spawn_blocking(move || backend.backlog(project.as_deref())).await {
+        Ok(Some(backlog)) => Json(backlog).into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

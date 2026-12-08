@@ -985,6 +985,12 @@ impl DaemonBackend {
         tickets
     }
 
+    /// The project whose tracked backlog has the item `id`.
+    fn backlog_owner(&self, id: &str) -> Result<PathBuf, Rejected> {
+        let roots: Vec<PathBuf> = self.vue().projects.keys().map(PathBuf::from).collect();
+        super::backlog::owner(&roots, id).ok_or_else(|| Rejected::new(format!("no item {id}")))
+    }
+
     /// The project, source and reference of the ticket `id` (`<source> <reference>`).
     fn ticket_at(&self, id: &str) -> Result<(PathBuf, String, tmrw_work::TicketRef), Rejected> {
         let unknown = || Rejected::new(format!("no ticket {id}"));
@@ -2138,6 +2144,32 @@ impl Backend for DaemonBackend {
                     .map_err(Rejected::new)?;
                 Ok(None)
             }
+            Command::BacklogCreate {
+                project,
+                title,
+                milestone,
+            } => {
+                let title = title.trim();
+                if title.is_empty() {
+                    return Err(Rejected::new("the item has no title"));
+                }
+                self.known_project(Some(project.clone()))?;
+                super::backlog::create(Path::new(&project), title, milestone)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::BacklogSetStatus { id, status } => {
+                let root = self.backlog_owner(&id)?;
+                super::backlog::set_status(&root, &id, status)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::BacklogMove { id, before, after } => {
+                let root = self.backlog_owner(&id)?;
+                super::backlog::place(&root, &id, before.as_deref(), after.as_deref())
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
             Command::GiveToAgent { ticket } => self.give_to_agent(&ticket).await.map(Some),
             Command::SetTicketRepos { ticket, repos } => {
                 self.set_ticket_repos(&ticket, repos).map(|()| None)
@@ -2437,6 +2469,17 @@ impl Backend for DaemonBackend {
 
     fn tickets(&self) -> Option<Vec<tmrw_web_types::Ticket>> {
         Some(self.web_tickets())
+    }
+
+    fn backlog(&self, project: Option<&str>) -> Option<tmrw_web_types::Backlog> {
+        let roots: Vec<PathBuf> = self
+            .vue()
+            .projects
+            .keys()
+            .filter(|key| project.is_none_or(|only| only == key.as_str()))
+            .map(PathBuf::from)
+            .collect();
+        Some(super::backlog::read(&roots))
     }
 
     fn objective(&self, id: &str) -> Option<Option<tmrw_web_types::ObjectiveDetail>> {
