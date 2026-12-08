@@ -1,6 +1,8 @@
+import { createRoot, mapArray } from "solid-js";
+import { createStore, produce } from "solid-js/store";
 import { describe, expect, it } from "vitest";
 import type { SessionDetail } from "./gen/SessionDetail";
-import { applyDetailDelta } from "./sessionState";
+import { applyDetailDelta, runsOf } from "./sessionState";
 
 const empty = (): SessionDetail => ({
   seq: 1,
@@ -75,6 +77,41 @@ describe("applyDetailDelta", () => {
     expect(block).toEqual({ block: "text", text: "ab" });
     expect(d.head).toBe(head);
     expect(d.head.title).toBe("x");
+  });
+
+  it("mounts a streaming answer once, as the feed lays out the turn", () => {
+    const mounts = new Map<string, number>();
+    createRoot((dispose) => {
+      const [store, set] = createStore({ d: empty() });
+      const runs = runsOf();
+      // What `<For each={runs(turn.blocks)}>` of the feed builds: one node per run.
+      const nodes = mapArray(
+        () => runs(store.d.turns[0]?.blocks ?? []),
+        (run) => {
+          const kind = run[0]?.block ?? "";
+          mounts.set(kind, (mounts.get(kind) ?? 0) + 1);
+          return run;
+        },
+      );
+      const block = (index: number, block: object) =>
+        set(
+          produce((s) =>
+            applyDetailDelta(s.d, {
+              seq: s.d.seq + 1,
+              change: { op: "block_set", turn: "t", index, block } as never,
+            }),
+          ),
+        );
+      block(0, { block: "intent", text: "go" });
+      nodes();
+      for (let i = 1; i <= 44; i++) {
+        block(1, { block: "text", text: "word ".repeat(i) });
+        nodes();
+      }
+      dispose();
+    });
+    expect(mounts.get("text")).toBe(1);
+    expect(mounts.get("intent")).toBe(1);
   });
 
   it("replaces a block whose kind changes", () => {

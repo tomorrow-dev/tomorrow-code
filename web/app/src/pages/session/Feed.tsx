@@ -11,6 +11,7 @@ import type { Waiting } from "../../gen/Waiting";
 import type { WorkProof } from "../../gen/WorkProof";
 import { say, t } from "../../i18n";
 import { http } from "../../net";
+import { runsOf } from "../../sessionState";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { branchSession } from "./branch";
@@ -245,21 +246,6 @@ function WaitingView(props: { w: Waiting }) {
   );
 }
 
-/** A read or a search that went well: consecutive ones share one line. */
-const explores = (b: Block) =>
-  b.block === "step" && (b.step.kind === "read" || b.step.kind === "grep") && b.step.status === "done";
-
-/** The blocks of a turn, consecutive reads and searches brought together; every other block alone. */
-function runs(blocks: Block[]): Block[][] {
-  const out: Block[][] = [];
-  for (const b of blocks) {
-    const last = out.at(-1);
-    if (last && explores(b) && explores(last[0] as Block)) last.push(b);
-    else out.push([b]);
-  }
-  return out;
-}
-
 /** « Lu 2 fichiers, cherché 1 motif » on one folded line; open, each step as usual. */
 function StepGroup(props: { steps: Step[] }) {
   const count = (kind: Step["kind"]) => props.steps.filter((s) => s.kind === kind).length;
@@ -290,6 +276,7 @@ export function TurnView(props: {
   waiting: Waiting | null;
   back: number;
 }) {
+  const runs = runsOf();
   const rewind = () => {
     void send({
       cmd: "session",

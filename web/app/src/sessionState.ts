@@ -1,3 +1,4 @@
+import type { Block } from "./gen/Block.ts";
 import type { DetailChange } from "./gen/DetailChange.ts";
 import type { DetailDelta } from "./gen/DetailDelta.ts";
 import type { SessionDetail } from "./gen/SessionDetail.ts";
@@ -91,4 +92,33 @@ export function applyDetailDelta(d: SessionDetail, delta: DetailDelta): boolean 
   applyDetailChange(d, delta.change);
   d.seq = delta.seq;
   return true;
+}
+
+/** A read or a search that went well: consecutive ones share one line. */
+const explores = (b: Block) =>
+  b.block === "step" && (b.step.kind === "read" || b.step.kind === "grep") && b.step.status === "done";
+
+const same = (a: Block[], b: Block[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/**
+ * The blocks of a turn as the page lays them out: consecutive reads and searches brought together,
+ * every other block alone. A run whose blocks are the same keeps its array, so `<For>` keeps its
+ * node: a block that streams is updated in place, not built again at each piece.
+ */
+export function runsOf(): (blocks: Block[]) => Block[][] {
+  let prev: Block[][] = [];
+  return (blocks) => {
+    const out: Block[][] = [];
+    for (const b of blocks) {
+      const last = out.at(-1);
+      if (last && explores(b) && explores(last[0] as Block)) last.push(b);
+      else out.push([b]);
+    }
+    const before = new Map(prev.map((run) => [run[0], run]));
+    prev = out.map((run) => {
+      const was = before.get(run[0]);
+      return was && same(was, run) ? was : run;
+    });
+    return prev;
+  };
 }
