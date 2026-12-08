@@ -58,11 +58,7 @@ impl Journal {
     /// is read only: a statement that writes fails.
     pub fn query_rows(&self, sql: &str, mut each: impl FnMut(Value)) -> Result<(), Error> {
         let mut statement = self.conn.prepare(sql)?;
-        let names: Vec<String> = statement
-            .column_names()
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
+        let names: Vec<String> = statement.column_names().map(str::to_owned).collect();
         let mut rows = statement.query([])?;
         while let Some(row) = rows.next()? {
             let mut object = Map::new();
