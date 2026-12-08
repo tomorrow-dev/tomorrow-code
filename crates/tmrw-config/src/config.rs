@@ -268,6 +268,18 @@ pub struct WebhookSettings {
     pub events: Vec<String>,
 }
 
+/// `channels.telegram` of the user file: the bot that carries the decision cards and the evening
+/// summary to a chat.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TelegramSettings {
+    /// The bot token as written: `${ENV}` is expanded when the gateway starts.
+    pub token: String,
+    /// The chat the cards go to, and the only one whose answers are heard.
+    pub chat: i64,
+    /// When the evening summary goes out, minutes since midnight; `None` sends none.
+    pub summary_at: Option<u16>,
+}
+
 /// `channels` of the user file: the channel servers the daemon hosts, its webhooks and when
 /// they are told.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -278,6 +290,7 @@ pub struct ChannelSettings {
     pub notify: NotifyMode,
     /// The quiet hours, minutes since midnight: from, to. `None` is no quiet hours.
     pub quiet: Option<(u16, u16)>,
+    pub telegram: Option<TelegramSettings>,
 }
 
 impl ChannelSettings {
@@ -343,11 +356,41 @@ impl ChannelSettings {
                 )
             }
         };
+        let telegram = match section.get("telegram") {
+            None | Some(Value::Null) => None,
+            Some(telegram) => {
+                let invalid = || invalid("channels.telegram", "{token, chat, summaryAt?}");
+                let token = telegram["token"].as_str().filter(|token| !token.is_empty());
+                let chat = telegram["chat"]
+                    .as_i64()
+                    .or_else(|| telegram["chat"].as_str()?.parse().ok());
+                let summary_at = match &telegram["summaryAt"] {
+                    Value::Null => Some(18 * 60),
+                    Value::Bool(false) => None,
+                    at => Some(
+                        at.as_str()
+                            .and_then(|at| {
+                                let (hour, minute) = at.split_once(':')?;
+                                let (hour, minute) =
+                                    (hour.parse::<u16>().ok()?, minute.parse::<u16>().ok()?);
+                                (hour < 24 && minute < 60).then_some(hour * 60 + minute)
+                            })
+                            .ok_or_else(invalid)?,
+                    ),
+                };
+                Some(TelegramSettings {
+                    token: token.ok_or_else(invalid)?.to_owned(),
+                    chat: chat.ok_or_else(invalid)?,
+                    summary_at,
+                })
+            }
+        };
         Ok(Self {
             servers,
             webhooks,
             notify,
             quiet,
+            telegram,
         })
     }
 }

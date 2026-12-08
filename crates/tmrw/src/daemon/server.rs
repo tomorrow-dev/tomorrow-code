@@ -200,7 +200,11 @@ impl Supervisor {
         let log: super::channels::Logger = Arc::new(move |line| state.log.line(line));
         let writer = tmrw_store::Writer::start(journal).ok()?;
         let inbox = tmrw_core::Inbox::new(Arc::new(writer));
-        let host = super::channels::ChannelHost::start(settings, inbox, log)?;
+        let data = journal
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_default();
+        let host = super::channels::ChannelHost::start(settings, inbox, data, log)?;
         Some(tokio::spawn(host.run()))
     }
 

@@ -177,13 +177,20 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   Livré : phase `Learn` du script par défaut (0 à 2 skills, jamais de réécriture d'un skill existant) ;
   `tmrw skills proposed|accept <nom>|reject <nom>` (accepter déplace vers `.tmrw/skills/`, rejeter supprime).
   Reste : le geste « Garder / Écarter » sur la carte web de l'élément et dans le TUI (`/inbox`).
-- [ ] P16. Passerelle Telegram (après P3) : carte de décision et résumé du soir.
+- [x] P16. Passerelle Telegram (après P3) : carte de décision et résumé du soir. Livré : `channels.telegram`
+  (`{token, chat, summaryAt}`, `crates/tmrw/src/daemon/telegram.rs`) : carte OK / Autre choix / Plus tard par décision
+  (boutons d'options ou réponse en texte à la carte), notices en texte, résumé du soir du journal de productivité à
+  18:00 par défaut, mêmes règles `notify` et heures calmes, seul le chat configuré est écouté. Reste : test de bout
+  en bout contre un faux serveur Telegram.
 - [x] P17. Dogfooding : le backlog de tomorrow-code sur `.tmrw/backlog` (après P4c et P5).
   Livré : `tmrw backlog import` garde désormais la section et le parent de chaque ligne dans le corps de l'élément ;
   `.tmrw/backlog` et `.tmrw/roadmap` de ce dépôt sont importés de ce fichier, qui reste l'archive du texte libre et de
   l'historique. Reste : la bascule (question dans `docs/internal/a-trancher.md`, « Dogfooding P17 »).
-- [ ] P18. Page « Preuves » du README : banc de compatibilité Claude Code, perf, console propre, mise à jour par la garde
-  nocturne.
+- [x] P18. Page « Preuves » du README : banc de compatibilité Claude Code, perf, console propre, mise à jour par la garde
+  nocturne. Livré : `bench/proofs.sh` écrit `docs/proofs.md` (taux des suites hooks, skills et plugins, base de perf,
+  `e2e:errors`, totaux de parité), lié depuis le README ; `release/nightly.sh` la réécrit et la pousse après une garde
+  verte. Reste : première génération complète (`bench/proofs.sh`) par la nightly, la page committée est celle sans
+  exécution des suites.
 
 ### Rigueur et TUI épuré (prioritaire, décision du 2026-12-08)
 

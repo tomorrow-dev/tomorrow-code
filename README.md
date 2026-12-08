@@ -122,6 +122,7 @@ Each provider's own terms of service apply to your account. Full guide:
 - [Run it on a VPS](docs/guides/self-host-vps.md): the recommended setup, with Tailscale.
 - [Coming from Claude Code](docs/guides/coming-from-claude-code.md): what carries over, what is different.
 - [Autonomous work](docs/guides/autonomous-work.md): projects, tickets, autonomy, parallel agents.
+- [Proofs](docs/proofs.md): Claude Code compatibility rates, performance and a clean console, rewritten by the nightly guard.
 - [All guides, concepts and the reference](docs/README.md).
 
 ## Status

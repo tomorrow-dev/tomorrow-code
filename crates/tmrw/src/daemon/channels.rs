@@ -6,6 +6,7 @@
 //! hours say (spec web 6.4), to the servers and to the webhooks.
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -16,6 +17,8 @@ use tmrw_core::{Inbox, InboxEntry, InboxKind, SettledBy};
 use tmrw_mcp::{ChannelPolicy, Channels, Inbound, Manager};
 use tokio::sync::mpsc;
 use tokio::time::{MissedTickBehavior, interval, sleep};
+
+use super::telegram::{self, Action, Telegram, Update};
 
 /// How often the inbox is looked at.
 const POLL: Duration = Duration::from_secs(2);
@@ -218,14 +221,31 @@ pub(super) struct ChannelHost {
     /// What was offered and still waits in the inbox.
     offered: HashSet<String>,
     log: Logger,
+    telegram: Option<Telegram>,
+    /// What the chat says; pending when there is no gateway.
+    chat: Option<mpsc::Receiver<Update>>,
+    /// The decision each card of the chat carries, by message.
+    cards: HashMap<i64, String>,
+    /// The day, as days since the epoch, the evening summary last went out.
+    summary_day: Option<i64>,
+    /// Where the productivity journal is.
+    data: PathBuf,
     /// Keeps the servers connected.
     _manager: Option<Manager>,
 }
 
 impl ChannelHost {
     /// Launches the channel servers. `None` when nothing is declared.
-    pub(super) fn start(settings: ChannelSettings, inbox: Inbox, log: Logger) -> Option<Self> {
-        if settings.servers.is_empty() && settings.webhooks.is_empty() {
+    pub(super) fn start(
+        settings: ChannelSettings,
+        inbox: Inbox,
+        data: PathBuf,
+        log: Logger,
+    ) -> Option<Self> {
+        if settings.servers.is_empty()
+            && settings.webhooks.is_empty()
+            && settings.telegram.is_none()
+        {
             return None;
         }
         let requested = settings
@@ -255,6 +275,19 @@ impl ChannelHost {
                     .map_err(|error| log(&format!("[channels] cannot launch the servers: {error}")))
                     .ok()
             });
+        let (telegram, chat) = match settings.telegram {
+            Some(telegram) => {
+                let (gateway, chat) = Telegram::start(telegram, log.clone());
+                (Some(gateway), Some(chat))
+            }
+            None => (None, None),
+        };
+        let (day, minute) = Self::now();
+        let summary_day = telegram
+            .as_ref()
+            .and_then(|gateway| gateway.summary_at)
+            .filter(|at| minute >= *at)
+            .map(|_| day);
         Some(Self {
             inbox,
             channels,
@@ -262,6 +295,11 @@ impl ChannelHost {
             pacer: Pacer::new(settings.notify, settings.quiet),
             offered: HashSet::new(),
             log,
+            telegram,
+            chat,
+            cards: HashMap::new(),
+            summary_day,
+            data,
             _manager: manager,
         })
     }
@@ -279,6 +317,12 @@ impl ChannelHost {
                         None => std::future::pending().await,
                     }
                 } => self.receive(received).await,
+                Some(update) = async {
+                    match self.chat.as_mut() {
+                        Some(chat) => chat.recv().await,
+                        None => std::future::pending().await,
+                    }
+                } => self.hear(update).await,
             }
         }
     }
@@ -296,9 +340,8 @@ impl ChannelHost {
             }
             Err(error) => (self.log)(&format!("[channels] cannot read the inbox: {error}")),
         }
-        let now = jiff::tz::TimeZone::system().to_datetime(jiff::Timestamp::now());
-        let minute =
-            u16::try_from(now.hour()).unwrap_or(0) * 60 + u16::try_from(now.minute()).unwrap_or(0);
+        let (day, minute) = Self::now();
+        self.evening(day, minute).await;
         for payload in self.pacer.released(minute) {
             if payload.event == "notice" {
                 self.channels.relay_notice(&payload.body).await;
@@ -306,6 +349,180 @@ impl ChannelHost {
                 self.channels.relay_decision(&payload.body).await;
             }
             self.webhooks.post(&payload);
+            self.card(&payload).await;
+        }
+    }
+
+    /// The local day (days since the epoch) and minute of the day.
+    fn now() -> (i64, u16) {
+        let now = jiff::tz::TimeZone::system().to_datetime(jiff::Timestamp::now());
+        let minute =
+            u16::try_from(now.hour()).unwrap_or(0) * 60 + u16::try_from(now.minute()).unwrap_or(0);
+        let day = now
+            .date()
+            .since(jiff::civil::date(1970, 1, 1))
+            .map_or(0, |span| i64::from(span.get_days()));
+        (day, minute)
+    }
+
+    /// Sends the payload to the chat: a card for a decision, a plain text for a notice.
+    async fn card(&mut self, payload: &Payload) {
+        let Some(telegram) = &self.telegram else {
+            return;
+        };
+        if payload.event == "notice" {
+            telegram
+                .send(payload.body["text"].as_str().unwrap_or_default(), None)
+                .await;
+            return;
+        }
+        let (text, keyboard) = telegram::card(&payload.body);
+        if let (Some(message), Some(id)) = (
+            telegram.send(&text, Some(keyboard)).await,
+            payload.body["id"].as_str(),
+        ) {
+            self.cards.insert(message, id.to_owned());
+        }
+    }
+
+    /// Sends the evening summary once a day, from its hour, outside the quiet hours.
+    async fn evening(&mut self, day: i64, minute: u16) {
+        let Some(at) = self
+            .telegram
+            .as_ref()
+            .and_then(|gateway| gateway.summary_at)
+        else {
+            return;
+        };
+        if minute < at || self.summary_day == Some(day) || self.pacer.is_quiet(minute) {
+            return;
+        }
+        self.summary_day = Some(day);
+        let summary = super::productivity::Productivity::new(&self.data)
+            .evening(jiff::Timestamp::now().as_second(), None);
+        if let Some(telegram) = &self.telegram {
+            telegram.send(&telegram::evening_text(&summary), None).await;
+        }
+    }
+
+    /// The options of the decision `id` while it waits, and its recommendation.
+    async fn waiting(&self, id: &str) -> Option<(Vec<Value>, Option<Value>)> {
+        let page = self.inbox.pending(0).await.ok()?;
+        let entry = page.entries.into_iter().find(|entry| entry.id == id)?;
+        let question = &entry.question;
+        let options = question["questions"][0]["options"]
+            .as_array()
+            .or_else(|| question["options"].as_array())
+            .cloned()
+            .unwrap_or_default();
+        Some((options, entry.recommendation))
+    }
+
+    /// Settles `id` with `answer` and says so on the card `message`.
+    async fn answer(&self, query: &str, message: i64, id: &str, answer: Value, said: &str) {
+        let Some(telegram) = &self.telegram else {
+            return;
+        };
+        match self.inbox.settle(id, answer, SettledBy::Person).await {
+            Ok(Some(_)) => {
+                telegram.acknowledge(query, "Fait").await;
+                telegram.edit(message, said).await;
+            }
+            Ok(None) => {
+                telegram.acknowledge(query, "Déjà tranché").await;
+                telegram.edit(message, "Déjà tranché.").await;
+            }
+            Err(error) => (self.log)(&format!("[telegram] cannot settle {id}: {error}")),
+        }
+    }
+
+    async fn hear(&mut self, update: Update) {
+        let Some(telegram) = &self.telegram else {
+            return;
+        };
+        match update {
+            Update::Tap {
+                query,
+                message,
+                action,
+            } => match action {
+                Action::Later(_) => {
+                    telegram.acknowledge(&query, "Plus tard").await;
+                    telegram
+                        .set_keyboard(message, json!({"inline_keyboard": []}))
+                        .await;
+                }
+                Action::Ok(id) => match self.waiting(&id).await.and_then(|(_, rec)| rec) {
+                    Some(answer) => {
+                        let said = format!("OK : {}", telegram::label(&answer));
+                        self.answer(&query, message, &id, answer, &said).await;
+                    }
+                    None => {
+                        telegram
+                            .acknowledge(&query, "Plus de décision en attente")
+                            .await
+                    }
+                },
+                Action::Other(id) => {
+                    let options = self
+                        .waiting(&id)
+                        .await
+                        .map(|(options, _)| options)
+                        .unwrap_or_default();
+                    telegram.acknowledge(&query, "Autre choix").await;
+                    if options.is_empty() {
+                        let prompt = "Réponds à la carte avec ton choix.";
+                        if let Some(sent) = telegram.send(prompt, None).await {
+                            self.cards.insert(sent, id);
+                        }
+                    } else {
+                        telegram
+                            .set_keyboard(message, telegram::options_keyboard(&id, &options))
+                            .await;
+                    }
+                }
+                Action::Pick(id, index) => {
+                    let option = self
+                        .waiting(&id)
+                        .await
+                        .and_then(|(options, _)| options.get(index).cloned());
+                    match option {
+                        Some(option) => {
+                            let label = telegram::label(&option);
+                            let said = format!("Choix : {label}");
+                            self.answer(&query, message, &id, json!({"choice": label}), &said)
+                                .await;
+                        }
+                        None => {
+                            telegram
+                                .acknowledge(&query, "Plus de décision en attente")
+                                .await
+                        }
+                    }
+                }
+            },
+            Update::Text { to, text } => {
+                let Some(id) = to.and_then(|to| self.cards.get(&to)).cloned() else {
+                    let help = "Réponds à la carte d'une décision, ou touche ses boutons.";
+                    telegram.send(help, None).await;
+                    return;
+                };
+                match self
+                    .inbox
+                    .settle(&id, json!({"text": text}), SettledBy::Person)
+                    .await
+                {
+                    Ok(Some(_)) => {
+                        telegram.send("Noté.", None).await;
+                    }
+                    Ok(None) => {
+                        telegram
+                            .send("Cette décision est déjà tranchée.", None)
+                            .await;
+                    }
+                    Err(error) => (self.log)(&format!("[telegram] cannot settle {id}: {error}")),
+                }
+            }
         }
     }
 

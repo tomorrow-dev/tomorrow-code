@@ -1325,12 +1325,16 @@ static SETTINGS: [Setting; 60] = [
              l'inbox (`tomorrow/decision`) et les notifications. `webhooks` : `[{url, events}]`, \
              `${ENV}` permis dans l'URL. `notify` : `immediate`, `grouped` (toutes les 15 min) ou \
              `never`. `quietHours` : `{from, to}` en HH:MM (22:00 → 08:00 par défaut), `false` \
-             pour aucune. Utilisateur seulement.",
+             pour aucune. `telegram` : `{token, chat, summaryAt}` (passerelle Telegram : cartes de décision \
+             avec OK / Autre choix / Plus tard, résumé du soir à `summaryAt`, 18:00 par défaut, `false` \
+             pour aucun). Utilisateur seulement.",
             "`servers`: channel MCP servers the daemon launches and sends the decisions of the \
              inbox (`tomorrow/decision`) and the notifications to. `webhooks`: `[{url, events}]`, \
              `${ENV}` allowed in the URL. `notify`: `immediate`, `grouped` (every 15 minutes) or \
              `never`. `quietHours`: `{from, to}` as HH:MM (22:00 → 08:00 by default), `false` for \
-             none. User only.",
+             none. `telegram`: `{token, chat, summaryAt}` (Telegram gateway: decision cards with OK / Other \
+             choice / Later, the evening summary at `summaryAt`, 18:00 by default, `false` for none). \
+             User only.",
         ),
     ),
     Setting::new(

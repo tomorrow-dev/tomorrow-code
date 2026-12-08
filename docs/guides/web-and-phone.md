@@ -178,6 +178,25 @@ To be told on your phone while the app is closed, have the daemon post to a webh
 
 Each event is posted as JSON. `events` filters them; leave it empty for all. The [settings reference](../reference/settings.md) lists the `channels` section in full, including channel servers that can also take your answers.
 
+### Telegram
+
+A Telegram bot can carry the decisions and an evening summary. Create a bot with BotFather, send it a message, and note the id of your chat. Then:
+
+```jsonc
+{
+  "channels": {
+    "telegram": {
+      "token": "${TELEGRAM_BOT_TOKEN}",
+      "chat": 123456789,
+      // When the evening summary goes out (18:00 by default); false for none.
+      "summaryAt": "18:00"
+    }
+  }
+}
+```
+
+Each decision arrives as a card with three buttons. **OK** applies the recommendation, **Autre choix** lists the options (or waits for a text reply to the card), and **Plus tard** leaves the decision in the inbox. Notices arrive as plain messages. The evening summary gives what was delivered in the last 24 hours, how many passed at the first try, the median delay, the idle time, the cost and the models. The same `notify` and `quietHours` rules apply, and only the configured chat is heard.
+
 ## Next
 
 - [Run it on a VPS](self-host-vps.md): the always-on setup this client is made for.
