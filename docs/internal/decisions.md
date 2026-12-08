@@ -1611,10 +1611,30 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
 - **Décision sur téléphone :** un écran — la question en une phrase et en mots métier, la recommandation
   pré-sélectionnée avec son pourquoi en une ligne, ce que change un non ; trois gestes : « OK », « Autre choix »,
   « Plus tard ». Le contexte technique est replié sous « Détails ».
-- **Visuel :** calme et typographique ; fond neutre, de l'air, le texte d'abord ; un seul accent, réservé à « à toi »,
-  le rouge seulement pour l'irréversible ; ni graphique ni jauge sur l'accueil ; aucune animation hors entrée et sortie
-  d'une carte.
+- **Visuel (révisé le même jour) :** super visuel, compris sans chercher. Chaque chose a une forme et une couleur
+  d'état reconnaissables d'un coup d'œil (à toi, en cours, prêt à tester, bloqué, livré), la même partout (accueil,
+  Kanban, Roadmap, notifications, TUI) ; une barre de progression par jalon ; l'aperçu réel du résultat. Pas de
+  graphiques d'analyse ni de jauges techniques ; aucun mot technique (PR, branche, merge, CI, token) dans le pilotage.
+- **Résultats livrés :** capture avant/après de l'écran concerné (navigateur sans tête sur la prévisualisation) et lien
+  à tester ; une phrase de résultat sinon.
+- **Kanban et Roadmap :** Kanban en 4 colonnes fixes (Proposé, À faire, En cours, Prêt à tester / Livré), cartes avec
+  titre, icône d'état, vignette, « agent » ou « toi » ; Roadmap en 3 couloirs (Maintenant, Ensuite, Plus tard), un bloc
+  par jalon avec barre de progression et date prévue. Glisser-déposer partout, téléphone compris.
+- **Recette :** chaque écran se comprend en 5 secondes par quelqu'un qui ne l'a jamais vu (agent navigateur et un
+  humain). Une visite guidée de 3 bulles au premier lancement (accueil, barre, roadmap).
 - **Objectifs :** la page fusionne dans Roadmap. Un objectif est un jalon, rangé en Maintenant / Ensuite / Plus tard
   avec sa prévision et son appétit ; le pilote automatique devient un réglage du jalon.
 - **TUI :** il reste l'outil du développeur (parité Claude Code) ; il n'ajoute qu'une mention « à toi : N » dans le
   pied quand quelque chose attend ailleurs, et `/inbox` pour traiter les décisions. Pas de roadmap dans le TUI.
+- **Saisie :** une barre « Dis-moi » partout (texte, voix sur téléphone) qui crée, réordonne, met en pause ou répond, et
+  montre ce qu'elle a fait avec « Annuler » ; des formulaires simples pour le détail.
+- **Puissance :** tout se fait par la barre et la palette (Ctrl+K) ; chaque écran n'affiche que l'essentiel, le reste
+  en « Détails » ou dans l'Atelier ; aucun réglage visible par défaut.
+- **Premier lancement d'un projet :** tmrw lit le dépôt (README, issues, TODO, tests en échec, dépendances) et propose
+  une roadmap Maintenant / Ensuite / Plus tard ; rien ne part avant que l'utilisateur la valide. Sans assez
+  d'information, il passe à un court entretien (but, utilisateurs, échéance) puis propose.
+- **Plusieurs projets :** un seul accueil pour tous ; chaque ligne porte son projet ; Roadmap filtre d'un geste.
+- **Format du backlog :** `.tmrw/backlog/<id>-<slug>.md`, frontmatter YAML (id, titre, statut, jalon, rang, critères,
+  liens) et corps libre ; jalons dans `.tmrw/roadmap/<id>.md` (horizon, appétit, échéance). Ordre par clé de rang
+  fractionnaire (un déplacement réécrit un fichier). Id court aléatoire en base32 (`k7m2`), porté par la branche et la
+  PR. Un élément fini garde `status: done` ; un jalon livré archive ses éléments sous `.tmrw/archive/<jalon>/`.
