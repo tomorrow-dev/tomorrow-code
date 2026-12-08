@@ -30,8 +30,10 @@ use tmrw_provider::{AccountSwitch, CacheTurn, MissCause, Role, SharedMessage};
 pub use artifact::ArtifactVersion;
 pub use graph::{NewNode, NodeId, NodeKind, NodeState, TaskGraph, TaskNode, TaskRun};
 pub use insights::{SessionInsight, render_html as insights_html};
+pub use inspect::Health;
 pub use mission::{Criterion, LedgerEntry, LedgerKind, MissionLedger, MissionReport};
 pub use package::{PACKAGE_VERSION, SessionPackage};
+pub use retention::{Prune, Pruned, PrunedSession};
 pub use routine::{RoutineLog, Stored, Subject};
 pub use share::SHARE_TTL_MS;
 pub use tmrw_core::INTERRUPTED;
@@ -39,8 +41,6 @@ use tmrw_core::{
     ContextEdit, Decision, JournaledEdit, JournaledMessage, SecurityEvent, SubagentEnd,
 };
 pub use transfer::{EXPORT_VERSION, SessionFile};
-pub use inspect::Health;
-pub use retention::{Prune, Pruned, PrunedSession};
 pub use work::{ObservedTicket, SessionWork, SessionsCost, TicketObservation};
 pub use writer::Writer;
 

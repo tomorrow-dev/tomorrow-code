@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// The places of agents when `maxConcurrent` sets none.
+/// The places an older daemon, which does not say its ceiling, is taken to have.
 pub(super) const DEFAULT_CAP: usize = 8;
 
 /// A session asked for while every place was taken.
@@ -46,36 +46,36 @@ impl Share {
     }
 }
 
-/// The sessions waiting for a place, first to start first.
+/// The sessions waiting for a place, first to start first. The places (`cap`) are the caller's:
+/// they follow the machine when `maxConcurrent` is `auto`.
+#[derive(Default)]
 pub(super) struct SessionQueue {
-    cap: usize,
     waiting: Mutex<VecDeque<Queued>>,
 }
 
 impl SessionQueue {
-    pub fn new(cap: usize) -> Self {
-        Self {
-            cap: cap.max(1),
-            waiting: Mutex::new(VecDeque::new()),
-        }
-    }
-
     fn waiting(&self) -> MutexGuard<'_, VecDeque<Queued>> {
         self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Whether a session may start now, `running` taking their places, with none ahead of it.
-    pub fn has_room(&self, running: usize) -> bool {
-        running < self.cap && self.waiting().is_empty()
+    /// Whether a session may start now, `running` taking their places of `cap`, with none ahead
+    /// of it.
+    pub fn has_room(&self, running: usize, cap: usize) -> bool {
+        running < cap.max(1) && self.waiting().is_empty()
     }
 
     pub fn push(&self, queued: Queued) {
         self.waiting().push_back(queued);
     }
 
-    /// The first session waiting that `may` start, when `running` leaves a place.
-    pub fn next(&self, running: usize, may: impl Fn(&Queued) -> bool) -> Option<Queued> {
-        if running >= self.cap {
+    /// The first session waiting that `may` start, when `running` leave a place of `cap`.
+    pub fn next(
+        &self,
+        running: usize,
+        cap: usize,
+        may: impl Fn(&Queued) -> bool,
+    ) -> Option<Queued> {
+        if running >= cap.max(1) {
             return None;
         }
         let mut waiting = self.waiting();
@@ -126,24 +126,27 @@ mod tests {
 
     #[test]
     fn sessions_wait_beyond_the_cap_and_start_in_their_order() {
-        let queue = SessionQueue::new(2);
-        assert!(queue.has_room(1));
-        assert!(!queue.has_room(2));
+        let queue = SessionQueue::default();
+        assert!(queue.has_room(1, 2));
+        assert!(!queue.has_room(2, 2));
         queue.push(queued("a"));
         queue.push(queued("b"));
         queue.push(queued("c"));
-        assert!(!queue.has_room(0), "none jumps the queue");
+        assert!(!queue.has_room(0, 2), "none jumps the queue");
         assert!(queue.move_up("c"));
         assert!(!queue.move_up("z"));
         let order: Vec<String> = queue.list().into_iter().map(|q| q.id).collect();
         assert_eq!(order, ["a", "c", "b"]);
-        assert_eq!(queue.next(2, |_| true), None);
+        assert_eq!(queue.next(2, 2, |_| true), None);
         assert_eq!(
-            queue.next(1, |q| q.id != "a").map(|q| q.id).as_deref(),
+            queue.next(1, 2, |q| q.id != "a").map(|q| q.id).as_deref(),
             Some("c")
         );
         queue.push(queued("c"));
-        assert_eq!(queue.next(1, |_| true).map(|q| q.id).as_deref(), Some("a"));
+        assert_eq!(
+            queue.next(1, 2, |_| true).map(|q| q.id).as_deref(),
+            Some("a")
+        );
         assert_eq!(queue.take("b").map(|q| q.id).as_deref(), Some("b"));
         assert_eq!(queue.list().len(), 1);
     }

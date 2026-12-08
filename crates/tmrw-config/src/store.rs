@@ -436,9 +436,11 @@ impl SettingsStore {
     /// The user file cannot be read or understood.
     pub fn project_autonomy(&self, project: &Path) -> Result<Option<String>, SettingsError> {
         let key = project.display().to_string();
-        Ok(read_object(&self.user_file)?["projects"][key.as_str()]["autonomy"]
-            .as_str()
-            .map(str::to_owned))
+        Ok(
+            read_object(&self.user_file)?["projects"][key.as_str()]["autonomy"]
+                .as_str()
+                .map(str::to_owned),
+        )
     }
 
     /// Writes the user's `autonomy` for the project at `project` in the user file, or takes it
@@ -473,19 +475,24 @@ impl SettingsStore {
                     .schema
                     .get("autonomy")
                     .ok_or_else(|| SettingsError::UnknownKey("autonomy".to_owned()))?;
-                let value = setting.parse(level).map_err(|source| SettingsError::Value {
-                    key: setting.key(),
-                    source,
-                })?;
+                let value = setting
+                    .parse(level)
+                    .map_err(|source| SettingsError::Value {
+                        key: setting.key(),
+                        source,
+                    })?;
                 document.set(&path, &value).map_err(invalid)?;
             }
             None => {
                 if !document.remove(&path).map_err(invalid)? {
                     return Ok(());
                 }
-                let left: Value = serde_json::from_str(&jsonc::to_json(document.text()))
-                    .unwrap_or_default();
-                if left["projects"][key.as_str()].as_object().is_some_and(serde_json::Map::is_empty) {
+                let left: Value =
+                    serde_json::from_str(&jsonc::to_json(document.text())).unwrap_or_default();
+                if left["projects"][key.as_str()]
+                    .as_object()
+                    .is_some_and(serde_json::Map::is_empty)
+                {
                     document.remove(&path[..2]).map_err(invalid)?;
                 }
             }
@@ -732,7 +739,10 @@ mod tests {
             store.project_autonomy(project.path()).unwrap().as_deref(),
             Some("autonomous")
         );
-        assert!(!project.path().join(PROJECT_DIR).exists(), "nothing in the repository");
+        assert!(
+            !project.path().join(PROJECT_DIR).exists(),
+            "nothing in the repository"
+        );
         assert!(
             store
                 .set_project_autonomy(project.path(), Some("reckless"))
@@ -741,7 +751,10 @@ mod tests {
         store.set_project_autonomy(project.path(), None).unwrap();
         assert_eq!(store.project_autonomy(project.path()).unwrap(), None);
         let left = std::fs::read_to_string(user.path().join(FILE)).unwrap();
-        assert!(!left.contains(&project.path().display().to_string()), "{left}");
+        assert!(
+            !left.contains(&project.path().display().to_string()),
+            "{left}"
+        );
     }
 
     struct Dirs {

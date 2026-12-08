@@ -143,8 +143,10 @@ Every command and subcommand of `tmrw`, with its options and arguments.
     - [`tmrw debug startup`](#tmrw-debug-startup)
   - [`tmrw db`](#tmrw-db)
     - [`tmrw db path`](#tmrw-db-path)
+    - [`tmrw db check`](#tmrw-db-check)
     - [`tmrw db query`](#tmrw-db-query)
     - [`tmrw db prune`](#tmrw-db-prune)
+  - [`tmrw purge`](#tmrw-purge)
   - [`tmrw agent`](#tmrw-agent)
     - [`tmrw agent list`](#tmrw-agent-list)
     - [`tmrw agent create`](#tmrw-agent-create)
@@ -259,7 +261,7 @@ tmrw [OPTIONS] [PROMPT] [COMMAND]
 | `--tmux` | `[<MODE>]` |  |  | Create a tmux session for the worktree (requires --worktree) |
 | `--add-dir` | `<DIRECTORIES>...` |  |  | More directories the model can access, beside the working directory |
 
-Subcommands: [`login`](#tmrw-login), [`logout`](#tmrw-logout), [`auth`](#tmrw-auth), [`bench`](#tmrw-bench), [`skill`](#tmrw-skill), [`policy`](#tmrw-policy), [`mcp`](#tmrw-mcp), [`plugin`](#tmrw-plugin), [`config`](#tmrw-config), [`acp`](#tmrw-acp), [`app-server`](#tmrw-app-server), [`models`](#tmrw-models), [`doctor`](#tmrw-doctor), [`install`](#tmrw-install), [`update`](#tmrw-update), [`uninstall`](#tmrw-uninstall), [`import`](#tmrw-import), [`export`](#tmrw-export), [`audit`](#tmrw-audit), [`web`](#tmrw-web), [`api`](#tmrw-api), [`docs`](#tmrw-docs), [`desktop`](#tmrw-desktop), [`github`](#tmrw-github), [`pr`](#tmrw-pr), [`schedule`](#tmrw-schedule), [`trigger`](#tmrw-trigger), [`queue`](#tmrw-queue), [`daemon`](#tmrw-daemon), [`project`](#tmrw-project), [`group`](#tmrw-group), [`remote`](#tmrw-remote), [`teleport`](#tmrw-teleport), [`worker`](#tmrw-worker), [`attach`](#tmrw-attach), [`logs`](#tmrw-logs), [`stop`](#tmrw-stop), [`rm`](#tmrw-rm), [`batch`](#tmrw-batch), [`workflow`](#tmrw-workflow), [`respawn`](#tmrw-respawn), [`agents`](#tmrw-agents), [`apply`](#tmrw-apply), [`serve`](#tmrw-serve), [`exec`](#tmrw-exec), [`session`](#tmrw-session), [`debug`](#tmrw-debug), [`db`](#tmrw-db), [`agent`](#tmrw-agent), [`usage`](#tmrw-usage), [`stats`](#tmrw-stats), [`auto-mode`](#tmrw-auto-mode), [`auto`](#tmrw-auto), [`run`](#tmrw-run), [`review`](#tmrw-review), [`resume`](#tmrw-resume), [`fork`](#tmrw-fork), [`archive`](#tmrw-archive), [`unarchive`](#tmrw-unarchive), [`sandbox`](#tmrw-sandbox), [`completion`](#tmrw-completion).
+Subcommands: [`login`](#tmrw-login), [`logout`](#tmrw-logout), [`auth`](#tmrw-auth), [`bench`](#tmrw-bench), [`skill`](#tmrw-skill), [`policy`](#tmrw-policy), [`mcp`](#tmrw-mcp), [`plugin`](#tmrw-plugin), [`config`](#tmrw-config), [`acp`](#tmrw-acp), [`app-server`](#tmrw-app-server), [`models`](#tmrw-models), [`doctor`](#tmrw-doctor), [`install`](#tmrw-install), [`update`](#tmrw-update), [`uninstall`](#tmrw-uninstall), [`import`](#tmrw-import), [`export`](#tmrw-export), [`audit`](#tmrw-audit), [`web`](#tmrw-web), [`api`](#tmrw-api), [`docs`](#tmrw-docs), [`desktop`](#tmrw-desktop), [`github`](#tmrw-github), [`pr`](#tmrw-pr), [`schedule`](#tmrw-schedule), [`trigger`](#tmrw-trigger), [`queue`](#tmrw-queue), [`daemon`](#tmrw-daemon), [`project`](#tmrw-project), [`group`](#tmrw-group), [`remote`](#tmrw-remote), [`teleport`](#tmrw-teleport), [`worker`](#tmrw-worker), [`attach`](#tmrw-attach), [`logs`](#tmrw-logs), [`stop`](#tmrw-stop), [`rm`](#tmrw-rm), [`batch`](#tmrw-batch), [`workflow`](#tmrw-workflow), [`respawn`](#tmrw-respawn), [`agents`](#tmrw-agents), [`apply`](#tmrw-apply), [`serve`](#tmrw-serve), [`exec`](#tmrw-exec), [`session`](#tmrw-session), [`debug`](#tmrw-debug), [`db`](#tmrw-db), [`purge`](#tmrw-purge), [`agent`](#tmrw-agent), [`usage`](#tmrw-usage), [`stats`](#tmrw-stats), [`auto-mode`](#tmrw-auto-mode), [`auto`](#tmrw-auto), [`run`](#tmrw-run), [`review`](#tmrw-review), [`resume`](#tmrw-resume), [`fork`](#tmrw-fork), [`archive`](#tmrw-archive), [`unarchive`](#tmrw-unarchive), [`sandbox`](#tmrw-sandbox), [`completion`](#tmrw-completion).
 
 ## tmrw login
 
@@ -1888,7 +1890,7 @@ Maintain the journal of the sessions
 tmrw db [OPTIONS] <COMMAND>
 ```
 
-Subcommands: [`path`](#tmrw-db-path), [`query`](#tmrw-db-query), [`prune`](#tmrw-db-prune).
+Subcommands: [`path`](#tmrw-db-path), [`check`](#tmrw-db-check), [`query`](#tmrw-db-query), [`prune`](#tmrw-db-prune).
 
 ## tmrw db path
 
@@ -1896,6 +1898,14 @@ Where the journal is
 
 ```text
 tmrw db path [OPTIONS]
+```
+
+## tmrw db check
+
+Check the integrity of the journal, and tell its schema version and size
+
+```text
+tmrw db check [OPTIONS]
 ```
 
 ## tmrw db query
@@ -1922,6 +1932,21 @@ tmrw db prune [OPTIONS]
 | --- | --- | --- | --- | --- |
 | `--older-than-days` | `<OLDER_THAN_DAYS>` | `90` |  | Keep the sessions touched in the last this many days |
 | `--dry-run` |  |  |  | Count what would be erased, erase nothing |
+
+## tmrw purge
+
+Delete the local state of a project: its sessions, snapshots, prompt history and trust
+
+```text
+tmrw purge [OPTIONS] [PATH]
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `[PATH]` |  |  |  | The project directory to purge; the current one when absent |
+| `--interactive` |  |  |  | Choose the projects to purge from a list |
+| `--dry-run` |  |  |  | Show what would be deleted without deleting it |
+| `-y`, `--yes` |  |  |  | Do not ask for confirmation |
 
 ## tmrw agent
 

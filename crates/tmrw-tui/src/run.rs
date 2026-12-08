@@ -420,7 +420,9 @@ fn run_helper(program: &str, args: &[&str], text: &str) -> Result<(), String> {
         .spawn()
         .map_err(|why| why.to_string())?;
     if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(text.as_bytes()).map_err(|why| why.to_string())?;
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|why| why.to_string())?;
     }
     let output = child.wait_with_output().map_err(|why| why.to_string())?;
     if output.status.success() {

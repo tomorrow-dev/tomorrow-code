@@ -584,9 +584,10 @@ impl SlashCommand for Goal {
 
     fn run(&self, app: &mut App, args: &str) {
         if args.is_empty() {
-            let status = app
-                .goal()
-                .map_or_else(|| tmrw_core::NO_GOAL.to_owned(), tmrw_core::ActiveGoal::status);
+            let status = app.goal().map_or_else(
+                || tmrw_core::NO_GOAL.to_owned(),
+                tmrw_core::ActiveGoal::status,
+            );
             app.notice(Level::Info, status);
             return;
         }

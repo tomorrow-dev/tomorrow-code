@@ -192,7 +192,9 @@ impl ModesFile {
     /// Sets how far the pilot of `project` goes: `Off` cuts it, the others restart it.
     pub(super) fn set_pilot(&self, project: &str, pilot: Pilot) -> Result<(), String> {
         let mut modes = self.load();
-        modes.projects.insert(project.to_owned(), pilot != Pilot::Off);
+        modes
+            .projects
+            .insert(project.to_owned(), pilot != Pilot::Off);
         modes.pilots.insert(project.to_owned(), pilot);
         self.save(&modes)
     }

@@ -67,14 +67,13 @@ impl fmt::Display for ContextPage<'_> {
             },
             grouped(*quality)
         )?;
-        match measured {
-            Some(tokens) => writeln!(
+        if let Some(tokens) = measured {
+            writeln!(
                 f,
                 "Last call: {} tokens counted by the provider ({:.0} % of the window)",
                 grouped(*tokens),
                 *tokens as f64 * 100.0 / (*window).max(1) as f64
-            )?,
-            None => {}
+            )?;
         }
         writeln!(f)?;
         writeln!(f, "Request now (estimated from its size)")?;

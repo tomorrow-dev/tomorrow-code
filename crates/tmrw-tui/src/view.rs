@@ -281,11 +281,7 @@ fn draw_pager(app: &mut App, frame: &mut Frame, area: Rect) {
         return;
     };
     let width = area.width as usize;
-    let hints = if agent {
-        ""
-    } else {
-        " · Esc"
-    };
+    let hints = if agent { "" } else { " · Esc" };
     let title = wrap::truncate(&format!("{}{hints}", clean(pager.title())), width);
     let mut rows = vec![Line::from(Span::styled(
         title,
@@ -604,10 +600,7 @@ fn draw_skills(app: &mut App, frame: &mut Frame, area: Rect) {
     };
     let width = area.width as usize;
     let title = wrap::truncate(
-        &format!(
-            "Skills · {} · ←→ visibility · Esc",
-            panel.len()
-        ),
+        &format!("Skills · {} · ←→ visibility · Esc", panel.len()),
         width,
     );
     let field = match panel.filter() {
@@ -3974,7 +3967,10 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let screen = screen(&mut app, 80, 16);
 
         assert!(screen.contains("⏺ Writing new.rs  +12"), "{screen}");
-        assert!(!screen.contains("changed lines"), "the diff is in Ctrl+O: {screen}");
+        assert!(
+            !screen.contains("changed lines"),
+            "the diff is in Ctrl+O: {screen}"
+        );
         assert!(screen.contains("⎿  46 passed · 2 failed"), "{screen}");
         assert!(
             screen.contains("✕ date::dst_gap  src/date.rs:141"),

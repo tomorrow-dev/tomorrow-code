@@ -170,7 +170,10 @@ pub(super) enum Ask {
 
 impl Ask {
     /// Writes it at `source`; a created ticket gives its reference.
-    async fn on(self, source: &mut impl TicketSource) -> Result<Option<TicketRef>, tmrw_work::Error> {
+    async fn on(
+        self,
+        source: &mut impl TicketSource,
+    ) -> Result<Option<TicketRef>, tmrw_work::Error> {
         match self {
             Self::Create(ticket) => source.create(ticket).await.map(Some),
             Self::Update(ticket, edit) => source.update(&ticket, edit).await.map(|()| None),
@@ -459,11 +462,24 @@ impl Work {
                 let existed = super::backlog_of(root).is_some();
                 let mut file = super::ensure_backlog(root)?;
                 if source.is_some_and(|id| id != TicketSource::id(&file)) {
-                    return Err(format!("{} is not a source of {}", source.unwrap_or_default(), root.display()));
+                    return Err(format!(
+                        "{} is not a source of {}",
+                        source.unwrap_or_default(),
+                        root.display()
+                    ));
                 }
-                if let Some(journal) = self.journal.as_ref().and_then(|path| Journal::open(path).ok()) {
+                if let Some(journal) = self
+                    .journal
+                    .as_ref()
+                    .and_then(|path| Journal::open(path).ok())
+                {
                     let id = TicketSource::id(&file).to_owned();
-                    file.remember(remembered(&journal, &id).iter().filter_map(ticket).collect());
+                    file.remember(
+                        remembered(&journal, &id)
+                            .iter()
+                            .filter_map(ticket)
+                            .collect(),
+                    );
                 }
                 let made = ask.on(&mut file).await;
                 if !existed && let Some(project) = self.lock().remove(root) {
@@ -485,8 +501,17 @@ impl Work {
             return Vec::new();
         };
         let id = TicketSource::id(&file).to_owned();
-        if let Some(journal) = self.journal.as_ref().and_then(|path| Journal::open(path).ok()) {
-            file.remember(remembered(&journal, &id).iter().filter_map(ticket).collect());
+        if let Some(journal) = self
+            .journal
+            .as_ref()
+            .and_then(|path| Journal::open(path).ok())
+        {
+            file.remember(
+                remembered(&journal, &id)
+                    .iter()
+                    .filter_map(ticket)
+                    .collect(),
+            );
         }
         file.order()
             .unwrap_or_default()

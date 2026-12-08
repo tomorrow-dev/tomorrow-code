@@ -196,6 +196,16 @@ Progress interval
 
 Minutes of autonomous work after which a session pushes its state (done, running, next, ETA) when nothing else pushed it.
 
+### `askTimeoutMinutes`
+
+Question timeout
+
+- Type: a whole number from 0 to 10080
+- Default: `30`
+- Scopes: user, project
+
+Minutes after which a question of the agent nobody answered takes the recommended option, as if you had picked it. 0: never.
+
 ### `maxConcurrent`
 
 Parallel nodes
@@ -297,6 +307,16 @@ Auto-dream
 Consolidates the auto memory in the background, once a day, and extracts the memories of the last turns. Off by default: each pass costs tokens. The Auto-dream row of `/memory` toggles it.
 
 ## Advanced
+
+### `cleanupPeriodDays`
+
+Journal retention (days)
+
+- Type: a whole number from 1 to 36500
+- Default: `90`
+- Scopes: user
+
+Sessions idle for longer are deleted from the journal at startup, once a day; their costs stay in the aggregated metrics. Claude Code's `cleanupPeriodDays` setting applies too, the managed one wins.
 
 ### `disk_alert_mb`
 

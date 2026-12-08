@@ -193,7 +193,11 @@ impl BacklogFile {
     /// order the pilot takes them in.
     pub fn order(&self) -> Result<Vec<TicketRef>, Error> {
         let text = self.text()?;
-        Ok(self.lines(&text).into_iter().map(|(reference, _)| reference).collect())
+        Ok(self
+            .lines(&text)
+            .into_iter()
+            .map(|(reference, _)| reference)
+            .collect())
     }
 
     fn io(&self, source: std::io::Error) -> Error {
