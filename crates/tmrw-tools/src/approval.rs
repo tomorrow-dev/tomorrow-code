@@ -242,6 +242,7 @@ pub enum AutoUnavailable {
 
 /// Where an allow rule that the person gives from a question is kept: Claude Code's destinations
 /// `session`, `localSettings` and `userSettings`, in tmrw's own files (ADR 0019).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RuleScope {

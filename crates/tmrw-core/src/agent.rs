@@ -926,6 +926,7 @@ impl Queued {
             | Command::Model { .. }
             | Command::ModelRefused { .. }
             | Command::Sandbox { .. }
+            | Command::Remember { .. }
             | Command::SetGoal { .. }
             | Command::ClearGoal => None,
         }

@@ -9,3 +9,8 @@ export function step(open: readonly { id: string }[], at: number, by: number): s
   const n = open.length;
   return n === 0 ? null : (open[(((at + by) % n) + n) % n]?.id ?? null);
 }
+
+/** A permission rule as the policy reads one: `Tool` or `Tool(content)`, an MCP tool named `mcp__server__tool`. */
+export function isRule(text: string): boolean {
+  return /^[A-Za-z][\w-]*(\(.+\))?$/.test(text.trim());
+}

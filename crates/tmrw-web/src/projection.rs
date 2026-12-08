@@ -618,7 +618,9 @@ impl SessionProjection {
                         asks: self.asks.clone(),
                     });
                 } else {
-                    self.permissions.push(permission(id, question));
+                    let mut asked = permission(id, question);
+                    asked.proposal = self.proposals.get(id).map(|p| p.text().to_owned());
+                    self.permissions.push(asked);
                     out.push(DetailChange::PermissionsSet {
                         permissions: self.permissions.clone(),
                     });
@@ -1699,6 +1701,7 @@ fn permission(id: &str, question: &tmrw_tools::Question) -> tmrw_web_types::Perm
         irreversible: false,
         plan: None,
         file: None,
+        proposal: None,
     };
     match &question.topic {
         Topic::Call {

@@ -388,6 +388,14 @@ pub enum Command {
     Sandbox {
         mode: String,
     },
+    /// « Yes, and don't ask again » of a permission, with the rule the person may have edited:
+    /// `rule` is allowed for the session at once, and kept in the file of `scope` for the next
+    /// ones. The host that owns the permissions applies it, before the answer that follows; the
+    /// core does nothing.
+    Remember {
+        rule: String,
+        scope: RuleScope,
+    },
     /// `/effort auto`: no level is chosen any more, and the table of the kinds of step decides
     /// the effort of each call (decision L12-1). Queued like a prompt, answered with nothing.
     AutoEffort,
