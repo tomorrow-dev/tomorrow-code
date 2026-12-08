@@ -20,6 +20,7 @@ use tokio::process::Command;
 
 use crate::output_cap::OutputCap;
 use crate::task::{Background, CALLER, Finished, Halt, Hold};
+use crate::workdir::CwdMarker;
 use crate::{Tool, parse_input};
 
 /// What the model asked for in `timeout` is capped here; without one, a command gets the default.
@@ -305,23 +306,25 @@ impl Shells {
                 return Err(error);
             }
         };
-        Ok(Self::watch(spawned, label, limit, after))
+        Ok(Self::watch(spawned, label, limit, None, after))
     }
 
     /// Moves a foreground command that runs on past its wait to the background: `child`, in a
     /// process group of its own, keeps writing to `output`, and its end is announced as that of a
-    /// command started in the background.
+    /// command started in the background. The line of `marker`, which its shell writes at exit,
+    /// comes off the output before its end is written.
     pub(crate) fn take_over(
         &self,
         child: tokio::process::Child,
         output: PathBuf,
         label: &str,
         limit: Duration,
+        marker: Option<CwdMarker>,
         after: impl FnOnce() -> Option<String> + Send + 'static,
     ) -> Started {
         let id = format!("b{}", self.next.fetch_add(1, Ordering::Relaxed));
         let spawned = self.list(id, output, child, label, Streams::File);
-        Self::watch(spawned, label, limit, after)
+        Self::watch(spawned, label, limit, marker, after)
     }
 
     /// Waits on a listed command in a task of its own, then writes its end to its file and
@@ -330,6 +333,7 @@ impl Shells {
         spawned: Spawned,
         label: &str,
         limit: Duration,
+        marker: Option<CwdMarker>,
         after: impl FnOnce() -> Option<String> + Send + 'static,
     ) -> Started {
         let started = Started {
@@ -376,6 +380,9 @@ impl Shells {
                     Err(cap.cut(&path).await)
                 }
             };
+            if let Some(marker) = marker {
+                marker.take(&path).await;
+            }
             if stopped.reaped() {
                 let note = after().map(|note| format!("\n{note}")).unwrap_or_default();
                 append(&path, &format!("{note}\n[Command {MEMORY_PRESSURE}]\n"));
