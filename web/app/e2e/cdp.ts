@@ -1,6 +1,16 @@
 // Banc commun des tests navigateur : faux daemon, Vite et Chrome sans tête pilotés par CDP.
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,6 +37,50 @@ export const PAGES = [
 ];
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const BUILDS = ".e2e-build";
+/** What the client is built from: a change in any of these makes a new build. */
+const SOURCES = ["src", "public", "sw", "index.html", "vite.config.ts", "package.json", "pnpm-lock.yaml"];
+
+function filesUnder(path: string): string[] {
+  if (!statSync(path).isDirectory()) return [path];
+  return readdirSync(path)
+    .sort()
+    .flatMap((name) => filesUnder(join(path, name)));
+}
+
+/**
+ * The built client, shared between benches: `.e2e-build/<hash of the sources>`, built once and reused while `src` and
+ * the rest of the sources are unchanged. Built aside and renamed in one step, so a bench that starts at the same moment
+ * never serves a half-written folder.
+ */
+export async function builtClient(): Promise<string> {
+  const hash = createHash("sha256");
+  for (const file of SOURCES.flatMap(filesUnder)) hash.update(file).update(readFileSync(file));
+  const dir = join(BUILDS, hash.digest("hex").slice(0, 12));
+  if (existsSync(join(dir, "index.html"))) return dir;
+  mkdirSync(BUILDS, { recursive: true });
+  const aside = `${dir}.${process.pid}`;
+  const code = await new Promise<number | null>((done) =>
+    spawn("pnpm", ["exec", "vite", "build", "--outDir", aside, "--emptyOutDir", "--logLevel", "error"], {
+      stdio: "inherit",
+    }).once("exit", done),
+  );
+  if (code !== 0) throw new Error("le build du client a échoué");
+  try {
+    renameSync(aside, dir);
+  } catch {
+    // Another bench finished the same build first.
+    rmSync(aside, { recursive: true, force: true });
+  }
+  // Builds of older sources: kept a day, a bench started earlier may still serve one.
+  for (const name of readdirSync(BUILDS)) {
+    const old = join(BUILDS, name);
+    if (old !== dir && Date.now() - statSync(old).mtimeMs > 86_400_000)
+      rmSync(old, { recursive: true, force: true });
+  }
+  return dir;
+}
 
 /** A port the system holds free for the moment: asked with port 0, so two benches never choose the same one. */
 export const freePort = () =>
@@ -74,7 +128,7 @@ async function waitFor(url: string): Promise<void> {
 }
 
 /**
- * Starts the fake daemon (`scenario`, no tick: nothing moves unless the test asks), Vite and Chrome, runs `body` on
+ * Starts the fake daemon (`scenario`, no tick: nothing moves unless the test asks), `vite preview` on the shared build and Chrome, runs `body` on
  * one page and stops everything, whatever happens. The fake daemon, Vite and Chrome's debugging port take free ports
  * chosen at the start (the client reaches the daemon through Vite's proxy, set by `TMRW_DEV_PORT`): benches run in parallel.
  *
@@ -130,6 +184,7 @@ export async function bench(
   // Own process group: `pnpm exec vite` and Chrome leave children that outlive a plain kill, and keep their port.
   const run = (cmd: string, args: string[], env: Record<string, string> = {}) =>
     children.push(spawn(cmd, args, { stdio: "ignore", detached: true, env: { ...process.env, ...env } }));
+  const built = await builtClient();
   const [daemon, vite, debug] = [await freePort(), await freePort(), await freePort()];
   run("node", [
     "dev/server.ts",
@@ -141,9 +196,22 @@ export async function bench(
     "0",
     ...(opts.server ?? []),
   ]);
-  run("pnpm", ["exec", "vite", "--host", "127.0.0.1", "--port", String(vite), "--strictPort"], {
-    TMRW_DEV_PORT: String(daemon),
-  });
+  run(
+    "pnpm",
+    [
+      "exec",
+      "vite",
+      "preview",
+      "--outDir",
+      built,
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(vite),
+      "--strictPort",
+    ],
+    { TMRW_DEV_PORT: String(daemon) },
+  );
   const profile = mkdtempSync(join(tmpdir(), "tmrw-e2e-"));
   run(opts.chrome, [
     "--headless=new",
@@ -192,6 +260,8 @@ export async function bench(
     await send("Runtime.enable");
     await send("Log.enable");
     await send("Network.enable");
+    // The built client registers its service worker: it would answer from its cache and hide what the daemon says.
+    await send("Network.setBypassServiceWorker", { bypass: true });
     const page: Page = {
       origin: `http://127.0.0.1:${vite}`,
       daemon: `http://127.0.0.1:${daemon}`,
