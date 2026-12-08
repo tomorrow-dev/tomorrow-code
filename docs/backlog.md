@@ -468,10 +468,10 @@ Ouverture : cadrage et élagage.
 Élagage fait le 2026-12-02 : Remote Control, `/ultrareview` cloud, créneaux de quota, attache distante.
 
 - [ ] ACP dans les deux sens (agent pour Zed, Claude Code et Codex comme exécutants).
-- [ ] Canaux : adaptateurs JSON lignes, webhook sortant, `--channels`.
+- [x] Canaux : adaptateurs JSON lignes, webhook sortant, `--channels` (vérifié 2026-12-08 : `daemon/channels.rs`, `daemon/telegram.rs`, `options.rs` `--channels`, parity l.629-630 faites). Les adaptateurs sont des serveurs MCP de canal (`channels.servers`), pas du JSON lignes brut : à confirmer, voir `docs/internal/a-trancher.md` si présent.
 - [ ] Remote : `remote add` par SSH, `attach`, `teleport`, workers distants.
-- [ ] Routines : surveillance de PR (le planificateur et les déclencheurs sont avancés en tranche 5).
-- [ ] `mcp serve`, `codex apply`.
+- [x] Routines : surveillance de PR (vérifié 2026-12-08 : skills `/steward --tend` et `/ship`, `daemon/routines.rs`, `daemon/pr_set.rs`, parity l.333 faite).
+- [x] `mcp serve`, `codex apply` (vérifié 2026-12-08 : `mcp_serve.rs`, `apply.rs`, parity l.171 et l.462 faites).
 
 ## Phase 6 : tranche 7 et bascule
 
