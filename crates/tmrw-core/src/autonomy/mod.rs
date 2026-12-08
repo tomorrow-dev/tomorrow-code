@@ -64,8 +64,9 @@ impl fmt::Display for Wait {
 const NODE_LOAD: f64 = 1.0;
 
 impl Load {
-    /// How many more nodes the cores and the memory hold; unbounded when neither could be read.
-    fn room(&self) -> usize {
+    /// How many more nodes the cores, the memory, the disk and the windows hold, `cut` fewer
+    /// than they would; unbounded when none could be read.
+    fn room(&self, cut: usize) -> usize {
         let cores = self.load.map_or(usize::MAX, |current| {
             let free = MAX_LOAD_PER_CORE * self.cores.max(1) as f64 - current;
             (free / NODE_LOAD).max(0.0) as usize
@@ -73,7 +74,24 @@ impl Load {
         let memory = self
             .available_mb
             .map_or(usize::MAX, |mb| (mb / MIN_AVAILABLE_MB) as usize);
-        cores.min(memory)
+        let disk = match self.free_disk_mb {
+            Some(mb) if mb < MIN_FREE_DISK_MB => 0,
+            _ => usize::MAX,
+        };
+        let quota = if self
+            .windows
+            .iter()
+            .any(|pace| pace.limit_before_reset().is_some())
+        {
+            0
+        } else {
+            usize::MAX
+        };
+        cores
+            .min(memory)
+            .min(disk)
+            .min(quota)
+            .saturating_sub(cut)
     }
 
     /// Counts a node that just started, before the next sample sees it: the nodes started in one
@@ -93,6 +111,8 @@ impl Load {
 #[derive(Debug, Clone, Copy)]
 pub struct Admission {
     ceiling: Option<usize>,
+    /// Nodes fewer than the room, set from what the productivity journal says.
+    cut: usize,
 }
 
 impl Admission {
@@ -101,14 +121,25 @@ impl Admission {
     pub fn new(configured: Option<usize>) -> Self {
         Self {
             ceiling: configured.map(|count| count.max(1)),
+            cut: 0,
         }
+    }
+
+    /// The same rule with `cut` nodes fewer at once (never below one running).
+    #[must_use]
+    pub fn with_cut(self, cut: usize) -> Self {
+        Self { cut, ..self }
+    }
+
+    fn ceiling(&self) -> Option<usize> {
+        self.ceiling.map(|ceiling| ceiling.saturating_sub(self.cut).max(1))
     }
 
     /// How many nodes may run at once while `running` run under `load`: the ceiling when the
     /// person set one, else those running and as many more as the machine holds; never 0.
     pub fn capacity(&self, running: usize, load: &Load) -> usize {
-        self.ceiling
-            .unwrap_or_else(|| running.saturating_add(load.room()))
+        self.ceiling()
+            .unwrap_or_else(|| running.saturating_add(load.room(self.cut)))
             .max(1)
     }
 
@@ -117,7 +148,7 @@ impl Admission {
     /// # Errors
     /// What the node waits for.
     pub fn admit(&self, running: usize, load: &Load) -> Result<(), Wait> {
-        if let Some(ceiling) = self.ceiling
+        if let Some(ceiling) = self.ceiling()
             && running >= ceiling
         {
             return Err(Wait::because(format_args!(
@@ -125,7 +156,7 @@ impl Admission {
             )));
         }
         if let Some(current) = load.load
-            && current >= MAX_LOAD_PER_CORE * load.cores.max(1) as f64
+            && current + (self.cut as f64) * NODE_LOAD >= MAX_LOAD_PER_CORE * load.cores.max(1) as f64
         {
             return Err(Wait::because(format_args!(
                 "load {current:.1} on {} cores",
@@ -195,5 +226,18 @@ mod tests {
         }
         assert_eq!(started, 8);
         assert!(admission.admit(100, &roomy()).is_ok());
+    }
+
+    #[test]
+    fn a_tight_disk_or_a_window_near_its_limit_leaves_no_room_and_a_cut_removes_nodes() {
+        let admission = Admission::new(None);
+        let tight = Load {
+            free_disk_mb: Some(3 * 1024),
+            ..roomy()
+        };
+        assert_eq!(admission.capacity(2, &tight), 2, "no more than those running");
+        assert_eq!(admission.capacity(0, &roomy()), 8);
+        assert_eq!(admission.with_cut(3).capacity(0, &roomy()), 5);
+        assert_eq!(Admission::new(Some(4)).with_cut(9).capacity(0, &roomy()), 1);
     }
 }

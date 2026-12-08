@@ -210,6 +210,12 @@ impl Executor {
                         pace.window().label()
                     )
                 });
+            let tuning = self.productivity().tuning(
+                self.models.executor_model(),
+                &self.models.tier(tmrw_core::Role::Planner, 0).model,
+            );
+            self.admission = self.admission.with_cut(tuning.cut);
+            self.models.promote_executor(tuning.promote_executor);
             let ceiling = self.admission.capacity(self.graph.running().len(), &load);
             let key = |root: &Path| root.display().to_string();
             let lane = super::pilot::Lane {

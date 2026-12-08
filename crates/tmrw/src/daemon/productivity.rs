@@ -26,9 +26,7 @@ enum Record {
     },
 }
 
-/// What a stretch of the journal says, as the evening summary tells it (not built yet: only the
-/// tests read it).
-#[allow(dead_code)]
+/// What a stretch of the journal says, as the evening summary tells it.
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Summary {
     /// The items delivered in the stretch.
@@ -42,6 +40,19 @@ pub(super) struct Summary {
     pub(super) idle: i64,
     /// The items delivered by each model.
     pub(super) models: BTreeMap<String, usize>,
+}
+
+/// The items over which the journal tunes, and the fewest that make a trend.
+const TUNING_WINDOW: usize = 8;
+const TUNING_MIN: usize = 4;
+
+/// What the engine changes after what the journal says.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Tuning {
+    /// Nodes fewer at once.
+    pub(super) cut: usize,
+    /// Whether the executor starts on the strong model.
+    pub(super) promote_executor: bool,
 }
 
 pub(super) struct Productivity(PathBuf);
@@ -80,7 +91,6 @@ impl Productivity {
         });
     }
 
-    #[allow(dead_code)]
     /// The summary of `from..to`: items delivered in it, the machine idle when nothing was in flight.
     pub(super) fn summary(&self, from: i64, to: i64) -> Summary {
         let records = self.read();
@@ -138,7 +148,6 @@ impl Productivity {
         summary
     }
 
-    #[allow(dead_code)]
     /// The share of the items a model delivered that passed at the first try, over the whole
     /// journal.
     pub(super) fn first_try_rate(&self, model: &str) -> Option<f64> {
@@ -156,6 +165,66 @@ impl Productivity {
             }
         }
         (done > 0).then(|| f64::from(first) / f64::from(done))
+    }
+
+    /// The summary of the last 24 hours up to `now`, as the home card shows it, with the lines
+    /// of the unread notes (`- ` bullets, one per line).
+    pub(super) fn evening(&self, now: i64, notes: Option<&str>) -> tmrw_web_types::EveningSummary {
+        let summary = self.summary(now - 24 * 3600, now);
+        let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+        tmrw_web_types::EveningSummary {
+            delivered: count(summary.delivered),
+            first_try: count(summary.first_try),
+            median_delay_secs: summary
+                .median_delay
+                .map(|secs| u32::try_from(secs.max(0)).unwrap_or(u32::MAX)),
+            idle_secs: u32::try_from(summary.idle.max(0)).unwrap_or(u32::MAX),
+            cost_cents: u32::try_from(summary.cost_micro_usd.max(0) / 10_000).unwrap_or(u32::MAX),
+            models: summary
+                .models
+                .into_iter()
+                .map(|(model, delivered)| tmrw_web_types::ModelDelivered {
+                    model,
+                    count: count(delivered),
+                })
+                .collect(),
+            whats_new: notes
+                .into_iter()
+                .flat_map(str::lines)
+                .map(|line| line.trim_start_matches(['-', '*', ' ']).to_owned())
+                .filter(|line| !line.is_empty())
+                .collect(),
+        }
+    }
+
+    /// What the journal says to change: one node fewer at once when under half of the last items
+    /// passed at the first try (the nodes get in each other's way), and the strong model from the
+    /// start when `executor` rarely does and the strong one does better.
+    pub(super) fn tuning(&self, executor: &str, strong: &str) -> Tuning {
+        let records = self.read();
+        let recent: Vec<bool> = records
+            .iter()
+            .rev()
+            .filter_map(|record| match record {
+                Record::Delivered { first_try, .. } => Some(*first_try),
+                Record::Started { .. } => None,
+            })
+            .take(TUNING_WINDOW)
+            .collect();
+        let first = recent.iter().filter(|first_try| **first_try).count();
+        let by_executor = records
+            .iter()
+            .filter(|record| matches!(record, Record::Delivered { model, .. } if model == executor))
+            .count();
+        let executor_rate = self.first_try_rate(executor);
+        Tuning {
+            cut: usize::from(recent.len() >= TUNING_MIN && first * 2 < recent.len()),
+            promote_executor: by_executor >= TUNING_MIN
+                && executor_rate.is_some_and(|rate| rate < 0.5)
+                && self
+                    .first_try_rate(strong)
+                    .is_none_or(|rate| Some(rate) > executor_rate),
+        }
     }
 
     fn read(&self) -> Vec<Record> {
@@ -204,5 +273,26 @@ mod tests {
         assert_eq!(summary.models["opus"], 1);
         assert_eq!(journal.first_try_rate("sonnet"), Some(1.0));
         assert_eq!(journal.first_try_rate("haiku"), None);
+    }
+
+    #[test]
+    fn a_weak_first_try_rate_cuts_a_node_and_moves_the_executor_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = Productivity::new(dir.path());
+        assert_eq!(journal.tuning("sonnet", "opus"), Tuning::default());
+        for at in 0..4 {
+            journal.delivered(&format!("t:{at}"), at, at == 0, 0, "sonnet");
+        }
+        assert_eq!(
+            journal.tuning("sonnet", "opus"),
+            Tuning {
+                cut: 1,
+                promote_executor: true
+            }
+        );
+        for at in 4..12 {
+            journal.delivered(&format!("t:{at}"), at, true, 0, "opus");
+        }
+        assert_eq!(journal.tuning("sonnet", "opus").cut, 0, "the last eight pass");
     }
 }

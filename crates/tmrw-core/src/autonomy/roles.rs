@@ -25,6 +25,7 @@ pub struct ModelTier {
 pub struct RoleModels {
     executor: String,
     strong: String,
+    promoted: bool,
 }
 
 impl Default for RoleModels {
@@ -38,13 +39,25 @@ impl RoleModels {
         Self {
             executor: executor.unwrap_or("sonnet").into(),
             strong: strong.unwrap_or("opus").into(),
+            promoted: false,
         }
+    }
+
+    /// Whether the executor starts on the strong model, because the medium one rarely passes at
+    /// the first try (read from the productivity journal).
+    pub fn promote_executor(&mut self, promoted: bool) {
+        self.promoted = promoted;
+    }
+
+    /// The model of the executor before any failure: the executor model the person chose.
+    pub fn executor_model(&self) -> &str {
+        &self.executor
     }
 
     /// The model and effort of `role`; `failures` is how many attempts of the node failed.
     pub fn tier(&self, role: Role, failures: u32) -> ModelTier {
         match role {
-            Role::Executor if failures < FAILURES_BEFORE_STRONG => ModelTier {
+            Role::Executor if failures < FAILURES_BEFORE_STRONG && !self.promoted => ModelTier {
                 model: self.executor.clone(),
                 effort: "low",
             },
@@ -75,5 +88,9 @@ mod tests {
             RoleModels::default().tier(Role::Executor, 0).model,
             "sonnet"
         );
+        let mut models = RoleModels::default();
+        models.promote_executor(true);
+        assert_eq!(models.tier(Role::Executor, 0).model, "opus");
+        assert_eq!(models.executor_model(), "sonnet");
     }
 }
