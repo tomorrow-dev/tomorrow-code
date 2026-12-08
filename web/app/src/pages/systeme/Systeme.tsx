@@ -571,7 +571,7 @@ export default function Systeme() {
                       >
                         {t("sys.push_off")}
                       </button>
-                    </Show>
+                    </Show>{" "}
                     <small class="muted">{t("sys.push_types")}</small>
                   </div>
                 </Show>

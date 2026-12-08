@@ -105,9 +105,15 @@ export async function loadStrings(ns: Namespace | Namespace[]): Promise<void> {
 export const initLocale = (): Promise<void> => setLocale(initial()).then(() => loadStrings("daemon"));
 export { locale };
 
+/** Resolves the `(s)` of a text for the count `n`: French writes 0 and 1 in the singular, English only 1. */
+const plural = (text: string, n: number): string =>
+  text.replace(/\(s\)/g, (locale() === "fr" ? n >= 2 : n !== 1) ? "s" : "");
+
 export function t(key: Key, vars?: Record<string, string | number>): string {
   const text = dict()[key] ?? key;
-  return vars ? text.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? "")) : text;
+  if (!vars) return text;
+  const filled = text.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? ""));
+  return typeof vars.n === "number" ? plural(filled, vars.n) : filled;
 }
 
 /** A text of the daemon: the key of one of its strings and the values of its places, separated by U+001F; any other
@@ -115,5 +121,8 @@ export function t(key: Key, vars?: Record<string, string | number>): string {
 export function say(text: string): string {
   const [key = "", ...values] = text.split("\u001f");
   const known = dict()[key];
-  return known === undefined ? text : known.replace(/\{(\d)\}/g, (_, i: string) => values[Number(i)] ?? "");
+  if (known === undefined) return text;
+  const filled = known.replace(/\{(\d)\}/g, (_, i: string) => values[Number(i)] ?? "");
+  const n = Number(values[0]);
+  return Number.isFinite(n) ? plural(filled, n) : filled;
 }
