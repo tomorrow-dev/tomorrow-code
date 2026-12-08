@@ -14,7 +14,7 @@ import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
 import { loadBacklog } from "../backlog/backlog";
 import { EmptyBig } from "../shared/EmptyBig";
-import { setOpenDecision } from "./openDecision";
+import { onScreen, setOpenDecision, setReviewing } from "./openDecision";
 
 const SHOWN_DECISIONS = 7;
 const startOfToday = (): number => new Date().setHours(0, 0, 0, 0) / 1000;
@@ -131,6 +131,11 @@ export default function Home() {
                     </div>
                   )}
                 </For>
+                <Show when={queue().filter(onScreen).length > 1}>
+                  <button class="btn sm" type="button" onClick={() => setReviewing(true)}>
+                    {t("decide.review")}
+                  </button>
+                </Show>
                 <Show when={!all() && queue().length > SHOWN_DECISIONS}>
                   <button class="btn sm ghost" type="button" onClick={() => setAll(true)}>
                     {t("home.more", { n: queue().length - SHOWN_DECISIONS })}

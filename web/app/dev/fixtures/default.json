@@ -89,7 +89,9 @@
     {
       "id": "isolation",
       "kind": "delivery",
-      "title": "PR #93 prête à fusionner",
+      "title": "Livrer l'isolation des sessions ?",
+      "why": "Les 412 tests sont verts et la garde de performance aussi.",
+      "if_no": "Rien n'est livré : le travail reste prêt, en attente de toi.",
       "context": "Isolation des sessions · 412 tests verts, garde de perf verte",
       "impact": 1000,
       "impact_label": "débloque 2 tickets",
@@ -157,7 +159,9 @@
     {
       "id": "budget",
       "kind": "budget",
-      "title": "perso à 87 % de sa fenêtre 5 h",
+      "title": "Ton abonnement perso est presque épuisé : basculer sur l'autre ?",
+      "why": "Il reste 13 % sur la fenêtre de 5 h ; l'autre compte est à 20 %.",
+      "if_no": "Le travail continue sur ce compte jusqu'à épuisement, puis s'arrête.",
       "context": "3 sessions dessus · plein dans 25 min",
       "impact": 998,
       "impact_label": "brûle du quota",
@@ -211,7 +215,9 @@
     {
       "id": "trust",
       "kind": "trust",
-      "title": "Fusionner seul les PR vertes de tomorrow-code ?",
+      "title": "Livrer seul les travaux dont tout est vert ?",
+      "why": "Tes 12 dernières livraisons ont toutes été acceptées sans changement.",
+      "if_no": "Chaque livraison continue de passer par toi.",
       "context": "Tu as accepté 12 fusions vertes d'affilée sans retouche",
       "impact": 996,
       "impact_label": "−6 décisions par semaine",

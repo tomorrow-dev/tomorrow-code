@@ -5,12 +5,19 @@ import { Lazy } from "../../lazy";
 import { navigate, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { Composer } from "./Composer";
-import { openDecision } from "./openDecision";
+import { onPhone, onScreen, openDecision, reviewing } from "./openDecision";
 import { PeriodMenu } from "./PeriodMenu";
 import { labels, summary } from "./period";
 import "./view.css";
 
 const Drawer = lazy(() => import("./Drawer"));
+const DecisionScreen = lazy(() => import("./DecisionScreen"));
+
+/** A phone settles on the decision screen what the recommendation settles; the drawer keeps the rest. */
+const screened = () => {
+  const d = state.decisions.find((x) => x.id === openDecision());
+  return reviewing() || (d !== undefined && onPhone() && onScreen(d));
+};
 const Planned = lazy(() => import("../shared/Routines").then((m) => ({ default: m.Planned })));
 const Home = lazy(() =>
   Promise.all([loadStrings(["composer", "backlog"]), import("./Home")]).then(([, m]) => m),
@@ -66,8 +73,10 @@ export default function View() {
             </Lazy>
           </aside>
         </div>
-        <Show when={openDecision()}>
-          <Drawer />
+        <Show when={openDecision() || reviewing()}>
+          <Show when={screened()} fallback={<Drawer />}>
+            <DecisionScreen />
+          </Show>
         </Show>
       </Show>
     </main>

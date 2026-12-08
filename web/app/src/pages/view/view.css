@@ -1176,3 +1176,120 @@
     display: none;
   }
 }
+
+/* Écran de décision : plein écran sous 640 px, feuille au-delà ; les trois gestes au pouce, en bas. */
+.pg-view .ds-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--overlay);
+}
+.pg-view .ds {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100vw);
+  max-height: 90dvh;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px 14px 0 0;
+}
+.pg-view .ds-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.pg-view .ds-h .sp {
+  flex: 1;
+}
+.pg-view .ds-b {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 18px 24px;
+}
+.pg-view .ds-q {
+  margin: 0 0 16px;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--strong);
+  overflow-wrap: anywhere;
+}
+.pg-view .ds-rec {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--st-run);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--st-run) 8%, transparent);
+  overflow-wrap: anywhere;
+}
+.pg-view .ds-rec small {
+  color: var(--muted);
+}
+.pg-view .ds-rec b {
+  color: var(--strong);
+  font-weight: 600;
+}
+.pg-view .ds-rec p,
+.pg-view .ds-no,
+.pg-view .ds-ctx {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.pg-view .ds-no {
+  margin-top: 12px;
+}
+.pg-view .ds-opts {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.pg-view .ds-det {
+  margin-top: 20px;
+  color: var(--muted);
+}
+.pg-view .ds-det summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.pg-view .ds-f {
+  display: grid;
+  grid-template-columns: 2fr 1.4fr 1fr;
+  gap: 8px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+.pg-view .ds-f .btn {
+  min-height: 48px;
+  justify-content: center;
+}
+.pg-view .ds :focus-visible {
+  outline: 2px solid var(--st-run);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .pg-view .ds {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+}
+@media (min-width: 641px) {
+  .pg-view .ds-scrim {
+    align-items: center;
+  }
+  .pg-view .ds {
+    border-radius: 14px;
+  }
+}
