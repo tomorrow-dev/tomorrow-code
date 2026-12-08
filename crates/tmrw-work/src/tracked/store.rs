@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 
 use crate::Error;
 
+use super::frontmatter::Frontmatter;
 use super::item::{Criterion, Item, Status};
-use super::milestone::Milestone;
+use super::milestone::{Milestone, PilotMode};
 use super::rank::between;
 
 const ID_ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz234567";
@@ -125,6 +126,23 @@ impl TrackedStore {
     pub fn create_milestone(&self, milestone: &Milestone) -> Result<(), Error> {
         let path = self.roadmap_dir().join(format!("{}.md", milestone.id));
         write_atomic(&path, &milestone.render())
+    }
+
+    /// Sets how the pilot works on the items of the milestone titled `title` (or of id `title`);
+    /// false when the project has no such milestone.
+    pub fn set_milestone_pilot(&self, title: &str, pilot: PilotMode) -> Result<bool, Error> {
+        for path in markdown_files(&self.roadmap_dir())? {
+            let text = read(&path)?;
+            let milestone = Milestone::parse(&text).map_err(|e| in_file(&path, e))?;
+            if milestone.title != title && milestone.id != title {
+                continue;
+            }
+            let (mut front, body) = Frontmatter::split(&text).map_err(|e| in_file(&path, e))?;
+            front.set("pilot", pilot.as_str());
+            write_atomic(&path, &front.render(body))?;
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     pub fn set_status(&self, id: &str, status: Status) -> Result<Item, Error> {
@@ -311,6 +329,28 @@ mod tests {
             store.set_status("zzzz", Status::Done),
             Err(Error::UnknownTicket(_))
         ));
+    }
+
+    #[test]
+    fn sets_the_pilot_of_a_milestone_and_keeps_its_notes() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(dir.path());
+        let path = dir.path().join(".tmrw/roadmap/m1.md");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(
+            &path,
+            "---\nid: m1\ntitle: Launch\nhorizon: now\n---\nNotes\n",
+        )
+        .unwrap();
+        assert!(
+            store
+                .set_milestone_pilot("Launch", PilotMode::Night)
+                .unwrap()
+        );
+        assert!(!store.set_milestone_pilot("Other", PilotMode::Auto).unwrap());
+        let milestone = store.milestones().unwrap().remove(0);
+        assert_eq!(milestone.pilot, Some(PilotMode::Night));
+        assert!(fs::read_to_string(&path).unwrap().ends_with("---\nNotes\n"));
     }
 
     #[test]

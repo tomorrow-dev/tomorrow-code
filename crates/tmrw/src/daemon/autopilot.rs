@@ -1,7 +1,8 @@
 //! The modes of the backlog pilot, as the web sets them (`SetAutopilot`, `SetAutopilotGlobal`):
-//! `autopilot.json` beside the journal holds the global switch and the mode of each objective.
-//! The pilot follows the objectives of the projects of the daemon; one without a mode there follows
-//! `autopilot.default` of its project: `auto` (`on`, the default) or `manual` (`off`).
+//! `autopilot.json` beside the journal holds the global switch. The mode of an objective is the
+//! `pilot:` of its milestone (`.tmrw/roadmap/<id>.md`); one without it follows what an older
+//! `autopilot.json` holds for the objective, else `autopilot.default` of its project: `auto`
+//! (`on`, the default) or `manual` (`off`).
 //!
 //! Migration: a file of an older version (without `version`) only holds the modes the person set
 //! through `SetAutopilot`, so they stay as they are (a `manual` chosen by hand stays manual); the
@@ -15,6 +16,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tmrw_web_types::{Autopilot, Pilot};
+use tmrw_work::{PilotMode, TrackedStore};
 
 /// The night of the `night` mode, in minutes since midnight: 22:00 → 07:00. The day of the
 /// `day` pilot is the rest.
@@ -80,13 +82,14 @@ impl Default for Modes {
 }
 
 impl Modes {
-    /// The mode of the objective `id`: the one the person set, else `autopilot.default` of its
+    /// The mode of the objective `id`: the `pilot:` of its milestone when it has one, else the
+    /// one the person set in `autopilot.json` (the older place), else `autopilot.default` of its
     /// project.
     pub(super) fn mode(&self, id: &str) -> Autopilot {
-        self.objectives.get(id).copied().unwrap_or_else(|| {
-            let project = id.split_once('#').map_or(id, |(project, _)| project);
-            default_mode(Path::new(project))
-        })
+        let project = id.split_once('#').map_or(id, |(project, _)| project);
+        milestone_pilot(project, id)
+            .or_else(|| self.objectives.get(id).copied())
+            .unwrap_or_else(|| default_mode(Path::new(project)))
     }
 
     /// The target date of the objective `id`, when one was set.
@@ -161,7 +164,16 @@ impl ModesFile {
             .unwrap_or_default()
     }
 
+    /// Sets the mode of the objective `id`: in its milestone when the project keeps a tracked
+    /// backlog with that milestone, else in this file.
     pub(super) fn set(&self, id: &str, mode: Autopilot) -> Result<(), String> {
+        if let Some((project, name)) = id.split_once('#')
+            && TrackedStore::open(project)
+                .set_milestone_pilot(name, pilot_mode(mode))
+                .map_err(|error| error.to_string())?
+        {
+            return Ok(());
+        }
         let mut modes = self.load();
         modes.objectives.insert(id.to_owned(), mode);
         self.save(&modes)
@@ -332,6 +344,34 @@ pub(super) fn drive(data: &Path, method: &str, params: &Value) -> Result<Value, 
     }))
 }
 
+fn autopilot(mode: PilotMode) -> Autopilot {
+    match mode {
+        PilotMode::Auto => Autopilot::Auto,
+        PilotMode::Manual => Autopilot::Manual,
+        PilotMode::Night => Autopilot::Night,
+    }
+}
+
+fn pilot_mode(mode: Autopilot) -> PilotMode {
+    match mode {
+        Autopilot::Auto => PilotMode::Auto,
+        Autopilot::Manual => PilotMode::Manual,
+        Autopilot::Night => PilotMode::Night,
+    }
+}
+
+/// The `pilot:` of the milestone the objective `id` names in the tracked backlog of `project`.
+fn milestone_pilot(project: &str, id: &str) -> Option<Autopilot> {
+    let name = id.split_once('#')?.1;
+    TrackedStore::open(project)
+        .milestones()
+        .ok()?
+        .into_iter()
+        .find(|milestone| milestone.title == name)
+        .and_then(|milestone| milestone.pilot)
+        .map(autopilot)
+}
+
 /// The mode of an objective of `project` the person did not set: `autopilot.default`.
 fn default_mode(project: &Path) -> Autopilot {
     let on = tmrw_config::Dirs::from_env().ok().is_none_or(|dirs| {
@@ -394,6 +434,40 @@ mod tests {
         file.set_global(false).unwrap();
         assert!(!file.load().runs("/p#C", 12 * 60));
         assert_eq!(file.load().mode("/p#A"), Autopilot::Night);
+    }
+
+    #[test]
+    fn the_pilot_of_a_milestone_wins_over_autopilot_json() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("p");
+        std::fs::create_dir_all(project.join(".tmrw/roadmap")).unwrap();
+        for (id, title, pilot) in [("m1", "Launch", "pilot: manual\n"), ("m2", "Later", "")] {
+            std::fs::write(
+                project.join(format!(".tmrw/roadmap/{id}.md")),
+                format!("---\nid: {id}\ntitle: {title}\nhorizon: now\n{pilot}---\n"),
+            )
+            .unwrap();
+        }
+        let root = project.display().to_string();
+        let file = ModesFile::new(dir.path());
+        std::fs::write(
+            dir.path().join("autopilot.json"),
+            format!(r#"{{"global": true, "objectives": {{"{root}#Launch": "auto", "{root}#Later": "night"}}}}"#),
+        )
+        .unwrap();
+        let modes = file.load();
+        assert_eq!(modes.mode(&format!("{root}#Launch")), Autopilot::Manual);
+        assert_eq!(modes.mode(&format!("{root}#Later")), Autopilot::Night);
+        assert!(!modes.runs(&format!("{root}#Launch"), 12 * 60));
+
+        file.set(&format!("{root}#Launch"), Autopilot::Night)
+            .unwrap();
+        assert_eq!(
+            file.load().mode(&format!("{root}#Launch")),
+            Autopilot::Night
+        );
+        let text = std::fs::read_to_string(project.join(".tmrw/roadmap/m1.md")).unwrap();
+        assert!(text.contains("pilot: night"), "{text}");
     }
 
     #[test]
