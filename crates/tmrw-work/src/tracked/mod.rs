@@ -4,6 +4,7 @@
 
 mod check;
 mod frontmatter;
+mod import;
 mod item;
 mod milestone;
 mod rank;
@@ -11,6 +12,7 @@ mod source;
 mod store;
 
 pub use check::{Problem, ProblemKind, check};
+pub use import::Imported;
 pub use item::{Criterion, Item, Link, LinkKind, Status};
 pub use milestone::{Horizon, Milestone, PilotMode};
 pub use rank::between;
