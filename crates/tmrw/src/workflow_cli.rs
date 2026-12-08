@@ -122,6 +122,9 @@ impl WorkflowArgs {
 /// The script `named`: a file, else `<name>.js` in `.tmrw/workflows` or `.claude/workflows` (read
 /// only) of the project then of `home`.
 fn source(named: &str, cwd: &Path, home: Option<&Path>) -> Result<String, String> {
+    if named == crate::daemon::item_script::BUILTIN {
+        return Ok(crate::daemon::item_script::DEFAULT.to_owned());
+    }
     let file = cwd.join(named);
     if file.is_file() {
         return std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()));

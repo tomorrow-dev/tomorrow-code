@@ -18,6 +18,7 @@ mod extensions;
 mod federation;
 pub mod guard;
 pub(crate) mod intent;
+pub(crate) mod item_script;
 pub mod jobs;
 mod journal_page;
 mod log;

@@ -1362,6 +1362,7 @@ impl Executor {
             args.push(format!("--account={account}"));
         }
         let mut prompt = node.title.clone();
+        let mut workflow = false;
         if node.kind == NodeKind::Plan {
             args.extend([
                 "-p".to_owned(),
@@ -1414,12 +1415,19 @@ impl Executor {
                         let failures = review::Failures::of(&self.journal, node.id.0).count();
                         self.models.tier(tmrw_core::Role::Executor, failures).model
                     });
-                args.extend(["--model".to_owned(), model]);
-                prompt = self.executor_prompt(node, &cwd);
+                let mut task = self.executor_prompt(node, &cwd);
                 if let Some(consigne) = consigne {
-                    prompt.push_str("\n\n## Instruction of the person for this ticket\n");
-                    prompt.push_str(&consigne.text);
+                    task.push_str("\n\n## Instruction of the person for this ticket\n");
+                    task.push_str(&consigne.text);
                 }
+                // The work of the item is a workflow script: the project's, else the default.
+                let config = tmrw_config::Dirs::from_env().ok();
+                let script = super::item_script::script_of(
+                    &self.root_of(node),
+                    config.as_ref().map(|dirs| dirs.config()),
+                );
+                args.extend(super::item_script::argv(&script, &task, &model));
+                workflow = true;
             }
             NodeKind::Review => {
                 let criteria = self.criteria(node);
@@ -1440,11 +1448,13 @@ impl Executor {
         }
         Launch {
             id: id.to_owned(),
-            name: node.title.lines().next().map(str::to_owned),
+            name: (!workflow)
+                .then(|| node.title.lines().next().map(str::to_owned))
+                .flatten(),
             cwd,
             exe: std::env::current_exe().unwrap_or_default(),
             args,
-            prompt: Some(prompt),
+            prompt: (!workflow).then_some(prompt),
             env: std::env::vars()
                 .filter(|(name, _)| name != "TMRW_JOB_ID")
                 .collect(),
