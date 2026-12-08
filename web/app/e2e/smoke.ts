@@ -39,21 +39,21 @@ await bench(
     await evaluate(
       "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))",
     );
-    const rows = Number(await evaluate("document.querySelectorAll('.qr').length"));
+    const rows = Number(await evaluate("document.querySelectorAll('.hm-q').length"));
     if (rows < 1) throw new Error("la file T'attend est vide");
-    const first = await evaluate("document.querySelector('.qr')?.dataset.id");
-    await evaluate("document.querySelector('.qr [data-act]')?.click()");
+    const first = await evaluate("document.querySelector('.hm-q')?.dataset.id");
+    await evaluate("document.querySelector('.hm-q [data-act]')?.click()");
     await sleep(450);
     // Under load the next decision takes the freed place, so the count may stay at 7: the first row changes.
-    if ((await evaluate("document.querySelector('.qr')?.dataset.id")) === first)
+    if ((await evaluate("document.querySelector('.hm-q')?.dataset.id")) === first)
       throw new Error("décision non retirée");
     if (!(await evaluate("!!document.querySelector('#toast button')")))
       throw new Error("pas de toast d'annulation");
     await evaluate("document.querySelector('#toast button')?.click()");
     await sleep(450);
-    if ((await evaluate("document.querySelector('.qr')?.dataset.id")) !== first)
+    if ((await evaluate("document.querySelector('.hm-q')?.dataset.id")) !== first)
       throw new Error("annulation sans effet");
-    await evaluate("document.querySelector('.qr')?.click()");
+    await evaluate("document.querySelector('.hm-q')?.click()");
     await sleep(150);
     if (!(await evaluate("!document.querySelector('.drawer-scrim')?.hidden")))
       throw new Error("le tiroir ne s'ouvre pas");
@@ -62,7 +62,7 @@ await bench(
       const stats = JSON.parse(
         String(
           await evaluate(
-            "JSON.stringify({ qr: document.querySelectorAll('.qr').length, obs: document.querySelectorAll('.ob-s').length, ob: document.querySelectorAll('.ob').length, nodes: document.getElementsByTagName('*').length })",
+            "JSON.stringify({ qr: document.querySelectorAll('.hm-q').length, obs: document.querySelectorAll('.ob-s').length, ob: document.querySelectorAll('.ob').length, nodes: document.getElementsByTagName('*').length })",
           ),
         ),
       ) as { qr: number; obs: number; ob: number; nodes: number };

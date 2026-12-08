@@ -1,6 +1,6 @@
-import { For, type JSX, Show } from "solid-js";
+import { createSignal, For, type JSX, Show } from "solid-js";
 import { state } from "../../data";
-import { queue } from "../../decisions";
+import { queue, resolve, SIMPLE_KINDS } from "../../decisions";
 import { plainDate, projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
@@ -15,6 +15,7 @@ import { loadBacklog } from "../backlog/backlog";
 import { EmptyBig } from "../shared/EmptyBig";
 import { setOpenDecision } from "./openDecision";
 
+const SHOWN_DECISIONS = 7;
 const startOfToday = (): number => new Date().setHours(0, 0, 0, 0) / 1000;
 const dueSecs = (due: string): number => new Date(`${due}T00:00:00`).getTime() / 1000;
 const proven = (i: BacklogItem): number => i.criteria.filter((c) => c.proof !== null).length;
@@ -50,6 +51,7 @@ function Skeletons() {
 export default function Home() {
   const [data, { refetch }] = createResource(() => ({ p: project() }), loadBacklog, { initialValue: null });
   const from = startOfToday();
+  const [all, setAll] = createSignal(false);
   const loaded = () => {
     const d = data();
     return d && d !== "error" ? d : null;
@@ -122,16 +124,29 @@ export default function Home() {
             <Show when={waiting() > 0}>
               <section class="hm-sec" aria-label={t("home.you")}>
                 <h2>{t("home.you")}</h2>
-                <For each={queue()}>
+                <For each={all() ? queue() : queue().slice(0, SHOWN_DECISIONS)}>
                   {(d) => (
-                    <div class="hm-row">
+                    <div
+                      class="hm-row hm-q"
+                      data-id={d.id}
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest("[data-act]") && SIMPLE_KINDS.has(d.kind))
+                          resolve([d]);
+                        else setOpenDecision(d.id);
+                      }}
+                    >
                       <Who project={d.project} title={say(d.title)} />
-                      <button class="btn sm" type="button" onClick={() => setOpenDecision(d.id)}>
+                      <button class="btn sm" type="button" data-act>
                         {say(d.action)}
                       </button>
                     </div>
                   )}
                 </For>
+                <Show when={!all() && queue().length > SHOWN_DECISIONS}>
+                  <button class="btn sm ghost" type="button" onClick={() => setAll(true)}>
+                    {t("home.more", { n: queue().length - SHOWN_DECISIONS })}
+                  </button>
+                </Show>
                 <For each={mine()}>
                   {(i) => (
                     <div class="hm-row">
