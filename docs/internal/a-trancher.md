@@ -10,3 +10,13 @@ Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé 
 - **`sya-dev-01` injoignable** (ssh en délai dépassé) : les builds lourds Rust n'ont pas d'hôte. Le lot P4 (moteur de
   backlog, Rust) et la suite P7 à P9 qui en dépendent attendent un hôte ou de la place disque.
 
+
+## État du pilotage (2026-12-08, 18 h)
+
+- Livré : P1 (jetons d'état, badge, progression, squelette, ligne, banc de captures, banc « DOM au repos »), P4a (fichiers
+  `.tmrw/backlog` et `.tmrw/roadmap`, rang fractionnaire, `tmrw backlog check`).
+- Arrêté faute de disque (1,4 Go libres) : P4b (index et statut d'exécution dans le daemon) demande de recompiler la crate
+  `tmrw` (~1 Go de plus par `cargo check`). P5 (Kanban, Roadmap), P2 (accueil), P3, P6 à P9, P11 à P13 en dépendent ;
+  P10 (navigation) n'a pas de sens avant la page Roadmap.
+- Pour reprendre : libérer de la place (`cargo clean` ou `rm -rf target/debug/incremental` dans slot-3, 7,9 Go de cache
+  régénérable) ou rendre `sya-dev-01` joignable. Rien n'a été supprimé.
