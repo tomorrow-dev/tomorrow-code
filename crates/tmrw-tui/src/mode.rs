@@ -1,5 +1,5 @@
-//! The permission mode at the left of the footer, in Claude Code's words: `⏵⏵ accept edits on
-//! (shift+tab to cycle)`; the default mode is `⏸ manual mode`, in grey (Claude Code 2.1.331).
+//! The permission mode at the left of the footer, in Claude Code's words: `⏵⏵ accept edits on`;
+//! the default mode shows nothing.
 
 use std::time::Duration;
 
@@ -15,7 +15,6 @@ const AUTO: Localized = Localized::new("mode auto", "auto mode on");
 const DONT_ASK: Localized = Localized::new("sans demander", "don't ask on");
 const MANUAL: Localized = Localized::new("mode manuel", "manual mode");
 const BYPASS: Localized = Localized::new("permissions contournées", "bypass permissions on");
-const CYCLE: Localized = Localized::new("(shift+tab pour changer)", "(shift+tab to cycle)");
 const UNAVAILABLE: Localized = Localized::new("auto indisponible : ", "auto unavailable: ");
 const FAST_MODE: Localized = Localized::new("le mode rapide est actif", "fast mode is on");
 const NO_CLASSIFIER: Localized = Localized::new(
@@ -90,11 +89,6 @@ impl ModeBadge {
         format!("{glyph} {}", words.get(lang))
     }
 
-    /// `(shift+tab to cycle)`, after the label.
-    pub(crate) fn cycle(lang: Lang) -> &'static str {
-        CYCLE.get(lang)
-    }
-
     pub(crate) fn color(self, theme: Theme) -> Color {
         match self {
             Self::Manual => theme.dim,
@@ -121,6 +115,5 @@ mod tests {
             label("bypassPermissions").as_deref(),
             Some("⏵⏵ bypass permissions on")
         );
-        assert_eq!(ModeBadge::cycle(Lang::En), "(shift+tab to cycle)");
     }
 }

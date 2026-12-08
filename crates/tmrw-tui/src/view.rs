@@ -9,7 +9,8 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use tmrw_config::Lang;
 use tmrw_core::{
-    Activity, Change, Question, QueuedPrompt, Refusal, RuleScope, Severity, StepState, Topic,
+    Activity, Change, PaceLevel, Question, QueuedPrompt, Refusal, RuleScope, Severity, StepState,
+    Topic,
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -3017,12 +3018,14 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
         left.push(Span::styled(indicator, Style::new().bold()));
         left.push(Span::raw(" "));
     }
-    if let Some(badge) = ModeBadge::of(&app.header().permission_mode) {
+    // The badge only outside the default mode.
+    if let Some(badge) =
+        ModeBadge::of(&app.header().permission_mode).filter(|badge| *badge != ModeBadge::Manual)
+    {
         left.push(Span::styled(
             badge.label(lang),
             Style::new().fg(badge.color(theme)),
         ));
-        left.push(Span::styled(format!(" {}", ModeBadge::cycle(lang)), dim));
     }
     // `/goal active` or `/goal paused`, as in Claude Code.
     if let Some(goal) = app.goal() {
@@ -3043,6 +3046,7 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
         Some(Hint::Preparing) => Some(words::footer::preparing(lang)),
         Some(Hint::TurnUnchanged) => Some(words::review::turn_unchanged(lang)),
         Some(Hint::Copied) => Some(words::footer::copied(lang)),
+        Some(Hint::Stashed) => Some(words::keys::stashed(lang)),
         None => None,
     };
     let skipped = app
@@ -3073,11 +3077,6 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
             wrap::truncate(&app.keymap().help(lang), room),
             dim,
         )]
-    } else if app.has_stash() && !app.is_running() {
-        vec![Span::styled(
-            wrap::truncate(words::keys::stashed(lang), room),
-            dim,
-        )]
     } else if app.is_running() {
         // The dialog says its own keys; while the agent works, how to take back the prompts that
         // wait, once some do.
@@ -3102,7 +3101,10 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
     };
     // The model and the context, while they fit beside the keys or the news.
     let mut facts = vec![(model_label(&app.header().model), dim)];
-    if let Some(context) = app.context_gauge() {
+    if let Some(context) = app
+        .context_gauge()
+        .filter(|context| context.severity() >= Severity::Shown)
+    {
         let color = severity_color(context.severity(), theme).unwrap_or(theme.dim);
         facts.push((
             format!("ctx {}%", context.percent()),
@@ -3214,8 +3216,7 @@ fn alerts(app: &App, side: bool, help: bool) -> Vec<Span<'static>> {
     for pace in app.quota().iter().filter(|_| !side) {
         let severity = pace.severity();
         let color = severity_color(severity, theme);
-        let alarming = pace.used().percent() > 75 || severity >= Severity::Warning;
-        if !(alarming || help && color.is_some()) {
+        if !(pace.alarming() || help && color.is_some()) {
             continue;
         }
         let mut text = format!("{} {}%", pace.window().label(), pace.used().percent());
@@ -3223,9 +3224,10 @@ fn alerts(app: &App, side: bool, help: bool) -> Vec<Span<'static>> {
             text.push(' ');
             text.push_str(&narration::pace(lang, limit_at));
         }
-        let color = match severity < Severity::Warning && pace.used().percent() > 75 {
-            true => theme.warn,
-            false => color.unwrap_or(theme.dim),
+        let color = match pace.level() {
+            PaceLevel::Error => theme.error,
+            PaceLevel::Warning => theme.warn,
+            PaceLevel::Ok => color.unwrap_or(theme.dim),
         };
         push(text, Style::new().fg(color));
     }
@@ -3542,13 +3544,8 @@ mod tests {
         assert!(screen.contains("/work"), "{screen}");
         let footer = screen.split('\n').next_back().unwrap_or_default();
         assert_eq!(
-            footer, "⏸ manual mode (shift+tab to cycle) · sonnet 4.5",
-            "{screen}"
-        );
-        assert_eq!(
-            color_of(&mut app, "⏸ manual mode"),
-            Some(app.theme().dim),
-            "the default mode is grey"
+            footer, "sonnet 4.5",
+            "the default mode shows nothing: {screen}"
         );
     }
 
@@ -5071,10 +5068,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let screen = screen(&mut app, 100, 10);
 
         let footer = screen.split('\n').next_back().unwrap_or_default();
-        assert_eq!(
-            footer, "⏸ plan mode on (shift+tab to cycle) · sonnet 4.5",
-            "{screen}"
-        );
+        assert_eq!(footer, "⏸ plan mode on · sonnet 4.5", "{screen}");
         assert!(!footer.contains("claude-sonnet-4-5"), "{screen}");
         assert!(screen.contains("esc to interrupt"), "{screen}");
         assert_eq!(
@@ -5242,7 +5236,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let plain = screen(&mut app, 80, 8);
         assert_eq!(
             plain.split('\n').next_back().unwrap_or_default(),
-            "⏸ manual mode (shift+tab to cycle) · sonnet 4.5",
+            "sonnet 4.5",
             "{plain}"
         );
 
@@ -5251,10 +5245,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
 
         let custom = screen(&mut app, 80, 8);
         let footer = custom.split('\n').next_back().unwrap_or_default();
-        assert!(
-            footer.starts_with("⏸ manual mode (shift+tab to cycle) · sonnet 4.5 "),
-            "{custom}"
-        );
+        assert!(footer.starts_with("sonnet 4.5 "), "{custom}");
         assert!(footer.ends_with(" branch main"), "at the right: {custom}");
 
         app.update(Update::Status(None));
@@ -5419,16 +5410,13 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let mut app = app().with_host(Arc::new(SmallWindow));
         answered(&mut app, 6_900);
         assert!(
-            screen(&mut app, 120, 8).contains("· sonnet 4.5 · ctx 69%"),
+            !screen(&mut app, 120, 8).contains("ctx"),
             "{}",
             screen(&mut app, 120, 8)
         );
-        assert_eq!(
-            status_colour(&mut app, "ctx 69%"),
-            Some(Theme::default().dim)
-        );
 
         answered(&mut app, 7_000);
+        assert!(screen(&mut app, 120, 8).contains("sonnet 4.5 · ctx 70%"));
         assert_eq!(
             status_colour(&mut app, "ctx 70%"),
             Some(Theme::default().dim)
@@ -5650,13 +5638,13 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn the_footer_keeps_only_the_windows_past_75_percent() {
+    fn the_footer_keeps_only_the_windows_from_70_percent() {
         let mut app = app();
-        quota(&mut app, 0.7, 600);
+        quota(&mut app, 0.69, 600);
         assert!(!screen(&mut app, 120, 8).contains("5h"));
 
-        quota(&mut app, 0.8, 600);
-        assert!(screen(&mut app, 120, 8).contains("5h 80%"));
+        quota(&mut app, 0.7, 600);
+        assert!(screen(&mut app, 120, 8).contains("5h 70%"));
     }
 
     #[test]
@@ -6017,14 +6005,14 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
                 let mut footer = App::new(Header {
                     model: text.clone(),
                     session_id: text.clone(),
-                    permission_mode: "default".into(),
+                    permission_mode: "plan".into(),
                     cwd: text.clone(),
                     effort: None,
                 })
                 .with_depth(tmrw_core::Depth::Direct);
                 footer.send(text.clone());
                 let shown = whole_screen(&mut footer, width, 20);
-                assert!(shown.contains("shift+tab"), "{width}: {shown}");
+                assert!(shown.contains("plan mode"), "{width}: {shown}");
             }
         }
     }

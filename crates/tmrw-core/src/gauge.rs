@@ -187,7 +187,7 @@ impl WindowPace {
 
     /// Whether a host shows the window unasked: used from 70 %, or a pace that warns.
     pub fn alarming(&self) -> bool {
-        self.used.severity() >= Severity::Shown || self.level() >= PaceLevel::Warning
+        self.severity() >= Severity::Shown || self.level() >= PaceLevel::Warning
     }
 
     /// `███████░░░░|░░░░`: `cells` cells filled as the use, and a `|` where the use would be at an
