@@ -1,7 +1,7 @@
 // Fumée de bout en bout : faux daemon + Vite + Chrome sans tête (CDP), avec la garde console de `bench`.
 // Usage : node e2e/smoke.ts [--scenario load] [--chrome /usr/bin/google-chrome]
 import { parseArgs } from "node:util";
-import { bench, sleep } from "./cdp.ts";
+import { bench } from "./cdp.ts";
 
 const { values } = parseArgs({
   options: {
@@ -16,12 +16,13 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
     evaluate(
       `new Promise((done) => { const t0 = Date.now(); const t = setInterval(() => { if (${condition} || Date.now() - t0 > 15000) { clearInterval(t); done(true); } }, 100); })`,
     );
-  const navigate = (path: string) => page.open(path);
+  const navigate = async (path: string) => {
+    await page.open(path);
+    await page.settle();
+  };
   await page.view(1440);
   await navigate("/");
-  // The first load compiles the client: waits for the menu instead of a fixed delay.
   await until("document.querySelector('.rail .count')?.textContent");
-  await sleep(500);
   const rail = String(await evaluate("document.querySelector('.rail')?.innerText ?? ''"));
   console.log(rail.replaceAll("\n", " | "));
   if (!/overview/i.test(rail)) throw new Error("menu absent");
@@ -31,7 +32,7 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
   await evaluate(
     "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))",
   );
-  await sleep(200);
+  await until("!document.querySelector('#palette')?.hidden");
   if (!(await evaluate("!document.querySelector('#palette')?.hidden")))
     throw new Error("la palette ne s'ouvre pas");
   await evaluate(
@@ -41,18 +42,18 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
   if (rows < 1) throw new Error("la file T'attend est vide");
   const first = await evaluate("document.querySelector('.hm-q')?.dataset.id");
   await evaluate("document.querySelector('.hm-q [data-act]')?.click()");
-  await sleep(450);
+  await until(`document.querySelector('.hm-q')?.dataset.id !== ${JSON.stringify(first)}`);
   // Under load the next decision takes the freed place, so the count may stay at 7: the first row changes.
   if ((await evaluate("document.querySelector('.hm-q')?.dataset.id")) === first)
     throw new Error("décision non retirée");
   if (!(await evaluate("!!document.querySelector('#toast button')")))
     throw new Error("pas de toast d'annulation");
   await evaluate("document.querySelector('#toast button')?.click()");
-  await sleep(450);
+  await until(`document.querySelector('.hm-q')?.dataset.id === ${JSON.stringify(first)}`);
   if ((await evaluate("document.querySelector('.hm-q')?.dataset.id")) !== first)
     throw new Error("annulation sans effet");
   await evaluate("document.querySelector('.hm-q')?.click()");
-  await sleep(150);
+  await until("!document.querySelector('.drawer-scrim')?.hidden");
   if (!(await evaluate("!document.querySelector('.drawer-scrim')?.hidden")))
     throw new Error("le tiroir ne s'ouvre pas");
   if (values.scenario === "load") {
@@ -73,7 +74,6 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
   }
   // Sessions page and the live session page.
   await navigate("/sessions");
-  await sleep(1500);
   if (Number(await evaluate("document.querySelectorAll('.ses').length")) < 5)
     throw new Error("la liste des sessions est vide");
   for (const [path, selector, label] of [
@@ -91,7 +91,6 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
     ["/objectifs?etat=vide", ".empty-big", "Objectifs vide"],
   ] as const) {
     await navigate(path);
-    await sleep(500);
     await until(`document.querySelector('${selector}')`);
     if (Number(await evaluate(`document.querySelectorAll('${selector}').length`)) < 1)
       throw new Error(
@@ -99,15 +98,12 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
       );
   }
   await navigate("/objectifs");
-  await sleep(1500);
   if (Number(await evaluate("document.querySelectorAll('.oc').length")) < 3)
     throw new Error("la liste des objectifs est vide");
   await navigate("/objectif?o=t2");
-  await sleep(1500);
   if (Number(await evaluate("document.querySelectorAll('.tk').length")) < 3)
     throw new Error("l'objectif n'affiche pas ses tickets");
   await navigate("/session?s=sse");
-  await sleep(2500);
   if (Number(await evaluate("document.querySelectorAll('.turn').length")) < 2)
     throw new Error("la session n'affiche pas ses tours");
   if (!(await evaluate("!!document.querySelector('details.z')")))

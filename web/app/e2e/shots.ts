@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { bench, PAGES, sleep } from "./cdp.ts";
+import { bench, PAGES } from "./cdp.ts";
 
 const { values } = parseArgs({
   options: {
@@ -21,7 +21,7 @@ await bench({ chrome: values.chrome as string, scenario: "default" }, async (pag
       await page.view(width, dark);
       for (const path of PAGES) {
         await page.open(path);
-        await sleep(4000);
+        await page.settle(1000);
         const shot = await page.send("Page.captureScreenshot", { format: "png" });
         const data = (shot.result as { data?: string } | undefined)?.data;
         if (!data) throw new Error(`pas de capture de ${path}`);

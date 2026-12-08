@@ -47,7 +47,7 @@ await bench({ chrome: values.chrome as string, scenario: "default", allow }, asy
     allow.length = 0;
     await fail("");
     await page.open(path);
-    await sleep(1500);
+    await page.settle();
     const routes = ((await (await fetch(`${daemon}/api/__dev/hits`)).json()) as string[]).filter(
       (r) => !SKIPPED.has(r),
     );
@@ -58,8 +58,8 @@ await bench({ chrome: values.chrome as string, scenario: "default", allow }, asy
         await page.open(path);
         // The card comes when the request has failed: looked for during eight seconds at most (a loaded machine is slow).
         let seen = await page.eval<{ alerts: string[]; empty: boolean }>(PROBE);
-        for (let i = 0; i < 32 && seen.alerts.length === 0; i++) {
-          await sleep(250);
+        for (let i = 0; i < 80 && seen.alerts.length === 0; i++) {
+          await sleep(100);
           seen = await page.eval<{ alerts: string[]; empty: boolean }>(PROBE);
         }
         tried++;
