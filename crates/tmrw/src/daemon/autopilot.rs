@@ -55,6 +55,9 @@ pub(super) struct Modes {
     /// (GitHub issues), by their ids, the first one first.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     order: BTreeMap<String, Vec<String>>,
+    /// What the pilot of a project says without stopping (an ignored backlog file).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    notes: BTreeMap<String, String>,
     /// How far the pilot of each project goes on its own; one absent goes day and night.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pilots: BTreeMap<String, Pilot>,
@@ -76,6 +79,7 @@ impl Default for Modes {
             go_groups: BTreeSet::new(),
             stops: BTreeMap::new(),
             order: BTreeMap::new(),
+            notes: BTreeMap::new(),
             pilots: BTreeMap::new(),
         }
     }
@@ -133,6 +137,11 @@ impl Modes {
     /// Why the pilot of `project` stopped, when it did.
     pub(super) fn stop(&self, project: &str) -> Option<&str> {
         self.stops.get(project).map(String::as_str)
+    }
+
+    /// What the pilot of `project` says without stopping, when it does.
+    pub(super) fn note(&self, project: &str) -> Option<&str> {
+        self.notes.get(project).map(String::as_str)
     }
 
     /// Whether the pilot may start the next ticket of `id` at `minute` (since local midnight).
@@ -249,6 +258,13 @@ impl ModesFile {
         self.save(&modes)
     }
 
+    /// Files what the pilot of `project` says without stopping.
+    pub(super) fn set_note(&self, project: &str, note: &str) -> Result<(), String> {
+        let mut modes = self.load();
+        modes.notes.insert(project.to_owned(), note.to_owned());
+        self.save(&modes)
+    }
+
     fn save(&self, modes: &Modes) -> Result<(), String> {
         let modes = Modes {
             version: VERSION,
@@ -260,6 +276,7 @@ impl ModesFile {
             go_groups: modes.go_groups.clone(),
             stops: modes.stops.clone(),
             order: modes.order.clone(),
+            notes: modes.notes.clone(),
             pilots: modes.pilots.clone(),
         };
         let text = serde_json::to_string_pretty(&modes).map_err(|error| error.to_string())?;
@@ -341,6 +358,7 @@ pub(super) fn drive(data: &Path, method: &str, params: &Value) -> Result<Value, 
         "project": project,
         "on": modes.on(&project),
         "stop": modes.stop(&project),
+        "note": modes.note(&project),
     }))
 }
 

@@ -329,6 +329,10 @@ pub(super) struct Pilots {
     stops: BTreeMap<PathBuf, Stop>,
     /// The tickets of the tracked backlog filed since the last `take_filed`.
     filed: Vec<String>,
+    /// The projects whose ignored backlog file was already told.
+    noted: BTreeSet<PathBuf>,
+    /// What the pilots say without stopping, told once per project: (project, text).
+    notes: Vec<(PathBuf, String)>,
 }
 
 /// How many failures in a row of the same item stop the pilot.
@@ -483,6 +487,12 @@ impl Pilots {
             if matches!(stop, Some(Stop::Sources(_))) || (stop.is_some() && !go) {
                 continue;
             }
+            if !self.noted.contains(&root)
+                && let Some(note) = super::ignored_backlog(&root)
+            {
+                self.noted.insert(root.clone());
+                self.notes.push((root.clone(), note));
+            }
             let runs = |name: &str| (lane.runs)(&root, name);
             let order = (lane.order)(&root);
             let filed = pilot
@@ -499,6 +509,11 @@ impl Pilots {
     /// The tickets filed since the last call.
     pub(super) fn take_filed(&mut self) -> Vec<String> {
         std::mem::take(&mut self.filed)
+    }
+
+    /// What the pilots said without stopping since the last call, once per project.
+    pub(super) fn take_notes(&mut self) -> Vec<(PathBuf, String)> {
+        std::mem::take(&mut self.notes)
     }
 
     /// The folders of the projects followed.
@@ -785,6 +800,49 @@ mod tests {
             .map(|node| node.title.clone())
             .collect::<Vec<_>>();
         assert_eq!(titles, ["Alpha", "Gamma", "Beta"]);
+    }
+
+    #[tokio::test]
+    async fn the_default_backlog_file_is_ignored_beside_the_tracked_backlog_and_said_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        put_item(&root, "aaaa", "a", "todo", "", "Alpha");
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(
+            root.join("docs/backlog.md"),
+            "# Backlog\n\n- [ ] M1. From the file\n",
+        )
+        .unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilots = Pilots::default();
+        pilots.refresh(&[root.display().to_string()]);
+        let lane = Lane {
+            runs: &|_, _| true,
+            places: &|_| 4,
+            order: &|_| Vec::new(),
+            go: &|_| false,
+            group_go: &|_| None,
+            pending: &[],
+            quota: None,
+        };
+
+        let stops = pilots.advance(&mut graph, &lane).await.unwrap();
+
+        assert!(stops.is_empty(), "no stop: {stops:?}");
+        let titles = graph
+            .nodes()
+            .map(|node| node.title.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(titles, ["Alpha"], "the tracked backlog is the source");
+        let notes = pilots.take_notes();
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(
+            notes[0].1.contains("docs/backlog.md is ignored")
+                && notes[0].1.contains(".tmrw/backlog"),
+            "{notes:?}"
+        );
+        pilots.advance(&mut graph, &lane).await.unwrap();
+        assert!(pilots.take_notes().is_empty(), "said once");
     }
 
     #[test]

@@ -91,8 +91,18 @@ daemon). A new item takes the last place by itself. Two items with the same rank
   has items. A project has one source of tickets: after an import, drop `tickets.source`, or the
   pilot stops and says why.
 
+## What the engine writes
+
+The pilot writes the status of an item itself, in one commit that holds only item files, on the
+default branch: `doing` when it takes the item, then `test` (a criterion has no proof that ran,
+so the PR waits for the person) or `done`; back to `todo`, with why at the end of the body, when
+it fails. It also fills `criteria` (when empty), each `proof` (the command that passed), and adds
+the PR to `links`. The branch, the worktree and the PR title of an item start with its file name
+without `.md` (`k7m2-add-the-login-page`), so GitHub finds the item again. When the project has
+both `.tmrw/backlog` and the default `docs/backlog.md`, the file is ignored and the daemon says so.
+
 ## Rules
 
 - One file per element; never rewrite the others to change one.
 - Keep ids, never reuse one. Do not rename a file by hand: the slug follows the title.
-- Set `status: done` only when every criterion holds, with its proof.
+- Set `status: done` only when every criterion holds, with its proof. During a pilot's work, leave the item file alone: the engine writes it.

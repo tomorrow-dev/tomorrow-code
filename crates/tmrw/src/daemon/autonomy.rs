@@ -245,6 +245,9 @@ impl Executor {
             for group in modes.asked_groups() {
                 let _ = file.set_group_go(group, false);
             }
+            for (root, note) in self.pilots.take_notes() {
+                let _ = file.set_note(&key(&root), &note);
+            }
             for ticket in self.pilots.take_filed() {
                 self.transitions
                     .record(&ticket, Change::Status(Status::Doing));

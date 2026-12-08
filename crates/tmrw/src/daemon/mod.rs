@@ -412,6 +412,25 @@ pub(crate) fn source_conflict(root: &Path) -> Option<String> {
     ))
 }
 
+/// What the project at `root` says when it keeps `.tmrw/backlog` and also the default backlog
+/// file `docs/backlog.md`, which no `tickets.source` declares: the tracked backlog is the source,
+/// the file is ignored. Not a stop.
+pub(crate) fn ignored_backlog(root: &Path) -> Option<String> {
+    if !tmrw_work::TrackedStore::open(root).exists() {
+        return None;
+    }
+    let setting = tickets_source(root);
+    if setting.is_remote() || setting.backlog().is_some() {
+        return None;
+    }
+    let file = tmrw_work::BacklogFile::DEFAULT;
+    root.join(file).is_file().then(|| {
+        format!(
+            "{file} is ignored: this project uses .tmrw/backlog (`tmrw backlog import` moves the file there, then delete it)"
+        )
+    })
+}
+
 /// The id of the source of tickets of the project at `root` (`github:<owner>/<repo>`, a
 /// tracker's, else the backlog file's), under which the journal keeps the budgets of its tickets.
 pub(crate) fn source_id(root: &Path) -> Option<String> {
