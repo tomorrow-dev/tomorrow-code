@@ -537,9 +537,13 @@ impl Jobs {
             .values()
             .filter(|subscriber| subscriber.session.as_deref() == Some(id));
         match answer {
-            true => holders.fold(false, |sent, subscriber| {
-                subscriber.sender.send(line.clone()).is_ok() || sent
-            }),
+            // Every holder gets the answer: no short circuit.
+            true => {
+                holders
+                    .filter(|subscriber| subscriber.sender.send(line.clone()).is_ok())
+                    .count()
+                    > 0
+            }
             false => holders
                 .next()
                 .is_some_and(|subscriber| subscriber.sender.send(line).is_ok()),
