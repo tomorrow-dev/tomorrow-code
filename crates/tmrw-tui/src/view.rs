@@ -1156,10 +1156,11 @@ fn findings_lines(
     const LEAD: &str = "    ";
     let dim = Style::new().fg(theme.dim);
     let list = findings.findings();
+    // A review without findings is its line alone.
     let mut head = match list.len() {
-        0 => "no findings".to_owned(),
-        1 => "1 finding".to_owned(),
-        n => format!("{n} findings"),
+        0 => String::new(),
+        1 => " · 1 finding".to_owned(),
+        n => format!(" · {n} findings"),
     };
     if findings.after_fix() {
         head.push_str(" · after fixes");
@@ -1171,7 +1172,7 @@ fn findings_lines(
         Span::raw("  "),
         Span::styled("⏺", Style::new().fg(theme.ok)),
         Span::styled(" Review", Style::new().bold()),
-        Span::styled(format!(" · {head}"), dim),
+        Span::styled(head, dim),
     ])];
     let tag = list
         .iter()
@@ -1279,7 +1280,6 @@ fn command_lines(
     };
     let text = output.text.trim_end();
     if text.is_empty() {
-        lines.push(dim("    (no output)", theme));
         return lines;
     }
     let rows = block(text, width, "    ", style);
@@ -2921,7 +2921,11 @@ fn wait_line(app: &App, width: usize) -> Line<'static> {
         None => narration::doing(lang, known, app.dialog().is_open()),
     };
     let elapsed = app.elapsed().map(narration::precise).unwrap_or_default();
-    let tail = format!(" · {elapsed} · {}", words::footer::interrupt(lang));
+    // How to interrupt, the first turn only.
+    let tail = match turn <= 1 {
+        true => format!(" · {elapsed} · {}", words::footer::interrupt(lang)),
+        false => format!(" · {elapsed}"),
+    };
     let room = width.saturating_sub(tail.width() + 2).max(1);
     Line::from(vec![
         Span::styled(spinner.sign(app.frame()), Style::new().fg(theme.working)),
@@ -5101,7 +5105,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             ok: true,
             text: String::new(),
         }));
-        assert!(silent.contains("(no output)"), "{silent}");
+        assert!(!silent.contains("(no output)"), "{silent}");
     }
 
     #[test]
