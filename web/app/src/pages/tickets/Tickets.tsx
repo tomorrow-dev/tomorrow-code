@@ -148,7 +148,7 @@ function Group(props: {
   label: Key;
   items: Ticket[];
   onChange: () => void;
-  reorder?: (ids: string[]) => void;
+  reorder?: (ids: string[], adopt?: { id: string; objective: string | null }) => void;
 }) {
   const [shown, setShown] = createSignal(PAGE);
   let dragged = "";
@@ -161,10 +161,16 @@ function Group(props: {
       },
       drop: (id) => {
         if (!dragged || dragged === id) return;
+        const from = props.items.find((tk) => tk.id === dragged);
+        const onto = props.items.find((tk) => tk.id === id);
         const ids = props.items.map((tk) => tk.id).filter((x) => x !== dragged);
         ids.splice(ids.indexOf(id), 0, dragged);
+        const adopt =
+          from && onto && from.objective !== onto.objective
+            ? { id: dragged, objective: onto.objective }
+            : undefined;
         dragged = "";
-        reorder(ids);
+        reorder(ids, adopt);
       },
     };
   };
@@ -216,8 +222,17 @@ export default function Tickets() {
     }
   };
   /** Drag-and-drop in « À faire » orders the tickets of the project in scope. */
-  const reorder = async (ids: string[]) => {
+  const reorder = async (ids: string[], adopt?: { id: string; objective: string | null }) => {
     const p = scoped();
+    if (p && adopt) {
+      await send({
+        cmd: "update_ticket",
+        ticket: adopt.id,
+        title: null,
+        done: null,
+        objective: adopt.objective ? goalName(adopt.objective, p.id) : "",
+      });
+    }
     if (p && (await send({ cmd: "reorder_tickets", project: p.id, tickets: ids }))) void refetch();
   };
   const visible = createMemo(() =>
