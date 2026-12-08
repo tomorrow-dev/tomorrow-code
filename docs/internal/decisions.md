@@ -1638,3 +1638,15 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
   liens) et corps libre ; jalons dans `.tmrw/roadmap/<id>.md` (horizon, appétit, échéance). Ordre par clé de rang
   fractionnaire (un déplacement réécrit un fichier). Id court aléatoire en base32 (`k7m2`), porté par la branche et la
   PR. Un élément fini garde `status: done` ; un jalon livré archive ses éléments sous `.tmrw/archive/<jalon>/`.
+
+## Nouveautés après une mise à jour (2026-12-08)
+
+- **Affichage :** au premier lancement après une mise à jour, le TUI montre sous le logo « Nouveau dans X.Y.Z » et 3 à 5
+  lignes, une seule fois ; le web montre une carte « Quoi de neuf » en tête de l'accueil, fermée d'un geste ou après
+  lecture. Jamais de modal bloquante.
+- **Source :** une courte section « Nouveautés » du CHANGELOG, en mots simples (FR et EN), écrite à chaque release à
+  côté du détail technique et compilée dans le binaire : hors ligne, VPS compris.
+- **Nightly :** le cumul depuis la dernière version vue par l'utilisateur, 5 lignes au plus et « voir tout », seulement
+  s'il y a un changement visible pour lui.
+- **Commande :** `/release-notes` (nom de Claude Code) et l'alias `/changelog` lisent ce texte embarqué ; le web l'a
+  dans Réglages › Système › Nouveautés.
