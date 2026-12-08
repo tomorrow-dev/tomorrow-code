@@ -1718,3 +1718,20 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
   passent à la demande (`/status`) ou n'apparaissent qu'en alerte (quota à 85 %).
 - **Empilement :** les appels d'outils consécutifs forment une ligne résumée repliée (« Lu 3 fichiers, lancé 2
   commandes ») qui se déplie d'une touche ; une édition ou une réponse du modèle coupe le groupe.
+
+## Autopilote : un script de workflow par élément (2026-12-08)
+
+- **Constat :** quatre chemins d'orchestration (pilote du backlog, graphe de tâches, `/batch`, workflows) ; le pipeline
+  planificateur, exécutant, relecteur, superviseur est fixe ; « Go » peut annoncer un départ sans rien lancer (audit
+  A1-002) ; aucune mesure de productivité.
+- **Un seul chemin :** chaque élément du backlog est un nœud du graphe dont le travail est un script de workflow. Modèle
+  par défaut : implémenter, vérifier, relire à froid, corriger, fusionner ; remplaçable par projet. Le moteur de graphe
+  garde l'admission, les reprises et la concurrence ; le pilote, `/batch` et les workflows convergent dans ce chemin.
+- **Concurrence adaptative mesurée :** un élément de plus tant que RAM, CPU, disque et fenêtres de quota ont de la
+  marge, un de moins sinon, avec plafond réglable ; builds lourds sérialisés par un jeton partagé (2 au plus), cache de
+  compilation commun, nettoyage disque avant d'admettre.
+- **Échec :** deux essais au modèle moyen, puis le modèle fort, puis un superviseur qui découpe l'élément en plus petits
+  ou le range en Bloqué avec sa raison. Le reste de la file continue.
+- **Mesure :** chaque élément journalise son délai de bout en bout, s'il est passé du premier coup, son coût et son
+  modèle ; le résumé du soir donne le débit et le temps de machine inactive ; le moteur s'en sert pour régler la
+  concurrence et le choix du modèle.
