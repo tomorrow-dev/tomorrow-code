@@ -2112,8 +2112,8 @@ impl SlashCommand for Desktop {
     }
 }
 
-/// `/update` and `/restart` run the CLI of the same binary, `/release-notes` reads the release with `gh`: nothing reaches the
-/// network before one of them is typed.
+/// `/update` and `/restart` run the CLI of the same binary, and so does `/release-notes`, which reads the notes
+/// compiled into it: only `/update` reaches the network.
 fn run_cli(app: &mut App, command: &str, program: Option<&str>, args: &[&str]) {
     let output = match program {
         Some(program) => std::process::Command::new(program).args(args).output(),
@@ -2157,25 +2157,15 @@ impl SlashCommand for ReleaseNotes {
     }
 
     fn summary(&self) -> &'static str {
-        "View the notes of the latest release"
+        "View what is new in each release"
+    }
+
+    fn aliases(&self) -> &'static [&'static str] {
+        &["changelog"]
     }
 
     fn run(&self, app: &mut App, _args: &str) {
-        run_cli(
-            app,
-            "/release-notes",
-            Some("gh"),
-            &[
-                "release",
-                "view",
-                "--repo",
-                "tomorrow-dev/tomorrow-code",
-                "--json",
-                "body",
-                "-q",
-                ".body",
-            ],
-        );
+        run_cli(app, "/release-notes", None, &["release-notes"]);
     }
 }
 

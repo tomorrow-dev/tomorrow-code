@@ -548,6 +548,9 @@ pub enum Command {
     },
     /// Replace this binary by the newest release of the channel, after checking its signature
     Update,
+    /// Show what is new in each release, from the notes compiled into this binary
+    #[command(alias = "changelog")]
+    ReleaseNotes,
     /// Remove the binary put by `tmrw install`; `--purge` also removes the data and settings
     Uninstall {
         /// Also remove the data, state and settings folders of tmrw

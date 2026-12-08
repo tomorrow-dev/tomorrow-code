@@ -181,7 +181,7 @@ const FRENCH: &[(&str, &str)] = &[
     ),
     ("recap", "résume la session en une ligne, maintenant"),
     ("redo", "reprend le dernier /undo ou /rewind des fichiers"),
-    ("release-notes", "Affiche les notes de la dernière version"),
+    ("release-notes", "Affiche les nouveautés de chaque version"),
     ("reload-plugins", "Recharge les plugins depuis le disque"),
     ("reload-skills", "Recharge les skills depuis le disque"),
     (

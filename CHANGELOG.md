@@ -51,6 +51,23 @@ Since the first release, `v0.1.0-nightly.202612051353`:
 - **Calmer screens:** metadata moves to details, one accent for what waits for you, tool calls fold into one line, the
   terminal footer keeps mode, model, context and your status line.
 - **`su - user`** finds the user's daemon; `tmrw doctor` reports an inherited environment.
+- **`tmrw release-notes`** (and `/release-notes`, `/changelog`) show the short notes of each version, compiled into the binary.
+
+#### Nouveautés
+
+- Le terminal est plus calme : une ligne par appel d'outil, une barre d'état silencieuse au repos.
+- Tu peux noter un ticket avec `/t` et piloter l'autopilote en mots simples.
+- Une commande Bash longue passe en arrière-plan après 10 s, et reste listée dans les tâches.
+- La page « En cours » du web montre les sessions et les tâches qui tournent.
+- Après une mise à jour, tmrw te dit ce qui change ; `/release-notes` le redonne.
+
+#### What's new
+
+- The terminal is calmer: one line per tool call, a quiet status bar at rest.
+- You can jot a ticket with `/t` and drive the autopilot in plain words.
+- A long Bash command moves to the background after 10 s and stays listed among the tasks.
+- The web "In progress" page shows the sessions and tasks that are running.
+- After an update, tmrw tells you what changed; `/release-notes` shows it again.
 
 ## 0.1.0 (2026-12-07)
 

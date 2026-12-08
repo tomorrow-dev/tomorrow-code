@@ -42,6 +42,7 @@ mod picker;
 mod resume_point;
 mod review;
 mod rewrite;
+mod release_notes;
 mod run;
 mod selection;
 mod shell;
@@ -90,6 +91,7 @@ pub use permission::{
     CallChoice, Choice, Cycle, Decision, Dialog, EnterChoice, PermissionControl, PlanChoice,
 };
 pub use permissions_panel::{BlockedCall, PermissionsDialog, RuleKind, RuleRow, RuleWhere};
+pub use release_notes::ReleaseNotes;
 pub use run::run;
 pub use shell::{Shell, ShellOutput};
 pub use skills::{Expanded, MenuCommand, Origin, Shown, SkillRow, SlashCommands};

@@ -458,6 +458,12 @@ pub async fn run(
     if let Some(command) = interface.status_command {
         app = app.with_status_command(command);
     }
+    if let Some(dirs) = &dirs
+        && let Some(notes) =
+            crate::release_notes::ReleaseNotes::embedded(env!("TMRW_VERSION"), dirs.data())
+    {
+        app = app.with_release_notes(Arc::new(notes));
+    }
     if let Some(dirs) = &dirs {
         app = app.with_pilot_watch(Arc::new(crate::daemon::autopilot::PilotWatch::new(
             dirs.data().to_path_buf(),

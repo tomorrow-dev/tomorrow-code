@@ -288,6 +288,26 @@ async fn run() -> ExitCode {
                 .await as u8,
             )
         }
+        Some(Command::ReleaseNotes) => {
+            let Some(dirs) = dirs() else {
+                return ExitCode::FAILURE;
+            };
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let vars = tmrw_config::Env::from_process().into_vars();
+            let lang = tmrw_config::SettingsStore::open(
+                tmrw_config::Schema::builtin(),
+                &cwd,
+                dirs.config(),
+            )
+            .lang(|name| vars.get(name).cloned());
+            match tmrw::release_notes::ReleaseNotes::embedded(env!("TMRW_VERSION"), dirs.data()) {
+                Some(notes) => {
+                    println!("{}", notes.full(lang));
+                    ExitCode::SUCCESS
+                }
+                None => ExitCode::FAILURE,
+            }
+        }
         Some(Command::Update) => {
             let Some(dirs) = dirs() else {
                 return ExitCode::FAILURE;

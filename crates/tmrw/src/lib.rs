@@ -40,6 +40,7 @@ pub mod projects;
 pub mod prompt_audit;
 pub mod queue;
 pub mod reference;
+pub mod release_notes;
 pub mod remote;
 pub mod retention;
 pub mod sandbox_run;

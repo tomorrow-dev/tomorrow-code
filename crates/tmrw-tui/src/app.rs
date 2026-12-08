@@ -1051,6 +1051,17 @@ impl App {
         self
     }
 
+    /// Shows « New in X.Y.Z » once, in the conversation, when the version is not the last one the
+    /// person saw. Never blocks: it is a notice like any other.
+    #[must_use]
+    pub fn with_release_notes(mut self, notes: Arc<dyn crate::ReleaseNotes>) -> Self {
+        if let Some(text) = notes.unseen(self.lang) {
+            self.notice(Level::Info, text);
+        }
+        notes.mark_seen();
+        self
+    }
+
     /// Gives `/mcp` the MCP servers of the host.
     pub fn with_mcp(mut self, mcp: Arc<dyn McpServers>) -> Self {
         self.mcp = Some(mcp);
