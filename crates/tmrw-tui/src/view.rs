@@ -1117,49 +1117,15 @@ fn entry_lines(
         }
         // Drawn from its turn, or dropped from it.
         Entry::TurnEnd(_) | Entry::Evicted => {}
-        Entry::Compacted {
-            at,
-            manual,
-            tokens_before,
-            tokens_after,
-            kept,
-        } => {
-            let saved = tokens_before.saturating_sub(*tokens_after);
-            let share = (saved * 100).checked_div(*tokens_before).unwrap_or(0);
-            let mut text = format!(
-                "  ── {} {} · {} → {} tokens (−{share}%)",
-                if *manual {
-                    "Compacted (ctrl+o to see full summary)"
-                } else {
-                    "Auto-compacted"
-                },
-                narration::clock(*at),
-                tokens_before,
-                tokens_after,
-            );
-            if !kept.is_empty() {
-                text.push_str(&format!(" · kept: {}", kept.join(", ")));
-            }
-            if !*manual {
-                text.push_str(" · ctrl+o for history");
-            }
-            lines.push(dim(text, theme));
+        // A short marker: the summary and the numbers are in Ctrl+O and `/context`.
+        Entry::Compacted { at, .. } => {
+            lines.push(dim(
+                format!("  ── compacted {}", narration::clock(*at)),
+                theme,
+            ));
         }
-        Entry::Chapter {
-            chapter,
-            tokens_before,
-            tokens_after,
-            opaque,
-        } => {
-            let mut text = format!(
-                "  ── Continued from the summary, chapter {chapter}: {tokens_before} tokens down \
-                 to {tokens_after}"
-            );
-            if *opaque {
-                text.push_str(" · summary not displayable");
-            }
-            text.push_str(" · ctrl+x ctrl+f for the full history");
-            lines.push(dim(text, theme));
+        Entry::Chapter { chapter, .. } => {
+            lines.push(dim(format!("  ── chapter {chapter}"), theme));
         }
         Entry::Command { command, output } => {
             lines.extend(command_lines(command, output.as_ref(), width, theme));
@@ -3991,7 +3957,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn a_long_diff_folds_and_a_test_run_lists_its_failures() {
+    fn a_diff_folds_to_its_line_and_a_test_run_lists_its_failures() {
         let mut app = app();
         app.send("go".into());
         let long = (0..12).map(|n| format!("line {n}\n")).collect::<String>();
@@ -4017,7 +3983,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let screen = screen(&mut app, 80, 16);
 
         assert!(screen.contains("⏺ Writing new.rs  +12"), "{screen}");
-        assert!(screen.contains("⎿  12 changed lines"), "{screen}");
+        assert!(!screen.contains("changed lines"), "the diff is in Ctrl+O: {screen}");
         assert!(screen.contains("⎿  46 passed · 2 failed"), "{screen}");
         assert!(
             screen.contains("✕ date::dst_gap  src/date.rs:141"),
