@@ -301,6 +301,7 @@ export default function SessionPage() {
                           last={i() === detail().turns.length - 1}
                           waiting={detail().waiting}
                           back={detail().turns.length - i()}
+                          turns={i() + 1}
                         />
                       );
                       // Older turns are built when scrolled to: a long session opens on its last turns.

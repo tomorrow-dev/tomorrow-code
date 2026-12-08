@@ -1054,6 +1054,11 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         name: Option<String>,
+        /// Keeps the first `turns` prompts of the conversation, as `/branch --turns N`: the branch
+        /// starts from an earlier turn. `None` keeps all of it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        turns: Option<u32>,
     },
     /// Goes on with a session of another tool (`claude-code:<id>`) in a new session of tmrw in
     /// the same project, from its recap, or whole (`full`, Claude Code only); the daemon answers
@@ -3015,6 +3020,7 @@ mod tests {
         let named = Command::BranchSession {
             id: "s1".into(),
             name: Some("try-b".into()),
+            turns: None,
         };
         assert_eq!(
             serde_json::to_string(&named).unwrap(),

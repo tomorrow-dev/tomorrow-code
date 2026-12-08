@@ -160,7 +160,7 @@ export const fr = {
   "session.copy_none": "Aucune réponse à copier",
   "session.ticket_added": "Ticket ajouté : {title}",
   "session.slash.help":
-    "/compact [consignes] · /autocompact on|off|n · /context · /full · /pin texte · /cost · /status · /effort auto|low…max · /fast [off] · /resume [id ou texte] · /branch · /rename nom · /undo · /diff [session] · /redo · /btw question · /subtask tâche · /goal condition|clear · /recap · /copy [n] · /export · /t ticket · /stop · /theme · /config réglages du projet · /exit termine la session · /clear (/reset, /new) nouvelle session",
+    "/compact [consignes] · /autocompact on|off|n · /context · /full · /pin texte · /cost · /status · /effort auto|low…max · /fast [off] · /resume [id ou texte] · /branch [--turns N] [nom] · /rename nom · /undo · /diff [session] · /redo · /btw question · /subtask tâche · /goal condition|clear · /recap · /copy [n] · /export · /t ticket · /stop · /theme · /config réglages du projet · /exit termine la session · /clear (/reset, /new) nouvelle session",
   "session.insp.title": "Récit complet",
   "session.insp.btn": "Récit (o)",
   "session.insp.interrupted": "Tour interrompu",
@@ -433,7 +433,7 @@ export const en: Record<keyof typeof fr, string> = {
   "session.copy_none": "No answer to copy",
   "session.ticket_added": "Ticket added: {title}",
   "session.slash.help":
-    "/compact [focus] · /autocompact on|off|n · /context · /full · /pin text · /cost · /status · /effort auto|low…max · /fast [off] · /resume [id or text] · /branch · /rename name · /undo · /diff [session] · /redo · /btw question · /subtask task · /goal condition|clear · /recap · /copy [n] · /export · /t ticket · /stop · /theme · /config project settings · /exit ends the session · /clear (/reset, /new) new session",
+    "/compact [focus] · /autocompact on|off|n · /context · /full · /pin text · /cost · /status · /effort auto|low…max · /fast [off] · /resume [id or text] · /branch [--turns N] [name] · /rename name · /undo · /diff [session] · /redo · /btw question · /subtask task · /goal condition|clear · /recap · /copy [n] · /export · /t ticket · /stop · /theme · /config project settings · /exit ends the session · /clear (/reset, /new) new session",
   "session.insp.title": "Full narrative",
   "session.insp.btn": "Narrative (o)",
   "session.insp.interrupted": "Turn interrupted",
