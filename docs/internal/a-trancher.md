@@ -62,3 +62,15 @@ Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé 
 - **Recommandation :** pour les décisions réversibles, enregistrer l'inverse de l'action à côté de la décision et
   l'exécuter à l'annulation ; sinon laisser tel quel.
 - **Estimation du temps gagné :** max(30 min, 6 × délai machine) par élément livré, à confirmer ou remplacer.
+
+## Critique de complétude du backlog (2026-12-09)
+
+Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par ligne dans `parity.md`), A1-002, `tmrw update` qui relance le daemon ; les 6 éléments `.tmrw/backlog` déjà cochés dans l'archive sont passés `done`. Restent ouverts, sans travail possible seul :
+
+- **Connecteurs de tickets, vraies API (GitHub Projects v2, Linear, Jira)** : essai impossible sans jetons ni projets de test. Action : fournir un jeton par service (variables d'environnement) ; la suite `crates/tmrw-work/tests/command.rs` couvre le contrat.
+- **P14, jeton de builds lourds (2 au plus)** : question : qu'est-ce qu'un « build lourd » (commandes `cargo build|test|clippy`, `docker build`, configurable par projet ?) et où le compter (par daemon, entre sessions) ? Recommandation : liste de motifs `delivery.heavyCommands` par projet (défaut `cargo`, `docker build`, `pnpm build`), jeton tenu par `Admission` du daemon, 2 au plus.
+- **P14, workflows lancés à la main comme nœuds du graphe** : dépend de la même décision sur le graphe durable (moteur d'autonomie, ligne « Moteur d'autonomie » du backlog) ; recommandation : enregistrer `tmrw workflow --bg` comme nœud `adhoc` sans PR.
+- **P1 / Maquettes premium (`glow-up`)** : la validation du design system et des 3 écrans est humaine.
+- **Vitesse perçue mesurée, P12, P4 (fin), `/batch` et workflows, backlog piloté, intégrations retenues, B1, matrice à 100 %** : chacun est un lot de plusieurs éléments non spécifiés ou attend une mesure de 3 jours de garde verte ; à découper en éléments du backlog avant de les confier à un agent.
+- **Valider les 9 tâches Rust du corpus, #182** : hôte injoignable (`build-host`) et session tierce.
+- **Rejouer en conditions réelles (dogfood)** : activité continue d'usage, pas un élément livrable.
