@@ -24,6 +24,9 @@ use tmrw_sandbox::MemoryCap;
 
 const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 const MAX_TIMEOUT_MS: u64 = 600_000;
+/// A foreground command still running after this moves to the background, when the session has
+/// background shells: the agent goes on and is told when it ends.
+const AUTO_BACKGROUND: Duration = Duration::from_secs(10);
 /// The characters of an output shown whole, by default: Claude Code's limit.
 const DEFAULT_OUTPUT_CHARS: usize = 30_000;
 /// The most `bashOutputMaxChars` may raise it to.
@@ -400,7 +403,9 @@ impl Tool for Bash {
             spec.description.push_str(
                 " With run_in_background the command runs detached and the call returns at \
                  once with a task ID and the file its output goes to: Read that file to follow \
-                 the command, and stop it with TaskStop. Do not poll in a loop or sleep to wait.",
+                 the command, and stop it with TaskStop. Do not poll in a loop or sleep to wait. A \
+                 command still running after 10 s moves to the background the same way: you get \
+                 its task ID at once and a notification when it ends.",
             );
             spec.input_schema["properties"]["run_in_background"] = json!({
                 "type": "boolean",
@@ -504,18 +509,53 @@ impl Tool for Bash {
             };
             // Kills what the command started if the call is cancelled or times out.
             let mut group = Group(child.id().unwrap_or_default());
+            let slow = async {
+                match &self.shells {
+                    Some(_) => tokio::time::sleep(AUTO_BACKGROUND).await,
+                    None => std::future::pending().await,
+                }
+            };
             let ended = tokio::time::timeout(Duration::from_millis(timeout), async {
                 tokio::select! {
-                    status = child.wait() => Some(status),
-                    () = self.cap.exceeded(&path) => None,
-                    () = crate::progress::tail(&path) => None,
+                    status = child.wait() => Foreground::Exited(status),
+                    () = self.cap.exceeded(&path) => Foreground::Cut,
+                    () = crate::progress::tail(&path) => Foreground::Cut,
+                    () = slow => Foreground::Slow,
                 }
             })
             .await;
+            if let (Ok(Foreground::Slow), Some(shells)) = (&ended, &self.shells) {
+                // The command runs on in the background: the group is the background task's.
+                group.0 = 0;
+                let limit = input
+                    .timeout
+                    .map_or(DEFAULT_LIMIT, Duration::from_millis)
+                    .min(MAX_LIMIT);
+                let started = shells.take_over(child, path, &input.command, limit, move || {
+                    let _sandbox = sandbox;
+                    let blocked = finish(run);
+                    (!blocked.is_empty()).then(|| tmrw_sandbox::blocked_note(&blocked))
+                });
+                let mut text = format!(
+                    "Command still running after {} s, moved to the background with ID: {}. \
+                     Output is being written to: {}\n\
+                     You will be notified when it ends; a last line `[Command exited with code \
+                     N]` in that file tells it too. Stop it with TaskStop. Do not poll or sleep \
+                     to wait.",
+                    AUTO_BACKGROUND.as_secs(),
+                    started.id,
+                    started.output.display()
+                );
+                if changes_dir(&input.command) {
+                    text.push_str(&format!("\nSession cwd remains {}", cwd.display()));
+                }
+                return Ok(text);
+            }
             let blocked = finish(run);
             let status = match ended {
-                Ok(Some(status)) => status,
-                Ok(None) => {
+                Ok(Foreground::Exited(status)) => status,
+                Ok(Foreground::Slow) => unreachable!("only with shells, which take the command"),
+                Ok(Foreground::Cut) => {
                     drop(group);
                     let _ = child.wait().await;
                     let mut note = self.cap.cut(&path).await;
@@ -593,6 +633,15 @@ impl Tool for Bash {
 /// run when it is dropped, finished or not.
 fn finish(run: Option<tmrw_sandbox::Run>) -> Vec<tmrw_sandbox::Blocked> {
     run.map(tmrw_sandbox::Run::finish).unwrap_or_default()
+}
+
+/// How a foreground command stopped being waited for.
+enum Foreground {
+    Exited(std::io::Result<std::process::ExitStatus>),
+    /// Its output passed the cap.
+    Cut,
+    /// It still ran after [`AUTO_BACKGROUND`].
+    Slow,
 }
 
 /// Kills a process group when dropped; 0 is none.

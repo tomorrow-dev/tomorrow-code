@@ -232,6 +232,18 @@ impl Shells {
                     .spawn()
                     .map_err(|err| format!("Failed to start bash: {err}"))
             })?;
+        Ok(self.list(id, output, child, label, streams))
+    }
+
+    /// Lists `child`, already running and writing to `output`, among the running tasks.
+    fn list(
+        &self,
+        id: String,
+        output: PathBuf,
+        child: tokio::process::Child,
+        label: &str,
+        streams: Streams,
+    ) -> Spawned {
         let pid = child.id().unwrap_or_default();
         let stopped = Arc::new(Stop::default());
         let session = CALLER
@@ -261,7 +273,7 @@ impl Shells {
                 hold,
             }
         });
-        Ok(Spawned {
+        Spawned {
             listed: Listed {
                 running: self.running.clone(),
                 id: id.clone(),
@@ -272,7 +284,7 @@ impl Shells {
             pid,
             stopped,
             announce,
-        })
+        }
     }
 
     /// Runs `command` detached, with both output streams in a file. `after` runs once the command
@@ -291,6 +303,33 @@ impl Shells {
                 return Err(error);
             }
         };
+        Ok(Self::watch(spawned, label, limit, after))
+    }
+
+    /// Moves a foreground command that runs on past its wait to the background: `child`, in a
+    /// process group of its own, keeps writing to `output`, and its end is announced as that of a
+    /// command started in the background.
+    pub(crate) fn take_over(
+        &self,
+        child: tokio::process::Child,
+        output: PathBuf,
+        label: &str,
+        limit: Duration,
+        after: impl FnOnce() -> Option<String> + Send + 'static,
+    ) -> Started {
+        let id = format!("b{}", self.next.fetch_add(1, Ordering::Relaxed));
+        let spawned = self.list(id, output, child, label, Streams::File);
+        Self::watch(spawned, label, limit, after)
+    }
+
+    /// Waits on a listed command in a task of its own, then writes its end to its file and
+    /// announces it.
+    fn watch(
+        spawned: Spawned,
+        label: &str,
+        limit: Duration,
+        after: impl FnOnce() -> Option<String> + Send + 'static,
+    ) -> Started {
         let started = Started {
             id: spawned.id.clone(),
             output: spawned.output.clone(),
@@ -366,7 +405,7 @@ impl Shells {
                 announce.finish(finished);
             }
         });
-        Ok(started)
+        started
     }
 
     /// Runs `work`, which is no process (an MCP call the server runs as a task), in the
