@@ -2,7 +2,12 @@
 //! A place is taken with `git switch -f -C <branch> <base>` and `git clean -fd`, so tracked and
 //! untracked files are gone but the ignored ones (`target`, `node_modules`) stay warm.
 
+use std::collections::HashMap;
+use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
+
+use fs4::{FileExt, TryLockError};
 
 use crate::git::git;
 use crate::service::WORKTREES;
@@ -30,38 +35,57 @@ fn marker(git_dir: &Path, number: usize) -> PathBuf {
     git_dir.join("tmrw-pool").join(number.to_string())
 }
 
-/// Whether a process still lives, by `/proc`.
-fn alive(pid: u32) -> bool {
-    Path::new("/proc").join(pid.to_string()).exists()
+/// The places this process holds, each by an exclusive `flock` on its marker: the lock goes with
+/// the file, closed when the place is given back or when the process ends, so two agents never
+/// share a place and a crashed one leaves none taken.
+static HELD: LazyLock<Mutex<HashMap<PathBuf, File>>> = LazyLock::new(Mutex::default);
+
+fn held() -> std::sync::MutexGuard<'static, HashMap<PathBuf, File>> {
+    HELD.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// A place is taken while its marker holds the pid of a live process.
-fn taken(marker: &Path) -> bool {
-    std::fs::read_to_string(marker)
-        .ok()
-        .and_then(|pid| pid.trim().parse().ok())
-        .is_some_and(alive)
-}
-
-fn claim(marker: &Path) -> bool {
-    use std::io::Write;
+/// The marker, opened without touching what it holds; `None` when it cannot be.
+fn open(marker: &Path) -> Option<File> {
     if let Some(dir) = marker.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    for _ in 0..2 {
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(marker)
-        {
-            Ok(mut file) => return write!(file, "{}", std::process::id()).is_ok(),
-            Err(_) if taken(marker) => return false,
-            Err(_) => {
-                let _ = std::fs::remove_file(marker);
-            }
-        }
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(marker)
+        .ok()
+}
+
+/// A place is taken while a process, this one included, holds the lock of its marker.
+fn taken(marker: &Path) -> bool {
+    open(marker).is_some_and(|file| {
+        matches!(FileExt::try_lock(&file), Err(TryLockError::WouldBlock))
+    })
+}
+
+/// Locks the marker for this process, which keeps it until [`release`]; its pid is written in it
+/// for whoever looks.
+fn claim(marker: &Path) -> bool {
+    use std::io::Write;
+    let Some(mut file) = open(marker) else {
+        return false;
+    };
+    if FileExt::try_lock(&file).is_err() {
+        return false;
     }
-    false
+    let _ = file
+        .set_len(0)
+        .and_then(|()| write!(file, "{}", std::process::id()));
+    held().insert(marker.to_path_buf(), file);
+    true
+}
+
+/// Unlocks the marker. The file stays: removing it would let another process lock a file no one
+/// else can open again.
+fn release(marker: &Path) {
+    held().remove(marker);
 }
 
 /// Takes a free place of `size` on `branch`, from `base`; `None` when all are taken.
@@ -81,7 +105,7 @@ pub(crate) async fn take(
         return match prepare(root, &path, branch, base).await {
             Ok(()) => Ok(Some(path)),
             Err(error) => {
-                let _ = std::fs::remove_file(&marker);
+                release(&marker);
                 Err(error)
             }
         };
@@ -109,7 +133,7 @@ pub(crate) async fn give_back(root: &Path, git_dir: &Path, path: &Path) -> bool 
         tracing::warn!("the pool place {} stays taken: {error}", path.display());
         return true;
     }
-    let _ = std::fs::remove_file(marker(git_dir, number));
+    release(&marker(git_dir, number));
     true
 }
 
@@ -171,4 +195,23 @@ fn weight(path: &Path) -> u64 {
         }
     }
     total
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_claimed_place_stays_taken_until_given_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let marker = marker(dir.path(), 1);
+        assert!(!taken(&marker));
+        assert!(claim(&marker));
+        assert!(taken(&marker));
+        assert!(!claim(&marker), "a second agent never gets the same place");
+        release(&marker);
+        assert!(!taken(&marker));
+        assert!(claim(&marker));
+        release(&marker);
+    }
 }
