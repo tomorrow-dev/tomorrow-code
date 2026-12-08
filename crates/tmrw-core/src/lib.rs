@@ -268,7 +268,8 @@ pub enum Command {
         id: String,
         text: String,
     },
-    /// Stops the background subagent `id` alone (Escape in its view). Answered at once with
+    /// Stops the background subagent or command `id` alone (Escape in its view, Stop in the
+    /// web's running view). Answered at once with
     /// [`Event::BackgroundStopped`], counting 1, or 0 when it did not run.
     AgentStop {
         id: String,

@@ -192,12 +192,14 @@ impl Shells {
 
     /// Commands announce their end in `background`, under the session of the tool call.
     pub fn announced(dir: PathBuf, background: Arc<Background>) -> Arc<Self> {
-        Arc::new(Self {
+        let shells = Arc::new(Self {
             dir,
             next: AtomicUsize::new(1),
             running: Arc::default(),
-            background: Some(background),
-        })
+            background: Some(background.clone()),
+        });
+        background.watch_shells(&shells);
+        shells
     }
 
     /// Starts `command` detached, in a process group of its own, with a new output file, which
@@ -500,6 +502,12 @@ impl Shells {
             }
         });
         Ok(started)
+    }
+
+    /// [`Self::stop`] when `id` runs here; `None` when it does not.
+    pub(crate) fn stop_listed(&self, id: &str) -> Option<Result<String, String>> {
+        let listed = self.lock().contains_key(id);
+        listed.then(|| self.stop(id))
     }
 
     /// Kills the command and its children; the error lists what runs.
@@ -979,6 +987,19 @@ mod tests {
         let finished = background.wait("s", true).await;
         assert_eq!(finished[0].outcome, Err("[Command stopped]".into()));
         assert_eq!(background.running("s"), 0);
+    }
+
+    #[tokio::test]
+    async fn the_tree_stops_one_command_by_its_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let background = Background::new();
+        let shells = Shells::announced(dir.path().join("tasks"), background.clone());
+        let started = shells
+            .start(bash("sleep 30"), "nap", DEFAULT_LIMIT, || None)
+            .unwrap();
+        assert!(background.stop_task("nobody").is_none());
+        assert!(background.stop_task(&started.id).unwrap().is_ok());
+        output_of(&started, "[Command stopped]").await;
     }
 
     #[tokio::test]

@@ -1285,7 +1285,7 @@ impl Routes {
         let stopped = self
             .background
             .as_ref()
-            .and_then(|background| background.stop_agent(id))
+            .and_then(|background| background.stop_task(id))
             .is_some_and(|result| result.is_ok());
         let event = Event::BackgroundStopped {
             session_id: self.session.clone(),
