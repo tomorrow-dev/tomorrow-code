@@ -3566,7 +3566,7 @@ body.compact-rail .rail-foot .btn {
 }
 
 /* Design system : badge d'état, progression, squelette, ligne. */
-.st {
+.sbadge {
   --c: var(--muted);
   display: inline-flex;
   align-items: center;
@@ -3580,26 +3580,26 @@ body.compact-rail .rail-foot .btn {
   background: color-mix(in srgb, var(--c) 12%, transparent);
   white-space: nowrap;
 }
-.st::before {
+.sbadge::before {
   content: "";
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--c);
 }
-.st.you {
+.sbadge.you {
   --c: var(--st-you);
 }
-.st.run {
+.sbadge.run {
   --c: var(--st-run);
 }
-.st.test {
+.sbadge.test {
   --c: var(--st-test);
 }
-.st.block {
+.sbadge.block {
   --c: var(--st-block);
 }
-.st.done {
+.sbadge.done {
   --c: var(--st-done);
 }
 .bar.run i {
