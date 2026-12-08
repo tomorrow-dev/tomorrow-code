@@ -69,6 +69,7 @@ Un lot qui change les chiffres refait la base (`bench/perf.sh baseline`) et la c
 
 ## Pièges
 
+- Jamais d'écriture dans un fichier de Claude Code ou de Codex (`.claude/`, `CLAUDE.md`, `~/.codex`…) : lecture seule, les surcharges vont dans `.tmrw/`. Réglages de tmrw prioritaires.
 - Ne pas écrire puis exécuter un script dans un test : ETXTBSY quand un autre thread fork (voir
   `crates/tmrw/src/bench/perf.rs`, tests sur `/bin/sh`). Un test qui exécute un fichier le fait depuis un binaire système.
 - La feature `bench` de `tmrw-provider` n'expose que les chemins chauds des micro-bancs, hors API.

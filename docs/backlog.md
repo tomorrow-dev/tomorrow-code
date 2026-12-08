@@ -123,7 +123,7 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   réglage du pilote lu dans le jalon, id d'élément dans branche et PR, critères prouvés comme condition de fusion.
   Skill `backlog` embarqué dans le binaire (format, commandes), avec un test qui échoue si le format décrit s'écarte du
   parseur ; les méthodes génériques (critères, découpage) restent dans `tomorrow-skills`.
-- [ ] P5. Vues Kanban (Proposé, À faire, En cours, Prêt à tester / Livré) et Roadmap (Maintenant, Ensuite, Plus tard ;
+- [x] P5. Vues Kanban (Proposé, À faire, En cours, Prêt à tester / Livré) et Roadmap (Maintenant, Ensuite, Plus tard ;
   jalon avec progression, date prévue, appétit), glisser-déposer téléphone compris ; la page Objectifs y fusionne.
 - [ ] P6. Barre « Dis-moi » (texte, voix sur téléphone) : créer, réordonner, mettre en pause, répondre ; action
   montrée avec « Annuler », aperçu avant suppression ou action en masse ; formulaires simples pour le détail.
@@ -168,6 +168,7 @@ Détail : `docs/internal/decisions.md`, « Rigueur, console propre et TUI épur�
   préremplie par `gh`).
 - [ ] Q4. TUI épuré : sans marge gauche, saisie entre filets, ligne d'état minimale, agents en bas, appels d'outils
   empilés en ligne résumée dépliable ; `/status` pour le détail.
+- [ ] Q5. Aucune écriture dans les fichiers d'un autre outil : audit de tous les points d'écriture (`.claude/scheduled_tasks.json`, règles de permission, mémoire, init…), déplacement vers `.tmrw/` et `~/.config/tmrw/`, priorité des réglages de tmrw, test de garde sur dossier et HOME témoins.
 
 ### Retours d'usage (prioritaire, décision du 2026-12-06)
 

@@ -1765,3 +1765,15 @@ D'après l'étude des concurrents (Hermes Agent de Nous Research, opencode, Amp,
 - **Preuves publiques :** une page « Preuves » du README, mise à jour par la garde nocturne : taux de compatibilité d'un
   corpus de hooks, skills et plugins de Claude Code, banc de perf, console propre.
 - **Ordre du pilotage après P5 :** P4c, P2, P3, P11, P14, puis P6 à P10, P12, P13.
+
+## Aucune écriture dans les fichiers d'un autre outil (2026-12-08)
+
+- **Règle :** tmrw ne crée, ne modifie ni ne supprime jamais un fichier de Claude Code, Codex ou d'un autre outil
+  (`CLAUDE.md`, `AGENTS.md`, `~/.claude/**`, `.claude/**`, `~/.claude.json`, `~/.codex/**`, `.codex/**`). Il les lit,
+  pour rester compatible. Tout ce qu'il doit écrire (règles de permission retenues, tâches planifiées, mémoire, sorties,
+  surcharges de réglages) va dans ses propres fichiers : `.tmrw/` du projet, `~/.config/tmrw/` et les dossiers de
+  données de tmrw.
+- **Priorité :** les réglages de tmrw l'emportent sur ceux des autres outils, puis ceux de l'outil lu, puis les défauts.
+  Une surcharge de tmrw n'est jamais écrite dans le fichier qu'elle surcharge.
+- **Garde :** un test en tmrw lance les commandes qui écrivent (permissions, planification, mémoire, init) sur un dossier
+  projet et un `HOME` témoins et échoue si un fichier d'un autre outil change ou apparaît.

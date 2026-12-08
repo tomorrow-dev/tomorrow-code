@@ -685,6 +685,21 @@ toujours globale.
 - **Sur 30 jours :** la charge par jour empilée par projet, et le taux de hit du cache (cible 85 %).
 - **Sessions les plus gourmandes.**
 
+### 5.12 bis Kanban et Roadmap
+
+Deux pages sur le backlog suivi (`GET /api/backlog?p=`), dans « Pilote » après Tickets ; chacune en chargement paresseux.
+
+- **Kanban (`/kanban`) :** 4 colonnes fixes, Proposé, À faire, En cours (`blocked` en bas, badge « Bloqué ») et
+  Prêt à tester / Livré (`test` puis `done`). Une carte porte le titre, le badge d'état, « agent » ou « toi », le jalon
+  et, hors d'un projet, le projet ; une barre montre les critères prouvés. Glisser entre colonnes change le statut
+  (`backlog_set_status`), dans une colonne réordonne (`backlog_move`, voisin du même projet). Pointeur : toute la carte ;
+  toucher : la poignée à gauche seulement (le reste défile). Un toast « Annuler » suit chaque déplacement et remet statut
+  et place. Sur téléphone, les colonnes défilent horizontalement (accroche), la page ne déborde pas.
+- **Roadmap (`/roadmap`) :** 3 couloirs Maintenant / Ensuite / Plus tard ; un bloc par jalon (progression done/total,
+  date prévue, appétit en jours) ; filtre par projet en pastilles. L'horizon est en lecture seule (aucune commande).
+  La page Objectifs n'est pas touchée.
+- **États :** squelettes de la taille des colonnes au chargement ; état vide ; carte d'erreur avec « Réessayer ».
+
 ### 5.13 Journal
 
 La page répond à : ce qui a été fait, par qui et à quel coût. Elle a deux onglets.
