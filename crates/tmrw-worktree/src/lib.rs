@@ -3,7 +3,7 @@
 //!
 //! - [`Worktrees`]: creation and removal, through the `WorktreeCreate` and `WorktreeRemove` hooks
 //!   when the settings have some, with `worktree.baseRef` and `worktree.sparsePaths`.
-//! - the warm pool: permanent `pool-<n>` places under `.claude/worktrees/`, cleaned between two
+//! - the warm pool: permanent `pool-<n>` places under `.tmrw/worktrees/`, cleaned between two
 //!   branches, whose ignored files (`target`, `node_modules`) stay warm.
 //! - [`Overlap`]: files that two active worktrees of one repository both changed.
 

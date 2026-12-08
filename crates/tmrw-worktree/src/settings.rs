@@ -40,10 +40,13 @@ impl Default for WorktreeSettings {
 }
 
 impl WorktreeSettings {
-    /// From the settings files of `project` and `home`, as Claude Code reads them: the local
-    /// file of the project, its shared file, then the user's.
+    /// From the settings files of `project` and `home`: those of tmrw first (the personal file
+    /// of the project, its shared file), then those Claude Code reads, read only (the local file
+    /// of the project, its shared file, then the user's).
     pub fn load(project: &Path, home: Option<&Path>) -> Self {
         let mut files: Vec<PathBuf> = vec![
+            project.join(".tmrw/tmrw.local.jsonc"),
+            project.join(".tmrw/tmrw.jsonc"),
             project.join(".claude/settings.local.json"),
             project.join(".claude/settings.json"),
         ];
@@ -51,7 +54,9 @@ impl WorktreeSettings {
         let sections = files
             .iter()
             .filter_map(|file| std::fs::read_to_string(file).ok())
-            .filter_map(|text| serde_json::from_str::<Value>(&text).ok())
+            .filter_map(|text| {
+                serde_json::from_str::<Value>(&tmrw_config::jsonc_to_json(&text)).ok()
+            })
             .map(|mut value| value["worktree"].take());
         Self::from_sections(sections)
     }
@@ -115,5 +120,30 @@ mod tests {
         assert_eq!(settings.sparse_paths, ["src"]);
         assert_eq!(settings.pool, Some(3));
         assert_eq!(settings.pool_disk_gb, 20);
+    }
+
+    #[test]
+    fn the_files_of_tmrw_win_over_those_of_the_other_tool_which_stay_as_they_are() {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(project.path().join(".tmrw")).unwrap();
+        std::fs::create_dir_all(project.path().join(".claude")).unwrap();
+        let theirs = r#"{"worktree": {"baseRef": "head", "pool": 2}}"#;
+        std::fs::write(project.path().join(".claude/settings.json"), theirs).unwrap();
+        std::fs::write(
+            project.path().join(".tmrw/tmrw.jsonc"),
+            "{ // mine\n \"worktree\": {\"baseRef\": \"fresh\"} }",
+        )
+        .unwrap();
+        let settings = WorktreeSettings::load(project.path(), None);
+        assert_eq!(settings.base_ref, BaseRef::Fresh);
+        assert_eq!(
+            settings.pool,
+            Some(2),
+            "what tmrw leaves open is read from the other"
+        );
+        assert_eq!(
+            std::fs::read_to_string(project.path().join(".claude/settings.json")).unwrap(),
+            theirs
+        );
     }
 }

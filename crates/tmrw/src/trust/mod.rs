@@ -221,12 +221,12 @@ impl Folder {
         self.cwd.ancestors().find_map(|place| {
             let worktrees = place.parent()?;
             let claude = worktrees.parent()?;
-            (worktrees.file_name()? == "worktrees" && claude.file_name()? == ".claude").then(
-                || {
-                    let inside = self.cwd.strip_prefix(place).unwrap_or(Path::new(""));
-                    claude.parent().map(|project| within(project, inside))
-                },
-            )?
+            (worktrees.file_name()? == "worktrees"
+                && matches!(claude.file_name()?.to_str(), Some(".claude" | ".tmrw")))
+            .then(|| {
+                let inside = self.cwd.strip_prefix(place).unwrap_or(Path::new(""));
+                claude.parent().map(|project| within(project, inside))
+            })?
         })
     }
 

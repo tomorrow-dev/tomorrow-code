@@ -10,7 +10,7 @@ use crate::pool::{self, Slot};
 use crate::settings::{BaseRef, WorktreeSettings};
 
 /// Where the worktrees are made, under the root of the repository.
-pub const WORKTREES: &str = ".claude/worktrees";
+pub const WORKTREES: &str = ".tmrw/worktrees";
 
 /// What a worktree is asked for.
 pub struct Request<'a> {
@@ -20,7 +20,7 @@ pub struct Request<'a> {
     pub session: &'a str,
     /// The directory the session was launched in: the repository root must lie in it.
     pub launch: &'a Path,
-    /// The name under `.claude/worktrees/`, and what a `WorktreeCreate` hook receives.
+    /// The name under `.tmrw/worktrees/`, and what a `WorktreeCreate` hook receives.
     pub name: &'a str,
     pub branch: &'a str,
     /// What the error messages call it: `worktree`, `agent worktree`.
@@ -82,7 +82,7 @@ impl Worktrees {
     }
 
     /// Makes a worktree: by the `WorktreeCreate` hooks when the settings have some, else by git
-    /// in `.claude/worktrees/<name>`, on a new branch from `worktree.baseRef`.
+    /// in `.tmrw/worktrees/<name>`, on a new branch from `worktree.baseRef`.
     ///
     /// # Errors
     /// Why it cannot be made, as Claude Code words it.
@@ -305,7 +305,11 @@ async fn include(root: &Path, path: &Path) {
     };
     let candidates: Vec<&str> = matched
         .split('\0')
-        .filter(|file| !file.is_empty() && !file.starts_with(".claude/worktrees/"))
+        .filter(|file| {
+            !file.is_empty()
+                && !file.starts_with(".tmrw/worktrees/")
+                && !file.starts_with(".claude/worktrees/")
+        })
         .collect();
     for chunk in candidates.chunks(256) {
         let mut args = vec!["check-ignore", "--"];
@@ -327,7 +331,7 @@ async fn include(root: &Path, path: &Path) {
     }
 }
 
-/// Leaves the places of the worktrees out of the person's `git status`: `/.claude/worktrees/` in
+/// Leaves the places of the worktrees out of the person's `git status`: `/.tmrw/worktrees/` in
 /// the `info/exclude` of the repository, written once.
 fn exclude_places(git_dir: &Path) {
     let line = format!("/{WORKTREES}/");
@@ -359,6 +363,6 @@ mod tests {
         exclude_places(dir.path());
         exclude_places(dir.path());
         let text = std::fs::read_to_string(dir.path().join("info/exclude")).unwrap();
-        assert_eq!(text, "# git ls-files\n*.log\n/.claude/worktrees/\n");
+        assert_eq!(text, "# git ls-files\n*.log\n/.tmrw/worktrees/\n");
     }
 }

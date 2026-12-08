@@ -1,5 +1,5 @@
 //! The git worktrees of the subagents whose definition or call says `isolation: "worktree"`, as
-//! Claude Code 2.1.330 makes them: `agent-<agentId>` under `.claude/worktrees/` of the
+//! Claude Code 2.1.330 makes them: `agent-<agentId>` under `.tmrw/worktrees/` of the
 //! repository, on the branch `worktree-agent-<agentId>`, from `origin/HEAD` when the repository
 //! has it, else from `HEAD`. The [`Worktrees`] service makes and removes them (hooks, base ref,
 //! sparse paths, warm pool). At the end of its task, a worktree the agent changed nothing in goes
@@ -245,7 +245,7 @@ mod tests {
 
         worktrees.open(CHILD, "s", &permissions).await.unwrap();
         let path = worktrees.path_of(CHILD).unwrap();
-        assert_eq!(path, root.join(".claude/worktrees/agent-a0123abcd456789ef"));
+        assert_eq!(path, root.join(".tmrw/worktrees/agent-a0123abcd456789ef"));
         assert!(path.join("a.txt").is_file());
         assert_eq!(
             run_git(&path, &["branch", "--show-current"]),

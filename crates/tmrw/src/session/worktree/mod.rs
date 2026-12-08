@@ -1,5 +1,5 @@
 //! `EnterWorktree` and `ExitWorktree`, with Claude Code 2.1.330's descriptions, schemas and
-//! results: the session moves into a git worktree under `.claude/worktrees/` of the repository,
+//! results: the session moves into a git worktree under `.tmrw/worktrees/` of the repository,
 //! made on a branch of its own or one that already exists, and back. It works there as a
 //! subagent of `isolation: "worktree"` does (see [`Permissions::enter_worktree`]).
 
@@ -464,7 +464,7 @@ fn described(files: usize, commits: usize) -> Vec<String> {
 }
 
 /// `-w/--worktree [name]`: the worktree a session is launched in, as Claude Code 2.1.330 makes
-/// it: `.claude/worktrees/<name>` of the repository, on the branch `worktree-<name>` from
+/// it: `.tmrw/worktrees/<name>` of the repository, on the branch `worktree-<name>` from
 /// `origin/HEAD`, else `HEAD`; one already there is resumed. At the end, a worktree the session
 /// made and left unchanged is removed with its branch; one with changes is kept.
 pub struct LaunchWorktree {

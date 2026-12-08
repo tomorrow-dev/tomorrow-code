@@ -1,4 +1,4 @@
-//! The warm pool: `pool-<n>` places under `.claude/worktrees/`, which stay between two branches.
+//! The warm pool: `pool-<n>` places under `.tmrw/worktrees/`, which stay between two branches.
 //! A place is taken with `git switch -f -C <branch> <base>` and `git clean -fd`, so tracked and
 //! untracked files are gone but the ignored ones (`target`, `node_modules`) stay warm.
 
