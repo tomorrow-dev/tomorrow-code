@@ -1,5 +1,5 @@
 // Faux daemon pour le développement du front : même contrat que `tmrw-web`, données factices.
-// Usage : node dev/server.ts [--scenario default|load|empty|extreme] [--latency ms] [--tick ms]
+// Usage : node dev/server.ts [--scenario default|load|empty|extreme] [--latency ms] [--tick ms] [--echo ms]
 import { readFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { parseArgs } from "node:util";
@@ -30,6 +30,8 @@ const { values } = parseArgs({
     scenario: { type: "string", default: "default" },
     latency: { type: "string", default: "0" },
     tick: { type: "string", default: "1000" },
+    /** Re-sends every session and decision unchanged every `echo` ms, as the daemon's refreshes do. */
+    echo: { type: "string", default: "0" },
     port: { type: "string", default: "8787" },
   },
 });
@@ -101,6 +103,14 @@ if (tick > 0) {
     } else if (r < 0.9) emit({ op: "decision_upsert", value: makeDecision(next++) });
     else emit({ op: "session_upsert", value: makeSession(next++) });
   }, tick);
+}
+
+const echo = Number(values.echo);
+if (echo > 0) {
+  setInterval(() => {
+    for (const value of [...state.sessions]) emit({ op: "session_upsert", value });
+    for (const value of [...state.decisions]) emit({ op: "decision_upsert", value });
+  }, echo);
 }
 
 const QUESTION = /^(o[uù] en est|qu.est-ce|combien|co[uû]t|montre|pause|where|what|how)/i;
