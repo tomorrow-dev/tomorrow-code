@@ -14,9 +14,10 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tmrw_web_types::Autopilot;
+use tmrw_web_types::{Autopilot, Pilot};
 
-/// The night of the `night` mode, in minutes since midnight: 22:00 → 07:00.
+/// The night of the `night` mode, in minutes since midnight: 22:00 → 07:00. The day of the
+/// `day` pilot is the rest.
 const NIGHT: (u32, u32) = (22 * 60, 7 * 60);
 
 /// How long the line of a TUI keeps the stop of its pilot before reading it again.
@@ -52,6 +53,9 @@ pub(super) struct Modes {
     /// (GitHub issues), by their ids, the first one first.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     order: BTreeMap<String, Vec<String>>,
+    /// How far the pilot of each project goes on its own; one absent goes day and night.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pilots: BTreeMap<String, Pilot>,
 }
 
 fn on() -> bool {
@@ -70,6 +74,7 @@ impl Default for Modes {
             go_groups: BTreeSet::new(),
             stops: BTreeMap::new(),
             order: BTreeMap::new(),
+            pilots: BTreeMap::new(),
         }
     }
 }
@@ -92,6 +97,14 @@ impl Modes {
     /// Whether the pilot of `project` goes: the switch and the project's own.
     pub(super) fn on(&self, project: &str) -> bool {
         self.global && self.projects.get(project).copied().unwrap_or(true)
+    }
+
+    /// How far the pilot of `project` goes on its own: `Off` when it is cut.
+    pub(super) fn pilot(&self, project: &str) -> Pilot {
+        match self.projects.get(project) {
+            Some(false) => Pilot::Off,
+            _ => self.pilots.get(project).copied().unwrap_or_default(),
+        }
     }
 
     /// The order of priority the person gave the tickets of `project`, by their ids.
@@ -122,10 +135,12 @@ impl Modes {
     /// Whether the pilot may start the next ticket of `id` at `minute` (since local midnight).
     pub(super) fn runs(&self, id: &str, minute: u32) -> bool {
         let project = id.split_once('#').map_or(id, |(project, _)| project);
+        let night = minute >= NIGHT.0 || minute < NIGHT.1;
         self.on(project)
+            && !(self.pilot(project) == Pilot::Day && night)
             && match self.mode(id) {
                 Autopilot::Auto => true,
-                Autopilot::Night => minute >= NIGHT.0 || minute < NIGHT.1,
+                Autopilot::Night => night,
                 Autopilot::Manual => false,
             }
     }
@@ -168,6 +183,17 @@ impl ModesFile {
     pub(super) fn set_project(&self, project: &str, on: bool) -> Result<(), String> {
         let mut modes = self.load();
         modes.projects.insert(project.to_owned(), on);
+        if on && modes.pilots.get(project) == Some(&Pilot::Off) {
+            modes.pilots.remove(project);
+        }
+        self.save(&modes)
+    }
+
+    /// Sets how far the pilot of `project` goes: `Off` cuts it, the others restart it.
+    pub(super) fn set_pilot(&self, project: &str, pilot: Pilot) -> Result<(), String> {
+        let mut modes = self.load();
+        modes.projects.insert(project.to_owned(), pilot != Pilot::Off);
+        modes.pilots.insert(project.to_owned(), pilot);
         self.save(&modes)
     }
 
@@ -220,6 +246,7 @@ impl ModesFile {
             go_groups: modes.go_groups.clone(),
             stops: modes.stops.clone(),
             order: modes.order.clone(),
+            pilots: modes.pilots.clone(),
         };
         let text = serde_json::to_string_pretty(&modes).map_err(|error| error.to_string())?;
         std::fs::write(&self.0, text).map_err(|error| format!("{}: {error}", self.0.display()))
@@ -365,6 +392,20 @@ mod tests {
         file.set_global(false).unwrap();
         assert!(!file.load().runs("/p#C", 12 * 60));
         assert_eq!(file.load().mode("/p#A"), Autopilot::Night);
+    }
+
+    #[test]
+    fn the_pilot_of_a_project_is_one_choice_from_off_to_day_and_night() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = ModesFile::new(dir.path());
+        assert_eq!(file.load().pilot("/p"), Pilot::Always);
+        file.set_pilot("/p", Pilot::Day).unwrap();
+        let modes = file.load();
+        assert!(modes.runs("/p#A", 12 * 60) && !modes.runs("/p#A", 23 * 60));
+        file.set_pilot("/p", Pilot::Off).unwrap();
+        assert!(!file.load().on("/p"));
+        file.set_project("/p", true).unwrap();
+        assert_eq!(file.load().pilot("/p"), Pilot::Always);
     }
 
     #[test]

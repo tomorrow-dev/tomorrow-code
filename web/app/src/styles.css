@@ -3423,6 +3423,20 @@ body.compact-rail .rail-foot .btn {
   font-size: var(--fs-sm);
   white-space: nowrap;
 }
+.pilot-adv {
+  position: relative;
+}
+.pilot-adv > summary {
+  cursor: pointer;
+  color: var(--muted);
+  list-style: none;
+}
+.pilot-adv[open] > .seg {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+}
 .sw-btn:hover {
   border-color: var(--border-strong);
 }
