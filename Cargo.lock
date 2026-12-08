@@ -5230,6 +5230,7 @@ dependencies = [
 name = "tmrw-worktree"
 version = "0.1.0"
 dependencies = [
+ "fs4",
  "serde_json",
  "tempfile",
  "tmrw-hooks",
