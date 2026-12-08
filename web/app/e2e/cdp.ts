@@ -60,17 +60,73 @@ async function waitFor(url: string): Promise<void> {
 
 /**
  * Starts the fake daemon (`scenario`, no tick: nothing moves unless the test asks), Vite and Chrome, runs `body` on
- * one page and stops everything, whatever happens. The fake daemon listens on 8787: one bench at a time.
+ * one page and stops everything, whatever happens. The fake daemon listens on 8787 and Vite on `port`, all moved by `E2E_SHIFT` when another run holds them.
+ *
+ * Console guard: any console error/warning/assert, uncaught exception, log error/warning, HTTP status >= 400 or lost
+ * request (cancellations aside) ends the bench with exit code 1 and the list of occurrences with their page. A bench
+ * may declare an expected one in `allow` (matched against the message; justify each pattern in a comment).
  */
 export async function bench(
-  opts: { chrome: string; scenario: string; port: number; server?: string[] },
+  opts: { chrome: string; scenario: string; port: number; server?: string[]; allow?: RegExp[] },
   body: (page: Page) => Promise<void>,
 ): Promise<void> {
   const children: ChildProcess[] = [];
+  const occurrences: string[] = [];
+  let current = "about:blank";
+  const urls = new Map<string, string>();
+  const report = (what: string) => {
+    if (opts.allow?.some((re) => re.test(what))) return;
+    const line = `${current} ${what}`;
+    if (!occurrences.includes(line)) occurrences.push(line);
+  };
+  const where = (stack?: { callFrames: { functionName: string; url: string; lineNumber: number }[] }) =>
+    (stack?.callFrames ?? [])
+      .slice(0, 4)
+      .map((f) => `${f.functionName || "?"}@${f.url.replace(/^https?:\/\/[^/]+/, "")}:${f.lineNumber + 1}`)
+      .join(" < ");
+  const guard = (method: string, p: Record<string, any>) => {
+    if (method === "Page.loadEventFired") loaded?.();
+    else if (method === "Page.frameNavigated" && !p.frame.parentId)
+      current = p.frame.url.replace(/^https?:\/\/[^/]+/, "");
+    else if (method === "Runtime.consoleAPICalled" && /^(error|warning|assert)$/.test(p.type))
+      report(
+        `console.${p.type}: ${(p.args ?? []).map((a: any) => a.value ?? a.description ?? a.type).join(" ")} [${where(p.stackTrace)}]`,
+      );
+    else if (method === "Runtime.exceptionThrown")
+      report(
+        `exception: ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text} [${where(p.exceptionDetails.stackTrace)}]`,
+      );
+    // Failed loads also reach the log as « network » entries: the Network events below say it better.
+    else if (
+      method === "Log.entryAdded" &&
+      /^(error|warning)$/.test(p.entry.level) &&
+      p.entry.source !== "network"
+    )
+      report(`log.${p.entry.level}: ${p.entry.text} ${p.entry.url ?? ""}`.trim());
+    else if (method === "Network.requestWillBeSent") urls.set(p.requestId, p.request.url);
+    else if (method === "Network.responseReceived" && p.response.status >= 400)
+      report(`HTTP ${p.response.status} ${p.response.url}`);
+    else if (method === "Network.loadingFailed" && !p.canceled)
+      report(`requête perdue: ${p.errorText} ${urls.get(p.requestId) ?? ""}`.trim());
+  };
+  let loaded: (() => void) | undefined;
+  let failure: unknown;
   const run = (cmd: string, args: string[]) => children.push(spawn(cmd, args, { stdio: "ignore" }));
-  const vite = opts.port;
-  const debug = opts.port + 1000;
-  run("node", ["dev/server.ts", "--scenario", opts.scenario, "--tick", "0", ...(opts.server ?? [])]);
+  const shift = Number(process.env.E2E_SHIFT ?? 0);
+  const daemon = 8787 + shift;
+  const vite = opts.port + shift;
+  const debug = vite + 1000;
+  process.env.TMRW_DEV_PORT = String(daemon);
+  run("node", [
+    "dev/server.ts",
+    "--port",
+    String(daemon),
+    "--scenario",
+    opts.scenario,
+    "--tick",
+    "0",
+    ...(opts.server ?? []),
+  ]);
   run("pnpm", ["exec", "vite", "--host", "127.0.0.1", "--port", String(vite), "--strictPort"]);
   const profile = mkdtempSync(join(tmpdir(), "tmrw-e2e-"));
   run(opts.chrome, [
@@ -78,6 +134,9 @@ export async function bench(
     "--no-first-run",
     "--disable-gpu",
     "--hide-scrollbars",
+    // A page left by `Page.navigate` would stay alive in the back/forward cache with its open event stream, and the
+    // seventh page of a run would wait for one of the six connections Chrome allows per host.
+    "--disable-features=BackForwardCache",
     "--font-render-hinting=none",
     `--remote-debugging-port=${debug}`,
     `--user-data-dir=${profile}`,
@@ -85,7 +144,7 @@ export async function bench(
   ]);
   try {
     await Promise.all([
-      waitFor("http://127.0.0.1:8787/api/snapshot"),
+      waitFor(`http://127.0.0.1:${daemon}/api/snapshot`),
       waitFor(`http://127.0.0.1:${vite}/`),
       waitFor(`http://127.0.0.1:${debug}/json/version`),
     ]);
@@ -100,7 +159,8 @@ export async function bench(
     const pending = new Map<number, (m: Reply) => void>();
     ws.onmessage = (e) => {
       const m = JSON.parse(String(e.data));
-      pending.get(m.id)?.(m);
+      if (m.method) guard(m.method, m.params);
+      else pending.get(m.id)?.(m);
     };
     const raw = (method: string, params: object = {}, sessionId?: string) =>
       new Promise<Reply>((resolve) => {
@@ -114,6 +174,8 @@ export async function bench(
     const send = (method: string, params: object = {}) => raw(method, params, sid);
     await send("Page.enable");
     await send("Runtime.enable");
+    await send("Log.enable");
+    await send("Network.enable");
     const page: Page = {
       send,
       async eval<T>(expression: string) {
@@ -133,10 +195,18 @@ export async function bench(
         });
       },
       async open(path) {
+        // Resolves on the `load` event, so what follows never runs in the page being left.
+        const done = new Promise<void>((resolve) => {
+          loaded = resolve;
+          setTimeout(resolve, 15000);
+        });
         await send("Page.navigate", { url: `http://127.0.0.1:${vite}${path}` });
+        await done;
       },
     };
     await body(page);
+  } catch (e) {
+    failure = e;
   } finally {
     // Chrome writes its profile until it exits: removed after, or `rmdir` meets a fresh file.
     await Promise.all(
@@ -159,5 +229,11 @@ export async function bench(
         await sleep(500);
       }
     }
+  }
+  for (const line of occurrences) console.error(`console: ${line}`);
+  if (failure) throw failure;
+  if (occurrences.length) {
+    console.error(`${occurrences.length} occurrence(s) dans la console du navigateur`);
+    process.exit(1);
   }
 }

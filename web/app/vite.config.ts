@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { defineConfig, type Plugin, transformWithEsbuild } from "vite";
 import solid from "vite-plugin-solid";
 
-const DEV_SERVER = "http://127.0.0.1:8787";
+const DEV_SERVER = `http://127.0.0.1:${process.env.TMRW_DEV_PORT ?? 8787}`;
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

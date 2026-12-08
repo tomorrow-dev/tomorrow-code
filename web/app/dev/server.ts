@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { parseArgs } from "node:util";
 import type { Backlog } from "../src/gen/Backlog.ts";
+import type { Access } from "../src/gen/Access.ts";
 import type { CapacityReport } from "../src/gen/CapacityReport.ts";
 import type { Change } from "../src/gen/Change.ts";
 import type { Command } from "../src/gen/Command.ts";
@@ -12,6 +13,7 @@ import type { Delta } from "../src/gen/Delta.ts";
 import type { DetailChange } from "../src/gen/DetailChange.ts";
 import type { DetailDelta } from "../src/gen/DetailDelta.ts";
 import type { Extensions } from "../src/gen/Extensions.ts";
+import type { HostRoute } from "../src/gen/HostRoute.ts";
 import type { ObjectiveDetail } from "../src/gen/ObjectiveDetail.ts";
 import type { Pairing } from "../src/gen/Pairing.ts";
 import type { PullRequests } from "../src/gen/PullRequests.ts";
@@ -498,6 +500,39 @@ const server = createServer(async (req, res) => {
       const o = state.objectives.find((x) => x.id === cmd.objective);
       if (o) emit({ op: "objective_upsert", value: { ...o, autopilot: cmd.mode } });
     }
+    res.statusCode = 204;
+    res.end();
+  } else if (url.pathname === "/api/v1/mcp") {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify([{ name: "github", status: "connected" }]));
+  } else if (/^\/api\/v1\/mcp\/[^/]+\/(connect|disconnect)$/.test(url.pathname) && req.method === "POST") {
+    res.statusCode = 204;
+    res.end();
+  } else if (url.pathname === "/api/access") {
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify({
+        state: "not_served",
+        url: null,
+        qr_svg: null,
+        serve_command: "tailscale serve --bg 7777",
+        ssh_command: "ssh -L 7777:127.0.0.1:7777 host",
+        install_url: "https://tailscale.com/download",
+        funnel: false,
+        activation_url: null,
+      } satisfies Access),
+    );
+  } else if (url.pathname === "/api/route") {
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify({
+        host: "local",
+        why: "most free places",
+        places: [{ host: "local", online: true, free: 4 }],
+      } satisfies HostRoute),
+    );
+  } else if (url.pathname === "/api/statusline") {
+    // No `statusLine` command in the user's settings: no content.
     res.statusCode = 204;
     res.end();
   } else if (url.pathname === "/api/__dev/drop") {

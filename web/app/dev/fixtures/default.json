@@ -12,7 +12,7 @@
     {
       "id": "vps",
       "name": "build-host",
-      "detail": "Tailscale \u00b7 34 ms",
+      "detail": "Tailscale · 34 ms",
       "online": true,
       "slots": 4,
       "cpu_pct": 12
@@ -89,10 +89,10 @@
     {
       "id": "isolation",
       "kind": "delivery",
-      "title": "PR #93 pr\u00eate \u00e0 fusionner",
-      "context": "Isolation des sessions \u00b7 412 tests verts, garde de perf verte",
+      "title": "PR #93 prête à fusionner",
+      "context": "Isolation des sessions · 412 tests verts, garde de perf verte",
       "impact": 1000,
-      "impact_label": "d\u00e9bloque 2 tickets",
+      "impact_label": "débloque 2 tickets",
       "signal": "good",
       "estimate_secs": 120,
       "created_at": -840,
@@ -112,11 +112,11 @@
             "secs": 38
           },
           {
-            "label": "Garde de perf : instructions \u22124,8 %",
+            "label": "Garde de perf : instructions −4,8 %",
             "secs": 420
           },
           {
-            "label": "Revue ADR 0017 : aucun \u00e9cart",
+            "label": "Revue ADR 0017 : aucun écart",
             "secs": null
           }
         ]
@@ -125,14 +125,14 @@
     {
       "id": "router",
       "kind": "scoping",
-      "title": "3 questions avant de d\u00e9marrer",
-      "context": "Router natif \u00b7 options recommand\u00e9es pr\u00e9s\u00e9lectionn\u00e9es",
+      "title": "3 questions avant de démarrer",
+      "context": "Router natif · options recommandées présélectionnées",
       "impact": 999,
       "impact_label": "bloque un objectif",
       "signal": "bad",
       "estimate_secs": 180,
       "created_at": -360,
-      "action": "R\u00e9pondre",
+      "action": "Répondre",
       "objective": "t4",
       "project": "tomorrow-code",
       "outside_envelope": false,
@@ -140,12 +140,12 @@
         "kind": "scoping",
         "questions": [
           {
-            "text": "Quel signal d\u00e9clenche une mont\u00e9e de mod\u00e8le ?",
-            "options": ["\u00c9chec d'outil ou de test", "Score du petit mod\u00e8le", "Les deux"]
+            "text": "Quel signal déclenche une montée de modèle ?",
+            "options": ["Échec d'outil ou de test", "Score du petit modèle", "Les deux"]
           },
           {
-            "text": "Quand autoriser le changement de mod\u00e8le ?",
-            "options": ["Aux fronti\u00e8res de t\u00e2che", "\u00c0 chaque pas"]
+            "text": "Quand autoriser le changement de modèle ?",
+            "options": ["Aux frontières de tâche", "À chaque pas"]
           },
           {
             "text": "Lancer d'abord en mode shadow ?",
@@ -157,10 +157,10 @@
     {
       "id": "budget",
       "kind": "budget",
-      "title": "perso \u00e0 87 % de sa fen\u00eatre 5 h",
-      "context": "3 sessions dessus \u00b7 plein dans 25 min",
+      "title": "perso à 87 % de sa fenêtre 5 h",
+      "context": "3 sessions dessus · plein dans 25 min",
       "impact": 998,
-      "impact_label": "br\u00fble du quota",
+      "impact_label": "brûle du quota",
       "signal": "warn",
       "estimate_secs": 10,
       "created_at": -1260,
@@ -176,10 +176,10 @@
     {
       "id": "derive",
       "kind": "drift",
-      "title": "Tranche 2 finira 4 jours apr\u00e8s sa cible",
-      "context": "pr\u00e9vue le 14 d\u00e9c pour le 10 d\u00e9c \u00b7 le rythme a baiss\u00e9",
+      "title": "Tranche 2 finira 4 jours après sa cible",
+      "context": "prévue le 14 déc pour le 10 déc · le rythme a baissé",
       "impact": 997,
-      "impact_label": "\u00e9ch\u00e9ance en risque",
+      "impact_label": "échéance en risque",
       "signal": "warn",
       "estimate_secs": 60,
       "created_at": -3120,
@@ -192,18 +192,18 @@
         "levers": [
           {
             "label": "Mettre gemini sur les tests",
-            "note": "lib\u00e8re pro pour le code \u00b7 quota gemini \u00e0 31 %",
-            "result": "fin le 11 d\u00e9c"
+            "note": "libère pro pour le code · quota gemini à 31 %",
+            "result": "fin le 11 déc"
           },
           {
-            "label": "4 sessions en parall\u00e8le au lieu de 3",
+            "label": "4 sessions en parallèle au lieu de 3",
             "note": "+8 % de la semaine de pro",
-            "result": "fin le 12 d\u00e9c"
+            "result": "fin le 12 déc"
           },
           {
             "label": "Repousser la cible",
-            "note": "aucun co\u00fbt",
-            "result": "cible au 14 d\u00e9c"
+            "note": "aucun coût",
+            "result": "cible au 14 déc"
           }
         ]
       }
@@ -212,9 +212,9 @@
       "id": "trust",
       "kind": "trust",
       "title": "Fusionner seul les PR vertes de tomorrow-code ?",
-      "context": "Tu as accept\u00e9 12 fusions vertes d'affil\u00e9e sans retouche",
+      "context": "Tu as accepté 12 fusions vertes d'affilée sans retouche",
       "impact": 996,
-      "impact_label": "\u22126 d\u00e9cisions par semaine",
+      "impact_label": "−6 décisions par semaine",
       "signal": "good",
       "estimate_secs": 10,
       "created_at": -3600,
@@ -227,16 +227,16 @@
         "streak": [true, true, true, true, true, true, true, true, true, true, true, true],
         "points": [
           "Toutes avec tests, clippy et garde de perf verts",
-          "Aucune retouche ni revert apr\u00e8s fusion"
+          "Aucune retouche ni revert après fusion"
         ],
-        "note": "Seulement les PR vertes et sans nouvelle d\u00e9pendance. R\u00e9versible \u00e0 tout moment dans R\u00e9glages."
+        "note": "Seulement les PR vertes et sans nouvelle dépendance. Réversible à tout moment dans Réglages."
       }
     },
     {
       "id": "bench",
       "kind": "permission",
       "title": "Lancer bench/perf.sh baseline",
-      "context": "Banc de charge 50 sessions \u00b7 fige la base de perf",
+      "context": "Banc de charge 50 sessions · fige la base de perf",
       "impact": 995,
       "impact_label": "hors enveloppe",
       "signal": "good",
@@ -260,7 +260,7 @@
       "project": "tomorrow-code",
       "branch": "perf/load-50",
       "state": "waiting",
-      "status": "attend ta d\u00e9cision \u00b7 permission",
+      "status": "attend ta décision · permission",
       "account": "perso",
       "started_at": -2280,
       "objective": "perf",
@@ -282,11 +282,12 @@
           "kind": "attention"
         }
       ],
-      "ended_at": null
+      "ended_at": null,
+      "running": []
     },
     {
       "id": "router",
-      "title": "Router natif : choix du mod\u00e8le par pas",
+      "title": "Router natif : choix du modèle par pas",
       "project": "tomorrow-code",
       "branch": "feat/router",
       "state": "waiting",
@@ -307,7 +308,8 @@
           "kind": "attention"
         }
       ],
-      "ended_at": null
+      "ended_at": null,
+      "running": []
     },
     {
       "id": "isolation",
@@ -315,7 +317,7 @@
       "project": "tomorrow-code",
       "branch": "shared-history",
       "state": "waiting",
-      "status": "livraison \u00e0 valider \u00b7 PR #93",
+      "status": "livraison à valider · PR #93",
       "account": "perso",
       "started_at": -8040,
       "objective": "perf",
@@ -332,7 +334,8 @@
           "kind": "attention"
         }
       ],
-      "ended_at": null
+      "ended_at": null,
+      "running": []
     },
     {
       "id": "sse",
@@ -352,7 +355,8 @@
           "kind": "run"
         }
       ],
-      "ended_at": null
+      "ended_at": null,
+      "running": []
     },
     {
       "id": "ctx",
@@ -372,15 +376,16 @@
           "kind": "run"
         }
       ],
-      "ended_at": null
+      "ended_at": null,
+      "running": []
     },
     {
       "id": "claudemd",
-      "title": "CLAUDE.md dans le pr\u00e9fixe de cache",
+      "title": "CLAUDE.md dans le préfixe de cache",
       "project": "tomorrow-code",
       "branch": "feat/claude-md-prefix",
       "state": "working",
-      "status": "\u00e9crit les tests d'int\u00e9gration",
+      "status": "écrit les tests d'intégration",
       "account": "openai",
       "started_at": -1260,
       "objective": "t2",
@@ -392,15 +397,16 @@
           "kind": "run"
         }
       ],
-      "ended_at": null
+      "ended_at": null,
+      "running": []
     },
     {
       "id": "hooks",
-      "title": "Hooks PreToolUse (d\u00e9l\u00e9gu\u00e9 \u00e0 Codex)",
+      "title": "Hooks PreToolUse (délégué à Codex)",
       "project": "tomorrow-code",
       "branch": "feat/hooks-pre",
       "state": "working",
-      "status": "ex\u00e9cutant ACP codex \u00b7 modifie tmrw-policy",
+      "status": "exécutant ACP codex · modifie tmrw-policy",
       "account": "openai",
       "started_at": -2820,
       "objective": "t6",
@@ -412,7 +418,8 @@
           "kind": "run"
         }
       ],
-      "ended_at": null
+      "ended_at": null,
+      "running": []
     },
     {
       "id": "webfetch",
@@ -420,7 +427,7 @@
       "project": "tomorrow-code",
       "branch": "fix/webfetch-cap",
       "state": "paused",
-      "status": "en pause \u00b7 fen\u00eatre 5 h de perso \u00e0 87 %",
+      "status": "en pause · fenêtre 5 h de perso à 87 %",
       "account": "perso",
       "started_at": -540,
       "objective": "t2",
@@ -437,7 +444,8 @@
           "kind": "pause"
         }
       ],
-      "ended_at": null
+      "ended_at": null,
+      "running": []
     },
     {
       "id": "landing",
@@ -445,7 +453,7 @@
       "project": "sycode-v1",
       "branch": "fix/cents",
       "state": "queued",
-      "status": "en file \u00b7 d\u00e9marre apr\u00e8s Router natif",
+      "status": "en file · démarre après Router natif",
       "account": "pro",
       "started_at": 0,
       "objective": "cents",
@@ -457,49 +465,53 @@
           "kind": "wait"
         }
       ],
-      "ended_at": null
+      "ended_at": null,
+      "running": []
     },
     {
       "id": "q1",
       "title": "Banc comparatif contre Claude Code",
       "project": "tomorrow-code",
-      "branch": "\u2014",
+      "branch": "—",
       "state": "queued",
-      "status": "en file \u00b7 d\u00e9marre vers 15:10",
+      "status": "en file · démarre vers 15:10",
       "account": "pro",
       "started_at": 0,
       "ended_at": null,
       "objective": "t2",
       "ticket": "#87",
-      "segments": []
+      "segments": [],
+      "running": []
     },
     {
       "id": "q2",
-      "title": "R\u00e8gles .claude/rules dans le pr\u00e9fixe",
+      "title": "Règles .claude/rules dans le préfixe",
       "project": "tomorrow-code",
-      "branch": "\u2014",
+      "branch": "—",
       "state": "queued",
-      "status": "en file \u00b7 apr\u00e8s #79",
+      "status": "en file · après #79",
       "account": "pro",
       "started_at": 0,
       "ended_at": null,
       "objective": "t2",
       "ticket": "#80",
-      "segments": []
+      "segments": [],
+      "running": []
     },
     {
       "id": "q3",
-      "title": "Import glTF : normales invers\u00e9es",
+      "title": "Import glTF : normales inversées",
       "project": "lowpoly-engine",
-      "branch": "\u2014",
+      "branch": "—",
       "state": "queued",
-      "status": "cette nuit \u00b7 cr\u00e9neau 1 h\u20137 h",
+      "status": "cette nuit · créneau 1 h–7 h",
       "account": "openai",
       "started_at": 0,
       "ended_at": null,
       "objective": null,
       "ticket": "#41",
-      "segments": []
+      "segments": [],
+      "running": []
     },
     {
       "id": "d1",
@@ -507,13 +519,14 @@
       "project": "tomorrow-code",
       "branch": "feat/journal",
       "state": "done",
-      "status": "livr\u00e9e \u00b7 PR #91 fusionn\u00e9e",
+      "status": "livrée · PR #91 fusionnée",
       "account": "perso",
       "started_at": -10860,
       "ended_at": -7200,
       "objective": "perf",
       "ticket": "#91",
-      "segments": []
+      "segments": [],
+      "running": []
     },
     {
       "id": "d2",
@@ -521,20 +534,21 @@
       "project": "tomorrow-code",
       "branch": "feat/router-hit",
       "state": "failed",
-      "status": "\u00e9chec \u00b7 clippy, 2 avertissements",
+      "status": "échec · clippy, 2 avertissements",
       "account": "pro",
       "started_at": -18000,
       "ended_at": -16920,
       "objective": "t4",
       "ticket": "#71",
-      "segments": []
+      "segments": [],
+      "running": []
     }
   ],
   "objectives": [
     {
       "id": "perf",
       "project": "tomorrow-code",
-      "name": "Bloc performance (#54 \u00e0 #62)",
+      "name": "Bloc performance (#54 à #62)",
       "done": 6,
       "total": 9,
       "health": "on_track",
@@ -552,7 +566,7 @@
         "autonomy": "balanced",
         "always_mine": ["fusion dans main", "base de perf"],
         "modified": [],
-        "learned": "Fusion des PR vertes accord\u00e9e le 30 nov, apr\u00e8s 12 d\u00e9cisions accept\u00e9es sans retouche"
+        "learned": "Fusion des PR vertes accordée le 30 nov, après 12 décisions acceptées sans retouche"
       },
       "source": "milestone"
     },
@@ -570,14 +584,14 @@
       "reason": null,
       "started_at": -2678400,
       "pace": [2, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 1],
-      "lever": "Mettre gemini sur les tests ram\u00e8ne la fin au 11 d\u00e9c",
+      "lever": "Mettre gemini sur les tests ramène la fin au 11 déc",
       "envelope": {
         "max_agents": 3,
-        "accounts": "pro, gemini \u00b7 perso en secours",
+        "accounts": "pro, gemini · perso en secours",
         "autonomy": "balanced",
-        "always_mine": ["fusion dans main", "nouvelle d\u00e9pendance", "r\u00e9seau hors liste"],
+        "always_mine": ["fusion dans main", "nouvelle dépendance", "réseau hors liste"],
         "modified": ["max_agents", "accounts"],
-        "learned": "Fusion des PR vertes accord\u00e9e le 30 nov, apr\u00e8s 12 d\u00e9cisions accept\u00e9es sans retouche"
+        "learned": "Fusion des PR vertes accordée le 30 nov, après 12 décisions acceptées sans retouche"
       },
       "source": "milestone"
     },
@@ -602,14 +616,14 @@
         "autonomy": "cautious",
         "always_mine": ["tout"],
         "modified": [],
-        "learned": "Fusion des PR vertes accord\u00e9e le 30 nov, apr\u00e8s 12 d\u00e9cisions accept\u00e9es sans retouche"
+        "learned": "Fusion des PR vertes accordée le 30 nov, après 12 décisions acceptées sans retouche"
       },
       "source": "milestone"
     },
     {
       "id": "t6",
       "project": "tomorrow-code",
-      "name": "Tranche 6 : ex\u00e9cutants ACP, canaux, remote",
+      "name": "Tranche 6 : exécutants ACP, canaux, remote",
       "done": 1,
       "total": 12,
       "health": "on_track",
@@ -627,7 +641,7 @@
         "autonomy": "autonomous",
         "always_mine": ["fusion dans main"],
         "modified": ["max_agents", "accounts", "slot"],
-        "learned": "Fusion des PR vertes accord\u00e9e le 30 nov, apr\u00e8s 12 d\u00e9cisions accept\u00e9es sans retouche"
+        "learned": "Fusion des PR vertes accordée le 30 nov, après 12 décisions acceptées sans retouche"
       },
       "source": "milestone"
     },
@@ -659,7 +673,7 @@
     {
       "id": "t7",
       "project": "tomorrow-code",
-      "name": "Tranche 7 : parit\u00e9 et bascule",
+      "name": "Tranche 7 : parité et bascule",
       "done": 0,
       "total": 9,
       "health": "on_track",
@@ -673,11 +687,11 @@
       "lever": null,
       "envelope": {
         "max_agents": 1,
-        "accounts": "\u2014",
+        "accounts": "—",
         "autonomy": "cautious",
         "always_mine": ["tout"],
         "modified": [],
-        "learned": "Fusion des PR vertes accord\u00e9e le 30 nov, apr\u00e8s 12 d\u00e9cisions accept\u00e9es sans retouche"
+        "learned": "Fusion des PR vertes accordée le 30 nov, après 12 décisions acceptées sans retouche"
       },
       "source": "milestone"
     }
@@ -687,7 +701,7 @@
       "id": "perso",
       "name": "perso",
       "provider": "Anthropic",
-      "plan": "Max 20\u00d7",
+      "plan": "Max 20×",
       "usage": {
         "kind": "subscription",
         "window_5h": 87,
@@ -700,7 +714,7 @@
       "id": "pro",
       "name": "pro",
       "provider": "Anthropic",
-      "plan": "Max 5\u00d7",
+      "plan": "Max 5×",
       "usage": {
         "kind": "subscription",
         "window_5h": 23,
@@ -713,7 +727,7 @@
       "id": "openai",
       "name": "openai-api",
       "provider": "OpenAI",
-      "plan": "Cl\u00e9 API",
+      "plan": "Clé API",
       "usage": {
         "kind": "api",
         "spent_cents": 1840,
@@ -724,7 +738,7 @@
       "id": "gemini",
       "name": "gemini",
       "provider": "Google",
-      "plan": "Gemini CLI \u00b7 exp\u00e9rimental",
+      "plan": "Gemini CLI · expérimental",
       "usage": {
         "kind": "daily",
         "used": 312,
@@ -745,42 +759,42 @@
       "at": -3120,
       "kind": "warn",
       "objective": "t2",
-      "text": "Pr\u00e9vision repouss\u00e9e au 14 d\u00e9c, rythme en baisse"
+      "text": "Prévision repoussée au 14 déc, rythme en baisse"
     },
     {
       "id": "f2",
       "at": -11520,
       "kind": "ok",
       "objective": "t2",
-      "text": "#91 livr\u00e9 : Journal SQLite en service"
+      "text": "#91 livré : Journal SQLite en service"
     },
     {
       "id": "f3",
       "at": -15060,
       "kind": "waiting",
       "objective": "t4",
-      "text": "#71 en attente de 3 r\u00e9ponses de cadrage"
+      "text": "#71 en attente de 3 réponses de cadrage"
     },
     {
       "id": "f4",
       "at": -16020,
       "kind": "bad",
       "objective": "perf",
-      "text": "\u00c9chec clippy sur la mesure du hit, relanc\u00e9 seul"
+      "text": "Échec clippy sur la mesure du hit, relancé seul"
     },
     {
       "id": "f5",
       "at": -44280,
       "kind": "ok",
       "objective": "t6",
-      "text": "Pilote de nuit : #84 avanc\u00e9 de 3 \u00e9tapes"
+      "text": "Pilote de nuit : #84 avancé de 3 étapes"
     },
     {
       "id": "f6",
       "at": -22800,
       "kind": "ok",
       "objective": "perf",
-      "text": "#77 livr\u00e9 : Garde de performance"
+      "text": "#77 livré : Garde de performance"
     }
   ],
   "delivered": [

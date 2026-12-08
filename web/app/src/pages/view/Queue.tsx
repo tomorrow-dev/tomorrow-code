@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { send, state } from "../../data";
 import {
   flashed,
@@ -54,9 +54,11 @@ const [anchor, setAnchor] = createSignal<string | null>(null);
 const [expanded, setExpanded] = createSignal(false);
 const [full, setFull] = createSignal(false);
 const [filter, setFilter] = createSignal<FilterId>("all");
+/** A memo of module state: it lives as long as the page, so it has a root of its own. */
+const memo = <T,>(fn: () => T) => createRoot(() => createMemo(fn));
 
-const filtered = createMemo(() => queue().filter((d) => matches(filter(), d)));
-const counts = createMemo(
+const filtered = memo(() => queue().filter((d) => matches(filter(), d)));
+const counts = memo(
   () =>
     Object.fromEntries(FILTERS.map((f) => [f, queue().filter((d) => matches(f, d)).length])) as Record<
       FilterId,
@@ -67,7 +69,7 @@ const topCount = () => (phone() ? TOP_PHONE : TOP_DESKTOP);
 /** Questions and permissions of one project form a lot, shown under one line. */
 const lotKey = (d: Decision) =>
   d.kind === "question" || d.kind === "permission" ? `${d.kind}\u0000${d.project ?? ""}` : null;
-const lotSizes = createMemo(() => {
+const lotSizes = memo(() => {
   const n = new Map<string, number>();
   for (const d of queue()) {
     const k = lotKey(d);
@@ -80,7 +82,7 @@ const lotOf = (d: Decision) => {
   return k && (lotSizes().get(k) ?? 0) > 1 ? k : null;
 };
 /** The highest impact rows, those of a lot brought together under its first one. */
-const top = createMemo(() => {
+const top = memo(() => {
   const head = queue().slice(0, topCount());
   const out: Decision[] = [];
   const seen = new Set<string>();
@@ -95,10 +97,10 @@ const top = createMemo(() => {
   return out;
 });
 /** Rows shown in the compact list: all of them when a filter is on, otherwise the highest impact ones. */
-const compact = createMemo(() => (filter() === "all" ? top() : filtered()));
-const rest = createMemo(() => (filter() === "all" && !expanded() ? queue().slice(topCount()) : []));
+const compact = memo(() => (filter() === "all" ? top() : filtered()));
+const rest = memo(() => (filter() === "all" && !expanded() ? queue().slice(topCount()) : []));
 /** Rows the keyboard walks through, in screen order. */
-const visible = createMemo(() => (expanded() || filter() !== "all" ? filtered() : compact()));
+const visible = memo(() => (expanded() || filter() !== "all" ? filtered() : compact()));
 
 const toggle = (id: string) =>
   setPicked((s) => {
@@ -433,7 +435,7 @@ export function Queue() {
   );
 }
 
-const selection = createMemo(() => queue().filter((d) => picked().has(d.id)));
+const selection = memo(() => queue().filter((d) => picked().has(d.id)));
 
 /** Floating bar of the grouped actions, shown while decisions are selected. */
 export function Bulk() {
