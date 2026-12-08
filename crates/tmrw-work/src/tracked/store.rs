@@ -1,0 +1,292 @@
+//! The backlog and the roadmap of a project in tmrw mode, as files under `.tmrw/`. Each write is
+//! a temporary file renamed over the target, and touches the one file of the element it changes.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::Error;
+
+use super::item::{Criterion, Item, Status};
+use super::milestone::Milestone;
+use super::rank::between;
+
+const ID_ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz234567";
+
+#[derive(Debug, Clone, Default)]
+pub struct NewItem {
+    pub title: String,
+    pub status: Option<Status>,
+    pub milestone: Option<String>,
+    pub criteria: Vec<Criterion>,
+    pub body: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Placement<'a> {
+    Before(&'a str),
+    After(&'a str),
+}
+
+#[derive(Debug, Clone)]
+pub struct TrackedStore {
+    root: PathBuf,
+}
+
+impl TrackedStore {
+    pub fn open(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
+
+    pub(super) fn backlog_dir(&self) -> PathBuf {
+        self.root.join(".tmrw/backlog")
+    }
+
+    pub(super) fn roadmap_dir(&self) -> PathBuf {
+        self.root.join(".tmrw/roadmap")
+    }
+
+    /// The items, by rank.
+    pub fn items(&self) -> Result<Vec<Item>, Error> {
+        let mut items = self
+            .item_files()?
+            .into_iter()
+            .map(|(_, item)| item)
+            .collect::<Vec<_>>();
+        items.sort_by(|a, b| (&a.rank, &a.id).cmp(&(&b.rank, &b.id)));
+        Ok(items)
+    }
+
+    /// The milestones, by horizon.
+    pub fn milestones(&self) -> Result<Vec<Milestone>, Error> {
+        let mut milestones = Vec::new();
+        for path in markdown_files(&self.roadmap_dir())? {
+            milestones.push(Milestone::parse(&read(&path)?).map_err(|e| in_file(&path, e))?);
+        }
+        milestones.sort_by(|a, b| (a.horizon, &a.id).cmp(&(b.horizon, &b.id)));
+        Ok(milestones)
+    }
+
+    /// A new item, ranked after the others (`proposed` unless `new` says otherwise).
+    pub fn create_item(&self, new: NewItem) -> Result<Item, Error> {
+        let items = self.items()?;
+        let item = Item {
+            id: self.fresh_id(&items),
+            title: new.title,
+            status: new.status.unwrap_or(Status::Proposed),
+            milestone: new.milestone,
+            rank: between(items.last().map(|item| item.rank.as_str()), None),
+            criteria: new.criteria,
+            links: Vec::new(),
+            body: new.body,
+        };
+        write_atomic(&self.backlog_dir().join(item.file_name()), &item.render())?;
+        Ok(item)
+    }
+
+    pub fn set_status(&self, id: &str, status: Status) -> Result<Item, Error> {
+        let (path, mut item) = self.find(id)?;
+        item.status = status;
+        write_atomic(&path, &item.render())?;
+        Ok(item)
+    }
+
+    /// Moves `id` next to another item: only the file of `id` is rewritten.
+    pub fn move_item(&self, id: &str, placement: Placement<'_>) -> Result<Item, Error> {
+        let (path, mut item) = self.find(id)?;
+        let others = self
+            .items()?
+            .into_iter()
+            .filter(|other| other.id != id)
+            .collect::<Vec<_>>();
+        let (target, after) = match placement {
+            Placement::Before(target) => (target, false),
+            Placement::After(target) => (target, true),
+        };
+        let at = others
+            .iter()
+            .position(|other| other.id == target)
+            .ok_or_else(|| Error::UnknownTicket(target.to_owned()))?;
+        let rank_at = |i: usize| others.get(i).map(|other| other.rank.as_str());
+        item.rank = if after {
+            between(rank_at(at), rank_at(at + 1))
+        } else {
+            between(at.checked_sub(1).and_then(rank_at), rank_at(at))
+        };
+        write_atomic(&path, &item.render())?;
+        Ok(item)
+    }
+
+    /// Moves the done items of a milestone under `.tmrw/archive/<milestone>/`; their ids.
+    pub fn archive_milestone(&self, id: &str) -> Result<Vec<String>, Error> {
+        let to = self.root.join(".tmrw/archive").join(id);
+        let mut moved = Vec::new();
+        for (path, item) in self.item_files()? {
+            if item.milestone.as_deref() != Some(id) || item.status != Status::Done {
+                continue;
+            }
+            fs::create_dir_all(&to).map_err(|e| io(&to, e))?;
+            let target = to.join(path.file_name().expect("a file has a name"));
+            fs::rename(&path, &target).map_err(|e| io(&path, e))?;
+            moved.push(item.id);
+        }
+        Ok(moved)
+    }
+
+    fn item_files(&self) -> Result<Vec<(PathBuf, Item)>, Error> {
+        markdown_files(&self.backlog_dir())?
+            .into_iter()
+            .map(|path| {
+                let item = Item::parse(&read(&path)?).map_err(|e| in_file(&path, e))?;
+                Ok((path, item))
+            })
+            .collect()
+    }
+
+    fn find(&self, id: &str) -> Result<(PathBuf, Item), Error> {
+        self.item_files()?
+            .into_iter()
+            .find(|(_, item)| item.id == id)
+            .ok_or_else(|| Error::UnknownTicket(id.to_owned()))
+    }
+
+    fn fresh_id(&self, items: &[Item]) -> String {
+        loop {
+            let mut bytes = [0u8; 4];
+            getrandom::fill(&mut bytes).expect("the system provides randomness");
+            let id: String = bytes
+                .iter()
+                .map(|b| char::from(ID_ALPHABET[usize::from(*b) % ID_ALPHABET.len()]))
+                .collect();
+            if items.iter().all(|item| item.id != id) {
+                return id;
+            }
+        }
+    }
+}
+
+/// The `.md` files of `dir`, by name; none when it does not exist.
+pub(super) fn markdown_files(dir: &Path) -> Result<Vec<PathBuf>, Error> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(io(dir, e)),
+    };
+    let mut files = Vec::new();
+    for entry in entries {
+        let path = entry.map_err(|e| io(dir, e))?.path();
+        if path.extension().is_some_and(|ext| ext == "md") {
+            files.push(path);
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+pub(super) fn read(path: &Path) -> Result<String, Error> {
+    fs::read_to_string(path).map_err(|e| io(path, e))
+}
+
+fn write_atomic(path: &Path, text: &str) -> Result<(), Error> {
+    let dir = path.parent().expect("a file has a folder");
+    fs::create_dir_all(dir).map_err(|e| io(dir, e))?;
+    let name = path
+        .file_name()
+        .expect("a file has a name")
+        .to_string_lossy();
+    let temporary = dir.join(format!(".{name}.tmp"));
+    fs::write(&temporary, text).map_err(|e| io(&temporary, e))?;
+    fs::rename(&temporary, path).map_err(|e| io(path, e))
+}
+
+fn io(path: &Path, source: std::io::Error) -> Error {
+    Error::Io {
+        path: path.display().to_string(),
+        source,
+    }
+}
+
+fn in_file(path: &Path, error: Error) -> Error {
+    Error::Invalid(format!("{}: {error}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn new(title: &str) -> NewItem {
+        NewItem {
+            title: title.into(),
+            ..NewItem::default()
+        }
+    }
+
+    #[test]
+    fn creates_orders_and_moves_one_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(dir.path());
+        let a = store.create_item(new("First")).unwrap();
+        let b = store.create_item(new("Second")).unwrap();
+        let c = store.create_item(new("Third")).unwrap();
+        let ids = |s: &TrackedStore| {
+            s.items()
+                .unwrap()
+                .into_iter()
+                .map(|i| i.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&store), [a.id.clone(), b.id.clone(), c.id.clone()]);
+
+        let before = |item: &Item| fs::read(store.backlog_dir().join(item.file_name())).unwrap();
+        let (a_bytes, b_bytes) = (before(&a), before(&b));
+        store.move_item(&c.id, Placement::Before(&a.id)).unwrap();
+        assert_eq!(ids(&store), [c.id.clone(), a.id.clone(), b.id.clone()]);
+        store.move_item(&c.id, Placement::After(&a.id)).unwrap();
+        assert_eq!(ids(&store), [a.id.clone(), c.id.clone(), b.id.clone()]);
+        assert_eq!(before(&a), a_bytes);
+        assert_eq!(before(&b), b_bytes);
+    }
+
+    #[test]
+    fn sets_a_status_and_keeps_the_body() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(dir.path());
+        let item = store
+            .create_item(NewItem {
+                body: "Some *text*\n".into(),
+                ..new("Item")
+            })
+            .unwrap();
+        assert_eq!(item.status, Status::Proposed);
+        store.set_status(&item.id, Status::Test).unwrap();
+        let read = store.items().unwrap().remove(0);
+        assert_eq!(
+            (read.status, read.body.as_str()),
+            (Status::Test, "Some *text*\n")
+        );
+        assert!(matches!(
+            store.set_status("zzzz", Status::Done),
+            Err(Error::UnknownTicket(_))
+        ));
+    }
+
+    #[test]
+    fn archives_the_done_items_of_a_milestone() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(dir.path());
+        let milestone = |title| NewItem {
+            milestone: Some("m1".into()),
+            ..new(title)
+        };
+        let done = store.create_item(milestone("Done one")).unwrap();
+        let open = store.create_item(milestone("Open one")).unwrap();
+        store.set_status(&done.id, Status::Done).unwrap();
+        assert_eq!(store.archive_milestone("m1").unwrap(), [done.id.clone()]);
+        assert_eq!(store.items().unwrap()[0].id, open.id);
+        assert!(
+            dir.path()
+                .join(".tmrw/archive/m1")
+                .join(done.file_name())
+                .is_file()
+        );
+    }
+}

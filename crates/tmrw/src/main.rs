@@ -489,6 +489,10 @@ async fn run() -> ExitCode {
             };
             ExitCode::from(code as u8)
         }
+        Some(Command::Backlog(args)) => {
+            let cwd = std::env::current_dir().unwrap_or_default();
+            ExitCode::from(args.run(&cwd, &mut io::stdout()) as u8)
+        }
         Some(Command::Trigger(args)) => {
             let Some(dirs) = dirs() else {
                 return ExitCode::FAILURE;

@@ -11,12 +11,17 @@ mod github;
 mod model;
 mod source;
 mod sync;
+mod tracked;
 
 pub use backlog::{BacklogFile, DeliveryDates};
 pub use github::{GithubEvent, GithubEvents, GithubSource};
 pub use model::{Epic, Objective, Snapshot, Ticket, TicketRef, TicketState};
 pub use source::{NewTicket, SourceSetting, TicketEdit, TicketSource};
 pub use sync::{Changes, Conflict, Sync};
+pub use tracked::{
+    Criterion, Horizon, Item, Link, LinkKind, Milestone, NewItem, Placement, Problem, ProblemKind,
+    Status, TrackedStore, between, check,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -36,6 +41,8 @@ pub enum Error {
     Conflict(String),
     #[error("needs a person's approval: {0}")]
     Approval(String),
+    #[error("{0}")]
+    Invalid(String),
     #[error("no ticket {0}")]
     UnknownTicket(String),
 }

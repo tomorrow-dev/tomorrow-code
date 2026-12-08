@@ -1,0 +1,16 @@
+//! The backlog and the roadmap of a project in tmrw mode: one Markdown file per item under
+//! `.tmrw/backlog/`, one per milestone under `.tmrw/roadmap/`, versioned with the code. An item
+//! is ranked by a fractional key, so moving it rewrites its file only.
+
+mod check;
+mod frontmatter;
+mod item;
+mod milestone;
+mod rank;
+mod store;
+
+pub use check::{Problem, ProblemKind, check};
+pub use item::{Criterion, Item, Link, LinkKind, Status};
+pub use milestone::{Horizon, Milestone};
+pub use rank::between;
+pub use store::{NewItem, Placement, TrackedStore};
