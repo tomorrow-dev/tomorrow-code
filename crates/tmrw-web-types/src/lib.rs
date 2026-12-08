@@ -176,6 +176,8 @@ pub enum SessionState {
     Working,
     Queued,
     Paused,
+    /// Its turn is over and it waits for a message: neither a decision of the person nor done.
+    Idle,
     Done,
     Failed,
 }

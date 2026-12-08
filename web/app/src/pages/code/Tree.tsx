@@ -17,6 +17,7 @@ const ST = {
   working: "run",
   queued: "wait",
   paused: "pause",
+  idle: "idle",
   done: "ok",
   failed: "bad",
 } as const;

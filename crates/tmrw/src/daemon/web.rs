@@ -2692,8 +2692,8 @@ fn row(card: &Card) -> Session {
             SessionState::Waiting,
             card.waiting_for.clone().unwrap_or_default(),
         ),
-        // Its turn is over: nothing waits for a decision of the person.
-        JobState::Idle => (SessionState::Done, "waiting for a message".to_owned()),
+        // Its turn is over: nothing waits for a decision of the person, and it is not done.
+        JobState::Idle => (SessionState::Idle, "waiting for a message".to_owned()),
         JobState::Unresponsive => (SessionState::Failed, "not responding".to_owned()),
         JobState::Exited if card.crashes > 0 => (SessionState::Failed, "stopped".to_owned()),
         JobState::Exited => (SessionState::Done, String::new()),
@@ -3768,10 +3768,7 @@ mod tests {
             updated: 0,
             args: Vec::new(),
         };
-        assert_ne!(
-            row(&card(JobState::Idle, None)).state,
-            SessionState::Waiting
-        );
+        assert_eq!(row(&card(JobState::Idle, None)).state, SessionState::Idle);
         let asking = row(&card(JobState::Waiting, Some("permission")));
         assert_eq!(asking.state, SessionState::Waiting);
     }

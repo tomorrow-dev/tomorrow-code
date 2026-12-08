@@ -21,6 +21,7 @@ const ST: Record<SessionState, string> = {
   working: "run",
   queued: "wait",
   paused: "pause",
+  idle: "idle",
   done: "ok",
   failed: "bad",
 };
