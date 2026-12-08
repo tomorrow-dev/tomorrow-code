@@ -517,6 +517,9 @@ impl Jobs {
     }
 
     /// Hands `command` to the session `id` over its control channel; `false` when it has none.
+    /// An answer goes to every process that holds the session (`tmrw -c` twice): the one that asked
+    /// takes it, the others ignore an id they do not wait for. Any other command goes to one, so
+    /// that a prompt never runs twice.
     pub fn command(&self, id: &str, command: &tmrw_core::Command) -> bool {
         let line = json!({
             "jsonrpc": "2.0",
@@ -524,11 +527,23 @@ impl Jobs {
             "params": { "command": command },
         })
         .to_string();
-        self.lock()
+        let answer = matches!(
+            command,
+            tmrw_core::Command::Permission { .. } | tmrw_core::Command::Decide { .. }
+        );
+        let inner = self.lock();
+        let mut holders = inner
             .subscribers
             .values()
-            .find(|subscriber| subscriber.session.as_deref() == Some(id))
-            .is_some_and(|subscriber| subscriber.sender.send(line).is_ok())
+            .filter(|subscriber| subscriber.session.as_deref() == Some(id));
+        match answer {
+            true => holders.fold(false, |sent, subscriber| {
+                subscriber.sender.send(line.clone()).is_ok() || sent
+            }),
+            false => holders
+                .next()
+                .is_some_and(|subscriber| subscriber.sender.send(line).is_ok()),
+        }
     }
 
     /// Hands `command` to every session with a control channel.
@@ -1331,6 +1346,46 @@ mod tests {
         assert_eq!(after[0].state, JobState::Exited);
         assert_eq!(after[0].crashes, MAX_CRASHES);
         assert_eq!(after[0].waiting_for.as_deref(), Some(CRASH_LOOP));
+    }
+
+    #[test]
+    fn an_answer_reaches_every_process_of_the_session_a_prompt_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let jobs = Jobs::open(dir.path().join("jobs"));
+        let mut channels: Vec<_> = (1..=2)
+            .map(|connection| {
+                let channel = jobs.subscribe(connection);
+                let report = Report {
+                    id: "s".into(),
+                    state: JobState::Waiting,
+                    waiting_for: None,
+                    name: None,
+                    cwd: None,
+                    pid: None,
+                };
+                jobs.publish(connection, report);
+                channel
+            })
+            .collect();
+        let read = |channels: &mut Vec<mpsc::UnboundedReceiver<String>>| {
+            channels
+                .iter_mut()
+                .map(|channel| {
+                    std::iter::from_fn(|| channel.try_recv().ok())
+                        .filter(|line| line.contains("\"command\""))
+                        .count()
+                })
+                .collect::<Vec<_>>()
+        };
+        read(&mut channels);
+        let answer = tmrw_core::Command::Permission {
+            id: "perm-1".into(),
+            answer: tmrw_core::Answer::Deny { instruction: None },
+        };
+        assert!(jobs.command("s", &answer));
+        assert_eq!(read(&mut channels), [1, 1]);
+        assert!(jobs.command("s", &tmrw_core::Command::Interrupt));
+        assert_eq!(read(&mut channels).iter().sum::<usize>(), 1);
     }
 
     #[test]
