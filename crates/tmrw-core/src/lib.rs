@@ -101,7 +101,7 @@ pub use goal::{
     ActiveGoal, GOAL_LIMIT, GoalNotice, NO_GOAL, PAUSE_REASON_LIMIT, PROPOSED_GOAL_LIMIT,
     SessionGoal, clears_goal, goal_directive,
 };
-pub use gauge::{Gauge, QuotaWindow, Severity, WindowPace};
+pub use gauge::{Gauge, PaceLevel, QuotaWindow, Severity, WindowPace};
 pub use history::{HistoryError, INTERRUPTED, JournaledMessage, ResumedHistory, StaleAbandon};
 pub use hooked::{ModelSwitch, PromptStop, SessionStart, SwitchCall};
 pub use inbound::{InboundAnswer, InboundDesk, Outcome as InboundOutcome};

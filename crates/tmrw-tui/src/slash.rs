@@ -5,7 +5,7 @@
 
 use tmrw_config::Lang;
 use tmrw_core::{Autocompact as Setting, Command, DiffScope, SnapshotError, Undo as Undone};
-use tmrw_core::{Refusal, Severity};
+use tmrw_core::{PaceLevel, Refusal, Severity, WindowPace};
 use tmrw_provider::Effort as Reasoning;
 
 use crate::app::App;
@@ -2514,20 +2514,21 @@ impl SlashCommand for Usage {
             app.notice(Level::Info, crate::narration::no_quota(lang));
             return;
         }
-        let late = app
-            .quota()
-            .iter()
-            .any(|pace| pace.limit_before_reset().is_some());
+        // Coloured only when a window warns.
+        let mut level = match app.quota().iter().map(WindowPace::level).max() {
+            Some(PaceLevel::Error) => Level::Error,
+            Some(PaceLevel::Warning) => Level::Warning,
+            _ => Level::Info,
+        };
         let mut lines = app
             .quota()
             .iter()
             .map(|pace| crate::narration::window(lang, pace))
             .collect::<Vec<_>>();
-        let mut level = if late { Level::Warning } else { Level::Info };
         if let Some((line, severity)) = budget {
             lines.push(line);
             if matches!(severity, Severity::Warning | Severity::Critical) {
-                level = Level::Warning;
+                level = level.max(Level::Warning);
             }
         }
         app.notice(level, lines.join("\n"));

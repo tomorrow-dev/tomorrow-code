@@ -57,6 +57,17 @@ impl Gauge {
     }
 }
 
+/// How a quota window reads against its time, as syacode's quota bars: red when spent or
+/// nearly, or used twice as fast as its time past half of it; amber from 80 %, or used 1.5 times
+/// as fast past 30 %. Under a tenth of the window gone, the pace is too noisy to judge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaceLevel {
+    Ok,
+    Warning,
+    Error,
+}
+
 /// Which window of the subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -96,6 +107,9 @@ pub struct WindowPace {
     /// Unix seconds: when the use reaches the limit at the pace so far; `None` when nothing is
     /// used yet.
     limit_at: Option<u64>,
+    /// The provider refuses the window now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    limited: bool,
 }
 
 impl WindowPace {
@@ -125,6 +139,10 @@ impl WindowPace {
             expected: Gauge::share(gone, length)?,
             reset,
             limit_at,
+            limited: reported
+                .status
+                .as_deref()
+                .is_some_and(|status| status != "allowed"),
         })
     }
 
@@ -148,6 +166,43 @@ impl WindowPace {
     /// When the limit comes, if it comes before the reset at the pace so far.
     pub fn limit_before_reset(&self) -> Option<u64> {
         self.limit_at.filter(|at| *at < self.reset)
+    }
+
+    /// How the use reads against the time gone (see [`PaceLevel`]).
+    pub fn level(&self) -> PaceLevel {
+        let used = self.used.used;
+        let elapsed = self.expected.used;
+        let ratio = (elapsed >= 0.1).then(|| used / elapsed);
+        let faster = |least: f64, times: f64| used >= least && ratio.is_some_and(|r| r >= times);
+        if self.limited || used >= 0.9 || faster(0.5, 2.0) {
+            PaceLevel::Error
+        } else if used >= 0.8 || faster(0.3, 1.5) {
+            PaceLevel::Warning
+        } else {
+            PaceLevel::Ok
+        }
+    }
+
+    /// Whether a host shows the window unasked: used from 70 %, or a pace that warns.
+    pub fn alarming(&self) -> bool {
+        self.used.severity() >= Severity::Shown || self.level() >= PaceLevel::Warning
+    }
+
+    /// `███████░░░░|░░░░`: `cells` cells filled as the use, and a `|` where the use would be at an
+    /// even pace.
+    pub fn bar(&self, cells: usize) -> String {
+        let filled = (self.used.used * cells as f64).round() as usize;
+        let marker = ((self.expected.used * cells as f64).round() as usize).min(cells);
+        let mut bar = String::with_capacity(cells * 3 + 1);
+        for cell in 0..=cells {
+            if cell == marker {
+                bar.push('|');
+            }
+            if cell < cells {
+                bar.push(if cell < filled { '█' } else { '░' });
+            }
+        }
+        bar
     }
 
     /// The fixed thresholds, raised to amber when the pace reaches the limit before the reset.
@@ -216,6 +271,24 @@ mod tests {
             WindowPace::of(&quota(0.0, now + 3600), now)[0]
                 .limit_before_reset()
                 .is_none()
+        );
+    }
+
+    #[test]
+    fn the_bar_marks_the_even_pace_and_the_level_reads_the_use_against_it() {
+        let now = 100_000;
+        // Three of five hours gone, 30 % used: under the pace.
+        let pace = &WindowPace::of(&quota(0.3, now + 2 * 3600), now)[0];
+        assert_eq!(pace.bar(10), "███░░░|░░░░");
+        assert_eq!(pace.level(), PaceLevel::Ok);
+        assert!(!pace.alarming());
+        // One hour of five, 40 % used: twice the pace, under half the window.
+        let fast = &WindowPace::of(&quota(0.4, now + 4 * 3600), now)[0];
+        assert_eq!(fast.level(), PaceLevel::Warning);
+        assert!(fast.alarming());
+        assert_eq!(
+            WindowPace::of(&quota(0.92, now + 3600), now)[0].level(),
+            PaceLevel::Error
         );
     }
 }
