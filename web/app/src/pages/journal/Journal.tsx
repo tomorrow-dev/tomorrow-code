@@ -205,27 +205,31 @@ function BilanView() {
                 )}
               </For>
             </div>
-            <div class="b-sec">
-              <div class="label">{t("journal.by_project")}</div>
-              <div class="list">
-                <For each={b().projects.filter((p) => inScope(p.project))}>
-                  {(p) => (
-                    <div class="b-pj">
-                      <span class="nm">
-                        <span class={`pdot p${state.projects.find((x) => x.id === p.project)?.color ?? 0}`} />
-                        {p.project}
-                      </span>
-                      <span class="sq" title={t("journal.sq", { ok: p.ok, bad: p.bad, open: p.open })}>
-                        <For each={Array.from({ length: p.ok })}>{() => <i />}</For>
-                        <For each={Array.from({ length: p.bad })}>{() => <i class="bad" />}</For>
-                        <For each={Array.from({ length: p.open })}>{() => <i class="open" />}</For>
-                      </span>
-                      <small class="muted">{p.note}</small>
-                    </div>
-                  )}
-                </For>
+            <Show when={state.projects.length > 1}>
+              <div class="b-sec">
+                <div class="label">{t("journal.by_project")}</div>
+                <div class="list">
+                  <For each={b().projects.filter((p) => inScope(p.project))}>
+                    {(p) => (
+                      <div class="b-pj">
+                        <span class="nm">
+                          <span
+                            class={`pdot p${state.projects.find((x) => x.id === p.project)?.color ?? 0}`}
+                          />
+                          {p.project}
+                        </span>
+                        <span class="sq" title={t("journal.sq", { ok: p.ok, bad: p.bad, open: p.open })}>
+                          <For each={Array.from({ length: p.ok })}>{() => <i />}</For>
+                          <For each={Array.from({ length: p.bad })}>{() => <i class="bad" />}</For>
+                          <For each={Array.from({ length: p.open })}>{() => <i class="open" />}</For>
+                        </span>
+                        <small class="muted">{p.note}</small>
+                      </div>
+                    )}
+                  </For>
+                </div>
               </div>
-            </div>
+            </Show>
             <div class="b-sec">
               <div class="label">{t("journal.shipped")}</div>
               <div class="list">

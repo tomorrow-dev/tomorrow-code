@@ -328,24 +328,26 @@ export default function Objectifs() {
         }
       >
         <div class="bar-f">
-          <div class="chips" role="group" aria-label={t("goals.project")}>
-            <button class="chip" type="button" aria-pressed={!project()} onClick={() => setProject("")}>
-              {t("ctx.all")}
-            </button>
-            <For each={state.projects}>
-              {(p) => (
-                <button
-                  class="chip"
-                  type="button"
-                  aria-pressed={project() === p.id}
-                  onClick={() => setProject(p.id)}
-                >
-                  <span class={`pdot p${p.color}`} />
-                  {projectName(p.id)}
-                </button>
-              )}
-            </For>
-          </div>
+          <Show when={state.projects.length > 1}>
+            <div class="chips" role="group" aria-label={t("goals.project")}>
+              <button class="chip" type="button" aria-pressed={!project()} onClick={() => setProject("")}>
+                {t("ctx.all")}
+              </button>
+              <For each={state.projects}>
+                {(p) => (
+                  <button
+                    class="chip"
+                    type="button"
+                    aria-pressed={project() === p.id}
+                    onClick={() => setProject(p.id)}
+                  >
+                    <span class={`pdot p${p.color}`} />
+                    {projectName(p.id)}
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
           <span class="sp" />
           <div class="chips" role="group" aria-label={t("goals.filter")}>
             <button

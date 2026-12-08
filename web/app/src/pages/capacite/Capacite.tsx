@@ -420,29 +420,31 @@ export default function Capacite() {
                 </For>
               </div>
 
-              <div class="section">
-                <div class="label">{t("cap.by_project")}</div>
-                <div class="card projs">
-                  <For each={rep().projects.filter((p) => inScope(p.project))}>
-                    {(p) => {
-                      const pr = () => state.projects.find((x) => x.id === p.project);
-                      return (
-                        <div class="pj">
-                          <span class="nm">
-                            <span class={`pdot p${pr()?.color ?? 0}`} />
-                            {p.project}
-                          </span>
-                          <span class="tr">
-                            <i style={{ width: `${p.pct}%`, background: `var(--p${pr()?.color ?? 0})` }} />
-                          </span>
-                          <span class="num">{p.pct} %</span>
-                          <small>{p.note}</small>
-                        </div>
-                      );
-                    }}
-                  </For>
+              <Show when={state.projects.length > 1}>
+                <div class="section">
+                  <div class="label">{t("cap.by_project")}</div>
+                  <div class="card projs">
+                    <For each={rep().projects.filter((p) => inScope(p.project))}>
+                      {(p) => {
+                        const pr = () => state.projects.find((x) => x.id === p.project);
+                        return (
+                          <div class="pj">
+                            <span class="nm">
+                              <span class={`pdot p${pr()?.color ?? 0}`} />
+                              {p.project}
+                            </span>
+                            <span class="tr">
+                              <i style={{ width: `${p.pct}%`, background: `var(--p${pr()?.color ?? 0})` }} />
+                            </span>
+                            <span class="num">{p.pct} %</span>
+                            <small>{p.note}</small>
+                          </div>
+                        );
+                      }}
+                    </For>
+                  </div>
                 </div>
-              </div>
+              </Show>
 
               <div class="section">
                 <div class="label">{t("cap.last30")}</div>
