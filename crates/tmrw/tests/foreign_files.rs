@@ -49,6 +49,7 @@ fn watch(base: &Path, names: &[&str], found: &mut Snapshot) {
                 || [
                     ".claude",
                     ".codex",
+                    ".gemini",
                     ".claude.json",
                     "CLAUDE.md",
                     "AGENTS.md",
@@ -297,4 +298,57 @@ fn the_tasks_the_commands_wrote_are_in_the_folders_of_tmrw() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(world.home().join(".config/tmrw/mcp.json").is_file());
+}
+
+#[test]
+fn the_logins_of_other_tools_are_read_never_renewed_in_place() {
+    let world = World::new();
+    let home = world.home();
+    for (path, text) in [
+        (
+            ".claude/.credentials.json",
+            r#"{"claudeAiOauth": {"accessToken": "a", "refreshToken": "r", "expiresAt": 1000}}"#,
+        ),
+        (
+            ".codex/auth.json",
+            r#"{"auth_mode": "chatgpt", "tokens": {"access_token": "a", "refresh_token": "r"}}"#,
+        ),
+        (
+            ".gemini/oauth_creds.json",
+            r#"{"access_token": "a", "refresh_token": "r", "expiry_date": 1000}"#,
+        ),
+    ] {
+        let file = home.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, text).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(SystemTime::now() - std::time::Duration::from_secs(3600))
+            .unwrap();
+    }
+    let before = world.snapshot();
+    for args in [
+        vec!["auth", "import", "--source", "claude-code"],
+        vec!["auth", "import", "--source", "codex"],
+        vec!["auth", "import", "--source", "gemini-cli"],
+        vec!["auth", "list"],
+        vec!["-p", "hi"],
+        vec!["-p", "hi", "--provider", "openai"],
+        vec!["-p", "hi", "--provider", "gemini"],
+    ] {
+        let out = world.run(&args);
+        let problems = changes(&before, &world.snapshot());
+        assert!(
+            problems.is_empty(),
+            "`tmrw {}` wrote a login of another tool: {problems:#?}\nstderr: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&out.stderr),
+        );
+    }
+    let out = world.run(&["-p", "hi"]);
+    let said =
+        String::from_utf8_lossy(&out.stderr).into_owned() + &String::from_utf8_lossy(&out.stdout);
+    assert!(said.contains("tmrw login"), "{said}");
 }

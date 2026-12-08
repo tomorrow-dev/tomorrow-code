@@ -126,8 +126,8 @@ pub(crate) fn jwt_claims(token: &str) -> Option<Value> {
     serde_json::from_slice(&bytes).ok()
 }
 
-/// An OAuth login stored in one of the three files. Refreshed tokens go back to the file they
-/// were read from, because the refresh token is shared with the fork or Claude Code.
+/// An OAuth login stored in tmrw's file, the fork's, or one of the three files of other tools. A
+/// foreign file is only read; tmrw refreshes its own file.
 #[derive(Debug, Clone)]
 pub(crate) struct TokenFile {
     path: PathBuf,
@@ -175,6 +175,33 @@ impl TokenFile {
         &self.path
     }
 
+    /// Whether the file belongs to another tool (Claude Code, Codex, Gemini CLI). Such a file is
+    /// read, never written, and its refresh token is never spent: it is single use, so renewing
+    /// would disconnect the tool that owns it (decisions.md, "Jetons OAuth des autres outils").
+    pub(crate) fn is_foreign(&self) -> bool {
+        matches!(
+            self.layout,
+            Layout::ClaudeCode | Layout::Codex | Layout::GeminiCli
+        )
+    }
+
+    /// The tokens of a foreign file, as they are while the access token lasts; once it ran out,
+    /// an error that asks for a login of tmrw's own. They are never renewed.
+    pub(crate) fn keep_foreign(
+        &self,
+        tokens: OAuthTokens,
+        after: u64,
+        tool: &str,
+        login: &str,
+    ) -> Result<OAuthTokens, ProviderError> {
+        if tokens.expires > now_ms().max(after) {
+            return Ok(tokens);
+        }
+        Err(auth_error(format!(
+            "the login of {tool} has expired. So as not to sign {tool} out, tmrw does not renew it: run `{login}` to give tmrw its own login"
+        )))
+    }
+
     /// `None` when the file, the entry or one of its fields is missing, or the entry is not an
     /// OAuth login.
     pub(crate) fn read(&self) -> Result<Option<OAuthTokens>, ProviderError> {
@@ -207,7 +234,7 @@ impl TokenFile {
     }
 
     /// Updates the three token fields in place: every other field and entry of the file is kept,
-    /// and so is its mode. The file is replaced atomically.
+    /// and so is its mode. The file is replaced atomically. Refused for the file of another tool.
     pub(crate) fn write(&self, tokens: &OAuthTokens) -> Result<(), ProviderError> {
         self.write_with_id(tokens, None)
     }
@@ -219,6 +246,12 @@ impl TokenFile {
         tokens: &OAuthTokens,
         id_token: Option<&Secret>,
     ) -> Result<(), ProviderError> {
+        if self.is_foreign() {
+            return Err(auth_error(format!(
+                "{} belongs to another tool: tmrw does not write it",
+                self.path.display()
+            )));
+        }
         let mut root = read_json(&self.path)?
             .ok_or_else(|| auth_error(format!("{} disappeared", self.path.display())))?;
         let entry = self
@@ -649,10 +682,9 @@ pub(crate) async fn refresh(
 }
 
 /// The tokens of `file`, refreshed only when the access token expires within the margin or by
-/// `after`. The
-/// refresh token is shared with the fork or Claude Code and rotates, so the exchange runs under
-/// the file lock, after re-reading the file, and its result goes back to the file the login came
-/// from: one rotation however many callers ask at once.
+/// `after`. The refresh token rotates, so the exchange runs under the file lock, after re-reading
+/// the file, and its result goes back to the file the login came from: one rotation however many
+/// callers ask at once. The login of Claude Code is never renewed: it is used until it expires.
 pub(crate) async fn renew(
     http: &reqwest::Client,
     endpoints: &OAuthEndpoints,
@@ -660,6 +692,9 @@ pub(crate) async fn renew(
     tokens: OAuthTokens,
     after: u64,
 ) -> Result<OAuthTokens, ProviderError> {
+    if file.is_foreign() {
+        return file.keep_foreign(tokens, after, "Claude Code", "tmrw login");
+    }
     if fresh_enough(tokens.expires, after) {
         return Ok(tokens);
     }

@@ -300,7 +300,7 @@ fn list_provider(state: &Registry, paths: &Paths, provider: &str) -> (Vec<String
         if !registered(state, provider, source, path) && has_login(provider, source, path) {
             found = true;
             lines.push(format!(
-                "Found, not imported: {} ({}); run `tmrw auth import --source {}`",
+                "Found, not imported: {} ({}); run `tmrw auth import --source {}`. tmrw only reads it and never renews it, so as not to sign that tool out: `tmrw login` gives tmrw its own login",
                 source.label(),
                 path.display(),
                 source.label()
@@ -637,7 +637,12 @@ fn token(account: &Account) -> String {
         TokenState::Valid(expires) => {
             format!("valid, {}", span(expires / 1000, now, "expires in "))
         }
-        TokenState::Expired(_) => "expired, refreshed on use".to_owned(),
+        TokenState::Expired(_) if account.source == Source::Fork => {
+            "expired, refreshed on use".to_owned()
+        }
+        TokenState::Expired(_) => {
+            "expired; tmrw never renews another tool's login, run `tmrw login`".to_owned()
+        }
         TokenState::ApiKey => "key stored".to_owned(),
         TokenState::Missing => "missing".to_owned(),
     }

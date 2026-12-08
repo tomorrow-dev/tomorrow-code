@@ -509,6 +509,9 @@ impl Inner {
         tokens: OAuthTokens,
         after: u64,
     ) -> Result<OAuthTokens, ProviderError> {
+        if file.is_foreign() {
+            return file.keep_foreign(tokens, after, "Codex", "tmrw login --provider openai");
+        }
         if tokens.expires > (auth::now_ms() + REFRESH_MARGIN_MS).max(after) {
             return Ok(tokens);
         }

@@ -162,36 +162,24 @@ async fn refreshed_fork_login_goes_back_to_the_fork_file_untouched_otherwise() {
 }
 
 #[tokio::test]
-async fn refreshed_claude_code_login_goes_back_to_claude_code_file() {
-    let server =
-        TestServer::start(vec![Reply::json(200, TOKEN_REPLY), Reply::sse(TOOLS_SSE)]).await;
+async fn an_expired_claude_code_login_is_never_renewed_nor_written_and_asks_for_a_login_of_tmrw() {
+    let server = TestServer::start(vec![]).await;
     let dir = TempDir::new();
     let config = config(&server, &dir);
     write_claude(&config, "old-access", "old-refresh", 0, 0o600);
+    let before = std::fs::read(&config.claude_credentials_path).unwrap();
     let provider = AnthropicProvider::with_config(config.clone());
 
-    collect(&provider).await;
+    let events = collect(&provider).await;
 
-    let sent = server.requests();
-    assert_eq!(sent[1].headers["authorization"], "Bearer new-access");
-    let claude = read(&config.claude_credentials_path);
-    let before = fixture("claude_credentials.json");
-    assert_eq!(claude["claudeAiOauth"]["accessToken"], "new-access");
-    assert_eq!(claude["claudeAiOauth"]["refreshToken"], "new-refresh");
-    assert!(claude["claudeAiOauth"]["expiresAt"].as_u64().unwrap() > now_ms());
-    for field in [
-        "refreshTokenExpiresAt",
-        "scopes",
-        "subscriptionType",
-        "rateLimitTier",
-    ] {
-        assert_eq!(
-            claude["claudeAiOauth"][field], before["claudeAiOauth"][field],
-            "{field}"
-        );
-    }
-    assert_eq!(claude["mcpOAuth"], before["mcpOAuth"]);
-    assert_eq!(mode(&config.claude_credentials_path), 0o600);
+    let failure = events[0].as_ref().unwrap_err().message.clone();
+    assert!(failure.contains("tmrw login"), "{failure}");
+    assert!(!failure.contains("old-refresh"));
+    assert!(server.requests().is_empty());
+    assert_eq!(
+        std::fs::read(&config.claude_credentials_path).unwrap(),
+        before
+    );
     assert!(!config.tmrw_auth.path().exists());
 }
 

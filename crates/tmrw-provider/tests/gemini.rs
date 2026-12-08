@@ -787,72 +787,27 @@ async fn a_google_login_talks_to_code_assist_with_a_project_and_unwraps_the_answ
 }
 
 #[tokio::test]
-async fn an_expired_google_login_is_refreshed_into_the_file_it_came_from() {
-    let server = TestServer::start(vec![
-        Reply::json(
-            200,
-            &json!({ "access_token": "ya29.new", "expires_in": 3599, "token_type": "Bearer" })
-                .to_string(),
-        ),
-        Reply::json(200, r#"{"currentTier":{"id":"standard-tier"}}"#),
-        sse(&[part_event(json!([{ "text": "ok" }]), Some("STOP"), None)]),
-    ])
-    .await;
-    let dir = TempDir::new();
-    let mut config = config(&server, &dir);
-    config.project = Some("proj-env".into());
-    write_cli_login(&config, "ya29.stale", now_ms() - 1000);
-    let path = config.gemini_cli_path.clone();
-    let provider = GeminiProvider::with_config(config);
-
-    done(&run(&provider, gemini()).await);
-
-    let requests = server.requests();
-    assert_eq!(requests[0].path, "/token");
-    for expected in [
-        "grant_type=refresh_token",
-        "refresh_token=1%2F%2Frefresh-old",
-        "client_id=client-id",
-        "client_secret=client-secret",
-    ] {
-        assert!(requests[0].body.contains(expected), "{}", requests[0].body);
-    }
-    assert_eq!(requests[1].headers["authorization"], "Bearer ya29.new");
-    // The configured project goes in loadCodeAssist, and is the one used: the login is onboarded
-    // and the endpoint named none.
-    assert_eq!(requests[1].path, "/v1internal:loadCodeAssist");
-    let load: Value = serde_json::from_str(&requests[1].body).unwrap();
-    assert_eq!(load["cloudaicompanionProject"], "proj-env");
-    assert_eq!(load["metadata"]["duetProject"], "proj-env");
-    assert_eq!(requests.len(), 3);
-    let body: Value = serde_json::from_str(&requests[2].body).unwrap();
-    assert_eq!(body["project"], "proj-env");
-    let stored: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    assert_eq!(stored["access_token"], "ya29.new");
-    assert_eq!(stored["refresh_token"], "1//refresh-old");
-    assert_eq!(stored["id_token"], "id.token.keep");
-    assert!(stored["expiry_date"].as_u64().unwrap() > now_ms() + 3_000_000);
-    assert_eq!(common::mode(&path), 0o600);
-}
-
-#[tokio::test]
-async fn a_refresh_google_refuses_is_an_auth_error_that_names_no_secret() {
-    let server = TestServer::start(vec![Reply::json(
-        400,
-        r#"{"error":"invalid_grant","error_description":"Token has been expired or revoked. 1//refresh-old"}"#,
-    )])
-    .await;
+async fn an_expired_google_login_is_never_renewed_nor_written_and_asks_for_a_login_of_tmrw() {
+    let server = TestServer::start(vec![]).await;
     let dir = TempDir::new();
     let config = config(&server, &dir);
-    write_cli_login(&config, "ya29.stale", 1);
+    write_cli_login(&config, "ya29.stale", now_ms() - 1000);
+    let path = config.gemini_cli_path.clone();
+    let before = std::fs::read(&path).unwrap();
     let provider = GeminiProvider::with_config(config);
 
     let events = run(&provider, gemini()).await;
 
     let failure = error(&events);
     assert_eq!(failure.kind, ErrorKind::Auth);
-    assert!(failure.message.contains("invalid_grant"));
+    assert!(
+        failure.message.contains("tmrw login"),
+        "{}",
+        failure.message
+    );
     assert!(!failure.message.contains("1//refresh-old"));
+    assert!(server.requests().is_empty());
+    assert_eq!(std::fs::read(&path).unwrap(), before);
 }
 
 #[tokio::test]

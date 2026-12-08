@@ -958,72 +958,27 @@ async fn a_compaction_the_client_asked_for_comes_back_with_the_settings_of_the_c
 }
 
 #[tokio::test]
-async fn an_expired_chatgpt_login_is_refreshed_into_the_file_it_came_from() {
-    let fresh = jwt(FAR, "plus");
-    let token_reply = json!({
-        "id_token": "id.token.new",
-        "access_token": fresh,
-        "refresh_token": "rt_new",
-        "expires_in": 3600,
-    });
-    let server = TestServer::start(vec![
-        Reply::json(200, &token_reply.to_string()),
-        Reply::sse(&fixture_text("openai_text.sse")),
-    ])
-    .await;
+async fn an_expired_codex_login_is_never_renewed_nor_written_and_asks_for_a_login_of_tmrw() {
+    let server = TestServer::start(vec![]).await;
     let dir = TempDir::new();
     let config = config(&server, &dir);
     write_codex(&config.codex_auth_path, &jwt(1_000_000, "plus"), "rt_old");
     let path = config.codex_auth_path.clone();
-    let provider = OpenAiProvider::with_config(config);
-
-    let events = run(&provider, gpt()).await;
-
-    done(&events);
-    let recorded = server.requests();
-    assert_eq!(recorded[0].path, "/oauth/token");
-    assert_eq!(
-        recorded[0].headers["content-type"],
-        "application/x-www-form-urlencoded"
-    );
-    assert_eq!(
-        recorded[0].body,
-        "grant_type=refresh_token&refresh_token=rt_old&client_id=app_EMoamEEZ73f0CkXaXp7hrann"
-    );
-    assert_eq!(
-        recorded[1].headers["authorization"],
-        format!("Bearer {fresh}")
-    );
-    let file: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    assert_eq!(file["tokens"]["access_token"], fresh);
-    assert_eq!(file["tokens"]["refresh_token"], "rt_new");
-    assert_eq!(file["tokens"]["id_token"], "id.token.new");
-    // What the refresh does not own is kept.
-    assert_eq!(file["tokens"]["account_id"], "acct-1");
-    assert_eq!(file["auth_mode"], "chatgpt");
-    assert_ne!(file["last_refresh"], "2026-01-01T00:00:00Z");
-    assert!(file["last_refresh"].as_str().unwrap().ends_with('Z'));
-    assert_eq!(common::mode(&path), 0o600);
-}
-
-#[tokio::test]
-async fn a_refresh_the_endpoint_refuses_is_an_auth_error_that_names_no_secret() {
-    let server = TestServer::start(vec![Reply::json(
-        401,
-        r#"{"error":{"code":"refresh_token_reused","message":"echo rt_old"}}"#,
-    )])
-    .await;
-    let dir = TempDir::new();
-    let config = config(&server, &dir);
-    write_codex(&config.codex_auth_path, &jwt(1_000_000, "plus"), "rt_old");
+    let before = std::fs::read(&path).unwrap();
     let provider = OpenAiProvider::with_config(config);
 
     let events = run(&provider, gpt()).await;
 
     let failure = error(&events);
     assert_eq!(failure.kind, ErrorKind::Auth);
-    assert!(failure.message.contains("refresh_token_reused"));
+    assert!(
+        failure.message.contains("tmrw login"),
+        "{}",
+        failure.message
+    );
     assert!(!failure.message.contains("rt_old"));
+    assert!(server.requests().is_empty());
+    assert_eq!(std::fs::read(&path).unwrap(), before);
 }
 
 #[tokio::test]
