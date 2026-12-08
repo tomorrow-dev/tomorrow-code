@@ -1645,7 +1645,8 @@ fn launched_task(
                 .unwrap_or_else(|| "general-purpose".to_owned()),
             text("description").unwrap_or_default(),
         ),
-        "Bash" if flag == Some(true) => {
+        // A foreground command may move to the background too: its result says so.
+        "Bash" => {
             let command = text("command").unwrap_or_default();
             let label = text("description").unwrap_or_else(|| command.clone());
             ("command", command, label)
@@ -1670,14 +1671,17 @@ fn launched_task(
 
 /// The id a background launch names in its result.
 fn launched_id(text: &str) -> Option<String> {
-    ["agentId: ", "with ID: "].iter().find_map(|marker| {
-        let rest = &text[text.find(marker)? + marker.len()..];
-        let id: String = rest
-            .chars()
-            .take_while(|ch| !ch.is_whitespace() && !matches!(ch, '.' | ',' | ')'))
-            .collect();
-        (!id.is_empty()).then_some(id)
-    })
+    // Only Bash's own note names a command's id: the output of a command never does.
+    let marker = match text.starts_with("Command ") {
+        true => "background with ID: ",
+        false => "agentId: ",
+    };
+    let rest = &text[text.find(marker)? + marker.len()..];
+    let id: String = rest
+        .chars()
+        .take_while(|ch| !ch.is_whitespace() && !matches!(ch, '.' | ',' | ')'))
+        .collect();
+    (!id.is_empty()).then_some(id)
 }
 
 fn permission(id: &str, question: &tmrw_tools::Question) -> tmrw_web_types::Permission {
