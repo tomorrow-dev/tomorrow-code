@@ -49,12 +49,16 @@ impl Scope {
 }
 
 /// Where the files live: the project directory, `~/.claude.json` and `~/.claude/settings.json`, or
-/// both in `$CLAUDE_CONFIG_DIR`.
+/// both in `$CLAUDE_CONFIG_DIR`, which tmrw reads and never writes; and its own files, where it
+/// writes: `.tmrw/mcp.json` of the project and `mcp.json` of its user folder (`~/.config/tmrw`),
+/// which win over the others.
 #[derive(Debug, Clone)]
 pub struct Paths {
     pub(crate) cwd: PathBuf,
     /// `None` leaves the user and local scopes empty.
     pub(crate) claude_json: Option<PathBuf>,
+    /// `mcp.json` of the user's folder of tmrw, in the layout of `~/.claude.json`.
+    pub(crate) tmrw_json: Option<PathBuf>,
     /// The user's `settings.json` of Claude Code.
     user_settings: Option<PathBuf>,
     /// `--settings`, over the files.
@@ -77,9 +81,14 @@ impl Paths {
             ),
             (None, None) => (None, None),
         };
+        let tmrw_json = set("XDG_CONFIG_HOME")
+            .map(|dir| dir.to_path_buf())
+            .or_else(|| set("HOME").map(|home| home.join(".config")))
+            .map(|dir| dir.join("tmrw").join("mcp.json"));
         Self {
             cwd,
             claude_json,
+            tmrw_json,
             user_settings,
             flag: None,
         }
@@ -115,11 +124,11 @@ impl Paths {
         .flatten()
     }
 
-    /// The file a scope is written to.
+    /// The file a scope is written to: always one of tmrw's.
     pub fn file(&self, scope: Scope) -> Option<PathBuf> {
         match scope {
-            Scope::Project => Some(self.cwd.join(".mcp.json")),
-            Scope::Local | Scope::User => self.claude_json.clone(),
+            Scope::Project => Some(self.cwd.join(".tmrw").join("mcp.json")),
+            Scope::Local | Scope::User => self.tmrw_json.clone(),
             Scope::Dynamic | Scope::Plugin => None,
         }
     }
@@ -225,7 +234,7 @@ pub(crate) fn merged(
         layer(Scope::User, read_scope(paths, Scope::User));
         // Several `.mcp.json` up the tree: the nearest one wins.
         for dir in paths.cwd.ancestors().collect::<Vec<_>>().into_iter().rev() {
-            layer(Scope::Project, read_servers(&dir.join(".mcp.json"), None));
+            layer(Scope::Project, project_servers(dir));
         }
         layer(Scope::Local, read_scope(paths, Scope::Local));
     }
@@ -298,15 +307,38 @@ pub fn import_server(
     Ok(true)
 }
 
+/// The servers of `.mcp.json` (Claude Code's, read only) and of `.tmrw/mcp.json` (tmrw's, which
+/// wins by name) in `dir`.
+fn project_servers(dir: &Path) -> Result<Map<String, Value>, String> {
+    let mut servers = read_servers(&dir.join(".mcp.json"), None)?;
+    servers.extend(read_servers(&dir.join(".tmrw").join("mcp.json"), None)?);
+    Ok(servers)
+}
+
+/// The servers of a scope: those of the file of the other tool, then those of tmrw's, which win.
 pub(crate) fn read_scope(paths: &Paths, scope: Scope) -> Result<Map<String, Value>, String> {
-    let user_file = paths.claude_json.as_deref();
-    match scope {
-        Scope::Project => read_servers(&paths.cwd.join(".mcp.json"), None),
-        Scope::User => user_file.map_or(Ok(Map::new()), |file| read_servers(file, None)),
-        Scope::Local => {
-            user_file.map_or(Ok(Map::new()), |file| read_servers(file, Some(&paths.cwd)))
-        }
-        Scope::Dynamic | Scope::Plugin => Ok(Map::new()),
+    let mut servers = match scope {
+        Scope::Project => read_servers(&paths.cwd.join(".mcp.json"), None)?,
+        Scope::User => paths
+            .claude_json
+            .as_deref()
+            .map_or(Ok(Map::new()), |file| read_servers(file, None))?,
+        Scope::Local => paths
+            .claude_json
+            .as_deref()
+            .map_or(Ok(Map::new()), |file| read_servers(file, Some(&paths.cwd)))?,
+        Scope::Dynamic | Scope::Plugin => Map::new(),
+    };
+    servers.extend(read_own(paths, scope)?);
+    Ok(servers)
+}
+
+/// The servers of a scope that tmrw's own file holds.
+fn read_own(paths: &Paths, scope: Scope) -> Result<Map<String, Value>, String> {
+    match (scope, paths.file(scope)) {
+        (Scope::Project, Some(file)) | (Scope::User, Some(file)) => read_servers(&file, None),
+        (Scope::Local, Some(file)) => read_servers(&file, Some(&paths.cwd)),
+        _ => Ok(Map::new()),
     }
 }
 
@@ -371,7 +403,18 @@ pub(crate) fn write_server(
     let file = paths
         .file(scope)
         .ok_or_else(|| format!("no file for the {} scope", scope.name()))?;
-    // A shared `.mcp.json` is created readable; `~/.claude.json` holds credentials and is private.
+    if entry.is_none() && !read_own(paths, scope)?.contains_key(name) {
+        // A server only another tool's file declares is left there: tmrw never edits it.
+        return match read_scope(paths, scope)?.contains_key(name) {
+            true => Err(format!(
+                "{name} is declared in a file of another tool, which tmrw reads and never edits: \
+                 remove it there"
+            )),
+            false => Ok(false),
+        };
+    }
+    // A shared `.tmrw/mcp.json` is created readable; the user's file holds credentials and is
+    // private.
     let new_mode = if scope == Scope::Project {
         0o644
     } else {
@@ -421,21 +464,24 @@ const PROJECT_CHOICES: [&str; 3] = [
 pub(crate) struct Choices {
     rejected: BTreeSet<String>,
     disabled: BTreeSet<String>,
+    /// Servers tmrw's own file turns on again, over what the files of another tool keep off.
+    enabled: BTreeSet<String>,
+}
+
+fn names(value: Option<&Value>) -> Vec<String> {
+    value
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|name| name.as_str().map(String::from))
+        .collect()
 }
 
 impl Choices {
-    /// Files that cannot be read count as choosing nothing.
-    pub(crate) fn load(paths: &Paths) -> Self {
-        let names = |value: Option<&Value>| -> Vec<String> {
-            value
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|name| name.as_str().map(String::from))
-                .collect()
-        };
+    /// What the files of another tool say; files that cannot be read count as choosing nothing.
+    fn load_theirs(paths: &Paths) -> Self {
         let mut choices = Self::default();
-        let project = project_entry(paths);
+        let project = project_entry(paths, paths.claude_json.as_deref());
         for settings in paths
             .flag
             .clone()
@@ -459,21 +505,42 @@ impl Choices {
         choices
     }
 
-    /// Whether the server stays off: a rejected `.mcp.json` server, or one cut with `/mcp disable`.
+    /// What the files of another tool say, then what tmrw's own file says over it.
+    pub(crate) fn load(paths: &Paths) -> Self {
+        let mut choices = Self::load_theirs(paths);
+        if let Some(own) = project_entry(paths, paths.tmrw_json.as_deref()) {
+            choices
+                .disabled
+                .extend(names(own.get("disabledMcpServers")));
+            choices.enabled.extend(names(own.get("enabledMcpServers")));
+        }
+        choices
+    }
+
+    /// Whether the server stays off: a rejected `.mcp.json` server, or one cut with `/mcp disable`,
+    /// unless tmrw's file turned it on again.
     pub(crate) fn keeps_off(&self, name: &str, scope: Scope) -> bool {
-        self.disabled.contains(name) || (scope == Scope::Project && self.rejected.contains(name))
+        !self.enabled.contains(name)
+            && (self.disabled.contains(name)
+                || (scope == Scope::Project && self.rejected.contains(name)))
+    }
+
+    /// Whether a file of another tool keeps the server off, whichever its scope.
+    fn kept_off_by_theirs(&self, name: &str) -> bool {
+        self.disabled.contains(name) || self.rejected.contains(name)
     }
 }
 
-/// The entry of this project in `~/.claude.json`, under its path or its real path.
-fn project_entry(paths: &Paths) -> Option<Value> {
-    let root = read_json(paths.claude_json.as_deref()?).ok()??;
+/// The entry of this project in `file` (`~/.claude.json`, or `mcp.json` of tmrw, which has its
+/// layout), under its path or its real path.
+fn project_entry(paths: &Paths, file: Option<&Path>) -> Option<Value> {
+    let root = read_json(file?).ok()??;
     project_keys(paths)
         .into_iter()
         .find_map(|key| root["projects"].get(&key).cloned())
 }
 
-/// The names this project may have in `projects` of `~/.claude.json`.
+/// The names this project may have in `projects` of those files.
 fn project_keys(paths: &Paths) -> Vec<String> {
     let mut keys = vec![paths.cwd.to_string_lossy().into_owned()];
     if let Ok(real) = paths.cwd.canonicalize() {
@@ -485,14 +552,18 @@ fn project_keys(paths: &Paths) -> Vec<String> {
     keys
 }
 
-/// `claude mcp reset-project-choices`: forgets the approvals and rejections of the `.mcp.json`
-/// servers kept for this project, in the project entry of `~/.claude.json` and in
-/// `.claude/settings.local.json`. Returns the `.mcp.json` servers that other settings files still
-/// reject.
+/// `claude mcp reset-project-choices`: forgets what tmrw's own file keeps of the approvals and
+/// rejections of the `.mcp.json` servers of this project. The files of Claude Code are not
+/// touched: what they reject stays rejected. Returns the `.mcp.json` servers that still are.
 pub(crate) fn reset_project_choices(paths: &Paths) -> Result<Vec<String>, String> {
-    let holds = |value: &Value| PROJECT_CHOICES.iter().any(|key| value.get(key).is_some());
-    if let Some(file) = &paths.claude_json
-        && project_entry(paths).is_some_and(|entry| holds(&entry))
+    let holds = |value: &Value| {
+        PROJECT_CHOICES
+            .iter()
+            .chain(&["enabledMcpServers"])
+            .any(|key| value.get(key).is_some())
+    };
+    if let Some(file) = &paths.tmrw_json
+        && project_entry(paths, Some(file)).is_some_and(|entry| holds(&entry))
     {
         edit(file, 0o600, |root| {
             let Some(projects) = root.get_mut("projects").and_then(Value::as_object_mut) else {
@@ -500,37 +571,17 @@ pub(crate) fn reset_project_choices(paths: &Paths) -> Result<Vec<String>, String
             };
             for key in project_keys(paths) {
                 if let Some(entry) = projects.get_mut(&key).and_then(Value::as_object_mut) {
-                    PROJECT_CHOICES.iter().for_each(|choice| {
-                        entry.remove(*choice);
-                    });
+                    PROJECT_CHOICES
+                        .iter()
+                        .chain(&["enabledMcpServers"])
+                        .for_each(|choice| {
+                            entry.remove(*choice);
+                        });
                 }
             }
             Ok(())
         })
-        .map_err(|error| {
-            format!(
-                "legacy approvals in ~/.claude.json could not be cleared ({error}). Nothing was \
-                 changed."
-            )
-        })?;
-    }
-    let local = paths.local_settings();
-    if read_json(&local)
-        .ok()
-        .flatten()
-        .is_some_and(|value| holds(&value))
-    {
-        edit(&local, 0o644, |settings| {
-            PROJECT_CHOICES.iter().for_each(|choice| {
-                settings.remove(*choice);
-            });
-            Ok(())
-        })
-        .map_err(|error| {
-            format!(
-                "{error} (legacy approvals in ~/.claude.json were cleared; local settings were not)"
-            )
-        })?;
+        .map_err(|error| format!("{error}. Nothing was changed."))?;
     }
     let choices = Choices::load(paths);
     Ok(read_scope(paths, Scope::Project)?
@@ -563,66 +614,67 @@ pub fn set_off(paths: &Paths, name: &str, off: bool) -> Result<(), String> {
 }
 
 /// `/mcp disable` and `/mcp enable`: adds the server to `disabledMcpServers` of the project entry
-/// of `~/.claude.json`, or takes it out. Enabling also takes a `.mcp.json` server out of the
-/// `disabledMcpjsonServers` of `.claude/settings.local.json`, where a rejection is kept.
+/// of tmrw's `mcp.json`, or takes it out. Enabling a server that a file of another tool keeps off
+/// (`disabledMcpServers` of `~/.claude.json`, `disabledMcpjsonServers` of the settings) adds it to
+/// `enabledMcpServers` of the same entry, which wins: those files are never written.
 pub(crate) fn keep_off(paths: &Paths, name: &str, off: bool) -> Result<(), String> {
-    fn without<'a>(list: &'a mut Value, name: &str) -> Option<&'a mut Vec<Value>> {
-        let names = list.as_array_mut()?;
-        names.retain(|listed| listed.as_str() != Some(name));
-        Some(names)
+    fn without(entry: &mut Map<String, Value>, key: &str, name: &str) -> Result<(), &'static str> {
+        let list = entry.entry(key).or_insert_with(|| json!([]));
+        list.as_array_mut()
+            .ok_or("a choice is not a list")?
+            .retain(|listed| listed.as_str() != Some(name));
+        Ok(())
     }
-    if let Some(file) = &paths.claude_json {
-        let held = project_entry(paths).and_then(|entry| {
-            entry["disabledMcpServers"]
-                .as_array()
-                .map(|names| names.iter().any(|listed| listed.as_str() == Some(name)))
-        });
-        if off || held == Some(true) {
-            let key = project_keys(paths)
-                .into_iter()
-                .find(|key| {
-                    read_json(file)
-                        .ok()
-                        .flatten()
-                        .is_some_and(|root| root["projects"].get(key).is_some())
-                })
-                .unwrap_or_else(|| paths.cwd.to_string_lossy().into_owned());
-            edit(file, 0o600, |root| {
-                let entry = root
-                    .entry("projects")
-                    .or_insert_with(|| json!({}))
-                    .as_object_mut()
-                    .ok_or("\"projects\" is not an object")?
-                    .entry(key)
-                    .or_insert_with(|| json!({}))
-                    .as_object_mut()
-                    .ok_or("the project entry is not an object")?;
-                let list = entry
-                    .entry("disabledMcpServers")
-                    .or_insert_with(|| json!([]));
-                let names = without(list, name).ok_or("\"disabledMcpServers\" is not a list")?;
-                if off {
-                    names.push(json!(name));
-                }
-                Ok(())
-            })?;
-        }
-    }
-    let local = paths.local_settings();
-    let rejected = read_json(&local).ok().flatten().is_some_and(|settings| {
-        settings["disabledMcpjsonServers"]
-            .as_array()
-            .is_some_and(|names| names.iter().any(|listed| listed.as_str() == Some(name)))
+    let Some(file) = &paths.tmrw_json else {
+        return Ok(());
+    };
+    let theirs = Choices::load_theirs(paths).kept_off_by_theirs(name);
+    let held = project_entry(paths, Some(file)).is_some_and(|entry| {
+        [
+            names(entry.get("disabledMcpServers")),
+            names(entry.get("enabledMcpServers")),
+        ]
+        .iter()
+        .any(|list| list.iter().any(|listed| listed == name))
     });
-    if !off && rejected {
-        edit(&local, 0o644, |settings| {
-            if let Some(list) = settings.get_mut("disabledMcpjsonServers") {
-                without(list, name);
-            }
-            Ok(())
-        })?;
+    if !off && !held && !theirs {
+        return Ok(());
     }
-    Ok(())
+    let key = project_keys(paths)
+        .into_iter()
+        .find(|key| {
+            read_json(file)
+                .ok()
+                .flatten()
+                .is_some_and(|root| root["projects"].get(key).is_some())
+        })
+        .unwrap_or_else(|| paths.cwd.to_string_lossy().into_owned());
+    edit(file, 0o600, |root| {
+        let entry = root
+            .entry("projects")
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .ok_or("\"projects\" is not an object")?
+            .entry(key)
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .ok_or("the project entry is not an object")?;
+        without(entry, "disabledMcpServers", name)?;
+        without(entry, "enabledMcpServers", name)?;
+        let listed = if off {
+            "disabledMcpServers"
+        } else {
+            "enabledMcpServers"
+        };
+        if off || theirs {
+            entry
+                .get_mut(listed)
+                .and_then(Value::as_array_mut)
+                .ok_or("a choice is not a list")?
+                .push(json!(name));
+        }
+        Ok(())
+    })
 }
 
 /// Changes the JSON object of a file (an empty one when it does not exist) and saves it.
@@ -647,6 +699,9 @@ fn save(file: &Path, value: &Value, new_mode: u32) -> std::io::Result<()> {
 
     let mut text = serde_json::to_string_pretty(value).map_err(std::io::Error::other)?;
     text.push('\n');
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
     let temp = file.with_extension(format!("tmp-{}", std::process::id()));
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);

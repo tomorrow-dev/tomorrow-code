@@ -831,8 +831,10 @@ async fn mcp_reconnects_enables_and_disables_servers_and_keeps_the_choice() {
     assert_eq!(ask(&control, "disable fake").await, "Disabled \"fake\".");
     assert_eq!(manager.status("fake"), Some(Status::Disabled));
     let user = |project: &Project| -> Value {
-        serde_json::from_str(&std::fs::read_to_string(project.home().join(".claude.json")).unwrap())
-            .unwrap()
+        serde_json::from_str(
+            &std::fs::read_to_string(project.home().join(".config/tmrw/mcp.json")).unwrap(),
+        )
+        .unwrap()
     };
     let key = project.cwd().display().to_string();
     assert_eq!(

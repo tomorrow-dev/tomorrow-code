@@ -32,7 +32,7 @@ impl Project {
     }
 
     fn user_file(&self) -> PathBuf {
-        self.dir.path().join("home/.claude.json")
+        self.dir.path().join("home/.config/tmrw/mcp.json")
     }
 
     fn json(&self, file: PathBuf) -> Value {
@@ -73,13 +73,13 @@ fn add(name: &str, command: &str, args: &[&str], scope: Scope, kind: Kind) -> Co
 }
 
 #[tokio::test]
-async fn add_writes_each_scope_to_the_file_claude_code_uses() {
+async fn add_writes_each_scope_to_a_file_of_tmrw_and_leaves_the_files_of_claude_code() {
     let project = Project::new();
-    std::fs::write(
-        project.user_file(),
-        json!({ "numStartups": 7, "projects": { "/other": { "allowedTools": [] } } }).to_string(),
-    )
-    .unwrap();
+    let claude_json = project.dir.path().join("home/.claude.json");
+    let theirs =
+        json!({ "numStartups": 7, "projects": { "/other": { "allowedTools": [] } } }).to_string();
+    std::fs::write(&claude_json, &theirs).unwrap();
+    std::fs::write(project.cwd().join(".mcp.json"), r#"{"mcpServers":{}}"#).unwrap();
 
     let local = project
         .run(Command::Add {
@@ -102,17 +102,20 @@ async fn add_writes_each_scope_to_the_file_claude_code_uses() {
     assert_eq!(project.add("everywhere", Scope::User).await.code, 0);
     assert_eq!(project.add("shared", Scope::Project).await.code, 0);
 
+    assert_eq!(std::fs::read_to_string(&claude_json).unwrap(), theirs);
+    assert_eq!(
+        std::fs::read_to_string(project.cwd().join(".mcp.json")).unwrap(),
+        r#"{"mcpServers":{}}"#
+    );
     let root = project.json(project.user_file());
     let cwd = project.cwd().display().to_string();
-    assert_eq!(root["numStartups"], 7);
-    assert_eq!(root["projects"]["/other"], json!({ "allowedTools": [] }));
     assert_eq!(
         root["projects"][&cwd]["mcpServers"]["db"],
         json!({ "type": "stdio", "command": "npx", "args": ["-y", "server"], "env": { "TOKEN": "a=b" } })
     );
     assert_eq!(root["mcpServers"]["everywhere"]["command"], FAKE);
     assert!(root["mcpServers"].get("db").is_none());
-    let shared = project.json(project.cwd().join(".mcp.json"));
+    let shared = project.json(project.cwd().join(".tmrw/mcp.json"));
     assert_eq!(shared["mcpServers"]["shared"]["command"], FAKE);
 }
 
@@ -123,7 +126,7 @@ async fn a_new_user_file_is_private_and_a_new_project_file_is_shared() {
     project.add("b", Scope::Project).await;
     let mode = |file: PathBuf| std::fs::metadata(file).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode(project.user_file()), 0o600);
-    assert_eq!(mode(project.cwd().join(".mcp.json")), 0o644);
+    assert_eq!(mode(project.cwd().join(".tmrw/mcp.json")), 0o644);
 }
 
 #[tokio::test]
@@ -142,7 +145,7 @@ async fn http_and_sse_servers_keep_their_headers() {
         .await;
     assert_eq!(ran.code, 0, "{}", ran.err);
     assert_eq!(
-        project.json(project.cwd().join(".mcp.json"))["mcpServers"]["web"],
+        project.json(project.cwd().join(".tmrw/mcp.json"))["mcpServers"]["web"],
         json!({
             "type": "http",
             "url": "https://example.test/mcp",
@@ -161,7 +164,7 @@ async fn http_and_sse_servers_keep_their_headers() {
         .await;
     assert_eq!(sse.code, 0, "{}", sse.err);
     assert_eq!(
-        project.json(project.cwd().join(".mcp.json"))["mcpServers"]["old"]["type"],
+        project.json(project.cwd().join(".tmrw/mcp.json"))["mcpServers"]["old"]["type"],
         "sse"
     );
 }
@@ -217,7 +220,7 @@ async fn add_refuses_bad_input_without_writing() {
     assert_eq!(args.code, 1);
     assert!(args.err.contains("Unexpected arguments"), "{}", args.err);
 
-    let servers = project.json(project.cwd().join(".mcp.json"))["mcpServers"].clone();
+    let servers = project.json(project.cwd().join(".tmrw/mcp.json"))["mcpServers"].clone();
     assert_eq!(servers.as_object().unwrap().len(), 1);
 }
 
@@ -399,7 +402,7 @@ async fn remove_needs_a_scope_when_the_name_is_in_several() {
 }
 
 #[tokio::test]
-async fn reset_project_choices_forgets_the_local_choices_and_names_those_still_rejected() {
+async fn reset_project_choices_forgets_what_tmrw_keeps_and_leaves_the_files_of_claude_code() {
     let project = Project::new();
     let cwd = project.cwd();
     std::fs::write(
@@ -413,23 +416,21 @@ async fn reset_project_choices_forgets_the_local_choices_and_names_those_still_r
     )
     .unwrap();
     std::fs::create_dir(cwd.join(".claude")).unwrap();
-    std::fs::write(
-        cwd.join(".claude/settings.local.json"),
+    let local =
         json!({ "disabledMcpjsonServers": ["a"], "enabledMcpjsonServers": ["b"], "model": "x" })
-            .to_string(),
-    )
-    .unwrap();
-    std::fs::write(
-        cwd.join(".claude/settings.json"),
-        json!({ "disabledMcpjsonServers": ["c"] }).to_string(),
-    )
-    .unwrap();
+            .to_string();
+    std::fs::write(cwd.join(".claude/settings.local.json"), &local).unwrap();
     let key = cwd.display().to_string();
+    let theirs =
+        json!({ "projects": { key.clone(): { "disabledMcpjsonServers": ["b"] } } }).to_string();
+    let claude_json = project.dir.path().join("home/.claude.json");
+    std::fs::write(&claude_json, &theirs).unwrap();
+    std::fs::create_dir_all(project.user_file().parent().unwrap()).unwrap();
     std::fs::write(
         project.user_file(),
         json!({ "projects": { key.clone(): {
             "enableAllProjectMcpServers": true,
-            "disabledMcpjsonServers": ["b"],
+            "enabledMcpServers": ["a"],
             "disabledMcpServers": ["d"],
         } } })
         .to_string(),
@@ -441,17 +442,19 @@ async fn reset_project_choices_forgets_the_local_choices_and_names_those_still_r
     assert_eq!(
         reset.out,
         "Project-scoped (.mcp.json) server approvals and rejections stored for this project have \
-         been reset.\n1 server (c) remains rejected by other settings and will not prompt.\n"
-    );
-    assert_eq!(
-        project.json(cwd.join(".claude/settings.local.json")),
-        json!({ "model": "x" })
+         been reset.\n2 servers (a, b) remain rejected by other settings and will not prompt.\n"
     );
     assert_eq!(
         project.json(project.user_file())["projects"][&key],
         json!({ "disabledMcpServers": ["d"] })
     );
-    // Nothing left to forget: the files are not touched.
+    assert_eq!(
+        std::fs::read_to_string(cwd.join(".claude/settings.local.json")).unwrap(),
+        local,
+        "the files of Claude Code are not written"
+    );
+    assert_eq!(std::fs::read_to_string(&claude_json).unwrap(), theirs);
+    // Nothing left to forget: the file is not touched.
     let again = project.run(Command::ResetProjectChoices).await;
     assert_eq!(again.code, 0, "{}", again.err);
 }
