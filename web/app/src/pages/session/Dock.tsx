@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from "solid-js";
-import { send, state } from "../../data";
+import { refusal, send, state } from "../../data";
 import type { CoreCommand } from "../../gen/CoreCommand";
 import type { Effort } from "../../gen/Effort";
 import type { Extensions } from "../../gen/Extensions";
@@ -390,6 +390,8 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
   ];
   // The auto mode is accepted once, in `autoMode.accepted` of the user's settings, as Shift+Tab does.
   const [consent, setConsent] = createSignal(false);
+  /** The daemon refused the model picked here: said beside the picker. */
+  const [modelError, setModelError] = createSignal<string | null>(null);
   // Bypass is confirmed once per session.
   const [bypassAsk, setBypassAsk] = createSignal(false);
   const setPermission = (mode: PermissionMode) => {
@@ -705,10 +707,20 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
             value={props.d.head.model}
             onPick={(o) => {
               if (o.value === props.d.head.model) return;
+              setModelError(null);
               awaitModel(id(), props.d.head.model);
-              for (const command of modelPick(id(), props.d.head.model, o.value, null)) void send(command);
+              for (const command of modelPick(id(), props.d.head.model, o.value, null))
+                void refusal(command).then((why) => {
+                  if (why?.startsWith("unknown model"))
+                    setModelError(t("session.model_unknown", { name: o.value }));
+                });
             }}
           />
+          <Show when={modelError()}>
+            <small role="alert" style="color:var(--warn);align-self:center">
+              {modelError()}
+            </small>
+          </Show>
           <Pill
             icon="user"
             title={t("cmp.pill.account")}
