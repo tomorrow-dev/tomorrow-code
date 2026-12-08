@@ -303,7 +303,17 @@ pub async fn run(
     let launched = dirs.as_ref().map(|dirs| {
         let registry = crate::projects::RegistryFile::of_machine(dirs.data());
         let launched = cwd.clone();
-        tokio::task::spawn_blocking(move || registry.add_launched(&launched))
+        tokio::task::spawn_blocking(move || {
+            let added = registry.add_launched(&launched);
+            // A project opened for the first time gets its backlog, unless GitHub holds its tickets.
+            if let Ok(true) = added
+                && let Some(root) = crate::projects::Checkout::root_of(&launched)
+                && crate::daemon::tickets_source(&root).github().is_none()
+            {
+                let _ = crate::daemon::ensure_backlog(&root);
+            }
+            added
+        })
     });
     // The look of the screen (theme, keys, status line) is read from the same files as `/config`.
     let own = dirs
