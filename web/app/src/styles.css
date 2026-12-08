@@ -1729,6 +1729,7 @@ button.item:hover {
 .z .body {
   padding: 0 0 10px 22px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .z .body p {
