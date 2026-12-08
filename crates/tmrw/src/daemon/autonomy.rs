@@ -908,6 +908,8 @@ impl Executor {
             kind: InboxKind::Merge,
             question: json!({
                 "text": format!("Merge the PR of \"{}\"? It {why}.", pr.title.lines().next().unwrap_or_default()),
+                "subject": pr.title.lines().next().unwrap_or_default(),
+                "hold": why,
                 "mission": mission,
             }),
             recommendation: Some(json!("merge")),
@@ -1273,7 +1275,7 @@ impl Executor {
             .load()
             .pilot(&project)
             == tmrw_web_types::Pilot::Validate)
-            .then_some("waits for your validation (pilot « Je valide »)")
+            .then_some(review::HOLD_VALIDATE)
     }
 
     fn root_of_ticket(&self, ticket: Option<&str>) -> PathBuf {

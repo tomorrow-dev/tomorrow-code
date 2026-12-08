@@ -487,6 +487,8 @@ mod tests {
                 created_at: 0,
                 action: String::new(),
                 recommended: None,
+                why: None,
+                if_no: None,
                 objective: None,
                 project: Some("/home/me/tmrw".into()),
                 outside_envelope: false,

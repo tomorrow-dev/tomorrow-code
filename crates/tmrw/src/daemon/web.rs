@@ -2088,9 +2088,10 @@ impl Backend for DaemonBackend {
                         None,
                     ),
                 };
-                if let (Some(tracker), Some(token)) =
-                    (tracker, token.as_deref().filter(|token| !token.trim().is_empty()))
-                {
+                if let (Some(tracker), Some(token)) = (
+                    tracker,
+                    token.as_deref().filter(|token| !token.trim().is_empty()),
+                ) {
                     super::save_tracker_token(tracker, token).map_err(Rejected::new)?;
                 }
                 self.work.connect(root, remote).map_err(Rejected::new)?;
@@ -3409,6 +3410,9 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
                 None => notice,
             }
         }
+        InboxKind::Merge if question["subject"].is_string() => Phrase::new("daemon.deliver")
+            .with(question["subject"].as_str().unwrap_or_default())
+            .into(),
         _ => super::work::write_title(entry)
             .map(String::from)
             .or_else(|| text(pick("title")))
@@ -3472,6 +3476,20 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
             },
         },
     };
+    let (why, if_no) = match entry.kind {
+        InboxKind::Merge => (
+            question["hold"]
+                .as_str()
+                .and_then(super::review::hold_phrase)
+                .map(|phrase| phrase.to_string()),
+            Some(Phrase::new("daemon.if_no_deliver").to_string()),
+        ),
+        InboxKind::Escalation => (
+            Some(Phrase::new("daemon.why_stuck").to_string()),
+            Some(Phrase::new("daemon.if_no_stuck").to_string()),
+        ),
+        _ => (None, None),
+    };
     Some(Decision {
         id: format!("{INBOX}/{}", entry.id),
         kind,
@@ -3496,6 +3514,8 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
             InboxKind::Notice | InboxKind::Escalation => None,
             _ => options.first().cloned(),
         },
+        why,
+        if_no,
         objective: None,
         project: Some(entry.project.clone()),
         outside_envelope: !entry.reversible && entry.kind != InboxKind::Notice,
@@ -3614,6 +3634,8 @@ fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Dec
         created_at: now,
         action,
         recommended: None,
+        why: None,
+        if_no: None,
         objective: None,
         project: Some(head.project.clone()),
         outside_envelope: false,
@@ -3980,6 +4002,8 @@ mod tests {
             created_at: 0,
             action: "Allow".to_owned(),
             recommended: None,
+            why: None,
+            if_no: None,
             objective: None,
             project: None,
             outside_envelope: false,

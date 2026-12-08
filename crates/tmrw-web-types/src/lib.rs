@@ -96,6 +96,14 @@ pub struct Decision {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub recommended: Option<String>,
+    /// Why the recommendation, in one line; absent when the daemon does not know: the screen falls back on `context`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub why: Option<String>,
+    /// What a refusal changes, in one line; absent when the daemon does not know.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub if_no: Option<String>,
     pub objective: Option<String>,
     pub project: Option<String>,
     pub outside_envelope: bool,

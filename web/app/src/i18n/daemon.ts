@@ -1,6 +1,14 @@
 // The texts the daemon sends as phrases (`Phrase` of tmrw-web-types): a key, then the values of its places.
 export const fr = {
   "daemon.approve": "Approuver",
+  "daemon.deliver": "Livrer « {0} » ?",
+  "daemon.if_no_deliver": "Rien n'est livré : le travail reste prêt, en attente de toi.",
+  "daemon.hold_dependency": "Tout est vert, mais elle ajoute une dépendance : c'est à toi de décider.",
+  "daemon.hold_boundary": "Tout est vert, mais elle sort du cadre prévu pour ce projet.",
+  "daemon.hold_size": "Tout est vert, mais le changement est assez gros pour que tu le valides.",
+  "daemon.hold_validate": "Tout est vert ; tu as choisi de tout valider toi-même.",
+  "daemon.why_stuck": "Elle n'avance plus avec le modèle actuel.",
+  "daemon.if_no_stuck": "La session reste où elle en est, sans nouvel essai.",
   "daemon.refuse": "Refuser",
   "daemon.issue_close": "Fermer l'issue {0} de {1} ?",
   "daemon.issue_reopen": "Rouvrir ou modifier l'issue {0} de {1} ?",
@@ -55,6 +63,14 @@ export const fr = {
 
 export const en: typeof fr = {
   "daemon.approve": "Approve",
+  "daemon.deliver": 'Deliver "{0}"?',
+  "daemon.if_no_deliver": "Nothing is delivered: the work stays ready, waiting for you.",
+  "daemon.hold_dependency": "Everything is green, but it adds a dependency: your call.",
+  "daemon.hold_boundary": "Everything is green, but it goes outside what this project allows.",
+  "daemon.hold_size": "Everything is green, but the change is big enough for you to check it.",
+  "daemon.hold_validate": "Everything is green; you chose to validate everything yourself.",
+  "daemon.why_stuck": "It no longer moves forward with the current model.",
+  "daemon.if_no_stuck": "The session stays where it is, with no new attempt.",
   "daemon.refuse": "Refuse",
   "daemon.issue_close": "Close issue {0} of {1}?",
   "daemon.issue_reopen": "Reopen or change issue {0} of {1}?",

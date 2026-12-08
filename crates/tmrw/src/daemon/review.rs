@@ -180,6 +180,23 @@ pub(super) fn adds_dependency(worktree: &Path) -> bool {
     })
 }
 
+pub(super) const HOLD_VALIDATE: &str = "waits for your validation (pilot « Je valide »)";
+const HOLD_DEPENDENCY: &str = "adds a dependency";
+const HOLD_BOUNDARY: &str = "crosses the boundary of the plugin";
+const HOLD_SIZE: &str = "is of a size the plugin leaves to a person";
+
+/// The phrase a person reads for a reason `merge_hold` gave.
+pub(super) fn hold_phrase(hold: &str) -> Option<tmrw_web_types::Phrase> {
+    let key = match hold {
+        HOLD_DEPENDENCY => "daemon.hold_dependency",
+        HOLD_BOUNDARY => "daemon.hold_boundary",
+        HOLD_SIZE => "daemon.hold_size",
+        HOLD_VALIDATE => "daemon.hold_validate",
+        _ => return None,
+    };
+    Some(tmrw_web_types::Phrase::new(key))
+}
+
 /// Why the merge of the green PR of `worktree` goes to a person, `None` when it merges by itself.
 /// A new dependency always does; the boundary commands of a plugin only with `safe`.
 pub(super) fn merge_hold(
@@ -188,15 +205,13 @@ pub(super) fn merge_hold(
     fast: bool,
 ) -> Option<&'static str> {
     if adds_dependency(worktree) {
-        return Some("adds a dependency");
+        return Some(HOLD_DEPENDENCY);
     }
     let base = merge_base(worktree).unwrap_or_else(|| base(worktree));
     if !fast && first_failing(&mechanics.boundary(&base), worktree).is_some() {
-        return Some("crosses the boundary of the plugin");
+        return Some(HOLD_BOUNDARY);
     }
-    mechanics
-        .decides(size(worktree))
-        .then_some("is of a size the plugin leaves to a person")
+    mechanics.decides(size(worktree)).then_some(HOLD_SIZE)
 }
 
 /// The size of the change since the base, by changed lines: `S` up to 50, `M` up to 300, else `L`.

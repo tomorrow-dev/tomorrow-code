@@ -14,4 +14,12 @@ action: string,
 /**
  * The option the button picks, when it is not the verb itself: shown under the title.
  */
-recommended?: string, objective: string | null, project: string | null, outside_envelope: boolean, detail: Detail, };
+recommended?: string, 
+/**
+ * Why the recommendation, in one line; absent when the daemon does not know: the screen falls back on `context`.
+ */
+why?: string, 
+/**
+ * What a refusal changes, in one line; absent when the daemon does not know.
+ */
+if_no?: string, objective: string | null, project: string | null, outside_envelope: boolean, detail: Detail, };
