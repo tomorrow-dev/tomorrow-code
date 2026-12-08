@@ -195,9 +195,22 @@ impl Telegram {
     pub(super) fn start(settings: TelegramSettings, log: Logger) -> (Self, mpsc::Receiver<Update>) {
         let env = std::env::vars().collect::<HashMap<_, _>>();
         let token = tmrw_mcp::expand_vars(&settings.token, &env);
+        Self::start_at(
+            format!("https://api.telegram.org/bot{token}"),
+            settings,
+            log,
+        )
+    }
+
+    /// Starts the polling against the API at `api`.
+    fn start_at(
+        api: String,
+        settings: TelegramSettings,
+        log: Logger,
+    ) -> (Self, mpsc::Receiver<Update>) {
         let gateway = Self {
             client: Client::new(),
-            api: format!("https://api.telegram.org/bot{token}"),
+            api,
             chat: settings.chat,
             summary_at: settings.summary_at,
             log,
@@ -323,7 +336,11 @@ impl Poller {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{Arc, Mutex};
+
     use tmrw_web_types::ModelDelivered;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
 
     use super::*;
 
@@ -427,5 +444,160 @@ mod tests {
             ..summary
         };
         assert!(evening_text(&none).contains("Rien de livré"));
+    }
+
+    /// A fake Telegram server on a local port: the first `getUpdates` brings `updates`, the next
+    /// ones come back empty after a short wait; every other call is recorded as `method body`.
+    async fn fake_server(updates: Value) -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let api = format!("http://{}/botT", listener.local_addr().unwrap());
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let record = Arc::clone(&calls);
+        let first = Arc::new(Mutex::new(Some(updates)));
+        tokio::spawn(async move {
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let (record, first) = (Arc::clone(&record), Arc::clone(&first));
+                tokio::spawn(async move {
+                    let mut raw = Vec::new();
+                    let mut chunk = [0_u8; 4096];
+                    let (head, length) = loop {
+                        let read = stream.read(&mut chunk).await.unwrap_or(0);
+                        if read == 0 {
+                            return;
+                        }
+                        raw.extend_from_slice(&chunk[..read]);
+                        let text = String::from_utf8_lossy(&raw).into_owned();
+                        if let Some(end) = text.find("\r\n\r\n") {
+                            let length = text.lines().find_map(|line| {
+                                line.to_lowercase()
+                                    .strip_prefix("content-length:")
+                                    .and_then(|n| n.trim().parse::<usize>().ok())
+                            });
+                            break (end + 4, length.unwrap_or(0));
+                        }
+                    };
+                    while raw.len() < head + length {
+                        let read = stream.read(&mut chunk).await.unwrap_or(0);
+                        if read == 0 {
+                            return;
+                        }
+                        raw.extend_from_slice(&chunk[..read]);
+                    }
+                    let text = String::from_utf8_lossy(&raw).into_owned();
+                    let method = text
+                        .split(' ')
+                        .nth(1)
+                        .unwrap_or("")
+                        .rsplit('/')
+                        .next()
+                        .unwrap();
+                    let body = text[head..].to_owned();
+                    let result = if method == "getUpdates" {
+                        let next = first.lock().unwrap().take();
+                        if next.is_none() {
+                            sleep(Duration::from_millis(50)).await;
+                        }
+                        next.unwrap_or_else(|| json!([]))
+                    } else {
+                        record.lock().unwrap().push(format!("{method} {body}"));
+                        json!({"message_id": 42})
+                    };
+                    let payload = json!({"ok": true, "result": result}).to_string();
+                    let reply = format!(
+                        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{payload}",
+                        payload.len()
+                    );
+                    let _ = stream.write_all(reply.as_bytes()).await;
+                });
+            }
+        });
+        (api, calls)
+    }
+
+    fn settings() -> TelegramSettings {
+        TelegramSettings {
+            token: "T".into(),
+            chat: 5,
+            summary_at: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn the_gateway_sends_a_card_and_hears_only_its_chat() {
+        let tap = |chat: i64, data: &str| {
+            json!({"update_id": 10, "callback_query": {"id": "q1", "data": data,
+                "message": {"message_id": 42, "chat": {"id": chat}}}})
+        };
+        let updates = json!([
+            tap(6, "ok:intruder"),
+            tap(5, "ok:d1"),
+            {"update_id": 12, "message": {"chat": {"id": 5}, "text": "yes",
+                "reply_to_message": {"message_id": 42}}},
+        ]);
+        let (api, calls) = fake_server(updates).await;
+        let (gateway, mut heard) = Telegram::start_at(api, settings(), Arc::new(|_| {}));
+
+        let (text, keyboard) =
+            card(&json!({"id": "d1", "title": "Which?", "context": "c", "recommended": "A"}));
+        let message = gateway.send(&text, Some(keyboard)).await;
+        assert_eq!(message, Some(42));
+
+        assert_eq!(
+            heard.recv().await,
+            Some(Update::Tap {
+                query: "q1".into(),
+                message: 42,
+                action: Action::Ok("d1".into())
+            })
+        );
+        assert_eq!(
+            heard.recv().await,
+            Some(Update::Text {
+                to: Some(42),
+                text: "yes".into()
+            })
+        );
+
+        gateway.acknowledge("q1", "done").await;
+        gateway.edit(42, "answered").await;
+        gateway
+            .set_keyboard(42, json!({"inline_keyboard": []}))
+            .await;
+        let calls = calls.lock().unwrap().clone();
+        let methods = calls
+            .iter()
+            .map(|call| call.split(' ').next().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            methods,
+            [
+                "sendMessage",
+                "answerCallbackQuery",
+                "editMessageText",
+                "editMessageReplyMarkup"
+            ]
+        );
+        let sent: Value = serde_json::from_str(calls[0].split_once(' ').unwrap().1).unwrap();
+        assert_eq!(sent["chat_id"], 5);
+        assert!(sent["reply_markup"]["inline_keyboard"].is_array());
+        assert!(calls[1].contains("\"callback_query_id\":\"q1\""));
+    }
+
+    #[tokio::test]
+    async fn a_failing_server_is_logged_and_sends_nothing() {
+        let logged = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&logged);
+        let log: Logger = Arc::new(move |line: &str| sink.lock().unwrap().push(line.to_owned()));
+        let (gateway, _heard) =
+            Telegram::start_at("http://127.0.0.1:1/botT".into(), settings(), log);
+        assert_eq!(gateway.send("hello", None).await, None);
+        assert!(
+            logged
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|line| line.contains("sendMessage failed"))
+        );
     }
 }

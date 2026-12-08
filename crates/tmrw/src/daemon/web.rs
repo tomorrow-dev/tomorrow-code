@@ -3132,8 +3132,13 @@ fn row(card: &Card) -> Session {
         ),
         // Its turn is over: nothing waits for a decision of the person, and it is not done.
         JobState::Idle => (SessionState::Idle, "daemon.session_idle".to_owned()),
-        JobState::Unresponsive => (SessionState::Failed, "daemon.session_unresponsive".to_owned()),
-        JobState::Exited if card.crashes > 0 => (SessionState::Failed, "daemon.session_stopped".to_owned()),
+        JobState::Unresponsive => (
+            SessionState::Failed,
+            "daemon.session_unresponsive".to_owned(),
+        ),
+        JobState::Exited if card.crashes > 0 => {
+            (SessionState::Failed, "daemon.session_stopped".to_owned())
+        }
         JobState::Exited => (SessionState::Done, String::new()),
     };
     Session {
