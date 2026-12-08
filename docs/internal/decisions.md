@@ -1650,3 +1650,24 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
   s'il y a un changement visible pour lui.
 - **Commande :** `/release-notes` (nom de Claude Code) et l'alias `/changelog` lisent ce texte embarqué ; le web l'a
   dans Réglages › Système › Nouveautés.
+
+## Productivité d'abord : jamais bloquer, toujours annulable (2026-12-08)
+
+- **Principe :** aucun garde-fou n'arrête ni ne ralentit un agent. Ils agissent après coup, en arrière-plan :
+  vérification de la prévisualisation après fusion, annulation automatique si `main` casse, « Annuler » en un geste,
+  liste « décidé pour toi » dans le résumé. Seuls bloquent l'irréversible et les règles `boundary`.
+- **Parallélisme maximal :** autant d'agents que la machine, les quotas et le budget le permettent, chacun dans son
+  worktree, sur les éléments indépendants du haut du backlog ; la limite d'en-cours se calcule seule (RAM, CPU, disque,
+  quotas).
+- **Enchaînement sans attente :** un élément livré, l'agent prend le suivant ; une question n'arrête que son élément.
+- **Préparation en avance :** pendant qu'un élément tourne, les suivants sont préparés (critères, plan, worktree et
+  build chauds) ; les questions probables sont posées tôt.
+- **Questions groupées :** les décisions humaines arrivent en un lot, une notification, recommandations
+  pré-sélectionnées, un geste pour tout accepter.
+- **Modèle par tâche :** petit modèle pour le mécanique, gros pour le difficile, escalade après deux échecs ; rotation
+  des comptes et des quotas sans arrêt.
+- **Builds et tests partagés :** cache de compilation commun, tests ciblés par fichier touché, garde complète en
+  arrière-plan, nettoyage automatique du disque (le disque s'est rempli deux fois le 2026-12-08).
+- **Prévisualisation par élément :** chaque élément prêt a son lien de test, sans action humaine.
+- **Reprise sans perte :** coupure, veille ou mise à jour, chaque agent reprend où il en était ; le daemon se met à
+  jour sans attendre la fin des tours.
