@@ -1,0 +1,205 @@
+import { For, type JSX, Show } from "solid-js";
+import { state } from "../../data";
+import { queue } from "../../decisions";
+import { plainDate, projectName } from "../../format";
+import type { BacklogItem } from "../../gen/BacklogItem";
+import type { BacklogMilestone } from "../../gen/BacklogMilestone";
+import { say, t } from "../../i18n";
+import { createResource } from "../../resource";
+import { href, navigate, project } from "../../router";
+import { inScope } from "../../shell/scope";
+import { Badge } from "../../ui/Badge";
+import { Progress } from "../../ui/Progress";
+import { Skeleton } from "../../ui/Skeleton";
+import { loadBacklog } from "../backlog/backlog";
+import { EmptyBig } from "../shared/EmptyBig";
+import { setOpenDecision } from "./openDecision";
+
+const startOfToday = (): number => new Date().setHours(0, 0, 0, 0) / 1000;
+const dueSecs = (due: string): number => new Date(`${due}T00:00:00`).getTime() / 1000;
+const proven = (i: BacklogItem): number => i.criteria.filter((c) => c.proof !== null).length;
+
+const dot = (id: string | null): JSX.Element => {
+  const p = state.projects.find((x) => x.id === id);
+  return <span class={`pdot p${p?.color ?? 0}`} />;
+};
+
+/** The project of a line under its title; the same reading everywhere on the page. */
+function Who(props: { project: string | null; title: string }) {
+  return (
+    <span class="tx">
+      <b title={props.title}>{props.title}</b>
+      <small>
+        {dot(props.project)}
+        <span>{props.project ? projectName(props.project) : ""}</span>
+      </small>
+    </span>
+  );
+}
+
+function Skeletons() {
+  return (
+    <div class="hm" aria-busy="true">
+      <Skeleton width="60%" height="24px" />
+      <For each={[0, 1, 2]}>{() => <Skeleton height="48px" />}</For>
+    </div>
+  );
+}
+
+/** The home of the Vue: where the work stands today, and what waits for the person. */
+export default function Home() {
+  const [data, { refetch }] = createResource(() => ({ p: project() }), loadBacklog, { initialValue: null });
+  const from = startOfToday();
+  const loaded = () => {
+    const d = data();
+    return d && d !== "error" ? d : null;
+  };
+  const items = () => loaded()?.items.filter((i) => inScope(i.project)) ?? [];
+  const milestones = () => loaded()?.milestones.filter((m) => inScope(m.project)) ?? [];
+  const milestoneOf = (i: BacklogItem) =>
+    milestones().find((m) => m.id === i.milestone && m.project === i.project);
+  const mine = () => items().filter((i) => i.assignee === "you" && i.status !== "done");
+  const doing = () => items().filter((i) => i.status === "doing");
+  const shipped = () =>
+    items()
+      .filter((i) => i.status === "done" && i.updated_at >= from)
+      .sort((a, b) => b.updated_at - a.updated_at);
+  const active = (): BacklogMilestone[] => milestones().filter((m) => m.horizon === "now");
+  const waiting = () => mine().length + queue().length;
+  const none = () => items().length === 0 && queue().length === 0 && milestones().length === 0;
+
+  const step = (i: BacklogItem) =>
+    i.criteria.length > 0
+      ? t("home.step_proven", { done: proven(i), total: i.criteria.length })
+      : t("home.step_working");
+  const pct = (i: BacklogItem) => (i.criteria.length > 0 ? (proven(i) / i.criteria.length) * 100 : 0);
+  const remaining = (i: BacklogItem) => {
+    const due = milestoneOf(i)?.due;
+    return due ? t("home.until", { date: plainDate(dueSecs(due)) }) : "";
+  };
+
+  return (
+    <Show
+      when={data() !== "error"}
+      fallback={
+        <div class="card empty-big" role="alert">
+          <b>{t("kb.error")}</b>
+          <div class="ob-acts">
+            <button class="btn sm primary" type="button" onClick={() => void refetch()}>
+              {t("state.retry")}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <Show when={loaded()} fallback={<Skeletons />}>
+        <Show
+          when={!none()}
+          fallback={
+            <EmptyBig
+              title={t("home.empty")}
+              text={t("home.empty_hint")}
+              actions={[{ label: t("home.to_backlog"), run: () => navigate("/kanban") }]}
+            />
+          }
+        >
+          <div class="hm">
+            <p class="hm-sum">
+              {t("home.today")}{" "}
+              <span class="hm-done">
+                {shipped().length === 1
+                  ? t("home.delivered_one")
+                  : t("home.delivered", { n: shipped().length })}
+              </span>
+              {" · "}
+              <span class="hm-run">{t("home.doing", { n: doing().length })}</span>
+              {" · "}
+              <span classList={{ "hm-you": waiting() > 0, "hm-nil": waiting() === 0 }}>
+                {waiting() > 0 ? t("home.waiting", { n: waiting() }) : t("home.nothing")}
+              </span>
+            </p>
+
+            <Show when={waiting() > 0}>
+              <section class="hm-sec" aria-label={t("home.you")}>
+                <h2>{t("home.you")}</h2>
+                <For each={queue()}>
+                  {(d) => (
+                    <div class="hm-row">
+                      <Who project={d.project} title={say(d.title)} />
+                      <button class="btn sm" type="button" onClick={() => setOpenDecision(d.id)}>
+                        {say(d.action)}
+                      </button>
+                    </div>
+                  )}
+                </For>
+                <For each={mine()}>
+                  {(i) => (
+                    <div class="hm-row">
+                      <Who project={i.project} title={i.title} />
+                      <Badge status={i.status === "blocked" ? "block" : "test"} />
+                      <a class="btn sm" href={href(`/kanban?item=${i.id}`)}>
+                        {t("home.open")}
+                      </a>
+                    </div>
+                  )}
+                </For>
+              </section>
+            </Show>
+
+            <section class="hm-sec" aria-label={t("home.doing_title")}>
+              <h2>{t("home.doing_title")}</h2>
+              <For each={doing()} fallback={<p class="hm-none">{t("home.doing_none")}</p>}>
+                {(i) => (
+                  <div class="hm-row">
+                    <Who project={i.project} title={i.title} />
+                    <span class="hm-step">
+                      <small>{step(i)}</small>
+                      <Progress pct={pct(i)} status="run" label={`${i.title} ${step(i)}`} />
+                    </span>
+                    <small class="hm-eta">{remaining(i)}</small>
+                  </div>
+                )}
+              </For>
+            </section>
+
+            <section class="hm-sec" aria-label={t("home.shipped")}>
+              <h2>{t("home.shipped")}</h2>
+              <For each={shipped()} fallback={<p class="hm-none">{t("home.shipped_none")}</p>}>
+                {(i) => (
+                  <div class="hm-row">
+                    <Who project={i.project} title={i.title} />
+                    <Badge status="done" />
+                  </div>
+                )}
+              </For>
+            </section>
+
+            <Show when={active().length > 0}>
+              <section class="hm-sec" aria-label={t("home.milestones")}>
+                <h2>{t("home.milestones")}</h2>
+                <For each={active()}>
+                  {(m) => (
+                    <div class="hm-row">
+                      <Who project={m.project} title={m.title} />
+                      <span class="hm-step">
+                        <small>{t("rm.items", { done: m.done, total: m.total })}</small>
+                        <Progress
+                          pct={m.total > 0 ? (m.done / m.total) * 100 : 0}
+                          status={m.total > 0 && m.done === m.total ? "done" : "run"}
+                          label={t("rm.progress", { title: m.title })}
+                        />
+                      </span>
+                      <small class="hm-eta">
+                        {m.due ? t("rm.due", { date: plainDate(dueSecs(m.due)) }) : t("rm.no_due")}
+                      </small>
+                    </div>
+                  )}
+                </For>
+              </section>
+            </Show>
+          </div>
+        </Show>
+      </Show>
+    </Show>
+  );
+}

@@ -7,8 +7,8 @@
       "horizon": "now",
       "appetite_days": 10,
       "due": "2026-12-12",
-      "done": 2,
-      "total": 5
+      "done": 3,
+      "total": 6
     },
     {
       "id": "espace",
@@ -18,7 +18,7 @@
       "appetite_days": 14,
       "due": null,
       "done": 0,
-      "total": 3
+      "total": 2
     },
     {
       "id": "mobile",
@@ -39,9 +39,15 @@
       "status": "doing",
       "milestone": "pay",
       "rank": "a",
-      "criteria": [{ "text": "Le client paie par carte", "proof": null }],
+      "criteria": [
+        {
+          "text": "Le client paie par carte",
+          "proof": null
+        }
+      ],
       "links": [],
-      "assignee": "agent"
+      "assignee": "agent",
+      "updated_at": 1800
     },
     {
       "id": "p3q9",
@@ -51,8 +57,14 @@
       "milestone": "pay",
       "rank": "b",
       "criteria": [],
-      "links": [{ "kind": "preview", "url": "https://example.test/p3q9" }],
-      "assignee": "you"
+      "links": [
+        {
+          "kind": "preview",
+          "url": "https://example.test/p3q9"
+        }
+      ],
+      "assignee": "you",
+      "updated_at": 7200
     },
     {
       "id": "r8t4",
@@ -63,7 +75,8 @@
       "rank": "c",
       "criteria": [],
       "links": [],
-      "assignee": "you"
+      "assignee": "you",
+      "updated_at": 20000
     },
     {
       "id": "d2f6",
@@ -74,7 +87,8 @@
       "rank": "d",
       "criteria": [],
       "links": [],
-      "assignee": "agent"
+      "assignee": "agent",
+      "updated_at": 3600
     },
     {
       "id": "h5j1",
@@ -85,7 +99,8 @@
       "rank": "e",
       "criteria": [],
       "links": [],
-      "assignee": "agent"
+      "assignee": "agent",
+      "updated_at": 3600
     },
     {
       "id": "m4n8",
@@ -96,7 +111,8 @@
       "rank": "f",
       "criteria": [],
       "links": [],
-      "assignee": "agent"
+      "assignee": "agent",
+      "updated_at": 259200
     },
     {
       "id": "w6x3",
@@ -107,7 +123,8 @@
       "rank": "g",
       "criteria": [],
       "links": [],
-      "assignee": "agent"
+      "assignee": "agent",
+      "updated_at": 259200
     },
     {
       "id": "z9c5",
@@ -118,7 +135,37 @@
       "rank": "h",
       "criteria": [],
       "links": [],
-      "assignee": "agent"
+      "assignee": "agent",
+      "updated_at": 259200
+    },
+    {
+      "id": "d4h8",
+      "project": "tomorrow-code",
+      "title": "Choix du moyen de paiement",
+      "status": "done",
+      "milestone": "pay",
+      "rank": "aa",
+      "criteria": [
+        {
+          "text": "Le client choisit",
+          "proof": "ok"
+        }
+      ],
+      "links": [],
+      "assignee": "agent",
+      "updated_at": 600
+    },
+    {
+      "id": "e5j1",
+      "project": "sycode-v1",
+      "title": "Icône de l'application",
+      "status": "done",
+      "milestone": null,
+      "rank": "ab",
+      "criteria": [],
+      "links": [],
+      "assignee": "agent",
+      "updated_at": 90000
     }
   ]
 }

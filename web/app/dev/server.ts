@@ -49,6 +49,8 @@ let next = 1000;
 const backlog = JSON.parse(
   readFileSync(new URL("./fixtures/backlog.json", import.meta.url), "utf8"),
 ) as Backlog;
+// In the fixture `updated_at` is an age in seconds, so "done today" stays true whatever the day.
+for (const item of backlog.items) item.updated_at = Math.floor(Date.now() / 1000) - item.updated_at;
 
 /** The errors the client reported, as the daemon keeps them. */
 const clientErrors: ClientError[] = [];
@@ -67,10 +69,14 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       criteria: [],
       links: [],
       assignee: "agent",
+      updated_at: Math.floor(Date.now() / 1000),
     });
   const item = items.find((x) => x.id === (cmd.cmd === "backlog_create" ? `n${next - 1}` : cmd.id));
   if (!item) return;
-  if (cmd.cmd === "backlog_set_status") item.status = cmd.status;
+  if (cmd.cmd === "backlog_set_status") {
+    item.status = cmd.status;
+    item.updated_at = Math.floor(Date.now() / 1000);
+  }
   if (cmd.cmd === "backlog_move") {
     const to = cmd.before ?? cmd.after;
     items.splice(items.indexOf(item), 1);

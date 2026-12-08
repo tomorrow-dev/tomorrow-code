@@ -1096,3 +1096,83 @@
 .pg-view .ob:has(+ .ob-more) {
   border-bottom: 0;
 }
+
+/* Accueil : l'état du travail du jour */
+.pg-view .hm {
+  display: grid;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+.pg-view .hm-sum {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--strong);
+}
+.pg-view .hm-done {
+  color: var(--st-done);
+}
+.pg-view .hm-run {
+  color: var(--st-run);
+}
+.pg-view .hm-you {
+  color: var(--st-you);
+  font-weight: 500;
+}
+.pg-view .hm-nil {
+  color: var(--muted);
+}
+.pg-view .hm-sec h2 {
+  margin: 0 0 6px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--muted);
+}
+.pg-view .hm-none {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.pg-view .hm-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--row);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.pg-view .hm-row .tx {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.pg-view .hm-row .tx b,
+.pg-view .hm-row .tx small span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-view .hm-row .tx small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.pg-view .hm-step {
+  flex: 0 0 140px;
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+}
+.pg-view .hm-eta {
+  flex: 0 0 90px;
+  text-align: right;
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .pg-view .hm-step {
+    flex-basis: 96px;
+  }
+  .pg-view .hm-eta {
+    display: none;
+  }
+}

@@ -5,17 +5,16 @@ import { Lazy } from "../../lazy";
 import { navigate, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { Composer } from "./Composer";
-
-import { Kpis } from "./Kpis";
 import { openDecision } from "./openDecision";
 import { PeriodMenu } from "./PeriodMenu";
 import { labels, summary } from "./period";
-import { Bulk, Queue } from "./Queue";
 import "./view.css";
 
 const Drawer = lazy(() => import("./Drawer"));
 const Planned = lazy(() => import("../shared/Routines").then((m) => ({ default: m.Planned })));
-const Work = lazy(() => import("./Work").then((m) => ({ default: m.Work })));
+const Home = lazy(() =>
+  Promise.all([loadStrings(["composer", "backlog"]), import("./Home")]).then(([, m]) => m),
+);
 const Accounts = lazy(() => import("./Side").then((m) => ({ default: m.Accounts })));
 const Welcome = lazy(() => Promise.all([loadStrings("onboarding"), import("./Welcome")]).then(([, m]) => m));
 
@@ -54,13 +53,11 @@ export default function View() {
         }
       >
         <Composer />
-        <Kpis />
         <div class="grid">
           <div>
-            <Queue />
-            <Lazy height={300}>
-              <Work />
-            </Lazy>
+            <Suspense>
+              <Home />
+            </Suspense>
           </div>
           <aside>
             <Planned />
@@ -69,7 +66,6 @@ export default function View() {
             </Lazy>
           </aside>
         </div>
-        <Bulk />
         <Show when={openDecision()}>
           <Drawer />
         </Show>
