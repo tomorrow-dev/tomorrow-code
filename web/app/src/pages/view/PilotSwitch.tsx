@@ -33,7 +33,8 @@ const PILOTS: Pilot[] = ["off", "validate", "day", "always"];
  * profile under « Avancé », and « Suivant », the next item of its backlog now. */
 export function ProjectPilot(props: { project: string }) {
   const pilot = () => state.projects.find((p) => p.id === props.project)?.pilot ?? "always";
-  const [guard, setGuard] = createSignal<string | null>(null);
+  const [chosen, setGuard] = createSignal<string | null>(null);
+  const guard = () => chosen() ?? state.projects.find((p) => p.id === props.project)?.guard ?? "fast";
   const choose = (next: Pilot) => {
     const was = pilot();
     if (next === was) return;

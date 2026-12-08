@@ -915,6 +915,15 @@ impl Switcher {
     }
 }
 
+fn goal_of(row: crate::daemon::autopilot::GoalRow) -> tmrw_tui::Goal {
+    tmrw_tui::Goal {
+        name: row.name,
+        mode: row.mode.to_owned(),
+        done: row.done,
+        total: row.total,
+    }
+}
+
 impl SessionHost for Switcher {
     fn accounts(&self) -> Vec<(String, String)> {
         let Ok(dirs) = tmrw_config::Dirs::from_env() else {
@@ -1251,6 +1260,27 @@ impl SessionHost for Switcher {
 
     fn pilot_next(&self) -> Result<tmrw_tui::Pilot, String> {
         self.pilot(crate::daemon::protocol::PILOT_NEXT)
+    }
+
+    fn goals(&self) -> Result<Vec<tmrw_tui::Goal>, String> {
+        let dirs = tmrw_config::Dirs::from_env().map_err(|error| error.to_string())?;
+        let project = crate::daemon::autopilot::project_for(
+            dirs.data(),
+            std::path::Path::new(&self.inner.cwd),
+        )?;
+        Ok(crate::daemon::autopilot::goals(dirs.data(), &project)?
+            .into_iter()
+            .map(goal_of)
+            .collect())
+    }
+
+    fn goal_switch(&self, name: &str, mode: Option<&str>) -> Result<tmrw_tui::Goal, String> {
+        let dirs = tmrw_config::Dirs::from_env().map_err(|error| error.to_string())?;
+        let project = crate::daemon::autopilot::project_for(
+            dirs.data(),
+            std::path::Path::new(&self.inner.cwd),
+        )?;
+        crate::daemon::autopilot::set_goal(dirs.data(), &project, name, mode).map(goal_of)
     }
 
     fn ticket_repos(&self, ticket: &str, repos: &[String]) -> Result<Vec<String>, String> {

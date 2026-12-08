@@ -459,6 +459,23 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
         Err("the pilot is not available in this session".to_owned())
     }
 
+    /// The objectives of the project of this session, each with the mode of its pilot (`/goal`).
+    ///
+    /// # Errors
+    /// A message for the user.
+    fn goals(&self) -> Result<Vec<Goal>, String> {
+        Err("the objectives are not available in this session".to_owned())
+    }
+
+    /// Sets the pilot of the objective `name` to `mode` (`auto`, `night`, `manual`), or flips it
+    /// between `auto` and `manual` without one (`/goal <name>`).
+    ///
+    /// # Errors
+    /// A message for the user: the objective is unknown or ambiguous.
+    fn goal_switch(&self, _name: &str, _mode: Option<&str>) -> Result<Goal, String> {
+        Err("the objectives are not available in this session".to_owned())
+    }
+
     /// `/t <text>`: a ticket titled `title` in the source of the project of this session (its
     /// backlog file, made when missing). Returns where it went.
     ///
@@ -494,6 +511,23 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
     /// # Errors
     /// A message for the user: the session is unknown, the model is not the provider's.
     fn open(&self, switch: Switch) -> BoxFuture<'static, Result<Opened, String>>;
+}
+
+/// An objective of a project and the mode of its pilot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Goal {
+    pub name: String,
+    /// `auto`, `night` or `manual`.
+    pub mode: String,
+    pub done: u32,
+    pub total: u32,
+}
+
+impl Goal {
+    /// `Release 1.0: auto, 3/8`.
+    pub fn line(&self) -> String {
+        format!("{}: {}, {}/{}", self.name, self.mode, self.done, self.total)
+    }
 }
 
 /// The backlog pilot of a project, as the daemon tells it.

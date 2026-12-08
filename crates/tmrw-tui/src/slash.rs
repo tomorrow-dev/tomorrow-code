@@ -50,6 +50,7 @@ const COMMANDS: &[&dyn SlashCommand] = &[
     &Archive,
     &Delete,
     &Ticket,
+    &Objective,
     &QuickTicket,
     &Branch,
     &Fork,
@@ -1914,6 +1915,55 @@ impl SlashCommand for Ticket {
     }
 }
 
+/// `/objective [name [auto|night|off]]`: the objectives of the project with the mode of their pilot,
+/// or one of them switched.
+struct Objective;
+
+impl SlashCommand for Objective {
+    fn name(&self) -> &'static str {
+        "objective"
+    }
+
+    fn summary(&self) -> &'static str {
+        "[name [auto|night|off]]: the objectives and their pilot, or switch one"
+    }
+
+    fn run(&self, app: &mut App, args: &str) {
+        let Some(host) = app.host() else {
+            app.notice(
+                Level::Warning,
+                "/objective is not available in this session.",
+            );
+            return;
+        };
+        let args = args.trim();
+        if args.is_empty() {
+            match host.goals() {
+                Ok(goals) if goals.is_empty() => {
+                    app.notice(Level::Info, "The project has no objective yet.")
+                }
+                Ok(goals) => {
+                    let lines: Vec<String> = goals.iter().map(crate::host::Goal::line).collect();
+                    app.notice(Level::Info, lines.join("\n"));
+                }
+                Err(message) => app.notice(Level::Error, format!("/objective failed: {message}")),
+            }
+            return;
+        }
+        let (name, mode) = match args.rsplit_once(' ') {
+            Some((name, mode @ ("auto" | "night" | "off" | "manual"))) => (
+                name.trim(),
+                Some(if mode == "off" { "manual" } else { mode }),
+            ),
+            _ => (args, None),
+        };
+        match host.goal_switch(name, mode) {
+            Ok(goal) => app.notice(Level::Info, goal.line()),
+            Err(message) => app.notice(Level::Error, format!("/objective failed: {message}")),
+        }
+    }
+}
+
 /// `/delete`: erases this session from the journal and leaves.
 struct Delete;
 
@@ -2719,6 +2769,25 @@ impl SlashCommand for Status {
         }
         if let Some(name) = app.session_name() {
             text.push_str(&format!("\nName: {name}"));
+        }
+        let waiting: Vec<String> = app
+            .waiting()
+            .iter()
+            .map(|session| session.title().to_owned())
+            .chain(
+                app.parked_asks()
+                    .into_iter()
+                    .map(|(asks, _)| asks.to_owned()),
+            )
+            .collect();
+        if !waiting.is_empty() {
+            text.push_str(&format!("\nFor you: {}", waiting.len()));
+            for item in &waiting {
+                text.push_str(&format!(
+                    "\n  - {}",
+                    item.lines().next().unwrap_or_default()
+                ));
+            }
         }
         if let Some(checkout) = app.checkout() {
             text.push_str(&format!(

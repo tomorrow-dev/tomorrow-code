@@ -3355,6 +3355,17 @@ pub(super) fn autonomy(root: &Path) -> Autonomy {
     autonomy_of(&config)
 }
 
+/// The `guardProfile` in force for a session group started in `root`.
+fn guard_profile(root: &Path) -> String {
+    let Ok(dirs) = tmrw_config::Dirs::from_env() else {
+        return "fast".to_owned();
+    };
+    tmrw_config::Config::load(root, dirs.config())
+        .guard_profile()
+        .unwrap_or("fast")
+        .to_owned()
+}
+
 fn autonomy_of(config: &tmrw_config::Config) -> Autonomy {
     autonomy_level(config.autonomy().unwrap_or_default())
 }
@@ -3469,6 +3480,7 @@ fn project(path: &str) -> Project {
         mode: None,
         pilot: tmrw_web_types::Pilot::default(),
         autonomy: autonomy(root),
+        guard: guard_profile(root),
         ticket_source: TicketSource::None,
         repo: None,
         synced_at: None,

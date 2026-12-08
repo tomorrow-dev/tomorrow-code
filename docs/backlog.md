@@ -39,13 +39,14 @@ PR) :
   lignes « à faire » de `parity.md`. Budget JS du premier chargement à surveiller.
 
 **À faire**
-- [ ] Minimalisme, restes TUI : (fait : tâches de fond finies cinq secondes dans la pile, ligne de mission absente au
-  repos) ; reste : bandeau du démon sans service, `$` dans le récap de tour, liste des touches de Ctrl+O.
+- [x] Minimalisme, restes TUI : tâches de fond finies cinq secondes dans la pile, ligne de mission absente au
+  repos, bandeau du démon sans service discret (grisé, seulement hors tour), `$` du récap de tour seulement à partir de
+  1 $ (seuil `RECAP_COST_FLOOR`, à confirmer), touches de Ctrl+O derrière `?` (liste complète dans un pager).
 - [x] Minimalisme, restes web : réglages d'autocompaction repliés, pastilles compte et effort fusionnées (compte nommé
   seulement s'il y en a plusieurs), puces et blocs « par projet » masqués pour un projet unique.
-- [ ] Objectifs, restes (le dépôt d'un ticket parmi ceux d'un autre objectif l'y déplace : livré) : écritures GitHub
-  depuis le web acceptées d'avance ; « Avancé » n'affiche pas le profil de garde en vigueur ; bascules d'objectif
-  absentes du TUI ; `tmrw goal|ticket|pilot` en CLI.
+- [x] Objectifs, restes : écritures GitHub depuis le web déjà acceptées d'avance (`Work::ask`, `approve_next`) ;
+  profil de garde en vigueur dans « Avancé » (`Project.guard`) ; `/objective [nom [auto|night|off]]` dans le TUI ;
+  `tmrw goal|ticket|pilot` en CLI ; éléments à toi listés dans `/status`.
 - [x] « En cours » web : journal de la commande en direct (`/api/session/task`, relu toutes les 2 s) au lieu d'un lien
   vers le journal de session ; les sous-agents gardent le lien.
 - [x] Notifications push : sur blocage (question, permission, échec) et sur objectif terminé (`batch`) seulement ;
@@ -53,7 +54,8 @@ PR) :
 - [ ] Maquettes premium (`glow-up`) : design system et 3 écrans (chat, objectifs, usage), à valider avant de les
   produire.
 - [ ] Vitesse perçue mesurée : première saisie ≤ 50 ms, aucun spinner de plus de 300 ms sans texte, ouverture de
-  session instantanée, flux sans saccade ; le web en banc aussi.
+  session instantanée, flux sans saccade ; le web en banc aussi. Fait (TUI) : tests de `view.rs` (première image
+  < 50 ms en médiane, jamais de spinner sans mot). Reste : ouverture de session, flux sans saccade, banc web.
 - [x] Audit A1-002 (fait : `24bef07a`, la raison du « Go » est dite dans la note du pilote) et `tmrw update` qui relance le démon (fait le 2026-12-09 : `update::update` redémarre le service installé après une installation). (A1-003 fait :
   `agent_lines` lisait les lignes du journal comme des messages entiers au lieu des blocs seuls.)
 - [x] Docs : `autonomous-work.md` (limites à jour : plus que `tmrw update` sans redémarrage du daemon), `CLAUDE.md` à 77

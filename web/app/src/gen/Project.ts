@@ -9,6 +9,10 @@ import type { TicketSource } from "./TicketSource";
  */
 export type Project = { id: string, host: string, path: string, github: boolean, color: number, branch: string, mode: Autopilot | null, pilot: Pilot, autonomy: Autonomy, 
 /**
+ * The guard profile in force for the project (`fast` or `safe`).
+ */
+guard: string, 
+/**
  * Where the tickets of the project live; `None` when it has no source.
  */
 ticket_source: TicketSource, 

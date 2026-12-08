@@ -513,6 +513,18 @@ async fn run() -> ExitCode {
             let cwd = std::env::current_dir().unwrap_or_default();
             ExitCode::from(args.run(&cwd, &mut io::stdout()) as u8)
         }
+        Some(Command::Goal(args)) => {
+            let cwd = std::env::current_dir().unwrap_or_default();
+            ExitCode::from(args.run(&cwd, &mut io::stdout()) as u8)
+        }
+        Some(Command::Ticket(args)) => {
+            let cwd = std::env::current_dir().unwrap_or_default();
+            ExitCode::from(args.run(&cwd, &mut io::stdout()) as u8)
+        }
+        Some(Command::Pilot(args)) => {
+            let cwd = std::env::current_dir().unwrap_or_default();
+            ExitCode::from(args.run(&cwd, &mut io::stdout()) as u8)
+        }
         Some(Command::Skills(args)) => {
             let cwd = std::env::current_dir().unwrap_or_default();
             ExitCode::from(args.run(&cwd, &mut io::stdout()) as u8)

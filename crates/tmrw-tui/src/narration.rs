@@ -151,6 +151,9 @@ pub fn explored(lang: Lang, files: usize, searches: usize, commands: usize) -> S
     })
 }
 
+/// What a turn costs, in dollars, before its recap says so.
+const RECAP_COST_FLOOR: f64 = 1.0;
+
 /// The parts of the recap of a turn, in order: files changed, tests, time, cost.
 pub fn recap(
     lang: Lang,
@@ -173,7 +176,8 @@ pub fn recap(
     if let Some(elapsed) = elapsed.filter(|elapsed| elapsed.as_secs() > 0) {
         parts.push(short(elapsed));
     }
-    if let Some(cost) = cost.filter(|cost| *cost > 0.0) {
+    // Ambient: the cost of a turn shows once it crosses a threshold (ADR 0020).
+    if let Some(cost) = cost.filter(|cost| *cost >= RECAP_COST_FLOOR) {
         parts.push(money(cost));
     }
     parts

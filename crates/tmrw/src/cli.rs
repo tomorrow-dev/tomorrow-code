@@ -603,6 +603,12 @@ pub enum Command {
     Pr(crate::github::PrArgs),
     /// Check the backlog files of the project (`.tmrw/backlog`, `.tmrw/roadmap`)
     Backlog(crate::backlog_cli::BacklogArgs),
+    /// The objectives of the project and the mode of their pilot
+    Goal(crate::goal_cli::GoalArgs),
+    /// The tickets of the project: list, add, move
+    Ticket(crate::goal_cli::TicketArgs),
+    /// The backlog pilot of the project: status, on, off, next
+    Pilot(crate::goal_cli::PilotArgs),
     /// The skills the agent proposes at the end of an item: list, accept or reject them
     Skills(crate::skills_proposed::SkillsArgs),
     /// Add, list, remove and run the routines of the project

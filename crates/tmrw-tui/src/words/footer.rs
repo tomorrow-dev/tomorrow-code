@@ -34,9 +34,11 @@ const STANDING: Localized = Localized::new(
     "{} · 5h {}% left · 7d {}% left",
 );
 const FOR_YOU: Localized = Localized::new("à toi : {}", "for you: {}");
-const TRANSCRIPT_KEYS: Localized = Localized::new(
-    "↑↓ j/k élément · [ ] tours · n/N échecs · entrée replie · e édite · y copie · r relance · o sortie · d revue · ctrl+o ferme",
-    "↑↓ j/k item · [ ] turns · n/N failures · enter folds · e edits · y copies · r reruns · o output · d reviews · ctrl+o closes",
+const TRANSCRIPT_KEYS: Localized =
+    Localized::new("? touches · ctrl+o ferme", "? keys · ctrl+o closes");
+const TRANSCRIPT_HELP: Localized = Localized::new(
+    "↑ ↓ ou j k : élément précédent, suivant\n[ ] : tour précédent, suivant\nN n : échec précédent, suivant\nentrée : replie le tour, ouvre la preuve ou zoome\ne : édite le fichier de l'élément\ny : copie l'élément\np : épingle l'élément\nr : relance le prompt du tour\no : sortie complète de l'appel\nd : revue des changements du tour\n? : cette liste\nq, échap ou ctrl+o : ferme",
+    "↑ ↓ or j k: previous, next item\n[ ]: previous, next turn\nN n: previous, next failure\nenter: folds the turn, opens the proof or zooms\ne: edits the file of the item\ny: copies the item\np: pins the item\nr: reruns the prompt of the turn\no: full output of the call\nd: reviews the changes of the turn\n?: this list\nq, esc or ctrl+o: closes",
 );
 const QUIT_ARMED: Localized = Localized::new(
     "Appuie encore sur Ctrl-C pour quitter",
@@ -108,6 +110,11 @@ pub(crate) fn for_you(lang: Lang, count: usize) -> String {
 /// The keys of Ctrl+O, while it is open.
 pub(crate) fn transcript_keys(lang: Lang) -> &'static str {
     TRANSCRIPT_KEYS.get(lang)
+}
+
+/// Every key of Ctrl+O, one per line.
+pub(crate) fn transcript_help(lang: Lang) -> &'static str {
+    TRANSCRIPT_HELP.get(lang)
 }
 
 /// A first Ctrl+C: a second one quits.

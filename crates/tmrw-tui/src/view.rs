@@ -2624,13 +2624,12 @@ fn stack_rows(app: &App, width: usize, tall: bool) -> Vec<Line<'static>> {
     // What waits for the user stays detailed, on a short terminal too.
     let mut rows: Vec<Line<'static>> = app
         .offers_service()
-        .then(|| {
+        .then_some(())
+        .filter(|()| !app.is_running())
+        .map(|()| {
             Line::styled(
-                wrap::truncate(
-                    &format!("⚠ {}", words::footer::service_offer(lang)),
-                    width.max(1),
-                ),
-                Style::new().fg(theme.warn),
+                wrap::truncate(words::footer::service_offer(lang), width.max(1)),
+                dim,
             )
         })
         .into_iter()
@@ -3519,7 +3518,10 @@ mod tests {
         assert!(screen.contains("I will look."), "{screen}");
         assert!(screen.contains("⏺ Running ls -la"), "{screen}");
         assert!(!screen.contains("\n    ls -la\n"), "{screen}");
-        assert!(screen.contains("✓ <$0.01"), "{screen}");
+        assert!(
+            !screen.contains("$0.01"),
+            "a cheap turn keeps its cost to itself: {screen}"
+        );
         assert!(!screen.contains("esc to interrupt"), "{screen}");
     }
 
@@ -3687,7 +3689,7 @@ mod tests {
 
         app.apply(Action::Transcript);
         let keys = screen(&mut app, 100, 30);
-        assert!(keys.contains("n/N failures · enter folds"), "{keys}");
+        assert!(keys.contains("? keys · ctrl+o closes"), "{keys}");
         let (_, last) = row_of(&mut app, "⏺ Build").unwrap();
         assert_ne!(last, tint, "the cursor starts on the last element");
 
@@ -3763,7 +3765,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         failing_turn(&mut app, "fix the date parser");
         app.apply(Action::Transcript);
         let keys = screen(&mut app, 140, 30);
-        assert!(keys.contains("e edits · y copies · r reruns"), "{keys}");
+        assert!(keys.contains("? keys · ctrl+o closes"), "{keys}");
 
         app.apply(Action::Insert('N'));
         app.apply(Action::Insert('e'));
@@ -4620,6 +4622,68 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
 
         assert!(screen.contains("· 0s · esc to interrupt"), "{screen}");
         assert!(!screen.contains("ctrl+q"), "the help says it: {screen}");
+    }
+
+    /// The wait line of the screen: the row that holds the elapsed time of the turn.
+    fn wait_row(shown: &str) -> String {
+        shown
+            .lines()
+            .find(|line| line.contains("· 0s"))
+            .unwrap_or_else(|| panic!("no wait line: {shown}"))
+            .to_owned()
+    }
+
+    #[test]
+    fn no_spinner_waits_without_a_word_beside_it() {
+        let waiting = |app: &mut App| screen(app, 80, 10);
+        let mut app = app();
+        app.send("go".into());
+        let row = wait_row(&waiting(&mut app));
+        let before = row.split("· 0s").next().unwrap_or_default().trim();
+        assert!(
+            before.chars().filter(|c| c.is_alphabetic()).count() >= 3,
+            "{row}"
+        );
+
+        app.on_event(&text("Done"));
+        let row = wait_row(&waiting(&mut app));
+        let before = row.split("· 0s").next().unwrap_or_default().trim();
+        assert!(
+            before.chars().filter(|c| c.is_alphabetic()).count() >= 3,
+            "{row}"
+        );
+
+        app.on_event(&tool_call(
+            "t1",
+            "Bash",
+            serde_json::json!({"command": "cargo test"}),
+        ));
+        let row = wait_row(&waiting(&mut app));
+        let before = row.split("· 0s").next().unwrap_or_default().trim();
+        assert!(
+            before.chars().filter(|c| c.is_alphabetic()).count() >= 3,
+            "{row}"
+        );
+    }
+
+    #[test]
+    fn the_first_screen_is_drawn_within_the_first_input_budget() {
+        // The spec target is 50 ms from the spawn to the first input (`bench/perf.sh` times the
+        // process); the screen itself keeps well under it, measured here on fresh apps.
+        let mut times: Vec<std::time::Duration> = (0..5)
+            .map(|_| {
+                let started = std::time::Instant::now();
+                let mut app = app();
+                let _ = screen(&mut app, 120, 40);
+                started.elapsed()
+            })
+            .collect();
+        times.sort();
+        assert!(
+            times[2] < std::time::Duration::from_millis(50),
+            "the first screen took {:?}",
+            times[2]
+        );
     }
 
     #[test]

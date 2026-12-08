@@ -362,6 +362,120 @@ pub(super) fn drive(data: &Path, method: &str, params: &Value) -> Result<Value, 
     }))
 }
 
+/// An objective of a project: its name, the mode of its pilot, and how far it is.
+#[derive(Debug, Clone)]
+pub(crate) struct GoalRow {
+    pub name: String,
+    pub mode: &'static str,
+    pub done: u32,
+    pub total: u32,
+}
+
+fn mode_name(mode: Autopilot) -> &'static str {
+    match mode {
+        Autopilot::Auto => "auto",
+        Autopilot::Night => "night",
+        Autopilot::Manual => "manual",
+    }
+}
+
+/// The project of the daemon that holds `root`, or the error the shell and the TUI show.
+pub(crate) fn project_for(data: &Path, root: &Path) -> Result<String, String> {
+    project_of(data, root).ok_or_else(|| {
+        "this folder is not a project of the daemon: add it to pilot its backlog".to_owned()
+    })
+}
+
+/// The objectives (milestones of the tracked backlog) of `project` with their pilot mode.
+pub(crate) fn goals(data: &Path, project: &str) -> Result<Vec<GoalRow>, String> {
+    let store = TrackedStore::open(project);
+    let items = store.items().map_err(|error| error.to_string())?;
+    let modes = ModesFile::new(data).load();
+    let rows = store
+        .milestones()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .map(|milestone| {
+            let of: Vec<_> = items
+                .iter()
+                .filter(|item| item.milestone.as_deref() == Some(milestone.title.as_str()))
+                .collect();
+            GoalRow {
+                mode: mode_name(modes.mode(&format!("{project}#{}", milestone.title))),
+                done: of
+                    .iter()
+                    .filter(|item| item.status == tmrw_work::Status::Done)
+                    .count() as u32,
+                total: of.len() as u32,
+                name: milestone.title,
+            }
+        })
+        .collect();
+    Ok(rows)
+}
+
+/// Sets the pilot of the objective `name` of `project` (an exact title or id, else the only one
+/// that starts with it) to `mode`; without one, `auto` becomes `manual` and the others `auto`.
+pub(crate) fn set_goal(
+    data: &Path,
+    project: &str,
+    name: &str,
+    mode: Option<&str>,
+) -> Result<GoalRow, String> {
+    let rows = goals(data, project)?;
+    let wanted = name.trim().to_lowercase();
+    let exact: Vec<&GoalRow> = rows
+        .iter()
+        .filter(|row| row.name.to_lowercase() == wanted)
+        .collect();
+    let found = match exact.as_slice() {
+        [one] => (*one).clone(),
+        _ => {
+            let near: Vec<&GoalRow> = rows
+                .iter()
+                .filter(|row| row.name.to_lowercase().starts_with(&wanted))
+                .collect();
+            match near.as_slice() {
+                [one] => (*one).clone(),
+                [] => return Err(format!("no objective named `{name}`")),
+                _ => return Err(format!("`{name}` names several objectives")),
+            }
+        }
+    };
+    let next = match mode {
+        Some("auto") => Autopilot::Auto,
+        Some("night") => Autopilot::Night,
+        Some("manual" | "off") => Autopilot::Manual,
+        Some(other) => return Err(format!("unknown mode `{other}`: auto, night or off")),
+        None if found.mode == "manual" => Autopilot::Auto,
+        None => Autopilot::Manual,
+    };
+    ModesFile::new(data).set(&format!("{project}#{}", found.name), next)?;
+    Ok(GoalRow {
+        mode: mode_name(next),
+        ..found
+    })
+}
+
+/// How the pilot of `project` stands: whether it goes, how far, and why it stopped.
+pub(crate) fn pilot_state(data: &Path, project: &str) -> (bool, Pilot, Option<String>) {
+    let modes = ModesFile::new(data).load();
+    (
+        modes.on(project),
+        modes.pilot(project),
+        modes.stop(project).map(str::to_owned),
+    )
+}
+
+/// Sets how far the pilot of `project` goes, or asks for its next item.
+pub(crate) fn set_pilot_of(data: &Path, project: &str, pilot: Pilot) -> Result<(), String> {
+    ModesFile::new(data).set_pilot(project, pilot)
+}
+
+pub(crate) fn ask_next(data: &Path, project: &str) -> Result<(), String> {
+    ModesFile::new(data).set_go(project, true)
+}
+
 fn autopilot(mode: PilotMode) -> Autopilot {
     match mode {
         PilotMode::Auto => Autopilot::Auto,

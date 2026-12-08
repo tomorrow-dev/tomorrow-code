@@ -4923,6 +4923,10 @@ impl App {
                     }
                 }
             }
+            Action::Insert('?') => {
+                let lang = self.lang();
+                self.show(Pager::new("Ctrl+O", words::footer::transcript_help(lang)));
+            }
             Action::Insert('y') => self.clipboard = Some(self.lines.text(transcript.cursor())),
             Action::Insert('e') => self.editing = conversation.place(transcript.cursor()),
             Action::Insert('p') => {

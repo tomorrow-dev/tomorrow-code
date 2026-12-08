@@ -155,6 +155,10 @@ const FRENCH: &[(&str, &str)] = &[
     ("memory", "Modifie les fichiers de mémoire"),
     ("model", "choisit le modèle des prochains tours"),
     (
+        "objective",
+        "[nom [auto|night|off]] : les objectifs et leur pilote, ou en bascule un",
+    ),
+    (
         "output-style",
         "Choisit le style de sortie, directement ou dans un menu",
     ),
