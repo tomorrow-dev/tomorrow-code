@@ -32,6 +32,8 @@ struct Pilot {
     remote: Option<Remote>,
     /// The tickets filed since the last time they were taken.
     taken: Vec<String>,
+    /// Why the last `advance` filed nothing.
+    idle: &'static str,
 }
 
 /// The folder and the id of the item a ticket of the tracked backlog names.
@@ -54,6 +56,7 @@ impl Pilot {
             file: None,
             remote: None,
             taken: Vec::new(),
+            idle: "",
         }
     }
 
@@ -111,6 +114,7 @@ impl Pilot {
         go: bool,
         order: &[String],
     ) -> Result<bool, tmrw_store::Error> {
+        self.idle = "";
         let mut busy: BTreeSet<String> = BTreeSet::new();
         let mut filed: BTreeMap<String, NodeState> = BTreeMap::new();
         for node in graph.nodes().filter(|node| self.files(node)) {
@@ -128,9 +132,11 @@ impl Pilot {
             places.saturating_sub(busy.len())
         };
         if free == 0 {
+            self.idle = "every place of the project is taken";
             return Ok(false);
         }
         let Some((id, snapshot)) = self.read().await else {
+            self.idle = "its backlog cannot be read";
             return Ok(false);
         };
         let reference = |ticket: &Ticket| format!("{id}#{}", ticket.reference());
@@ -173,7 +179,17 @@ impl Pilot {
             .collect();
         let items: Vec<Item> = waiting.iter().map(|ticket| Item::of(ticket)).collect();
         let mut filed_any = false;
-        for index in independent(&items, &in_flight, free) {
+        let chosen = independent(&items, &in_flight, free);
+        self.idle = if open.is_empty() {
+            "no open item: each one is delivered, proposed or waits for its predecessors"
+        } else if waiting.is_empty() {
+            "its open items are already in flight"
+        } else if chosen.is_empty() {
+            "the next items name an item or a file already in flight"
+        } else {
+            ""
+        };
+        for index in chosen {
             filed_any = true;
             let next = waiting[index];
             self.taken.push(reference(next));
@@ -190,6 +206,14 @@ impl Pilot {
             })?;
         }
         Ok(filed_any)
+    }
+
+    fn idle_reason(&self) -> &'static str {
+        if self.idle.is_empty() {
+            "the pilot found no item to take"
+        } else {
+            self.idle
+        }
     }
 
     /// The line added to the task of the executor of `pr` when it is the last PR of its item.
@@ -499,6 +523,12 @@ impl Pilots {
                 .advance(graph, runs, (lane.places)(&root), go, &order)
                 .await?;
             self.filed.append(&mut pilot.taken);
+            if (lane.go)(&root) && !filed {
+                self.notes.push((
+                    root.clone(),
+                    format!("Go: nothing starts, {}", pilot.idle_reason()),
+                ));
+            }
             if let Some(group) = group.filter(|_| filed) {
                 served.insert(group);
             }
@@ -628,6 +658,32 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(titles.len(), 1, "{titles:?}");
         assert!(titles[0].starts_with("B1. Router"), "{titles:?}");
+    }
+
+    #[tokio::test]
+    async fn go_with_nothing_to_take_says_why() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(root.join("docs/backlog.md"), "# Backlog\n\n- [x] P1. Router\n").unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilots = Pilots::default();
+        pilots.refresh(&[root.display().to_string()]);
+        let lane = Lane {
+            runs: &|_, _| true,
+            places: &|_| 4,
+            order: &|_| Vec::new(),
+            go: &|_| true,
+            group_go: &|_| None,
+            pending: &[],
+            quota: None,
+        };
+
+        pilots.advance(&mut graph, &lane).await.unwrap();
+
+        let notes = pilots.take_notes();
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(notes[0].1.starts_with("Go: nothing starts, no open item"), "{notes:?}");
     }
 
     #[tokio::test]
