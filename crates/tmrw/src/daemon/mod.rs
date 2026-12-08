@@ -44,6 +44,7 @@ pub(crate) mod system;
 mod tailnet;
 pub mod teleport;
 pub mod terminals;
+mod transitions;
 mod triggers;
 mod updater;
 mod web;

@@ -32,6 +32,12 @@ struct Pilot {
     remote: Option<Remote>,
 }
 
+/// The folder and the id of the item a ticket of the tracked backlog names.
+pub(super) fn tracked_item(ticket: &str) -> Option<(&str, &str)> {
+    let (root, reference) = ticket.strip_prefix(TRACKED)?.rsplit_once('#')?;
+    Some((root, reference.strip_prefix("item:")?))
+}
+
 /// The remote source the pilot follows, with its last reading.
 struct Remote {
     source: tmrw_work::Remote,
@@ -532,6 +538,16 @@ mod tests {
             .checking(&pr, &graph)
             .unwrap();
         assert!(line.contains("`Closes #12`"), "{line}");
+    }
+
+    #[test]
+    fn a_tracked_ticket_names_its_folder_and_its_item() {
+        assert_eq!(
+            tracked_item("tracked:/a/b#item:k7m2"),
+            Some(("/a/b", "k7m2"))
+        );
+        assert_eq!(tracked_item("backlog:/a/docs/backlog.md#fp:1"), None);
+        assert_eq!(tracked_item("tracked:/a/b#other"), None);
     }
 
     #[test]

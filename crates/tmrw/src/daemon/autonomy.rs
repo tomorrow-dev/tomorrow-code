@@ -28,6 +28,7 @@ use super::jobs::{Card, JobState, Jobs, Launch};
 use super::pilot::Pilots;
 use super::planning::Planning;
 use super::review::{self, ATTEMPTS, Verdict};
+use super::transitions::{Change, Transitions};
 
 /// The pause between two looks at the graph.
 const BEAT: Duration = Duration::from_secs(5);
@@ -56,6 +57,8 @@ pub(super) struct Executor {
     /// The worktree and branch made for a node that starts, until the graph holds them.
     places: BTreeMap<NodeId, (String, String)>,
     pilots: Pilots,
+    /// What the engine writes into the tracked backlogs, flushed at the end of each beat.
+    transitions: Transitions,
     /// The method of the plugins, or the built-in one: which skill each phase calls.
     method: Method,
     /// The proof and boundary commands a plugin brings.
@@ -136,6 +139,7 @@ impl Executor {
             events,
             admission,
             pilots: Pilots::default(),
+            transitions: Transitions::default(),
             root: std::env::current_dir().unwrap_or_default(),
             registry,
             waits: BTreeMap::new(),
@@ -238,6 +242,9 @@ impl Executor {
                 let _ = file.set_group_go(group, false);
             }
             self.start_ready(&load).await;
+            for (root, why) in self.transitions.flush() {
+                self.notice_stop(&root, &format!("backlog update: {why}"));
+            }
             tokio::time::sleep(BEAT).await;
         }
     }
@@ -771,8 +778,11 @@ impl Executor {
 
     fn merge(&mut self, pr: &TaskNode, session: &str) -> Result<(), tmrw_store::Error> {
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
-        match review::merge(&worktree) {
-            Ok(()) => {
+        match review::merge(&worktree, Self::pr_title(pr).as_deref()) {
+            Ok(url) => {
+                if let Some(ticket) = pr.ticket.as_deref().filter(|_| !url.is_empty()) {
+                    self.transitions.record(ticket, Change::Link(url));
+                }
                 MissionLedger::open(&self.journal)?.engine_fact(
                     &Self::mission_of(pr),
                     &format!("PR of node {} merged", pr.id.0),
@@ -1113,8 +1123,7 @@ impl Executor {
             tmrw_hooks::Hooks::default(),
             WorktreeSettings::load(&repository, home.as_deref()),
         );
-        let name = format!("pr-{}", node.id.0);
-        let branch = format!("pr/{}", node.id.0);
+        let (name, branch) = self.names(node);
         if let Ok(made) = service
             .create(Request {
                 owner: &name,
@@ -1135,6 +1144,34 @@ impl Executor {
                 ),
             );
         }
+    }
+
+    /// The name of the worktree and of the branch of a PR node: the handle of its backlog item
+    /// (`k7m2-add-the-login-page`) so that GitHub finds the item again, `pr-<node>` otherwise.
+    fn names(&self, node: &TaskNode) -> (String, String) {
+        let handle = node
+            .ticket
+            .as_deref()
+            .and_then(super::pilot::tracked_item)
+            .and_then(|(root, id)| tmrw_work::TrackedStore::open(root).handle_of(id).ok());
+        let taken: Vec<&str> = self
+            .graph
+            .nodes()
+            .filter(|other| other.id != node.id)
+            .filter_map(|other| other.branch.as_deref())
+            .collect();
+        names_of(handle.as_deref(), node.id, &taken)
+    }
+
+    /// The title of the pull request of `pr`: its item's handle, then what it does.
+    fn pr_title(pr: &TaskNode) -> Option<String> {
+        let (root, id) = super::pilot::tracked_item(pr.ticket.as_deref()?)?;
+        let handle = tmrw_work::TrackedStore::open(root).handle_of(id).ok()?;
+        let what = pr.title.lines().next().unwrap_or_default().trim();
+        Some(format!(
+            "{handle}: {}",
+            what.chars().take(72).collect::<String>()
+        ))
     }
 
     /// Starts `node` on a fresh session, in its worktree, linked to its ticket so that the ticket
@@ -1395,6 +1432,22 @@ belongs to a fresh session: the journal is the memory, not this conversation.",
     }
 }
 
+/// The worktree and the branch of a PR node: the handle of its item, with the node when another
+/// node already took that branch; `pr-<node>` and `pr/<node>` without an item.
+fn names_of(handle: Option<&str>, node: NodeId, taken: &[&str]) -> (String, String) {
+    match handle {
+        Some(handle) => {
+            let name = if taken.contains(&handle) {
+                format!("{handle}-{}", node.0)
+            } else {
+                handle.to_owned()
+            };
+            (name.clone(), name)
+        }
+        None => (format!("pr-{}", node.0), format!("pr/{}", node.0)),
+    }
+}
+
 /// `17:40`, the local hour of `at` (Unix seconds).
 fn hour(at: u64) -> String {
     i64::try_from(at)
@@ -1448,6 +1501,51 @@ fn ticket_reference(ticket: &str, source: &str) -> Option<tmrw_work::TicketRef> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_branch_and_the_worktree_of_an_item_carry_its_id() {
+        assert_eq!(
+            names_of(Some("k7m2-add-login"), NodeId(5), &["pr/1"]),
+            ("k7m2-add-login".to_owned(), "k7m2-add-login".to_owned())
+        );
+        assert_eq!(
+            names_of(Some("k7m2-add-login"), NodeId(6), &["k7m2-add-login"]).1,
+            "k7m2-add-login-6"
+        );
+        assert_eq!(
+            names_of(None, NodeId(5), &[]),
+            ("pr-5".to_owned(), "pr/5".to_owned())
+        );
+    }
+
+    #[test]
+    fn the_pr_of_a_tracked_item_is_titled_with_its_handle() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = tmrw_work::TrackedStore::open(dir.path());
+        let item = store
+            .create_item(tmrw_work::NewItem {
+                title: "Add the login page".into(),
+                ..tmrw_work::NewItem::default()
+            })
+            .unwrap();
+        let node = |ticket: String| TaskNode {
+            id: NodeId(1),
+            kind: NodeKind::Pr,
+            title: "Login form\nmore".into(),
+            ticket: Some(ticket),
+            state: NodeState::Ready,
+            attempt: 0,
+            branch: None,
+            worktree: None,
+            session_id: None,
+        };
+        let ticket = format!("tracked:{}#item:{}", dir.path().display(), item.id);
+        assert_eq!(
+            Executor::pr_title(&node(ticket)),
+            Some(format!("{}-add-the-login-page: Login form", item.id))
+        );
+        assert_eq!(Executor::pr_title(&node("backlog:/x#fp:1".into())), None);
+    }
 
     #[test]
     fn a_reversible_recommendation_of_the_engine_is_due_after_the_inbox_delay() {

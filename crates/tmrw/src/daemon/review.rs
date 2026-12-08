@@ -215,19 +215,20 @@ pub(super) fn size(worktree: &Path) -> &'static str {
     }
 }
 
-/// Merges the pull request of the branch of `worktree`, squashed.
+/// Merges the pull request of the branch of `worktree`, squashed; its address. `title` names the
+/// pull request when it is opened here.
 ///
 /// # Errors
 /// What `gh` said.
-pub(super) fn merge(worktree: &Path) -> Result<(), String> {
-    publish(worktree, "gh")?;
+pub(super) fn merge(worktree: &Path, title: Option<&str>) -> Result<String, String> {
+    let url = publish(worktree, "gh", title)?;
     let output = Command::new("gh")
         .args(["pr", "merge", "--squash", "--delete-branch"])
         .current_dir(worktree)
         .output()
         .map_err(|error| error.to_string())?;
     if output.status.success() {
-        Ok(())
+        Ok(url)
     } else {
         Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
     }
@@ -272,25 +273,37 @@ impl Failures {
 }
 
 /// Pushes the branch of `worktree` and opens its pull request with `gh` when it has none, so
-/// that the merge finds one: the executor only commits.
-pub(super) fn publish(worktree: &Path, gh: &str) -> Result<(), String> {
+/// that the merge finds one: the executor only commits. `title` is the title of the pull request
+/// it opens, the first commit's by default. Returns the address of the pull request (empty when
+/// `gh` did not say).
+pub(super) fn publish(worktree: &Path, gh: &str, title: Option<&str>) -> Result<String, String> {
     git(worktree, &["push", "--quiet", "-u", "origin", "HEAD"])
         .ok_or("the branch did not push to origin")?;
-    let has_one = Command::new(gh)
-        .args(["pr", "view"])
+    let existing = Command::new(gh)
+        .args(["pr", "view", "--json", "url", "-q", ".url"])
         .current_dir(worktree)
         .output()
-        .is_ok_and(|output| output.status.success());
-    if has_one {
-        return Ok(());
+        .ok()
+        .filter(|output| output.status.success());
+    if let Some(output) = existing {
+        return Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned());
     }
-    let output = Command::new(gh)
-        .args(["pr", "create", "--fill"])
+    let mut create = Command::new(gh);
+    create.args(["pr", "create", "--fill"]);
+    if let Some(title) = title {
+        create.args(["--title", title]);
+    }
+    let output = create
         .current_dir(worktree)
         .output()
         .map_err(|error| error.to_string())?;
     if output.status.success() {
-        Ok(())
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .last()
+            .unwrap_or_default()
+            .trim()
+            .to_owned())
     } else {
         Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
     }
@@ -364,11 +377,11 @@ mod tests {
         run(&work, &["commit", "-q", "--allow-empty", "-m", "change"]);
 
         // `true` stands for a `gh` that finds the pull request of the branch.
-        publish(&work, "true").unwrap();
+        publish(&work, "true", None).unwrap();
         let origin = dir.path().join("origin");
         assert!(git(&origin, &["rev-parse", "--verify", "pr/7"]).is_some());
         // `false` stands for a `gh` that finds none and cannot open one.
-        assert!(publish(&work, "false").is_err());
+        assert!(publish(&work, "false", None).is_err());
     }
 
     #[test]

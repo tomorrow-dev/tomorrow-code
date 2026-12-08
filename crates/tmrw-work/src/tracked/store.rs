@@ -59,12 +59,19 @@ impl TrackedStore {
         self.find(id).map(|(path, _)| path)
     }
 
+    /// What names the item `id` in a branch, a worktree and a pull request: its file name
+    /// without the extension (`k7m2-add-the-login-page`).
+    pub fn handle_of(&self, id: &str) -> Result<String, Error> {
+        let path = self.path_of(id)?;
+        Ok(path
+            .file_stem()
+            .expect("a file has a name")
+            .to_string_lossy()
+            .into_owned())
+    }
+
     /// Changes the item `id` with `change`; a new title moves its file to the name that follows.
-    pub(super) fn update_item(
-        &self,
-        id: &str,
-        change: impl FnOnce(&mut Item),
-    ) -> Result<Item, Error> {
+    pub fn update_item(&self, id: &str, change: impl FnOnce(&mut Item)) -> Result<Item, Error> {
         let (path, mut item) = self.find(id)?;
         change(&mut item);
         let target = self.backlog_dir().join(item.file_name());
@@ -329,6 +336,18 @@ mod tests {
             store.set_status("zzzz", Status::Done),
             Err(Error::UnknownTicket(_))
         ));
+    }
+
+    #[test]
+    fn the_handle_of_an_item_starts_with_its_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(dir.path());
+        let item = store.create_item(new("Add the login page")).unwrap();
+        assert_eq!(
+            store.handle_of(&item.id).unwrap(),
+            format!("{}-add-the-login-page", item.id)
+        );
+        assert!(store.handle_of("zzzz").is_err());
     }
 
     #[test]
