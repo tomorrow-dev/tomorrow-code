@@ -111,24 +111,28 @@ function ContextView(props: { c: ContextMap; session: string }) {
           <For each={props.c.pins}>{(pin) => <li>{pin}</li>}</For>
         </ul>
       </Show>
-      <div class="muted" style="font-size:var(--fs-xs);display:flex;gap:6px;align-items:center;margin:6px 0">
-        {t("session.autocompact")}
-        <input
-          type="number"
-          min="1"
-          style="width:64px"
-          value={props.c.compaction_k}
-          aria-label={t("session.autocompact")}
-          onChange={threshold}
-        />
-        k
-        <button class="btn sm ghost" type="button" onClick={() => autocompact("on")}>
-          on
-        </button>
-        <button class="btn sm ghost" type="button" onClick={() => autocompact("off")}>
-          off
-        </button>
-      </div>
+      <details class="muted" style="font-size:var(--fs-xs);margin:6px 0">
+        <summary>
+          {t("session.autocompact")} · {props.c.compaction_k}k
+        </summary>
+        <div style="display:flex;gap:6px;align-items:center;margin:6px 0">
+          <input
+            type="number"
+            min="1"
+            style="width:64px"
+            value={props.c.compaction_k}
+            aria-label={t("session.autocompact")}
+            onChange={threshold}
+          />
+          k
+          <button class="btn sm ghost" type="button" onClick={() => autocompact("on")}>
+            on
+          </button>
+          <button class="btn sm ghost" type="button" onClick={() => autocompact("off")}>
+            off
+          </button>
+        </div>
+      </details>
     </>
   );
 }
