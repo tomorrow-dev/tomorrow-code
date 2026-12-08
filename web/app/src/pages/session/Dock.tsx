@@ -11,7 +11,7 @@ import type { SessionState } from "../../gen/SessionState";
 import type { SettingsDoc } from "../../gen/SettingsDoc";
 import type { Todo } from "../../gen/Todo";
 import { loadStrings, t } from "../../i18n";
-import { modelsFor } from "../../models";
+import { modelPick, modelRows } from "../../models";
 import { NEW_SESSION } from "../../nav";
 import { http } from "../../net";
 import { href, navigate } from "../../router";
@@ -350,7 +350,8 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     return true;
   };
 
-  const models = (): Option[] => modelsFor(props.d.head.model).map((m) => ({ label: m, value: m }));
+  const models = (): Option[] =>
+    modelRows(props.d.models, props.d.head.model).map((m) => ({ label: m.name, value: m.name }));
   const accounts = (): Option[] =>
     state.accounts.map((a) => ({
       label: a.name,
@@ -680,8 +681,9 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
             options={models()}
             value={props.d.head.model}
             onPick={(o) => {
+              if (o.value === props.d.head.model) return;
               awaitModel(id(), props.d.head.model);
-              void send({ cmd: "set_model", id: id(), model: o.value });
+              for (const command of modelPick(id(), props.d.head.model, o.value, null)) void send(command);
             }}
           />
           <Pill

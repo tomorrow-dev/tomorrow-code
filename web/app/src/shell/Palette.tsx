@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { send, state } from "../data";
 import { locale, setLocale, t } from "../i18n";
-import { MODELS } from "../models";
+import { modelPick, PRESETS } from "../models";
 import { ALL_PAGES } from "../nav";
 import { navigate, param, path, project } from "../router";
 import { applyTheme, THEMES } from "../theme";
@@ -94,13 +94,13 @@ export default function Palette() {
       run: () => setComposerInsert(`/${c.name} `),
     })),
     ...(path() === "/session" && param("s")
-      ? MODELS.map((m) => ({
+      ? PRESETS.map((p) => ({
           group: t("palette.models"),
-          label: m,
+          label: p.label,
           hint: "",
           run: () => {
-            void send({ cmd: "set_model", id: param("s") ?? "", model: m });
-            toast(t("session.t.model", { model: m }));
+            for (const command of modelPick(param("s") ?? "", "", p.model, p.effort)) void send(command);
+            toast(t("session.t.model", { model: p.label }));
           },
         }))
       : []),

@@ -2,12 +2,16 @@ import type { Command } from "./gen/Command";
 import type { Effort } from "./gen/Effort";
 import type { ModelChoice } from "./gen/ModelChoice";
 
-/** The models the pickers offer, with their effort. */
-export const MODELS = ["opus-5.5 · high", "opus-5.5 · medium", "sonnet-5.5 · high", "gpt-5.3-codex · high"];
+/** A preset of the palette: what it shows, the model it switches to, and the effort it sets. */
+export type Preset = { label: string; model: string; effort: Effort | null };
 
-/** The models a session's picker offers: the one it runs on first, then the others. */
-export const modelsFor = (current: string): string[] =>
-  current && !MODELS.includes(current) ? [current, ...MODELS] : MODELS;
+/** The presets the palette offers; the session hears the model id and the effort apart. */
+export const PRESETS: Preset[] = [
+  { label: "opus-5.5 · high", model: "claude-opus-5-5", effort: "high" },
+  { label: "opus-5.5 · medium", model: "claude-opus-5-5", effort: "medium" },
+  { label: "sonnet-5.5 · high", model: "claude-sonnet-5-5", effort: "high" },
+  { label: "gpt-5.2-codex", model: "gpt-5.2-codex", effort: null },
+];
 
 /** The rows of `/model`: the session's own model first when the host does not list it. */
 export const modelRows = (models: ModelChoice[], current: string): ModelChoice[] =>
