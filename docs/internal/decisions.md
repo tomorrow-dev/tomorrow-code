@@ -1671,3 +1671,22 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
 - **Prévisualisation par élément :** chaque élément prêt a son lien de test, sans action humaine.
 - **Reprise sans perte :** coupure, veille ou mise à jour, chaque agent reprend où il en était ; le daemon se met à
   jour sans attendre la fin des tours.
+- **Tout ce qui est en cours, d'un coup d'œil :** sous « à toi », la liste « En cours » de l'accueil, une ligne vivante
+  par élément actif (projet, titre, étape en mots simples, barre de progression, temps restant estimé), mise à jour en
+  place sans clignoter ; un toucher ouvre le détail.
+- **Sentiment de productivité :** en tête, « Aujourd'hui : 7 livrés · 4 en cours · 0 qui t'attend » ; un fil « Livré
+  aujourd'hui » (vignette et lien à tester) ; le temps humain économisé estimé, dans le résumé du soir seulement.
+- **TUI :** le pied gagne « 4 en cours · à toi : 0 » ; `/status` montre la même liste « En cours » en lecture.
+
+## Finition : niveau application grand public (2026-12-08)
+
+- **Exigence :** l'impression d'une application comme Notion ou GitHub ; rien à la va-vite.
+- **Design system d'abord :** avant tout nouvel écran, les jetons (couleurs d'état, espacements, rayons, ombres,
+  typographie), les composants de base (ligne, carte, bouton, badge d'état, barre de progression, feuille mobile,
+  palette), les états vides, de chargement (squelettes stables) et d'erreur, en clair et en sombre. Un écran n'utilise
+  que ces composants.
+- **Style :** Inter et JetBrains Mono, icônes Lucide, embarquées dans le binaire (hors ligne).
+- **Recette d'un écran :** captures clair et sombre à 375, 1024 et 1440 px comparées à une base (une différence non
+  voulue bloque) ; survol, focus visible, transitions de 150 ms, retour immédiat (optimiste) et raccourcis clavier ;
+  Lighthouse ≥ 95 en accessibilité et performance, contraste AA, navigation clavier complète, aucun décalage de mise en
+  page.
