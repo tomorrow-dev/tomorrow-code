@@ -387,7 +387,7 @@ async fn fetch(
     target: &Path,
     current: Option<&str>,
     out: &mut impl Write,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let releases = Releases::new()?;
     let release = releases.release(wanted).await?;
     if let Some(current) = current {
@@ -397,7 +397,7 @@ async fn fetch(
         };
         if !Version::parse(release.version()).replaces(current, contains) {
             let _ = writeln!(out, "tmrw {} is up to date", release.version());
-            return Ok(());
+            return Ok(false);
         }
     }
     let bytes = releases.verified(&release).await?;
@@ -408,7 +408,7 @@ async fn fetch(
         release.version(),
         target.display()
     );
-    Ok(())
+    Ok(true)
 }
 
 fn finish(result: Result<(), String>, err: &mut impl Write) -> i32 {
@@ -430,19 +430,35 @@ pub async fn install(
 ) -> i32 {
     let wanted = target.map_or_else(|| channel(dirs), Wanted::parse);
     let result = match install_path() {
-        Some(path) => fetch(&wanted, &path, None, out).await,
+        Some(path) => fetch(&wanted, &path, None, out).await.map(drop),
         None => Err("HOME is not set".to_owned()),
     };
     finish(result, err)
 }
 
-/// `tmrw update`: replaces the running binary by the newest release of the channel.
+/// `tmrw update`: replaces the running binary by the newest release of the channel, then restarts
+/// the installed service on it (the workers keep running under their guardians).
 pub async fn update(dirs: &Dirs, out: &mut impl Write, err: &mut impl Write) -> i32 {
     let result = match std::env::current_exe() {
         Ok(path) => fetch(&channel(dirs), &path, Some(env!("TMRW_VERSION")), out).await,
         Err(error) => Err(error.to_string()),
     };
-    finish(result, err)
+    let installed = matches!(result, Ok(true));
+    let code = finish(result.map(drop), err);
+    if installed {
+        let service = crate::daemon::Service::new(dirs);
+        if service.installed() {
+            match service.restart() {
+                Ok(()) => {
+                    let _ = writeln!(out, "daemon restarted on the new binary");
+                }
+                Err(error) => {
+                    let _ = writeln!(err, "Warning: daemon not restarted: {error}");
+                }
+            }
+        }
+    }
+    code
 }
 
 /// `tmrw uninstall [--purge]`: removes `~/.local/bin/tmrw`, and with `purge` the folders of tmrw.
