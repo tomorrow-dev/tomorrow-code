@@ -7,6 +7,7 @@ import type { Access } from "../src/gen/Access.ts";
 import type { Backlog } from "../src/gen/Backlog.ts";
 import type { CapacityReport } from "../src/gen/CapacityReport.ts";
 import type { Change } from "../src/gen/Change.ts";
+import type { ClientError } from "../src/gen/ClientError.ts";
 import type { Command } from "../src/gen/Command.ts";
 import type { Delivery } from "../src/gen/Delivery.ts";
 import type { Delta } from "../src/gen/Delta.ts";
@@ -48,6 +49,9 @@ let next = 1000;
 const backlog = JSON.parse(
   readFileSync(new URL("./fixtures/backlog.json", import.meta.url), "utf8"),
 ) as Backlog;
+
+/** The errors the client reported, as the daemon keeps them. */
+const clientErrors: ClientError[] = [];
 
 /** The backlog commands on the fixture in memory, with the progress of the milestones kept up to date. */
 function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): void {
@@ -340,6 +344,25 @@ const server = createServer(async (req, res) => {
         qr_svg: fakeQr(),
       } satisfies Pairing),
     );
+  } else if (url.pathname === "/api/client-errors") {
+    if (req.method === "POST") {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        const r = JSON.parse(body) as Pick<ClientError, "message" | "stack" | "page">;
+        const seen = clientErrors.find((e) => e.message === r.message && e.page === r.page);
+        if (seen) {
+          seen.count++;
+          seen.last_at = Math.floor(Date.now() / 1000);
+        } else
+          clientErrors.unshift({ ...r, version: "dev", count: 1, last_at: Math.floor(Date.now() / 1000) });
+        res.statusCode = 204;
+        res.end();
+      });
+    } else {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify(clientErrors));
+    }
   } else if (url.pathname === "/api/backlog") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(backlog));

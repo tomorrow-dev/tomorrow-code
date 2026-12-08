@@ -1,4 +1,5 @@
 import { render } from "solid-js/web";
+import { installClientErrors } from "./clientErrors";
 import { start, watchVisibility } from "./data";
 import { initLocale, t } from "./i18n";
 import { offerPush } from "./push";
@@ -9,6 +10,7 @@ import { installTips } from "./tip";
 import "./styles.css";
 import { http } from "./net";
 
+installClientErrors();
 applyTheme(theme());
 interceptLinks();
 installTips();

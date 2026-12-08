@@ -3,6 +3,7 @@ import { ask, isEmpty, sandboxSeen, send, state } from "../../data";
 import { ago, clock, dayUnit, nowSecs, projectName } from "../../format";
 import type { Access } from "../../gen/Access";
 import type { AuditKind } from "../../gen/AuditKind";
+import type { ClientError } from "../../gen/ClientError";
 import type { Command } from "../../gen/Command";
 import type { HostReport } from "../../gen/HostReport";
 import type { Pairing } from "../../gen/Pairing";
@@ -41,6 +42,18 @@ const FILTERS: [string, Key][] = [
 async function load(): Promise<SystemReport | null> {
   const res = await http("/api/system");
   return res.ok ? ((await res.json()) as SystemReport) : null;
+}
+
+async function loadProblems(): Promise<ClientError[]> {
+  const res = await http("/api/client-errors", undefined, { background: true }).catch(() => null);
+  return res?.ok ? ((await res.json()) as ClientError[]) : [];
+}
+
+/** The issue form of the project, filled with what the daemon kept of the error: no personal data. */
+export function issueUrl(e: ClientError): string {
+  const body = `Message: ${e.message}\nPage: ${e.page}\nVersion: ${e.version}`;
+  const query = new URLSearchParams({ title: `Web client error: ${e.message.slice(0, 80)}`, body });
+  return `https://github.com/tomorrow-dev/tomorrow-code/issues/new?${query}`;
 }
 
 function Gauge(props: { label: string; pct: number; right: string }) {
@@ -345,6 +358,7 @@ function Sandbox(props: { s: SandboxReport; mutate: () => void }) {
 
 export default function Systeme() {
   const [report, { refetch }] = createResource(load);
+  const [problems] = createResource(loadProblems);
   // A session told another sandbox mode (`/sandbox` in a terminal): the switches follow it.
   createEffect(on(sandboxSeen, () => void refetch(), { defer: true }));
   const [adding, setAdding] = createSignal(false);
@@ -677,6 +691,32 @@ export default function Systeme() {
                   </For>
                 </div>
               </section>
+
+              <Show when={problems()?.length}>
+                <section class="section" id="problemes">
+                  <div class="label">
+                    {t("sys.problems")} <span class="n">{problems()?.length}</span>
+                  </div>
+                  <div class="list maint">
+                    <For each={problems()}>
+                      {(e) => (
+                        <div class="row">
+                          <span>
+                            <b>{e.message}</b>
+                            <small>
+                              {e.page} · {e.version} · {ago(e.last_at)}
+                              {e.count > 1 ? ` · ${t("sys.problem_times", { n: e.count })}` : ""}
+                            </small>
+                          </span>
+                          <a class="btn sm ghost" href={issueUrl(e)} target="_blank" rel="noreferrer">
+                            {t("sys.problem_report")}
+                          </a>
+                        </div>
+                      )}
+                    </For>
+                  </div>
+                </section>
+              </Show>
 
               <section class="section" id="securite">
                 <div class="label">
