@@ -472,6 +472,9 @@ impl Executor {
             {
                 return self.ask_merge(node, &mission, why);
             }
+            if let Some(why) = unproven(&self.journal, &self.graph, node) {
+                return self.hold_for_test(node, &mission, why);
+            }
             return self.merge(node, &card.id);
         }
         let reviewer = self.graph.add(NewNode {
@@ -560,6 +563,9 @@ impl Executor {
             .or_else(|| self.validated_by_hand(&pr))
         {
             return self.ask_merge(&pr, &mission, why);
+        }
+        if let Some(why) = unproven(&self.journal, &self.graph, &pr) {
+            return self.hold_for_test(&pr, &mission, why);
         }
         self.merge(&pr, &card.id)
     }
@@ -913,6 +919,29 @@ impl Executor {
         std::fs::write(review::side_file(&self.journal, "merge", pr.id.0), id)?;
         self.graph.wait_for_decision(pr.id)?;
         Ok(())
+    }
+
+    /// The last PR of an item has criteria no proof command showed: it is opened for the person
+    /// to try, the item moves to `test`, and the merge waits for the person.
+    fn hold_for_test(
+        &mut self,
+        pr: &TaskNode,
+        mission: &str,
+        why: &str,
+    ) -> Result<(), tmrw_store::Error> {
+        let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
+        let url =
+            review::publish(&worktree, "gh", Self::pr_title(pr).as_deref()).unwrap_or_default();
+        if let Some(ticket) = pr.ticket.as_deref() {
+            if !url.is_empty() {
+                self.transitions.record(ticket, Change::Link(url));
+            }
+            let proofs = proofs_of(&self.journal, mission);
+            self.transitions.record(ticket, Change::Proofs(proofs));
+            self.transitions
+                .record(ticket, Change::Status(Status::Test));
+        }
+        self.ask_merge(pr, mission, why)
     }
 
     /// The PR nodes whose merge a person decided: merged now.
@@ -1468,6 +1497,24 @@ fn last_pr(graph: &TaskGraph, pr: &TaskNode) -> bool {
     })
 }
 
+/// Why the last PR of a tracked item may not merge by itself: a criterion has no proof command
+/// that ran and passed, or the item has no criteria. The merge also needs the green review the
+/// guard already asks for.
+fn unproven(journal: &Path, graph: &TaskGraph, pr: &TaskNode) -> Option<&'static str> {
+    super::pilot::tracked_item(pr.ticket.as_deref()?)?;
+    if !last_pr(graph, pr) {
+        return None;
+    }
+    let criteria = MissionLedger::open(journal)
+        .and_then(|ledger| ledger.criteria(pr.ticket.as_deref().unwrap_or_default()))
+        .unwrap_or_default();
+    (criteria.is_empty()
+        || criteria
+            .iter()
+            .any(|criterion| criterion.proof_command.is_none() || !criterion.passes))
+    .then_some("has a criterion no test or command proved")
+}
+
 /// The criteria of `mission` a proof command proved, with that command: what the item records.
 fn proofs_of(journal: &Path, mission: &str) -> Vec<(String, String)> {
     MissionLedger::open(journal)
@@ -1674,6 +1721,57 @@ mod tests {
         assert_eq!(
             proofs_of(&journal, ticket),
             [("it shows".to_owned(), "cargo test shows".to_owned())]
+        );
+    }
+
+    #[test]
+    fn the_last_pr_of_an_item_merges_alone_only_when_every_criterion_has_a_proof_that_ran() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = dir.path().join("journal.db");
+        let mut graph = TaskGraph::open(&journal).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let first = node(&mut graph, NodeKind::Pr, ticket);
+        let last = node(&mut graph, NodeKind::Pr, ticket);
+        let (first, last) = (
+            graph.node(first).unwrap().clone(),
+            graph.node(last).unwrap().clone(),
+        );
+        let ledger = MissionLedger::open(&journal).unwrap();
+        let set = |id: &str, command: Option<&str>, passes: bool| {
+            ledger
+                .set_criterion(
+                    ticket,
+                    &Criterion {
+                        id: id.into(),
+                        text: id.into(),
+                        proof_command: command.map(str::to_owned),
+                        passes,
+                    },
+                )
+                .unwrap();
+        };
+        assert!(
+            unproven(&journal, &graph, &first).is_none(),
+            "not the last PR"
+        );
+        graph
+            .finish(first.id, true, run(first.id, "merged"))
+            .unwrap();
+        assert!(unproven(&journal, &graph, &last).is_some(), "no criteria");
+        set("a-1", Some("cargo test a"), true);
+        assert!(unproven(&journal, &graph, &last).is_none(), "all proven");
+        set("a-2", None, true);
+        assert!(
+            unproven(&journal, &graph, &last).is_some(),
+            "passing without a command is no proof"
+        );
+        set("a-2", Some("cargo test b"), false);
+        assert!(unproven(&journal, &graph, &last).is_some(), "a red proof");
+        let other = node(&mut graph, NodeKind::Pr, "backlog:/p/docs/backlog.md#fp:1");
+        let other = graph.node(other).unwrap().clone();
+        assert!(
+            unproven(&journal, &graph, &other).is_none(),
+            "tracked items only"
         );
     }
 
