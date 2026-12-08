@@ -60,22 +60,56 @@ impl fmt::Display for Wait {
     }
 }
 
-/// The rule that lets a node start, and the ceiling of nodes that run at once.
+/// What a node takes once it runs, in the load average (one core busy).
+const NODE_LOAD: f64 = 1.0;
+
+impl Load {
+    /// How many more nodes the cores and the memory hold; unbounded when neither could be read.
+    fn room(&self) -> usize {
+        let cores = self.load.map_or(usize::MAX, |current| {
+            let free = MAX_LOAD_PER_CORE * self.cores.max(1) as f64 - current;
+            (free / NODE_LOAD).max(0.0) as usize
+        });
+        let memory = self
+            .available_mb
+            .map_or(usize::MAX, |mb| (mb / MIN_AVAILABLE_MB) as usize);
+        cores.min(memory)
+    }
+
+    /// Counts a node that just started, before the next sample sees it: the nodes started in one
+    /// pass do not all read the same free room.
+    pub fn reserve(&mut self) {
+        if let Some(current) = &mut self.load {
+            *current += NODE_LOAD;
+        }
+        if let Some(mb) = &mut self.available_mb {
+            *mb = mb.saturating_sub(MIN_AVAILABLE_MB);
+        }
+    }
+}
+
+/// The rule that lets a node start: the room of the machine and the subscription windows, under
+/// the ceiling the person may set.
 #[derive(Debug, Clone, Copy)]
 pub struct Admission {
-    ceiling: usize,
+    ceiling: Option<usize>,
 }
 
 impl Admission {
-    /// The ceiling is `configured`, or min(4, cores / 4) when the person set none; never 0.
-    pub fn new(cores: usize, configured: Option<usize>) -> Self {
+    /// `configured` (`maxConcurrent`) caps the nodes that run at once; without it, only the room
+    /// of the machine and the windows do. Never 0.
+    pub fn new(configured: Option<usize>) -> Self {
         Self {
-            ceiling: configured.unwrap_or_else(|| (cores / 4).min(4)).max(1),
+            ceiling: configured.map(|count| count.max(1)),
         }
     }
 
-    pub fn ceiling(&self) -> usize {
+    /// How many nodes may run at once while `running` run under `load`: the ceiling when the
+    /// person set one, else those running and as many more as the machine holds; never 0.
+    pub fn capacity(&self, running: usize, load: &Load) -> usize {
         self.ceiling
+            .unwrap_or_else(|| running.saturating_add(load.room()))
+            .max(1)
     }
 
     /// Whether one more node may start while `running` run.
@@ -83,11 +117,10 @@ impl Admission {
     /// # Errors
     /// What the node waits for.
     pub fn admit(&self, running: usize, load: &Load) -> Result<(), Wait> {
-        if running >= self.ceiling {
-            return Err(Wait::because(format_args!(
-                "{running} of {} running",
-                self.ceiling
-            )));
+        if let Some(ceiling) = self.ceiling
+            && running >= ceiling
+        {
+            return Err(Wait::because(format_args!("{running} of {ceiling} running")));
         }
         if let Some(current) = load.load
             && current >= MAX_LOAD_PER_CORE * load.cores.max(1) as f64
@@ -133,8 +166,8 @@ mod tests {
 
     #[test]
     fn a_node_starts_when_everything_has_room_and_waits_with_its_reason_otherwise() {
-        let admission = Admission::new(16, None);
-        assert_eq!(admission.ceiling(), 4);
+        let admission = Admission::new(Some(4));
+        assert_eq!(admission.capacity(0, &roomy()), 4);
         assert!(admission.admit(0, &roomy()).is_ok());
         let tight = Load {
             free_disk_mb: Some(3 * 1024),
@@ -145,5 +178,20 @@ mod tests {
             "waits: 3 GB free disk"
         );
         assert!(admission.admit(4, &roomy()).is_err());
+    }
+
+    #[test]
+    fn without_a_ceiling_the_nodes_scale_with_the_free_cores_and_memory() {
+        let admission = Admission::new(None);
+        let mut load = roomy();
+        // 16 cores at 0.8 less a load of 1: 11 more; 32 GB by 4 GB: 8 more.
+        assert_eq!(admission.capacity(2, &load), 10);
+        let mut started = 0;
+        while admission.admit(started, &load).is_ok() {
+            load.reserve();
+            started += 1;
+        }
+        assert_eq!(started, 8);
+        assert!(admission.admit(100, &roomy()).is_ok());
     }
 }

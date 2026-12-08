@@ -202,7 +202,7 @@ impl Executor {
                         pace.window().label()
                     )
                 });
-            let ceiling = self.admission.ceiling();
+            let ceiling = self.admission.capacity(self.graph.running().len(), &load);
             let key = |root: &Path| root.display().to_string();
             let lane = super::pilot::Lane {
                 runs: &|root, name| modes.runs(&super::objectives::id(&key(root), name), minute),
@@ -1068,8 +1068,9 @@ impl Executor {
             .collect();
         self.waits
             .retain(|id, _| ready.iter().any(|node| node.id == *id));
+        let mut load = load.clone();
         for node in ready {
-            if let Err(wait) = self.admission.admit(running, load) {
+            if let Err(wait) = self.admission.admit(running, &load) {
                 if load.free_disk_mb.is_some_and(|mb| mb < 30 * 1024) {
                     self.free_build_caches();
                 }
@@ -1085,7 +1086,10 @@ impl Executor {
                 self.place(&node).await;
             }
             match self.launch(&node) {
-                Ok(()) => running += 1,
+                Ok(()) => {
+                    running += 1;
+                    load.reserve();
+                }
                 Err(error) => self.publish(&Event::TaskParked {
                     node: node.id.0,
                     reason: error.to_string(),

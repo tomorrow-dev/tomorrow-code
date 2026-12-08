@@ -760,20 +760,17 @@ static SETTINGS: [Setting; 60] = [
     Setting::new(
         "maxConcurrent",
         Group::Agents,
-        Kind::Integer {
-            min: 1,
-            max: 64,
-            default: 4,
-        },
+        Kind::AutoInteger { min: 1, max: 64 },
         INHERITED,
         Localized::new("Nœuds en parallèle", "Parallel nodes"),
         Localized::new(
-            "Plafond des nœuds du graphe de tâches que le moteur fait tourner à la fois. Sans \
-             valeur : le plus petit de 4 et du quart des cœurs. Un nœud n'en démarre pas moins \
-             que si la charge, la mémoire, le disque et les fenêtres d'abonnement le permettent.",
-            "Ceiling of the task graph nodes the engine runs at once. With no value: the smaller \
-             of 4 and a quarter of the cores. A node starts only if the load, the memory, the \
-             disk and the subscription windows allow it.",
+            "Plafond facultatif des nœuds du graphe de tâches que le moteur fait tourner à la \
+             fois. `auto` : pas de plafond, autant de nœuds que les cœurs et la mémoire libres en \
+             tiennent. Un nœud ne démarre que si la charge, la mémoire, le disque et les fenêtres \
+             d'abonnement le permettent.",
+            "Optional ceiling of the task graph nodes the engine runs at once. `auto`: no \
+             ceiling, as many nodes as the free cores and memory hold. A node starts only if the \
+             load, the memory, the disk and the subscription windows allow it.",
         ),
     ),
     Setting::new(

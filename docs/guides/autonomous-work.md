@@ -227,7 +227,7 @@ Questions an agent asks in a session nobody is watching are parked in **Waits fo
 
 The daemon runs the nodes of the task graph (planners, executors, reviewers, supervisors) in parallel, each in its own session:
 
-- **Ceiling.** `maxConcurrent` sets how many run at once. Without a value, it is the smaller of 4 and a quarter of the cores, and never less than 1: a 4-core machine runs one node at a time.
+- **Ceiling.** By default (`maxConcurrent: "auto"`) there is none: as many nodes run as the free cores and memory hold, each started node counting for one core and 4 GB until the next sample. A number in `maxConcurrent` caps them.
 - **Admission.** A node starts only while the load stays under 0.8 per core, at least 4 GB of memory is available, at least 30 GB of disk is free, and no window of your Claude subscription is on pace to hit its limit before it resets. When the disk is short, the daemon removes the `target` folders of idle worktrees. The web client shows why each ready node waits.
 - **Worktrees.** Each pull request runs in a git worktree under `.claude/worktrees/`, from a warm pool when one is free, so build caches survive between branches. The `worktree` settings tune the base branch, sparse paths, linked folders and the size of the pool.
 - **Other machines.** With hosts added by `tmrw remote add`, a pull request the local machine has no room for can run on another host's daemon, its worktree staying local.
