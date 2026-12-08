@@ -109,9 +109,9 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   Mono embarquées, icônes Lucide), composants (ligne, carte, bouton, badge d'état, barre de progression, feuille
   mobile, palette Ctrl+K), états vides, squelettes stables, erreurs ; clair et sombre. Banc de captures de référence
   et test « DOM au repos » (aucune mutation sans événement) dans `e2e`.
-- [ ] P2. Accueil : « Aujourd'hui : N livrés · N en cours · N qui t'attend », boîte « à toi », liste « En cours » (une
+- [x] P2. Accueil : « Aujourd'hui : N livrés · N en cours · N qui t'attend », boîte « à toi », liste « En cours » (une
   ligne vivante par élément : projet, titre, étape en mots simples, progression, temps restant), fil « Livré
-  aujourd'hui », une ligne par jalon actif ; tous projets confondus. TUI : compteurs dans le pied, liste dans `/status`.
+  aujourd'hui », une ligne par jalon actif ; tous projets confondus. TUI : compteurs dans le pied, liste dans `/status`. (Web fait ; TUI : reste.)
 - [ ] P3. Décision sur téléphone : un écran, question en mots métier, recommandation pré-sélectionnée et son pourquoi,
   ce que change un non, « OK / Autre choix / Plus tard », détails repliés ; lot de décisions en une notification,
   « tout accepter ». TUI : `/inbox`, « à toi : N » dans le pied.

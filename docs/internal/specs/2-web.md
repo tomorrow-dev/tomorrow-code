@@ -393,7 +393,20 @@ Environ 90 % des visites passent par elle.
 - **Ce que la période change :** les indicateurs (livré, quota), le fil et le livré. « T'attend »,
   « Travail », « Comptes » et « Agents au travail » restent en direct.
 - **Saisie unique**, en tête de page (§ 6.1). Elle est repliée sur une ligne jusqu'au focus.
-- **Quatre indicateurs :**
+- **État du jour (lot P2, remplace les indicateurs, la file « T'attend » en liste et le bloc « Travail » de cette
+  page) :** tous projets confondus (ou le projet choisi), chaque ligne porte son projet, sans mot technique (PR,
+  branche, merge, CI, token, session). Données : `GET /api/backlog` (`updated_at` : mtime du fichier de
+  l'élément, en secondes Unix, pris pour la date de passage à « livré ») et la file de décisions.
+  - Phrase d'état : « Aujourd'hui : N livrés · N en cours · N qui t'attend » (« rien ne t'attend » à 0), aux
+    couleurs d'état `--st-*` ; « qui t'attend » = éléments `test` et `blocked` assignés à toi + décisions.
+  - Boîte « À toi » : les décisions (bouton d'action qui ouvre le tiroir) puis les éléments, chacun avec un lien
+    direct vers le kanban.
+  - « En cours » : une ligne par élément `doing` (projet, titre, étape en mots simples : « Au travail » ou
+    « n points vérifiés sur m », barre de progression, « pour le … » quand le jalon a une date).
+  - « Livré aujourd'hui » : éléments `done` dont `updated_at` est d'aujourd'hui ; « Jalons en cours » : une
+    ligne par jalon d'horizon `now` (barre fait/total, date prévue).
+  - États : squelettes de la hauteur des lignes, état vide (`EmptyBig`), carte d'erreur avec « Réessayer ».
+- **Quatre indicateurs (remplacés par l'état du jour) :**
   - Livré, avec les échecs réparés seuls ;
   - Agents au travail ;
   - T'attend, avec le temps humain estimé (« environ 6 min de toi ») ;
