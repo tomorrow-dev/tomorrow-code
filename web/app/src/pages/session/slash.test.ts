@@ -67,3 +67,22 @@ describe("exit", () => {
     expect(parseSlash("exit now", say)).toBeNull();
   });
 });
+
+describe("commands of the core and of the page", () => {
+  it("/btw, /subtask and /goal carry their text, /goal clear clears", () => {
+    expect(parseSlash("/btw why?", say)).toEqual({ command: { type: "aside", question: "why?" } });
+    expect(parseSlash("/subtask lint", say)).toEqual({ command: { type: "subtask", task: "lint" } });
+    expect(parseSlash("/goal tests pass", say)).toEqual({
+      command: { type: "set_goal", condition: "tests pass" },
+    });
+    expect(parseSlash("/goal clear", say)).toEqual({ command: { type: "clear_goal" } });
+    expect(parseSlash("/btw", say)).toEqual({ say: "usage" });
+  });
+
+  it("/copy takes how many answers back, /t a ticket", () => {
+    expect(parseSlash("/copy", say)).toEqual({ copy: 1 });
+    expect(parseSlash("/copy 2", say)).toEqual({ copy: 2 });
+    expect(parseSlash("/copy x", say)).toEqual({ say: "usage" });
+    expect(parseSlash("/t fix the foot", say)).toEqual({ ticket: "fix the foot" });
+  });
+});
