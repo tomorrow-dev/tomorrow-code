@@ -120,6 +120,29 @@ impl SessionFolder {
         std::fs::write(path, text).map_err(|error| format!("{}: {error}", path.display()))
     }
 
+    /// Writes `autoMemoryEnabled` in the user's `tmrw.jsonc`, as `/memory` of the terminal does:
+    /// the sessions that start next read it. A file of another tool is never written.
+    pub(super) fn set_auto_memory(&self, on: bool) -> Result<(), String> {
+        let file = tmrw_config::Dirs::from_vars(&self.vars)
+            .map_err(|error| error.to_string())?
+            .config()
+            .join("tmrw.jsonc");
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) if !text.trim().is_empty() => text,
+            Ok(_) => "{}".to_owned(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => "{}".to_owned(),
+            Err(error) => return Err(format!("{}: {error}", file.display())),
+        };
+        let mut document = tmrw_config::Document::new(text);
+        document
+            .set(&["autoMemoryEnabled"], &Value::Bool(on))
+            .map_err(|error| error.to_string())?;
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+        }
+        std::fs::write(&file, document.text()).map_err(|error| format!("{}: {error}", file.display()))
+    }
+
     /// The hooks of the settings files of Claude Code and tmrw, user ones first, by event and
     /// matcher as `/hooks` lists them.
     fn hooks(&self, root: &Path) -> Vec<HookRow> {
