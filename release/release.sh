@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Builds the static (musl) binaries of a commit for x86_64 and aarch64, signs them with minisign and
 # publishes a GitHub release. The build runs in its own worktree, so the working copy stays untouched and
-# the release is exactly the commit. The version comes from release/version.sh: a nightly
-# (X.Y.Z-nightly.N) is stamped in the worktree only; a stable (X.Y.Z) commits Cargo.toml, Cargo.lock and
-# its CHANGELOG.md section on main, pushes it and releases that commit.
+# the release is exactly the commit. The version comes from release/version.sh, the last release plus
+# 0.0.1: a nightly stamps it in the worktree only; a stable commits Cargo.toml, Cargo.lock and its
+# CHANGELOG.md section on main, pushes it and releases that commit.
 # Usage: release/release.sh [--stable] [<rev>]   (default rev: origin/main; without --stable, a nightly,
 # prerelease on the `latest` channel)
 # Needs cargo-zigbuild and zig (cross builds) and minisign. The key is ~/.minisign/tmrw.key (MINISIGN_KEY),
@@ -24,11 +24,10 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 work="${TMRW_RELEASE_DIR:-$HOME/.cache/tmrw-release}"
 
 git -C "$root" fetch -q --tags origin
+version="$("$root/release/version.sh" next "$rev")"
 if $stable; then
-  version="$("$root/release/version.sh" next "$rev")"
   notes="$("$root/release/version.sh" changelog "$rev")"
 else
-  version="$("$root/release/version.sh" nightly "$rev")"
   notes="tmrw $version"
 fi
 if [ -e "$work/.git" ]; then

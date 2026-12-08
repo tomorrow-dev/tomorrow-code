@@ -1690,3 +1690,10 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
   voulue bloque) ; survol, focus visible, transitions de 150 ms, retour immédiat (optimiste) et raccourcis clavier ;
   Lighthouse ≥ 95 en accessibilité et performance, contraste AA, navigation clavier complète, aucun décalage de mise en
   page.
+
+## Versions : +0.0.1 à chaque publication (2026-12-08)
+
+- Chaque publication, nightly comme stable, vaut la dernière version publiée plus 0.0.1 (0.1.1, 0.1.2…), sans
+  suffixe `-nightly` ; remplace le calcul d'après les commits conventionnels de « Versions automatiques ». La stable
+  est seulement marquée `--latest` ; son CHANGELOG couvre les commits depuis la stable précédente (dernière section
+  du CHANGELOG).
