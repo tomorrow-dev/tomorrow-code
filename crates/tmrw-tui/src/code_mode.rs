@@ -4,7 +4,9 @@
 
 use std::io;
 
-use crossterm::event::{Event as Input, EventStream, KeyCode, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    Event as Input, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
+};
 use futures::StreamExt;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout};
@@ -87,6 +89,34 @@ fn draw(frame: &mut Frame<'_>, theme: &Theme, cursor: usize) {
     frame.render_widget(Paragraph::new(foot), choices);
 }
 
+/// What `key` answers, moving `cursor` on the choices. In a worker of the daemon (`worker`),
+/// Ctrl+D does nothing: an attached client whose input closes writes it, and quitting would end
+/// the session nobody watches.
+fn answer(key: KeyEvent, cursor: &mut usize, worker: bool) -> Option<CodeModeAnswer> {
+    if key.kind == KeyEventKind::Release {
+        return None;
+    }
+    let control = key.modifiers.contains(KeyModifiers::CONTROL);
+    match key.code {
+        KeyCode::Char('d') if control && worker => None,
+        KeyCode::Char('c' | 'd') if control => Some(CodeModeAnswer::Quit),
+        KeyCode::Up | KeyCode::Char('k') => {
+            *cursor = 0;
+            None
+        }
+        KeyCode::Down | KeyCode::Char('j') | KeyCode::Tab => {
+            *cursor = 1;
+            None
+        }
+        KeyCode::Esc => Some(CodeModeAnswer::StartWithout),
+        KeyCode::Enter => Some(match cursor {
+            0 => CodeModeAnswer::StartWithout,
+            _ => CodeModeAnswer::TurnOn,
+        }),
+        _ => None,
+    }
+}
+
 /// Puts the Code Mode screen up until the person answers, and gives the terminal back.
 ///
 /// # Errors
@@ -94,6 +124,7 @@ fn draw(frame: &mut Frame<'_>, theme: &Theme, cursor: usize) {
 pub async fn ask_code_mode(theme: Theme) -> io::Result<CodeModeAnswer> {
     let mut guard = TerminalGuard::enter()?;
     let mut cursor = 0;
+    let worker = std::env::var_os("TMRW_JOB_ID").is_some();
     let mut keys = EventStream::new();
     let answer = loop {
         guard.terminal().draw(|frame| draw(frame, &theme, cursor))?;
@@ -103,24 +134,37 @@ pub async fn ask_code_mode(theme: Theme) -> io::Result<CodeModeAnswer> {
         let Input::Key(key) = input? else {
             continue;
         };
-        if key.kind == KeyEventKind::Release {
-            continue;
-        }
-        let control = key.modifiers.contains(KeyModifiers::CONTROL);
-        match key.code {
-            KeyCode::Char('c' | 'd') if control => break CodeModeAnswer::Quit,
-            KeyCode::Up | KeyCode::Char('k') => cursor = 0,
-            KeyCode::Down | KeyCode::Char('j') | KeyCode::Tab => cursor = 1,
-            KeyCode::Esc => break CodeModeAnswer::StartWithout,
-            KeyCode::Enter => {
-                break match cursor {
-                    0 => CodeModeAnswer::StartWithout,
-                    _ => CodeModeAnswer::TurnOn,
-                };
-            }
-            _ => {}
+        if let Some(answer) = answer(key, &mut cursor, worker) {
+            break answer;
         }
     };
     guard.restore();
     Ok(answer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_worker_ignores_ctrl_d_on_the_code_mode_screen() {
+        let ctrl_d = KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL);
+        let mut cursor = 0;
+        assert_eq!(
+            answer(ctrl_d, &mut cursor, false),
+            Some(CodeModeAnswer::Quit)
+        );
+        // An attached client whose input closes writes Ctrl+D: the session stays on the screen.
+        assert_eq!(answer(ctrl_d, &mut cursor, true), None);
+        let key = |code| KeyEvent::new(code, KeyModifiers::NONE);
+        answer(key(KeyCode::Down), &mut cursor, true);
+        assert_eq!(
+            answer(key(KeyCode::Enter), &mut cursor, true),
+            Some(CodeModeAnswer::TurnOn)
+        );
+        assert_eq!(
+            answer(key(KeyCode::Esc), &mut cursor, true),
+            Some(CodeModeAnswer::StartWithout)
+        );
+    }
 }
