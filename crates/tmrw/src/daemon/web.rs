@@ -1515,11 +1515,7 @@ impl Backend for DaemonBackend {
                 }
             }
             Command::SetPermission { id, mode } => {
-                let mode = match mode {
-                    tmrw_web_types::PermissionMode::Ask => "default",
-                    tmrw_web_types::PermissionMode::Auto => "auto",
-                    tmrw_web_types::PermissionMode::Plan => "plan",
-                };
+                let mode = mode.host_name();
                 // At once, in the running session: it answers with `ModeChanged`, which every
                 // client applies.
                 let command = tmrw_core::Command::Mode { mode: mode.into() };

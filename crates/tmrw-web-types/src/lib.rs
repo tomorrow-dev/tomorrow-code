@@ -1616,8 +1616,36 @@ pub struct CacheMissCount {
 #[ts(export)]
 pub enum PermissionMode {
     Ask,
+    /// `acceptEdits`: the edits of files pass without asking.
+    AcceptEdits,
     Auto,
+    /// `bypassPermissions`: nothing is asked.
+    Bypass,
     Plan,
+}
+
+impl PermissionMode {
+    /// The mode of the web for a mode the host names (`ModeChanged`): an unknown one asks.
+    pub fn of(host: &str) -> Self {
+        match host {
+            "plan" => Self::Plan,
+            "acceptEdits" => Self::AcceptEdits,
+            "auto" => Self::Auto,
+            "bypassPermissions" => Self::Bypass,
+            _ => Self::Ask,
+        }
+    }
+
+    /// The name the host gives this mode.
+    pub fn host_name(self) -> &'static str {
+        match self {
+            Self::Ask => "default",
+            Self::AcceptEdits => "acceptEdits",
+            Self::Auto => "auto",
+            Self::Bypass => "bypassPermissions",
+            Self::Plan => "plan",
+        }
+    }
 }
 
 /// What the session is doing between two visible steps ("reads your request", 12 s).
@@ -2886,6 +2914,25 @@ mod tests {
             .with("a\u{1f}b");
         assert_eq!(phrase.to_string(), "daemon.issue_close\u{1f}#12\u{1f}a b");
         assert_eq!(String::from(Phrase::new("daemon.seen")), "daemon.seen");
+    }
+
+    #[test]
+    fn every_mode_of_the_host_keeps_its_name_on_the_web() {
+        for mode in [
+            PermissionMode::Ask,
+            PermissionMode::AcceptEdits,
+            PermissionMode::Auto,
+            PermissionMode::Bypass,
+            PermissionMode::Plan,
+        ] {
+            assert_eq!(PermissionMode::of(mode.host_name()), mode);
+        }
+        assert_eq!(
+            PermissionMode::of("acceptEdits"),
+            PermissionMode::AcceptEdits
+        );
+        assert_eq!(PermissionMode::of("manual"), PermissionMode::Ask);
+        assert_eq!(PermissionMode::of("dontAsk"), PermissionMode::Ask);
     }
 
     #[test]

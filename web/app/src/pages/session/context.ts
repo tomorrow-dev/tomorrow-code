@@ -2,10 +2,20 @@ import type { CommandEntry } from "../../gen/CommandEntry";
 import type { ContextCache } from "../../gen/ContextCache";
 import type { HookRow } from "../../gen/HookRow";
 import type { MemoryFile } from "../../gen/MemoryFile";
+import type { PermissionMode } from "../../gen/PermissionMode";
 import type { PermissionRuleRow } from "../../gen/PermissionRuleRow";
 import type { RuleBehavior } from "../../gen/RuleBehavior";
 import type { SessionSettings } from "../../gen/SessionSettings";
 import { http } from "../../net";
+
+/** The footer line of each permission mode, as Claude Code words it. */
+export const FOOTMODE: Record<PermissionMode, `session.footmode.${string}`> = {
+  ask: "session.footmode.ask",
+  accept_edits: "session.footmode.accept_edits",
+  auto: "session.footmode.auto",
+  bypass: "session.footmode.bypass",
+  plan: "session.footmode.plan",
+};
 
 /** The share of the input tokens the cache served, in percent; `null` before any call. */
 export function cacheHit(c: ContextCache): number | null {

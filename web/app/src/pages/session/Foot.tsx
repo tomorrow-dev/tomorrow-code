@@ -5,7 +5,7 @@ import type { SessionDetail } from "../../gen/SessionDetail";
 import { t } from "../../i18n";
 import { http } from "../../net";
 import { href } from "../../router";
-import { statusKey } from "./context";
+import { FOOTMODE, statusKey } from "./context";
 
 /** Amber from 70 %, orange from 85 %, red from 95 %, as the footer of the TUI. */
 export const gaugeLevel = (pct: number) => (pct >= 95 ? "bad" : pct >= 85 ? "hot" : pct >= 70 ? "warn" : "");
@@ -72,9 +72,7 @@ export function Foot(props: { d: SessionDetail }) {
   const [line] = createResource(() => statusKey(props.d.head, props.d.turns.length), statusLine);
   return (
     <div class="foot">
-      <span class={`mode ${props.d.head.permission}`}>
-        {t(`session.footmode.${props.d.head.permission}` as never)}
-      </span>
+      <span class={`mode ${props.d.head.permission}`}>{t(FOOTMODE[props.d.head.permission] as never)}</span>
       <span class="mono">{props.d.head.model}</span>
       <span class={`ctx ${gaugeLevel(props.d.head.context_pct)}`}>ctx {props.d.head.context_pct} %</span>
       <For each={(props.d.quota ?? []).filter((q) => q.used_pct > QUOTA_SHOWN)}>

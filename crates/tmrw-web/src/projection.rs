@@ -641,11 +641,7 @@ impl SessionProjection {
                 self.settle(id, out);
             }
             Event::ModeChanged { mode, .. } => {
-                self.identity.permission = match mode.as_str() {
-                    "plan" => PermissionMode::Plan,
-                    "default" | "manual" => PermissionMode::Ask,
-                    _ => PermissionMode::Auto,
-                };
+                self.identity.permission = PermissionMode::of(mode);
                 out.push(DetailChange::HeadSet {
                     head: Box::new(self.head()),
                 });

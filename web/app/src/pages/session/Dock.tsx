@@ -165,7 +165,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
   const efforts = (): Option[] =>
     ["auto", "low", "medium", "high", "xhigh", "max"].map((e) => ({ label: e, value: e }));
   const cyclePermission = () => {
-    const order: PermissionMode[] = ["ask", "auto", "plan"];
+    const order: PermissionMode[] = ["ask", "accept_edits", "plan", "auto"];
     const next = order[(order.indexOf(props.d.head.permission) + 1) % order.length] ?? "ask";
     void send({ cmd: "set_permission", id: id(), mode: next });
   };
@@ -370,8 +370,17 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
   };
   const perms = (): Option[] => [
     { label: t("session.perm.ask"), note: t("session.perm.ask_note"), value: "ask" },
+    {
+      label: t("session.perm.accept_edits"),
+      note: t("session.perm.accept_edits_note"),
+      value: "accept_edits",
+    },
     { label: t("session.perm.auto"), note: autoOff() ?? t("session.perm.auto_note"), value: "auto" },
     { label: t("session.perm.plan"), note: t("session.perm.plan_note"), value: "plan" },
+    // Never offered from here, but shown while the terminal runs in it.
+    ...(props.d.head.permission === "bypass"
+      ? [{ label: t("session.perm.bypass"), note: t("session.perm.bypass_note"), value: "bypass" }]
+      : []),
   ];
   // The auto mode is accepted once, in `autoMode.accepted` of the user's settings, as Shift+Tab does.
   const [consent, setConsent] = createSignal(false);

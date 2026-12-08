@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { cacheHit, hooksByEvent, memoryNote, missLine, rulesOf, skillRows } from "./context";
+import { cacheHit, FOOTMODE, hooksByEvent, memoryNote, missLine, rulesOf, skillRows } from "./context";
 import { parseSlash } from "./slash";
+import { fr } from "./strings";
+
+describe("permission modes", () => {
+  it("each mode has its own footer line, acceptEdits is not the auto mode", () => {
+    const line = (k: string) => (fr as Record<string, string>)[k];
+    for (const key of Object.values(FOOTMODE)) expect(line(key), key).toBeTruthy();
+    expect(line(FOOTMODE.accept_edits)).toBe("⏵⏵ éditions acceptées");
+    expect(line(FOOTMODE.bypass)).not.toBe(line(FOOTMODE.auto));
+  });
+});
 
 describe("/context cache", () => {
   const cache = {
