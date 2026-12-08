@@ -401,14 +401,25 @@ impl DaemonBackend {
     async fn follow_inbox(self: Arc<Self>) {
         loop {
             let journal = self.data.join("journal.db");
-            let entries = tokio::task::spawn_blocking(move || {
+            let read = tokio::task::spawn_blocking(move || {
                 tmrw_store::Journal::open(journal)
                     .and_then(|journal| journal.inbox_pending(0, INBOX_SHOWN))
                     .map(|page| page.entries)
-                    .unwrap_or_default()
+                    .map_err(|error| error.to_string())
             })
             .await
-            .unwrap_or_default();
+            .map_err(|error| error.to_string())
+            .and_then(|read| read);
+            // A journal busy with the sessions' writes reads as nothing: the queue keeps what it
+            // shows until the next read, instead of emptying and filling again (the queue blinked).
+            let entries = match read {
+                Ok(entries) => entries,
+                Err(error) => {
+                    tracing::warn!("inbox not read, kept as it was: {error}");
+                    tokio::time::sleep(INBOX_EVERY).await;
+                    continue;
+                }
+            };
             let decisions = entries
                 .iter()
                 .filter(|entry| blocks(entry))
@@ -2511,12 +2522,15 @@ impl Vue {
                 }),
         );
         self.projects = projects;
+        // A decision goes with its session; those of the inbox stay, `follow_inbox` keeps them
+        // (removed here, they came back at its next read: the queue blinked every few seconds).
         let gone: Vec<String> = self
             .decisions
             .keys()
             .filter(|id| {
-                id.split_once('/')
-                    .is_none_or(|(session, _)| !self.rows.contains_key(session))
+                id.split_once('/').is_none_or(|(session, _)| {
+                    session != INBOX && !self.rows.contains_key(session)
+                })
             })
             .cloned()
             .collect();
@@ -3665,6 +3679,24 @@ mod tests {
         );
         assert!(vue.sandbox_changed("off").is_empty());
         assert_eq!(vue.sandbox_changed("regular").len(), 1);
+    }
+
+    #[test]
+    fn a_refresh_keeps_the_decisions_of_the_inbox_and_drops_those_of_a_gone_session() {
+        let mut vue = Vue::default();
+        vue.decide(INBOX, vec![waiting(INBOX)]);
+        vue.decide("gone", vec![waiting("gone")]);
+        let deltas = vue.refresh(&[], &[], &[], Vec::new(), &[], &BTreeMap::new());
+        assert!(vue.decisions.contains_key("inbox/r1"));
+        assert!(!vue.decisions.contains_key("gone/r1"));
+        let removed: Vec<_> = deltas
+            .iter()
+            .filter_map(|delta| match &delta.change {
+                Change::DecisionRemove { id } => Some(id.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(removed, ["gone/r1"]);
     }
 
     #[test]
