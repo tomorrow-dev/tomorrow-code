@@ -455,6 +455,94 @@ pub struct ObjectiveDetail {
     pub feed: Vec<FeedItem>,
 }
 
+/// Where an item of the tracked backlog stands, as the Kanban columns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum BacklogStatus {
+    Proposed,
+    Todo,
+    Doing,
+    Test,
+    Done,
+    Blocked,
+}
+
+/// Who has the ball: the agent, or the person (to try, to unblock).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum BacklogAssignee {
+    Agent,
+    You,
+}
+
+/// How far a milestone of the roadmap is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum BacklogHorizon {
+    Now,
+    Next,
+    Later,
+}
+
+/// An acceptance criterion of an item, with the proof that it holds once given.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogCriterion {
+    pub text: String,
+    pub proof: Option<String>,
+}
+
+/// A link of an item: `kind` is `pr`, `issue` or `preview`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogLink {
+    pub kind: String,
+    pub url: String,
+}
+
+/// An item of `.tmrw/backlog/` of a project.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogItem {
+    pub id: String,
+    pub project: String,
+    pub title: String,
+    pub status: BacklogStatus,
+    pub milestone: Option<String>,
+    /// The fractional key that orders the items.
+    pub rank: String,
+    pub criteria: Vec<BacklogCriterion>,
+    pub links: Vec<BacklogLink>,
+    pub assignee: BacklogAssignee,
+}
+
+/// A milestone of `.tmrw/roadmap/` of a project, with the progress of its items.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogMilestone {
+    pub id: String,
+    pub project: String,
+    pub title: String,
+    pub horizon: BacklogHorizon,
+    pub appetite_days: Option<u32>,
+    pub due: Option<String>,
+    /// Items done, and all of its items.
+    pub done: u32,
+    pub total: u32,
+}
+
+/// The tracked backlogs and roadmaps of the projects (`GET /api/backlog`); the items are in the
+/// order of their rank within each project.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Backlog {
+    pub items: Vec<BacklogItem>,
+    pub milestones: Vec<BacklogMilestone>,
+}
+
 /// Where the tickets of an objective live.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -1019,6 +1107,23 @@ pub enum Command {
     ReorderTickets {
         project: String,
         tickets: Vec<String>,
+    },
+    /// Creates an item in the tracked backlog of `project`, last of the list.
+    BacklogCreate {
+        project: String,
+        title: String,
+        milestone: Option<String>,
+    },
+    /// Sets the status of the tracked item `id`.
+    BacklogSetStatus {
+        id: String,
+        status: BacklogStatus,
+    },
+    /// Moves the tracked item `id` before or after another item of its project.
+    BacklogMove {
+        id: String,
+        before: Option<String>,
+        after: Option<String>,
     },
     /// Hands a ticket to an agent: it is queued and starts when a slot frees up.
     GiveToAgent {
