@@ -59,6 +59,7 @@ await bench(
       throw new Error("le tiroir ne s'ouvre pas");
     if (values.scenario === "load") {
       // Heavy load (145 decisions, 120 sessions): the Vue stays bounded whatever the volume.
+      await until("document.querySelector('.hm-q') && document.querySelector('.ob-s')");
       const stats = JSON.parse(
         String(
           await evaluate(
@@ -67,8 +68,7 @@ await bench(
         ),
       ) as { qr: number; obs: number; ob: number; nodes: number };
       console.log("charge", stats);
-      // Seven rows, plus the members of a lot brought together under its first one.
-      if (stats.qr > 10) throw new Error(`T'attend affiche ${stats.qr} lignes (max 10)`);
+      if (stats.qr > 7) throw new Error(`T'attend affiche ${stats.qr} lignes (max 7)`);
       if (stats.obs > 6) throw new Error(`Travail affiche ${stats.obs} sessions (max 6)`);
       if (stats.ob > 4) throw new Error(`Travail affiche ${stats.ob} objectifs (max 4)`);
       if (stats.nodes > 1200) throw new Error(`${stats.nodes} nœuds DOM sur la Vue (max 1200)`);
