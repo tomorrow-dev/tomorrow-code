@@ -1554,3 +1554,39 @@ parallélisme géré à la main. État de tmrw : pas prêt comme outil unique (g
 - **Activer ou couper :** réglages, `--sandbox` / `--no-sandbox` et `TMRW_SANDBOX_ENABLED=0|1` (source CLI, comme
   `--settings`), `/sandbox mode` et l'interrupteur du web. La bascule prend effet dans la session en cours, dans les deux
   sens.
+
+## Permissions et questions : le minimum humain (2026-12-08)
+
+- **Mode `auto` :** il vérifie comme `bypassPermissions` (écart assumé à Claude Code). Restent : l'irréversible et les
+  règles `boundary`, qui demandent toujours, et le juge après du contenu venu de l'extérieur. `--restricted` garde
+  `default`. Le juge suit Claude Code : le modèle de la session, 15 s, les 5 dernières demandes de la personne ; ce qui
+  est demandé ou de confiance passe, seul l'irréversible à fort impact non demandé demande.
+- **Questions :** toute question porte une option « (Recommended) », sinon elle est renvoyée à l'agent. Sans réponse
+  après `askTimeoutMinutes` (30 par défaut, 0 = jamais), la recommandation s'applique, client attaché ou non. Les
+  permissions n'expirent jamais.
+- **« T'attend » :** seulement ce qui attend une personne (permissions, budget, questions sans recommandation, avis
+  qui portent un fichier). Les livraisons et les questions qui s'appliqueront seules en sortent.
+- **Autonomie par projet :** dans le fichier utilisateur (`projects["<racine>"].autonomy`) ; un dépôt ne peut toujours
+  pas s'imposer `bypassPermissions`. Le web propose « Sans permission », confirmé une fois par session.
+
+## Pilotage : le développeur non technique en arrière-plan (2026-12-08)
+
+Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
+
+- **But :** réduire à fond la charge cognitive ; tmrw ne demande que lorsqu'un avis humain est indispensable.
+- **Accueil :** la boîte « à toi » (souvent vide) et l'état en une phrase globale (« 3 résultats livrés depuis hier,
+  rien ne t'attend »), puis une ligne par jalon actif (« Paiement en ligne · prêt vendredi », « Espace client · 2 jours
+  de retard, il manque l'accès Stripe »). Ni tokens, ni coût, ni session sur l'accueil.
+- **Unité de pilotage :** celle de la source de backlog du projet (GitHub Projects, Linear, Jira, `backlog.md`).
+  L'utilisateur décide le backlog et la roadmap ; tmrw exécute dans l'ordre décidé, et ce que les agents découvrent
+  (bug, sous-tâche, risque) devient une proposition dans la source, sans notifier ni réordonner.
+- **Langage :** des résultats concrets (« Paiement : prêt à tester → lien »). Branches, PR, modèles, coûts restent
+  dans « Détails ».
+- **Validation :** fusion seule quand tests et revue d'agent sont verts, lien de prévisualisation dans le résumé,
+  annulation possible ; seul l'irréversible (migration de données, prod, dépense) attend une personne.
+- **Interruptions :** une notification seulement quand une personne est indispensable ; sinon le résumé du soir (18 h,
+  réglable : livré avec liens à tester, en cours, ce qui attend), gardé en carte en tête de l'accueil jusqu'à lecture.
+- **Support :** téléphone d'abord (une décision = un écran, recommandation pré-sélectionnée) ; l'ordinateur garde le
+  détail. Le TUI reste l'outil du développeur technique, en parité Claude Code.
+- **Navigation web :** Accueil, Roadmap (le backlog de la source, par jalon, en résultats), Réglages ; tout le
+  technique (sessions, PR, code, extensions, système) sous un seul menu « Atelier ».
