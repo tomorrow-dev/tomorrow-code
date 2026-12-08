@@ -17,7 +17,7 @@ import { http } from "../../net";
 import { href, navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
-import { composerInsert, setComposerInsert, toast } from "../../ui";
+import { composerInsert, dismissable, setComposerInsert, toast } from "../../ui";
 import { branchSession } from "./branch";
 import { shellCommand, shellOutput } from "./context";
 import { exitSession } from "./exit";
@@ -113,9 +113,15 @@ function Pill(props: {
   onPick: (o: Option) => void;
 }) {
   const [open, setOpen] = createSignal(false);
+  let root: HTMLSpanElement | undefined;
+  dismissable(
+    () => root,
+    open,
+    () => setOpen(false),
+  );
   const current = () => props.options.find((o) => o.value === props.value) ?? props.options[0];
   return (
-    <span style="position:relative;display:inline-flex">
+    <span ref={root} style="position:relative;display:inline-flex">
       <button class="pill" type="button" title={props.title} onClick={() => setOpen(!open())}>
         <Show when={current()?.logo} fallback={<Icon name={props.icon} />}>
           <ProviderLogo provider={current()?.logo ?? ""} />

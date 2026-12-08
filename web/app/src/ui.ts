@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, onCleanup, onMount } from "solid-js";
 
 export interface ToastItem {
   message: string;
@@ -97,4 +97,34 @@ export function ask(
       },
     }),
   );
+}
+
+type Listeners = Pick<Document, "addEventListener" | "removeEventListener">;
+
+/**
+ * Closes a popover on Escape or on a press outside `root`, and does nothing else: only a press on
+ * one of its options picks. Escape stops there, so the composer does not take it to interrupt.
+ */
+export function dismissable(
+  root: () => Element | undefined,
+  open: () => boolean,
+  close: () => void,
+  doc: Listeners = document,
+): void {
+  const key = (e: KeyboardEvent) => {
+    if (!open() || e.key !== "Escape") return;
+    e.stopPropagation();
+    close();
+  };
+  const down = (e: MouseEvent) => {
+    if (open() && !root()?.contains(e.target as Node)) close();
+  };
+  onMount(() => {
+    doc.addEventListener("keydown", key, true);
+    doc.addEventListener("mousedown", down);
+  });
+  onCleanup(() => {
+    doc.removeEventListener("keydown", key, true);
+    doc.removeEventListener("mousedown", down);
+  });
 }
