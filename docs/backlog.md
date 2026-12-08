@@ -135,8 +135,9 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   branche et PR, `gh` (PR, checks, relance des Actions, commits dans la chronologie). Livré ici : `tmrw backlog add`
   (ce qu'un agent découvre devient un élément « Proposé », sans notification ni réordonnancement ; dit dans le skill
   `backlog`) et conflits de priorité (`PriorityConflict`, dépendance inversée) avec leur proposition dans la carte du
-  jour de l'accueil (`GET /api/summary`, `conflicts`). Reste : conflit « jalon qui dépassera son appétit » (il faut la
-  date de prise de l'élément, que le journal de productivité n'expose pas encore par jalon).
+  jour de l'accueil (`GET /api/summary`, `conflicts`), et conflit « jalon qui dépassera son appétit » (`AppetiteConflict` : date de
+  prise du premier élément du jalon lue du journal de productivité, jours écoulés > appétit avec des éléments restants,
+  proposition de couper le périmètre ou d'allonger l'appétit).
 - [x] P8. (code livré ; captures : voir P8b) Livraison : fusion seule quand tests et revue d'agent sont verts, contrôle de la prévisualisation après
   fusion, annulation automatique si `main` casse, « Annuler » en un geste ; lien de prévisualisation et captures
   avant/après (données de démo, en local) par élément. Déjà livré (P4c) : fusion seule si chaque critère a sa preuve

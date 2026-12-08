@@ -14,7 +14,7 @@ mod source;
 mod store;
 
 pub use check::{Problem, ProblemKind, check};
-pub use conflict::PriorityConflict;
+pub use conflict::{AppetiteConflict, PriorityConflict};
 pub use import::Imported;
 pub use item::{Criterion, Item, Link, LinkKind, Status};
 pub use milestone::{Horizon, Milestone, PilotMode};

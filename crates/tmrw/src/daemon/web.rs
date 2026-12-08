@@ -2470,7 +2470,8 @@ impl Backend for DaemonBackend {
                 .as_deref(),
         );
         let roots: Vec<PathBuf> = self.vue().projects.keys().map(PathBuf::from).collect();
-        summary.conflicts = super::backlog::conflicts(&roots);
+        summary.conflicts =
+            super::backlog::conflicts(&roots, |ticket| productivity.taken_at(ticket), now);
         for watched in self.work.tickets(&roots) {
             let ticket = watched.row.ticket;
             let list = match tmrw_work::TicketState::parse(&ticket.state) {

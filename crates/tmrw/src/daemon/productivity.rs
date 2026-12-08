@@ -110,6 +110,14 @@ impl Productivity {
         }
     }
 
+    /// When the work of `ticket` first started, in seconds since the epoch.
+    pub(super) fn taken_at(&self, ticket: &str) -> Option<i64> {
+        self.read().into_iter().find_map(|record| match record {
+            Record::Started { ticket: other, at } if other == ticket => Some(at),
+            _ => None,
+        })
+    }
+
     pub(super) fn delivered(
         &self,
         ticket: &str,

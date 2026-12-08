@@ -2,6 +2,7 @@
 //! theirs. A dependency inverted is an item ranked before an item it waits for.
 
 use super::item::{Item, Status};
+use super::milestone::Milestone;
 
 /// An item ranked before an item that must be done first.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +43,61 @@ impl PriorityConflict {
             }
         }
         found
+    }
+}
+
+const DAY: i64 = 86_400;
+
+/// A milestone whose appetite is spent while items remain: it will overrun.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppetiteConflict {
+    pub milestone: String,
+    pub title: String,
+    pub appetite_days: u32,
+    /// Whole days since its first item was taken.
+    pub days_taken: u32,
+    pub open: u32,
+}
+
+impl AppetiteConflict {
+    /// What to propose: the person cuts scope or extends the appetite.
+    pub fn proposal(&self) -> String {
+        format!(
+            "« {} » will exceed its appetite ({} days, {} taken, {} items left): cut its scope or extend it",
+            self.title, self.appetite_days, self.days_taken, self.open
+        )
+    }
+
+    /// The milestones of `milestones` past their appetite at `now` (Unix seconds); `taken` gives
+    /// when the work of an item started. A milestone with no item taken, or none left, conflicts
+    /// with nothing.
+    pub fn scan(
+        milestones: &[Milestone],
+        items: &[Item],
+        taken: impl Fn(&str) -> Option<i64>,
+        now: i64,
+    ) -> Vec<Self> {
+        milestones
+            .iter()
+            .filter_map(|milestone| {
+                let appetite = milestone.appetite?;
+                let mine = || {
+                    items
+                        .iter()
+                        .filter(|item| item.milestone.as_deref() == Some(&milestone.id))
+                };
+                let open = mine().filter(|item| item.status != Status::Done).count();
+                let start = mine().filter_map(|item| taken(&item.id)).min()?;
+                let spent = (now - start) / DAY;
+                (open > 0 && spent > i64::from(appetite)).then(|| Self {
+                    milestone: milestone.id.clone(),
+                    title: milestone.title.clone(),
+                    appetite_days: appetite,
+                    days_taken: u32::try_from(spent).unwrap_or(u32::MAX),
+                    open: u32::try_from(open).unwrap_or(u32::MAX),
+                })
+            })
+            .collect()
     }
 }
 
@@ -88,5 +144,30 @@ mod tests {
             item("d", Status::Todo, &[]),
         ];
         assert!(PriorityConflict::scan(&items).is_empty());
+    }
+
+    #[test]
+    fn a_milestone_past_its_appetite_with_items_left_is_a_conflict() {
+        let milestone = |appetite| Milestone {
+            id: "m".to_owned(),
+            title: "Launch".to_owned(),
+            horizon: super::super::milestone::Horizon::Now,
+            appetite,
+            due: None,
+            pilot: None,
+        };
+        let mut a = item("a", Status::Todo, &[]);
+        a.milestone = Some("m".to_owned());
+        let taken = |id: &str| (id == "a").then_some(0);
+        let late = 11 * DAY;
+        let found = AppetiteConflict::scan(&[milestone(Some(10))], &[a.clone()], taken, late);
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].days_taken, found[0].open), (11, 1));
+        assert!(
+            AppetiteConflict::scan(&[milestone(Some(10))], &[a.clone()], taken, 9 * DAY).is_empty()
+        );
+        assert!(AppetiteConflict::scan(&[milestone(None)], &[a.clone()], taken, late).is_empty());
+        a.status = Status::Done;
+        assert!(AppetiteConflict::scan(&[milestone(Some(10))], &[a], taken, late).is_empty());
     }
 }
