@@ -34,6 +34,7 @@ mod stream;
 mod version;
 pub use version::{set_version, user_agent, version};
 
+pub use network::client as http_client_builder;
 pub use accounts::{
     ANTHROPIC, Account, AccountPlan, AccountRegistry, GEMINI, Imported, LoggedOut, Method, OPENAI,
     Registry, Source, TokenState, finish_account_login, import, import_account, is_valid_name,
