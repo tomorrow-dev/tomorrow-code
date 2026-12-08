@@ -1,7 +1,7 @@
 ---
 id: ylbo
 title: "P18. Page « Preuves » du README : banc de compatibilité Claude Code, perf, console propre, mise à jour par la garde nocturne."
-status: todo
+status: done
 milestone: phase-2-fin-de-t1-t2-et
 rank: zzzzzzzzzzzzn
 ---

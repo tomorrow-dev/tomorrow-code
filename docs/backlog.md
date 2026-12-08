@@ -30,10 +30,10 @@ PR) :
   `web_bindings` avec `set_goal`/`clear_goal`, ligne de dossier retirée de la sortie Bash passée en fond, file de
   sessions qui suit la machine en `maxConcurrent: auto`, `cargo fmt`, lints clippy. Relancer clippy et les tests
   complets avant de fusionner.
-- [ ] Connecteurs de tickets (`~/.cache/tmrw-work/trackers`, 3 commits) : `cmd:` (JSON sur stdin/stdout),
+- [x] Connecteurs de tickets (livrés sur main le 2026-12-09 : `crates/tmrw-work/src/{command,projects,linear,jira}.rs`, tests de contrat `crates/tmrw-work/tests/command.rs` ; reste : essai sur les vraies API, jetons à fournir, voir `a-trancher.md`) (`~/.cache/tmrw-work/trackers`, 3 commits) : `cmd:` (JSON sur stdin/stdout),
   GitHub Projects v2, Linear, Jira, formulaire « Connecter », pilote sur toutes les sources. Pas encore éprouvé sur
   les vraies API.
-- [ ] Parité web (`~/.cache/tmrw-work/webparity`, 3 commits et 10 fichiers non commités) : édition et portée de la
+- [x] Parité web (livrée sur main, vérifié 2026-12-09 : `/permissions`, `/memory`, `statusLine`, `!`, `/login`, écran de confiance : lignes « fait » de `parity.md` l.554-600 ; restes ligne par ligne dans la section « TUI → web » : `statusMessage` d'un hook, ressources MCP par `@`, usage des skills au journal, page pleine de `/context`) (`~/.cache/tmrw-work/webparity`, 3 commits et 10 fichiers non commités) : édition et portée de la
   règle proposée (`e`), commandes du TUI dans la zone de saisie, `/memory`. Reste à finir : pages `/permissions`
   et `/memory`, statusLine, commandes `!` avec sortie enregistrée, `/login`, écran de confiance du dossier, et les
   lignes « à faire » de `parity.md`. Budget JS du premier chargement à surveiller.
@@ -54,7 +54,7 @@ PR) :
   produire.
 - [ ] Vitesse perçue mesurée : première saisie ≤ 50 ms, aucun spinner de plus de 300 ms sans texte, ouverture de
   session instantanée, flux sans saccade ; le web en banc aussi.
-- [ ] Audit A1-002 (raison du « Go » dans la ligne du TUI) et `tmrw update` qui relance le démon. (A1-003 fait :
+- [x] Audit A1-002 (fait : `24bef07a`, la raison du « Go » est dite dans la note du pilote) et `tmrw update` qui relance le démon (fait le 2026-12-09 : `update::update` redémarre le service installé après une installation). (A1-003 fait :
   `agent_lines` lisait les lignes du journal comme des messages entiers au lieu des blocs seuls.)
 - [x] Docs : `autonomous-work.md` (limites à jour : plus que `tmrw update` sans redémarrage du daemon), `CLAUDE.md` à 77
   lignes et déjà à jour (livraison directe, décision du 2026-12-03). Reste : recaler `parity.md` sur le code et les tranches 5 de ce fichier.
