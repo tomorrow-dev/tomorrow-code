@@ -6,7 +6,7 @@ import type { Project } from "../gen/Project";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectProposal } from "../gen/ProjectProposal";
 import { t } from "../i18n";
-import { BUILD, GLOBAL, GLOBAL_ONLY_IN_PROJECT, NEW_SESSION, type Page, PILOT, RUNNING } from "../nav";
+import { ATELIER, BUILD, NEW_SESSION, type Page, PILOT, RUNNING } from "../nav";
 import { http } from "../net";
 import { createResource } from "../resource";
 import { href, path, project } from "../router";
@@ -76,6 +76,11 @@ export function Rail() {
   /** The sessions at work and the background tasks: the running view shows only while there are some. */
   const running = () =>
     state.sessions.reduce((n, s) => n + (s.state === "working" ? 1 : 0) + s.running.length, 0);
+  const atelier = () => (project() ? [...ATELIER.slice(0, 4), ...BUILD, ...ATELIER.slice(4)] : ATELIER);
+  const inAtelier = () => {
+    const here = PARENT[path()] ?? path();
+    return [...atelier(), RUNNING, NEW_SESSION].some((p) => p.path === here);
+  };
   const waits = (id: string) =>
     state.sessions.filter((s) => s.project === id && s.state === "waiting").length;
 
@@ -186,171 +191,161 @@ export function Rail() {
         <Link page={PILOT[0] as Page} right={<span class="count">{inScopeCounts.waiting() || ""}</span>} />
         <Link page={PILOT[1] as Page} />
         <Link page={PILOT[2] as Page} />
-        <Link page={PILOT[3] as Page} />
-        <Link page={PILOT[4] as Page} />
-        <Link page={PILOT[5] as Page} />
-        <Show when={running() > 0}>
-          <Link page={RUNNING} right={<span class="count">{running()}</span>} />
-        </Show>
-        <Show
-          when={currentProject()}
-          fallback={
-            <>
-              <Show when={currentGroup()}>
-                {(g) => (
-                  <div class="grp-set">
-                    <div class="nav-grp">{t("nav.group_settings")}</div>
-                    <GroupNext group={g().id} />
-                    <div class="grp-colors" role="radiogroup" aria-label={t("nav.group_color")}>
-                      <For each={[1, 2, 3]}>
-                        {(c) => (
+        <Show when={!currentProject()}>
+          <>
+            <Show when={currentGroup()}>
+              {(g) => (
+                <div class="grp-set">
+                  <div class="nav-grp">{t("nav.group_settings")}</div>
+                  <GroupNext group={g().id} />
+                  <div class="grp-colors" role="radiogroup" aria-label={t("nav.group_color")}>
+                    <For each={[1, 2, 3]}>
+                      {(c) => (
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={g().color === c}
+                          class={`pdot p${c}`}
+                          title={t("nav.group_color")}
+                          onClick={() => setGroup(g(), { color: g().color === c ? null : c })}
+                        />
+                      )}
+                    </For>
+                  </div>
+                  <label>
+                    {t("nav.group_budget")}
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.5"
+                      value={(g().budget_cents ?? 0) / 100 || ""}
+                      onChange={(e) => {
+                        const usd = number(e.currentTarget.value);
+                        void setGroup(g(), { budget_cents: usd === null ? null : Math.round(usd * 100) });
+                      }}
+                    />
+                  </label>
+                  <label>
+                    {t("nav.group_slots")}
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={g().slots ?? ""}
+                      onChange={(e) => {
+                        const n = number(e.currentTarget.value);
+                        void setGroup(g(), { slots: n === null ? null : Math.round(n) });
+                      }}
+                    />
+                  </label>
+                  <Show when={g().org}>
+                    <OrgRepos group={g()} />
+                  </Show>
+                </div>
+              )}
+            </Show>
+            <Show when={state.projects.length > 1}>
+              <div class="nav-grp">{t("nav.projects")}</div>
+            </Show>
+            <For each={grouped()}>
+              {([group, projects]) => (
+                <>
+                  <Show when={group}>
+                    {(g) => (
+                      <div class="nav-sub proj-row">
+                        <a href={href("/", g().id)} title={g().folder ?? g().org ?? g().name}>
+                          <span class={`pdot p${g().color ?? 0}`} />
+                          {g().name}
+                        </a>
+                        <span class="row-acts">
                           <button
                             type="button"
-                            role="radio"
-                            aria-checked={g().color === c}
-                            class={`pdot p${c}`}
-                            title={t("nav.group_color")}
-                            onClick={() => setGroup(g(), { color: g().color === c ? null : c })}
-                          />
-                        )}
-                      </For>
-                    </div>
-                    <label>
-                      {t("nav.group_budget")}
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.5"
-                        value={(g().budget_cents ?? 0) / 100 || ""}
-                        onChange={(e) => {
-                          const usd = number(e.currentTarget.value);
-                          void setGroup(g(), { budget_cents: usd === null ? null : Math.round(usd * 100) });
-                        }}
-                      />
-                    </label>
-                    <label>
-                      {t("nav.group_slots")}
-                      <input
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={g().slots ?? ""}
-                        onChange={(e) => {
-                          const n = number(e.currentTarget.value);
-                          void setGroup(g(), { slots: n === null ? null : Math.round(n) });
-                        }}
-                      />
-                    </label>
-                    <Show when={g().org}>
-                      <OrgRepos group={g()} />
-                    </Show>
-                  </div>
-                )}
-              </Show>
-              <Show when={state.projects.length > 1}>
-                <div class="nav-grp">{t("nav.projects")}</div>
-              </Show>
-              <For each={grouped()}>
-                {([group, projects]) => (
-                  <>
-                    <Show when={group}>
-                      {(g) => (
-                        <div class="nav-sub proj-row">
-                          <a href={href("/", g().id)} title={g().folder ?? g().org ?? g().name}>
-                            <span class={`pdot p${g().color ?? 0}`} />
-                            {g().name}
-                          </a>
-                          <span class="row-acts">
+                            class="btn icon"
+                            title={t("nav.rename")}
+                            onClick={() => rename(g())}
+                          >
+                            <Icon name="pencil" />
+                          </button>
+                          <Show when={(registry()?.groups.length ?? 0) > 1}>
                             <button
                               type="button"
                               class="btn icon"
-                              title={t("nav.rename")}
-                              onClick={() => rename(g())}
+                              title={t("nav.merge")}
+                              onClick={() => merge(g())}
                             >
-                              <Icon name="pencil" />
+                              <Icon name="layers" />
                             </button>
-                            <Show when={(registry()?.groups.length ?? 0) > 1}>
-                              <button
-                                type="button"
-                                class="btn icon"
-                                title={t("nav.merge")}
-                                onClick={() => merge(g())}
-                              >
-                                <Icon name="layers" />
-                              </button>
-                            </Show>
-                          </span>
-                        </div>
-                      )}
-                    </Show>
-                    <For each={projects}>{(p) => projectRow(p)}</For>
-                  </>
+                          </Show>
+                        </span>
+                      </div>
+                    )}
+                  </Show>
+                  <For each={projects}>{(p) => projectRow(p)}</For>
+                </>
+              )}
+            </For>
+            <Show when={(registry()?.proposals.length ?? 0) > 0}>
+              <Show when={(registry()?.proposals.length ?? 0) > 1}>
+                <div class="nav-grp">{t("nav.proposals")}</div>
+              </Show>
+              <For each={registry()?.proposals}>
+                {(proposal) => (
+                  <div class="prop" title={proposal.members.join("\n") || (proposal.folder ?? "")}>
+                    <Icon name={proposal.group ? "layers" : "folder"} />
+                    <span class="txt">
+                      {proposal.group
+                        ? t("nav.proposal_group", { name: proposal.name, n: proposal.members.length })
+                        : proposal.name}
+                    </span>
+                    <button
+                      type="button"
+                      class="btn icon"
+                      title={t("nav.accept")}
+                      onClick={() => answer(proposal, true)}
+                    >
+                      <Icon name="check" />
+                    </button>
+                    <button
+                      type="button"
+                      class="btn icon"
+                      title={t("nav.refuse")}
+                      onClick={() => answer(proposal, false)}
+                    >
+                      <Icon name="x" />
+                    </button>
+                  </div>
                 )}
               </For>
-              <Show when={(registry()?.proposals.length ?? 0) > 0}>
-                <Show when={(registry()?.proposals.length ?? 0) > 1}>
-                  <div class="nav-grp">{t("nav.proposals")}</div>
-                </Show>
-                <For each={registry()?.proposals}>
-                  {(proposal) => (
-                    <div class="prop" title={proposal.members.join("\n") || (proposal.folder ?? "")}>
-                      <Icon name={proposal.group ? "layers" : "folder"} />
-                      <span class="txt">
-                        {proposal.group
-                          ? t("nav.proposal_group", { name: proposal.name, n: proposal.members.length })
-                          : proposal.name}
-                      </span>
-                      <button
-                        type="button"
-                        class="btn icon"
-                        title={t("nav.accept")}
-                        onClick={() => answer(proposal, true)}
-                      >
-                        <Icon name="check" />
-                      </button>
-                      <button
-                        type="button"
-                        class="btn icon"
-                        title={t("nav.refuse")}
-                        onClick={() => answer(proposal, false)}
-                      >
-                        <Icon name="x" />
-                      </button>
-                    </div>
-                  )}
-                </For>
-              </Show>
-              <a
-                class="add"
-                href="#new-project"
-                title={t("nav.new_project")}
-                onClick={(e) => {
-                  e.preventDefault();
-                  setNewProjectOpen(true);
-                }}
-              >
-                <Icon name="plus" />
-                <span class="txt">{t("nav.new_project")}</span>
-              </a>
-            </>
-          }
-        >
-          <div class="nav-grp">{t("nav.build")}</div>
-          <Link page={BUILD[0] as Page} />
-          <Link page={BUILD[1] as Page} />
-          <Link page={BUILD[2] as Page} />
-          <div class="nav-grp">{t("nav.project")}</div>
-          <Link page={GLOBAL[1] as Page} label={t("nav.project_journal")} />
-          <Link page={GLOBAL[2] as Page} label={t("nav.project_settings")} />
+            </Show>
+            <a
+              class="add"
+              href="#new-project"
+              title={t("nav.new_project")}
+              onClick={(e) => {
+                e.preventDefault();
+                setNewProjectOpen(true);
+              }}
+            >
+              <Icon name="plus" />
+              <span class="txt">{t("nav.new_project")}</span>
+            </a>
+          </>
         </Show>
       </div>
       <div class="rail-sys">
-        <Show when={project()}>
-          <div class="nav-grp">{t("nav.global")}</div>
-        </Show>
-        <For each={GLOBAL.filter((p) => !project() || GLOBAL_ONLY_IN_PROJECT.includes(p.id))}>
-          {(p) => <Link page={p} />}
-        </For>
+        <details class="atelier" open={inAtelier() || undefined}>
+          <summary>
+            <Icon name="layers" />
+            <span class="txt">{t("nav.atelier")}</span>
+            <Show when={running() > 0}>
+              <span class="count">{running()}</span>
+            </Show>
+          </summary>
+          <Show when={running() > 0}>
+            <Link page={RUNNING} right={<span class="count">{running()}</span>} />
+          </Show>
+          <For each={atelier()}>{(p) => <Link page={p} />}</For>
+        </details>
       </div>
       <div class="rail-foot">
         <a class="btn primary" href={href(NEW_SESSION.path)} title={`${t("nav.new_session")} (n)`}>

@@ -41,6 +41,7 @@ const NewProject = lazy(() =>
 );
 const Stub = lazy(() => import("../pages/Stub"));
 const PushOffer = lazy(() => import("./PushOffer"));
+const Tour = lazy(() => import("./Tour"));
 /** A lazy page: its code and its strings arrive together. */
 const page = (ns: Namespace | Namespace[], load: () => Promise<{ default: Component }>) =>
   lazy(() => Promise.all([loadStrings(ns), load()]).then(([, m]) => m));
@@ -211,6 +212,7 @@ export function Shell() {
         </Suspense>
       </Show>
       <Ask />
+      <Tour />
       <Toasts />
     </div>
   );

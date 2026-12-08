@@ -141,8 +141,10 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   Livré : carte web du jour en tête de l'accueil (livrés, premier coup, délai médian, repos, coût) et « Quoi de neuf »
   avec « Compris » (`GET /api/summary`, `POST /api/summary/seen`). Reste : horaire de 18 h réglable et notification,
   « en cours » / « ce qui attend » / « décidé pour toi » annulable, temps gagné estimé.
-- [ ] P10. Navigation : Accueil, Roadmap, Réglages ; sessions, PR, code, extensions et système sous « Atelier ». Aucun
-  mot technique dans le pilotage ; visite guidée de 3 bulles au premier lancement.
+- [x] P10. Navigation : Accueil, Roadmap, Réglages ; sessions, PR, code, extensions et système sous « Atelier ». Aucun
+  mot technique dans le pilotage ; visite guidée de 3 bulles au premier lancement. (Web : rail et feuille mobile
+  « Atelier » repliable, visite `Tour.tsx` gardée dans `localStorage` ; les bancs la sautent sauf `?tour`. `e2e` rouge
+  seulement sur `/api/summary` 404 : binaire du faux daemon périmé, à reconstruire.)
 - [x] P11. Premier lancement d'un projet : roadmap proposée d'après le dépôt (README, issues, TODO, tests en échec,
   dépendances), court entretien si l'information manque ; rien ne part avant validation. (Dépôt lu : README/TODO, commentaires, issues ; tests en échec et dépendances : par le skill `/roadmap`, pas en code.)
 - [ ] P12. Productivité : parallélisme calculé (RAM, CPU, disque, quotas), enchaînement sans attente, préparation des

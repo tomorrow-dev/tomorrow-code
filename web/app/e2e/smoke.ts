@@ -25,7 +25,7 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
   await until("document.querySelector('.rail .count')?.textContent");
   const rail = String(await evaluate("document.querySelector('.rail')?.innerText ?? ''"));
   console.log(rail.replaceAll("\n", " | "));
-  if (!/overview/i.test(rail)) throw new Error("menu absent");
+  if (!/home|overview/i.test(rail)) throw new Error("menu absent");
   if (await evaluate("!!document.querySelector('.banner')")) throw new Error("bandeau hors ligne affiché");
   const count = Number(await evaluate("document.querySelector('.nav .count')?.textContent ?? 0"));
   if (count < 1) throw new Error("aucune décision comptée dans le menu");

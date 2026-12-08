@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import { t } from "../i18n";
-import { BUILD, GLOBAL, PILOT } from "../nav";
+import { ATELIER, BUILD, PILOT } from "../nav";
 import { href, project } from "../router";
 import { moreOpen, setMoreOpen, setPaletteOpen } from "../ui";
 import { Icon } from "./Icon";
@@ -10,8 +10,10 @@ export function MoreSheet() {
   const close = () => setMoreOpen(false);
   const groups = () => [
     { label: t("nav.pilot"), pages: PILOT },
-    ...(project() ? [{ label: t("nav.build"), pages: BUILD }] : []),
-    { label: t("nav.global"), pages: GLOBAL },
+    {
+      label: t("nav.atelier"),
+      pages: project() ? [...ATELIER.slice(0, 4), ...BUILD, ...ATELIER.slice(4)] : ATELIER,
+    },
   ];
   return (
     <Show when={moreOpen()}>

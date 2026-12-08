@@ -284,6 +284,10 @@ export async function bench(
       .result?.sessionId;
     const send = (method: string, params: object = {}) => raw(method, params, sid);
     await send("Page.enable");
+    // The guided tour of the first launch has its own scenario: the other benches start with it done.
+    await send("Page.addScriptToEvaluateOnNewDocument", {
+      source: "if (!location.search.includes('tour')) localStorage.setItem('tmrw.tour', 'done')",
+    });
     await send("Runtime.enable");
     await send("Log.enable");
     await send("Network.enable");

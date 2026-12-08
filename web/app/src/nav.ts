@@ -38,29 +38,30 @@ const page = (id: PageId, path: string, label: Key, question: Key, icon: IconNam
   key,
 });
 
+/** Always visible: no technical word. */
 export const PILOT: Page[] = [
   page("view", "/", "nav.view", "page.view.q", "dash", "a"),
+  page("roadmap", "/roadmap", "nav.roadmap", "page.roadmap.q", "calendar", "m"),
+  page("settings", "/reglages", "nav.settings", "page.settings.q", "settings", "r"),
+];
+
+/** The technical pages, under the single "Atelier" menu. */
+export const ATELIER: Page[] = [
   page("goals", "/objectifs", "nav.goals", "page.goals.q", "target", "o"),
   page("tickets", "/tickets", "nav.tickets", "page.tickets.q", "inbox", "t"),
   page("kanban", "/kanban", "nav.kanban", "page.kanban.q", "panel", "b"),
-  page("roadmap", "/roadmap", "nav.roadmap", "page.roadmap.q", "calendar", "m"),
   page("sessions", "/sessions", "nav.sessions", "page.sessions.q", "layers", "e"),
+  page("capacity", "/capacite", "nav.capacity", "page.capacity.q", "gauge", "c"),
+  page("journal", "/journal", "nav.journal", "page.journal.q", "history", "j"),
+  page("artifacts", "/artifacts", "nav.artifacts", "page.artifacts.q", "ext", "l"),
+  page("system", "/systeme", "nav.system", "page.system.q", "shield", "y"),
 ];
 
-/** Only inside a project. */
+/** Only inside a project; shown in the Atelier after the sessions. */
 export const BUILD: Page[] = [
   page("code", "/code", "nav.code", "page.code.q", "code", "k"),
   page("prs", "/pull-requests", "nav.prs", "page.prs.q", "pr", "p"),
   page("extensions", "/extensions", "nav.extensions", "page.extensions.q", "ext", "x"),
-];
-
-/** Global pages; in a project only capacity and system remain under "Global". */
-export const GLOBAL: Page[] = [
-  page("capacity", "/capacite", "nav.capacity", "page.capacity.q", "gauge", "c"),
-  page("journal", "/journal", "nav.journal", "page.journal.q", "history", "j"),
-  page("artifacts", "/artifacts", "nav.artifacts", "page.artifacts.q", "ext", "l"),
-  page("settings", "/reglages", "nav.settings", "page.settings.q", "settings", "r"),
-  page("system", "/systeme", "nav.system", "page.system.q", "shield", "y"),
 ];
 
 /** Shown only while something runs. */
@@ -68,7 +69,6 @@ export const RUNNING: Page = page("running", "/en-cours", "nav.running", "page.r
 
 export const NEW_SESSION: Page = page("new", "/nouvelle", "nav.new_session", "page.new.q", "plus");
 
-export const ALL_PAGES: Page[] = [...PILOT, ...BUILD, ...GLOBAL, NEW_SESSION];
-export const GLOBAL_ONLY_IN_PROJECT: PageId[] = ["capacity", "system"];
+export const ALL_PAGES: Page[] = [...PILOT, ...ATELIER, ...BUILD, NEW_SESSION];
 
 export const pageByPath = (path: string): Page | undefined => ALL_PAGES.find((p) => p.path === path);
