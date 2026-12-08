@@ -36,6 +36,21 @@ export const PAGES = [
   "/session?s=bench",
 ];
 
+/** Runs in the page: resolves once the DOM has not changed for `quiet` ms and the page is not the empty fallback. */
+const quietFor = (quiet: number) => `new Promise((done) => {
+  let last = performance.now();
+  const seen = new MutationObserver(() => { last = performance.now(); });
+  seen.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  const start = performance.now();
+  const check = setInterval(() => {
+    if ((performance.now() - last > ${quiet} && !document.querySelector("main.page:empty")) || performance.now() - start > 20000) {
+      clearInterval(check);
+      seen.disconnect();
+      done(true);
+    }
+  }, 50);
+})`;
+
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const BUILDS = ".e2e-build";
@@ -110,6 +125,11 @@ export interface Page {
   /** Sets the viewport and the color scheme the page sees. */
   view(width: number, dark?: boolean): Promise<void>;
   open(path: string): Promise<void>;
+  /**
+   * Waits for the page to be calm instead of a fixed delay: no request in flight (the open streams aside) for a
+   * moment, then the DOM left alone for `quiet` ms and `main` not empty. Gives up after 20 s, the checks that follow say what is missing.
+   */
+  settle(quiet?: number): Promise<void>;
   /** Where the client answers (Vite) and where the fake daemon does: both ports are this bench's own. */
   origin: string;
   daemon: string;
@@ -144,6 +164,8 @@ export async function bench(
   const occurrences: string[] = [];
   let current = "about:blank";
   const urls = new Map<string, string>();
+  /** Requests in flight, without the streams of events that stay open as long as the page does. */
+  const inflight = new Set<string>();
   const report = (what: string) => {
     if (opts.allow?.some((re) => re.test(what))) return;
     const line = `${current} ${what}`;
@@ -173,11 +195,16 @@ export async function bench(
       p.entry.source !== "network"
     )
       report(`log.${p.entry.level}: ${p.entry.text} ${p.entry.url ?? ""}`.trim());
-    else if (method === "Network.requestWillBeSent") urls.set(p.requestId, p.request.url);
+    else if (method === "Network.requestWillBeSent") {
+      urls.set(p.requestId, p.request.url);
+      if (!/\/events(\?|$)/.test(p.request.url)) inflight.add(p.requestId);
+    } else if (method === "Network.loadingFinished") inflight.delete(p.requestId);
     else if (method === "Network.responseReceived" && p.response.status >= 400)
       report(`HTTP ${p.response.status} ${p.response.url}`);
-    else if (method === "Network.loadingFailed" && !p.canceled)
-      report(`requête perdue: ${p.errorText} ${urls.get(p.requestId) ?? ""}`.trim());
+    else if (method === "Network.loadingFailed") {
+      inflight.delete(p.requestId);
+      if (!p.canceled) report(`requête perdue: ${p.errorText} ${urls.get(p.requestId) ?? ""}`.trim());
+    }
   };
   let loaded: (() => void) | undefined;
   let failure: unknown;
@@ -281,6 +308,15 @@ export async function bench(
         await send("Emulation.setEmulatedMedia", {
           features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }],
         });
+      },
+      async settle(quiet = 500) {
+        const start = Date.now();
+        let busy = Date.now();
+        while (Date.now() - busy < 300 && Date.now() - start < 20000) {
+          if (inflight.size > 0) busy = Date.now();
+          await sleep(50);
+        }
+        await page.eval(quietFor(quiet));
       },
       async open(path) {
         // Resolves on the `load` event, so what follows never runs in the page being left.
