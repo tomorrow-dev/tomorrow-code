@@ -118,6 +118,9 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 - [ ] P4. Moteur de backlog : `.tmrw/backlog/<id>-<slug>.md` et `.tmrw/roadmap/<id>.md` (frontmatter, rang
   fractionnaire, id base32 court, archive par jalon), index du daemon, `tmrw backlog check` ; statut d'exécution dans le
   daemon, transitions écrites sur `main` en un commit groupé.
+- [ ] P4c. Pilote sur le nouveau backlog (décision « Pilote, backlog et roadmap : consolidation ») : champ `after` et
+  `pilot` dans `tracked`, source `TrackedStore` derrière `TicketSource`, refus de deux sources, `tmrw backlog import`,
+  réglage du pilote lu dans le jalon, id d'élément dans branche et PR, critères prouvés comme condition de fusion.
 - [ ] P5. Vues Kanban (Proposé, À faire, En cours, Prêt à tester / Livré) et Roadmap (Maintenant, Ensuite, Plus tard ;
   jalon avec progression, date prévue, appétit), glisser-déposer téléphone compris ; la page Objectifs y fusionne.
 - [ ] P6. Barre « Dis-moi » (texte, voix sur téléphone) : créer, réordonner, mettre en pause, répondre ; action

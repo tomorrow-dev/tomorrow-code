@@ -1735,3 +1735,17 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
 - **Mesure :** chaque élément journalise son délai de bout en bout, s'il est passé du premier coup, son coût et son
   modèle ; le résumé du soir donne le débit et le temps de machine inactive ; le moteur s'en sert pour régler la
   concurrence et le choix du modèle.
+
+## Pilote, backlog et roadmap : consolidation (2026-12-08)
+
+- **Source unique, migration :** `.tmrw/backlog` par défaut pour un nouveau projet ; un projet existant garde
+  `docs/backlog.md` ou ses issues jusqu'à un import ponctuel proposé (`tmrw backlog import`). Le daemon refuse d'activer
+  deux sources et le dit en clair.
+- **Réglage du pilote :** dans le jalon (`pilot: auto|manual|night` dans `.tmrw/roadmap/<id>.md`), le défaut du projet
+  dans ses réglages ; `autopilot.json` ne garde que l'interrupteur global. Il suit le jalon livré, archivé ou renommé.
+- **Dépendances :** champ `after: [ids]` dans l'élément. Le pilote ne prend un élément que si ses prédécesseurs sont
+  livrés et lance les éléments indépendants en parallèle ; une dépendance inversée est signalée dans le résumé avec une
+  proposition, sans réordonner.
+- **Fusion automatique :** les critères écrits par l'agent doivent chacun avoir une preuve exécutée (test ou commande) et
+  la revue à froid être verte ; un critère non prouvé range l'élément en « Prêt à tester » au lieu de le fusionner.
+- **Id de l'élément :** porté par la branche et la PR (`k7m2-…`) pour que GitHub s'y rattache seul.
