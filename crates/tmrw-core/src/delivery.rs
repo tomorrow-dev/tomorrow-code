@@ -5,7 +5,7 @@
 
 use std::sync::Weak;
 
-use tmrw_tools::{APPROVER, CALLER, Caller, Steering};
+use tmrw_tools::{APPROVER, CALLER, Caller, REQUESTS, Steering};
 
 use crate::agent::Session;
 
@@ -55,11 +55,14 @@ impl Session {
             };
             let run = CALLER.scope(
                 caller,
-                forker.fork(
-                    &judge,
-                    "Review before delivery",
-                    TASK.into(),
-                    Steering::default(),
+                REQUESTS.scope(
+                    self.requests.clone(),
+                    forker.fork(
+                        &judge,
+                        "Review before delivery",
+                        TASK.into(),
+                        Steering::default(),
+                    ),
                 ),
             );
             let report = match &self.approver {

@@ -12,8 +12,8 @@ use tmrw_provider::{
 };
 use tmrw_tools::{
     APPROVER, Approver, Background, CALLER, Caller, Checkpoints, EffortRequest, Failure, Findings,
-    Finished, ForkedSkill, Forker, OutputLimit, PROGRESS, SHELF, SecurityEvent, SkillTurns,
-    ToolRegistry, Working,
+    Finished, ForkedSkill, Forker, OutputLimit, PROGRESS, REQUESTS, SHELF, SecurityEvent,
+    SkillTurns, ToolRegistry, Working,
 };
 use tokio::sync::mpsc;
 
@@ -551,6 +551,7 @@ impl Core {
                 router: self.router,
                 signals: self.signals.clone(),
                 prompt_text: String::new(),
+                requests: tmrw_tools::Requests::default(),
                 preloaded: Vec::new(),
                 plan_hinted: false,
                 occupation: None,
@@ -780,6 +781,9 @@ pub(crate) struct Session {
     pub(crate) signals: Option<Arc<dyn RouterSignals>>,
     /// The last prompt of the person, which the signals read.
     pub(crate) prompt_text: String,
+    /// The latest prompts of the person, which the judge of the auto mode reads; a subagent
+    /// keeps those of its parent.
+    pub(crate) requests: tmrw_tools::Requests,
     /// The deferred tools the Router listed up front.
     pub(crate) preloaded: Vec<String>,
     /// The model was told once that the plan is worth it.
@@ -1596,6 +1600,7 @@ async fn drive_session(
                                 }
                                 turn = true;
                                 session.reported = 0;
+                                session.requested(&text);
                                 session.record_prompt(text, images).await;
                                 until_interrupted(
                                     session.run_turn(),
@@ -1765,6 +1770,7 @@ async fn drive_session(
                         }
                         turn = true;
                         session.reported = 0;
+                        session.requested(&skill.typed);
                         session.record_prompt(skill.typed.clone(), Vec::new()).await;
                         until_interrupted(
                             session.run_forked(skill),
@@ -2683,6 +2689,14 @@ impl Session {
         }
     }
 
+    /// The person typed `text`: the judge of the auto mode reads it as their intent. A
+    /// subagent's prompt is the model's, never the person's.
+    fn requested(&mut self, text: &str) {
+        if self.depth == 0 {
+            self.requests = self.requests.prompted(text);
+        }
+    }
+
     /// Records the prompt of a turn: its images, then its text, in one user message. The first
     /// prompt of a new conversation follows the context message, which is written first, once;
     /// the history merges the two into one user message.
@@ -3384,7 +3398,13 @@ impl Session {
                 });
             })
         };
-        let call = PROGRESS.scope(progress, CALLER.scope(caller, tool.call_reported(input)));
+        let call = PROGRESS.scope(
+            progress,
+            REQUESTS.scope(
+                self.requests.clone(),
+                CALLER.scope(caller, tool.call_reported(input)),
+            ),
+        );
         let call = async {
             match fork {
                 Some(base) => base.around(call).await,

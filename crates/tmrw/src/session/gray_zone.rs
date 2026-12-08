@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 use tmrw_core::security::{self, JudgeDecision, JudgeOpinion, Verdict};
 use tmrw_core::{Journal, SecurityEvent, SessionId};
 use tmrw_provider::{ContentBlock, Message, Provider, Request, Role, StreamEvent};
-use tmrw_tools::Caller;
+use tmrw_tools::{Caller, Requests};
 
 use super::switcher::ActiveModel;
 use crate::jev::{Jev, JevError};
@@ -33,6 +33,8 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_millis(4000);
 const MAX_TOKENS: u32 = 256;
 /// The longest input of a call the judge reads.
 const INPUT_CHARS: usize = 4000;
+/// The most the judge reads of the person's recent prompts, the newest kept first.
+const REQUESTS_CHARS: usize = 2000;
 
 const SYSTEM: &str = "You judge one tool call of a coding agent that no permission rule settles. \
 Answer with one JSON object and nothing else: {\"decision\": \"allow\" | \"deny\" | \"ask\", \
@@ -93,17 +95,20 @@ pub(super) struct Call {
     id: Arc<str>,
     /// What `autoMode.environment` says of the setting the agent works in.
     environment: Arc<[String]>,
+    /// What the person typed lately: their intent, never content from outside.
+    requests: Requests,
 }
 
 impl Call {
     /// The call of `tool` with `input`, which the policy would ask for `reason`, made in `cwd` by
-    /// `caller`.
+    /// `caller` for a person who asked `requests` lately.
     pub(super) fn new(
         tool: &str,
         input: Value,
         reason: &str,
         cwd: &std::path::Path,
         caller: &Caller,
+        requests: Requests,
     ) -> Self {
         Self {
             tool: tool.to_owned(),
@@ -113,11 +118,42 @@ impl Call {
             session: caller.session.clone(),
             id: caller.call.clone(),
             environment: Arc::default(),
+            requests,
+        }
+    }
+
+    /// The person's recent prompts, oldest first, within [`REQUESTS_CHARS`]: the newest are
+    /// kept whole first, an older one is cut, the oldest dropped.
+    fn requests(&self) -> String {
+        let mut left = REQUESTS_CHARS;
+        let mut kept = Vec::new();
+        for text in self.requests.texts().iter().rev() {
+            if left == 0 {
+                break;
+            }
+            let mut text = text.to_string();
+            if text.len() > left {
+                let mut end = left;
+                while !text.is_char_boundary(end) {
+                    end -= 1;
+                }
+                text.truncate(end);
+                text.push('…');
+            }
+            left = left.saturating_sub(text.len());
+            kept.push(text.replace('\n', "\n  "));
+        }
+        match kept.is_empty() {
+            true => String::new(),
+            false => {
+                kept.reverse();
+                format!("User's recent requests:\n- {}\n", kept.join("\n- "))
+            }
         }
     }
 
     /// What the judge reads of the call.
-    fn state(&self) -> String {
+    pub(super) fn state(&self) -> String {
         let mut input = self.input.to_string();
         if input.len() > INPUT_CHARS {
             let mut end = INPUT_CHARS;
@@ -132,8 +168,11 @@ impl Call {
             false => format!("Environment:\n- {}\n", self.environment.join("\n- ")),
         };
         format!(
-            "{environment}Working directory: {}\nTool: {}\nWhy it needs a decision: {}\nInput: {input}",
-            self.cwd, self.tool, self.reason
+            "{environment}{}Working directory: {}\nTool: {}\nWhy it needs a decision: {}\nInput: {input}",
+            self.requests(),
+            self.cwd,
+            self.tool,
+            self.reason
         )
     }
 }
@@ -691,6 +730,7 @@ mod tests {
             "no rule allows it",
             std::path::Path::new("/work"),
             &caller,
+            Requests::default(),
         )
     }
 
@@ -924,6 +964,39 @@ mod tests {
                 "gpt-5",
             ]
         );
+    }
+
+    #[test]
+    fn the_judge_reads_the_latest_requests_within_their_budget() {
+        assert!(!call().state().contains("User's recent requests"));
+        let caller = Caller::default();
+        let judged = |requests: Requests| {
+            Call::new(
+                "Bash",
+                json!({}),
+                "",
+                std::path::Path::new("/w"),
+                &caller,
+                requests,
+            )
+            .state()
+        };
+        let state = judged(Requests::default().prompted("push to main\nnow"));
+        assert!(
+            state.starts_with("User's recent requests:\n- push to main\n  now\nWorking"),
+            "{state}"
+        );
+        let long = "a".repeat(1500);
+        let requests = Requests::default()
+            .prompted("the oldest")
+            .prompted(&long)
+            .prompted(&"b".repeat(1500));
+        let state = judged(requests);
+        let block = state.split("Working directory").next().unwrap();
+        assert!(!block.contains("the oldest"), "the oldest is dropped");
+        assert!(block.contains(&"b".repeat(1500)), "the newest is whole");
+        assert!(block.contains(&format!("- {}…", "a".repeat(500))));
+        assert!(block.len() < REQUESTS_CHARS + 100, "{}", block.len());
     }
 
     #[test]

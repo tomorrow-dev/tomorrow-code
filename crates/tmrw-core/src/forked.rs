@@ -4,7 +4,7 @@
 use std::sync::Weak;
 
 use tmrw_provider::{ContentBlock, Message, Role};
-use tmrw_tools::{APPROVER, CALLER, Caller, ForkedSkill};
+use tmrw_tools::{APPROVER, CALLER, Caller, ForkedSkill, REQUESTS};
 
 use crate::Event;
 use crate::agent::{Closed, Session};
@@ -63,7 +63,13 @@ impl Session {
             prompt,
             steering,
         } = skill;
-        let run = CALLER.scope(caller, forker.fork(&agent, &typed, prompt, steering));
+        let run = CALLER.scope(
+            caller,
+            REQUESTS.scope(
+                self.requests.clone(),
+                forker.fork(&agent, &typed, prompt, steering),
+            ),
+        );
         match &self.approver {
             Some(approver) => APPROVER.scope(approver.clone(), run).await,
             None => run.await,

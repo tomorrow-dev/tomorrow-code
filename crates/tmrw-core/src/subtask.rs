@@ -3,7 +3,7 @@
 
 use std::sync::Weak;
 
-use tmrw_tools::{APPROVER, CALLER, Caller};
+use tmrw_tools::{APPROVER, CALLER, Caller, REQUESTS};
 
 use crate::Event;
 use crate::agent::Session;
@@ -43,7 +43,13 @@ impl Session {
             effort: self.effort.in_force(),
             agent_type: self.hooks.agent_type().map(Into::into),
         };
-        let run = CALLER.scope(caller, ForkBase::of(self).around(forker.subtask(task)));
+        let run = CALLER.scope(
+            caller,
+            REQUESTS.scope(
+                self.requests.clone(),
+                ForkBase::of(self).around(forker.subtask(task)),
+            ),
+        );
         match &self.approver {
             Some(approver) => APPROVER.scope(approver.clone(), run).await,
             None => run.await,

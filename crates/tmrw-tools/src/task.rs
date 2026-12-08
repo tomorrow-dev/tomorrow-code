@@ -105,6 +105,48 @@ const FORK_MAX_TURNS: u32 = 200;
 tokio::task_local! {
     /// Who is calling a tool. `tmrw-core` sets it around every tool call.
     pub static CALLER: Caller;
+    /// What the person asked lately, around every tool call of the main conversation and of its
+    /// subagents.
+    pub static REQUESTS: Requests;
+}
+
+/// The latest prompts the person typed in the main conversation, oldest first: what the judge of
+/// the auto mode reads as their intent. Never a tool result nor content from outside. A
+/// subagent keeps those of its parent when it started; its own prompt is the model's.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Requests(Arc<[Arc<str>]>);
+
+impl Requests {
+    /// How many prompts are kept.
+    const KEPT: usize = 5;
+
+    /// These, and `text` the person just sent.
+    #[must_use]
+    pub fn prompted(&self, text: &str) -> Self {
+        let text = text.trim();
+        if text.is_empty() {
+            return self.clone();
+        }
+        let skip = (self.0.len() + 1).saturating_sub(Self::KEPT);
+        Self(
+            self.0
+                .iter()
+                .skip(skip)
+                .cloned()
+                .chain([Arc::from(text)])
+                .collect(),
+        )
+    }
+
+    /// Those in scope of the tool call that runs, or none.
+    pub fn current() -> Self {
+        REQUESTS.try_with(Clone::clone).unwrap_or_default()
+    }
+
+    /// The prompts, oldest first.
+    pub fn texts(&self) -> &[Arc<str>] {
+        &self.0
+    }
 }
 
 /// The session that runs a tool call.
@@ -2461,6 +2503,24 @@ fn scan(report: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn requests_keep_the_five_latest_prompts_of_the_person() {
+        let mut requests = Requests::default().prompted("  ");
+        assert!(requests.texts().is_empty());
+        for n in 1..=7 {
+            requests = requests.prompted(&format!(" prompt {n}\n"));
+        }
+        let texts: Vec<&str> = requests.texts().iter().map(|text| &**text).collect();
+        assert_eq!(
+            texts,
+            ["prompt 3", "prompt 4", "prompt 5", "prompt 6", "prompt 7"]
+        );
+        assert!(
+            Requests::current().texts().is_empty(),
+            "none outside a call"
+        );
+    }
 
     fn def(tools: Option<&[&str]>, disallowed: &[&str]) -> AgentDef {
         AgentDef {

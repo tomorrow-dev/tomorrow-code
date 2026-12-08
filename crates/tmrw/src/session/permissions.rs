@@ -20,8 +20,8 @@ use tmrw_sandbox::{Checking, Gate, NotAbsolute, Sandbox, Unavailable, Verdict, W
 use tmrw_tools::security::{CallGranted, CallSeen, Grantor, UntrustedContent, Verdict as Answered};
 use tmrw_tools::{
     Answer, ApprovedMode, Bash, BashEditDiff, CALLER, Caller, Failure, OutputLimit, Question,
-    Refusal, Reported, ReportedCall, RuleScope, SandboxSource, SecurityEvent, SkillTurns, Tool,
-    Topic, WorkingDirs, ask_user,
+    Refusal, Reported, ReportedCall, Requests, RuleScope, SandboxSource, SecurityEvent, SkillTurns,
+    Tool, Topic, WorkingDirs, ask_user,
 };
 
 use super::Env;
@@ -1545,7 +1545,15 @@ impl Permissions {
             && let Some(zone) = self.judge.get()
         {
             let caller = CALLER.try_with(Clone::clone).unwrap_or_default();
-            let call = JudgedCall::new(tool, input.clone(), ask.reason(), current, &caller);
+            let requests = Requests::current();
+            let call = JudgedCall::new(
+                tool,
+                input.clone(),
+                ask.reason(),
+                current,
+                &caller,
+                requests,
+            );
             let ruling = match zone
                 .consult(
                     call,
@@ -1606,7 +1614,15 @@ impl Permissions {
             return Ok(Vec::new());
         };
         let caller = CALLER.try_with(Clone::clone).unwrap_or_default();
-        let call = JudgedCall::new(tool, input.clone(), ask.reason(), current, &caller);
+        let requests = Requests::current();
+        let call = JudgedCall::new(
+            tool,
+            input.clone(),
+            ask.reason(),
+            current,
+            &caller,
+            requests,
+        );
         match zone.consult(call, false, false).await {
             Consulted::Ruled(Ruling::Deny(reason), event) => {
                 self.blocked.record(tool, input, &reason);
@@ -2949,6 +2965,56 @@ mod tests {
             panic!("{asked:?}");
         };
         assert!(reason.ends_with(" · judge: pushes to a remote"), "{reason}");
+    }
+
+    /// A judge that allows and keeps what it read of each call.
+    #[derive(Default)]
+    struct Reading(std::sync::Mutex<Vec<String>>);
+
+    impl super::super::gray_zone::CallJudge for Reading {
+        fn name(&self) -> &'static str {
+            "test"
+        }
+
+        fn weigh<'a>(
+            &'a self,
+            call: &'a JudgedCall,
+        ) -> BoxFuture<'a, Result<super::super::gray_zone::Answered, String>> {
+            self.0.lock().unwrap().push(call.state());
+            let opinion = super::super::gray_zone::Opinion::Allow("asked for".into());
+            let answered = super::super::gray_zone::Answered::new(opinion, None);
+            Box::pin(async move { Ok(answered) })
+        }
+    }
+
+    #[tokio::test]
+    async fn the_judge_reads_what_the_person_asked_in_the_scope_of_the_call() {
+        use super::super::gray_zone::JudgeMode;
+        let dir = tempfile::tempdir().unwrap();
+        let p = at_terminal(dir.path(), PermissionMode::Auto);
+        let reading = Arc::new(Reading::default());
+        p.judge_with(GrayZone::with(
+            JudgeMode::On,
+            reading.clone(),
+            std::time::Duration::from_secs(5),
+        ));
+        let requests = Requests::default()
+            .prompted("fix the build")
+            .prompted("deploy to the VPS");
+        let input = bash("ssh vps ./deploy.sh");
+        let nobody = Person::new(Answer::Deny { instruction: None });
+        let admitted = tmrw_tools::REQUESTS
+            .scope(requests, admit_with(&nobody, &p, "Bash", input.clone()))
+            .await;
+        assert_eq!(admitted, Ok(input));
+        let read = reading.0.lock().unwrap().clone();
+        let [state] = read.as_slice() else {
+            panic!("{read:?}");
+        };
+        assert!(
+            state.starts_with("User's recent requests:\n- fix the build\n- deploy to the VPS\n"),
+            "{state}"
+        );
     }
 
     #[tokio::test]

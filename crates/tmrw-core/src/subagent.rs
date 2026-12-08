@@ -663,6 +663,8 @@ impl Subagents {
             router: crate::router::RouterMode::Off,
             signals: None,
             prompt_text: String::new(),
+            // Opened inside the parent's call: what the person asked of it.
+            requests: tmrw_tools::Requests::current(),
             preloaded: Vec::new(),
             plan_hinted: false,
             occupation: None,
