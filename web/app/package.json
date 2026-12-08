@@ -15,7 +15,8 @@
     "bench": "node bench/run.ts",
     "e2e:load": "node e2e/smoke.ts --scenario load",
     "e2e:overflow": "node e2e/overflow.ts",
-    "e2e:rest": "node e2e/rest.ts"
+    "e2e:rest": "node e2e/rest.ts",
+    "e2e:shots": "node e2e/shots.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
