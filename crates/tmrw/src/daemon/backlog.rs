@@ -47,6 +47,27 @@ pub(super) fn read(roots: &[PathBuf]) -> Backlog {
     backlog
 }
 
+/// The inverted dependencies of the backlogs of `roots`, each with its proposal.
+pub(super) fn conflicts(roots: &[PathBuf]) -> Vec<tmrw_web_types::SummaryConflict> {
+    let mut found = Vec::new();
+    for root in roots {
+        let Ok(items) = TrackedStore::open(root).items() else {
+            continue;
+        };
+        found.extend(
+            tmrw_work::PriorityConflict::scan(&items)
+                .into_iter()
+                .map(|conflict| tmrw_web_types::SummaryConflict {
+                    project: root.display().to_string(),
+                    proposal: conflict.proposal(),
+                    item: conflict.item,
+                    title: conflict.title,
+                }),
+        );
+    }
+    found
+}
+
 fn horizon(milestone: &Milestone) -> BacklogHorizon {
     match milestone.horizon {
         Horizon::Now => BacklogHorizon::Now,

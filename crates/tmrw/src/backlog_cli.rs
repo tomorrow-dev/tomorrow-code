@@ -24,6 +24,18 @@ pub enum BacklogCommand {
         #[arg(long)]
         from: Option<PathBuf>,
     },
+    /// File what an agent found (a bug, a sub-task, a risk) as a `proposed` item at the end of the
+    /// backlog: nothing is notified, nothing is reordered, the pilot does not take it
+    Add {
+        /// The title of the item
+        title: String,
+        /// Why it matters, written as the body of the item
+        #[arg(long)]
+        body: Option<String>,
+        /// The milestone it belongs to
+        #[arg(long)]
+        milestone: Option<String>,
+    },
     /// Propose a roadmap from the repository (README, TODO files, comments, open issues): shown
     /// only, `--write` keeps it as `proposed` items that the pilot does not take
     Propose {
@@ -41,6 +53,11 @@ impl BacklogArgs {
     pub fn run(&self, root: &Path, out: &mut dyn Write) -> i32 {
         match &self.command {
             BacklogCommand::Import { from } => import(root, from.as_deref(), out),
+            BacklogCommand::Add {
+                title,
+                body,
+                milestone,
+            } => add(root, title, body.as_deref(), milestone.as_deref(), out),
             BacklogCommand::Propose { write, goal } => propose(root, *write, goal.as_deref(), out),
             BacklogCommand::Check => {
                 let problems = tmrw_work::check(root);
@@ -49,6 +66,35 @@ impl BacklogArgs {
                 }
                 i32::from(!problems.is_empty())
             }
+        }
+    }
+}
+
+fn add(
+    root: &Path,
+    title: &str,
+    body: Option<&str>,
+    milestone: Option<&str>,
+    out: &mut dyn Write,
+) -> i32 {
+    if title.trim().is_empty() {
+        let _ = writeln!(out, "the item has no title");
+        return 2;
+    }
+    let created = tmrw_work::TrackedStore::open(root).create_item(tmrw_work::NewItem {
+        title: title.trim().to_owned(),
+        milestone: milestone.map(str::to_owned),
+        body: body.unwrap_or_default().to_owned(),
+        ..tmrw_work::NewItem::default()
+    });
+    match created {
+        Ok(item) => {
+            let _ = writeln!(out, "proposed {}: {}", item.id, item.title);
+            0
+        }
+        Err(error) => {
+            let _ = writeln!(out, "{error}");
+            1
         }
     }
 }
@@ -185,9 +231,36 @@ mod tests {
         for status in Status::ALL {
             assert!(skill.contains(&format!("`{status}`")), "{status}");
         }
-        for command in ["tmrw backlog check", "tmrw backlog import", "tmrw backlog propose"] {
+        for command in [
+            "tmrw backlog check",
+            "tmrw backlog import",
+            "tmrw backlog add",
+            "tmrw backlog propose",
+        ] {
             assert!(skill.contains(command), "{command}");
         }
         assert!(skill.contains("Never edit or invent a rank"));
+    }
+
+    #[test]
+    fn an_item_an_agent_files_is_proposed_at_the_end_and_the_pilot_does_not_take_it() {
+        let project = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(project.path());
+        store
+            .create_item(tmrw_work::NewItem {
+                title: "first".into(),
+                status: Some(Status::Todo),
+                ..tmrw_work::NewItem::default()
+            })
+            .unwrap();
+        let mut out = Vec::new();
+        let code = super::add(project.path(), " a bug ", Some("seen in login"), None, &mut out);
+        assert_eq!(code, 0);
+        let items = store.items().unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[1].title, "a bug");
+        assert_eq!(items[1].status, Status::Proposed);
+        assert_eq!(items[1].body.trim(), "seen in login");
+        assert_eq!(super::add(project.path(), "  ", None, None, &mut out), 2);
     }
 }

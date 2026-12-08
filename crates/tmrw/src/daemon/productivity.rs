@@ -194,6 +194,7 @@ impl Productivity {
                 .map(|line| line.trim_start_matches(['-', '*', ' ']).to_owned())
                 .filter(|line| !line.is_empty())
                 .collect(),
+            conflicts: Vec::new(),
         }
     }
 

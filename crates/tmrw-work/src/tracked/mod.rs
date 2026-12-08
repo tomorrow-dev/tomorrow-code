@@ -3,6 +3,7 @@
 //! is ranked by a fractional key, so moving it rewrites its file only.
 
 mod check;
+mod conflict;
 mod frontmatter;
 mod import;
 mod item;
@@ -13,6 +14,7 @@ mod source;
 mod store;
 
 pub use check::{Problem, ProblemKind, check};
+pub use conflict::PriorityConflict;
 pub use import::Imported;
 pub use item::{Criterion, Item, Link, LinkKind, Status};
 pub use milestone::{Horizon, Milestone, PilotMode};

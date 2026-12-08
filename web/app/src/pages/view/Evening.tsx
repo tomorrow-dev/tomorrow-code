@@ -12,7 +12,7 @@ export default function Evening() {
   const [data, { mutate }] = createResource(load, { initialValue: null });
   const shown = () => {
     const s = data();
-    return s && (s.delivered > 0 || s.whats_new.length > 0) ? s : null;
+    return s && (s.delivered > 0 || s.whats_new.length > 0 || s.conflicts.length > 0) ? s : null;
   };
   const read = () => {
     mutate((s) => (s ? { ...s, whats_new: [] } : s));
@@ -35,6 +35,12 @@ export default function Evening() {
               {" · "}
               {t("eve.cost", { usd: (s().cost_cents / 100).toFixed(2) })}
             </p>
+          </Show>
+          <Show when={s().conflicts.length > 0}>
+            <h2>{t("eve.conflicts")}</h2>
+            <ul>
+              <For each={s().conflicts}>{(c) => <li>{c.proposal}</li>}</For>
+            </ul>
           </Show>
           <Show when={s().whats_new.length > 0}>
             <h2>{t("eve.new")}</h2>

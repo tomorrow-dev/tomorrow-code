@@ -1193,6 +1193,11 @@ pub enum Command {
         id: String,
         title: String,
     },
+    /// Undoes the delivery of the tracked item `id` in one gesture: its merge is reverted and the
+    /// item goes back to `todo`.
+    BacklogUndo {
+        id: String,
+    },
     /// Moves the tracked item `id` before or after another item of its project.
     BacklogMove {
         id: String,
@@ -2297,6 +2302,19 @@ pub struct EveningSummary {
     pub models: Vec<ModelDelivered>,
     /// The « Quoi de neuf » lines of the version installed since the person last read them.
     pub whats_new: Vec<String>,
+    /// The inverted dependencies of the backlogs, told with a proposal and never settled.
+    pub conflicts: Vec<SummaryConflict>,
+}
+
+/// An item ranked before an item it waits for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SummaryConflict {
+    pub project: String,
+    pub item: String,
+    pub title: String,
+    /// What the engine proposes; the order stays the person's.
+    pub proposal: String,
 }
 
 // ---------------------------------------------------------------------------

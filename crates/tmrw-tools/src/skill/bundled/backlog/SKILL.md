@@ -90,6 +90,9 @@ daemon). A new item takes the last place by itself. Two items with the same rank
   section, `done` for the checked boxes). It keeps the old file and refuses a backlog that already
   has items. A project has one source of tickets: after an import, drop `tickets.source`, or the
   pilot stops and says why.
+- `tmrw backlog add "<title>" [--body "..."] [--milestone <id>]`: files what you found while
+  working (a bug, a sub-task, a risk) as a `proposed` item at the end of the backlog. Nothing is
+  notified or reordered; the person decides. Use it instead of widening the item you work on.
 - `tmrw backlog propose [--write] [--goal "..."]`: proposes a roadmap from the repository (README
   and TODO boxes, `TODO`/`FIXME` comments, open issues). Without `--write` it only shows it; with
   `--write` it keeps it as `proposed` items, which the pilot does not take until they are moved to
