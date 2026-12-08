@@ -1,0 +1,17 @@
+{
+  "milestones": [
+    { "id": "pay", "project": "tomorrow-code", "title": "Paiement en ligne", "horizon": "now", "appetite_days": 10, "due": "2026-12-12", "done": 2, "total": 5 },
+    { "id": "espace", "project": "tomorrow-code", "title": "Espace client", "horizon": "next", "appetite_days": 14, "due": null, "done": 0, "total": 3 },
+    { "id": "mobile", "project": "sycode-v1", "title": "Application mobile", "horizon": "later", "appetite_days": null, "due": null, "done": 0, "total": 1 }
+  ],
+  "items": [
+    { "id": "k7m2", "project": "tomorrow-code", "title": "Page de paiement", "status": "doing", "milestone": "pay", "rank": "a", "criteria": [{ "text": "Le client paie par carte", "proof": null }], "links": [], "assignee": "agent" },
+    { "id": "p3q9", "project": "tomorrow-code", "title": "Reçu par e-mail", "status": "test", "milestone": "pay", "rank": "b", "criteria": [], "links": [{ "kind": "preview", "url": "https://example.test/p3q9" }], "assignee": "you" },
+    { "id": "r8t4", "project": "tomorrow-code", "title": "Remboursement", "status": "blocked", "milestone": "pay", "rank": "c", "criteria": [], "links": [], "assignee": "you" },
+    { "id": "d2f6", "project": "tomorrow-code", "title": "Facture PDF", "status": "done", "milestone": "pay", "rank": "d", "criteria": [], "links": [], "assignee": "agent" },
+    { "id": "h5j1", "project": "tomorrow-code", "title": "Webhooks Stripe", "status": "done", "milestone": "pay", "rank": "e", "criteria": [], "links": [], "assignee": "agent" },
+    { "id": "m4n8", "project": "tomorrow-code", "title": "Connexion client", "status": "todo", "milestone": "espace", "rank": "f", "criteria": [], "links": [], "assignee": "agent" },
+    { "id": "w6x3", "project": "tomorrow-code", "title": "Historique des commandes", "status": "proposed", "milestone": "espace", "rank": "g", "criteria": [], "links": [], "assignee": "agent" },
+    { "id": "z9c5", "project": "sycode-v1", "title": "Écran d'accueil mobile", "status": "todo", "milestone": "mobile", "rank": "h", "criteria": [], "links": [], "assignee": "agent" }
+  ]
+}
