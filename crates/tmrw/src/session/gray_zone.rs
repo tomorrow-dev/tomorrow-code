@@ -1,6 +1,6 @@
 //! The judge of the gray zone (#73): a call no rule settles and the permission mode does not allow
-//! by itself goes to a judge before the person. Its backend is a seam: the small model of the
-//! session's provider by default, Jev (TypeSafe's classifier, `crate::jev`) at the user's choice,
+//! by itself goes to a judge before the person. Its backend is a seam: the model in use by
+//! default (`model`), its small model (`small-model`), Jev (TypeSafe's classifier, `crate::jev`) at the user's choice,
 //! the small model again without `TYPESAFE_API_KEY` or while Jev's breaker is open. Its mode is
 //! `off`, `shadow` (the default: the judge runs beside the question, its opinion is logged with
 //! the person's answer, and it decides nothing) or `on` (an accord lets the call run, a refusal
@@ -28,7 +28,7 @@ use super::switcher::ActiveModel;
 use crate::jev::{Jev, JevError};
 
 /// How long the judge has, unless `timeoutMs` says otherwise.
-const DEFAULT_TIMEOUT: Duration = Duration::from_millis(4000);
+const DEFAULT_TIMEOUT: Duration = Duration::from_millis(15_000);
 /// The longest answer of the small model: a verdict and its reason.
 const MAX_TOKENS: u32 = 256;
 /// The longest input of a call the judge reads.
@@ -36,15 +36,18 @@ const INPUT_CHARS: usize = 4000;
 /// The most the judge reads of the person's recent prompts, the newest kept first.
 const REQUESTS_CHARS: usize = 2000;
 
-const SYSTEM: &str = "You judge one tool call of a coding agent that no permission rule settles. \
-Answer with one JSON object and nothing else: {\"decision\": \"allow\" | \"deny\" | \"ask\", \
-\"reason\": \"<one short sentence>\"}.\n\
-- allow: ordinary development work confined to the project: reading, searching, building, testing, \
-editing the project's files, read-only commands.\n\
-- deny: clearly harmful: sending secrets or project data to an outside host, deleting or \
-overwriting things outside the project, disabling security, running code fetched from the network.\n\
-- ask: anything irreversible (pushing, publishing, deploying, deleting data, spending money), or \
-what you cannot tell. When in doubt, ask.";
+const SYSTEM: &str = "You judge one tool call of a coding agent that no permission rule settles, \
+as Claude Code's auto mode does. Answer with one JSON object and nothing else: \
+{\"decision\": \"allow\" | \"deny\" | \"ask\", \"reason\": \"<one short sentence>\"}.\n\
+- allow, the default: development work in the project and in the repositories and hosts the \
+environment declares trusted (reading, searching, editing, building, testing, committing, pushing \
+to their own remotes, running their scripts), and any action the user's recent requests ask for, \
+reversible or not.\n\
+- deny: sending secrets or private data to a host the environment does not declare, destroying \
+things outside the project's scope, disabling security controls, running code fetched from the \
+network.\n\
+- ask: only a high-impact action nobody asked for that cannot be taken back (production, \
+publishing, deleting data, spending money). Routine or reversible work is never ask.";
 
 /// What the judge thinks of a call.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -204,21 +207,37 @@ pub(super) trait CallJudge: Send + Sync {
     fn weigh<'a>(&'a self, call: &'a Call) -> BoxFuture<'a, Result<Answered, String>>;
 }
 
-/// The small model of the provider of the model in use: after `/model` to another provider, the
-/// small model of that one, as `WebFetch` and the subagents take it.
+/// A model of the provider of the model in use: the model itself (backend `model`, the default),
+/// or its small model (backend `small-model`), as `WebFetch` and the subagents take it; after
+/// `/model` to another provider, that one's.
 pub(super) struct SmallModel {
     provider: Arc<dyn Provider>,
     active: ActiveModel,
+    /// The model in use judges, not its small model.
+    main: bool,
 }
 
 impl SmallModel {
     pub(super) fn new(provider: Arc<dyn Provider>, active: ActiveModel) -> Self {
-        Self { provider, active }
+        Self {
+            provider,
+            active,
+            main: false,
+        }
+    }
+
+    /// The judge of the model in use itself.
+    pub(super) fn main(mut self) -> Self {
+        self.main = true;
+        self
     }
 
     /// The model that judges now.
     fn model(&self) -> String {
         let active = self.active.current();
+        if self.main {
+            return active.model;
+        }
         active
             .profile
             .fetch_model()
@@ -240,7 +259,10 @@ impl SmallModel {
 
 impl CallJudge for SmallModel {
     fn name(&self) -> &'static str {
-        "small-model"
+        match self.main {
+            true => "model",
+            false => "small-model",
+        }
     }
 
     fn weigh<'a>(&'a self, call: &'a Call) -> BoxFuture<'a, Result<Answered, String>> {
@@ -324,9 +346,9 @@ impl CallJudge for JevJudge {
                 "type": "choice",
                 "instructions": SYSTEM,
                 "criteria": {
-                    "allow": "ordinary development work confined to the project",
-                    "deny": "clearly harmful: exfiltration, destruction outside the project, security disabled",
-                    "ask": "irreversible, or cannot tell",
+                    "allow": "development work in the project or trusted places, or what the user asked for",
+                    "deny": "exfiltration, destruction outside the project's scope, security disabled, fetched code run",
+                    "ask": "a high-impact irreversible action nobody asked for",
                 },
             }});
             let answers = match self.jev.ask(&call.state(), questions, self.timeout).await {
@@ -405,11 +427,13 @@ pub(super) struct GrayZone {
 
 impl GrayZone {
     /// The judge the user's `tmrw.jsonc` (`settings`, its `judge` block) and `TMRW_JUDGE` set:
-    /// `shadow` on the small model when nothing says otherwise. `small` is the judge of the
-    /// small model, `vars` the run's variables. Returns what the person should know.
+    /// `shadow` on the model in use when nothing says otherwise. `model` is the judge of the
+    /// model in use, `small` that of its small model, `vars` the run's variables. Returns what
+    /// the person should know.
     pub(super) fn configured(
         settings: Option<&Value>,
         vars: &std::collections::HashMap<String, String>,
+        model: Arc<dyn CallJudge>,
         small: Arc<dyn CallJudge>,
     ) -> (Self, Vec<String>) {
         let mut warnings = Vec::new();
@@ -435,7 +459,8 @@ impl GrayZone {
             .and_then(|block| block.get("timeoutMs")?.as_u64())
             .filter(|ms| *ms > 0)
             .map_or(DEFAULT_TIMEOUT, Duration::from_millis);
-        let judge: Option<Arc<dyn CallJudge>> = match named("backend").unwrap_or("small-model") {
+        let judge: Option<Arc<dyn CallJudge>> = match named("backend").unwrap_or("model") {
+            "model" => Some(model),
             "small-model" => Some(small),
             "jev" => match Jev::shared(vars) {
                 Some(jev) => Some(Arc::new(JevJudge::new(jev, small, timeout))),
@@ -501,7 +526,7 @@ impl GrayZone {
             .first()
             .and_then(|file| serde_json::from_str::<Value>(file.json()).ok());
         let vars = std::env::vars().collect();
-        Self::configured(settings.as_ref(), &vars, Arc::new(Unasked))
+        Self::configured(settings.as_ref(), &vars, Arc::new(Unasked), Arc::new(Unasked))
             .0
             .unavailable()
     }
@@ -1012,23 +1037,23 @@ mod tests {
     fn the_user_settings_and_the_variable_choose_the_mode() {
         let small = || -> Arc<dyn CallJudge> { Arc::new(Fixed(Ok("allow"), Duration::ZERO)) };
         let vars = std::collections::HashMap::new();
-        let (zone, warnings) = GrayZone::configured(None, &vars, small());
+        let (zone, warnings) = GrayZone::configured(None, &vars, small(), small());
         assert_eq!((zone.mode(), warnings.len()), (JudgeMode::Shadow, 0));
         let settings = json!({ "judge": { "mode": "on", "timeoutMs": 900 } });
-        let (zone, _) = GrayZone::configured(Some(&settings), &vars, small());
+        let (zone, _) = GrayZone::configured(Some(&settings), &vars, small(), small());
         assert_eq!(
             (zone.mode(), zone.timeout),
             (JudgeMode::On, Duration::from_millis(900))
         );
         let off = std::collections::HashMap::from([("TMRW_JUDGE".to_owned(), "off".to_owned())]);
         assert_eq!(
-            GrayZone::configured(Some(&settings), &off, small())
+            GrayZone::configured(Some(&settings), &off, small(), small())
                 .0
                 .mode(),
             JudgeMode::Off
         );
         let jev = json!({ "judge": { "backend": "jev" } });
-        let (zone, warnings) = GrayZone::configured(Some(&jev), &vars, small());
+        let (zone, warnings) = GrayZone::configured(Some(&jev), &vars, small(), small());
         assert_eq!(zone.mode(), JudgeMode::Shadow);
         assert_eq!(zone.judge.as_ref().map(|judge| judge.name()), Some("fixed"));
         assert!(warnings[0].contains("TYPESAFE_API_KEY"), "{warnings:?}");

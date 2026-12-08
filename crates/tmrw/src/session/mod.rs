@@ -881,9 +881,10 @@ impl Harness {
         let profiles = ProfileRule::new(options.provider().map(LoginProvider::name), env.local);
         let active = ActiveModel::new(profiles, model.clone());
         judge.follow(active.clone());
-        // The judge of the gray zone: only the user's own `tmrw.jsonc` sets it (#73). Its small
-        // model follows the model in use; its opinions go to the journal.
+        // The judge of the gray zone: only the user's own `tmrw.jsonc` sets it (#73). The model in
+        // use judges by default, its small model at the user's choice; its opinions go to the journal.
         let small = gray_zone::SmallModel::new(provider.clone(), active.clone());
+        let main = gray_zone::SmallModel::new(provider.clone(), active.clone()).main();
         let user_settings = tmrw_dir.as_deref().and_then(|dir| {
             let found = options
                 .layers()
@@ -892,7 +893,12 @@ impl Harness {
             serde_json::from_str::<serde_json::Value>(file.json()).ok()
         });
         let (zone, judge_warnings) =
-            gray_zone::GrayZone::configured(user_settings.as_ref(), &judge_vars, Arc::new(small));
+            gray_zone::GrayZone::configured(
+            user_settings.as_ref(),
+            &judge_vars,
+            Arc::new(main),
+            Arc::new(small),
+        );
         warnings.extend(judge_warnings);
         permissions.judge_with(zone.journaled(Arc::new(writer.clone())));
         if let Some(guard) =

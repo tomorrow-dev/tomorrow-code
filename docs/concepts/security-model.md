@@ -64,7 +64,7 @@ In `tmrw -p` nobody can answer, so a question becomes a refusal.
 
 ### The judge and outside content
 
-A call that no rule settles can go to a judge before it reaches you: by default the small model of the session's provider. Only your own `tmrw.jsonc` sets it, under `judge.mode`:
+A call that no rule settles can go to a judge before it reaches you: by default the model the session uses (`judge.backend`: `model`), or its small model (`small-model`), or Jev (`jev`). It has 15 seconds (`judge.timeoutMs`), and it reads your recent requests: what you asked for is allowed, as in Claude Code's auto mode; only a high-impact irreversible action nobody asked for goes to you. In `auto` mode it decides. Only your own `tmrw.jsonc` sets it, under `judge.mode`:
 
 | `judge.mode` | Effect |
 | --- | --- |
