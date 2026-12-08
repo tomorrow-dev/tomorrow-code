@@ -286,10 +286,7 @@ impl Executor {
             .iter()
             .filter_map(|run| run.cost_micro_usd)
             .sum();
-        let model = self
-            .models
-            .tier(tmrw_core::Role::Executor, failures)
-            .model;
+        let model = self.models.tier(tmrw_core::Role::Executor, failures).model;
         self.productivity()
             .delivered(ticket, now_secs(), first_try, cost, &model);
     }
@@ -903,7 +900,12 @@ impl Executor {
                 let _ = self.notice(pr, &why);
             }
             Err(error) => {
-                let _ = self.notice(pr, &format!("main broke after the merge ({command}) and the revert failed: {error}"));
+                let _ = self.notice(
+                    pr,
+                    &format!(
+                        "main broke after the merge ({command}) and the revert failed: {error}"
+                    ),
+                );
             }
         }
         Some(command)
@@ -1577,7 +1579,9 @@ belongs to a fresh session: the journal is the memory, not this conversation.",
 fn now_secs() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX)
+        })
 }
 
 /// Whether no other PR of the ticket of `pr` is left to merge.

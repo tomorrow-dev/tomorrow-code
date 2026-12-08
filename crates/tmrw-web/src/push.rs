@@ -180,9 +180,9 @@ impl Watch {
                     self.finished.remove(&value.id);
                     return None;
                 }
-                self.finished.insert(value.id.clone()).then(|| {
-                    PushNotice::new(PushKind::Batch, project_name(Some(&value.project)))
-                })
+                self.finished
+                    .insert(value.id.clone())
+                    .then(|| PushNotice::new(PushKind::Batch, project_name(Some(&value.project))))
             }
             Change::SessionRemove { id } => {
                 self.sessions.remove(id);
@@ -619,7 +619,10 @@ mod tests {
         };
         assert!(watch.notice(&objective(4)).is_none());
         let finished = watch.notice(&objective(5)).unwrap();
-        assert_eq!((finished.kind, finished.title.as_str()), (PushKind::Batch, "app"));
+        assert_eq!(
+            (finished.kind, finished.title.as_str()),
+            (PushKind::Batch, "app")
+        );
         assert!(watch.notice(&objective(5)).is_none());
     }
 

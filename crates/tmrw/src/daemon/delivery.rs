@@ -87,7 +87,10 @@ mod tests {
         run(&work, &["init", "-b", "main"]);
         run(&work, &["config", "user.email", "t@t"]);
         run(&work, &["config", "user.name", "t"]);
-        run(&work, &["remote", "add", "origin", origin.to_str().unwrap()]);
+        run(
+            &work,
+            &["remote", "add", "origin", origin.to_str().unwrap()],
+        );
         let store = tmrw_work::TrackedStore::open(&work);
         let item = store
             .create_item(tmrw_work::NewItem {
@@ -119,7 +122,10 @@ mod tests {
         )
         .unwrap();
         assert!(!work.join("feature.txt").exists());
-        let item = tmrw_work::TrackedStore::open(&work).items().unwrap().remove(0);
+        let item = tmrw_work::TrackedStore::open(&work)
+            .items()
+            .unwrap()
+            .remove(0);
         assert_eq!(item.status, tmrw_work::Status::Todo);
         assert!(item.body.contains("main broke after it"));
         let origin = dir.path().join("origin.git");

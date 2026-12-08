@@ -397,7 +397,11 @@ impl Work {
         let Some(project) = projects.get(root) else {
             return (Shown::None, None);
         };
-        match project.remote.as_deref().map(|id| SourceSetting::parse(Some(id))) {
+        match project
+            .remote
+            .as_deref()
+            .map(|id| SourceSetting::parse(Some(id)))
+        {
             Some(SourceSetting::Github(repo)) => (Shown::GithubIssues, Some(repo)),
             Some(SourceSetting::GithubProject(_)) => (Shown::GithubProjects, None),
             Some(SourceSetting::Linear(_)) => (Shown::Linear, None),
@@ -464,7 +468,11 @@ impl Work {
             && asked.value() != setting.value()
             && asked.github().is_none()
         {
-            return Err(format!("{} is not the source of {}", asked.value().unwrap_or_default(), root.display()));
+            return Err(format!(
+                "{} is not the source of {}",
+                asked.value().unwrap_or_default(),
+                root.display()
+            ));
         }
         let made = match remote.and_then(|remote| super::remote_of(root, &remote)) {
             Some(mut remote) => {
@@ -1265,8 +1273,11 @@ mod tests {
         assert!(tickets.iter().all(|ticket| ticket.root == root));
         let shown = |work: &Work| work.source(&root).0;
         assert_eq!(shown(&work), tmrw_web_types::TicketSource::BacklogFile);
-        work.connect(root.clone(), Some(Some(SourceSetting::Github("me/project".to_owned()))))
-            .unwrap();
+        work.connect(
+            root.clone(),
+            Some(Some(SourceSetting::Github("me/project".to_owned()))),
+        )
+        .unwrap();
         assert_eq!(
             work.source(&root),
             (

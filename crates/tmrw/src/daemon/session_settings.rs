@@ -140,7 +140,8 @@ impl SessionFolder {
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
         }
-        std::fs::write(&file, document.text()).map_err(|error| format!("{}: {error}", file.display()))
+        std::fs::write(&file, document.text())
+            .map_err(|error| format!("{}: {error}", file.display()))
     }
 
     /// The hooks of the settings files of Claude Code and tmrw, user ones first, by event and

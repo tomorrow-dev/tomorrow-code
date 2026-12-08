@@ -665,7 +665,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("p");
         std::fs::create_dir_all(root.join("docs")).unwrap();
-        std::fs::write(root.join("docs/backlog.md"), "# Backlog\n\n- [x] P1. Router\n").unwrap();
+        std::fs::write(
+            root.join("docs/backlog.md"),
+            "# Backlog\n\n- [x] P1. Router\n",
+        )
+        .unwrap();
         let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
         let mut pilots = Pilots::default();
         pilots.refresh(&[root.display().to_string()]);
@@ -683,7 +687,10 @@ mod tests {
 
         let notes = pilots.take_notes();
         assert_eq!(notes.len(), 1, "{notes:?}");
-        assert!(notes[0].1.starts_with("Go: nothing starts, no open item"), "{notes:?}");
+        assert!(
+            notes[0].1.starts_with("Go: nothing starts, no open item"),
+            "{notes:?}"
+        );
     }
 
     #[tokio::test]

@@ -120,7 +120,9 @@ impl SkillsArgs {
             SkillsCommand::Accept { name } => {
                 accept(root, name).map(|to| format!("kept as {}", to.display()))
             }
-            SkillsCommand::Reject { name } => reject(root, name).map(|()| format!("{name} deleted")),
+            SkillsCommand::Reject { name } => {
+                reject(root, name).map(|()| format!("{name} deleted"))
+            }
         };
         match result {
             Ok(done) => {

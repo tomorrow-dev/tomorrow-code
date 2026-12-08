@@ -408,7 +408,11 @@ mod tests {
         for at in 4..12 {
             journal.delivered(&format!("t:{at}"), at, true, 0, "opus");
         }
-        assert_eq!(journal.tuning("sonnet", "opus").cut, 0, "the last eight pass");
+        assert_eq!(
+            journal.tuning("sonnet", "opus").cut,
+            0,
+            "the last eight pass"
+        );
     }
 
     #[test]

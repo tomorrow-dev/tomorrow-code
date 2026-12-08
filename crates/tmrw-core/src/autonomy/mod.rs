@@ -87,11 +87,7 @@ impl Load {
         } else {
             usize::MAX
         };
-        cores
-            .min(memory)
-            .min(disk)
-            .min(quota)
-            .saturating_sub(cut)
+        cores.min(memory).min(disk).min(quota).saturating_sub(cut)
     }
 
     /// Counts a node that just started, before the next sample sees it: the nodes started in one
@@ -132,7 +128,8 @@ impl Admission {
     }
 
     fn ceiling(&self) -> Option<usize> {
-        self.ceiling.map(|ceiling| ceiling.saturating_sub(self.cut).max(1))
+        self.ceiling
+            .map(|ceiling| ceiling.saturating_sub(self.cut).max(1))
     }
 
     /// How many nodes may run at once while `running` run under `load`: the ceiling when the
@@ -156,7 +153,8 @@ impl Admission {
             )));
         }
         if let Some(current) = load.load
-            && current + (self.cut as f64) * NODE_LOAD >= MAX_LOAD_PER_CORE * load.cores.max(1) as f64
+            && current + (self.cut as f64) * NODE_LOAD
+                >= MAX_LOAD_PER_CORE * load.cores.max(1) as f64
         {
             return Err(Wait::because(format_args!(
                 "load {current:.1} on {} cores",
@@ -235,7 +233,11 @@ mod tests {
             free_disk_mb: Some(3 * 1024),
             ..roomy()
         };
-        assert_eq!(admission.capacity(2, &tight), 2, "no more than those running");
+        assert_eq!(
+            admission.capacity(2, &tight),
+            2,
+            "no more than those running"
+        );
         assert_eq!(admission.capacity(0, &roomy()), 8);
         assert_eq!(admission.with_cut(3).capacity(0, &roomy()), 5);
         assert_eq!(Admission::new(Some(4)).with_cut(9).capacity(0, &roomy()), 1);

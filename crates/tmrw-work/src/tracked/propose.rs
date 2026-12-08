@@ -60,7 +60,12 @@ impl Proposal {
     /// The proposal for a goal told by the person: one milestone, one item.
     pub fn goal(goal: &str) -> Self {
         let mut proposal = Self::default();
-        proposal.push("goal", "Objectif", Horizon::Now, vec![goal.trim().to_owned()]);
+        proposal.push(
+            "goal",
+            "Objectif",
+            Horizon::Now,
+            vec![goal.trim().to_owned()],
+        );
         proposal
     }
 
@@ -133,7 +138,9 @@ pub fn open_issues(root: &Path) -> Vec<String> {
         title: String,
     }
     let Ok(output) = Command::new("gh")
-        .args(["issue", "list", "--state", "open", "--limit", "20", "--json", "title"])
+        .args([
+            "issue", "list", "--state", "open", "--limit", "20", "--json", "title",
+        ])
         .current_dir(root)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -178,7 +185,9 @@ fn comments(root: &Path) -> Vec<String> {
         }
         let path = entry.path();
         let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
-        let small = entry.metadata().is_ok_and(|meta| meta.len() <= LARGEST_FILE);
+        let small = entry
+            .metadata()
+            .is_ok_and(|meta| meta.len() <= LARGEST_FILE);
         if !is_file || !small || NOTES.iter().any(|name| root.join(name) == path) {
             continue;
         }
@@ -221,7 +230,11 @@ mod tests {
             "README.md",
             "# App\n- [x] done\n- [ ] Add the login page\n* [ ] Add the login page\n",
         );
-        write(root, "src/main.rs", "fn main() {} // TODO: handle the empty case\n");
+        write(
+            root,
+            "src/main.rs",
+            "fn main() {} // TODO: handle the empty case\n",
+        );
         write(root, "run.py", "x = 1  # FIXME: slow loop\n");
 
         let proposal = Proposal::scan(root, vec!["Crash on start".to_owned()]);

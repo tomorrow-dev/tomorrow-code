@@ -349,7 +349,11 @@ mod tests {
         assert!(transitions.flush().is_empty());
         let item = TrackedStore::open(&work).items().unwrap().remove(0);
         assert_eq!(item.status, Status::Blocked);
-        assert!(item.body.contains("Blocked: needs a production key"), "{}", item.body);
+        assert!(
+            item.body.contains("Blocked: needs a production key"),
+            "{}",
+            item.body
+        );
     }
 
     #[test]

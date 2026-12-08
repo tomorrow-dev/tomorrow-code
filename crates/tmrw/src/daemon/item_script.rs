@@ -32,7 +32,13 @@ pub fn proof_dir(item: Option<&str>) -> String {
     let id: String = item
         .unwrap_or("item")
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
         .collect();
     format!(".tmrw/proofs/{id}")
 }

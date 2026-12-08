@@ -386,7 +386,12 @@ impl Inner {
         after: u64,
     ) -> Result<OAuthTokens, ProviderError> {
         if file.is_foreign() {
-            return file.keep_foreign(tokens, after, "the Gemini CLI", "tmrw login --provider gemini --api-key");
+            return file.keep_foreign(
+                tokens,
+                after,
+                "the Gemini CLI",
+                "tmrw login --provider gemini --api-key",
+            );
         }
         if tokens.expires > (auth::now_ms() + REFRESH_MARGIN_MS).max(after) {
             return Ok(tokens);

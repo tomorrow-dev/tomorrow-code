@@ -15,8 +15,8 @@ mod tuning;
 
 pub use config::{
     AutocompactSetting, ChannelSettings, Config, ConfigError, ContextSettings, KeepaliveSettings,
-    NotifyMode, PriceSettings, PushSettings, RelaySettings, StagnationSettings, TelegramSettings, ToolOutputSettings,
-    WebSettings, WebhookSettings, managed_dir, project_root,
+    NotifyMode, PriceSettings, PushSettings, RelaySettings, StagnationSettings, TelegramSettings,
+    ToolOutputSettings, WebSettings, WebhookSettings, managed_dir, project_root,
 };
 pub use dirs::{Dirs, NoHome};
 pub use env::Env;

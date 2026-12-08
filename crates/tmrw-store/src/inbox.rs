@@ -131,7 +131,11 @@ impl Journal {
 
     /// At most `limit` decisions the delay settled with their recommendation since `since`
     /// (milliseconds), the latest first.
-    pub fn inbox_settled_by_delay(&self, since: i64, limit: usize) -> Result<Vec<InboxEntry>, Error> {
+    pub fn inbox_settled_by_delay(
+        &self,
+        since: i64,
+        limit: usize,
+    ) -> Result<Vec<InboxEntry>, Error> {
         let mut statement = self.conn.prepare_cached(&format!(
             "SELECT {COLUMNS} FROM decisions d
              WHERE d.settled_by = 'delay' AND d.state IN ('settled', 'applied')

@@ -118,7 +118,10 @@ fn propose(root: &Path, write: bool, goal: Option<&str>, out: &mut dyn Write) ->
         }
     }
     if !write {
-        let _ = writeln!(out, "nothing written: add `--write` to keep it as proposed items");
+        let _ = writeln!(
+            out,
+            "nothing written: add `--write` to keep it as proposed items"
+        );
         return 0;
     }
     match tmrw_work::TrackedStore::open(root).propose(&proposal) {
@@ -254,7 +257,13 @@ mod tests {
             })
             .unwrap();
         let mut out = Vec::new();
-        let code = super::add(project.path(), " a bug ", Some("seen in login"), None, &mut out);
+        let code = super::add(
+            project.path(),
+            " a bug ",
+            Some("seen in login"),
+            None,
+            &mut out,
+        );
         assert_eq!(code, 0);
         let items = store.items().unwrap();
         assert_eq!(items.len(), 2);
