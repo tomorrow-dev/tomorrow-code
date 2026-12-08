@@ -41,7 +41,8 @@ fn marker(git_dir: &Path, number: usize) -> PathBuf {
 static HELD: LazyLock<Mutex<HashMap<PathBuf, File>>> = LazyLock::new(Mutex::default);
 
 fn held() -> std::sync::MutexGuard<'static, HashMap<PathBuf, File>> {
-    HELD.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    HELD.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The marker, opened without touching what it holds; `None` when it cannot be.
@@ -60,9 +61,8 @@ fn open(marker: &Path) -> Option<File> {
 
 /// A place is taken while a process, this one included, holds the lock of its marker.
 fn taken(marker: &Path) -> bool {
-    open(marker).is_some_and(|file| {
-        matches!(FileExt::try_lock(&file), Err(TryLockError::WouldBlock))
-    })
+    open(marker)
+        .is_some_and(|file| matches!(FileExt::try_lock(&file), Err(TryLockError::WouldBlock)))
 }
 
 /// Locks the marker for this process, which keeps it until [`release`]; its pid is written in it

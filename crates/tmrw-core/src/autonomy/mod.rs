@@ -120,7 +120,9 @@ impl Admission {
         if let Some(ceiling) = self.ceiling
             && running >= ceiling
         {
-            return Err(Wait::because(format_args!("{running} of {ceiling} running")));
+            return Err(Wait::because(format_args!(
+                "{running} of {ceiling} running"
+            )));
         }
         if let Some(current) = load.load
             && current >= MAX_LOAD_PER_CORE * load.cores.max(1) as f64
