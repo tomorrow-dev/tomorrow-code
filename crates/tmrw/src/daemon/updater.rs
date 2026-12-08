@@ -34,6 +34,9 @@ pub struct Status {
     /// Versions rolled back or failing their check: never taken again.
     #[serde(default)]
     pub rejected: Vec<String>,
+    /// The sessions in a turn that the release waits for, by short id.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_by: Vec<String>,
 }
 
 impl Status {
@@ -53,6 +56,10 @@ impl Status {
     /// The line of the Maintenance section.
     pub fn detail(&self) -> String {
         let state = match (&self.available, &self.error, &self.checked) {
+            (Some(version), _, _) if !self.held_by.is_empty() => format!(
+                "{version} ready, waiting for {} to end a turn",
+                self.held_by.join(", ")
+            ),
             (Some(version), _, _) => {
                 format!("{version} ready, put in place once no session is mid-turn")
             }
@@ -203,6 +210,7 @@ impl Updater {
     pub async fn run(self) {
         let mut next = Instant::now() + FIRST_CHECK;
         let mut ready: Option<String> = None;
+        let mut held: Vec<String> = Vec::new();
         loop {
             tokio::time::sleep(TICK).await;
             let asked = Request::take(self.dirs.data());
@@ -212,9 +220,15 @@ impl Updater {
                     ready = self.stage().await;
                 }
             }
-            if let Some(version) = &ready
-                && !self.jobs.busy()
-            {
+            let Some(version) = &ready else {
+                continue;
+            };
+            let holding = self.jobs.in_turn();
+            if holding != held {
+                self.held(version, &holding);
+                held = holding;
+            }
+            if held.is_empty() {
                 match self.swap(version) {
                     Ok(()) => {
                         (self.log)(&format!("[update] restarting on {version}"));
@@ -227,6 +241,17 @@ impl Updater {
                     }
                 }
             }
+        }
+    }
+
+    /// Notes the sessions in a turn that `version` waits for, when they change.
+    fn held(&self, version: &str, by: &[String]) {
+        let data = self.dirs.data();
+        let mut status = Status::read(data);
+        status.held_by = by.to_vec();
+        status.write(data);
+        if !by.is_empty() {
+            (self.log)(&format!("[update] {version} waiting for {}", by.join(", ")));
         }
     }
 
@@ -325,4 +350,25 @@ fn now() -> String {
         .to_zoned_datetime(jiff::tz::TimeZone::system())
         .strftime("%Y-%m-%d %H:%M")
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_status_names_the_sessions_an_update_waits_for() {
+        let mut status = Status {
+            available: Some("0.1.1".to_owned()),
+            held_by: vec!["ab12cd34".to_owned(), "ef56ab78".to_owned()],
+            ..Status::default()
+        };
+        assert!(
+            status
+                .detail()
+                .ends_with("0.1.1 ready, waiting for ab12cd34, ef56ab78 to end a turn")
+        );
+        status.held_by.clear();
+        assert!(status.detail().ends_with("once no session is mid-turn"));
+    }
 }

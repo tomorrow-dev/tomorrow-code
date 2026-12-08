@@ -38,6 +38,10 @@ const CRASH_LOOP: &str = "worker crashed repeatedly; use respawn to try again";
 /// What a worker is told when it takes a session over in the middle of a turn: recovered after
 /// a crash, or handed over by a screen that closed (`/background`).
 pub(super) const CONTINUE: &str = "Go on with what you were doing when I interrupted you.";
+/// How long a worker may start without saying anything before it no longer counts as in a turn:
+/// a turn needs the session up, and a session up reports at once. One stuck before (a screen that
+/// waits for the person in an older version) does not hold an update.
+const START_GRACE: u64 = 10 * 60;
 /// The terminal a worker starts in, until someone attaches.
 const START_SIZE: (u16, u16) = (120, 40);
 
@@ -67,6 +71,18 @@ impl JobState {
 
     fn running(self) -> bool {
         self != Self::Exited
+    }
+}
+
+impl Card {
+    /// Whether the session is in a turn at `now` (seconds): working, or starting for less than
+    /// [`START_GRACE`]. A session that waits for the person is not.
+    fn in_turn(&self, now: u64) -> bool {
+        match self.state {
+            JobState::Working => true,
+            JobState::Starting => now.saturating_sub(self.updated) < START_GRACE,
+            JobState::Waiting | JobState::Idle | JobState::Exited | JobState::Unresponsive => false,
+        }
     }
 }
 
@@ -852,12 +868,18 @@ impl Jobs {
             .collect()
     }
 
-    /// Whether a session is in a turn: an update waits until none is.
-    pub fn busy(&self) -> bool {
-        self.lock().jobs.values().any(|job| {
-            job.worker.is_some()
-                && matches!(job.view().state, JobState::Starting | JobState::Working)
-        })
+    /// The sessions in a turn, by short id: an update waits until there is none.
+    pub fn in_turn(&self) -> Vec<String> {
+        let now = now();
+        let mut ids: Vec<String> = self
+            .lock()
+            .jobs
+            .values()
+            .filter(|job| job.worker.is_some() && job.view().in_turn(now))
+            .map(|job| short(&job.card.id).to_owned())
+            .collect();
+        ids.sort();
+        ids
     }
 
     /// Stops the worker of `id` if it runs and starts it again on `exe`, in the same session.
@@ -1309,6 +1331,24 @@ mod tests {
         assert_eq!(after[0].state, JobState::Exited);
         assert_eq!(after[0].crashes, MAX_CRASHES);
         assert_eq!(after[0].waiting_for.as_deref(), Some(CRASH_LOOP));
+    }
+
+    #[test]
+    fn only_a_session_in_a_real_turn_holds_an_update() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |state, updated| Card {
+            updated,
+            ..card("s", dir.path(), state, 0)
+        };
+        let now = 100_000;
+        assert!(at(JobState::Working, 1).in_turn(now));
+        assert!(at(JobState::Starting, now - 30).in_turn(now));
+        // Stuck before the session is up, on a screen nobody sees: no turn runs.
+        assert!(!at(JobState::Starting, now - START_GRACE).in_turn(now));
+        // Waiting for the person (the trust of the folder, a permission): no turn to cut.
+        assert!(!at(JobState::Waiting, now).in_turn(now));
+        assert!(!at(JobState::Idle, now).in_turn(now));
+        assert!(!at(JobState::Unresponsive, now).in_turn(now));
     }
 
     #[test]
