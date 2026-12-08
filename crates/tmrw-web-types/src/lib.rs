@@ -2255,6 +2255,32 @@ pub struct CapacityReport {
     pub top: Vec<TopSession>,
 }
 
+/// The items one model delivered.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ModelDelivered {
+    pub model: String,
+    pub count: u32,
+}
+
+/// The evening summary of the home: what the pilot delivered over the last 24 hours, from the
+/// productivity journal, and the notes of the version the person has not been told about yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct EveningSummary {
+    pub delivered: u32,
+    /// How many of them passed at the first try.
+    pub first_try: u32,
+    /// The median delay from the start of the work to the delivery.
+    pub median_delay_secs: Option<u32>,
+    /// The seconds with no item in flight.
+    pub idle_secs: u32,
+    pub cost_cents: u32,
+    pub models: Vec<ModelDelivered>,
+    /// The « Quoi de neuf » lines of the version installed since the person last read them.
+    pub whats_new: Vec<String>,
+}
+
 // ---------------------------------------------------------------------------
 // Journal page: the review of a period and the history of sessions.
 // ---------------------------------------------------------------------------

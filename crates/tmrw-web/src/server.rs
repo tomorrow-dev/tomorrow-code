@@ -192,6 +192,8 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/bilan", get(bilan))
         .route("/api/objective", get(objective))
         .route("/api/capacity", get(capacity))
+        .route("/api/summary", get(summary))
+        .route("/api/summary/seen", post(summary_seen))
         .route(
             "/api/upload",
             post(upload).layer(DefaultBodyLimit::max(crate::UPLOAD_MAX)),
@@ -527,6 +529,25 @@ async fn capacity(State(app): State<Arc<App>>) -> Response {
         Ok(Some(report)) => Json(report).into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The evening summary of the home.
+async fn summary(State(app): State<Arc<App>>) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.summary()).await {
+        Ok(Some(summary)) => Json(summary).into_response(),
+        Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The notes of the installed version were read.
+async fn summary_seen(State(app): State<Arc<App>>) -> StatusCode {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.summary_seen()).await {
+        Ok(()) => StatusCode::NO_CONTENT,
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
 

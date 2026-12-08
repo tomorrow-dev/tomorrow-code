@@ -163,6 +163,14 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// The evening summary; `None` when the backend keeps no productivity journal.
+    fn summary(&self) -> Option<tmrw_web_types::EveningSummary> {
+        None
+    }
+
+    /// The person read the notes of the installed version.
+    fn summary_seen(&self) {}
+
     /// The review of `period`; `None` when the backend keeps no journal.
     fn bilan(&self, _period: tmrw_web_types::BilanPeriod) -> Option<tmrw_web_types::Bilan> {
         None

@@ -1,0 +1,52 @@
+import { For, Show } from "solid-js";
+import { duration } from "../../format";
+import type { EveningSummary } from "../../gen/EveningSummary";
+import { t } from "../../i18n";
+import { getJson, http } from "../../net";
+import { createResource } from "../../resource";
+
+const load = (): Promise<EveningSummary | null> => getJson<EveningSummary>("/api/summary").catch(() => null);
+
+/** The card at the top of the home: what the pilot delivered over the day and the notes of the new version. */
+export default function Evening() {
+  const [data, { mutate }] = createResource(load, { initialValue: null });
+  const shown = () => {
+    const s = data();
+    return s && (s.delivered > 0 || s.whats_new.length > 0) ? s : null;
+  };
+  const read = () => {
+    mutate((s) => (s ? { ...s, whats_new: [] } : s));
+    void http("/api/summary/seen", { method: "POST" }, { background: true });
+  };
+  return (
+    <Show when={shown()}>
+      {(s) => (
+        <section class="hm-sec hm-eve" aria-label={t("eve.title")}>
+          <Show when={s().delivered > 0}>
+            <h2>{t("eve.title")}</h2>
+            <p>
+              {t("eve.delivered", { n: s().delivered, first: s().first_try })}
+              <Show when={s().median_delay_secs !== null}>
+                {" · "}
+                {t("eve.delay", { time: duration(s().median_delay_secs ?? 0) })}
+              </Show>
+              {" · "}
+              {t("eve.idle", { time: duration(s().idle_secs) })}
+              {" · "}
+              {t("eve.cost", { usd: (s().cost_cents / 100).toFixed(2) })}
+            </p>
+          </Show>
+          <Show when={s().whats_new.length > 0}>
+            <h2>{t("eve.new")}</h2>
+            <ul>
+              <For each={s().whats_new}>{(line) => <li>{line}</li>}</For>
+            </ul>
+            <button class="btn sm ghost" type="button" onClick={read}>
+              {t("eve.ok")}
+            </button>
+          </Show>
+        </section>
+      )}
+    </Show>
+  );
+}

@@ -2425,6 +2425,25 @@ impl Backend for DaemonBackend {
         Some(super::capacity::report(&journal, &projects, to, midnight))
     }
 
+    fn summary(&self) -> Option<tmrw_web_types::EveningSummary> {
+        let now = jiff::Timestamp::now().as_second();
+        let notes = crate::release_notes::ReleaseNotes::embedded(env!("TMRW_VERSION"), &self.data);
+        Some(super::productivity::Productivity::new(&self.data).evening(
+            now,
+            notes
+                .and_then(|notes| notes.unseen(tmrw_config::Lang::Fr))
+                .as_deref(),
+        ))
+    }
+
+    fn summary_seen(&self) {
+        if let Some(notes) =
+            crate::release_notes::ReleaseNotes::embedded(env!("TMRW_VERSION"), &self.data)
+        {
+            notes.mark_seen();
+        }
+    }
+
     fn bilan(&self, period: tmrw_web_types::BilanPeriod) -> Option<tmrw_web_types::Bilan> {
         let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok()?;
         let (projects, rows) = self.journal_scope();

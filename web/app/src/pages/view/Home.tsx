@@ -14,6 +14,7 @@ import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
 import { loadBacklog } from "../backlog/backlog";
 import { EmptyBig } from "../shared/EmptyBig";
+import Evening from "./Evening";
 import { onScreen, setOpenDecision, setReviewing } from "./openDecision";
 
 const SHOWN_DECISIONS = 7;
@@ -95,6 +96,7 @@ export default function Home() {
           }
         >
           <div class="hm">
+            <Evening />
             <p class="hm-sum">
               {t("home.today")}{" "}
               <span class="hm-done">
