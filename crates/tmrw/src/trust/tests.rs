@@ -251,3 +251,61 @@ fn a_web_session_shows_the_screen_until_the_folder_is_trusted() {
     assert!(warning.is_none());
     assert_eq!(setup.folder().screen(), None);
 }
+
+/// `.claude/settings.json` and `.mcp.json` of the project, copied into `place`.
+fn copy_settings(setup: &Setup, place: &Path) {
+    std::fs::create_dir_all(place.join(".claude")).unwrap();
+    for file in [".claude/settings.json", ".mcp.json"] {
+        std::fs::copy(setup.work().join(file), place.join(file)).unwrap();
+    }
+}
+
+#[test]
+fn a_worktree_of_a_trusted_project_inherits_its_trust() {
+    let setup = Setup::new();
+    setup.settings("pnpm prettier --write");
+    let (trust, _) = ask(setup.folder().open()).answer(true);
+    assert!(trust.trusts_all());
+
+    // A place of the project's `.claude/worktrees/`, as the daemon opens for a ticket.
+    let pr = setup.work().join(".claude/worktrees/pr-25");
+    copy_settings(&setup, &pr);
+    let folder = Folder::new(&pr, &setup.vars());
+    assert!(folder.known());
+    assert!(matches!(folder.open(), Opening::Trusted(_)));
+
+    // What the worktree runs beyond the project is still put to the person, the changes alone.
+    let other = setup.work().join(".claude/worktrees/pr-27");
+    copy_settings(&setup, &other);
+    let mut settings: Value = serde_json::from_str(
+        &std::fs::read_to_string(other.join(".claude/settings.json")).unwrap(),
+    )
+    .unwrap();
+    settings["hooks"]["PostToolUse"][0]["hooks"][0]["command"] = json!("./guard.sh");
+    std::fs::write(other.join(".claude/settings.json"), settings.to_string()).unwrap();
+    let prompt = ask(Folder::new(&other, &setup.vars()).open()).prompt();
+    assert!(prompt.changed);
+    assert_eq!(texts(&prompt).len(), 2);
+
+    // A linked git worktree elsewhere: its `.git` file leads to the project's repository.
+    let admin = setup.work().join(".git/worktrees/side");
+    std::fs::create_dir_all(&admin).unwrap();
+    std::fs::write(admin.join("commondir"), "../..\n").unwrap();
+    let side = setup.home.path().join("side");
+    copy_settings(&setup, &side);
+    std::fs::write(side.join(".git"), format!("gitdir: {}\n", admin.display())).unwrap();
+    assert!(matches!(
+        Folder::new(&side, &setup.vars()).open(),
+        Opening::Trusted(_)
+    ));
+}
+
+#[test]
+fn a_worktree_of_an_untrusted_project_asks() {
+    let setup = Setup::new();
+    setup.settings("pnpm prettier --write");
+    let pr = setup.work().join(".claude/worktrees/pr-25");
+    copy_settings(&setup, &pr);
+    assert!(!Folder::new(&pr, &setup.vars()).known());
+    assert!(!ask(Folder::new(&pr, &setup.vars()).open()).prompt().changed);
+}

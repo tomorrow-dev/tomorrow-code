@@ -179,17 +179,55 @@ impl Folder {
     }
 
     fn claude_accepted(&self) -> bool {
-        self.claude_json
-            .as_deref()
-            .is_some_and(|file| claude_accepted(file, &self.cwd))
-            || self
-                .settings
+        let project = self.project();
+        let folders = || std::iter::once(&self.cwd).chain(project.as_ref());
+        folders().any(|folder| {
+            self.claude_json
                 .as_deref()
-                .is_some_and(|file| project_trusted(file, &self.cwd))
+                .is_some_and(|file| claude_accepted(file, folder))
+                || self
+                    .settings
+                    .as_deref()
+                    .is_some_and(|file| project_trusted(file, folder))
+        })
     }
 
-    fn record(&self) -> Option<Record> {
+    /// What was noted of the folder itself.
+    fn own_record(&self) -> Option<Record> {
         self.store.as_ref()?.record(&self.cwd)
+    }
+
+    /// What was noted of the folder, or of the project it is a worktree of.
+    fn record(&self) -> Option<Record> {
+        self.own_record().or_else(|| {
+            let project = self.project()?;
+            self.store.as_ref()?.record(&project)
+        })
+    }
+
+    /// The same place in the project, when the folder is in a worktree of it: a linked git
+    /// worktree, or a folder under the project's `.claude/worktrees/`. A worktree inherits the
+    /// trust of its project.
+    fn project(&self) -> Option<PathBuf> {
+        let root = self
+            .root
+            .canonicalize()
+            .unwrap_or_else(|_| self.root.clone());
+        if let Some(main) = linked_main(&root)
+            && let Ok(inside) = self.cwd.strip_prefix(&root)
+        {
+            return Some(within(&main, inside));
+        }
+        self.cwd.ancestors().find_map(|place| {
+            let worktrees = place.parent()?;
+            let claude = worktrees.parent()?;
+            (worktrees.file_name()? == "worktrees" && claude.file_name()? == ".claude").then(
+                || {
+                    let inside = self.cwd.strip_prefix(place).unwrap_or(Path::new(""));
+                    claude.parent().map(|project| within(project, inside))
+                },
+            )?
+        })
     }
 
     /// Whether the folder was trusted before, by tmrw or by Claude Code.
@@ -205,8 +243,12 @@ impl Folder {
         if self.is_home() {
             return Opening::Ask(Question::first(self, inventory));
         }
+        let own = self.own_record().is_some();
         match self.record() {
             Some(record) if record.fingerprint() == inventory.fingerprint() => {
+                if !own {
+                    self.note(&inventory);
+                }
                 Opening::Trusted(FolderTrust::granted(Grant::All, inventory))
             }
             Some(record) => Opening::Ask(Question {
@@ -216,14 +258,19 @@ impl Folder {
             }),
             None if self.claude_accepted() => {
                 // Claude Code's trust counts; tmrw notes what the folder runs from now on.
-                if let Some(store) = &self.store
-                    && let Err(error) = store.trust(&self.cwd, &inventory)
-                {
-                    tracing::warn!(%error, "cannot note the trust of the folder");
-                }
+                self.note(&inventory);
                 Opening::Trusted(FolderTrust::granted(Grant::All, inventory))
             }
             None => Opening::Ask(Question::first(self, inventory)),
+        }
+    }
+
+    /// Notes that the folder is trusted with what it runs now.
+    fn note(&self, inventory: &Inventory) {
+        if let Some(store) = &self.store
+            && let Err(error) = store.trust(&self.cwd, inventory)
+        {
+            tracing::warn!(%error, "cannot note the trust of the folder");
         }
     }
 
@@ -261,6 +308,21 @@ impl Folder {
             ..FolderTrust::granted(Grant::All, inventory)
         }
     }
+}
+
+/// `inside` of `folder`, with no trailing `/` when `inside` is empty: the paths are keys.
+fn within(folder: &Path, inside: &Path) -> PathBuf {
+    folder.components().chain(inside.components()).collect()
+}
+
+/// The main worktree of the repository whose linked worktree is `root`: its `.git` file leads to
+/// its folder in the main repository, whose `commondir` leads to the main `.git`.
+fn linked_main(root: &Path) -> Option<PathBuf> {
+    let pointer = std::fs::read_to_string(root.join(".git")).ok()?;
+    let gitdir = root.join(pointer.strip_prefix("gitdir:")?.trim());
+    let common = std::fs::read_to_string(gitdir.join("commondir")).ok()?;
+    let common = gitdir.join(common.trim()).canonicalize().ok()?;
+    Some(common.parent()?.to_path_buf())
 }
 
 /// The trust screen to put to the person: the folder never trusted, or what changed in what it

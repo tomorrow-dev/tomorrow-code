@@ -74,6 +74,16 @@ impl Control {
         }
     }
 
+    /// Before the session starts, a screen puts a question to the person (the trust of the
+    /// folder): the session waits for them, and says what for, so that nobody leaves it starting.
+    /// `None` once answered: the session is at rest until its first turn.
+    pub fn asks(&self, what: Option<&str>) {
+        match what {
+            Some(what) => Self::report(&self.state, JobState::Waiting, Some(what.to_owned())),
+            None => Self::report(&self.state, JobState::Idle, None),
+        }
+    }
+
     fn report(published: &watch::Sender<Published>, state: JobState, waiting_for: Option<String>) {
         published.send_if_modified(|published| {
             let changed = published.state != state || published.waiting_for != waiting_for;
@@ -336,4 +346,39 @@ struct Link {
     told: mpsc::UnboundedReceiver<News>,
     waiting: mpsc::UnboundedSender<Vec<WaitingSession>>,
     ordered: mpsc::UnboundedSender<Command>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The next `job.state` line the daemon hears.
+    async fn next_state(lines: &mut tokio::io::Lines<BufReader<UnixStream>>) -> Value {
+        loop {
+            let line = lines.next_line().await.unwrap().unwrap();
+            let message: Value = serde_json::from_str(&line).unwrap();
+            if message["method"] == protocol::JOB_STATE {
+                return message["params"].clone();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_session_that_asks_before_it_starts_says_it_waits_for_the_person() {
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("daemon.sock");
+        let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+        let control = Control::start(socket, "job-1".to_owned(), dir.path().to_owned());
+        control.asks(Some("the trust of this folder"));
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut lines = BufReader::new(stream).lines();
+        let first = next_state(&mut lines).await;
+        assert_eq!(first["id"], "job-1");
+        assert_eq!(first["state"], "waiting");
+        assert_eq!(first["waiting_for"], "the trust of this folder");
+        control.asks(None);
+        let answered = next_state(&mut lines).await;
+        assert_eq!(answered["state"], "idle");
+        assert!(answered["waiting_for"].is_null());
+    }
 }

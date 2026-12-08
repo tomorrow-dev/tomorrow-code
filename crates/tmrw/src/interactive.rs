@@ -37,6 +37,22 @@ use crate::trust::{Folder, Opening};
 /// `nvidia-smi` makes it go on without the profile.
 const MACHINE_WAIT: Duration = Duration::from_millis(300);
 
+/// What a worker waits for while the trust screen is up.
+const ASKS_TRUST: &str = "the trust of this folder (tmrw attach to answer)";
+/// What a worker waits for while the Code Mode caveats are up.
+const ASKS_CODE_MODE: &str = "the Code Mode caveats (tmrw attach to answer)";
+
+/// The control channel of session `id` to the daemon, when tmrw has a place for its files.
+fn start_control(id: String, cwd: PathBuf) -> Option<crate::daemon::control::Control> {
+    let dirs = tmrw_config::Dirs::from_env().ok()?;
+    let paths = crate::daemon::DaemonPaths::from_dirs(&dirs, None);
+    Some(crate::daemon::control::Control::start(
+        paths.socket().to_owned(),
+        id,
+        cwd,
+    ))
+}
+
 /// What the dialog and Shift+Tab do to the permissions of the running session.
 struct Controls(Permissions);
 
@@ -203,6 +219,16 @@ pub async fn run(
     provider: Arc<dyn Provider>,
     preflight: Preflight,
 ) -> i32 {
+    // A worker of the daemon tells it at once when it waits for the person before starting: a
+    // screen nobody watches shows in the sessions that wait, not as a session starting for ever.
+    let early_control = std::env::var("TMRW_JOB_ID")
+        .ok()
+        .and_then(|id| start_control(id, env.cwd.clone()));
+    let asks = |what: Option<&str>| {
+        if let Some(control) = &early_control {
+            control.asks(what);
+        }
+    };
     // Before anything of the folder runs, the person trusts it, or what it changed (#71).
     let trust_warning = match Folder::new(&env.cwd, &env.vars).open() {
         Opening::Trusted(trust) => {
@@ -210,7 +236,10 @@ pub async fn run(
             None
         }
         Opening::Ask(question) => {
-            match tmrw_tui::ask_trust(&question.prompt(), tmrw_tui::Theme::default()).await {
+            asks(Some(ASKS_TRUST));
+            let answer = tmrw_tui::ask_trust(&question.prompt(), tmrw_tui::Theme::default()).await;
+            asks(None);
+            match answer {
                 Ok(TrustAnswer::Quit) => return 1,
                 Ok(answer) => {
                     let (trust, warning) = question.answer(answer == TrustAnswer::Yes);
@@ -231,7 +260,10 @@ pub async fn run(
             .ok()
             .map(|dirs| code_mode::Caveats::new(dirs.data()));
         if !caveats.as_ref().is_some_and(code_mode::Caveats::accepted) {
-            match tmrw_tui::ask_code_mode(tmrw_tui::Theme::default()).await {
+            asks(Some(ASKS_CODE_MODE));
+            let answer = tmrw_tui::ask_code_mode(tmrw_tui::Theme::default()).await;
+            asks(None);
+            match answer {
                 Ok(CodeModeAnswer::Quit) => return 1,
                 Ok(CodeModeAnswer::TurnOn) => {
                     if let Some(Err(error)) = caveats.as_ref().map(code_mode::Caveats::accept) {
@@ -317,14 +349,8 @@ pub async fn run(
     );
     // The modes reach the screen and the daemon as events; the conversations `/model`, `/clear`
     // and `/resume` open later go through the same relays.
-    let control = tmrw_config::Dirs::from_env().ok().map(|dirs| {
-        let paths = crate::daemon::DaemonPaths::from_dirs(&dirs, None);
-        crate::daemon::control::Control::start(
-            paths.socket().to_owned(),
-            info.id.clone(),
-            PathBuf::from(&info.cwd),
-        )
-    });
+    let control =
+        early_control.or_else(|| start_control(info.id.clone(), PathBuf::from(&info.cwd)));
     let presence = interface
         .presence_command
         .as_deref()
