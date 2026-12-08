@@ -58,6 +58,48 @@ le lot 15 du cadrage passe après la phase 3.
   « unchanged » de `Read` ouverte (#187).
 - [ ] Valider les 9 tâches Rust du corpus (`bench/validate.sh --all`) : sur `build-host`, injoignable le 2026-12-02.
 
+### Pilotage du développeur non technique (prioritaire, décision du 2026-12-08)
+
+Détail : `docs/internal/decisions.md`, de « Pilotage : le développeur non technique en arrière-plan » à « Versions ».
+Ordre de livraison ; chaque écran passe la recette de « Finition » (captures 375/1024/1440 clair et sombre,
+Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
+
+- [ ] P1. Design system : jetons (couleurs d'état uniques partout, espacements, rayons, ombres, Inter + JetBrains
+  Mono embarquées, icônes Lucide), composants (ligne, carte, bouton, badge d'état, barre de progression, feuille
+  mobile, palette Ctrl+K), états vides, squelettes stables, erreurs ; clair et sombre. Banc de captures de référence
+  et test « DOM au repos » (aucune mutation sans événement) dans `e2e`.
+- [ ] P2. Accueil : « Aujourd'hui : N livrés · N en cours · N qui t'attend », boîte « à toi », liste « En cours » (une
+  ligne vivante par élément : projet, titre, étape en mots simples, progression, temps restant), fil « Livré
+  aujourd'hui », une ligne par jalon actif ; tous projets confondus. TUI : compteurs dans le pied, liste dans `/status`.
+- [ ] P3. Décision sur téléphone : un écran, question en mots métier, recommandation pré-sélectionnée et son pourquoi,
+  ce que change un non, « OK / Autre choix / Plus tard », détails repliés ; lot de décisions en une notification,
+  « tout accepter ». TUI : `/inbox`, « à toi : N » dans le pied.
+- [ ] P4. Moteur de backlog : `.tmrw/backlog/<id>-<slug>.md` et `.tmrw/roadmap/<id>.md` (frontmatter, rang
+  fractionnaire, id base32 court, archive par jalon), index du daemon, `tmrw backlog check` ; statut d'exécution dans le
+  daemon, transitions écrites sur `main` en un commit groupé.
+- [ ] P5. Vues Kanban (Proposé, À faire, En cours, Prêt à tester / Livré) et Roadmap (Maintenant, Ensuite, Plus tard ;
+  jalon avec progression, date prévue, appétit), glisser-déposer téléphone compris ; la page Objectifs y fusionne.
+- [ ] P6. Barre « Dis-moi » (texte, voix sur téléphone) : créer, réordonner, mettre en pause, répondre ; action
+  montrée avec « Annuler », aperçu avant suppression ou action en masse ; formulaires simples pour le détail.
+- [ ] P7. Exécution du backlog : prise dans l'ordre, critères d'acceptation écrits par l'agent (acceptés sans réponse),
+  propositions dans « Proposé », signalement des conflits de priorité ; branche et PR portent l'id ; GitHub par `gh`
+  (PR, checks, Actions, commits).
+- [ ] P8. Livraison : fusion seule quand tests et revue d'agent sont verts, contrôle de la prévisualisation après
+  fusion, annulation automatique si `main` casse, « Annuler » en un geste ; lien de prévisualisation et captures
+  avant/après (données de démo, en local) par élément.
+- [ ] P9. Résumé du soir (18 h, réglable) : livré avec liens, en cours, ce qui attend, « décidé pour toi » annulable,
+  temps gagné estimé ; notification et carte en tête de l'accueil. Nouveautés après mise à jour : section du CHANGELOG
+  embarquée, bloc sous le logo du TUI, carte web, `/release-notes` et alias `/changelog`.
+- [ ] P10. Navigation : Accueil, Roadmap, Réglages ; sessions, PR, code, extensions et système sous « Atelier ». Aucun
+  mot technique dans le pilotage ; visite guidée de 3 bulles au premier lancement.
+- [ ] P11. Premier lancement d'un projet : roadmap proposée d'après le dépôt (README, issues, TODO, tests en échec,
+  dépendances), court entretien si l'information manque ; rien ne part avant validation.
+- [ ] P12. Productivité : parallélisme calculé (RAM, CPU, disque, quotas), enchaînement sans attente, préparation des
+  éléments suivants, modèle par tâche avec escalade, cache de compilation commun et tests ciblés, nettoyage disque
+  automatique, reprise sans perte et mise à jour du daemon sans attendre les tours.
+- [ ] P13. Mode externe : connecteur GitHub Projects (miroir, la source gagne, écritures ciblées, tests de contrat),
+  import ponctuel ; Linear et Jira ensuite.
+
 ### Retours d'usage (prioritaire, décision du 2026-12-06)
 
 Détail : `docs/internal/decisions.md`, « Retours d'usage : file, sous-agents, récit du TUI ». TUI et web dans le même lot.
