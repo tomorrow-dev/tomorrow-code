@@ -103,6 +103,8 @@ export const SESSION_COMMANDS = [
   "hooks",
   "memory",
   "plugin",
+  "reload-skills",
+  "skill-doctor",
 ] as const;
 
 /** What the menu says of each session command. */
@@ -115,6 +117,8 @@ export const SESSION_NOTES: Record<(typeof SESSION_COMMANDS)[number], string> = 
   sandbox: "[mode auto-allow|regular|off | fallback allow|strict | exclude <pattern>] the sandbox",
   hooks: "the hooks, by event and matcher, with their file",
   memory: "the instruction and memory files of the session, to edit",
+  "reload-skills": "read the skills of the session again",
+  "skill-doctor": "the use and cost of each skill",
   plugin: "[install|enable|disable|uninstall|update|marketplace …] the plugins and their marketplaces",
 };
 
