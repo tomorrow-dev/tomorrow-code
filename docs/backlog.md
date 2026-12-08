@@ -176,6 +176,8 @@ Détail : `docs/internal/decisions.md`, « Rigueur, console propre et TUI épur�
   à relancer.
 - [ ] Q9. Jetons par agent dans le pied du TUI : le cœur n'attribue pas `SubagentUsage` à un agent ; changement de cœur et
   du schéma d'événement, puis affichage par ligne d'agent (suite de Q4).
+- [x] Q10. Débordement de l'accueil web (P2/P3) : la grille `.hm` s'élargissait au contenu le plus long (page de 13 000 px
+  avec le scénario `extreme`) ; colonne `minmax(0, 1fr)`, bancs `e2e:overflow`, `rest`, `errors`, `smoke` verts.
 - [x] Q6. Bancs navigateur plus rapides : un seul parcours (console, débordement, repos), `vite preview` au lieu du serveur
   de dev, attentes sur événement plutôt que délais fixes, ports par banc pour en lancer deux en parallèle ; garde réduite
   par lot (le banc concerné), complète à la garde nocturne.
