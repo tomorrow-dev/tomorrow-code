@@ -173,6 +173,20 @@ pub(super) fn set_status(root: &Path, id: &str, to: BacklogStatus) -> Result<(),
         .map(drop)
 }
 
+pub(super) fn remove(root: &Path, id: &str) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root).remove_item(id).map(drop)
+}
+
+pub(super) fn restore(root: &Path, id: &str) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root).restore_item(id).map(drop)
+}
+
+pub(super) fn rename(root: &Path, id: &str, title: &str) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root)
+        .update_item(id, |item| item.title = title.to_owned())
+        .map(drop)
+}
+
 pub(super) fn place(
     root: &Path,
     id: &str,
@@ -210,7 +224,10 @@ mod tests {
             tmrw_work::Proposal::QUESTION
         );
         propose(other.path(), Some("ship it")).unwrap();
-        assert_eq!(read(&[other.path().to_path_buf()]).items[0].title, "ship it");
+        assert_eq!(
+            read(&[other.path().to_path_buf()]).items[0].title,
+            "ship it"
+        );
 
         let backlog = read(&roots);
         assert_eq!(backlog.items.len(), 2);
@@ -228,6 +245,11 @@ mod tests {
         set_status(&root, &one, BacklogStatus::Done).unwrap();
         set_status(&root, &two, BacklogStatus::Test).unwrap();
         place(&root, &two, Some(&one), None).unwrap();
+        rename(&root, &one, "uno").unwrap();
+        remove(&root, &one).unwrap();
+        assert_eq!(read(&roots).items.len(), 1);
+        restore(&root, &one).unwrap();
+        assert_eq!(read(&roots).items.len(), 2);
 
         let backlog = read(&roots);
         assert_eq!(backlog.items[0].id, two);

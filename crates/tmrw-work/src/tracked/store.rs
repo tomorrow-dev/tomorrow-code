@@ -185,6 +185,34 @@ impl TrackedStore {
         Ok(item)
     }
 
+    /// Puts the item `id` aside under `.tmrw/trash/`, where `restore_item` finds it again.
+    pub fn remove_item(&self, id: &str) -> Result<Item, Error> {
+        let (path, item) = self.find(id)?;
+        let to = self.root.join(".tmrw/trash");
+        fs::create_dir_all(&to).map_err(|e| io(&to, e))?;
+        let target = to.join(path.file_name().expect("a file has a name"));
+        fs::rename(&path, &target).map_err(|e| io(&path, e))?;
+        Ok(item)
+    }
+
+    /// Brings the item `id` back from `.tmrw/trash/` to the backlog, at its rank.
+    pub fn restore_item(&self, id: &str) -> Result<Item, Error> {
+        let trash = self.root.join(".tmrw/trash");
+        for path in markdown_files(&trash)? {
+            let item = Item::parse(&read(&path)?).map_err(|e| in_file(&path, e))?;
+            if item.id != id {
+                continue;
+            }
+            let target = self
+                .backlog_dir()
+                .join(path.file_name().expect("a file has a name"));
+            fs::create_dir_all(self.backlog_dir()).map_err(|e| io(&target, e))?;
+            fs::rename(&path, &target).map_err(|e| io(&path, e))?;
+            return Ok(item);
+        }
+        Err(Error::UnknownTicket(id.to_owned()))
+    }
+
     /// Moves the done items of a milestone under `.tmrw/archive/<milestone>/`; their ids.
     pub fn archive_milestone(&self, id: &str) -> Result<Vec<String>, Error> {
         let to = self.root.join(".tmrw/archive").join(id);
@@ -313,6 +341,27 @@ mod tests {
         assert_eq!(ids(&store), [a.id.clone(), c.id.clone(), b.id.clone()]);
         assert_eq!(before(&a), a_bytes);
         assert_eq!(before(&b), b_bytes);
+    }
+
+    #[test]
+    fn a_removed_item_waits_in_the_trash_and_comes_back_at_its_rank() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(dir.path());
+        let a = store.create_item(new("First")).unwrap();
+        let b = store.create_item(new("Second")).unwrap();
+        let c = store.create_item(new("Third")).unwrap();
+        store.remove_item(&b.id).unwrap();
+        assert_eq!(store.items().unwrap().len(), 2);
+        assert!(store.remove_item(&b.id).is_err());
+        store.restore_item(&b.id).unwrap();
+        let ids = store
+            .items()
+            .unwrap()
+            .into_iter()
+            .map(|i| i.id)
+            .collect::<Vec<_>>();
+        assert_eq!(ids, [a.id, b.id, c.id]);
+        assert!(store.restore_item("nope").is_err());
     }
 
     #[test]

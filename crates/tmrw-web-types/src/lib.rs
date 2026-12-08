@@ -1179,6 +1179,20 @@ pub enum Command {
         id: String,
         status: BacklogStatus,
     },
+    /// Puts the tracked item `id` aside (`.tmrw/trash/`); `BacklogRestore` brings it back.
+    BacklogRemove {
+        id: String,
+    },
+    /// Brings a removed tracked item of `project` back at its rank.
+    BacklogRestore {
+        project: String,
+        id: String,
+    },
+    /// Gives the tracked item `id` a new title.
+    BacklogRename {
+        id: String,
+        title: String,
+    },
     /// Moves the tracked item `id` before or after another item of its project.
     BacklogMove {
         id: String,

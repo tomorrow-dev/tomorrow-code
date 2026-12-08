@@ -2242,6 +2242,27 @@ impl Backend for DaemonBackend {
                     .map_err(|e| Rejected::new(e.to_string()))?;
                 Ok(None)
             }
+            Command::BacklogRemove { id } => {
+                let root = self.backlog_owner(&id)?;
+                super::backlog::remove(&root, &id).map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::BacklogRestore { project, id } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::restore(Path::new(&project), &id)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::BacklogRename { id, title } => {
+                let title = title.trim();
+                if title.is_empty() {
+                    return Err(Rejected::new("the item has no title"));
+                }
+                let root = self.backlog_owner(&id)?;
+                super::backlog::rename(&root, &id, title)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
             Command::BacklogMove { id, before, after } => {
                 let root = self.backlog_owner(&id)?;
                 super::backlog::place(&root, &id, before.as_deref(), after.as_deref())
