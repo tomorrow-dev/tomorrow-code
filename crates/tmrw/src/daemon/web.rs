@@ -38,6 +38,8 @@ const HOLD: std::time::Duration = std::time::Duration::from_millis(50);
 /// The name of the web in the daemon's visits, and the length of a day in seconds.
 const WEB_CLIENT: &str = "web";
 const DAY: i64 = 86_400;
+/// The most items of each list of the evening summary.
+const EVENING_LISTED: usize = 8;
 /// How often the Vue reads again the sessions this machine started on hosts.
 const AWAY_BEAT: std::time::Duration = std::time::Duration::from_secs(10);
 /// How often the index of the other tools' sessions may be read again, when their files moved.
@@ -2460,7 +2462,8 @@ impl Backend for DaemonBackend {
     fn summary(&self) -> Option<tmrw_web_types::EveningSummary> {
         let now = jiff::Timestamp::now().as_second();
         let notes = crate::release_notes::ReleaseNotes::embedded(env!("TMRW_VERSION"), &self.data);
-        let mut summary = super::productivity::Productivity::new(&self.data).evening(
+        let productivity = super::productivity::Productivity::new(&self.data);
+        let mut summary = productivity.evening(
             now,
             notes
                 .and_then(|notes| notes.unseen(tmrw_config::Lang::Fr))
@@ -2468,7 +2471,90 @@ impl Backend for DaemonBackend {
         );
         let roots: Vec<PathBuf> = self.vue().projects.keys().map(PathBuf::from).collect();
         summary.conflicts = super::backlog::conflicts(&roots);
+        for watched in self.work.tickets(&roots) {
+            let ticket = watched.row.ticket;
+            let list = match tmrw_work::TicketState::parse(&ticket.state) {
+                Some(tmrw_work::TicketState::Working) => &mut summary.in_progress,
+                Some(
+                    tmrw_work::TicketState::Waiting
+                    | tmrw_work::TicketState::Todo
+                    | tmrw_work::TicketState::Paused,
+                ) => &mut summary.waiting,
+                _ => continue,
+            };
+            if list.len() < EVENING_LISTED {
+                list.push(ticket.title);
+            }
+        }
+        if let Ok(journal) = tmrw_store::Journal::open(self.data.join("journal.db")) {
+            summary.decided = journal
+                .inbox_settled_by_delay((now - DAY) * 1000, EVENING_LISTED)
+                .unwrap_or_default()
+                .iter()
+                .filter(|entry| !productivity.undone(&entry.id))
+                .filter_map(|entry| {
+                    let decision = inbox_decision(entry)?;
+                    Some(tmrw_web_types::DecidedForYou {
+                        id: entry.id.clone(),
+                        text: match decision.recommended {
+                            Some(chosen) => format!("{} : {chosen}", decision.title),
+                            None => decision.title,
+                        },
+                    })
+                })
+                .collect();
+        }
         Some(summary)
+    }
+
+    fn summary_at(&self, at: Option<String>) -> Result<(), Rejected> {
+        super::productivity::Productivity::new(&self.data)
+            .set_at(at.as_deref())
+            .map_err(Rejected::new)
+    }
+
+    fn summary_undo(&self, id: &str) -> Result<(), Rejected> {
+        let journal = tmrw_store::Journal::open(self.data.join("journal.db"))
+            .map_err(|error| Rejected::new(error.to_string()))?;
+        let entry = journal
+            .inbox_entry(id)
+            .ok()
+            .flatten()
+            .filter(|entry| entry.settled_by == Some(tmrw_core::SettledBy::Delay))
+            .ok_or_else(|| Rejected::new("no such decision of the delay"))?;
+        if !super::productivity::Productivity::new(&self.data).undo(id) {
+            return Err(Rejected::new("the decision was put back already"));
+        }
+        let now = jiff::Timestamp::now().as_millisecond();
+        journal
+            .record_inbox(&tmrw_core::InboxEntry {
+                id: crate::session::uuid(),
+                recommendation: None,
+                due_at: None,
+                state: tmrw_core::InboxState::Pending,
+                answer: None,
+                settled_by: None,
+                created_at: now,
+                updated_at: now,
+                ..entry
+            })
+            .map_err(|error| Rejected::new(error.to_string()))
+    }
+
+    fn evening_due(&self) -> Option<String> {
+        let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system());
+        let minutes = u32::try_from(now.hour()).ok()? * 60 + u32::try_from(now.minute()).ok()?;
+        let productivity = super::productivity::Productivity::new(&self.data);
+        if !productivity.due(&now.date().to_string(), minutes) {
+            return None;
+        }
+        let summary = self.summary()?;
+        Some(format!(
+            "{} livrés · {} en cours · {} en attente",
+            summary.delivered,
+            summary.in_progress.len(),
+            summary.waiting.len()
+        ))
     }
 
     fn summary_seen(&self) {

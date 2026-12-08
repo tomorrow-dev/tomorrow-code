@@ -195,6 +195,8 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/capacity", get(capacity))
         .route("/api/summary", get(summary))
         .route("/api/summary/seen", post(summary_seen))
+        .route("/api/summary/at", post(summary_at))
+        .route("/api/summary/undo", post(summary_undo))
         .route(
             "/api/upload",
             post(upload).layer(DefaultBodyLimit::max(crate::UPLOAD_MAX)),
@@ -549,6 +551,32 @@ async fn summary_seen(State(app): State<Arc<App>>) -> StatusCode {
     match tokio::task::spawn_blocking(move || backend.summary_seen()).await {
         Ok(()) => StatusCode::NO_CONTENT,
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
+    }
+}
+
+/// The hour of the evening summary.
+async fn summary_at(
+    State(app): State<Arc<App>>,
+    Json(body): Json<tmrw_web_types::EveningAt>,
+) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.summary_at(body.at)).await {
+        Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Err(why)) => rejected("summary_at", why.to_string()),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// A decision of the delay goes back to the person.
+async fn summary_undo(
+    State(app): State<Arc<App>>,
+    Json(body): Json<tmrw_web_types::EveningUndo>,
+) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.summary_undo(&body.id)).await {
+        Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Err(why)) => rejected("summary_undo", why.to_string()),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 

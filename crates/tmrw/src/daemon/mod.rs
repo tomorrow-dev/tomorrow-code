@@ -25,7 +25,7 @@ mod journal_page;
 mod log;
 mod objectives;
 mod pilot;
-mod productivity;
+pub(crate) mod productivity;
 mod plan_b;
 mod planning;
 mod pr_set;

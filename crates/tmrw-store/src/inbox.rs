@@ -129,6 +129,20 @@ impl Journal {
         latest(rows)
     }
 
+    /// At most `limit` decisions the delay settled with their recommendation since `since`
+    /// (milliseconds), the latest first.
+    pub fn inbox_settled_by_delay(&self, since: i64, limit: usize) -> Result<Vec<InboxEntry>, Error> {
+        let mut statement = self.conn.prepare_cached(&format!(
+            "SELECT {COLUMNS} FROM decisions d
+             WHERE d.settled_by = 'delay' AND d.state IN ('settled', 'applied')
+               AND d.updated_at >= ?1 AND {LATEST}
+             ORDER BY d.seq DESC LIMIT ?2"
+        ))?;
+        let limit = limit.clamp(1, MAX_PAGE);
+        let rows = statement.query_map(params![since, limit as i64], entry_of)?;
+        latest(rows)
+    }
+
     /// At most `limit` decisions that wait and are due at `now` or before, the earliest due first.
     pub fn inbox_due(&self, now: i64, limit: usize) -> Result<Vec<InboxEntry>, Error> {
         let mut statement = self.conn.prepare_cached(&format!(

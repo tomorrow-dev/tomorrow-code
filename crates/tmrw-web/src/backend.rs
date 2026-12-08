@@ -171,6 +171,21 @@ pub trait Backend: Send + Sync + 'static {
     /// The person read the notes of the installed version.
     fn summary_seen(&self) {}
 
+    /// Sets the hour of the evening summary (`HH:MM`), or turns it off with `None`.
+    fn summary_at(&self, _at: Option<String>) -> Result<(), Rejected> {
+        Err(Rejected::new("this backend keeps no evening summary"))
+    }
+
+    /// Puts the decision `id` the delay settled back to the person.
+    fn summary_undo(&self, _id: &str) -> Result<(), Rejected> {
+        Err(Rejected::new("this backend keeps no evening summary"))
+    }
+
+    /// The text of the evening notification when its hour has come and it was not sent today.
+    fn evening_due(&self) -> Option<String> {
+        None
+    }
+
     /// The review of `period`; `None` when the backend keeps no journal.
     fn bilan(&self, _period: tmrw_web_types::BilanPeriod) -> Option<tmrw_web_types::Bilan> {
         None

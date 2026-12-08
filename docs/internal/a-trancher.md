@@ -54,3 +54,11 @@ Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé 
   prévisualisation déployée une URL `delivery.preview` appelée (HTTP 2xx) après la fusion.
 - **Question :** captures avant/après par élément : lancées par le skill `run` (P8b), sur la prévisualisation locale
   avec les données de démo. Recommandation : le faire en P8b, après la fusion, sans bloquer l'élément.
+## P9 : « Annuler » une décision prise pour toi (2026-12-08)
+
+- **Question :** que défait « Annuler » quand la recommandation a déjà été appliquée par la session ?
+- **Fait :** la décision est remise en attente dans la boîte (sans recommandation ni échéance) et n'apparaît plus dans
+  « Décidé pour toi ». L'effet déjà produit n'est pas défait.
+- **Recommandation :** pour les décisions réversibles, enregistrer l'inverse de l'action à côté de la décision et
+  l'exécuter à l'annulation ; sinon laisser tel quel.
+- **Estimation du temps gagné :** max(30 min, 6 × délai machine) par élément livré, à confirmer ou remplacer.

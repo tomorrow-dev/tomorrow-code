@@ -151,12 +151,16 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   `result.md` avec le lien à tester et une phrase sans mot technique) ; le script par défaut de l'élément
   (`item_default.js`) a une phase `Show` qui le suit, le dossier lui est passé (`args.proof`). Reste : afficher les
   captures sur la carte de l'élément (web et TUI) et le contrôle de la prévisualisation après fusion (P8).
-- [ ] P9. Résumé du soir (18 h, réglable) : livré avec liens, en cours, ce qui attend, « décidé pour toi » annulable,
+- [x] P9. Résumé du soir (18 h, réglable) : livré avec liens, en cours, ce qui attend, « décidé pour toi » annulable,
   temps gagné estimé ; notification et carte en tête de l'accueil. Nouveautés après mise à jour : section du CHANGELOG
   embarquée, bloc sous le logo du TUI, carte web, `/release-notes` et alias `/changelog`.
   Livré : carte web du jour en tête de l'accueil (livrés, premier coup, délai médian, repos, coût) et « Quoi de neuf »
-  avec « Compris » (`GET /api/summary`, `POST /api/summary/seen`). Reste : horaire de 18 h réglable et notification,
-  « en cours » / « ce qui attend » / « décidé pour toi » annulable, temps gagné estimé.
+  avec « Compris » (`GET /api/summary`, `POST /api/summary/seen`) ; horaire réglable (`evening.json`, 18:00 par défaut,
+  `POST /api/summary/at`, champ heure dans la carte) et notification Web Push « Résumé du soir » une fois par jour ;
+  blocs « En cours », « Ce qui attend » et « Décidé pour toi » (décisions réglées par le délai, « Annuler » la remet
+  en attente : `POST /api/summary/undo`) ; temps gagné estimé (max(30 min, 6 × délai) par élément livré) ; bloc du TUI
+  (ligne « Résumé du jour » au démarrage). Reste : l'annulation ne défait pas ce que la session a déjà appliqué (voir
+  `docs/internal/a-trancher.md`).
 - [x] P10. Navigation : Accueil, Roadmap, Réglages ; sessions, PR, code, extensions et système sous « Atelier ». Aucun
   mot technique dans le pilotage ; visite guidée de 3 bulles au premier lancement. (Web : rail et feuille mobile
   « Atelier » repliable, visite `Tour.tsx` gardée dans `localStorage` ; les bancs la sautent sauf `?tour`. `e2e` rouge

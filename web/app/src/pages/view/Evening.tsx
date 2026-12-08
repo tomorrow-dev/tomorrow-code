@@ -12,7 +12,29 @@ export default function Evening() {
   const [data, { mutate }] = createResource(load, { initialValue: null });
   const shown = () => {
     const s = data();
-    return s && (s.delivered > 0 || s.whats_new.length > 0 || s.conflicts.length > 0) ? s : null;
+    return s &&
+      (s.delivered > 0 ||
+        s.whats_new.length > 0 ||
+        s.in_progress.length > 0 ||
+        s.waiting.length > 0 ||
+        s.decided.length > 0 ||
+        s.conflicts.length > 0)
+      ? s
+      : null;
+  };
+  const post = (url: string, body: unknown) =>
+    http(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const undo = async (id: string) => {
+    await post("/api/summary/undo", { id });
+    mutate((s) => (s ? { ...s, decided: s.decided.filter((d) => d.id !== id) } : s));
+  };
+  const setAt = async (at: string | null) => {
+    await post("/api/summary/at", { at });
+    mutate((s) => (s ? { ...s, at } : s));
   };
   const read = () => {
     mutate((s) => (s ? { ...s, whats_new: [] } : s));
@@ -34,6 +56,8 @@ export default function Evening() {
               {t("eve.idle", { time: duration(s().idle_secs) })}
               {" · "}
               {t("eve.cost", { usd: (s().cost_cents / 100).toFixed(2) })}
+              {" · "}
+              {t("eve.saved", { time: duration(s().saved_secs) })}
             </p>
           </Show>
           <Show when={s().conflicts.length > 0}>
@@ -42,6 +66,44 @@ export default function Evening() {
               <For each={s().conflicts}>{(c) => <li>{c.proposal}</li>}</For>
             </ul>
           </Show>
+          <Show when={s().in_progress.length > 0}>
+            <h2>{t("eve.doing")}</h2>
+            <ul>
+              <For each={s().in_progress}>{(title) => <li>{title}</li>}</For>
+            </ul>
+          </Show>
+          <Show when={s().waiting.length > 0}>
+            <h2>{t("eve.waiting")}</h2>
+            <ul>
+              <For each={s().waiting}>{(title) => <li>{title}</li>}</For>
+            </ul>
+          </Show>
+          <Show when={s().decided.length > 0}>
+            <h2>{t("eve.decided")}</h2>
+            <ul>
+              <For each={s().decided}>
+                {(d) => (
+                  <li>
+                    {d.text}{" "}
+                    <button class="btn sm ghost" type="button" onClick={() => void undo(d.id)}>
+                      {t("eve.undo")}
+                    </button>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+          <p>
+            <label>
+              {t("eve.at")}{" "}
+              <input
+                type="time"
+                value={s().at ?? ""}
+                onChange={(e) => void setAt(e.currentTarget.value || null)}
+              />
+            </label>
+            <Show when={s().at === null}> ({t("eve.off")})</Show>
+          </p>
           <Show when={s().whats_new.length > 0}>
             <h2>{t("eve.new")}</h2>
             <ul>

@@ -410,6 +410,11 @@ mod tests {
             }],
             whats_new: Vec::new(),
             conflicts: Vec::new(),
+            in_progress: Vec::new(),
+            waiting: Vec::new(),
+            decided: Vec::new(),
+            saved_secs: 0,
+            at: None,
         };
         let text = evening_text(&summary);
         assert!(text.contains("3 livré(s), dont 2 du premier coup"));

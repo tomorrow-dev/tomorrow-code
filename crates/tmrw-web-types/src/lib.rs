@@ -2304,6 +2304,16 @@ pub struct EveningSummary {
     pub whats_new: Vec<String>,
     /// The inverted dependencies of the backlogs, told with a proposal and never settled.
     pub conflicts: Vec<SummaryConflict>,
+    /// The titles of the items the pilot works on now.
+    pub in_progress: Vec<String>,
+    /// The titles of the items that wait for the person or for the turn of the pilot.
+    pub waiting: Vec<String>,
+    /// What the delay decided for the person over the last 24 hours, each undoable.
+    pub decided: Vec<DecidedForYou>,
+    /// The human time the delivered items would have taken, estimated.
+    pub saved_secs: u32,
+    /// The hour of the evening summary, `HH:MM`; `None` when it is off.
+    pub at: Option<String>,
 }
 
 /// An item ranked before an item it waits for.
@@ -2315,6 +2325,29 @@ pub struct SummaryConflict {
     pub title: String,
     /// What the engine proposes; the order stays the person's.
     pub proposal: String,
+}
+
+/// A decision the recommendation settled while the person was away.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DecidedForYou {
+    pub id: String,
+    /// What was asked and what was chosen, in words.
+    pub text: String,
+}
+
+/// The body of `POST /api/summary/at`: the hour of the evening summary, `None` to turn it off.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct EveningAt {
+    pub at: Option<String>,
+}
+
+/// The body of `POST /api/summary/undo`: the decision to put back to the person.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct EveningUndo {
+    pub id: String,
 }
 
 // ---------------------------------------------------------------------------

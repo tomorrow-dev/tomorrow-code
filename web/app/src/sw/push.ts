@@ -1,7 +1,7 @@
 // What the service worker does with a Web Push of the daemon: the notification it shows, and what an action of
 // that notification sends. Inlined into `sw.js` at build (vite.config.ts), tested on its own.
 
-export type PushKind = "question" | "permission" | "failure" | "batch" | "test";
+export type PushKind = "question" | "permission" | "failure" | "batch" | "evening" | "test";
 
 /** The decrypted payload: a short title (the project), never code nor secret. */
 export type PushData = {
@@ -18,6 +18,7 @@ const LABELS = {
     permission: "Une permission t'attend",
     failure: "Échec",
     batch: "Objectif terminé",
+    evening: "Résumé du soir",
     test: "Notifications actives",
     approve: "Approuver",
     deny: "Refuser",
@@ -28,6 +29,7 @@ const LABELS = {
     permission: "A permission waits for you",
     failure: "Failure",
     batch: "Goal done",
+    evening: "Evening summary",
     test: "Notifications on",
     approve: "Approve",
     deny: "Deny",

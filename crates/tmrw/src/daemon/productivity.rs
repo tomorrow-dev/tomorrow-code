@@ -10,6 +10,40 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+/// The hour the evening summary comes at unless the person sets another.
+const DEFAULT_AT: &str = "18:00";
+/// What a delivered item is worth in human time at least, in seconds, and how many times the
+/// machine delay a person would have taken: the estimate of the time saved.
+const HUMAN_MIN_SECS: i64 = 30 * 60;
+const HUMAN_FACTOR: i64 = 6;
+
+/// `evening.json`: the hour of the summary, the day it went out, the decisions put back.
+#[derive(Debug, Serialize, Deserialize)]
+struct Schedule {
+    at: Option<String>,
+    #[serde(default)]
+    last: Option<String>,
+    #[serde(default)]
+    undone: Vec<String>,
+}
+
+impl Default for Schedule {
+    fn default() -> Self {
+        Self {
+            at: Some(DEFAULT_AT.to_owned()),
+            last: None,
+            undone: Vec::new(),
+        }
+    }
+}
+
+/// Minutes since midnight of an `HH:MM` hour.
+fn minutes_of(at: &str) -> Option<u32> {
+    let (hours, minutes) = at.split_once(':')?;
+    let (hours, minutes): (u32, u32) = (hours.parse().ok()?, minutes.parse().ok()?);
+    (hours < 24 && minutes < 60).then_some(hours * 60 + minutes)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 enum Record {
@@ -40,6 +74,8 @@ pub(super) struct Summary {
     pub(super) idle: i64,
     /// The items delivered by each model.
     pub(super) models: BTreeMap<String, usize>,
+    /// The estimated human time of the items delivered, in seconds.
+    pub(super) saved: i64,
 }
 
 /// The items over which the journal tunes, and the fewest that make a trend.
@@ -55,10 +91,10 @@ pub(super) struct Tuning {
     pub(super) promote_executor: bool,
 }
 
-pub(super) struct Productivity(PathBuf);
+pub(crate) struct Productivity(PathBuf);
 
 impl Productivity {
-    pub(super) fn new(data: &Path) -> Self {
+    pub(crate) fn new(data: &Path) -> Self {
         Self(data.join("productivity.jsonl"))
     }
 
@@ -116,9 +152,9 @@ impl Productivity {
                         summary.first_try += usize::from(*first_try);
                         summary.cost_micro_usd += cost_micro_usd;
                         *summary.models.entry(model.clone()).or_default() += 1;
-                        if let Some(start) = starts.get(ticket.as_str()) {
-                            delays.push(at - start);
-                        }
+                        let delay = starts.get(ticket.as_str()).map(|start| at - start);
+                        delays.extend(delay);
+                        summary.saved += HUMAN_MIN_SECS.max(delay.unwrap_or(0) * HUMAN_FACTOR);
                     }
                 }
             }
@@ -188,6 +224,11 @@ impl Productivity {
                     count: count(delivered),
                 })
                 .collect(),
+            in_progress: Vec::new(),
+            waiting: Vec::new(),
+            decided: Vec::new(),
+            saved_secs: u32::try_from(summary.saved.max(0)).unwrap_or(u32::MAX),
+            at: self.schedule().at,
             whats_new: notes
                 .into_iter()
                 .flat_map(str::lines)
@@ -196,6 +237,79 @@ impl Productivity {
                 .collect(),
             conflicts: Vec::new(),
         }
+    }
+
+    /// The block of the TUI: what the last 24 hours delivered and the time saved; `None` when
+    /// nothing was delivered.
+    pub(crate) fn tui_block(&self, now: i64) -> Option<String> {
+        let summary = self.summary(now - 24 * 3600, now);
+        (summary.delivered > 0).then(|| {
+            format!(
+                "Résumé du jour : {} livrés ({} du premier coup), temps gagné estimé {} min",
+                summary.delivered,
+                summary.first_try,
+                summary.saved / 60
+            )
+        })
+    }
+
+    fn schedule(&self) -> Schedule {
+        std::fs::read_to_string(self.0.with_file_name("evening.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    fn keep(&self, schedule: &Schedule) {
+        if let Ok(text) = serde_json::to_string(schedule) {
+            let _ = std::fs::write(self.0.with_file_name("evening.json"), text);
+        }
+    }
+
+    /// Sets the hour of the summary (`HH:MM`), or turns it off.
+    pub(super) fn set_at(&self, at: Option<&str>) -> Result<(), String> {
+        if let Some(at) = at
+            && minutes_of(at).is_none()
+        {
+            return Err(format!("{at} is not an hour (HH:MM)"));
+        }
+        let mut schedule = self.schedule();
+        schedule.at = at.map(str::to_owned);
+        schedule.last = None;
+        self.keep(&schedule);
+        Ok(())
+    }
+
+    /// Whether the summary is due: its hour has passed on `day` (`YYYY-MM-DD`) at `minutes` since
+    /// midnight and it did not go out that day. True once a day.
+    pub(super) fn due(&self, day: &str, minutes: u32) -> bool {
+        let mut schedule = self.schedule();
+        let reached = schedule
+            .at
+            .as_deref()
+            .and_then(minutes_of)
+            .is_some_and(|at| minutes >= at);
+        let due = reached && schedule.last.as_deref() != Some(day);
+        if due {
+            schedule.last = Some(day.to_owned());
+            self.keep(&schedule);
+        }
+        due
+    }
+
+    /// The decision `id` was put back to the person; once only.
+    pub(super) fn undo(&self, id: &str) -> bool {
+        let mut schedule = self.schedule();
+        let fresh = !schedule.undone.iter().any(|done| done == id);
+        if fresh {
+            schedule.undone.push(id.to_owned());
+            self.keep(&schedule);
+        }
+        fresh
+    }
+
+    pub(super) fn undone(&self, id: &str) -> bool {
+        self.schedule().undone.iter().any(|done| done == id)
     }
 
     /// What the journal says to change: one node fewer at once when under half of the last items
@@ -295,5 +409,26 @@ mod tests {
             journal.delivered(&format!("t:{at}"), at, true, 0, "opus");
         }
         assert_eq!(journal.tuning("sonnet", "opus").cut, 0, "the last eight pass");
+    }
+
+    #[test]
+    fn the_summary_comes_once_a_day_at_its_hour_and_estimates_the_time_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = Productivity::new(dir.path());
+        assert!(!journal.due("2026-12-08", 17 * 60 + 59));
+        assert!(journal.due("2026-12-08", 18 * 60));
+        assert!(!journal.due("2026-12-08", 19 * 60));
+        assert!(journal.due("2026-12-09", 18 * 60 + 1));
+        journal.set_at(Some("20:30")).unwrap();
+        assert!(!journal.due("2026-12-10", 19 * 60));
+        assert!(journal.set_at(Some("25:00")).is_err());
+        journal.set_at(None).unwrap();
+        assert!(!journal.due("2026-12-11", 23 * 60));
+        journal.started("t:a", 0);
+        journal.delivered("t:a", 600, true, 0, "sonnet");
+        journal.delivered("t:b", 700, true, 0, "sonnet");
+        assert_eq!(journal.summary(0, 1000).saved, 3600 + 1800);
+        assert!(journal.undo("d1"));
+        assert!(!journal.undo("d1"));
     }
 }

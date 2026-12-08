@@ -38,6 +38,8 @@ pub enum PushKind {
     Failure,
     /// An objective finished.
     Batch,
+    /// The evening summary.
+    Evening,
     /// The test of the System page.
     Test,
 }
@@ -48,7 +50,7 @@ impl PushKind {
         match self {
             Self::Question | Self::Permission => "high",
             Self::Failure | Self::Test => "normal",
-            Self::Batch => "low",
+            Self::Batch | Self::Evening => "low",
         }
     }
 
@@ -58,6 +60,7 @@ impl PushKind {
             Self::Question | Self::Permission => Duration::from_secs(24 * 3600),
             Self::Failure => Duration::from_secs(12 * 3600),
             Self::Batch => Duration::from_secs(3600),
+            Self::Evening => Duration::from_secs(6 * 3600),
             Self::Test => Duration::from_secs(300),
         }
     }
@@ -210,8 +213,22 @@ pub(crate) async fn follow(backend: Arc<dyn Backend>, push: Arc<Pusher>) {
     let Follow::From { mut live, .. } = backend.follow(None) else {
         return;
     };
+    let mut evening = tokio::time::interval(Duration::from_secs(60));
     loop {
-        match live.recv().await {
+        let received = tokio::select! {
+            received = live.recv() => received,
+            _ = evening.tick() => {
+                let due = Arc::clone(&backend);
+                if let Ok(Some(text)) = tokio::task::spawn_blocking(move || due.evening_due()).await {
+                    let push = Arc::clone(&push);
+                    tokio::spawn(async move {
+                        push.notify(&PushNotice::new(PushKind::Evening, &text)).await
+                    });
+                }
+                continue;
+            }
+        };
+        match received {
             Ok(delta) => {
                 if let Some(notice) = watch.notice(&delta.change) {
                     let push = Arc::clone(&push);

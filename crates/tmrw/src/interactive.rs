@@ -470,6 +470,12 @@ pub async fn run(
     {
         app = app.with_release_notes(Arc::new(notes));
     }
+    if let Some(dirs) = &dirs
+        && let Some(block) = crate::daemon::productivity::Productivity::new(dirs.data())
+            .tui_block(jiff::Timestamp::now().as_second())
+    {
+        app.notice(Level::Info, block);
+    }
     if let Some(dirs) = &dirs {
         app = app.with_pilot_watch(Arc::new(crate::daemon::autopilot::PilotWatch::new(
             dirs.data().to_path_buf(),
