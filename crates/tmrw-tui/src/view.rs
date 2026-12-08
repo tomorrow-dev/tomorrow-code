@@ -2616,7 +2616,7 @@ fn task_line(
 }
 
 /// The images that go with the prompt, each with what it costs:
-/// `[Image #1] ~410 tokens  [Image #2] ~1.6k tokens  (↓ to select)`. The selected one is
+/// `[Image #1] ~410 tokens  [Image #2] ~1.6k tokens`. The selected one is
 /// reversed and the keys of the selection follow.
 fn image_row(app: &App, width: usize) -> Option<Line<'static>> {
     let theme = app.theme();
@@ -2643,11 +2643,12 @@ fn image_row(app: &App, width: usize) -> Option<Line<'static>> {
     if spans.is_empty() {
         return None;
     }
-    let keys = match selected {
-        Some(_) => "  ←→ · tab to preview · del to remove · esc to cancel",
-        None => "  (↓ to select)",
-    };
-    spans.push(Span::styled(keys, dim));
+    if selected.is_some() {
+        spans.push(Span::styled(
+            "  ←→ · tab to preview · del to remove · esc to cancel",
+            dim,
+        ));
+    }
     let mut line = Line::from(spans);
     if spans_width(&line.spans) > width {
         line = Line::from(wrap::truncate(&line.to_string(), width.max(1)));
@@ -2709,20 +2710,9 @@ fn stack_rows(app: &App, width: usize, tall: bool) -> Vec<Line<'static>> {
     );
     if !tall {
         if !waits {
-            rows.extend(
-                conversation
-                    .plan()
-                    .map(|plan| plan_line(plan, width, theme, lang)),
-            );
             return rows;
         }
         let mut extra = Vec::new();
-        if let Some(plan) = conversation.plan() {
-            extra.push(Span::styled(
-                format!("  ☐ {}/{}", plan.done(), plan.total()),
-                dim,
-            ));
-        }
         if team > 0 {
             extra.push(Span::raw("  "));
             extra.push(Span::styled("●", Style::new().fg(theme.working)));
@@ -2741,7 +2731,7 @@ fn stack_rows(app: &App, width: usize, tall: bool) -> Vec<Line<'static>> {
         rows.push(line);
         return rows;
     }
-    if let Some(plan) = conversation.plan() {
+    if let Some(plan) = conversation.plan().filter(|_| app.is_running()) {
         rows.push(plan_line(plan, width, theme, lang));
     }
     if team > TEAM_ROWS {
@@ -4169,7 +4159,8 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             .lines()
             .find(|row| row.contains("esc to interrupt"))
             .unwrap();
-        assert!(line.contains("  ☐ 1/3  ● 2 agents"), "{screen}");
+        assert!(line.contains("  ● 2 agents"), "{screen}");
+        assert!(!line.contains("☐"), "{screen}");
     }
 
     fn queued(app: &mut App, text: &str) {

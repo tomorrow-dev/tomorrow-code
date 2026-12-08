@@ -4,7 +4,7 @@
 
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use tmrw_core::StepState;
+use tmrw_core::{Severity, StepState};
 use unicode_width::UnicodeWidthStr;
 
 use crate::app::App;
@@ -88,7 +88,10 @@ pub(crate) fn rows(app: &App, width: usize) -> Vec<Line<'static>> {
         model.push_str(&format!(" · {}", effort.as_str()));
     }
     rows.push(Line::raw(fit(&model)));
-    if let Some(context) = app.context_gauge() {
+    if let Some(context) = app
+        .context_gauge()
+        .filter(|context| context.severity() >= Severity::Shown)
+    {
         rows.push(Line::styled(
             fit(&format!("ctx {}%", context.percent())),
             dim,
@@ -102,9 +105,10 @@ pub(crate) fn rows(app: &App, width: usize) -> Vec<Line<'static>> {
             dim,
         ));
     }
-    if !app.quota().is_empty() {
+    let alarming: Vec<_> = app.quota().iter().filter(|pace| pace.alarming()).collect();
+    if !alarming.is_empty() {
         section(&mut rows, words::side::account(lang));
-        for pace in app.quota() {
+        for pace in alarming {
             rows.push(Line::styled(
                 fit(&format!(
                     "{} {}%",
