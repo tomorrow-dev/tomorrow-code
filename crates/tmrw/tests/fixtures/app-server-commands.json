@@ -77,6 +77,13 @@
     "type": "recap"
   },
   {
+    "type": "set_goal",
+    "condition": "tests pass"
+  },
+  {
+    "type": "clear_goal"
+  },
+  {
     "type": "enqueue",
     "text": "hi"
   },
