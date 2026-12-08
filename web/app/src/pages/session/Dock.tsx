@@ -160,6 +160,9 @@ function Pill(props: {
   );
 }
 
+/** Sessions whose owner confirmed the bypass mode here, asked once each. */
+const bypassConfirmed = new Set<string>();
+
 /** Steer the turn at its next safe point, or wait for its end. */
 type SendMode = "steer" | "queue";
 
@@ -383,13 +386,12 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     },
     { label: t("session.perm.auto"), note: autoOff() ?? t("session.perm.auto_note"), value: "auto" },
     { label: t("session.perm.plan"), note: t("session.perm.plan_note"), value: "plan" },
-    // Never offered from here, but shown while the terminal runs in it.
-    ...(props.d.head.permission === "bypass"
-      ? [{ label: t("session.perm.bypass"), note: t("session.perm.bypass_note"), value: "bypass" }]
-      : []),
+    { label: t("session.perm.bypass"), note: t("session.perm.bypass_note"), value: "bypass" },
   ];
   // The auto mode is accepted once, in `autoMode.accepted` of the user's settings, as Shift+Tab does.
   const [consent, setConsent] = createSignal(false);
+  // Bypass is confirmed once per session.
+  const [bypassAsk, setBypassAsk] = createSignal(false);
   const setPermission = (mode: PermissionMode) => {
     void send({ cmd: "set_permission", id: id(), mode });
     const label = perms().find((o) => o.value === mode)?.label ?? mode;
@@ -408,7 +410,13 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
       if (off) return toast(off, { ms: 4000 });
       if (!(await autoAccepted())) return setConsent(true);
     }
+    if (mode === "bypass" && !bypassConfirmed.has(id())) return setBypassAsk(true);
     setPermission(mode);
+  };
+  const acceptBypass = () => {
+    setBypassAsk(false);
+    bypassConfirmed.add(id());
+    setPermission("bypass");
   };
   const acceptAuto = async () => {
     setConsent(false);
@@ -760,6 +768,18 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
             {t("session.perm.accept")}
           </button>
           <button class="pill" type="button" onClick={() => setConsent(false)}>
+            {t("session.perm.refuse")}
+          </button>
+        </div>
+      </Show>
+      <Show when={bypassAsk()}>
+        <div class="cmp-pop" role="dialog" style="left:0;bottom:calc(100% + 6px);top:auto;max-width:28rem">
+          <strong>{t("session.perm.bypass_title")}</strong>
+          <p>{t("session.perm.bypass_consent")}</p>
+          <button class="pill" type="button" onClick={acceptBypass}>
+            {t("session.perm.accept")}
+          </button>
+          <button class="pill" type="button" onClick={() => setBypassAsk(false)}>
             {t("session.perm.refuse")}
           </button>
         </div>

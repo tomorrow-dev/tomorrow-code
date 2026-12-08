@@ -142,7 +142,8 @@ fn sync_modes(
                 Command::Mode { mode } => {
                     match crate::cli::PermissionMode::from_str(&mode, false) {
                         Ok(mode) => {
-                            if let Err(error) = applying.choose(mode) {
+                            // The daemon relays only its authenticated clients.
+                            if let Err(error) = applying.choose_as_owner(mode) {
                                 tracing::warn!("permission mode {mode:?}: {error}");
                             }
                         }

@@ -82,6 +82,8 @@ struct Live {
     mode: PermissionMode,
     /// Shift+Tab goes through `bypassPermissions` too (`--allow-dangerously-skip-permissions`).
     bypass_offered: bool,
+    /// `--restricted`: `bypassPermissions` is never reached, whoever asks.
+    restricted: bool,
     /// The mode plan mode was entered from, which an approved plan goes back to.
     before_plan: PermissionMode,
     /// Whether the mode is `plan`, read without the lock.
@@ -377,6 +379,7 @@ impl Permissions {
                 policy,
                 mode,
                 bypass_offered: false,
+                restricted: false,
                 before_plan: PermissionMode::Default,
                 planning: planning.clone(),
                 subagents: SubagentModes::default(),
@@ -461,6 +464,7 @@ impl Permissions {
         let mut live = self.write();
         live.policy.confine();
         live.bypass_offered = false;
+        live.restricted = true;
         if live.mode == PermissionMode::BypassPermissions {
             live.switch(PermissionMode::Default);
         }
@@ -813,6 +817,23 @@ impl Permissions {
             Some(user) => user.set(["autoMode", "accepted"], serde_json::Value::Bool(true)),
             None => Ok(()),
         }
+    }
+
+    /// Switches to `mode` at the owner's request from an authenticated client of the daemon (the
+    /// web, which confirms `bypassPermissions` first): `bypassPermissions` needs no flag of this
+    /// run then, only that it is not `--restricted`, and stays within Shift+Tab's reach.
+    ///
+    /// # Errors
+    /// When `bypassPermissions` is asked of a `--restricted` session.
+    pub fn choose_as_owner(&self, mode: PermissionMode) -> Result<(), String> {
+        if mode == PermissionMode::BypassPermissions {
+            let mut live = self.write();
+            if live.restricted {
+                return Err("Cannot set permission mode to bypassPermissions in a --restricted session".into());
+            }
+            live.bypass_offered = true;
+        }
+        self.choose(mode)
     }
 
     /// Takes back `left`, the mode a resumed session was left in, unless it is
@@ -3602,6 +3623,20 @@ mod tests {
         let bypass = at_terminal(dir.path(), PermissionMode::BypassPermissions);
         assert_eq!(bypass.cycle_mode(), Cycled::To(PermissionMode::Default));
         assert!(bypass.check("Bash", &bash("npm test")).is_err());
+    }
+
+    #[test]
+    fn the_owner_reaches_bypass_from_a_client_unless_the_session_is_restricted() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = at_terminal(dir.path(), PermissionMode::Default);
+        assert!(p.choose(PermissionMode::BypassPermissions).is_err());
+        p.choose_as_owner(PermissionMode::BypassPermissions).unwrap();
+        assert_eq!(p.mode(), PermissionMode::BypassPermissions);
+
+        let restricted = at_terminal(dir.path(), PermissionMode::Default);
+        restricted.restrict();
+        assert!(restricted.choose_as_owner(PermissionMode::BypassPermissions).is_err());
+        assert_eq!(restricted.mode(), PermissionMode::Default);
     }
 
     #[test]
