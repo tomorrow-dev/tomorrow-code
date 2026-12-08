@@ -447,7 +447,7 @@ matrice T1-T3 à zéro.
 - Critères T1 à T3 vérifiés dans le binaire : pas de passe de vérification datée dans le log, à faire.
 - Banc refait : non ; dernière base le 2026-12-03 (31c28b38), à rejouer (`bench/perf.sh`) à la clôture.
 - Refontes : non ; #13 (tools), #14 (CLI), #15 (store), #16 (provider) et qualité #7 ouvertes, constats encore présents.
-- Matrice T1-T3 à zéro : oui (`parity-totals.sh` : 0 de T1 à T6, 1 en T7) ; 18 lignes « TUI → web » restent (lot 11b).
+- Matrice T1-T3 à zéro : oui (`parity-totals.sh` : 0 de T1 à T6, 1 en T7) ; 6 lignes « TUI → web » restent (parity.md resynchronisée le 2026-12-09 : juge de sécurité, `/model` auto = Router, `@server:resource`, page `/context`, usage des skills au journal, `statusMessage` des hooks).
 
 ## Phase 3 : tranche 4
 
