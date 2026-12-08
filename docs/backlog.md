@@ -490,7 +490,7 @@ Ouverture : cadrage et élagage.
 
 ## Phase 6 : tranche 7 et bascule
 
-- [ ] Client web léger et Tailscale, coque desktop Linux.
+- [x] Client web léger et Tailscale, coque desktop Linux (vérifié 2026-12-09 : `tmrw-web`, `desktop.rs`, `daemon/access.rs`, parity « Distant et multi-appareils » faite ; `cargo check -p tmrw-web -p tmrw --all-targets` vert). Reste : essai réel sur machine vierge (V5), voir `release/vps-trial.sh`.
 - [x] API HTTP, SDK, Agent SDK TS et Python (vérifié 2026-12-08 : `tmrw api openapi | diff - sdk/openapi.json` vide, `pnpm typecheck` du SDK TS vert, 3 tests Python verts, parity l.485 faite, Agent SDK 0.3.336 vérifié). Reste : publication des SDK (0.0.0, `private`), voir `docs/internal/a-trancher.md`.
 - [ ] Intégrations retenues : VS Code, GitHub Actions et `tmrw github`/`pr`, OTel, dictée, agent teams,
   navigateur par MCP, `Artifact`, export et partage, `update`, évals de skills et de plugins, `/insights`.
