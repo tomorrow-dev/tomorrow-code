@@ -647,6 +647,7 @@ impl Connection {
                 .ok_or_else(|| "the daemon has no data folder".to_owned())
                 .and_then(|data| super::pr_set::choose_for(data, &state.work, params))
                 .map_err(|message| RpcError::new(REFUSED, message)),
+            protocol::TICKET_CREATE => Self::capture(state, params).await,
             protocol::PILOT_SWITCH | protocol::PILOT_NEXT => state
                 .journal
                 .as_deref()
@@ -737,6 +738,39 @@ impl Connection {
             .watch(root.into(), github)
             .map_err(|message| RpcError::new(REFUSED, message))?;
         Ok(json!({}))
+    }
+
+    /// Adds a ticket to the source of the project of `root`, registered on the way.
+    async fn capture(state: &State, params: &Value) -> Result<Value, RpcError> {
+        let (Some(folder), Some(title)) = (params["root"].as_str(), params["title"].as_str()) else {
+            return Err(RpcError::new(INVALID_REQUEST, "ticket.create needs a root and a title"));
+        };
+        let folder = std::path::Path::new(folder);
+        let root = crate::projects::Checkout::root_of(folder).unwrap_or_else(|| folder.to_owned());
+        if let Some(data) = state.journal.as_deref().and_then(std::path::Path::parent) {
+            // A folder the registry refuses (a container, a temporary one) still gets its ticket.
+            let _ = super::projects::ProjectList::new(data).add(&root);
+        }
+        let ticket = tmrw_work::NewTicket {
+            title: title.trim().to_owned(),
+            objective: None,
+            parent: None,
+        };
+        state
+            .work
+            .ask(&root, None, super::work::Ask::Create(ticket))
+            .await
+            .map_err(|message| RpcError::new(REFUSED, message))?;
+        let place = match super::tickets_source(&root).github() {
+            Some(repo) => repo.to_owned(),
+            None => super::backlog_of(&root)
+                .map(|file| {
+                    let path = file.path();
+                    path.strip_prefix(&root).unwrap_or(path).display().to_string()
+                })
+                .unwrap_or_else(|| "docs/backlog.md".to_owned()),
+        };
+        Ok(json!({ "place": place }))
     }
 
     fn target(state: &State, params: &Value) -> Result<String, RpcError> {

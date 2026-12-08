@@ -1340,7 +1340,7 @@ impl App {
     }
 
     /// « go »: the next item of the backlog of the project starts.
-    fn go(&mut self) {
+    pub(crate) fn go(&mut self) {
         let Some(host) = self.host() else {
             return;
         };

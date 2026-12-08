@@ -1282,6 +1282,26 @@ impl SessionHost for Switcher {
             .collect())
     }
 
+    fn capture_ticket(&self, title: &str) -> Result<String, String> {
+        let dirs = tmrw_config::Dirs::from_env().map_err(|error| error.to_string())?;
+        let paths = crate::daemon::DaemonPaths::from_dirs(&dirs, None);
+        let params = serde_json::json!({ "root": self.inner.cwd, "title": title });
+        let answer = std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|error| error.to_string())?
+                .block_on(crate::daemon::sessions::call(
+                    &paths,
+                    crate::daemon::protocol::TICKET_CREATE,
+                    params,
+                ))
+        })
+        .join()
+        .map_err(|_| "the call panicked".to_owned())??;
+        Ok(answer["place"].as_str().unwrap_or_default().to_owned())
+    }
+
     fn launch_autonomous(&self, intention: &str) -> Result<(), String> {
         let dirs = tmrw_config::Dirs::from_env().map_err(|error| error.to_string())?;
         let paths = crate::daemon::DaemonPaths::from_dirs(&dirs, None);

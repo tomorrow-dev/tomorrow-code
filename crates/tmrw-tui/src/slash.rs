@@ -50,6 +50,7 @@ const COMMANDS: &[&dyn SlashCommand] = &[
     &Archive,
     &Delete,
     &Ticket,
+    &QuickTicket,
     &Branch,
     &Fork,
     &Cost,
@@ -145,6 +146,18 @@ pub(crate) fn dispatch(app: &mut App, line: &str) -> Dispatch {
     // `exit` or `quit` alone leaves as `/exit` does, as in Claude Code.
     if matches!(line.trim(), "exit" | "quit") {
         return dispatch(app, "/exit");
+    }
+    // With the daemon, a few words alone drive the pilot: « go » starts the next item, « on en
+    // est où » shows the cockpit.
+    if app.host().is_some() {
+        match Spoken::of(line) {
+            Some(Spoken::Go) => {
+                app.go();
+                return Dispatch::Ran;
+            }
+            Some(Spoken::Status) => return dispatch(app, "/cockpit"),
+            None => {}
+        }
     }
     let Some((name, args)) = parse(line) else {
         return Dispatch::Prompt;
@@ -1809,6 +1822,58 @@ impl SlashCommand for Archive {
     }
 }
 
+/// A few words typed alone that drive the pilot rather than go to the model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Spoken {
+    Go,
+    Status,
+}
+
+impl Spoken {
+    fn of(line: &str) -> Option<Self> {
+        let said = line
+            .trim()
+            .trim_end_matches(['?', '!', '.', ' '])
+            .to_lowercase()
+            .replace(['î', 'ï'], "i")
+            .replace(['ù', 'û'], "u");
+        match said.as_str() {
+            "go" | "enchaine" => Some(Self::Go),
+            "on en est ou" | "ou en est-on" | "ou en est on" => Some(Self::Status),
+            _ => None,
+        }
+    }
+}
+
+/// `/t <text>`: a ticket in the source of the project, without leaving the input.
+struct QuickTicket;
+
+impl SlashCommand for QuickTicket {
+    fn name(&self) -> &'static str {
+        "t"
+    }
+
+    fn summary(&self) -> &'static str {
+        "<text>: add a ticket to the project's backlog"
+    }
+
+    fn run(&self, app: &mut App, args: &str) {
+        let title = args.split_whitespace().collect::<Vec<_>>().join(" ");
+        if title.is_empty() {
+            app.notice(Level::Error, "Usage: /t <text>");
+            return;
+        }
+        let Some(host) = app.host() else {
+            app.notice(Level::Warning, "/t is not available in this session.");
+            return;
+        };
+        match host.capture_ticket(&title) {
+            Ok(place) => app.notice(Level::Info, format!("Ticket added to {place}: {title}")),
+            Err(message) => app.notice(Level::Error, format!("/t failed: {message}")),
+        }
+    }
+}
+
 /// `/ticket repos <ticket> <repository…>`: the repositories of the group a ticket touches, chosen
 /// before an agent takes it; without a repository, the choice is forgotten and deduced again.
 struct Ticket;
@@ -3044,6 +3109,14 @@ mod tests {
             Some(Entry::Notice { text, .. }) => text.clone(),
             other => panic!("no notice: {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_few_words_alone_drive_the_pilot() {
+        assert_eq!(Spoken::of("go"), Some(Spoken::Go));
+        assert_eq!(Spoken::of(" Enchaîne !"), Some(Spoken::Go));
+        assert_eq!(Spoken::of("On en est où ?"), Some(Spoken::Status));
+        assert_eq!(Spoken::of("go on with the tests"), None);
     }
 
     #[test]

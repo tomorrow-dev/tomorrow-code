@@ -459,6 +459,15 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
         Err("the pilot is not available in this session".to_owned())
     }
 
+    /// `/t <text>`: a ticket titled `title` in the source of the project of this session (its
+    /// backlog file, made when missing). Returns where it went.
+    ///
+    /// # Errors
+    /// A message for the user.
+    fn capture_ticket(&self, _title: &str) -> Result<String, String> {
+        Err("/t is not available in this session.".to_owned())
+    }
+
     /// Chooses the repositories of the group that the ticket `ticket` touches (`/ticket repos`);
     /// none forgets the choice. Returns the repositories kept.
     ///
