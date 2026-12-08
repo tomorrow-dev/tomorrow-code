@@ -54,6 +54,7 @@ impl GoalCheck {
             ),
             model: None,
             investigate: false,
+            jev: false,
             session: session.to_owned(),
             transcript: Some(transcript),
             transcript_path: String::new(),
