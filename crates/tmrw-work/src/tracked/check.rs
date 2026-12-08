@@ -20,6 +20,10 @@ pub enum ProblemKind {
         other: String,
     },
     UnknownMilestone(String),
+    /// `after` names an id no item has.
+    UnknownAfter(String),
+    /// The items of this cycle wait for each other.
+    Cycle(Vec<String>),
     DuplicateRank {
         rank: String,
         other: String,
@@ -41,6 +45,8 @@ impl fmt::Display for Problem {
             ProblemKind::InvalidStatus(status) => write!(f, "invalid status `{status}`"),
             ProblemKind::DuplicateId { id, other } => write!(f, "id `{id}` is also in {other}"),
             ProblemKind::UnknownMilestone(id) => write!(f, "unknown milestone `{id}`"),
+            ProblemKind::UnknownAfter(id) => write!(f, "`after` names the unknown item `{id}`"),
+            ProblemKind::Cycle(ids) => write!(f, "items wait for each other: {}", ids.join(" -> ")),
             ProblemKind::DuplicateRank { rank, other } => {
                 write!(f, "rank `{rank}` is also in {other}")
             }
@@ -71,6 +77,7 @@ pub fn check(root: &Path) -> Vec<Problem> {
 
     let mut ids: HashMap<String, String> = HashMap::new();
     let mut ranks: HashMap<String, String> = HashMap::new();
+    let mut waits: Vec<(String, String, Vec<String>)> = Vec::new();
     for path in markdown_files(&store.backlog_dir()).unwrap_or_default() {
         let name = file(&path);
         let mut problem = |kind| {
@@ -105,8 +112,62 @@ pub fn check(root: &Path) -> Vec<Problem> {
                 other,
             });
         }
+        waits.push((item.id.clone(), name.clone(), item.after.clone()));
         if let Some(id) = item.milestone.filter(|id| !milestones.contains(id)) {
             problem(ProblemKind::UnknownMilestone(id));
+        }
+    }
+    for (_, name, after) in &waits {
+        for id in after {
+            if !waits.iter().any(|(other, _, _)| other == id) {
+                problems.push(Problem {
+                    file: name.clone(),
+                    kind: ProblemKind::UnknownAfter(id.clone()),
+                });
+            }
+        }
+    }
+    problems.extend(cycles(&waits));
+    problems
+}
+
+/// One problem per cycle of the `after` links, on the file of its first item.
+fn cycles(waits: &[(String, String, Vec<String>)]) -> Vec<Problem> {
+    let after = |id: &str| -> &[String] {
+        waits
+            .iter()
+            .find(|(other, _, _)| other == id)
+            .map_or(&[], |(_, _, after)| after.as_slice())
+    };
+    let mut found: Vec<Vec<String>> = Vec::new();
+    let mut problems = Vec::new();
+    for (start, file, _) in waits {
+        // A depth-first walk from `start` looking for a way back to it.
+        let mut stack = vec![(start.clone(), 0usize)];
+        let mut path = vec![start.clone()];
+        while let Some((id, next)) = stack.pop() {
+            let Some(to) = after(&id).get(next) else {
+                path.pop();
+                continue;
+            };
+            stack.push((id, next + 1));
+            if to == start {
+                let mut cycle = path.clone();
+                let first = cycle.iter().min().cloned().unwrap_or_default();
+                let at = cycle.iter().position(|id| *id == first).unwrap_or(0);
+                cycle.rotate_left(at);
+                if !found.contains(&cycle) {
+                    found.push(cycle.clone());
+                    cycle.push(first);
+                    problems.push(Problem {
+                        file: file.clone(),
+                        kind: ProblemKind::Cycle(cycle),
+                    });
+                }
+            } else if !path.contains(to) {
+                path.push(to.clone());
+                stack.push((to.clone(), 0));
+            }
         }
     }
     problems
@@ -144,6 +205,34 @@ mod tests {
             &item("aaaa", "todo", "n", "m1"),
         );
         assert!(check(dir.path()).is_empty());
+    }
+
+    #[test]
+    fn reports_an_unknown_after_and_a_cycle() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let with_after = |id: &str, rank: &str, after: &str| {
+            format!(
+                "---\nid: {id}\ntitle: t\nstatus: todo\nrank: {rank}\nafter:\n  - {after}\n---\n"
+            )
+        };
+        put(root, ".tmrw/backlog/1.md", &with_after("aaaa", "a", "bbbb"));
+        put(root, ".tmrw/backlog/2.md", &with_after("bbbb", "b", "cccc"));
+        put(root, ".tmrw/backlog/3.md", &with_after("cccc", "c", "aaaa"));
+        put(root, ".tmrw/backlog/4.md", &with_after("dddd", "d", "zzzz"));
+        let kinds = check(root).into_iter().map(|p| p.kind).collect::<Vec<_>>();
+        assert_eq!(
+            kinds,
+            [
+                ProblemKind::UnknownAfter("zzzz".into()),
+                ProblemKind::Cycle(vec![
+                    "aaaa".into(),
+                    "bbbb".into(),
+                    "cccc".into(),
+                    "aaaa".into()
+                ]),
+            ]
+        );
     }
 
     #[test]

@@ -86,6 +86,8 @@ pub struct Item {
     pub status: Status,
     pub milestone: Option<String>,
     pub rank: String,
+    /// The ids of the items that must be done before this one.
+    pub after: Vec<String>,
     pub criteria: Vec<Criterion>,
     pub links: Vec<Link>,
     pub body: String,
@@ -111,6 +113,11 @@ impl Item {
             status,
             milestone: front.scalar("milestone").map(str::to_owned),
             rank: need("rank")?,
+            after: front
+                .list("after")
+                .iter()
+                .map(|id| id_entry(id))
+                .collect::<Result<_, _>>()?,
             criteria: json_list(&front, "criteria")?,
             links: json_list(&front, "links")?,
             body: body.to_owned(),
@@ -126,6 +133,7 @@ impl Item {
             front.set("milestone", milestone);
         }
         front.set("rank", &self.rank);
+        front.set_list("after", self.after.iter().map(|id| id_text(id)).collect());
         front.set_list("criteria", json_items(&self.criteria));
         front.set_list("links", json_items(&self.links));
         front.render(&self.body)
@@ -149,6 +157,27 @@ impl Item {
         } else {
             format!("{}-{slug}.md", self.id)
         }
+    }
+}
+
+/// An id of the `after` list: plain, or a JSON string.
+fn id_entry(line: &str) -> Result<String, Error> {
+    if line.starts_with('"') {
+        serde_json::from_str(line).map_err(|e| Error::Invalid(format!("bad `after` entry: {e}")))
+    } else {
+        Ok(line.to_owned())
+    }
+}
+
+fn id_text(id: &str) -> String {
+    if !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        id.to_owned()
+    } else {
+        serde_json::to_string(id).expect("a string serializes")
     }
 }
 
@@ -185,6 +214,7 @@ mod tests {
             status: Status::Doing,
             milestone: Some("m1".into()),
             rank: "n".into(),
+            after: vec!["a1b2".into(), "c3d4".into()],
             criteria: vec![
                 Criterion {
                     text: "it shows".into(),

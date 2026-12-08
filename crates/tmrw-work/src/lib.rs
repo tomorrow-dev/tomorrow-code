@@ -19,7 +19,7 @@ pub use model::{Epic, Objective, Snapshot, Ticket, TicketRef, TicketState};
 pub use source::{NewTicket, SourceSetting, TicketEdit, TicketSource};
 pub use sync::{Changes, Conflict, Sync};
 pub use tracked::{
-    Criterion, Horizon, Item, Link, LinkKind, Milestone, NewItem, Placement, Problem, ProblemKind,
+    Criterion, Horizon, Item, Link, LinkKind, Milestone, NewItem, PilotMode, Placement, Problem, ProblemKind,
     Status, TrackedStore, between, check,
 };
 

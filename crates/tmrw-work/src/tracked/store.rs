@@ -17,6 +17,7 @@ pub struct NewItem {
     pub title: String,
     pub status: Option<Status>,
     pub milestone: Option<String>,
+    pub after: Vec<String>,
     pub criteria: Vec<Criterion>,
     pub body: String,
 }
@@ -75,6 +76,7 @@ impl TrackedStore {
             status: new.status.unwrap_or(Status::Proposed),
             milestone: new.milestone,
             rank: between(items.last().map(|item| item.rank.as_str()), None),
+            after: new.after,
             criteria: new.criteria,
             links: Vec::new(),
             body: new.body,

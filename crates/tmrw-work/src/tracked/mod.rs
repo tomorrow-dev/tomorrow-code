@@ -11,6 +11,6 @@ mod store;
 
 pub use check::{Problem, ProblemKind, check};
 pub use item::{Criterion, Item, Link, LinkKind, Status};
-pub use milestone::{Horizon, Milestone};
+pub use milestone::{Horizon, Milestone, PilotMode};
 pub use rank::between;
 pub use store::{NewItem, Placement, TrackedStore};
