@@ -546,6 +546,9 @@ pub enum TicketSource {
     GithubIssues,
     GithubProjects,
     Linear,
+    Jira,
+    /// A program that speaks the protocol of `cmd:` sources.
+    Command,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -848,6 +851,15 @@ pub enum Command {
     ConnectSource {
         project: String,
         source: TicketSource,
+        /// What the tracker names the source: `owner/number` of a GitHub board, the key of a
+        /// Linear team, `site/KEY` of a Jira project, the command line of a program.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        target: Option<String>,
+        /// The token of the tracker, kept in tmrw's auth file (`email:token` for Jira).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        token: Option<String>,
     },
     /// Reads the source of tickets again (all projects when `project` is empty).
     SyncTickets {
