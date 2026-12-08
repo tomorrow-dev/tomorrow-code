@@ -22,6 +22,7 @@ mod effort_settings;
 mod elicitation_hooks;
 mod fewer_prompts;
 mod file_watch;
+mod goal;
 mod gray_zone;
 mod hook_mcp;
 mod hooks;
@@ -643,6 +644,15 @@ impl Harness {
             .then(|| Arc::new(HookLog::new(options.include_hook_events())));
         let hook_status = Arc::new(tmrw_hooks::HookStatus::default());
         let judge = judge::HookJudge::new(provider.clone(), model.clone());
+        let goal_settings = goal::GoalSettings::read(
+            &project_root,
+            config_dir.as_deref().filter(|_| discovery.customizes()),
+            options.layers(),
+        );
+        let session_goal = tmrw_core::SessionGoal::new(
+            tmrw_hooks::GoalCheck::new(judge.clone() as Arc<dyn tmrw_hooks::Judge>),
+            goal_settings.refusal(env.trust.trusts_all()),
+        );
         let hook_mcp = hook_mcp::HookMcp::new();
         // The hooks of the project's skills and agents run once the person trusts the folder.
         let held_back = if !env.trust.trusts_all() {
@@ -1132,6 +1142,7 @@ impl Harness {
             Audience::Headless | Audience::Inbox => slash_commands,
         }
         .with_style(style.clone())
+        .with_goal(session_goal.clone())
         .with_doctor(skill_doctor::SkillDoctor::new(
             env.journal.clone(),
             claude_json,
@@ -1143,6 +1154,7 @@ impl Harness {
         services.deferred().add([
             Arc::new(Guarded::new(session_worktrees.enter_tool(), &guard)) as Arc<dyn Tool>,
             Arc::new(Guarded::new(session_worktrees.exit_tool(), &guard)),
+            Arc::new(Guarded::new(goal::GetGoal::new(session_goal.clone()), &guard)),
         ]);
         // `claude -p` disables the plan tools: nobody is there to approve.
         services.background().searches().configure(&search_vars);
@@ -1158,6 +1170,19 @@ impl Harness {
                     )) as Arc<dyn Tool>,
                     Arc::new(Guarded::new(
                         planning::ExitPlanMode::new(plans.clone()),
+                        &guard,
+                    )),
+                    // Goals the model proposes need someone to approve them.
+                    Arc::new(Guarded::new(
+                        goal::SetGoal::new(
+                            session_goal.clone(),
+                            goal_settings.proposals,
+                            permissions.clone(),
+                        ),
+                        &guard,
+                    )),
+                    Arc::new(Guarded::new(
+                        goal::PauseGoal::new(session_goal.clone(), goal_settings.proposals),
                         &guard,
                     )),
                 ]);
@@ -1438,6 +1463,7 @@ impl Harness {
                     }),
                     _ => None,
                 },
+                goal: session_goal.clone(),
             },
             journal: env.journal.clone(),
             cwd: cwd.clone(),

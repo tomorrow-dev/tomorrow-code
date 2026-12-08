@@ -373,6 +373,8 @@ pub(super) struct Template {
     pub plan_b: Option<tmrw_core::PlanB>,
     /// Opens the executors (`claude-code/…`, `codex/…`) the sessions can name.
     pub executors: Arc<dyn tmrw_core::ExecutorFactory>,
+    /// The goal of `/goal`, which the sessions check when they stop.
+    pub goal: tmrw_core::SessionGoal,
 }
 
 impl Template {
@@ -410,7 +412,8 @@ impl Template {
         .with_recall(self.recall.clone())
         .with_catalog(self.catalog.clone())
         .with_executors(self.executors.clone())
-        .with_budget(self.budget_usd);
+        .with_budget(self.budget_usd)
+        .with_goal(self.goal.clone());
         let core = match &self.ticket_budget {
             Some((budget, inbox)) => core
                 .with_ticket_budget(Some(budget.clone()))

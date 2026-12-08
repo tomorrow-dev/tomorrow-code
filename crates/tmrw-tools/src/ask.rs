@@ -28,12 +28,20 @@ pub struct AskUserQuestion {
     unattended: bool,
 }
 
+/// What every session's model is told: each question carries the option it recommends.
+const RECOMMEND: &str = "\n\nMark the option you recommend in every question with \
+    \"(Recommended)\" at the end of its label: it is applied for you, as if the user had picked \
+    it, if nobody answers in time. A call with a question that has no recommended option is \
+    refused.";
+
 /// What the model is told when its questions park: nobody answers at once.
-const UNATTENDED: &str = "\n\nNobody is at the screen: the answers arrive later, as a system \
-    notification, and nothing waits for them. Mark the option you recommend in every question \
-    with \"(Recommended)\" at the end of its label: it is applied for you if nobody answers in \
-    time, and a question without a recommendation is never applied. Go on with what does not \
-    depend on the answers.";
+const UNATTENDED: &str = " Nobody is at the screen: the answers arrive later, as a system \
+    notification, and nothing waits for them. Go on with what does not depend on the answers.";
+
+/// What the call returns when a question has no recommended option: the model asks again.
+const NO_RECOMMENDATION: &str = "InputValidationError: every question needs one option whose \
+    label ends with \"(Recommended)\": it is applied by itself when nobody answers in time. Ask \
+    again with the option you recommend marked in each question.";
 
 /// What Claude Code adds to the description for the models of generation 5.5.
 const RESERVE: &str = " Reserve this for decisions where the user's answer changes what you do \
@@ -93,8 +101,8 @@ impl AskUserQuestion {
             _ => base.to_owned(),
         };
         match self.unattended {
-            true => described + UNATTENDED,
-            false => described,
+            true => described + RECOMMEND + UNATTENDED,
+            false => described + RECOMMEND,
         }
     }
 }
@@ -130,6 +138,9 @@ impl Tool for AskUserQuestion {
             }
             let inquiry = Inquiry::new(input.questions)
                 .map_err(|why| format!("InputValidationError: {why}"))?;
+            if inquiry.recommended().is_none() {
+                return Err(NO_RECOMMENDATION.into());
+            }
             let question = Question {
                 tool: NAME.to_owned(),
                 agent: None,
@@ -214,6 +225,7 @@ impl Tool for RequestUserInput {
             response. Put the recommended option first and suffix its label with \"(Recommended)\". \
             Do not include an \"Other\" option: the client adds a free-form one."
             .to_owned();
+        description.push_str(RECOMMEND);
         if self.unattended {
             description.push_str(UNATTENDED);
         }
@@ -276,6 +288,9 @@ impl Tool for RequestUserInput {
                     .collect(),
             )
             .map_err(|why| format!("InputValidationError: {why}"))?;
+            if inquiry.recommended().is_none() {
+                return Err(NO_RECOMMENDATION.into());
+            }
             let question = Question {
                 tool: NAME.to_owned(),
                 agent: None,
@@ -454,7 +469,7 @@ mod tests {
             {
                 "question": "Which targets?", "header": "Targets", "multiSelect": true,
                 "options": [
-                    { "label": "Linux", "description": "-" },
+                    { "label": "Linux (Recommended)", "description": "-" },
                     { "label": "macOS", "description": "-" }
                 ]
             }
@@ -579,6 +594,21 @@ mod tests {
             error.starts_with("InputValidationError: Question texts must be unique"),
             "{error}"
         );
+        let unmarked = json!({ "questions": [
+            { "question": "Q?", "header": "H", "multiSelect": false,
+              "options": [{ "label": "a", "description": "-" }, { "label": "b", "description": "-" }] }
+        ]});
+        let error = AskUserQuestion::new().call(unmarked).await.unwrap_err();
+        assert_eq!(error, NO_RECOMMENDATION);
+    }
+
+    #[test]
+    fn every_session_is_told_to_recommend_an_option() {
+        let attended = AskUserQuestion::new().spec().description;
+        assert!(attended.ends_with(RECOMMEND), "{attended}");
+        let unattended = AskUserQuestion::new().unattended().spec().description;
+        assert!(unattended.ends_with(UNATTENDED), "{unattended}");
+        assert!(RequestUserInput::new().spec().description.ends_with(RECOMMEND));
     }
 
     #[test]

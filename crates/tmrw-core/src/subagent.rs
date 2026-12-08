@@ -714,6 +714,8 @@ impl Subagents {
             stagnation: None,
             postmortem: None,
             escalation: None,
+            goal: None,
+            goal_seen: 0,
         };
         let parent = SessionId(run.parent.session.to_string());
         let prompt = run.prompt;

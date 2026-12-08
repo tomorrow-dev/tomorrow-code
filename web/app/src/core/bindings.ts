@@ -25,6 +25,8 @@ export const bindings: Record<CoreCommand["type"], string> = {
   skill_shown: "Session composer: /skill-shown <name> <on|name-only|user-invocable-only|off>",
   aside: "Session composer: /btw <question>",
   recap: "Session composer: /recap, and the recap on coming back",
+  set_goal: "Session composer: /goal <condition>, and the goal indicator",
+  clear_goal: "Session composer: /goal clear",
   enqueue: "Session composer while a turn runs: steer, or queue for the end of the turn",
   unqueue: "Session queue: edit, drop or move a queued prompt",
   autocompact: "Session context panel: automatic compaction",
