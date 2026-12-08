@@ -467,9 +467,9 @@ Ouverture : cadrage et élagage.
 
 Élagage fait le 2026-12-02 : Remote Control, `/ultrareview` cloud, créneaux de quota, attache distante.
 
-- [ ] ACP dans les deux sens (agent pour Zed, Claude Code et Codex comme exécutants).
+- [x] ACP dans les deux sens (agent pour Zed, Claude Code et Codex comme exécutants) (vérifié 2026-12-08 : parity l.627-628 faites ; `crates/tmrw/src/acp/{agent,client}`, `tmrw-core/src/executor.rs`, faux client de test).
 - [x] Canaux : adaptateurs JSON lignes, webhook sortant, `--channels` (vérifié 2026-12-08 : `daemon/channels.rs`, `daemon/telegram.rs`, `options.rs` `--channels`, parity l.629-630 faites). Les adaptateurs sont des serveurs MCP de canal (`channels.servers`), pas du JSON lignes brut : à confirmer, voir `docs/internal/a-trancher.md` si présent.
-- [ ] Remote : `remote add` par SSH, `attach`, `teleport`, workers distants.
+- [x] Remote : `remote add` par SSH, `attach`, `teleport`, workers distants (vérifié 2026-12-08 : parity l.622-624 ; `remote.rs`, `bootstrap.rs`, `teleport.rs`, `daemon/federation.rs` envoie un nœud de PR à un hôte). Reste : le critère T6.4 sur build-host, hors périmètre (décision du 2026-12-04) ; un essai de bout en bout sur un hôte réel est impossible tant que `sya-dev-01` est injoignable (voir a-trancher.md).
 - [x] Routines : surveillance de PR (vérifié 2026-12-08 : skills `/steward --tend` et `/ship`, `daemon/routines.rs`, `daemon/pr_set.rs`, parity l.333 faite).
 - [x] `mcp serve`, `codex apply` (vérifié 2026-12-08 : `mcp_serve.rs`, `apply.rs`, parity l.171 et l.462 faites).
 
