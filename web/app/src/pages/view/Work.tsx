@@ -30,8 +30,9 @@ const ORDER: Record<SessionState, number> = {
   queued: 1,
   paused: 2,
   failed: 3,
-  done: 4,
-  waiting: 5,
+  idle: 4,
+  done: 5,
+  waiting: 6,
 };
 const RANK: Record<Health, number> = { blocked: 0, at_risk: 1, on_track: 2 };
 const LANE = 2 * 3600;
@@ -40,6 +41,7 @@ const ST: Record<SessionState, string> = {
   working: "run",
   queued: "wait",
   paused: "pause",
+  idle: "idle",
   done: "ok",
   failed: "bad",
 };

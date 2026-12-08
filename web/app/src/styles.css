@@ -1278,6 +1278,12 @@ pre.code,
   border-left: 2.5px solid var(--muted);
   border-right: 2.5px solid var(--muted);
 }
+.st.idle::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--faint);
+}
 .st.stuck::before {
   width: 8px;
   height: 8px;

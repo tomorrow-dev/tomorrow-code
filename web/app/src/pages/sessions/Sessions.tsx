@@ -21,6 +21,7 @@ const ST: Record<SessionState, string> = {
   working: "run",
   queued: "wait",
   paused: "pause",
+  idle: "idle",
   done: "ok",
   failed: "bad",
 };
@@ -30,6 +31,7 @@ const GROUPS: { state: SessionState; label: Key }[] = [
   { state: "queued", label: "sessions.g.wait" },
   { state: "paused", label: "sessions.g.pause" },
   { state: "failed", label: "sessions.g.bad" },
+  { state: "idle", label: "sessions.g.idle" },
   { state: "done", label: "sessions.g.ok" },
 ];
 const PAGE = 25;
