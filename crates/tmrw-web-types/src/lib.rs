@@ -1464,6 +1464,10 @@ pub struct Permission {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub file: Option<String>,
+    /// The text an `Edit` or a `Write` proposes, which the person may rewrite before allowing it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub proposal: Option<String>,
 }
 
 /// One finding of a code review.

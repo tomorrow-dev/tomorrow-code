@@ -37,6 +37,7 @@ export const bindings: Record<CoreCommand["type"], string> = {
   model: "Session composer: the model pill and the palette; the daemon sends it for `set_model`",
   model_refused: "None: the terminal's answer to `model` while it cannot switch; the session page shows why",
   sandbox: "Session /sandbox sheet: the mode, auto-allow, regular or off",
+  remember: "Session permission card: Yes, and don't ask again, with the rule edited and its scope",
   fast: "Session composer: /fast [on|off]",
   context: "Session page: context panel",
   full: "Session page: back to the full history of a chapter",

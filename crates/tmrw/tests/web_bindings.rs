@@ -2,7 +2,7 @@
 //! A new variant of `Command` fails to compile in `tag` below until it is listed here, and this
 //! test fails until bindings.ts names its gesture.
 
-use tmrw_core::{Autocompact, Command, DiffScope};
+use tmrw_core::{Autocompact, Command, DiffScope, RuleScope};
 use tmrw_provider::Effort;
 use tmrw_tools::{Answer, ForkedSkill, Steering};
 
@@ -41,6 +41,7 @@ fn tag(command: &Command) -> &'static str {
         Command::Model { .. } => "model",
         Command::ModelRefused { .. } => "model_refused",
         Command::Sandbox { .. } => "sandbox",
+        Command::Remember { .. } => "remember",
         Command::Fast { .. } => "fast",
         Command::Context => "context",
         Command::Full => "full",
@@ -138,6 +139,10 @@ fn every() -> Vec<Command> {
             reason: tmrw_core::ModelRefusal::Turn,
         },
         Command::Sandbox { mode: "off".into() },
+        Command::Remember {
+            rule: "Bash(npm test:*)".into(),
+            scope: RuleScope::LocalSettings,
+        },
         Command::CompactPreview,
         Command::Fast { on: true },
         Command::Context,

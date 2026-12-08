@@ -35,4 +35,8 @@ irreversible: boolean,
 /**
  * The plan to approve, in Markdown.
  */
-plan?: string, file?: string, };
+plan?: string, file?: string, 
+/**
+ * The text an `Edit` or a `Write` proposes, which the person may rewrite before allowing it.
+ */
+proposal?: string, };
