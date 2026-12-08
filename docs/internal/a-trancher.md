@@ -74,3 +74,41 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
 - **Vitesse perçue mesurée, P12, P4 (fin), `/batch` et workflows, backlog piloté, intégrations retenues, B1, matrice à 100 %** : chacun est un lot de plusieurs éléments non spécifiés ou attend une mesure de 3 jours de garde verte ; à découper en éléments du backlog avant de les confier à un agent.
 - **Valider les 9 tâches Rust du corpus, #182** : hôte injoignable (`build-host`) et session tierce.
 - **Rejouer en conditions réelles (dogfood)** : activité continue d'usage, pas un élément livrable.
+## A2 : audit A1-008 et suivants, reste et cadrage (2026-12-09)
+
+- **Corrigé (attendu sans ambiguïté) :** A1-021 pour les états de session du daemon (« waiting for a message », « starting »,
+  « not responding », « stopped » passent par `daemon.session_*`, traduits), A1-037 (`(s)` résolu d'après le nombre dans
+  `t()` et `say()`), A1-039 (espace avant la note des types de notification). `?p=` par nom court (`shell/scope.ts`) :
+  l'URL est réécrite avec l'id du projet une fois le registre lu. `tmrw update` redémarre le service installé quand une
+  version est posée. `Project.slots` : déjà livré (`e6eeea52`).
+- **Reste, attendu écrit dans l'audit, rien à trancher (à faire dans l'ordre) :** A1-008 (une ligne par sous-agent,
+  description propre), A1-009 (file en bulles grisées pendant le stream), A1-010 (ne pas afficher l'état poussé vide),
+  A1-011 (bilan d'interruption), A1-014 (nom du projet au lieu du chemin), A1-015 (titre tiré de la demande),
+  A1-016 (squelette de chargement, pas d'état vide), A1-018 (panneau Session fermé à 1280 px), A1-019 (graphe du cache),
+  A1-020 (390 px), A1-022 (4 × 422, 501 sur `/api/v1/mcp` et `/api/welcome`, 404 sur `/api/tree?dir=`),
+  A1-024, A1-027, A1-032, A1-033, A1-034, A1-035, A1-038, A1-040.
+- **Question A1-017 :** le bandeau « Hors ligne » vu derrière le relais de l'audit n'est pas confirmé sur un binaire avec
+  front. Recommandation : refaire la passe sur le web réel (A1-001 corrigé) avant tout changement ; ne rien toucher si
+  le bandeau ne revient pas.
+- **Question A1-023 :** proposer d'installer le service pour tout daemon lancé à la main, ou seulement quand l'origine est
+  `transient` ? Recommandation : tout daemon sans service (« Service: not installed »), une fois par appareil, refusable.
+- **Question A1-025 / A1-026 :** le web écoute 8 à 10 s après le démarrage et l'API est lente à froid. Recommandation :
+  ouvrir le port d'abord (réponse 503 « démarrage » avec reprise automatique côté PWA), puis charger le reste ; mesurer
+  avec `bench/perf.sh` avant de viser un chiffre.
+- **Question A1-012, A1-028 à A1-031, A1-036 :** TUI et suggestions de la Vue : A1-028 et A1-031 sont de simples textes ;
+  pour A1-036 recommandation : ne montrer aucune suggestion tant que l'instance est vide plutôt que des exemples fictifs.
+  A1-012 à confirmer dans un vrai terminal avant de corriger.
+
+## D4a : fusion seule après 10 livraisons sans « Renvoyer » (2026-12-09)
+
+- **État :** le profil `guardProfile` `fast` (défaut du daemon) fusionne déjà seul au vert hors bornes
+  (`autonomy.rs`, `review::merge_hold`) ; D4a (cadrage `phases-3-6.md`) veut l'inverse par défaut : livraison à l'inbox
+  tant que la confiance n'est pas gagnée. Les deux ne tiennent pas ensemble.
+- **Question :** garde-t-on `fast` par défaut (aucune proposition à faire) ou passe-t-on à « Fusionner / Renvoyer »
+  par défaut, avec la proposition au dixième ?
+- **Recommandation :** suivre D4a. Défaut `safe` côté fusion (ask_merge) pour un projet neuf ; le compte des
+  livraisons fusionnées d'affilée est tenu par projet dans le journal (remis à 0 par un « Renvoyer » ou une annulation
+  de livraison) ; au dixième, une entrée d'inbox « Fusionner seul dans <projet> ? » (Accepter / Pas maintenant) ;
+  accepter écrit le réglage du projet (`autonomy.merge: auto`), refuser repousse la proposition de 10 livraisons.
+  Rien n'est construit tant que le défaut n'est pas tranché : un changement de défaut modifie le comportement de tous
+  les projets existants.

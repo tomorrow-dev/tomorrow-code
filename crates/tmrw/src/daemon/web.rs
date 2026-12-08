@@ -3124,16 +3124,16 @@ impl Vue {
 
 fn row(card: &Card) -> Session {
     let (state, status) = match card.state {
-        JobState::Starting => (SessionState::Working, "starting".to_owned()),
+        JobState::Starting => (SessionState::Working, "daemon.session_starting".to_owned()),
         JobState::Working => (SessionState::Working, String::new()),
         JobState::Waiting => (
             SessionState::Waiting,
             card.waiting_for.clone().unwrap_or_default(),
         ),
         // Its turn is over: nothing waits for a decision of the person, and it is not done.
-        JobState::Idle => (SessionState::Idle, "waiting for a message".to_owned()),
-        JobState::Unresponsive => (SessionState::Failed, "not responding".to_owned()),
-        JobState::Exited if card.crashes > 0 => (SessionState::Failed, "stopped".to_owned()),
+        JobState::Idle => (SessionState::Idle, "daemon.session_idle".to_owned()),
+        JobState::Unresponsive => (SessionState::Failed, "daemon.session_unresponsive".to_owned()),
+        JobState::Exited if card.crashes > 0 => (SessionState::Failed, "daemon.session_stopped".to_owned()),
         JobState::Exited => (SessionState::Done, String::new()),
     };
     Session {
