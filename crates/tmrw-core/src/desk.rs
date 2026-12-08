@@ -91,13 +91,24 @@ impl Shared {
             false => refused(),
         };
         // Before the call resumes: the hosts let the question go ahead of what follows.
-        let _ = self.events.try_send(Event::PermissionResolved {
+        self.tell(Event::PermissionResolved {
             session_id: self.session.clone(),
             id: id.to_owned(),
         });
         // The call was cancelled meanwhile: nobody needs the answer.
         let _ = reply.send(answer);
         true
+    }
+
+    /// Sends `event` to the hosts without waiting, and without losing it: a client slow to read
+    /// would otherwise keep showing a question settled elsewhere.
+    fn tell(&self, event: Event) {
+        if let Err(mpsc::error::TrySendError::Full(event)) = self.events.try_send(event)
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+        {
+            let events = self.events.clone();
+            runtime.spawn(async move { events.send(event).await });
+        }
     }
 }
 
@@ -111,7 +122,7 @@ struct Waiting {
 impl Drop for Waiting {
     fn drop(&mut self) {
         if self.shared.pending().remove(&self.id).is_some() {
-            let _ = self.shared.events.try_send(Event::PermissionWithdrawn {
+            self.shared.tell(Event::PermissionWithdrawn {
                 session_id: self.shared.session.clone(),
                 id: self.id.clone(),
             });
@@ -221,6 +232,35 @@ mod tests {
         };
         desk.answer(&id, answer);
         asked.await.unwrap()
+    }
+
+    /// Answered in the web while the screen is behind on its events: the screen still hears it.
+    #[tokio::test]
+    async fn an_answer_reaches_a_client_slow_to_read() {
+        let (events, mut sent) = mpsc::channel(1);
+        let desk = Desk::new(SessionId("s".into()), events.clone());
+        let question = Question {
+            tool: "t".into(),
+            agent: None,
+            topic: Topic::EnterPlan,
+        };
+        let asked = tokio::spawn(desk.ask(question));
+        let Some(Event::PermissionRequest { id, .. }) = sent.recv().await else {
+            panic!("a question is sent");
+        };
+        let behind = Event::TurnStarted {
+            session_id: SessionId("s".into()),
+            at: 0,
+        };
+        events.try_send(behind).unwrap();
+        desk.answer(&id, Answer::Allow);
+        asked.await.unwrap();
+        assert!(matches!(sent.recv().await, Some(Event::TurnStarted { .. })));
+        let resolved = tokio::time::timeout(Duration::from_secs(5), sent.recv()).await;
+        assert!(
+            matches!(&resolved, Ok(Some(Event::PermissionResolved { id: told, .. })) if *told == id),
+            "{resolved:?}"
+        );
     }
 
     #[tokio::test]
