@@ -2,7 +2,7 @@
 //! for a lost heartbeat, relaunched when no session lives), then starts the ready nodes of kind
 //! PR that the admission control lets in, one fresh session each, and tells the clients.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,6 +20,7 @@ use tmrw_store::{
     Criterion, Journal, LedgerEntry, LedgerKind, MissionLedger, NewNode, NodeId, NodeKind,
     NodeState, TaskGraph, TaskNode, TaskRun,
 };
+use tmrw_work::Status;
 use tmrw_worktree::{Request, WorktreeSettings, Worktrees, repository};
 use tokio::sync::broadcast;
 
@@ -59,6 +60,8 @@ pub(super) struct Executor {
     pilots: Pilots,
     /// What the engine writes into the tracked backlogs, flushed at the end of each beat.
     transitions: Transitions,
+    /// The failed nodes whose item was already sent back to `todo`.
+    reported: BTreeSet<NodeId>,
     /// The method of the plugins, or the built-in one: which skill each phase calls.
     method: Method,
     /// The proof and boundary commands a plugin brings.
@@ -140,6 +143,7 @@ impl Executor {
             admission,
             pilots: Pilots::default(),
             transitions: Transitions::default(),
+            reported: BTreeSet::new(),
             root: std::env::current_dir().unwrap_or_default(),
             registry,
             waits: BTreeMap::new(),
@@ -240,6 +244,13 @@ impl Executor {
             }
             for group in modes.asked_groups() {
                 let _ = file.set_group_go(group, false);
+            }
+            for ticket in self.pilots.take_filed() {
+                self.transitions
+                    .record(&ticket, Change::Status(Status::Doing));
+            }
+            for (ticket, reason) in abandoned(&self.graph, &mut self.reported) {
+                self.transitions.record(&ticket, Change::Abandoned(reason));
             }
             self.start_ready(&load).await;
             for (root, why) in self.transitions.flush() {
@@ -789,6 +800,14 @@ impl Executor {
                 )?;
                 self.graph
                     .finish(pr.id, true, Self::run_of(pr, session, "merged"))?;
+                if let Some(ticket) = pr.ticket.as_deref()
+                    && last_pr(&self.graph, pr)
+                {
+                    let proofs = proofs_of(&self.journal, &Self::mission_of(pr));
+                    self.transitions.record(ticket, Change::Proofs(proofs));
+                    self.transitions
+                        .record(ticket, Change::Status(Status::Done));
+                }
                 if let Err(why) = review::fast_forward(&self.root_of(pr)) {
                     self.notice(pr, &format!("Merged, but the checkout was not updated: {why}. Update it so the autopilot sees the box checked."))?;
                 }
@@ -957,6 +976,13 @@ impl Executor {
             .is_ok();
         if made {
             self.journal_estimate(&plan, &session, node.ticket.as_deref());
+            if let Some(ticket) = node.ticket.as_deref() {
+                let texts = MissionLedger::open(&self.journal)
+                    .and_then(|ledger| ledger.criteria(&mission))
+                    .map(|criteria| criteria.into_iter().map(|c| c.text).collect())
+                    .unwrap_or_default();
+                self.transitions.record(ticket, Change::Criteria(texts));
+            }
         }
         made
     }
@@ -1432,6 +1458,63 @@ belongs to a fresh session: the journal is the memory, not this conversation.",
     }
 }
 
+/// Whether no other PR of the ticket of `pr` is left to merge.
+fn last_pr(graph: &TaskGraph, pr: &TaskNode) -> bool {
+    !graph.nodes().any(|other| {
+        other.id != pr.id
+            && other.kind == NodeKind::Pr
+            && other.ticket == pr.ticket
+            && other.state != NodeState::Done
+    })
+}
+
+/// The criteria of `mission` a proof command proved, with that command: what the item records.
+fn proofs_of(journal: &Path, mission: &str) -> Vec<(String, String)> {
+    MissionLedger::open(journal)
+        .and_then(|ledger| ledger.criteria(mission))
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|criterion| criterion.passes)
+        .filter_map(|criterion| Some((criterion.text, criterion.proof_command?)))
+        .collect()
+}
+
+/// The tickets of the tracked backlog that nothing works on any more and whose last attempt
+/// failed, each with why, once per failed node.
+fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<(String, String)> {
+    let mut by_ticket: BTreeMap<&str, (bool, Option<&TaskNode>)> = BTreeMap::new();
+    for node in graph.nodes() {
+        let Some(ticket) = node
+            .ticket
+            .as_deref()
+            .filter(|ticket| super::pilot::tracked_item(ticket).is_some())
+        else {
+            continue;
+        };
+        let entry = by_ticket.entry(ticket).or_default();
+        entry.0 |= !matches!(node.state, NodeState::Done | NodeState::Failed);
+        if node.state == NodeState::Failed && matches!(node.kind, NodeKind::Plan | NodeKind::Pr) {
+            entry.1 = Some(node);
+        }
+    }
+    let mut out = Vec::new();
+    for (ticket, (active, failed)) in by_ticket {
+        let Some(failed) = failed.filter(|_| !active) else {
+            continue;
+        };
+        if !reported.insert(failed.id) {
+            continue;
+        }
+        let reason = graph
+            .runs(failed.id)
+            .ok()
+            .and_then(|runs| runs.last().map(|run| run.issue.clone()))
+            .unwrap_or_else(|| "failed".to_owned());
+        out.push((ticket.to_owned(), reason));
+    }
+    out
+}
+
 /// The worktree and the branch of a PR node: the handle of its item, with the node when another
 /// node already took that branch; `pr-<node>` and `pr/<node>` without an item.
 fn names_of(handle: Option<&str>, node: NodeId, taken: &[&str]) -> (String, String) {
@@ -1501,6 +1584,98 @@ fn ticket_reference(ticket: &str, source: &str) -> Option<tmrw_work::TicketRef> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn node(graph: &mut TaskGraph, kind: NodeKind, ticket: &str) -> NodeId {
+        graph
+            .add(NewNode {
+                kind,
+                title: "x".into(),
+                ticket: Some(ticket.into()),
+                depends_on: vec![],
+                branch: None,
+                worktree: None,
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn an_item_whose_last_attempt_failed_goes_back_to_todo_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let plan = node(&mut graph, NodeKind::Plan, ticket);
+        let pr = node(&mut graph, NodeKind::Pr, ticket);
+        let mut reported = BTreeSet::new();
+        graph.finish(plan, true, run(plan, "exited")).unwrap();
+        assert!(abandoned(&graph, &mut reported).is_empty(), "a PR is open");
+        graph
+            .finish(pr, false, run(pr, "attempts exhausted"))
+            .unwrap();
+        assert_eq!(
+            abandoned(&graph, &mut reported),
+            [(ticket.to_owned(), "attempts exhausted".to_owned())]
+        );
+        assert!(abandoned(&graph, &mut reported).is_empty(), "told once");
+        let other = node(
+            &mut graph,
+            NodeKind::Plan,
+            "backlog:/p/docs/backlog.md#fp:1",
+        );
+        graph.finish(other, false, run(other, "x")).unwrap();
+        assert!(abandoned(&graph, &mut reported).is_empty(), "tracked only");
+    }
+
+    fn run(node: NodeId, issue: &str) -> TaskRun {
+        TaskRun {
+            node,
+            session_id: "s".into(),
+            issue: issue.into(),
+            cost_micro_usd: None,
+            proofs: vec![],
+        }
+    }
+
+    #[test]
+    fn only_the_last_pr_of_an_item_delivers_it_with_the_proofs_that_ran() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = dir.path().join("journal.db");
+        let mut graph = TaskGraph::open(&journal).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let (a, b) = (
+            node(&mut graph, NodeKind::Pr, ticket),
+            node(&mut graph, NodeKind::Pr, ticket),
+        );
+        graph.finish(a, true, run(a, "merged")).unwrap();
+        let (first, second) = (
+            graph.node(a).unwrap().clone(),
+            graph.node(b).unwrap().clone(),
+        );
+        assert!(!last_pr(&graph, &first), "the other PR is still open");
+        assert!(last_pr(&graph, &second));
+
+        let ledger = MissionLedger::open(&journal).unwrap();
+        for (id, text, command, passes) in [
+            ("a-1", "it shows", Some("cargo test shows"), true),
+            ("a-2", "it hides", None, true),
+            ("a-3", "it fails", Some("cargo test fails"), false),
+        ] {
+            ledger
+                .set_criterion(
+                    ticket,
+                    &Criterion {
+                        id: id.into(),
+                        text: text.into(),
+                        proof_command: command.map(str::to_owned),
+                        passes,
+                    },
+                )
+                .unwrap();
+        }
+        assert_eq!(
+            proofs_of(&journal, ticket),
+            [("it shows".to_owned(), "cargo test shows".to_owned())]
+        );
+    }
 
     #[test]
     fn the_branch_and_the_worktree_of_an_item_carry_its_id() {

@@ -30,6 +30,8 @@ struct Pilot {
     root: PathBuf,
     file: Option<BacklogFile>,
     remote: Option<Remote>,
+    /// The tickets filed since the last time they were taken.
+    taken: Vec<String>,
 }
 
 /// The folder and the id of the item a ticket of the tracked backlog names.
@@ -51,6 +53,7 @@ impl Pilot {
             root,
             file: None,
             remote: None,
+            taken: Vec::new(),
         }
     }
 
@@ -173,6 +176,7 @@ impl Pilot {
         for index in independent(&items, &in_flight, free) {
             filed_any = true;
             let next = waiting[index];
+            self.taken.push(reference(next));
             graph.add(NewNode {
                 kind: NodeKind::Plan,
                 title: match next.objective() {
@@ -209,15 +213,12 @@ impl Pilot {
                 "\n\nThis is the last PR of its GitHub issue: write `Closes {issue}` in the description of the pull request, so that its merge closes the issue."
             ));
         }
-        let (source, reference) = ticket.rsplit_once('#')?;
-        if let Some(root) = source.strip_prefix(TRACKED) {
-            let id = reference.strip_prefix("item:")?;
-            let file = TrackedStore::open(root).path_of(id).ok()?;
-            let file = file.strip_prefix(&self.root).unwrap_or(&file);
-            return Some(format!(
-                "\n\nThis is the last PR of its backlog item: in the same diff, set `status: done` in the frontmatter of `{}`, and give each criterion of the item its proof (`\"proof\"`) once a test or a command shows it holds. Do not touch its `rank`.",
-                file.display()
-            ));
+        let (source, _) = ticket.rsplit_once('#')?;
+        if source.starts_with(TRACKED) {
+            return Some(
+                "\n\nThis is the last PR of its backlog item. Do not edit the item file under `.tmrw/backlog`: the engine writes its status, its proofs and the link of the PR itself."
+                    .to_owned(),
+            );
         }
         let file = Path::new(source.strip_prefix(SOURCE)?);
         let file = file.strip_prefix(&self.root).unwrap_or(file);
@@ -326,6 +327,8 @@ pub(super) struct Pilots {
     pilots: Vec<Pilot>,
     /// The stop of each project whose pilot stopped, as last told.
     stops: BTreeMap<PathBuf, Stop>,
+    /// The tickets of the tracked backlog filed since the last `take_filed`.
+    filed: Vec<String>,
 }
 
 /// How many failures in a row of the same item stop the pilot.
@@ -485,11 +488,17 @@ impl Pilots {
             let filed = pilot
                 .advance(graph, runs, (lane.places)(&root), go, &order)
                 .await?;
+            self.filed.append(&mut pilot.taken);
             if let Some(group) = group.filter(|_| filed) {
                 served.insert(group);
             }
         }
         Ok(changed)
+    }
+
+    /// The tickets filed since the last call.
+    pub(super) fn take_filed(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.filed)
     }
 
     /// The folders of the projects followed.
