@@ -245,6 +245,7 @@ const FRENCH: &[(&str, &str)] = &[
         "terminal-setup",
         "Installe le raccourci Maj+Entrée pour les retours à la ligne",
     ),
+    ("t", "<texte> : ajoute un ticket au backlog du projet"),
     ("theme", "Change le thème"),
     (
         "ticket",

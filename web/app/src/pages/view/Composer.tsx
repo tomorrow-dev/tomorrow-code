@@ -10,7 +10,7 @@ import {
   Suspense,
 } from "solid-js";
 import { createStore } from "solid-js/store";
-import { ask, state } from "../../data";
+import { ask, send, state } from "../../data";
 import { isProject } from "../../format";
 import type { Autonomy } from "../../gen/Autonomy";
 import type { Reply } from "../../gen/Reply";
@@ -384,8 +384,27 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
     setText("");
     clearFiles();
     if (field) field.style.height = "";
+    const quick = /^\/t\s+(.+)$/s.exec(v);
+    if (quick) return void capture((quick[1] ?? "").trim());
+    const spoken = v
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[\s?!.]+$/, "");
+    if (/^(go|enchaine)$/.test(spoken) && projNow())
+      return void send({ cmd: "pilot_next", project: projNow() });
+    if (/^(on en est ou|ou en est-on)$/.test(spoken)) return navigate("/");
     if (isNew()) return void start(v);
     void go(v, QUESTION.test(v) ? "" : projNow());
+  };
+
+  /** « /t <texte> »: a ticket in the source of the project in scope, no session. */
+  const capture = async (title: string) => {
+    const p = state.projects.find((x) => x.id === projNow()) ?? state.projects[0];
+    if (!p) return toast(t("composer.error"));
+    if (await send({ cmd: "create_ticket", project: p.id, title, objective: null }))
+      toast(p.ticket_source === "github_issues" ? t("tickets.new_github") : t("tickets.new_file"));
+    else toast(t("composer.error"));
   };
 
   /** "New session": every option of the input goes with the text. */

@@ -29,6 +29,8 @@ pub(crate) const INTENT_LAUNCH: &str = "intent.launch";
 pub(crate) const WORK_WATCH: &str = "work.watch";
 /// The repositories of a group ticket, chosen before its work starts.
 pub(crate) const TICKET_REPOS: &str = "ticket.repos";
+/// A ticket `{title}` added to the source of the project of `root` (« /t »): `{place}`.
+pub(crate) const TICKET_CREATE: &str = "ticket.create";
 pub(crate) const WORK_SYNC: &str = "work.sync";
 /// Cuts or restarts the pilot of the project of `root`: `{on}` sets it, without it flips it.
 pub(crate) const PILOT_SWITCH: &str = "pilot.switch";
