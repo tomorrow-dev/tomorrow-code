@@ -91,29 +91,45 @@ function BlockView(props: { b: Block; session: string; folded: boolean }) {
       </Match>
       <Match when={props.b.block === "progress" ? (props.b as Extract<Block, { block: "progress" }>) : null}>
         {(x) => (
-          <details class="progress" open={!props.folded}>
-            <summary>
-              {t("progress.done")} :{" "}
-              <For each={x().done} fallback={t("progress.none")}>
-                {(item, at) => (
-                  <>
-                    {at() > 0 ? " · " : ""}
-                    {item}
-                    <Show when={x().unverified.includes(item)}>
-                      {" "}
-                      <Unverified />
-                    </Show>
-                  </>
-                )}
-              </For>
-            </summary>
-            <div class="muted">
-              {t("progress.doing")} : {x().doing.join(" · ") || t("progress.none")}
-            </div>
-            <div class="muted">
-              {t("progress.next")} : {x().next ?? t("progress.none")}
-            </div>
-          </details>
+          <Show when={x().done.length > 0 || x().doing.length > 0 || x().next}>
+            <details class="progress" open={!props.folded}>
+              <summary>
+                <Switch>
+                  <Match when={x().done.length > 0}>
+                    {t("progress.done")} :{" "}
+                    <For each={x().done}>
+                      {(item, at) => (
+                        <>
+                          {at() > 0 ? " · " : ""}
+                          {item}
+                          <Show when={x().unverified.includes(item)}>
+                            {" "}
+                            <Unverified />
+                          </Show>
+                        </>
+                      )}
+                    </For>
+                  </Match>
+                  <Match when={x().doing.length > 0}>
+                    {t("progress.doing")} : {x().doing.join(" · ")}
+                  </Match>
+                  <Match when={x().next}>
+                    {t("progress.next")} : {x().next}
+                  </Match>
+                </Switch>
+              </summary>
+              <Show when={x().done.length > 0 && x().doing.length > 0}>
+                <div class="muted">
+                  {t("progress.doing")} : {x().doing.join(" · ")}
+                </div>
+              </Show>
+              <Show when={(x().done.length > 0 || x().doing.length > 0) && x().next}>
+                <div class="muted">
+                  {t("progress.next")} : {x().next}
+                </div>
+              </Show>
+            </details>
+          </Show>
         )}
       </Match>
       <Match when={props.b.block === "notice" ? (props.b as Extract<Block, { block: "notice" }>) : null}>
@@ -216,7 +232,11 @@ export function Unverified() {
 function RecapView(props: { r: Recap; project: string }) {
   return (
     <details class="recap">
-      <summary>{t("session.recap_files", { n: props.r.files })}</summary>
+      <summary>
+        <Show when={props.r.files > 0} fallback={exact(props.r.secs)}>
+          {t("session.recap_files", { n: props.r.files })}
+        </Show>
+      </summary>
       <Show when={props.r.tests}>
         <span>{props.r.tests}</span>
       </Show>
@@ -224,7 +244,9 @@ function RecapView(props: { r: Recap; project: string }) {
         <Unverified />
       </Show>
       <Proofs proofs={props.r.proofs} project={props.project} />
-      <span class="num">{exact(props.r.secs)}</span>
+      <Show when={props.r.files > 0}>
+        <span class="num">{exact(props.r.secs)}</span>
+      </Show>
       <span class="num">{props.r.cost}</span>
     </details>
   );
@@ -384,7 +406,9 @@ export function ExitCard(props: { d: SessionDetail }) {
       <span class="num">{t("session.exit_turns", { n: props.d.turns.length })}</span>
       <span class="num">{exact(secs())}</span>
       <span class="num muted">{h().cost}</span>
-      <span>{t("session.recap_files", { n: props.d.files.length })}</span>
+      <Show when={props.d.files.length > 0}>
+        <span>{t("session.recap_files", { n: props.d.files.length })}</span>
+      </Show>
       <Show when={tests()}>
         <span class="ok">{tests()}</span>
       </Show>

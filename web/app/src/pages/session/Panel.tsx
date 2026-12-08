@@ -330,24 +330,26 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
           <Icon name="x" />
         </button>
       </div>
-      <section>
-        <div class="label">{t("session.todos")}</div>
-        <div>
-          <For each={props.d.todos}>
-            {(todo) => (
-              <div class={`todo ${todoClass(todo.state)}`}>
-                <span class={`st ${ST[todo.state]}`} />
-                {todo.text}
-                <Show when={unverifiedTodo(todo)}>
-                  {" "}
-                  <Unverified />
-                </Show>
-                <Proofs proofs={todo.proofs} project={props.d.head.project} />
-              </div>
-            )}
-          </For>
-        </div>
-      </section>
+      <Show when={props.d.todos.length > 0}>
+        <section>
+          <div class="label">{t("session.todos")}</div>
+          <div>
+            <For each={props.d.todos}>
+              {(todo) => (
+                <div class={`todo ${todoClass(todo.state)}`}>
+                  <span class={`st ${ST[todo.state]}`} />
+                  {todo.text}
+                  <Show when={unverifiedTodo(todo)}>
+                    {" "}
+                    <Unverified />
+                  </Show>
+                  <Proofs proofs={todo.proofs} project={props.d.head.project} />
+                </div>
+              )}
+            </For>
+          </div>
+        </section>
+      </Show>
       <Show when={(props.d.mission?.length ?? 0) > 0}>
         <Mission session={props.d.head.id} nodes={props.d.mission ?? []} />
       </Show>
@@ -364,34 +366,30 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
           </ul>
         </section>
       </Show>
-      <section>
-        <div class="label">
-          {t("session.files")} <span class="n">{props.d.files.length}</span>
-        </div>
-        <div class="files">
-          <For each={props.d.files}>
-            {(f) => (
-              <button type="button" onClick={() => setPreviewPath(f.path)}>
-                <code>{f.path}</code>
-                <Show when={f.added}>
-                  <span class="plus">+{f.added}</span>
-                </Show>
-                <Show when={f.removed}>
-                  <span class="minus">−{f.removed}</span>
-                </Show>
-              </button>
-            )}
-          </For>
-        </div>
-      </section>
+      <Show when={props.d.files.length > 0}>
+        <section>
+          <div class="label">
+            {t("session.files")} <span class="n">{props.d.files.length}</span>
+          </div>
+          <div class="files">
+            <For each={props.d.files}>
+              {(f) => (
+                <button type="button" onClick={() => setPreviewPath(f.path)}>
+                  <code>{f.path}</code>
+                  <Show when={f.added}>
+                    <span class="plus">+{f.added}</span>
+                  </Show>
+                  <Show when={f.removed}>
+                    <span class="minus">−{f.removed}</span>
+                  </Show>
+                </button>
+              )}
+            </For>
+          </div>
+        </section>
+      </Show>
       <section>
         <ContextView c={props.d.context} session={props.d.head.id} />
-        <p class="muted" style="font-size:var(--fs-xs);margin:0">
-          {t("session.cache_note", {
-            cache: props.d.head.cache_pct,
-            k: props.d.context.total_k - props.d.context.compaction_k,
-          })}
-        </p>
       </section>
       <section>
         <div class="label">{t("session.details")}</div>
@@ -416,14 +414,22 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
               </>
             )}
           </Show>
-          <span>{t("session.kv.worktree")}</span>
-          <span>{props.d.head.worktree}</span>
-          <span>{t("session.kv.journal")}</span>
-          <span>{props.d.head.journal}</span>
-          <span>{t("session.kv.host")}</span>
-          <span>{props.d.head.host}</span>
-          <span>{t("session.kv.ticket")}</span>
-          <span>{props.d.head.ticket ?? "—"}</span>
+          <Show when={props.d.head.worktree}>
+            <span>{t("session.kv.worktree")}</span>
+            <span>{props.d.head.worktree}</span>
+          </Show>
+          <Show when={props.d.head.journal}>
+            <span>{t("session.kv.journal")}</span>
+            <span>{props.d.head.journal}</span>
+          </Show>
+          <Show when={props.d.head.host}>
+            <span>{t("session.kv.host")}</span>
+            <span>{props.d.head.host}</span>
+          </Show>
+          <Show when={props.d.head.ticket}>
+            <span>{t("session.kv.ticket")}</span>
+            <span>{props.d.head.ticket}</span>
+          </Show>
         </div>
       </section>
     </aside>

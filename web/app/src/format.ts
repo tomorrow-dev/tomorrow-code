@@ -113,6 +113,4 @@ export const progressNext = (p: ProgressLine): string => (p.next ? `${t("progres
 
 /** "rien n'attend", "1 question attend": what the pushed state waits for. */
 export const progressWaits = (p: ProgressLine): string =>
-  p.waiting === 0
-    ? t("progress.nothing")
-    : t(p.question ? "progress.question" : "progress.permission", { n: p.waiting });
+  p.waiting === 0 ? "" : t(p.question ? "progress.question" : "progress.permission", { n: p.waiting });

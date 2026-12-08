@@ -2506,6 +2506,10 @@ body.compact-rail .rail-foot .btn {
   justify-content: flex-end;
   margin-bottom: -2px;
 }
+/* The view toggle shows on hover or focus only. */
+.diffbox:not(:hover, :focus-within) .diff-tools {
+  opacity: 0;
+}
 .diff-tools .seg button {
   height: 22px;
   font-size: var(--fs-xs);
