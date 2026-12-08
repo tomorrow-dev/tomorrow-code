@@ -2482,6 +2482,19 @@ impl Backend for DaemonBackend {
         Some(super::backlog::read(&roots))
     }
 
+    fn record_client_error(&self, error: tmrw_web_types::ClientErrorReport) -> bool {
+        let now = jiff::Timestamp::now().as_second();
+        super::client_errors::ClientErrors::new(&self.data).record(
+            error,
+            env!("CARGO_PKG_VERSION"),
+            now,
+        )
+    }
+
+    fn client_errors(&self) -> Option<Vec<tmrw_web_types::ClientError>> {
+        Some(super::client_errors::ClientErrors::new(&self.data).list())
+    }
+
     fn objective(&self, id: &str) -> Option<Option<tmrw_web_types::ObjectiveDetail>> {
         let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok();
         let now = jiff::Timestamp::now().as_second();

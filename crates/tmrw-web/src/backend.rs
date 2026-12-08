@@ -217,6 +217,17 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// Keeps an error the web client reported; `false` when the backend keeps none.
+    fn record_client_error(&self, _error: tmrw_web_types::ClientErrorReport) -> bool {
+        false
+    }
+
+    /// The errors the web client reported, repeats counted, the latest first; `None` when the
+    /// backend keeps none.
+    fn client_errors(&self) -> Option<Vec<tmrw_web_types::ClientError>> {
+        None
+    }
+
     /// Where the files attached to a new session are kept; `None` when the backend takes none.
     fn uploads(&self) -> Option<crate::Uploads> {
         None

@@ -543,6 +543,31 @@ pub struct Backlog {
     pub milestones: Vec<BacklogMilestone>,
 }
 
+/// An error of the web client, as it reports it (`POST /api/client-errors`): the message of the
+/// error, a short stack and the page, never anything the person typed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ClientErrorReport {
+    pub message: String,
+    pub stack: String,
+    pub page: String,
+}
+
+/// An error of the web client kept by the daemon (`GET /api/client-errors`), its repeats counted;
+/// the most recent first.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ClientError {
+    pub message: String,
+    pub stack: String,
+    pub page: String,
+    /// The version of tmrw that served the client.
+    pub version: String,
+    pub count: u32,
+    /// Unix seconds of the last time.
+    pub last_at: i64,
+}
+
 /// Where the tickets of an objective live.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]

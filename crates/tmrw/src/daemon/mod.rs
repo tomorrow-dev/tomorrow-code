@@ -9,6 +9,7 @@ mod backlog;
 pub(crate) mod autopilot;
 pub mod batch;
 mod capacity;
+mod client_errors;
 mod channels;
 mod client;
 mod consignes;

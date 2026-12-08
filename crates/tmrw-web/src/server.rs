@@ -181,6 +181,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/route", get(route))
         .route("/api/tickets", get(tickets))
         .route("/api/backlog", get(backlog))
+        .route("/api/client-errors", get(client_errors).post(client_error))
         .route("/api/history", get(history))
         .route("/api/external", get(external))
         .route("/api/prs", get(pull_requests))
@@ -661,6 +662,29 @@ async fn backlog(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>) ->
     }
 }
 
+/// The errors the web client reported.
+async fn client_errors(State(app): State<Arc<App>>) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.client_errors()).await {
+        Ok(Some(errors)) => Json(errors).into_response(),
+        Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// An error of the web client, to keep.
+async fn client_error(
+    State(app): State<Arc<App>>,
+    Json(error): Json<tmrw_web_types::ClientErrorReport>,
+) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.record_client_error(error)).await {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => StatusCode::NOT_IMPLEMENTED.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
 /// The suggested starts of the New page, of the project `p` when given.
 async fn starters(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>) -> Response {
     let now = std::time::SystemTime::now()
@@ -1129,6 +1153,7 @@ mod tests {
         log: Vec<Delta>,
         live: broadcast::Sender<Delta>,
         executed: Mutex<Vec<Command>>,
+        errors: Mutex<Vec<tmrw_web_types::ClientErrorReport>>,
         /// The folder of the one session `live`, when the test has one.
         worktree: Option<String>,
     }
@@ -1147,6 +1172,7 @@ mod tests {
                 log: vec![delta(2), delta(3)],
                 live: broadcast::channel(16).0,
                 executed: Mutex::new(Vec::new()),
+                errors: Mutex::new(Vec::new()),
                 worktree: None,
             })
         }
@@ -1161,6 +1187,29 @@ mod tests {
 
     #[async_trait]
     impl Backend for Fake {
+        fn record_client_error(&self, error: tmrw_web_types::ClientErrorReport) -> bool {
+            self.errors.lock().unwrap().push(error);
+            true
+        }
+
+        fn client_errors(&self) -> Option<Vec<tmrw_web_types::ClientError>> {
+            Some(
+                self.errors
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .map(|error| tmrw_web_types::ClientError {
+                        message: error.message.clone(),
+                        stack: error.stack.clone(),
+                        page: error.page.clone(),
+                        version: "t".into(),
+                        count: 1,
+                        last_at: 0,
+                    })
+                    .collect(),
+            )
+        }
+
         fn snapshot(&self) -> Snapshot {
             Snapshot {
                 seq: self.seq,
@@ -1366,6 +1415,37 @@ mod tests {
         .await;
         assert!(done.starts_with("HTTP/1.1 204"), "{done}");
         assert_eq!(fake.executed.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_client_error_is_sent_then_listed() {
+        let fake = Fake::new();
+        let served = serve(Arc::clone(&fake)).await;
+        let body = r#"{"message":"boom","stack":"at f","page":"/systeme"}"#;
+        let sent = exchange(
+            served.address,
+            &post(
+                "/api/client-errors",
+                "localhost:7420",
+                "Origin: http://localhost:7420\r\n",
+                &served.cookie(),
+                body,
+            ),
+            "\r\n\r\n",
+        )
+        .await;
+        assert!(sent.starts_with("HTTP/1.1 204"), "{sent}");
+        let listed = exchange(
+            served.address,
+            &format!(
+                "GET /api/client-errors HTTP/1.1\r\nHost: localhost:7420\r\n{}Connection: close\r\n\r\n",
+                served.cookie()
+            ),
+            "\r\n\r\n",
+        )
+        .await;
+        assert!(listed.starts_with("HTTP/1.1 200"), "{listed}");
+        assert_eq!(fake.errors.lock().unwrap()[0].message, "boom");
     }
 
     #[tokio::test]
