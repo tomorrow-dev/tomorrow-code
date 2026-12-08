@@ -28,6 +28,7 @@ pub(super) fn list(tickets: &[Ticket], journal: Option<&Journal>, now: i64) -> V
     let delivered = journal
         .map(|journal| delivered(journal, now))
         .unwrap_or_default();
+    let seen = journal.map(|journal| first_seen(journal, tickets)).unwrap_or_default();
     let mut grouped: BTreeMap<&str, Vec<&Ticket>> = BTreeMap::new();
     for ticket in tickets {
         if let Some(objective) = ticket.objective.as_deref() {
@@ -36,7 +37,33 @@ pub(super) fn list(tickets: &[Ticket], journal: Option<&Journal>, now: i64) -> V
     }
     grouped
         .into_iter()
-        .map(|(id, tickets)| objective(id, &tickets, &delivered, now))
+        .map(|(id, tickets)| {
+            let mut found = objective(id, &tickets, &delivered, now);
+            found.started_at = tickets
+                .iter()
+                .filter_map(|ticket| seen.get(&ticket.id))
+                .min()
+                .map_or(0, |at| at / 1000);
+            found
+        })
+        .collect()
+}
+
+/// When each of `tickets` was first seen, in ms, by id.
+fn first_seen(journal: &Journal, tickets: &[Ticket]) -> std::collections::HashMap<String, i64> {
+    let sources: std::collections::BTreeSet<&str> = tickets
+        .iter()
+        .filter_map(|ticket| ticket.id.rsplit_once(' ').map(|(source, _)| source))
+        .collect();
+    sources
+        .into_iter()
+        .flat_map(|source| {
+            journal
+                .first_observed(source)
+                .unwrap_or_default()
+                .into_iter()
+                .map(move |(reference, at)| (format!("{source} {reference}"), at))
+        })
         .collect()
 }
 
@@ -119,8 +146,9 @@ fn objective(id: &str, tickets: &[&Ticket], delivered: &[(String, i64)], now: i6
         started_at: 0,
         pace,
         lever: None,
+        // The places and the account of the project, which the daemon knows.
         envelope: Envelope {
-            max_agents: 1,
+            max_agents: 0,
             accounts: String::new(),
             autonomy: super::web::autonomy(std::path::Path::new(project)),
             always_mine: Vec::new(),

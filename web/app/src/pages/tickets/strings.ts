@@ -26,6 +26,11 @@ export const fr = {
   "tickets.none": "Aucun ticket",
   "tickets.none_hint": "Rien ne correspond à ces filtres.",
   "tickets.decide": "Trancher",
+  "tickets.new_ph": "Nouveau ticket dans {project}, Entrée pour l'ajouter",
+  "tickets.title": "Titre",
+  "tickets.edit_hint": "Double-clic pour modifier",
+  "tickets.no_goal": "Sans objectif",
+  "tickets.done": "Livré",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -56,4 +61,9 @@ export const en: Record<keyof typeof fr, string> = {
   "tickets.none": "No ticket",
   "tickets.none_hint": "Nothing matches these filters.",
   "tickets.decide": "Decide",
+  "tickets.new_ph": "New ticket in {project}, Enter to add it",
+  "tickets.title": "Title",
+  "tickets.edit_hint": "Double-click to edit",
+  "tickets.no_goal": "No goal",
+  "tickets.done": "Done",
 };

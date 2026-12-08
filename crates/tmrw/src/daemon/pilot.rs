@@ -82,15 +82,18 @@ impl Pilot {
     }
 
     /// Files the planner nodes of the next independent items, up to `places` items in flight,
-    /// among the items of the objectives `runs` lets go on (by their name, empty for an issue
-    /// without a milestone, which follows the mode of its project); `go` files the next
-    /// one whatever the mode, the person asked for it. Returns whether it filed an item.
+    /// among the items of the objectives `runs` lets go on (by their name, empty for an item
+    /// outside any objective, which follows the mode of its project); `go` files the next
+    /// one whatever the mode, the person asked for it. The items go top of the list first: in the
+    /// order of the source, else in `order` (the ids `<source> <reference>` the person ranked).
+    /// Returns whether it filed an item.
     async fn advance(
         &mut self,
         graph: &mut TaskGraph,
         runs: impl Fn(&str) -> bool,
         places: usize,
         go: bool,
+        order: &[String],
     ) -> Result<bool, tmrw_store::Error> {
         let mut busy: BTreeSet<String> = BTreeSet::new();
         let mut filed: BTreeMap<String, NodeState> = BTreeMap::new();
@@ -115,12 +118,19 @@ impl Pilot {
             return Ok(false);
         };
         let reference = |ticket: &Ticket| format!("{id}#{}", ticket.reference());
-        let open: Vec<&Ticket> = snapshot
+        let mut open: Vec<&Ticket> = snapshot
             .tickets()
             .iter()
             .filter(|ticket| !ticket.is_delivered())
             .filter(|ticket| go || runs(ticket.objective().unwrap_or_default()))
             .collect();
+        open.sort_by_key(|ticket| {
+            let ranked = format!("{id} {}", ticket.reference());
+            order
+                .iter()
+                .position(|other| *other == ranked)
+                .unwrap_or(usize::MAX)
+        });
         let in_flight: Vec<Item> = open
             .iter()
             .filter(|ticket| busy.contains(&reference(ticket)))
@@ -144,11 +154,10 @@ impl Pilot {
             let next = waiting[index];
             graph.add(NewNode {
                 kind: NodeKind::Plan,
-                title: format!(
-                    "{} (objective: {})",
-                    next.title(),
-                    next.objective().unwrap_or_default()
-                ),
+                title: match next.objective() {
+                    Some(objective) => format!("{} (objective: {objective})", next.title()),
+                    None => next.title().to_owned(),
+                },
                 ticket: Some(reference(next)),
                 depends_on: vec![],
                 branch: None,
@@ -253,6 +262,8 @@ pub(super) struct Lane<'a> {
     pub(super) runs: &'a (dyn Fn(&Path, &str) -> bool + Sync),
     /// The items of a project that may be in flight at once.
     pub(super) places: &'a (dyn Fn(&Path) -> usize + Sync),
+    /// The order of priority the person gave the tickets of a project whose source keeps none.
+    pub(super) order: &'a (dyn Fn(&Path) -> Vec<String> + Sync),
     /// Whether the person asked for the next item of a project.
     pub(super) go: &'a (dyn Fn(&Path) -> bool + Sync),
     /// The group of a project, when the person asked for the next item of that group (« Suivant »
@@ -418,7 +429,10 @@ impl Pilots {
                 continue;
             }
             let runs = |name: &str| (lane.runs)(&root, name);
-            let filed = pilot.advance(graph, runs, (lane.places)(&root), go).await?;
+            let order = (lane.order)(&root);
+            let filed = pilot
+                .advance(graph, runs, (lane.places)(&root), go, &order)
+                .await?;
             if let Some(group) = group.filter(|_| filed) {
                 served.insert(group);
             }
@@ -513,6 +527,7 @@ mod tests {
         let lane = Lane {
             runs: &|_, _| false,
             places: &|_| 4,
+            order: &|_| Vec::new(),
             go: &|_| false,
             group_go: &|root| (root == in_group || root == outside).then(|| "g".to_owned()),
             pending: &[],
@@ -545,6 +560,7 @@ mod tests {
         let lane = Lane {
             runs: &|_, name| name.is_empty(),
             places: &|_| 4,
+            order: &|_| Vec::new(),
             go: &|_| false,
             group_go: &|_| None,
             pending: &[],
@@ -559,6 +575,37 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(titles.len(), 1, "{titles:?}");
         assert!(titles[0].starts_with("P1. Router"), "{titles:?}");
+    }
+
+    #[tokio::test]
+    async fn the_pilot_takes_the_top_of_the_list_or_the_order_the_person_gave() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(
+            root.join("docs/backlog.md"),
+            "# Backlog\n\n- [ ] Loose\n\n## Goal\n\n- [ ] Framed\n",
+        )
+        .unwrap();
+        let file = BacklogFile::at(root.join("docs/backlog.md"));
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilot = Pilot::new(root.clone());
+        pilot
+            .advance(&mut graph, |_| true, 1, false, &[])
+            .await
+            .unwrap();
+        let first = graph.nodes().map(|node| node.title.clone()).collect::<Vec<_>>();
+        assert_eq!(first, ["Loose"]);
+
+        let mut graph = TaskGraph::open(dir.path().join("journal2.db")).unwrap();
+        let framed = file.order().unwrap()[1].clone();
+        let ranked = [format!("{} {framed}", file.id())];
+        pilot
+            .advance(&mut graph, |_| true, 1, false, &ranked)
+            .await
+            .unwrap();
+        let first = graph.nodes().map(|node| node.title.clone()).collect::<Vec<_>>();
+        assert_eq!(first, ["Framed (objective: Goal)"]);
     }
 
     #[test]

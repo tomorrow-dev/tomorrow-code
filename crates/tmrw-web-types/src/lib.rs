@@ -329,6 +329,7 @@ pub enum Autopilot {
     Manual,
 }
 
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Objective {
@@ -979,6 +980,27 @@ pub enum Command {
     ResetSetting {
         scope: String,
         key: String,
+    },
+    /// Creates a ticket in the source of `project` (its backlog file, made when missing, or its
+    /// GitHub issues), under the objective `objective` (made when new) or none, last of the list.
+    CreateTicket {
+        project: String,
+        title: String,
+        objective: Option<String>,
+    },
+    /// Edits a ticket at its source: each field set is written. `objective` moves it under that
+    /// objective, an empty one takes it out of any; `done` checks or unchecks it.
+    UpdateTicket {
+        ticket: String,
+        title: Option<String>,
+        done: Option<bool>,
+        objective: Option<String>,
+    },
+    /// The tickets of `project` in this order of priority, the first one first: written in the
+    /// backlog file, kept beside the journal for GitHub issues.
+    ReorderTickets {
+        project: String,
+        tickets: Vec<String>,
     },
     /// Hands a ticket to an agent: it is queued and starts when a slot frees up.
     GiveToAgent {

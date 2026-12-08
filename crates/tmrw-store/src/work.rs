@@ -240,6 +240,16 @@ impl Journal {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// When each ticket of `source` was first seen (ms since the epoch), by reference.
+    pub fn first_observed(&self, source: &str) -> Result<Vec<(String, i64)>, Error> {
+        let mut statement = self.conn.prepare_cached(
+            "SELECT reference, MIN(observed_at) FROM ticket_observations WHERE source = ?1
+             GROUP BY reference",
+        )?;
+        let rows = statement.query_map([source], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// The observations since `since` (ms since the epoch), every source, oldest first, the page
     /// after the number `after` (0 for the first), `limit` at most: the transitions of the
     /// digest and of the pace.

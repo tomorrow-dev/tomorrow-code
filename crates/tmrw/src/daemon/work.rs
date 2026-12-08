@@ -14,7 +14,8 @@ use tmrw_core::WorkEvent;
 use tmrw_store::{Journal, ObservedTicket, TicketObservation};
 use tmrw_web_types::Phrase;
 use tmrw_work::{
-    BacklogFile, GithubSource, Snapshot, Sync, Ticket, TicketRef, TicketSource, TicketState,
+    BacklogFile, GithubSource, NewTicket, Snapshot, Sync, Ticket, TicketEdit, TicketRef,
+    TicketSource, TicketState,
 };
 use tokio::sync::{Notify, broadcast};
 use tokio::task::JoinHandle;
@@ -154,6 +155,27 @@ impl IssueReport {
             )?;
         }
         Ok(())
+    }
+}
+
+/// What the person asks of the tickets of a project, from the web or the TUI: written at the
+/// source at once, on their explicit request.
+#[derive(Debug, Clone)]
+pub(super) enum Ask {
+    Create(NewTicket),
+    Update(TicketRef, TicketEdit),
+    /// The tickets in this order, the first one first.
+    Reorder(Vec<TicketRef>),
+}
+
+impl Ask {
+    /// Writes it at `source`; a created ticket gives its reference.
+    async fn on(self, source: &mut impl TicketSource) -> Result<Option<TicketRef>, tmrw_work::Error> {
+        match self {
+            Self::Create(ticket) => source.create(ticket).await.map(Some),
+            Self::Update(ticket, edit) => source.update(&ticket, edit).await.map(|()| None),
+            Self::Reorder(order) => source.reorder(&order).await.map(|()| None),
+        }
     }
 }
 
@@ -411,6 +433,66 @@ impl Work {
             }
         }
         tickets
+    }
+
+    /// Writes `ask` at the source `source` of the project at `root` (`None`: the one its
+    /// `tickets.source` names, its backlog file made when missing), then reads the project again.
+    /// The person asked for it: the policy's question is theirs to answer, and answered.
+    pub(super) async fn ask(
+        &self,
+        root: &Path,
+        source: Option<&str>,
+        ask: Ask,
+    ) -> Result<Option<TicketRef>, String> {
+        let setting = super::tickets_source(root);
+        let repo = match source {
+            Some(id) => id.strip_prefix("github:").map(str::to_owned),
+            None => setting.github().map(str::to_owned),
+        };
+        let made = match repo {
+            Some(repo) => {
+                let mut remote = GithubSource::new(repo);
+                remote.approve_next();
+                ask.on(&mut remote).await
+            }
+            None => {
+                let existed = super::backlog_of(root).is_some();
+                let mut file = super::ensure_backlog(root)?;
+                if source.is_some_and(|id| id != TicketSource::id(&file)) {
+                    return Err(format!("{} is not a source of {}", source.unwrap_or_default(), root.display()));
+                }
+                if let Some(journal) = self.journal.as_ref().and_then(|path| Journal::open(path).ok()) {
+                    let id = TicketSource::id(&file).to_owned();
+                    file.remember(remembered(&journal, &id).iter().filter_map(ticket).collect());
+                }
+                let made = ask.on(&mut file).await;
+                if !existed && let Some(project) = self.lock().remove(root) {
+                    // The task of the project read no backlog when it started.
+                    project.task.abort();
+                }
+                made
+            }
+        }
+        .map_err(|error| error.to_string())?;
+        self.watch(root.to_owned(), None)?;
+        Ok(made)
+    }
+
+    /// The ids (`<source> <reference>`) of the tickets of the backlog file of `root`, in its
+    /// order: the order of priority.
+    pub(super) fn order(&self, root: &Path) -> Vec<String> {
+        let Some(mut file) = super::backlog_of(root) else {
+            return Vec::new();
+        };
+        let id = TicketSource::id(&file).to_owned();
+        if let Some(journal) = self.journal.as_ref().and_then(|path| Journal::open(path).ok()) {
+            file.remember(remembered(&journal, &id).iter().filter_map(ticket).collect());
+        }
+        file.order()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|reference| format!("{id} {reference}"))
+            .collect()
     }
 
     /// Reads the sources of `root`, or of every project, at once.

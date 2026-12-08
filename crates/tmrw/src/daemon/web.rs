@@ -920,6 +920,19 @@ impl DaemonBackend {
                 let piloted = roots.contains(&objective.project);
                 let stop = modes.stop(&objective.project).map(str::to_owned);
                 let mut objective = super::objectives::aimed(objective, target, piloted);
+                let root = Path::new(&objective.project);
+                let places = share_of(&self.data, root).map_or_else(session_cap, |share| share.places());
+                objective.envelope.max_agents = u32::try_from(places).unwrap_or(u32::MAX);
+                objective.envelope.accounts = tmrw_config::Dirs::from_env()
+                    .ok()
+                    .and_then(|dirs| {
+                        tmrw_config::Config::load(root, dirs.config())
+                            .account()
+                            .ok()
+                            .flatten()
+                            .map(str::to_owned)
+                    })
+                    .unwrap_or_default();
                 if piloted && stop.is_some() {
                     objective.reason = stop;
                 }
@@ -931,12 +944,44 @@ impl DaemonBackend {
     /// The tickets of the projects, as the page shows them.
     fn web_tickets(&self) -> Vec<tmrw_web_types::Ticket> {
         let roots: Vec<PathBuf> = self.vue().projects.keys().map(PathBuf::from).collect();
-        self.work
+        let mut tickets: Vec<tmrw_web_types::Ticket> = self
+            .work
             .tickets(&roots)
             .into_iter()
             .filter_map(web_ticket)
             .map(|ticket| with_set(ticket, &self.data, &super::pr_set::PrSets::new(&self.data)))
-            .collect()
+            .collect();
+        // In the order of priority: the backlog file's, else the one the person gave.
+        let modes = self.modes().load();
+        let ranks: HashMap<String, usize> = roots
+            .iter()
+            .flat_map(|root| {
+                let mut order = self.work.order(root);
+                order.extend(modes.order(&root.display().to_string()).iter().cloned());
+                order.into_iter().enumerate().map(|(rank, id)| (id, rank))
+            })
+            .collect();
+        tickets.sort_by_cached_key(|ticket| {
+            (ticket.project.clone(), ranks.get(&ticket.id).copied().unwrap_or(usize::MAX))
+        });
+        tickets
+    }
+
+    /// The project, source and reference of the ticket `id` (`<source> <reference>`).
+    fn ticket_at(&self, id: &str) -> Result<(PathBuf, String, tmrw_work::TicketRef), Rejected> {
+        let unknown = || Rejected::new(format!("no ticket {id}"));
+        let (source, reference) = split_ticket(id).ok_or_else(unknown)?;
+        let roots: Vec<PathBuf> = self.vue().projects.keys().map(PathBuf::from).collect();
+        let watched = self
+            .work
+            .tickets(&roots)
+            .into_iter()
+            .find(|watched| {
+                watched.row.ticket.source == source
+                    && watched.row.ticket.reference == reference.as_str()
+            })
+            .ok_or_else(unknown)?;
+        Ok((watched.root, source.to_owned(), reference))
     }
 
     /// `SetTicketRepos`: the repositories of the group the ticket touches, before its work starts.
@@ -1996,6 +2041,77 @@ impl Backend for DaemonBackend {
                 }
                 None => self.give_to_agent(&id).await.map(Some),
             },
+            Command::CreateTicket {
+                project,
+                title,
+                objective,
+            } => {
+                let title = title.trim();
+                if title.is_empty() {
+                    return Err(Rejected::new("the ticket has no title"));
+                }
+                self.known_project(Some(project.clone()))?;
+                let ticket = tmrw_work::NewTicket {
+                    title: title.to_owned(),
+                    objective: objective
+                        .map(|name| name.trim().to_owned())
+                        .filter(|name| !name.is_empty()),
+                    parent: None,
+                };
+                self.work
+                    .ask(Path::new(&project), None, super::work::Ask::Create(ticket))
+                    .await
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
+            Command::UpdateTicket {
+                ticket,
+                title,
+                done,
+                objective,
+            } => {
+                let (root, source, reference) = self.ticket_at(&ticket)?;
+                let edit = tmrw_work::TicketEdit {
+                    title: title.filter(|title| !title.trim().is_empty()),
+                    state: done.map(|done| match done {
+                        true => tmrw_work::TicketState::Delivered,
+                        false => tmrw_work::TicketState::Todo,
+                    }),
+                    objective: objective.map(|name| {
+                        Some(name.trim().to_owned()).filter(|name| !name.is_empty())
+                    }),
+                };
+                self.work
+                    .ask(&root, Some(&source), super::work::Ask::Update(reference, edit))
+                    .await
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
+            Command::ReorderTickets { project, tickets } => {
+                self.known_project(Some(project.clone()))?;
+                let root = PathBuf::from(&project);
+                let github = tickets.iter().any(|id| id.starts_with("github:"));
+                if github {
+                    self.modes()
+                        .set_order(&project, tickets)
+                        .map_err(Rejected::new)?;
+                    self.sync();
+                    return Ok(None);
+                }
+                let mut order = Vec::new();
+                let mut source = None;
+                for id in &tickets {
+                    let (of, reference) = split_ticket(id)
+                        .ok_or_else(|| Rejected::new(format!("no ticket {id}")))?;
+                    source.get_or_insert_with(|| of.to_owned());
+                    order.push(reference);
+                }
+                self.work
+                    .ask(&root, source.as_deref(), super::work::Ask::Reorder(order))
+                    .await
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
             Command::GiveToAgent { ticket } => self.give_to_agent(&ticket).await.map(Some),
             Command::SetTicketRepos { ticket, repos } => {
                 self.set_ticket_repos(&ticket, repos).map(|()| None)
@@ -2960,6 +3076,12 @@ fn start_args(session: &tmrw_web_types::NewSession) -> Vec<String> {
         args.push(format!("--max-budget-usd={:.2}", cents as f64 / 100.0));
     }
     args
+}
+
+/// The source and reference of the ticket id `<source> <reference>` of the page.
+fn split_ticket(id: &str) -> Option<(&str, tmrw_work::TicketRef)> {
+    let (source, reference) = id.rsplit_once(' ')?;
+    Some((source, tmrw_work::TicketRef::parse(reference)?))
 }
 
 /// A folder the sessions work in, seen from the daemon: its branch, its backlog file.

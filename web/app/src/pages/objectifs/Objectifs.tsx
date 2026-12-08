@@ -245,6 +245,17 @@ export default function Objectifs() {
       .sort((a, b) => RANK[a.health] - RANK[b.health]),
   );
   const scoped = () => state.projects.find((p) => p.id === project());
+  const [adding, setAdding] = createSignal(false);
+  let goalName: HTMLInputElement | undefined;
+  /** A goal is born with its first ticket, in the project in scope (else the first one). */
+  const createGoal = async (name: string, title: string) => {
+    const p = scoped() ?? state.projects.find((x) => inScope(x.id));
+    if (!p) return;
+    if (await send({ cmd: "create_ticket", project: p.id, title, objective: name })) {
+      setAdding(false);
+      toast(t("goals.created", { name }));
+    }
+  };
   const withoutSource = createMemo(() => state.projects.filter((p) => p.ticket_source === "none"));
   const n = (h: Health) => list().filter((o) => o.health === h).length;
   const rhythm = () =>
@@ -271,12 +282,39 @@ export default function Objectifs() {
                 {t("goals.calendar")}
               </button>
             </div>
-            <button class="btn" type="button" onClick={() => toast(t("goals.new_soon"), { ms: 2000 })}>
+            <button class="btn" type="button" onClick={() => setAdding(true)}>
               {t("goals.new")}
             </button>
           </div>
         </Show>
       </header>
+      <Show when={adding()}>
+        <form
+          class="bar-f new-goal"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const name = goalName?.value.trim() ?? "";
+            const title = (form.elements.namedItem("first") as HTMLInputElement).value.trim();
+            if (name && title) void createGoal(name, title);
+          }}
+          onKeyDown={(e) => e.key === "Escape" && setAdding(false)}
+        >
+          <input
+            class="input"
+            aria-label={t("goals.name")}
+            placeholder={t("goals.name")}
+            ref={(el) => {
+              goalName = el;
+              queueMicrotask(() => el.focus());
+            }}
+          />
+          <input class="input" name="first" aria-label={t("goals.first")} placeholder={t("goals.first")} />
+          <button class="btn primary" type="submit">
+            {t("goals.create")}
+          </button>
+        </form>
+      </Show>
       <Show
         when={!isEmpty()}
         fallback={

@@ -48,6 +48,10 @@ pub(super) struct Modes {
     /// Why the pilot of a project stopped, as the status line and the web show it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     stops: BTreeMap<String, String>,
+    /// The order of priority the person gave the tickets of a project whose source keeps none
+    /// (GitHub issues), by their ids, the first one first.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    order: BTreeMap<String, Vec<String>>,
 }
 
 fn on() -> bool {
@@ -65,6 +69,7 @@ impl Default for Modes {
             go: BTreeSet::new(),
             go_groups: BTreeSet::new(),
             stops: BTreeMap::new(),
+            order: BTreeMap::new(),
         }
     }
 }
@@ -87,6 +92,11 @@ impl Modes {
     /// Whether the pilot of `project` goes: the switch and the project's own.
     pub(super) fn on(&self, project: &str) -> bool {
         self.global && self.projects.get(project).copied().unwrap_or(true)
+    }
+
+    /// The order of priority the person gave the tickets of `project`, by their ids.
+    pub(super) fn order(&self, project: &str) -> &[String] {
+        self.order.get(project).map_or(&[], Vec::as_slice)
     }
 
     /// Whether the person asked for the next item of `project`.
@@ -182,6 +192,13 @@ impl ModesFile {
         if changed { self.save(&modes) } else { Ok(()) }
     }
 
+    /// Keeps the order of priority of the tickets of `project`, by their ids.
+    pub(super) fn set_order(&self, project: &str, tickets: Vec<String>) -> Result<(), String> {
+        let mut modes = self.load();
+        modes.order.insert(project.to_owned(), tickets);
+        self.save(&modes)
+    }
+
     /// Files why the pilot of `project` stopped, or that it goes on again (`None`).
     pub(super) fn set_stop(&self, project: &str, stop: Option<&str>) -> Result<(), String> {
         let mut modes = self.load();
@@ -202,6 +219,7 @@ impl ModesFile {
             go: modes.go.clone(),
             go_groups: modes.go_groups.clone(),
             stops: modes.stops.clone(),
+            order: modes.order.clone(),
         };
         let text = serde_json::to_string_pretty(&modes).map_err(|error| error.to_string())?;
         std::fs::write(&self.0, text).map_err(|error| format!("{}: {error}", self.0.display()))

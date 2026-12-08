@@ -335,6 +335,25 @@ pub(crate) fn backlog_of(root: &Path) -> Option<tmrw_work::BacklogFile> {
     tmrw_work::BacklogFile::locate(root, tickets_source(root).backlog())
 }
 
+/// The backlog file of the project at `root`, made with a title alone when it is missing: a
+/// project has a source of tickets from its first opening.
+pub(crate) fn ensure_backlog(root: &Path) -> Result<tmrw_work::BacklogFile, String> {
+    if let Some(file) = backlog_of(root) {
+        return Ok(file);
+    }
+    let setting = tickets_source(root);
+    let file = root.join(
+        setting
+            .backlog()
+            .unwrap_or(Path::new(tmrw_work::BacklogFile::DEFAULT)),
+    );
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    }
+    std::fs::write(&file, "# Backlog\n").map_err(|error| format!("{}: {error}", file.display()))?;
+    Ok(tmrw_work::BacklogFile::at(file))
+}
+
 /// The id of the source of tickets of the project at `root` (`github:<owner>/<repo>`, else the
 /// backlog file's), under which the journal keeps the budgets of its tickets.
 pub(crate) fn source_id(root: &Path) -> Option<String> {

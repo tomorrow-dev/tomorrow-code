@@ -219,7 +219,7 @@ fn unnumbered(text: &str) -> &str {
     }
 }
 
-fn is_list_item(line: &str) -> bool {
+pub(super) fn is_list_item(line: &str) -> bool {
     ["- ", "* ", "+ "]
         .iter()
         .any(|bullet| line.starts_with(bullet))

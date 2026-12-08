@@ -210,6 +210,7 @@ impl Executor {
                     super::web::share_of(&data, root)
                         .map_or(ceiling, |share| share.places().min(ceiling))
                 },
+                order: &|root| modes.order(&key(root)).to_vec(),
                 go: &|root| modes.asked(&key(root)),
                 group_go: &|root| {
                     crate::projects::SessionGroup::of(&data, root)
