@@ -126,6 +126,11 @@
     "mode": "off"
   },
   {
+    "type": "remember",
+    "rule": "Bash(npm test:*)",
+    "scope": "localSettings"
+  },
+  {
     "type": "compact_preview"
   },
   {
