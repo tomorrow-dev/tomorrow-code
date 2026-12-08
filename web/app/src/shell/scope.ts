@@ -1,10 +1,10 @@
-import { createMemo, createRoot } from "solid-js";
+import { createEffect, createMemo, createRoot } from "solid-js";
 import { state } from "../data";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
 import { getJson } from "../net";
 import { createResource } from "../resource";
-import { project } from "../router";
+import { project, setProject } from "../router";
 
 const loadRegistry = (): Promise<ProjectRegistry> => getJson("/api/projects");
 
@@ -21,6 +21,15 @@ const derived = createRoot(() => {
       .filter((p) => ids.has(p.id))
       .flatMap((p) => p.copies.map((c) => c.path));
     return new Set(group.folder ? [...paths, group.folder] : paths);
+  });
+  // `?p=` by short name (`demo-api`): replaced by the id of the project once the registry is read.
+  createEffect(() => {
+    const p = project();
+    const reg = registry();
+    if (!p || !reg || reg.projects.some((x) => x.id === p || x.copies.some((c) => c.path === p))) return;
+    if (reg.groups.some((g) => g.id === p)) return;
+    const named = reg.projects.filter((x) => x.name === p);
+    if (named.length === 1) setProject(named[0].id);
   });
   return { registry, refetch, currentGroup, groupPaths };
 });
