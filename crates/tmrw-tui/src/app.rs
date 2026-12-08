@@ -221,6 +221,8 @@ pub enum Hint {
     TurnUnchanged,
     /// The mouse selection went to the clipboard.
     Copied,
+    /// Ctrl+S put the input aside.
+    Stashed,
 }
 
 /// What the host tells the screen outside of the core's events: what its background work
@@ -1014,11 +1016,6 @@ impl App {
     /// The width of the terminal, for the frame about to be drawn.
     pub(crate) fn set_width(&mut self, width: u16) {
         self.width = width;
-    }
-
-    /// Whether a draft waits aside (Ctrl+S).
-    pub fn has_stash(&self) -> bool {
-        self.stash.is_some()
     }
 
     /// Gives `!` a shell to run the user's commands with.
@@ -4320,6 +4317,7 @@ impl App {
             }
         } else {
             self.stash = Some(self.composer.take());
+            self.hint = Some(Hint::Stashed);
         }
     }
 
