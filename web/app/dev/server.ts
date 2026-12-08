@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { parseArgs } from "node:util";
-import type { Backlog } from "../src/gen/Backlog.ts";
 import type { Access } from "../src/gen/Access.ts";
+import type { Backlog } from "../src/gen/Backlog.ts";
 import type { CapacityReport } from "../src/gen/CapacityReport.ts";
 import type { Change } from "../src/gen/Change.ts";
 import type { Command } from "../src/gen/Command.ts";

@@ -111,7 +111,9 @@ export async function bench(
   };
   let loaded: (() => void) | undefined;
   let failure: unknown;
-  const run = (cmd: string, args: string[]) => children.push(spawn(cmd, args, { stdio: "ignore" }));
+  // Own process group: `pnpm exec vite` and Chrome leave children that outlive a plain kill, and keep their port.
+  const run = (cmd: string, args: string[]) =>
+    children.push(spawn(cmd, args, { stdio: "ignore", detached: true }));
   const shift = Number(process.env.E2E_SHIFT ?? 0);
   const daemon = 8787 + shift;
   const vite = opts.port + shift;
@@ -215,7 +217,7 @@ export async function bench(
           new Promise((done) => {
             if (c.exitCode !== null || c.signalCode !== null) return done(null);
             c.once("exit", done);
-            c.kill();
+            if (c.pid) process.kill(-c.pid);
             setTimeout(done, 5000);
           }),
       ),
