@@ -53,6 +53,17 @@ impl Status {
         }
     }
 
+    /// At the start of the service: a release said ready belonged to the daemon that stopped,
+    /// whose loop staged it. Installed or not, this one stages it again before saying so.
+    fn forget_ready(data: &Path) {
+        let mut status = Self::read(data);
+        if status.available.is_some() || !status.held_by.is_empty() {
+            status.available = None;
+            status.held_by.clear();
+            status.write(data);
+        }
+    }
+
     /// The line of the Maintenance section.
     pub fn detail(&self) -> String {
         let state = match (&self.available, &self.error, &self.checked) {
@@ -120,6 +131,7 @@ impl Switch {
     /// At the start of the service: counts this start of a new version, and puts the previous
     /// binary back when the new one failed too often. `true` when the daemon must restart on it.
     pub fn on_start(&self, log: &mut dyn FnMut(&str)) -> bool {
+        Status::forget_ready(&self.data);
         let Some(mut pending) = self.read() else {
             return false;
         };
@@ -370,5 +382,24 @@ mod tests {
         );
         status.held_by.clear();
         assert!(status.detail().ends_with("once no session is mid-turn"));
+    }
+
+    #[test]
+    fn a_start_forgets_the_release_said_ready() {
+        let data = tempfile::tempdir().unwrap();
+        Status {
+            available: Some(VERSION.to_owned()),
+            held_by: vec!["ab12cd34".to_owned()],
+            checked: Some("2026-12-08 10:00".to_owned()),
+            ..Status::default()
+        }
+        .write(data.path());
+        assert!(!Switch::new(data.path()).on_start(&mut |_| {}));
+        let status = Status::read(data.path());
+        assert_eq!(
+            (status.available.as_deref(), status.held_by.len()),
+            (None, 0)
+        );
+        assert!(status.detail().contains("up to date"));
     }
 }
