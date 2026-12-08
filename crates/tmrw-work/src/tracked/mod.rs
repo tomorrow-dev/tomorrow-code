@@ -7,6 +7,7 @@ mod frontmatter;
 mod item;
 mod milestone;
 mod rank;
+mod source;
 mod store;
 
 pub use check::{Problem, ProblemKind, check};

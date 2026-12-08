@@ -113,6 +113,25 @@ impl Milestone {
     }
 }
 
+impl Milestone {
+    pub fn render(&self) -> String {
+        let mut front = Frontmatter::default();
+        front.set("id", &self.id);
+        front.set("title", &self.title);
+        front.set("horizon", self.horizon.as_str());
+        if let Some(days) = self.appetite {
+            front.set("appetite", &days.to_string());
+        }
+        if let Some(due) = &self.due {
+            front.set("due", due);
+        }
+        if let Some(pilot) = self.pilot {
+            front.set("pilot", pilot.as_str());
+        }
+        front.render("")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,6 +144,7 @@ mod tests {
         assert_eq!(milestone.appetite, Some(12));
         assert_eq!(milestone.due.as_deref(), Some("2027-01-31"));
         assert_eq!(milestone.pilot, Some(PilotMode::Night));
+        assert_eq!(Milestone::parse(&milestone.render()).unwrap(), milestone);
         assert!(Milestone::parse("---\nid: m\ntitle: t\nhorizon: now\npilot: x\n---\n").is_err());
     }
 }

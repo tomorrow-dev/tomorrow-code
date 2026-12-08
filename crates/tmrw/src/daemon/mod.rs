@@ -355,9 +355,35 @@ pub(crate) fn ensure_backlog(root: &Path) -> Result<tmrw_work::BacklogFile, Stri
     Ok(tmrw_work::BacklogFile::at(file))
 }
 
+/// Why the project at `root` has two sources of tickets, when it has: `.tmrw/backlog` and, set by
+/// `tickets.source`, a backlog file that exists or GitHub issues. The daemon activates none then.
+pub(crate) fn source_conflict(root: &Path) -> Option<String> {
+    if !tmrw_work::TrackedStore::open(root).exists() {
+        return None;
+    }
+    let setting = tickets_source(root);
+    let other = match setting.github() {
+        Some(repo) => format!("github:{repo}"),
+        None => backlog_of(root)
+            .filter(|_| setting.backlog().is_some())
+            .map(|file| {
+                tmrw_work::TicketSource::id(&file)
+                    .trim_start_matches("backlog:")
+                    .to_owned()
+            })?,
+    };
+    Some(format!(
+        "two sources of tickets, .tmrw/backlog and {other}: keep one (`tmrw backlog import` moves a backlog file to .tmrw/backlog, then remove `tickets.source`)"
+    ))
+}
+
 /// The id of the source of tickets of the project at `root` (`github:<owner>/<repo>`, else the
 /// backlog file's), under which the journal keeps the budgets of its tickets.
 pub(crate) fn source_id(root: &Path) -> Option<String> {
+    let tracked = tmrw_work::TrackedStore::open(root);
+    if tracked.exists() && source_conflict(root).is_none() {
+        return Some(tmrw_work::TicketSource::id(&tracked).to_owned());
+    }
     let setting = tickets_source(root);
     match setting.github() {
         Some(_) => setting.value(),

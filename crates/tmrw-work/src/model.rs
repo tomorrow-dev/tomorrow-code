@@ -45,6 +45,11 @@ impl TicketState {
 pub struct TicketRef(String);
 
 impl TicketRef {
+    /// The reference `item:<id>` of an item of the tracked backlog.
+    pub fn item(id: &str) -> Self {
+        Self(format!("item:{id}"))
+    }
+
     /// The reference `#<n>` of an issue.
     pub fn issue(number: u64) -> Self {
         Self(format!("#{number}"))
@@ -63,12 +68,18 @@ impl TicketRef {
         let fingerprint = stored
             .strip_prefix("fp:")
             .is_some_and(|h| h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()));
-        (cited || fingerprint).then(|| Self(stored.to_owned()))
+        let item = stored.strip_prefix("item:").is_some_and(|id| {
+            !id.is_empty()
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        });
+        (cited || fingerprint || item).then(|| Self(stored.to_owned()))
     }
 
     /// Whether the source cites it (`#87`), rather than tmrw working it out from the text.
     pub fn is_cited(&self) -> bool {
-        self.0.starts_with('#')
+        self.0.starts_with('#') || self.0.starts_with("item:")
     }
 
     pub fn as_str(&self) -> &str {
@@ -97,6 +108,7 @@ pub struct Ticket {
     delivered_at: Option<i64>,
     untrusted_body: Option<String>,
     proof: Option<String>,
+    after: Vec<TicketRef>,
 }
 
 impl Ticket {
@@ -114,6 +126,7 @@ impl Ticket {
             delivered_at: None,
             untrusted_body: None,
             proof: None,
+            after: Vec::new(),
         }
     }
 
@@ -169,6 +182,12 @@ impl Ticket {
         self
     }
 
+    /// The tickets that must be delivered before this one starts.
+    pub fn waiting_for(mut self, after: Vec<TicketRef>) -> Self {
+        self.after = after;
+        self
+    }
+
     /// Takes the reference of the line it is the same ticket as (decision D3).
     pub(crate) fn identified_as(mut self, reference: TicketRef) -> Self {
         self.reference = reference;
@@ -218,6 +237,10 @@ impl Ticket {
     /// Text written by people: untrusted.
     pub fn untrusted_body(&self) -> Option<&str> {
         self.untrusted_body.as_deref()
+    }
+
+    pub fn after(&self) -> &[TicketRef] {
+        &self.after
     }
 
     pub fn proof(&self) -> Option<&str> {

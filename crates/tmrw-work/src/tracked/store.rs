@@ -31,11 +31,47 @@ pub enum Placement<'a> {
 #[derive(Debug, Clone)]
 pub struct TrackedStore {
     root: PathBuf,
+    id: String,
 }
 
 impl TrackedStore {
     pub fn open(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        let root = root.into();
+        Self {
+            id: format!("tracked:{}", root.display()),
+            root,
+        }
+    }
+
+    /// What identifies the source in the journal.
+    pub(super) fn source_id(&self) -> &str {
+        &self.id
+    }
+
+    /// Whether the project keeps a tracked backlog.
+    pub fn exists(&self) -> bool {
+        self.backlog_dir().is_dir()
+    }
+
+    /// The file of the item `id`.
+    pub fn path_of(&self, id: &str) -> Result<PathBuf, Error> {
+        self.find(id).map(|(path, _)| path)
+    }
+
+    /// Changes the item `id` with `change`; a new title moves its file to the name that follows.
+    pub(super) fn update_item(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut Item),
+    ) -> Result<Item, Error> {
+        let (path, mut item) = self.find(id)?;
+        change(&mut item);
+        let target = self.backlog_dir().join(item.file_name());
+        write_atomic(&target, &item.render())?;
+        if target != path {
+            fs::remove_file(&path).map_err(|e| io(&path, e))?;
+        }
+        Ok(item)
     }
 
     pub(super) fn backlog_dir(&self) -> PathBuf {
@@ -83,6 +119,12 @@ impl TrackedStore {
         };
         write_atomic(&self.backlog_dir().join(item.file_name()), &item.render())?;
         Ok(item)
+    }
+
+    /// Writes a milestone under `.tmrw/roadmap/`.
+    pub fn create_milestone(&self, milestone: &Milestone) -> Result<(), Error> {
+        let path = self.roadmap_dir().join(format!("{}.md", milestone.id));
+        write_atomic(&path, &milestone.render())
     }
 
     pub fn set_status(&self, id: &str, status: Status) -> Result<Item, Error> {
@@ -144,7 +186,7 @@ impl TrackedStore {
             .collect()
     }
 
-    fn find(&self, id: &str) -> Result<(PathBuf, Item), Error> {
+    pub(super) fn find(&self, id: &str) -> Result<(PathBuf, Item), Error> {
         self.item_files()?
             .into_iter()
             .find(|(_, item)| item.id == id)

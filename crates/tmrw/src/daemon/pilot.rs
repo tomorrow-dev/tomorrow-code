@@ -13,10 +13,14 @@ use std::time::{Duration, Instant};
 
 use tmrw_core::{InboxEntry, InboxKind};
 use tmrw_store::{NewNode, NodeKind, NodeState, TaskGraph, TaskNode};
-use tmrw_work::{BacklogFile, GithubSource, Snapshot, Ticket, TicketSource};
+use tmrw_work::{
+    BacklogFile, GithubSource, Snapshot, Ticket, TicketSource, TicketState, TrackedStore,
+};
 
 /// What the ticket of a node starts with when it comes from a backlog file.
 const SOURCE: &str = "backlog:";
+/// What the ticket of a node starts with when it comes from the tracked backlog `.tmrw/backlog`.
+const TRACKED: &str = "tracked:";
 /// What the ticket of a node starts with when it comes from GitHub issues.
 const GITHUB: &str = "github:";
 /// How long a reading of the GitHub issues stands before the pilot reads them again.
@@ -47,6 +51,9 @@ impl Pilot {
     /// Why this pilot stops: a question or an irreversible action of its project that waits
     /// (`pending`), an item that failed twice in a row, the quota (`quota`).
     fn stop(&self, graph: &TaskGraph, pending: &[InboxEntry], quota: Option<&str>) -> Option<Stop> {
+        if let Some(why) = super::source_conflict(&self.root) {
+            return Some(Stop::Sources(why));
+        }
         let root = self.root.to_string_lossy();
         let mine = pending.iter().filter(|entry| entry.project == root);
         if mine
@@ -118,10 +125,18 @@ impl Pilot {
             return Ok(false);
         };
         let reference = |ticket: &Ticket| format!("{id}#{}", ticket.reference());
+        let tracked = id.starts_with(TRACKED);
         let mut open: Vec<&Ticket> = snapshot
             .tickets()
             .iter()
             .filter(|ticket| !ticket.is_delivered())
+            .filter(|ticket| !tracked || (ticket.state() == TicketState::Todo && !proposed(ticket)))
+            .filter(|ticket| {
+                ticket
+                    .after()
+                    .iter()
+                    .all(|before| snapshot.ticket(before).is_some_and(Ticket::is_delivered))
+            })
             .filter(|ticket| go || runs(ticket.objective().unwrap_or_default()))
             .collect();
         open.sort_by_key(|ticket| {
@@ -188,7 +203,16 @@ impl Pilot {
                 "\n\nThis is the last PR of its GitHub issue: write `Closes {issue}` in the description of the pull request, so that its merge closes the issue."
             ));
         }
-        let (source, _) = ticket.rsplit_once('#')?;
+        let (source, reference) = ticket.rsplit_once('#')?;
+        if let Some(root) = source.strip_prefix(TRACKED) {
+            let id = reference.strip_prefix("item:")?;
+            let file = TrackedStore::open(root).path_of(id).ok()?;
+            let file = file.strip_prefix(&self.root).unwrap_or(&file);
+            return Some(format!(
+                "\n\nThis is the last PR of its backlog item: in the same diff, set `status: done` in the frontmatter of `{}`, and give each criterion of the item its proof (`\"proof\"`) once a test or a command shows it holds. Do not touch its `rank`.",
+                file.display()
+            ));
+        }
         let file = Path::new(source.strip_prefix(SOURCE)?);
         let file = file.strip_prefix(&self.root).unwrap_or(file);
         Some(format!(
@@ -200,6 +224,13 @@ impl Pilot {
     /// The id and the tickets of the source `tickets.source` names: its GitHub issues (read at
     /// most once a minute), else its backlog file.
     async fn read(&mut self) -> Option<(String, Snapshot)> {
+        let mut tracked = TrackedStore::open(&self.root);
+        if tracked.exists() {
+            if super::source_conflict(&self.root).is_some() {
+                return None;
+            }
+            return Some((tracked.id().to_owned(), tracked.snapshot().await.ok()?));
+        }
         let setting = super::tickets_source(&self.root);
         let Some(repo) = setting.github() else {
             self.github = None;
@@ -243,6 +274,11 @@ impl Pilot {
     /// Whether `ticket` comes from a source of this pilot's project: a backlog file under its
     /// folder, or the GitHub repository its `tickets.source` names.
     fn owns(&self, ticket: &str) -> bool {
+        if let Some(rest) = ticket.strip_prefix(TRACKED) {
+            return rest
+                .split_once('#')
+                .is_some_and(|(root, _)| Path::new(root) == self.root);
+        }
         if let Some(rest) = ticket.strip_prefix(SOURCE) {
             return rest
                 .split_once('#')
@@ -295,6 +331,8 @@ pub(super) enum Stop {
     Failures(String),
     Irreversible,
     Quota(String),
+    /// The project has two sources of tickets.
+    Sources(String),
 }
 
 impl Stop {
@@ -306,8 +344,14 @@ impl Stop {
                 "pilot stopped: an irreversible action waits for your decision".to_owned()
             }
             Self::Quota(why) => format!("pilot stopped: quota, {why}"),
+            Self::Sources(why) => format!("pilot stopped: {why}"),
         }
     }
+}
+
+/// Whether the tracked item is only proposed: the person has not accepted it yet.
+fn proposed(ticket: &Ticket) -> bool {
+    ticket.labels().iter().any(|label| label == "proposed")
 }
 
 /// What the pilot knows of an item to tell whether it is independent of the others: its key
@@ -425,7 +469,7 @@ impl Pilots {
                 };
                 changed.push((root.clone(), stop.clone()));
             }
-            if stop.is_some() && !go {
+            if matches!(stop, Some(Stop::Sources(_))) || (stop.is_some() && !go) {
                 continue;
             }
             let runs = |name: &str| (lane.runs)(&root, name);
@@ -594,7 +638,10 @@ mod tests {
             .advance(&mut graph, |_| true, 1, false, &[])
             .await
             .unwrap();
-        let first = graph.nodes().map(|node| node.title.clone()).collect::<Vec<_>>();
+        let first = graph
+            .nodes()
+            .map(|node| node.title.clone())
+            .collect::<Vec<_>>();
         assert_eq!(first, ["Loose"]);
 
         let mut graph = TaskGraph::open(dir.path().join("journal2.db")).unwrap();
@@ -604,7 +651,10 @@ mod tests {
             .advance(&mut graph, |_| true, 1, false, &ranked)
             .await
             .unwrap();
-        let first = graph.nodes().map(|node| node.title.clone()).collect::<Vec<_>>();
+        let first = graph
+            .nodes()
+            .map(|node| node.title.clone())
+            .collect::<Vec<_>>();
         assert_eq!(first, ["Framed (objective: Goal)"]);
     }
 
@@ -628,6 +678,79 @@ mod tests {
         );
         let flight = [Item::new("A1. Router", "")];
         assert_eq!(independent(&items[1..2], &flight, 2), Vec::<usize>::new());
+    }
+
+    fn put_item(root: &Path, id: &str, rank: &str, status: &str, after: &str, title: &str) {
+        let dir = root.join(".tmrw/backlog");
+        std::fs::create_dir_all(&dir).unwrap();
+        let after = if after.is_empty() {
+            String::new()
+        } else {
+            format!("after:\n  - {after}\n")
+        };
+        std::fs::write(
+            dir.join(format!("{id}.md")),
+            format!("---\nid: {id}\ntitle: {title}\nstatus: {status}\nrank: {rank}\n{after}---\n"),
+        )
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_pilot_takes_a_tracked_item_once_its_predecessors_are_done() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        put_item(&root, "aaaa", "a", "todo", "", "Alpha");
+        put_item(&root, "bbbb", "b", "todo", "aaaa", "Beta");
+        put_item(&root, "cccc", "c", "todo", "", "Gamma");
+        put_item(&root, "dddd", "d", "proposed", "", "Delta");
+        put_item(&root, "eeee", "e", "blocked", "", "Epsilon");
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilot = Pilot::new(root.clone());
+        pilot
+            .advance(&mut graph, |_| true, 4, false, &[])
+            .await
+            .unwrap();
+        let titles = graph
+            .nodes()
+            .map(|node| node.title.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(titles, ["Alpha", "Gamma"], "independent items go together");
+        let ticket = graph.nodes().next().unwrap().ticket.clone().unwrap();
+        assert_eq!(ticket, format!("tracked:{}#item:aaaa", root.display()));
+        assert!(pilot.owns(&ticket));
+
+        put_item(&root, "aaaa", "a", "done", "", "Alpha");
+        pilot
+            .advance(&mut graph, |_| true, 4, false, &[])
+            .await
+            .unwrap();
+        let titles = graph
+            .nodes()
+            .map(|node| node.title.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(titles, ["Alpha", "Gamma", "Beta"]);
+    }
+
+    #[test]
+    fn two_sources_stop_the_pilot_with_a_clear_reason() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        put_item(&root, "aaaa", "a", "todo", "", "Alpha");
+        let graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let pilot = Pilot::new(root.clone());
+        assert_eq!(pilot.stop(&graph, &[], None), None);
+        std::fs::write(
+            root.join(".tmrw/tmrw.jsonc"),
+            r#"{ "tickets": { "source": "github:me/p" } }"#,
+        )
+        .unwrap();
+        let Some(Stop::Sources(why)) = pilot.stop(&graph, &[], None) else {
+            panic!("two sources must stop the pilot");
+        };
+        assert!(
+            why.contains(".tmrw/backlog") && why.contains("github:me/p"),
+            "{why}"
+        );
     }
 
     fn entry(project: &str, kind: InboxKind, reversible: bool) -> InboxEntry {
