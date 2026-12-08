@@ -42,6 +42,10 @@ const FRENCH: &[(&str, &str)] = &[
         "démarre une nouvelle session, nommée si un nom suit (l'ancienne reste pour /resume)",
     ),
     (
+        "inbox",
+        "ce qui t'attend : décisions en attente et sessions qui attendent",
+    ),
+    (
         "cockpit",
         "à décider, en cours, livré, coût, avancée par objectif et digest depuis ta dernière visite",
     ),

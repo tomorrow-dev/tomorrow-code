@@ -33,7 +33,7 @@ const STANDING: Localized = Localized::new(
     "{} · 5h reste {}% · 7j reste {}%",
     "{} · 5h {}% left · 7d {}% left",
 );
-const SESSIONS_WAIT: Localized = Localized::new("{} sessions t'attendent", "{} sessions wait");
+const FOR_YOU: Localized = Localized::new("à toi : {}", "for you: {}");
 const TRANSCRIPT_KEYS: Localized = Localized::new(
     "↑↓ j/k élément · [ ] tours · n/N échecs · entrée replie · e édite · y copie · r relance · o sortie · d revue · ctrl+o ferme",
     "↑↓ j/k item · [ ] turns · n/N failures · enter folds · e edits · y copies · r reruns · o output · d reviews · ctrl+o closes",
@@ -100,9 +100,9 @@ pub(crate) fn standing(lang: Lang, account: &str, five_hour: u8, seven_day: u8) 
     STANDING.fill(lang, &[&account, &five_hour, &seven_day])
 }
 
-/// `2 sessions wait`.
-pub(crate) fn sessions_wait(lang: Lang, count: usize) -> String {
-    SESSIONS_WAIT.fill(lang, &[&count])
+/// `for you: 2`: what waits for the person, the sessions and the parked decisions.
+pub(crate) fn for_you(lang: Lang, count: usize) -> String {
+    FOR_YOU.fill(lang, &[&count])
 }
 
 /// The keys of Ctrl+O, while it is open.
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn the_french_words_fill_their_places() {
-        assert_eq!(sessions_wait(Lang::Fr, 2), "2 sessions t'attendent");
+        assert_eq!(for_you(Lang::Fr, 2), "à toi : 2");
         assert_eq!(
             session_waits(Lang::En, "fix the parser"),
             "fix the parser waits"

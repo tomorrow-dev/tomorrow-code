@@ -56,6 +56,8 @@ pub(crate) struct Task {
     pub report: String,
     /// What an agent is doing, in human words, and the tool of its last call.
     doing: Option<(String, String)>,
+    /// What the agent's calls counted, input and output, in tokens.
+    pub tokens: u64,
     /// When the task last showed a sign of life.
     seen: Instant,
     /// The permission request the agent waits on, by its id, until it goes on.
@@ -136,6 +138,7 @@ impl Task {
             ended: None,
             report: String::new(),
             doing: None,
+            tokens: 0,
             seen: Instant::now(),
             asking: None,
         })
@@ -208,6 +211,15 @@ impl Tasks {
                     task.doing = Some((title.clone(), tool.clone()));
                     task.seen = Instant::now();
                     task.asking = None;
+                }
+            }
+            Event::SubagentUsage {
+                agent: Some(agent),
+                usage,
+                ..
+            } => {
+                if let Some(task) = self.tasks.iter_mut().find(|task| task.id == *agent) {
+                    task.tokens += usage.context_tokens() + usage.output_tokens;
                 }
             }
             Event::PermissionRequest {
@@ -310,6 +322,7 @@ impl Tasks {
             ended: None,
             report: String::new(),
             doing: None,
+            tokens: 0,
             seen: now,
             asking: None,
         });
@@ -440,5 +453,39 @@ mod tests {
             tool: "Bash".into(),
         });
         assert_eq!(tasks.all()[0].health(), Health::Working);
+    }
+
+    #[test]
+    fn an_agent_counts_the_tokens_of_its_own_calls() {
+        let mut tasks = Tasks::default();
+        let session_id = tmrw_core::SessionId("s".into());
+        tasks.apply(&Event::ToolCall {
+            session_id: session_id.clone(),
+            id: "c1".into(),
+            name: "Agent".into(),
+            input: json!({"description": "scan"}),
+        });
+        tasks.apply(&Event::ToolResult {
+            session_id: session_id.clone(),
+            id: "c1".into(),
+            content: "agentId: a1".into(),
+            is_error: false,
+            refusal: None,
+            masked: 0,
+        });
+        let spent = |agent: &str, input_tokens: u64| Event::SubagentUsage {
+            session_id: session_id.clone(),
+            agent: Some(agent.into()),
+            model: "m".into(),
+            usage: tmrw_provider::Usage {
+                input_tokens,
+                output_tokens: 10,
+                ..Default::default()
+            },
+        };
+        tasks.apply(&spent("a1", 100));
+        tasks.apply(&spent("a1", 50));
+        tasks.apply(&spent("other", 7));
+        assert_eq!(tasks.all()[0].tokens, 170);
     }
 }

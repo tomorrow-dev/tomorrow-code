@@ -56,6 +56,7 @@ const COMMANDS: &[&dyn SlashCommand] = &[
     &Cost,
     &Stats,
     &Cockpit,
+    &Inbox,
     &Usage,
     &RateLimitOptions,
     &Insights,
@@ -2443,6 +2444,46 @@ impl SlashCommand for Cockpit {
             Ok(text) => app.notice(Level::Info, text),
             Err(message) => app.notice(Level::Error, format!("/cockpit failed: {message}")),
         }
+    }
+}
+
+/// `/inbox` lists what waits for the person: the decisions parked in the inbox, with the time
+/// their recommendation applies by itself, and the other sessions that wait.
+struct Inbox;
+
+impl SlashCommand for Inbox {
+    fn name(&self) -> &'static str {
+        "inbox"
+    }
+
+    fn summary(&self) -> &'static str {
+        "what waits for you: parked decisions and sessions that wait"
+    }
+
+    fn run(&self, app: &mut App, _args: &str) {
+        let french = app.lang() != Lang::En;
+        let mut lines = Vec::new();
+        for (asks, due) in app.parked_asks() {
+            let mut line = format!("? {asks}");
+            if let Some(due) = due {
+                let at = crate::narration::clock(u64::try_from(due / 1000).unwrap_or_default());
+                line.push_str(&match french {
+                    true => format!(" (recommandation appliquée à {at})"),
+                    false => format!(" (recommendation applies at {at})"),
+                });
+            }
+            lines.push(line);
+        }
+        for session in app.waiting() {
+            lines.push(format!("● {}", session.title()));
+        }
+        if lines.is_empty() {
+            lines.push(match french {
+                true => "Rien n'attend.".to_owned(),
+                false => "Nothing waits for you.".to_owned(),
+            });
+        }
+        app.notice(Level::Info, lines.join("\n"));
     }
 }
 

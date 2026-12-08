@@ -2506,6 +2506,14 @@ fn task_rows(app: &App, width: usize) -> Vec<Line<'static>> {
         .collect()
 }
 
+/// `820 tok`, `12.4k tok`.
+fn tokens_short(tokens: u64) -> String {
+    match tokens {
+        0..1000 => format!("{tokens} tok"),
+        _ => format!("{:.1}k tok", tokens as f64 / 1000.0),
+    }
+}
+
 /// The live line of a task: at work in the colour of work, stuck (quiet for a minute) in the
 /// colour of warnings, stopped or failed in the colour of errors.
 fn task_line(
@@ -2523,6 +2531,9 @@ fn task_line(
         Health::Done => ("✓", theme.dim),
     };
     let mut tail = format!(" · {}", narration::short(task.ran()));
+    if task.tokens > 0 {
+        tail.push_str(&format!(" · {}", tokens_short(task.tokens)));
+    }
     if let Some(tool) = task.last_tool() {
         tail.push_str(&format!(" · {tool}"));
     }
@@ -3100,18 +3111,19 @@ fn model_label(model: &str) -> String {
     clean(&format!("{} {}", family.join("-"), version.join(".")))
 }
 
-/// `● fix the date parser waits`, `● 2 sessions wait`: the other sessions that wait for the user.
+/// `● fix the date parser waits`, `● for you: 3`: what waits for the user, the other sessions and
+/// the decisions parked in the inbox.
 fn waiting_label(app: &App) -> Option<String> {
     let lang = app.lang();
-    match app.waiting() {
-        [] => None,
-        [one] => Some(format!(
+    match (app.waiting(), app.parked().count()) {
+        ([], 0) => None,
+        ([one], 0) => Some(format!(
             "● {}",
             words::footer::session_waits(lang, &clean(one.title()))
         )),
-        many => Some(format!(
+        (sessions, parked) => Some(format!(
             "● {}",
-            words::footer::sessions_wait(lang, many.len())
+            words::footer::for_you(lang, sessions.len() + parked)
         )),
     }
 }
@@ -5160,7 +5172,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         assert!(one.ends_with("● fix the parser waits"), "{one}");
 
         app.on_event(&waits(&["a", "b"]));
-        assert!(screen(&mut app, 100, 8).ends_with("● 2 sessions wait"));
+        assert!(screen(&mut app, 100, 8).ends_with("● for you: 2"));
 
         app.on_event(&waits(&[]));
         assert!(!screen(&mut app, 100, 8).contains("slot-1"));

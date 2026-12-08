@@ -296,8 +296,8 @@ pub struct App {
     checkout: Option<Checkout>,
     /// The other sessions that wait for the user, as the core last told them.
     waiting: Vec<WaitingSession>,
-    /// The decisions parked in the inbox that wait, by id, with their due date.
-    parked: HashMap<String, Option<i64>>,
+    /// The decisions parked in the inbox that wait, by id, with their due date and what they ask.
+    parked: HashMap<String, (Option<i64>, String)>,
     /// The last sessions of the folder, under the welcome.
     resume_point: Option<ResumePoint>,
     /// What the last interruption left to choose, and its keys as the footer says them, until
@@ -3750,7 +3750,12 @@ impl App {
                     let typing = !self.composer.is_empty();
                     self.dialog
                         .push(format!("{DECISION}{}", decision.id), question, None, typing);
-                    self.parked.insert(decision.id.clone(), decision.due_at);
+                    let asks = decision.question["questions"][0]["question"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned();
+                    self.parked
+                        .insert(decision.id.clone(), (decision.due_at, asks));
                 }
             }
             Event::DecisionSettled { decision, .. } => {
@@ -4701,7 +4706,18 @@ impl App {
     /// recommendation applies by itself (milliseconds since the epoch), for the gray note of the
     /// dialog and the count of the title.
     pub fn parked(&self) -> impl Iterator<Item = (&str, Option<i64>)> {
-        self.parked.iter().map(|(id, due)| (id.as_str(), *due))
+        self.parked.iter().map(|(id, (due, _))| (id.as_str(), *due))
+    }
+
+    /// What the parked decisions ask, oldest due first, for `/inbox`.
+    pub fn parked_asks(&self) -> Vec<(&str, Option<i64>)> {
+        let mut asks: Vec<_> = self
+            .parked
+            .values()
+            .map(|(due, asks)| (asks.as_str(), *due))
+            .collect();
+        asks.sort_by_key(|(_, due)| due.unwrap_or(i64::MAX));
+        asks
     }
 
     /// Turns what the user decided into the answer for the core.

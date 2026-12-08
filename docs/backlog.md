@@ -39,8 +39,8 @@ PR) :
   lignes « à faire » de `parity.md`. Budget JS du premier chargement à surveiller.
 
 **À faire**
-- [ ] Minimalisme, restes TUI : les tâches de fond finies restent quelques secondes, ligne de mission au repos,
-  bandeau du démon sans service, `$` dans le récap de tour, liste des touches de Ctrl+O.
+- [ ] Minimalisme, restes TUI : (fait : tâches de fond finies cinq secondes dans la pile, ligne de mission absente au
+  repos) ; reste : bandeau du démon sans service, `$` dans le récap de tour, liste des touches de Ctrl+O.
 - [x] Minimalisme, restes web : réglages d'autocompaction repliés, pastilles compte et effort fusionnées (compte nommé
   seulement s'il y en a plusieurs), puces et blocs « par projet » masqués pour un projet unique.
 - [ ] Objectifs, restes (le dépôt d'un ticket parmi ceux d'un autre objectif l'y déplace : livré) : écritures GitHub
@@ -54,8 +54,8 @@ PR) :
   produire.
 - [ ] Vitesse perçue mesurée : première saisie ≤ 50 ms, aucun spinner de plus de 300 ms sans texte, ouverture de
   session instantanée, flux sans saccade ; le web en banc aussi.
-- [ ] Audit A1-002 (raison du « Go » dans la ligne du TUI) et A1-003 (fil de sous-agent vide), `tmrw update` qui
-  relance le démon.
+- [ ] Audit A1-002 (raison du « Go » dans la ligne du TUI) et `tmrw update` qui relance le démon. (A1-003 fait :
+  `agent_lines` lisait les lignes du journal comme des messages entiers au lieu des blocs seuls.)
 - [x] Docs : `autonomous-work.md` (limites à jour : plus que `tmrw update` sans redémarrage du daemon), `CLAUDE.md` à 77
   lignes et déjà à jour (livraison directe, décision du 2026-12-03). Reste : recaler `parity.md` sur le code et les tranches 5 de ce fichier.
 - [ ] Rejouer en conditions réelles : chaque friction rencontrée devient un ticket « dogfood », corrigé le jour même.
@@ -113,10 +113,10 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   et test « DOM au repos » (aucune mutation sans événement) dans `e2e`.
 - [x] P2. Accueil : « Aujourd'hui : N livrés · N en cours · N qui t'attend », boîte « à toi », liste « En cours » (une
   ligne vivante par élément : projet, titre, étape en mots simples, progression, temps restant), fil « Livré
-  aujourd'hui », une ligne par jalon actif ; tous projets confondus. TUI : compteurs dans le pied, liste dans `/status`. (Web fait ; TUI : reste.)
+  aujourd'hui », une ligne par jalon actif ; tous projets confondus. TUI : compteurs dans le pied, liste dans `/status`. (Web fait ; TUI : « à toi : N » dans le pied fait, liste dans `/status` : reste.)
 - [x] P3. Décision sur téléphone : un écran, question en mots métier, recommandation pré-sélectionnée et son pourquoi,
   ce que change un non, « OK / Autre choix / Plus tard », détails repliés ; lot de décisions en une notification,
-  « tout accepter ». TUI : `/inbox`, « à toi : N » dans le pied. (Web fait ; TUI `/inbox` et « à toi : N » : reste.)
+  « tout accepter ». TUI : `/inbox`, « à toi : N » dans le pied. (Web fait ; TUI `/inbox` et « à toi : N » fait.)
 - [ ] P4. Moteur de backlog : `.tmrw/backlog/<id>-<slug>.md` et `.tmrw/roadmap/<id>.md` (frontmatter, rang
   fractionnaire, id base32 court, archive par jalon), index du daemon, `tmrw backlog check` ; statut d'exécution dans le
   daemon, transitions écrites sur `main` en un commit groupé.
@@ -213,8 +213,8 @@ Détail : `docs/internal/decisions.md`, « Rigueur, console propre et TUI épur�
 - [x] Q8. Garde rouge connue : `reference.rs` et `cli::tests::the_completion_of_each_shell_covers_the_commands_and_options`
   (conflit clap `-i` de la commande `purge`), `external::tests::the_setting_chooses_the_tools` ; `tmrw docs reference`
   à relancer.
-- [ ] Q9. Jetons par agent dans le pied du TUI : le cœur n'attribue pas `SubagentUsage` à un agent ; changement de cœur et
-  du schéma d'événement, puis affichage par ligne d'agent (suite de Q4).
+- [x] Q9. Jetons par agent dans le pied du TUI : `SubagentUsage.agent` (id de l'agent, absent pour un appel fait pour la
+  session) et jetons sur la ligne de chaque tâche de la pile.
 - [x] Q10. Débordement de l'accueil web (P2/P3) : la grille `.hm` s'élargissait au contenu le plus long (page de 13 000 px
   avec le scénario `extreme`) ; colonne `minmax(0, 1fr)`, bancs `e2e:overflow`, `rest`, `errors`, `smoke` verts.
 - [x] Q6. Bancs navigateur plus rapides : un seul parcours (console, débordement, repos), `vite preview` au lieu du serveur

@@ -1365,15 +1365,16 @@ pub fn agent_lines(messages: &[crate::history::JournaledMessage]) -> Vec<AgentLi
     };
     let mut lines = Vec::new();
     for journaled in messages {
-        let Ok(message) = serde_json::from_str::<Message>(&journaled.json) else {
+        // The journal holds the blocks alone, the role beside them.
+        let Ok(content) = serde_json::from_str::<Vec<ContentBlock>>(&journaled.json) else {
             continue;
         };
-        let role = if message.role == Role::Assistant {
+        let role = if journaled.role == Role::Assistant {
             "assistant"
         } else {
             "user"
         };
-        for block in &message.content {
+        for block in &content {
             let (role, text) = match block {
                 ContentBlock::Text { text, .. } => (role, text.clone()),
                 ContentBlock::ToolUse { name, input, .. } => {
@@ -3677,7 +3678,7 @@ impl Session {
             return;
         }
         match &self.spending {
-            Some(spending) => spending.report(&self.model, usage).await,
+            Some(spending) => spending.report(Some(&self.id.0), &self.model, usage).await,
             None => {
                 if let Some(cost) = self.cost.add(&self.model, usage) {
                     let _ = self
@@ -3709,4 +3710,27 @@ impl Session {
 fn asks_deeper(text: &str) -> bool {
     text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
         .any(|word| word.eq_ignore_ascii_case("ultrathink"))
+}
+
+#[cfg(test)]
+mod agent_lines_tests {
+    use super::*;
+    use crate::history::JournaledMessage;
+
+    #[test]
+    fn the_story_of_a_subagent_reads_the_blocks_the_journal_keeps() {
+        let row = |role, json: &str| JournaledMessage {
+            role,
+            json: json.to_owned(),
+        };
+        let lines = agent_lines(&[
+            row(Role::User, r#"[{"type":"text","text":"scan"}]"#),
+            row(Role::Assistant, r#"[{"type":"text","text":"done"}]"#),
+        ]);
+        let told: Vec<_> = lines
+            .iter()
+            .map(|line| (line.role.as_str(), line.text.as_str()))
+            .collect();
+        assert_eq!(told, [("user", "scan"), ("assistant", "done")]);
+    }
 }

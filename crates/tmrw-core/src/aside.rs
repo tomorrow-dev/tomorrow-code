@@ -237,7 +237,7 @@ impl Asides {
     }
 
     async fn bill(&self, model: &str, usage: Usage) {
-        self.spending.report(model, usage).await;
+        self.spending.report(None, model, usage).await;
     }
 }
 

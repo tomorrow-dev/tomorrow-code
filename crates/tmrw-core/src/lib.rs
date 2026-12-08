@@ -1014,6 +1014,10 @@ pub enum Event {
     /// summary request of a compaction. The `TurnEnd` of the session counts only its own calls.
     SubagentUsage {
         session_id: SessionId,
+        /// The agent that made the call, by the id its [`Event::SubagentActivity`] names; `None`
+        /// for a call made for the session itself (a `prompt` hook, a side question).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<String>,
         model: String,
         usage: Usage,
     },

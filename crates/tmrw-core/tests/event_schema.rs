@@ -169,6 +169,7 @@ fn events() -> Vec<Event> {
         },
         Event::SubagentUsage {
             session_id: session(),
+            agent: Some("a1".into()),
             model: "m".into(),
             usage: Usage::default(),
         },

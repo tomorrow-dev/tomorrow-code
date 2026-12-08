@@ -115,9 +115,10 @@ impl Spending {
 
     /// Tells the session that a call of a subagent to `model` cost `usage`, and counts it in
     /// what the tree spent. A session nobody listens to any more has nobody to tell.
-    pub(crate) async fn report(&self, model: &str, usage: Usage) {
+    pub(crate) async fn report(&self, agent: Option<&str>, model: &str, usage: Usage) {
         let event = Event::SubagentUsage {
             session_id: self.session.clone(),
+            agent: agent.map(str::to_owned),
             model: model.to_owned(),
             usage,
         };
@@ -177,7 +178,7 @@ impl Activity {
 /// what the session spent, as a subagent's call: nothing outside the task of a session.
 pub async fn bill_side_call(model: &str, usage: tmrw_provider::Usage) {
     if let Some(spending) = Spending::current() {
-        spending.report(model, usage).await;
+        spending.report(None, model, usage).await;
     }
 }
 
