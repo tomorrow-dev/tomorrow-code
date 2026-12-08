@@ -81,6 +81,7 @@ mod tests {
             host: None,
             progress: None,
             resumes_at: None,
+            running: Vec::new(),
         }
     }
 

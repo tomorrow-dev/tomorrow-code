@@ -6,7 +6,7 @@ import type { Project } from "../gen/Project";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectProposal } from "../gen/ProjectProposal";
 import { t } from "../i18n";
-import { BUILD, GLOBAL, GLOBAL_ONLY_IN_PROJECT, NEW_SESSION, type Page, PILOT } from "../nav";
+import { BUILD, GLOBAL, GLOBAL_ONLY_IN_PROJECT, NEW_SESSION, type Page, PILOT, RUNNING } from "../nav";
 import { http } from "../net";
 import { href, path, project } from "../router";
 import { cycleTheme } from "../theme";
@@ -72,6 +72,9 @@ function OrgRepos(props: { group: ProjectGroup }) {
 }
 
 export function Rail() {
+  /** The sessions at work and the background tasks: the running view shows only while there are some. */
+  const running = () =>
+    state.sessions.reduce((n, s) => n + (s.state === "working" ? 1 : 0) + s.running.length, 0);
   const waits = (id: string) =>
     state.sessions.filter((s) => s.project === id && s.state === "waiting").length;
 
@@ -183,6 +186,9 @@ export function Rail() {
         <Link page={PILOT[1] as Page} />
         <Link page={PILOT[2] as Page} />
         <Link page={PILOT[3] as Page} />
+        <Show when={running() > 0}>
+          <Link page={RUNNING} right={<span class="count">{running()}</span>} />
+        </Show>
         <Show
           when={currentProject()}
           fallback={

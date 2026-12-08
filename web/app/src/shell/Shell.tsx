@@ -46,6 +46,7 @@ const page = (ns: Namespace | Namespace[], load: () => Promise<{ default: Compon
   lazy(() => Promise.all([loadStrings(ns), load()]).then(([, m]) => m));
 const Sessions = page("sessions", () => import("../pages/sessions/Sessions"));
 const SessionPage = page("session", () => import("../pages/session/SessionPage"));
+const Running = page("sessions", () => import("../pages/sessions/Running"));
 const Tickets = page(["tickets", "goals"], () => import("../pages/tickets/Tickets"));
 const Capacite = page(["capacity", "onboarding"], () => import("../pages/capacite/Capacite"));
 const Journal = page(["journal", "onboarding"], () => import("../pages/journal/Journal"));
@@ -141,6 +142,9 @@ export function Shell() {
             </Match>
             <Match when={path() === "/sessions"}>
               <Sessions />
+            </Match>
+            <Match when={path() === "/en-cours"}>
+              <Running />
             </Match>
             <Match when={path() === "/session"}>
               <SessionPage />

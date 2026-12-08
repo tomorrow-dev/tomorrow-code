@@ -16,7 +16,7 @@ export const bindings: Record<CoreCommand["type"], string> = {
   stop_background: "Session page: stop the background tasks; Stop in the Tasks section of the panel",
   agent_view: "Session panel: a click on an agent of the Tasks section opens its live story",
   agent_write: "None: the agent view is a terminal screen (TUI)",
-  agent_stop: "None: the agent view is a terminal screen (TUI)",
+  agent_stop: "Running view: Stop on a background agent or command",
   clean_worktrees: "System page: Clean worktrees on the worktree pool",
   title: "Session header: the title the core names, asked when a turn ends",
   history: "Session composer: ↑ and Ctrl+R recall the prompts typed before",

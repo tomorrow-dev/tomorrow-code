@@ -211,6 +211,9 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub resumes_at: Option<Timestamp>,
+    /// Its subagents and commands that run in the background now, for the running view.
+    #[serde(default)]
+    pub running: Vec<BackgroundTask>,
 }
 
 /// The line of a pushed state: `3 agents · 2/5 · ETA 25 min · nothing waits`.

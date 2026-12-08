@@ -6,6 +6,7 @@ export type PageId =
   | "goals"
   | "tickets"
   | "sessions"
+  | "running"
   | "new"
   | "code"
   | "prs"
@@ -57,6 +58,9 @@ export const GLOBAL: Page[] = [
   page("settings", "/reglages", "nav.settings", "page.settings.q", "settings", "r"),
   page("system", "/systeme", "nav.system", "page.system.q", "shield", "y"),
 ];
+
+/** Shown only while something runs. */
+export const RUNNING: Page = page("running", "/en-cours", "nav.running", "page.running.q", "play");
 
 export const NEW_SESSION: Page = page("new", "/nouvelle", "nav.new_session", "page.new.q", "plus");
 

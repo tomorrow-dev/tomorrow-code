@@ -14,9 +14,9 @@ use tmrw_web::{
     Terminals, WebServer, WebSettings,
 };
 use tmrw_web_types::{
-    Autonomy, Change, Command, Decision, DecisionKind, Delta, Detail, DetailDelta, Host, PeriodId,
-    PeriodSummary, PermissionMode, Phrase, Project, Question, QuietHours, Reply, Routine, Session,
-    SessionDetail, SessionState, Settings, Signal, Snapshot, TicketSource,
+    Autonomy, Change, Command, Decision, DecisionKind, Delta, Detail, DetailChange, DetailDelta,
+    Host, PeriodId, PeriodSummary, PermissionMode, Phrase, Project, Question, QuietHours, Reply,
+    Routine, Session, SessionDetail, SessionState, Settings, Signal, Snapshot, TicketSource,
 };
 use tokio::sync::broadcast;
 use tokio::task::JoinHandle;
@@ -619,10 +619,23 @@ impl DaemonBackend {
             if deltas.is_empty() {
                 return;
             }
+            let running = deltas.iter().rev().find_map(|delta| match &delta.change {
+                DetailChange::TasksSet { tasks } => Some(
+                    tasks
+                        .iter()
+                        .filter(|task| task.ended_at.is_none())
+                        .cloned()
+                        .collect::<Vec<_>>(),
+                ),
+                _ => None,
+            });
             page.take(deltas);
             let decisions = decisions(id, &page.projection, now as i64);
             drop(pages);
             let mut deltas = self.vue().decide(id, decisions);
+            if let Some(running) = running {
+                deltas.extend(self.vue().ran(id, running));
+            }
             if let tmrw_core::Event::Progress { progress, .. } = &event {
                 let root = self.card(id).map(|card| card.cwd).unwrap_or_default();
                 let line =
@@ -2395,6 +2408,8 @@ struct Vue {
     snoozed: BTreeMap<String, (std::time::Instant, Decision)>,
     /// The state each session last pushed, which its row carries.
     progress: BTreeMap<String, tmrw_web_types::ProgressLine>,
+    /// The background tasks each session runs now, which its row carries.
+    running: BTreeMap<String, Vec<tmrw_web_types::BackgroundTask>>,
     kept: VecDeque<Delta>,
     /// The last change of the skills told, and when: the sessions that saw the same one on disk
     /// tell it once.
@@ -2458,6 +2473,12 @@ impl Vue {
         for (id, line) in &self.progress {
             if let Some(row) = rows.get_mut(id) {
                 row.progress.get_or_insert_with(|| line.clone());
+            }
+        }
+        self.running.retain(|id, _| rows.contains_key(id));
+        for (id, tasks) in &self.running {
+            if let Some(row) = rows.get_mut(id) {
+                row.running.clone_from(tasks);
             }
         }
         for (id, at) in resumes {
@@ -2558,6 +2579,24 @@ impl Vue {
         }
         row.progress = Some(line);
         let change = Change::SessionUpsert { value: row.clone() };
+        self.number(vec![change])
+    }
+
+    /// The session `id` runs `tasks` in the background now; the delta of its row when they
+    /// changed.
+    fn ran(&mut self, id: &str, tasks: Vec<tmrw_web_types::BackgroundTask>) -> Vec<Delta> {
+        let Some(row) = self.rows.get_mut(id) else {
+            return Vec::new();
+        };
+        if row.running == tasks {
+            return Vec::new();
+        }
+        row.running.clone_from(&tasks);
+        let change = Change::SessionUpsert { value: row.clone() };
+        match tasks.is_empty() {
+            true => self.running.remove(id),
+            false => self.running.insert(id.to_owned(), tasks),
+        };
         self.number(vec![change])
     }
 
@@ -2714,6 +2753,7 @@ fn row(card: &Card) -> Session {
         host: None,
         progress: None,
         resumes_at: None,
+        running: Vec::new(),
     }
 }
 
@@ -2813,6 +2853,7 @@ fn queued_row(queued: &super::queue::Queued) -> Session {
         host: None,
         progress: None,
         resumes_at: None,
+        running: Vec::new(),
     }
 }
 
