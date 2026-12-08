@@ -1749,3 +1749,19 @@ Cadrage produit ; l'implémentation se découpe en lots dans `docs/backlog.md`.
 - **Fusion automatique :** les critères écrits par l'agent doivent chacun avoir une preuve exécutée (test ou commande) et
   la revue à froid être verte ; un critère non prouvé range l'élément en « Prêt à tester » au lieu de le fusionner.
 - **Id de l'élément :** porté par la branche et la PR (`k7m2-…`) pour que GitHub s'y rattache seul.
+
+## Positionnement : idées d'Hermes, dogfooding, preuves, ordre (2026-12-08)
+
+D'après l'étude des concurrents (Hermes Agent de Nous Research, opencode, Amp, Warp Factories, Conductor, Vibe Kanban…) :
+
+- **Créneau :** travail de fond durable depuis le téléphone, sur sa propre infrastructure (daemon, PWA, VPS, Tailscale),
+  pilotable sans mots techniques, compatible Claude Code et multi-fournisseurs, fiable (mises à jour signées, sandbox).
+- **Skills proposés :** à la fin d'un élément, l'agent propose 0 à 2 skills (`.tmrw/skills-proposed/`) que la personne
+  valide en un geste avant qu'ils soient gardés ; jamais de réécriture silencieuse (contre-exemple : le curator d'Hermes).
+- **Passerelle Telegram :** après P3, elle réutilise la carte de décision (OK / Autre choix / Plus tard) et le résumé du
+  soir ; les autres messageries viennent par les canaux de la tranche 6.
+- **Dogfooding :** après P4c et P5, le backlog de tomorrow-code passe sur `.tmrw/backlog` (import), le Kanban et la
+  Roadmap pilotent le projet et l'autopilote exécute les lots avec le script de workflow par défaut.
+- **Preuves publiques :** une page « Preuves » du README, mise à jour par la garde nocturne : taux de compatibilité d'un
+  corpus de hooks, skills et plugins de Claude Code, banc de perf, console propre.
+- **Ordre du pilotage après P5 :** P4c, P2, P3, P11, P14, puis P6 à P10, P12, P13.

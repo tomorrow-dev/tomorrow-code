@@ -102,7 +102,7 @@ le lot 15 du cadrage passe après la phase 3.
 ### Pilotage du développeur non technique (prioritaire, décision du 2026-12-08)
 
 Détail : `docs/internal/decisions.md`, de « Pilotage : le développeur non technique en arrière-plan » à « Versions ».
-Ordre de livraison ; chaque écran passe la recette de « Finition » (captures 375/1024/1440 clair et sombre,
+Ordre de livraison (décision du 2026-12-08 : après P5, P4c, P2, P3, P11, P14, puis le reste) ; chaque écran passe la recette de « Finition » (captures 375/1024/1440 clair et sombre,
 Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 
 - [ ] P1. Design system : jetons (couleurs d'état uniques partout, espacements, rayons, ombres, Inter + JetBrains
@@ -151,6 +151,11 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   ne lance rien (A1-002) et de l'état au repos passé en `Done`, puis nœud de graphe dont le travail est un script de
   workflow (modèle par défaut remplaçable par projet), `/batch` et workflows sur ce chemin, concurrence adaptative,
   échelle d'escalade, journal de productivité (délai, premier coup, coût, inactivité) dans le résumé du soir.
+- [ ] P15. Skills proposés en fin d'élément (`.tmrw/skills-proposed/`, validés en un geste).
+- [ ] P16. Passerelle Telegram (après P3) : carte de décision et résumé du soir.
+- [ ] P17. Dogfooding : le backlog de tomorrow-code sur `.tmrw/backlog` (après P4c et P5).
+- [ ] P18. Page « Preuves » du README : banc de compatibilité Claude Code, perf, console propre, mise à jour par la garde
+  nocturne.
 
 ### Rigueur et TUI épuré (prioritaire, décision du 2026-12-08)
 
