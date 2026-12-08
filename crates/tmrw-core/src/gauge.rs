@@ -61,6 +61,8 @@ impl Gauge {
 /// nearly, or used twice as fast as its time past half of it; amber from 80 %, or used 1.5 times
 /// as fast past 30 %. Under a tenth of the window gone, the pace is too noisy to judge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum PaceLevel {
     Ok,
