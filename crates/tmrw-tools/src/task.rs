@@ -1074,6 +1074,8 @@ pub struct Background {
     searches: SearchBudget,
     /// What a teammate that ended its turn tells ([`IdleGate`]), once the host installed it.
     idle: OnceLock<Arc<dyn IdleGate>>,
+    /// The background commands of the tree, which [`Self::stop_task`] stops one by one too.
+    shells: OnceLock<Weak<crate::shell::Shells>>,
 }
 
 /// What a teammate that ended its turn tells: the `TeammateIdle` hooks of Claude Code.
@@ -1554,6 +1556,7 @@ impl Background {
             runner: OnceLock::new(),
             searches: SearchBudget::default(),
             idle: OnceLock::new(),
+            shells: OnceLock::new(),
         })
     }
 
@@ -1774,6 +1777,22 @@ impl Background {
     /// `None` when none answers to it.
     pub fn stop_agent(&self, key: &str) -> Option<Result<String, String>> {
         self.agents.stop(key)
+    }
+
+    /// Stops the background subagent or command whose ID (or, for a subagent, name) is `key`;
+    /// `None` when none answers to it.
+    pub fn stop_task(&self, key: &str) -> Option<Result<String, String>> {
+        self.stop_agent(key).or_else(|| {
+            self.shells
+                .get()
+                .and_then(Weak::upgrade)
+                .and_then(|shells| shells.stop_listed(key))
+        })
+    }
+
+    /// The background commands of the tree, which [`Self::stop_task`] reaches.
+    pub(crate) fn watch_shells(&self, shells: &Arc<crate::shell::Shells>) {
+        let _ = self.shells.set(Arc::downgrade(shells));
     }
 
     /// The background subagents that run, by agent ID, with their names.
