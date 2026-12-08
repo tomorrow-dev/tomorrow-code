@@ -29,7 +29,8 @@ const derived = createRoot(() => {
     if (!p || !reg || reg.projects.some((x) => x.id === p || x.copies.some((c) => c.path === p))) return;
     if (reg.groups.some((g) => g.id === p)) return;
     const named = reg.projects.filter((x) => x.name === p);
-    if (named.length === 1) setProject(named[0].id);
+    const [only] = named;
+    if (named.length === 1 && only) setProject(only.id);
   });
   return { registry, refetch, currentGroup, groupPaths };
 });
