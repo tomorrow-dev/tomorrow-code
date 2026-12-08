@@ -433,6 +433,19 @@ Environ 90 % des visites passent par elle.
       fusion passe par `↵`), `X` sélectionne, `Maj-X` sélectionne la plage ;
     - une décision qui arrive pendant la lecture (pointeur sur la file, ligne active ou sélection en cours) attend
       dans une pastille « n nouvelles » au lieu de pousser les lignes.
+- **Écran de décision (lot P3)** : sous 640 px, une décision de livraison, de budget, de confiance, de permission
+  (sans texte à éditer) ou de question s'ouvre sur `DecisionScreen`, plein écran (feuille centrée au-delà, quand on
+  l'ouvre par « Les passer en revue »). Contenu : la question en une phrase (`title`, mots métier : la source
+  daemon reformule, p. ex. « Livrer « X » ? » pour une fusion), la recommandation déjà choisie (`recommended`, sinon le verbe
+  `action`) avec son pourquoi en une ligne (`why`, sinon `context` : aucune invention), « Si tu refuses : … » (`if_no`,
+  absent s'il n'existe pas), le contexte technique replié sous « Détails ». Trois gestes en bas, au pouce : « OK »
+  (accepte, Entrée), « Autre choix » (les autres options d'une question, ou « Renvoyer… » pour une livraison ;
+  désactivé sans alternative), « Plus tard » (report existant) ; Échap ferme. Le lot (« Les passer en revue », dès
+  deux décisions résolvables) se présente une par une (« 2 sur 5 ») avec « Tout accepter (n) », qui applique la
+  recommandation à toutes sauf celles hors enveloppe ; le toast « Annuler » existant les défait. `Decision` gagne
+  `why` et `if_no` (optionnels), remplis par le daemon pour la fusion à valider (raison du retenu) et l'escalade
+  d'une session bloquée ; les autres types les laissent vides. Le tiroir ci-dessous reste la vue ordinateur et celle des
+  cadrages, dérives et permissions à éditer.
 - **Tiroir de décision** (plein écran sur téléphone) : le contenu dépend du type.
   - Livraison : preuves et avertissement d'irréversibilité.
   - Cadrage : questions à choix, la recommandée présélectionnée. Une écriture d'issue que la politique soumet à

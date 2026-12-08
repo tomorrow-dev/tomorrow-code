@@ -112,9 +112,9 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 - [x] P2. Accueil : « Aujourd'hui : N livrés · N en cours · N qui t'attend », boîte « à toi », liste « En cours » (une
   ligne vivante par élément : projet, titre, étape en mots simples, progression, temps restant), fil « Livré
   aujourd'hui », une ligne par jalon actif ; tous projets confondus. TUI : compteurs dans le pied, liste dans `/status`. (Web fait ; TUI : reste.)
-- [ ] P3. Décision sur téléphone : un écran, question en mots métier, recommandation pré-sélectionnée et son pourquoi,
+- [x] P3. Décision sur téléphone : un écran, question en mots métier, recommandation pré-sélectionnée et son pourquoi,
   ce que change un non, « OK / Autre choix / Plus tard », détails repliés ; lot de décisions en une notification,
-  « tout accepter ». TUI : `/inbox`, « à toi : N » dans le pied.
+  « tout accepter ». TUI : `/inbox`, « à toi : N » dans le pied. (Web fait ; TUI `/inbox` et « à toi : N » : reste.)
 - [ ] P4. Moteur de backlog : `.tmrw/backlog/<id>-<slug>.md` et `.tmrw/roadmap/<id>.md` (frontmatter, rang
   fractionnaire, id base32 court, archive par jalon), index du daemon, `tmrw backlog check` ; statut d'exécution dans le
   daemon, transitions écrites sur `main` en un commit groupé.
