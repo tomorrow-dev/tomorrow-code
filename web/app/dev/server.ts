@@ -302,6 +302,9 @@ const server = createServer(async (req, res) => {
         qr_svg: fakeQr(),
       } satisfies Pairing),
     );
+  } else if (url.pathname === "/api/projects") {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ projects: [], groups: [], proposals: [] }));
   } else if (url.pathname === "/api/starters") {
     const all = JSON.parse(readFileSync(new URL("./fixtures/starters.json", import.meta.url), "utf8")) as {
       project: string;

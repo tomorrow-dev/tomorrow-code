@@ -10,7 +10,3 @@ Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé 
 - **`sya-dev-01` injoignable** (ssh en délai dépassé) : les builds lourds Rust n'ont pas d'hôte. Le lot P4 (moteur de
   backlog, Rust) et la suite P7 à P9 qui en dépendent attendent un hôte ou de la place disque.
 
-## Constats à confirmer
-
-- Les captures de référence (`pnpm e2e:shots`) montrent un toast « Refused by the daemon (HTTP 404) » sur l'accueil
-  avec le faux daemon : un endpoint manque au faux daemon, ou le client en appelle un qui n'existe plus.
