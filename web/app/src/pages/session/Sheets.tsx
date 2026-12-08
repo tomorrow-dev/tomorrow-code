@@ -469,6 +469,12 @@ export function MemorySheet(props: { d: SessionDetail; onClose: () => void }) {
       void refetch();
     }
   };
+  const setAuto = async (on: boolean) => {
+    if (await send({ cmd: "set_auto_memory", session: props.d.head.id, on })) {
+      toast(t(on ? "session.memory.auto_on" : "session.memory.auto_off"), { ms: 3000 });
+      void refetch();
+    }
+  };
   return (
     <Sheet title="/memory" onClose={props.onClose}>
       <ul class="pick-list">
@@ -500,9 +506,21 @@ export function MemorySheet(props: { d: SessionDetail; onClose: () => void }) {
             </>
           )}
         </For>
-        <li class="muted">
-          {t("session.memory.auto")} {settings()?.auto_memory ?? "off"}
-        </li>
+        <Show when={settings()}>
+          {(s) => (
+            <li>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={s().auto_memory != null}
+                  onChange={(e) => void setAuto(e.currentTarget.checked)}
+                />{" "}
+                {t("session.memory.auto")}
+              </label>
+              <span class="muted">{s().auto_memory ?? ""}</span>
+            </li>
+          )}
+        </Show>
       </ul>
     </Sheet>
   );

@@ -1778,6 +1778,14 @@ impl Backend for DaemonBackend {
                     .map_err(Rejected::new)?;
                 Ok(None)
             }
+            Command::SetAutoMemory { session, on } => {
+                let folder = self.folder(&session)?;
+                tokio::task::spawn_blocking(move || folder.set_auto_memory(on))
+                    .await
+                    .map_err(|error| Rejected::new(error.to_string()))?
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
             Command::RunMaintenance { id } => {
                 super::system::run_maintenance(&self.data, &id).map_err(Rejected::new)?;
                 Ok(None)

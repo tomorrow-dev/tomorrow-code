@@ -946,6 +946,12 @@ pub enum Command {
         path: String,
         text: String,
     },
+    /// `/memory`: turns the auto memory on or off for the next sessions, as `autoMemoryEnabled`
+    /// of the user's settings of Claude Code.
+    SetAutoMemory {
+        session: String,
+        on: bool,
+    },
     SaveFile {
         project: String,
         path: String,
