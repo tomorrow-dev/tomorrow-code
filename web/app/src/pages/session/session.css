@@ -934,3 +934,17 @@ textarea.cmp-big {
   width: 56px;
   height: 4px;
 }
+.perm-rule {
+  display: flex;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.perm-rule input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+}
+.perm-rule select {
+  flex: none;
+  max-width: 40%;
+}

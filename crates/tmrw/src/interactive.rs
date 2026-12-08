@@ -111,9 +111,10 @@ enum Remote {
 
 /// Tells the screen and the daemon the permission mode and the sandbox mode at the start and at
 /// each change, whoever made it (Shift+Tab, a plan, `/sandbox`, a web client), and applies the
-/// `Command::Mode` and `Command::Sandbox` of a client, which the core does not own; a
-/// `Command::Model` goes to the screen as [`tmrw_core::Event::RemoteModel`], which switches, or
-/// answers with `Command::ModelRefused`, which goes to the clients as `Event::ModelRefused`.
+/// `Command::Mode`, `Command::Sandbox` and `Command::Remember` of a client, which the core does
+/// not own; a `Command::Model` goes to the screen as [`tmrw_core::Event::RemoteModel`], which
+/// switches, or answers with `Command::ModelRefused`, which goes to the clients as
+/// `Event::ModelRefused`.
 fn sync_modes(
     permissions: Permissions,
     session: tmrw_core::SessionId,
@@ -152,6 +153,11 @@ fn sync_modes(
                 }
                 Command::Sandbox { mode } => {
                     applying.sandbox_command(&format!("mode {mode}"));
+                }
+                Command::Remember { rule, scope } => {
+                    if let Err(error) = applying.remember(&rule, scope) {
+                        tracing::warn!("permission rule {rule}: {error}");
+                    }
                 }
                 command => {
                     if commands.send(command).await.is_err() {

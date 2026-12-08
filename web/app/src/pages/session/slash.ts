@@ -14,13 +14,20 @@ const SHEET_COMMANDS: Sheet[] = ["sandbox", "permissions", "hooks", "memory"];
 export type SlashResult =
   | { fresh: true }
   | { find: string }
-  | { branch: string }
+  | { branch: string; turns?: number }
   | { rename: string }
   | { command: CoreCommand; diff?: boolean; open?: boolean; sheet?: Sheet }
   | { sheet: Sheet }
   | { panel: true }
   | { config: true }
   | { exit: true }
+  | { go: string }
+  | { copy: number }
+  | { export: true }
+  | { theme: true }
+  | { keys: true }
+  | { ticket: string }
+  | { stop: true }
   | { prompt: string }
   | { say: string }
   | null;
@@ -57,6 +64,32 @@ export const SLASH_COMMANDS = [
   "config",
   "exit",
   "quit",
+  "btw",
+  "subtask",
+  "goal",
+  "recap",
+  "redo",
+  "tasks",
+  "bashes",
+  "team",
+  "agents",
+  "list-agents",
+  "peers",
+  "export",
+  "copy",
+  "theme",
+  "keybindings",
+  "keymap",
+  "stats",
+  "cockpit",
+  "t",
+  "stop",
+  "settings",
+  "debug-config",
+  "experimental",
+  "update",
+  "release-notes",
+  "restart",
 ] as const;
 
 /** Session commands the host reads in a prompt: they go as text, not as a command of the web. */
@@ -147,8 +180,10 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
     case "resume":
       return arg ? { find: arg } : { command: { type: "resume" } };
     case "branch":
-    case "fork":
-      return { branch: arg };
+    case "fork": {
+      const at = /^--turns\s+(\d+)\s*([\s\S]*)$/.exec(arg);
+      return at ? { branch: (at[2] ?? "").trim(), turns: Number(at[1]) } : { branch: arg };
+    }
     case "rename":
     case "name":
       return arg ? { rename: arg } : { say: say.usage };
@@ -165,7 +200,53 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
     case "status":
       return { panel: true };
     case "config":
+    case "settings":
+    case "debug-config":
+    case "experimental":
       return { config: true };
+    case "btw":
+      return arg ? { command: { type: "aside", question: arg } } : { say: say.usage };
+    case "subtask":
+      return arg ? { command: { type: "subtask", task: arg } } : { say: say.usage };
+    case "goal":
+      if (arg === "clear") return { command: { type: "clear_goal" } };
+      return arg ? { command: { type: "set_goal", condition: arg } } : { say: say.usage };
+    case "recap":
+      return { command: { type: "recap" } };
+    case "redo":
+      return { command: { type: "redo" } };
+    case "tasks":
+    case "bashes":
+    case "team":
+      return { panel: true };
+    case "agents":
+      return { go: "/extensions" };
+    case "list-agents":
+    case "peers":
+      return { go: "/en-cours" };
+    case "stats":
+      return { go: "/capacite" };
+    case "cockpit":
+      return { go: "/" };
+    case "update":
+    case "release-notes":
+    case "restart":
+      return { go: "/systeme" };
+    case "export":
+      return { export: true };
+    case "copy": {
+      const n = arg ? Number(arg) : 1;
+      return Number.isInteger(n) && n > 0 ? { copy: n } : { say: say.usage };
+    }
+    case "theme":
+      return { theme: true };
+    case "keybindings":
+    case "keymap":
+      return { keys: true };
+    case "t":
+      return arg ? { ticket: arg } : { say: say.usage };
+    case "stop":
+      return { stop: true };
     case "exit":
     case "quit":
       return { exit: true };

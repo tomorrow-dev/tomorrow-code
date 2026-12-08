@@ -17,10 +17,12 @@ import { http } from "../../net";
 import { href, navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
-import { composerInsert, dismissable, setComposerInsert, toast } from "../../ui";
+import { cycleTheme, theme } from "../../theme";
+import { composerInsert, dismissable, setComposerInsert, setKeysOpen, toast } from "../../ui";
 import { branchSession } from "./branch";
 import { shellCommand, shellOutput } from "./context";
 import { exitSession } from "./exit";
+import { answerText, exportSession } from "./exportText";
 import { Foot, UsageCard } from "./Foot";
 import { panelAsk, setDiffOpen, setPanelAsk, setSheet, setShellRuns, shellRuns } from "./previewState";
 import { renameSession } from "./rename";
@@ -444,6 +446,19 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     setShellRuns([...shellRuns(), { session: id(), command, code: reply.code, output: shellOutput(reply) }]);
   };
 
+  /** `/copy [n]`: the answer `n` turns back, 1 the last one, in the clipboard. */
+  const copyAnswer = async (n: number) => {
+    const text = props.d.turns.map(answerText).filter(Boolean).at(-n);
+    if (!text) return toast(t("session.copy_none"), { ms: 3000 });
+    await navigator.clipboard.writeText(text);
+    toast(t("session.copied"), { ms: 1800 });
+  };
+  /** `/t <text>`: a ticket in the backlog of the session's project. */
+  const addTicket = async (title: string) => {
+    if (await send({ cmd: "create_ticket", project: props.d.head.project, title, objective: null }))
+      toast(t("session.ticket_added", { title }), { ms: 2500 });
+  };
+
   const submit = (strict = false) => {
     const value = text().trim();
     if (!value) return field?.focus();
@@ -467,8 +482,17 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
         setPanelAsk(panelAsk() + 1);
         toast(`${h.model} · ${h.permission} · ${t("session.context_pct")} ${h.context_pct} %`, { ms: 4000 });
       } else if ("config" in slash) navigate(href("/reglages", h.project));
+      else if ("go" in slash) navigate(href(slash.go, h.project));
+      else if ("export" in slash) exportSession(props.d);
+      else if ("copy" in slash) void copyAnswer(slash.copy);
+      else if ("theme" in slash) {
+        cycleTheme();
+        toast(`${t("session.theme")} ${theme()}`, { ms: 1800 });
+      } else if ("keys" in slash) setKeysOpen(true);
+      else if ("ticket" in slash) void addTicket(slash.ticket);
+      else if ("stop" in slash) void send({ cmd: "pause_session", id: id() });
       else if ("exit" in slash) exitSession(props.d);
-      else if ("branch" in slash) void branchSession(id(), slash.branch);
+      else if ("branch" in slash) void branchSession(id(), slash.branch, slash.turns);
       else if ("rename" in slash) void renameSession(id(), slash.rename);
       else if ("find" in slash) {
         const q = slash.find.toLowerCase();
