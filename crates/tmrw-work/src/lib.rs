@@ -31,7 +31,8 @@ pub use source::{Keyring, NewTicket, SourceSetting, TicketEdit, TicketSource};
 pub use sync::{Changes, Conflict, Sync};
 pub use tracked::{
     Criterion, Horizon, Imported, Item, Link, LinkKind, Milestone, NewItem, PilotMode, Placement,
-    Problem, ProblemKind, Status, TrackedStore, between, check,
+    Problem, ProblemKind, Proposal, Proposed, Status, TrackedStore, Written, between, check,
+    open_issues,
 };
 
 #[derive(Debug, thiserror::Error)]
