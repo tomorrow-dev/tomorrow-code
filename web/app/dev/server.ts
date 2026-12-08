@@ -459,6 +459,28 @@ const server = createServer(async (req, res) => {
       .map((x) => ({ session: x.id, branch: x.branch, title: x.title, state: x.state }));
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(git(sess)));
+  } else if (url.pathname === "/api/summary") {
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify({
+        delivered: 0,
+        first_try: 0,
+        median_delay_secs: null,
+        idle_secs: 0,
+        cost_cents: 0,
+        models: [],
+        whats_new: [],
+        conflicts: [],
+        in_progress: [],
+        waiting: [],
+        decided: [],
+        saved_secs: 0,
+        at: null,
+      }),
+    );
+  } else if (url.pathname.startsWith("/api/summary/")) {
+    res.statusCode = 204;
+    res.end();
   } else if (url.pathname === "/api/capacity") {
     const report = JSON.parse(
       readFileSync(new URL("./fixtures/capacity.json", import.meta.url), "utf8"),
