@@ -740,6 +740,22 @@ async fn run() -> ExitCode {
                 }
             }
         }
+        Some(Command::Purge(args)) => {
+            let Some(dirs) = dirs() else {
+                return ExitCode::FAILURE;
+            };
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let code = tmrw::retention::run_purge(
+                args,
+                &dirs,
+                &cwd,
+                &mut io::stdin().lock(),
+                &mut io::stdout(),
+                &mut io::stderr(),
+            )
+            .await;
+            ExitCode::from(code as u8)
+        }
         Some(Command::Db(command)) => {
             let Some(dirs) = dirs() else {
                 return ExitCode::FAILURE;

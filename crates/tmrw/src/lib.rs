@@ -40,6 +40,7 @@ pub mod prompt_audit;
 pub mod queue;
 pub mod reference;
 pub mod remote;
+pub mod retention;
 pub mod sandbox_run;
 pub mod schedule_cli;
 pub mod schedule_host;

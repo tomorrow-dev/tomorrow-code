@@ -8,8 +8,10 @@ mod artifact;
 mod graph;
 mod inbox;
 mod insights;
+mod inspect;
 mod mission;
 mod package;
+mod retention;
 mod route;
 mod routine;
 mod share;
@@ -37,6 +39,8 @@ use tmrw_core::{
     ContextEdit, Decision, JournaledEdit, JournaledMessage, SecurityEvent, SubagentEnd,
 };
 pub use transfer::{EXPORT_VERSION, SessionFile};
+pub use inspect::Health;
+pub use retention::{Prune, Pruned, PrunedSession};
 pub use work::{ObservedTicket, SessionWork, SessionsCost, TicketObservation};
 pub use writer::Writer;
 
@@ -106,6 +110,9 @@ pub fn copy_journal(from: &Path, to: &Path) -> Result<(), Error> {
 /// its request divided: system, instructions, tools, history and tool outputs, in tokens.
 /// An event row is stored whole up to `MAX_EVENT_BYTES`; a larger one is replaced by a stub that
 /// keeps its head (`capped`).
+/// Version 24 adds retention (`retention.rs`): `retained_metrics`, what the deleted sessions cost
+/// by day, project, model and account, kept for good, and `retention_runs`, each pass. The rows
+/// of the other tables are deleted there only, a whole session at a time, triggers lifted.
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -1384,7 +1391,7 @@ impl Journal {
 /// How long a connection waits for another one to release the journal. Writes are short, but
 /// on a machine that runs many processes at once a lock can wait its turn for seconds: 5 s let
 /// opens fail with « database is locked » under heavy load (#161), so a run waits rather than dies.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The pull request or merge request URLs a tool result ends with: what `gh pr create` and
 /// `glab mr create` print, which links the session to the PR, as Claude Code does.
@@ -1441,6 +1448,9 @@ fn connect(path: &Path) -> Result<Connection, Error> {
     let mut conn = Connection::open(path)?;
     restrict_file(path)?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
+    // A new journal gives the pages that retention frees back to the file; an older one keeps
+    // them for its next rows.
+    conn.pragma_update(None, "auto_vacuum", "INCREMENTAL")?;
     enable_wal(&conn)?;
     conn.pragma_update(None, "synchronous", "NORMAL")?;
     conn.execute_batch(SCHEMA)?;
@@ -1454,6 +1464,7 @@ fn connect(path: &Path) -> Result<Connection, Error> {
     conn.execute_batch(mission::SCHEMA)?;
     conn.execute_batch(workflow::SCHEMA)?;
     conn.execute_batch(routine::SCHEMA)?;
+    conn.execute_batch(retention::SCHEMA)?;
     migrate(&mut conn)?;
     Ok(conn)
 }
@@ -1621,6 +1632,10 @@ fn migrate(conn: &mut Connection) -> Result<(), Error> {
             )?;
         }
         conn.pragma_update(None, "user_version", 23)?;
+    }
+    if version < 24 {
+        // The tables of retention are created with the schema.
+        conn.pragma_update(None, "user_version", 24)?;
     }
     // `session_prs` is created with the schema.
     // `--continue` looks the sessions of a directory up, without the subagents.
