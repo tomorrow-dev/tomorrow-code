@@ -199,10 +199,11 @@ impl Interface {
         };
         let spinner = Spinner::default()
             .with_verbs(setting("spinnerVerbs").as_ref())
+            // Tips only when asked: nothing ambient (ADR 0020).
             .with_tips(
                 setting("spinnerTipsEnabled")
                     .and_then(|value| value.as_bool())
-                    .unwrap_or(true),
+                    .unwrap_or(false),
                 setting("spinnerTipsOverride").as_ref(),
             )
             .with_motion(
