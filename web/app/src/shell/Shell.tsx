@@ -39,6 +39,9 @@ const Palette = lazy(() => import("./Palette"));
 const NewProject = lazy(() =>
   Promise.all([loadStrings("onboarding"), import("./NewProject")]).then(([, m]) => m),
 );
+const Tell = lazy(() =>
+  Promise.all([loadStrings("backlog"), import("../pages/backlog/Tell")]).then(([, m]) => m),
+);
 const Stub = lazy(() => import("../pages/Stub"));
 const PushOffer = lazy(() => import("./PushOffer"));
 const Tour = lazy(() => import("./Tour"));
@@ -133,6 +136,11 @@ export function Shell() {
       <Rail />
       <div class="main">
         <Banners />
+        <Show when={!["/session", "/nouvelle", "/code"].includes(path())}>
+          <Suspense>
+            <Tell />
+          </Suspense>
+        </Show>
         <Show when={pushOffered()}>
           <Suspense>
             <PushOffer />

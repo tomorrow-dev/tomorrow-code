@@ -12,7 +12,7 @@ import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
-import { loadBacklog } from "./backlog";
+import { backlogStamp, loadBacklog } from "./backlog";
 import "./backlog.css";
 
 const LANES: { horizon: BacklogHorizon; label: Key }[] = [
@@ -85,7 +85,9 @@ function Propose(props: { target: string; done: () => void }) {
 }
 
 export default function Roadmap() {
-  const [data, { refetch }] = createResource(() => ({ p: project() }), loadBacklog, { initialValue: null });
+  const [data, { refetch }] = createResource(() => ({ p: project(), v: backlogStamp() }), loadBacklog, {
+    initialValue: null,
+  });
   const [only, setOnly] = createSignal("");
   const all = createMemo(() => {
     const d = data();

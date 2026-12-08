@@ -12,7 +12,7 @@ import { Badge } from "../../ui/Badge";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
-import { loadBacklog } from "../backlog/backlog";
+import { backlogStamp, loadBacklog } from "../backlog/backlog";
 import { EmptyBig } from "../shared/EmptyBig";
 import Evening from "./Evening";
 import { onScreen, setOpenDecision, setReviewing } from "./openDecision";
@@ -51,7 +51,9 @@ function Skeletons() {
 
 /** The home of the Vue: where the work stands today, and what waits for the person. */
 export default function Home() {
-  const [data, { refetch }] = createResource(() => ({ p: project() }), loadBacklog, { initialValue: null });
+  const [data, { refetch }] = createResource(() => ({ p: project(), v: backlogStamp() }), loadBacklog, {
+    initialValue: null,
+  });
   const from = startOfToday();
   const [all, setAll] = createSignal(false);
   const loaded = () => {

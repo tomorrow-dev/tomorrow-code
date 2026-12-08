@@ -125,7 +125,7 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   parseur ; les méthodes génériques (critères, découpage) restent dans `tomorrow-skills`.
 - [x] P5. Vues Kanban (Proposé, À faire, En cours, Prêt à tester / Livré) et Roadmap (Maintenant, Ensuite, Plus tard ;
   jalon avec progression, date prévue, appétit), glisser-déposer téléphone compris ; la page Objectifs y fusionne.
-- [ ] P6. Barre « Dis-moi » (texte, voix sur téléphone) : créer, réordonner, mettre en pause, répondre ; action
+- [x] P6. Barre « Dis-moi » (texte, voix sur téléphone) : créer, réordonner, mettre en pause, répondre ; action
   montrée avec « Annuler », aperçu avant suppression ou action en masse ; formulaires simples pour le détail.
 - [ ] P7. Exécution du backlog : prise dans l'ordre, critères d'acceptation écrits par l'agent (acceptés sans réponse),
   propositions dans « Proposé », signalement des conflits de priorité ; branche et PR portent l'id ; GitHub par `gh`

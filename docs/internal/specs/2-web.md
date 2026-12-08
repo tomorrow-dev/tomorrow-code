@@ -730,6 +730,15 @@ Deux pages sur le backlog suivi (`GET /api/backlog?p=`), dans « Pilote » aprè
   `proposed` que le pilote ne prend pas, puis la page ouvre le Kanban : accepter, c'est passer l'élément de « Proposé »
   à « À faire ». Sans rien dans le dépôt ni objectif donné, la commande refuse avec la question. TUI : skill `/roadmap`
   et `tmrw backlog propose [--write] [--goal]`.
+- **Barre « Dis-moi » (P6) :** un champ collant en tête de chaque page (sauf session, nouvelle session, code), texte ou
+  voix (bouton micro quand le navigateur dicte). Une phrase se lit par son verbe, en français ou en anglais : créer
+  (« ajoute… », ou une phrase sans verbe), réordonner (« monte », « descends », « … en premier / en dernier »), mettre en
+  pause ou reprendre un élément, un lot (« les proposés », « tout ») ou le pilote d'un projet (« pause perso »),
+  supprimer, renommer, « ok » / « plus tard » pour répondre à la première décision, « détail X » pour le formulaire
+  (titre, étape). Chaque action part aussitôt et montre un toast « Annuler » de 8 s qui remet l'état d'avant ;
+  une suppression ou une action sur plusieurs éléments passe d'abord par un aperçu (liste, Confirmer / Annuler).
+  Commandes : `backlog_remove` (l'élément va dans `.tmrw/trash/`), `backlog_restore`, `backlog_rename`. TUI : `/inbox`
+  répond déjà aux décisions ; pas de barre (le TUI reste l'outil du développeur).
 - **États :** squelettes de la taille des colonnes au chargement ; état vide ; carte d'erreur avec « Réessayer ».
 
 ### 5.13 Journal

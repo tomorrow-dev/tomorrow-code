@@ -13,7 +13,7 @@ import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
-import { loadBacklog } from "./backlog";
+import { backlogStamp, loadBacklog } from "./backlog";
 import "./backlog.css";
 
 interface Column {
@@ -104,7 +104,9 @@ function Skeletons() {
 }
 
 export default function Kanban() {
-  const [data, { refetch }] = createResource(() => ({ p: project() }), loadBacklog, { initialValue: null });
+  const [data, { refetch }] = createResource(() => ({ p: project(), v: backlogStamp() }), loadBacklog, {
+    initialValue: null,
+  });
   const [items, setItems] = createSignal<BacklogItem[]>([]);
   createEffect(() => {
     const d = data();
