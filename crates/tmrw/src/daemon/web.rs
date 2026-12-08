@@ -1439,6 +1439,9 @@ impl Backend for DaemonBackend {
         let exe = || std::env::current_exe().unwrap_or_default();
         match command {
             Command::StartSession { session } => {
+                if let Some(model) = &session.model {
+                    known_model(Path::new(&session.project), model)?;
+                }
                 let args = start_args(&session);
                 let host = session.host.clone();
                 let text = self.with_attachments(session.text, &session.attachments);
@@ -1508,6 +1511,9 @@ impl Backend for DaemonBackend {
             // At once, in the running session, as `/model` there: it answers with
             // `ModelChanged`, which every client applies.
             Command::SetModel { id, model } => {
+                if let Some(card) = self.card(&id) {
+                    known_model(&card.cwd, &model)?;
+                }
                 if self.jobs.command(&id, &tmrw_core::Command::Model { model }) {
                     Ok(None)
                 } else {
@@ -2864,6 +2870,56 @@ fn autonomy_level(level: &str) -> Autonomy {
     }
 }
 
+/// Refuses a model a client asks for (`set_model`, `--model` of a session started from the web)
+/// that tmrw does not know for a session in `root`, and logs it: a model of the catalogs, an
+/// alias of Claude Code (`opus`, `default`, `opusplan`), a model of an endpoint the config
+/// declares (`name/model`), or a model the settings name ([`ModelSettings::declares`],
+/// `executorModel`, `strongModel`) is known.
+///
+/// [`ModelSettings::declares`]: crate::model_settings::ModelSettings::declares
+fn known_model(root: &Path, model: &str) -> Result<(), Rejected> {
+    let dirs = tmrw_config::Dirs::from_env().ok();
+    known_model_in(root, dirs.as_ref().map(tmrw_config::Dirs::config), model)
+}
+
+/// [`known_model`], the user's files read from `config_dir` (`~/.config/tmrw`).
+fn known_model_in(root: &Path, config_dir: Option<&Path>, model: &str) -> Result<(), Rejected> {
+    let name = model.trim();
+    let catalog = [
+        tmrw_provider::ANTHROPIC,
+        tmrw_provider::OPENAI,
+        tmrw_provider::GEMINI,
+    ]
+    .iter()
+    .flat_map(|provider| crate::session::catalog(provider))
+    .any(|known| known.eq_ignore_ascii_case(name));
+    let alias = tmrw_provider::ClaudeModel::alias(name).is_some()
+        || ["default", "opusplan"]
+            .iter()
+            .any(|alias| alias.eq_ignore_ascii_case(name));
+    if catalog || alias || config_dir.is_some_and(|dir| declared_model(root, dir, name)) {
+        return Ok(());
+    }
+    tracing::warn!("web: unknown model {name:?} refused for {}", root.display());
+    Err(Rejected::new(format!("unknown model: {name}")))
+}
+
+/// Whether the config of `root` declares `model`: on one of its endpoints, or by name.
+fn declared_model(root: &Path, config_dir: &Path, model: &str) -> bool {
+    let config = tmrw_config::Config::load(root, config_dir);
+    let endpoint = tmrw_provider::split_endpoint(model).is_some_and(|(endpoint, _)| {
+        config
+            .endpoints()
+            .is_ok_and(|endpoints| endpoints.contains_key(endpoint))
+    });
+    let named = [config.executor_model(), config.strong_model()]
+        .into_iter()
+        .any(|name| name.ok().flatten() == Some(model));
+    endpoint
+        || named
+        || crate::model_settings::ModelSettings::read(root, config_dir).declares(model)
+}
+
 /// The arguments of a session started from the composer: its model, effort, agent, budget, and
 /// the permission mode of the autonomy level it chose, which wins over the `autonomy` setting.
 fn start_args(session: &tmrw_web_types::NewSession) -> Vec<String> {
@@ -3469,6 +3525,29 @@ mod tests {
             start_args(&session)[0],
             "--permission-mode=bypassPermissions"
         );
+    }
+
+    #[test]
+    fn a_model_outside_the_catalog_is_refused_unless_the_config_declares_it() {
+        let user = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let known = |model: &str| known_model_in(project.path(), Some(user.path()), model);
+        assert!(known("claude-opus-5-5").is_ok());
+        assert!(known("gpt-5.2").is_ok());
+        assert!(known("opus[1m]").is_ok());
+        let refused = known("claude-imaginary-9").unwrap_err();
+        assert_eq!(refused.to_string(), "unknown model: claude-imaginary-9");
+        assert!(known("vllm/qwen3").is_err());
+
+        std::fs::write(
+            user.path().join("tmrw.jsonc"),
+            r#"{ "endpoints": { "vllm": { "base_url": "http://localhost:8000/v1" } },
+                 "modelOverrides": { "my-model": "claude-opus-5-5" } }"#,
+        )
+        .unwrap();
+        assert!(known("vllm/qwen3").is_ok());
+        assert!(known("my-model").is_ok());
+        assert!(known("other/qwen3").is_err());
     }
 
     #[test]

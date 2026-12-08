@@ -3555,7 +3555,10 @@ impl App {
                     progress.trigger(),
                     tmrw_core::ProgressTrigger::Question | tmrw_core::ProgressTrigger::Permission
                 ) {
-                    self.unnotified = Some(progress.summary(self.lang() != Lang::En));
+                    let summary = progress.summary(self.lang() != Lang::En);
+                    if !summary.is_empty() {
+                        self.unnotified = Some(summary);
+                    }
                 }
                 self.progress = Some(progress.clone());
             }

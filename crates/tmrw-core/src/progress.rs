@@ -155,7 +155,8 @@ impl Progress {
         parts.join(" · ")
     }
 
-    /// What waits for the person: `rien n'attend`, `1 question attend`, `2 permissions attendent`.
+    /// What waits for the person: `1 question attend`, `2 permissions attendent`; empty when
+    /// nothing waits (ADR « Minimalisme : rien au repos »).
     pub fn waits(&self, french: bool) -> String {
         let n = self.waiting;
         let what = if self.question {
@@ -164,8 +165,7 @@ impl Progress {
             "permission"
         };
         match (french, n) {
-            (true, 0) => "rien n'attend".into(),
-            (false, 0) => "nothing waits".into(),
+            (_, 0) => String::new(),
             (true, 1) => format!("1 {what} attend"),
             (true, _) => format!("{n} {what}s attendent"),
             (false, 1) => format!("1 {what} waits"),
@@ -176,9 +176,9 @@ impl Progress {
 
 impl Progress {
     /// The three lines in one, for a notification: `Fait : a · En cours : b · Suivant : c`.
+    /// Empty parts are left out; nothing at all gives an empty string.
     pub fn summary(&self, french: bool) -> String {
         let words = |fr: &'static str, en: &'static str| if french { fr } else { en };
-        let none = words("rien", "nothing");
         let done: Vec<String> = self
             .done
             .iter()
@@ -187,22 +187,17 @@ impl Progress {
                 None => format!("{} ({})", item.text, words("non vérifié", "not verified")),
             })
             .collect();
-        let or_none = |text: String| {
-            if text.is_empty() {
-                none.to_owned()
-            } else {
-                text
-            }
-        };
-        format!(
-            "{} {} · {} {} · {} {}",
-            words("Fait :", "Done:"),
-            or_none(done.join(", ")),
-            words("En cours :", "Running:"),
-            or_none(self.doing.join(", ")),
-            words("Suivant :", "Next:"),
-            or_none(self.next.clone().unwrap_or_default()),
-        )
+        let parts = [
+            (words("Fait :", "Done:"), done.join(", ")),
+            (words("En cours :", "Running:"), self.doing.join(", ")),
+            (words("Suivant :", "Next:"), self.next.clone().unwrap_or_default()),
+        ];
+        parts
+            .into_iter()
+            .filter(|(_, text)| !text.is_empty())
+            .map(|(label, text)| format!("{label} {text}"))
+            .collect::<Vec<_>>()
+            .join(" · ")
     }
 }
 
@@ -595,7 +590,7 @@ mod tests {
         assert_eq!((state.finished(), state.total()), (1, 3));
         assert_eq!(state.eta_secs(), Some(1200));
         assert_eq!(state.gauge(true), "1/3 · ETA 20 min");
-        assert_eq!(state.waits(true), "rien n'attend");
+        assert_eq!(state.waits(true), "");
     }
 
     #[test]

@@ -206,6 +206,17 @@ impl ModelSettings {
         })
     }
 
+    /// Whether the settings name `name` as a model of the user's: `model`, `advisorModel`, an
+    /// entry of `availableModels`, or a model `modelOverrides` replaces.
+    pub fn declares(&self, name: &str) -> bool {
+        let name = name.trim();
+        let same = |entry: &str| entry.trim().eq_ignore_ascii_case(name);
+        self.default.as_deref().is_some_and(same)
+            || self.advisor.as_deref().is_some_and(same)
+            || self.available.iter().flatten().any(|entry| same(entry))
+            || self.overrides.keys().any(|entry| same(entry))
+    }
+
     /// The models of `all` that may be used.
     pub fn filter(&self, all: Vec<String>) -> Vec<String> {
         all.into_iter().filter(|model| self.allows(model)).collect()
