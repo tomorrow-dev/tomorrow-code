@@ -787,6 +787,10 @@ impl Executor {
                     created_at: now,
                     updated_at: now,
                 })?;
+                if let Some(ticket) = pr.ticket.as_deref() {
+                    self.transitions
+                        .record(ticket, Change::Blocked(question.clone()));
+                }
                 self.publish(&Event::TaskParked {
                     node: pr.id.0,
                     reason: question,

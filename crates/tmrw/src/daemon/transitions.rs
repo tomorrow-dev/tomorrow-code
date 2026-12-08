@@ -16,6 +16,8 @@ pub(super) enum Change {
     Status(Status),
     /// The item goes back to `todo`, with why in its body.
     Abandoned(String),
+    /// The item is put aside as blocked, with why in its body: the supervisor cannot go on.
+    Blocked(String),
     /// The link of its pull request.
     Link(String),
     /// The criteria the agent wrote, kept when the item has none yet.
@@ -29,6 +31,7 @@ impl Change {
         match self {
             Self::Status(status) => status.to_string(),
             Self::Abandoned(_) => "todo".to_owned(),
+            Self::Blocked(_) => "blocked".to_owned(),
             Self::Link(_) => "link".to_owned(),
             Self::Criteria(_) => "criteria".to_owned(),
             Self::Proofs(_) => "proofs".to_owned(),
@@ -48,6 +51,14 @@ impl Change {
                 }
                 item.body
                     .push_str(&format!("\nNot delivered: {}\n", reason.trim()));
+            }
+            Self::Blocked(reason) => {
+                item.status = Status::Blocked;
+                if !item.body.is_empty() && !item.body.ends_with('\n') {
+                    item.body.push('\n');
+                }
+                item.body
+                    .push_str(&format!("\nBlocked: {}\n", reason.trim()));
             }
             Self::Link(url) => {
                 if !item.links.iter().any(|link| link.url == *url) {
@@ -310,6 +321,19 @@ mod tests {
             "{}",
             item.body
         );
+    }
+
+    #[test]
+    fn a_blocked_item_keeps_its_reason_in_its_body() {
+        let dir = tempfile::tempdir().unwrap();
+        let (work, id) = project(dir.path());
+        let ticket = format!("tracked:{}#item:{id}", work.display());
+        let mut transitions = Transitions::default();
+        transitions.record(&ticket, Change::Blocked("needs a production key".into()));
+        assert!(transitions.flush().is_empty());
+        let item = TrackedStore::open(&work).items().unwrap().remove(0);
+        assert_eq!(item.status, Status::Blocked);
+        assert!(item.body.contains("Blocked: needs a production key"), "{}", item.body);
     }
 
     #[test]
