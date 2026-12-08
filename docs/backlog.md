@@ -138,6 +138,9 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 - [ ] P9. Résumé du soir (18 h, réglable) : livré avec liens, en cours, ce qui attend, « décidé pour toi » annulable,
   temps gagné estimé ; notification et carte en tête de l'accueil. Nouveautés après mise à jour : section du CHANGELOG
   embarquée, bloc sous le logo du TUI, carte web, `/release-notes` et alias `/changelog`.
+  Livré : carte web du jour en tête de l'accueil (livrés, premier coup, délai médian, repos, coût) et « Quoi de neuf »
+  avec « Compris » (`GET /api/summary`, `POST /api/summary/seen`). Reste : horaire de 18 h réglable et notification,
+  « en cours » / « ce qui attend » / « décidé pour toi » annulable, temps gagné estimé.
 - [ ] P10. Navigation : Accueil, Roadmap, Réglages ; sessions, PR, code, extensions et système sous « Atelier ». Aucun
   mot technique dans le pilotage ; visite guidée de 3 bulles au premier lancement.
 - [x] P11. Premier lancement d'un projet : roadmap proposée d'après le dépôt (README, issues, TODO, tests en échec,
@@ -158,9 +161,12 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   graphe (donc chaque unité de `/batch`) est un job `tmrw workflow` dont le script par défaut (`item_default.js` :
   implémenter, vérifier, relire à froid, corriger) est remplaçable par `.tmrw/workflows/item.js` du projet ou
   `~/.config/tmrw/workflows/item.js` ; le moteur garde admission, échelle de modèle, garde et fusion. Reste : les
-  workflows lancés à la main (`tmrw workflow --bg`) ne sont pas encore des nœuds du graphe, le résumé du soir qui lit
-  le journal (aucun résumé du soir n'existe encore), concurrence adaptative (RAM, CPU, disque, quota, jeton de builds
-  lourds), réglage de la concurrence et du modèle d'après le journal.
+  workflows lancés à la main (`tmrw workflow --bg`) ne sont pas encore des nœuds du graphe.
+  Livré (tranche 3) : concurrence adaptative (`Admission` compte cœurs, RAM, disque et fenêtres de quota) ; réglage d'après
+  le journal (`Productivity::tuning` : un nœud de moins si moins de la moitié des 8 derniers passent du premier coup,
+  exécuteur au modèle fort d'emblée si le moyen passe rarement du premier coup) ; résumé du jour lu du journal
+  (`GET /api/summary`, carte en tête de l'accueil web). Reste : jeton de builds lourds (2 au plus), workflows
+  lancés à la main comme nœuds du graphe.
 - [ ] P15. Skills proposés en fin d'élément (`.tmrw/skills-proposed/`, validés en un geste).
 - [ ] P16. Passerelle Telegram (après P3) : carte de décision et résumé du soir.
 - [ ] P17. Dogfooding : le backlog de tomorrow-code sur `.tmrw/backlog` (après P4c et P5).
