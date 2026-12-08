@@ -249,6 +249,9 @@ fn the_commands_that_write_never_touch_the_files_of_another_tool() {
         vec!["config", "set", "lang", "en"],
         vec!["-p", "/output-style Concise"],
         vec!["-p", "/skills"],
+        // The rules `/fewer-permission-prompts` proposes and saves go to `.tmrw/`, never to `.claude/settings`.
+        vec!["-p", "/fewer-permission-prompts"],
+        vec!["-p", "/fewer-permission-prompts apply all"],
     ];
     for args in commands {
         let out = world.run(&args);

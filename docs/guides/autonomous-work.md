@@ -5,7 +5,7 @@ This guide shows you how to let agents take tickets from your backlog, plan them
 Autonomous work runs in the daemon, the background supervisor of `tmrw`. It reads your tickets where you already keep them, starts agents in parallel within the limits of your machine and your subscription, and stops to ask you whenever a rule says a person decides. You follow and steer it from the web client, on a laptop or a phone.
 
 > [!IMPORTANT]
-> Autonomous work is young. Read [What still needs you](#what-still-needs-you) and [Current limits](#current-limits) before you leave agents alone on a repository that matters.
+> Read [What still needs you](#what-still-needs-you) and [Current limits](#current-limits) before you leave agents alone on a repository that matters.
 
 ## How it fits together
 
@@ -309,7 +309,7 @@ When a stuck session escalates to you and you accept the escalation, you can add
 
 ## Current limits
 
-- The **Autonomy** choice of the web composer is not applied yet: sessions take the `autonomy` setting.
+- `tmrw update` run by hand does not restart the daemon: the web client it serves stays the old one until `tmrw daemon restart`.
 
 ## Next
 

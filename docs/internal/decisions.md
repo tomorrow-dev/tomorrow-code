@@ -1799,7 +1799,7 @@ D'après l'étude des concurrents (Hermes Agent de Nous Research, opencode, Amp,
 
 ### Jetons OAuth des autres outils (2026-12-08, complète « Aucune écriture… »)
 
-- tmrw a sa propre connexion : ses jetons vivent dans `~/.config/tmrw/` (obtenus par `tmrw login`) et c'est lui qui les
-  renouvelle. Les fichiers `~/.claude/.credentials.json`, `~/.codex/auth.json` et `~/.gemini/oauth_creds.json` ne sont
+- tmrw a sa propre connexion : ses jetons vivent dans son fichier `~/.local/share/tmrw/auth.json` (`$XDG_DATA_HOME/tmrw/`,
+  mode 0600, obtenus par `tmrw login`) et c'est lui qui les renouvelle. Les fichiers `~/.claude/.credentials.json`, `~/.codex/auth.json` et `~/.gemini/oauth_creds.json` ne sont
   jamais écrits ; ils peuvent être lus une fois pour amorcer la connexion de tmrw, jamais renouvelés par lui (le jeton
   de renouvellement est à usage unique : l'écrire déconnecterait l'autre outil, le consommer sans l'écrire aussi).

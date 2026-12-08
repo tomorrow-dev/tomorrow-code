@@ -56,8 +56,8 @@ PR) :
   session instantanée, flux sans saccade ; le web en banc aussi.
 - [ ] Audit A1-002 (raison du « Go » dans la ligne du TUI) et A1-003 (fil de sous-agent vide), `tmrw update` qui
   relance le démon.
-- [ ] Docs : `autonomous-work.md` (limites périmées, parcours simplifié), `CLAUDE.md` (livraison par PR fusionnée
-  aussitôt, plus de push direct), recaler `parity.md` sur le code et les tranches 5 de ce fichier.
+- [x] Docs : `autonomous-work.md` (limites à jour : plus que `tmrw update` sans redémarrage du daemon), `CLAUDE.md` à 77
+  lignes et déjà à jour (livraison directe, décision du 2026-12-03). Reste : recaler `parity.md` sur le code et les tranches 5 de ce fichier.
 - [ ] Rejouer en conditions réelles : chaque friction rencontrée devient un ticket « dogfood », corrigé le jour même.
 
 ## Phase 0 : stabiliser (faite le 2026-12-01)
@@ -202,12 +202,14 @@ Détail : `docs/internal/decisions.md`, « Rigueur, console propre et TUI épur�
   daemon répond à toutes les routes appelées ; corrections de ce qu'elle révèle.
 - [x] Q2. Contrat d'erreur : cartes d'erreur avec « Réessayer » sur chaque page, banc `e2e:errors` (500, 404, coupure).
 - [x] Q3. Remontée : journal des erreurs client dans le daemon, ligne par erreur dans Système, bouton « Signaler » (issue
-  préremplie par `gh`). Reste : test e2e « provoque une erreur et la retrouve dans Système » (aucun banc existant ne s'y prête sans nouveau banc ; le faux daemon est prêt).
+  préremplie par `gh`). Test e2e livré : `pnpm -C web/app e2e:problems` (erreur provoquée, retrouvée dans Système avec « Signaler »).
 - [x] Q4. TUI épuré : sans marge gauche, saisie entre filets, ligne d'état minimale, agents en bas, appels d'outils
   empilés en ligne résumée dépliable ; `/status` pour le détail.
 - [x] Q5. Aucune écriture dans les fichiers d'un autre outil : audit de tous les points d'écriture (`.claude/scheduled_tasks.json`, règles de permission, mémoire, init…), déplacement vers `.tmrw/` et `~/.config/tmrw/`, priorité des réglages de tmrw, test de garde sur dossier et HOME témoins.
 - [x] Q7. Connexion propre à tmrw (décision « Jetons OAuth des autres outils ») : `TokenFile::write` n'écrit plus dans
-  `~/.claude`, `~/.codex`, `~/.gemini` ; amorçage en lecture seule, jetons et renouvellement dans `~/.config/tmrw/`.
+  `~/.claude`, `~/.codex`, `~/.gemini` ; amorçage en lecture seule, jetons et renouvellement dans
+  `~/.local/share/tmrw/auth.json` (décision mise à jour ; audit des hooks et de `/fewer-permission-prompts` : rien
+  n'écrit chez un autre outil, test de garde `foreign_files` étendu à `/fewer-permission-prompts`).
 - [x] Q8. Garde rouge connue : `reference.rs` et `cli::tests::the_completion_of_each_shell_covers_the_commands_and_options`
   (conflit clap `-i` de la commande `purge`), `external::tests::the_setting_chooses_the_tools` ; `tmrw docs reference`
   à relancer.
