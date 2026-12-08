@@ -75,6 +75,13 @@ if cargo fmt --all --check >"$state/guard.log" 2>&1 &&
   cargo test -j 6 --workspace --no-fail-fast -- --test-threads=4 >>"$state/guard.log" 2>&1; then
   echo "$started ${commit:0:8} green" >>"$state/history"
   "$root/release/release.sh" "$commit"
+  # The Proofs page of the README is rewritten from this green run; a failure here never undoes the release.
+  if "$work/bench/proofs.sh" >>"$state/guard.log" 2>&1 && ! git diff --quiet -- docs/proofs.md; then
+    git add docs/proofs.md
+    git -c user.name=tmrw-nightly -c user.email=nightly@localhost commit -qm "docs: proofs page rewritten by the nightly guard on ${commit:0:8}" &&
+      git fetch -q origin && git rebase -q origin/main && git push -q origin HEAD:main ||
+      echo "nightly: the proofs page was not published" >&2
+  fi
 else
   echo "$commit" >"$state/red"
   echo "$started ${commit:0:8} red, see $state/guard.log" >>"$state/history"
