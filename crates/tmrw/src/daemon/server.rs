@@ -399,7 +399,13 @@ impl State {
             uptime_secs: self.started.elapsed().as_secs(),
             origin: self.origin,
             log: self.log.path().display().to_string(),
-            places: Some(super::web::session_cap()),
+            places: Some(super::web::session_cap(
+                self.jobs
+                    .list()
+                    .iter()
+                    .filter(|card| card.state != super::jobs::JobState::Exited)
+                    .count(),
+            )),
         }
     }
 }
@@ -852,7 +858,7 @@ impl Connection {
             .iter()
             .filter(|card| card.state != super::jobs::JobState::Exited)
             .count();
-        let free = super::web::session_cap().saturating_sub(running);
+        let free = super::web::session_cap(running).saturating_sub(running);
         let cwd = std::path::Path::new(params["cwd"].as_str().unwrap_or_default());
         dispatch
             .route(cwd, host, free)

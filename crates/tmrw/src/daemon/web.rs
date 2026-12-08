@@ -235,7 +235,7 @@ impl DaemonBackend {
             vue: Mutex::new(Vue::default()),
             live: broadcast::channel(LIVE).0,
             pages: Mutex::default(),
-            queue: super::queue::SessionQueue::new(session_cap()),
+            queue: super::queue::SessionQueue::default(),
             external: Mutex::new(crate::external::ExternalIndex::from_env(
                 &std::env::current_dir().unwrap_or_default(),
             )),
@@ -281,7 +281,10 @@ impl DaemonBackend {
 
     /// Starts the sessions of the queue while places are free.
     fn drain(&self) {
-        while let Some(queued) = self.queue.next(self.running(), |queued| {
+        // The places are counted once for the whole pass: the sessions it starts do not show in
+        // the load yet.
+        let cap = session_cap(self.running());
+        while let Some(queued) = self.queue.next(self.running(), cap, |queued| {
             self.share_has_room(Path::new(&queued.project))
         }) {
             if let Err(error) = self.launch(queued) {
@@ -815,9 +818,10 @@ impl DaemonBackend {
             &added,
             &resumes,
         );
+        let cap = session_cap(self.running());
         let placed = self.vue().placed(|path| {
-            let places = share_of(&self.data, Path::new(path))
-                .map_or_else(session_cap, |share| share.places());
+            let places =
+                share_of(&self.data, Path::new(path)).map_or(cap, |share| share.places());
             u32::try_from(places).unwrap_or(u32::MAX)
         });
         for delta in deltas.into_iter().chain(placed) {
@@ -939,7 +943,8 @@ impl DaemonBackend {
                 let stop = modes.stop(&objective.project).map(str::to_owned);
                 let mut objective = super::objectives::aimed(objective, target, piloted);
                 let root = Path::new(&objective.project);
-                let places = share_of(&self.data, root).map_or_else(session_cap, |share| share.places());
+                let places = share_of(&self.data, root)
+                    .map_or_else(|| session_cap(self.running()), |share| share.places());
                 objective.envelope.max_agents = u32::try_from(places).unwrap_or(u32::MAX);
                 objective.envelope.accounts = tmrw_config::Dirs::from_env()
                     .ok()
@@ -1212,7 +1217,8 @@ impl DaemonBackend {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |elapsed| elapsed.as_secs()),
         };
-        if self.queue.has_room(self.running()) && self.share_has_room(Path::new(project)) {
+        if self.queue.has_room(self.running(), session_cap(self.running()))
+            && self.share_has_room(Path::new(project)) {
             return self.launch(queued);
         }
         // Every place is taken: it starts as soon as one frees, in its turn.
@@ -1415,7 +1421,7 @@ impl Backend for DaemonBackend {
                 name: super::system::hostname(),
                 detail: "local".to_owned(),
                 online: true,
-                slots: u32::try_from(session_cap()).unwrap_or(u32::MAX),
+                slots: u32::try_from(session_cap(self.running())).unwrap_or(u32::MAX),
                 cpu_pct: 0,
             }],
             accounts,
@@ -2530,7 +2536,8 @@ impl Backend for DaemonBackend {
         let dirs = tmrw_config::Dirs::from_env().ok()?;
         let registry = crate::projects::RegistryFile::of_machine(&self.data);
         let hosts = super::routing::SshHosts::of(&dirs);
-        let free = session_cap().saturating_sub(self.running());
+        let running = self.running();
+        let free = session_cap(running).saturating_sub(running);
         let routed = super::routing::Dispatch::new(&registry, &hosts)
             .route(Path::new(project), None, free)
             .await
@@ -3037,17 +3044,27 @@ fn queued_row(queued: &super::queue::Queued) -> Session {
     }
 }
 
-/// The places of agents: `maxConcurrent` of the user's settings, else eight.
-pub(super) fn session_cap() -> usize {
-    let Ok(dirs) = tmrw_config::Dirs::from_env() else {
-        return super::queue::DEFAULT_CAP;
-    };
+/// The places of agents while `running` sessions run: `maxConcurrent` of the user's settings;
+/// with `auto`, those running and as many more as the free cores and memory hold, as the engine
+/// admits its nodes.
+pub(super) fn session_cap(running: usize) -> usize {
     let cwd = std::env::current_dir().unwrap_or_default();
-    tmrw_config::Config::load(&cwd, dirs.config())
-        .max_concurrent()
-        .ok()
-        .flatten()
-        .unwrap_or(super::queue::DEFAULT_CAP)
+    let configured = tmrw_config::Dirs::from_env().ok().and_then(|dirs| {
+        tmrw_config::Config::load(&cwd, dirs.config())
+            .max_concurrent()
+            .ok()
+            .flatten()
+    });
+    let probe = tmrw_config::Probe::new(&cwd);
+    let machine = probe.light();
+    let load = tmrw_core::Load {
+        cores: machine.cpus(),
+        load: probe.load_average(),
+        available_mb: machine.memory().map(|memory| memory.available_mb()),
+        free_disk_mb: None,
+        windows: Vec::new(),
+    };
+    tmrw_core::Admission::new(configured).capacity(running, &load)
 }
 
 /// The places a session in `project` shares, the nearest wins: `maxConcurrent` set by the
