@@ -128,6 +128,8 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 - [ ] P8. Livraison : fusion seule quand tests et revue d'agent sont verts, contrôle de la prévisualisation après
   fusion, annulation automatique si `main` casse, « Annuler » en un geste ; lien de prévisualisation et captures
   avant/après (données de démo, en local) par élément.
+- [ ] P8b. Skill `run` (lancer l'app et montrer le changement en marche, d'après Claude Code) : il fournit les captures
+  avant/après et le lien à tester de P8, et sert de preuve de livraison par élément.
 - [ ] P9. Résumé du soir (18 h, réglable) : livré avec liens, en cours, ce qui attend, « décidé pour toi » annulable,
   temps gagné estimé ; notification et carte en tête de l'accueil. Nouveautés après mise à jour : section du CHANGELOG
   embarquée, bloc sous le logo du TUI, carte web, `/release-notes` et alias `/changelog`.
