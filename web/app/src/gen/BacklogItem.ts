@@ -11,4 +11,8 @@ export type BacklogItem = { id: string, project: string, title: string, status: 
 /**
  * The fractional key that orders the items.
  */
-rank: string, criteria: Array<BacklogCriterion>, links: Array<BacklogLink>, assignee: BacklogAssignee, };
+rank: string, criteria: Array<BacklogCriterion>, links: Array<BacklogLink>, assignee: BacklogAssignee, 
+/**
+ * Last change of the item file, in Unix seconds: the day it went to done once it is done.
+ */
+updated_at: number, };

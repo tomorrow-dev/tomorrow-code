@@ -42,7 +42,7 @@ pub(super) fn read(roots: &[PathBuf]) -> Backlog {
             }));
         backlog
             .items
-            .extend(items.iter().map(|item| web_item(item, &project)));
+            .extend(items.iter().map(|item| web_item(&store, item, &project)));
     }
     backlog
 }
@@ -78,7 +78,7 @@ fn status(status: BacklogStatus) -> Status {
 }
 
 /// The person has the ball when an item waits for a try or for an unblocking.
-fn web_item(item: &Item, project: &str) -> BacklogItem {
+fn web_item(store: &TrackedStore, item: &Item, project: &str) -> BacklogItem {
     BacklogItem {
         id: item.id.clone(),
         project: project.to_owned(),
@@ -111,7 +111,18 @@ fn web_item(item: &Item, project: &str) -> BacklogItem {
             Status::Test | Status::Blocked => BacklogAssignee::You,
             _ => BacklogAssignee::Agent,
         },
+        updated_at: updated_at(store, &item.id),
     }
+}
+
+/// The mtime of the file of item `id`, in Unix seconds; 0 when it cannot be read.
+fn updated_at(store: &TrackedStore, id: &str) -> i64 {
+    store
+        .path_of(id)
+        .ok()
+        .and_then(|path| std::fs::metadata(path).ok()?.modified().ok())
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0))
 }
 
 pub(super) fn create(
@@ -198,6 +209,11 @@ mod tests {
         let backlog = read(&roots);
         assert_eq!(backlog.items[0].id, two);
         assert_eq!(backlog.items[0].assignee, BacklogAssignee::You);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        assert!((now - backlog.items[0].updated_at).abs() < 60);
         assert_eq!(backlog.milestones[0].done, 1);
     }
 }

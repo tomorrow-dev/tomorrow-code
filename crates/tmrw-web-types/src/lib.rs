@@ -517,6 +517,8 @@ pub struct BacklogItem {
     pub criteria: Vec<BacklogCriterion>,
     pub links: Vec<BacklogLink>,
     pub assignee: BacklogAssignee,
+    /// Last change of the item file, in Unix seconds: the day it went to done once it is done.
+    pub updated_at: i64,
 }
 
 /// A milestone of `.tmrw/roadmap/` of a project, with the progress of its items.
