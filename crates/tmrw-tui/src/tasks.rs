@@ -1,7 +1,7 @@
 //! The work of the session that runs in the background: the subagents and the commands the model
 //! launched with `run_in_background`, as `/tasks` (alias `/bashes`) lists them and the pile over
 //! the input counts them. A task is known from the result of the call that launched it, which
-//! names its id (`agentId: …`, `with ID: …`), and ends on the [`Event::BackgroundResult`] of
+//! names its id (`agentId: …`, `background with ID: …`), and ends on the [`Event::BackgroundResult`] of
 //! that id or on [`Event::BackgroundStopped`].
 
 use std::collections::HashMap;
@@ -117,10 +117,8 @@ impl Task {
                     .unwrap_or_else(|| "general-purpose".to_owned());
                 (Kind::Agent, agent, text("description").unwrap_or_default())
             }
+            // A foreground command may move to the background too: its result says so.
             "Bash" => {
-                if input.get("run_in_background").and_then(Value::as_bool) != Some(true) {
-                    return None;
-                }
                 let command = text("command").unwrap_or_default();
                 let label = text("description").unwrap_or_else(|| command.clone());
                 (Kind::Command, command, label)
@@ -341,14 +339,17 @@ impl Tasks {
 
 /// The id a background launch names in its result.
 fn launched_id(text: &str) -> Option<String> {
-    ["agentId: ", "with ID: "].iter().find_map(|marker| {
-        let rest = &text[text.find(marker)? + marker.len()..];
-        let id: String = rest
-            .chars()
-            .take_while(|ch| !ch.is_whitespace() && !matches!(ch, '.' | ',' | ')'))
-            .collect();
-        (!id.is_empty()).then_some(id)
-    })
+    // Only Bash's own note names a command's id: the output of a command never does.
+    let marker = match text.starts_with("Command ") {
+        true => "background with ID: ",
+        false => "agentId: ",
+    };
+    let rest = &text[text.find(marker)? + marker.len()..];
+    let id: String = rest
+        .chars()
+        .take_while(|ch| !ch.is_whitespace() && !matches!(ch, '.' | ',' | ')'))
+        .collect();
+    (!id.is_empty()).then_some(id)
 }
 
 #[cfg(test)]
