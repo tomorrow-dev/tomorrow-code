@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as backlog from "../pages/backlog/strings";
 import * as capacity from "../pages/capacite/strings";
 import * as extensions from "../pages/extensions/strings";
 import * as journal from "../pages/journal/strings";
@@ -20,6 +21,7 @@ const catalogs = {
   sessions,
   session,
   tickets,
+  backlog,
   capacity,
   journal,
   prs,
@@ -47,6 +49,7 @@ describe("namespaces", () => {
       sessions,
       session,
       tickets,
+      backlog,
       capacity,
       journal,
       prs,

@@ -11,6 +11,8 @@ export const PAGES = [
   "/objectifs",
   "/objectif?o=t2",
   "/tickets",
+  "/kanban",
+  "/roadmap",
   "/capacite",
   "/journal",
   "/pull-requests",

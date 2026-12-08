@@ -5,6 +5,8 @@ export type PageId =
   | "view"
   | "goals"
   | "tickets"
+  | "kanban"
+  | "roadmap"
   | "sessions"
   | "running"
   | "new"
@@ -40,6 +42,8 @@ export const PILOT: Page[] = [
   page("view", "/", "nav.view", "page.view.q", "dash", "a"),
   page("goals", "/objectifs", "nav.goals", "page.goals.q", "target", "o"),
   page("tickets", "/tickets", "nav.tickets", "page.tickets.q", "inbox", "t"),
+  page("kanban", "/kanban", "nav.kanban", "page.kanban.q", "panel", "b"),
+  page("roadmap", "/roadmap", "nav.roadmap", "page.roadmap.q", "calendar", "m"),
   page("sessions", "/sessions", "nav.sessions", "page.sessions.q", "layers", "e"),
 ];
 

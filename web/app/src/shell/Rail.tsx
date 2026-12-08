@@ -187,6 +187,8 @@ export function Rail() {
         <Link page={PILOT[1] as Page} />
         <Link page={PILOT[2] as Page} />
         <Link page={PILOT[3] as Page} />
+        <Link page={PILOT[4] as Page} />
+        <Link page={PILOT[5] as Page} />
         <Show when={running() > 0}>
           <Link page={RUNNING} right={<span class="count">{running()}</span>} />
         </Show>

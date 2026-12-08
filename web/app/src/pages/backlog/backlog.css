@@ -1,0 +1,157 @@
+.pg-backlog .kb-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.pg-backlog .kb-col,
+.pg-backlog .rm-lane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.pg-backlog .kb-col {
+  min-height: 140px;
+}
+.pg-backlog .kb-col.target {
+  border-color: var(--acc);
+}
+.pg-backlog .kb-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 2px 4px;
+}
+.pg-backlog .kb-head b {
+  color: var(--strong);
+}
+.pg-backlog .kb-empty {
+  padding: 14px 4px;
+  text-align: center;
+  font-size: var(--fs-sm);
+}
+.pg-backlog .kb-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 10px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pg-backlog .kb-card.dragging {
+  opacity: 0.35;
+}
+.pg-backlog .kb-card.marked {
+  box-shadow: 0 -3px 0 -1px var(--acc);
+}
+.pg-backlog .kb-end {
+  height: 4px;
+  border-radius: 2px;
+}
+.pg-backlog .kb-end.marked {
+  background: var(--acc);
+}
+.pg-backlog .grip {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 20px;
+  touch-action: none;
+  background: radial-gradient(circle, var(--faint) 1.2px, transparent 1.6px) 6px 50% / 6px 8px repeat-y;
+}
+.pg-backlog .kb-title,
+.pg-backlog .rm-title {
+  min-width: 0;
+  color: var(--strong);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.pg-backlog .kb-meta,
+.pg-backlog .rm-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: var(--fs-xs);
+}
+.pg-backlog .kb-ms,
+.pg-backlog .kb-proj {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pg-backlog .rm-filter {
+  margin-bottom: 14px;
+}
+.pg-backlog .rm-lanes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.pg-backlog .rm-ms {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pg-backlog .card + .card {
+  margin-top: 0;
+}
+.kb-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.92;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+.kb-ghost .kb-card {
+  cursor: grabbing;
+}
+body.kb-dragging {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing;
+}
+@media (max-width: 720px) {
+  .pg-backlog .kb-board {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-inline: -4px;
+    padding-bottom: 8px;
+  }
+  .pg-backlog .kb-col {
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+  }
+  .pg-backlog .rm-lanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The badge of the design system on the legacy `.st` dots of the sessions: its own size, no pulse. */
+.pg-backlog .kb-meta .st {
+  display: inline-flex;
+  width: auto;
+  height: 20px;
+  flex: none;
+}
+.pg-backlog .kb-meta .st::before {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: none;
+  animation: none;
+}

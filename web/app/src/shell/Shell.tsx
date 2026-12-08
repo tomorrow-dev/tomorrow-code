@@ -48,6 +48,8 @@ const Sessions = page("sessions", () => import("../pages/sessions/Sessions"));
 const SessionPage = page("session", () => import("../pages/session/SessionPage"));
 const Running = page("sessions", () => import("../pages/sessions/Running"));
 const Tickets = page(["tickets", "goals"], () => import("../pages/tickets/Tickets"));
+const Kanban = page("backlog", () => import("../pages/backlog/Kanban"));
+const Roadmap = page("backlog", () => import("../pages/backlog/Roadmap"));
 const Capacite = page(["capacity", "onboarding"], () => import("../pages/capacite/Capacite"));
 const Journal = page(["journal", "onboarding"], () => import("../pages/journal/Journal"));
 const Artifacts = page([], () => import("../pages/artifacts/Artifacts"));
@@ -151,6 +153,12 @@ export function Shell() {
             </Match>
             <Match when={path() === "/tickets"}>
               <Tickets />
+            </Match>
+            <Match when={path() === "/kanban"}>
+              <Kanban />
+            </Match>
+            <Match when={path() === "/roadmap"}>
+              <Roadmap />
             </Match>
             <Match when={path() === "/capacite"}>
               <Capacite />

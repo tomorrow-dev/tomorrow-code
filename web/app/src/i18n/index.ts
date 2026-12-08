@@ -17,6 +17,7 @@ type NewKey = keyof typeof import("../pages/nouvelle/strings").fr;
 type CodeKey = keyof typeof import("../pages/code/strings").fr;
 type OnboardingKey = keyof typeof import("../pages/onboarding/strings").fr;
 type ComposerKey = keyof typeof import("../pages/view/strings").fr;
+type BacklogKey = keyof typeof import("../pages/backlog/strings").fr;
 type TicketsKey = keyof typeof import("../pages/tickets/strings").fr;
 /** Every key of the interface: the core ones and those of the pages, which load with their page. */
 export type Key =
@@ -25,6 +26,7 @@ export type Key =
   | SessionsKey
   | SessionKey
   | TicketsKey
+  | BacklogKey
   | CapKey
   | JournalKey
   | PrsKey
@@ -48,6 +50,7 @@ const NAMESPACES: Record<string, () => Promise<Strings>> = {
   sessions: () => import("../pages/sessions/strings"),
   session: () => import("../pages/session/strings"),
   tickets: () => import("../pages/tickets/strings"),
+  backlog: () => import("../pages/backlog/strings"),
   journal: () => import("../pages/journal/strings"),
   prs: () => import("../pages/prs/strings"),
   extensions: () => import("../pages/extensions/strings"),

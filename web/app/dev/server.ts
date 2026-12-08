@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { parseArgs } from "node:util";
+import type { Backlog } from "../src/gen/Backlog.ts";
 import type { CapacityReport } from "../src/gen/CapacityReport.ts";
 import type { Change } from "../src/gen/Change.ts";
 import type { Command } from "../src/gen/Command.ts";
@@ -42,6 +43,41 @@ const state: Snapshot = snapshot(values.scenario as Scenario, 1);
 const log: Delta[] = [];
 const clients = new Set<ServerResponse>();
 let next = 1000;
+const backlog = JSON.parse(
+  readFileSync(new URL("./fixtures/backlog.json", import.meta.url), "utf8"),
+) as Backlog;
+
+/** The backlog commands on the fixture in memory, with the progress of the milestones kept up to date. */
+function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): void {
+  const items = backlog.items;
+  if (cmd.cmd === "backlog_create")
+    items.push({
+      id: `n${next++}`,
+      project: cmd.project,
+      title: cmd.title,
+      status: "proposed",
+      milestone: cmd.milestone,
+      rank: `z${next}`,
+      criteria: [],
+      links: [],
+      assignee: "agent",
+    });
+  const item = items.find((x) => x.id === (cmd.cmd === "backlog_create" ? `n${next - 1}` : cmd.id));
+  if (!item) return;
+  if (cmd.cmd === "backlog_set_status") item.status = cmd.status;
+  if (cmd.cmd === "backlog_move") {
+    const to = cmd.before ?? cmd.after;
+    items.splice(items.indexOf(item), 1);
+    const at = items.findIndex((x) => x.id === to);
+    if (at >= 0) items.splice(cmd.before ? at : at + 1, 0, item);
+    else items.push(item);
+  }
+  for (const m of backlog.milestones) {
+    const own = items.filter((x) => x.project === m.project && x.milestone === m.id);
+    m.total = own.length;
+    m.done = own.filter((x) => x.status === "done").length;
+  }
+}
 
 function emit(change: Change): void {
   const delta: Delta = { seq: state.seq + 1, change };
@@ -304,7 +340,7 @@ const server = createServer(async (req, res) => {
     );
   } else if (url.pathname === "/api/backlog") {
     res.setHeader("content-type", "application/json");
-    res.end(readFileSync(new URL("./fixtures/backlog.json", import.meta.url), "utf8"));
+    res.end(JSON.stringify(backlog));
   } else if (url.pathname === "/api/projects") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ projects: [], groups: [], proposals: [] }));
@@ -420,6 +456,8 @@ const server = createServer(async (req, res) => {
         for (const c of stream.clients) c.write(`id: ${delta.seq}\ndata: ${JSON.stringify(delta)}\n\n`);
       }
     }
+    if (cmd.cmd === "backlog_create" || cmd.cmd === "backlog_set_status" || cmd.cmd === "backlog_move")
+      changeBacklog(cmd);
     if (cmd.cmd === "save_file") saveFile(cmd.path, cmd.text);
     if (cmd.cmd === "add_project")
       emit({ op: "project_upsert", value: projectFrom(cmd.host, cmd.project, state.projects) });
