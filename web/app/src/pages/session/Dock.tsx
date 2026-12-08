@@ -115,6 +115,10 @@ function Pill(props: {
   options: Option[];
   value: string;
   onPick: (o: Option) => void;
+  /** Replaces the label of the pill, for a pill that merges two choices. */
+  shown?: string;
+  /** Marks as chosen every option it accepts, instead of the one matching `value`. */
+  chosen?: (o: Option) => boolean;
 }) {
   const [open, setOpen] = createSignal(false);
   let root: HTMLSpanElement | undefined;
@@ -130,7 +134,7 @@ function Pill(props: {
         <Show when={current()?.logo} fallback={<Icon name={props.icon} />}>
           <ProviderLogo provider={current()?.logo ?? ""} />
         </Show>
-        <span>{current()?.label}</span>
+        <span>{props.shown ?? current()?.label}</span>
         <Icon name="down" class="chev" />
       </button>
       <div class="cmp-pop" role="listbox" hidden={!open()} style="left:0;bottom:calc(100% + 6px);top:auto">
@@ -139,7 +143,7 @@ function Pill(props: {
             <div
               class="opt"
               role="option"
-              aria-selected={o.value === props.value}
+              aria-selected={props.chosen ? props.chosen(o) : o.value === props.value}
               onMouseDown={(e) => {
                 e.preventDefault();
                 setOpen(false);
@@ -153,7 +157,7 @@ function Pill(props: {
               <Show when={o.note}>
                 <small>{o.note}</small>
               </Show>
-              <Show when={o.value === props.value}>
+              <Show when={props.chosen ? props.chosen(o) : o.value === props.value}>
                 <Icon name="check" class="ck" />
               </Show>
             </div>
@@ -374,6 +378,9 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
             ? `${(a.usage.spent_cents / 100).toFixed(2)} $`
             : `${a.usage.used}/${a.usage.limit}`,
     }));
+  /** The account in use, said only when there is a choice between several. */
+  const accountLabel = () =>
+    state.accounts.length > 1 ? (accounts().find((o) => o.value === props.d.head.account)?.label ?? "") : "";
   const autoOff = (): string | null => {
     const why = props.d.head.auto_unavailable;
     return why ? t("session.perm.auto_off", { why: t(`session.perm.why.${why}`) }) : null;
@@ -753,16 +760,6 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
             </small>
           </Show>
           <Pill
-            icon="user"
-            title={t("cmp.pill.account")}
-            options={accounts()}
-            value={props.d.head.account}
-            onPick={(o) => {
-              void send({ cmd: "set_session_account", id: id(), account: o.value });
-              toast(t("session.t.account", { name: o.label }));
-            }}
-          />
-          <Pill
             icon="lock"
             title={t("session.pill.perm")}
             options={perms()}
@@ -770,19 +767,28 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
             onPick={(o) => void pickPermission(o.value as PermissionMode)}
           />
           <Pill
-            icon="bot"
-            title={t("session.pill.effort")}
-            options={efforts()}
-            value={effort()}
+            icon="user"
+            title={`${t("cmp.pill.account")} · ${t("session.pill.effort")}`}
+            options={[
+              ...accounts().map((o) => ({ ...o, value: `account:${o.value}` })),
+              ...efforts().map((o) => ({ ...o, value: `effort:${o.value}` })),
+            ]}
+            value=""
+            shown={[accountLabel(), effort()].filter(Boolean).join(" · ")}
+            chosen={(o) => o.value === `account:${props.d.head.account}` || o.value === `effort:${effort()}`}
             onPick={(o) => {
-              setEffort(o.value);
+              const [kind, value = ""] = o.value.split(/:(.*)/s);
+              if (kind === "account") {
+                void send({ cmd: "set_session_account", id: id(), account: value });
+                toast(t("session.t.account", { name: o.label }));
+                return;
+              }
+              setEffort(value);
               void send({
                 cmd: "session",
                 session: id(),
                 command:
-                  o.value === "auto"
-                    ? { type: "auto_effort" }
-                    : { type: "effort", effort: o.value as Effort },
+                  value === "auto" ? { type: "auto_effort" } : { type: "effort", effort: value as Effort },
               });
             }}
           />
