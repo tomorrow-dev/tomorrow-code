@@ -23,7 +23,7 @@ pub struct PurgeArgs {
     /// The project directory to purge; the current one when absent
     pub path: Option<PathBuf>,
     /// Choose the projects to purge from a list
-    #[arg(short, long)]
+    #[arg(long)]
     pub interactive: bool,
     /// Show what would be deleted without deleting it
     #[arg(long)]
