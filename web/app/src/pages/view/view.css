@@ -1100,6 +1100,7 @@
 /* Accueil : l'état du travail du jour */
 .pg-view .hm {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   margin-bottom: 22px;
 }
