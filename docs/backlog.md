@@ -476,7 +476,7 @@ Ouverture : cadrage et élagage.
 ## Phase 6 : tranche 7 et bascule
 
 - [ ] Client web léger et Tailscale, coque desktop Linux.
-- [ ] API HTTP, SDK, Agent SDK TS et Python.
+- [x] API HTTP, SDK, Agent SDK TS et Python (vérifié 2026-12-08 : `tmrw api openapi | diff - sdk/openapi.json` vide, `pnpm typecheck` du SDK TS vert, 3 tests Python verts, parity l.485 faite, Agent SDK 0.3.336 vérifié). Reste : publication des SDK (0.0.0, `private`), voir `docs/internal/a-trancher.md`.
 - [ ] Intégrations retenues : VS Code, GitHub Actions et `tmrw github`/`pr`, OTel, dictée, agent teams,
   navigateur par MCP, `Artifact`, export et partage, `update`, évals de skills et de plugins, `/insights`.
 - [ ] Matrice à 100 % : bascule proposée dans l'inbox.

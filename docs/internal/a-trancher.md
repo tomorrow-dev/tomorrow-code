@@ -32,3 +32,16 @@ Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé 
 - **Recommandation :** après la clôture des lots en cours, supprimer `docs/backlog.md` des cochages (le Kanban devient
   l'outil), le garder en lecture seule comme archive, et refaire un import à vide si un écart apparaît (`rm -r
   .tmrw/backlog .tmrw/roadmap` puis `tmrw backlog import`).
+
+
+## Publication des SDK (2026-12-08)
+
+- **Question :** publier `@tmrw/sdk` (npm) et `tmrw_sdk` (PyPI) à la bascule B1, ou les garder livrés par le dépôt ?
+  Aujourd'hui version 0.0.0, `private`.
+- **Recommandation :** publier à la bascule, version alignée sur celle de `tmrw`, nom npm sous l'org `tomorrow-dev`
+  (compte et jeton à fournir par Sycatle). Rien ne bloque côté code.
+
+## Bascule B1 : état de la matrice (2026-12-08)
+
+- `parity-totals.sh` : 396 faites, 21 remplacées, 67 hors périmètre, 19 à faire (18 dans « TUI → web », 1 dans
+  « Intégrations » : extension VS Code, T7). B1 attend la clôture de ces 19 lignes, la garde verte 3 jours et l'audit A1.
