@@ -37,7 +37,7 @@ const PROBE = `(() => {
 })()`;
 
 const found: string[] = [];
-await bench({ chrome: values.chrome as string, scenario: "extreme", port: 5198 }, async (page) => {
+await bench({ chrome: values.chrome as string, scenario: "extreme" }, async (page) => {
   for (const width of WIDTHS) {
     await page.view(width);
     for (const path of PAGES) {

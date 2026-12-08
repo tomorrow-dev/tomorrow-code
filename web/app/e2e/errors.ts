@@ -12,7 +12,6 @@ const MODES = ["500", "404", "drop"];
 const SKIPPED = new Set(["/api/events", "/api/commands", "/api/upload"]);
 /** The offer to install the service reads `/api/system` on every page, in the background: it only matters to Système. */
 const OFFER = "/api/system";
-const daemon = `http://127.0.0.1:${8787 + Number(process.env.E2E_SHIFT ?? 0)}`;
 
 /** Runs in the page: the error messages that stay on screen (card or banner, not the toast that fades) and whether the page is empty. */
 const PROBE = `(() => {
@@ -37,11 +36,13 @@ const expect = (route: string) => {
   );
   allow.push(/^console\.error: Failed to load resource/);
 };
+let daemon = "";
 const fail = (spec: string) => fetch(`${daemon}/api/__dev/fail?spec=${encodeURIComponent(spec)}`);
 
 const found: string[] = [];
 let tried = 0;
-await bench({ chrome: values.chrome as string, scenario: "default", port: 5199, allow }, async (page) => {
+await bench({ chrome: values.chrome as string, scenario: "default", allow }, async (page) => {
+  daemon = page.daemon;
   for (const path of PAGES.filter((p) => p.includes(values.only as string))) {
     allow.length = 0;
     await fail("");

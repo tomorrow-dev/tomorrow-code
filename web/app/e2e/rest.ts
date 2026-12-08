@@ -50,7 +50,7 @@ const QUIET = `new Promise((done) => {
 
 const found: string[] = [];
 await bench(
-  { chrome: values.chrome as string, scenario: "default", port: 5197, server: ["--echo", "1000"] },
+  { chrome: values.chrome as string, scenario: "default", server: ["--echo", "1000"] },
   async (page) => {
     await page.view(1440);
     // `sse` plays a live turn: it moves on purpose.

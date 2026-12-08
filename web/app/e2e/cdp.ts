@@ -1,6 +1,7 @@
 // Banc commun des tests navigateur : faux daemon, Vite et Chrome sans tête pilotés par CDP.
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -27,6 +28,17 @@ export const PAGES = [
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** A port the system holds free for the moment: asked with port 0, so two benches never choose the same one. */
+export const freePort = () =>
+  new Promise<number>((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address() as { port: number };
+      probe.close(() => resolve(port));
+    });
+  });
+
 interface Reply {
   result?: {
     targetId?: string;
@@ -44,6 +56,9 @@ export interface Page {
   /** Sets the viewport and the color scheme the page sees. */
   view(width: number, dark?: boolean): Promise<void>;
   open(path: string): Promise<void>;
+  /** Where the client answers (Vite) and where the fake daemon does: both ports are this bench's own. */
+  origin: string;
+  daemon: string;
 }
 
 async function waitFor(url: string): Promise<void> {
@@ -60,14 +75,15 @@ async function waitFor(url: string): Promise<void> {
 
 /**
  * Starts the fake daemon (`scenario`, no tick: nothing moves unless the test asks), Vite and Chrome, runs `body` on
- * one page and stops everything, whatever happens. The fake daemon listens on 8787 and Vite on `port`, all moved by `E2E_SHIFT` when another run holds them.
+ * one page and stops everything, whatever happens. The fake daemon, Vite and Chrome's debugging port take free ports
+ * chosen at the start (the client reaches the daemon through Vite's proxy, set by `TMRW_DEV_PORT`): benches run in parallel.
  *
  * Console guard: any console error/warning/assert, uncaught exception, log error/warning, HTTP status >= 400 or lost
  * request (cancellations aside) ends the bench with exit code 1 and the list of occurrences with their page. A bench
  * may declare an expected one in `allow` (matched against the message; justify each pattern in a comment).
  */
 export async function bench(
-  opts: { chrome: string; scenario: string; port: number; server?: string[]; allow?: RegExp[] },
+  opts: { chrome: string; scenario: string; server?: string[]; allow?: RegExp[] },
   body: (page: Page) => Promise<void>,
 ): Promise<void> {
   const children: ChildProcess[] = [];
@@ -112,13 +128,9 @@ export async function bench(
   let loaded: (() => void) | undefined;
   let failure: unknown;
   // Own process group: `pnpm exec vite` and Chrome leave children that outlive a plain kill, and keep their port.
-  const run = (cmd: string, args: string[]) =>
-    children.push(spawn(cmd, args, { stdio: "ignore", detached: true }));
-  const shift = Number(process.env.E2E_SHIFT ?? 0);
-  const daemon = 8787 + shift;
-  const vite = opts.port + shift;
-  const debug = vite + 1000;
-  process.env.TMRW_DEV_PORT = String(daemon);
+  const run = (cmd: string, args: string[], env: Record<string, string> = {}) =>
+    children.push(spawn(cmd, args, { stdio: "ignore", detached: true, env: { ...process.env, ...env } }));
+  const [daemon, vite, debug] = [await freePort(), await freePort(), await freePort()];
   run("node", [
     "dev/server.ts",
     "--port",
@@ -129,7 +141,9 @@ export async function bench(
     "0",
     ...(opts.server ?? []),
   ]);
-  run("pnpm", ["exec", "vite", "--host", "127.0.0.1", "--port", String(vite), "--strictPort"]);
+  run("pnpm", ["exec", "vite", "--host", "127.0.0.1", "--port", String(vite), "--strictPort"], {
+    TMRW_DEV_PORT: String(daemon),
+  });
   const profile = mkdtempSync(join(tmpdir(), "tmrw-e2e-"));
   run(opts.chrome, [
     "--headless=new",
@@ -179,6 +193,8 @@ export async function bench(
     await send("Log.enable");
     await send("Network.enable");
     const page: Page = {
+      origin: `http://127.0.0.1:${vite}`,
+      daemon: `http://127.0.0.1:${daemon}`,
       send,
       async eval<T>(expression: string) {
         const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
@@ -202,7 +218,7 @@ export async function bench(
           loaded = resolve;
           setTimeout(resolve, 15000);
         });
-        await send("Page.navigate", { url: `http://127.0.0.1:${vite}${path}` });
+        await send("Page.navigate", { url: `${page.origin}${path}` });
         await done;
       },
     };

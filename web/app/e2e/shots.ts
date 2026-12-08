@@ -15,7 +15,7 @@ const { values } = parseArgs({
 const out = values.out as string;
 mkdirSync(out, { recursive: true });
 
-await bench({ chrome: values.chrome as string, scenario: "default", port: 5199 }, async (page) => {
+await bench({ chrome: values.chrome as string, scenario: "default" }, async (page) => {
   for (const dark of [true, false]) {
     for (const width of [375, 1024, 1440]) {
       await page.view(width, dark);
