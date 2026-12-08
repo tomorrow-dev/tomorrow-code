@@ -429,6 +429,70 @@ impl SettingsStore {
         write(&file, document.text())
     }
 
+    /// The user's `autonomy` for the project at `project` (`projects.<path>.autonomy` of the user
+    /// file), which no repository can set.
+    ///
+    /// # Errors
+    /// The user file cannot be read or understood.
+    pub fn project_autonomy(&self, project: &Path) -> Result<Option<String>, SettingsError> {
+        let key = project.display().to_string();
+        Ok(read_object(&self.user_file)?["projects"][key.as_str()]["autonomy"]
+            .as_str()
+            .map(str::to_owned))
+    }
+
+    /// Writes the user's `autonomy` for the project at `project` in the user file, or takes it
+    /// out (`None`): `projects.<path>.autonomy`, checked as `autonomy` is.
+    ///
+    /// # Errors
+    /// The level is not one of `autonomy`, or the user file cannot be read, understood or written.
+    pub fn set_project_autonomy(
+        &self,
+        project: &Path,
+        level: Option<&str>,
+    ) -> Result<(), SettingsError> {
+        let key = project.display().to_string();
+        let path = ["projects", key.as_str(), "autonomy"];
+        let file = self.user_file.clone();
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound && level.is_none() => {
+                return Ok(());
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(source) => return Err(SettingsError::Unreadable { file, source }),
+        };
+        let mut document = Document::new(text);
+        let invalid = |error: EditError| SettingsError::Invalid {
+            file: file.clone(),
+            message: error.to_string(),
+        };
+        match level {
+            Some(level) => {
+                let setting = self
+                    .schema
+                    .get("autonomy")
+                    .ok_or_else(|| SettingsError::UnknownKey("autonomy".to_owned()))?;
+                let value = setting.parse(level).map_err(|source| SettingsError::Value {
+                    key: setting.key(),
+                    source,
+                })?;
+                document.set(&path, &value).map_err(invalid)?;
+            }
+            None => {
+                if !document.remove(&path).map_err(invalid)? {
+                    return Ok(());
+                }
+                let left: Value = serde_json::from_str(&jsonc::to_json(document.text()))
+                    .unwrap_or_default();
+                if left["projects"][key.as_str()].as_object().is_some_and(serde_json::Map::is_empty) {
+                    document.remove(&path[..2]).map_err(invalid)?;
+                }
+            }
+        }
+        write(&file, document.text())
+    }
+
     /// Takes `key` out of `scope`: the value is inherited again. Whether `scope` set it.
     ///
     /// # Errors
@@ -655,6 +719,30 @@ mod tests {
             Localized::new("", ""),
         ),
     ];
+
+    #[test]
+    fn the_autonomy_of_a_project_goes_to_the_user_file_and_back_out() {
+        let user = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let store = SettingsStore::open(Schema::builtin(), project.path(), user.path());
+        store
+            .set_project_autonomy(project.path(), Some("autonomous"))
+            .unwrap();
+        assert_eq!(
+            store.project_autonomy(project.path()).unwrap().as_deref(),
+            Some("autonomous")
+        );
+        assert!(!project.path().join(PROJECT_DIR).exists(), "nothing in the repository");
+        assert!(
+            store
+                .set_project_autonomy(project.path(), Some("reckless"))
+                .is_err()
+        );
+        store.set_project_autonomy(project.path(), None).unwrap();
+        assert_eq!(store.project_autonomy(project.path()).unwrap(), None);
+        let left = std::fs::read_to_string(user.path().join(FILE)).unwrap();
+        assert!(!left.contains(&project.path().display().to_string()), "{left}");
+    }
 
     struct Dirs {
         user: tempfile::TempDir,

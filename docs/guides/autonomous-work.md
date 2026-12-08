@@ -175,6 +175,16 @@ Precedence and scope:
 
 - `permissions.defaultMode` in your settings wins over `autonomy`, and `--permission-mode` wins over both.
 - A project file (`.tmrw/tmrw.jsonc`, `.claude/settings.json`) cannot start a session in `bypassPermissions` or `auto`: set `autonomous` in your user settings (`~/.config/tmrw/tmrw.jsonc`), which `tmrw config set` writes by default.
+- For one project only, set its level in your user settings, under `projects` and the absolute path of the project root. It wins over every file, `permissions.defaultMode` included, and may be `autonomous`, since no repository writes it. The Settings page of the web writes it when you pick Prudent, Équilibré or Autonome on a project; resetting it there takes it out.
+
+  ```jsonc
+  // ~/.config/tmrw/tmrw.jsonc
+  {
+    "projects": {
+      "/home/me/code/app": { "autonomy": "autonomous" }
+    }
+  }
+  ```
 - The level applies at every level of the tree: background executors read the settings of their worktree and of your user folder like any session.
 
 ```sh

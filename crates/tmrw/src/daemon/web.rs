@@ -2832,12 +2832,16 @@ pub(super) fn share_of(data: &Path, project: &Path) -> Option<super::queue::Shar
     Some(super::queue::Share::new(places, folders))
 }
 
-/// The `autonomy` setting a session started in `root` takes, as the web shows it.
+/// The `autonomy` setting a session started in `root` takes, as the web shows it: the user's
+/// level for the project (`projects.<root>.autonomy` of the user file) over every file's.
 pub(super) fn autonomy(root: &Path) -> Autonomy {
     let Ok(dirs) = tmrw_config::Dirs::from_env() else {
         return Autonomy::Cautious;
     };
     let config = tmrw_config::Config::load(root, dirs.config());
+    if let Ok(Some(level)) = config.project_autonomy(root) {
+        return autonomy_level(level);
+    }
     let config = match crate::projects::SessionGroup::of(dirs.data(), root) {
         Some(group) => match group.folder() {
             Some(folder) => config.in_group(folder),
@@ -2849,9 +2853,13 @@ pub(super) fn autonomy(root: &Path) -> Autonomy {
 }
 
 fn autonomy_of(config: &tmrw_config::Config) -> Autonomy {
-    match config.autonomy() {
-        Ok("balanced") => Autonomy::Balanced,
-        Ok("autonomous") => Autonomy::Autonomous,
+    autonomy_level(config.autonomy().unwrap_or_default())
+}
+
+fn autonomy_level(level: &str) -> Autonomy {
+    match level {
+        "balanced" => Autonomy::Balanced,
+        "autonomous" => Autonomy::Autonomous,
         _ => Autonomy::Cautious,
     }
 }

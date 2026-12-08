@@ -2179,6 +2179,36 @@ fn the_most_specific_settings_name_the_default_mode_and_a_project_cannot_bypass(
     assert_eq!(read(&[(Source::User, "yolo")]), None);
 }
 
+#[test]
+fn the_users_autonomy_for_a_project_may_bypass_and_wins_over_the_files() {
+    let projects = json!({ "projects": { CWD: { "autonomy": "autonomous" } } }).to_string();
+    let mut policy = make(Mode::Default, Rules::default());
+    policy
+        .add_settings(
+            Source::Local,
+            Path::new(CWD),
+            &json!({ "permissions": { "defaultMode": "plan" } }).to_string(),
+        )
+        .unwrap();
+    policy
+        .add_settings(Source::User, Path::new(HOME), &projects)
+        .unwrap();
+    assert_eq!(policy.default_mode(), Some("bypassPermissions"));
+
+    let mut cloned = make(Mode::Default, Rules::default());
+    cloned
+        .add_settings(Source::Project, Path::new(CWD), &projects)
+        .unwrap();
+    assert_eq!(cloned.default_mode(), None, "a repository cannot set it");
+
+    let mut other = make(Mode::Default, Rules::default());
+    let elsewhere = json!({ "projects": { "/work/other": { "autonomy": "autonomous" } } });
+    other
+        .add_settings(Source::User, Path::new(HOME), &elsewhere.to_string())
+        .unwrap();
+    assert_eq!(other.default_mode(), None);
+}
+
 // --- blockWritesOutsideWorkingDirectories, blockReadsOutsideWorkingDirectories ---------------------
 
 fn walled(mode: Mode, allow: &[&str]) -> Policy {

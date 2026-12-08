@@ -144,7 +144,7 @@ Autonomy
 - Default: `cautious`
 - Scopes: user, project
 
-Autonomy level of the sessions: `cautious` (Prudent, `default` mode), `balanced` (Équilibré, `acceptEdits`) or `autonomous` (Autonome, `bypassPermissions`; never from a project file). `permissions.defaultMode` wins, and so does `--permission-mode`. The boundary (`boundary`) and the irreversible apply at every level.
+Autonomy level of the sessions: `cautious` (Prudent, `default` mode), `balanced` (Équilibré, `acceptEdits`) or `autonomous` (Autonome, `bypassPermissions`; never from a project file). `permissions.defaultMode` wins, and so does `--permission-mode`. Per project, on the user's side: `projects.<absolute path>.autonomy` of the user file, which the Settings page writes for a project, wins over every file and may be `autonomous`. The boundary (`boundary`) and the irreversible apply at every level.
 
 ### `default_permissions`
 

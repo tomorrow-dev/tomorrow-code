@@ -645,12 +645,17 @@ static SETTINGS: [Setting; 58] = [
             "Niveau d'autonomie des sessions : `cautious` (Prudent, mode `default`), `balanced` \
              (Équilibré, `acceptEdits`) ou `autonomous` (Autonome, `bypassPermissions` ; jamais \
              depuis un fichier de projet). `permissions.defaultMode` l'emporte, `--permission-mode` \
-             aussi. La frontière (`boundary`) et l'irréversible s'appliquent à tous les niveaux.",
+             aussi. Par projet, côté utilisateur : `projects.<chemin absolu>.autonomy` du fichier \
+             utilisateur, que la page Réglages écrit pour un projet, l'emporte sur tous les \
+             fichiers et peut être `autonomous`. La frontière (`boundary`) et l'irréversible \
+             s'appliquent à tous les niveaux.",
             "Autonomy level of the sessions: `cautious` (Prudent, `default` mode), `balanced` \
              (Équilibré, `acceptEdits`) or `autonomous` (Autonome, `bypassPermissions`; never \
              from a project file). `permissions.defaultMode` wins, and so does \
-             `--permission-mode`. The boundary (`boundary`) and the irreversible apply at every \
-             level.",
+             `--permission-mode`. Per project, on the user's side: `projects.<absolute \
+             path>.autonomy` of the user file, which the Settings page writes for a project, wins \
+             over every file and may be `autonomous`. The boundary (`boundary`) and the \
+             irreversible apply at every level.",
         ),
     ),
     Setting::new(

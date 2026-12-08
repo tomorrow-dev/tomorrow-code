@@ -21,6 +21,9 @@ pub(crate) struct Settings {
     pub(crate) directories: Vec<PathBuf>,
     /// `permissions.defaultMode`, by Claude Code's name for it.
     pub(crate) default_mode: Option<&'static str>,
+    /// `projects.<path>.autonomy` of the user's own files, by project root: the mode the user
+    /// chose for one project, which may be `bypassPermissions` since no repository sets it.
+    pub(crate) project_modes: Vec<(PathBuf, &'static str)>,
     pub(crate) boundary: Boundary,
     /// The `boundary` rules of tmrw: what only a person lets run, in every mode.
     pub(crate) frontier: Vec<Rule>,
@@ -85,9 +88,21 @@ impl Settings {
             ignored: Vec::new(),
             directories: Vec::new(),
             default_mode: None,
+            project_modes: Vec::new(),
             boundary: Boundary::default(),
             frontier: Vec::new(),
         };
+        if source == Source::User
+            && let Some(projects) = settings.get("projects").and_then(Value::as_object)
+        {
+            parsed.project_modes = projects
+                .iter()
+                .filter_map(|(path, project)| {
+                    let mode = autonomy_mode(source, project.get("autonomy")?)?;
+                    Some((PathBuf::from(path), mode))
+                })
+                .collect();
+        }
         // `autonomy` is a preset of the modes; `permissions.defaultMode` below overrides it.
         parsed.default_mode = settings
             .get("autonomy")

@@ -99,6 +99,8 @@ pub struct Policy {
     gated_skills: HashSet<String>,
     /// `permissions.defaultMode` of the most specific settings that set one, and their source.
     default_mode: Option<(Source, &'static str)>,
+    /// `projects.<root>.autonomy` of the user's files for this project: over `default_mode`.
+    project_mode: Option<&'static str>,
     /// `blockWritesOutsideWorkingDirectories` and `blockReadsOutsideWorkingDirectories`.
     boundary: Boundary,
     /// The rules of the settings left out, each as `` permission rule `rule` is ignored: why ``.
@@ -180,6 +182,7 @@ impl Policy {
             memory: None,
             gated_skills: HashSet::new(),
             default_mode: None,
+            project_mode: None,
             boundary: Boundary::default(),
             ignored_rules: Vec::new(),
             frontier: Self::default_frontier(cwd),
@@ -313,9 +316,11 @@ impl Policy {
 
     /// The mode the settings start a session in (`permissions.defaultMode`), by Claude Code's
     /// name for it: the most specific file that names one wins. A project's files never start
-    /// it in `auto` nor in `bypassPermissions`.
+    /// it in `auto` nor in `bypassPermissions`. The user's level for this project
+    /// (`projects.<root>.autonomy` of the user's files) wins over all of them.
     pub fn default_mode(&self) -> Option<&'static str> {
-        self.default_mode.map(|(_, mode)| mode)
+        self.project_mode
+            .or(self.default_mode.map(|(_, mode)| mode))
     }
 
     /// Changes what a call may do when no rule decides, from the next check on.
@@ -469,6 +474,16 @@ impl Policy {
                 .is_none_or(|(set_by, _)| source.specificity() >= set_by.specificity())
         {
             self.default_mode = Some((source, mode));
+        }
+        let root = self.workspace.root();
+        let real = root.canonicalize().ok();
+        if let Some((_, mode)) = settings.project_modes.iter().find(|(path, _)| {
+            path == root
+                || real
+                    .as_ref()
+                    .is_some_and(|real| path.canonicalize().ok().as_ref() == Some(real))
+        }) {
+            self.project_mode = Some(mode);
         }
         // A repository's directory is one for the file tools: only the user opens the sandbox.
         let writable = match source.loosens_sandbox() {

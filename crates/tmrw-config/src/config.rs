@@ -664,6 +664,9 @@ struct Settings {
     guard_profile: Result<Option<String>, ConfigError>,
     ssh_command: Result<Option<String>, ConfigError>,
     autonomy: Result<Option<String>, ConfigError>,
+    /// `projects.<absolute path>.autonomy`: the user's level for one project, read from the user
+    /// file only.
+    project_autonomy: Result<Vec<(PathBuf, String)>, ConfigError>,
     tickets_source: Result<Option<String>, ConfigError>,
     autopilot_default: Result<Option<bool>, ConfigError>,
     fleet_external: Result<Option<String>, ConfigError>,
@@ -756,6 +759,7 @@ impl Settings {
                     expected: "cautious, balanced or autonomous",
                 }),
             },
+            project_autonomy: Self::project_autonomy_from(file, &value["projects"]),
             tickets_source: match &value["tickets"]["source"] {
                 Value::Null => Ok(None),
                 Value::String(source) if !source.trim().is_empty() => Ok(Some(source.clone())),
@@ -804,6 +808,40 @@ impl Settings {
                 }),
             },
         }
+    }
+
+    fn project_autonomy_from(
+        file: &Path,
+        value: &Value,
+    ) -> Result<Vec<(PathBuf, String)>, ConfigError> {
+        let error = || ConfigError::Context {
+            file: file.into(),
+            field: "projects".into(),
+            expected: "an object of absolute paths, each with an `autonomy` of cautious, \
+                       balanced or autonomous",
+        };
+        let found = match value {
+            Value::Null => return Ok(Vec::new()),
+            Value::Object(found) => found,
+            _ => return Err(error()),
+        };
+        let mut levels = Vec::new();
+        for (path, project) in found {
+            let path = PathBuf::from(path);
+            if !path.is_absolute() || !project.is_object() {
+                return Err(error());
+            }
+            match &project["autonomy"] {
+                Value::Null => {}
+                Value::String(level)
+                    if matches!(level.as_str(), "cautious" | "balanced" | "autonomous") =>
+                {
+                    levels.push((path, level.clone()));
+                }
+                _ => return Err(error()),
+            }
+        }
+        Ok(levels)
     }
 
     fn executors_from(file: &Path, value: &Value) -> Result<Vec<Endpoint>, ConfigError> {
@@ -1167,6 +1205,24 @@ impl Config {
         Ok("cautious")
     }
 
+    /// `projects.<root>.autonomy` of the user file only, a repository never raises it: the
+    /// level the user chose for the project at `root`, over every file's `autonomy`.
+    pub fn project_autonomy(&self, root: &Path) -> Result<Option<&str>, &ConfigError> {
+        let Some(layer) = self.layers.last().filter(|_| self.user) else {
+            return Ok(None);
+        };
+        let real = root.canonicalize().ok();
+        Ok(layer
+            .settings()?
+            .project_autonomy
+            .as_ref()?
+            .iter()
+            .find(|(path, _)| {
+                path == root || real.as_ref().is_some_and(|real| path.canonicalize().ok().as_ref() == Some(real))
+            })
+            .map(|(_, level)| level.as_str()))
+    }
+
     /// `guardProfile` of the nearest file that sets it: `fast` (the default) merges a node once
     /// its proofs are green, `safe` also asks the cold reviewer.
     pub fn guard_profile(&self) -> Result<&str, &ConfigError> {
@@ -1482,6 +1538,29 @@ mod tests {
         write_in_tmrw(project.path(), FILE, r#"{ "maxConcurrent": 3 }"#);
         assert_eq!(load().max_concurrent().ok().flatten(), Some(3));
         assert_eq!(load().autonomy().ok(), Some("autonomous"));
+    }
+
+    #[test]
+    fn the_autonomy_of_a_project_is_read_from_the_user_file_only() {
+        let user = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let key = project.path().display().to_string();
+        write(
+            user.path(),
+            &serde_json::json!({ "projects": { key.clone(): { "autonomy": "autonomous" } } })
+                .to_string(),
+        );
+        write_in_tmrw(
+            project.path(),
+            FILE,
+            &serde_json::json!({ "projects": { key: { "autonomy": "balanced" } } }).to_string(),
+        );
+        let config = Config::load(project.path(), user.path());
+        assert_eq!(config.project_autonomy(project.path()).ok().flatten(), Some("autonomous"));
+        assert_eq!(config.project_autonomy(Path::new("/elsewhere")).ok().flatten(), None);
+
+        write(user.path(), r#"{ "projects": { "relative": { "autonomy": "balanced" } } }"#);
+        assert!(Config::load(project.path(), user.path()).project_autonomy(project.path()).is_err());
     }
 
     fn write_in_tmrw(dir: &Path, file: &str, text: &str) {

@@ -12,6 +12,9 @@ use tmrw_web_types::{
 
 /// The id of the user's scope on the page.
 const GLOBAL: &str = "global";
+/// The setting a project's scope writes in the user's file (`projects.<path>.autonomy`), not in
+/// the project's: a repository cannot raise it, the user can for one project.
+const AUTONOMY: &str = "autonomy";
 
 /// The settings of the page: the user's, and each project's.
 pub(super) struct SettingsPage {
@@ -58,6 +61,7 @@ impl SettingsPage {
                     .iter()
                     .filter(|effective| effective.setting().allows(&at))
                     .filter_map(|effective| self.item(effective, &at, scope))
+                    .map(|item| self.users_own(item, &store, &at, scope))
                     .collect();
                 for item in items.iter().filter(|item| item.modified) {
                     modified += 1;
@@ -154,6 +158,19 @@ impl SettingsPage {
         })
     }
 
+    /// `autonomy` at a project's scope: the user's level for the project when there is one.
+    fn users_own(&self, mut item: Setting, store: &SettingsStore, at: &Scope, scope: &str) -> Setting {
+        if item.key != AUTONOMY || *at != Scope::Project {
+            return item;
+        }
+        if let Ok(Some(level)) = store.project_autonomy(Path::new(scope)) {
+            item.value = SettingValue::Text { v: level };
+            item.modified = true;
+            item.from = scope.to_owned();
+        }
+        item
+    }
+
     /// The project a value read at `scope` comes from: `scope` itself when it is a project.
     fn project_of(&self, scope: &str) -> String {
         match scope {
@@ -165,6 +182,14 @@ impl SettingsPage {
     /// `SetSetting`: the value the page sent, checked by the schema, in the file of `scope`.
     pub(super) fn set(&self, scope: &str, key: &str, value: &SettingValue) -> Result<(), String> {
         let (store, at) = self.store(scope)?;
+        if key == AUTONOMY && at == Scope::Project {
+            let SettingValue::Text { v } = value else {
+                return Err("autonomy is cautious, balanced or autonomous".to_owned());
+            };
+            return store
+                .set_project_autonomy(Path::new(scope), Some(v))
+                .map_err(|error| error.to_string());
+        }
         let setting = store
             .schema()
             .get(key)
@@ -185,6 +210,11 @@ impl SettingsPage {
     /// `ResetSetting`: the value set at `scope` goes; the one above applies again.
     pub(super) fn reset(&self, scope: &str, key: &str) -> Result<(), String> {
         let (store, at) = self.store(scope)?;
+        if key == AUTONOMY && at == Scope::Project {
+            return store
+                .set_project_autonomy(Path::new(scope), None)
+                .map_err(|error| error.to_string());
+        }
         store
             .reset(key, &at)
             .map(drop)
@@ -321,5 +351,38 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn the_autonomy_of_a_project_is_written_in_the_user_file() {
+        let home = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let id = project.path().display().to_string();
+        let page = SettingsPage::new(
+            home.path().join("tmrw"),
+            home.path().join("data"),
+            vec![id.clone()],
+        );
+        let level = |page: &SettingsPage| {
+            page.doc(&id)
+                .unwrap()
+                .sections
+                .into_iter()
+                .flat_map(|section| section.items)
+                .find(|item| item.key == AUTONOMY)
+                .expect("autonomy is on the page")
+        };
+
+        page.set(&id, AUTONOMY, &SettingValue::Text { v: "autonomous".into() })
+            .unwrap();
+        let item = level(&page);
+        assert_eq!(item.value, SettingValue::Text { v: "autonomous".into() });
+        assert!(item.modified);
+        assert!(!project.path().join(".tmrw").exists(), "nothing in the repository");
+        let user = std::fs::read_to_string(home.path().join("tmrw/tmrw.jsonc")).unwrap();
+        assert!(user.contains(&id), "{user}");
+
+        page.reset(&id, AUTONOMY).unwrap();
+        assert!(!level(&page).modified);
     }
 }
