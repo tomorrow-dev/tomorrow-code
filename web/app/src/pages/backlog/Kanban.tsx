@@ -49,7 +49,13 @@ interface Over {
   before: string | null;
 }
 
-function Card(props: { item: BacklogItem; milestone?: string; dragging?: boolean; marked?: boolean }) {
+function Card(props: {
+  item: BacklogItem;
+  milestone?: string;
+  dragging?: boolean;
+  marked?: boolean;
+  onUndo?: (item: BacklogItem) => void;
+}) {
   const item = () => props.item;
   const proven = () => item().criteria.filter((c) => c.proof !== null).length;
   const badge = () => BADGE[item().status as keyof typeof BADGE];
@@ -74,6 +80,11 @@ function Card(props: { item: BacklogItem; milestone?: string; dragging?: boolean
           <span class={`pdot p${state.projects.find((p) => p.id === item().project)?.color ?? 0}`} />
           {projectName(item().project)}
         </small>
+      </Show>
+      <Show when={item().status === "done" && item().links.some((l) => l.kind === "pr")}>
+        <button class="btn sm ghost" type="button" onClick={() => void props.onUndo?.(item())}>
+          {t("kb.undo_delivery")}
+        </button>
       </Show>
       <Show when={item().criteria.length > 0}>
         <Progress
@@ -185,6 +196,11 @@ export default function Kanban() {
     );
   };
 
+  const undoDelivery = async (item: BacklogItem) => {
+    if (await send({ cmd: "backlog_undo", id: item.id })) toast(t("kb.undone"));
+    await refetch();
+  };
+
   let stop: (() => void) | undefined;
   onCleanup(() => stop?.());
   const onPointerDown = (e: PointerEvent) => {
@@ -279,6 +295,7 @@ export default function Kanban() {
                           milestone={milestoneOf(item)}
                           dragging={drag()?.id === item.id}
                           marked={over()?.col === col.id && over()?.before === item.id}
+                          onUndo={undoDelivery}
                         />
                       )}
                     </For>

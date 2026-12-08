@@ -2263,6 +2263,17 @@ impl Backend for DaemonBackend {
                     .map_err(|e| Rejected::new(e.to_string()))?;
                 Ok(None)
             }
+            Command::BacklogUndo { id } => {
+                let root = self.backlog_owner(&id)?;
+                super::delivery::revert(
+                    &self.data.join("journal.db"),
+                    &root,
+                    &id,
+                    super::transitions::Change::Undone("undone by the person".to_owned()),
+                )
+                .map_err(Rejected::new)?;
+                Ok(None)
+            }
             Command::BacklogMove { id, before, after } => {
                 let root = self.backlog_owner(&id)?;
                 super::backlog::place(&root, &id, before.as_deref(), after.as_deref())
@@ -2449,12 +2460,15 @@ impl Backend for DaemonBackend {
     fn summary(&self) -> Option<tmrw_web_types::EveningSummary> {
         let now = jiff::Timestamp::now().as_second();
         let notes = crate::release_notes::ReleaseNotes::embedded(env!("TMRW_VERSION"), &self.data);
-        Some(super::productivity::Productivity::new(&self.data).evening(
+        let mut summary = super::productivity::Productivity::new(&self.data).evening(
             now,
             notes
                 .and_then(|notes| notes.unseen(tmrw_config::Lang::Fr))
                 .as_deref(),
-        ))
+        );
+        let roots: Vec<PathBuf> = self.vue().projects.keys().map(PathBuf::from).collect();
+        summary.conflicts = super::backlog::conflicts(&roots);
+        Some(summary)
     }
 
     fn summary_seen(&self) {

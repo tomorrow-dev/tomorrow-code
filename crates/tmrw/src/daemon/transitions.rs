@@ -18,6 +18,8 @@ pub(super) enum Change {
     Abandoned(String),
     /// The item is put aside as blocked, with why in its body: the supervisor cannot go on.
     Blocked(String),
+    /// Its delivery was reverted: back to `todo`, with why in its body.
+    Undone(String),
     /// The link of its pull request.
     Link(String),
     /// The criteria the agent wrote, kept when the item has none yet.
@@ -32,6 +34,7 @@ impl Change {
             Self::Status(status) => status.to_string(),
             Self::Abandoned(_) => "todo".to_owned(),
             Self::Blocked(_) => "blocked".to_owned(),
+            Self::Undone(_) => "undone".to_owned(),
             Self::Link(_) => "link".to_owned(),
             Self::Criteria(_) => "criteria".to_owned(),
             Self::Proofs(_) => "proofs".to_owned(),
@@ -51,6 +54,14 @@ impl Change {
                 }
                 item.body
                     .push_str(&format!("\nNot delivered: {}\n", reason.trim()));
+            }
+            Self::Undone(reason) => {
+                item.status = Status::Todo;
+                if !item.body.is_empty() && !item.body.ends_with('\n') {
+                    item.body.push('\n');
+                }
+                item.body
+                    .push_str(&format!("\nUndone: {}\n", reason.trim()));
             }
             Self::Blocked(reason) => {
                 item.status = Status::Blocked;
@@ -122,6 +133,11 @@ impl Transitions {
         }
         failed
     }
+}
+
+/// Writes one change of item `id` at once, in its own commit.
+pub(super) fn apply_now(root: &Path, id: &str, change: Change) -> Result<(), String> {
+    write(root, &[(id.to_owned(), change)])
 }
 
 fn write(root: &Path, changes: &[(String, Change)]) -> Result<(), String> {

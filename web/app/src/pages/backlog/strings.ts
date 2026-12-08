@@ -9,6 +9,7 @@ export const fr = {
   "kb.moved": "{title} déplacé : {col}",
   "kb.reordered": "{title} réordonné",
   "kb.undone": "Annulé",
+  "kb.undo_delivery": "Annuler la livraison",
   "kb.grip": "Déplacer {title}",
   "kb.none": "Aucun élément suivi",
   "kb.none_hint":
@@ -83,6 +84,7 @@ export const en: Record<keyof typeof fr, string> = {
   "kb.moved": "{title} moved: {col}",
   "kb.reordered": "{title} reordered",
   "kb.undone": "Undone",
+  "kb.undo_delivery": "Undo the delivery",
   "kb.grip": "Move {title}",
   "kb.none": "No tracked item",
   "kb.none_hint": "The tracked backlog is empty. Agents propose items there, or you can use the tickets.",

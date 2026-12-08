@@ -13,6 +13,7 @@ mod channels;
 mod client;
 mod client_errors;
 mod consignes;
+mod delivery;
 pub mod control;
 mod extensions;
 mod federation;

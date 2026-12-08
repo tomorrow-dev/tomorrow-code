@@ -129,12 +129,22 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   jalon avec progression, date prévue, appétit), glisser-déposer téléphone compris ; la page Objectifs y fusionne.
 - [x] P6. Barre « Dis-moi » (texte, voix sur téléphone) : créer, réordonner, mettre en pause, répondre ; action
   montrée avec « Annuler », aperçu avant suppression ou action en masse ; formulaires simples pour le détail.
-- [ ] P7. Exécution du backlog : prise dans l'ordre, critères d'acceptation écrits par l'agent (acceptés sans réponse),
+- [x] P7. Exécution du backlog : prise dans l'ordre, critères d'acceptation écrits par l'agent (acceptés sans réponse),
   propositions dans « Proposé », signalement des conflits de priorité ; branche et PR portent l'id ; GitHub par `gh`
-  (PR, checks, Actions, commits).
-- [ ] P8. Livraison : fusion seule quand tests et revue d'agent sont verts, contrôle de la prévisualisation après
+  (PR, checks, Actions, commits). Déjà livré (P4c, P14) : prise dans l'ordre, critères écrits et prouvés, id dans
+  branche et PR, `gh` (PR, checks, relance des Actions, commits dans la chronologie). Livré ici : `tmrw backlog add`
+  (ce qu'un agent découvre devient un élément « Proposé », sans notification ni réordonnancement ; dit dans le skill
+  `backlog`) et conflits de priorité (`PriorityConflict`, dépendance inversée) avec leur proposition dans la carte du
+  jour de l'accueil (`GET /api/summary`, `conflicts`). Reste : conflit « jalon qui dépassera son appétit » (il faut la
+  date de prise de l'élément, que le journal de productivité n'expose pas encore par jalon).
+- [x] P8. (code livré ; captures : voir P8b) Livraison : fusion seule quand tests et revue d'agent sont verts, contrôle de la prévisualisation après
   fusion, annulation automatique si `main` casse, « Annuler » en un geste ; lien de prévisualisation et captures
-  avant/après (données de démo, en local) par élément.
+  avant/après (données de démo, en local) par élément. Déjà livré (P4c) : fusion seule si chaque critère a sa preuve
+  et la revue à froid est verte. Livré ici (`daemon/delivery.rs`) : après la fusion, le commit est gardé et les
+  vérifications du projet (`tomorrow.proofs`) tournent sur la branche par défaut ; si elles échouent, la fusion est
+  annulée (`git revert` poussé), l'élément passe en Bloqué avec la commande en cause et une note le dit ; « Annuler la
+  livraison » sur la carte Kanban d'un élément livré (`backlog_undo`) fait la même chose en un geste, l'élément
+  retourne à « À faire » avec la raison. Reste : contrôle d'une prévisualisation déployée (voir `a-trancher.md`).
 - [x] P8b. Skill `run` (lancer l'app et montrer le changement en marche, d'après Claude Code) : il fournit les captures
   avant/après et le lien à tester de P8, et sert de preuve de livraison par élément.
   Livré : le skill `run` embarqué décrit la preuve de livraison (`.tmrw/proofs/<id>/` : `before.png`, `after.png`,

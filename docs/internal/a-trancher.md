@@ -45,3 +45,12 @@ Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé 
 
 - `parity-totals.sh` : 396 faites, 21 remplacées, 67 hors périmètre, 19 à faire (18 dans « TUI → web », 1 dans
   « Intégrations » : extension VS Code, T7). B1 attend la clôture de ces 19 lignes, la garde verte 3 jours et l'audit A1.
+
+## Contrôle après fusion et prévisualisation (P8, 2026-12-08)
+
+- **Question :** que vérifie « annulation automatique si `main` casse » quand le projet ne déclare aucune commande ?
+  Livré : les commandes `tomorrow.proofs` du plugin du projet tournent sur `main` après la fusion ; sans commande, rien
+  n'est vérifié. Recommandation : un réglage `delivery.check` par projet (commande unique, défaut vide), et pour une
+  prévisualisation déployée une URL `delivery.preview` appelée (HTTP 2xx) après la fusion.
+- **Question :** captures avant/après par élément : lancées par le skill `run` (P8b), sur la prévisualisation locale
+  avec les données de démo. Recommandation : le faire en P8b, après la fusion, sans bloquer l'élément.

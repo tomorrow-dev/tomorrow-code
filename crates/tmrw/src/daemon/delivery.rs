@@ -1,0 +1,141 @@
+//! What happens after a merge, in the background: the commit of the delivery is kept, the project
+//! checks run on the default branch, and a delivery that breaks it is reverted at once. The person
+//! can revert a delivery in one gesture too. Nothing here stops an agent before the merge.
+
+use std::path::Path;
+use std::process::Command;
+
+use super::review::first_failing;
+use super::transitions::{Change, apply_now};
+
+/// The file next to the journal where the commit of the delivery of item `id` is kept.
+fn kept(journal: &Path, id: &str) -> std::path::PathBuf {
+    journal.with_file_name(format!("delivered-{id}.txt"))
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .output()
+        .map_err(|error| error.to_string())?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
+    }
+}
+
+/// Keeps the commit the checkout `root` stands on as the delivery of item `id`.
+pub(super) fn keep(journal: &Path, root: &Path, id: &str) {
+    if let Ok(sha) = git(root, &["rev-parse", "HEAD"]) {
+        let _ = std::fs::write(kept(journal, id), sha);
+    }
+}
+
+/// The first of `commands` that fails on the checkout `root`, which stands on the delivery.
+pub(super) fn broken_by(root: &Path, commands: &[String]) -> Option<String> {
+    first_failing(commands, root)
+}
+
+/// Reverts the delivery of item `id` on the default branch of `root`, pushes the revert, and puts
+/// the item back with `change` (why in its body).
+pub(super) fn revert(journal: &Path, root: &Path, id: &str, change: Change) -> Result<(), String> {
+    let file = kept(journal, id);
+    let sha = std::fs::read_to_string(&file)
+        .map_err(|_| "no delivery of this item is kept to undo".to_owned())?;
+    let sha = sha.trim();
+    if git(root, &["status", "--porcelain", "--untracked-files=no"])? != "" {
+        return Err("the checkout has uncommitted changes".to_owned());
+    }
+    if let Err(why) = git(root, &["revert", "--no-edit", sha]) {
+        let _ = git(root, &["revert", "--abort"]);
+        return Err(format!("the delivery cannot be reverted cleanly: {why}"));
+    }
+    let branch = git(root, &["symbolic-ref", "--short", "HEAD"])?;
+    git(root, &["push", "origin", &format!("HEAD:{branch}")])?;
+    let _ = std::fs::remove_file(file);
+    apply_now(root, id, change)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(dir: &Path, args: &[&str]) {
+        assert!(
+            Command::new("git")
+                .arg("-C")
+                .arg(dir)
+                .args(args)
+                .output()
+                .unwrap()
+                .status
+                .success(),
+            "{args:?}"
+        );
+    }
+
+    /// A checkout on `main` with a bare `origin`, and one item file.
+    fn project() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let (origin, work) = (dir.path().join("origin.git"), dir.path().join("work"));
+        std::fs::create_dir_all(&origin).unwrap();
+        run(&origin, &["init", "--bare", "-b", "main"]);
+        std::fs::create_dir_all(&work).unwrap();
+        run(&work, &["init", "-b", "main"]);
+        run(&work, &["config", "user.email", "t@t"]);
+        run(&work, &["config", "user.name", "t"]);
+        run(&work, &["remote", "add", "origin", origin.to_str().unwrap()]);
+        let store = tmrw_work::TrackedStore::open(&work);
+        let item = store
+            .create_item(tmrw_work::NewItem {
+                title: "login".into(),
+                status: Some(tmrw_work::Status::Done),
+                ..tmrw_work::NewItem::default()
+            })
+            .unwrap();
+        run(&work, &["add", "-A"]);
+        run(&work, &["commit", "-m", "start"]);
+        std::fs::write(work.join("feature.txt"), "x").unwrap();
+        run(&work, &["add", "-A"]);
+        run(&work, &["commit", "-m", "feat: login"]);
+        run(&work, &["push", "origin", "main"]);
+        (dir, work, std::path::PathBuf::from(item.id))
+    }
+
+    #[test]
+    fn a_delivery_is_reverted_pushed_and_the_item_goes_back_with_why() {
+        let (dir, work, id) = project();
+        let journal = dir.path().join("journal.db");
+        let id = id.to_str().unwrap();
+        keep(&journal, &work, id);
+        revert(
+            &journal,
+            &work,
+            id,
+            Change::Undone("main broke after it: cargo check".to_owned()),
+        )
+        .unwrap();
+        assert!(!work.join("feature.txt").exists());
+        let item = tmrw_work::TrackedStore::open(&work).items().unwrap().remove(0);
+        assert_eq!(item.status, tmrw_work::Status::Todo);
+        assert!(item.body.contains("main broke after it"));
+        let origin = dir.path().join("origin.git");
+        assert!(
+            git(&origin, &["log", "--oneline", "main"])
+                .unwrap()
+                .contains("Revert")
+        );
+        assert!(revert(&journal, &work, id, Change::Undone(String::new())).is_err());
+    }
+
+    #[test]
+    fn the_checks_name_the_command_that_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let commands = ["true".to_owned(), "exit 3".to_owned()];
+        assert_eq!(broken_by(dir.path(), &commands).as_deref(), Some("exit 3"));
+        assert_eq!(broken_by(dir.path(), &[]), None);
+    }
+}

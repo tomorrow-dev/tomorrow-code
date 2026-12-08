@@ -844,8 +844,14 @@ impl Executor {
                 )?;
                 self.graph
                     .finish(pr.id, true, Self::run_of(pr, session, "merged"))?;
+                let updated = review::fast_forward(&self.root_of(pr));
+                let broke = match &updated {
+                    Ok(()) => self.verify_delivery(pr),
+                    Err(_) => None,
+                };
                 if let Some(ticket) = pr.ticket.as_deref()
                     && last_pr(&self.graph, pr)
+                    && broke.is_none()
                 {
                     let proofs = proofs_of(&self.journal, &Self::mission_of(pr));
                     self.transitions.record(ticket, Change::Proofs(proofs));
@@ -853,7 +859,7 @@ impl Executor {
                     self.transitions
                         .record(ticket, Change::Status(Status::Done));
                 }
-                if let Err(why) = review::fast_forward(&self.root_of(pr)) {
+                if let Err(why) = updated {
                     self.notice(pr, &format!("Merged, but the checkout was not updated: {why}. Update it so the autopilot sees the box checked."))?;
                 }
                 self.publish(&Event::TaskFinished {
@@ -876,6 +882,31 @@ impl Executor {
             }
         }
         Ok(())
+    }
+
+    /// Keeps the commit of the delivery of the item of `pr` and runs the project checks on the
+    /// default branch, after the merge: a delivery that breaks it is reverted at once and the item
+    /// is put aside as blocked with the failing command. Returns that command.
+    fn verify_delivery(&self, pr: &TaskNode) -> Option<String> {
+        let ticket = pr.ticket.as_deref()?;
+        let (root, id) = super::pilot::tracked_item(ticket)?;
+        if !last_pr(&self.graph, pr) {
+            return None;
+        }
+        let root = Path::new(root);
+        super::delivery::keep(&self.journal, root, id);
+        let checks = self.mechanics.proofs(&review::base(root));
+        let command = super::delivery::broken_by(root, &checks)?;
+        let why = format!("main broke after the merge ({command}); the merge was reverted");
+        match super::delivery::revert(&self.journal, root, id, Change::Blocked(why.clone())) {
+            Ok(()) => {
+                let _ = self.notice(pr, &why);
+            }
+            Err(error) => {
+                let _ = self.notice(pr, &format!("main broke after the merge ({command}) and the revert failed: {error}"));
+            }
+        }
+        Some(command)
     }
 
     /// Tells the person something about `pr` through the inbox, with nothing to decide.
