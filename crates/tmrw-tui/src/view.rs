@@ -284,7 +284,7 @@ fn draw_pager(app: &mut App, frame: &mut Frame, area: Rect) {
     let hints = if agent {
         ""
     } else {
-        " · ↑↓ PgUp PgDn scroll · q or Esc closes"
+        " · Esc"
     };
     let title = wrap::truncate(&format!("{}{hints}", clean(pager.title())), width);
     let mut rows = vec![Line::from(Span::styled(
@@ -317,10 +317,7 @@ fn draw_details(app: &App, frame: &mut Frame, area: Rect) {
     let width = area.width as usize;
     let dim = Style::new().fg(theme.dim);
     let bold = Style::new().add_modifier(Modifier::BOLD);
-    let mut rows = vec![Line::from(vec![
-        Span::styled(narration::plan(lang), bold),
-        Span::styled(format!(" · {}", narration::details_close(lang)), dim),
-    ])];
+    let mut rows = vec![Line::styled(narration::plan(lang), bold)];
     let team: Vec<(&str, &str)> = app.conversation().team().collect();
     if app.is_running() && !team.is_empty() {
         rows.push(Line::styled(narration::team(lang), bold));
@@ -346,9 +343,6 @@ fn draw_details(app: &App, frame: &mut Frame, area: Rect) {
             rows.push(task_line(&theme, task, width, index == app.agent_cursor()));
         }
         rows.push(Line::default());
-    }
-    if app.steps().is_empty() {
-        rows.push(Line::styled(narration::no_plan(lang), dim));
     }
     rows.extend(step_rows(app, width));
     rows.extend(mission_rows(app, width));
@@ -413,6 +407,9 @@ fn step_rows(app: &App, width: usize) -> Vec<Line<'static>> {
 /// Ctrl+T over the input: the task list alone, as in Claude Code, a third of the screen at most.
 fn todo_rows(app: &App, width: usize, height: u16) -> Vec<Line<'static>> {
     let lang = app.lang();
+    if app.steps().is_empty() {
+        return Vec::new();
+    }
     let done = app
         .steps()
         .iter()
@@ -423,13 +420,7 @@ fn todo_rows(app: &App, width: usize, height: u16) -> Vec<Line<'static>> {
         head,
         Style::new().add_modifier(Modifier::BOLD),
     )];
-    match app.steps().is_empty() {
-        true => rows.push(Line::styled(
-            narration::no_plan(lang),
-            Style::new().fg(app.theme().dim),
-        )),
-        false => rows.extend(step_rows(app, width)),
-    }
+    rows.extend(step_rows(app, width));
     rows.truncate((height / 3).max(2) as usize);
     rows
 }
@@ -560,20 +551,16 @@ fn draw_picker(app: &mut App, frame: &mut Frame, area: Rect) {
             Span::styled("▏", Style::new().fg(theme.dim)),
         ]));
     }
-    if let Some((levels, chosen)) = picker.effort() {
-        let line = match chosen {
-            Some(chosen) => {
-                let shown: Vec<String> = levels
-                    .iter()
-                    .map(|level| match *level == chosen {
-                        true => format!("[{}]", level.as_str()),
-                        false => level.as_str().to_owned(),
-                    })
-                    .collect();
-                format!("  Effort ◀ {} ▶  ←→ to adjust", shown.join(" "))
-            }
-            None => "  Effort: not supported by this model".to_owned(),
-        };
+    // A model without effort says nothing of it.
+    if let Some((levels, Some(chosen))) = picker.effort() {
+        let shown: Vec<String> = levels
+            .iter()
+            .map(|level| match *level == chosen {
+                true => format!("[{}]", level.as_str()),
+                false => level.as_str().to_owned(),
+            })
+            .collect();
+        let line = format!("  Effort ◀ {} ▶  ←→ to adjust", shown.join(" "));
         rows.push(dim(wrap::truncate(&line, width), theme));
     }
     if let Some(note) = picker.note() {
@@ -618,7 +605,7 @@ fn draw_skills(app: &mut App, frame: &mut Frame, area: Rect) {
     let width = area.width as usize;
     let title = wrap::truncate(
         &format!(
-            "Skills · {} skills · sorted by tokens · ←→ visibility · Enter saves · Esc closes",
+            "Skills · {} · ←→ visibility · Esc",
             panel.len()
         ),
         width,
@@ -5545,7 +5532,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
                 .trim_end()
                 .to_owned()
         };
-        row("Plan · ctrl+x ctrl+t closes");
+        row("Plan");
         assert!(row("✓ Find the crash").ends_with("3m"), "{screen}");
         assert!(
             row("? Read the logs").ends_with("not verified"),

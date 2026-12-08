@@ -83,8 +83,6 @@ const TEAM: Localized = Localized::new("Équipe", "Team");
 const PILE_AGENTS: Localized = Localized::new("Agents", "Agents");
 const AGENTS_KEYS: Localized =
     Localized::new("↑↓ choisit · entrée ouvre", "↑↓ choose · enter opens");
-const DETAILS_CLOSE: Localized = Localized::new("ctrl+x ctrl+t ferme", "ctrl+x ctrl+t closes");
-const NO_PLAN: Localized = Localized::new("Pas de plan pour l'instant.", "No plan yet.");
 const RESETS: Localized = Localized::new("reprise {}", "reset {}");
 const NO_QUOTA: Localized = Localized::new(
     "Aucun quota rapporté pour l'instant : il vient avec la réponse d'un abonnement.",
@@ -348,16 +346,6 @@ pub fn agents_keys(lang: Lang) -> &'static str {
 /// The agent of the session, beside the step it carries.
 pub fn main_agent(lang: Lang) -> &'static str {
     MAIN.get(lang)
-}
-
-/// How the detailed plan closes.
-pub fn details_close(lang: Lang) -> &'static str {
-    DETAILS_CLOSE.get(lang)
-}
-
-/// The detailed plan before any `TodoWrite`.
-pub fn no_plan(lang: Lang) -> &'static str {
-    NO_PLAN.get(lang)
 }
 
 /// `/usage` before any answer told the quota.
