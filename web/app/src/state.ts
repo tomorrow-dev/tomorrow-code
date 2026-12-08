@@ -84,6 +84,7 @@ export function applyChange(state: Snapshot, change: Change): void {
       put(state, "settings", change.value);
       break;
     case "skills_changed":
+    case "sandbox_changed":
       break;
   }
 }

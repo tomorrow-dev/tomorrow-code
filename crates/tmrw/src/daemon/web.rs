@@ -617,6 +617,9 @@ impl DaemonBackend {
             if let tmrw_core::Event::SkillsChanged { added, removed, .. } = &event {
                 deltas.extend(self.vue().skills_changed(added, removed));
             }
+            if let tmrw_core::Event::SandboxChanged { mode, .. } = &event {
+                deltas.extend(self.vue().sandbox_changed(mode));
+            }
             for delta in deltas {
                 let _ = self.live.send(delta);
             }
@@ -2374,9 +2377,22 @@ struct Vue {
     /// The last change of the skills told, and when: the sessions that saw the same one on disk
     /// tell it once.
     skills: Option<(Vec<String>, Vec<String>, std::time::Instant)>,
+    /// The last sandbox mode a session told.
+    sandbox: Option<String>,
 }
 
 impl Vue {
+    /// A session told its sandbox mode: a delta when it is not the one told last.
+    fn sandbox_changed(&mut self, mode: &str) -> Vec<Delta> {
+        if self.sandbox.as_deref() == Some(mode) {
+            return Vec::new();
+        }
+        self.sandbox = Some(mode.to_owned());
+        self.number(vec![Change::SandboxChanged {
+            mode: mode.to_owned(),
+        }])
+    }
+
     /// The skills changed on disk: a delta, unless another session told the same change just before.
     fn skills_changed(&mut self, added: &[String], removed: &[String]) -> Vec<Delta> {
         let now = std::time::Instant::now();
@@ -3502,6 +3518,17 @@ mod tests {
                 proposal: None,
             },
         }
+    }
+
+    #[test]
+    fn a_new_sandbox_mode_reaches_the_pages_once() {
+        let mut vue = Vue::default();
+        let told = vue.sandbox_changed("off");
+        assert!(
+            matches!(&told[..], [Delta { change: Change::SandboxChanged { mode }, .. }] if mode == "off")
+        );
+        assert!(vue.sandbox_changed("off").is_empty());
+        assert_eq!(vue.sandbox_changed("regular").len(), 1);
     }
 
     #[test]

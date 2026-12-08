@@ -97,8 +97,12 @@ function openStream(): void {
     );
     if (!ok) void start();
     else if (delta.change.op === "skills_changed") told(delta.change.added, delta.change.removed);
+    else if (delta.change.op === "sandbox_changed") setSandboxSeen(sandboxSeen() + 1);
   };
 }
+
+/** Bumped each time a session tells a new sandbox mode: the System page reads the sandbox again. */
+export const [sandboxSeen, setSandboxSeen] = createSignal(0);
 
 /** Bumped each time the skills change on disk: the pages that list them read them again. */
 export const [skillsSeen, setSkillsSeen] = createSignal(0);

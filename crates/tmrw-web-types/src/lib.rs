@@ -690,6 +690,11 @@ pub enum Change {
         added: Vec<String>,
         removed: Vec<String>,
     },
+    /// A session told its sandbox mode (`/sandbox`, a web client, its start) and it differs from
+    /// the last one told: the pages that show the host's sandbox read it again.
+    SandboxChanged {
+        mode: String,
+    },
 }
 
 /// One server-sent event: numbered, so a client resumes with `since=seq` or `Last-Event-ID`.

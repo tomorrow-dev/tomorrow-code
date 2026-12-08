@@ -1,5 +1,5 @@
-import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
-import { ask, isEmpty, send, state } from "../../data";
+import { createEffect, createResource, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { ask, isEmpty, sandboxSeen, send, state } from "../../data";
 import { ago, clock, dayUnit, nowSecs, projectName } from "../../format";
 import type { Access } from "../../gen/Access";
 import type { AuditKind } from "../../gen/AuditKind";
@@ -344,6 +344,8 @@ function Sandbox(props: { s: SandboxReport; mutate: () => void }) {
 
 export default function Systeme() {
   const [report, { refetch }] = createResource(load);
+  // A session told another sandbox mode (`/sandbox` in a terminal): the switches follow it.
+  createEffect(on(sandboxSeen, () => void refetch(), { defer: true }));
   const [adding, setAdding] = createSignal(false);
   const [skip, setSkip] = createSignal(false);
   const empty = () => isEmpty() && !skip();
