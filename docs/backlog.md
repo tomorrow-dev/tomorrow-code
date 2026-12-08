@@ -140,8 +140,8 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   embarquée, bloc sous le logo du TUI, carte web, `/release-notes` et alias `/changelog`.
 - [ ] P10. Navigation : Accueil, Roadmap, Réglages ; sessions, PR, code, extensions et système sous « Atelier ». Aucun
   mot technique dans le pilotage ; visite guidée de 3 bulles au premier lancement.
-- [ ] P11. Premier lancement d'un projet : roadmap proposée d'après le dépôt (README, issues, TODO, tests en échec,
-  dépendances), court entretien si l'information manque ; rien ne part avant validation.
+- [x] P11. Premier lancement d'un projet : roadmap proposée d'après le dépôt (README, issues, TODO, tests en échec,
+  dépendances), court entretien si l'information manque ; rien ne part avant validation. (Dépôt lu : README/TODO, commentaires, issues ; tests en échec et dépendances : par le skill `/roadmap`, pas en code.)
 - [ ] P12. Productivité : parallélisme calculé (RAM, CPU, disque, quotas), enchaînement sans attente, préparation des
   éléments suivants, modèle par tâche avec escalade, cache de compilation commun et tests ciblés, nettoyage disque
   automatique, reprise sans perte et mise à jour du daemon sans attendre les tours.

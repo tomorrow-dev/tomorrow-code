@@ -724,6 +724,12 @@ Deux pages sur le backlog suivi (`GET /api/backlog?p=`), dans « Pilote » aprè
 - **Roadmap (`/roadmap`) :** 3 couloirs Maintenant / Ensuite / Plus tard ; un bloc par jalon (progression done/total,
   date prévue, appétit en jours) ; filtre par projet en pastilles. L'horizon est en lecture seule (aucune commande).
   La page Objectifs n'est pas touchée.
+- **Première ouverture d'un projet (P11) :** quand la roadmap est vide, la page propose « Proposer une roadmap »
+  (`propose_roadmap`, une question facultative : « Que veux-tu livrer en premier ? »). Le daemon lit le dépôt (cases
+  `- [ ]` du README et des TODO, commentaires `TODO`/`FIXME`, issues ouvertes par `gh`), écrit des jalons et des éléments
+  `proposed` que le pilote ne prend pas, puis la page ouvre le Kanban : accepter, c'est passer l'élément de « Proposé »
+  à « À faire ». Sans rien dans le dépôt ni objectif donné, la commande refuse avec la question. TUI : skill `/roadmap`
+  et `tmrw backlog propose [--write] [--goal]`.
 - **États :** squelettes de la taille des colonnes au chargement ; état vide ; carte d'erreur avec « Réessayer ».
 
 ### 5.13 Journal

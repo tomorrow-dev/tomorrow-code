@@ -1,11 +1,13 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { refusal, state } from "../../data";
 import { plainDate, projectName } from "../../format";
 import type { BacklogHorizon } from "../../gen/BacklogHorizon";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import { type Key, t } from "../../i18n";
 import { createResource } from "../../resource";
-import { project } from "../../router";
+import { navigate, project } from "../../router";
 import { inScope } from "../../shell/scope";
+import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
@@ -48,6 +50,40 @@ function Milestone(props: { m: BacklogMilestone }) {
   );
 }
 
+/** First opening of a project: its roadmap proposed from the repository, the goal being the only question. */
+function Propose(props: { target: string; done: () => void }) {
+  const [goal, setGoal] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
+  const run = async () => {
+    setBusy(true);
+    const why = await refusal({ cmd: "propose_roadmap", project: props.target, goal: goal().trim() || null });
+    setBusy(false);
+    if (why === null) {
+      toast(t("rm.proposed"));
+      navigate("/kanban");
+      props.done();
+    }
+  };
+  return (
+    <form
+      class="card card-pad rm-propose"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run();
+      }}
+    >
+      <p class="muted">{t("rm.propose_hint")}</p>
+      <label>
+        <span class="muted">{t("rm.goal")}</span>
+        <input type="text" value={goal()} onInput={(e) => setGoal(e.currentTarget.value)} />
+      </label>
+      <button class="btn sm primary" type="submit" disabled={busy()}>
+        {t("rm.propose")}
+      </button>
+    </form>
+  );
+}
+
 export default function Roadmap() {
   const [data, { refetch }] = createResource(() => ({ p: project() }), loadBacklog, { initialValue: null });
   const [only, setOnly] = createSignal("");
@@ -56,6 +92,7 @@ export default function Roadmap() {
     return d && d !== "error" ? d.milestones.filter((m) => inScope(m.project)) : [];
   });
   const projects = () => [...new Set(all().map((m) => m.project))];
+  const target = () => project() || (state.projects.length === 1 ? (state.projects[0]?.id ?? "") : "");
   const shown = () => all().filter((m) => !only() || m.project === only());
 
   return (
@@ -86,7 +123,12 @@ export default function Roadmap() {
         >
           <Show
             when={all().length > 0}
-            fallback={<EmptyBig title={t("rm.none")} text={t("rm.none_hint")} actions={[]} />}
+            fallback={
+              <>
+                <EmptyBig title={t("rm.none")} text={t("rm.none_hint")} actions={[]} />
+                <Show when={target()}>{(p) => <Propose target={p()} done={() => void refetch()} />}</Show>
+              </>
+            }
           >
             <Show when={projects().length > 1}>
               <div class="chips rm-filter" role="group" aria-label={t("rm.project")}>

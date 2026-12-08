@@ -100,7 +100,7 @@ type Bundled = (
 );
 
 /// Each bundled skill.
-const SKILLS: [Bundled; 19] = [
+const SKILLS: [Bundled; 20] = [
     (
         "code-review",
         include_str!("bundled/code-review/SKILL.md"),
@@ -113,6 +113,7 @@ const SKILLS: [Bundled; 19] = [
     ),
     ("batch", include_str!("bundled/batch/SKILL.md"), &[]),
     ("backlog", include_str!("bundled/backlog/SKILL.md"), &[]),
+    ("roadmap", include_str!("bundled/roadmap/SKILL.md"), &[]),
     (
         "deep-research",
         include_str!("bundled/deep-research/SKILL.md"),

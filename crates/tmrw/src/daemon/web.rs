@@ -2230,6 +2230,12 @@ impl Backend for DaemonBackend {
                     .map_err(|e| Rejected::new(e.to_string()))?;
                 Ok(None)
             }
+            Command::ProposeRoadmap { project, goal } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::propose(Path::new(&project), goal.as_deref())
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
             Command::BacklogSetStatus { id, status } => {
                 let root = self.backlog_owner(&id)?;
                 super::backlog::set_status(&root, &id, status)

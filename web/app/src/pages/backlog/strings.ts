@@ -30,6 +30,12 @@ export const fr = {
   "rm.all": "Tous",
   "rm.none": "Aucun jalon",
   "rm.none_hint": "La roadmap suivie est vide. Les jalons vivent dans `.tmrw/roadmap/` de chaque projet.",
+  "rm.propose": "Proposer une roadmap",
+  "rm.propose_hint":
+    "Tmrw lit le README, les TODO, les commentaires et les issues du dépôt. Rien ne démarre avant ton accord : tout arrive dans « Proposé ».",
+  "rm.goal": "Que veux-tu livrer en premier ?",
+  "rm.goal_send": "Proposer",
+  "rm.proposed": "Roadmap proposée : accepte les éléments dans « Proposé »",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -63,4 +69,10 @@ export const en: Record<keyof typeof fr, string> = {
   "rm.all": "All",
   "rm.none": "No milestone",
   "rm.none_hint": "The tracked roadmap is empty. Milestones live in `.tmrw/roadmap/` of each project.",
+  "rm.propose": "Propose a roadmap",
+  "rm.propose_hint":
+    'Tmrw reads the README, the TODOs, the comments and the issues of the repository. Nothing starts before you agree: everything lands in "Proposed".',
+  "rm.goal": "What do you want to deliver first?",
+  "rm.goal_send": "Propose",
+  "rm.proposed": 'Roadmap proposed: accept the items in "Proposed"',
 };

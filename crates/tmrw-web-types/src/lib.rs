@@ -1167,6 +1167,13 @@ pub enum Command {
         title: String,
         milestone: Option<String>,
     },
+    /// Proposes a roadmap for a project without a backlog, from its repository (README, TODO,
+    /// comments, issues), as `proposed` items that wait for the person; `goal` answers the
+    /// question the daemon asks when the repository says nothing.
+    ProposeRoadmap {
+        project: String,
+        goal: Option<String>,
+    },
     /// Sets the status of the tracked item `id`.
     BacklogSetStatus {
         id: String,

@@ -24,6 +24,16 @@ pub enum BacklogCommand {
         #[arg(long)]
         from: Option<PathBuf>,
     },
+    /// Propose a roadmap from the repository (README, TODO files, comments, open issues): shown
+    /// only, `--write` keeps it as `proposed` items that the pilot does not take
+    Propose {
+        /// Write the proposal under `.tmrw/` (a project with a backlog or a roadmap is left alone)
+        #[arg(long)]
+        write: bool,
+        /// What to deliver first, when the repository says nothing
+        #[arg(long)]
+        goal: Option<String>,
+    },
 }
 
 impl BacklogArgs {
@@ -31,6 +41,7 @@ impl BacklogArgs {
     pub fn run(&self, root: &Path, out: &mut dyn Write) -> i32 {
         match &self.command {
             BacklogCommand::Import { from } => import(root, from.as_deref(), out),
+            BacklogCommand::Propose { write, goal } => propose(root, *write, goal.as_deref(), out),
             BacklogCommand::Check => {
                 let problems = tmrw_work::check(root);
                 for problem in &problems {
@@ -38,6 +49,44 @@ impl BacklogArgs {
                 }
                 i32::from(!problems.is_empty())
             }
+        }
+    }
+}
+
+fn propose(root: &Path, write: bool, goal: Option<&str>, out: &mut dyn Write) -> i32 {
+    let mut proposal = tmrw_work::Proposal::scan(root, tmrw_work::open_issues(root));
+    if proposal.is_empty() {
+        match goal.filter(|goal| !goal.trim().is_empty()) {
+            Some(goal) => proposal = tmrw_work::Proposal::goal(goal),
+            None => {
+                let _ = writeln!(out, "{}", tmrw_work::Proposal::QUESTION);
+                let _ = writeln!(out, "answer with `tmrw backlog propose --goal \"...\"`");
+                return 2;
+            }
+        }
+    }
+    for milestone in &proposal.milestones {
+        let _ = writeln!(out, "{} ({})", milestone.title, milestone.horizon.as_str());
+        for item in &milestone.items {
+            let _ = writeln!(out, "  - {item}");
+        }
+    }
+    if !write {
+        let _ = writeln!(out, "nothing written: add `--write` to keep it as proposed items");
+        return 0;
+    }
+    match tmrw_work::TrackedStore::open(root).propose(&proposal) {
+        Ok(written) => {
+            let _ = writeln!(
+                out,
+                "wrote {} milestones and {} proposed items: move an item to `todo` to accept it",
+                written.milestones, written.items
+            );
+            0
+        }
+        Err(error) => {
+            let _ = writeln!(out, "{error}");
+            1
         }
     }
 }
@@ -136,7 +185,7 @@ mod tests {
         for status in Status::ALL {
             assert!(skill.contains(&format!("`{status}`")), "{status}");
         }
-        for command in ["tmrw backlog check", "tmrw backlog import"] {
+        for command in ["tmrw backlog check", "tmrw backlog import", "tmrw backlog propose"] {
             assert!(skill.contains(command), "{command}");
         }
         assert!(skill.contains("Never edit or invent a rank"));

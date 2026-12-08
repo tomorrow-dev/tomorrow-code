@@ -155,3 +155,14 @@ body.kb-dragging {
   box-shadow: none;
   animation: none;
 }
+
+.pg-backlog .rm-propose {
+  display: grid;
+  gap: var(--s-3, 12px);
+  max-width: 520px;
+  margin-top: var(--s-3, 12px);
+}
+.pg-backlog .rm-propose label {
+  display: grid;
+  gap: 4px;
+}

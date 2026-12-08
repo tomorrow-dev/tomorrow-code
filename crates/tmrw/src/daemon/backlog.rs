@@ -139,6 +139,22 @@ pub(super) fn create(
         .map(drop)
 }
 
+/// Writes the roadmap the repository of `project` gives, or the goal told by the person when it
+/// gives nothing; the question to answer when there is neither.
+pub(super) fn propose(project: &Path, goal: Option<&str>) -> Result<(), String> {
+    let mut proposal = tmrw_work::Proposal::scan(project, tmrw_work::open_issues(project));
+    if proposal.is_empty() {
+        let Some(goal) = goal.map(str::trim).filter(|goal| !goal.is_empty()) else {
+            return Err(tmrw_work::Proposal::QUESTION.to_owned());
+        };
+        proposal = tmrw_work::Proposal::goal(goal);
+    }
+    TrackedStore::open(project)
+        .propose(&proposal)
+        .map(drop)
+        .map_err(|e| e.to_string())
+}
+
 /// The project among `roots` whose backlog has the item `id`.
 pub(super) fn owner(roots: &[PathBuf], id: &str) -> Option<PathBuf> {
     roots
@@ -188,6 +204,13 @@ mod tests {
         create(&root, "one", Some("v1".into())).unwrap();
         create(&root, "two", None).unwrap();
         let roots = [root.clone(), dir.path().join("elsewhere")];
+        let other = tempfile::tempdir().unwrap();
+        assert_eq!(
+            propose(other.path(), None).unwrap_err(),
+            tmrw_work::Proposal::QUESTION
+        );
+        propose(other.path(), Some("ship it")).unwrap();
+        assert_eq!(read(&[other.path().to_path_buf()]).items[0].title, "ship it");
 
         let backlog = read(&roots);
         assert_eq!(backlog.items.len(), 2);
