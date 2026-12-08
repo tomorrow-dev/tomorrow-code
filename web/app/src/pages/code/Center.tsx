@@ -272,7 +272,6 @@ function Empty() {
   return (
     <div class="empty-v">
       <div>
-        {t("code.empty")}
         <div class="k">
           <span>
             <kbd>⌃P</kbd> {t("code.empty_open")}

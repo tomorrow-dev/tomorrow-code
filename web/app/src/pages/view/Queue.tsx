@@ -331,85 +331,81 @@ export function Queue() {
 
   return (
     <>
-      <section class="sec" aria-labelledby="h-q">
-        <div class="sec-h">
-          <h2 id="h-q">{t("queue.title")}</h2>
-          <span class="n">{queue().length || ""}</span>
-        </div>
-        <Show when={expanded() || filter() !== "all" || full()}>
-          <Chips />
-        </Show>
-        <Show when={heldCount() > 0}>
-          <button class="new-pill" type="button" onClick={releaseHeld}>
-            <Icon name="up" />
-            {t("queue.new_n", { n: heldCount() })}
-          </button>
-        </Show>
-        <div
-          class="box"
-          classList={{ selecting: picked().size > 0, virt: bounded() }}
-          onPointerEnter={() => setHover(true)}
-          onPointerLeave={() => setHover(false)}
-        >
-          <Show
-            when={queue().length > 0}
-            fallback={
-              <div class="calm">
-                <Icon name="check" />
-                <span>{t("queue.calm")}</span>
-              </div>
-            }
+      <Show when={queue().length > 0 || heldCount() > 0}>
+        <section class="sec" aria-labelledby="h-q">
+          <div class="sec-h">
+            <h2 id="h-q">{t("queue.title")}</h2>
+            <span class="n">{queue().length || ""}</span>
+          </div>
+          <Show when={expanded() || filter() !== "all" || full()}>
+            <Chips />
+          </Show>
+          <Show when={heldCount() > 0}>
+            <button class="new-pill" type="button" onClick={releaseHeld}>
+              <Icon name="up" />
+              {t("queue.new_n", { n: heldCount() })}
+            </button>
+          </Show>
+          <div
+            class="box"
+            classList={{ selecting: picked().size > 0, virt: bounded() }}
+            onPointerEnter={() => setHover(true)}
+            onPointerLeave={() => setHover(false)}
           >
-            <Show
-              when={bounded()}
-              fallback={
-                <For each={compact()}>
-                  {(q, i) => {
-                    const lot = () => filter() === "all" && lotOf(q);
-                    return (
-                      <>
-                        <Show when={lot() && (i() === 0 || lotOf(compact()[i() - 1] as Decision) !== lot())}>
-                          <LotHead q={q} />
-                        </Show>
-                        <Row q={q} index={i()} lotted={!!lot()} />
-                      </>
-                    );
-                  }}
-                </For>
-              }
-            >
+            <Show when={queue().length > 0}>
               <Show
-                when={filtered().length > 0}
+                when={bounded()}
                 fallback={
-                  <div class="calm">
-                    <span>{t("queue.filtered_none")}</span>
-                  </div>
+                  <For each={compact()}>
+                    {(q, i) => {
+                      const lot = () => filter() === "all" && lotOf(q);
+                      return (
+                        <>
+                          <Show
+                            when={lot() && (i() === 0 || lotOf(compact()[i() - 1] as Decision) !== lot())}
+                          >
+                            <LotHead q={q} />
+                          </Show>
+                          <Row q={q} index={i()} lotted={!!lot()} />
+                        </>
+                      );
+                    }}
+                  </For>
                 }
               >
-                <VirtualList items={filtered()} height={boundedHeight()} />
+                <Show
+                  when={filtered().length > 0}
+                  fallback={
+                    <div class="calm">
+                      <span>{t("queue.filtered_none")}</span>
+                    </div>
+                  }
+                >
+                  <VirtualList items={filtered()} height={boundedHeight()} />
+                </Show>
+              </Show>
+              <Show when={rest().length > 0}>
+                <Lots />
+              </Show>
+              <Show when={expanded()}>
+                <div class="lots-h">
+                  <span />
+                  <button
+                    class="btn ghost sm"
+                    type="button"
+                    onClick={() => {
+                      setExpanded(false);
+                      setFilter("all");
+                    }}
+                  >
+                    {t("queue.collapse")}
+                  </button>
+                </div>
               </Show>
             </Show>
-            <Show when={rest().length > 0}>
-              <Lots />
-            </Show>
-            <Show when={expanded()}>
-              <div class="lots-h">
-                <span />
-                <button
-                  class="btn ghost sm"
-                  type="button"
-                  onClick={() => {
-                    setExpanded(false);
-                    setFilter("all");
-                  }}
-                >
-                  {t("queue.collapse")}
-                </button>
-              </div>
-            </Show>
-          </Show>
-        </div>
-      </section>
+          </div>
+        </section>
+      </Show>
       <Show when={full()}>
         <div class="drawer-scrim" onClick={(e) => e.target === e.currentTarget && setFull(false)}>
           <aside class="drawer full" role="dialog" aria-label={t("queue.full")}>

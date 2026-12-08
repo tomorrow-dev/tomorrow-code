@@ -283,28 +283,30 @@ export default function Code() {
               </div>
             )}
           </For>
-          <h4>
-            {t("code.p.goals")} <a href={href("/objectifs", pid())}>{t("code.p.all")}</a>
-          </h4>
-          <For each={goals()} fallback={<div class="it muted">{t("code.p.no_goal")}</div>}>
-            {(o) => (
-              <a
-                class="ob"
-                href={href(`/objectif?o=${encodeURIComponent(o.id)}`, pid())}
-                style={{ color: "inherit", "text-decoration": "none" }}
-              >
-                <span class="row">
-                  <span>{(o.name.split(" :")[0] ?? o.name).split(" (")[0]}</span>
-                  <span class="num muted">
-                    {o.done}/{o.total}
+          <Show when={goals().length > 0}>
+            <h4>
+              {t("code.p.goals")} <a href={href("/objectifs", pid())}>{t("code.p.all")}</a>
+            </h4>
+            <For each={goals()}>
+              {(o) => (
+                <a
+                  class="ob"
+                  href={href(`/objectif?o=${encodeURIComponent(o.id)}`, pid())}
+                  style={{ color: "inherit", "text-decoration": "none" }}
+                >
+                  <span class="row">
+                    <span>{(o.name.split(" :")[0] ?? o.name).split(" (")[0]}</span>
+                    <span class="num muted">
+                      {o.done}/{o.total}
+                    </span>
                   </span>
-                </span>
-                <span class={`pb ${HEALTH[o.health]}`}>
-                  <i style={{ width: `${(o.done / o.total) * 100}%` }} />
-                </span>
-              </a>
-            )}
-          </For>
+                  <span class={`pb ${HEALTH[o.health]}`}>
+                    <i style={{ width: `${(o.done / o.total) * 100}%` }} />
+                  </span>
+                </a>
+              )}
+            </For>
+          </Show>
           <h4>{t("code.p.skills")}</h4>
           <div class="chips">
             <For
