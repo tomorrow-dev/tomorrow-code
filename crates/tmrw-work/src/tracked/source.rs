@@ -196,7 +196,10 @@ mod tests {
         let (ta, tb) = (TicketRef::item(&a.id), TicketRef::item(&b.id));
         assert_eq!(snapshot.ticket(&ta).unwrap().state(), TicketState::Todo);
         assert_eq!(snapshot.ticket(&ta).unwrap().labels(), ["proposed"]);
-        assert_eq!(snapshot.ticket(&tb).unwrap().after(), [ta.clone()]);
+        assert_eq!(
+            snapshot.ticket(&tb).unwrap().after(),
+            std::slice::from_ref(&ta)
+        );
         assert_eq!(snapshot.ticket(&tb).unwrap().objective(), Some("Launch"));
 
         // Todo on a proposed item changes nothing: the file keeps what the model cannot say.

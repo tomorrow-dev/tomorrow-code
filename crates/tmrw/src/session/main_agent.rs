@@ -115,6 +115,23 @@ impl MainAgent {
     }
 }
 
+/// The memory of the agent `name` for `scope`, in tmrw's folders: the user's folder of tmrw, or
+/// `.tmrw` of the project `cwd`. What Claude Code kept (`config_dir`, `.claude`) is read, never
+/// written.
+pub(crate) fn agent_memory(
+    scope: tmrw_tools::MemoryScope,
+    name: &str,
+    config_dir: Option<&Path>,
+    cwd: &Path,
+) -> Option<AgentMemory> {
+    let tmrw_dir = tmrw_config::Dirs::from_env()
+        .ok()
+        .map(|dirs| dirs.config().to_path_buf());
+    let dir = scope.dir(name, tmrw_dir.as_deref(), cwd)?;
+    let legacy = scope.legacy_dir(name, config_dir, cwd);
+    Some(AgentMemory::new(dir, scope.guideline()).migrating_from(legacy))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,21 +187,4 @@ mod tests {
         let main = MainAgent(agent("a", None));
         assert_eq!(main.prompt(None, Path::new("/work")), "You are a.");
     }
-}
-
-/// The memory of the agent `name` for `scope`, in tmrw's folders: the user's folder of tmrw, or
-/// `.tmrw` of the project `cwd`. What Claude Code kept (`config_dir`, `.claude`) is read, never
-/// written.
-pub(crate) fn agent_memory(
-    scope: tmrw_tools::MemoryScope,
-    name: &str,
-    config_dir: Option<&Path>,
-    cwd: &Path,
-) -> Option<AgentMemory> {
-    let tmrw_dir = tmrw_config::Dirs::from_env()
-        .ok()
-        .map(|dirs| dirs.config().to_path_buf());
-    let dir = scope.dir(name, tmrw_dir.as_deref(), cwd)?;
-    let legacy = scope.legacy_dir(name, config_dir, cwd);
-    Some(AgentMemory::new(dir, scope.guideline()).migrating_from(legacy))
 }

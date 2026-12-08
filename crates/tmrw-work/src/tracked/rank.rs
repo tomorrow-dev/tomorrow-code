@@ -29,7 +29,7 @@ fn mid(a: &[u32], b: Option<&[u32]>) -> Vec<u32> {
     let low = a.first().copied().unwrap_or(0);
     let high = b.map_or(BASE, |b| b[0]);
     if high - low > 1 {
-        return vec![(low + high + 1) / 2];
+        return vec![(low + high).div_ceil(2)];
     }
     match b {
         Some(b) if b.len() > 1 => vec![b[0]],

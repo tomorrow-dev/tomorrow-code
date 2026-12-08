@@ -46,7 +46,7 @@ pub(super) fn revert(journal: &Path, root: &Path, id: &str, change: Change) -> R
     let sha = std::fs::read_to_string(&file)
         .map_err(|_| "no delivery of this item is kept to undo".to_owned())?;
     let sha = sha.trim();
-    if git(root, &["status", "--porcelain", "--untracked-files=no"])? != "" {
+    if !git(root, &["status", "--porcelain", "--untracked-files=no"])?.is_empty() {
         return Err("the checkout has uncommitted changes".to_owned());
     }
     if let Err(why) = git(root, &["revert", "--no-edit", sha]) {

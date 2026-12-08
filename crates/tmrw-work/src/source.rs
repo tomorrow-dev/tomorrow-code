@@ -40,8 +40,10 @@ pub enum SourceSetting {
     Command(String),
 }
 
+type Prefix = (&'static str, fn(String) -> SourceSetting);
+
 impl SourceSetting {
-    const PREFIXES: [(&'static str, fn(String) -> Self); 5] = [
+    const PREFIXES: [Prefix; 5] = [
         ("github:", Self::Github),
         ("github-project:", Self::GithubProject),
         ("linear:", Self::Linear),

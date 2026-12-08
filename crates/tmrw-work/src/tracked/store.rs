@@ -432,7 +432,10 @@ mod tests {
         let done = store.create_item(milestone("Done one")).unwrap();
         let open = store.create_item(milestone("Open one")).unwrap();
         store.set_status(&done.id, Status::Done).unwrap();
-        assert_eq!(store.archive_milestone("m1").unwrap(), [done.id.clone()]);
+        assert_eq!(
+            store.archive_milestone("m1").unwrap(),
+            std::slice::from_ref(&done.id)
+        );
         assert_eq!(store.items().unwrap()[0].id, open.id);
         assert!(
             dir.path()
