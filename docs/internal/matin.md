@@ -9,14 +9,14 @@ Synthèse de la nuit (146 commits sur `main` depuis le 2026-12-08 20 h), d'aprè
 - **Web, accueil et décisions** : résumé du jour (`ac00d642`, carte d'erreur `814045fd`), décision mobile (`e809c295`), barre « Dis-moi » (`cd8b3684`), navigation Accueil / Roadmap / Réglages (`31706da0`), roadmap proposée (`5cc949a3`), captures par élément (`17e2cc45`).
 - **Passerelle et intégrations** : Telegram avec cartes (`0c63d901`), connecteurs de tickets cmd / GitHub Projects / Linear / Jira (`de5ac5c8`, `013ea230`), ressources MCP (`5b48fd8b`), `/model auto` (`f4234c07`), `tmrw update` relance le daemon (`445a568f`).
 - **Parité TUI → web** : matrice à 414 faites, 21 remplacées, 67 hors périmètre, 1 à faire (extension VS Code).
-- **Audit A1 / A2** : A1-008, 011, 014 à 016, 018, 019, 021, 022, 024, 027 à 040 sauf 029/030 non touchés ici, corrigés ; A1-017 (bandeau « Hors ligne », `667755c4`), A1-020 (`/api/system` qui bloquait 2 s, `0f65e0bf`), 422 des sessions finies (`03915cec`), 401 d'appairage (`a3e163b9`) ; banc `e2e:real` (`604b7eaa`).
+- **Audit A1 / A2** : A1-008, 011, 014 à 016, 018, 019, 021, 022, 024, 027, 028, 031 à 035, 037 à 040 corrigés ; A1-017 (bandeau « Hors ligne », `667755c4`), A1-020 (`/api/system` qui bloquait 2 s, `0f65e0bf`), 422 des sessions finies (`03915cec`), 401 d'appairage (`a3e163b9`) ; banc `e2e:real` (`604b7eaa`).
 - **Dogfood et garde** : `bench/autonomy-dogfood.sh` (`9b441ff1`), lancé par la nightly sans la bloquer (`49f0b0d5`) ; écran TUI dans `bench/perf.sh` (`ba8589a3`) ; pile de 16 Mo pour les tests terminal (`d9d2d317`).
 
 ## 2. Reste ouvert
 
 Éléments `.tmrw/backlog` non `done` (8 sur 159) : `3kbx`, `vfu3` (ligne VS Code), `v4ua` (B1 : 3 jours de garde verte), `au5n` (GIF de l'autonomie, capture humaine), `jhk5` (glow-up, goût), `p3fx` (guide VPS sur machine vierge), `s4yh` (9 tâches Rust, `build-host` injoignable), `xut7` (P8, réglages de la décision 6).
 
-- A1-009, 010, 015 à confirmer dans la liste de l'audit, A1-012 (vrai terminal), A1-023, 025, 026 : décisions ci-dessous.
+- A1-009, 010 (à faire dans l'ordre), A1-012 (vrai terminal), A1-023, 025, 026 : décisions ci-dessous.
 - Connecteurs de tickets : essai réel impossible sans jetons.
 - Disque : `/` presque plein, `slot-3/target` à 15 Go ; `sya-dev-01` et `build-host` injoignables.
 
