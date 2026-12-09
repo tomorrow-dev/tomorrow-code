@@ -16,7 +16,7 @@ Synthèse de la nuit (146 commits sur `main` depuis le 2026-12-08 20 h), d'aprè
 
 Éléments `.tmrw/backlog` non `done` (8 sur 159) : `3kbx`, `vfu3` (ligne VS Code), `v4ua` (B1 : 3 jours de garde verte), `au5n` (GIF de l'autonomie, capture humaine), `jhk5` (glow-up, goût), `p3fx` (guide VPS sur machine vierge), `s4yh` (9 tâches Rust, `build-host` injoignable), `xut7` (P8, réglages : livrés, à fermer).
 
-- A1-009, 010 (à faire dans l'ordre), A1-012 (vrai terminal), A1-025, 026 : décisions ci-dessous.
+- A1-009, 010 (à faire dans l'ordre), A1-012 (vrai terminal) : décisions ci-dessous.
 - Connecteurs de tickets : essai réel impossible sans jetons.
 - Disque : `/` presque plein, `slot-3/target` à 15 Go ; `sya-dev-01` et `build-host` injoignables.
 
@@ -25,7 +25,6 @@ Synthèse de la nuit (146 commits sur `main` depuis le 2026-12-08 20 h), d'aprè
 1. **D4a, défaut de fusion** : garder `fast` ou passer à « Fusionner / Renvoyer » par défaut ? Reco : suivre D4a, défaut `safe`, proposition de fusion seule au dixième succès. Si oui : le comportement de tous les projets existants change ; compteur par projet et entrée d'inbox à construire.
 2. **P17, bascule du backlog** : `.tmrw/backlog` seule source ? Reco : oui, `docs/backlog.md` en archive lecture seule.
 3. **Disque** : `cargo clean` dans slot-3 ? Reco : oui (15 Go libérés, builds suivants à froid).
-4. **A1-025 / 026, démarrage lent** : ouvrir le port d'abord avec 503 « démarrage » ? Reco : oui, mesurer avec `bench/perf.sh` avant tout chiffre.
 7. **A1-036** : aucune suggestion tant que l'instance est vide ? Reco : oui, déjà le cas dans le code.
 
 ## 4. Risques

@@ -5199,6 +5199,7 @@ dependencies = [
  "tmrw-tools",
  "tmrw-web-types",
  "tokio",
+ "tower",
  "tracing",
  "utoipa",
  "web-push-native",

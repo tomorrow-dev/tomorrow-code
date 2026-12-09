@@ -348,7 +348,9 @@
     "sessions": 50,
     "daemon_kib": 3576.0,
     "worker_kib": 4172.0,
-    "per_session_kib": 4240.08
+    "per_session_kib": 4240.08,
+    "web_open_ms": 144.0,
+    "web_ready_ms": 342.0
   },
   "not_measurable": [
     "Per-session private memory: the figures are the growth of the whole process divided by the session count; the allocator does not attribute bytes to a session.",

@@ -58,6 +58,14 @@ enum Command {
         #[arg(long, default_value = "bench/baseline/perf.json")]
         baseline: PathBuf,
     },
+    /// Cold start of the daemon: when its web port answers and when it is ready, median of runs
+    Cold {
+        #[arg(long, default_value_t = 5)]
+        runs: usize,
+        /// The tmrw to start [default: the `tmrw` next to this binary]
+        #[arg(long)]
+        tmrw_bin: Option<PathBuf>,
+    },
     /// One load point in this process; run by the others, which read its JSON
     #[command(hide = true)]
     Point {
@@ -167,6 +175,32 @@ fn run(command: Command) -> Result<ExitCode, String> {
         Command::Friction { action } => friction_run(action),
         Command::Tools => {
             print!("{}", tool_block::render(&tool_block::measure()));
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Cold { runs, tmrw_bin } => {
+            let bin = match tmrw_bin {
+                Some(bin) => bin,
+                None => std::env::current_exe()
+                    .map_err(|error| error.to_string())?
+                    .with_file_name("tmrw"),
+            };
+            let mut opened = Vec::new();
+            let mut ready = Vec::new();
+            for _ in 0..runs.max(1) {
+                let (open, done) = daemon::cold_start(&bin)?;
+                opened.push(open);
+                ready.push(done);
+            }
+            let median = |values: &mut Vec<f64>| {
+                values.sort_by(f64::total_cmp);
+                values[values.len() / 2]
+            };
+            println!(
+                "daemon cold start (median of {}): web port answers after {:.0} ms, ready after {:.0} ms",
+                opened.len(),
+                median(&mut opened),
+                median(&mut ready)
+            );
             Ok(ExitCode::SUCCESS)
         }
         Command::Hot => {

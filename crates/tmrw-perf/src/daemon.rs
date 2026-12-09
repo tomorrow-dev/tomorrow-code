@@ -29,6 +29,13 @@ pub struct DaemonFootprint {
     pub worker_kib: f64,
     /// Workers plus daemon growth, over the sessions.
     pub per_session_kib: f64,
+    /// Cold start: from the spawn of the daemon to the first answer of its web port (503
+    /// "starting" included), in ms.
+    #[serde(default)]
+    pub web_open_ms: f64,
+    /// Cold start: from the spawn to the first answer that is not 503, in ms.
+    #[serde(default)]
+    pub web_ready_ms: f64,
 }
 
 /// The daemon child, stopped when dropped with the sessions it started: their pty guards
@@ -61,20 +68,33 @@ impl Drop for Daemon {
     }
 }
 
-/// One measurement.
-///
-/// # Errors
-/// When the daemon does not start, refuses a session, or a process cannot be read.
-pub fn run(tmrw_bin: &Path) -> Result<DaemonFootprint, String> {
-    let root = tempfile::tempdir().map_err(|error| error.to_string())?;
-    let env = environment(root.path())?;
-    let out = root.path().join("daemon.out");
+/// A daemon started on a private set of directories, with when its web port answered.
+struct Launched {
+    daemon: Daemon,
+    env: Vec<(String, String)>,
+    out: std::path::PathBuf,
+    web_open_ms: f64,
+    web_ready_ms: f64,
+}
+
+fn launch(tmrw_bin: &Path, root: &Path) -> Result<Launched, String> {
+    let env = environment(root)?;
+    let out = root.join("daemon.out");
     let log = std::fs::File::create(&out).map_err(|error| error.to_string())?;
+    let port = free_port()?;
+    let config = root.join("config/tmrw");
+    std::fs::create_dir_all(&config).map_err(|error| error.to_string())?;
+    std::fs::write(
+        config.join("tmrw.jsonc"),
+        format!("{{ \"web\": {{ \"port\": {port} }} }}"),
+    )
+    .map_err(|error| error.to_string())?;
+    let started = Instant::now();
     let child = Command::new(tmrw_bin)
         .args(["daemon", "run"])
         .env_clear()
         .envs(env.iter().map(|(name, value)| (name, value)))
-        .current_dir(root.path())
+        .current_dir(root)
         .stdin(Stdio::null())
         .stdout(Stdio::from(
             log.try_clone().map_err(|error| error.to_string())?,
@@ -84,8 +104,41 @@ pub fn run(tmrw_bin: &Path) -> Result<DaemonFootprint, String> {
         .map_err(|error| format!("cannot start {}: {error}", tmrw_bin.display()))?;
     let daemon = Daemon {
         child,
-        root: root.path().to_owned(),
+        root: root.to_owned(),
     };
+    let (web_open_ms, web_ready_ms) = web_times(port, started, &out)?;
+    Ok(Launched {
+        daemon,
+        env,
+        out,
+        web_open_ms,
+        web_ready_ms,
+    })
+}
+
+/// The cold start of the daemon alone: (web port answers, web ready), in ms.
+///
+/// # Errors
+/// When the daemon does not start or its web does not answer.
+pub fn cold_start(tmrw_bin: &Path) -> Result<(f64, f64), String> {
+    let root = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let launched = launch(tmrw_bin, root.path())?;
+    Ok((launched.web_open_ms, launched.web_ready_ms))
+}
+
+/// One measurement.
+///
+/// # Errors
+/// When the daemon does not start, refuses a session, or a process cannot be read.
+pub fn run(tmrw_bin: &Path) -> Result<DaemonFootprint, String> {
+    let root = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let Launched {
+        daemon,
+        env,
+        out,
+        web_open_ms,
+        web_ready_ms,
+    } = launch(tmrw_bin, root.path())?;
     let socket = root.path().join("run/tmrw/daemon.sock");
     let mut rpc = connect(&socket, &out)?;
     rpc.call("hello", json!({ "version": env!("CARGO_PKG_VERSION") }))?;
@@ -129,7 +182,56 @@ pub fn run(tmrw_bin: &Path) -> Result<DaemonFootprint, String> {
         daemon_kib,
         worker_kib: sizes[sizes.len() / 2] as f64,
         per_session_kib: total / SESSIONS as f64,
+        web_open_ms,
+        web_ready_ms,
     })
+}
+
+fn free_port() -> Result<u16, String> {
+    std::net::TcpListener::bind(("127.0.0.1", 0))
+        .and_then(|listener| listener.local_addr())
+        .map(|address| address.port())
+        .map_err(|error| error.to_string())
+}
+
+/// When the web port first answers, and when it first answers something else than 503 (the
+/// daemon is ready), in ms since `started`.
+fn web_times(port: u16, started: Instant, log: &Path) -> Result<(f64, f64), String> {
+    let ms = || started.elapsed().as_secs_f64() * 1000.0;
+    let mut opened = None;
+    while started.elapsed() < Duration::from_secs(30) {
+        if let Some(status) = web_status(port) {
+            let now = ms();
+            let first = *opened.get_or_insert(now);
+            if status != 503 {
+                return Ok((first, now));
+            }
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    Err(format!(
+        "the web does not answer on port {port} (see {})",
+        log.display()
+    ))
+}
+
+/// The status of `GET /api/system` on `port`, `None` when nothing answers.
+fn web_status(port: u16) -> Option<u16> {
+    use std::io::Read as _;
+    let mut stream = std::net::TcpStream::connect_timeout(
+        &std::net::SocketAddr::from(([127, 0, 0, 1], port)),
+        Duration::from_millis(200),
+    )
+    .ok()?;
+    stream.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
+    write!(
+        stream,
+        "GET /api/system HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+    )
+    .ok()?;
+    let mut head = [0u8; 12];
+    stream.read_exact(&mut head).ok()?;
+    std::str::from_utf8(&head).ok()?.get(9..12)?.parse().ok()
 }
 
 /// The environment of the daemon and its workers: nothing of the user's, a provider that nobody

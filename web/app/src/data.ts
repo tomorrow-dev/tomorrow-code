@@ -58,6 +58,7 @@ const derived = createRoot(() => ({
 
 export const { loadState, online, isEmpty, waiting, working } = derived;
 
+const STREAM_RETRY_MS = 2000;
 let source: EventSource | undefined;
 let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -85,7 +86,11 @@ function openStream(): void {
   source?.close();
   source = new EventSource(`/api/events?since=${state.seq}`);
   source.onopen = () => setConnected(true);
-  source.onerror = () => setConnected(false);
+  source.onerror = () => {
+    setConnected(false);
+    // A stream refused (the daemon restarts, 503) is closed for good: start over from a snapshot.
+    if (source?.readyState === EventSource.CLOSED) setTimeout(() => void start(), STREAM_RETRY_MS);
+  };
   // The daemon no longer holds our `seq`: start over from a snapshot.
   source.addEventListener("resync", () => void start());
   source.onmessage = (e) => {

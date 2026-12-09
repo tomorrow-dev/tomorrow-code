@@ -145,6 +145,7 @@ export const fr = {
   "repos.merged": "fusionnée",
   "toast.undo": "Annuler",
   "toast.failed": "Refusé par le daemon (HTTP {status})",
+  "state.starting": "Le daemon démarre : la page revient d'elle-même.",
   "toast.unreachable": "Le daemon est injoignable",
   "toast.bad_reply": "Réponse illisible de {url}",
   "toast.retry": "Réessayer",

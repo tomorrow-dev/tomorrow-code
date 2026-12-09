@@ -2,7 +2,7 @@ import { createSignal, Show } from "solid-js";
 import { etat, loadState, online, send, start } from "../data";
 import type { SystemReport } from "../gen/SystemReport";
 import { t } from "../i18n";
-import { http } from "../net";
+import { daemonStarting, http } from "../net";
 import { createResource } from "../resource";
 import { toast } from "../ui";
 import { Icon } from "./Icon";
@@ -49,6 +49,12 @@ export function Banners() {
   return (
     <>
       <ServiceOffer />
+      <Show when={daemonStarting()}>
+        <div class="banner soft" role="status">
+          <Icon name="server" />
+          <span>{t("state.starting")}</span>
+        </div>
+      </Show>
       <Show when={registry.error}>
         <div class="banner err" role="alert">
           <Icon name="alert" />

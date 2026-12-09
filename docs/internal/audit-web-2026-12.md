@@ -219,10 +219,14 @@ Les captures sont dans `/home/sycatle/Workspace/tomorrow-dev/.playwright-mcp/` (
 **A1-025 · Le web écoute 8 à 10 s après le démarrage du daemon**
 - Observé : isolé 19:13:33 → 19:13:41 ; réel 18:34:55 → 18:35:05 (`daemon.log`). La PWA est déconnectée pendant ce
   temps à chaque redémarrage ou mise à jour.
+- **Fermé (2026-12-09) :** le port s'ouvre avant le chargement et répond 503 « démarrage » ; la PWA redemande sans erreur.
 
 **A1-026 · API lente à froid**
 - Observé (curl direct, sans relais, machine chargée) : `/api/snapshot` 8,6 s au premier appel puis 9 à 900 ms,
   `/api/system` 2,0 s, `/api/starters` 1,9 s, `/api/prs` 2,2 s à chaque appel.
+- **Fermé (2026-12-09), selon la décision du jour :** la lenteur du premier appel est absorbée par le 503 « démarrage »
+  (A1-025) ; `/api/system` ne bloque plus (A1-020). Les 2 s de `/api/starters` et `/api/prs` à chaque appel restent
+  des lectures de `gh` et du disque, hors démarrage.
 
 **A1-027 · `tmrw session list` affiche du JSON brut**
 - Observé : chaque ligne montre le tableau JSON des blocs `<system-reminder>` (mémoire, environnement) au lieu du

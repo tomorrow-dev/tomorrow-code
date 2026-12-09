@@ -11,6 +11,29 @@ export interface HttpOptions {
   retry?: () => void;
 }
 
+const [starting, setStarting] = createSignal(false);
+/** True while the daemon answers 503 "starting": its port is open, the rest loads. */
+export const daemonStarting: Accessor<boolean> = starting;
+const STARTING_PATIENCE_MS = 60_000;
+const STARTING_BEAT_MS = 1000;
+
+/**
+ * `fetch`, but a daemon that answers 503 with a `Retry-After` is starting (nothing was done, so
+ * even a command can be sent again): wait and ask again, with no error, until it is ready.
+ */
+async function fetchPatiently(input: string, init?: RequestInit): Promise<Response> {
+  const until = Date.now() + STARTING_PATIENCE_MS;
+  for (;;) {
+    const res = await fetch(input, init);
+    if (res.status !== 503 || !res.headers.has("retry-after") || Date.now() > until) {
+      setStarting(false);
+      return res;
+    }
+    setStarting(true);
+    await new Promise((resolve) => setTimeout(resolve, STARTING_BEAT_MS));
+  }
+}
+
 /** An error the person must see: in a toast, with "Retry" when it makes sense. */
 export function report(message: string, retry?: () => void): void {
   toast(message, { error: true, ms: 8000, retry });
@@ -25,8 +48,9 @@ export async function http(input: string, init?: RequestInit, opts: HttpOptions 
   const quiet = opts.background === true;
   let res: Response;
   try {
-    res = await fetch(input, init);
+    res = await fetchPatiently(input, init);
   } catch (error) {
+    setStarting(false);
     if (!quiet) report(t("toast.unreachable"), opts.retry);
     throw error;
   }

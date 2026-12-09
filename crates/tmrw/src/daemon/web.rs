@@ -51,15 +51,20 @@ const EXTERNAL_BEAT: std::time::Duration = std::time::Duration::from_secs(10);
 /// Items of the feed a period shows.
 const FEED: u32 = 7;
 
-/// Binds the server and serves it, with the task that follows the cards; the reason when the port
-/// is taken or the user file is invalid, which the log also says.
-pub async fn start(
-    jobs: Arc<Jobs>,
-    routines: Arc<Routines>,
-    work: Arc<Work>,
-    journal: Option<PathBuf>,
-    log: impl Fn(&str) + Send + Sync + 'static,
-) -> Result<Vec<JoinHandle<()>>, String> {
+/// The port, open and answering 503 "starting" while the daemon loads the rest.
+pub struct Opened {
+    settings: WebSettings,
+    dirs: tmrw_config::Dirs,
+    cwd: PathBuf,
+    door: tmrw_web::Door,
+    /// Ends the server when dropped: the task of [`start`] owns it.
+    stop: tokio::sync::oneshot::Sender<()>,
+    serve: JoinHandle<std::io::Result<()>>,
+}
+
+/// Binds the port and serves at once, before anything is loaded; the reason when the port is
+/// taken or the user file is invalid, which the log also says.
+pub async fn open(log: &(dyn Fn(&str) + Sync)) -> Result<Opened, String> {
     let dirs = tmrw_config::Dirs::from_env().map_err(|error| error.to_string())?;
     let cwd = std::env::current_dir().unwrap_or_default();
     let settings = match tmrw_config::Config::load(&cwd, dirs.config()).web() {
@@ -69,6 +74,47 @@ pub async fn start(
             return Err(error.to_string());
         }
     };
+    let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+    let (door, serve) = match WebServer::open(&settings, async move {
+        let _ = stopped.await;
+    })
+    .await
+    {
+        Ok(opened) => opened,
+        Err(error) => {
+            log(&format!("[web] not started: {error}"));
+            return Err(error.to_string());
+        }
+    };
+    log(&format!("[web] listening on http://{} (starting)", door.local_addr()));
+    Ok(Opened {
+        settings,
+        dirs,
+        cwd,
+        door,
+        stop,
+        serve,
+    })
+}
+
+/// Puts the routes on the open port and starts the tasks that follow the cards; the reason
+/// `opened` carries when the port could not be opened.
+pub async fn start(
+    opened: Result<Opened, String>,
+    jobs: Arc<Jobs>,
+    routines: Arc<Routines>,
+    work: Arc<Work>,
+    journal: Option<PathBuf>,
+    log: impl Fn(&str) + Send + Sync + 'static,
+) -> Result<Vec<JoinHandle<()>>, String> {
+    let Opened {
+        settings,
+        dirs,
+        cwd,
+        door,
+        stop,
+        serve,
+    } = opened?;
     let backend = Arc::new(DaemonBackend::new(
         jobs,
         routines,
@@ -77,18 +123,10 @@ pub async fn start(
         journal,
         DaemonWorkspace::start(cwd, dirs.clone(), std::env::vars().collect()),
     ));
-    let server = match WebServer::bind(&settings, backend.clone(), Devices::new(dirs.data())).await
-    {
-        Ok(server) => server,
-        Err(error) => {
-            log(&format!("[web] not started: {error}"));
-            return Err(error.to_string());
-        }
-    };
+    door.finish(&settings, backend.clone(), Devices::new(dirs.data()))
+        .await;
+    log(&format!("[web] ready on http://{}", door.local_addr()));
     let port = settings.port();
-    if let Ok(address) = server.local_addr() {
-        log(&format!("[web] listening on http://{address}"));
-    }
     let follow = tokio::spawn(backend.clone().follow_cards());
     let news = tokio::spawn(backend.clone().follow_news());
     let _inbox = tokio::spawn(backend.clone().follow_inbox());
@@ -99,8 +137,10 @@ pub async fn start(
         retry_log(line);
     }));
     let serve = tokio::spawn(async move {
-        if let Err(error) = server.serve(std::future::pending()).await {
-            log(&format!("[web] stopped: {error}"));
+        let _stop = stop;
+        match serve.await {
+            Ok(Err(error)) => log(&format!("[web] stopped: {error}")),
+            Ok(Ok(())) | Err(_) => {}
         }
     });
     Ok(vec![follow, news, serve])

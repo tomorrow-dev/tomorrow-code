@@ -312,6 +312,11 @@ impl Supervisor {
     /// Serves connections until a `stop` call, SIGINT or SIGTERM; then removes the socket. `true`
     /// when it stopped to restart on a new binary.
     pub async fn serve(self) -> bool {
+        // The port first: the pages hear "starting" and come back, instead of a refused connection.
+        let door = {
+            let log = self.state.clone();
+            super::web::open(&move |line| log.log.line(line)).await
+        };
         self.state.jobs.recover();
         self.state.routines.resume();
         let steward = tmrw_config::Dirs::from_env().ok().map(|dirs| {
@@ -343,6 +348,7 @@ impl Supervisor {
             });
         let log = self.state.clone();
         let web = super::web::start(
+            door,
             self.state.jobs.clone(),
             self.state.routines.clone(),
             self.state.work.clone(),

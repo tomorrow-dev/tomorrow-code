@@ -4,7 +4,7 @@
 use std::future::Future;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use axum::Json;
 use axum::Router;
@@ -19,6 +19,7 @@ use axum::serve::ListenerExt;
 use serde::Deserialize;
 use tmrw_web_types::{Command, DeviceKind, SessionState, Worktree};
 use tokio::net::TcpListener;
+use tower::ServiceExt as _;
 
 use crate::access;
 use crate::api;
@@ -75,38 +76,47 @@ impl WebServer {
         backend: Arc<dyn Backend>,
         devices: Devices,
     ) -> io::Result<Self> {
-        let listener = match inherited()? {
-            Some(listener) => listener,
-            None => TcpListener::bind((Ipv4Addr::LOCALHOST, settings.port)).await?,
-        };
-        let devices = Arc::new(devices);
-        let push = match Pusher::new(Arc::clone(&devices)) {
-            Ok(push) => Some(Arc::new(push)),
-            Err(error) => {
-                tracing::warn!(%error, "no Web Push: the VAPID keys cannot be kept");
-                None
-            }
-        };
-        if let Some(push) = &push {
-            tokio::spawn(crate::push::follow(Arc::clone(&backend), Arc::clone(push)));
-        }
-        let app = Arc::new(App {
-            backend,
-            front: Front::embedded(),
-            gate: Gate::new(
-                &settings.allowed_hosts,
-                Tailnet::read(|| Box::pin(access::dns_name())).await,
-            ),
-            port: listener.local_addr()?.port(),
-            devices,
-            push,
-            shell_notes: crate::api::ShellNotes::default(),
-        });
+        let listener = listen(settings).await?;
+        let port = listener.local_addr()?.port();
+        let (router, push) = assemble(port, settings, backend, devices).await;
         Ok(Self {
             listener,
-            push: app.push.clone(),
-            router: router(app),
+            push,
+            router,
         })
+    }
+
+    /// Binds the port and serves at once: every request gets the 503 of [`Door::starting`] until
+    /// [`Door::finish`] puts the routes in place. The task ends when `shutdown` resolves.
+    pub async fn open(
+        settings: &WebSettings,
+        shutdown: impl Future<Output = ()> + Send + 'static,
+    ) -> io::Result<(Door, tokio::task::JoinHandle<io::Result<()>>)> {
+        let listener = listen(settings).await?;
+        let door = Door {
+            slot: Arc::new(RwLock::new(None)),
+            addr: listener.local_addr()?,
+        };
+        let slot = Arc::clone(&door.slot);
+        let router = Router::new().fallback(move |request: Request| {
+            let headers = request.headers().clone();
+            let ready = slot.read().unwrap_or_else(PoisonError::into_inner).clone();
+            async move {
+                match ready {
+                    Some(router) => match router.oneshot(request).await {
+                        Ok(response) => response,
+                        Err(never) => match never {},
+                    },
+                    None => Door::starting(&headers),
+                }
+            }
+        });
+        let serve = tokio::spawn(async move {
+            axum::serve(listener, router)
+                .with_graceful_shutdown(shutdown)
+                .await
+        });
+        Ok((door, serve))
     }
 
     /// What sends Web Push notices to the paired devices; `None` without VAPID keys.
@@ -133,6 +143,99 @@ impl WebServer {
             .with_graceful_shutdown(shutdown)
             .await
     }
+}
+
+/// The port while the daemon loads the rest: the routes come with [`Door::finish`].
+pub struct Door {
+    slot: Arc<RwLock<Option<Router>>>,
+    addr: SocketAddr,
+}
+
+impl Door {
+    pub fn local_addr(&self) -> SocketAddr {
+        self.addr
+    }
+
+    /// The answer of a daemon that listens but is not ready: 503, a JSON body, and a `Retry-After`
+    /// the PWA follows without an error.
+    /// A page that is asked for (a navigation) gets one that asks again by itself.
+    fn starting(request: &HeaderMap) -> Response {
+        let kept = [(header::RETRY_AFTER, "1"), (header::CACHE_CONTROL, "no-store")];
+        let page = request
+            .get(header::ACCEPT)
+            .and_then(|accept| accept.to_str().ok())
+            .is_some_and(|accept| accept.contains("text/html"));
+        if page {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                kept,
+                axum::response::Html(
+                    "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=1>\
+                     <title>tmrw</title><p style=\"font:16px sans-serif;padding:2em\">tmrw is starting\u{2026}",
+                ),
+            )
+                .into_response();
+        }
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            kept,
+            Json(serde_json::json!({ "status": "starting" })),
+        )
+            .into_response()
+    }
+
+    /// Puts the routes on the open port; what sends Web Push notices, `None` without VAPID keys.
+    pub async fn finish(
+        &self,
+        settings: &WebSettings,
+        backend: Arc<dyn Backend>,
+        devices: Devices,
+    ) -> Option<Arc<Pusher>> {
+        let (router, push) = assemble(self.addr.port(), settings, backend, devices).await;
+        *self.slot.write().unwrap_or_else(PoisonError::into_inner) = Some(router);
+        push
+    }
+}
+
+/// The listener of `settings`: the one systemd handed over, or 127.0.0.1 on the port.
+async fn listen(settings: &WebSettings) -> io::Result<TcpListener> {
+    match inherited()? {
+        Some(listener) => Ok(listener),
+        None => TcpListener::bind((Ipv4Addr::LOCALHOST, settings.port)).await,
+    }
+}
+
+/// The routes behind the gate, and the pusher of the paired devices.
+async fn assemble(
+    port: u16,
+    settings: &WebSettings,
+    backend: Arc<dyn Backend>,
+    devices: Devices,
+) -> (Router, Option<Arc<Pusher>>) {
+    let devices = Arc::new(devices);
+    let push = match Pusher::new(Arc::clone(&devices)) {
+        Ok(push) => Some(Arc::new(push)),
+        Err(error) => {
+            tracing::warn!(%error, "no Web Push: the VAPID keys cannot be kept");
+            None
+        }
+    };
+    if let Some(push) = &push {
+        tokio::spawn(crate::push::follow(Arc::clone(&backend), Arc::clone(push)));
+    }
+    let app = Arc::new(App {
+        backend,
+        front: Front::embedded(),
+        gate: Gate::new(
+            &settings.allowed_hosts,
+            Tailnet::read(|| Box::pin(access::dns_name())).await,
+        ),
+        port,
+        devices,
+        push: push.clone(),
+        shell_notes: crate::api::ShellNotes::default(),
+    });
+    (router(app), push)
 }
 
 /// The port systemd listened on for the daemon (`tmrw.socket`, `LISTEN_FDS`): the connection

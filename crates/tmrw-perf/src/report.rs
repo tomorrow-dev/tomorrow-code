@@ -565,6 +565,11 @@ pub fn render_summary(report: &Report) -> String {
             daemon.daemon_kib,
             TARGET_IDLE_KIB
         );
+        let _ = writeln!(
+            out,
+            "daemon cold start: web port answers after {:.0} ms, ready after {:.0} ms (informational)",
+            daemon.web_open_ms, daemon.web_ready_ms
+        );
     }
     let _ = writeln!(
         out,

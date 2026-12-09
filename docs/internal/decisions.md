@@ -1851,3 +1851,7 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 - **A1-023 :** l'offre d'installer le service vaut pour tout daemon sans service (« Service: not installed »), quelle que soit
   son origine (transitoire ou au premier plan), une fois par appareil ; le refus est mémorisé (`service-offer`). Web, TUI
   et `tmrw doctor` partagent `ServiceOffer::pending`.
+- **A1-025 / A1-026 :** le daemon ouvre le port web avant tout chargement ; tant que le reste charge, chaque requête reçoit 503
+  `{"status":"starting"}` avec `Retry-After: 1` (une page HTML qui se rafraîchit pour une navigation). La PWA redemande d'elle-même
+  (bandeau doux, sans toast). Mesure à froid : `tmrw-perf cold` et `bench/perf.sh` (503 ms avant, port ouvert à 144 ms et prêt à
+  342 ms après, dossiers vides) ; la base garde ces deux chiffres, informatifs.

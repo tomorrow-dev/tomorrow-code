@@ -146,6 +146,7 @@ export const en: Record<CoreKey, string> = {
   "repos.merged": "merged",
   "toast.undo": "Undo",
   "toast.failed": "Refused by the daemon (HTTP {status})",
+  "state.starting": "The daemon is starting: the page comes back on its own.",
   "toast.unreachable": "The daemon cannot be reached",
   "toast.bad_reply": "Unreadable reply from {url}",
   "toast.retry": "Retry",
