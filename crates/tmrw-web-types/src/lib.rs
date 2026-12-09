@@ -1876,6 +1876,65 @@ pub struct ContextMap {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub cache: Option<ContextCache>,
+    /// What the full page `/context` adds to the map.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub detail: Option<ContextDetail>,
+}
+
+/// The rest of `/context` as the terminal prints it: the window in tokens, what the cache saved,
+/// the tool outputs kept out of the context and the decisions of the cost model.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ContextDetail {
+    /// The window of the model, in tokens.
+    pub window: u32,
+    /// What the last call counted of its request, in tokens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub measured: Option<u32>,
+    /// The part of the input tokens read from the cache, in percent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub hit_pct: Option<u8>,
+    /// What the cache saved against the same calls without one, in cents; negative when the writes
+    /// cost more; absent for a model without a known price.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub saved_cents: Option<i32>,
+    /// Input tokens processed again at the full price, calls too short to be cached.
+    pub reprocessed: u32,
+    /// Tool results shown cut, and the tokens kept out of the context.
+    pub bounded: u32,
+    pub bounded_tokens: u32,
+    /// Relays prepared for nothing.
+    pub relays_lost: u32,
+    /// The last decisions of the cost model, the oldest first.
+    pub decisions: Vec<ContextDecisionRow>,
+}
+
+/// One decision of the cost model.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ContextDecisionRow {
+    pub action: String,
+    pub reason: String,
+    /// The size of the prompt when it was taken, in tokens.
+    pub prompt: u32,
+    /// The cache had expired.
+    pub cold: bool,
+    /// The odds of a return after the expiry, in percent, for a relay decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub odds_pct: Option<u8>,
+    /// What the option saves, in tokens, for a relay decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub saves: Option<u32>,
+    /// After how many turns the option pays back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pays_back: Option<u32>,
 }
 
 /// The cache of a session as `/context` shows it, in thousands of tokens.

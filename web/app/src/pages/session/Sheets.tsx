@@ -26,6 +26,7 @@ import {
   skillRows,
 } from "./context";
 import { awaitModel } from "./store";
+import { ContextView } from "./Panel";
 
 function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
@@ -459,6 +460,86 @@ export function HooksSheet(props: { d: SessionDetail; onClose: () => void }) {
 }
 
 /** `/memory`: the instruction and memory files of the session; one opens in an editor and saves. */
+/** `/context`: the map of the request, the cache and what the cost model decided, in a full page. */
+export function ContextSheet(props: { d: SessionDetail; onClose: () => void }) {
+  const c = () => props.d.context;
+  const detail = () => c().detail;
+  const n = (v: number) => v.toLocaleString("fr-FR");
+  const cents = (v: number) => `${v < 0 ? "-" : ""}${(Math.abs(v) / 100).toFixed(2)} $`;
+  return (
+    <Sheet title="/context" onClose={props.onClose}>
+      <ContextView c={c()} session={props.d.head.id} />
+      <Show when={detail()}>
+        {(d) => (
+          <ul class="pick-list">
+            <li>
+              <span>{t("session.ctx.window")}</span>
+              <span class="num">{n(d().window)}</span>
+            </li>
+            <Show when={d().measured != null}>
+              <li>
+                <span>{t("session.ctx.measured")}</span>
+                <span class="num">{n(d().measured ?? 0)}</span>
+              </li>
+            </Show>
+            <li>
+              <span>{t("session.ctx.hit")}</span>
+              <span class="num">{d().hit_pct != null ? `${d().hit_pct} %` : "–"}</span>
+            </li>
+            <li>
+              <span>{t("session.ctx.saved")}</span>
+              <span class="num">
+                {d().saved_cents != null ? cents(d().saved_cents ?? 0) : t("session.ctx.unpriced")}
+              </span>
+            </li>
+            <Show when={d().reprocessed > 0}>
+              <li>
+                <span>{t("session.ctx.reprocessed")}</span>
+                <span class="num">{n(d().reprocessed)}</span>
+              </li>
+            </Show>
+            <li>
+              <span>{t("session.ctx.bounded")}</span>
+              <span class="num">
+                {d().bounded
+                  ? t("session.ctx.bounded_n", { n: d().bounded, tokens: n(d().bounded_tokens) })
+                  : "–"}
+              </span>
+            </li>
+            <Show when={d().relays_lost > 0}>
+              <li>
+                <span>{t("session.ctx.relays_lost")}</span>
+                <span class="num">{d().relays_lost}</span>
+              </li>
+            </Show>
+            <Show when={d().decisions.length}>
+              <li>
+                <strong>{t("session.ctx.decisions")}</strong>
+              </li>
+              <For each={d().decisions}>
+                {(x) => (
+                  <li>
+                    <code>
+                      {x.action} ({x.reason})
+                    </code>
+                    <span>
+                      {t("session.ctx.at", { tokens: n(x.prompt) })}
+                      {x.cold ? ` · ${t("session.ctx.cold")}` : ""}
+                      {x.odds_pct != null ? ` · ${t("session.ctx.odds", { pct: x.odds_pct })}` : ""}
+                      {x.saves != null ? ` · ${t("session.ctx.saves", { tokens: n(x.saves) })}` : ""}
+                      {x.pays_back != null ? ` · ${t("session.ctx.pays_back", { n: x.pays_back })}` : ""}
+                    </span>
+                  </li>
+                )}
+              </For>
+            </Show>
+          </ul>
+        )}
+      </Show>
+    </Sheet>
+  );
+}
+
 export function MemorySheet(props: { d: SessionDetail; onClose: () => void }) {
   const [settings, { refetch }] = createResource(() => props.d.head.id, loadSettings);
   const [open, setOpen] = createSignal<string | null>(null);

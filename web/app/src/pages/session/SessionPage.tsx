@@ -63,6 +63,7 @@ const AccountsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.Ac
 const SandboxSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.SandboxSheet })));
 const HooksSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.HooksSheet })));
 const MemorySheet = lazy(() => import("./Sheets").then((m) => ({ default: m.MemorySheet })));
+const ContextSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.ContextSheet })));
 const PermissionsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.PermissionsSheet })));
 
 /** The share of the budget spent, in the header once it changes a decision: from 80 %; the panel always has it. */
@@ -419,6 +420,13 @@ export default function SessionPage() {
         {(detail) => (
           <Suspense>
             <HooksSheet d={detail()} onClose={() => setSheet(null)} />
+          </Suspense>
+        )}
+      </Show>
+      <Show when={sheet() === "context" && d()}>
+        {(detail) => (
+          <Suspense>
+            <ContextSheet d={detail()} onClose={() => setSheet(null)} />
           </Suspense>
         )}
       </Show>

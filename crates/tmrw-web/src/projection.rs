@@ -135,6 +135,7 @@ impl SessionProjection {
                 cache: None,
             },
             context_pct: 0,
+                detail: None,
             cache_pct: 0,
             cost: money(0.0),
             budget_pct: None,
@@ -1519,6 +1520,7 @@ impl SessionProjection {
             index: index as u32,
             block,
         });
+            detail: Some(context_detail(report)),
         Some(index)
     }
 
@@ -1937,6 +1939,51 @@ mod tests {
         SessionIdentity {
             id: SessionId(id.into()),
             title: "lead".into(),
+/// What the full page `/context` adds to the map, as the terminal prints it.
+fn context_detail(report: &tmrw_core::ContextReport) -> tmrw_web_types::ContextDetail {
+    let tokens = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+    let cache = &report.cache;
+    let decisions = report
+        .decisions
+        .iter()
+        .map(|decision| {
+            let chosen = decision
+                .option(decision.action)
+                .filter(|_| decision.action != tmrw_core::Action::Continue);
+            tmrw_web_types::ContextDecisionRow {
+                action: decision.action.as_str().to_owned(),
+                reason: decision.reason.as_str().to_owned(),
+                prompt: tokens(decision.inputs.prompt),
+                cold: decision.inputs.cold,
+                odds_pct: decision
+                    .relay
+                    .map(|relay| (relay.p_return * 100.0).round() as u8),
+                saves: decision
+                    .relay
+                    .and(chosen)
+                    .map(|chosen| tokens(chosen.net.max(0.0) as u64)),
+                pays_back: match decision.relay {
+                    Some(_) => None,
+                    None => chosen
+                        .and_then(tmrw_core::Candidate::pays_back_after)
+                        .map(|turns| turns.round() as u32),
+                },
+            }
+        })
+        .collect();
+    tmrw_web_types::ContextDetail {
+        window: tokens(report.window),
+        measured: report.measured.map(tokens),
+        hit_pct: cache.hit_rate().map(|rate| (rate * 100.0).round() as u8),
+        saved_cents: cache.saved_usd.map(|usd| (usd * 100.0).round() as i32),
+        reprocessed: tokens(cache.reprocessed),
+        bounded: tokens(report.bounded.count),
+        bounded_tokens: tokens(report.bounded.saved_tokens),
+        relays_lost: tokens(cache.relays_lost.count),
+        decisions,
+    }
+}
+
             project: "/p".into(),
             account: String::new(),
             model: String::new(),

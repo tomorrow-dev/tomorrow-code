@@ -5,7 +5,16 @@ import type { Effort } from "../../gen/Effort";
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
 /** A sheet of the session page a slash command opens. */
-export type Sheet = "model" | "skills" | "mcp" | "accounts" | "sandbox" | "permissions" | "hooks" | "memory";
+export type Sheet =
+  | "model"
+  | "skills"
+  | "mcp"
+  | "accounts"
+  | "sandbox"
+  | "permissions"
+  | "hooks"
+  | "memory"
+  | "context";
 
 /** Session commands that open their sheet when typed bare; with arguments they go as text. */
 const SHEET_COMMANDS: Sheet[] = ["sandbox", "permissions", "hooks", "memory"];
@@ -144,7 +153,7 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
       return setting ? { command: { type: "autocompact", setting } } : { say: say.usage };
     }
     case "context":
-      return { command: { type: "context" }, open: true };
+      return { command: { type: "context" }, sheet: "context" };
     case "full":
       return { command: { type: "full" } };
     case "pin":

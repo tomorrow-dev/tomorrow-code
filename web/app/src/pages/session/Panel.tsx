@@ -48,7 +48,7 @@ function Node(props: { m: Mate; all: Mate[] }) {
   );
 }
 
-function ContextView(props: { c: ContextMap; session: string }) {
+export function ContextView(props: { c: ContextMap; session: string }) {
   const autocompact = (setting: Autocompact) =>
     void send({ cmd: "session", session: props.session, command: { type: "autocompact", setting } });
   const threshold = (e: Event) => {
