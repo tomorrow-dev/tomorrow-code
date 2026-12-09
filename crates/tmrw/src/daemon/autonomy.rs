@@ -551,12 +551,12 @@ impl Executor {
             return self.call_supervisor(node, &card.id, event, "Over the node estimate");
         }
         let base = review::merge_base(&worktree).unwrap_or_else(|| review::base(&worktree));
-        if let Some(command) = review::first_failing(&self.mechanics.proofs(&base), &worktree) {
-            return self.retry(
-                node,
-                card,
-                &format!("The plugin's proof failed: `{command}`"),
-            );
+        let mut proofs = self.mechanics.proofs(&base);
+        if proofs.is_empty() {
+            proofs = super::targeted::commands(&worktree, &review::changed_files(&worktree, &base));
+        }
+        if let Some(command) = review::first_failing(&proofs, &worktree) {
+            return self.retry(node, card, &format!("The proof failed: `{command}`"));
         }
         if self.fast {
             for criterion in ledger.criteria(&mission)? {

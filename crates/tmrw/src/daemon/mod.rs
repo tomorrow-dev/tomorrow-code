@@ -49,6 +49,7 @@ pub mod sessions;
 mod settings_page;
 pub(crate) mod system;
 mod tailnet;
+mod targeted;
 mod telegram;
 pub mod teleport;
 pub mod terminals;
