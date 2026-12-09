@@ -4,6 +4,7 @@
 
 use std::convert::Infallible;
 use std::future::Future;
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{HeaderValue, header};
@@ -18,6 +19,10 @@ use crate::backend::Follow;
 use crate::outbox::{CLIENT_QUEUE_BYTES, Cut, Outbox};
 
 const OPEN: &[u8] = b": open\n\n";
+/// A comment the browser ignores, sent when the stream was quiet for [`PING`]: a proxy that cuts
+/// idle connections keeps this one, and a client sees the stream is alive.
+const PING_FRAME: &[u8] = b": ping\n\n";
+const PING: Duration = Duration::from_secs(15);
 const RESYNC: &[u8] = b": open\n\nevent: resync\ndata: \n\n";
 
 /// A delta and its number.
@@ -58,7 +63,11 @@ pub(crate) fn stream<D: Numbered>(
         header::CONTENT_TYPE,
         HeaderValue::from_static("text/event-stream"),
     );
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    // `no-transform`: a proxy or a CDN must neither compress nor rewrite the stream.
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-cache, no-transform"),
+    );
     // A reverse proxy (`tailscale serve`, nginx) must not hold the events back.
     headers.insert("x-accel-buffering", HeaderValue::from_static("no"));
     response
@@ -78,15 +87,24 @@ async fn relay<D: Numbered>(
             return;
         }
     }
+    let mut quiet = tokio::time::interval(PING);
+    quiet.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    quiet.reset();
     loop {
         tokio::select! {
             () = outbox.closed() => return,
+            _ = quiet.tick() => {
+                if outbox.push(Bytes::from_static(PING_FRAME)).is_err() {
+                    return;
+                }
+            }
             () = &mut cut => return,
             received = live.recv() => match received {
                 Ok(delta) => {
                     if send(&outbox, &delta, &mut last).is_err() {
                         return;
                     }
+                    quiet.reset();
                 }
                 // Behind the feed: cut, the client resumes from its last id.
                 Err(broadcast::error::RecvError::Lagged(_) | broadcast::error::RecvError::Closed) => return,
@@ -111,4 +129,18 @@ fn send<D: Numbered>(outbox: &Outbox, delta: &D, last: &mut u64) -> Result<(), C
     let frame = Bytes::from(format!("id: {seq}\ndata: {data}\n\n"));
     tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Write, frame.len());
     outbox.push(frame)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_proxy_may_neither_buffer_nor_transform_the_stream() {
+        let response = stream::<Delta>(Follow::Lost, async {});
+        let headers = response.headers();
+        assert_eq!(headers[header::CACHE_CONTROL], "no-cache, no-transform");
+        assert_eq!(headers["x-accel-buffering"], "no");
+        assert_eq!(headers[header::CONTENT_TYPE], "text/event-stream");
+    }
 }

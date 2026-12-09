@@ -35,6 +35,10 @@ const SNOOZE: std::time::Duration = std::time::Duration::from_secs(3600);
 const LIVE: usize = 1024;
 /// How long the pieces of a streaming block gather before they go to the pages.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(50);
+/// A client with more than this waiting on its connection cannot keep up: the pieces go out one
+/// beat in [`SLOW_STRIDE`] until the backlogs are gone.
+const SLOW_BACKLOG: usize = 8 * 1024;
+const SLOW_STRIDE: u32 = 4;
 /// The name of the web in the daemon's visits, and the length of a day in seconds.
 const WEB_CLIENT: &str = "web";
 const DAY: i64 = 86_400;
@@ -570,6 +574,8 @@ impl DaemonBackend {
         beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut heard = None;
         let mut lagged = false;
+        let mut beats = 0u32;
+        let mut stride = 1;
         loop {
             let holding = self.pages().values().any(|page| page.projection.holding());
             tokio::select! {
@@ -584,7 +590,14 @@ impl DaemonBackend {
                     Err(broadcast::error::RecvError::Lagged(_)) => lagged = true,
                     Err(broadcast::error::RecvError::Closed) => return,
                 },
-                _ = beat.tick(), if holding => self.flush(),
+                _ = beat.tick(), if holding => {
+                    beats += 1;
+                    if beats >= stride {
+                        beats = 0;
+                        stride = if tmrw_web::take_backlog_peak() > SLOW_BACKLOG { SLOW_STRIDE } else { 1 };
+                        self.flush();
+                    }
+                }
             }
         }
     }

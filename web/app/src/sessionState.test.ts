@@ -59,6 +59,25 @@ describe("applyDetailDelta", () => {
     expect(d.turns[0]?.blocks).toEqual([{ block: "text", text: "b" }]);
   });
 
+  it("goes on with a text block from where the page stands, also when the page is ahead", () => {
+    const d = empty();
+    applyDetailDelta(d, {
+      seq: 2,
+      change: { op: "block_set", turn: "t", index: 0, block: { block: "text", text: "ab" } },
+    });
+    applyDetailDelta(d, {
+      seq: 3,
+      change: { op: "block_append", turn: "t", index: 0, from: 2, text: "é😀" },
+    });
+    expect(d.turns[0]?.blocks[0]).toEqual({ block: "text", text: "abé😀" });
+    // a snapshot already held the end: the same append leaves the same text
+    applyDetailDelta(d, {
+      seq: 4,
+      change: { op: "block_append", turn: "t", index: 0, from: 2, text: "é😀" },
+    });
+    expect(d.turns[0]?.blocks[0]).toEqual({ block: "text", text: "abé😀" });
+  });
+
   it("keeps the identity of a block that streams, and of the head", () => {
     const d = empty();
     const text = (t: string, seq: number) =>

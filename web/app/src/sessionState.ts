@@ -26,6 +26,11 @@ export function applyDetailChange(d: SessionDetail, c: DetailChange): void {
       else put(turn.blocks, c.index, c.block);
       break;
     }
+    case "block_append": {
+      const block = d.turns.find((t) => t.id === c.turn)?.blocks[c.index];
+      if (block?.block === "text") block.text = block.text.slice(0, c.from) + c.text;
+      break;
+    }
     case "recap_set": {
       const turn = d.turns.find((t) => t.id === c.turn);
       if (turn) put(turn, "recap", c.recap);

@@ -12,6 +12,15 @@ use tokio::sync::mpsc;
 /// What one client may have waiting.
 pub(crate) const CLIENT_QUEUE_BYTES: usize = 256 * 1024;
 
+/// The most any client had waiting since [`take_backlog_peak`] was last called.
+static PEAK: AtomicUsize = AtomicUsize::new(0);
+
+/// The most bytes any client had waiting since the last call, then starts again from zero: the
+/// daemon reads it to space out the pieces of a streaming block when a connection cannot keep up.
+pub fn take_backlog_peak() -> usize {
+    PEAK.swap(0, Ordering::Relaxed)
+}
+
 /// The client is gone, or cut for being too slow.
 #[derive(Debug)]
 pub(crate) struct Cut;
@@ -47,7 +56,9 @@ impl Outbox {
 
     pub(crate) fn push(&self, frame: Bytes) -> Result<(), Cut> {
         let size = frame.len();
-        if self.queued.fetch_add(size, Ordering::Relaxed) + size > self.bound {
+        let waiting = self.queued.fetch_add(size, Ordering::Relaxed) + size;
+        PEAK.fetch_max(waiting, Ordering::Relaxed);
+        if waiting > self.bound {
             return Err(Cut);
         }
         self.frames.send(frame).map_err(|_| Cut)

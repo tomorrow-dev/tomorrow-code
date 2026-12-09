@@ -25,6 +25,7 @@ pub use api::openapi;
 pub use backend::{Backend, Follow, Rejected};
 pub use code::Code;
 pub use devices::{CODE_TTL, Devices, qr_svg, qr_text};
+pub use outbox::take_backlog_peak;
 pub use projection::{SessionIdentity, SessionProjection};
 pub use push::{PushKind, PushNotice, Pusher};
 pub use server::{DEFAULT_PORT, WebServer, WebSettings};

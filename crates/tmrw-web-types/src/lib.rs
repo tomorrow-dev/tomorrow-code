@@ -2214,6 +2214,15 @@ pub enum DetailChange {
         index: u32,
         block: Block,
     },
+    /// The text block at `index` of a turn goes on: its text up to `from` (UTF-16 units, as the
+    /// page counts) stays, `text` follows. The page that already holds more than `from` gets the
+    /// same block, so the delta is safe to apply after a snapshot taken in the middle of the stream.
+    BlockAppend {
+        turn: String,
+        index: u32,
+        from: u32,
+        text: String,
+    },
     RecapSet {
         turn: String,
         recap: Recap,

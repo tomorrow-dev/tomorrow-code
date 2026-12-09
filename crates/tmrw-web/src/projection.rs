@@ -41,6 +41,13 @@ pub struct SessionIdentity {
     pub version: String,
 }
 
+/// The text block a page holds at its index of a turn.
+struct SentText {
+    turn: String,
+    index: u32,
+    text: String,
+}
+
 /// The state of one session, fed one event at a time.
 pub struct SessionProjection {
     identity: SessionIdentity,
@@ -58,6 +65,8 @@ pub struct SessionProjection {
     /// The last state of the block that streams, not sent yet: the caller sends it with the next
     /// change or on its beat ([`SessionProjection::flush`]), not at every piece.
     held: Option<DetailChange>,
+    /// The text block the pages hold, as the last delta left it: what a streaming block goes on from.
+    sent: Option<SentText>,
     recap: TurnRecap,
     edits: BTreeMap<String, EditDiff>,
     calls: BTreeMap<String, usize>,
@@ -122,6 +131,7 @@ impl SessionProjection {
             streaming_text: None,
             thinking: None,
             held: None,
+            sent: None,
             recap: TurnRecap::default(),
             edits: BTreeMap::new(),
             calls: BTreeMap::new(),
@@ -389,7 +399,7 @@ impl SessionProjection {
         if !changes.is_empty()
             && let Some(held) = self.held.take()
         {
-            changes.insert(0, held);
+            changes.insert(0, self.release(held));
         }
         self.number(changes)
     }
@@ -401,8 +411,41 @@ impl SessionProjection {
 
     /// The last state of the block that streams, when some pieces were not sent yet.
     pub fn flush(&mut self) -> Vec<DetailDelta> {
-        let held = self.held.take().into_iter().collect();
-        self.number(held)
+        let held = self.held.take().map(|held| self.release(held));
+        self.number(held.into_iter().collect())
+    }
+
+    /// The held change as the pages get it: a text block that grew since the last delta goes out as
+    /// what it added (the whole block each time would make the stream grow with the square of the answer).
+    fn release(&mut self, change: DetailChange) -> DetailChange {
+        let DetailChange::BlockSet {
+            turn,
+            index,
+            block: Block::Text { text },
+        } = &change
+        else {
+            return change;
+        };
+        let known = self.sent.replace(SentText {
+            turn: turn.clone(),
+            index: *index,
+            text: text.clone(),
+        });
+        match known {
+            Some(known)
+                if known.turn == *turn
+                    && known.index == *index
+                    && text.starts_with(&known.text) =>
+            {
+                DetailChange::BlockAppend {
+                    turn: turn.clone(),
+                    index: *index,
+                    from: known.text.encode_utf16().count() as u32,
+                    text: text[known.text.len()..].to_owned(),
+                }
+            }
+            _ => change,
+        }
     }
 
     fn number(&mut self, changes: Vec<DetailChange>) -> Vec<DetailDelta> {
@@ -1191,6 +1234,18 @@ impl SessionProjection {
         if streaming {
             self.held = Some(change);
         } else {
+            if let DetailChange::BlockSet {
+                turn,
+                index,
+                block: Block::Text { text },
+            } = &change
+            {
+                self.sent = Some(SentText {
+                    turn: turn.clone(),
+                    index: *index,
+                    text: text.clone(),
+                });
+            }
             out.push(change);
         }
     }
@@ -2416,8 +2471,8 @@ mod tests {
         assert!(
             matches!(
                 flushed.as_slice(),
-                [DetailDelta { seq: next, change: DetailChange::BlockSet { index: 0, block: Block::Text { text }, .. } }]
-                    if *next == seq + 1 && text == "abc"
+                [DetailDelta { seq: next, change: DetailChange::BlockAppend { index: 0, from: 1, text, .. } }]
+                    if *next == seq + 1 && text == "bc"
             ),
             "{flushed:?}"
         );
@@ -2435,8 +2490,8 @@ mod tests {
         assert!(
             matches!(
                 deltas.first(),
-                Some(DetailDelta { change: DetailChange::BlockSet { block: Block::Text { text }, .. }, .. })
-                    if text == "abcd"
+                Some(DetailDelta { change: DetailChange::BlockAppend { from: 3, text, .. }, .. })
+                    if text == "d"
             ),
             "the held piece goes out before the next change: {deltas:?}"
         );
