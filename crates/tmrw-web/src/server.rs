@@ -891,7 +891,9 @@ async fn mcp_resource(State(app): State<Arc<App>>, Query(query): Query<ResourceQ
         return StatusCode::NOT_FOUND.into_response();
     };
     match workspace.resource(&query.server, &query.uri).await {
-        Some(Ok(text)) => ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response(),
+        Some(Ok(text)) => {
+            ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response()
+        }
         Some(Err(why)) => (StatusCode::BAD_GATEWAY, why).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }

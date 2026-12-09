@@ -1691,7 +1691,10 @@ impl App {
     /// `/model auto`: the Router chooses the model again at the next frontier.
     fn route_by_router(&mut self) {
         let Some(host) = self.host() else {
-            self.notice(Level::Warning, "/model auto is not available in this session.");
+            self.notice(
+                Level::Warning,
+                "/model auto is not available in this session.",
+            );
             return;
         };
         match host.route_by_router() {

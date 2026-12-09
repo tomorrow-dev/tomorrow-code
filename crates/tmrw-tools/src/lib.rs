@@ -88,10 +88,10 @@ pub use cron::{CronCreate, CronDelete, CronList, ScheduleWakeup, entry as cron_e
 pub use deferred::{DeferredTools, UPFRONT_DESCRIPTION_CHARS};
 pub use edit::Edit;
 pub use edit_diff::{BashEditDiff, FileDiff, Hunk};
-pub use heavy::{HeavyBuilds, HeavyToken};
 pub use files::FileState;
 pub use glob::{Glob, ReadDenials};
 pub use grep::Grep;
+pub use heavy::{HeavyBuilds, HeavyToken};
 pub use isolation::{Isolation, KeptWorktree, Report};
 pub use list_agents::{Delivery, ListAgents, PeerRow, Peers};
 pub use lsp::{Lsp, LspDiagnostics, LspServerConfig, LspShown};

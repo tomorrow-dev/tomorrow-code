@@ -829,7 +829,9 @@ impl Connection {
         if let (Some(script), Some(journal)) = (script, &state.journal)
             && let Err(error) = super::adhoc::register(journal, &card, &script)
         {
-            state.log.line(&format!("[daemon] workflow node not filed: {error}"));
+            state
+                .log
+                .line(&format!("[daemon] workflow node not filed: {error}"));
         }
         state.log.line(&format!(
             "[daemon] session {} started pid={}",

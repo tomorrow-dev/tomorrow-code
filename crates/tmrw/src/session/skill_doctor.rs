@@ -225,11 +225,15 @@ impl SkillDoctor {
             let (this, cell) = (self.clone(), self.uses.clone());
             std::thread::spawn(move || {
                 let read = this.read_uses();
-                *cell.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+                *cell
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) =
                     Some((Instant::now(), read));
             });
         }
-        held.as_ref().map(|(_, uses)| uses.clone()).unwrap_or_default()
+        held.as_ref()
+            .map(|(_, uses)| uses.clone())
+            .unwrap_or_default()
     }
 
     fn read_uses(&self) -> Uses {

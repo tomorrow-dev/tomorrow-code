@@ -1409,7 +1409,7 @@ impl Conversation {
             | Event::PermissionResolved { .. }
             | Event::ModeChanged { .. }
             | Event::ModelChanged { .. }
-                | Event::HookStatus { .. }
+            | Event::HookStatus { .. }
             | Event::EffortChanged { .. }
             | Event::SandboxChanged { .. }
             | Event::RemoteModel { .. }

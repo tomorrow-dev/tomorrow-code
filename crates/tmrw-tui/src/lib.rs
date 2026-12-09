@@ -78,8 +78,8 @@ pub use code_mode::{CodeModeAnswer, ask_code_mode};
 pub use conversation::Level;
 pub use files::FileIndex;
 pub use host::{
-    Accounting, AUTO_MODEL, Exit, ExternalEntry, ExternalTurn, Goal, Leaving, Opened, PastPrompt, Pilot,
-    PilotWatch, ServiceOffer, SessionEntry, SessionHost, Standing, Switch, Wakeups,
+    AUTO_MODEL, Accounting, Exit, ExternalEntry, ExternalTurn, Goal, Leaving, Opened, PastPrompt,
+    Pilot, PilotWatch, ServiceOffer, SessionEntry, SessionHost, Standing, Switch, Wakeups,
 };
 pub use inquiry::{Form, Input, Page, Reviewed, Sent, TabLabel};
 pub use keymap::Keymap;
@@ -93,7 +93,6 @@ pub use permission::{
 pub use permissions_panel::{BlockedCall, PermissionsDialog, RuleKind, RuleRow, RuleWhere};
 pub use release_notes::ReleaseNotes;
 pub use run::run;
-pub use view::render;
 pub use shell::{Shell, ShellOutput};
 pub use skills::{Expanded, MenuCommand, Origin, Shown, SkillRow, SlashCommands};
 pub use spinner::Spinner;
@@ -102,4 +101,5 @@ pub use syntax::disabled_by_env as syntax_disabled_by_env;
 pub use terminal::disable_alternate_screen;
 pub use theme::{Theme, custom_file};
 pub use trust::{TrustAnswer, TrustChange, TrustGroup, TrustItem, TrustPrompt, ask_trust};
+pub use view::render;
 pub use voice::{Mode as VoiceMode, VoiceSettings};

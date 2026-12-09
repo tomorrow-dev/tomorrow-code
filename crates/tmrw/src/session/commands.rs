@@ -1085,7 +1085,11 @@ impl tmrw_core::CommandCatalog for SessionCommands {
     fn entries(&self) -> Vec<tmrw_core::CommandEntry> {
         use tmrw_core::{CommandEntry, CommandKind, SkillShown};
         let rows = costs(&self.skills, &self.root);
-        let uses = self.doctor.as_ref().map(SkillDoctor::uses).unwrap_or_default();
+        let uses = self
+            .doctor
+            .as_ref()
+            .map(SkillDoctor::uses)
+            .unwrap_or_default();
         SlashCommands::menu(self)
             .into_iter()
             .map(|command| {
