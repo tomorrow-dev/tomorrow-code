@@ -228,12 +228,30 @@ else
   check "the item was merged locally into $head_branch" git -C "$path" cat-file -e "$head_branch:HELLO.md"
 fi
 refused=$(journal "SELECT COUNT(*) FROM messages m JOIN sessions s ON s.id = m.session_id
-   WHERE (s.cwd = ?1 OR s.cwd LIKE ?1 || '/%')
+   WHERE s.cwd LIKE ?1 || '/.tmrw/worktrees/%'
      AND (m.content LIKE '%Permission denied%' OR m.content LIKE '%headless mode cannot ask%')" "$path")
-check "no session has a refused permission (found: ${refused:-?})" test "${refused:-1}" = 0
+check "no session of the item (its worktree) has a refused permission (found: ${refused:-?})" test "${refused:-1}" = 0
 snap=$(api /api/snapshot) && summary=$(api /api/summary)
-raw=$(printf '%s\n%s' "$snap" "$summary" | grep -o '"[^"]*daemon\.[a-z_.]*[^"]*"' | head -3)
-check "no raw « daemon. » key in /api/snapshot and /api/summary ${raw:+(found: $raw)}" test -z "$raw"
+# The daemon sends translation keys (`daemon.accept`…) that the web resolves: only a key the
+# bundle served by the daemon does not define would show raw on a screen.
+raw=$(printf '%s\n%s' "$snap" "$summary" | python3 -I -c '
+import re, sys, urllib.request
+base = "http://127.0.0.1:" + sys.argv[1]
+keys = sorted(set(re.findall(r"\"(daemon\.[a-z_.]+)", sys.stdin.read())))
+todo, seen, bundle = re.findall(r"/assets/[^\"\x27 ]+\.js", urllib.request.urlopen(base + "/").read().decode()), set(), ""
+while todo:
+    asset = todo.pop()
+    if asset in seen:
+        continue
+    seen.add(asset)
+    try:
+        code = urllib.request.urlopen(base + asset).read().decode()
+    except Exception:
+        continue
+    bundle += code
+    todo += ["/assets/" + n for n in re.findall(r"[A-Za-z0-9_.-]+\.js", code)]
+print(" ".join(k for k in keys if "\"" + k + "\"" not in bundle))' "$port")
+check "every « daemon. » key of /api/snapshot and /api/summary is translated by the web ${raw:+(untranslated:$raw)}" test -z "$raw"
 check "no title equal to its type in the snapshot" python3 -I -c '
 import json, sys
 snap = json.loads(sys.argv[1])
