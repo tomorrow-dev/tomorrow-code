@@ -168,7 +168,7 @@ To be told on your phone while the app is closed, have the daemon post to a webh
     "webhooks": [
       { "url": "https://example.com/hooks/${MY_HOOK_TOKEN}", "events": ["decision_request", "notice"] }
     ],
-    // immediate, grouped (every 15 minutes) or never.
+    // immediate, grouped (at most one group an hour) or never.
     "notify": "grouped",
     // No notifications in these hours; false for none. 22:00 to 08:00 by default.
     "quietHours": { "from": "22:00", "to": "08:00" }

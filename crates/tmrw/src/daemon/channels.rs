@@ -23,7 +23,7 @@ use super::telegram::{self, Action, Telegram, Update};
 /// How often the inbox is looked at.
 const POLL: Duration = Duration::from_secs(2);
 /// The period of a digest.
-const DIGEST: Duration = Duration::from_secs(15 * 60);
+const DIGEST: Duration = Duration::from_secs(3600);
 /// What waits for a webhook worker before the next payload is dropped.
 const QUEUE: usize = 64;
 /// The delays before the second and the third attempt of a webhook.
@@ -104,7 +104,7 @@ struct Pacer {
     mode: NotifyMode,
     quiet: Option<(u16, u16)>,
     held: Vec<Payload>,
-    flushed: Instant,
+    flushed: Option<Instant>,
 }
 
 impl Pacer {
@@ -113,7 +113,7 @@ impl Pacer {
             mode,
             quiet,
             held: Vec::new(),
-            flushed: Instant::now(),
+            flushed: None,
         }
     }
 
@@ -129,10 +129,10 @@ impl Pacer {
             return Vec::new();
         }
         if self.mode == NotifyMode::Grouped {
-            if self.flushed.elapsed() < DIGEST {
+            if self.held.is_empty() || self.flushed.is_some_and(|at| at.elapsed() < DIGEST) {
                 return Vec::new();
             }
-            self.flushed = Instant::now();
+            self.flushed = Some(Instant::now());
         }
         std::mem::take(&mut self.held)
     }

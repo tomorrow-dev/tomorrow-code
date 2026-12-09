@@ -8,7 +8,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -55,6 +55,17 @@ impl PushKind {
     }
 
     /// `TTL`: a question still matters in a day, a state is stale within the hour.
+    /// The lower, the more urgent.
+    fn rank(self) -> u8 {
+        match self {
+            Self::Question | Self::Permission => 0,
+            Self::Failure => 1,
+            Self::Batch => 2,
+            Self::Evening => 3,
+            Self::Test => 4,
+        }
+    }
+
     fn ttl(self) -> Duration {
         match self {
             Self::Question | Self::Permission => Duration::from_secs(24 * 3600),
@@ -207,6 +218,53 @@ fn project_name(project: Option<&str>) -> &str {
         .unwrap_or("tmrw")
 }
 
+/// The period of a group of notices.
+const GROUP: Duration = Duration::from_secs(3600);
+
+/// When the notices go out: not in the quiet hours, and at most one push an hour. The first
+/// goes at once; what comes while the hour runs or the night lasts waits and leaves as one.
+#[derive(Default)]
+pub(crate) struct Pacing {
+    held: Vec<PushNotice>,
+    sent: Option<Instant>,
+}
+
+impl Pacing {
+    pub(crate) fn hold(&mut self, notice: PushNotice) {
+        self.held.push(notice);
+    }
+
+    /// What goes out now: the one notice held, or the most urgent of several with their count.
+    pub(crate) fn release(&mut self, now: Instant, quiet: bool) -> Option<PushNotice> {
+        if quiet || self.held.is_empty() || self.sent.is_some_and(|at| now.duration_since(at) < GROUP) {
+            return None;
+        }
+        self.sent = Some(now);
+        let mut held = std::mem::take(&mut self.held);
+        if held.len() == 1 {
+            return held.pop();
+        }
+        let count = held.len();
+        let first = held.into_iter().min_by_key(|notice| notice.kind.rank())?;
+        let mut group = PushNotice::new(first.kind, &format!("{count} · {}", first.title));
+        group.session = None;
+        Some(group)
+    }
+}
+
+/// Whether now falls in the quiet hours of the user file; an unreadable file has none.
+fn quiet_now() -> bool {
+    let Ok(dirs) = tmrw_config::Dirs::from_env() else {
+        return false;
+    };
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let now = jiff::tz::TimeZone::system().to_datetime(jiff::Timestamp::now());
+    let minute = u16::try_from(now.hour()).unwrap_or(0) * 60 + u16::try_from(now.minute()).unwrap_or(0);
+    tmrw_config::Config::load(&cwd, dirs.config())
+        .channels()
+        .is_ok_and(|settings| settings.is_quiet(minute))
+}
+
 /// Follows the Vue of `backend` and pushes what [`Watch`] makes of it, until the feed closes.
 pub(crate) async fn follow(backend: Arc<dyn Backend>, push: Arc<Pusher>) {
     let mut watch = Watch::new(&backend.snapshot());
@@ -214,30 +272,37 @@ pub(crate) async fn follow(backend: Arc<dyn Backend>, push: Arc<Pusher>) {
         return;
     };
     let mut evening = tokio::time::interval(Duration::from_secs(60));
+    let mut pacing = Pacing::default();
     loop {
         let received = tokio::select! {
             received = live.recv() => received,
             _ = evening.tick() => {
                 let due = Arc::clone(&backend);
                 if let Ok(Some(text)) = tokio::task::spawn_blocking(move || due.evening_due()).await {
-                    let push = Arc::clone(&push);
-                    tokio::spawn(async move {
-                        push.notify(&PushNotice::new(PushKind::Evening, &text)).await
-                    });
+                    pacing.hold(PushNotice::new(PushKind::Evening, &text));
                 }
+                release(&mut pacing, &push).await;
                 continue;
             }
         };
         match received {
             Ok(delta) => {
                 if let Some(notice) = watch.notice(&delta.change) {
-                    let push = Arc::clone(&push);
-                    tokio::spawn(async move { push.notify(&notice).await });
+                    pacing.hold(notice);
+                    release(&mut pacing, &push).await;
                 }
             }
             Err(broadcast::error::RecvError::Lagged(_)) => {}
             Err(broadcast::error::RecvError::Closed) => return,
         }
+    }
+}
+
+async fn release(pacing: &mut Pacing, push: &Arc<Pusher>) {
+    let quiet = tokio::task::spawn_blocking(quiet_now).await.unwrap_or(false);
+    if let Some(notice) = pacing.release(Instant::now(), quiet) {
+        let push = Arc::clone(push);
+        tokio::spawn(async move { push.notify(&notice).await });
     }
 }
 
@@ -624,6 +689,24 @@ mod tests {
             (PushKind::Batch, "app")
         );
         assert!(watch.notice(&objective(5)).is_none());
+    }
+
+    #[test]
+    fn notices_wait_out_the_night_and_the_hour_and_leave_as_one() {
+        let at = Instant::now();
+        let mut pacing = Pacing::default();
+        pacing.hold(PushNotice::new(PushKind::Batch, "app"));
+        assert!(pacing.release(at, true).is_none());
+        assert_eq!(pacing.release(at, false).unwrap().title, "app");
+        pacing.hold(PushNotice::new(PushKind::Batch, "api"));
+        pacing.hold(PushNotice::new(PushKind::Question, "web").in_session("s1"));
+        assert!(pacing.release(at + Duration::from_secs(60), false).is_none());
+        let group = pacing.release(at + GROUP, false).unwrap();
+        assert_eq!(
+            (group.kind, group.title.as_str(), group.session),
+            (PushKind::Question, "2 · web", None)
+        );
+        assert!(pacing.release(at + GROUP * 3, false).is_none());
     }
 
     #[test]

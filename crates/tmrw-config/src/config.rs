@@ -252,9 +252,9 @@ impl WebSettings {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum NotifyMode {
     /// At once.
-    #[default]
     Immediate,
-    /// In one digest every 15 minutes.
+    /// At most one digest an hour: the first goes at once, what follows waits for the hour.
+    #[default]
     Grouped,
     /// Never.
     Never,
@@ -295,6 +295,15 @@ pub struct ChannelSettings {
 }
 
 impl ChannelSettings {
+    /// Whether `minute` (since local midnight) falls in the quiet hours.
+    pub fn is_quiet(&self, minute: u16) -> bool {
+        match self.quiet {
+            Some((from, to)) if from <= to => (from..to).contains(&minute),
+            Some((from, to)) => minute >= from || minute < to,
+            None => false,
+        }
+    }
+
     fn from_value(file: &Path, value: &Value) -> Result<Self, ConfigError> {
         let invalid = |field: &str, expected| ConfigError::Context {
             file: file.into(),
@@ -336,8 +345,8 @@ impl ChannelSettings {
             Some(_) => return Err(invalid("channels.webhooks", "a list of {url, events}")),
         };
         let notify = match section.get("notify").and_then(Value::as_str) {
-            None | Some("immediate") => NotifyMode::Immediate,
-            Some("grouped") => NotifyMode::Grouped,
+            Some("immediate") => NotifyMode::Immediate,
+            None | Some("grouped") => NotifyMode::Grouped,
             Some("never") => NotifyMode::Never,
             Some(_) => return Err(invalid("channels.notify", "immediate, grouped or never")),
         };

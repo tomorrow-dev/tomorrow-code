@@ -608,7 +608,7 @@ Daemon channels
 - Default: none
 - Scopes: user
 
-`servers`: channel MCP servers the daemon launches and sends the decisions of the inbox (`tomorrow/decision`) and the notifications to. `webhooks`: `[{url, events}]`, `${ENV}` allowed in the URL. `notify`: `immediate`, `grouped` (every 15 minutes) or `never`. `quietHours`: `{from, to}` as HH:MM (22:00 → 08:00 by default), `false` for none. `telegram`: `{token, chat, summaryAt}` (Telegram gateway: decision cards with OK / Other choice / Later, the evening summary at `summaryAt`, 18:00 by default, `false` for none). User only.
+`servers`: channel MCP servers the daemon launches and sends the decisions of the inbox (`tomorrow/decision`) and the notifications to. `webhooks`: `[{url, events}]`, `${ENV}` allowed in the URL. `notify`: `immediate`, `grouped` (default: at most one group an hour) or `never`. `quietHours`: `{from, to}` as HH:MM (22:00 → 08:00 by default), `false` for none. `telegram`: `{token, chat, summaryAt}` (Telegram gateway: decision cards with OK / Other choice / Later, the evening summary at `summaryAt`, 18:00 by default, `false` for none). User only.
 
 ### `notifications.push.question`
 
