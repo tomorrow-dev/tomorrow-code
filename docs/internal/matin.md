@@ -25,7 +25,6 @@ Synthèse de la nuit (146 commits sur `main` depuis le 2026-12-08 20 h), d'aprè
 1. **D4a, défaut de fusion** : garder `fast` ou passer à « Fusionner / Renvoyer » par défaut ? Reco : suivre D4a, défaut `safe`, proposition de fusion seule au dixième succès. Si oui : le comportement de tous les projets existants change ; compteur par projet et entrée d'inbox à construire.
 2. **P17, bascule du backlog** : `.tmrw/backlog` seule source ? Reco : oui, `docs/backlog.md` en archive lecture seule.
 3. **Disque** : `cargo clean` dans slot-3 ? Reco : oui (15 Go libérés, builds suivants à froid).
-4. **B1, ligne VS Code** : attendre un essai (5 min) plutôt que passer à `fait` sur le seul wrapper testé. Reco : attendre ; la ligne passe à `fait`, la bascule B1 est proposée dans l'inbox.
 5. **SDK** : publier `@tmrw/sdk` et `tmrw_sdk` à la bascule B1 ? Reco : oui, version alignée sur `tmrw`, org `tomorrow-dev` ; comptes et jetons npm / PyPI à fournir.
 6. **P8, contrôle après fusion** : réglage `delivery.check` par projet et URL `delivery.preview` ? Reco : oui, défaut vide.
 7. **A1-025 / 026, démarrage lent** : ouvrir le port d'abord avec 503 « démarrage » ? Reco : oui, mesurer avec `bench/perf.sh` avant tout chiffre.

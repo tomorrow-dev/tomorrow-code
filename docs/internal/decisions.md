@@ -1803,3 +1803,8 @@ D'après l'étude des concurrents (Hermes Agent de Nous Research, opencode, Amp,
   mode 0600, obtenus par `tmrw login`) et c'est lui qui les renouvelle. Les fichiers `~/.claude/.credentials.json`, `~/.codex/auth.json` et `~/.gemini/oauth_creds.json` ne sont
   jamais écrits ; ils peuvent être lus une fois pour amorcer la connexion de tmrw, jamais renouvelés par lui (le jeton
   de renouvellement est à usage unique : l'écrire déconnecterait l'autre outil, le consommer sans l'écrire aussi).
+
+## Maquettes premium et essai VS Code (2026-12-09)
+
+- **Maquettes (`glow-up`) :** l'agent les génère à partir du web réel (`docs/internal/glow-up/` : captures, une fiche par écran, récapitulatif d'une page) ; la personne valide ; rien n'est produit dans le code avant sa validation.
+- **VS Code (T7, B1) :** l'essai de 5 minutes est fait par la personne (`docs/guides/vscode-essai.md`) ; la ligne de parité reste « à faire » jusqu'à l'essai, puis passe à `fait`. tmrw n'a pas d'extension propre : pas de `.vsix`, il sert de `claudeProcessWrapper` à l'extension Claude Code.

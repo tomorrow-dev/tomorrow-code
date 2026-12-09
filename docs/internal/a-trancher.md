@@ -70,7 +70,6 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
 - **Connecteurs de tickets, vraies API (GitHub Projects v2, Linear, Jira)** : essai impossible sans jetons ni projets de test. Action : fournir un jeton par service (variables d'environnement) ; la suite `crates/tmrw-work/tests/command.rs` couvre le contrat.
 - **P14, jeton de builds lourds (2 au plus), fait le 2026-12-09 selon la recommandation (verrous de fichiers partagés plutôt que `Admission` du daemon : ils valent entre processus de session sans le daemon)** : question : qu'est-ce qu'un « build lourd » (commandes `cargo build|test|clippy`, `docker build`, configurable par projet ?) et où le compter (par daemon, entre sessions) ? Recommandation : liste de motifs `delivery.heavyCommands` par projet (défaut `cargo`, `docker build`, `pnpm build`), jeton tenu par `Admission` du daemon, 2 au plus.
 - **P14, workflows lancés à la main comme nœuds du graphe, fait le 2026-12-09 (nœud `adhoc` sans PR)** : dépend de la même décision sur le graphe durable (moteur d'autonomie, ligne « Moteur d'autonomie » du backlog) ; recommandation : enregistrer `tmrw workflow --bg` comme nœud `adhoc` sans PR.
-- **P1 / Maquettes premium (`glow-up`)** : la validation du design system et des 3 écrans est humaine.
 - **Vitesse perçue mesurée, P12, P4 (fin), `/batch` et workflows, backlog piloté, intégrations retenues, B1, matrice à 100 %** : chacun est un lot de plusieurs éléments non spécifiés ou attend une mesure de 3 jours de garde verte ; à découper en éléments du backlog avant de les confier à un agent.
 - **Valider les 9 tâches Rust du corpus, #182** : hôte injoignable (`build-host`) et session tierce.
 - **Rejouer en conditions réelles (dogfood)** : activité continue d'usage ; premier rejeu fait le 2026-12-09 par `bench/autonomy-dogfood.sh` (sans réseau, à relancer à chaque friction), restes `d0g1` et `d0g2`. Un élément du pilote en mode « Je valide » arrête tout le pilote (la demande de fusion est irréversible) : voulu par le texte du pilote, à confirmer.
@@ -126,10 +125,7 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
 dans un VS Code réel). Les six lignes « TUI → web » sont faites ; GitHub Actions, `tmrw github`/`pr`, OTel, dictée et agent teams
 sont vérifiés (tests ajoutés pour `tmrw github` et la dictée).
 
-- **Question :** passer la ligne VS Code à `fait` sur la seule foi du `claudeProcessWrapper` (testé sans éditeur), ou attendre
-  l'essai d'une personne dans VS Code ?
-- **Recommandation :** attendre l'essai (5 minutes : ouvrir l'extension Claude Code avec `claudeProcessWrapper` sur tmrw, un prompt),
-  puis passer la ligne à `fait` et proposer la bascule B1 dans l'inbox.
+- Décidé le 2026-12-09 : attendre l'essai de 5 minutes par la personne (`docs/guides/vscode-essai.md`), voir `decisions.md`.
 
 ## Revue des éléments `.tmrw/backlog` non terminés (2026-12-09)
 
@@ -138,7 +134,7 @@ Douze éléments étaient hors `done` ; `d0g1` et `d0g2` sont corrigés (preuve 
 - **`3kbx` (matrice à 100 %) et `vfu3` (intégrations retenues)** : `parity-totals.sh` donne une seule ligne à faire, l'extension VS Code (preuve d'usage dans un VS Code réel, voir « B1 : matrice à 100 % »). Toutes les autres intégrations de `vfu3` sont `fait`. Action : l'essai de 5 minutes, puis passer la ligne à `fait`.
 - **`v4ua` (B1)** : trois jours de garde verte (la nightly était rouge les 2026-12-08, aucun vert depuis le 2026-12-07), A1 sans P0/P1 et une semaine d'usage exclusif : durée, pas du code. Dépend aussi de la décision sur la ligne VS Code.
 - **`au5n` (V15, GIF de l'autonomie)** : demande une capture d'écran de l'interface réelle avec de vrais tickets ; ni écran ni compte de démo ici. `bench/autonomy-dogfood.sh` donne la trame du scénario (quatre items, décision, PR) ; la capture se fait à la main une fois V12 et A1 stabilisés.
-- **`jhk5` (maquettes premium, `glow-up`)** : la validation du design system et des trois écrans est une décision de goût, avant toute production.
+- **`jhk5` (maquettes premium, `glow-up`)** : maquettes produites dans `docs/internal/glow-up/`, en attente de la validation de la personne.
 - **`p3fx` (V5, doc publique)** : tout est livré sauf l'essai du guide « VPS en 10 minutes » sur une machine vierge ; `sya-dev-01` et `build-host` sont injoignables (ssh en délai dépassé le 2026-12-09), aucune machine vierge sous la main.
 - **`s4yh` (valider les 9 tâches Rust du corpus)** : `bench/validate.sh --all` veut `build-host`, injoignable le 2026-12-09 ; une validation locale écraserait la règle des builds lourds sur l'hôte dédié.
 - **`rpuz` (P12)** : le parallélisme calculé, l'enchaînement, la préparation, le nettoyage disque et le cache (décision : pas de cache commun, mesure dans `docs/backlog.md`) sont livrés. Les trois lots restants sont livrés : tests ciblés (Cargo par paquet, Node par script `test`, sans preuve de plugin), reprise sans perte (sessions adoptées ou relancées, worktrees préparés gardés), mise à jour sans attendre les tours (les sessions sont adoptées par le nouveau daemon). Ferme.
