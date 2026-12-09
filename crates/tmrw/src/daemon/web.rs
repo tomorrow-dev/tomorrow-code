@@ -4322,10 +4322,15 @@ fn page(card: &Card, journal: &Path) -> SessionProjection {
 /// under its role; what tmrw adds for the model alone (system messages, `<system-reminder>`
 /// blocks) is no prompt of the person.
 fn journaled(journal: &tmrw_store::Journal, id: &str) -> Vec<tmrw_provider::Message> {
-    journal
-        .messages(id)
-        .unwrap_or_default()
-        .into_iter()
+    let mut rows = journal.messages(id).unwrap_or_default();
+    // A workflow session (the node of an item) says nothing itself: its page tells what the
+    // sessions it started did, one after the other.
+    if rows.is_empty() {
+        for child in journal.children(id).unwrap_or_default() {
+            rows.extend(journal.messages(&child).unwrap_or_default());
+        }
+    }
+    rows.into_iter()
         .filter(|row| row.role != tmrw_provider::Role::System)
         .filter_map(|row| {
             let content: Vec<tmrw_provider::ContentBlock> = serde_json::from_str(&row.json).ok()?;

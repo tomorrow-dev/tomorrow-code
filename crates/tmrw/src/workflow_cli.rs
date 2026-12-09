@@ -33,6 +33,10 @@ pub struct WorkflowArgs {
     /// Run it as a job of the daemon
     #[arg(long)]
     pub bg: bool,
+    /// The `--permission-mode` every `agent()` starts in: the engine sets it from the level of
+    /// the project, since a session of a worktree has no one to answer
+    #[arg(long, value_name = "MODE")]
+    pub permission_mode: Option<String>,
 }
 
 impl WorkflowArgs {
@@ -44,6 +48,9 @@ impl WorkflowArgs {
         }
         if let Some(run) = &self.resume {
             argv.extend(["--resume".to_owned(), run.clone()]);
+        }
+        if let Some(mode) = &self.permission_mode {
+            argv.push(format!("--permission-mode={mode}"));
         }
         argv
     }
@@ -96,7 +103,11 @@ impl WorkflowArgs {
             journal: Mutex::new(journal),
             run: run.clone(),
         };
-        let launcher = Children::new(cwd);
+        let launcher = Children::new(
+            cwd,
+            self.permission_mode.clone(),
+            dirs.data().join("journal.db"),
+        );
         let runner = WorkflowRunner::new(&launcher, &log, prior);
         let stop = StopSignal::new();
         let outcome = tokio::select! {
@@ -158,14 +169,22 @@ impl CallLog for Journaled {
 /// Each `agent()` as a `tmrw -p` of its own, a few at once.
 struct Children {
     cwd: PathBuf,
+    permission_mode: Option<String>,
+    /// The journal, and the session of the daemon this run is the node of: its children are the
+    /// sessions the page of that session tells.
+    journal: PathBuf,
+    parent: Option<String>,
     places: Semaphore,
 }
 
 impl Children {
-    fn new(cwd: PathBuf) -> Self {
+    fn new(cwd: PathBuf, permission_mode: Option<String>, journal: PathBuf) -> Self {
         let cores = std::thread::available_parallelism().map_or(1, usize::from);
         Self {
             cwd,
+            permission_mode,
+            journal,
+            parent: std::env::var("TMRW_JOB_ID").ok(),
             places: Semaphore::new(cores.saturating_sub(2).clamp(1, 16)),
         }
     }
@@ -231,7 +250,20 @@ impl AgentLauncher for Children {
                 status: CallStatus::Failed,
                 message,
             };
-            let argv = agent_argv(&options).map_err(failed)?;
+            let mut argv = agent_argv(&options).map_err(failed)?;
+            if let Some(mode) = &self.permission_mode {
+                argv.insert(3, format!("--permission-mode={mode}"));
+            }
+            if let Some(parent) = &self.parent {
+                let child = crate::session::uuid();
+                let cwd = self.cwd.display().to_string();
+                if Journal::open(&self.journal)
+                    .and_then(|journal| journal.open_child_session(&child, parent, &cwd))
+                    .is_ok()
+                {
+                    argv.extend(["--session-id".to_owned(), child]);
+                }
+            }
             let _place = self
                 .places
                 .acquire()

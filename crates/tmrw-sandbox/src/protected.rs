@@ -95,6 +95,17 @@ impl ProtectedPaths {
         Ok(())
     }
 
+    /// What the engine's own workflow writes under `.tmrw` (the proofs of an item, the skills it
+    /// proposes): a session of the pilot cannot ask, so these are not protected.
+    fn is_engine_output(&self, path: &Path) -> bool {
+        let Some(project) = &self.project else {
+            return false;
+        };
+        ["proofs", "skills-proposed"]
+            .iter()
+            .any(|name| path.starts_with(project.join(".tmrw").join(name)))
+    }
+
     /// These paths and those of `other`; the `.env.*` files that appear later are watched in
     /// this project only.
     pub(crate) fn with(mut self, other: &Self) -> Self {
@@ -113,6 +124,9 @@ impl ProtectedPaths {
     /// Whether `path` is one of the protected paths or lies under one. The `.env.*` files and the
     /// git hooks and config of the project count even when they did not exist yet at construction.
     pub fn covers(&self, path: &Path) -> bool {
+        if self.is_engine_output(path) {
+            return false;
+        }
         if self
             .paths
             .iter()
@@ -201,6 +215,8 @@ mod tests {
             assert!(!protected.covers(&under(name)), "{name}");
         }
         assert!(!protected.covers(Path::new("/elsewhere/.env")));
+        assert!(!protected.covers(&under(".tmrw/proofs/item/result.md")));
+        assert!(!protected.covers(&under(".tmrw/skills-proposed/x/SKILL.md")));
     }
 
     #[test]
