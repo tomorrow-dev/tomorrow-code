@@ -172,6 +172,19 @@ pub(crate) fn cancel(lang: Lang) -> &'static str {
     CANCEL.get(lang)
 }
 
+const PROGRESS: Localized = Localized::new("{} sur {}", "{} of {}");
+const MANY: usize = 5;
+
+/// Past this many questions the tabs give way to a bar of progress.
+pub(crate) fn many(count: usize) -> bool {
+    count >= MANY
+}
+
+/// `3 of 16`.
+pub(crate) fn progress(lang: Lang, at: usize, total: usize) -> String {
+    PROGRESS.fill(lang, &[&at, &total])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,17 +209,4 @@ mod tests {
              recommandations · Échap pour annuler"
         );
     }
-}
-
-const PROGRESS: Localized = Localized::new("{} sur {}", "{} of {}");
-const MANY: usize = 5;
-
-/// Past this many questions the tabs give way to a bar of progress.
-pub(crate) fn many(count: usize) -> bool {
-    count >= MANY
-}
-
-/// `3 of 16`.
-pub(crate) fn progress(lang: Lang, at: usize, total: usize) -> String {
-    PROGRESS.fill(lang, &[&at, &total])
 }

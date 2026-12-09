@@ -3198,7 +3198,7 @@ fn quota_left(app: &App) -> Option<u8> {
     let windows = app
         .quota()
         .iter()
-        .map(|pace| 100u8.saturating_sub(pace.used().percent().min(100) as u8));
+        .map(|pace| 100u8.saturating_sub(pace.used().percent().min(100)));
     let standing = app
         .standing()
         .into_iter()

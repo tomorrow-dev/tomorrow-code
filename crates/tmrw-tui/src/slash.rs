@@ -2811,7 +2811,7 @@ impl Status {
             .max_by_key(|pace| pace.used().percent())
             .map(|pace| {
                 (
-                    100u8.saturating_sub(pace.used().percent().min(100) as u8),
+                    100u8.saturating_sub(pace.used().percent().min(100)),
                     crate::narration::day_clock(pace.reset()),
                 )
             });
