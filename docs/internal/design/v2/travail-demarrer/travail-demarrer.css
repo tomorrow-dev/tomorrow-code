@@ -316,15 +316,15 @@ html.tw-clean .tw-chrome { display: none; }
 .tw-checks li { list-style: none; display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--border); }
 .tw-checks li:first-child { border-top: 0; }
 .tw-checks .tw-ico { margin-top: 2px; }
-.tw-checks .ok .tw-ico { color: var(--ok); }
-.tw-checks .warn .tw-ico { color: var(--warn); }
-.tw-checks .bad .tw-ico { color: var(--bad); }
+.tw-checks .c-ok .tw-ico { color: var(--ok); }
+.tw-checks .c-warn .tw-ico { color: var(--warn); }
+.tw-checks .c-bad .tw-ico { color: var(--bad); }
 .tw-actbar { display: grid; gap: 8px; }
 .tw-actbar.tw-sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; background: var(--bg); border-top: 1px solid var(--border); padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); grid-template-columns: 1fr 1fr; }
 .tw-actbar.tw-sticky .tw-note { grid-column: 1 / -1; }
 .tw-actbar.tw-sticky .tw-btn.tw-pri { grid-column: 2; grid-row: 2; }
 .tw-actbar.tw-sticky .tw-btn:not(.tw-pri) { grid-column: 1; grid-row: 2; }
-@media (min-width: 900px) { .tw-actbar.tw-sticky { position: static; padding: 0; border: 0; grid-template-columns: 1fr; background: none; } .tw-actbar.tw-sticky .tw-btn.tw-pri, .tw-actbar.tw-sticky .tw-btn:not(.tw-pri) { grid-column: 1; grid-row: auto; } .tw-actbar.tw-sticky .tw-note { order: -1; } }
+@media (min-width: 900px) { .tw-actbar.tw-sticky { position: static; padding: 0; border: 0; grid-template-columns: 1fr; background: none; } .tw-actbar.tw-sticky .tw-btn.tw-pri, .tw-actbar.tw-sticky .tw-btn:not(.tw-pri) { grid-column: 1; grid-row: auto; } .tw-actbar.tw-sticky .tw-note { order: 3; } .tw-actbar.tw-sticky .tw-btn.tw-pri { order: 1; } .tw-actbar.tw-sticky .tw-btn:not(.tw-pri) { order: 2; } }
 .tw-note { color: var(--muted); font-size: var(--fs-xs); }
 .tw-note b { color: var(--text); font-weight: 500; }
 .tw-then { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--fs-sm); }
@@ -335,7 +335,7 @@ html.tw-clean .tw-chrome { display: none; }
 .tw-gal { display: grid; gap: 16px; }
 @media (min-width: 700px) { .tw-gal { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1200px) { .tw-gal { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.tw-gal figure { margin: 0; display: grid; gap: 8px; align-content: start; }
+.tw-gal figure { margin: 0; display: grid; gap: 8px; grid-template-rows: 1fr auto; }
 .tw-gal figcaption { font-size: var(--fs-xs); color: var(--muted); }
 .tw-gal .tw-empty { padding: 32px 16px; height: 100%; background: var(--surface); border-style: solid; border-color: var(--border); }
 .tw-found { display: grid; gap: 8px; width: 100%; }
