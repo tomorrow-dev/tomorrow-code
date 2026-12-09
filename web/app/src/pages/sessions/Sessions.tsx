@@ -15,6 +15,7 @@ import { href, navigate, param, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { RoutineList } from "../shared/Routines";
 import { slotState } from "./slots";
 import "./sessions.css";
@@ -277,6 +278,9 @@ export default function Sessions() {
         </div>
       </header>
 
+      <Show when={items.failed()}>
+        <ErrorCard what={t("doing.items_what")} retry={items.retry} />
+      </Show>
       <Show when={goal()}>
         {(g) => (
           <p class="muted" style="margin:0 0 12px">

@@ -264,6 +264,9 @@ export default function SessionPage() {
                     </button>
                   </div>
                 </Show>
+                <Show when={items.failed()}>
+                  <ErrorCard what={t("doing.items_what")} retry={items.retry} />
+                </Show>
                 <header class="s-head">
                   <div class="s-title">
                     <a class="btn ghost icon" href={href("/")} title={t("nav.view")}>

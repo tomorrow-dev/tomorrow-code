@@ -14,11 +14,16 @@ function withoutEtat(): string {
   return u.pathname + u.search;
 }
 
+const NO_OFFER = "tmrw.no_service_offer";
+
 /** The offer to install the service of a daemon started by hand, until it is answered (U7). */
 function ServiceOffer() {
   const [report] = createResource(async () => {
+    if (sessionStorage.getItem(NO_OFFER)) return null;
     const res = await http("/api/system", undefined, { background: true }).catch(() => null);
-    return res?.ok ? ((await res.json()) as SystemReport) : null;
+    const read = res?.ok ? ((await res.json()) as SystemReport) : null;
+    if (read && !read.service_offer) sessionStorage.setItem(NO_OFFER, "1");
+    return read;
   });
   const [answered, setAnswered] = createSignal(false);
   const answer = (install: boolean) => {

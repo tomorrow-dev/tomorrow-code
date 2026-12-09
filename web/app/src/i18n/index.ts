@@ -74,6 +74,8 @@ const STORAGE = "tmrw.locale";
 /** The language of the person: the `lang` setting of tmrw when it names one, else the language the daemon speaks
  * (the label of that setting is written in it, which follows the system locale), else the browser's. */
 async function daemonLocale(): Promise<Locale | null> {
+  const known = sessionStorage.getItem(STORAGE);
+  if (known === "fr" || known === "en") return known;
   try {
     const res = await http("/api/settings?scope=global", undefined, {
       background: true,
@@ -86,9 +88,15 @@ async function daemonLocale(): Promise<Locale | null> {
     const item = doc.sections.flatMap((s) => s.items).find((i) => i.key === "lang");
     if (!item) return null;
     const set = item.value.t === "text" ? String(item.value.v).toLowerCase() : "";
-    if (set.startsWith("fr")) return "fr";
-    if (set.startsWith("en")) return "en";
-    return item.label === "Langue" ? "fr" : "en";
+    const found: Locale = set.startsWith("fr")
+      ? "fr"
+      : set.startsWith("en")
+        ? "en"
+        : item.label === "Langue"
+          ? "fr"
+          : "en";
+    sessionStorage.setItem(STORAGE, found);
+    return found;
   } catch {
     return null;
   }

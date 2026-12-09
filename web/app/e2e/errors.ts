@@ -10,10 +10,6 @@ const { values } = parseArgs({
 const MODES = ["500", "404", "drop"];
 /** Routes that are not loads of a page: the stream of changes and the actions are tested by the other benches; a proof image that does not load just leaves its figure out. */
 const SKIPPED = new Set(["/api/events", "/api/commands", "/api/upload", "/api/backlog/proof"]);
-/** The offer to install the service reads `/api/system` on every page, in the background: it only matters to Système. */
-const OFFER = "/api/system";
-/** The language is read from `/api/settings` on every page, in the background (the browser's is the fallback): it only matters to Réglages. */
-const LANGUAGE = "/api/settings";
 
 /** Runs in the page: the error messages that stay on screen (card or banner, not the toast that fades) and whether the page is empty. */
 const PROBE = `(() => {
@@ -53,9 +49,7 @@ await bench({ chrome: values.chrome as string, scenario: "default", allow }, asy
     const routes = ((await (await fetch(`${daemon}/api/__dev/hits`)).json()) as string[]).filter(
       (r) => !SKIPPED.has(r),
     );
-    for (const route of routes.filter(
-      (r) => (r !== OFFER || path === "/systeme") && (r !== LANGUAGE || path.startsWith("/reglages")),
-    )) {
+    for (const route of routes) {
       for (const mode of MODES) {
         expect(route);
         await fail(`${route}:${mode}`);
