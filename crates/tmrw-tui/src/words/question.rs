@@ -180,6 +180,32 @@ pub(crate) fn many(count: usize) -> bool {
     count >= MANY
 }
 
+const WALK_ACCEPT: Localized = Localized::new(
+    "a · Accepter les {} recommandations restantes",
+    "a · Accept the {} remaining recommendations",
+);
+const WALK_DONE: Localized = Localized::new(
+    "{} réponses envoyées : le projet reprend.",
+    "{} answers sent: the project goes on.",
+);
+const WALK_DONE_ONE: Localized = Localized::new(
+    "1 réponse envoyée : le projet reprend.",
+    "1 answer sent: the project goes on.",
+);
+
+/// The last row of a question of the walk: every recommendation left, taken at once.
+pub(crate) fn walk_accept(lang: Lang, left: usize) -> String {
+    WALK_ACCEPT.fill(lang, &[&left])
+}
+
+/// What is said when the questionnaire of a project went back.
+pub(crate) fn walk_done(lang: Lang, count: usize) -> String {
+    match count {
+        1 => WALK_DONE_ONE.get(lang).to_owned(),
+        count => WALK_DONE.fill(lang, &[&count]),
+    }
+}
+
 /// `3 of 16`.
 pub(crate) fn progress(lang: Lang, at: usize, total: usize) -> String {
     PROGRESS.fill(lang, &[&at, &total])

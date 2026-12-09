@@ -109,6 +109,15 @@ impl Leaving {
     }
 }
 
+/// A question of the framing of a project that waits for the person: its options, the
+/// recommended one first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FramingQuestion {
+    pub id: String,
+    pub text: String,
+    pub options: Vec<String>,
+}
+
 /// A past session of the project, as the selector lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionEntry {
@@ -267,6 +276,20 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
     /// A message for the user.
     fn cockpit(&self) -> Result<String, String> {
         Err("the journal is not available".to_owned())
+    }
+
+    /// The questions of the framing of the project that wait for the person, in the order they
+    /// were asked.
+    fn framing(&self) -> Vec<FramingQuestion> {
+        Vec::new()
+    }
+
+    /// Settles framing questions, `(id, option)` each; how many were settled.
+    ///
+    /// # Errors
+    /// A message for the user.
+    fn answer_framing(&self, _answers: &[(String, String)]) -> Result<usize, String> {
+        Err("no question waits".to_owned())
     }
 
     /// The skills the agent proposed at the end of an item and that wait for the person, as

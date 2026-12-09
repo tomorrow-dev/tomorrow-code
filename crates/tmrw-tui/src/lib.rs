@@ -80,8 +80,9 @@ pub use conversation::Level;
 pub use files::FileIndex;
 pub use first_run::{AUTONOMY, FirstAnswer, FirstRunHost, FirstStep, ask_first_run};
 pub use host::{
-    AUTO_MODEL, Accounting, Exit, ExternalEntry, ExternalTurn, Goal, Leaving, Opened, PastPrompt,
-    Pilot, PilotWatch, ServiceOffer, SessionEntry, SessionHost, Standing, Switch, Wakeups,
+    AUTO_MODEL, Accounting, Exit, ExternalEntry, ExternalTurn, FramingQuestion, Goal, Leaving,
+    Opened, PastPrompt, Pilot, PilotWatch, ServiceOffer, SessionEntry, SessionHost, Standing,
+    Switch, Wakeups,
 };
 pub use inquiry::{Form, Input, Page, Reviewed, Sent, TabLabel};
 pub use keymap::Keymap;

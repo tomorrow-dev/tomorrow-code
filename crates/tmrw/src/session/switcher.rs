@@ -505,6 +505,28 @@ struct Inner {
 }
 
 impl Switcher {
+    /// The framing questions of the project the pilot parked and that wait for a person (the
+    /// ones with a delay apply by themselves), oldest first.
+    fn pending_framing(&self, journal: &Journal) -> Vec<tmrw_core::InboxEntry> {
+        let root = std::fs::canonicalize(&self.inner.cwd)
+            .unwrap_or_else(|_| PathBuf::from(&self.inner.cwd));
+        journal
+            .inbox_pending(0, 200)
+            .map(|page| page.entries)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|entry| {
+                entry.kind == tmrw_core::InboxKind::Framing
+                    && entry.question["mission"].is_string()
+                    && entry.due_at.is_none()
+                    && !entry.project.is_empty()
+                    && root.starts_with(
+                        std::fs::canonicalize(&entry.project)
+                            .unwrap_or_else(|_| PathBuf::from(&entry.project)),
+                    )
+            })
+            .collect()
+    }
     /// Runs `read` on the index of the other tools' sessions, made the first time, tied to the
     /// project of the session's folder and those of the registry.
     fn with_external<T>(&self, read: impl FnOnce(&mut crate::external::ExternalIndex) -> T) -> T {
@@ -1132,6 +1154,64 @@ impl SessionHost for Switcher {
             sum(|s| s.prompts),
             sum(|s| s.output_tokens),
         ))
+    }
+
+    fn framing(&self) -> Vec<tmrw_tui::FramingQuestion> {
+        let Ok(journal) = Journal::open(&self.inner.journal) else {
+            return Vec::new();
+        };
+        self.pending_framing(&journal)
+            .into_iter()
+            .map(|entry| {
+                let mut options: Vec<String> = entry.question["options"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|option| option.as_str().map(str::to_owned))
+                    .collect();
+                if let Some(first) = entry.recommendation.as_ref().and_then(|v| v.as_str())
+                    && let Some(at) = options.iter().position(|option| option == first)
+                {
+                    let recommended = options.remove(at);
+                    options.insert(0, recommended);
+                }
+                tmrw_tui::FramingQuestion {
+                    id: entry.id,
+                    text: entry.question["text"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned(),
+                    options,
+                }
+            })
+            .collect()
+    }
+
+    fn answer_framing(&self, answers: &[(String, String)]) -> Result<usize, String> {
+        let journal = Journal::open(&self.inner.journal)
+            .map_err(|error| format!("cannot open the journal: {error}"))?;
+        let mut settled = 0;
+        for (id, option) in answers {
+            let Some(entry) = journal.inbox_entry(id).map_err(|error| error.to_string())? else {
+                continue;
+            };
+            if entry.state != tmrw_core::InboxState::Pending {
+                continue;
+            }
+            journal
+                .record_inbox(&tmrw_core::InboxEntry {
+                    state: tmrw_core::InboxState::Settled,
+                    answer: Some(serde_json::json!({ "choice": option })),
+                    settled_by: Some(tmrw_core::SettledBy::Person),
+                    updated_at: std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |elapsed| elapsed.as_millis() as i64),
+                    ..entry
+                })
+                .map_err(|error| error.to_string())?;
+            settled += 1;
+        }
+        Ok(settled)
     }
 
     fn proposed_skills(&self) -> Vec<(String, String)> {

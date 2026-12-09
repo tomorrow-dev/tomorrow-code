@@ -14,6 +14,13 @@ use tmrw_core::{
 };
 use tmrw_provider::{Effort, ImageSource, Message, Usage};
 
+/// The questionnaire of a project, walked by `/inbox`: the answers given so far.
+#[derive(Debug)]
+struct Walk {
+    questions: Vec<crate::host::FramingQuestion>,
+    answers: Vec<(String, String)>,
+}
+
 /// Prefix of the id of a question of the dialog that waits in the inbox.
 const DECISION: &str = "decision:";
 /// The id of a dialog about a message another session sent, held for the user.
@@ -414,6 +421,8 @@ pub struct App {
     files: Option<FileIndex>,
     /// A list over the conversation (`/model`, `/resume`) that the keys go to.
     picker: Option<Picker>,
+    /// The questionnaire of the project that `/inbox` walks through, one question at a time.
+    walk: Option<Walk>,
     /// The dialog of `/skills`, over the conversation, that the keys go to.
     skills_panel: Option<SkillsPanel>,
     agents_panel: Option<AgentsPanel>,
@@ -666,6 +675,7 @@ impl App {
             pilot_watch: None,
             files: None,
             picker: None,
+            walk: None,
             skills_panel: None,
             agents_panel: None,
             memory_panel: None,
@@ -4902,6 +4912,17 @@ impl App {
                 self.toggle_syntax();
             }
             // A menu has no filter: j and k move, a digit picks, as in Claude Code.
+            // The questionnaire of `/inbox`: `a` takes the recommendations left.
+            Action::Insert('a')
+                if picker.is_menu()
+                    && self
+                        .walk
+                        .as_ref()
+                        .is_some_and(|walk| walk.questions.len() - walk.answers.len() > 1) =>
+            {
+                picker.select_last();
+                return self.choose(&Action::Submit);
+            }
             Action::Insert('j') if picker.is_menu() => picker.down(),
             Action::Insert('k') if picker.is_menu() => picker.up(),
             Action::Insert(ch) if picker.is_menu() => {
@@ -4919,7 +4940,10 @@ impl App {
             Action::KillToStart => picker.clear_filter(),
             Action::Up | Action::ScrollUp(_) | Action::PageUp => picker.up(),
             Action::Down | Action::ScrollDown(_) | Action::PageDown => picker.down(),
-            Action::Interrupt => self.picker = None,
+            Action::Interrupt => {
+                self.picker = None;
+                self.walk = None;
+            }
             Action::Left => picker.shift_effort(false),
             Action::Right => picker.shift_effort(true),
             Action::Submit => {
@@ -4973,12 +4997,105 @@ impl App {
                         Err(error) => self.notice(Level::Error, error),
                     },
                     Some(Picked::AcceptAuto) => self.accept_auto(),
+                    Some(Picked::Framing(option)) => self.walk_on(Some(option)),
+                    Some(Picked::FramingAccept) => self.walk_on(None),
                     Some(Picked::NeverMind) | None => {}
                 }
             }
             _ => {}
         }
         true
+    }
+
+    /// `/inbox`: starts the questionnaire of the project, one question at a time. `false` when no
+    /// question of the project waits.
+    pub(crate) fn walk_questions(&mut self) -> bool {
+        let questions = self.host().map(|host| host.framing()).unwrap_or_default();
+        if questions.is_empty() {
+            return false;
+        }
+        self.walk = Some(Walk {
+            questions,
+            answers: Vec::new(),
+        });
+        self.walk_ask();
+        true
+    }
+
+    /// The question in view, with all its options and the recommended one under the cursor.
+    fn walk_ask(&mut self) {
+        let Some(walk) = &self.walk else {
+            return;
+        };
+        let at = walk.answers.len();
+        let question = &walk.questions[at];
+        let lang = self.lang;
+        let mut items: Vec<Item> = question
+            .options
+            .iter()
+            .enumerate()
+            .map(|(n, option)| {
+                let item = Item::new(Picked::Framing(option.clone()), option.clone(), "");
+                match n {
+                    0 => Item::new(
+                        Picked::Framing(option.clone()),
+                        option.clone(),
+                        crate::words::question::recommended(lang),
+                    )
+                    .current(),
+                    _ => item,
+                }
+            })
+            .collect();
+        let left = walk.questions.len() - at;
+        if left > 1 {
+            items.push(Item::new(
+                Picked::FramingAccept,
+                crate::words::question::walk_accept(lang, left),
+                "",
+            ));
+        }
+        let title = format!(
+            "{} · {}",
+            crate::words::question::progress(lang, at + 1, walk.questions.len()),
+            question.text
+        );
+        self.pick(Picker::new(title, items).menu());
+    }
+
+    /// The answer of the question in view (`None`: the recommendations of all that are left), then
+    /// the next question, or the send of the answers.
+    fn walk_on(&mut self, option: Option<String>) {
+        let Some(walk) = self.walk.as_mut() else {
+            return;
+        };
+        match option {
+            Some(option) => {
+                let id = walk.questions[walk.answers.len()].id.clone();
+                walk.answers.push((id, option));
+            }
+            None => {
+                let from = walk.answers.len();
+                for question in &walk.questions[from..] {
+                    if let Some(first) = question.options.first() {
+                        walk.answers.push((question.id.clone(), first.clone()));
+                    }
+                }
+            }
+        }
+        if walk.answers.len() < walk.questions.len() {
+            return self.walk_ask();
+        }
+        let answers = std::mem::take(&mut walk.answers);
+        self.walk = None;
+        match self.host().map(|host| host.answer_framing(&answers)) {
+            Some(Ok(count)) => {
+                let line = crate::words::question::walk_done(self.lang, count);
+                self.notice(Level::Info, line);
+            }
+            Some(Err(error)) => self.notice(Level::Error, error),
+            None => {}
+        }
     }
 
     /// The keys of Ctrl+O, while it is open. Scrolling and quitting stay the screen's.
@@ -5254,6 +5371,8 @@ impl App {
         match action {
             Action::Up => point.up(),
             Action::Down => point.down(),
+            // A new session instead: the welcome goes on without the list.
+            Action::Interrupt => self.resume_point = None,
             Action::Submit => {
                 let id = point.chosen().to_owned();
                 self.request(Switch::Resume(id));

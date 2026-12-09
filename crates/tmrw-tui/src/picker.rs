@@ -40,6 +40,10 @@ pub(crate) enum Choice {
     ExportFile,
     /// `/theme`: the theme of this name.
     Theme(String),
+    /// `/inbox`: the option picked for the question of the questionnaire in view.
+    Framing(String),
+    /// `/inbox`: the recommendation of every question left.
+    FramingAccept,
     /// Leave things as they are.
     NeverMind,
     /// Accept the auto mode, on its screen of accord.
@@ -150,6 +154,10 @@ impl Picker {
     }
 
     /// Puts the cursor on the item numbered `number` (from 1); `false` when there is none.
+    pub fn select_last(&mut self) {
+        self.selected = self.shown.len().saturating_sub(1);
+    }
+
     pub fn select_number(&mut self, number: usize) -> bool {
         match number.checked_sub(1).filter(|at| *at < self.shown.len()) {
             Some(at) => {

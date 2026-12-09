@@ -2549,6 +2549,7 @@ impl SlashCommand for Inbox {
             }
             return;
         }
+        let walking = app.walk_questions();
         let mut lines = Vec::new();
         for (asks, due) in app.parked_asks() {
             let mut line = format!("? {asks}");
@@ -2601,13 +2602,15 @@ impl SlashCommand for Inbox {
                 ),
             });
         }
-        if lines.is_empty() {
+        if lines.is_empty() && !walking {
             lines.push(match french {
                 true => "Rien n'attend.".to_owned(),
                 false => "Nothing waits for you.".to_owned(),
             });
         }
-        app.notice(Level::Info, lines.join("\n"));
+        if !lines.is_empty() {
+            app.notice(Level::Info, lines.join("\n"));
+        }
     }
 }
 
