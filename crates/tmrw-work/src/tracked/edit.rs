@@ -394,14 +394,14 @@ mod tests {
         let a = item(&store, "A", Status::Todo);
         let b = item(&store, "B", Status::Todo);
         let c = item(&store, "C", Status::Todo);
-        store.set_after(&b.id, &[a.id.clone()]).unwrap();
-        store.set_after(&c.id, &[b.id.clone()]).unwrap();
+        store.set_after(&b.id, std::slice::from_ref(&a.id)).unwrap();
+        store.set_after(&c.id, std::slice::from_ref(&b.id)).unwrap();
         let error = store
-            .set_after(&a.id, &[c.id.clone()])
+            .set_after(&a.id, std::slice::from_ref(&c.id))
             .unwrap_err()
             .to_string();
         assert!(error.contains("wait for each other"), "{error}");
-        assert!(store.set_after(&a.id, &[a.id.clone()]).is_err());
+        assert!(store.set_after(&a.id, std::slice::from_ref(&a.id)).is_err());
         assert!(store.set_after(&a.id, &["zzzz".into()]).is_err());
         assert!(
             store

@@ -511,9 +511,11 @@ impl SettingsStore {
     /// The user file cannot be read or understood.
     pub fn project_level(&self, project: &Path) -> Result<Option<String>, SettingsError> {
         let key = project.display().to_string();
-        Ok(read_object(&self.user_file)?["projects"][key.as_str()]["level"]
-            .as_str()
-            .map(str::to_owned))
+        Ok(
+            read_object(&self.user_file)?["projects"][key.as_str()]["level"]
+                .as_str()
+                .map(str::to_owned),
+        )
     }
 
     /// Writes the user's `level` for the project at `project`, or takes it out (`None`):

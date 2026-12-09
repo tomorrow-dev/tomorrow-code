@@ -6,8 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use tmrw_config::{
-    Config,
-    AUTO, Effective, Group, Kind, Lang, Level, Origin, Schema, Scope, SettingsStore,
+    AUTO, Config, Effective, Group, Kind, Lang, Level, Origin, Schema, Scope, SettingsStore,
 };
 use tmrw_web_types::{
     Control, ControlKind, ScopeInfo, Setting, SettingValue, SettingsDoc, SettingsSection,
@@ -457,8 +456,14 @@ mod tests {
             "nothing in the repository"
         );
         assert!(
-            page.set(&id, LEVEL, &SettingValue::Text { v: "reckless".into() })
-                .is_err()
+            page.set(
+                &id,
+                LEVEL,
+                &SettingValue::Text {
+                    v: "reckless".into()
+                }
+            )
+            .is_err()
         );
 
         page.reset(&id, LEVEL).unwrap();

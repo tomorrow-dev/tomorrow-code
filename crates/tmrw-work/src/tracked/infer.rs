@@ -24,9 +24,9 @@ impl Effective {
     /// unfinished one is `high`, any other `normal`. An estimate set wins; else `median`, the
     /// median cycle time of the project.
     pub fn of(item: &Item, items: &[Item], median: Option<Estimate>) -> Self {
-        let blocks = items.iter().any(|other| {
-            other.status != Status::Done && other.after.iter().any(|before| *before == item.id)
-        });
+        let blocks = items
+            .iter()
+            .any(|other| other.status != Status::Done && other.after.contains(&item.id));
         let (priority, priority_from) = match item.priority {
             Some(priority) => (priority, Provenance::Set),
             None if blocks => (Priority::High, Provenance::Inferred),

@@ -73,10 +73,10 @@ pub(super) fn read(roots: &[PathBuf], parallel: impl Fn(&Path) -> usize) -> Back
         let store = TrackedStore::open(root);
         // A project whose tickets live in a backlog file and which tracks nothing yet shows the
         // same items as the home: the file is read once into `.tmrw/backlog`, never written.
-        if store.items().is_ok_and(|items| items.is_empty()) {
-            if let Some(snapshot) = super::backlog_of(root).and_then(|mut file| file.read().ok()) {
-                let _ = store.import(&snapshot);
-            }
+        if store.items().is_ok_and(|items| items.is_empty())
+            && let Some(snapshot) = super::backlog_of(root).and_then(|mut file| file.read().ok())
+        {
+            let _ = store.import(&snapshot);
         }
         let (Ok(items), Ok(milestones)) = (store.items(), store.milestones()) else {
             continue;

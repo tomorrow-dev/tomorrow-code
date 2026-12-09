@@ -143,9 +143,18 @@ mod tests {
             Some("validate_all")
         );
         let config = Config::load(project.path(), user.path());
-        assert_eq!(config.project_level(project.path()).ok().flatten(), Some(Level::ValidateAll));
-        assert_eq!(config.project_autonomy(project.path()).ok().flatten(), Some("cautious"));
-        assert_eq!(config.guard_profile_for(project.path()).ok().flatten(), Some("safe"));
+        assert_eq!(
+            config.project_level(project.path()).ok().flatten(),
+            Some(Level::ValidateAll)
+        );
+        assert_eq!(
+            config.project_autonomy(project.path()).ok().flatten(),
+            Some("cautious")
+        );
+        assert_eq!(
+            config.guard_profile_for(project.path()).ok().flatten(),
+            Some("safe")
+        );
         assert_eq!(store.project_merge(project.path()).unwrap(), None);
         assert!(!super::super::trust::merges_alone(&store, project.path()));
 
@@ -167,7 +176,13 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let id = project.path().display().to_string();
         super::super::autopilot::set_pilot_of(data.path(), &id, Pilot::Validate).unwrap();
-        choose(user.path(), data.path(), project.path(), Level::ValidateDeliveries).unwrap();
+        choose(
+            user.path(),
+            data.path(),
+            project.path(),
+            Level::ValidateDeliveries,
+        )
+        .unwrap();
         let (on, pilot, _) = super::super::autopilot::pilot_state(data.path(), &id);
         assert!(on);
         assert_eq!(pilot, Pilot::Always);
