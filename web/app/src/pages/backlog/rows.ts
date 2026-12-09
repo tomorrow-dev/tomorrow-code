@@ -1,0 +1,68 @@
+import type { BacklogItem } from "../../gen/BacklogItem";
+import type { BacklogMilestone } from "../../gen/BacklogMilestone";
+import type { Key } from "../../i18n";
+
+/** The seven things an item can be, in the order of urgency: what is said to the person, never the stored status. */
+export type Group = "turn" | "doing" | "review" | "blocked" | "next" | "ideas" | "done";
+
+export const GROUPS: { id: Group; label: Key; dot: string }[] = [
+  { id: "turn", label: "wl.turn", dot: "you" },
+  { id: "doing", label: "wl.doing", dot: "run" },
+  { id: "review", label: "wl.review", dot: "rev" },
+  { id: "blocked", label: "wl.blocked", dot: "block" },
+  { id: "next", label: "wl.next", dot: "next" },
+  { id: "ideas", label: "wl.ideas", dot: "idea" },
+  { id: "done", label: "wl.done", dot: "done" },
+];
+
+export const groupOf = (i: BacklogItem): Group => {
+  if (i.status === "proposed") return "ideas";
+  if (i.status === "done") return "done";
+  if (i.status === "blocked") return "blocked";
+  if (i.status === "test") return "review";
+  if (i.assignee === "you") return "turn";
+  return i.status === "doing" ? "doing" : "next";
+};
+
+export type Chip = "all" | "mine" | "blocked" | "week";
+export const CHIPS: { id: Chip; label: Key }[] = [
+  { id: "all", label: "wl.all" },
+  { id: "mine", label: "wl.mine" },
+  { id: "blocked", label: "wl.blocked_view" },
+  { id: "week", label: "wl.week" },
+];
+export const asChip = (v: string | null | undefined): Chip | null =>
+  v === "all" || v === "mine" || v === "blocked" || v === "week" ? v : null;
+
+/** The date the person expects the item for: its own, else that of its milestone (`YYYY-MM-DD`). */
+export const dueOf = (i: BacklogItem, ms?: BacklogMilestone): string | null =>
+  i.fields.due || ms?.due || null;
+
+const WEEK_MS = 7 * 86_400_000;
+
+/** Due within a week or late, or delivered within a week: what the "This week" view keeps. */
+export function thisWeek(i: BacklogItem, ms: BacklogMilestone | undefined, now: number): boolean {
+  if (i.status === "proposed") return false;
+  if (i.status === "done") return now - i.updated_at * 1000 < WEEK_MS;
+  const due = dueOf(i, ms);
+  return due !== null && Date.parse(due) - now < WEEK_MS;
+}
+
+export function inChip(chip: Chip, i: BacklogItem, ms: BacklogMilestone | undefined, now: number): boolean {
+  switch (chip) {
+    case "mine":
+      return i.assignee === "you" && i.status !== "done" && i.status !== "proposed";
+    case "blocked":
+      return i.status === "blocked";
+    case "week":
+      return thisWeek(i, ms, now);
+    default:
+      return true;
+  }
+}
+
+/** What waits for the person: their own items, what is ready to review, what they block. */
+export const needsYou = (i: BacklogItem): boolean => {
+  const g = groupOf(i);
+  return g === "turn" || g === "review" || (g === "blocked" && i.assignee === "you");
+};

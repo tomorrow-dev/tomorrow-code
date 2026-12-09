@@ -7,7 +7,13 @@ import { bench } from "./cdp.ts";
 
 const { values } = parseArgs({ options: { chrome: { type: "string", default: "google-chrome" } } });
 
-const VIEWS = ["/travail?v=list", "/travail?v=board", "/travail?v=timeline"];
+const VIEWS = [
+  "/travail?v=list",
+  "/travail?v=board",
+  "/travail?v=timeline",
+  "/travail?v=milestones",
+  "/travail?v=triage",
+];
 const SIZES = [
   { width: 375, max: 5 },
   { width: 1440, max: 8 },

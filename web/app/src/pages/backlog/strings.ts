@@ -1,3 +1,5 @@
+import { wen, wfr } from "./workStrings";
+
 export const fr = {
   "kb.proposed": "Proposé",
   "kb.todo": "À faire",
@@ -166,6 +168,7 @@ export const fr = {
   "palette.work_reject": "Écarter la proposition",
   "palette.work_merge": "Fusionner le doublon",
   "palette.work_ask": "Demande-moi : {text}",
+  ...wfr,
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -335,4 +338,5 @@ export const en: Record<keyof typeof fr, string> = {
   "palette.work_reject": "Set the proposal aside",
   "palette.work_merge": "Merge the duplicate",
   "palette.work_ask": "Ask me: {text}",
+  ...wen,
 };

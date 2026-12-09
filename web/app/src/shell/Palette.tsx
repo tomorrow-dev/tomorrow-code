@@ -104,6 +104,12 @@ export default function Palette() {
       hint: "V",
       run: () => navigate(`/travail?v=${v}`),
     })),
+    ...(["milestones", "triage"] as const).map((v) => ({
+      group: t("keys.work"),
+      label: t(v === "milestones" ? "wl.milestones" : "wt.title"),
+      hint: "",
+      run: () => navigate(`/travail?v=${v}`),
+    })),
     ...(path() === "/travail"
       ? [
           {

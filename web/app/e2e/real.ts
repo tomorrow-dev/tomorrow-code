@@ -49,6 +49,8 @@ await bench(
       "/travail",
       "/travail?v=board",
       "/travail?v=timeline",
+      "/travail?v=milestones",
+      "/travail?v=triage",
       "/capacite",
       "/journal",
       "/pull-requests",

@@ -134,6 +134,8 @@ function answerFirstRun(cmd: Extract<Command, { cmd: "first_run" }>): void {
 const clientErrors: ClientError[] = [];
 
 /** The backlog commands on the fixture in memory, with the progress of the milestones kept up to date. */
+const removed: Backlog["items"] = [];
+
 function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): void {
   const items = backlog.items;
   if (cmd.cmd === "backlog_create")
@@ -159,11 +161,22 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       fields: {},
       inferred: [],
     });
+  if (cmd.cmd === "backlog_restore") {
+    const back = removed.find((x) => x.id === cmd.id);
+    if (back) items.push(removed.splice(removed.indexOf(back), 1)[0] as (typeof items)[number]);
+    return;
+  }
   const named =
     cmd.cmd === "backlog_create" ? `n${next - 1}` : cmd.cmd === "backlog_merge" ? cmd.from : cmd.id;
   const item = items.find((x) => x.id === named);
   if (!item) return;
   if (cmd.cmd === "backlog_merge") items.splice(items.indexOf(item), 1);
+  if (cmd.cmd === "backlog_remove") removed.push(...items.splice(items.indexOf(item), 1));
+  if (cmd.cmd === "backlog_rename") item.title = cmd.title;
+  if (cmd.cmd === "backlog_set_fields") {
+    Object.assign(item.fields, cmd.set);
+    for (const k of cmd.unset) delete item.fields[k];
+  }
   if (cmd.cmd === "backlog_set_status") {
     item.status = cmd.status;
     item.updated_at = Math.floor(Date.now() / 1000);
@@ -663,7 +676,11 @@ const server = createServer(async (req, res) => {
       cmd.cmd === "backlog_create" ||
       cmd.cmd === "backlog_set_status" ||
       cmd.cmd === "backlog_move" ||
-      cmd.cmd === "backlog_merge"
+      cmd.cmd === "backlog_merge" ||
+      cmd.cmd === "backlog_remove" ||
+      cmd.cmd === "backlog_restore" ||
+      cmd.cmd === "backlog_rename" ||
+      cmd.cmd === "backlog_set_fields"
     )
       changeBacklog(cmd);
     if (cmd.cmd === "first_run") answerFirstRun(cmd);

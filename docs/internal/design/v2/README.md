@@ -38,15 +38,15 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 
 | Écran | Maquette | Code | Fiche |
 |---|---|---|---|
-| Liste | faite | à coder | `travail-demarrer/work-list.md` |
-| Tableau | faite | à coder | `travail-demarrer/work-board.md` |
-| Fiche d'élément | faite | à coder | `travail-demarrer/work-item.md` |
-| Tri des idées | faite | à coder | `travail-demarrer/work-triage.md` |
-| Jalons et santé | faite | à coder | `travail-demarrer/work-milestones.md` |
-| Frise | faite | à coder | `travail-demarrer/work-timeline.md` |
+| Liste | faite | codé | `travail-demarrer/work-list.md` |
+| Tableau | faite | codé | `travail-demarrer/work-board.md` |
+| Fiche d'élément | faite | codé | `travail-demarrer/work-item.md` |
+| Tri des idées | faite | codé | `travail-demarrer/work-triage.md` |
+| Jalons et santé | faite | codé | `travail-demarrer/work-milestones.md` |
+| Frise | faite | codé | `travail-demarrer/work-timeline.md` |
 | Livraison (relire et fusionner) | faite | à coder | `travail-demarrer/delivery.md` |
-| Composants du travail (statuts, pastilles, anneau, ajout rapide) | faite | à coder | `travail-demarrer/components.md` |
-| États vides, chargement, erreur | faite | à coder | `travail-demarrer/empty-states.md` |
+| Composants du travail (statuts, pastilles, anneau, ajout rapide) | faite | codé | `travail-demarrer/components.md` |
+| États vides, chargement, erreur | faite | codé | `travail-demarrer/empty-states.md` |
 
 ### Web : premier lancement
 

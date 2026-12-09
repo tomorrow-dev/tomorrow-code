@@ -24,10 +24,6 @@ const read = (): Saved[] => {
 
 /** What the simple screen hides: grouping, the longest path and the views kept by name. */
 export default function Advanced(props: {
-  group: "state" | "milestone";
-  setGroup: (g: "state" | "milestone") => void;
-  critical: boolean;
-  setCritical: (c: boolean) => void;
   layout: View;
   filter: string;
   applyView: (v: Saved) => void;
@@ -43,7 +39,7 @@ export default function Advanced(props: {
     if (!n) return;
     const next = [
       ...views().filter((v) => v.name !== n),
-      { name: n, layout: props.layout, filter: props.filter, group: props.group },
+      { name: n, layout: props.layout, filter: props.filter, group: "state" as const },
     ];
     localStorage.setItem(KEY, JSON.stringify(next));
     setViews(next);
@@ -52,27 +48,6 @@ export default function Advanced(props: {
   };
   return (
     <section class="wk-adv-panel card card-pad" aria-label={t("wk.advanced")}>
-      <label class="wk-field">
-        <span class="muted">{t("wk.group")}</span>
-        <select
-          class="input"
-          value={props.group}
-          onChange={(e) => props.setGroup(e.currentTarget.value as "state" | "milestone")}
-        >
-          <option value="state">{t("wk.by_state")}</option>
-          <option value="milestone">{t("wk.by_milestone")}</option>
-        </select>
-      </label>
-      <Show when={props.layout === "timeline"}>
-        <label class="wk-check">
-          <input
-            type="checkbox"
-            checked={props.critical}
-            onChange={(e) => props.setCritical(e.currentTarget.checked)}
-          />
-          {t("wk.critical")}
-        </label>
-      </Show>
       <form class="wk-field" onSubmit={save}>
         <span class="muted">{t("wk.save_view")}</span>
         <input

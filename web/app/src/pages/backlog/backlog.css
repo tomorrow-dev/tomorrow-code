@@ -1,6 +1,6 @@
 .pg-backlog .kb-board {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--sp-3);
   align-items: start;
 }
@@ -116,7 +116,7 @@ body.kb-dragging {
     padding-bottom: var(--sp-2);
   }
   .pg-backlog .kb-col {
-    flex: 0 0 82%;
+    flex: 0 0 min(82%, 300px);
     scroll-snap-align: start;
   }
 }
@@ -246,38 +246,15 @@ body.kb-dragging {
   font-weight: 500;
   cursor: pointer;
 }
-.wk-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
-  margin-bottom: var(--sp-3);
-}
-.wk-bar .wk-pick {
-  display: none;
-  flex: 1 1 0;
-}
-.wk-bar .wk-filter {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-.wk-bar .wk-add {
-  margin-left: auto;
-}
-.wk-tabs button {
-  height: 30px;
-}
-.wk-new {
-  margin-bottom: var(--sp-3);
-}
-.wk-new .input {
-  width: 100%;
-}
 .wk-adv-panel {
   display: grid;
   gap: var(--sp-3);
   margin-bottom: var(--sp-3);
   max-width: 560px;
+}
+.wk-filter {
+  flex: 1 1 200px;
+  min-width: 0;
 }
 .wk-field {
   display: grid;
@@ -320,67 +297,13 @@ body.kb-dragging {
   display: flex;
   gap: var(--sp-2);
 }
-.wk-more {
-  justify-self: start;
-}
 .wk-none {
   margin: var(--sp-3) 0;
 }
-.wk-lane + .wk-lane {
-  margin-top: var(--sp-4);
-}
-.wk-lane-t {
-  margin: 0 0 var(--sp-2);
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  color: var(--strong);
-}
-.wk-panel {
-  position: fixed;
-  inset: 0 0 0 auto;
-  display: grid;
-  align-content: start;
-  gap: var(--sp-3);
-  width: min(720px, 100%);
-  padding: var(--sp-4);
-  overflow-y: auto;
-  border-left: 1px solid var(--border);
-  background: var(--surface);
-}
-.wk-panel .input {
-  width: 100%;
-}
 
 /* La liste : les trois états l'un sous l'autre, une ligne par élément. */
-.pg-backlog .kb-board.list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  overflow: visible;
-  gap: var(--sp-4);
-}
-.pg-backlog .kb-board.list .kb-col {
-  flex: none;
-  padding: 0;
-  border: 0;
-  background: none;
-  min-height: 0;
-}
-.pg-backlog .kb-board.list .kb-card {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px var(--sp-3);
-  min-height: 44px;
-  padding: 6px var(--sp-2) 6px 24px;
-}
-.pg-backlog .kb-board.list .kb-title {
-  flex: 1 1 180px;
-}
 .pg-backlog .kb-card.done .kb-title {
   color: var(--muted);
-}
-.pg-backlog .kb-col.folded .kb-empty {
-  display: none;
 }
 
 /* La frise */
@@ -506,44 +429,15 @@ body.kb-dragging {
 }
 
 @media (max-width: 720px) {
-  .wk-bar .wk-pick {
-    display: block;
-    min-height: 44px;
-  }
-  .wk-bar .wk-tabs {
-    display: none;
-  }
-  .wk-bar .wk-filter {
-    order: 5;
-    flex-basis: 100%;
-    min-height: 44px;
-  }
-  .wk-bar .wk-adv,
-  .wk-bar .wk-add,
   .wk-ask-a .btn,
-  .wk-more,
   .pg-backlog .kb-col .btn {
     min-height: 44px;
-  }
-  .wk-bar .wk-add {
-    position: fixed;
-    right: var(--sp-4);
-    bottom: 72px;
-    z-index: 35;
-    min-width: 56px;
-    height: 56px;
-    border-radius: 28px;
-    margin: 0;
-    box-shadow: var(--shadow-menu);
   }
   .pg-backlog .grip {
     width: 44px;
     background-position: 14px 50%;
   }
   .pg-backlog .kb-card {
-    padding-left: 44px;
-  }
-  .pg-backlog .kb-board.list .kb-card {
     padding-left: 44px;
   }
   .pg-backlog .kb-title {

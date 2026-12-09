@@ -2,18 +2,22 @@ import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
 import type { Key } from "../../i18n";
 
-/** The three states shown: six stored statuses fold into them; a proposal is a decision, not a column. */
+/** The five columns of the board, by urgency: what the person has to do sits with what is in progress. */
 export interface Column {
-  id: "todo" | "doing" | "done";
+  id: "doing" | "review" | "blocked" | "todo" | "done";
   label: Key;
   /** The statuses shown, in this order; the first is the one a card dropped here takes. */
   statuses: BacklogStatus[];
+  /** The colour of the dot of the title. */
+  dot: string;
 }
 
 export const COLUMNS: Column[] = [
-  { id: "todo", label: "kb.todo", statuses: ["todo"] },
-  { id: "doing", label: "kb.doing", statuses: ["doing", "blocked", "test"] },
-  { id: "done", label: "kb.done", statuses: ["done"] },
+  { id: "doing", label: "wl.doing", statuses: ["doing"], dot: "run" },
+  { id: "review", label: "wl.review", statuses: ["test"], dot: "rev" },
+  { id: "blocked", label: "wl.blocked", statuses: ["blocked"], dot: "block" },
+  { id: "todo", label: "wl.next", statuses: ["todo"], dot: "next" },
+  { id: "done", label: "wl.done", statuses: ["done"], dot: "done" },
 ];
 
 export const column = (status: BacklogStatus): Column | undefined =>
@@ -35,5 +39,10 @@ export const VIEWS: { id: View; label: Key }[] = [
 export const asView = (v: string | null | undefined): View | null =>
   v === "list" || v === "board" || v === "timeline" ? v : null;
 
-/** The Finished column shows the last seven days; the rest is one tap away. */
+/** What the `v` of the address names: a layout, or one of the two screens that are not a layout. */
+export type Screen = View | "milestones" | "triage";
+export const asScreen = (v: string | null | undefined): Screen | null =>
+  v === "milestones" || v === "triage" ? v : asView(v);
+
+/** The Delivered column shows the last seven days; the rest is one tap away. */
 export const RECENT_S = 7 * 86400;

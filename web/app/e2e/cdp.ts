@@ -25,6 +25,8 @@ export const PAGES = [
   "/travail",
   "/travail?v=board",
   "/travail?v=timeline",
+  "/travail?v=milestones",
+  "/travail?v=triage",
   "/capacite",
   "/journal",
   "/pull-requests",
