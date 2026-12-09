@@ -122,6 +122,8 @@ Every command and subcommand of `tmrw`, with its options and arguments.
     - [`tmrw daemon stop`](#tmrw-daemon-stop)
   - [`tmrw project`](#tmrw-project)
     - [`tmrw project new`](#tmrw-project-new)
+    - [`tmrw project identity`](#tmrw-project-identity)
+    - [`tmrw project publish`](#tmrw-project-publish)
     - [`tmrw project add`](#tmrw-project-add)
     - [`tmrw project clone`](#tmrw-project-clone)
     - [`tmrw project list`](#tmrw-project-list)
@@ -1647,7 +1649,7 @@ Create, add, clone, list and archive the projects of the registry
 tmrw project [OPTIONS] <COMMAND>
 ```
 
-Subcommands: [`new`](#tmrw-project-new), [`add`](#tmrw-project-add), [`clone`](#tmrw-project-clone), [`list`](#tmrw-project-list), [`remove`](#tmrw-project-remove), [`delete`](#tmrw-project-delete), [`host`](#tmrw-project-host).
+Subcommands: [`new`](#tmrw-project-new), [`identity`](#tmrw-project-identity), [`publish`](#tmrw-project-publish), [`add`](#tmrw-project-add), [`clone`](#tmrw-project-clone), [`list`](#tmrw-project-list), [`remove`](#tmrw-project-remove), [`delete`](#tmrw-project-delete), [`host`](#tmrw-project-host).
 
 ## tmrw project new
 
@@ -1662,6 +1664,29 @@ tmrw project new [OPTIONS] <NAME>
 | `<NAME>` |  |  |  |  |
 | `--group` | `<GROUP>` |  |  | The group it joins, by id or name |
 | `--github` | `[<ORG>]` |  |  | Also create a private GitHub repository, in ORG (by default the org of the group) |
+| `--git-name` | `<GIT_NAME>` |  |  | The name git signs with in this project only, when git has none yet |
+| `--git-email` | `<GIT_EMAIL>` |  |  | The email git signs with in this project only |
+
+## tmrw project identity
+
+Give git the name and email to sign with, in the current project only, and make its first commit when it has none
+
+```text
+tmrw project identity [OPTIONS] <NAME> <EMAIL>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<NAME>` |  |  |  |  |
+| `<EMAIL>` |  |  |  |  |
+
+## tmrw project publish
+
+Create a private GitHub repository for the current project and send it there; without it, deliveries are merged on this machine
+
+```text
+tmrw project publish [OPTIONS]
+```
 
 ## tmrw project add
 

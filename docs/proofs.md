@@ -2,7 +2,7 @@
 
 What Tomorrow Code claims, with the numbers behind it. This page is rewritten by the nightly guard
 (`bench/proofs.sh`) after the full test suite is green, so it never describes a build that failed.
-Measured on commit `91492c14`.
+Measured on commit `558c5bdf`.
 
 ## Compatibility with what you bring from Claude Code
 
@@ -11,9 +11,9 @@ arguments, plugin skills), and plugins (manifest, marketplace, install, hooks an
 
 | Corpus | Passing | Rate |
 | --- | --- | --- |
-| Hooks | 104 / 104 | 100 % |
-| Skills | 24 / 24 | 100 % |
-| Plugins | 5 / 5 | 100 % |
+| Hooks | not run | |
+| Skills | not run | |
+| Plugins | not run | |
 
 Line-by-line parity with Claude Code, Codex and the other harnesses: 414 lines done,
 1 to do (`docs/internal/parity.md`).
@@ -42,4 +42,4 @@ Days in a row the full guard (fmt, clippy, tests) has been green on `main`: 0
 Every page of the web client runs against a fake daemon in headless Chrome, and the run fails on any console
 message, exception, 4xx/5xx response or lost request.
 
-Last run: clean: no console message, exception, 4xx/5xx or lost request on any page.
+Last run: not run.
