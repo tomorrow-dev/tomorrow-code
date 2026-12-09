@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { ask, isEmpty, state } from "../../data";
-import { clock, dayClock, duration, longDay, plainDate } from "../../format";
+import { clock, dayClock, duration, longDay, plainDate, plainTitle, projectName } from "../../format";
 import type { Bilan } from "../../gen/Bilan";
 import type { BilanPeriod } from "../../gen/BilanPeriod";
 import type { ExternalThread } from "../../gen/ExternalThread";
@@ -15,6 +15,7 @@ import { Icon } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
 import "./journal.css";
 import { getJson, http } from "../../net";
@@ -56,7 +57,7 @@ function ExternalView(props: { id: string; onClose: () => void }) {
         <div class="card ext-thread">
           <div class="ext-head">
             <span class="tag">{t("journal.ext.readonly", { source: th().source })}</span>
-            <b>{th().title}</b>
+            <b>{plainTitle(th().title)}</b>
             <span class="sp" />
             <button class="btn sm primary" type="button" onClick={() => adopt(th().key, false)}>
               {t("journal.ext.take")}
@@ -178,6 +179,11 @@ function BilanView() {
           {t("journal.export")}
         </button>
       </div>
+      <Show when={bilan.loading && !bilan()}>
+        <div aria-busy="true">
+          <For each={[0, 1, 2]}>{() => <Skeleton height="64px" />}</For>
+        </div>
+      </Show>
       <Show when={bilan.error}>
         <ErrorCard what={t("journal.what_bilan")} retry={() => void refetch()} />
       </Show>
@@ -216,7 +222,7 @@ function BilanView() {
                           <span
                             class={`pdot p${state.projects.find((x) => x.id === p.project)?.color ?? 0}`}
                           />
-                          {p.project}
+                          {projectName(p.project)}
                         </span>
                         <span class="sq" title={t("journal.sq", { ok: p.ok, bad: p.bad, open: p.open })}>
                           <For each={Array.from({ length: p.ok })}>{() => <i />}</For>
@@ -260,7 +266,7 @@ function BilanView() {
                       <span class={`st ${STUCK_ST[s.kind]}`} />
                       <span>
                         <b class="strong" style="font-weight:500">
-                          {s.title}
+                          {plainTitle(s.title)}
                         </b>
                         <small>{s.detail}</small>
                       </span>
@@ -459,7 +465,7 @@ function SessionsView() {
                       </span>
                       <span class="meta">
                         <Show when={it.source}>{(src) => <span class="tag">{src()}</span>}</Show>
-                        <span class="tag mono hide-sm">{it.project}</span>
+                        <span class="tag mono hide-sm">{projectName(it.project)}</span>
                         <span class="num hide-sm">
                           {money(it.cost_cents)}
                           <Show when={it.estimate_cents}>

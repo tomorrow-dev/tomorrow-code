@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import { send, state } from "../../data";
-import { age, clock, dayClock } from "../../format";
+import { age, clock, dayClock, projectName } from "../../format";
 import type { Routine } from "../../gen/Routine";
 import { t } from "../../i18n";
 import { href, project } from "../../router";
@@ -65,7 +65,7 @@ export function RoutineList() {
             <div class="rt head">
               <b class="rt-what">{r.prompt.split("\n")[0]}</b>
               <small>
-                {r.cron} · {r.project}
+                {r.cron} · {projectName(r.project)}
               </small>
               <span class="rt-act">
                 <button

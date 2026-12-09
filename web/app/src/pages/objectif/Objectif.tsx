@@ -1,6 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import { send, state } from "../../data";
-import { clock, plainDate, ticketRef } from "../../format";
+import { clock, plainDate, projectName, ticketRef } from "../../format";
 import type { Autopilot } from "../../gen/Autopilot";
 import type { ObjectiveDetail } from "../../gen/ObjectiveDetail";
 import type { SessionState } from "../../gen/SessionState";
@@ -111,7 +111,7 @@ export default function Objectif() {
             </Show>
             <div class="o-top">
               <span class={`pdot p${project()?.color ?? 0}`} />
-              {obj().project}
+              {projectName(obj().project)}
               <Show when={project()?.github}>
                 {" "}
                 · <Logo name="github" />

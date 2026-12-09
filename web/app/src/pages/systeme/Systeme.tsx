@@ -19,6 +19,7 @@ import { href } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { Skeleton } from "../../ui/Skeleton";
 import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
 import "./systeme.css";
@@ -357,7 +358,7 @@ export default function Systeme() {
   createEffect(on(sandboxSeen, () => void refetch(), { defer: true }));
   const [adding, setAdding] = createSignal(false);
   const [skip, setSkip] = createSignal(false);
-  const empty = () => isEmpty() && !skip();
+  const empty = () => isEmpty() && !skip() && !report.loading;
   const [pair, setPair] = createSignal<Pairing | null>(null);
   const [access, { refetch: refetchAccess }] = createResource(() => getJson<Access>("/api/access"));
   const [ttl, setTtl] = createSignal(299);
@@ -410,6 +411,11 @@ export default function Systeme() {
           />
         }
       >
+        <Show when={report.loading && !report()}>
+          <div aria-busy="true">
+            <For each={[0, 1, 2]}>{() => <Skeleton height="64px" />}</For>
+          </div>
+        </Show>
         <Show when={report.error}>
           <ErrorCard what={t("sys.what")} retry={() => void refetch()} />
         </Show>

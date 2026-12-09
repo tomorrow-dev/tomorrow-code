@@ -79,7 +79,7 @@ function Card(props: { o: Objective }) {
     <a class={`oc ${CLASS[o().health]}`} href={href(`/objectif?o=${encodeURIComponent(o().id)}`)}>
       <span class="top">
         <span class={`pdot p${dot()?.color ?? 0}`} />
-        <span class="pn">{o().project}</span>
+        <span class="pn">{projectName(o().project)}</span>
         <button
           class={`au ${o().autopilot !== "manual" ? "on" : ""}`}
           type="button"

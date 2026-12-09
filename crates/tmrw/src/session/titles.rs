@@ -191,7 +191,8 @@ impl Titler {
 /// The first line of the answer, without quotes, cut to a line of the picker.
 fn clean(text: &str) -> Option<String> {
     let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
-    let line = line.trim_matches(|ch| matches!(ch, '"' | '\'' | '`' | '*' | '#' | ' '));
+    let line: String = line.chars().filter(|ch| !matches!(ch, '`' | '*')).collect();
+    let line = line.trim_matches(|ch| matches!(ch, '"' | '\'' | '#' | ' '));
     let line = line.trim_end_matches('.');
     (!line.is_empty()).then(|| line.chars().take(TITLE).collect())
 }

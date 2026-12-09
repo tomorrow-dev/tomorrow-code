@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { send } from "../../data";
-import { progressGauge, progressWaits } from "../../format";
+import { progressGauge, progressWaits, projectName } from "../../format";
 import type { AgentStory } from "../../gen/AgentStory";
 import type { Autocompact } from "../../gen/Autocompact";
 import type { BackgroundTask } from "../../gen/BackgroundTask";
@@ -402,7 +402,7 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
           <span>{t("session.kv.branch")}</span>
           <span>{props.d.head.branch}</span>
           <span>{t("session.kv.project")}</span>
-          <span>{props.d.head.project}</span>
+          <span>{projectName(props.d.head.project)}</span>
           <span>{t("session.kv.cost")}</span>
           <span>
             {props.d.head.cost}

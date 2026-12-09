@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { send, state } from "../../data";
-import { duration, nowSecs } from "../../format";
+import { duration, nowSecs, projectName } from "../../format";
 import type { Command } from "../../gen/Command";
 import type { Session } from "../../gen/Session";
 import type { SessionState } from "../../gen/SessionState";
@@ -146,7 +146,7 @@ function Row(props: { s: Session; index: number }) {
         </b>
         <small>
           <Show when={p()}>{(x) => <span class={`pdot p${x().color}`} />}</Show>
-          {project() ? "" : s().project}
+          {project() ? "" : projectName(s().project)}
           <Show when={s().state === "waiting" || s().state === "failed"}>
             {project() ? "" : " · "}
             <span class={`why ${why()}`}>{say(s().status)}</span>

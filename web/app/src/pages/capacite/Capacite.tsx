@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { isEmpty, send, state } from "../../data";
-import { duration, shortDate, weekday, weekdayLong } from "../../format";
+import { duration, plainTitle, projectName, shortDate, weekday, weekdayLong } from "../../format";
 import type { Account } from "../../gen/Account";
 import type { AccountReport } from "../../gen/AccountReport";
 import type { CapacityReport } from "../../gen/CapacityReport";
@@ -222,20 +222,23 @@ function LoadChart(props: { report: CapacityReport }) {
 
 function HitChart(props: { report: CapacityReport }) {
   const days = () => props.report.days;
-  const lo = 70;
+  // The axis goes down to the lowest day in steps of 10 points, never under 0: a day at 0 % stays inside the frame.
+  const lo = () => Math.min(70, Math.floor(Math.min(...days().map((d) => d.hit_tenths / 10), 70) / 10) * 10);
   const hi = 100;
+  const ticks = () => [lo(), Math.round((lo() + hi) / 2), hi];
   const x = (k: number) => PAD.l + (k / Math.max(days().length - 1, 1)) * (W - PAD.l - PAD.r);
-  const y = (v: number) => H - PAD.b - ((v - lo) / (hi - lo)) * (H - PAD.t - PAD.b);
+  const y = (v: number) =>
+    H - PAD.b - (Math.min(Math.max(v - lo(), 0), hi - lo()) / (hi - lo())) * (H - PAD.t - PAD.b);
   const pts = () => days().map((d, k) => `${x(k).toFixed(1)},${y(d.hit_tenths / 10).toFixed(1)}`);
   const [cursor, setCursor] = createSignal<number | null>(null);
   const label = (k: number) => shortDate(days()[k]?.day ?? 0);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("cap.hit_aria")}>
       <g class="grid">
-        <For each={[70, 85, 100]}>{(v) => <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} />}</For>
+        <For each={ticks()}>{(v) => <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} />}</For>
       </g>
       <g class="axis">
-        <For each={[70, 85, 100]}>
+        <For each={ticks()}>
           {(v) => (
             <text x={PAD.l - 6} y={y(v) + 3} text-anchor="end">
               {v} %
@@ -250,10 +253,12 @@ function HitChart(props: { report: CapacityReport }) {
           )}
         </For>
       </g>
-      <line class="ref" x1={PAD.l} x2={W - PAD.r} y1={y(85)} y2={y(85)} />
-      <text class="ref-label" x={W - PAD.r} y={y(85) - 4} text-anchor="end">
-        {t("cap.target85")}
-      </text>
+      <Show when={lo() < 85}>
+        <line class="ref" x1={PAD.l} x2={W - PAD.r} y1={y(85)} y2={y(85)} />
+        <text class="ref-label" x={W - PAD.r} y={y(85) - 4} text-anchor="end">
+          {t("cap.target85")}
+        </text>
+      </Show>
       <path
         class="area"
         d={`M${pts()[0]} L${pts().join(" L")} L${x(days().length - 1)},${H - PAD.b} L${x(0)},${H - PAD.b} Z`}
@@ -431,7 +436,7 @@ export default function Capacite() {
                           <div class="pj">
                             <span class="nm">
                               <span class={`pdot p${pr()?.color ?? 0}`} />
-                              {p.project}
+                              {projectName(p.project)}
                             </span>
                             <span class="tr">
                               <i style={{ width: `${p.pct}%`, background: `var(--p${pr()?.color ?? 0})` }} />
@@ -498,7 +503,9 @@ export default function Capacite() {
                         {(s) => (
                           <tr>
                             <td>
-                              <a href={href(s.session ? `/session?s=${s.session}` : "/journal")}>{s.title}</a>
+                              <a href={href(s.session ? `/session?s=${s.session}` : "/journal")}>
+                                {plainTitle(s.title)}
+                              </a>
                             </td>
                             <td class="col-hide muted">
                               {state.accounts.find((a) => a.id === s.account)?.name ?? s.account}

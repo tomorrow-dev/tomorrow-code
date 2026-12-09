@@ -11,6 +11,7 @@ import {
   Suspense,
 } from "solid-js";
 import { send } from "../../data";
+import { plainTitle } from "../../format";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SessionState } from "../../gen/SessionState";
 import { t } from "../../i18n";
@@ -88,9 +89,9 @@ export default function SessionPage() {
   const [panelOpen, setPanelOpen] = createSignal(
     (() => {
       try {
-        return innerWidth >= 1280 && localStorage.getItem(PANEL_KEY) !== "0";
+        return innerWidth > 1280 && localStorage.getItem(PANEL_KEY) !== "0";
       } catch {
-        return innerWidth >= 1280;
+        return innerWidth > 1280;
       }
     })(),
   );
@@ -249,7 +250,7 @@ export default function SessionPage() {
                       title={t("session.rename_title")}
                       onDblClick={() => askRename(detail().head.id, detail().head.title)}
                     >
-                      {detail().head.title}
+                      {plainTitle(detail().head.title)}
                     </h1>
                     <Show when={detail().head.state === "working"}>
                       <button class="btn" type="button" title={t("session.stop_title")} onClick={interrupt}>

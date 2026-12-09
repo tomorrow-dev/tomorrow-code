@@ -4,6 +4,12 @@ import { locale, t } from "./i18n";
 /** "tomorrow-code" for "/home/me/Workspace/tomorrow-code": a project as people name it. */
 export const projectName = (id: string): string => id.split("/").filter(Boolean).pop() ?? id;
 
+/** A session title as a line of text: Markdown marks dropped, a missing title said in the language of the page. */
+export const plainTitle = (title: string): string => {
+  const plain = title.replace(/[*_`#]+/g, "").trim();
+  return plain === "" || plain === "Untitled" ? t("session.untitled") : plain;
+};
+
 /** Whether the `?p=` of a link, a project id or its short name, designates the project `id`. */
 export const isProject = (id: string, p: string): boolean => !!p && (id === p || projectName(id) === p);
 
