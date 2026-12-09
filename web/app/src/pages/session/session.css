@@ -973,3 +973,9 @@ textarea.cmp-big {
   font-size: var(--fs-sm);
   white-space: nowrap;
 }
+
+.diff-said {
+  margin: 0 0 var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}

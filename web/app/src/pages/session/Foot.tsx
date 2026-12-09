@@ -46,6 +46,12 @@ async function statusLine(key: string): Promise<string> {
   return res.status === 200 ? await res.text() : "";
 }
 
+/** What is left of the tightest window, when it is 20 % or less: said in words, with the page of the usage. */
+const quotaLeft = (quota: QuotaPace[]): number | null => {
+  const used = Math.max(0, ...quota.map((q) => q.used_pct));
+  return quota.length > 0 && used >= 80 ? Math.max(0, Math.round(100 - used)) : null;
+};
+
 /** The foot of the input, on one line: the model and the user's statusLine. Only alerts join it: a mode other than
  * manual, the context and a quota from 70 % (a quota ahead of its pace too), the resume time, the other sessions that
  * wait. The keys are behind `?`. */
@@ -61,7 +67,13 @@ export function Foot(props: { d: SessionDetail }) {
       <Show when={props.d.head.context_pct >= 70}>
         <span class={`ctx ${gaugeLevel(props.d.head.context_pct)}`}>ctx {props.d.head.context_pct} %</span>
       </Show>
-      <QuotaBars lines={lines(props.d.quota ?? [])} alerts />
+      <Show when={quotaLeft(props.d.quota ?? [])}>
+        {(left) => (
+          <a class={left() < 5 ? "warn bad" : "warn"} href={href("/capacite")}>
+            {t("session.quota_left", { n: left() })}
+          </a>
+        )}
+      </Show>
       <Show when={props.d.head.standing?.resumes_at}>
         {(at) => <span class="warn">{t("session.resumes", { at: hour(at()) })}</span>}
       </Show>

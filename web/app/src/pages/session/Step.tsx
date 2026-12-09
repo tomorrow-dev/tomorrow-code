@@ -34,8 +34,11 @@ function Diff(props: { hunk: string; lines: DiffLine[] }) {
   const [split, setSplit] = createSignal(false);
   const cls = (k: DiffLine["kind"]) => (k === "added" ? "a" : k === "removed" ? "d" : "");
   const sides = () => splitSides(props.lines);
+  const added = () => props.lines.filter((l) => l.kind === "added").length;
+  const removed = () => props.lines.filter((l) => l.kind === "removed").length;
   return (
     <div class="diffbox">
+      <p class="diff-said">{t("session.diff_said", { a: added(), d: removed() })}</p>
       <div class="diff-tools">
         <div class="seg" role="group" aria-label={t("session.diff_view")}>
           <button type="button" aria-pressed={!split()} onClick={() => setSplit(false)}>

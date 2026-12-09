@@ -299,6 +299,8 @@ export const fr = {
   "session.v_edit": "A modifié",
   "session.v_search": "A cherché",
   "session.v_run": "A lancé",
+  "session.quota_left": "Il te reste {n} % de ta semaine",
+  "session.diff_said": "{a} lignes ajoutées, {d} retirées.",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -602,4 +604,6 @@ export const en: Record<keyof typeof fr, string> = {
   "session.v_edit": "Changed",
   "session.v_search": "Searched",
   "session.v_run": "Ran",
+  "session.quota_left": "{n}% of your week is left",
+  "session.diff_said": "{a} lines added, {d} removed.",
 };
