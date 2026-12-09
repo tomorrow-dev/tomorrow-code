@@ -85,8 +85,13 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
   description propre), A1-009 (file en bulles grisées pendant le stream), A1-010 (ne pas afficher l'état poussé vide),
   A1-011 (bilan d'interruption), A1-014 (nom du projet au lieu du chemin), A1-015 (titre tiré de la demande),
   A1-016 (squelette de chargement, pas d'état vide), A1-018 (panneau Session fermé à 1280 px), A1-019 (graphe du cache),
-  A1-020 (390 px), A1-022 (4 × 422, 501 sur `/api/v1/mcp` et `/api/welcome`, 404 sur `/api/tree?dir=`),
-  A1-024, A1-027, A1-032, A1-033, A1-034, A1-035, A1-038, A1-040.
+  A1-020 (390 px). Livrés le 2026-12-09 : A1-022 (`mission_view` avant la connexion du worker n'est plus un refus ;
+  un `.mcp.json` illisible ne coupe plus tout `/api/v1` ; l'arbre de Code n'interroge pas sans projet), A1-024
+  (`daemon status`, `doctor` et `daemon run` disent que le web n'a pas démarré), A1-027, A1-032, A1-033, A1-034
+  (`daemon stop` arrête un daemon au premier plan), A1-035, A1-038 (Contexte masqué à 0k), A1-040 (plus de choix
+  Réorienter/En file quand rien ne tourne). Le texte « (objective: ) » de A1-038 n'a pas été retrouvé dans le code.
+- **A1-017 non refait :** la passe sur le web réel (navigateur + build avec front) n'a pas été faite ; le bandeau vient de
+  `onerror` de la source d'événements (`data.ts`), rien n'a été changé.
 - **Question A1-017 :** le bandeau « Hors ligne » vu derrière le relais de l'audit n'est pas confirmé sur un binaire avec
   front. Recommandation : refaire la passe sur le web réel (A1-001 corrigé) avant tout changement ; ne rien toucher si
   le bandeau ne revient pas.
@@ -98,6 +103,8 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
 - **Question A1-012, A1-028 à A1-031, A1-036 :** TUI et suggestions de la Vue : A1-028 et A1-031 sont de simples textes ;
   pour A1-036 recommandation : ne montrer aucune suggestion tant que l'instance est vide plutôt que des exemples fictifs.
   A1-012 à confirmer dans un vrai terminal avant de corriger.
+  Fait : A1-028 (le texte n'existe plus depuis `ca8bb923`), A1-031 (la ligne n'est plus écrite), A1-036 (aucune suggestion
+  fictive dans le code : rien à retirer).
 
 ## D4a : fusion seule après 10 livraisons sans « Renvoyer » (2026-12-09)
 
