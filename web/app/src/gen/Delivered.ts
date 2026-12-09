@@ -3,4 +3,8 @@
 /**
  * A delivered ticket; `repaired` marks a failure the agents fixed on their own.
  */
-export type Delivered = { id: string, title: string, at: number, project: string, repaired: boolean, };
+export type Delivered = { id: string, title: string, at: number, project: string, repaired: boolean, 
+/**
+ * The pull request that delivered it, when the item links one.
+ */
+pr: string | null, };

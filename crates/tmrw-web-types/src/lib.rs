@@ -742,6 +742,9 @@ pub struct Delivered {
     pub at: Timestamp,
     pub project: String,
     pub repaired: bool,
+    /// The pull request that delivered it, when the item links one.
+    #[serde(default)]
+    pub pr: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

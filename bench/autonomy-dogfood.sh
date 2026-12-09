@@ -249,5 +249,24 @@ assert today["delivered"] == 3, today
 EOF
 check "the summary of the day counts three deliveries (the held item is not one)" sh -c 'grep -Eq "\"delivered\": ?3" "$0/summary.json"' "$D"
 
+check "the projects of the snapshot are the registry folders, never a worktree of an item" python3 - "$D/snapshot.json" <<'EOF'
+import json, sys
+paths = [p["path"] for p in json.load(open(sys.argv[1]))["projects"]]
+assert paths and not any(".tmrw/worktrees" in p for p in paths), paths
+EOF
+check "the sessions of the executors carry their item, in their project" python3 - "$D/snapshot.json" <<'EOF'
+import json, sys
+sessions = json.load(open(sys.argv[1]))["sessions"]
+tickets = " ".join(s["ticket"] or "" for s in sessions)
+assert all(i in tickets for i in ("aaa1", "bbb2", "ccc3")), tickets
+assert not any(".tmrw/worktrees" in s["project"] for s in sessions), sessions
+EOF
+check "the snapshot lists the items the pilot delivered, with their pull request" python3 - "$D/snapshot.json" <<'EOF'
+import json, sys
+done = {d["id"]: d for d in json.load(open(sys.argv[1]))["delivered"]}
+assert {"aaa1", "bbb2", "ccc3"} <= set(done) and "ddd4" not in done, done
+assert all(done[i]["pr"] and "example.test/pr/" in done[i]["pr"] for i in ("aaa1", "bbb2", "ccc3")), done
+EOF
+
 if [ "$fails" -eq 0 ]; then say "autonomy dogfood: all green"; else say "autonomy dogfood: $fails failed"; fi
 exit "$([ "$fails" -eq 0 ] && echo 0 || echo 1)"

@@ -135,6 +135,20 @@ impl Productivity {
         });
     }
 
+    /// The items delivered since `from`, newest first, as (ticket, seconds since the epoch).
+    pub(super) fn delivered_since(&self, from: i64) -> Vec<(String, i64)> {
+        let mut found: Vec<(String, i64)> = self
+            .read()
+            .into_iter()
+            .filter_map(|record| match record {
+                Record::Delivered { ticket, at, .. } if at >= from => Some((ticket, at)),
+                _ => None,
+            })
+            .collect();
+        found.sort_by_key(|(_, at)| std::cmp::Reverse(*at));
+        found
+    }
+
     /// The summary of `from..to`: items delivered in it, the machine idle when nothing was in flight.
     pub(super) fn summary(&self, from: i64, to: i64) -> Summary {
         let records = self.read();

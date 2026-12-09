@@ -15,6 +15,47 @@ fn linked_worktree(root: &Path) -> bool {
     root.join(".git").is_file()
 }
 
+/// The project a session working in `cwd` belongs to: the folder holding `.tmrw/worktrees/` when
+/// `cwd` is the worktree of an item, `cwd` itself otherwise.
+pub(super) fn project_of(cwd: &Path) -> PathBuf {
+    let parts: Vec<_> = cwd.components().collect();
+    parts
+        .windows(2)
+        .position(|pair| pair[0].as_os_str() == ".tmrw" && pair[1].as_os_str() == "worktrees")
+        .map_or_else(
+            || cwd.to_path_buf(),
+            |at| parts[..at].iter().collect::<PathBuf>(),
+        )
+}
+
+/// The items the pilot delivered since `from` (seconds), newest first, read from its journal of
+/// deliveries and the tracked backlog of their project.
+pub(super) fn delivered(entries: Vec<(String, i64)>) -> Vec<tmrw_web_types::Delivered> {
+    entries
+        .into_iter()
+        .filter_map(|(ticket, at)| {
+            let (root, id) = super::pilot::tracked_item(&ticket)?;
+            let item = TrackedStore::open(Path::new(root))
+                .items()
+                .ok()?
+                .into_iter()
+                .find(|item| item.id == id)?;
+            Some(tmrw_web_types::Delivered {
+                id: item.id,
+                title: item.title,
+                at,
+                project: root.to_owned(),
+                repaired: false,
+                pr: item
+                    .links
+                    .iter()
+                    .find(|link| link.kind == LinkKind::Pr)
+                    .map(|link| link.url.clone()),
+            })
+        })
+        .collect()
+}
+
 /// The backlogs of `roots`; a project with no tracked files, or unreadable ones, adds nothing, and a
 /// worktree of a project is not a project.
 pub(super) fn read(roots: &[PathBuf]) -> Backlog {
@@ -352,6 +393,30 @@ pub(super) fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_session_in_the_worktree_of_an_item_belongs_to_the_project() {
+        let tree = Path::new("/w/p/.tmrw/worktrees/aaa1-x");
+        assert_eq!(project_of(tree), Path::new("/w/p"));
+        assert_eq!(project_of(Path::new("/w/p")), Path::new("/w/p"));
+    }
+
+    #[test]
+    fn the_deliveries_of_the_pilot_come_with_the_title_and_the_pull_request_of_the_item() {
+        let dir = tempfile::tempdir().unwrap();
+        create(dir.path(), "export", None).unwrap();
+        let store = TrackedStore::open(dir.path());
+        let id = store.items().unwrap().remove(0).id;
+        let ticket = format!("tracked:{}#item:{id}", dir.path().display());
+        let found = delivered(vec![
+            (ticket, 42),
+            ("tracked:/gone#item:zzzz".to_owned(), 41),
+        ]);
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].id.as_str(), found[0].at), (id.as_str(), 42));
+        assert_eq!(found[0].title, "export");
+        assert_eq!(found[0].pr, None);
+    }
 
     #[test]
     fn the_worktree_of_an_item_is_not_a_project_of_the_backlog() {

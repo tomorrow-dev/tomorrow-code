@@ -1,7 +1,7 @@
 ---
 id: d0g1
 title: "Dogfood : le snapshot du web liste les dossiers de travail des items comme des projets, et les sessions d'un item n'ont pas de `ticket`."
-status: todo
+status: done
 milestone: usage-quotidien-premium
 rank: zzzo
 criteria:

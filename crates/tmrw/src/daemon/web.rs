@@ -1421,6 +1421,10 @@ impl Backend for DaemonBackend {
         let auto_switch = registry.as_deref().is_some_and(super::accounts::switches);
         // Everything that reads the page itself comes first: the guard below is not reentrant.
         let periods = self.periods();
+        let delivered = super::backlog::delivered(
+            super::productivity::Productivity::new(&self.data)
+                .delivered_since(jiff::Timestamp::now().as_second() - 30 * DAY),
+        );
         let objectives = self.piloted(super::objectives::list(
             &self.web_tickets(),
             tmrw_store::Journal::open(self.data.join("journal.db"))
@@ -1460,6 +1464,7 @@ impl Backend for DaemonBackend {
             decisions: vue.decisions.values().cloned().collect(),
             sessions: vue.rows.values().cloned().collect(),
             routines: vue.routines.values().cloned().collect(),
+            delivered,
             periods,
             objectives,
             settings: Settings {
@@ -2947,7 +2952,7 @@ impl Vue {
         let mut projects = BTreeMap::new();
         let paths = cards
             .iter()
-            .map(|card| card.cwd.display().to_string())
+            .map(|card| super::backlog::project_of(&card.cwd).display().to_string())
             .chain(added.iter().cloned());
         for path in paths {
             if projects.contains_key(&path) {
@@ -3149,6 +3154,18 @@ impl Vue {
     }
 }
 
+/// The ticket `--ticket` names in the options a worker started with.
+fn ticket_of(args: &[String]) -> Option<String> {
+    args.iter()
+        .enumerate()
+        .find_map(|(at, arg)| match arg.strip_prefix("--ticket=") {
+            Some(ticket) => Some(ticket.to_owned()),
+            None => (arg == "--ticket")
+                .then(|| args.get(at + 1).cloned())
+                .flatten(),
+        })
+}
+
 fn row(card: &Card) -> Session {
     let (state, status) = match card.state {
         JobState::Starting => (SessionState::Working, "daemon.session_starting".to_owned()),
@@ -3171,7 +3188,7 @@ fn row(card: &Card) -> Session {
     Session {
         id: card.id.clone(),
         title: card.name.clone(),
-        project: card.cwd.display().to_string(),
+        project: super::backlog::project_of(&card.cwd).display().to_string(),
         branch: String::new(),
         state,
         status,
@@ -3179,7 +3196,7 @@ fn row(card: &Card) -> Session {
         started_at: card.started as i64,
         ended_at: (card.state == JobState::Exited).then_some(card.updated as i64),
         objective: None,
-        ticket: None,
+        ticket: ticket_of(&card.args),
         segments: Vec::new(),
         host: None,
         progress: None,
@@ -4027,6 +4044,20 @@ fn quiet_hours() -> Option<QuietHours> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_ticket_of_a_session_is_the_one_its_options_name() {
+        let args = |list: &[&str]| list.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            super::ticket_of(&args(&["--ticket", "tracked:/p#item:a1", "-p"])).as_deref(),
+            Some("tracked:/p#item:a1")
+        );
+        assert_eq!(
+            super::ticket_of(&args(&["--ticket=x"])).as_deref(),
+            Some("x")
+        );
+        assert_eq!(super::ticket_of(&args(&["-p", "--ticket"])), None);
+    }
+
     #[test]
     fn model_offers_the_models_of_the_provider_with_their_efforts() {
         let claude = super::choices("claude-opus-5-5");

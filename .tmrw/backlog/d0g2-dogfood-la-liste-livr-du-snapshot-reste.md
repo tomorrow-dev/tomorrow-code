@@ -1,7 +1,7 @@
 ---
 id: d0g2
 title: "Dogfood : `delivered` du snapshot reste vide pour les items du backlog suivi (la liste « livré » de l'accueil web)."
-status: todo
+status: done
 milestone: usage-quotidien-premium
 rank: zzzp
 criteria:
