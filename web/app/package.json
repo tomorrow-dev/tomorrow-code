@@ -26,7 +26,8 @@
     "e2e:spinners": "node e2e/spinners.ts",
     "e2e:shots": "node e2e/shots.ts",
     "e2e:polish": "node e2e/polish.ts",
-    "e2e:activity": "node e2e/activity.ts"
+    "e2e:activity": "node e2e/activity.ts",
+    "e2e:reglages": "node e2e/reglages.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

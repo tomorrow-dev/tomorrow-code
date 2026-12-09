@@ -31,6 +31,21 @@ const COUNT = `(() => {
   return { n: seen.length, names: seen.map((el) => (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 24)) };
 })()`;
 
+/** Réglages : un groupe de choix ou un champ à − et + compte pour un contrôle ; la navigation par groupes et « En savoir plus »
+ * ne comptent pas (ce sont des liens, comme le rail). La page tient en moins de deux écrans, Avancé replié. */
+const COUNT_SETTINGS = `(() => {
+  const sel = 'button, a[href], input, select, textarea, [role="switch"]';
+  const seen = [...document.querySelectorAll("main " + sel)].filter((el) => {
+    if (el.closest(".set-pills, .rail, .tabbar, .tell, .scrim, [data-chrome]") || el.classList.contains("av-more")) return false;
+    if (el.closest(".set-adv") && !el.matches("summary")) return false;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && r.top < innerHeight && r.bottom > 0 && r.left < innerWidth;
+  });
+  const units = new Set(seen.map((el) => el.closest('[role="radiogroup"], .av-num') ?? el));
+  return { n: units.size, h: document.documentElement.scrollHeight, vh: innerHeight };
+})()`;
+
 const found: string[] = [];
 await bench({ chrome: values.chrome as string, scenario: "default" }, async (page) => {
   for (const size of SIZES) {
@@ -45,6 +60,22 @@ await bench({ chrome: values.chrome as string, scenario: "default" }, async (pag
       const word = JARGON.exec(text);
       if (word) found.push(`${path} à ${size.width} px : le mot « ${word[0]} » à l'écran`);
     }
+  }
+});
+await bench({ chrome: values.chrome as string, scenario: "default" }, async (page) => {
+  for (const size of SIZES) {
+    await page.view(size.width);
+    await page.open("/reglages");
+    await page.settle();
+    const { n, h, vh } = await page.eval<{ n: number; h: number; vh: number }>(COUNT_SETTINGS);
+    console.log(
+      `${size.width} /reglages: ${n}/${size.max} contrôles, ${h} px de haut (${(h / vh).toFixed(1)} écrans)`,
+    );
+    if (n > size.max) found.push(`/reglages à ${size.width} px : ${n} contrôles > ${size.max}`);
+    if (h > vh * 2) found.push(`/reglages à ${size.width} px : ${h} px de haut, plus de 2 écrans`);
+    const text = await page.eval<string>(`document.querySelector("main").innerText`);
+    if (/`|\btmrw (auth|config)\b|[a-z]+_[a-z_]+|\b[a-z]+[A-Z][a-zA-Z]+\b/.test(text))
+      found.push(`/reglages à ${size.width} px : du code ou un nom de clé à l'écran`);
   }
 });
 for (const line of found) console.log(line);

@@ -29,21 +29,47 @@ export function setLevel(project: string, next: AutonomyChoice): void {
 }
 
 /**
- * The three levels of autonomy as one control, the same in Settings, Permissions and the session chip:
- * three exclusive choices and, when `note` is set, the sentence of what the chosen one changes.
+ * The three levels of autonomy as one control, the same in Settings and the toolbar of a project: three cards that share
+ * the width, each with its word and, when `note` is set, the sentence of what it changes; without `note`, one line of
+ * three buttons (the sentence stays in the tooltip). Arrow keys move the choice.
  */
 export function AutonomyPicker(props: { project: string; note?: boolean }) {
+  const at = () => LEVELS.indexOf(levelOf(props.project));
+  const move = (e: KeyboardEvent, i: number) => {
+    const d =
+      e.key === "ArrowRight" || e.key === "ArrowDown"
+        ? 1
+        : e.key === "ArrowLeft" || e.key === "ArrowUp"
+          ? -1
+          : 0;
+    if (!d) return;
+    e.preventDefault();
+    const next = (i + d + LEVELS.length) % LEVELS.length;
+    setLevel(props.project, LEVELS[next] as AutonomyChoice);
+    ((e.currentTarget as HTMLElement).parentElement?.children[next] as HTMLElement | undefined)?.focus();
+  };
   return (
     <div class="autonomy">
-      <div class="seg" role="group" aria-label={t("lvl.title")}>
+      <div
+        class="lvl-pick"
+        classList={{ compact: !props.note }}
+        role="radiogroup"
+        aria-label={t("lvl.title")}
+      >
         <For each={LEVELS}>
-          {(l) => (
+          {(l, i) => (
             <button
               type="button"
-              aria-pressed={levelOf(props.project) === l}
+              role="radio"
+              class="lvl-card"
+              aria-checked={at() === i()}
+              tabindex={at() === i() || (at() < 0 && i() === 0) ? 0 : -1}
+              title={props.note ? undefined : t(`lvl.${l}_note`)}
               onClick={() => setLevel(props.project, l)}
+              onKeyDown={(e) => move(e, i())}
             >
-              {t(`lvl.${l}`)}
+              <b>{t(`lvl.${l}`)}</b>
+              {props.note && <span>{t(`lvl.${l}_note`)}</span>}
             </button>
           )}
         </For>
@@ -58,7 +84,6 @@ export function AutonomyPicker(props: { project: string; note?: boolean }) {
           </p>
         )}
       </Show>
-      {props.note && <p class="muted autonomy-note">{t(`lvl.${levelOf(props.project)}_note`)}</p>}
     </div>
   );
 }

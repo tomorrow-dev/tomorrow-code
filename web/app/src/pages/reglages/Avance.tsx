@@ -1,604 +1,640 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { send, state } from "../../data";
-import type { Extension } from "../../gen/Extension";
-import type { Extensions } from "../../gen/Extensions";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { act, acts, markOf, retry as retryAct } from "../../activity/store";
+import { refusal, state } from "../../data";
 import type { Setting } from "../../gen/Setting";
 import type { SettingsDoc } from "../../gen/SettingsDoc";
+import type { SettingText } from "../../gen/SettingText";
 import type { SettingValue } from "../../gen/SettingValue";
-import { t } from "../../i18n";
+import { type Key, locale, t } from "../../i18n";
+import { getJson } from "../../net";
 import { createResource } from "../../resource";
-import { Bold } from "../../rich";
 import { href, navigate, param } from "../../router";
-import { Icon, ProviderLogo } from "../../shell/Icon";
-import type { IconName } from "../../shell/icons";
-import { toast } from "../../ui";
+import { AutonomyPicker } from "../../ui/Autonomy";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { NoSource } from "../shared/NoSource";
-import "./reglages.css";
-import { getJson } from "../../net";
+import "./avance.css";
 
 const load = (scope: string): Promise<SettingsDoc> =>
   getJson(`/api/settings?scope=${encodeURIComponent(scope)}`);
 
-const num = (v: SettingValue): number => (v.t === "number" ? v.v : 0);
+/** Settings that change what is done without asking: a short question with the consequence comes first. */
+const SENSITIVE = new Set(["level", "autonomy", "guardProfile", "default_permissions"]);
+/** The values that ask for more care, never for a question. */
+const CAREFUL = new Set(["validate_all", "cautious", "safe"]);
+/** Read once at the start. */
+const RESTART = new Set(["lang", "workers", "memory_reserve_mb", "disk_alert_mb", "subagents"]);
+
+const num = (v: SettingValue): number | null => (v.t === "number" ? v.v : null);
 const list = (v: SettingValue): string[] => (v.t === "list" ? v.v : []);
 const text = (v: SettingValue): string =>
   v.t === "text" ? v.v : v.t === "bool" ? String(v.v) : v.t === "number" ? String(v.v) : "";
 
-function ExtTable(props: { project: string }) {
-  const [tab, setTab] = createSignal<"skill" | "agent" | "mcp">("skill");
-  const [data, { mutate, refetch }] = createResource(
-    () => props.project,
-    (p) => getJson<Extensions>(`/api/extensions?p=${encodeURIComponent(p)}`),
-  );
-  const rows = () => (data()?.items ?? []).filter((x) => x.kind === tab());
-  const count = (k: string) => (data()?.items ?? []).filter((x) => x.kind === k).length;
-  const toggle = (x: Extension) => {
-    const on = !x.enabled;
-    mutate((d) => (d ? { ...d, items: d.items.map((y) => (y === x ? { ...y, enabled: on } : y)) } : d));
-    void send({ cmd: "set_extension", name: x.name, project: props.project || null, enabled: on });
-    toast(
-      on
-        ? t("ext.on", {
-            name: x.name,
-            where: props.project ? t("ext.in", { p: props.project }) : t("ext.everywhere"),
-          })
-        : t("ext.off", {
-            name: x.name,
-            where: props.project ? t("ext.in", { p: props.project }) : t("ext.everywhere"),
-          }),
-      { ms: 2000 },
-    );
+const option = (o: string): string => {
+  const key = `opt.${o}` as Key;
+  const said = t(key);
+  return said === key ? o : said;
+};
+
+/** What the setting says in the language of the person: the plain text of the daemon, else its label and
+ * the first line of its hint. */
+function words(s: Setting): SettingText {
+  const own = locale() === "fr" ? s.fr : s.en;
+  if (own) return own;
+  return {
+    title: s.label,
+    plain: s.hint.split(/(?<=\.)\s/)[0] ?? "",
+    detail: s.hint,
+    placeholder: null,
+    unit: null,
   };
+}
+
+const sectionName = (sec: { name: string; name_en: string | null }) =>
+  locale() === "en" && sec.name_en ? sec.name_en : sec.name;
+
+/** An on/off switch. */
+function Switch(props: { on: boolean; label: string; onToggle: (on: boolean) => void }) {
   return (
-    <div style="width:100%">
-      <div class="ext-k seg sm" role="group">
-        <For each={["skill", "agent", "mcp"] as const}>
-          {(k) => (
-            <button type="button" aria-pressed={tab() === k} onClick={() => setTab(k)}>
-              {{ skill: "Skills", agent: "Agents", mcp: "MCP" }[k]} <span class="muted">{count(k)}</span>
-            </button>
-          )}
-        </For>
-      </div>
-      <Show when={data.error}>
-        <ErrorCard what={t("ext.what")} retry={() => void refetch()} />
-      </Show>
-      <table class="ext-t">
-        <tbody>
-          <For each={rows()}>
-            {(x) => (
-              <tr>
-                <td class="nm">
-                  {tab() === "skill" ? "/" : tab() === "agent" ? "@" : ""}
-                  {x.name}
-                </td>
-                <td class="ds">
-                  {x.description}
-                  {x.model ? ` · ${x.model}` : ""}
-                </td>
-                <td class="src">
-                  {x.scope === "user" ? (
-                    <>
-                      <Icon name="user" />
-                      ~/.claude
-                    </>
-                  ) : x.scope.startsWith("plugin:") ? (
-                    <>
-                      <Icon name="ext" />
-                      {x.scope.slice(7)}
-                    </>
-                  ) : (
-                    <>
-                      <span class={`pdot p${state.projects.find((p) => p.id === x.scope)?.color ?? 0}`} />{" "}
-                      {x.scope}/.claude
-                    </>
-                  )}
-                </td>
-                <td>
-                  <button class="sw-btn" type="button" aria-pressed={x.enabled} onClick={() => toggle(x)}>
-                    <span class="sw" />
-                  </button>
-                </td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
-    </div>
+    <button
+      class="av-sw"
+      type="button"
+      role="switch"
+      aria-checked={props.on}
+      aria-label={props.label}
+      onClick={() => props.onToggle(!props.on)}
+    />
   );
 }
 
-function Control(props: { s: Setting; scope: string; set: (v: SettingValue) => void; label: string }) {
+/** A whole number: − and + around the field, the unit after it, « Automatique » when tmrw can choose. */
+function NumberField(props: { s: Setting; tx: SettingText; set: (v: SettingValue) => void }) {
+  const c = () => props.s.control;
+  const auto = () => props.s.value.t === "auto";
+  const [bad, setBad] = createSignal(false);
+  const unit = () => props.tx.unit ?? c().unit ?? "";
+  const clamp = (n: number) => Math.min(c().max ?? 1e9, Math.max(c().min ?? 0, n));
+  const shown = () => (auto() ? (c().auto ?? 0) : (num(props.s.value) ?? 0));
+  const commit = (raw: string) => {
+    const n = Number(raw);
+    const ok = raw.trim() !== "" && Number.isInteger(n) && n >= (c().min ?? 0) && n <= (c().max ?? 1e9);
+    setBad(!ok);
+    if (ok) props.set({ t: "number", v: n });
+  };
+  return (
+    <span class="av-num-w">
+      <Show when={c().auto != null}>
+        <button
+          class="av-chip"
+          type="button"
+          aria-pressed={auto()}
+          title={t("settings.auto_title")}
+          onClick={() => {
+            setBad(false);
+            props.set(auto() ? { t: "number", v: c().auto ?? 0 } : { t: "auto" });
+          }}
+        >
+          {t("settings.auto")}
+        </button>
+      </Show>
+      <span class="av-num" classList={{ off: auto(), bad: bad() }}>
+        <button
+          type="button"
+          aria-label={t("settings.dec")}
+          disabled={auto()}
+          onClick={() => props.set({ t: "number", v: clamp(shown() - (c().step ?? 1)) })}
+        >
+          −
+        </button>
+        <input
+          type="text"
+          inputmode="numeric"
+          aria-label={props.tx.title}
+          aria-invalid={bad()}
+          disabled={auto()}
+          value={auto() ? "" : shown()}
+          placeholder={auto() ? `≈ ${shown()}` : (props.tx.placeholder ?? "")}
+          onChange={(e) => commit(e.currentTarget.value)}
+        />
+        <button
+          type="button"
+          aria-label={t("settings.inc")}
+          disabled={auto()}
+          onClick={() => props.set({ t: "number", v: clamp(shown() + (c().step ?? 1)) })}
+        >
+          +
+        </button>
+      </span>
+      <Show when={unit()}>
+        <span class="av-unit">{unit()}</span>
+      </Show>
+      <Show when={bad()}>
+        <span class="av-bad" role="alert">
+          {t("settings.range", { min: c().min ?? 0, max: c().max ?? 0, unit: unit() ? ` ${unit()}` : "" })}
+        </span>
+      </Show>
+    </span>
+  );
+}
+
+/** A text, or an amount in dollars: the placeholder says what an empty field means. */
+function TextField(props: {
+  s: Setting;
+  tx: SettingText;
+  set: (v: SettingValue) => void;
+  clear: () => void;
+}) {
+  const [bad, setBad] = createSignal(false);
+  const amount = () => props.s.control.unit === "$";
+  const commit = (raw: string) => {
+    const v = raw.trim();
+    if (!v) {
+      setBad(false);
+      if (props.s.modified) props.clear();
+      return;
+    }
+    const ok = !amount() || (/^\d+([.,]\d+)?$/.test(v) && Number(v.replace(",", ".")) > 0);
+    setBad(!ok);
+    if (ok) props.set({ t: "text", v: v.replace(",", ".") });
+  };
+  return (
+    <span class="av-txt">
+      <span class="av-in" classList={{ bad: bad() }}>
+        <input
+          class={props.s.control.mono ? "mono" : ""}
+          aria-label={props.tx.title}
+          aria-invalid={bad()}
+          value={text(props.s.value)}
+          placeholder={props.tx.placeholder ?? ""}
+          spellcheck={false}
+          onChange={(e) => commit(e.currentTarget.value)}
+        />
+        <Show when={props.tx.unit ?? props.s.control.unit}>
+          <span class="av-unit">{props.tx.unit ?? props.s.control.unit}</span>
+        </Show>
+      </span>
+      <Show when={bad()}>
+        <span class="av-bad" role="alert">
+          {t("settings.amount")}
+        </span>
+      </Show>
+    </span>
+  );
+}
+
+/** A list of words: chips to remove, a field to add one. */
+function Tags(props: { s: Setting; tx: SettingText; set: (v: SettingValue) => void }) {
+  const items = () => list(props.s.value);
+  const add = (el: HTMLInputElement) => {
+    const v = el.value.trim();
+    el.value = "";
+    if (v && !items().includes(v)) props.set({ t: "list", v: [...items(), v] });
+  };
+  return (
+    <span class="av-tags">
+      <For each={items()}>
+        {(tag) => (
+          <span class="av-tag">
+            {tag}
+            <button
+              type="button"
+              aria-label={t("settings.remove", { v: tag })}
+              onClick={() => props.set({ t: "list", v: items().filter((x) => x !== tag) })}
+            >
+              ×
+            </button>
+          </span>
+        )}
+      </For>
+      <input
+        class="av-add"
+        aria-label={props.tx.title}
+        placeholder={t("settings.add_ph")}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            add(e.currentTarget);
+          }
+        }}
+        onChange={(e) => add(e.currentTarget)}
+      />
+    </span>
+  );
+}
+
+function Control(props: { s: Setting; tx: SettingText; set: (v: SettingValue) => void; clear: () => void }) {
   const s = () => props.s;
   const c = () => s().control;
-  const [pct, setPct] = createSignal(num(s().value));
-  const bool = () => s().value.t === "bool" && (s().value as { v: boolean }).v;
-  /** The level of autonomy is said in words; the other choices as the schema spells them. */
-  const label = (o: string) => (s().key === "level" ? t(`lvl.${o}` as "lvl.autopilot") : o);
+  const on = () => s().value.t === "bool" && (s().value as { v: boolean }).v;
   return (
     <>
       {c().kind === "switch" && (
-        <button
-          class="sw-btn"
-          type="button"
-          aria-pressed={bool()}
-          onClick={() => props.set({ t: "bool", v: !bool() })}
-        >
-          <span class="sw" />
-          {bool() ? t("settings.yes") : t("settings.no")}
-        </button>
+        <Switch on={on()} label={props.tx.title} onToggle={(v) => props.set({ t: "bool", v })} />
       )}
       {c().kind === "seg" && (
-        <div class="seg sm" role="group">
+        <div class="seg av-seg" role="radiogroup" aria-label={props.tx.title}>
           <For each={c().options}>
             {(o) => (
               <button
                 type="button"
-                aria-pressed={text(s().value) === o}
+                role="radio"
+                aria-checked={text(s().value) === o}
                 onClick={() => props.set({ t: "text", v: o })}
               >
-                {label(o)}
+                {option(o)}
               </button>
             )}
           </For>
         </div>
       )}
       {c().kind === "select" && (
-        <select value={text(s().value)} onChange={(e) => props.set({ t: "text", v: e.currentTarget.value })}>
+        <select
+          class="av-select"
+          aria-label={props.tx.title}
+          value={text(s().value)}
+          onChange={(e) => props.set({ t: "text", v: e.currentTarget.value })}
+        >
           <For each={c().options}>
             {(o) => (
               <option value={o} selected={text(s().value) === o}>
-                {label(o)}
+                {option(o)}
               </option>
             )}
           </For>
         </select>
       )}
-      {c().kind === "text" && (
-        <input
-          class={`input ${c().mono ? "mono" : ""}`}
-          value={text(s().value)}
-          spellcheck={false}
-          onChange={(e) => props.set({ t: "text", v: e.currentTarget.value })}
-        />
-      )}
-      {c().kind === "number" &&
-        (() => {
-          const auto = () => s().value.t === "auto";
-          const shown = () => (auto() ? (c().auto ?? 0) : num(s().value));
-          const step = (d: number) =>
-            props.set({
-              t: "number",
-              v: Math.min(c().max ?? 1e9, Math.max(c().min ?? 0, shown() + d * (c().step ?? 1))),
-            });
-          return (
-            <>
-              <Show when={c().auto != null}>
-                <button
-                  class="auto-chip"
-                  type="button"
-                  aria-pressed={auto()}
-                  title={t("settings.auto_title")}
-                  onClick={() => props.set(auto() ? { t: "number", v: c().auto ?? 0 } : { t: "auto" })}
-                >
-                  auto
-                </button>
-              </Show>
-              <span class="num-in">
-                <button type="button" aria-label={t("settings.less")} onClick={() => step(-1)}>
-                  −
-                </button>
-                <output class={auto() ? "auto" : ""}>
-                  {auto() ? `≤ ${shown()}` : shown()}
-                  {c().unit ? ` ${c().unit}` : ""}
-                </output>
-                <button type="button" aria-label={t("settings.more")} onClick={() => step(1)}>
-                  +
-                </button>
-              </span>
-            </>
-          );
-        })()}
-      {c().kind === "percent" && (
-        <span class="pct">
-          <input
-            type="range"
-            min="0"
-            max="100"
-            step="5"
-            value={pct()}
-            aria-label={props.label}
-            onInput={(e) => setPct(Number(e.currentTarget.value))}
-            onChange={(e) => props.set({ t: "number", v: Number(e.currentTarget.value) })}
-          />
-          <output>{pct()} %</output>
-        </span>
-      )}
-      {c().kind === "tags" && (
-        <span class="tags">
-          <For each={list(s().value)}>
-            {(tag, i) => (
-              <span class="tag">
-                {tag}
-                <button
-                  type="button"
-                  title={t("settings.remove")}
-                  onClick={() => props.set({ t: "list", v: list(s().value).filter((_, j) => j !== i()) })}
-                >
-                  ×
-                </button>
-              </span>
-            )}
-          </For>
-          <button
-            class="tag add"
-            type="button"
-            onClick={() => props.set({ t: "list", v: [...list(s().value), t("settings.new_value")] })}
-          >
-            + {t("settings.add")}
-          </button>
-        </span>
-      )}
+      {c().kind === "text" && <TextField s={s()} tx={props.tx} set={props.set} clear={props.clear} />}
+      {c().kind === "number" && <NumberField s={s()} tx={props.tx} set={props.set} />}
+      {c().kind === "tags" && <Tags s={s()} tx={props.tx} set={props.set} />}
       {c().kind === "link" && (
         <a class="btn sm" href={href(c().link ?? "/")}>
           {text(s().value) || t("settings.open")}
         </a>
       )}
-      {c().kind === "order" &&
-        (() => {
-          const order = () => list(s().value);
-          const rest = () => state.accounts.map((a) => a.name).filter((n) => !order().includes(n));
-          const move = (i: number, d: number) => {
-            const a = [...order()];
-            const j = i + d;
-            if (j < 0 || j >= a.length) return;
-            [a[i], a[j]] = [a[j] as string, a[i] as string];
-            props.set({ t: "list", v: a });
-          };
-          return (
-            <div class="order">
-              <ol>
-                <For each={order()}>
-                  {(n, i) => {
-                    const a = () => state.accounts.find((x) => x.name === n);
-                    return (
-                      <li>
-                        <span class="k">{i() + 1}</span>
-                        <ProviderLogo provider={a()?.provider ?? ""} />
-                        <span>
-                          {n}{" "}
-                          <small>
-                            {a()?.provider} · {a()?.plan}
-                          </small>
-                        </span>
-                        <small>
-                          {(() => {
-                            const u = a()?.usage;
-                            return u
-                              ? u.kind === "subscription"
-                                ? `${u.window_5h} % · 5 h`
-                                : u.kind === "api"
-                                  ? `${u.spent_cents / 100} / ${u.budget_cents / 100} $`
-                                  : `${u.used} / ${u.limit} req.`
-                              : "";
-                          })()}
-                        </small>
-                        <span class="mv">
-                          <button type="button" title={t("settings.up")} onClick={() => move(i(), -1)}>
-                            ↑
-                          </button>
-                          <button type="button" title={t("settings.down")} onClick={() => move(i(), 1)}>
-                            ↓
-                          </button>
-                          <button
-                            type="button"
-                            title={t("settings.remove_scope")}
-                            onClick={() => props.set({ t: "list", v: order().filter((_, j) => j !== i()) })}
-                          >
-                            ×
-                          </button>
-                        </span>
-                      </li>
-                    );
-                  }}
-                </For>
-              </ol>
-              <Show when={rest().length > 0}>
-                <span class="tags" style="margin-top:4px">
-                  <For each={rest()}>
-                    {(n) => (
-                      <button
-                        class="tag add"
-                        type="button"
-                        onClick={() => props.set({ t: "list", v: [...order(), n] })}
-                      >
-                        + {n}
-                      </button>
-                    )}
-                  </For>
-                </span>
-              </Show>
-            </div>
-          );
-        })()}
-      {c().kind === "extensions" && (
-        <ExtTable
-          project={
-            props.scope === "global"
-              ? ""
-              : props.scope.startsWith("o:")
-                ? (state.objectives.find((o) => o.id === props.scope.slice(2))?.project ?? "")
-                : props.scope
-          }
-        />
-      )}
     </>
   );
 }
 
+/** What happens to the setting, on the row itself: the common action line (saving, saved, refused with its reason and
+ * « Retry »), or a question with the consequence first. */
+function StatusLine(props: { key: string; ask: string | null; confirm: () => void; cancel: () => void }) {
+  const refused = () => acts().find((a) => a.target === props.key && a.state === "refused");
+  return (
+    <>
+      <Show when={props.ask}>
+        {(text) => (
+          <span class="av-st" data-k="ask" role="status">
+            {text()}{" "}
+            <button type="button" onClick={props.confirm}>
+              {t("settings.confirm")}
+            </button>{" "}
+            <button type="button" onClick={props.cancel}>
+              {t("settings.cancel")}
+            </button>
+          </span>
+        )}
+      </Show>
+      <Show when={!props.ask && markOf(props.key)}>
+        {(state) => (
+          <span class="av-st" data-k={state()} role="status" aria-live="polite">
+            {state() === "running" && t("settings.saving")}
+            {state() === "done" &&
+              `✓ ${RESTART.has(props.key) ? t("settings.next_start") : t("settings.saved_short")}`}
+            {state() === "refused" && (
+              <>
+                {`✕ ${t("settings.refused")} : ${refused()?.reason ?? ""}`}{" "}
+                <Show when={refused()}>
+                  {(a) => (
+                    <>
+                      <button type="button" onClick={() => retryAct(a().id)}>
+                        {t("settings.retry")}
+                      </button>
+                      <Show when={a().fix}>
+                        {(fix) => (
+                          <>
+                            {" "}
+                            <button type="button" onClick={fix().run}>
+                              {fix().label}
+                            </button>
+                          </>
+                        )}
+                      </Show>
+                    </>
+                  )}
+                </Show>
+              </>
+            )}
+          </span>
+        )}
+      </Show>
+    </>
+  );
+}
+
+/** One setting: its title, one sentence, « En savoir plus » for the technical detail, and its control. */
+function Row(props: {
+  s: Setting;
+  scope: string;
+  ask: string | null;
+  set: (v: SettingValue) => void;
+  clear: () => void;
+  confirm: () => void;
+  cancel: () => void;
+}) {
+  const [open, setOpen] = createSignal(false);
+  const tx = () => words(props.s);
+  const level = () => props.s.key === "level" && props.scope !== "global";
+  const project = () => props.scope !== "global";
+  return (
+    <div
+      class="av-row"
+      classList={{ wide: props.s.wide || level(), inline: props.s.control.kind === "switch" }}
+      data-key={props.s.key}
+    >
+      <div class="av-lb">
+        <b>{tx().title}</b>
+        <span class="av-pl">
+          {tx().plain}{" "}
+          <span class="av-meta">
+            <Show when={project() && props.s.modified}>
+              <span class="av-mod">
+                {t("settings.modified")} ·{" "}
+                <button type="button" onClick={props.clear}>
+                  {t("settings.reset")}
+                </button>
+              </span>
+            </Show>
+            <button class="av-more" type="button" aria-expanded={open()} onClick={() => setOpen(!open())}>
+              {open() ? t("settings.learn_less") : t("settings.learn_more")}
+            </button>
+          </span>
+        </span>
+        <StatusLine key={props.s.key} ask={props.ask} confirm={props.confirm} cancel={props.cancel} />
+        <Show when={open()}>
+          <div class="av-detail">
+            <p>{tx().detail}</p>
+            <p class="mono">
+              {t("settings.key")} : {props.s.key}
+            </p>
+          </div>
+        </Show>
+      </div>
+      <div class="av-ct">
+        {level() ? (
+          <AutonomyPicker project={props.scope} note />
+        ) : (
+          <Control s={props.s} tx={tx()} set={props.set} clear={props.clear} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** What the page above already shows in plain form: not repeated here at the user's scope. */
+const COVERED = new Set([
+  "lang",
+  "prefersReducedMotion",
+  "notifications.push.question",
+  "notifications.push.batch",
+  "cleanupPeriodDays",
+]);
+
+/** The technical form, under « Advanced »: every setting of the daemon with its title, one sentence and « Learn more »,
+ * for the user or for one project. Rows are updated in place: the page never moves, the focus stays. */
 export default function Avance() {
   const [scope, setScope] = createSignal(param("s") ?? param("p") ?? "global");
   const [doc, { refetch, mutate }] = createResource(scope, load);
   const [query, setQuery] = createSignal("");
-  const [view, setView] = createSignal<"form" | "file">("form");
-  const [active, setActive] = createSignal("");
-  let searchEl: HTMLInputElement | undefined;
+  const [showFile, setShowFile] = createSignal(false);
+  const [showPath, setShowPath] = createSignal(false);
+  const [asking, setAsking] = createSignal<Record<string, string | undefined>>({});
 
   const q = () => query().trim().toLowerCase();
+  const matches = (s: Setting, secName: string) => {
+    const w = words(s);
+    return `${w.title} ${w.plain} ${w.detail} ${s.key} ${secName} ${s.control.options.map(option).join(" ")}`
+      .toLowerCase()
+      .includes(q());
+  };
+  const shown = (s: Setting) => !(scope() === "global" && COVERED.has(s.key));
   const sections = createMemo(() =>
     (doc()?.sections ?? [])
       .map((sec) => ({
         ...sec,
-        rows: sec.items.filter(
-          (it) =>
-            !q() ||
-            `${it.label} ${it.hint} ${it.control.options.join(" ")} ${it.key}`.toLowerCase().includes(q()) ||
-            sec.name.toLowerCase().includes(q()),
-        ),
+        title: sectionName(sec),
+        rows: sec.items.filter((it) => shown(it) && (!q() || matches(it, sectionName(sec)))),
       }))
       .filter((sec) => sec.rows.length > 0),
   );
-  const scopeName = (id: string) =>
+  const secIds = createMemo(() => sections().map((x) => x.id));
+  const secOf = (id: string) => sections().find((x) => x.id === id);
+  const find = (key: string) =>
     doc()
-      ?.scopes.find((s) => s.id === id)
-      ?.label.trim() ?? id;
+      ?.sections.flatMap((x) => x.items)
+      .find((x) => x.key === key);
+  const scopeName = (id: string) =>
+    id === "global"
+      ? t("settings.scope_all")
+      : (doc()
+          ?.scopes.find((s) => s.id === id)
+          ?.label.trim() ?? id);
 
-  const apply = (s: Setting, value: SettingValue) => {
-    void send({ cmd: "set_setting", scope: scope(), key: s.key, value }).then(() => refetch());
-    toast(
-      `${s.label || t("settings.extension")} : ${value.t === "bool" ? (value.v ? t("settings.yes") : t("settings.no")) : value.t === "list" ? t("settings.updated") : value.t === "auto" ? "auto" : String(value.v)}${scope() === "global" ? "" : ` · ${scopeName(scope())}`}`,
-      { ms: 2200 },
+  const patch = (key: string, value: SettingValue, modified: boolean) =>
+    mutate((d) =>
+      d
+        ? {
+            ...d,
+            sections: d.sections.map((sec) => ({
+              ...sec,
+              items: sec.items.map((it) => (it.key === key ? { ...it, value, modified } : it)),
+            })),
+          }
+        : d,
     );
-  };
-  const reset = (s: Setting) => {
-    void send({ cmd: "reset_setting", scope: scope(), key: s.key }).then(() => refetch());
-    toast(t("settings.reset_done"), { ms: 1800 });
-  };
-
-  const spy = () => {
-    const secs = [...document.querySelectorAll<HTMLElement>(".pg-reglages .grp")];
-    let on = secs[0]?.id ?? "";
-    for (const sec of secs) if (sec.getBoundingClientRect().top < 120) on = sec.id;
-    setActive(on);
-  };
-  onMount(() => {
-    addEventListener("scroll", spy, { passive: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "/" && !(e.target as HTMLElement).closest("input, textarea, select")) {
-        e.preventDefault();
-        searchEl?.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    onCleanup(() => {
-      removeEventListener("scroll", spy);
-      document.removeEventListener("keydown", onKey);
+  const write = (here: string, key: string, value: SettingValue | null) =>
+    refusal(
+      value ? { cmd: "set_setting", scope: here, key, value } : { cmd: "reset_setting", scope: here, key },
+    );
+  /** Writes `value` (or goes back to the inherited one when `null`) through the common action line: the new value is
+   * on screen at once, the old one comes back when the daemon refuses, and « Undo » stays a few seconds. */
+  const commit = (s: Setting, value: SettingValue | null) => {
+    const prev = { value: s.value, modified: s.modified };
+    const here = scope();
+    const title = words(s).title;
+    return act({
+      label: value ? t("settings.saved", { title }) : t("settings.reset_done", { title }),
+      target: s.key,
+      key: `setting:${here}:${s.key}`,
+      apply: () => {
+        if (value) patch(s.key, value, true);
+        return () => patch(s.key, prev.value, prev.modified);
+      },
+      run: async () => {
+        const why = await write(here, s.key, value);
+        void refetch();
+        return why?.split("\n")[0]?.slice(0, 140) ?? null;
+      },
+      undo: async () => {
+        await write(here, s.key, prev.modified ? prev.value : null);
+        void refetch();
+      },
     });
-  });
-  createEffect(() => {
-    if (doc()) queueMicrotask(spy);
-  });
-  void mutate;
+  };
+  const pending = new Map<string, SettingValue>();
+  const ask = (key: string, text: string | undefined) => setAsking((m) => ({ ...m, [key]: text }));
+  const request = (s: Setting, value: SettingValue) => {
+    if (SENSITIVE.has(s.key) && value.t === "text" && !CAREFUL.has(value.v)) {
+      const known = `settings.conf.${value.v}` as Key;
+      ask(s.key, t(known) === known ? t("settings.conf.generic") : t(known));
+      pending.set(s.key, value);
+      return;
+    }
+    void commit(s, value);
+  };
+  const confirm = (key: string) => {
+    const s = find(key);
+    const v = pending.get(key);
+    pending.delete(key);
+    ask(key, undefined);
+    if (s && v) void commit(s, v);
+  };
+  const cancel = (key: string) => {
+    pending.delete(key);
+    ask(key, undefined);
+  };
 
   return (
-    <div class="pg-reglages adv-form">
-      <header class="page-head">
-        <div class="actions">
-          <div class="seg" role="group" aria-label={t("settings.view")}>
-            <button type="button" aria-pressed={view() === "form"} onClick={() => setView("form")}>
-              {t("settings.form")}
-            </button>
-            <button type="button" aria-pressed={view() === "file"} onClick={() => setView("file")}>
-              {t("settings.file")}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <div class="rg-top">
-        <label class="rg-q">
+    <div class="adv-form">
+      <div class="av-top">
+        <label class="av-q">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="m21 21-4.3-4.3" />
           </svg>
           <input
-            ref={searchEl}
             type="search"
-            placeholder={t("settings.search_ph")}
+            placeholder={t("settings.search")}
             aria-label={t("settings.search")}
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
           />
         </label>
-        <label class="scope-sel">
-          {t("settings.scope")}
-          <select
-            value={scope()}
-            onChange={(e) => {
-              setScope(e.currentTarget.value);
-              navigate(`/reglages?s=${encodeURIComponent(e.currentTarget.value)}`, {
-                replace: true,
-                project: e.currentTarget.value.startsWith("o:")
-                  ? undefined
-                  : e.currentTarget.value === "global"
-                    ? ""
-                    : e.currentTarget.value,
-              });
-            }}
-          >
-            <For each={doc()?.scopes ?? []}>
-              {(s) => (
-                <option value={s.id} selected={s.id === scope()}>
-                  {s.label}
-                </option>
-              )}
-            </For>
-          </select>
-        </label>
+        <Show when={(doc()?.scopes.length ?? 0) > 1}>
+          <label class="av-scope">
+            {t("settings.scope")}
+            <select
+              value={scope()}
+              onChange={(e) => {
+                setScope(e.currentTarget.value);
+                navigate(`/reglages?s=${encodeURIComponent(e.currentTarget.value)}`, {
+                  replace: true,
+                  project: e.currentTarget.value === "global" ? "" : e.currentTarget.value,
+                });
+              }}
+            >
+              <For each={doc()?.scopes ?? []}>
+                {(s) => (
+                  <option value={s.id} selected={s.id === scope()}>
+                    {scopeName(s.id)}
+                  </option>
+                )}
+              </For>
+            </select>
+          </label>
+        </Show>
         <Show when={doc.error}>
           <ErrorCard what={t("set.what")} retry={() => void refetch()} />
         </Show>
         <Show when={doc()}>
           {(d) => (
-            <p class="scope-note">
-              <Show
-                when={d().scope.id !== "global"}
-                fallback={
-                  <>
-                    {t("settings.global_note")} <b class="mono">{d().scope.file}</b>
-                  </>
-                }
-              >
-                <Bold text={t("settings.inherits", { from: scopeName(d().scope.parent ?? "global") })} /> ·{" "}
-                {d().scope.modified > 0 ? (
-                  <span class="sig-run">{t("settings.modified_here", { n: d().scope.modified })}</span>
-                ) : (
-                  t("settings.nothing_here")
-                )}{" "}
-                · <b class="mono">{d().scope.file}</b>
+            <p class="av-note">
+              {d().scope.id === "global"
+                ? t("settings.global_note")
+                : d().scope.modified === 0
+                  ? t("settings.own_none")
+                  : d().scope.modified === 1
+                    ? t("settings.own_one")
+                    : t("settings.own_n", { n: d().scope.modified })}
+              <Show when={d().scope.id !== "global"}>
+                {" "}
+                <button
+                  class="av-more"
+                  type="button"
+                  aria-expanded={showPath()}
+                  onClick={() => setShowPath(!showPath())}
+                >
+                  {t("settings.learn_more")}
+                </button>
+                <Show when={showPath()}>
+                  <span class="av-detail mono">
+                    {t("settings.where")} : {d().scope.file}
+                  </span>
+                </Show>
               </Show>
             </p>
           )}
         </Show>
       </div>
 
-      <div class="rg">
-        <nav class="rg-nav" aria-label={t("settings.sections")}>
-          <Show when={view() === "form"}>
-            <For each={doc()?.sections ?? []}>
-              {(sec) => {
-                const visible = () => sections().some((x) => x.id === sec.id);
-                const n = () => sec.items.filter((it) => it.modified).length;
-                return (
-                  <a
-                    href={`#${sec.id}`}
-                    hidden={!visible()}
-                    classList={{ on: active() === sec.id }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      document.getElementById(sec.id)?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  >
-                    <Icon name={sec.icon as IconName} />
-                    {sec.name}
-                    <Show when={scope() !== "global" && n() > 0}>
-                      <span class="n" title={t("settings.modified_title")}>
-                        {n()}
-                      </span>
-                    </Show>
-                  </a>
-                );
-              }}
-            </For>
-          </Show>
-        </nav>
-        <div>
-          <Show when={view() === "file"}>
-            <div class="file-head">
-              <Icon name="file" />
-              <span class="mono">{doc()?.scope.file}</span>
-              <span class="sp" style="flex:1" />
-              <span>{t("settings.file_hint")}</span>
+      <Show when={doc()?.needs_ticket_source}>
+        {(p) => (
+          <div class="card" style="padding:16px;margin-bottom:16px">
+            <b class="strong">{t("settings.pilot_needs")}</b>
+            <p class="muted" style="margin:4px 0 12px">
+              {t("settings.pilot_needs_text", { project: p() })}
+            </p>
+            <NoSource
+              project={
+                state.projects.find((x) => x.id === p()) as NonNullable<
+                  ReturnType<typeof state.projects.find>
+                >
+              }
+            />
+          </div>
+        )}
+      </Show>
+      <For each={secIds()}>
+        {(id) => (
+          <section class="av-grp" id={`adv-${id}`}>
+            <h3>{secOf(id)?.title}</h3>
+            <div class="av-box">
+              <For each={secOf(id)?.rows.map((r) => r.key) ?? []}>
+                {(key) => (
+                  <Show when={find(key)}>
+                    <Row
+                      s={find(key) as Setting}
+                      scope={scope()}
+                      ask={asking()[key] ?? null}
+                      set={(v) => request(find(key) as Setting, v)}
+                      clear={() => void commit(find(key) as Setting, null)}
+                      confirm={() => confirm(key)}
+                      cancel={() => cancel(key)}
+                    />
+                  </Show>
+                )}
+              </For>
             </div>
+          </section>
+        )}
+      </For>
+      <Show when={doc() && secIds().length === 0}>
+        <p class="muted av-empty">{t("settings.no_match", { q: query() })}</p>
+      </Show>
+      <Show when={doc()?.toml}>
+        <div class="av-file">
+          <button
+            class="av-more"
+            type="button"
+            aria-expanded={showFile()}
+            onClick={() => setShowFile(!showFile())}
+          >
+            {t("settings.file")}
+          </button>
+          <Show when={showFile()}>
+            <p class="muted">{t("settings.file_hint")}</p>
             <pre class="code file">{doc()?.toml}</pre>
           </Show>
-          <Show when={view() === "form"}>
-            <Show when={doc()?.needs_ticket_source}>
-              {(p) => (
-                <div class="card" style="padding:14px 16px;margin-bottom:16px">
-                  <b class="strong">{t("settings.pilot_needs")}</b>
-                  <p class="muted" style="margin:4px 0 10px">
-                    {t("settings.pilot_needs_text", { project: p() })}
-                  </p>
-                  <NoSource
-                    project={
-                      state.projects.find((x) => x.id === p()) as NonNullable<
-                        ReturnType<typeof state.projects.find>
-                      >
-                    }
-                  />
-                </div>
-              )}
-            </Show>
-            <For
-              each={sections()}
-              fallback={
-                <Show when={doc()}>
-                  <div class="empty-q">{t("settings.no_match", { q: query() })}</div>
-                </Show>
-              }
-            >
-              {(sec) => (
-                <section class="grp" id={sec.id}>
-                  <h2>
-                    <Icon name={sec.icon as IconName} />
-                    {sec.name}
-                  </h2>
-                  <Show when={sec.desc}>
-                    <p>{sec.desc}</p>
-                  </Show>
-                  <div class="box">
-                    <For each={sec.rows}>
-                      {(s) => (
-                        <div class={`st-row ${s.wide ? "wide" : ""}`}>
-                          <Show when={s.label}>
-                            <div class="lb">
-                              <b>{s.label}</b>
-                              <Show when={s.hint}>
-                                <small>{s.hint}</small>
-                              </Show>
-                              <Show when={scope() !== "global"}>
-                                {s.modified ? (
-                                  <span class="inh mod">
-                                    {t("settings.modified_inline")} ·{" "}
-                                    <button type="button" onClick={() => reset(s)}>
-                                      {t("settings.reset")}
-                                    </button>
-                                  </span>
-                                ) : (
-                                  <span class="inh">
-                                    {t("settings.inherited", {
-                                      from: s.from === "default" ? "Global" : scopeName(s.from),
-                                    })}
-                                  </span>
-                                )}
-                              </Show>
-                            </div>
-                          </Show>
-                          <div class="ct">
-                            <Control s={s} scope={scope()} label={s.label} set={(v) => apply(s, v)} />
-                          </div>
-                        </div>
-                      )}
-                    </For>
-                  </div>
-                </section>
-              )}
-            </For>
-          </Show>
         </div>
-      </div>
+      </Show>
     </div>
   );
 }
