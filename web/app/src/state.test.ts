@@ -34,6 +34,8 @@ const empty = (): Snapshot => ({
   capacity: [],
   routines: [],
   settings: { autopilot: true, auto_switch: true, quiet_hours: null },
+  language: "",
+  offer: false,
 });
 
 describe("applyDelta", () => {

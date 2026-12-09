@@ -1092,6 +1092,12 @@ pub struct Snapshot {
     pub capacity: Vec<CapacityDay>,
     pub routines: Vec<Routine>,
     pub settings: Settings,
+    /// The language of the person (`fr` or `en`); empty when the daemon does not know it.
+    #[serde(default)]
+    pub language: String,
+    /// The offer to install the service of a daemon started by hand is waiting for an answer.
+    #[serde(default)]
+    pub offer: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

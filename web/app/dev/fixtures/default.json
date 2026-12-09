@@ -905,6 +905,8 @@
     "autopilot": true,
     "auto_switch": true
   },
+  "language": "fr",
+  "offer": false,
   "capacity": [
     {
       "day": -1036800,

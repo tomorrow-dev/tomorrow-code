@@ -4,7 +4,7 @@ import type { Command } from "./gen/Command";
 import type { Delta } from "./gen/Delta";
 import type { Reply } from "./gen/Reply";
 import type { Snapshot } from "./gen/Snapshot";
-import { say, t } from "./i18n";
+import { adoptLanguage, say, t } from "./i18n";
 import { http } from "./net";
 import { param } from "./router";
 import { applyDelta } from "./state";
@@ -26,6 +26,8 @@ const empty = (): Snapshot => ({
   capacity: [],
   routines: [],
   settings: { autopilot: true, auto_switch: true, quiet_hours: null },
+  language: "",
+  offer: false,
 });
 
 export const [state, setState] = createStore<Snapshot>(empty());
@@ -76,6 +78,7 @@ async function resync(): Promise<void> {
       else setState(reconcile(snapshot, { key: "id" }));
       setLoad("ready");
     });
+    void adoptLanguage(snapshot.language);
   } catch {
     setLoad("error");
     throw new Error("snapshot");

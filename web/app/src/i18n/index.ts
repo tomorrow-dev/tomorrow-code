@@ -71,42 +71,19 @@ export type Namespace = keyof typeof NAMESPACES;
 
 const STORAGE = "tmrw.locale";
 
-/** The language of the person: the `lang` setting of tmrw when it names one, else the language the daemon speaks
- * (the label of that setting is written in it, which follows the system locale), else the browser's. */
-async function daemonLocale(): Promise<Locale | null> {
-  const known = sessionStorage.getItem(STORAGE);
-  if (known === "fr" || known === "en") return known;
-  try {
-    const res = await http("/api/settings?scope=global", undefined, {
-      background: true,
-      expect: [401, 403, 404, 501],
-    });
-    if (!res.ok) return null;
-    const doc = (await res.json()) as {
-      sections: { items: { key: string; label: string; value: { t: string; v: unknown } }[] }[];
-    };
-    const item = doc.sections.flatMap((s) => s.items).find((i) => i.key === "lang");
-    if (!item) return null;
-    const set = item.value.t === "text" ? String(item.value.v).toLowerCase() : "";
-    const found: Locale = set.startsWith("fr")
-      ? "fr"
-      : set.startsWith("en")
-        ? "en"
-        : item.label === "Langue"
-          ? "fr"
-          : "en";
-    sessionStorage.setItem(STORAGE, found);
-    return found;
-  } catch {
-    return null;
-  }
-}
-
-const initial = async (): Promise<Locale> => {
+/** Before the first snapshot: the choice kept on this device, else the language of the browser. */
+const initial = (): Locale => {
   const saved = localStorage.getItem(STORAGE);
   if (saved === "fr" || saved === "en") return saved;
-  return (await daemonLocale()) ?? (navigator.language.startsWith("fr") ? "fr" : "en");
+  return navigator.language.startsWith("fr") ? "fr" : "en";
 };
+
+/** The language of the person, as the snapshot gives it; a choice made on this device keeps priority. */
+export async function adoptLanguage(language: string): Promise<void> {
+  const saved = localStorage.getItem(STORAGE);
+  if (saved === "fr" || saved === "en") return;
+  if ((language === "fr" || language === "en") && language !== locale()) await setLocale(language);
+}
 
 const [locale, setLocaleSignal] = createSignal<Locale>("en");
 const [dict, setDict] = createSignal<Dict>(en);
@@ -138,10 +115,7 @@ export async function loadStrings(ns: Namespace | Namespace[]): Promise<void> {
   setDict(merge(locale()));
 }
 
-export const initLocale = (): Promise<void> =>
-  initial()
-    .then((l) => setLocale(l))
-    .then(() => loadStrings("daemon"));
+export const initLocale = (): Promise<void> => setLocale(initial()).then(() => loadStrings("daemon"));
 export { locale };
 
 /** Resolves the `(s)` of a text for the count `n`: French writes 0 and 1 in the singular, English only 1. */

@@ -190,6 +190,11 @@ impl ServiceOffer {
         !self.file.exists() && !self.service.installed() && probe(&self.socket).is_ok()
     }
 
+    /// `pending` from inside the daemon: it runs, so its own socket is not probed.
+    pub fn pending_here(&self) -> bool {
+        !self.file.exists() && !self.service.installed()
+    }
+
     /// Keeps the answer; an accepted offer starts `tmrw daemon install` in the background, which
     /// takes over the running daemon.
     pub fn answer(&self, install: bool) -> Result<(), String> {

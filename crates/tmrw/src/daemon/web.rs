@@ -1642,6 +1642,9 @@ impl Backend for DaemonBackend {
                 autopilot: modes.global,
                 quiet_hours: quiet_hours(),
             },
+            language: language(config_dir.as_deref()),
+            offer: tmrw_config::Dirs::from_env()
+                .is_ok_and(|dirs| super::ServiceOffer::new(&dirs).pending_here()),
             ..Snapshot::default()
         }
     }
@@ -4525,6 +4528,21 @@ fn identity(card: &Card) -> SessionIdentity {
 }
 
 /// The quiet hours of `channels.quietHours` in the user file, 22:00 to 08:00 unless set.
+/// The language of the person: the `lang` setting when it names one, else the locale of the daemon.
+fn language(config_dir: Option<&Path>) -> String {
+    let Some(config_dir) = config_dir else {
+        return String::new();
+    };
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let lang = tmrw_config::SettingsStore::open(tmrw_config::Schema::builtin(), &cwd, config_dir)
+        .lang(|var| std::env::var(var).ok());
+    match lang {
+        tmrw_config::Lang::Fr => "fr",
+        tmrw_config::Lang::En => "en",
+    }
+    .to_owned()
+}
+
 fn quiet_hours() -> Option<QuietHours> {
     let default = QuietHours {
         from: 22 * 60,

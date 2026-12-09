@@ -15,4 +15,12 @@ import type { Settings } from "./Settings";
 /**
  * State of the Vue at `seq`; deltas then continue from `seq + 1`.
  */
-export type Snapshot = { seq: number, hosts: Array<Host>, projects: Array<Project>, decisions: Array<Decision>, sessions: Array<Session>, objectives: Array<Objective>, accounts: Array<Account>, feed: Array<FeedItem>, delivered: Array<Delivered>, periods: Array<PeriodSummary>, capacity: Array<CapacityDay>, routines: Array<Routine>, settings: Settings, };
+export type Snapshot = { seq: number, hosts: Array<Host>, projects: Array<Project>, decisions: Array<Decision>, sessions: Array<Session>, objectives: Array<Objective>, accounts: Array<Account>, feed: Array<FeedItem>, delivered: Array<Delivered>, periods: Array<PeriodSummary>, capacity: Array<CapacityDay>, routines: Array<Routine>, settings: Settings, 
+/**
+ * The language of the person (`fr` or `en`); empty when the daemon does not know it.
+ */
+language: string, 
+/**
+ * The offer to install the service of a daemon started by hand is waiting for an answer.
+ */
+offer: boolean, };
