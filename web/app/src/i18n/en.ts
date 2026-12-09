@@ -365,6 +365,8 @@ export const en: Record<CoreKey, string> = {
   "bulk.accepted": "{n} proposals accepted",
   "decide.ok": "OK",
   "decide.other": "Other choice",
+  "decide.other_answer": "Other…",
+  "decide.other_hint": "Your answer",
   "decide.recommended": "My suggestion",
   "decide.if_no": "If you refuse: {text}",
   "decide.details": "Details",

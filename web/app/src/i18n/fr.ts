@@ -367,6 +367,8 @@ export const fr = {
   "bulk.accepted": "{n} propositions acceptées",
   "decide.ok": "OK",
   "decide.other": "Autre choix",
+  "decide.other_answer": "Autre…",
+  "decide.other_hint": "Ta réponse",
   "decide.recommended": "Ma suggestion",
   "decide.if_no": "Si tu refuses : {text}",
   "decide.details": "Détails",

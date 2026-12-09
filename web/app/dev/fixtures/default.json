@@ -142,16 +142,29 @@
         "kind": "scoping",
         "questions": [
           {
+            "id": "inbox/router-1",
             "text": "Quel signal déclenche une montée de modèle ?",
             "options": ["Échec d'outil ou de test", "Score du petit modèle", "Les deux"]
           },
           {
+            "id": "inbox/router-2",
             "text": "Quand autoriser le changement de modèle ?",
-            "options": ["Aux frontières de tâche", "À chaque pas"]
+            "options": ["Aux frontières de tâche", "À chaque pas", "Seulement sur demande"]
           },
           {
+            "id": "inbox/router-3",
             "text": "Lancer d'abord en mode shadow ?",
-            "options": ["Oui, une semaine", "Non"]
+            "options": ["Oui, une semaine", "Oui, trois jours", "Non, directement"]
+          },
+          {
+            "id": "inbox/router-4",
+            "text": "Que faire d'un modèle qui n'est plus disponible ?",
+            "options": [
+              "Passer au suivant de la liste, sans rien demander",
+              "Prévenir et attendre une réponse",
+              "Arrêter le travail en cours",
+              "Basculer sur l'autre abonnement"
+            ]
           }
         ]
       }

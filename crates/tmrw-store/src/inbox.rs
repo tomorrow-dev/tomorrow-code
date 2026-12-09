@@ -181,6 +181,20 @@ impl Journal {
         latest(rows)
     }
 
+    /// Whether the planner already asked a framing question for `project`, answered or not: a
+    /// project is framed in one wave.
+    pub fn inbox_framed(&self, project: &str) -> Result<bool, Error> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT 1 FROM decisions WHERE kind = 'framing' AND project = ?1
+                 AND question LIKE '%\"mission\"%' LIMIT 1",
+            )?
+            .query_row([project], |_| Ok(()))
+            .optional()?
+            .is_some())
+    }
+
     /// At most `limit` decisions that wait and are due at `now` or before, the earliest due first.
     pub fn inbox_due(&self, now: i64, limit: usize) -> Result<Vec<InboxEntry>, Error> {
         let mut statement = self.conn.prepare_cached(&format!(

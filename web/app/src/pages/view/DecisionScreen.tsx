@@ -18,6 +18,8 @@ import { Icon } from "../../shell/Icon";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
+import { answer, Choices } from "./Answers";
+import { questionsOf } from "./choices";
 import {
   onScreen,
   openDecision,
@@ -43,6 +45,9 @@ const SHOWN = 3;
 function others(d: Decision): string[] {
   return d.detail.kind === "question" ? d.detail.question.options.slice(1) : [];
 }
+
+/** Whether a decision is a framing: every question shows all its answers, the recommended one selected. */
+const framing = (d: Decision): boolean => d.detail.kind === "scoping";
 
 /** The technical side, folded under "Details": what the page already knows of the decision. */
 function Details(props: { d: Decision }) {
@@ -113,6 +118,8 @@ export default function DecisionScreen() {
   // The walk: the questions as they stood when it began, the answers staged until "Apply".
   const [items] = createSignal<Decision[]>(reviewing() ? waiting() : []);
   const [index, setIndex] = createSignal(0);
+  // The question shown inside a framing, which asks several one screen at a time.
+  const [qi, setQi] = createSignal(0);
   const [staged, setStaged] = createSignal<Record<string, Staged>>({});
   const total = () => items().length;
   const summary = () => reviewing() && index() >= total() && applied() === null;
@@ -126,6 +133,7 @@ export default function DecisionScreen() {
   };
   const reset = () => {
     setMode("ask");
+    setQi(0);
     setPick(null);
     setOwn("");
     queueMicrotask(() => ok?.focus());
@@ -143,8 +151,14 @@ export default function DecisionScreen() {
 
   const accept = (d: Decision) => {
     if (reviewing()) return stage(d, { choice: null, note: null, later: false });
-    resolve([d]);
+    if (framing(d)) answer(d);
+    else resolve([d]);
     close();
+  };
+  // "OK" walks the questions of a framing, then answers the decision.
+  const next = (d: Decision) => {
+    if (framing(d) && qi() < questionsOf(d).length - 1) return setQi(qi() + 1);
+    accept(d);
   };
   const later = (d: Decision) => {
     if (reviewing()) return stage(d, { choice: null, note: null, later: true });
@@ -178,6 +192,7 @@ export default function DecisionScreen() {
     reset();
   };
   const back = () => {
+    if (qi() > 0 && !summary()) return setQi(qi() - 1);
     if (mode() === "other") {
       if (changing()) setIndex(total());
       setChanging(false);
@@ -213,7 +228,8 @@ export default function DecisionScreen() {
       choice: staged()[d.id]?.choice ?? null,
       note: staged()[d.id]?.note ?? null,
     }));
-    settleAnswers(list);
+    settleAnswers(list.filter((a) => a.later || !framing(a.d)));
+    for (const a of list) if (!a.later && framing(a.d)) answer(a.d);
     setApplied({ n: list.filter((a) => !a.later).length, later: list.filter((a) => a.later).length });
   };
 
@@ -232,8 +248,13 @@ export default function DecisionScreen() {
     const asking = mode() === "ask";
     if (e.key === "Enter" && !interactive && asking) {
       e.preventDefault();
-      accept(d);
-    } else if (asking && e.key.toLowerCase() === "o" && (others(d).length > 0 || d.kind === "delivery")) {
+      next(d);
+    } else if (
+      asking &&
+      e.key.toLowerCase() === "o" &&
+      !framing(d) &&
+      (others(d).length > 0 || d.kind === "delivery")
+    ) {
       e.preventDefault();
       setMode("other");
     } else if (asking && e.key.toLowerCase() === "l") {
@@ -242,7 +263,7 @@ export default function DecisionScreen() {
     } else if (asking && e.key === "A" && reviewing() && acceptable().length > 1) {
       e.preventDefault();
       acceptAll();
-    } else if (e.key === "ArrowLeft" && reviewing() && (index() > 0 || !asking)) {
+    } else if (e.key === "ArrowLeft" && (reviewing() || qi() > 0) && (index() > 0 || qi() > 0 || !asking)) {
       e.preventDefault();
       back();
     }
@@ -453,10 +474,26 @@ export default function DecisionScreen() {
                   <Code text={decisionTitle(d())} />
                 </h2>
                 <Show when={mode() === "ask"}>
-                  <div class="ds-rec">
-                    <small>{t("decide.recommended")}</small>
-                    <b>{say(d().recommended ?? d().action)}</b>
-                  </div>
+                  <Show
+                    when={framing(d()) ? questionsOf(d())[qi()] : undefined}
+                    fallback={
+                      <div class="ds-rec">
+                        <small>{t("decide.recommended")}</small>
+                        <b>{say(d().recommended ?? d().action)}</b>
+                      </div>
+                    }
+                  >
+                    {(q) => (
+                      <>
+                        <Show when={questionsOf(d()).length > 1}>
+                          <span class="num">
+                            {t("decide.of", { i: qi() + 1, n: questionsOf(d()).length })}
+                          </span>
+                        </Show>
+                        <Choices d={d()} k={qi()} q={q()} />
+                      </>
+                    )}
+                  </Show>
                   <section class="ds-why">
                     <h3>{t("decide.why")}</h3>
                     <p>{d().why ? say(d().why ?? "") : say(d().context)}</p>
@@ -532,12 +569,13 @@ export default function DecisionScreen() {
                 }
               >
                 <footer class="ds-f">
-                  <button class="btn primary" type="button" ref={ok} onClick={() => accept(d())}>
+                  <button class="btn primary" type="button" ref={ok} onClick={() => next(d())}>
                     {t("decide.ok")}
                   </button>
                   <button
                     class="btn"
                     type="button"
+                    hidden={framing(d())}
                     disabled={others(d()).length === 0 && d().kind !== "delivery"}
                     onClick={() => setMode("other")}
                   >

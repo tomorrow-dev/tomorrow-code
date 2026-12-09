@@ -135,6 +135,43 @@ pub struct PlannedQuestion {
     pub key: String,
     pub question: String,
     pub recommendation: String,
+    /// The other plausible answers, 1 to 3, besides the recommendation.
+    #[serde(default)]
+    pub options: Vec<String>,
+}
+
+/// Most characters of the text of an answer: the detail goes in the question, under « Détails ».
+pub const OPTION_MAX_CHARS: usize = 80;
+/// Most answers offered to one question.
+pub const OPTIONS_MAX: usize = 4;
+
+/// The answers offered for a question: the recommendation first, then the others without
+/// duplicates, 4 at most, each of [`OPTION_MAX_CHARS`] characters at most.
+pub fn choices(recommendation: &str, others: &[String]) -> Vec<String> {
+    let clip = |text: &str| {
+        let text = text.trim();
+        if text.chars().count() <= OPTION_MAX_CHARS {
+            return text.to_owned();
+        }
+        let head: String = text.chars().take(OPTION_MAX_CHARS - 1).collect();
+        format!("{}…", head.trim_end())
+    };
+    let mut out: Vec<String> = Vec::new();
+    for text in std::iter::once(recommendation).chain(others.iter().map(String::as_str)) {
+        let text = clip(text);
+        if !text.is_empty() && !out.contains(&text) {
+            out.push(text);
+        }
+    }
+    out.truncate(OPTIONS_MAX);
+    out
+}
+
+impl PlannedQuestion {
+    /// The answers of this question, the recommended one first.
+    pub fn choices(&self) -> Vec<String> {
+        choices(&self.recommendation, &self.options)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,8 +232,12 @@ impl GoalPlan {
                 }},
                 "questions": { "type": "array", "items": {
                     "type": "object",
-                    "required": ["key", "question", "recommendation"],
-                    "properties": { "key": text, "question": text, "recommendation": text }
+                    "required": ["key", "question", "recommendation", "options"],
+                    "properties": {
+                        "key": text, "question": text, "recommendation": text,
+                        "options": { "type": "array", "minItems": 1, "maxItems": 3,
+                                     "items": { "type": "string", "maxLength": 80 } }
+                    }
                 }}
             }
         })
@@ -290,5 +331,26 @@ mod tests {
             GoalPlan::parse(&unknown),
             Err(PlanError::UnknownReference { .. })
         ));
+    }
+
+    #[test]
+    fn a_question_offers_its_recommendation_first_among_two_to_four_short_answers() {
+        let long = "x".repeat(200);
+        let others = vec![
+            "B".to_owned(),
+            "A".to_owned(),
+            long.clone(),
+            "D".to_owned(),
+            "E".to_owned(),
+        ];
+        let got = choices("A", &others);
+        assert_eq!(got.len(), OPTIONS_MAX);
+        assert_eq!(&got[..2], ["A", "B"]);
+        assert_eq!(got[2].chars().count(), OPTION_MAX_CHARS);
+        assert!(got[2].ends_with('…'));
+        let plan = json!({ "prs": [pr("a", &[])], "questions": [
+            { "key": "q", "question": "Which?", "recommendation": "A" }] })
+        .to_string();
+        assert_eq!(GoalPlan::parse(&plan).unwrap().questions[0].choices(), ["A"]);
     }
 }

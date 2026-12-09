@@ -12,7 +12,7 @@ export const [reviewScope, setReviewScope] = createSignal<string | null>(null);
 /** Whether `d` is settled on the decision screen: an answer the recommendation gives, with no text to edit. */
 export function onScreen(d: { kind: string; detail: { kind: string; proposal?: unknown } }): boolean {
   return (
-    ["delivery", "budget", "trust", "permission", "question"].includes(d.kind) &&
+    ["delivery", "budget", "trust", "permission", "question", "scoping"].includes(d.kind) &&
     !(d.detail.kind === "permission" && d.detail.proposal != null)
   );
 }

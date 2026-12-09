@@ -209,6 +209,39 @@ const BACKLOG_TITLES = [
   "Exporter et importer les tâches au format JSON : bouton dans les réglages, validation du fichier à l'import, message clair en cas d'erreur et aperçu du nombre de tâches qui seront ajoutées ou remplacées",
 ];
 
+/** A framing wave as the planner files it: 2 to 4 answers per question, the recommended one first, 80 characters at most. */
+const FRAMING_QUESTIONS = [
+  {
+    id: "inbox/framing-0",
+    text: "Où ranger les tâches de l'application ?",
+    options: [
+      "Dans le navigateur, sans compte",
+      "Sur un serveur, avec un compte",
+      "Dans un fichier à exporter",
+    ],
+  },
+  {
+    id: "inbox/framing-q2",
+    text: "Faut-il une synchronisation hors ligne dès la première version ?",
+    options: ["Non, plus tard", "Oui, avec reprise après coupure"],
+  },
+  {
+    id: "inbox/framing-q3",
+    text: "Quel style pour l'interface ?",
+    options: [
+      "Sobre, clair et sombre selon l'appareil",
+      "Coloré",
+      "Celui d'une autre application que tu me montres",
+      "Je ne sais pas",
+    ],
+  },
+  {
+    id: "inbox/framing-q4",
+    text: "Quels appareils d'abord ?",
+    options: ["Téléphone et ordinateur", "Ordinateur seulement", "Téléphone seulement"],
+  },
+];
+
 /** The default snapshot with the shape of a real project that was just framed: one project whose tickets come from a
  * backlog file, and one scoping decision per question, all titled with their kind. */
 function real(base: Snapshot): Snapshot {
@@ -243,7 +276,11 @@ function real(base: Snapshot): Snapshot {
     outside_envelope: false,
     detail: {
       kind: "scoping" as const,
-      questions: [{ text: "framing", options: [title.slice(0, 120), "Autre choix"] }],
+      // The first one is a framing of four questions, each with its answers, long ones included.
+      questions:
+        i === 0
+          ? FRAMING_QUESTIONS
+          : [{ id: `inbox/framing-${i}`, text: "framing", options: [title.slice(0, 120), "Autre choix"] }],
     },
   }));
   out.sessions = out.sessions

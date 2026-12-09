@@ -826,12 +826,27 @@
 .pg-view .qz label {
   display: flex;
   gap: var(--sp-2);
-  align-items: baseline;
-  padding: 6px 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   margin-bottom: var(--sp-1);
   cursor: pointer;
+}
+.pg-view .qz-t {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pg-view .qz-x {
+  overflow-wrap: anywhere;
+}
+.pg-view .qz-free {
+  width: 100%;
+  margin-top: 4px;
 }
 .pg-view .qz label:has(input:checked) {
   border-color: var(--strong);
@@ -841,9 +856,9 @@
   accent-color: var(--strong);
 }
 .pg-view .qz .rec {
-  margin-left: auto;
   font-size: var(--fs-xs);
   color: var(--muted);
+  white-space: nowrap;
 }
 .pg-view .gauge {
   margin-bottom: var(--sp-3);

@@ -551,7 +551,7 @@ impl DaemonBackend {
         }
         match inbox.settle(id, answer, tmrw_core::SettledBy::Person).await {
             Ok(Some(_)) => {
-                if is_pilot_framing(&entry) {
+                if is_pilot_framing(&entry) && self.heads_group(&entry).await {
                     self.settle_siblings(inbox, &entry, note.as_deref()).await;
                 }
                 if super::work::asks_a_write(&entry) {
@@ -566,6 +566,25 @@ impl DaemonBackend {
             Ok(None) => Err(Rejected::new("the decision was already settled")),
             Err(error) => Err(Rejected::new(error)),
         }
+    }
+
+    /// Whether `entry` is the first framing question that waits of its project, the one the
+    /// decision of the queue carries: a question answered by itself, before it, settles no other.
+    async fn heads_group(&self, entry: &tmrw_core::InboxEntry) -> bool {
+        let journal = self.data.join("journal.db");
+        let (id, project) = (entry.id.clone(), entry.project.clone());
+        tokio::task::spawn_blocking(move || {
+            tmrw_store::Journal::open(journal)
+                .and_then(|journal| journal.inbox_pending(0, 200))
+                .map(|page| page.entries)
+                .unwrap_or_default()
+                .iter()
+                .all(|other| {
+                    other.id == id || other.project != project || !is_pilot_framing(other)
+                })
+        })
+        .await
+        .unwrap_or(true)
     }
 
     /// The other framing questions of the project, gathered with `entry` in one decision of the
@@ -4073,6 +4092,7 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
         },
         DecisionKind::Scoping => Detail::Scoping {
             questions: vec![Question {
+                id: format!("{INBOX}/{}", entry.id),
                 text: title.clone(),
                 options: options.clone(),
             }],
@@ -4089,6 +4109,7 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
         }
         _ => Detail::Question {
             question: Question {
+                id: String::new(),
                 text: title.clone(),
                 options: options.clone(),
             },
@@ -4357,6 +4378,7 @@ fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Dec
                 .unwrap_or_default(),
             Detail::Question {
                 question: Question {
+                    id: String::new(),
                     text: first.question.clone(),
                     options: first.options.iter().map(|o| o.label.clone()).collect(),
                 },

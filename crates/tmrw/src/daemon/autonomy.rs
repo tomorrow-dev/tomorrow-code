@@ -201,6 +201,7 @@ impl Executor {
             self.settle();
             self.settle_adhoc();
             let journal = self.journal.clone();
+            let _ = Planning::new(&mut self.graph, &journal).apply_due(now_secs().saturating_mul(1000));
             let _ = Planning::new(&mut self.graph, &journal).open_answered();
             let (root, registry) = (self.root.clone(), self.registry.clone());
             let load = tokio::task::spawn_blocking(move || sample(&root, &registry))
@@ -899,7 +900,10 @@ impl Executor {
             SupervisorDecision::Park {
                 question,
                 recommendation,
+                options,
             } => {
+                let choices = tmrw_core::answer_choices(&recommendation, &options);
+                let recommendation = choices.first().cloned().unwrap_or(recommendation);
                 let project = self.root_of(&pr).to_string_lossy().into_owned();
                 // The same question, still open for the project, is not asked twice.
                 let asked = journal
@@ -918,10 +922,13 @@ impl Executor {
                         session: SessionId(pr.session_id.clone().unwrap_or_default()),
                         project,
                         kind: InboxKind::Framing,
-                        question: json!({ "text": question, "mission": mission }),
+                        question: json!({
+                            "text": question, "mission": mission, "options": choices,
+                        }),
                         recommendation: Some(json!(recommendation)),
                         reversible: true,
-                        due_at: due(now, crate::session::ask_delay(&self.root_of(&pr))),
+                        due_at: super::planning::framing_delay(&self.root_of(&pr))
+                            .and_then(|delay| due(now, delay)),
                         state: InboxState::Pending,
                         answer: None,
                         settled_by: None,
@@ -1303,9 +1310,17 @@ impl Executor {
             self.journal.clone(),
             node.session_id.clone().unwrap_or_default(),
         );
-        let project = self.root_of(node).to_string_lossy().into_owned();
+        let root = self.root_of(node);
+        let project = root.to_string_lossy().into_owned();
+        let delay = super::planning::framing_delay(&root);
         let made = Planning::new(&mut self.graph, &journal)
-            .materialize(&plan, &mission, &session, &project)
+            .materialize(
+                &plan,
+                &mission,
+                &session,
+                &project,
+                delay,
+            )
             .is_ok();
         if made {
             self.journal_estimate(&plan, &session, node.ticket.as_deref(), &mission);

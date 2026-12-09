@@ -3,4 +3,9 @@
 /**
  * A question with its choices; the first choice is the recommended one.
  */
-export type Question = { text: string, options: Array<string>, };
+export type Question = { 
+/**
+ * The id of the decision this question is, to answer it by itself; empty when the decision
+ * holds this question alone.
+ */
+id: string, text: string, options: Array<string>, };

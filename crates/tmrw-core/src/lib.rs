@@ -83,7 +83,7 @@ pub use agent::{AgentConfig, Core, MAX_TURNS, ToolFactory, agent_lines};
 pub use autonomy::{
     Admission, CARD_MAX_BYTES, Estimate, FAILURES_BEFORE_STRONG, GoalPlan, Load, Mechanics, Method,
     MethodPhase, ModelTier, NodeCard, Phase, PhaseEstimate, PlanError, PlannedCriterion, PlannedPr,
-    PlannedQuestion, PluginMethod, Role, RoleModels, SupervisorBrief, SupervisorDecision,
+    PlannedQuestion, PluginMethod, Role, RoleModels, SupervisorBrief, SupervisorDecision, choices as answer_choices,
     SupervisorDecisionError, SupervisorEvent, Wait,
 };
 pub use catalog::{CommandCatalog, CommandEntry, CommandKind, SkillShown};

@@ -17,7 +17,7 @@ pub use estimate::{Estimate, Phase, PhaseEstimate};
 pub use mechanics::Mechanics;
 pub use method::{Method, MethodPhase, PluginMethod};
 pub use planner::{
-    CARD_MAX_BYTES, GoalPlan, NodeCard, PlanError, PlannedCriterion, PlannedPr, PlannedQuestion,
+    CARD_MAX_BYTES, GoalPlan, NodeCard, PlanError, PlannedCriterion, PlannedPr, PlannedQuestion, choices,
 };
 pub use roles::{FAILURES_BEFORE_STRONG, ModelTier, Role, RoleModels};
 pub use supervisor::{

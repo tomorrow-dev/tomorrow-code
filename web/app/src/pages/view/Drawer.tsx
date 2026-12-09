@@ -20,6 +20,7 @@ import { Code } from "../../rich";
 import { navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import { QuotaBars, subscriptionLines } from "../shared/QuotaBars";
+import { answer, Choices } from "./Answers";
 import { openDecision, setOpenDecision } from "./openDecision";
 
 const [editing, setEditing] = createSignal(false);
@@ -81,26 +82,7 @@ function Body(props: { d: Decision }) {
         )}
       </Match>
       <Match when={d().kind === "scoping" ? (d() as Extract<Decision["detail"], { kind: "scoping" }>) : null}>
-        {(x) => (
-          <For each={x().questions}>
-            {(q, k) => (
-              <div class="qz">
-                <b>{say(q.text)}</b>
-                <For each={q.options}>
-                  {(op, j) => (
-                    <label>
-                      <input type="radio" name={`q${k()}`} checked={j() === 0} />
-                      {say(op)}
-                      <Show when={j() === 0}>
-                        <span class="rec">{t("drawer.recommended")}</span>
-                      </Show>
-                    </label>
-                  )}
-                </For>
-              </div>
-            )}
-          </For>
-        )}
+        {(x) => <For each={x().questions}>{(q, k) => <Choices d={props.d} k={k()} q={q} />}</For>}
       </Match>
       <Match when={d().kind === "budget" ? (d() as Extract<Decision["detail"], { kind: "budget" }>) : null}>
         {(x) => <For each={x().accounts}>{(name) => <Gauge name={name} />}</For>}
@@ -161,22 +143,7 @@ function Body(props: { d: Decision }) {
       <Match
         when={d().kind === "question" ? (d() as Extract<Decision["detail"], { kind: "question" }>) : null}
       >
-        {(x) => (
-          <div class="qz">
-            <b>{say(x().question.text)}</b>
-            <For each={x().question.options}>
-              {(op, j) => (
-                <label>
-                  <input type="radio" name="b" checked={j() === 0} />
-                  {say(op)}
-                  <Show when={j() === 0}>
-                    <span class="rec">{t("drawer.proposed")}</span>
-                  </Show>
-                </label>
-              )}
-            </For>
-          </div>
-        )}
+        {(x) => <Choices d={props.d} k={0} q={x().question} />}
       </Match>
       <Match when={d().kind === "notice" ? (d() as Extract<Decision["detail"], { kind: "notice" }>) : null}>
         {(x) => (
@@ -299,6 +266,7 @@ export default function Drawer() {
                         ref={primary}
                         onClick={() => {
                           if (editing()) resolve([d()], "edited", null, edited());
+                          else if (d().kind === "scoping" || d().kind === "question") answer(d());
                           else resolve([d()]);
                           close();
                         }}

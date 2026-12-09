@@ -118,6 +118,9 @@ pub enum SupervisorDecision {
     Park {
         question: String,
         recommendation: String,
+        /// The other plausible answers.
+        #[serde(default)]
+        options: Vec<String>,
     },
 }
 
@@ -142,7 +145,8 @@ impl SupervisorDecision {
             "required": ["action"],
             "properties": {
                 "action": { "enum": ["retry", "raise_model", "split", "park"] },
-                "instruction": text, "reason": text, "question": text, "recommendation": text
+                "instruction": text, "reason": text, "question": text, "recommendation": text,
+                "options": { "type": "array", "items": text }
             }
         })
     }

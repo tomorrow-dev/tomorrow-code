@@ -165,6 +165,10 @@ pub struct Proof {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Question {
+    /// The id of the decision this question is, to answer it by itself; empty when the decision
+    /// holds this question alone.
+    #[serde(default)]
+    pub id: String,
     pub text: String,
     pub options: Vec<String>,
 }

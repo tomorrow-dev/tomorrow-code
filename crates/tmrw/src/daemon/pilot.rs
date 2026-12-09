@@ -68,10 +68,10 @@ impl Pilot {
         }
         let root = self.root.to_string_lossy();
         let mine = pending.iter().filter(|entry| entry.project == root);
-        if mine
-            .clone()
-            .any(|entry| matches!(entry.kind, InboxKind::Question | InboxKind::Framing))
-        {
+        // A question whose recommendation applies by itself after its delay does not stop the pilot.
+        if mine.clone().any(|entry| {
+            matches!(entry.kind, InboxKind::Question | InboxKind::Framing) && entry.due_at.is_none()
+        }) {
             return Some(Stop::Question);
         }
         if mine.clone().any(|entry| {
@@ -1087,6 +1087,13 @@ mod tests {
         assert_eq!(pilot.stop(&graph, &other, None), None, "another project");
         let question = [entry("/p", InboxKind::Question, true)];
         assert_eq!(pilot.stop(&graph, &question, None), Some(Stop::Question));
+        let mut decided = entry("/p", InboxKind::Framing, true);
+        decided.due_at = Some(1);
+        assert_eq!(
+            pilot.stop(&graph, &[decided], None),
+            None,
+            "a question that applies by itself after its delay does not stop the pilot"
+        );
         let merge = [entry("/p", InboxKind::Merge, false)];
         assert_eq!(
             pilot.stop(&graph, &merge, None),

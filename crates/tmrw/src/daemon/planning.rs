@@ -4,6 +4,7 @@
 //! gate, which makes the dependents ready.
 
 use std::path::Path;
+use std::time::Duration;
 
 use tmrw_core::{GoalPlan, InboxEntry, InboxKind, InboxState, SessionId};
 use tmrw_store::{
@@ -24,13 +25,16 @@ impl<'a> Planning<'a> {
     }
 
     /// Creates the nodes of `plan` for the mission `mission`, run by the session `session`, and
-    /// sends its questions to the inbox in one batch.
+    /// sends its questions to the inbox in one batch. With a `delay`, the recommendations apply
+    /// by themselves once it is over; a project already framed is asked in one wave only, so
+    /// the questions of its next plans apply at once.
     pub(super) fn materialize(
         &mut self,
         plan: &GoalPlan,
         mission: &str,
         session: &str,
         project: &str,
+        delay: Option<Duration>,
     ) -> Result<(), tmrw_store::Error> {
         let (journal, ledger) = (
             Journal::open(self.journal)?,
@@ -39,18 +43,30 @@ impl<'a> Planning<'a> {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_millis() as i64);
+        let due_at = delay.map(|delay| {
+            if journal.inbox_framed(project).unwrap_or(false) {
+                now
+            } else {
+                now.saturating_add(i64::try_from(delay.as_millis()).unwrap_or(i64::MAX))
+            }
+        });
         let mut gates = std::collections::BTreeMap::new();
         for question in &plan.questions {
             let id = crate::session::uuid();
+            let choices = question.choices();
             journal.record_inbox(&InboxEntry {
                 id: id.clone(),
                 session: SessionId(session.to_owned()),
                 project: project.to_owned(),
                 kind: InboxKind::Framing,
-                question: serde_json::json!({ "text": question.question, "mission": mission }),
-                recommendation: Some(serde_json::json!(question.recommendation)),
+                question: serde_json::json!({
+                    "text": question.question, "mission": mission, "options": choices,
+                }),
+                recommendation: Some(serde_json::json!(
+                    choices.first().unwrap_or(&question.recommendation)
+                )),
                 reversible: true,
-                due_at: None,
+                due_at,
                 state: InboxState::Pending,
                 answer: None,
                 settled_by: None,
@@ -103,6 +119,30 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// Applies the recommendation of the framing questions whose delay is over, noted as decided
+    /// by the delay (the person can undo it); the gates they close open at the next beat.
+    pub(super) fn apply_due(&self, now: i64) -> Result<usize, tmrw_store::Error> {
+        let journal = Journal::open(self.journal)?;
+        let mut applied = 0;
+        for entry in journal.inbox_due(now, 200)? {
+            if entry.kind != InboxKind::Framing {
+                continue;
+            }
+            let Some(answer) = entry.recommendation.clone() else {
+                continue;
+            };
+            journal.record_inbox(&InboxEntry {
+                state: InboxState::Settled,
+                answer: Some(answer),
+                settled_by: Some(tmrw_core::SettledBy::Delay),
+                updated_at: now,
+                ..entry
+            })?;
+            applied += 1;
+        }
+        Ok(applied)
+    }
+
     /// Finishes the gates whose question has its answer: the nodes that waited for them are ready.
     pub(super) fn open_answered(&mut self) -> Result<(), tmrw_store::Error> {
         let waiting: Vec<(NodeId, String)> = self
@@ -140,4 +180,13 @@ impl<'a> Planning<'a> {
         }
         Ok(())
     }
+}
+
+/// How long the recommendations of the framing of the project at `root` wait before they apply:
+/// never at « Je valide tout » nor when `askTimeoutMinutes` is 0, else `askTimeoutMinutes`.
+pub(super) fn framing_delay(root: &Path) -> Option<Duration> {
+    if super::level::in_force(root) == tmrw_config::Level::ValidateAll {
+        return None;
+    }
+    Some(crate::session::ask_delay(root)).filter(|delay| !delay.is_zero())
 }

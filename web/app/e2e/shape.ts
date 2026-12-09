@@ -32,6 +32,27 @@ const PROBE = `(() => {
   return { lines, waiting, lang: document.documentElement.lang, all: document.body.innerText };
 })()`;
 
+// Une décision de cadrage ouverte : chaque question montre toutes ses réponses (2 à 4) plus « Autre… », la recommandée
+// présélectionnée et marquée au-dessus de son texte, jamais cassée dans une colonne étroite.
+const QUESTIONS = `(() => {
+  const groups = [...document.querySelectorAll(".qz")].map((qz) => {
+    const labels = [...qz.querySelectorAll("label")];
+    const rec = qz.querySelector(".rec");
+    const text = qz.querySelector(".qz-x");
+    const lh = rec ? parseFloat(getComputedStyle(rec).lineHeight) || 16 : 16;
+    return {
+      labels: labels.length,
+      checked: qz.querySelectorAll("input:checked").length,
+      recChecked: !!rec?.closest("label")?.querySelector("input:checked"),
+      recLines: rec ? Math.round(rec.getBoundingClientRect().height / lh) : 0,
+      recs: qz.querySelectorAll(".rec").length,
+      wide: text ? text.getBoundingClientRect().width / (text.closest("label")?.getBoundingClientRect().width || 1) : 0,
+      free: labels.some((l) => /Autre|Other/.test(l.textContent || "")),
+    };
+  });
+  return groups;
+})()`;
+
 const found: string[] = [];
 await bench({ chrome: values.chrome as string, scenario: "real" }, async (page) => {
   for (const width of [390, 1440]) {
@@ -60,6 +81,35 @@ await bench({ chrome: values.chrome as string, scenario: "real" }, async (page) 
         }
       }
     }
+    await page.open("/");
+    await page.settle();
+    await page.eval(`document.querySelector('[data-id="framing-0"] button')?.click()`);
+    await page.settle();
+    const groups =
+      await page.eval<
+        {
+          labels: number;
+          checked: number;
+          recChecked: boolean;
+          recLines: number;
+          recs: number;
+          wide: number;
+          free: boolean;
+        }[]
+      >(QUESTIONS);
+    const where = `cadrage à ${width} px`;
+    if (groups.length < (width < 640 ? 1 : 4))
+      found.push(`${where} : ${groups.length} question(s) affichée(s)`);
+    for (const g of groups) {
+      if (g.labels < 3) found.push(`${where} : une question n'a que ${g.labels - 1} réponse(s)`);
+      if (g.checked !== 1 || !g.recChecked) found.push(`${where} : la recommandée n'est pas présélectionnée`);
+      if (g.recs !== 1) found.push(`${where} : ${g.recs} marques « Recommandé » dans une question`);
+      if (g.recLines > 1) found.push(`${where} : « Recommandé » passe sur ${g.recLines} lignes`);
+      if (g.wide < 0.5)
+        found.push(`${where} : le texte d'une réponse n'a que ${Math.round(g.wide * 100)} % de la largeur`);
+      if (!g.free) found.push(`${where} : pas de réponse « Autre… »`);
+    }
+    found.push(...(await overflowing(page, "cadrage", width)));
   }
 });
 for (const line of found) console.log(line);

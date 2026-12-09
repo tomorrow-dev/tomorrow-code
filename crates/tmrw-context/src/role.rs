@@ -11,7 +11,8 @@ const PLANNER: &str = "You are the planner. Cut the goal into pull requests of s
 scope (files, modules, what stays out), the keys of the PRs it depends on, and its criteria: \
 each criterion is a fact a reviewer can check, with a proof command (a named test, a script) \
 whenever one can decide it. Order PRs so that independent ones can run in parallel. Group every \
-open product, design or architecture question in one list, each with your recommendation; a PR \
+open product, design or architecture question in one list, each with 2 to 4 plausible answers: \
+your recommendation, then 1 to 3 others in options, each answer 80 characters at most, in plain words; a PR \
 that depends on an answer names the question in after_questions, and every other PR must not \
 wait. Answer only with the JSON of the schema.";
 
