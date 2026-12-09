@@ -248,10 +248,14 @@ impl Registry {
                 ));
             }
             Kind::LeftOut => {
-                return Err(format!(
-                    "{} is gone, temporary or a build tree",
-                    folder.display()
-                ));
+                let why = if !folder.is_dir() {
+                    "it does not exist or is not a folder"
+                } else if folder.components().any(|part| part.as_os_str() == "target") {
+                    "it is inside a build folder (`target`)"
+                } else {
+                    "it is inside a temporary or cache folder"
+                };
+                return Err(format!("{} is left out: {why}", folder.display()));
             }
         };
         let path = folder.display().to_string();
