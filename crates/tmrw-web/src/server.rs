@@ -297,6 +297,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/backlog", get(backlog))
         .route("/api/backlog/metrics", get(backlog_metrics))
         .route("/api/backlog/proof", get(backlog_proof))
+        .route("/api/autonomy", get(autonomy))
         .route("/api/client-errors", get(client_errors).post(client_error))
         .route("/api/history", get(history))
         .route("/api/external", get(external))
@@ -874,6 +875,19 @@ async fn backlog_metrics(
     };
     match tokio::task::spawn_blocking(move || backend.backlog_metrics(&query.p, &filter)).await {
         Ok(Some(metrics)) => Json(metrics).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The level, the pause and the settings with their source of one project.
+async fn autonomy(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>) -> Response {
+    let backend = Arc::clone(&app.backend);
+    let Some(project) = query.p.filter(|p| !p.is_empty()) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    match tokio::task::spawn_blocking(move || backend.autonomy(&project)).await {
+        Ok(Some(view)) => Json(view).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

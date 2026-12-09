@@ -3070,6 +3070,19 @@ impl Backend for DaemonBackend {
         Some(crate::setup::Setup::new(root).report(crate::setup::git_state(root)))
     }
 
+    fn autonomy(&self, project: &str) -> Option<tmrw_web_types::AutonomyView> {
+        self.vue().projects.contains_key(project).then_some(())?;
+        let dirs = tmrw_config::Dirs::from_env().ok();
+        Some(
+            super::autonomy_view::AutonomyScreen::new(
+                &self.data,
+                dirs.as_ref().map(tmrw_config::Dirs::config),
+                Path::new(project),
+            )
+            .view(),
+        )
+    }
+
     fn backlog_proof(&self, project: &str, id: &str, shot: &str) -> Option<Vec<u8>> {
         self.vue().projects.contains_key(project).then_some(())?;
         super::backlog::proof_shot(Path::new(project), id, shot)

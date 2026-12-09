@@ -325,7 +325,7 @@ function probe(opts: { mobile: boolean }): Finding[] {
 
   // 9. Development text, raw keys, backticks.
   const KEYS =
-    /\b(?:ac|accounts|app|artifacts|ask|att|autopilot|bulk|cap|cmp|code|composer|ctx|daemon|dash|decide|delivery|doc|done|drawer|empty|err|eve|ext|first|flow|goal|goals|health|home|journal|kb|keys|kpi|lot|lots|lvl|nav|new|nosource|np|onb|page|pair|palette|per|plan|progress|prs|push|queue|quota|rec|repos|rm|service|session|sessions|set|settings|st|state|sys|tag|tell|theme|tickets|toast|tour|triage|uy|view|wk|work)\.[a-z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)*\b/;
+    /\b(?:ac|accounts|app|artifacts|ask|att|au|autopilot|bulk|cap|cmp|code|composer|ctx|daemon|dash|decide|delivery|doc|done|drawer|empty|err|eve|ext|first|flow|goal|goals|health|home|journal|kb|keys|kpi|lot|lots|lvl|nav|new|nosource|np|onb|page|pair|palette|per|plan|progress|prs|push|queue|quota|rec|repos|rm|service|session|sessions|set|settings|st|state|sys|tag|tell|theme|toast|tour|triage|uy|view|wk|work)\.[a-z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)*\b/;
   const DEV =
     /\b(?:later batch|TODO|FIXME|XXX|lorem ipsum|TBD|undefined|\[object Object\]|NaN|null)\b|\{\{|\}\}/i;
   for (const node of texts) {

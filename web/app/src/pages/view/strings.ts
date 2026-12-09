@@ -82,6 +82,9 @@ export const fr = {
   "home.empty": "Rien à suivre pour l'instant",
   "home.empty_hint": "Quand des éléments seront proposés ou lancés, ils apparaîtront ici.",
   "home.to_backlog": "Voir la liste à faire",
+  "composer.new_github": "Nouvelle issue créée sur GitHub",
+  "composer.new_file": "Ajouté à docs/backlog.md",
+  "composer.new_tracker": "Ticket créé à sa source",
 };
 
 export const en: Record<keyof typeof fr, string> = {
@@ -168,4 +171,7 @@ export const en: Record<keyof typeof fr, string> = {
   "home.empty": "Nothing to follow yet",
   "home.empty_hint": "Once items are proposed or started, they will show up here.",
   "home.to_backlog": "See the to-do list",
+  "composer.new_github": "New issue created on GitHub",
+  "composer.new_file": "Added to docs/backlog.md",
+  "composer.new_tracker": "Ticket created at its source",
 };

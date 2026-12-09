@@ -833,6 +833,85 @@ pub enum AutonomyChoice {
     Autopilot,
 }
 
+/// Why the engine of a project files nothing new, as the person reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum AutonomyStopKind {
+    /// A question waits for the person.
+    Question,
+    /// An item failed twice in a row.
+    Failures,
+    /// An action that cannot be undone waits for the person.
+    Irreversible,
+    /// The quota is spent: the engine resumes by itself at the reset.
+    Quota,
+    /// The project has two sources of items.
+    Sources,
+}
+
+/// The reason the engine of a project stopped; `detail` names the item or the cause when it has one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AutonomyStop {
+    pub kind: AutonomyStopKind,
+    pub detail: Option<String>,
+}
+
+/// Where a setting in force comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SettingSource {
+    /// Set for this project alone.
+    Project,
+    /// Set by the level the person chose for the project.
+    Level,
+    /// Set for the person, for every project.
+    Account,
+    /// Nothing sets it: the default applies.
+    Default,
+    /// An older setting that wins over the level chosen.
+    Legacy,
+}
+
+/// The settings a level sets, which the Autonomy screen shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum AutonomyKey {
+    Permissions,
+    Merge,
+    Guard,
+    Concurrency,
+}
+
+/// A setting in force: its value (`cautious`, `held`, `safe`, `3`…), where it comes from, and the
+/// value the level chose when an older setting wins over it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AutonomySetting {
+    pub key: AutonomyKey,
+    pub value: String,
+    pub source: SettingSource,
+    pub chosen: Option<String>,
+}
+
+/// What the Autonomy screen says of one project that the snapshot and the backlog do not: the
+/// level in force, whether the engine is paused or stopped and why, and the settings with their
+/// source (`GET /api/autonomy?p=`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AutonomyView {
+    pub project: String,
+    pub level: AutonomyChoice,
+    /// The person chose that level for this project, rather than it coming from older settings.
+    pub chosen: bool,
+    pub pilot: Pilot,
+    pub stop: Option<AutonomyStop>,
+    pub settings: Vec<AutonomySetting>,
+}
+
 /// What the person answers at a step of the first launch.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "step", rename_all = "snake_case")]

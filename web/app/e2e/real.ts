@@ -44,8 +44,7 @@ await bench(
     const pages = [
       "/",
       "/sessions",
-      "/objectifs",
-      "/tickets",
+      "/autonomie",
       "/travail",
       "/travail?v=board",
       "/travail?v=timeline",

@@ -427,6 +427,32 @@ impl Stop {
             Self::Sources(why) => format!("pilot stopped: {why}"),
         }
     }
+
+    /// What a reason stored by [`Self::reason`] says, for the clients: the kind and, when there is
+    /// one, the item or the cause.
+    pub(super) fn wire(reason: &str) -> tmrw_web_types::AutonomyStop {
+        use tmrw_web_types::{AutonomyStop, AutonomyStopKind as Kind};
+        let stop = |kind, detail: Option<&str>| AutonomyStop {
+            kind,
+            detail: detail.map(str::to_owned),
+        };
+        let Some(rest) = reason.strip_prefix("pilot stopped: ") else {
+            return stop(Kind::Quota, None);
+        };
+        if rest == "a question waits for you" {
+            return stop(Kind::Question, None);
+        }
+        if rest == "an irreversible action waits for your decision" {
+            return stop(Kind::Irreversible, None);
+        }
+        match rest
+            .strip_prefix('"')
+            .and_then(|title| title.strip_suffix("\" failed twice in a row"))
+        {
+            Some(title) => stop(Kind::Failures, Some(title)),
+            None => stop(Kind::Sources, Some(rest)),
+        }
+    }
 }
 
 /// Whether the tracked item is only proposed: the person has not accepted it yet.
@@ -1111,6 +1137,23 @@ mod tests {
         let quota = pilot.stop(&graph, &[], Some("the 5h window"));
         assert_eq!(quota, Some(Stop::Quota("the 5h window".into())));
         assert!(quota.unwrap().reason().contains("quota"));
+        for stop in [
+            Stop::Question,
+            Stop::Irreversible,
+            Stop::Quota("x".into()),
+            Stop::Failures("A1".into()),
+            Stop::Sources("two".into()),
+        ] {
+            let kind = Stop::wire(&stop.reason()).kind;
+            assert_eq!(
+                matches!(stop, Stop::Question),
+                kind == tmrw_web_types::AutonomyStopKind::Question
+            );
+            assert_eq!(
+                matches!(stop, Stop::Quota(_)),
+                kind == tmrw_web_types::AutonomyStopKind::Quota
+            );
+        }
         let mut graph = graph;
         let id = graph
             .add(NewNode {

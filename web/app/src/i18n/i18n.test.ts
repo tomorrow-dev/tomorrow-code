@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as autonomy from "../pages/autonomie/strings";
 import * as backlog from "../pages/backlog/strings";
 import * as capacity from "../pages/capacite/strings";
 import * as extensions from "../pages/extensions/strings";
@@ -11,7 +12,6 @@ import * as settings from "../pages/reglages/strings";
 import * as session from "../pages/session/strings";
 import * as sessions from "../pages/sessions/strings";
 import * as systeme from "../pages/systeme/strings";
-import * as tickets from "../pages/tickets/strings";
 import * as daemon from "./daemon";
 import { en } from "./en";
 import { fr } from "./fr";
@@ -21,7 +21,7 @@ const catalogs = {
   goals,
   sessions,
   session,
-  tickets,
+  autonomy,
   backlog,
   capacity,
   journal,
@@ -49,7 +49,7 @@ describe("namespaces", () => {
       goals,
       sessions,
       session,
-      tickets,
+      autonomy,
       backlog,
       capacity,
       journal,

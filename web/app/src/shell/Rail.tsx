@@ -20,7 +20,6 @@ import { currentGroup, currentProject, groupOf, inScopeCounts, refetchRegistry, 
 /** Detail pages light up the entry of their parent (spec 4.2). */
 const PARENT: Record<string, string> = {
   "/session": "/sessions",
-  "/objectif": "/objectifs",
   "/livraison": "/pull-requests",
 };
 const current = (page: Page) => ((PARENT[path()] ?? path()) === page.path ? "page" : undefined);

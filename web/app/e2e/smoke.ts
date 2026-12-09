@@ -77,7 +77,7 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
   if (Number(await evaluate("document.querySelectorAll('.ses').length")) < 5)
     throw new Error("la liste des sessions est vide");
   for (const [path, selector, label] of [
-    ["/tickets", ".tr", "Tickets"],
+    ["/autonomie", ".pg-au .au-head", "Autonomie"],
     ["/capacite", ".acc .gauge", "Capacité"],
     ["/journal", ".filters", "Journal"],
     ["/pull-requests", ".pr", "Pull requests"],
@@ -89,7 +89,6 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
     ["/nouvelle", ".starter", "Nouvelle session"],
     ["/code?p=tomorrow-code", ".pg-code .tn", "Code"],
     ["/?etat=vide", ".onb .ob-step", "Bienvenue"],
-    ["/objectifs?etat=vide", ".empty-big", "Objectifs vide"],
   ] as const) {
     await navigate(path);
     await until(`document.querySelector('${selector}')`);
@@ -98,12 +97,6 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
         `${label} est vide : ${await evaluate('location.href + \' \' + document.querySelector("main")?.outerHTML.slice(0, 300) + document.title + performance.getEntriesByType("resource").slice(-8).map((r) => r.name.slice(-50) + " " + r.responseStatus + " " + Math.round(r.duration)).join(" ; ")')}`,
       );
   }
-  await navigate("/objectifs");
-  if (Number(await evaluate("document.querySelectorAll('.oc').length")) < 3)
-    throw new Error("la liste des objectifs est vide");
-  await navigate("/objectif?o=t2");
-  if (Number(await evaluate("document.querySelectorAll('.tk').length")) < 3)
-    throw new Error("l'objectif n'affiche pas ses tickets");
   await navigate("/session?s=sse");
   if (Number(await evaluate("document.querySelectorAll('.turn').length")) < 2)
     throw new Error("la session n'affiche pas ses tours");

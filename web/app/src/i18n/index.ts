@@ -20,14 +20,14 @@ type OnboardingKey = keyof typeof import("../pages/onboarding/strings").fr;
 type ComposerKey = keyof typeof import("../pages/view/strings").fr;
 type BacklogKey = keyof typeof import("../pages/backlog/strings").fr;
 type DoingKey = keyof typeof import("../doing/strings").fr;
-type TicketsKey = keyof typeof import("../pages/tickets/strings").fr;
+type AutonomyKey = keyof typeof import("../pages/autonomie/strings").fr;
 /** Every key of the interface: the core ones and those of the pages, which load with their page. */
 export type Key =
   | CoreKey
   | GoalsKey
   | SessionsKey
   | SessionKey
-  | TicketsKey
+  | AutonomyKey
   | BacklogKey
   | CapKey
   | JournalKey
@@ -52,7 +52,7 @@ const NAMESPACES: Record<string, () => Promise<Strings>> = {
   goals: () => import("../pages/objectifs/strings"),
   sessions: () => import("../pages/sessions/strings"),
   session: () => import("../pages/session/strings"),
-  tickets: () => import("../pages/tickets/strings"),
+  autonomy: () => import("../pages/autonomie/strings"),
   backlog: () => import("../pages/backlog/strings"),
   journal: () => import("../pages/journal/strings"),
   prs: () => import("../pages/prs/strings"),

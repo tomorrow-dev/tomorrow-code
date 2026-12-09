@@ -287,7 +287,7 @@ export default function Code() {
           </For>
           <Show when={goals().length > 0}>
             <h4>
-              {t("code.p.goals")} <a href={href("/objectifs", pid())}>{t("code.p.all")}</a>
+              {t("code.p.goals")} <a href={href("/autonomie", pid())}>{t("code.p.all")}</a>
             </h4>
             <For each={goals()}>
               {(o) => (

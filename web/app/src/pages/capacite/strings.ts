@@ -56,6 +56,7 @@ export const fr = {
   "cap.unused_h": "Toute ta réserve est disponible. Lance une session et le chiffre bouge ici.",
   "cap.start": "Commencer quelque chose",
   "cap.detail": "Détail par modèle",
+  "cap.undone": "Annulé",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -116,4 +117,5 @@ export const en: Record<keyof typeof fr, string> = {
   "cap.unused_h": "All of your allowance is available. Start a session and the number moves here.",
   "cap.start": "Start something",
   "cap.detail": "Detail by model",
+  "cap.undone": "Undone",
 };

@@ -326,7 +326,7 @@ Le squelette est le même dans les deux contextes ; seul le contenu change.
 
 | Groupe | Vue globale | Dans un projet | Touche |
 |---|---|---|---|
-| Piloter | Vue, Objectifs, Tickets, Sessions, En cours (seulement quand quelque chose tourne) | idem, filtrés | `g a` `g o` `g t` `g e` |
+| Piloter | Vue, Autonomie (remplace Objectifs et Tickets : `/objectifs`, `/objectif` et `/tickets` y renvoient), Sessions, En cours (seulement quand quelque chose tourne) | idem, filtrés | `g a` `g o` `g e` |
 | Projets | liste des projets avec leur état, « Nouveau projet » | — | |
 | Construire | — | Code, Pull requests, Extensions | `g k` `g p` `g x` |
 | Projet | — | Journal du projet, Réglages du projet | |

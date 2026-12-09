@@ -3,8 +3,7 @@ import type { IconName } from "./shell/icons";
 
 export type PageId =
   | "view"
-  | "goals"
-  | "tickets"
+  | "autonomy"
   | "work"
   | "sessions"
   | "running"
@@ -46,8 +45,7 @@ export const PILOT: Page[] = [
 
 /** The technical pages, under the single "Atelier" menu. */
 export const ATELIER: Page[] = [
-  page("goals", "/objectifs", "nav.goals", "page.goals.q", "target", "o"),
-  page("tickets", "/tickets", "nav.tickets", "page.tickets.q", "inbox", "t"),
+  page("autonomy", "/autonomie", "nav.autonomy", "page.autonomy.q", "target", "o"),
   page("sessions", "/sessions", "nav.sessions", "page.sessions.q", "layers", "e"),
   page("capacity", "/capacite", "nav.capacity", "page.capacity.q", "gauge", "c"),
   page("journal", "/journal", "nav.journal", "page.journal.q", "history", "j"),

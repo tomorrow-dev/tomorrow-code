@@ -23,7 +23,7 @@ const PUBLIC: [string, string, string?][] = [
   ["liste", "/travail?v=list"],
   ["frise", "/travail?v=timeline"],
   ["triage", "/travail?v=list", ".wk-decide"],
-  ["sante", "/objectif?o=t2"],
+  ["autonomie", "/autonomie"],
   ["usage", "/capacite"],
 ];
 mkdirSync(out, { recursive: true });

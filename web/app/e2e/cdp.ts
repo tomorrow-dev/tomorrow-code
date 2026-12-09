@@ -19,9 +19,7 @@ import { join } from "node:path";
 export const PAGES = [
   "/",
   "/sessions",
-  "/objectifs",
-  "/objectif?o=t2",
-  "/tickets",
+  "/autonomie",
   "/travail",
   "/travail?v=board",
   "/travail?v=timeline",

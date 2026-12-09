@@ -53,7 +53,7 @@ const page = (ns: Namespace | Namespace[], load: () => Promise<{ default: Compon
 const Sessions = page(["sessions", "doing"], () => import("../pages/sessions/Sessions"));
 const SessionPage = page(["session", "doing"], () => import("../pages/session/SessionPage"));
 const Running = page(["sessions", "doing"], () => import("../pages/sessions/Running"));
-const Tickets = page(["tickets", "goals"], () => import("../pages/tickets/Tickets"));
+const Autonomie = page(["autonomy", "doing"], () => import("../pages/autonomie/Autonomie"));
 const Travail = page(["backlog", "doing"], () => import("../pages/backlog/Travail"));
 const Capacite = page(["capacity", "onboarding"], () => import("../pages/capacite/Capacite"));
 const Journal = page(["journal", "onboarding"], () => import("../pages/journal/Journal"));
@@ -67,8 +67,6 @@ const Projets = page("settings", () => import("../pages/reglages/Projets"));
 const Systeme = page(["system", "goals", "onboarding"], () => import("../pages/systeme/Systeme"));
 const Nouvelle = page("newSession", () => import("../pages/nouvelle/Nouvelle"));
 const Code = page("code", () => import("../pages/code/Code"));
-const Objectifs = page(["goals", "onboarding"], () => import("../pages/objectifs/Objectifs"));
-const Objectif = page("goals", () => import("../pages/objectif/Objectif"));
 const SetupPage = page("onboarding", () => import("../pages/setup/Setup"));
 const FirstRun = page("onboarding", () => import("../pages/onboarding/FirstRun"));
 
@@ -182,8 +180,11 @@ export function Shell() {
             <Match when={path() === "/session"}>
               <SessionPage />
             </Match>
-            <Match when={path() === "/tickets"}>
-              <Tickets />
+            <Match when={path() === "/autonomie"}>
+              <Autonomie />
+            </Match>
+            <Match when={["/objectifs", "/objectif", "/tickets"].includes(path())}>
+              <Redirect to="/autonomie" />
             </Match>
             <Match when={path() === "/travail"}>
               <Travail />
@@ -229,12 +230,6 @@ export function Shell() {
             </Match>
             <Match when={path() === "/code"}>
               <Code />
-            </Match>
-            <Match when={path() === "/objectifs"}>
-              <Objectifs />
-            </Match>
-            <Match when={path() === "/objectif"}>
-              <Objectif />
             </Match>
             <Match when={path() === "/mise-en-place"}>
               <SetupPage />

@@ -546,6 +546,23 @@ const server = createServer(async (req, res) => {
   } else if (url.pathname === "/api/backlog") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ ...backlog, first_run: firstRun }));
+  } else if (url.pathname === "/api/autonomy") {
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify({
+        project: url.searchParams.get("p") ?? "",
+        level: "validate_deliveries",
+        chosen: true,
+        pilot: "always",
+        stop: null,
+        settings: [
+          { key: "permissions", value: "balanced", source: "level", chosen: null },
+          { key: "merge", value: "held", source: "level", chosen: null },
+          { key: "guard", value: "safe", source: "level", chosen: null },
+          { key: "concurrency", value: "2", source: "default", chosen: null },
+        ],
+      }),
+    );
   } else if (url.pathname === "/api/projects") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ projects: [], groups: [], proposals: [] }));

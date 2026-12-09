@@ -13,6 +13,7 @@ const VIEWS = [
   "/travail?v=timeline",
   "/travail?v=milestones",
   "/travail?v=triage",
+  "/autonomie",
 ];
 const SIZES = [
   { width: 375, max: 5 },

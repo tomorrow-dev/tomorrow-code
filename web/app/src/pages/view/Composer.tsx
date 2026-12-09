@@ -406,10 +406,10 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
       toast(
         t(
           p.ticket_source === "github_issues"
-            ? "tickets.new_github"
+            ? "composer.new_github"
             : p.ticket_source === "backlog_file"
-              ? "tickets.new_file"
-              : "tickets.new_tracker",
+              ? "composer.new_file"
+              : "composer.new_tracker",
         ),
       );
     else toast(t("composer.error"));

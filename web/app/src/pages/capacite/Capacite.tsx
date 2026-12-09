@@ -351,7 +351,7 @@ function Hero(props: { rep: CapacityReport }) {
                 if (!a) return;
                 void send({ cmd: "switch_account", from: a.account, to: a.target });
                 toast(t("cap.switched", { n: a.sessions, target: a.target }), {
-                  undo: () => toast(t("tickets.undone")),
+                  undo: () => toast(t("cap.undone")),
                 });
               }}
             >

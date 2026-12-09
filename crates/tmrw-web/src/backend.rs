@@ -255,6 +255,12 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// The level, the pause and the settings with their source of `project`, for the Autonomy
+    /// screen; `None` when the backend does not follow it.
+    fn autonomy(&self, _project: &str) -> Option<tmrw_web_types::AutonomyView> {
+        None
+    }
+
     /// The capture `shot` (`before` or `after`) the item `id` of `project` delivered with.
     fn backlog_proof(&self, _project: &str, _id: &str, _shot: &str) -> Option<Vec<u8>> {
         None
