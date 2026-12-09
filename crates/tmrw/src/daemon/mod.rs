@@ -119,7 +119,7 @@ enum DaemonCommand {
     JoinCheck { code: String },
     /// Shut down the supervisor and terminate background sessions
     Stop {
-        /// Also stop a transient (non-service) daemon
+        /// Also stop a transient daemon, started on demand by a client
         #[arg(long)]
         any: bool,
         /// Leave detached sessions running
@@ -497,6 +497,9 @@ async fn status(paths: &DaemonPaths, out: &mut impl Write, err: &mut impl Write)
                 status.origin.name(),
                 status.log
             );
+            if let Some(reason) = &status.web_error {
+                let _ = writeln!(out, "web:     not started: {reason}");
+            }
             if let Err(warning) = status.check_version() {
                 let _ = writeln!(err, "warning: {warning}");
             }
@@ -523,7 +526,7 @@ async fn stop(
     let result = async {
         let mut client = connect(paths).await?;
         let status = client.status().await?;
-        if status.origin != Origin::Service && !any {
+        if status.origin == Origin::Transient && !any {
             return Ok(Err(status));
         }
         client.stop(keep_workers, STOP_WAIT).await?;
@@ -538,7 +541,7 @@ async fn stop(
         Ok(Err(status)) => {
             let _ = writeln!(
                 err,
-                "no background service is installed, but a daemon is running (pid={}, origin={}). \
+                "a daemon started on demand is running (pid={}, origin={}). \
                  Run `tmrw daemon stop --any` to stop it.",
                 status.pid,
                 status.origin.name()
