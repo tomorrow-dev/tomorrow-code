@@ -203,7 +203,7 @@ function real(base: Snapshot): Snapshot {
     signal: "good" as const,
     estimate_secs: 30,
     created_at: now() - i * 30,
-    action: "Accept",
+    action: "daemon.accept",
     recommended: title.slice(0, 120),
     objective: null,
     project: project.id,
