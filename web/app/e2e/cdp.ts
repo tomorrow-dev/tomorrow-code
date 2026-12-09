@@ -155,9 +155,19 @@ async function waitFor(url: string): Promise<void> {
  * Console guard: any console error/warning/assert, uncaught exception, log error/warning, HTTP status >= 400 or lost
  * request (cancellations aside) ends the bench with exit code 1 and the list of occurrences with their page. A bench
  * may declare an expected one in `allow` (matched against the message; justify each pattern in a comment).
+ *
+ * With `real`, the bench drives a real daemon that serves its own front (a build with the `web` feature) instead of the
+ * fake daemon and Vite: `real.origin` is where it answers, `real.pair` the pairing path (`/pair#<code>`) that gives
+ * the browser its cookie, opened first.
  */
 export async function bench(
-  opts: { chrome: string; scenario: string; server?: string[]; allow?: RegExp[] },
+  opts: {
+    chrome: string;
+    scenario: string;
+    server?: string[];
+    allow?: RegExp[];
+    real?: { origin: string; pair: string };
+  },
   body: (page: Page) => Promise<void>,
 ): Promise<void> {
   const children: ChildProcess[] = [];
@@ -197,7 +207,8 @@ export async function bench(
       report(`log.${p.entry.level}: ${p.entry.text} ${p.entry.url ?? ""}`.trim());
     else if (method === "Network.requestWillBeSent") {
       urls.set(p.requestId, p.request.url);
-      if (!/\/events(\?|$)/.test(p.request.url)) inflight.add(p.requestId);
+      // The favicon is fetched by the browser itself: DevTools never says it finished.
+      if (!/\/events(\?|$)|\/icons\//.test(p.request.url)) inflight.add(p.requestId);
     } else if (method === "Network.loadingFinished") inflight.delete(p.requestId);
     else if (method === "Network.responseReceived" && p.response.status >= 400)
       report(`HTTP ${p.response.status} ${p.response.url}`);
@@ -211,34 +222,36 @@ export async function bench(
   // Own process group: `pnpm exec vite` and Chrome leave children that outlive a plain kill, and keep their port.
   const run = (cmd: string, args: string[], env: Record<string, string> = {}) =>
     children.push(spawn(cmd, args, { stdio: "ignore", detached: true, env: { ...process.env, ...env } }));
-  const built = await builtClient();
+  const built = opts.real ? "" : await builtClient();
   const [daemon, vite, debug] = [await freePort(), await freePort(), await freePort()];
-  run("node", [
-    "dev/server.ts",
-    "--port",
-    String(daemon),
-    "--scenario",
-    opts.scenario,
-    "--tick",
-    "0",
-    ...(opts.server ?? []),
-  ]);
-  run(
-    "pnpm",
-    [
-      "exec",
-      "vite",
-      "preview",
-      "--outDir",
-      built,
-      "--host",
-      "127.0.0.1",
+  if (!opts.real)
+    run("node", [
+      "dev/server.ts",
       "--port",
-      String(vite),
-      "--strictPort",
-    ],
-    { TMRW_DEV_PORT: String(daemon) },
-  );
+      String(daemon),
+      "--scenario",
+      opts.scenario,
+      "--tick",
+      "0",
+      ...(opts.server ?? []),
+    ]);
+  if (!opts.real)
+    run(
+      "pnpm",
+      [
+        "exec",
+        "vite",
+        "preview",
+        "--outDir",
+        built,
+        "--host",
+        "127.0.0.1",
+        "--port",
+        String(vite),
+        "--strictPort",
+      ],
+      { TMRW_DEV_PORT: String(daemon) },
+    );
   const profile = mkdtempSync(join(tmpdir(), "tmrw-e2e-"));
   run(opts.chrome, [
     "--headless=new",
@@ -255,8 +268,8 @@ export async function bench(
   ]);
   try {
     await Promise.all([
-      waitFor(`http://127.0.0.1:${daemon}/api/snapshot`),
-      waitFor(`http://127.0.0.1:${vite}/`),
+      opts.real ? waitFor(opts.real.origin) : waitFor(`http://127.0.0.1:${daemon}/api/snapshot`),
+      opts.real ? Promise.resolve() : waitFor(`http://127.0.0.1:${vite}/`),
       waitFor(`http://127.0.0.1:${debug}/json/version`),
     ]);
     const version = (await (await fetch(`http://127.0.0.1:${debug}/json/version`)).json()) as {
@@ -292,10 +305,11 @@ export async function bench(
     await send("Log.enable");
     await send("Network.enable");
     // The built client registers its service worker: it would answer from its cache and hide what the daemon says.
-    await send("Network.setBypassServiceWorker", { bypass: true });
+    // Against a real daemon the worker stays: it is part of what the audit watches (the offline banner).
+    if (!opts.real) await send("Network.setBypassServiceWorker", { bypass: true });
     const page: Page = {
-      origin: `http://127.0.0.1:${vite}`,
-      daemon: `http://127.0.0.1:${daemon}`,
+      origin: opts.real?.origin ?? `http://127.0.0.1:${vite}`,
+      daemon: opts.real?.origin ?? `http://127.0.0.1:${daemon}`,
       send,
       async eval<T>(expression: string) {
         const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
@@ -320,6 +334,7 @@ export async function bench(
           if (inflight.size > 0) busy = Date.now();
           await sleep(50);
         }
+        if (inflight.size > 0) console.error(`attente: ${[...inflight].map((id) => urls.get(id)).join(" ")}`);
         await page.eval(quietFor(quiet));
       },
       async open(path) {
@@ -332,6 +347,10 @@ export async function bench(
         await done;
       },
     };
+    if (opts.real) {
+      await page.open(opts.real.pair);
+      await page.settle();
+    }
     await body(page);
   } catch (e) {
     failure = e;
