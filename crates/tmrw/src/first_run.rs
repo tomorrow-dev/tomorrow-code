@@ -19,6 +19,11 @@ pub fn web_stage(stage: Stage) -> FirstRunStage {
 /// keeps its tickets elsewhere (a backlog file with items, a tracker).
 pub fn stage(root: &Path) -> Option<Stage> {
     let stage = FirstRun::open(root).stage()?;
+    // A folder that already holds code opens the session at once, as `claude` does: only an
+    // empty one is asked what to do.
+    if stage == Stage::Goal && holds_code(root) {
+        return None;
+    }
     let setting = crate::daemon::tickets_source(root);
     if setting.is_remote() {
         return None;
@@ -27,6 +32,23 @@ pub fn stage(root: &Path) -> Option<Stage> {
         std::fs::read_to_string(file.path()).is_ok_and(|text| text.trim() == "# Backlog")
     });
     (stub_only || stage != Stage::Goal).then_some(stage)
+}
+
+/// Whether the folder holds anything but a repository's bare skeleton (git, README, licence,
+/// ignore file, tmrw's and Claude Code's own folders).
+pub fn holds_code(root: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let name = entry.file_name().to_string_lossy().to_lowercase();
+        !(matches!(
+            name.as_str(),
+            ".git" | ".tmrw" | ".claude" | ".gitignore" | ".ds_store"
+        ) || name.starts_with("readme")
+            || name.starts_with("license")
+            || name.starts_with("licence"))
+    })
 }
 
 /// What `answer` does for the project at `root`; an answer for a step the project is not at is
@@ -200,5 +222,17 @@ mod tests {
         assert_eq!(items().len(), 6, "the skeleton and its first element");
         assert_eq!(answer(root, &FirstRunAnswer::Skip).unwrap(), None);
         assert_eq!(FirstRun::open(root).stage(), None);
+    }
+
+    #[test]
+    fn a_folder_with_code_is_not_asked_what_to_do_but_an_empty_one_is() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("README.md"), "# x\n").unwrap();
+        std::fs::create_dir(dir.path().join(".git")).unwrap();
+        assert!(!holds_code(dir.path()));
+        assert_eq!(stage(dir.path()), Some(Stage::Goal));
+        std::fs::write(dir.path().join("main.rs"), "fn main() {}\n").unwrap();
+        assert!(holds_code(dir.path()));
+        assert_eq!(stage(dir.path()), None);
     }
 }
