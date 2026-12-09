@@ -1,10 +1,10 @@
 import { createEffect, createMemo, createRoot, createSignal } from "solid-js";
-import { loadState, send, state } from "./data";
+import { act } from "./activity/store";
+import { loadState, refusalQuiet, state } from "./data";
 import type { Decision } from "./gen/Decision";
 import { say, t } from "./i18n";
 import { navigate } from "./router";
 import { inScope } from "./shell/scope";
-import { toast } from "./ui";
 
 const LEAVE_MS = 280;
 
@@ -105,33 +105,32 @@ export const queue = createRoot(() => {
   );
 });
 
-/** Settles at once on screen (the row slides out), and really sends after the undo delay. */
+/** Settles at once on screen (the row slides out), and really sends after the undo delay, through the activity line. */
 export function settle(
   list: Decision[],
   message: string,
-  command: (d: Decision) => Promise<boolean>,
+  command: (d: Decision) => Promise<string | null>,
   ms = 6000,
 ): void {
   const ids = list.map((d) => d.id);
-  setLeaving((s) => withIds(s, ids));
-  setTimeout(() => {
-    setGone((s) => withIds(s, ids));
-    setLeaving((s) => without(s, ids));
-  }, LEAVE_MS);
-  toast(message, {
-    ms,
-    undo: () => {
-      setGone((s) => without(s, ids));
-      setLeaving((s) => without(s, ids));
-      setFlash(ids[0] ?? null);
-      setTimeout(() => setFlash(null), 1500);
+  void act({
+    label: message,
+    holdMs: ms,
+    apply: () => {
+      setLeaving((s) => withIds(s, ids));
+      const gone = setTimeout(() => {
+        setGone((s) => withIds(s, ids));
+        setLeaving((s) => without(s, ids));
+      }, LEAVE_MS);
+      return () => {
+        clearTimeout(gone);
+        setGone((s) => without(s, ids));
+        setLeaving((s) => without(s, ids));
+        setFlash(ids[0] ?? null);
+        setTimeout(() => setFlash(null), 1500);
+      };
     },
-    commit: () => {
-      void Promise.all(list.map(command)).then((oks) => {
-        const failed = list.filter((_, i) => !oks[i]).map((d) => d.id);
-        if (failed.length) setGone((s) => without(s, failed));
-      });
-    },
+    run: async () => (await Promise.all(list.map(command))).find((reason) => reason !== null) ?? null,
   });
 }
 
@@ -146,13 +145,13 @@ export function resolve(
 ): void {
   const first = list[0];
   settle(list, list.length === 1 && first ? done(first) : t("queue.settled_many", { n: list.length }), (d) =>
-    send({ cmd: "resolve_decision", id: d.id, choice, note, edited }),
+    refusalQuiet({ cmd: "resolve_decision", id: d.id, choice, note, edited }),
   );
 }
 
 /** "Later" brings the decision back tomorrow at 9:00. */
 export function snooze(list: Decision[]): void {
-  settle(list, t("queue.snoozed"), (d) => send({ cmd: "snooze_decision", id: d.id }), 2500);
+  settle(list, t("queue.snoozed"), (d) => refusalQuiet({ cmd: "snooze_decision", id: d.id }), 2500);
 }
 
 const KIND_WORDS = new Set(["framing", "scoping", "scope", "question", "notice", "drift", "budget", "trust"]);

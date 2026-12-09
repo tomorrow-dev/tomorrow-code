@@ -163,6 +163,17 @@ export async function ask(command: Command): Promise<Reply | null> {
   }
 }
 
+/** Sends an intent and returns the reason of a refusal (null when taken), without a toast: the activity line says it. */
+export async function refusalQuiet(command: Command): Promise<string | null> {
+  try {
+    const res = await http("/api/commands", post(command), { background: true });
+    if (res.ok) return null;
+    return (await res.text().catch(() => "")).trim() || t("toast.failed", { status: String(res.status) });
+  } catch {
+    return t("toast.unreachable");
+  }
+}
+
 /** Sends an intent; a refusal shows the daemon's reason in an error toast, wherever it was sent from. */
 export async function send(command: Command): Promise<boolean> {
   return (await refusal(command)) === null;
