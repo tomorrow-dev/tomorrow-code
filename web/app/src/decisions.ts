@@ -166,8 +166,8 @@ export function settleAnswers(list: Answered[]): void {
     (d) => {
       const a = by.get(d.id);
       return a?.later
-        ? send({ cmd: "snooze_decision", id: d.id })
-        : send({
+        ? refusalQuiet({ cmd: "snooze_decision", id: d.id })
+        : refusalQuiet({
             cmd: "resolve_decision",
             id: d.id,
             choice: a?.choice ?? null,
