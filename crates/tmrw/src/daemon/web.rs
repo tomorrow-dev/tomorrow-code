@@ -2324,6 +2324,11 @@ impl Backend for DaemonBackend {
                     .map_err(Rejected::new)?;
                 Ok(None)
             }
+            Command::FirstRun { project, answer } => {
+                self.known_project(Some(project.clone()))?;
+                crate::first_run::answer(Path::new(&project), &answer).map_err(Rejected::new)?;
+                Ok(None)
+            }
             Command::BacklogSetStatus { id, status } => {
                 let root = self.backlog_owner(&id)?;
                 super::backlog::set_status(&root, &id, status)

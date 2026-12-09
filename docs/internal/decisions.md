@@ -1861,3 +1861,10 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 - `docs/internal/cc-defaults.md` classe les défauts de Claude Code absents de tmrw par impact et par risque pour le cache de préfixe ; seuls les écarts hors préfixe sont repris, un commit chacun avec test.
 - Repris : `autoCompactEnabled: false`, `DISABLE_AUTO_COMPACT` et `DISABLE_COMPACT` coupent la compaction automatique (pas `/compact`) ; `--autocompact` et une zone de qualité de `context.autocompact` l'emportent.
 - Gardés tels quels : aucune attribution dans les commits, rétention du journal à 90 jours. Le reste attend dans `a-trancher.md`.
+
+## Premier lancement, autonomie, téléphone, notifications (2026-12-09)
+
+- **Premier lancement d'un projet :** un assistant en 3 étapes, chacune se saute. 1) « Que veux-tu livrer en premier ? » (texte ou voix), avec la roadmap tirée du README, des TODO et des issues en brouillon (`proposed`) à accepter en un geste ; 2) projet existant ou neuf (le neuf reçoit un squelette et son premier élément) ; 3) niveau d'autonomie. Le pilote ne démarre rien avant l'acceptation. L'étape où l'on en est reste dans `.tmrw/first-run.json` : quitter à mi-parcours reprend au même endroit. Web : `/demarrer` ; terminal : écran avant la session.
+- **Autonomie :** trois réglages lisibles, un seul sélecteur par projet : « Je valide tout », « Je valide les livraisons » (défaut), « Autopilote ». Ils règlent en coulisses fusion, pilote, limites et profil de garde (le D4a du jour : défaut sûr pour un projet neuf, proposition de fusion seule à la 10e livraison sans Renvoyer, cohérent avec le reste). Les anciens réglages restent lus, cachés derrière « Avancé ».
+- **Téléphone :** répondre aux décisions en un geste, dicter un ticket ou une consigne, écran Accueil d'un coup d'œil (à toi, en cours, livré aujourd'hui, santé des jalons), relire et fusionner une PR (diff résumé en langage simple, captures avant/après, bouton Fusionner).
+- **Notifications :** blocage, objectif terminé, résumé du soir à 18 h ; heures calmes la nuit ; au plus une notification groupée par heure ; web push et Telegram.

@@ -4,6 +4,7 @@
 
 mod check;
 mod conflict;
+mod first_run;
 mod frontmatter;
 mod import;
 mod item;
@@ -15,6 +16,7 @@ mod store;
 
 pub use check::{Problem, ProblemKind, check};
 pub use conflict::{AppetiteConflict, PriorityConflict};
+pub use first_run::{FirstRun, Stage};
 pub use import::Imported;
 pub use item::{Criterion, Item, Link, LinkKind, Status};
 pub use milestone::{Horizon, Milestone, PilotMode};

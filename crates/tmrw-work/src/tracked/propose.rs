@@ -69,6 +69,22 @@ impl Proposal {
         proposal
     }
 
+    /// The skeleton of a new project, and its first element.
+    pub fn skeleton() -> Self {
+        let mut proposal = Self::default();
+        proposal.push(
+            "skeleton",
+            "Squelette",
+            Horizon::Now,
+            vec![
+                "Poser le squelette du projet : dossiers, build, tests".to_owned(),
+                "Écrire le README : but et lancement".to_owned(),
+                "Premier élément : la plus petite version qui tourne de bout en bout".to_owned(),
+            ],
+        );
+        proposal
+    }
+
     /// Whether the repository gave nothing to propose.
     pub fn is_empty(&self) -> bool {
         self.milestones.is_empty()
@@ -102,20 +118,29 @@ impl TrackedStore {
                 "the project already has a backlog or a roadmap: nothing proposed".to_owned(),
             ));
         }
+        self.append(proposal)
+    }
+
+    /// Adds the accepted-later items of `proposal` to what the project has, as `proposed`
+    /// items; a milestone that exists is filled, not made again.
+    pub fn append(&self, proposal: &Proposal) -> Result<Written, Error> {
+        let known: Vec<String> = self.milestones()?.into_iter().map(|m| m.id).collect();
         let mut written = Written {
             milestones: 0,
             items: 0,
         };
         for milestone in &proposal.milestones {
-            self.create_milestone(&Milestone {
-                id: milestone.id.clone(),
-                title: milestone.title.clone(),
-                horizon: milestone.horizon,
-                appetite: None,
-                due: None,
-                pilot: None,
-            })?;
-            written.milestones += 1;
+            if !known.contains(&milestone.id) {
+                self.create_milestone(&Milestone {
+                    id: milestone.id.clone(),
+                    title: milestone.title.clone(),
+                    horizon: milestone.horizon,
+                    appetite: None,
+                    due: None,
+                    pilot: None,
+                })?;
+                written.milestones += 1;
+            }
             for title in &milestone.items {
                 self.create_item(NewItem {
                     title: title.clone(),
@@ -127,6 +152,18 @@ impl TrackedStore {
             }
         }
         Ok(written)
+    }
+
+    /// Accepts the draft in one gesture: every `proposed` item becomes `todo`; how many.
+    pub fn accept_proposed(&self) -> Result<usize, Error> {
+        let mut accepted = 0;
+        for item in self.items()? {
+            if item.status == Status::Proposed {
+                self.set_status(&item.id, Status::Todo)?;
+                accepted += 1;
+            }
+        }
+        Ok(accepted)
     }
 }
 

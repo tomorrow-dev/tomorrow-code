@@ -20,6 +20,7 @@ pub mod debug_log;
 pub mod desktop;
 pub mod doctor;
 pub mod external;
+pub mod first_run;
 pub mod github;
 pub mod goal_cli;
 pub mod headless;

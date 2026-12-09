@@ -296,6 +296,15 @@ pub async fn run(
             }
         }
     }
+    // A repository with no backlog yet: its first launch, in three steps, each of them skipped
+    // with Tab; leaving halfway resumes at the same step the next time. A worker has nobody to ask.
+    if early_control.is_none()
+        && let Some(root) = crate::projects::Checkout::root_of(&env.cwd)
+        && let Err(error) = crate::first_run::Terminal::new(&root).run().await
+    {
+        eprintln!("Error: the terminal failed: {error}");
+        return 1;
+    }
     // `-r` without a session of the journal opens the list to pick one from.
     let (plan, search) = match SessionPlan::resolve_or_pick(options, &env) {
         Ok(planned) => planned,

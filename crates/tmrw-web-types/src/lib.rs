@@ -578,6 +578,57 @@ pub struct Backlog {
     pub milestones: Vec<BacklogMilestone>,
     /// The skills proposed by the agents that wait for the person.
     pub skills: Vec<ProposedSkill>,
+    /// The projects whose first launch is not over, each at the step it stands at.
+    pub first_run: Vec<FirstRunAt>,
+}
+
+/// A step of the first launch of a project.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum FirstRunStage {
+    Goal,
+    Kind,
+    Autonomy,
+}
+
+/// A project whose first launch is not over, and the step it stands at.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FirstRunAt {
+    pub project: String,
+    pub stage: FirstRunStage,
+}
+
+/// The three levels of autonomy of a project, as the person reads them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum AutonomyChoice {
+    /// « Je valide tout ».
+    ValidateAll,
+    /// « Je valide les livraisons » (the default).
+    ValidateDeliveries,
+    /// « Autopilote ».
+    Autopilot,
+}
+
+/// What the person answers at a step of the first launch.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "step", rename_all = "snake_case")]
+#[ts(export)]
+pub enum FirstRunAnswer {
+    /// Step 1, without leaving it: draws the draft roadmap from the repository (and from `goal`
+    /// when told), as `proposed` items.
+    Draft { goal: Option<String> },
+    /// Step 1: accepts the draft in one gesture, and goes on.
+    Accept,
+    /// Step 2: an existing project, or a new one that gets a skeleton and its first element.
+    Kind { greenfield: bool },
+    /// Step 3.
+    Autonomy { level: AutonomyChoice },
+    /// Leaves the step the project stands at, nothing more done.
+    Skip,
 }
 
 /// An error of the web client, as it reports it (`POST /api/client-errors`): the message of the
@@ -1205,6 +1256,11 @@ pub enum Command {
     ProposeRoadmap {
         project: String,
         goal: Option<String>,
+    },
+    /// Answers a step of the first launch of `project` (see [`FirstRunAnswer`]).
+    FirstRun {
+        project: String,
+        answer: FirstRunAnswer,
     },
     /// Sets the status of the tracked item `id`.
     BacklogSetStatus {

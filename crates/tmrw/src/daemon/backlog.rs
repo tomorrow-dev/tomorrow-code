@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use tmrw_web_types::{
     Backlog, BacklogAssignee, BacklogCriterion, BacklogHorizon, BacklogItem, BacklogLink,
-    BacklogMilestone, BacklogStatus, ItemProof, ProposedSkill,
+    BacklogMilestone, BacklogStatus, FirstRunAt, ItemProof, ProposedSkill,
 };
 use tmrw_work::{Horizon, Item, LinkKind, Milestone, NewItem, Placement, Status, TrackedStore};
 
@@ -66,6 +66,12 @@ pub(super) fn read(roots: &[PathBuf]) -> Backlog {
             continue;
         };
         let project = root.display().to_string();
+        if let Some(stage) = crate::first_run::stage(root) {
+            backlog.first_run.push(FirstRunAt {
+                project: project.clone(),
+                stage: crate::first_run::web_stage(stage),
+            });
+        }
         backlog
             .milestones
             .extend(milestones.iter().map(|milestone| {
