@@ -32,7 +32,8 @@ export const [state, setState] = createStore<Snapshot>(empty());
 
 export type Load = "loading" | "ready" | "error";
 const [load, setLoad] = createSignal<Load>("loading");
-const [connected, setConnected] = createSignal(false);
+/** False once the stream broke or the daemon did not answer: not before it opened, nor while a hidden tab has it cut. */
+const [connected, setConnected] = createSignal(true);
 
 /** Simulated state (`?etat=`), for design review without a daemon in that state. */
 export const ETATS = ["chargement", "vide", "erreur", "hors-ligne", "charge"] as const;
@@ -128,7 +129,6 @@ export async function start(): Promise<void> {
 export function stop(): void {
   source?.close();
   source = undefined;
-  setConnected(false);
 }
 
 /** A hidden tab cuts its stream after 30 s and comes back by snapshot, to spare battery and daemon. */
