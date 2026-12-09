@@ -1,119 +1,27 @@
 # À trancher
 
-Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé avance sans attendre.
+Ce qui attend une décision ou une action de l'utilisateur (mise à jour le 2026-12-09, avant son retour du 10/12 à 9 h). Le travail décidé avance sans attendre.
 
-## Blocages d'environnement (2026-12-08)
+## Actions
 
-- **Disque plein** : `/` à 100 % (2,4 Go libres). `~/.cache/tmrw-work/slot-3/target` pèse 15 Go. Tout build Rust local
-  risque de remplir le disque ; rien n'a été supprimé sans accord. Proposition : `cargo clean` dans slot-3 (sous les 20 Go
-  de la règle, donc à valider), ou agrandir le volume.
-- **`sya-dev-01` injoignable** (ssh en délai dépassé) : les builds lourds Rust n'ont pas d'hôte. Le lot P4 (moteur de
-  backlog, Rust) et la suite P7 à P9 qui en dépendent attendent un hôte ou de la place disque.
+- **Essai VS Code de 5 minutes** (`docs/guides/vscode-essai.md`) : dernière ligne « à faire » de la matrice (414 faites, 21 remplacées, 67 hors périmètre, 1 à faire). Elle ferme `3kbx`, `vfu3`, et avec 3 jours de garde verte (compteur dans `guard-log.md`) la bascule B1 (`v4ua`).
+- **`sya-dev-01` et `build-host` injoignables** (ssh en délai dépassé) : sans eux, pas de validation des 9 tâches Rust du corpus (`s4yh`) ni d'essai du guide « VPS en 10 minutes » sur machine vierge (`p3fx`).
+- **Jetons de test** pour les connecteurs de tickets réels (GitHub Projects v2, Linear, Jira), un par service en variable d'environnement. Le contrat est couvert par `crates/tmrw-work/tests/command.rs`.
+- **Capture de l'autonomie (`au5n`, V15)** : à faire à la main sur une instance avec de vrais tickets, une fois V12 et A1 stabilisés.
+- **Maquettes premium (`jhk5`, `docs/internal/glow-up/`)** : à valider.
+- **Nightly** : relancer les bancs e2e web (overflow, errors, shape, controls, spinners, first-run) quand `/tmp/tmrw-bench.lock` se libère ; ils n'ont pas tourné sur le code final de Réglages et Permissions.
 
+## Décisions ouvertes (recommandation en premier)
 
-## État du pilotage (2026-12-08, 18 h)
+- **Descriptions d'outils (Bash, TodoWrite, Task) comme Claude Code :** les ajouter en un seul lot après le noyau « ton », puis refaire les empreintes du banc de cache.
+- **`showTurnDuration` :** le livrer seul (type web, `web_bindings`, TUI ensemble) ; utile sur VPS.
+- **Notifications de fin de tour et de demande :** les lier à la notification existante.
+- **Historique des actions de la personne :** aujourd'hui dans `localStorage` (100 lignes). Recommandation : une table du journal SQLite et `GET/POST /api/v1/actions`.
+- **Dépôt privé GitHub et identité git dans le web :** seule `tmrw project publish` existe. À livrer avec ton accord explicite.
+- **Captures avant/après par élément (P8b) :** le faire après la fusion, sans bloquer l'élément.
+- **Audit A1 :** restent A1-008 à 011, 014 à 016, 018, 019, 020 (dans l'ordre, rien à trancher) ; A1-012 à confirmer dans un vrai terminal.
 
-- Livré : P1 (jetons d'état, badge, progression, squelette, ligne, banc de captures, banc « DOM au repos »), P4a (fichiers
-  `.tmrw/backlog` et `.tmrw/roadmap`, rang fractionnaire, `tmrw backlog check`).
-- Arrêté faute de disque (1,4 Go libres) : P4b (index et statut d'exécution dans le daemon) demande de recompiler la crate
-  `tmrw` (~1 Go de plus par `cargo check`). P5 (Kanban, Roadmap), P2 (accueil), P3, P6 à P9, P11 à P13 en dépendent ;
-  P10 (navigation) n'a pas de sens avant la page Roadmap.
-- Pour reprendre : libérer de la place (`cargo clean` ou `rm -rf target/debug/incremental` dans slot-3, 7,9 Go de cache
-  régénérable) ou rendre `sya-dev-01` joignable. Rien n'a été supprimé.
+## Problèmes connus
 
-
-
-## Bascule B1 : état de la matrice (2026-12-08)
-
-- `parity-totals.sh` : 396 faites, 21 remplacées, 67 hors périmètre, 19 à faire (18 dans « TUI → web », 1 dans
-  « Intégrations » : extension VS Code, T7). B1 attend la clôture de ces 19 lignes, la garde verte 3 jours et l'audit A1.
-
-## Captures après fusion (P8b, 2026-12-08)
-
-- **Question :** captures avant/après par élément : lancées par le skill `run` (P8b), sur la prévisualisation locale
-  avec les données de démo. Recommandation : le faire en P8b, après la fusion, sans bloquer l'élément.
-## Critique de complétude du backlog (2026-12-09)
-
-Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par ligne dans `parity.md`), A1-002, `tmrw update` qui relance le daemon ; les 6 éléments `.tmrw/backlog` déjà cochés dans l'archive sont passés `done`. Restent ouverts, sans travail possible seul :
-
-- **Connecteurs de tickets, vraies API (GitHub Projects v2, Linear, Jira)** : essai impossible sans jetons ni projets de test. Action : fournir un jeton par service (variables d'environnement) ; la suite `crates/tmrw-work/tests/command.rs` couvre le contrat.
-- **P14, jeton de builds lourds (2 au plus), fait le 2026-12-09 selon la recommandation (verrous de fichiers partagés plutôt que `Admission` du daemon : ils valent entre processus de session sans le daemon)** : question : qu'est-ce qu'un « build lourd » (commandes `cargo build|test|clippy`, `docker build`, configurable par projet ?) et où le compter (par daemon, entre sessions) ? Recommandation : liste de motifs `delivery.heavyCommands` par projet (défaut `cargo`, `docker build`, `pnpm build`), jeton tenu par `Admission` du daemon, 2 au plus.
-- **P14, workflows lancés à la main comme nœuds du graphe, fait le 2026-12-09 (nœud `adhoc` sans PR)** : dépend de la même décision sur le graphe durable (moteur d'autonomie, ligne « Moteur d'autonomie » du backlog) ; recommandation : enregistrer `tmrw workflow --bg` comme nœud `adhoc` sans PR.
-- **Vitesse perçue mesurée, P12, P4 (fin), `/batch` et workflows, backlog piloté, intégrations retenues, B1, matrice à 100 %** : chacun est un lot de plusieurs éléments non spécifiés ou attend une mesure de 3 jours de garde verte ; à découper en éléments du backlog avant de les confier à un agent.
-- **Valider les 9 tâches Rust du corpus, #182** : hôte injoignable (`build-host`) et session tierce.
-- **Rejouer en conditions réelles (dogfood)** : activité continue d'usage ; premier rejeu fait le 2026-12-09 par `bench/autonomy-dogfood.sh` (sans réseau, à relancer à chaque friction), restes `d0g1` et `d0g2`.
-## A2 : audit A1-008 et suivants, reste et cadrage (2026-12-09)
-
-- **Corrigé (attendu sans ambiguïté) :** A1-021 pour les états de session du daemon (« waiting for a message », « starting »,
-  « not responding », « stopped » passent par `daemon.session_*`, traduits), A1-037 (`(s)` résolu d'après le nombre dans
-  `t()` et `say()`), A1-039 (espace avant la note des types de notification). `?p=` par nom court (`shell/scope.ts`) :
-  l'URL est réécrite avec l'id du projet une fois le registre lu. `tmrw update` redémarre le service installé quand une
-  version est posée. `Project.slots` : déjà livré (`e6eeea52`).
-- **Reste, attendu écrit dans l'audit, rien à trancher (à faire dans l'ordre) :** A1-008 (une ligne par sous-agent,
-  description propre), A1-009 (file en bulles grisées pendant le stream), A1-010 (ne pas afficher l'état poussé vide),
-  A1-011 (bilan d'interruption), A1-014 (nom du projet au lieu du chemin), A1-015 (titre tiré de la demande),
-  A1-016 (squelette de chargement, pas d'état vide), A1-018 (panneau Session fermé à 1280 px), A1-019 (graphe du cache),
-  A1-020 (390 px). Livrés le 2026-12-09 : A1-022 (`mission_view` avant la connexion du worker n'est plus un refus ;
-  un `.mcp.json` illisible ne coupe plus tout `/api/v1` ; l'arbre de Code n'interroge pas sans projet), A1-024
-  (`daemon status`, `doctor` et `daemon run` disent que le web n'a pas démarré), A1-027, A1-032, A1-033, A1-034
-  (`daemon stop` arrête un daemon au premier plan), A1-035, A1-038 (Contexte masqué à 0k), A1-040 (plus de choix
-  Réorienter/En file quand rien ne tourne). Le texte « (objective: ) » de A1-038 n'a pas été retrouvé dans le code.
-- **A1-017 et A1-020 refaits sur le web réel (2026-12-09) :** le bandeau « Hors ligne » venait de `connected`, faux tant que
-  la source d'événements n'était pas ouverte (et à la coupure d'un onglet caché) ; il ne s'affiche plus qu'après une erreur
-  du flux. Le retard de la page Session : `/api/system` (appelé par chaque page pour l'offre du service) sondait le socket du
-  daemon lui-même sur un thread du runtime et attendait 2 s, bloquant les autres requêtes, dont le snapshot. Aussi corrigés :
-  422 à l'ouverture d'une session finie (menu, titre, historique) et 401 de la page d'appairage. Garde : `pnpm -C web/app e2e:real`.
-- **Question A1-012, A1-028 à A1-031, A1-036 :** TUI et suggestions de la Vue : A1-028 et A1-031 sont de simples textes ;
-  pour A1-036 recommandation : ne montrer aucune suggestion tant que l'instance est vide plutôt que des exemples fictifs.
-  A1-012 à confirmer dans un vrai terminal avant de corriger.
-  Fait : A1-028 (le texte n'existe plus depuis `ca8bb923`), A1-031 (la ligne n'est plus écrite), A1-036 (aucune suggestion
-  fictive dans le code : rien à retirer).
-
-## B1 : matrice à 100 %, dernière ligne (2026-12-09)
-
-`parity-totals.sh` : 414 faites, 21 remplacées, 67 hors périmètre, 1 à faire (Intégrations, extension VS Code : preuve d'usage
-dans un VS Code réel). Les six lignes « TUI → web » sont faites ; GitHub Actions, `tmrw github`/`pr`, OTel, dictée et agent teams
-sont vérifiés (tests ajoutés pour `tmrw github` et la dictée).
-
-- Décidé le 2026-12-09 : attendre l'essai de 5 minutes par la personne (`docs/guides/vscode-essai.md`), voir `decisions.md`.
-
-## Revue des éléments `.tmrw/backlog` non terminés (2026-12-09)
-
-Douze éléments étaient hors `done` ; `d0g1` et `d0g2` sont corrigés (preuve : `bench/autonomy-dogfood.sh` vert, trois contrôles de plus sur le snapshot ; la nightly le lance, sans bloquer). Passés `done` avec preuve : `n2ia` (#182 : les six lignes « worktree » de `parity.md` sont `fait`, service `tmrw-worktree`, tests verts) et `xwol` (les six correctifs sont sur `main` : `3169eba4`, `de4c5fb6`, `c9aa8caa`, `7b48491b`, `80ca2a88`, `d4e39fb4` ; `cargo fmt --check` et `clippy --workspace --all-targets -D warnings` verts, tests ciblés verts ; la suite complète reste celle de la nightly, rouge au 2026-12-08 sur le formatage de `tmrw-work`, corrigé depuis). Restent ouverts, chacun pour une raison que seul un humain, un hôte ou le temps lève :
-
-- **`3kbx` (matrice à 100 %) et `vfu3` (intégrations retenues)** : `parity-totals.sh` donne une seule ligne à faire, l'extension VS Code (preuve d'usage dans un VS Code réel, voir « B1 : matrice à 100 % »). Toutes les autres intégrations de `vfu3` sont `fait`. Action : l'essai de 5 minutes, puis passer la ligne à `fait`.
-- **`v4ua` (B1)** : trois jours de garde verte (la nightly était rouge les 2026-12-08, aucun vert depuis le 2026-12-07), A1 sans P0/P1 et une semaine d'usage exclusif : durée, pas du code. Le compteur de garde verte est démarré le 2026-12-09 (`docs/internal/guard-log.md`) ; reste l'essai VS Code (`docs/internal/b1-bascule.md`).
-- **`au5n` (V15, GIF de l'autonomie)** : demande une capture d'écran de l'interface réelle avec de vrais tickets ; ni écran ni compte de démo ici. `bench/autonomy-dogfood.sh` donne la trame du scénario (quatre items, décision, PR) ; la capture se fait à la main une fois V12 et A1 stabilisés.
-- **`jhk5` (maquettes premium, `glow-up`)** : maquettes produites dans `docs/internal/glow-up/`, en attente de la validation de la personne.
-- **`p3fx` (V5, doc publique)** : tout est livré sauf l'essai du guide « VPS en 10 minutes » sur une machine vierge ; `sya-dev-01` et `build-host` sont injoignables (ssh en délai dépassé le 2026-12-09), aucune machine vierge sous la main.
-- **`s4yh` (valider les 9 tâches Rust du corpus)** : `bench/validate.sh --all` veut `build-host`, injoignable le 2026-12-09 ; une validation locale écraserait la règle des builds lourds sur l'hôte dédié.
-- **`rpuz` (P12)** : le parallélisme calculé, l'enchaînement, la préparation, le nettoyage disque et le cache (décision : pas de cache commun, mesure dans `docs/backlog.md`) sont livrés. Les trois lots restants sont livrés : tests ciblés (Cargo par paquet, Node par script `test`, sans preuve de plugin), reprise sans perte (sessions adoptées ou relancées, worktrees préparés gardés), mise à jour sans attendre les tours (les sessions sont adoptées par le nouveau daemon). Ferme.
-- **`tagn` (A2)** : les restes sont ceux de la section « A2 : audit A1-008 et suivants » (A1-009, 010, 020 à faire dans l'ordre ; A1-017, 023, 025, 026, 012 en attente de décision ou de la passe sur le web réel avec un build qui embarque le front).
-
-
-## Défauts de Claude Code non repris (2026-12-09, `docs/internal/cc-defaults.md`)
-
-- **Descriptions d'outils (Bash : protocole de commit et de PR ; TodoWrite ; Task) :** elles ouvrent la requête, donc
-  toute modification change le préfixe en cache. Recommandation : les ajouter en un seul lot après le noyau de l'agent
-  « ton », puis refaire les empreintes du banc de cache ; lire alors `includeGitInstructions`.
-- **`showTurnDuration` (durée de chaque tour, défaut vrai chez Claude Code) :** sans risque pour le cache, mais le
-  type web, `web_bindings` et le TUI changent ensemble. Recommandation : le livrer comme un lot à part, utile sur VPS.
-- **Notifications de fin de tour et de demande (`taskCompleteNotifEnabled`, `inputNeededNotifEnabled`,
-  `agentPushNotifEnabled`, `messageIdleNotifThresholdMs`) :** recommandation : les lier à la notification existante.
-- **`DISABLE_COMPACT` coupe aussi `/compact` chez Claude Code :** tmrw ne coupe que l'automatique (la commande reste
-  volontaire). Recommandation : garder.
-
-## Historique des actions de la personne (2026-12-09)
-
-- Le tiroir « Activité » (`web/app/src/activity/`) garde les actions finies et leur résultat dans `localStorage` (clé `tmrw.activity`, 100 lignes au plus) et les montre dans le Journal, filtre « Mes actions ». Aucune route du daemon ne les garde : à décider, une table du journal SQLite (`tmrw-store`) et `GET/POST /api/v1/actions`. Le web bascule dessus sans changer `act()`.
-
-## Poussée du travail v2 en attente (2026-12-09)
-
-- Réglages en cinq groupes et Permissions en trois profils : poussés (aucun autre agent n'avait poussé de refonte de `web/app/src/pages/reglages` sur `origin/main`). Si une autre refonte arrive, comparer avant de fusionner.
-- Bancs e2e (overflow, errors, shape, controls, spinners, first-run) non rejoués sur le code final : `/tmp/tmrw-bench.lock` est resté pris plus de 10 min à chaque tentative (`flock -w` expiré). `pnpm check` (lint, types, tests, build, budgets JS 43,3 Ko et CSS 13,3 Ko) est vert. À relancer quand la file se vide.
-
-## Premier élément d'un projet neuf (2026-12-09)
-
-- Livré : commit initial à `project new`, identité git vérifiée (`tmrw project identity`), livraison locale sans dépôt distant, notice d'échec avec « Réessayer », banc `bench/autonomy-dogfood.sh` étendu. Pas encore fait : la proposition « Créer un dépôt privé GitHub » dans le web (seule la commande `tmrw project publish` existe) et la demande d'identité dans le web ; à faire avec un accord explicite de la personne.
-- Le test `daemon::backlog::tests::the_backlog_of_a_project_is_read_from_its_files_and_changed_through_the_store` échoue sur main (« Ship it » contre « ship it »), sans lien avec ce lot.
-- Le titre de la livraison locale d'un élément du banc est `<id>-<slug>: # Task` (titre du nœud PR du planificateur scripté) ; à vérifier avec un vrai planificateur.
+- Le test `daemon::backlog::tests::the_backlog_of_a_project_is_read_from_its_files_and_changed_through_the_store` échoue sur main (« Ship it » contre « ship it »).
+- Le titre de la livraison locale d'un élément du banc est `<id>-<slug>: # Task` : à vérifier avec un vrai planificateur.
