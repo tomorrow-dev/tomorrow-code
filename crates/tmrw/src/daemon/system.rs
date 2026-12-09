@@ -25,6 +25,12 @@ pub(super) async fn report(
     titles: &(dyn Fn(&str) -> String + Sync),
 ) -> SystemReport {
     let (bytes, places) = pools(projects).await;
+    // A call on the daemon's own socket, which waits for the answer: not on a thread of the runtime that serves the pages.
+    let service_offer = tokio::task::spawn_blocking(|| {
+        tmrw_config::Dirs::from_env().is_ok_and(|dirs| super::ServiceOffer::new(&dirs).pending())
+    })
+    .await
+    .unwrap_or(false);
     SystemReport {
         sandbox: Some(sandbox()),
         hosts: std::iter::once(staged(
@@ -38,8 +44,7 @@ pub(super) async fn report(
         devices: Vec::new(),
         maintenance: maintenance(data),
         audit: audit(data, titles),
-        service_offer: tmrw_config::Dirs::from_env()
-            .is_ok_and(|dirs| super::ServiceOffer::new(&dirs).pending()),
+        service_offer,
     }
 }
 
