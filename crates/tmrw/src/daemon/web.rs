@@ -1404,6 +1404,16 @@ fn with_set(
     ticket
 }
 
+/// What a page asks as it opens a session (its mission, the `/` menu, the title, the prompts typed before): a
+/// session with no worker (finished, or not connected yet) has nothing to show, which is not a refusal.
+fn asks_to_view(command: &tmrw_core::Command) -> bool {
+    use tmrw_core::Command;
+    matches!(
+        command,
+        Command::MissionView | Command::Commands | Command::Title | Command::History { .. }
+    )
+}
+
 fn refused(error: RpcError) -> Rejected {
     Rejected::new(error.message)
 }
@@ -1664,10 +1674,7 @@ impl Backend for DaemonBackend {
                 Ok(None)
             }
             Command::Session { session, command } => {
-                // The page asks for the mission as it opens, maybe before the worker is connected:
-                // nothing to show yet is not a refusal.
-                let view = matches!(command, tmrw_core::Command::MissionView);
-                if self.jobs.command(&session, &command) || view {
+                if self.jobs.command(&session, &command) || asks_to_view(&command) {
                     Ok(None)
                 } else {
                     Err(Rejected::new("the session is not connected"))
@@ -4056,6 +4063,20 @@ mod tests {
             Some("x")
         );
         assert_eq!(super::ticket_of(&args(&["-p", "--ticket"])), None);
+    }
+
+    #[test]
+    fn what_a_page_asks_as_it_opens_is_not_refused_for_a_session_without_a_worker() {
+        use tmrw_core::Command;
+        for asked in [
+            Command::MissionView,
+            Command::Commands,
+            Command::Title,
+            Command::History { everywhere: false },
+        ] {
+            assert!(super::asks_to_view(&asked), "{asked:?}");
+        }
+        assert!(!super::asks_to_view(&Command::Interrupt));
     }
 
     #[test]
