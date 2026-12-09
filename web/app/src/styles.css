@@ -3250,7 +3250,7 @@ body.compact-rail .rail-foot .btn {
   position: relative;
   overflow: hidden;
 }
-.etat-chargement main :is(.card, .list, .box, .feed, .kpi, .b-kpi, .host, .acc) > * {
+.etat-chargement main :is(.card, .list, .box, .feed, .kpi, .b-kpi, .host, .acc) > :not(.skel-word) {
   visibility: hidden;
 }
 .etat-chargement main :is(.card, .list, .box, .feed, .kpi, .b-kpi, .host, .acc)::after {

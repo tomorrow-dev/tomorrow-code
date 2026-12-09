@@ -5,7 +5,7 @@ import { t } from "../../i18n";
 import { href } from "../../router";
 import { setNewProjectOpen, toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
-import { Skeleton } from "../../ui/Skeleton";
+import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import "./reglages.css";
 
 /** Where the projects live and whether their computers answer. */
@@ -40,6 +40,7 @@ export default function Projets() {
         when={loadState() !== "loading"}
         fallback={
           <div class="box prj-list" aria-busy="true">
+            <SkeletonWord />
             <For each={[0, 1, 2]}>{() => <Skeleton height="48px" />}</For>
           </div>
         }

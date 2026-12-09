@@ -5,7 +5,7 @@ import type { AutonomyChoice } from "../../gen/AutonomyChoice";
 import { t } from "../../i18n";
 import { href, param } from "../../router";
 import { LEVELS, levelOf, setLevel } from "../../ui/Autonomy";
-import { Skeleton } from "../../ui/Skeleton";
+import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import "./reglages.css";
 
 type Profile = "careful" | "balanced" | "hands";
@@ -55,6 +55,7 @@ export default function Permissions() {
         when={loadState() !== "loading"}
         fallback={
           <div class="perm-choices" aria-busy="true">
+            <SkeletonWord />
             <For each={[0, 1, 2]}>
               {() => (
                 <div class="perm-card">

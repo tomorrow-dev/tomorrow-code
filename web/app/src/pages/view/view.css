@@ -836,7 +836,6 @@
 .pg-view .qz-t {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 2px;
   flex: 1 1 auto;
   min-width: 0;
