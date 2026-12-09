@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine starting (503)</title>
+<link rel="stylesheet" href="../../../../../web/app/src/styles.css">
+<link rel="stylesheet" href="design.css">
+</head>
+<body>
+<div class="x-bar"><b>Engine starting (503)</b><button data-s="normal" aria-pressed="true">normal</button><button data-s="slow" aria-pressed="false">slow</button><span class="x-sp"></span><a href="state-starting.fr.html">Français</a><button id="th" aria-label="theme">Light</button></div>
+<div class="x-stage" data-state="normal" ><div class="x-full"><div class="x-state"><div class="x-spin" role="status" aria-label="Loading"></div><h2>Waking up the engine…</h2><p>Usually under 10 seconds.</p>
+<ul class="x-steps-l"><li class="done"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Engine started</li><li class="now"><span class="x-dot run"></span>Loading your projects</li><li><span class="x-dot"></span>Checking access to Claude</li></ul>
+<div class="x-acts"><span class="x-meta">Trying again in 3 s</span></div></div></div></div>
+<div class="x-stage" data-state="slow" hidden><div class="x-full"><div class="x-state"><div class="x-art" style="background:var(--warn-bg);color:var(--warn)"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div><h2>This is taking longer than usual</h2><p>It's been 35 seconds. Nothing is lost.</p>
+<ul class="x-steps-l"><li class="done"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Engine started</li><li class=""><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>Loading your projects</li><li><span class="x-dot"></span>Checking access to Claude</li></ul>
+<div class="x-acts"><button class="x-btn pri">Restart the engine</button><button class="x-btn ghost">What's happening?</button></div></div></div></div>
+<script>
+(() => {
+  const h = document.documentElement, tk = (location.hash || "").slice(1).split(",");
+  const th = document.getElementById("th");
+  const set = (v) => { h.dataset.theme = v; th.textContent = v === "dark" ? "Light" : "Dark"; };
+  set(tk.includes("light") ? "light" : "dark");
+  th.onclick = () => set(h.dataset.theme === "dark" ? "light" : "dark");
+  if (tk.includes("nobar")) document.body.classList.add("nobar");
+  const show = (k) => { document.querySelectorAll(".x-stage").forEach((s) => (s.hidden = s.dataset.state !== k)); document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === k)); };
+  document.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => show(b.dataset.s)));
+  const st = tk.find((x) => document.querySelector('.x-stage[data-state="' + x + '"]')); if (st) show(st);
+  document.querySelectorAll("[data-filter]").forEach((i) => i.addEventListener("input", () => {
+    const q = i.value.toLowerCase(); i.closest(".x-stage").querySelectorAll("[data-k]").forEach((e) => (e.hidden = !!q && !e.dataset.k.toLowerCase().includes(q)));
+  }));
+  document.querySelectorAll("[role=radio], [role=radiogroup] button").forEach((r) => r.addEventListener("click", () => { r.parentElement.querySelectorAll("[aria-checked]").forEach((x) => x.setAttribute("aria-checked", x === r)); }));
+})();
+</script>
+</body>
+</html>

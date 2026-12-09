@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>404 · Page not found</title>
+<link rel="stylesheet" href="../../../../../web/app/src/styles.css">
+<link rel="stylesheet" href="design.css">
+</head>
+<body>
+<div class="x-bar"><b>404 · Page not found</b><span class="x-sp"></span><a href="state-404.fr.html">Français</a><button id="th" aria-label="theme">Light</button></div>
+<div class="x-stage" data-state="normal" ><div class="x-app">
+<nav class="x-rail" aria-label="Main">
+ <div class="x-brand">tmrw</div><a class="x-nav" href="#" aria-current="page"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Work</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Sessions</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>Projects</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</a><div class="x-sp"></div>
+ <button class="x-ask"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg>Tell me…<kbd>Ctrl K</kbd></button>
+ <a class="x-health" href="#"><span class="x-dot ok"></span>All good</a>
+</nav>
+<main class="x-main "><div class="x-top"><span>tmrw</span><button class="x-ibtn" aria-label="Tell me"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg></button></div><div class="x-wrap" style="padding-top:8vh"><div class="x-state "><div class="x-art"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg></div><h2>This page doesn't exist</h2><p>The link may be old, or the item was deleted.</p><div class="x-acts"><a class="x-btn pri" href="#">Go to Home</a><button class="x-btn"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg>Ask me to find it</button></div></div>
+<div class="x-list" style="max-width:460px;margin:var(--sp-5) auto 0"><div class="x-day">Recent</div><div class="x-row"><span class="x-dot run"></span><div class="x-grow x-ellip">totolist</div><span class="x-meta">Working</span></div><div class="x-row"><span class="x-dot ok"></span><div class="x-grow x-ellip">atelier-photo</div><span class="x-meta">Idle</span></div></div></div></main>
+<nav class="x-tabs" aria-label="Main"><a href="#" aria-current="page"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</a><a href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Work</a><a href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Sessions</a><a href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</a></nav>
+</div></div>
+<script>
+(() => {
+  const h = document.documentElement, tk = (location.hash || "").slice(1).split(",");
+  const th = document.getElementById("th");
+  const set = (v) => { h.dataset.theme = v; th.textContent = v === "dark" ? "Light" : "Dark"; };
+  set(tk.includes("light") ? "light" : "dark");
+  th.onclick = () => set(h.dataset.theme === "dark" ? "light" : "dark");
+  if (tk.includes("nobar")) document.body.classList.add("nobar");
+  const show = (k) => { document.querySelectorAll(".x-stage").forEach((s) => (s.hidden = s.dataset.state !== k)); document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === k)); };
+  document.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => show(b.dataset.s)));
+  const st = tk.find((x) => document.querySelector('.x-stage[data-state="' + x + '"]')); if (st) show(st);
+  document.querySelectorAll("[data-filter]").forEach((i) => i.addEventListener("input", () => {
+    const q = i.value.toLowerCase(); i.closest(".x-stage").querySelectorAll("[data-k]").forEach((e) => (e.hidden = !!q && !e.dataset.k.toLowerCase().includes(q)));
+  }));
+  document.querySelectorAll("[role=radio], [role=radiogroup] button").forEach((r) => r.addEventListener("click", () => { r.parentElement.querySelectorAll("[aria-checked]").forEach((x) => x.setAttribute("aria-checked", x === r)); }));
+})();
+</script>
+</body>
+</html>

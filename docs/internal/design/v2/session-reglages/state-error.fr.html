@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erreur serveur</title>
+<link rel="stylesheet" href="../../../../../web/app/src/styles.css">
+<link rel="stylesheet" href="design.css">
+</head>
+<body>
+<div class="x-bar"><b>Erreur serveur</b><span class="x-sp"></span><a href="state-error.html">English</a><button id="th" aria-label="theme">Clair</button></div>
+<div class="x-stage" data-state="normal" ><div class="x-app">
+<nav class="x-rail" aria-label="Principal">
+ <div class="x-brand">tmrw</div><a class="x-nav" href="#" aria-current="page"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Accueil</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Travail</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Sessions</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>Projets</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Réglages</a><div class="x-sp"></div>
+ <button class="x-ask"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg>Dis-moi…<kbd>Ctrl K</kbd></button>
+ <a class="x-health" href="#"><span class="x-dot ok"></span>Tout va bien</a>
+</nav>
+<main class="x-main "><div class="x-top"><span>tmrw</span><button class="x-ibtn" aria-label="Dis-moi"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg></button></div><div class="x-wrap" style="padding-top:8vh"><div class="x-state bad"><div class="x-art"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg></div><h2>Quelque chose s'est mal passé de mon côté</h2><p>Ton travail est en sécurité. Réessayer suffit souvent.</p><div class="x-acts"><button class="x-btn pri"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4M4 5v4h4M4 13a8 8 0 0 0 14 4M20 19v-4h-4"/></svg>Réessayer</button><button class="x-btn"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copier l'erreur</button></div></div>
+<details class="x-more" style="max-width:460px;margin:var(--sp-4) auto 0"><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>Détails techniques</summary><div class="x-code">Référence 7F3A-91C2 · GET /api/v1/sessions · 500 · base verrouillée (journal)</div></details></div></main>
+<nav class="x-tabs" aria-label="Principal"><a href="#" aria-current="page"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Accueil</a><a href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Travail</a><a href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Sessions</a><a href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Réglages</a></nav>
+</div></div>
+<script>
+(() => {
+  const h = document.documentElement, tk = (location.hash || "").slice(1).split(",");
+  const th = document.getElementById("th");
+  const set = (v) => { h.dataset.theme = v; th.textContent = v === "dark" ? "Clair" : "Sombre"; };
+  set(tk.includes("light") ? "light" : "dark");
+  th.onclick = () => set(h.dataset.theme === "dark" ? "light" : "dark");
+  if (tk.includes("nobar")) document.body.classList.add("nobar");
+  const show = (k) => { document.querySelectorAll(".x-stage").forEach((s) => (s.hidden = s.dataset.state !== k)); document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === k)); };
+  document.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => show(b.dataset.s)));
+  const st = tk.find((x) => document.querySelector('.x-stage[data-state="' + x + '"]')); if (st) show(st);
+  document.querySelectorAll("[data-filter]").forEach((i) => i.addEventListener("input", () => {
+    const q = i.value.toLowerCase(); i.closest(".x-stage").querySelectorAll("[data-k]").forEach((e) => (e.hidden = !!q && !e.dataset.k.toLowerCase().includes(q)));
+  }));
+  document.querySelectorAll("[role=radio], [role=radiogroup] button").forEach((r) => r.addEventListener("click", () => { r.parentElement.querySelectorAll("[aria-checked]").forEach((x) => x.setAttribute("aria-checked", x === r)); }));
+})();
+</script>
+</body>
+</html>
