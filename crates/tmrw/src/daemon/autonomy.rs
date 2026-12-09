@@ -201,7 +201,8 @@ impl Executor {
             self.settle();
             self.settle_adhoc();
             let journal = self.journal.clone();
-            let _ = Planning::new(&mut self.graph, &journal).apply_due(now_secs().saturating_mul(1000));
+            let _ =
+                Planning::new(&mut self.graph, &journal).apply_due(now_secs().saturating_mul(1000));
             let _ = Planning::new(&mut self.graph, &journal).open_answered();
             let (root, registry) = (self.root.clone(), self.registry.clone());
             let load = tokio::task::spawn_blocking(move || sample(&root, &registry))
@@ -1314,13 +1315,7 @@ impl Executor {
         let project = root.to_string_lossy().into_owned();
         let delay = super::planning::framing_delay(&root);
         let made = Planning::new(&mut self.graph, &journal)
-            .materialize(
-                &plan,
-                &mission,
-                &session,
-                &project,
-                delay,
-            )
+            .materialize(&plan, &mission, &session, &project, delay)
             .is_ok();
         if made {
             self.journal_estimate(&plan, &session, node.ticket.as_deref(), &mission);

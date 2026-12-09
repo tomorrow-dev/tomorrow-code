@@ -351,6 +351,9 @@ mod tests {
         let plan = json!({ "prs": [pr("a", &[])], "questions": [
             { "key": "q", "question": "Which?", "recommendation": "A" }] })
         .to_string();
-        assert_eq!(GoalPlan::parse(&plan).unwrap().questions[0].choices(), ["A"]);
+        assert_eq!(
+            GoalPlan::parse(&plan).unwrap().questions[0].choices(),
+            ["A"]
+        );
     }
 }

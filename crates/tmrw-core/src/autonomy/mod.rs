@@ -17,7 +17,8 @@ pub use estimate::{Estimate, Phase, PhaseEstimate};
 pub use mechanics::Mechanics;
 pub use method::{Method, MethodPhase, PluginMethod};
 pub use planner::{
-    CARD_MAX_BYTES, GoalPlan, NodeCard, PlanError, PlannedCriterion, PlannedPr, PlannedQuestion, choices,
+    CARD_MAX_BYTES, GoalPlan, NodeCard, PlanError, PlannedCriterion, PlannedPr, PlannedQuestion,
+    choices,
 };
 pub use roles::{FAILURES_BEFORE_STRONG, ModelTier, Role, RoleModels};
 pub use supervisor::{
@@ -78,11 +79,7 @@ impl Load {
             Some(mb) if mb < MIN_FREE_DISK_MB => 0,
             _ => usize::MAX,
         };
-        let quota = if self
-            .windows
-            .iter()
-            .any(|pace| pace.runs_out())
-        {
+        let quota = if self.windows.iter().any(|pace| pace.runs_out()) {
             0
         } else {
             usize::MAX
@@ -172,11 +169,7 @@ impl Admission {
         if let Some(mb) = load.free_disk_mb.filter(|mb| *mb < MIN_FREE_DISK_MB) {
             return Err(Wait::because(format_args!("{} GB free disk", mb / 1024)));
         }
-        if let Some(pace) = load
-            .windows
-            .iter()
-            .find(|pace| pace.runs_out())
-        {
+        if let Some(pace) = load.windows.iter().find(|pace| pace.runs_out()) {
             return Err(Wait::because(format_args!(
                 "the {} window reaches its limit before the reset",
                 pace.window().label()

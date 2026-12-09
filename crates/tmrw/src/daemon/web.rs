@@ -579,9 +579,7 @@ impl DaemonBackend {
                 .map(|page| page.entries)
                 .unwrap_or_default()
                 .iter()
-                .all(|other| {
-                    other.id == id || other.project != project || !is_pilot_framing(other)
-                })
+                .all(|other| other.id == id || other.project != project || !is_pilot_framing(other))
         })
         .await
         .unwrap_or(true)
