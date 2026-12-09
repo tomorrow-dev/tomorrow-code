@@ -239,3 +239,20 @@
 .pg-journal .ext-turn.you small {
   color: var(--accent, inherit);
 }
+
+/* Activity log in sentences (design v2) */
+.pg-journal .jr-said {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.pg-journal .jr-more {
+  margin: var(--sp-2) 0 var(--sp-4);
+}
+.pg-journal .jr-more > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}

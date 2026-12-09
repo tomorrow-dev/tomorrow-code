@@ -6,6 +6,7 @@ import type { Bilan } from "../../gen/Bilan";
 import type { BilanPeriod } from "../../gen/BilanPeriod";
 import type { ExternalThread } from "../../gen/ExternalThread";
 import type { History } from "../../gen/History";
+import type { HistoryItem } from "../../gen/HistoryItem";
 import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
 import { locale, t } from "../../i18n";
@@ -322,10 +323,10 @@ function BilanView() {
 function SessionsView() {
   const [q, setQ] = createSignal("");
   const [st, setSt] = createSignal("");
+  const [mine, setMine] = createSignal(false);
   const [repo, setRepo] = createSignal(project());
   const [source, setSource] = createSignal("");
   const [open, setOpen] = createSignal("");
-  const [mine, setMine] = createSignal(false);
   const [history, { refetch }] = createResource(
     () => ({ q: q().trim(), state: st(), repo: repo(), source: source() }),
     loadHistory,
@@ -342,9 +343,9 @@ function SessionsView() {
   };
   const FILTERS: [string, Key][] = [
     ["", "journal.f.all"],
+    ["waiting", "journal.f.waiting"],
     ["done", "journal.f.done"],
     ["failed", "journal.f.failed"],
-    ["paused", "journal.f.paused"],
   ];
   const SOURCES: [string, Key][] = [
     ["", "journal.s.all"],
@@ -353,6 +354,19 @@ function SessionsView() {
     ["opencode", "journal.s.opencode"],
   ];
   const h = () => history();
+  /** What happened, as one sentence. */
+  const said = (it: HistoryItem) =>
+    t(
+      (
+        {
+          done: "journal.s_done",
+          failed: "journal.s_failed",
+          waiting: "journal.s_waiting",
+          paused: "journal.s_paused",
+        } as Record<string, Key>
+      )[it.state] ?? "journal.s_started",
+      { title: plainTitle(it.title) },
+    );
   return (
     <section>
       <div class="searchbar">
@@ -379,24 +393,6 @@ function SessionsView() {
             {t("act.mine")}
           </button>
         </div>
-        <span class="sp" />
-        <select
-          class="select"
-          aria-label={t("journal.repo")}
-          value={repo()}
-          onChange={(e) => setRepo(e.currentTarget.value)}
-        >
-          <option value="">{t("journal.all_repos")}</option>
-          <For each={state.projects}>{(p) => <option value={p.id}>{p.id}</option>}</For>
-        </select>
-        <select
-          class="select"
-          aria-label={t("journal.source")}
-          value={source()}
-          onChange={(e) => setSource(e.currentTarget.value)}
-        >
-          <For each={SOURCES}>{([v, key]) => <option value={v}>{t(key)}</option>}</For>
-        </select>
       </div>
       <Show when={mine()}>
         <div class="list">
@@ -426,121 +422,127 @@ function SessionsView() {
           </For>
         </div>
       </Show>
-      <div hidden={mine()}>
-        <Show when={open()}>
-          <ExternalView id={open()} onClose={() => setOpen("")} />
-        </Show>
-        <Show when={(h()?.hits.length ?? 0) > 0}>
-          <div>
-            <div class="label">
-              {t("journal.in_journal")} <span class="n">{h()?.hits.length}</span>
-            </div>
-            <div class="list">
-              <For each={h()?.hits}>
-                {(hit) => (
-                  <a class="hit" href={href("/sessions")}>
-                    <span class="where">
-                      <span class="tag">{hit.kind}</span>
-                      <span class="strong">{hit.session}</span>
-                      <span>{dayClock(hit.at)}</span>
-                    </span>
-                    <span class="snip">
-                      <Mark text={hit.text} needle={q()} />
-                    </span>
-                  </a>
-                )}
-              </For>
-            </div>
-            <div style="height:24px" />
-          </div>
-        </Show>
-        <div>
-          <For
-            each={h()?.days}
-            fallback={
-              <>
-                <Show when={history.error}>
-                  <ErrorCard what={t("journal.what_history")} retry={() => void refetch()} />
-                </Show>
-                <Show when={!history.loading && !history.error}>
-                  <div class="card empty">
-                    <b>{t("journal.none")}</b>
-                    {t("journal.none_hint")}
-                  </div>
-                </Show>
-              </>
-            }
+      <details class="jr-more" hidden={mine()}>
+        <summary>{t("journal.more")}</summary>
+        <div class="filters">
+          <select
+            class="select"
+            aria-label={t("journal.repo")}
+            value={repo()}
+            onChange={(e) => setRepo(e.currentTarget.value)}
           >
-            {(d, i) => (
-              <>
-                <div class="label" style={{ "margin-top": i() === 0 ? "0" : "20px" }}>
-                  {label(d.day)} <span class="n">{d.items.length}</span>
-                </div>
-                <div class="list">
-                  <For each={d.items}>
-                    {(it) => (
-                      <a
-                        class="item"
-                        href={href(it.state === "done" ? "/pull-requests" : `/session?s=${it.id}`)}
-                        onClick={(e) => {
-                          if (!it.source) return;
-                          e.preventDefault();
-                          setOpen(it.id);
-                        }}
-                      >
-                        <span class={`st ${ST[it.state]}`} />
-                        <span class="t">
-                          <b>
-                            <Mark text={it.title} needle={q()} />
-                          </b>
-                          <small>
-                            <Mark text={it.result} needle={q()} />
-                          </small>
-                        </span>
-                        <span class="meta">
-                          <Show when={it.source}>{(src) => <span class="tag">{src()}</span>}</Show>
-                          <span class="tag mono hide-sm">{projectName(it.project)}</span>
-                          <span class="num hide-sm">
-                            {money(it.cost_cents)}
-                            <Show when={it.estimate_cents}>
-                              {(est) => (
-                                <small title={t("journal.estimate")}>
-                                  {" "}
-                                  / ~{money(est())} ({gap(it.cost_cents, est())})
-                                </small>
-                              )}
-                            </Show>
-                          </span>
-                          <span class="num">{clock(it.at)}</span>
-                          <Show when={it.state === "paused"}>
-                            <button
-                              class="btn sm"
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                toast(t("journal.resumed"), { ms: 1500 });
-                                setTimeout(() => navigate(`/session?s=${it.id}`), 900);
-                              }}
-                            >
-                              {t("journal.resume")}
-                            </button>
-                          </Show>
-                        </span>
-                      </a>
-                    )}
-                  </For>
-                </div>
-              </>
-            )}
-          </For>
+            <option value="">{t("journal.all_repos")}</option>
+            <For each={state.projects}>{(p) => <option value={p.id}>{p.id}</option>}</For>
+          </select>
+          <select
+            class="select"
+            aria-label={t("journal.source")}
+            value={source()}
+            onChange={(e) => setSource(e.currentTarget.value)}
+          >
+            <For each={SOURCES}>{([v, key]) => <option value={v}>{t(key)}</option>}</For>
+          </select>
         </div>
+      </details>
+      <Show when={open()}>
+        <ExternalView id={open()} onClose={() => setOpen("")} />
+      </Show>
+      <Show when={!mine() && (h()?.hits.length ?? 0) > 0}>
+        <div>
+          <div class="label">
+            {t("journal.in_journal")} <span class="n">{h()?.hits.length}</span>
+          </div>
+          <div class="list">
+            <For each={h()?.hits}>
+              {(hit) => (
+                <a class="hit" href={href("/sessions")}>
+                  <span class="where">
+                    <span class="tag">{hit.kind}</span>
+                    <span class="strong">{hit.session}</span>
+                    <span>{dayClock(hit.at)}</span>
+                  </span>
+                  <span class="snip">
+                    <Mark text={hit.text} needle={q()} />
+                  </span>
+                </a>
+              )}
+            </For>
+          </div>
+          <div style="height:24px" />
+        </div>
+      </Show>
+      <div hidden={mine()}>
+        <For
+          each={h()?.days}
+          fallback={
+            <>
+              <Show when={history.error}>
+                <ErrorCard what={t("journal.what_history")} retry={() => void refetch()} />
+              </Show>
+              <Show when={!history.loading && !history.error}>
+                <div class="card empty">
+                  <b>{t("journal.none")}</b>
+                  {t("journal.none_hint")}
+                </div>
+              </Show>
+            </>
+          }
+        >
+          {(d, i) => (
+            <>
+              <div class="label" style={{ "margin-top": i() === 0 ? "0" : "20px" }}>
+                {label(d.day)} <span class="n">{d.items.length}</span>
+              </div>
+              <div class="list">
+                <For each={d.items}>
+                  {(it) => (
+                    <a
+                      class="item"
+                      href={href(it.state === "done" ? "/pull-requests" : `/session?s=${it.id}`)}
+                      onClick={(e) => {
+                        if (!it.source) return;
+                        e.preventDefault();
+                        setOpen(it.id);
+                      }}
+                    >
+                      <span class={`st ${ST[it.state]}`} />
+                      <span class="t">
+                        <b class="jr-said">
+                          <Mark text={said(it)} needle={q()} />
+                        </b>
+                        <small>{projectName(it.project)}</small>
+                      </span>
+                      <span class="meta">
+                        <Show when={it.source}>{(src) => <span class="tag">{src()}</span>}</Show>
+                        <span class="num">{clock(it.at)}</span>
+                        <Show when={it.state === "paused"}>
+                          <button
+                            class="btn sm"
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              toast(t("journal.resumed"), { ms: 1500 });
+                              setTimeout(() => navigate(`/session?s=${it.id}`), 900);
+                            }}
+                          >
+                            {t("journal.resume")}
+                          </button>
+                        </Show>
+                      </span>
+                    </a>
+                  )}
+                </For>
+              </div>
+            </>
+          )}
+        </For>
       </div>
     </section>
   );
 }
 
 export default function Journal() {
-  const [tab, setTab] = createSignal<"bilan" | "sessions">("bilan");
+  const [tab, setTab] = createSignal<"bilan" | "sessions">("sessions");
   const sessionsSeen = createMemo(() => tab() === "sessions");
   return (
     <main class="page read pg-journal">
@@ -563,11 +565,11 @@ export default function Journal() {
         }
       >
         <div class="seg jtabs" role="tablist">
-          <button type="button" aria-pressed={tab() === "bilan"} onClick={() => setTab("bilan")}>
-            {t("journal.tab.bilan")}
-          </button>
           <button type="button" aria-pressed={tab() === "sessions"} onClick={() => setTab("sessions")}>
             {t("journal.tab.sessions")}
+          </button>
+          <button type="button" aria-pressed={tab() === "bilan"} onClick={() => setTab("bilan")}>
+            {t("journal.tab.bilan")}
           </button>
         </div>
         <Show when={tab() === "bilan"}>
