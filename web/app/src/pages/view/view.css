@@ -1327,3 +1327,41 @@
   flex: none;
   color: var(--strong);
 }
+
+.pg-view .hm-glance {
+  display: none;
+}
+@media (max-width: 640px) {
+  .pg-view .hm-sum {
+    display: none;
+  }
+  .pg-view .hm-glance {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pg-view .hm-glance > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 4px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    min-width: 0;
+  }
+  .pg-view .hm-glance b {
+    font-size: 1.6rem;
+    line-height: 1.1;
+    color: var(--strong);
+  }
+  .pg-view .hm-glance .hm-you b {
+    color: var(--st-wait, var(--strong));
+  }
+  .pg-view .hm-glance small {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+}

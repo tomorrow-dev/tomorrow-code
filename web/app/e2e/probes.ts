@@ -4,7 +4,7 @@ import type { Page } from "./cdp.ts";
 import { sleep } from "./cdp.ts";
 
 /** Widths at which the overflow is checked. */
-export const WIDTHS = [375, 1024, 1440];
+export const WIDTHS = [375, 390, 1024, 1440];
 /** The width of the rest check: the desktop layout. */
 export const REST_WIDTH = 1440;
 /** How long a settled page is watched for mutations, in ms (the fake daemon re-sends everything every second). */

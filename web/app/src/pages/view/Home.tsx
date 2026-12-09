@@ -121,6 +121,20 @@ export default function Home() {
         >
           <div class="hm">
             <Evening />
+            <div class="hm-glance" role="group" aria-label={t("home.today")}>
+              <div classList={{ "hm-you": waiting() > 0 }}>
+                <b>{waiting()}</b>
+                <small>{t("home.you")}</small>
+              </div>
+              <div>
+                <b>{doing().length}</b>
+                <small>{t("home.doing_title")}</small>
+              </div>
+              <div>
+                <b>{shipped().length}</b>
+                <small>{t("home.shipped")}</small>
+              </div>
+            </div>
             <p class="hm-sum">
               {t("home.today")}{" "}
               <span class="hm-done">
