@@ -9,6 +9,8 @@ import {
   Suspense,
   Switch,
 } from "solid-js";
+import { Activity } from "../activity/Activity";
+import { closeActivity, toggleActivity } from "../activity/store";
 import { loadState, online, waiting, working } from "../data";
 import { loadStrings, type Namespace, t } from "../i18n";
 import { ALL_PAGES } from "../nav";
@@ -84,7 +86,13 @@ function useShortcuts() {
       setPaletteOpen(true);
       return;
     }
+    if (e.altKey && e.code === "KeyA" && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      toggleActivity();
+      return;
+    }
     if (e.key === "Escape") {
+      closeActivity();
       setKeysOpen(false);
       setPaletteOpen(false);
       setMoreOpen(false);
@@ -239,6 +247,7 @@ export function Shell() {
       <Ask />
       <Tour />
       <Toasts />
+      <Activity />
     </div>
   );
 }

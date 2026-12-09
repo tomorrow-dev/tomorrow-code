@@ -1,0 +1,262 @@
+import { createSignal } from "solid-js";
+import { t } from "../i18n";
+import { http } from "../net";
+
+export type ActState = "running" | "done" | "refused" | "undone";
+
+/** One line of the activity list. */
+export interface Act {
+  id: number;
+  label: string;
+  state: ActState;
+  /** The reason of a refusal, in one sentence. */
+  reason?: string;
+  /** Epoch ms of the start. */
+  at: number;
+  /** True while "Undo" is offered (before the action is sent, or just after it). */
+  undoable: boolean;
+  /** The element the action changes: it shows the tick, and is the key of `markOf`. */
+  target?: string;
+  /** The button that fixes a refusal (besides "Retry"). */
+  fix?: { label: string; run: () => void };
+}
+
+export interface ActSpec {
+  /** What the action does, as a short sentence: « Autonomie réglée sur Prudent ». */
+  label: string;
+  /** Sends the action. Taken when it resolves to nothing; refused when it resolves to a string (the reason) or `false`, or throws. */
+  run: () => Promise<string | boolean | null | undefined> | string | boolean | null | undefined;
+  /** Applies the new value on screen at once and returns what puts the old one back: called when refused or undone. */
+  apply?: () => () => void;
+  /** The inverse of `run`, offered as "Undo" for `undoMs` after the action is taken. */
+  undo?: () => Promise<unknown> | unknown;
+  undoMs?: number;
+  /** Waits this long before sending, with "Undo" offered meanwhile: a cancel then only puts the old value back. */
+  holdMs?: number;
+  /** Actions of the same key are sent one after the other, in order. */
+  key?: string;
+  /** The element changed, to tick it: `markOf(target)`. */
+  target?: string;
+  /** A button that fixes a refusal. */
+  fix?: { label: string; run: () => void };
+}
+
+const UNDO_MS = 6000;
+const TICK_MS = 2500;
+const KEEP_LIVE = 8;
+const KEEP_SAVED = 100;
+const STORAGE = "tmrw.activity";
+
+function load(): Act[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE) ?? "[]") as Act[];
+    return Array.isArray(raw) ? raw.slice(-KEEP_SAVED) : [];
+  } catch {
+    return [];
+  }
+}
+
+const [list, setList] = createSignal<Act[]>([]);
+const [open, setOpen] = createSignal(false);
+const [ticks, setTicks] = createSignal<Record<string, ActState>>({});
+/** The finished actions, newest last: the history the Journal shows under « Mes actions ». */
+export const [saved, setSaved] = createSignal<Act[]>(load());
+export { list as acts, open as activityOpen };
+
+let seq = 0;
+let autoOpened = false;
+const chains = new Map<string, Promise<unknown>>();
+const timers = new Map<number, ReturnType<typeof setTimeout>>();
+const cancels = new Map<number, () => void>();
+const specs = new Map<number, ActSpec>();
+
+/** The finished actions go to the history, bounded, until the daemon keeps them (docs/internal/a-trancher.md). */
+function remember(id: number): void {
+  const a = list().find((x) => x.id === id);
+  if (!a) return;
+  const { fix: _fix, ...plain } = a;
+  const next = [...saved(), { ...plain, undoable: false }].slice(-KEEP_SAVED);
+  setSaved(next);
+  try {
+    localStorage.setItem(STORAGE, JSON.stringify(next));
+  } catch {
+    // storage full or denied: the history stays in memory for this session
+  }
+}
+
+function patch(id: number, change: Partial<Act>): void {
+  setList((l) => l.map((a) => (a.id === id ? { ...a, ...change } : a)));
+}
+
+function tick(target: string | undefined, state: ActState | null): void {
+  if (!target) return;
+  setTicks((m) => {
+    const { [target]: _old, ...rest } = m;
+    return state ? { ...rest, [target]: state } : rest;
+  });
+  if (state === "done")
+    setTimeout(() => {
+      if (ticks()[target] !== "done") return;
+      setTicks((m) => {
+        const { [target]: _gone, ...rest } = m;
+        return rest;
+      });
+    }, TICK_MS);
+}
+
+function later(id: number, ms: number, fn: () => void): void {
+  clearTimeout(timers.get(id));
+  timers.set(id, setTimeout(fn, ms));
+}
+
+/** The state of the element an action targets: `running` while it is sent, `done` for a moment after, `refused`. */
+export const markOf = (target: string): ActState | undefined => ticks()[target];
+/** Number of actions being sent (the badge on the dot). */
+export const runningCount = (): number => list().filter((a) => a.state === "running").length;
+export function openActivity(by: "user" | "auto" = "user"): void {
+  autoOpened = by === "auto";
+  setOpen(true);
+}
+export function closeActivity(): void {
+  autoOpened = false;
+  setOpen(false);
+}
+export const toggleActivity = (): void => (open() ? closeActivity() : openActivity());
+
+/** The drawer that opened by itself closes once nothing in it needs the person any more. */
+function settleDrawer(): void {
+  if (autoOpened && !list().some((a) => a.state === "refused" || a.undoable)) closeActivity();
+}
+
+/**
+ * The one way an action of the person goes through: a line « Saving… », then « Saved » or « Refused » (the reason,
+ * a fix, « Retry »); the new value is on screen at once and the old one comes back on a refusal. Never moves the page.
+ * Resolves true when the action was taken.
+ */
+export function act(spec: ActSpec): Promise<boolean> {
+  const id = ++seq;
+  specs.set(id, spec);
+  const held = (spec.holdMs ?? 0) > 0;
+  setList((l) =>
+    [
+      {
+        id,
+        label: spec.label,
+        state: "running" as const,
+        at: Date.now(),
+        undoable: held,
+        target: spec.target,
+      },
+      ...l,
+    ].slice(0, KEEP_LIVE),
+  );
+  tick(spec.target, "running");
+  const revert = spec.apply?.();
+  return new Promise<boolean>((resolve) => {
+    const send = async (): Promise<void> => {
+      patch(id, { undoable: false });
+      cancels.delete(id);
+      let reason: string | undefined;
+      try {
+        const out = await spec.run();
+        if (typeof out === "string" && out) reason = out;
+        else if (out === false) reason = t("act.refused_default");
+      } catch (e) {
+        reason = e instanceof Error && e.message ? e.message : t("act.refused_default");
+      }
+      if (reason !== undefined) {
+        revert?.();
+        patch(id, { state: "refused", reason, fix: spec.fix });
+        tick(spec.target, "refused");
+        remember(id);
+        openActivity("auto");
+        resolve(false);
+        return;
+      }
+      patch(id, { state: "done", undoable: spec.undo !== undefined });
+      tick(spec.target, "done");
+      if (spec.undo) {
+        openActivity("auto");
+        cancels.set(id, () => {
+          clearTimeout(timers.get(id));
+          revert?.();
+          patch(id, { state: "undone", undoable: false });
+          tick(spec.target, null);
+          remember(id);
+          void Promise.resolve()
+            .then(spec.undo)
+            .catch(() => undefined);
+        });
+        later(id, spec.undoMs ?? UNDO_MS, () => {
+          cancels.delete(id);
+          patch(id, { undoable: false });
+          remember(id);
+          settleDrawer();
+        });
+      } else remember(id);
+      resolve(true);
+    };
+    const start = () => {
+      const prior = spec.key ? chains.get(spec.key) : undefined;
+      const run = (prior ?? Promise.resolve()).then(send);
+      if (spec.key) chains.set(spec.key, run);
+    };
+    if (held) {
+      openActivity("auto");
+      cancels.set(id, () => {
+        clearTimeout(timers.get(id));
+        revert?.();
+        patch(id, { state: "undone", undoable: false });
+        tick(spec.target, null);
+        remember(id);
+        resolve(false);
+      });
+      later(id, spec.holdMs ?? 0, start);
+    } else start();
+  });
+}
+
+/** "Undo" on a line: cancels a held action, or sends the inverse of a taken one. */
+export function undo(id: number): void {
+  cancels.get(id)?.();
+  cancels.delete(id);
+  settleDrawer();
+}
+
+/** "Retry" on a refused line: the same action again, as a new line. */
+export function retry(id: number): void {
+  const spec = specs.get(id);
+  dismiss(id);
+  if (spec) void act(spec);
+}
+
+export function dismiss(id: number): void {
+  specs.delete(id);
+  setList((l) => l.filter((a) => a.id !== id));
+  settleDrawer();
+}
+
+/** Sends a request of the daemon without its own toast: the reason of a refusal, or null when taken. */
+export async function post(url: string, init?: RequestInit): Promise<string | null> {
+  try {
+    const res = await http(url, init, { background: true });
+    if (res.ok) return null;
+    return (await res.text().catch(() => "")).trim() || t("toast.failed", { status: String(res.status) });
+  } catch {
+    return t("toast.unreachable");
+  }
+}
+
+/** Forgets everything: for the tests. */
+export function resetActivity(): void {
+  for (const timer of timers.values()) clearTimeout(timer);
+  timers.clear();
+  cancels.clear();
+  chains.clear();
+  specs.clear();
+  setList([]);
+  setTicks({});
+  setSaved([]);
+  setOpen(false);
+  autoOpened = false;
+}

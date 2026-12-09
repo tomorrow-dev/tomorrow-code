@@ -12,6 +12,7 @@ export function KeyHelp() {
   const rows = (): [string, string][] => [
     ["Ctrl K", t("keys.palette")],
     ["n", t("keys.new")],
+    ["Alt A", t("act.title")],
     ...ALL_PAGES.filter((p) => p.key).map((p): [string, string] => [`g ${p.key}`, t(p.label)]),
     ["J K", `${t("queue.title")} : ${t("queue.hint_browse")}`],
     ["↵", `${t("queue.title")} : ${t("queue.hint_open")}`],
