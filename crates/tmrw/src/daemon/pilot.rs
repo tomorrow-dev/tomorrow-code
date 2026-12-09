@@ -74,7 +74,10 @@ impl Pilot {
         {
             return Some(Stop::Question);
         }
-        if mine.clone().any(|entry| !entry.reversible) {
+        if mine
+            .clone()
+            .any(|entry| !entry.reversible && entry.kind != InboxKind::Notice)
+        {
             return Some(Stop::Irreversible);
         }
         let mut tails: BTreeMap<&str, (u32, &str)> = BTreeMap::new();
@@ -1009,6 +1012,12 @@ mod tests {
         assert_eq!(pilot.stop(&graph, &question, None), Some(Stop::Question));
         let merge = [entry("/p", InboxKind::Merge, false)];
         assert_eq!(pilot.stop(&graph, &merge, None), Some(Stop::Irreversible));
+        let ended = [entry("/p", InboxKind::Notice, false)];
+        assert_eq!(
+            pilot.stop(&graph, &ended, None),
+            None,
+            "the notice of a background session that ended decides nothing"
+        );
         let quota = pilot.stop(&graph, &[], Some("the 5h window"));
         assert_eq!(quota, Some(Stop::Quota("the 5h window".into())));
         assert!(quota.unwrap().reason().contains("quota"));
