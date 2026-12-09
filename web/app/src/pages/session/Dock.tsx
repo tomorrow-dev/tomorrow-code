@@ -550,7 +550,13 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     setImages([]);
     setText("");
     if (field) field.style.height = "";
-    toast(queue ? t("session.sent_queue") : t("session.sent_steer"));
+    toast(
+      props.d.head.state !== "working"
+        ? t("session.sent")
+        : queue
+          ? t("session.sent_queue")
+          : t("session.sent_steer"),
+    );
   };
 
   return (
@@ -793,17 +799,19 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
             }}
           />
           <span class="sp" />
-          <div class="seg sm" role="group" aria-label={t("session.send_mode")}>
-            <button type="button" aria-pressed={mode() === "steer"} onClick={() => setMode("steer")}>
-              {t("session.mode.steer")}
+          <Show when={props.d.head.state === "working"}>
+            <div class="seg sm" role="group" aria-label={t("session.send_mode")}>
+              <button type="button" aria-pressed={mode() === "steer"} onClick={() => setMode("steer")}>
+                {t("session.mode.steer")}
+              </button>
+              <button type="button" aria-pressed={mode() === "queue"} onClick={() => setMode("queue")}>
+                {t("session.mode.queue")}
+              </button>
+            </div>
+            <button class="btn" type="button" onClick={() => submit(true)}>
+              {t("session.enqueue")}
             </button>
-            <button type="button" aria-pressed={mode() === "queue"} onClick={() => setMode("queue")}>
-              {t("session.mode.queue")}
-            </button>
-          </div>
-          <button class="btn" type="button" onClick={() => submit(true)}>
-            {t("session.enqueue")}
-          </button>
+          </Show>
         </div>
       </Show>
       <Show when={consent()}>

@@ -393,9 +393,11 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
           </div>
         </section>
       </Show>
-      <section>
-        <ContextView c={props.d.context} session={props.d.head.id} />
-      </section>
+      <Show when={props.d.context.total_k > 0}>
+        <section>
+          <ContextView c={props.d.context} session={props.d.head.id} />
+        </section>
+      </Show>
       <section>
         <div class="label">{t("session.details")}</div>
         <div class="kv">
