@@ -1,0 +1,1974 @@
+[
+  {
+    "id": "autonomie",
+    "icon": "bot",
+    "name": "Autonomie",
+    "name_en": "Autonomy",
+    "desc": "",
+    "items": [
+      {
+        "key": "autonomy",
+        "label": "Autonomie",
+        "hint": "Niveau d'autonomie des sessions : `cautious` (Prudent, mode `default`), `balanced` (Équilibré, `acceptEdits`) ou `autonomous` (Autonome, `bypassPermissions` ; jamais depuis un fichier de projet). `permissions.defaultMode` l'emporte, `--permission-mode` aussi. Par projet, côté utilisateur : `projects.<chemin absolu>.autonomy` du fichier utilisateur, que la page Réglages écrit pour un projet, l'emporte sur tous les fichiers et peut être `autonomous`. La frontière (`boundary`) et l'irréversible s'appliquent à tous les niveaux.",
+        "fr": {
+          "title": "Jusqu'où je peux aller seul",
+          "plain": "Choisis ce que je fais sans te demander, pour tous tes projets.",
+          "detail": "Niveau d'autonomie des sessions : `cautious` (Prudent, mode `default`), `balanced` (Équilibré, `acceptEdits`) ou `autonomous` (Autonome, `bypassPermissions` ; jamais depuis un fichier de projet). `permissions.defaultMode` l'emporte, `--permission-mode` aussi. Par projet, côté utilisateur : `projects.<chemin absolu>.autonomy` du fichier utilisateur, que la page Réglages écrit pour un projet, l'emporte sur tous les fichiers et peut être `autonomous`. La frontière (`boundary`) et l'irréversible s'appliquent à tous les niveaux.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "How far I can go on my own",
+          "plain": "Choose what I do without asking, for all your projects.",
+          "detail": "Autonomy level of the sessions: `cautious` (Prudent, `default` mode), `balanced` (Équilibré, `acceptEdits`) or `autonomous` (Autonome, `bypassPermissions`; never from a project file). `permissions.defaultMode` wins, and so does `--permission-mode`. Per project, on the user's side: `projects.<absolute path>.autonomy` of the user file, which the Settings page writes for a project, wins over every file and may be `autonomous`. The boundary (`boundary`) and the irreversible apply at every level.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "seg",
+          "options": ["cautious", "balanced", "autonomous"],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "cautious"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "budget",
+        "label": "Budget de session ($)",
+        "hint": "Dollars au prix catalogue qu'une session dépense avec ses sous-agents. À 100 % elle conclut, sans outils ; à 120 % elle s'arrête. Le pied montre le coût dès 50 %. L'objectif l'emporte sur le projet, le projet sur l'utilisateur ; « Arrêter au-delà de » d'une nouvelle session l'emporte sur tous. Sans valeur, aucun budget.",
+        "fr": {
+          "title": "Budget par session",
+          "plain": "Je m'arrête quand une session atteint ce montant.",
+          "detail": "Dollars au prix catalogue qu'une session dépense avec ses sous-agents. À 100 % elle conclut, sans outils ; à 120 % elle s'arrête. Le pied montre le coût dès 50 %. L'objectif l'emporte sur le projet, le projet sur l'utilisateur ; « Arrêter au-delà de » d'une nouvelle session l'emporte sur tous. Sans valeur, aucun budget.",
+          "placeholder": "Pas de limite",
+          "unit": "$"
+        },
+        "en": {
+          "title": "Budget per session",
+          "plain": "I stop when a session reaches this amount.",
+          "detail": "Dollars at list prices a session spends with its subagents. At 100% it concludes, without tools; at 120% it stops. The footer shows the cost from 50%. The objective overrides the project, the project the user; \"Stop beyond\" of a new session overrides them all. With no value, no budget.",
+          "placeholder": "No limit",
+          "unit": "$"
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": true,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": "$",
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": ""
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      }
+    ]
+  },
+  {
+    "id": "apparence",
+    "icon": "contrast",
+    "name": "Apparence et langue",
+    "name_en": "Appearance and language",
+    "desc": "",
+    "items": [
+      {
+        "key": "prefersReducedMotion",
+        "label": "Sans animation",
+        "hint": "Le spinner reste immobile. `CLAUDE_CODE_ACCESSIBILITY=1` y ajoute un rendu plat pour lecteur d'écran.",
+        "fr": {
+          "title": "Réduire les animations",
+          "plain": "Moins de mouvement à l'écran.",
+          "detail": "Le spinner reste immobile. `CLAUDE_CODE_ACCESSIBILITY=1` y ajoute un rendu plat pour lecteur d'écran.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Reduce animations",
+          "plain": "Less movement on screen.",
+          "detail": "The spinner stays still. `CLAUDE_CODE_ACCESSIBILITY=1` adds a flat rendering for screen readers.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": false
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "lang",
+        "label": "Langue",
+        "hint": "Langue de l'écran et des commandes de tmrw : `auto` suit la locale du système (français pour `fr`, anglais sinon), `en` ou `fr` la force. Le `language` de Claude Code règle celle des réponses. Pris en compte au prochain démarrage.",
+        "fr": {
+          "title": "Langue",
+          "plain": "Toute l'application, y compris ce que je t'écris.",
+          "detail": "Langue de l'écran et des commandes de tmrw : `auto` suit la locale du système (français pour `fr`, anglais sinon), `en` ou `fr` la force. Le `language` de Claude Code règle celle des réponses. Pris en compte au prochain démarrage.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Language",
+          "plain": "The whole app, including what I write to you.",
+          "detail": "Language of tmrw's screen and commands: `auto` follows the system locale (French for `fr`, English otherwise), `en` or `fr` forces it. Claude Code's `language` sets the one of the answers. Read at the next start.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "seg",
+          "options": ["auto", "en", "fr"],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "auto"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      }
+    ]
+  },
+  {
+    "id": "notifications",
+    "icon": "zap",
+    "name": "Notifications",
+    "name_en": "Notifications",
+    "desc": "",
+    "items": [
+      {
+        "key": "notifications.push.question",
+        "label": "Web Push : questions",
+        "hint": "Une question du modèle attend une réponse ; « Recommandation » la donne depuis la notification. Notification Web Push aux appareils appairés abonnés ; `false` la coupe.",
+        "fr": {
+          "title": "Quand j'ai besoin de toi",
+          "plain": "Une question attend ta réponse.",
+          "detail": "Une question du modèle attend une réponse ; « Recommandation » la donne depuis la notification. Notification Web Push aux appareils appairés abonnés ; `false` la coupe.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "When I need you",
+          "plain": "A question is waiting for your answer.",
+          "detail": "A question of the model waits for an answer; « Recommendation » gives it from the notification. Web Push notification to the subscribed paired devices; `false` turns it off.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": true
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "notifications.push.permission",
+        "label": "Web Push : permissions",
+        "hint": "Un appel d'outil attend une permission ; « Approuver » ou « Refuser » depuis la notification. Notification Web Push aux appareils appairés abonnés ; `false` la coupe.",
+        "fr": {
+          "title": "Quand je demande ton accord",
+          "plain": "Une action attend que tu l'autorises ou la refuses.",
+          "detail": "Un appel d'outil attend une permission ; « Approuver » ou « Refuser » depuis la notification. Notification Web Push aux appareils appairés abonnés ; `false` la coupe.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "When I ask your approval",
+          "plain": "An action is waiting for you to allow or refuse it.",
+          "detail": "A tool call waits for a permission; « Approve » or « Deny » from the notification. Web Push notification to the subscribed paired devices; `false` turns it off.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": true
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "notifications.push.failure",
+        "label": "Web Push : échecs",
+        "hint": "Une session échoue. Notification Web Push aux appareils appairés abonnés ; `false` la coupe.",
+        "fr": {
+          "title": "Quand quelque chose échoue",
+          "plain": "Une tâche s'arrête sur une erreur.",
+          "detail": "Une session échoue. Notification Web Push aux appareils appairés abonnés ; `false` la coupe.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "When something fails",
+          "plain": "A task stops on an error.",
+          "detail": "A session fails. Web Push notification to the subscribed paired devices; `false` turns it off.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": true
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      }
+    ]
+  },
+  {
+    "id": "compte",
+    "icon": "gauge",
+    "name": "Compte et offre",
+    "name_en": "Account and plan",
+    "desc": "",
+    "items": [
+      {
+        "key": "account",
+        "label": "Compte par défaut",
+        "hint": "Compte nommé utilisé en priorité (voir `tmrw auth list`). `--account` l'emporte ; sans valeur, le compte par défaut du fournisseur s'applique.",
+        "fr": {
+          "title": "Compte principal",
+          "plain": "Le compte que j'utilise en premier.",
+          "detail": "Compte nommé utilisé en priorité (voir `tmrw auth list`). `--account` l'emporte ; sans valeur, le compte par défaut du fournisseur s'applique.",
+          "placeholder": "Celui de ton offre",
+          "unit": null
+        },
+        "en": {
+          "title": "Main account",
+          "plain": "The account I use first.",
+          "detail": "Named account used first (see `tmrw auth list`). `--account` overrides it; with no value, the provider's default account applies.",
+          "placeholder": "The one of your plan",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": ""
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      }
+    ]
+  },
+  {
+    "id": "confidentialite",
+    "icon": "layers",
+    "name": "Confidentialité et données",
+    "name_en": "Privacy and data",
+    "desc": "",
+    "items": [
+      {
+        "key": "cleanupPeriodDays",
+        "label": "Rétention du journal (jours)",
+        "hint": "Les sessions inactives depuis plus longtemps sont supprimées du journal au démarrage, une fois par jour ; leurs coûts restent dans les métriques agrégées. Le `cleanupPeriodDays` des réglages de Claude Code s'applique aussi, celui des réglages managés l'emporte.",
+        "fr": {
+          "title": "Durée de conservation",
+          "plain": "Les sessions inactives plus longtemps sont effacées de ton ordinateur.",
+          "detail": "Les sessions inactives depuis plus longtemps sont supprimées du journal au démarrage, une fois par jour ; leurs coûts restent dans les métriques agrégées. Le `cleanupPeriodDays` des réglages de Claude Code s'applique aussi, celui des réglages managés l'emporte.",
+          "placeholder": "90",
+          "unit": "jours"
+        },
+        "en": {
+          "title": "How long to keep",
+          "plain": "Sessions idle for longer are erased from your computer.",
+          "detail": "Sessions idle for longer are deleted from the journal at startup, once a day; their costs stay in the aggregated metrics. Claude Code's `cleanupPeriodDays` setting applies too, the managed one wins.",
+          "placeholder": "90",
+          "unit": "days"
+        },
+        "control": {
+          "kind": "number",
+          "options": [],
+          "mono": false,
+          "min": 1,
+          "max": 36500,
+          "step": 1,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "number",
+          "v": 90
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      }
+    ]
+  },
+  {
+    "id": "avance",
+    "icon": "server",
+    "name": "Avancé",
+    "name_en": "Advanced",
+    "desc": "",
+    "items": [
+      {
+        "key": "router.mode",
+        "label": "Routeur",
+        "hint": "Le routeur compare le coût attendu de chaque modèle et effort. `shadow` calcule et journalise ses décisions sans rien changer ; `on` les applique (modèle aux frontières de contexte, modèle et effort des sous-agents, demandes d'effort) ; `off` ne fait rien.",
+        "fr": {
+          "title": "Choix du modèle selon le coût",
+          "plain": "Je compare le coût de chaque modèle pour choisir le plus adapté.",
+          "detail": "Le routeur compare le coût attendu de chaque modèle et effort. `shadow` calcule et journalise ses décisions sans rien changer ; `on` les applique (modèle aux frontières de contexte, modèle et effort des sous-agents, demandes d'effort) ; `off` ne fait rien.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Model choice by cost",
+          "plain": "I compare the cost of each model to pick the most suitable.",
+          "detail": "The Router compares the expected cost of each model and effort. `shadow` calculates and journals its decisions without changing anything; `on` applies them (the model at context boundaries, the model and effort of subagents, requests for more effort); `off` does nothing.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "seg",
+          "options": ["shadow", "on", "off"],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "shadow"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "local_model",
+        "label": "Modèle local recommandé",
+        "hint": "Modèle Ollama proposé par `tmrw doctor` et l'écran d'accueil. `auto` le choisit selon la VRAM, ou la mémoire libre sans GPU.",
+        "fr": {
+          "title": "Modèle local",
+          "plain": "Le modèle que j'utilise sur ton ordinateur, sans réseau.",
+          "detail": "Modèle Ollama proposé par `tmrw doctor` et l'écran d'accueil. `auto` le choisit selon la VRAM, ou la mémoire libre sans GPU.",
+          "placeholder": "Automatique",
+          "unit": null
+        },
+        "en": {
+          "title": "Local model",
+          "plain": "The model I use on your computer, with no network.",
+          "detail": "Ollama model suggested by `tmrw doctor` and the welcome screen. `auto` picks it from the VRAM, or from the free memory without a GPU.",
+          "placeholder": "Automatic",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "auto"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "alwaysThinkingEnabled",
+        "label": "Réflexion",
+        "hint": "Le modèle réfléchit avant de répondre ; désactivée, la requête n'en demande pas, comme `alwaysThinkingEnabled: false` de Claude Code.",
+        "fr": {
+          "title": "Réfléchir plus longtemps",
+          "plain": "Je prends le temps de réfléchir avant de répondre.",
+          "detail": "Le modèle réfléchit avant de répondre ; désactivée, la requête n'en demande pas, comme `alwaysThinkingEnabled: false` de Claude Code.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Think for longer",
+          "plain": "I take time to think before answering.",
+          "detail": "The model thinks before it answers; off, the request asks for none, as Claude Code's `alwaysThinkingEnabled: false`.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": true
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "fastMode",
+        "label": "Mode rapide",
+        "hint": "Les sessions démarrent au niveau rapide du fournisseur, comme `/fast on` : sortie plus rapide du même modèle, avec son propre cache.",
+        "fr": {
+          "title": "Mode rapide",
+          "plain": "Des réponses plus rapides, au prix d'un coût plus élevé.",
+          "detail": "Les sessions démarrent au niveau rapide du fournisseur, comme `/fast on` : sortie plus rapide du même modèle, avec son propre cache.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Fast mode",
+          "plain": "Faster answers, at a higher cost.",
+          "detail": "Sessions start in the provider's fast tier, as `/fast on`: faster output from the same model, with its own cache.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": false
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "boundary",
+        "label": "Frontière de décision",
+        "hint": "Règles en syntaxe Claude Code (`Bash(gh pr merge *)`) de ce que seule une personne laisse passer, dans tous les modes, `bypassPermissions` compris. Le projet ne peut qu'ajouter. Par défaut : fusion (`gh pr merge`), nouvelle dépendance, `push --force`.",
+        "fr": {
+          "title": "Ce que je ne fais jamais sans toi",
+          "plain": "Ces actions attendent toujours ton accord, même en autonomie complète.",
+          "detail": "Règles en syntaxe Claude Code (`Bash(gh pr merge *)`) de ce que seule une personne laisse passer, dans tous les modes, `bypassPermissions` compris. Le projet ne peut qu'ajouter. Par défaut : fusion (`gh pr merge`), nouvelle dépendance, `push --force`.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "What I never do without you",
+          "plain": "These actions always wait for your approval, even when hands-off.",
+          "detail": "Claude Code rules (`Bash(gh pr merge *)`) for what only a person lets run, in every mode, `bypassPermissions` included. A project can only add to them. By default: a merge (`gh pr merge`), a new dependency, `push --force`.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "tags",
+          "options": [],
+          "mono": true,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "list",
+          "v": []
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "default_permissions",
+        "label": "Profil de permissions par défaut",
+        "hint": "Nom du profil de `permissions.profiles` posé sur `permissions` : ses listes de règles s'y ajoutent, ses autres clés les remplacent. Un nom inconnu est une erreur.",
+        "fr": {
+          "title": "Profil de permissions",
+          "plain": "Le jeu de règles posé par défaut sur tes sessions.",
+          "detail": "Nom du profil de `permissions.profiles` posé sur `permissions` : ses listes de règles s'y ajoutent, ses autres clés les remplacent. Un nom inconnu est une erreur.",
+          "placeholder": "Aucun",
+          "unit": null
+        },
+        "en": {
+          "title": "Permission profile",
+          "plain": "The set of rules laid by default on your sessions.",
+          "detail": "Name of the `permissions.profiles` profile laid over `permissions`: its rule lists add to it, its other keys replace them. An unknown name is an error.",
+          "placeholder": "None",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": ""
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "autopilot.default",
+        "label": "Pilote par défaut",
+        "hint": "Pilote d'un objectif du backlog que la personne n'a pas réglé : `on`, il enchaîne les items cadrés et lance en parallèle les indépendants jusqu'aux places libres ; `off`, il attend un « go ». Un mode choisi à la main sur l'objectif l'emporte.",
+        "fr": {
+          "title": "Enchaîner le travail seul",
+          "plain": "Les nouveaux projets enchaînent les éléments de la liste sans attendre.",
+          "detail": "Pilote d'un objectif du backlog que la personne n'a pas réglé : `on`, il enchaîne les items cadrés et lance en parallèle les indépendants jusqu'aux places libres ; `off`, il attend un « go ». Un mode choisi à la main sur l'objectif l'emporte.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Keep working on my own",
+          "plain": "New projects work through the to-do list without waiting.",
+          "detail": "Pilot of a backlog objective the person did not set: `on`, it chains the framed items and starts the independent ones in parallel up to the free places; `off`, it waits for a \"go\". A mode set by hand on the objective wins.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "seg",
+          "options": ["on", "off"],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "on"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "fleet.external",
+        "label": "Sessions des autres outils",
+        "hint": "Sessions d'autres outils que la Vue, la recherche et `/resume` listent en lecture seule : `claude-code` (`~/.claude/projects`), `opencode` (`opencode-v1.db`), les deux (`both`, celles présentes sur la machine) ou aucune (`none`).",
+        "fr": {
+          "title": "Sessions des autres outils",
+          "plain": "Montre ici le travail lancé depuis Claude Code ou OpenCode.",
+          "detail": "Sessions d'autres outils que la Vue, la recherche et `/resume` listent en lecture seule : `claude-code` (`~/.claude/projects`), `opencode` (`opencode-v1.db`), les deux (`both`, celles présentes sur la machine) ou aucune (`none`).",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Sessions from other tools",
+          "plain": "Show here the work started from Claude Code or OpenCode.",
+          "detail": "Sessions of other tools the Vue, the search and `/resume` list read-only: `claude-code` (`~/.claude/projects`), `opencode` (`opencode-v1.db`), both (`both`, those present on the machine) or none (`none`).",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "select",
+          "options": ["both", "claude-code", "opencode", "none"],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "both"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "progress.interval",
+        "label": "Intervalle de l'état poussé",
+        "hint": "Minutes de travail autonome au bout desquelles une session pousse son état (fait, en cours, suivant, ETA) quand rien d'autre ne l'a poussé.",
+        "fr": {
+          "title": "Fréquence des points d'étape",
+          "plain": "Le délai entre deux messages d'avancement quand tu es absent.",
+          "detail": "Minutes de travail autonome au bout desquelles une session pousse son état (fait, en cours, suivant, ETA) quand rien d'autre ne l'a poussé.",
+          "placeholder": "30",
+          "unit": "min"
+        },
+        "en": {
+          "title": "How often I report",
+          "plain": "The wait between two progress messages while you are away.",
+          "detail": "Minutes of autonomous work after which a session pushes its state (done, running, next, ETA) when nothing else pushed it.",
+          "placeholder": "30",
+          "unit": "min"
+        },
+        "control": {
+          "kind": "number",
+          "options": [],
+          "mono": false,
+          "min": 1,
+          "max": 1440,
+          "step": 1,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "number",
+          "v": 30
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "maxConcurrent",
+        "label": "Nœuds en parallèle",
+        "hint": "Plafond facultatif des nœuds du graphe de tâches que le moteur fait tourner à la fois. `auto` : pas de plafond, autant de nœuds que les cœurs et la mémoire libres en tiennent. Un nœud ne démarre que si la charge, la mémoire, le disque et les fenêtres d'abonnement le permettent.",
+        "fr": {
+          "title": "Tâches en parallèle",
+          "plain": "Combien d'éléments d'un objectif avancent en même temps.",
+          "detail": "Plafond facultatif des nœuds du graphe de tâches que le moteur fait tourner à la fois. `auto` : pas de plafond, autant de nœuds que les cœurs et la mémoire libres en tiennent. Un nœud ne démarre que si la charge, la mémoire, le disque et les fenêtres d'abonnement le permettent.",
+          "placeholder": "Automatique",
+          "unit": null
+        },
+        "en": {
+          "title": "Tasks at once",
+          "plain": "How many items of a goal move at the same time.",
+          "detail": "Optional ceiling of the task graph nodes the engine runs at once. `auto`: no ceiling, as many nodes as the free cores and memory hold. A node starts only if the load, the memory, the disk and the subscription windows allow it.",
+          "placeholder": "Automatic",
+          "unit": null
+        },
+        "control": {
+          "kind": "number",
+          "options": [],
+          "mono": false,
+          "min": 1,
+          "max": 64,
+          "step": 1,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "auto"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "executorModel",
+        "label": "Modèle de l'exécutant",
+        "hint": "Modèle des sessions qui exécutent un nœud du graphe (moyen, effort bas). Sans valeur : `sonnet`. Après deux échecs, le nœud passe au modèle fort.",
+        "fr": {
+          "title": "Modèle des tâches",
+          "plain": "Le modèle qui réalise les éléments d'un objectif.",
+          "detail": "Modèle des sessions qui exécutent un nœud du graphe (moyen, effort bas). Sans valeur : `sonnet`. Après deux échecs, le nœud passe au modèle fort.",
+          "placeholder": "Choisi pour toi",
+          "unit": null
+        },
+        "en": {
+          "title": "Model for tasks",
+          "plain": "The model that carries out the items of a goal.",
+          "detail": "Model of the sessions that run a graph node (medium, low effort). With no value: `sonnet`. After two failures the node moves to the strong model.",
+          "placeholder": "Chosen for you",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": ""
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "strongModel",
+        "label": "Modèle fort du moteur",
+        "hint": "Modèle du planificateur, du relecteur, des clôtures et de l'exécutant après deux échecs. Sans valeur : `opus`.",
+        "fr": {
+          "title": "Modèle pour les décisions",
+          "plain": "Le modèle le plus fort, réservé aux choix qui comptent.",
+          "detail": "Modèle du planificateur, du relecteur, des clôtures et de l'exécutant après deux échecs. Sans valeur : `opus`.",
+          "placeholder": "Choisi pour toi",
+          "unit": null
+        },
+        "en": {
+          "title": "Model for decisions",
+          "plain": "The strongest model, kept for the choices that matter.",
+          "detail": "Model of the planner, the reviewer, the closings and the executor after two failures. With no value: `opus`.",
+          "placeholder": "Chosen for you",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": ""
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "delivery.heavyCommands",
+        "label": "Commandes de builds lourds",
+        "hint": "Débuts de commande (`cargo test`) qui prennent l'une des deux places de builds              lourds de la machine, toutes sessions confondues ; les autres attendent leur tour.              Par défaut : `cargo build|test|clippy|check|nextest`, `docker build`, `pnpm build`.",
+        "fr": {
+          "title": "Commandes lourdes",
+          "plain": "Les commandes longues, lancées une à la fois pour ménager l'ordinateur.",
+          "detail": "Débuts de commande (`cargo test`) qui prennent l'une des deux places de builds              lourds de la machine, toutes sessions confondues ; les autres attendent leur tour.              Par défaut : `cargo build|test|clippy|check|nextest`, `docker build`, `pnpm build`.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Heavy commands",
+          "plain": "Long commands, run one at a time to spare the computer.",
+          "detail": "Command prefixes (`cargo test`) that take one of the two heavy-build slots of the              machine, all sessions together; the others wait their turn. By default: `cargo build|test|clippy|check|nextest`, `docker build`, `pnpm build`.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "tags",
+          "options": [],
+          "mono": true,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "list",
+          "v": []
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "delivery.check",
+        "label": "Contrôle après fusion",
+        "hint": "Commande unique lancée sur la branche principale après la fusion d'un élément ; si elle échoue, la fusion est annulée (revert poussé) et l'élément passe en Bloqué avec la commande en cause. Sans valeur : les commandes `tomorrow.proofs` du projet.",
+        "fr": {
+          "title": "Vérification après publication",
+          "plain": "Ce que je lance pour m'assurer que tout fonctionne après une publication.",
+          "detail": "Commande unique lancée sur la branche principale après la fusion d'un élément ; si elle échoue, la fusion est annulée (revert poussé) et l'élément passe en Bloqué avec la commande en cause. Sans valeur : les commandes `tomorrow.proofs` du projet.",
+          "placeholder": "Aucune",
+          "unit": null
+        },
+        "en": {
+          "title": "Check after publishing",
+          "plain": "What I run to make sure everything works after publishing.",
+          "detail": "Single command run on the default branch after an item is merged; if it fails, the merge is reverted (revert pushed) and the item goes to Blocked with the failing command. Without a value: the project's `tomorrow.proofs` commands.",
+          "placeholder": "None",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": ""
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "delivery.preview",
+        "label": "URL de prévisualisation",
+        "hint": "URL `http(s)` de la prévisualisation déployée, appelée après la fusion (3 essais, 10 s d'écart, réponse 2xx attendue) ; sans réponse, la personne en est prévenue. Sans valeur : rien n'est contrôlé.",
+        "fr": {
+          "title": "Adresse d'aperçu",
+          "plain": "Où voir le résultat d'une tâche avant de la publier.",
+          "detail": "URL `http(s)` de la prévisualisation déployée, appelée après la fusion (3 essais, 10 s d'écart, réponse 2xx attendue) ; sans réponse, la personne en est prévenue. Sans valeur : rien n'est contrôlé.",
+          "placeholder": "Pas d'aperçu",
+          "unit": null
+        },
+        "en": {
+          "title": "Preview address",
+          "plain": "Where to see the result of a task before publishing it.",
+          "detail": "`http(s)` URL of the deployed preview, called after the merge (3 tries, 10 s apart, a 2xx answer expected); without one, the person is told. Without a value: nothing is checked.",
+          "placeholder": "No preview",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": ""
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "tickets.source",
+        "label": "Source des tickets",
+        "hint": "Où l'autopilote prend les tickets du projet : le chemin d'un fichier de backlog, relatif à la racine, ou `github:<owner>/<repo>` pour ses issues. Sans valeur : `docs/backlog.md`.",
+        "fr": {
+          "title": "Liste de tâches du projet",
+          "plain": "D'où je tire les éléments à faire : un fichier ou un service.",
+          "detail": "Où l'autopilote prend les tickets du projet : le chemin d'un fichier de backlog, relatif à la racine, ou `github:<owner>/<repo>` pour ses issues. Sans valeur : `docs/backlog.md`.",
+          "placeholder": "Aucune",
+          "unit": null
+        },
+        "en": {
+          "title": "Project to-do list",
+          "plain": "Where I take the items to do from: a file or a service.",
+          "detail": "Where the autopilot takes the tickets of the project: the path of a backlog file, relative to the root, or `github:<owner>/<repo>` for its issues. With no value: `docs/backlog.md`.",
+          "placeholder": "None",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": ""
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "subagents",
+        "label": "Sous-agents simultanés",
+        "hint": "Sous-agents qui tournent en même temps dans une session. `auto` en permet 20 comme Claude Code, moins si la mémoire disponible au-delà de la réserve n'y suffit pas ; `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` l'emporte.",
+        "fr": {
+          "title": "Assistants en parallèle",
+          "plain": "Combien d'assistants une session peut lancer en même temps.",
+          "detail": "Sous-agents qui tournent en même temps dans une session. `auto` en permet 20 comme Claude Code, moins si la mémoire disponible au-delà de la réserve n'y suffit pas ; `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` l'emporte.",
+          "placeholder": "Automatique",
+          "unit": null
+        },
+        "en": {
+          "title": "Assistants at once",
+          "plain": "How many assistants a session can start at the same time.",
+          "detail": "Subagents that run at the same time in a session. `auto` allows 20 as Claude Code does, fewer when the memory available beyond the reserve does not hold them; `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` wins.",
+          "placeholder": "Automatic",
+          "unit": null
+        },
+        "control": {
+          "kind": "number",
+          "options": [],
+          "mono": false,
+          "min": 1,
+          "max": 64,
+          "step": 1,
+          "unit": null,
+          "auto": 4,
+          "link": null
+        },
+        "value": {
+          "t": "auto"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "workers",
+        "label": "Threads de travail",
+        "hint": "Threads du runtime, partagés par les sessions, les outils et les sous-agents. `auto` : les cœurs, entre 2 et 4. Pris au démarrage.",
+        "fr": {
+          "title": "Puissance utilisée",
+          "plain": "Le nombre de tâches que l'ordinateur mène de front.",
+          "detail": "Threads du runtime, partagés par les sessions, les outils et les sous-agents. `auto` : les cœurs, entre 2 et 4. Pris au démarrage.",
+          "placeholder": "Automatique",
+          "unit": null
+        },
+        "en": {
+          "title": "Power used",
+          "plain": "The number of jobs the computer runs side by side.",
+          "detail": "Threads of the runtime, shared by the sessions, the tools and the subagents. `auto`: the cores, from 2 to 4. Read at startup.",
+          "placeholder": "Automatic",
+          "unit": null
+        },
+        "control": {
+          "kind": "number",
+          "options": [],
+          "mono": false,
+          "min": 1,
+          "max": 64,
+          "step": 1,
+          "unit": null,
+          "auto": 4,
+          "link": null
+        },
+        "value": {
+          "t": "auto"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "memory_reserve_mb",
+        "label": "Réserve mémoire (Mo)",
+        "hint": "Mémoire laissée au système : les sous-agents n'en consomment pas au-delà, et `tmrw doctor` alerte si la mémoire disponible passe dessous. `auto` : 10 % de la RAM.",
+        "fr": {
+          "title": "Mémoire laissée libre",
+          "plain": "La mémoire que je ne touche pas, pour que l'ordinateur reste fluide.",
+          "detail": "Mémoire laissée au système : les sous-agents n'en consomment pas au-delà, et `tmrw doctor` alerte si la mémoire disponible passe dessous. `auto` : 10 % de la RAM.",
+          "placeholder": "Automatique",
+          "unit": "Mo"
+        },
+        "en": {
+          "title": "Memory kept free",
+          "plain": "The memory I leave alone so the computer stays smooth.",
+          "detail": "Memory left to the system: subagents do not use beyond it, and `tmrw doctor` warns when the available memory falls below it. `auto`: 10% of the RAM.",
+          "placeholder": "Automatic",
+          "unit": "MB"
+        },
+        "control": {
+          "kind": "number",
+          "options": [],
+          "mono": false,
+          "min": 128,
+          "max": 1048576,
+          "step": 1,
+          "unit": null,
+          "auto": 1576,
+          "link": null
+        },
+        "value": {
+          "t": "auto"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "autoMode.accepted",
+        "label": "Mode auto accepté",
+        "hint": "L'accord donné une fois au mode auto : Shift+Tab et le web y passent sans redemander. Le classifieur décide des appels qu'aucune règle ne tranche ; une évasion du sandbox reste à la personne.",
+        "fr": {
+          "title": "Mode automatique accepté",
+          "plain": "Tu as déjà accepté les conditions du mode automatique.",
+          "detail": "L'accord donné une fois au mode auto : Shift+Tab et le web y passent sans redemander. Le classifieur décide des appels qu'aucune règle ne tranche ; une évasion du sandbox reste à la personne.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Automatic mode accepted",
+          "plain": "You have already accepted the terms of the automatic mode.",
+          "detail": "The accord given once to the auto mode: Shift+Tab and the web go to it without asking again. The classifier decides the calls no rule settles; a sandbox escape stays the person's.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": false
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "autoDreamEnabled",
+        "label": "Consolidation de la mémoire",
+        "hint": "Consolide la mémoire auto en fond, une fois par jour, et en extrait les tours récents. Éteint par défaut : chaque passage coûte des jetons. La ligne Auto-dream de `/memory` le bascule.",
+        "fr": {
+          "title": "Ranger ma mémoire",
+          "plain": "Je consolide ce que j'ai retenu entre deux sessions.",
+          "detail": "Consolide la mémoire auto en fond, une fois par jour, et en extrait les tours récents. Éteint par défaut : chaque passage coûte des jetons. La ligne Auto-dream de `/memory` le bascule.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Tidy my memory",
+          "plain": "I consolidate what I have learned between two sessions.",
+          "detail": "Consolidates the auto memory in the background, once a day, and extracts the memories of the last turns. Off by default: each pass costs tokens. The Auto-dream row of `/memory` toggles it.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": false
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "guardProfile",
+        "label": "Profil de garde",
+        "hint": "Garde du moteur par nœud : `fast` fusionne dès que les preuves sont vertes (garde complète par script, agent seulement si rouge), `safe` ajoute le relecteur à froid.",
+        "fr": {
+          "title": "Niveau de contrôle",
+          "plain": "Rapide ou prudent : à quel point je vérifie avant de livrer.",
+          "detail": "Garde du moteur par nœud : `fast` fusionne dès que les preuves sont vertes (garde complète par script, agent seulement si rouge), `safe` ajoute le relecteur à froid.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Level of checks",
+          "plain": "Fast or careful: how much I check before delivering.",
+          "detail": "Engine guard per node: `fast` merges once the proofs are green (full guard by script, an agent only when red), `safe` adds the cold reviewer.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "seg",
+          "options": ["fast", "safe"],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "fast"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "disk_alert_mb",
+        "label": "Alerte disque (Mo)",
+        "hint": "Espace libre sous lequel tmrw alerte pour le journal. `auto` : 5 % du disque des données, entre 1 et 5 Gio.",
+        "fr": {
+          "title": "Alerte d'espace disque",
+          "plain": "Je te préviens quand il reste moins de place que cela.",
+          "detail": "Espace libre sous lequel tmrw alerte pour le journal. `auto` : 5 % du disque des données, entre 1 et 5 Gio.",
+          "placeholder": "Automatique",
+          "unit": "Mo"
+        },
+        "en": {
+          "title": "Disk space alert",
+          "plain": "I warn you when less room than this is left.",
+          "detail": "Free space under which tmrw warns about the journal. `auto`: 5% of the data disk, from 1 to 5 GiB.",
+          "placeholder": "Automatic",
+          "unit": "MB"
+        },
+        "control": {
+          "kind": "number",
+          "options": [],
+          "mono": false,
+          "min": 16,
+          "max": 10000000,
+          "step": 1,
+          "unit": null,
+          "auto": 1024,
+          "link": null
+        },
+        "value": {
+          "t": "auto"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "workspace",
+        "label": "Workspace",
+        "hint": "Dossier racine des projets : les nouveaux y sont créés et clonés, hors groupe, et « Tout le workspace » le vise. `~` désigne le dossier personnel. La variable `TMRW_WORKSPACE` l'emporte.",
+        "fr": {
+          "title": "Dossier des projets",
+          "plain": "Le dossier où je crée et je clone tes nouveaux projets.",
+          "detail": "Dossier racine des projets : les nouveaux y sont créés et clonés, hors groupe, et « Tout le workspace » le vise. `~` désigne le dossier personnel. La variable `TMRW_WORKSPACE` l'emporte.",
+          "placeholder": "Ton dossier personnel",
+          "unit": null
+        },
+        "en": {
+          "title": "Projects folder",
+          "plain": "The folder where I create and clone your new projects.",
+          "detail": "Root folder of the projects: new ones are created and cloned there, out of a group, and \"All the workspace\" targets it. `~` is the home folder. The variable `TMRW_WORKSPACE` overrides it.",
+          "placeholder": "Your home folder",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "~/Workspace"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "completeAnswers",
+        "label": "Réponse complète",
+        "hint": "Le web montre chaque réponse d'un seul coup, à la fin, au lieu de la faire défiler. À activer quand un proxy retient le flux (la page le propose elle-même quand elle le détecte). Le terminal n'est pas concerné.",
+        "fr": {
+          "title": "Réponses complètes",
+          "plain": "Je donne la réponse en entier plutôt qu'un résumé.",
+          "detail": "Le web montre chaque réponse d'un seul coup, à la fin, au lieu de la faire défiler. À activer quand un proxy retient le flux (la page le propose elle-même quand elle le détecte). Le terminal n'est pas concerné.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Complete answers",
+          "plain": "I give the whole answer rather than a summary.",
+          "detail": "The web shows each answer at once, when it ends, instead of letting it scroll. Turn it on when a proxy holds the stream back (the page offers it itself when it detects that). The terminal is not concerned.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": false
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "autoUpdatesChannel",
+        "label": "Canal de mise à jour",
+        "hint": "Le canal que suivent `tmrw update` et le daemon installé : `latest` (dernière release) ou `stable` (dernière release marquée stable).",
+        "fr": {
+          "title": "Type de mises à jour",
+          "plain": "Les versions les plus récentes, ou seulement les plus stables.",
+          "detail": "Le canal que suivent `tmrw update` et le daemon installé : `latest` (dernière release) ou `stable` (dernière release marquée stable).",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Kind of updates",
+          "plain": "The most recent versions, or only the most stable ones.",
+          "detail": "The channel `tmrw update` and the installed daemon follow: `latest` (newest release) or `stable` (newest release marked stable).",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "seg",
+          "options": ["latest", "stable"],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "latest"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "theme",
+        "label": "Thème",
+        "hint": "Couleurs du terminal : `auto` (fond du terminal), `dark`, `light`, une variante pour le daltonisme (`-daltonized` : bleu et orange à la place du vert et du rouge), à contraste élevé (`-high-contrast`), ou `custom:<nom>`, un fichier `themes/<nom>.json` (`/theme edit <nom>`). Sans valeur, le `theme` de `~/.claude.json` s'applique, puis `dark`. `/theme` le change.",
+        "fr": {
+          "title": "Couleurs du terminal",
+          "plain": "Le thème de couleurs de tmrw dans un terminal.",
+          "detail": "Couleurs du terminal : `auto` (fond du terminal), `dark`, `light`, une variante pour le daltonisme (`-daltonized` : bleu et orange à la place du vert et du rouge), à contraste élevé (`-high-contrast`), ou `custom:<nom>`, un fichier `themes/<nom>.json` (`/theme edit <nom>`). Sans valeur, le `theme` de `~/.claude.json` s'applique, puis `dark`. `/theme` le change.",
+          "placeholder": "Celui du terminal",
+          "unit": null
+        },
+        "en": {
+          "title": "Terminal colours",
+          "plain": "The colour theme of tmrw in a terminal.",
+          "detail": "Terminal colours: `auto` (the terminal's background), `dark`, `light`, a colour-blind variant (`-daltonized`: blue and orange instead of green and red), a high-contrast one (`-high-contrast`), or `custom:<name>`, a file `themes/<name>.json` (`/theme edit <name>`). With no value, the `theme` of `~/.claude.json` applies, then `dark`. `/theme` changes it.",
+          "placeholder": "The terminal's own",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "dark"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "outputStyle",
+        "label": "Style de sortie",
+        "hint": "Le style de réponse du modèle : `default`, `Proactive`, `Concise`, `Explanatory`, `Learning`, ou un style de `.claude/output-styles/` ou d'un plugin. `/output-style` le change ; la ligne d'état le reçoit dans `output_style.name`.",
+        "fr": {
+          "title": "Style de réponse",
+          "plain": "Le ton et la forme de mes réponses.",
+          "detail": "Le style de réponse du modèle : `default`, `Proactive`, `Concise`, `Explanatory`, `Learning`, ou un style de `.claude/output-styles/` ou d'un plugin. `/output-style` le change ; la ligne d'état le reçoit dans `output_style.name`.",
+          "placeholder": "Standard",
+          "unit": null
+        },
+        "en": {
+          "title": "Answer style",
+          "plain": "The tone and shape of my answers.",
+          "detail": "How the model answers: `default`, `Proactive`, `Concise`, `Explanatory`, `Learning`, or a style of `.claude/output-styles/` or of a plugin. `/output-style` changes it; the status line gets it in `output_style.name`.",
+          "placeholder": "Standard",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "default"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "discordPresence",
+        "label": "Discord Rich Presence",
+        "hint": "Commande d'un adaptateur externe qui reçoit l'activité de la session (JSON lignes sur stdin : `state`, `project`, `tool`, `since`) et parle à Discord. Éteint sans valeur : aucun client Discord n'est compilé.",
+        "fr": {
+          "title": "Présence Discord",
+          "plain": "Affiche sur Discord ce sur quoi tu travailles.",
+          "detail": "Commande d'un adaptateur externe qui reçoit l'activité de la session (JSON lignes sur stdin : `state`, `project`, `tool`, `since`) et parle à Discord. Éteint sans valeur : aucun client Discord n'est compilé.",
+          "placeholder": "Désactivée",
+          "unit": null
+        },
+        "en": {
+          "title": "Discord presence",
+          "plain": "Show on Discord what you are working on.",
+          "detail": "Command of an external adapter that gets the activity of the session (JSON lines on stdin: `state`, `project`, `tool`, `since`) and talks to Discord. Off with no value: no Discord client is compiled in.",
+          "placeholder": "Off",
+          "unit": null
+        },
+        "control": {
+          "kind": "text",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": ""
+        },
+        "from": "default",
+        "modified": false,
+        "wide": true
+      },
+      {
+        "key": "editorMode",
+        "label": "Mode de saisie",
+        "hint": "`vim` : Échap passe la saisie en mode normal de vim (déplacements, suppressions, copier-coller, `v` pour sélectionner). `/vim` le bascule. Sans valeur, le `editorMode` de `~/.claude.json` s'applique.",
+        "fr": {
+          "title": "Mode de saisie",
+          "plain": "Normal, ou les touches de vim pour écrire dans le terminal.",
+          "detail": "`vim` : Échap passe la saisie en mode normal de vim (déplacements, suppressions, copier-coller, `v` pour sélectionner). `/vim` le bascule. Sans valeur, le `editorMode` de `~/.claude.json` s'applique.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Typing mode",
+          "plain": "Normal, or vim keys for typing in the terminal.",
+          "detail": "`vim`: Escape puts the input in vim's normal mode (motions, deletions, yank and put, `v` to select). `/vim` toggles it. With no value, the `editorMode` of `~/.claude.json` applies.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "seg",
+          "options": ["normal", "vim"],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "normal"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "teammateMode",
+        "label": "Affichage des coéquipiers",
+        "hint": "`tmux` : un volet par coéquipier ; `in-process` : tous dans la session ; `auto` : tmux quand on est déjà dans tmux, sinon en processus. `--teammate-mode` l'emporte.",
+        "fr": {
+          "title": "Affichage des assistants",
+          "plain": "Comment les assistants s'affichent dans le terminal.",
+          "detail": "`tmux` : un volet par coéquipier ; `in-process` : tous dans la session ; `auto` : tmux quand on est déjà dans tmux, sinon en processus. `--teammate-mode` l'emporte.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "How assistants show",
+          "plain": "How the assistants show in the terminal.",
+          "detail": "`tmux`: one pane per teammate; `in-process`: all inside the session; `auto`: tmux when already inside tmux, else in-process. `--teammate-mode` wins.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "seg",
+          "options": ["auto", "tmux", "in-process"],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "text",
+          "v": "auto"
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "hideVimModeIndicator",
+        "label": "Masquer le mode vim",
+        "hint": "Pas de `-- INSERT --` sous la saisie en mode vim.",
+        "fr": {
+          "title": "Masquer l'indicateur vim",
+          "plain": "Cache le mode vim affiché sous la zone de saisie.",
+          "detail": "Pas de `-- INSERT --` sous la saisie en mode vim.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Hide the vim indicator",
+          "plain": "Hide the vim mode shown under the typing area.",
+          "detail": "No `-- INSERT --` under the input in vim mode.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": false
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "promptSuggestionEnabled",
+        "label": "Suggestion du prochain prompt",
+        "hint": "Le petit modèle propose le prochain prompt, Tab l'accepte.",
+        "fr": {
+          "title": "Suggérer la suite",
+          "plain": "Je te propose une idée de message à envoyer ensuite.",
+          "detail": "Le petit modèle propose le prochain prompt, Tab l'accepte.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Suggest what comes next",
+          "plain": "I suggest an idea for the next message you could send.",
+          "detail": "The small model suggests the next prompt; Tab accepts it.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": true
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "spinnerTipsEnabled",
+        "label": "Astuces",
+        "hint": "Une astuce sur tmrw sous le spinner pendant un tour.",
+        "fr": {
+          "title": "Astuces pendant l'attente",
+          "plain": "Je montre une astuce pendant que je travaille.",
+          "detail": "Une astuce sur tmrw sous le spinner pendant un tour.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Tips while waiting",
+          "plain": "I show a tip while I work.",
+          "detail": "A tip about tmrw under the spinner while a turn runs.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": true
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "showThinkingSummaries",
+        "label": "Résumés de réflexion",
+        "hint": "Une réflexion repliée montre son résumé au lieu de sa taille ; le résumé n'est demandé aux API qu'avec ce réglage.",
+        "fr": {
+          "title": "Montrer ma réflexion",
+          "plain": "J'affiche un résumé de ma réflexion avant de répondre.",
+          "detail": "Une réflexion repliée montre son résumé au lieu de sa taille ; le résumé n'est demandé aux API qu'avec ce réglage.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Show my thinking",
+          "plain": "I show a summary of my thinking before answering.",
+          "detail": "A folded thought shows its summary instead of its size; the summary is asked of the APIs only with this setting.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": false
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "axScreenReader",
+        "label": "Mode lecteur d'écran",
+        "hint": "Rendu plat pour lecteur d'écran : mots simples, aucun signe qui tourne.",
+        "fr": {
+          "title": "Lecteur d'écran",
+          "plain": "Une présentation plus simple pour les lecteurs d'écran.",
+          "detail": "Rendu plat pour lecteur d'écran : mots simples, aucun signe qui tourne.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Screen reader",
+          "plain": "A simpler layout for screen readers.",
+          "detail": "Flat rendering for screen readers: plain words, no sign that turns.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": false
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "voiceEnabled",
+        "label": "Dictée vocale",
+        "hint": "Active la dictée (`/voice`, touche `voice:pushToTalk`).",
+        "fr": {
+          "title": "Dictée vocale",
+          "plain": "Parle au lieu d'écrire, dans le terminal.",
+          "detail": "Active la dictée (`/voice`, touche `voice:pushToTalk`).",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Voice dictation",
+          "plain": "Speak instead of typing, in the terminal.",
+          "detail": "Turns the dictation on (`/voice`, `voice:pushToTalk` key).",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": false
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "syntaxHighlightingDisabled",
+        "label": "Code sans couleurs",
+        "hint": "Le code des réponses et des modifications reste sans couleurs. Ctrl+T dans `/theme` le bascule.",
+        "fr": {
+          "title": "Code sans couleurs",
+          "plain": "Affiche le code en une seule couleur.",
+          "detail": "Le code des réponses et des modifications reste sans couleurs. Ctrl+T dans `/theme` le bascule.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Code without colours",
+          "plain": "Show code in a single colour.",
+          "detail": "The code of answers and edits stays uncoloured. Ctrl+T in `/theme` toggles it.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": false
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "scrollSpeed",
+        "label": "Vitesse de défilement",
+        "hint": "Lignes qu'un cran de la molette fait défiler. `/scroll-speed` la change.",
+        "fr": {
+          "title": "Vitesse de défilement",
+          "plain": "Le nombre de lignes qu'un cran de molette fait défiler.",
+          "detail": "Lignes qu'un cran de la molette fait défiler. `/scroll-speed` la change.",
+          "placeholder": "3",
+          "unit": "lignes"
+        },
+        "en": {
+          "title": "Scroll speed",
+          "plain": "How many lines one notch of the wheel scrolls.",
+          "detail": "Lines a notch of the mouse wheel scrolls. `/scroll-speed` changes it.",
+          "placeholder": "3",
+          "unit": "lines"
+        },
+        "control": {
+          "kind": "number",
+          "options": [],
+          "mono": false,
+          "min": 1,
+          "max": 20,
+          "step": 1,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "number",
+          "v": 3
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "notifications.push.progress",
+        "label": "Web Push : état poussé",
+        "hint": "L'état poussé du travail autonome (fait, en cours, suivant). Notification Web Push aux appareils appairés abonnés ; `false` la coupe.",
+        "fr": {
+          "title": "Points d'étape",
+          "plain": "Ce qui est fait, en cours et à venir quand je travaille seul.",
+          "detail": "L'état poussé du travail autonome (fait, en cours, suivant). Notification Web Push aux appareils appairés abonnés ; `false` la coupe.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Progress updates",
+          "plain": "What is done, under way and next while I work on my own.",
+          "detail": "The pushed state of autonomous work (done, in progress, next). Web Push notification to the subscribed paired devices; `false` turns it off.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": true
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "notifications.push.batch",
+        "label": "Web Push : fin de lot",
+        "hint": "Une session termine son lot. Notification Web Push aux appareils appairés abonnés ; `false` la coupe.",
+        "fr": {
+          "title": "Quand une série est finie",
+          "plain": "Une tâche a fini tout ce qu'elle devait faire.",
+          "detail": "Une session termine son lot. Notification Web Push aux appareils appairés abonnés ; `false` la coupe.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "When a batch is done",
+          "plain": "A task has finished everything it had to do.",
+          "detail": "A session finishes its batch. Web Push notification to the subscribed paired devices; `false` turns it off.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": true
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "askTimeoutMinutes",
+        "label": "Délai des questions",
+        "hint": "Minutes au bout desquelles une question de l'agent restée sans réponse prend l'option recommandée, comme si vous l'aviez choisie. 0 : jamais.",
+        "fr": {
+          "title": "Attente avant de décider seul",
+          "plain": "Sans réponse de ta part, une question suit ma recommandation après ce délai.",
+          "detail": "Minutes au bout desquelles une question de l'agent restée sans réponse prend l'option recommandée, comme si vous l'aviez choisie. 0 : jamais.",
+          "placeholder": "30",
+          "unit": "min"
+        },
+        "en": {
+          "title": "Wait before deciding alone",
+          "plain": "With no answer from you, a question follows my recommendation after this wait.",
+          "detail": "Minutes after which a question of the agent nobody answered takes the recommended option, as if you had picked it. 0: never.",
+          "placeholder": "30",
+          "unit": "min"
+        },
+        "control": {
+          "kind": "number",
+          "options": [],
+          "mono": false,
+          "min": 0,
+          "max": 10080,
+          "step": 1,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "number",
+          "v": 30
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
+        "key": "autoUpdates",
+        "label": "Mises à jour automatiques",
+        "hint": "Le daemon installé vérifie le canal toutes les heures et pose la nouvelle release sans attendre la fin des tours ; les sessions sont reprises par le nouveau daemon. `false` fige la version installée (`tmrw install <version>`), comme `DISABLE_AUTOUPDATER`.",
+        "fr": {
+          "title": "Mises à jour automatiques",
+          "plain": "J'installe les nouvelles versions de tmrw toute seule.",
+          "detail": "Le daemon installé vérifie le canal toutes les heures et pose la nouvelle release sans attendre la fin des tours ; les sessions sont reprises par le nouveau daemon. `false` fige la version installée (`tmrw install <version>`), comme `DISABLE_AUTOUPDATER`.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Automatic updates",
+          "plain": "I install new versions of tmrw by myself.",
+          "detail": "The installed daemon checks the channel every hour and puts the new release in place without waiting for the turns to end; the new daemon adopts the sessions again. `false` freezes the installed version (`tmrw install <version>`), as `DISABLE_AUTOUPDATER` does.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": true
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      }
+    ]
+  }
+]

@@ -3181,12 +3181,31 @@ pub enum SettingValue {
     List { v: Vec<String> },
 }
 
+/// What a setting says to a person, in one language: a short title, one sentence, the technical
+/// detail kept folded away, what an empty field means and the unit of its number.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(default)]
+#[ts(export)]
+pub struct SettingText {
+    pub title: String,
+    pub plain: String,
+    pub detail: String,
+    pub placeholder: Option<String>,
+    pub unit: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Setting {
     pub key: String,
     pub label: String,
     pub hint: String,
+    /// The plain text in French and in English; a client without it falls back to `label` and
+    /// `hint`.
+    #[serde(default)]
+    pub fr: Option<SettingText>,
+    #[serde(default)]
+    pub en: Option<SettingText>,
     pub control: Control,
     pub value: SettingValue,
     /// `default` or the id of the scope the value comes from.
@@ -3202,6 +3221,9 @@ pub struct SettingsSection {
     pub id: String,
     pub icon: String,
     pub name: String,
+    /// The name in English; `name` is French.
+    #[serde(default)]
+    pub name_en: Option<String>,
     pub desc: String,
     pub items: Vec<Setting>,
 }

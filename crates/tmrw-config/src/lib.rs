@@ -8,6 +8,7 @@ mod jsonc_edit;
 mod level;
 mod machine;
 mod overrides;
+mod plain;
 mod probe;
 mod retention;
 mod schema;
@@ -26,6 +27,7 @@ pub use jsonc_edit::{Document, EditError};
 pub use level::Level;
 pub use machine::{Disk, FirstRun, Gpu, Machine, Memory, Report, Role, Section, Tool};
 pub use overrides::Overrides;
+pub use plain::PLAIN_MAX;
 pub use probe::Probe;
 pub use retention::RetentionPeriod;
 pub use schema::{

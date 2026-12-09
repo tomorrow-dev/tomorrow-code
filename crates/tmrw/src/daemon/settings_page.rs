@@ -6,10 +6,11 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use tmrw_config::{
-    AUTO, Config, Effective, Group, Kind, Lang, Level, Origin, Schema, Scope, SettingsStore,
+    AUTO, Config, Effective, Kind, Lang, Level, Origin, Schema, Scope, SettingsStore,
 };
 use tmrw_web_types::{
-    Control, ControlKind, ScopeInfo, Setting, SettingValue, SettingsDoc, SettingsSection,
+    Control, ControlKind, ScopeInfo, Setting, SettingText, SettingValue, SettingsDoc,
+    SettingsSection,
 };
 
 /// The id of the user's scope on the page.
@@ -59,20 +60,27 @@ impl SettingsPage {
         let grouped = store.list(None).map_err(|error| error.to_string())?;
         let mut modified = 0;
         let mut toml = String::new();
-        let sections = grouped
+        let items: Vec<Setting> = grouped
             .into_iter()
-            .map(|(group, settings)| {
-                let items: Vec<Setting> = settings
+            .flat_map(|(_, settings)| settings)
+            .filter(|effective| effective.setting().allows(&at))
+            .filter_map(|effective| self.item(&effective, &at, scope))
+            .map(|item| self.users_own(item, &store, &at, scope))
+            .collect();
+        for item in items.iter().filter(|item| item.modified) {
+            modified += 1;
+            toml.push_str(&format!("{} = {}\n", item.key, toml_value(&item.value)));
+        }
+        let sections = Panel::ALL
+            .into_iter()
+            .map(|panel| {
+                let mut own: Vec<Setting> = items
                     .iter()
-                    .filter(|effective| effective.setting().allows(&at))
-                    .filter_map(|effective| self.item(effective, &at, scope))
-                    .map(|item| self.users_own(item, &store, &at, scope))
+                    .filter(|item| Panel::of(&item.key, &at) == panel)
+                    .cloned()
                     .collect();
-                for item in items.iter().filter(|item| item.modified) {
-                    modified += 1;
-                    toml.push_str(&format!("{} = {}\n", item.key, toml_value(&item.value)));
-                }
-                section(group, items)
+                own.sort_by_key(|item| item.key != LEVEL && item.key != AUTONOMY);
+                section(panel, own)
             })
             .filter(|section| !section.items.is_empty())
             .collect();
@@ -148,10 +156,19 @@ impl SettingsPage {
                 Some(Scope::Objective(id)) => id.clone(),
             },
         };
+        let text = |lang: Lang| SettingText {
+            title: setting.title(lang),
+            plain: setting.plain(lang),
+            detail: setting.description(lang).to_owned(),
+            placeholder: setting.placeholder(lang),
+            unit: setting.unit(lang).map(str::to_owned),
+        };
         Some(Setting {
             key: setting.key().to_owned(),
             label: setting.label(Lang::Fr).to_owned(),
             hint: setting.description(Lang::Fr).to_owned(),
+            fr: Some(text(Lang::Fr)),
+            en: Some(text(Lang::En)),
             control,
             modified: effective.decided_by() == Some(at),
             value,
@@ -272,20 +289,76 @@ impl SettingsPage {
     }
 }
 
-/// The section of the page for `group`.
-fn section(group: Group, items: Vec<Setting>) -> SettingsSection {
-    let (id, icon) = match group {
-        Group::Accounts => ("comptes", "gauge"),
-        Group::Models => ("modeles", "zap"),
-        Group::Context => ("contexte", "layers"),
-        Group::Agents => ("agents", "bot"),
-        Group::Advanced => ("avance", "server"),
-        Group::Interface => ("apparence", "contrast"),
-    };
+/// The five groups of the page, by what a person wants to do, and what is rarely touched.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Panel {
+    Autonomy,
+    Look,
+    Notifications,
+    Account,
+    Privacy,
+    Advanced,
+}
+
+impl Panel {
+    /// In the order shown.
+    const ALL: [Panel; 6] = [
+        Self::Autonomy,
+        Self::Look,
+        Self::Notifications,
+        Self::Account,
+        Self::Privacy,
+        Self::Advanced,
+    ];
+
+    /// The group of the setting `key` read at `at`: the level of autonomy of a project, or the
+    /// autonomy of the user; the finer ones are in « Avancé ».
+    fn of(key: &str, at: &Scope) -> Self {
+        match key {
+            LEVEL => Self::Autonomy,
+            AUTONOMY if *at == Scope::User => Self::Autonomy,
+            "budget" => Self::Autonomy,
+            "lang" | "prefersReducedMotion" => Self::Look,
+            "notifications.push.question"
+            | "notifications.push.permission"
+            | "notifications.push.failure" => Self::Notifications,
+            "account" => Self::Account,
+            "cleanupPeriodDays" => Self::Privacy,
+            _ => Self::Advanced,
+        }
+    }
+
+    /// The id, the icon, and the name in French and in English.
+    fn parts(self) -> (&'static str, &'static str, &'static str, &'static str) {
+        match self {
+            Self::Autonomy => ("autonomie", "bot", "Autonomie", "Autonomy"),
+            Self::Look => (
+                "apparence",
+                "contrast",
+                "Apparence et langue",
+                "Appearance and language",
+            ),
+            Self::Notifications => ("notifications", "zap", "Notifications", "Notifications"),
+            Self::Account => ("compte", "gauge", "Compte et offre", "Account and plan"),
+            Self::Privacy => (
+                "confidentialite",
+                "layers",
+                "Confidentialité et données",
+                "Privacy and data",
+            ),
+            Self::Advanced => ("avance", "server", "Avancé", "Advanced"),
+        }
+    }
+}
+
+/// The section of the page for `panel`.
+fn section(panel: Panel, items: Vec<Setting>) -> SettingsSection {
+    let (id, icon, fr, en) = panel.parts();
     SettingsSection {
         id: id.to_owned(),
         icon: icon.to_owned(),
-        name: group.name(Lang::Fr).to_owned(),
+        name: fr.to_owned(),
+        name_en: Some(en.to_owned()),
         desc: String::new(),
         items,
     }
@@ -312,7 +385,9 @@ fn control(kind: &Kind, effective: &Effective) -> Option<Control> {
             control.min = Some(min);
             control.max = Some(max);
             control.step = Some(1);
-            control.auto = effective.resolved().and_then(Value::as_i64);
+            if matches!(kind, Kind::AutoInteger { .. }) {
+                control.auto = effective.resolved().and_then(Value::as_i64);
+            }
         }
         Kind::Choice { options, .. } => {
             control.kind = match options.len() {
@@ -515,5 +590,30 @@ mod tests {
 
         page.reset(&id, AUTONOMY).unwrap();
         assert!(!level(&page).modified);
+    }
+
+    #[test]
+    fn the_page_puts_autonomy_first_and_the_rare_settings_last() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir(home.path().join("data")).unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let id = project.path().display().to_string();
+        let page = SettingsPage::new(
+            home.path().join("tmrw"),
+            home.path().join("data"),
+            vec![id.clone()],
+        );
+        for scope in [GLOBAL, id.as_str()] {
+            let doc = page.doc(scope).unwrap();
+            let ids: Vec<&str> = doc.sections.iter().map(|s| s.id.as_str()).collect();
+            assert_eq!(ids.first(), Some(&"autonomie"), "{ids:?}");
+            assert_eq!(ids.last(), Some(&"avance"), "{ids:?}");
+            let first = &doc.sections[0].items[0];
+            assert_eq!(first.key, if scope == GLOBAL { AUTONOMY } else { LEVEL });
+            for item in doc.sections.iter().flat_map(|s| &s.items) {
+                let text = item.en.as_ref().expect("a plain text in English");
+                assert!(!text.title.is_empty() && text.plain.chars().count() <= 120);
+            }
+        }
     }
 }
