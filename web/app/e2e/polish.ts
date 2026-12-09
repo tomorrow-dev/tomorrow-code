@@ -10,7 +10,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { bench, PAGES } from "./cdp.ts";
+import { bench, PAGES, type Page, sleep } from "./cdp.ts";
 
 const { values } = parseArgs({
   options: {
@@ -408,12 +408,20 @@ const shotsTaken: string[] = [];
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
+/** `settle`, tried again when a navigation (a redirect) destroys the page under its probe. */
+async function calm(page: Page, quiet?: number): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await page.settle(quiet);
+    } catch (e) {
+      if (tries >= 3) throw e;
+      await sleep(500);
+    }
+  }
+}
+
 /** Draws the numbered boxes of the findings of the page open now, takes the capture and removes them. */
-async function annotated(
-  page: Parameters<Parameters<typeof bench>[1]>[0],
-  file: string,
-  list: Finding[],
-): Promise<void> {
+async function annotated(page: Page, file: string, list: Finding[]): Promise<void> {
   const boxes = list.filter((f) => f.rect && f.severity >= 2).slice(0, 25);
   if (!boxes.length) return;
   await page.eval(`(() => {
@@ -475,13 +483,13 @@ function record(list: Finding[], path: string, width: number, lang: string): voi
 }
 
 /** The pages of one pass: the client's own list, the extras and the item sheet read from the work page. */
-async function visit(page: Parameters<Parameters<typeof bench>[1]>[0], widths: number[], lang: string) {
+async function visit(page: Page, widths: number[], lang: string) {
   await page.send("Page.addScriptToEvaluateOnNewDocument", {
     source: `localStorage.setItem("tmrw.locale", ${JSON.stringify(lang)})`,
   });
   await page.view(1440);
   await page.open("/travail");
-  await page.settle();
+  await calm(page);
   const item = await page.eval<string | null>(
     `document.querySelector('a[href*="item="]')?.getAttribute("href") ?? null`,
   );
@@ -501,10 +509,10 @@ async function visit(page: Parameters<Parameters<typeof bench>[1]>[0], widths: n
     await page.view(width);
     for (const path of only ? pages.filter((p) => only.test(p)) : pages) {
       await page.open(path);
-      await page.settle();
+      await calm(page);
       // Scrolled to the bottom and back: the lazy sections are in.
       await page.eval("window.scrollTo(0, document.body.scrollHeight)");
-      await page.settle(200);
+      await calm(page, 200);
       await page.eval("window.scrollTo(0, 0)");
       const list = await page.eval<Finding[]>(`(${probe})(${JSON.stringify({ mobile: width < 640 })})`);
       if (!Array.isArray(list)) throw new Error(`la sonde n'a pas tourné sur ${path} à ${width} px`);
@@ -537,7 +545,7 @@ if (!only || only.test("/demarrer"))
     for (const width of WIDTHS) {
       await page.view(width);
       await page.open("/demarrer");
-      await page.settle();
+      await calm(page);
       const list = await page.eval<Finding[]>(`(${probe})(${JSON.stringify({ mobile: width < 640 })})`);
       record(list, "/demarrer", width, "fr");
       await annotated(page, `demarrer-${width}.png`, list);
