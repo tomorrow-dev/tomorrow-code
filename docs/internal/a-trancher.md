@@ -106,3 +106,8 @@ Douze éléments étaient hors `done` ; `d0g1` et `d0g2` sont corrigés (preuve 
 ## Historique des actions de la personne (2026-12-09)
 
 - Le tiroir « Activité » (`web/app/src/activity/`) garde les actions finies et leur résultat dans `localStorage` (clé `tmrw.activity`, 100 lignes au plus) et les montre dans le Journal, filtre « Mes actions ». Aucune route du daemon ne les garde : à décider, une table du journal SQLite (`tmrw-store`) et `GET/POST /api/v1/actions`. Le web bascule dessus sans changer `act()`.
+
+## Poussée du travail v2 en attente (2026-12-09)
+
+- Réglages en cinq groupes et Permissions en trois profils : poussés (aucun autre agent n'avait poussé de refonte de `web/app/src/pages/reglages` sur `origin/main`). Si une autre refonte arrive, comparer avant de fusionner.
+- Bancs e2e (overflow, errors, shape, controls, spinners, first-run) non rejoués sur le code final : `/tmp/tmrw-bench.lock` est resté pris plus de 10 min à chaque tentative (`flock -w` expiré). `pnpm check` (lint, types, tests, build, budgets JS 43,3 Ko et CSS 13,3 Ko) est vert. À relancer quand la file se vide.
