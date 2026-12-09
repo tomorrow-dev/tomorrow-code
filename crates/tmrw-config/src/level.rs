@@ -40,6 +40,18 @@ impl Level {
         }
     }
 
+    /// The `--permission-mode` of a session of the engine, which has nobody to answer in its
+    /// worktree: prudent sessions ask (the refusal comes back as a decision of the inbox), the
+    /// others work alone, `auto` settling the calls for « Je valide les livraisons » and
+    /// `bypassPermissions` for « Autopilote » (the sandbox stays on, bound to the worktree).
+    pub fn session_mode(self) -> &'static str {
+        match self {
+            Self::ValidateAll => "default",
+            Self::ValidateDeliveries => "auto",
+            Self::Autopilot => "bypassPermissions",
+        }
+    }
+
     /// The `guardProfile`: `safe` adds the cold review, `fast` merges once the proofs are green.
     pub fn guard(self) -> &'static str {
         match self {
@@ -65,19 +77,11 @@ impl Level {
         }
     }
 
-    /// The level in force: the one chosen when the older settings still say what it sets, else
-    /// the one they say.
+    /// The level in force: the one the person chose, whatever an older setting of another file
+    /// still says (`autonomy` of the user file, written by the first-run assistant); else the one
+    /// the older settings say.
     pub fn in_force(chosen: Option<Self>, permission: &str, guard: &str, merge_held: bool) -> Self {
-        match chosen {
-            Some(level)
-                if level.permission() == permission
-                    && level.guard() == guard
-                    && level.holds_merge() == merge_held =>
-            {
-                level
-            }
-            _ => Self::derive(permission, guard, merge_held),
-        }
+        chosen.unwrap_or_else(|| Self::derive(permission, guard, merge_held))
     }
 }
 
@@ -109,15 +113,14 @@ mod tests {
     }
 
     #[test]
-    fn an_older_setting_changed_by_hand_wins_over_the_level_chosen() {
-        let chosen = Some(Level::Autopilot);
+    fn the_level_chosen_wins_over_an_older_setting_left_in_another_file() {
         assert_eq!(
-            Level::in_force(chosen, "autonomous", "fast", false),
+            Level::in_force(Some(Level::Autopilot), "cautious", "safe", true),
             Level::Autopilot
         );
         assert_eq!(
-            Level::in_force(chosen, "autonomous", "fast", true),
-            Level::ValidateDeliveries
+            Level::in_force(None, "cautious", "safe", true),
+            Level::ValidateAll
         );
     }
 }
