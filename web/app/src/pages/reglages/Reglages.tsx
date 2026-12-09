@@ -1,4 +1,5 @@
 import { createSignal, For, type JSX, lazy, Show } from "solid-js";
+import { act } from "../../activity/store";
 import { refusal, state } from "../../data";
 import type { SettingsDoc } from "../../gen/SettingsDoc";
 import type { SettingValue } from "../../gen/SettingValue";
@@ -26,9 +27,8 @@ const groupName = (g: Group) => t(`set.g.${g}`);
 
 /** Settings in five groups with a search; everything technical is under « Advanced ». */
 export default function Reglages() {
-  const [doc, { refetch }] = createResource("global", load);
+  const [doc, { refetch, mutate }] = createResource("global", load);
   const [query, setQuery] = createSignal("");
-  const [failed, setFailed] = createSignal<(() => void) | null>(null);
   const [open, setOpen] = createSignal(!!param("s") || !!param("adv"));
   const q = () => query().trim().toLowerCase();
   const item = (key: string) =>
@@ -39,11 +39,37 @@ export default function Reglages() {
     const v = item(key)?.value;
     return v?.t === "bool" && v.v;
   };
-  const save = (key: string, value: SettingValue) => {
-    setFailed(null);
-    void refusal({ cmd: "set_setting", scope: "global", key, value }).then((why) => {
-      if (why !== null) setFailed(() => () => save(key, value));
-      void refetch();
+  const patch = (key: string, value: SettingValue) =>
+    mutate((d) =>
+      d
+        ? {
+            ...d,
+            sections: d.sections.map((sec) => ({
+              ...sec,
+              items: sec.items.map((it) => (it.key === key ? { ...it, value } : it)),
+            })),
+          }
+        : d,
+    );
+  /** The common action line: the new value is on screen at once and nothing is remounted; it comes back if refused. */
+  const save = (key: string, value: SettingValue, label: string) => {
+    const was = item(key)?.value;
+    return act({
+      label: t("settings.saved", { title: label }),
+      target: key,
+      key: `setting:${key}`,
+      apply: () => {
+        patch(key, value);
+        return () => was && patch(key, was);
+      },
+      run: () => refusal({ cmd: "set_setting", scope: "global", key, value }),
+      undo: async () => {
+        if (was) await refusal({ cmd: "set_setting", scope: "global", key, value: was });
+        void refetch();
+      },
+    }).then((ok) => {
+      if (ok) void refetch();
+      return ok;
     });
   };
   const switchOf = (key: string, label: string) => (
@@ -53,7 +79,7 @@ export default function Reglages() {
       role="switch"
       aria-checked={flag(key)}
       aria-label={label}
-      onClick={() => save(key, { t: "bool", v: !flag(key) })}
+      onClick={() => void save(key, { t: "bool", v: !flag(key) }, label)}
     >
       <span class="sw" />
     </button>
@@ -146,7 +172,9 @@ export default function Reglages() {
           <button
             type="button"
             aria-label={t("settings.less")}
-            onClick={() => save("cleanupPeriodDays", { t: "number", v: Math.max(1, days() - 10) })}
+            onClick={() =>
+              save("cleanupPeriodDays", { t: "number", v: Math.max(1, days() - 10) }, t("set.keep"))
+            }
           >
             −
           </button>
@@ -154,7 +182,7 @@ export default function Reglages() {
           <button
             type="button"
             aria-label={t("settings.more")}
-            onClick={() => save("cleanupPeriodDays", { t: "number", v: days() + 10 })}
+            onClick={() => save("cleanupPeriodDays", { t: "number", v: days() + 10 }, t("set.keep"))}
           >
             +
           </button>
@@ -189,16 +217,6 @@ export default function Reglages() {
       </label>
       <Show when={doc.error}>
         <ErrorCard what={t("set.what")} retry={() => void refetch()} />
-      </Show>
-      <Show when={failed()}>
-        {(retry) => (
-          <p class="autonomy-err" role="alert">
-            {t("set.fail")}{" "}
-            <button type="button" class="btn sm" onClick={() => retry()()}>
-              {t("state.retry")}
-            </button>
-          </p>
-        )}
       </Show>
       <Show
         when={!none()}
