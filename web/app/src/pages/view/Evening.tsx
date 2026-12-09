@@ -4,15 +4,18 @@ import type { EveningSummary } from "../../gen/EveningSummary";
 import { t } from "../../i18n";
 import { getJson, http } from "../../net";
 import { createResource } from "../../resource";
+import { ErrorCard } from "../../ui/ErrorCard";
 
-const load = (): Promise<EveningSummary | null> => getJson<EveningSummary>("/api/summary").catch(() => null);
+const load = (): Promise<EveningSummary | "error"> =>
+  getJson<EveningSummary>("/api/summary").catch(() => "error" as const);
 
 /** The card at the top of the home: what the pilot delivered over the day and the notes of the new version. */
 export default function Evening() {
-  const [data, { mutate }] = createResource(load, { initialValue: null });
+  const [data, { mutate, refetch }] = createResource(load, { initialValue: null });
   const shown = () => {
     const s = data();
     return s &&
+      s !== "error" &&
       (s.delivered > 0 ||
         s.whats_new.length > 0 ||
         s.in_progress.length > 0 ||
@@ -30,91 +33,96 @@ export default function Evening() {
     });
   const undo = async (id: string) => {
     await post("/api/summary/undo", { id });
-    mutate((s) => (s ? { ...s, decided: s.decided.filter((d) => d.id !== id) } : s));
+    mutate((s) => (s && s !== "error" ? { ...s, decided: s.decided.filter((d) => d.id !== id) } : s));
   };
   const setAt = async (at: string | null) => {
     await post("/api/summary/at", { at });
-    mutate((s) => (s ? { ...s, at } : s));
+    mutate((s) => (s && s !== "error" ? { ...s, at } : s));
   };
   const read = () => {
-    mutate((s) => (s ? { ...s, whats_new: [] } : s));
+    mutate((s) => (s && s !== "error" ? { ...s, whats_new: [] } : s));
     void http("/api/summary/seen", { method: "POST" }, { background: true });
   };
   return (
-    <Show when={shown()}>
-      {(s) => (
-        <section class="hm-sec hm-eve" aria-label={t("eve.title")}>
-          <Show when={s().delivered > 0}>
-            <h2>{t("eve.title")}</h2>
-            <p>
-              {t("eve.delivered", { n: s().delivered, first: s().first_try })}
-              <Show when={s().median_delay_secs !== null}>
+    <Show
+      when={data() !== "error"}
+      fallback={<ErrorCard what={t("eve.what")} retry={() => void refetch()} />}
+    >
+      <Show when={shown()}>
+        {(s) => (
+          <section class="hm-sec hm-eve" aria-label={t("eve.title")}>
+            <Show when={s().delivered > 0}>
+              <h2>{t("eve.title")}</h2>
+              <p>
+                {t("eve.delivered", { n: s().delivered, first: s().first_try })}
+                <Show when={s().median_delay_secs !== null}>
+                  {" · "}
+                  {t("eve.delay", { time: duration(s().median_delay_secs ?? 0) })}
+                </Show>
                 {" · "}
-                {t("eve.delay", { time: duration(s().median_delay_secs ?? 0) })}
-              </Show>
-              {" · "}
-              {t("eve.idle", { time: duration(s().idle_secs) })}
-              {" · "}
-              {t("eve.cost", { usd: (s().cost_cents / 100).toFixed(2) })}
-              {" · "}
-              {t("eve.saved", { time: duration(s().saved_secs) })}
+                {t("eve.idle", { time: duration(s().idle_secs) })}
+                {" · "}
+                {t("eve.cost", { usd: (s().cost_cents / 100).toFixed(2) })}
+                {" · "}
+                {t("eve.saved", { time: duration(s().saved_secs) })}
+              </p>
+            </Show>
+            <Show when={s().conflicts.length > 0}>
+              <h2>{t("eve.conflicts")}</h2>
+              <ul>
+                <For each={s().conflicts}>{(c) => <li>{c.proposal}</li>}</For>
+              </ul>
+            </Show>
+            <Show when={s().in_progress.length > 0}>
+              <h2>{t("eve.doing")}</h2>
+              <ul>
+                <For each={s().in_progress}>{(title) => <li>{title}</li>}</For>
+              </ul>
+            </Show>
+            <Show when={s().waiting.length > 0}>
+              <h2>{t("eve.waiting")}</h2>
+              <ul>
+                <For each={s().waiting}>{(title) => <li>{title}</li>}</For>
+              </ul>
+            </Show>
+            <Show when={s().decided.length > 0}>
+              <h2>{t("eve.decided")}</h2>
+              <ul>
+                <For each={s().decided}>
+                  {(d) => (
+                    <li>
+                      {d.text}{" "}
+                      <button class="btn sm ghost" type="button" onClick={() => void undo(d.id)}>
+                        {t("eve.undo")}
+                      </button>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </Show>
+            <p>
+              <label>
+                {t("eve.at")}{" "}
+                <input
+                  type="time"
+                  value={s().at ?? ""}
+                  onChange={(e) => void setAt(e.currentTarget.value || null)}
+                />
+              </label>
+              <Show when={s().at === null}> ({t("eve.off")})</Show>
             </p>
-          </Show>
-          <Show when={s().conflicts.length > 0}>
-            <h2>{t("eve.conflicts")}</h2>
-            <ul>
-              <For each={s().conflicts}>{(c) => <li>{c.proposal}</li>}</For>
-            </ul>
-          </Show>
-          <Show when={s().in_progress.length > 0}>
-            <h2>{t("eve.doing")}</h2>
-            <ul>
-              <For each={s().in_progress}>{(title) => <li>{title}</li>}</For>
-            </ul>
-          </Show>
-          <Show when={s().waiting.length > 0}>
-            <h2>{t("eve.waiting")}</h2>
-            <ul>
-              <For each={s().waiting}>{(title) => <li>{title}</li>}</For>
-            </ul>
-          </Show>
-          <Show when={s().decided.length > 0}>
-            <h2>{t("eve.decided")}</h2>
-            <ul>
-              <For each={s().decided}>
-                {(d) => (
-                  <li>
-                    {d.text}{" "}
-                    <button class="btn sm ghost" type="button" onClick={() => void undo(d.id)}>
-                      {t("eve.undo")}
-                    </button>
-                  </li>
-                )}
-              </For>
-            </ul>
-          </Show>
-          <p>
-            <label>
-              {t("eve.at")}{" "}
-              <input
-                type="time"
-                value={s().at ?? ""}
-                onChange={(e) => void setAt(e.currentTarget.value || null)}
-              />
-            </label>
-            <Show when={s().at === null}> ({t("eve.off")})</Show>
-          </p>
-          <Show when={s().whats_new.length > 0}>
-            <h2>{t("eve.new")}</h2>
-            <ul>
-              <For each={s().whats_new}>{(line) => <li>{line}</li>}</For>
-            </ul>
-            <button class="btn sm ghost" type="button" onClick={read}>
-              {t("eve.ok")}
-            </button>
-          </Show>
-        </section>
-      )}
+            <Show when={s().whats_new.length > 0}>
+              <h2>{t("eve.new")}</h2>
+              <ul>
+                <For each={s().whats_new}>{(line) => <li>{line}</li>}</For>
+              </ul>
+              <button class="btn sm ghost" type="button" onClick={read}>
+                {t("eve.ok")}
+              </button>
+            </Show>
+          </section>
+        )}
+      </Show>
     </Show>
   );
 }
