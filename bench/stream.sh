@@ -76,14 +76,18 @@ cd "$D/proj" || exit 1
 printf '# demo\n' >README.md
 git add -A && git commit -qm demo
 
+# The folder is trusted, in the throwaway home, as Claude Code's file says it: no screen to answer.
+printf '{"projects": {"%s": {"hasTrustDialogAccepted": true}}}\n' "$D/proj" >"$HOME/.claude.json"
+
 export TMRW_STREAM_PROBE="$D/probe"
 "$tmrw" daemon run >"$D/daemon.out" 2>&1 &
 pids+=("$!")
 wait_for 30 "$tmrw" daemon status || { echo "the daemon does not answer" >&2; cat "$D/daemon.out" >&2; exit 1; }
 "$tmrw" project add >/dev/null 2>&1
 
+export TMRW_WEB_TOKEN="$("$tmrw" web pair --token stream 2>/dev/null)"
 newest_session() {
-  curl -s "http://127.0.0.1:$web_port/api/snapshot" | python3 -c '
+  curl -s -H "authorization: Bearer $TMRW_WEB_TOKEN" "http://127.0.0.1:$web_port/api/snapshot" | python3 -c '
 import json, sys
 sessions = json.load(sys.stdin).get("sessions", [])
 print(sessions[0]["id"] if sessions else "")'
@@ -117,4 +121,5 @@ for scenario in $scenarios; do
   echo
   # The proxy of this scenario goes; the next one starts its own.
   [ "$port" != "$web_port" ] && kill "${pids[-1]}" 2>/dev/null
+  sleep 20 # the answer of this scenario ends before the next one starts
 done

@@ -1,7 +1,8 @@
 //! `tmrw doctor stream <file>` reads the timestamps the chain of a streamed answer left
 //! (`TMRW_STREAM_PROBE`, see [`tmrw_provider::probe`]); `tmrw doctor stream <url> [seconds]` is the
 //! other end: it reads a stream of the daemon as a browser would, through whatever stands in the
-//! way (a proxy), and tells how the pieces arrived.
+//! way (a proxy), and tells how the pieces arrived. The URL needs a device token in
+//! `TMRW_WEB_TOKEN` (`tmrw web pair --token <name>`).
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -14,6 +15,11 @@ const STALL: Duration = Duration::from_secs(1);
 const TOGETHER: Duration = Duration::from_millis(20);
 /// How many pieces make a burst after a stall.
 const BURST: usize = 3;
+/// The pieces that must have flowed before a stall for the burst after it to count: the pieces that
+/// open an answer come together after the silence of the model, whatever stands in the way.
+const FLOWING: usize = 5;
+/// A stream whose pieces come this far apart, in the middle, is held back, even without a burst.
+const SLUGGISH: Duration = Duration::from_millis(500);
 
 /// The pieces seen at one stage: when (micros from the start of the run) and how big.
 #[derive(Default)]
@@ -40,7 +46,7 @@ impl Series {
         let mut bursts = 0;
         let mut i = 1;
         while i < at.len() {
-            if at[i] - at[i - 1] >= stall {
+            if i >= FLOWING && at[i] - at[i - 1] >= stall {
                 let mut run = 1;
                 while i + run < at.len() && at[i + run] - at[i + run - 1] <= together {
                     run += 1;
@@ -54,6 +60,13 @@ impl Series {
             }
         }
         bursts
+    }
+
+    /// The pieces come further apart than the daemon sends them (every 50 ms): something holds them.
+    pub fn sluggish(&self) -> bool {
+        let mut gaps = self.gaps();
+        gaps.sort_unstable();
+        gaps.len() >= 2 && gaps[gaps.len() / 2] >= SLUGGISH.as_micros()
     }
 
     fn first(&self) -> Option<u128> {
@@ -139,12 +152,18 @@ pub fn report(text: &str) -> String {
         ));
     }
     if let Some((_, client)) = series.iter().find(|(stage, _)| *stage == Stage::Client) {
-        out.push_str(&verdict(client));
+        out.push_str(&verdict(client, false));
     }
     out
 }
 
-fn verdict(arrivals: &Series) -> String {
+fn verdict(arrivals: &Series, compressed: bool) -> String {
+    if compressed {
+        return "\nthe stream is compressed on the way: a compressor keeps the bytes of an event stream until its window is full, so the pieces come late and together. Turn the compression of the proxy off for /api/*\n".into();
+    }
+    if arrivals.sluggish() {
+        return "\nhalf of the pieces came 0.5 s or more after the one before, where the daemon sends one every 50 ms: something between the daemon and the client holds the stream (proxy buffering or compression)\n".into();
+    }
     match arrivals.bursts() {
         0 => "\nthe pieces reached the client as they came: the stream is not held back\n".into(),
         n => format!(
@@ -157,13 +176,18 @@ fn verdict(arrivals: &Series) -> String {
 pub async fn watch(url: &str, seconds: u64, out: &mut impl Write) -> Result<(), String> {
     let client = reqwest::Client::new();
     let started = Instant::now();
-    let mut response = client
+    let mut request = client
         .get(url)
         .header("accept", "text/event-stream")
-        .header("accept-encoding", "gzip, deflate, br")
-        .send()
-        .await
-        .map_err(|error| error.to_string())?;
+        .header("accept-encoding", "gzip, deflate, br");
+    // The daemon serves paired devices only: `tmrw web pair --token <name>` makes a token.
+    if let Some(token) = std::env::var("TMRW_WEB_TOKEN")
+        .ok()
+        .filter(|token| !token.is_empty())
+    {
+        request = request.bearer_auth(token);
+    }
+    let mut response = request.send().await.map_err(|error| error.to_string())?;
     let _ = writeln!(
         out,
         "{} after {} ms",
@@ -187,7 +211,8 @@ pub async fn watch(url: &str, seconds: u64, out: &mut impl Write) -> Result<(), 
             let _ = writeln!(out, "  {name}: {value}");
         }
     }
-    if response.headers().contains_key("content-encoding") {
+    let compressed = response.headers().contains_key("content-encoding");
+    if compressed {
         let _ = writeln!(
             out,
             "  (compressed: a proxy that compresses an event stream holds it back)"
@@ -206,7 +231,7 @@ pub async fn watch(url: &str, seconds: u64, out: &mut impl Write) -> Result<(), 
         arrivals.push(started.elapsed().as_micros(), chunk.len());
     }
     let _ = writeln!(out, "\n{HEAD}\n{}", arrivals.line("client", 0));
-    let _ = write!(out, "{}", verdict(&arrivals));
+    let _ = write!(out, "{}", verdict(&arrivals, compressed));
     Ok(())
 }
 
@@ -230,10 +255,21 @@ mod tests {
 
     #[test]
     fn pieces_that_wait_then_come_together_are_a_burst() {
-        assert_eq!(
-            series(&[0, 50, 2000, 2001, 2002, 2003, 4500, 4501, 4502]).bursts(),
-            2
-        );
+        let flowing: Vec<u128> = (0..6).map(|i| i * 50).collect();
+        let held = [2000, 2001, 2002, 2003, 4500, 4501, 4502];
+        assert_eq!(series(&[flowing, held.to_vec()].concat()).bursts(), 2);
+    }
+
+    #[test]
+    fn the_pieces_that_open_an_answer_are_no_burst() {
+        assert_eq!(series(&[0, 50, 9000, 9001, 9002, 9003, 9050]).bursts(), 0);
+    }
+
+    #[test]
+    fn pieces_far_apart_are_sluggish() {
+        assert!(series(&[0, 4000, 14000, 22000]).sluggish());
+        let steady: Vec<u128> = (0..50).map(|i| i * 50).collect();
+        assert!(!series(&steady).sluggish());
     }
 
     #[test]

@@ -12,7 +12,11 @@ The web client shows an answer as the model writes it. Between the model and you
 
 ## Measure on the VPS
 
-Run these on the server, in this order. Keep each output.
+Run these on the server, in this order. Keep each output. The stream of the daemon is served to paired devices only: make a token for the measures once, and keep it in the environment of the shell.
+
+```sh
+export TMRW_WEB_TOKEN="$(tmrw web pair --token probe)"
+```
 
 **1. The stream, straight from the daemon (no proxy).** In a second terminal, start an answer that takes a while (`tmrw --bg "Write a 40-line summary of this repository"`), note the session id (the `s=` of the address of its page in the web client), then:
 
@@ -20,7 +24,7 @@ Run these on the server, in this order. Keep each output.
 tmrw doctor stream "http://127.0.0.1:7420/api/session/events?id=<session-id>&since=0" 30
 ```
 
-It prints the status and headers (look for `cache-control: no-cache, no-transform`, and no `content-encoding`), then one line: how many network chunks arrived, the first one in ms, the gaps between chunks (p50, p95, max) and the `bursts`. `bursts` is the number of times the stream stayed silent for at least 1 s and then delivered 3 chunks or more within 20 ms.
+It prints the status and headers (look for `cache-control: no-cache, no-transform`, and no `content-encoding`), then one line: how many network chunks arrived, the first one in ms, the gaps between chunks (p50, p95, max) and the `bursts`. `bursts` is the number of times the stream, after at least 5 chunks, stayed silent for at least 1 s and then delivered 3 chunks or more within 20 ms; the chunks that open an answer, after the silence of the model, do not count. The verdict also says so when half of the chunks come 0.5 s or more after the one before, where the daemon sends one every 50 ms.
 
 **2. The same stream through your proxy**, from the same server, with the address your browser uses (`https://<machine>.<tailnet>.ts.net`, your domain):
 
@@ -57,6 +61,19 @@ Remove the variable and restart when you are done: the probe appends a line per 
 **4. In the browser.** Open the session, let an answer stream, and in the developer console run `tmrwStream()`: it returns when each piece of text arrived (ms from the first one), the bursts it saw, and how long the page took to paint each piece.
 
 **5. The whole thing, locally and reproducibly.** From a checkout, `bench/stream.sh` starts an isolated daemon with a scripted model and puts `bench/stream-proxy.mjs` in front of it with 100 or 300 ms of latency, buffering, gzip, brotli and a 256 kbit/s link, and prints the table of each scenario.
+
+### What the bench measured here
+
+On the machine of the developer (no VPS), 200 words of 6 characters, one every 25 ms, from `bench/stream.sh`:
+
+| Scenario | Chunks at the client | Gap p50 / p95 | First chunk | Verdict |
+| --- | --- | --- | --- | --- |
+| direct | 95 | 49.9 / 51.6 ms | 37 ms | not held back |
+| proxy, 300 ms latency | 118 | 49.9 / 52.2 ms | 344 ms | not held back (the latency only shifts it) |
+| proxy, 8 KiB buffer, 4 s flush | 4 | 4054 / 7796 ms | 4144 ms | held back |
+| proxy, gzip | 1 in 22 s | | 111 ms | compressed, held back |
+
+Inside the daemon the hold is 50 ms (`heard -> flush`), the frame is written at once (`flush -> write` under 1 ms), and the 1290 characters of text cost 13.4 KB on the wire: about 140 bytes of envelope per frame, where the whole block each time would have cost the sum of the growing text.
 
 ## Proxy settings
 
