@@ -111,3 +111,9 @@ Douze éléments étaient hors `done` ; `d0g1` et `d0g2` sont corrigés (preuve 
 
 - Réglages en cinq groupes et Permissions en trois profils : poussés (aucun autre agent n'avait poussé de refonte de `web/app/src/pages/reglages` sur `origin/main`). Si une autre refonte arrive, comparer avant de fusionner.
 - Bancs e2e (overflow, errors, shape, controls, spinners, first-run) non rejoués sur le code final : `/tmp/tmrw-bench.lock` est resté pris plus de 10 min à chaque tentative (`flock -w` expiré). `pnpm check` (lint, types, tests, build, budgets JS 43,3 Ko et CSS 13,3 Ko) est vert. À relancer quand la file se vide.
+
+## Premier élément d'un projet neuf (2026-12-09)
+
+- Livré : commit initial à `project new`, identité git vérifiée (`tmrw project identity`), livraison locale sans dépôt distant, notice d'échec avec « Réessayer », banc `bench/autonomy-dogfood.sh` étendu. Pas encore fait : la proposition « Créer un dépôt privé GitHub » dans le web (seule la commande `tmrw project publish` existe) et la demande d'identité dans le web ; à faire avec un accord explicite de la personne.
+- Le test `daemon::backlog::tests::the_backlog_of_a_project_is_read_from_its_files_and_changed_through_the_store` échoue sur main (« Ship it » contre « ship it »), sans lien avec ce lot.
+- Le titre de la livraison locale d'un élément du banc est `<id>-<slug>: # Task` (titre du nœud PR du planificateur scripté) ; à vérifier avec un vrai planificateur.
