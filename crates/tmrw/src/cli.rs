@@ -537,8 +537,10 @@ pub enum Command {
     Models,
     /// Check the machine, the logins and the settings files, and tell what is wrong
     Doctor {
-        /// `prompt [<path>]` audits the instruction files with the model, as `/doctor prompt-audit`
-        #[arg(value_name = "prompt [PATH]", num_args = 0..=2)]
+        /// `prompt [<path>]` audits the instruction files with the model, as `/doctor prompt-audit`;
+        /// `stream <file|url> [seconds]` reads the timestamps of a streamed answer
+        /// (`TMRW_STREAM_PROBE`) or the stream a daemon serves at a URL
+        #[arg(value_name = "prompt [PATH] | stream <FILE|URL> [SECONDS]", num_args = 0..=3)]
         args: Vec<String>,
     },
     /// Download a signed release (`stable`, `latest` or a version) and put it in `~/.local/bin`

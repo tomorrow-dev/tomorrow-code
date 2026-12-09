@@ -601,6 +601,9 @@ impl DaemonBackend {
     fn flush(&self) {
         for page in self.pages().values_mut() {
             let deltas = page.projection.flush();
+            for _ in &deltas {
+                tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Flush, 0);
+            }
             page.take(deltas);
         }
     }
@@ -629,6 +632,9 @@ impl DaemonBackend {
         } else if let Ok(event) = serde_json::from_value::<tmrw_core::Event>(item["event"].clone())
         {
             self.work.heard(id, &event);
+            if let tmrw_core::Event::TextDelta { text, .. } = &event {
+                tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Heard, text.len());
+            }
             let deltas = page.projection.apply(&event, now);
             if deltas.is_empty() {
                 return;

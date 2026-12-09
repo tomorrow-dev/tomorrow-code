@@ -36,7 +36,12 @@ pub(crate) fn decode<D: Decode>(
     let state = Decoding {
         body: response
             .bytes_stream()
-            .map(|chunk| chunk.map(|bytes| bytes.to_vec()))
+            .map(|chunk| {
+                chunk.map(|bytes| {
+                    crate::probe::mark(crate::probe::Stage::Provider, bytes.len());
+                    bytes.to_vec()
+                })
+            })
             .boxed(),
         parser: SseParser::default(),
         decoder,

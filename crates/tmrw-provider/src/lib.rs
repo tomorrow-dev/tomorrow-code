@@ -25,6 +25,7 @@ pub use network::proxy_problem;
 mod openai;
 #[cfg(test)]
 mod prepare_cost;
+pub mod probe;
 mod quota;
 mod retry;
 mod secret;

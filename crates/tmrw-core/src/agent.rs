@@ -2144,6 +2144,7 @@ impl Session {
                 }
                 match item {
                     Ok(StreamEvent::TextDelta { text }) => {
+                        tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Core, text.len());
                         self.emit(Event::TextDelta {
                             session_id: self.id.clone(),
                             text,

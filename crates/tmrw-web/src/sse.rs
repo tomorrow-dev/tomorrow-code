@@ -108,5 +108,7 @@ fn send<D: Numbered>(outbox: &Outbox, delta: &D, last: &mut u64) -> Result<(), C
             return Err(Cut);
         }
     };
-    outbox.push(Bytes::from(format!("id: {seq}\ndata: {data}\n\n")))
+    let frame = Bytes::from(format!("id: {seq}\ndata: {data}\n\n"));
+    tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Write, frame.len());
+    outbox.push(frame)
 }

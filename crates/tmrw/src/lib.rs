@@ -52,6 +52,7 @@ pub mod session;
 pub mod session_cli;
 pub mod settings;
 pub mod skills_proposed;
+pub mod stream_probe;
 pub mod teammate_panes;
 pub mod teleport;
 pub mod trigger_cli;

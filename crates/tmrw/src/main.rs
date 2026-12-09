@@ -389,6 +389,33 @@ async fn run() -> ExitCode {
             );
             session(cli).await
         }
+        Some(Command::Doctor { args }) if args.first().is_some_and(|word| word == "stream") => {
+            let Some(target) = args.get(1) else {
+                eprintln!("usage: tmrw doctor stream <file|url> [seconds]");
+                return ExitCode::FAILURE;
+            };
+            if target.starts_with("http://") || target.starts_with("https://") {
+                let seconds = args.get(2).and_then(|n| n.parse().ok()).unwrap_or(30);
+                match tmrw::stream_probe::watch(target, seconds, &mut io::stdout()).await {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(error) => {
+                        eprintln!("tmrw: {error}");
+                        ExitCode::FAILURE
+                    }
+                }
+            } else {
+                match std::fs::read_to_string(target) {
+                    Ok(text) => {
+                        print!("{}", tmrw::stream_probe::report(&text));
+                        ExitCode::SUCCESS
+                    }
+                    Err(error) => {
+                        eprintln!("tmrw: {target}: {error}");
+                        ExitCode::FAILURE
+                    }
+                }
+            }
+        }
         Some(Command::Doctor { .. }) => {
             let Some(dirs) = dirs() else {
                 return ExitCode::FAILURE;
