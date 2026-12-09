@@ -47,3 +47,143 @@
   text-align: left;
   cursor: pointer;
 }
+.first-n {
+  margin: 0;
+  font-size: var(--fs-xs, 12px);
+}
+.first-lead {
+  margin: 0;
+  color: var(--muted);
+}
+.first-box {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.first-box .input {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.first-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.first-chips .chip {
+  flex: none;
+  white-space: nowrap;
+}
+.first-go {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+}
+.first-link {
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
+}
+.first-fail {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--st-block, #c0392b);
+  border-radius: var(--radius-lg, 10px);
+}
+.first-sec h2 {
+  margin: 0 0 4px;
+  font-size: var(--fs-xs, 12px);
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.first-sec p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.first-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.first-steps label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.first-wait {
+  display: grid;
+  gap: 10px;
+}
+.first-shots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.first-shots img {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.first-shots figure {
+  margin: 0;
+}
+.first-win {
+  position: relative;
+  overflow: hidden;
+}
+.first-seal {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--st-done, #2e9e5b);
+  color: #fff;
+}
+.first-confetti {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 0;
+  pointer-events: none;
+}
+.first-confetti i {
+  position: absolute;
+  top: -8px;
+  left: calc(var(--i) * 7%);
+  width: 6px;
+  height: 10px;
+  background: hsl(calc(var(--i) * 26) 70% 55%);
+  opacity: 0;
+  animation: first-fall 3s ease-in 1 both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+@keyframes first-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(260px) rotate(300deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .first-confetti {
+    display: none;
+  }
+}

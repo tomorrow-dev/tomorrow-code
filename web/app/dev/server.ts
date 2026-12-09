@@ -118,8 +118,15 @@ function answerFirstRun(cmd: Extract<Command, { cmd: "first_run" }>): void {
     });
   const mine = () => backlog.items.filter((i) => i.project === cmd.project);
   if (a.step === "draft") {
-    if (mine().length === 0) for (const title of ["Brancher le paiement", "Écrire le README"]) propose(title);
     if (a.goal) propose(a.goal);
+    if (mine().length <= 1)
+      for (const title of [
+        "Une page d'accueil avec tes plantes et un bouton « Boutique »",
+        "Des fiches produit avec une grande galerie de photos, le prix, la taille de pot, les besoins en lumière et en arrosage, et un petit mot du producteur",
+        "Un panier qui retient ce que tu as choisi",
+        "Payer par carte, puis recevoir un e-mail de confirmation",
+      ])
+        propose(title);
     return;
   }
   if (a.step === "accept") for (const item of mine()) if (item.status === "proposed") item.status = "todo";
