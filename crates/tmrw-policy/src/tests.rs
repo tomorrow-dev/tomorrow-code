@@ -2264,6 +2264,27 @@ fn the_wall_refuses_file_tools_outside_in_every_mode_whatever_the_rules() {
 }
 
 #[test]
+fn an_autopilot_project_of_the_user_tmrw_file_lifts_the_read_wall_of_a_claude_file() {
+    let wall = json!({ "permissions": { "blockReadsOutsideWorkingDirectories": true }});
+    let level = |path: &str| json!({ "projects": { path: { "level": "autopilot" } } }).to_string();
+    let load = |level: Option<String>, source: Source| {
+        let mut policy = make(Mode::BypassPermissions, Rules::default());
+        policy
+            .add_settings(Source::User, Path::new(HOME), &wall.to_string())
+            .unwrap();
+        if let Some(level) = level {
+            policy.add_settings(source, Path::new(HOME), &level).unwrap();
+        }
+        policy
+    };
+    assert!(is_deny(&read(&load(None, Source::User), "/etc/passwd")));
+    assert!(is_allow(&read(&load(Some(level(CWD)), Source::User), "/etc/passwd")));
+    assert!(is_deny(&read(&load(Some(level("/work/other")), Source::User), "/etc/passwd")));
+    // A repository's file never lifts it.
+    assert!(is_deny(&read(&load(Some(level(CWD)), Source::Project), "/etc/passwd")));
+}
+
+#[test]
 fn the_wall_follows_a_dangling_link_to_where_a_write_would_create_its_file() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();

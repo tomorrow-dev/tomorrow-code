@@ -25,6 +25,8 @@ pub(crate) struct Settings {
     /// chose for one project, which may be `bypassPermissions` since no repository sets it.
     pub(crate) project_modes: Vec<(PathBuf, &'static str)>,
     pub(crate) boundary: Boundary,
+    /// `projects.<path>.level` of the user's own files when it is `autopilot`, by project root.
+    pub(crate) autopilot_roots: Vec<PathBuf>,
     /// The `boundary` rules of tmrw: what only a person lets run, in every mode.
     pub(crate) frontier: Vec<Rule>,
 }
@@ -90,6 +92,7 @@ impl Settings {
             default_mode: None,
             project_modes: Vec::new(),
             boundary: Boundary::default(),
+            autopilot_roots: Vec::new(),
             frontier: Vec::new(),
         };
         if source == Source::User
@@ -101,6 +104,11 @@ impl Settings {
                     let mode = autonomy_mode(source, project.get("autonomy")?)?;
                     Some((PathBuf::from(path), mode))
                 })
+                .collect();
+            parsed.autopilot_roots = projects
+                .iter()
+                .filter(|(_, project)| project.get("level").and_then(Value::as_str) == Some("autopilot"))
+                .map(|(path, _)| PathBuf::from(path))
                 .collect();
         }
         // `autonomy` is a preset of the modes; `permissions.defaultMode` below overrides it.

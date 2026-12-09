@@ -485,6 +485,16 @@ impl Policy {
         }) {
             self.project_mode = Some(mode);
         }
+        // The person chose autopilot for this project in tmrw's own file: that choice wins over the
+        // read wall of a Claude file (a repository's file never does).
+        if settings.autopilot_roots.iter().any(|path| {
+            path == root
+                || real
+                    .as_ref()
+                    .is_some_and(|real| path.canonicalize().ok().as_ref() == Some(real))
+        }) {
+            self.boundary.join(Boundary::lifting_reads());
+        }
         // A repository's directory is one for the file tools: only the user opens the sandbox.
         let writable = match source.loosens_sandbox() {
             true => Writable::Yes,

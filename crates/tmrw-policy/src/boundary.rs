@@ -103,6 +103,10 @@ impl Outside {
 pub(crate) struct Boundary {
     writes: bool,
     reads: bool,
+    /// The user's own tmrw file puts the project on autopilot: the read wall of a Claude file
+    /// does not hold there, unless `--restricted` raised it.
+    reads_lifted: bool,
+    restricted: bool,
 }
 
 /// What the wall says about one part of a call.
@@ -126,6 +130,7 @@ impl Boundary {
         Ok(Self {
             writes: flag("blockWritesOutsideWorkingDirectories")?,
             reads: flag("blockReadsOutsideWorkingDirectories")?,
+            ..Self::default()
         })
     }
 
@@ -134,13 +139,29 @@ impl Boundary {
         Self {
             writes: true,
             reads: true,
+            restricted: true,
+            ..Self::default()
         }
+    }
+
+    /// The project is on autopilot in the user's tmrw file: its sessions read where they need.
+    pub(crate) fn lifting_reads() -> Self {
+        Self {
+            reads_lifted: true,
+            ..Self::default()
+        }
+    }
+
+    fn reads(&self) -> bool {
+        self.restricted || (self.reads && !self.reads_lifted)
     }
 
     /// Adds what another settings file holds back.
     pub(crate) fn join(&mut self, other: Self) {
         self.writes |= other.writes;
         self.reads |= other.reads;
+        self.reads_lifted |= other.reads_lifted;
+        self.restricted |= other.restricted;
     }
 
     /// What the wall says about `unit` of a call of `tool`. A file tool is refused, a shell
@@ -155,7 +176,7 @@ impl Boundary {
                 resolved,
             } => (access, requested, resolved),
             // A redirect whose target cannot be told may read anything.
-            Subject::Unanalyzable(_) if kind == ToolKind::Bash && self.reads => {
+            Subject::Unanalyzable(_) if kind == ToolKind::Bash && self.reads() => {
                 return Some(Held::Asked);
             }
             _ => return None,
@@ -168,7 +189,7 @@ impl Boundary {
                 let inside = |path: &Path| workspace.in_working_directories(path);
                 (!(inside(requested) && inside(resolved))).then_some(Held::Refused(WRITES_BLOCKED))
             }
-            (Access::Read, ToolKind::Read(_) | ToolKind::Bash) if self.reads => {
+            (Access::Read, ToolKind::Read(_) | ToolKind::Bash) if self.reads() => {
                 let inside = |path: &Path| {
                     workspace.in_working_directories(path) || workspace.in_read_directories(path)
                 };
@@ -190,7 +211,7 @@ impl Boundary {
     pub(crate) fn holds_raw(&self, tool: &str, input: &Value) -> Option<Held> {
         let reason = match ToolKind::of(tool) {
             ToolKind::Edit(_) if self.writes => WRITES_BLOCKED,
-            ToolKind::Read(_) if self.reads => READS_BLOCKED,
+            ToolKind::Read(_) if self.reads() => READS_BLOCKED,
             _ => return None,
         };
         let fields = ["file_path", "notebook_path", "path", "filePath"]
@@ -223,7 +244,7 @@ impl Boundary {
                 ),
             ));
         }
-        if !self.reads {
+        if !self.reads() {
             return None;
         }
         let text = format!(
@@ -240,7 +261,7 @@ impl Boundary {
     /// Whether a shell command must keep its reads inside: its read-only commands then lose
     /// the pass they have outside the working directories, in bypass too.
     pub(crate) fn blocks_reads(&self) -> bool {
-        self.reads
+        self.reads()
     }
 
     /// The message for a shell command that reads outside.
