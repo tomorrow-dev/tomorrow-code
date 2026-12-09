@@ -94,7 +94,13 @@ export const queue = createRoot(() => {
   });
   return createMemo(() =>
     state.decisions
-      .filter((d) => inScope(d.project) && !gone().has(d.id) && !held().has(d.id))
+      .filter(
+        (d) =>
+          (!d.project || state.projects.some((p) => p.id === d.project)) &&
+          inScope(d.project) &&
+          !gone().has(d.id) &&
+          !held().has(d.id),
+      )
       .sort((a, b) => b.impact - a.impact),
   );
 });
@@ -161,9 +167,22 @@ export function firstSentence(text: string, max = 90): string {
   return cut.length > max ? `${cut.slice(0, max - 1).trimEnd()}…` : cut;
 }
 
+/** A text cut at `max` characters, the whole of it left to the title attribute. */
+export const short = (text: string, max = 60): string =>
+  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+
+/** Texts the journal already holds in the words of the daemon, said plainly. */
+function plain(text: string): string {
+  const ended = /^Background session (.+) (finished|failed)\.$/.exec(text.trim());
+  if (ended)
+    return t(ended[2] === "failed" ? "decide.task_failed" : "decide.task_done", { title: ended[1] ?? "" });
+  if (/^pilot stopped: a question waits for you/.test(text)) return t("decide.paused");
+  return text;
+}
+
 /** What a decision is about in plain words: a title that only repeats its kind ("framing") is replaced by its content. */
 export function decisionTitle(d: Decision): string {
-  const title = say(d.title);
+  const title = plain(say(d.title));
   const bare = KIND_WORDS.has(title.trim().toLowerCase()) || title.trim().toLowerCase() === d.kind;
   if (!bare) return firstSentence(title);
   const det = d.detail;

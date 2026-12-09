@@ -1,9 +1,10 @@
-import { createSignal, For, type JSX, Show } from "solid-js";
+import { For, type JSX, Show } from "solid-js";
 import { state } from "../../data";
-import { decisionTitle, queue, resolve, SIMPLE_KINDS } from "../../decisions";
+import { decisionTitle, queue, short } from "../../decisions";
 import { plainDate, projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
+import type { Decision } from "../../gen/Decision";
 import { say, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { href, navigate, project } from "../../router";
@@ -15,9 +16,8 @@ import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import { backlogStamp, loadBacklog } from "../backlog/backlog";
 import { EmptyBig } from "../shared/EmptyBig";
 import Evening from "./Evening";
-import { onScreen, setOpenDecision, setReviewing } from "./openDecision";
+import { onScreen, setOpenDecision, setReviewing, setReviewScope } from "./openDecision";
 
-const SHOWN_DECISIONS = 7;
 const startOfToday = (): number => new Date().setHours(0, 0, 0, 0) / 1000;
 const dueSecs = (due: string): number => new Date(`${due}T00:00:00`).getTime() / 1000;
 const proven = (i: BacklogItem): number => i.criteria.filter((c) => c.proof !== null).length;
@@ -56,7 +56,6 @@ export default function Home() {
     initialValue: null,
   });
   const from = startOfToday();
-  const [all, setAll] = createSignal(false);
   const loaded = () => {
     const d = data();
     return d && d !== "error" ? d : null;
@@ -72,6 +71,18 @@ export default function Home() {
       .filter((i) => i.status === "done" && i.updated_at >= from)
       .sort((a, b) => b.updated_at - a.updated_at);
   const active = (): BacklogMilestone[] => milestones().filter((m) => m.horizon === "now");
+  /** The questions, one line for each project, the most urgent first (the queue is already in that order). */
+  const lines = () => {
+    const by = new Map<string, Decision[]>();
+    for (const d of queue()) by.set(d.project ?? "", [...(by.get(d.project ?? "") ?? []), d]);
+    return [...by.entries()].map(([key, list]) => ({ key, list }));
+  };
+  const answer = (key: string, list: Decision[]) => {
+    if (list.some(onScreen)) {
+      setReviewScope(key);
+      setReviewing(true);
+    } else if (list[0]) setOpenDecision(list[0].id);
+  };
   const waiting = () => mine().length + queue().length;
   const none = () => items().length === 0 && queue().length === 0 && milestones().length === 0;
 
@@ -118,32 +129,38 @@ export default function Home() {
             <Show when={waiting() > 0}>
               <section class="hm-sec" aria-label={t("home.you")}>
                 <h2>{t("home.you")}</h2>
-                <For each={all() ? queue() : queue().slice(0, SHOWN_DECISIONS)}>
-                  {(d) => (
-                    <div
-                      class="hm-row hm-q"
-                      data-id={d.id}
-                      onClick={(e) => {
-                        if ((e.target as HTMLElement).closest("[data-act]") && SIMPLE_KINDS.has(d.kind))
-                          resolve([d]);
-                        else setOpenDecision(d.id);
-                      }}
-                    >
-                      <Who project={d.project} title={decisionTitle(d)} />
+                <For each={lines()}>
+                  {({ key, list }) => (
+                    <div class="hm-row hm-q" data-id={list[0]?.id} onClick={() => answer(key, list)}>
+                      <span class="tx">
+                        <b>
+                          {key ? projectName(key) : t("drawer.all_projects")}
+                          {" — "}
+                          {t("home.questions", { n: list.length })}
+                        </b>
+                        <small title={list[0] ? decisionTitle(list[0]) : ""}>
+                          {list[0] ? short(decisionTitle(list[0])) : ""}
+                        </small>
+                        <Show when={list[0]?.if_no ?? list[0]?.why}>
+                          {(why) => <small class="hm-why">{short(say(why()))}</small>}
+                        </Show>
+                      </span>
                       <button class="btn sm" type="button" data-act>
-                        {say(d.action)}
+                        {t("home.answer")}
                       </button>
                     </div>
                   )}
                 </For>
-                <Show when={queue().filter(onScreen).length > 1}>
-                  <button class="btn sm" type="button" onClick={() => setReviewing(true)}>
+                <Show when={lines().length > 1 && queue().filter(onScreen).length > 1}>
+                  <button
+                    class="btn sm"
+                    type="button"
+                    onClick={() => {
+                      setReviewScope(null);
+                      setReviewing(true);
+                    }}
+                  >
                     {t("decide.review")}
-                  </button>
-                </Show>
-                <Show when={!all() && queue().length > SHOWN_DECISIONS}>
-                  <button class="btn sm ghost" type="button" onClick={() => setAll(true)}>
-                    {t("home.more", { n: queue().length - SHOWN_DECISIONS })}
                   </button>
                 </Show>
                 <For each={mine()}>

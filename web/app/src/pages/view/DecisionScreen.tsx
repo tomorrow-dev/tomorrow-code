@@ -1,11 +1,23 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { decisionTitle, isLeaving, queue, resolve, snooze } from "../../decisions";
+import { decisionTitle, isLeaving, queue, resolve, short, snooze } from "../../decisions";
 import type { Decision } from "../../gen/Decision";
 import { say, t } from "../../i18n";
 import { Code } from "../../rich";
 import { Icon } from "../../shell/Icon";
 import { Badge } from "../../ui/Badge";
-import { onScreen, openDecision, reviewing, setOpenDecision, setReviewing } from "./openDecision";
+import { Progress } from "../../ui/Progress";
+import {
+  onScreen,
+  openDecision,
+  reviewing,
+  reviewScope,
+  setOpenDecision,
+  setReviewing,
+  setReviewScope,
+} from "./openDecision";
+
+/** What a person staged for one question of the walk: the recommended answer (`choice` null), another one, or later. */
+type Staged = { choice: string | null; note: string | null; later: boolean };
 
 /** The other answers a decision offers: the options of a question after the recommended one. */
 function others(d: Decision): string[] {
@@ -59,7 +71,6 @@ function Details(props: { d: Decision }) {
  * beyond. In batch mode it walks the whole queue and offers "Accept all".
  */
 export default function DecisionScreen() {
-  const [total, setTotal] = createSignal(0);
   const [choosing, setChoosing] = createSignal(false);
   const [sendingBack, setSendingBack] = createSignal(false);
   const [note, setNote] = createSignal("");
@@ -67,14 +78,26 @@ export default function DecisionScreen() {
 
   const waiting = createMemo(() =>
     reviewing()
-      ? queue().filter((d) => onScreen(d) && !isLeaving(d.id))
+      ? queue().filter(
+          (d) =>
+            onScreen(d) &&
+            !isLeaving(d.id) &&
+            (reviewScope() === null || (d.project ?? "") === reviewScope()),
+        )
       : queue().filter((d) => d.id === openDecision() && !isLeaving(d.id)),
   );
-  const current = () => waiting()[0];
-  const acceptable = () => waiting().filter((d) => !d.outside_envelope);
-  onMount(() => setTotal(waiting().length));
+  // The walk: the questions as they stood when it began, the answers staged until "Apply".
+  const [items] = createSignal<Decision[]>(reviewing() ? waiting() : []);
+  const [index, setIndex] = createSignal(0);
+  const [staged, setStaged] = createSignal<Record<string, Staged>>({});
+  const total = () => items().length;
+  const summary = () => reviewing() && index() >= total();
+  const current = () => (reviewing() ? items()[index()] : waiting()[0]);
+  const acceptable = () =>
+    (reviewing() ? items().slice(index()) : waiting()).filter((d) => !d.outside_envelope);
   const close = () => {
     setReviewing(false);
+    setReviewScope(null);
     setOpenDecision(null);
   };
   const reset = () => {
@@ -84,30 +107,58 @@ export default function DecisionScreen() {
     queueMicrotask(() => ok?.focus());
   };
   createEffect(() => {
-    if (!current()) close();
+    if (reviewing() ? total() === 0 : !current()) close();
   });
-  // The next decision of a batch takes the place of the one settled.
-  const next = () => {
-    if (!reviewing()) close();
-    else reset();
+  const stage = (d: Decision, answer: Staged) => {
+    setStaged((s) => ({ ...s, [d.id]: answer }));
+    setIndex(index() + 1);
+    reset();
   };
 
   const accept = (d: Decision) => {
+    if (reviewing()) return stage(d, { choice: null, note: null, later: false });
     resolve([d]);
-    next();
+    close();
   };
   const later = (d: Decision) => {
+    if (reviewing()) return stage(d, { choice: null, note: null, later: true });
     snooze([d]);
-    next();
+    close();
   };
   const choose = (d: Decision, option: string, text: string | null = null) => {
+    if (reviewing()) return stage(d, { choice: option, note: text, later: false });
     resolve([d], option, text);
-    next();
+    close();
   };
   const acceptAll = () => {
     const list = acceptable();
     if (list.length === 0) return;
-    resolve(list);
+    if (!reviewing()) {
+      resolve(list);
+      return close();
+    }
+    setStaged((s) => ({
+      ...s,
+      ...Object.fromEntries(list.map((d) => [d.id, { choice: null, note: null, later: false }])),
+    }));
+    setIndex(total());
+    reset();
+  };
+  const back = () => {
+    setIndex(Math.max(0, index() - 1));
+    reset();
+  };
+  const answerOf = (d: Decision): string => {
+    const a = staged()[d.id];
+    return a?.later ? t("queue.later") : say(a?.choice ?? d.recommended ?? d.action);
+  };
+  const apply = () => {
+    for (const d of items()) {
+      const a = staged()[d.id];
+      if (!a) continue;
+      if (a.later) snooze([d]);
+      else resolve([d], a.choice, a.note);
+    }
     close();
   };
 
@@ -121,7 +172,7 @@ export default function DecisionScreen() {
     const interactive =
       e.target instanceof HTMLElement &&
       e.target.closest("button, a, input, textarea, summary, [contenteditable]");
-    if (e.key === "Enter" && d && !interactive && !e.ctrlKey && !e.metaKey) {
+    if (e.key === "Enter" && d && !summary() && !interactive && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       accept(d);
     }
@@ -132,7 +183,7 @@ export default function DecisionScreen() {
   });
   onCleanup(() => document.removeEventListener("keydown", onKey));
 
-  const position = () => Math.min(Math.max(1, total() - waiting().length + 1), total());
+  const position = () => Math.min(index() + 1, total());
 
   return (
     <div class="ds-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
@@ -140,10 +191,17 @@ export default function DecisionScreen() {
         <header class="ds-h">
           <Badge status="you" />
           <Show when={reviewing() && total() > 1}>
-            <span class="num">{t("decide.of", { i: position(), n: total() })}</span>
+            <span class="num">
+              {summary() ? t("decide.summary") : t("decide.of", { i: position(), n: total() })}
+            </span>
+            <Progress
+              pct={(Math.min(index(), total()) / total()) * 100}
+              status="run"
+              label={t("decide.of", { i: position(), n: total() })}
+            />
           </Show>
           <span class="sp" />
-          <Show when={reviewing() && acceptable().length > 1}>
+          <Show when={reviewing() && !summary() && acceptable().length > 1}>
             <button class="btn sm" type="button" onClick={acceptAll}>
               {t("decide.accept_all", { n: acceptable().length })}
             </button>
@@ -152,7 +210,33 @@ export default function DecisionScreen() {
             <Icon name="x" />
           </button>
         </header>
-        <Show when={current()}>
+        <Show when={summary()}>
+          <div class="ds-b">
+            <h2 class="ds-q">{t("decide.summary_title")}</h2>
+            <ul class="ds-sum">
+              <For each={items().filter((d) => staged()[d.id])}>
+                {(d) => (
+                  <li>
+                    <span title={decisionTitle(d)}>{short(decisionTitle(d))}</span>
+                    <b>{answerOf(d)}</b>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </div>
+          <footer class="ds-f">
+            <button class="btn primary" type="button" ref={ok} onClick={apply}>
+              {t("decide.apply")}
+            </button>
+            <button class="btn" type="button" onClick={back}>
+              {t("decide.back")}
+            </button>
+            <button class="btn ghost" type="button" onClick={close}>
+              {t("decide.cancel")}
+            </button>
+          </footer>
+        </Show>
+        <Show when={!summary() && current()}>
           {(d) => (
             <>
               <div class="ds-b">
@@ -223,6 +307,11 @@ export default function DecisionScreen() {
                 <button class="btn ghost" type="button" onClick={() => later(d())}>
                   {t("queue.later")}
                 </button>
+                <Show when={reviewing() && index() > 0}>
+                  <button class="btn ghost" type="button" onClick={back}>
+                    {t("decide.back")}
+                  </button>
+                </Show>
               </footer>
             </>
           )}

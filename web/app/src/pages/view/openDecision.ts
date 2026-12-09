@@ -6,6 +6,9 @@ export const [openDecision, setOpenDecision] = createSignal<string | null>(null)
 /** The batch review: the decisions that wait, one by one, on the decision screen. */
 export const [reviewing, setReviewing] = createSignal(false);
 
+/** The project whose questions the review walks through; `null` walks through all of them. */
+export const [reviewScope, setReviewScope] = createSignal<string | null>(null);
+
 /** Whether `d` is settled on the decision screen: an answer the recommendation gives, with no text to edit. */
 export function onScreen(d: { kind: string; detail: { kind: string; proposal?: unknown } }): boolean {
   return (

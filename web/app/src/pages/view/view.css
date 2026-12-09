@@ -1303,3 +1303,27 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.pg-view .hm-row .tx small.hm-why {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-view .ds-sum {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.pg-view .ds-sum li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.pg-view .ds-sum b {
+  flex: none;
+  color: var(--strong);
+}
