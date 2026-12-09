@@ -3,6 +3,7 @@ import { plainDate } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import { t } from "../../i18n";
+import { Rich } from "../session/Rich";
 import { dueOf, GROUPS, type Group, groupOf } from "./rows";
 
 /** The date of a `YYYY-MM-DD` day, said short ("Dec 17"). */
@@ -72,7 +73,9 @@ export default function List(props: {
                       >
                         <Dot kind={g.dot} />
                         <span class="wl-main">
-                          <span class="wl-ti">{item.title}</span>
+                          <span class="wl-ti">
+                            <Rich text={item.title} />
+                          </span>
                           <span class="wl-meta">
                             <Show when={ms()}>{(m) => <span class="wl-ms">{m().title}</span>}</Show>
                             <Show when={props.showProject}>

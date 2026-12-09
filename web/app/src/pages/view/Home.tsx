@@ -16,6 +16,7 @@ import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import { backlogStamp, loadBacklog } from "../backlog/backlog";
+import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
 import Evening from "./Evening";
 import { onScreen, setOpenDecision, setReviewing, setReviewScope } from "./openDecision";
@@ -38,7 +39,9 @@ const dot = (id: string | null): JSX.Element => {
 function Who(props: { project: string | null; title: string }) {
   return (
     <span class="tx">
-      <b title={props.title}>{props.title}</b>
+      <b title={props.title}>
+        <Rich text={props.title} />
+      </b>
       <small>
         {dot(props.project)}
         <span>{props.project ? projectName(props.project) : ""}</span>

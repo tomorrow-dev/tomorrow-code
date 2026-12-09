@@ -3,6 +3,7 @@ import type { BacklogItem } from "../../gen/BacklogItem";
 import { t } from "../../i18n";
 import { href } from "../../router";
 import "../onboarding/first-run.css";
+import { Rich } from "../session/Rich";
 
 const WEEK = 7 * 24 * 3600;
 const seen = (id: string) => `tmrw.win.${id}`;
@@ -39,7 +40,9 @@ export default function FirstWin(props: { items: BacklogItem[] }) {
       {(item) => (
         <section class="card card-pad" aria-label={t("home.win_t")}>
           <h2>{t("home.win_t")}</h2>
-          <p title={item().title}>{item().proof?.summary ?? item().title}</p>
+          <p title={item().title}>
+            <Rich text={item().proof?.summary ?? item().title} />
+          </p>
           <Show when={item().proof?.before || item().proof?.after}>
             <div class="first-shots">
               <Show when={item().proof?.before}>

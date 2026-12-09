@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-j
 import type { BacklogItem } from "../../gen/BacklogItem";
 import { t } from "../../i18n";
 import { Icon } from "../../shell/Icon";
+import { Rich } from "../session/Rich";
 import { covered, duplicates, typing } from "./keys";
 
 type Verdict = "yes" | "later" | "no";
@@ -71,7 +72,9 @@ export default function Triage(props: {
                   ? t("wt.origin_ms", { milestone: props.milestone(i()) as string })
                   : t("wt.origin")}
               </small>
-              <h2>{i().title}</h2>
+              <h2>
+                <Rich text={i().title} />
+              </h2>
               <p>
                 <b>{t("wt.if_add")}</b> {t("wt.if_add_says")}
               </p>

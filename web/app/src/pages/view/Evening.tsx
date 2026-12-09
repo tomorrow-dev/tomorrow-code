@@ -6,6 +6,7 @@ import { t } from "../../i18n";
 import { getJson, http } from "../../net";
 import { createResource } from "../../resource";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { Rich } from "../session/Rich";
 
 const load = (): Promise<EveningSummary | "error"> =>
   getJson<EveningSummary>("/api/summary").catch(() => "error" as const);
@@ -79,7 +80,13 @@ export default function Evening() {
             <Show when={morning() && s().waiting.length > 0}>
               <h2>{t("eve.waits")}</h2>
               <ul>
-                <For each={s().waiting.slice(0, 3)}>{(w) => <li>{w}</li>}</For>
+                <For each={s().waiting.slice(0, 3)}>
+                  {(w) => (
+                    <li>
+                      <Rich text={w} />
+                    </li>
+                  )}
+                </For>
                 <Show when={s().waiting.length > 3}>
                   <li>{t("eve.more", { n: s().waiting.length - 3 })}</li>
                 </Show>
@@ -88,7 +95,13 @@ export default function Evening() {
             <Show when={s().conflicts.length > 0}>
               <h2>{t("eve.conflicts")}</h2>
               <ul>
-                <For each={s().conflicts}>{(c) => <li>{c.proposal}</li>}</For>
+                <For each={s().conflicts}>
+                  {(c) => (
+                    <li>
+                      <Rich text={c.proposal} />
+                    </li>
+                  )}
+                </For>
               </ul>
             </Show>
             <Show when={s().decided.length > 0}>
@@ -119,7 +132,13 @@ export default function Evening() {
             <Show when={s().whats_new.length > 0}>
               <h2>{t("eve.new")}</h2>
               <ul>
-                <For each={s().whats_new}>{(line) => <li>{line}</li>}</For>
+                <For each={s().whats_new}>
+                  {(line) => (
+                    <li>
+                      <Rich text={line} />
+                    </li>
+                  )}
+                </For>
               </ul>
               <button class="btn sm ghost" type="button" onClick={read}>
                 {t("eve.ok")}

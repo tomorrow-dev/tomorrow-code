@@ -44,6 +44,7 @@ import {
 } from "./work";
 import "./backlog.css";
 import "./work.css";
+import { Rich } from "../session/Rich";
 
 const Timeline = lazy(() => import("./Timeline"));
 const Advanced = lazy(() => import("./Advanced"));
@@ -105,7 +106,7 @@ function Card(props: {
         aria-label={t("wk.open", { title: item().title })}
         onClick={() => props.open?.(item())}
       >
-        {item().title}
+        <Rich text={item().title} />
       </button>
       <Show when={group() === "turn" || group() === "blocked" || group() === "doing"}>
         <span
