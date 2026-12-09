@@ -301,7 +301,7 @@ Détail : `docs/internal/decisions.md`, « Retours d'usage : file, sous-agents, 
 - [x] P7. Serveurs MCP relancés quand ils tombent, état visible.
 - [x] P8. Restes de P1 à P7 (P8a, P8b, 2026-12-06).
 - [x] P9. Restes de P8 (code). Essais réels (Web Push, flotte externe, bascule de compte) : dans l'audit A1 et B1.
-- [ ] A2. Corrections de l'audit (`docs/internal/audit-web-2026-12.md`) : P0 A1-001 corrigé (`0e1586d0`), P1 A1-005 à A1-007
+- [ ] A2. Corrections de l'audit (`docs/internal/audit-web-2026-12.md`) : P0 A1-001 corrigé (`0e1586d0`), P1 A1-005 à A1-007 Livré : A1-011 (bilan d'interruption limité au tour coupé), A1-038 (titre du pilote sans objectif vide), A1-020 (placeholder de la saisie de la Vue raccourci ; l'aide du compositeur n'existe plus dans le web) ; reste : passe sur le web réel (A1-017 bandeau hors ligne, retard au premier rendu de Session) avec un build qui embarque le front.
   corrigés (`6757ce1d`, `0228e784`, `1dd4c284`), A1-002 à A1-004 prêts dans slot-4 (push à autoriser) ; restes : une
   session au repos passe en `Done` (risque de push « fin » à chaque tour), cause d'un fil de sous-agent vide (A1-003), raison de « Go » sur la ligne du TUI (A1-002), A1-008 et suivants : A1-021 (états de session), A1-037, A1-039 livrés, le reste listé et cadré dans `a-trancher.md` (2026-12-09) ;
   A1-008 à A1-011, A1-014 à A1-016, A1-018 à A1-020 traités le 2026-12-09 (A1-009, A1-010 déjà livrés avant ; restes : cause des « 13 édits » de A1-011 non reproduite, A1-020 : saisie de la Vue à 390 px à revoir au navigateur) ;
