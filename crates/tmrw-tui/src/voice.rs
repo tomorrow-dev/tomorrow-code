@@ -214,3 +214,73 @@ impl Drop for Voice {
         self.cancel();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn job(command: &str) -> (Job, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let wav = dir.path().join("a.wav");
+        std::fs::write(&wav, "hello\n").unwrap();
+        (
+            Job {
+                wav,
+                command: command.to_owned(),
+            },
+            dir,
+        )
+    }
+
+    #[test]
+    fn the_settings_read_the_flag_and_the_voice_block() {
+        let voice = json!({ "mode": "tap", "autoSubmit": true, "command": "whisper-cli" });
+
+        let settings = VoiceSettings::from_settings(Some(&json!(true)), Some(&voice));
+
+        assert_eq!(
+            settings,
+            VoiceSettings {
+                enabled: true,
+                mode: Mode::Tap,
+                auto_submit: true,
+                command: Some("whisper-cli".into()),
+            }
+        );
+        assert_eq!(
+            VoiceSettings::from_settings(None, Some(&json!({ "command": "  " }))),
+            VoiceSettings::default()
+        );
+    }
+
+    #[test]
+    fn the_transcription_is_what_the_command_prints_for_the_wav_and_the_wav_goes() {
+        let (job, dir) = job("cat");
+        let wav = job.wav.clone();
+
+        assert_eq!(job.run(), Ok("hello".to_owned()));
+        assert!(!wav.exists());
+        drop(dir);
+    }
+
+    #[test]
+    fn a_failed_command_says_the_last_line_of_its_error() {
+        let (job, _dir) = job("echo first >&2; echo broken >&2; exit 3");
+
+        assert_eq!(job.run(), Err("voice.command failed: broken".to_owned()));
+    }
+
+    #[test]
+    fn without_a_command_the_recording_does_not_start_and_stop_has_nothing_to_give() {
+        let mut voice = Voice::new(VoiceSettings {
+            enabled: true,
+            ..VoiceSettings::default()
+        });
+
+        assert!(voice.start().unwrap_err().contains("voice.command"));
+        assert!(!voice.is_recording());
+        assert!(voice.stop().is_none());
+    }
+}

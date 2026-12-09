@@ -210,3 +210,81 @@ fn run_event(prompt: Option<&str>, out: &mut dyn Write) -> std::io::Result<()> {
         Err(std::io::Error::other("gh issue comment failed"))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn install_writes_the_workflow_and_refuses_to_replace_it_without_force() {
+        let project = tempfile::tempdir().unwrap();
+        let mut out = Vec::new();
+
+        install(project.path(), "@tmrw", false, &mut out).unwrap();
+
+        let written = std::fs::read_to_string(project.path().join(WORKFLOW)).unwrap();
+        assert_eq!(written, workflow("@tmrw"));
+        assert!(String::from_utf8(out).unwrap().contains("--labels tmrw"));
+        let again = install(project.path(), "@other", false, &mut Vec::new()).unwrap_err();
+        assert!(again.to_string().contains("--force"));
+        install(project.path(), "@other", true, &mut Vec::new()).unwrap();
+        let replaced = std::fs::read_to_string(project.path().join(WORKFLOW)).unwrap();
+        assert!(replaced.contains("trigger_phrase: '@other'"));
+    }
+
+    #[test]
+    fn the_workflow_runs_the_action_on_the_runner_labelled_tmrw_and_quotes_the_phrase() {
+        let text = workflow("it's tmrw");
+
+        assert!(text.contains("runs-on: [self-hosted, tmrw]"));
+        assert!(text.contains(&format!("uses: {ACTION}")));
+        assert!(text.contains("trigger_phrase: 'it''s tmrw'"));
+        for event in [
+            "issue_comment",
+            "issues",
+            "pull_request_review_comment",
+            "pull_request_review",
+        ] {
+            assert!(text.contains(event), "{event}");
+        }
+    }
+
+    #[test]
+    fn the_prompt_of_a_comment_on_an_issue_names_the_request_and_its_author() {
+        let event = json!({
+            "issue": { "title": "Crash", "body": "It crashes" },
+            "comment": { "body": "@tmrw fix it" },
+        });
+
+        assert_eq!(
+            event_prompt(&event, "o/r", "sam"),
+            "Repository o/r, issue: Crash\n\nIt crashes\n\nRequest from sam:\n@tmrw fix it"
+        );
+    }
+
+    #[test]
+    fn a_comment_on_a_pull_request_and_a_review_read_as_a_pull_request() {
+        let comment = json!({
+            "issue": { "title": "Add x", "body": "Body", "pull_request": {} },
+            "comment": { "body": "@tmrw review" },
+        });
+        let review = json!({
+            "pull_request": { "title": "Add x", "body": "Body" },
+            "review": { "body": "@tmrw look" },
+        });
+
+        assert!(
+            event_prompt(&comment, "o/r", "sam").starts_with("Repository o/r, pull request: Add x")
+        );
+        assert!(event_prompt(&review, "o/r", "sam").ends_with("Request from sam:\n@tmrw look"));
+    }
+
+    #[test]
+    fn an_opened_issue_asks_with_its_own_body() {
+        let event = json!({ "issue": { "title": "T", "body": "@tmrw do it" } });
+
+        assert!(event_prompt(&event, "o/r", "sam").ends_with("Request from sam:\n@tmrw do it"));
+    }
+}
