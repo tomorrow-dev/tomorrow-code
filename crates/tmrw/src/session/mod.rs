@@ -10,6 +10,7 @@
 mod add_dir;
 mod agent_files;
 mod agent_worktree;
+mod auto_compact;
 mod blocked;
 mod cache_ttl;
 mod cd;
@@ -748,6 +749,12 @@ impl Harness {
             &env.vars,
             options.layers(),
         );
+        let auto_compact_off = auto_compact::disabled(
+            &project_root,
+            config_dir.as_deref(),
+            &env.vars,
+            options.layers(),
+        );
         // Read once, at the start: the journal keeps the block and a resume sends it as it was.
         let environment = Environment::new(&Surroundings {
             additional: permissions
@@ -992,6 +999,13 @@ impl Harness {
             cache_ttl,
             ..policy
         };
+        // Claude Code's switches turn the default off; a `context.autocompact` that sets a
+        // quality zone, and `--autocompact`, win over them.
+        if context_policy.autocompact == Autocompact::On
+            && auto_compact_off
+        {
+            context_policy.autocompact = Autocompact::Off;
+        }
         // `--autocompact` wins over `context.autocompact` for this session.
         if let Some(autocompact) = options.autocompact() {
             context_policy.autocompact = autocompact;
