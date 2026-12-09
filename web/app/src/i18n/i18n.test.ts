@@ -5,6 +5,7 @@ import * as extensions from "../pages/extensions/strings";
 import * as journal from "../pages/journal/strings";
 import * as newSession from "../pages/nouvelle/strings";
 import * as goals from "../pages/objectifs/strings";
+import * as onboarding from "../pages/onboarding/strings";
 import * as prs from "../pages/prs/strings";
 import * as settings from "../pages/reglages/strings";
 import * as session from "../pages/session/strings";
@@ -69,5 +70,16 @@ describe("say", () => {
     expect(say("daemon.issue_close\u001f#12\u001fgithub:me/p")).toBe("Close issue #12 of github:me/p?");
     expect(say("daemon.approve")).toBe("Approve");
     expect(say("Refactor the router")).toBe("Refactor the router");
+  });
+});
+
+describe("glossary", () => {
+  const JARGON = /\b(framing|scoping|pilot|autopilot|seen|background session|objective|node|slug)\b/i;
+  it("the questionnaire and the first launch show no internal word", () => {
+    for (const lang of [en, fr, onboarding.en, onboarding.fr] as Record<string, string>[]) {
+      for (const [key, text] of Object.entries(lang)) {
+        if (/^(decide|first|start)\./.test(key)) expect(text, key).not.toMatch(JARGON);
+      }
+    }
   });
 });

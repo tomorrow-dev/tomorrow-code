@@ -149,6 +149,36 @@ export function resolve(
   );
 }
 
+/** What a person decided for one question of a walk: an answer (`choice` null = the suggestion), or later. */
+export interface Answered {
+  d: Decision;
+  later: boolean;
+  choice: string | null;
+  note: string | null;
+}
+
+/** All the answers of a walk applied at once, behind one "Undo". */
+export function settleAnswers(list: Answered[]): void {
+  const by = new Map(list.map((a) => [a.d.id, a]));
+  settle(
+    list.map((a) => a.d),
+    t("queue.settled_many", { n: list.length }),
+    (d) => {
+      const a = by.get(d.id);
+      return a?.later
+        ? send({ cmd: "snooze_decision", id: d.id })
+        : send({
+            cmd: "resolve_decision",
+            id: d.id,
+            choice: a?.choice ?? null,
+            note: a?.note ?? null,
+            edited: null,
+          });
+    },
+    8000,
+  );
+}
+
 /** "Later" brings the decision back tomorrow at 9:00. */
 export function snooze(list: Decision[]): void {
   settle(list, t("queue.snoozed"), (d) => refusalQuiet({ cmd: "snooze_decision", id: d.id }), 2500);

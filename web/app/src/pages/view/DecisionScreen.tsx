@@ -1,11 +1,23 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { decisionTitle, isLeaving, queue, resolve, short, snooze } from "../../decisions";
+import { loadState } from "../../data";
+import {
+  type Answered,
+  decisionTitle,
+  isLeaving,
+  queue,
+  resolve,
+  settleAnswers,
+  short,
+  snooze,
+} from "../../decisions";
 import type { Decision } from "../../gen/Decision";
 import { say, t } from "../../i18n";
 import { Code } from "../../rich";
+import { navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { Badge } from "../../ui/Badge";
+import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
+import { Skeleton } from "../../ui/Skeleton";
 import {
   onScreen,
   openDecision,
@@ -24,6 +36,8 @@ function projectName(path: string | null | undefined): string | null {
   if (!path) return null;
   return path.replace(/\/+$/, "").split("/").pop() || path;
 }
+const SEND_BACK = "send_back";
+const SHOWN = 3;
 
 /** The other answers a decision offers: the options of a question after the recommended one. */
 function others(d: Decision): string[] {
@@ -72,14 +86,18 @@ function Details(props: { d: Decision }) {
 }
 
 /**
- * One decision at a time, made for the thumb: the question in plain words, the recommendation already chosen and
- * why, what a refusal changes, then "OK / Other choice / Later" at the bottom. Full screen under 640 px, a sheet
- * beyond. In batch mode it walks the whole queue and offers "Accept all".
+ * The project questionnaire, one question at a time and made for the thumb: the question in plain words, the
+ * suggestion already chosen and why, then "OK / Other choice / Later" at the bottom. "Other choice" opens the other
+ * answers and a free field; the summary lists what will happen and nothing is applied before "Apply". Full screen
+ * under 640 px, a sheet beyond. A single decision uses the same screen without the progress and the summary.
  */
 export default function DecisionScreen() {
-  const [choosing, setChoosing] = createSignal(false);
-  const [sendingBack, setSendingBack] = createSignal(false);
-  const [note, setNote] = createSignal("");
+  const [mode, setMode] = createSignal<"ask" | "other">("ask");
+  const [pick, setPick] = createSignal<string | null>(null);
+  const [own, setOwn] = createSignal("");
+  const [changing, setChanging] = createSignal(false);
+  const [applied, setApplied] = createSignal<{ n: number; later: number } | null>(null);
+  const [openAccepted, setOpenAccepted] = createSignal(false);
   let ok: HTMLButtonElement | undefined;
 
   const waiting = createMemo(() =>
@@ -97,7 +115,7 @@ export default function DecisionScreen() {
   const [index, setIndex] = createSignal(0);
   const [staged, setStaged] = createSignal<Record<string, Staged>>({});
   const total = () => items().length;
-  const summary = () => reviewing() && index() >= total();
+  const summary = () => reviewing() && index() >= total() && applied() === null;
   const current = () => (reviewing() ? items()[index()] : waiting()[0]);
   const acceptable = () =>
     (reviewing() ? items().slice(index()) : waiting()).filter((d) => !d.outside_envelope);
@@ -107,17 +125,19 @@ export default function DecisionScreen() {
     setOpenDecision(null);
   };
   const reset = () => {
-    setChoosing(false);
-    setSendingBack(false);
-    setNote("");
+    setMode("ask");
+    setPick(null);
+    setOwn("");
     queueMicrotask(() => ok?.focus());
   };
   createEffect(() => {
+    if (applied() !== null) return;
     if (reviewing() ? total() === 0 : !current()) close();
   });
   const stage = (d: Decision, answer: Staged) => {
     setStaged((s) => ({ ...s, [d.id]: answer }));
-    setIndex(index() + 1);
+    setIndex(changing() ? total() : index() + 1);
+    setChanging(false);
     reset();
   };
 
@@ -136,6 +156,13 @@ export default function DecisionScreen() {
     resolve([d], option, text);
     close();
   };
+  /** "OK, use this one": the typed answer wins over the listed one; the suggestion when nothing else is picked. */
+  const useThis = (d: Decision) => {
+    const typed = own().trim();
+    if (typed) return d.kind === "delivery" ? choose(d, SEND_BACK, typed) : choose(d, typed);
+    const option = pick();
+    return option ? choose(d, option) : accept(d);
+  };
   const acceptAll = () => {
     const list = acceptable();
     if (list.length === 0) return;
@@ -151,36 +178,73 @@ export default function DecisionScreen() {
     reset();
   };
   const back = () => {
+    if (mode() === "other") {
+      if (changing()) setIndex(total());
+      setChanging(false);
+      return reset();
+    }
     setIndex(Math.max(0, index() - 1));
     reset();
   };
+  const change = (d: Decision) => {
+    setIndex(items().indexOf(d));
+    setChanging(true);
+    setMode("other");
+    setPick(null);
+    setOwn("");
+  };
   const answerOf = (d: Decision): string => {
     const a = staged()[d.id];
-    return a?.later ? t("queue.later") : say(a?.choice ?? d.recommended ?? d.action);
+    return a?.later ? t("queue.later") : say(a?.note ?? a?.choice ?? d.recommended ?? d.action);
   };
+  const kindOf = (d: Decision): "later" | "own" | "accepted" => {
+    const a = staged()[d.id];
+    return a?.later ? "later" : a && (a.choice !== null || a.note !== null) ? "own" : "accepted";
+  };
+  const group = (k: "later" | "own" | "accepted") => {
+    const list = items().filter((d) => staged()[d.id] && kindOf(d) === k);
+    return list.length > 0 ? [list] : [];
+  };
+  const answered = () => items().filter((d) => staged()[d.id]);
   const apply = () => {
-    for (const d of items()) {
-      const a = staged()[d.id];
-      if (!a) continue;
-      if (a.later) snooze([d]);
-      else resolve([d], a.choice, a.note);
-    }
-    close();
+    const list: Answered[] = answered().map((d) => ({
+      d,
+      later: staged()[d.id]?.later ?? false,
+      choice: staged()[d.id]?.choice ?? null,
+      note: staged()[d.id]?.note ?? null,
+    }));
+    settleAnswers(list);
+    setApplied({ n: list.filter((a) => !a.later).length, later: list.filter((a) => a.later).length });
   };
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();
+      if (mode() === "other") return back();
       close();
       return;
     }
     const d = current();
-    const interactive =
-      e.target instanceof HTMLElement &&
-      e.target.closest("button, a, input, textarea, summary, [contenteditable]");
-    if (e.key === "Enter" && d && !summary() && !interactive && !e.ctrlKey && !e.metaKey) {
+    const typing =
+      e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]") !== null;
+    if (!d || summary() || applied() !== null || typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const interactive = e.target instanceof HTMLElement && e.target.closest("button, a, summary") !== null;
+    const asking = mode() === "ask";
+    if (e.key === "Enter" && !interactive && asking) {
       e.preventDefault();
       accept(d);
+    } else if (asking && e.key.toLowerCase() === "o" && (others(d).length > 0 || d.kind === "delivery")) {
+      e.preventDefault();
+      setMode("other");
+    } else if (asking && e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      later(d);
+    } else if (asking && e.key === "A" && reviewing() && acceptable().length > 1) {
+      e.preventDefault();
+      acceptAll();
+    } else if (e.key === "ArrowLeft" && reviewing() && (index() > 0 || !asking)) {
+      e.preventDefault();
+      back();
     }
   };
   onMount(() => {
@@ -190,136 +254,300 @@ export default function DecisionScreen() {
   onCleanup(() => document.removeEventListener("keydown", onKey));
 
   const position = () => Math.min(index() + 1, total());
+  const minutes = () =>
+    Math.max(
+      1,
+      Math.round(
+        items()
+          .slice(index())
+          .reduce((s, d) => s + d.estimate_secs, 0) / 60,
+      ),
+    );
+  const canBack = () => applied() === null && (mode() === "other" || (reviewing() && index() > 0));
+  const projectLine = (d: Decision | undefined) =>
+    d?.project ? d.project.split("/").pop() : t("drawer.all_projects");
+  const ready = () => loadState() === "ready";
 
   return (
     <div class="ds-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
       <section class="ds" role="dialog" aria-modal="true" aria-label={t("drawer.aria")}>
         <header class="ds-h">
-          <Badge status="you" />
-          <Show when={reviewing() && total() > 1}>
-            <span class="num">
-              {summary() ? t("decide.summary") : t("decide.of", { i: position(), n: total() })}
-            </span>
+          <Show
+            when={canBack()}
+            fallback={
+              <button class="btn ghost icon sm" type="button" title={t("drawer.close")} onClick={close}>
+                <Icon name="x" />
+              </button>
+            }
+          >
+            <button class="btn ghost icon sm" type="button" title={t("decide.back")} onClick={back}>
+              <Icon name="left" />
+            </button>
+          </Show>
+          <b class="ds-proj">{projectLine(current())}</b>
+          <span class="sp" />
+          <Show when={reviewing() && !summary() && applied() === null && acceptable().length > 1}>
+            <button class="btn sm" type="button" onClick={acceptAll}>
+              {t("decide.accept_all", { n: acceptable().length })}
+            </button>
+          </Show>
+        </header>
+        <Show when={reviewing() && total() > 1 && !summary() && applied() === null && ready()}>
+          <div class="ds-prog">
+            <span class="num">{t("decide.of", { i: position(), n: total() })}</span>
             <Progress
               pct={(Math.min(index(), total()) / total()) * 100}
               status="run"
               label={t("decide.of", { i: position(), n: total() })}
             />
-          </Show>
-          <span class="sp" />
-          <Show when={reviewing() && !summary() && acceptable().length > 1}>
-            <button class="btn sm" type="button" onClick={acceptAll}>
-              {t("decide.accept_all", { n: acceptable().length })}
-            </button>
-          </Show>
-          <button class="btn ghost icon sm" type="button" title={t("drawer.close")} onClick={close}>
-            <Icon name="x" />
-          </button>
-        </header>
-        <Show when={summary()}>
-          <div class="ds-b">
-            <h2 class="ds-q">{t("decide.summary_title")}</h2>
-            <ul class="ds-sum">
-              <For each={items().filter((d) => staged()[d.id])}>
-                {(d) => (
-                  <li>
-                    <span title={decisionTitle(d)}>{short(decisionTitle(d))}</span>
-                    <b>{answerOf(d)}</b>
-                  </li>
-                )}
-              </For>
-            </ul>
+            <small>{t("decide.left", { n: total() - position(), m: minutes() })}</small>
+          </div>
+        </Show>
+        <Show when={loadState() === "loading" && applied() === null}>
+          <div class="ds-b" aria-busy="true">
+            <Skeleton height="28px" />
+            <Skeleton height="96px" />
           </div>
           <footer class="ds-f">
-            <button class="btn primary" type="button" ref={ok} onClick={apply}>
-              {t("decide.apply")}
-            </button>
-            <button class="btn" type="button" onClick={back}>
-              {t("decide.back")}
+            <Skeleton height="48px" />
+            <Skeleton height="48px" />
+            <Skeleton height="48px" />
+          </footer>
+        </Show>
+        <Show when={loadState() === "error" && applied() === null}>
+          <div class="ds-b" role="alert">
+            <h2 class="ds-q">{t("decide.err_t")}</h2>
+            <p class="ds-ctx">{t("decide.err_d", { n: Object.keys(staged()).length })}</p>
+          </div>
+          <footer class="ds-f ds-f2">
+            <button class="btn primary" type="button" onClick={() => location.reload()}>
+              {t("state.retry")}
             </button>
             <button class="btn ghost" type="button" onClick={close}>
-              {t("decide.cancel")}
+              {t("decide.home")}
             </button>
           </footer>
         </Show>
-        <Show when={!summary() && current()}>
+        <Show when={applied()}>
+          {(a) => (
+            <>
+              <div class="ds-b">
+                <h2 class="ds-q">{t("decide.done", { n: a().n + a().later })}</h2>
+                <Show when={a().later > 0}>
+                  <p class="ds-ctx">{t("decide.done_later", { n: a().later })}</p>
+                </Show>
+                <p class="ds-ctx">{t("decide.undo_note")}</p>
+              </div>
+              <footer class="ds-f ds-f2">
+                <button
+                  class="btn primary"
+                  type="button"
+                  ref={ok}
+                  onClick={() => {
+                    close();
+                    navigate("/");
+                  }}
+                >
+                  {t("decide.home")}
+                </button>
+              </footer>
+            </>
+          )}
+        </Show>
+        <Show when={summary() && ready()}>
+          <div class="ds-b">
+            <h2 class="ds-q">{t("decide.summary_title")}</h2>
+            <p class="ds-ctx">{t("decide.sub", { n: answered().length })}</p>
+            <For each={group("accepted")}>
+              {(list) => (
+                <section class="ds-grp">
+                  <h3>
+                    {t("decide.g_accepted")} <span class="num">{list.length}</span>
+                  </h3>
+                  <ul class="ds-sum">
+                    <For each={openAccepted() ? list : list.slice(0, SHOWN)}>
+                      {(d) => (
+                        <li>
+                          <span title={decisionTitle(d)}>{short(decisionTitle(d))}</span>
+                          <b>{short(answerOf(d), 40)}</b>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                  <Show when={list.length > SHOWN && !openAccepted()}>
+                    <button class="btn ghost sm" type="button" onClick={() => setOpenAccepted(true)}>
+                      {t("decide.more_same", { n: list.length - SHOWN })}
+                    </button>
+                  </Show>
+                </section>
+              )}
+            </For>
+            <For each={group("own")}>
+              {(list) => (
+                <section class="ds-grp">
+                  <h3>
+                    {t("decide.g_own")} <span class="num">{list.length}</span>
+                  </h3>
+                  <ul class="ds-sum">
+                    <For each={list}>
+                      {(d) => (
+                        <li>
+                          <span class="ds-own">
+                            <span title={decisionTitle(d)}>{short(decisionTitle(d))}</span>
+                            <small>
+                              {t("decide.was", { text: short(say(d.recommended ?? d.action), 50) })}
+                            </small>
+                          </span>
+                          <b>{short(answerOf(d), 40)}</b>
+                          <button class="btn ghost sm" type="button" onClick={() => change(d)}>
+                            {t("decide.change")}
+                          </button>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </section>
+              )}
+            </For>
+            <For each={group("later")}>
+              {(list) => (
+                <section class="ds-grp">
+                  <h3>
+                    {t("decide.g_later")} <span class="num">{list.length}</span>
+                  </h3>
+                  <ul class="ds-sum">
+                    <For each={list}>
+                      {(d) => (
+                        <li>
+                          <span title={decisionTitle(d)}>{short(decisionTitle(d))}</span>
+                          <b>{t("decide.tomorrow")}</b>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </section>
+              )}
+            </For>
+          </div>
+          <footer class="ds-f ds-f2">
+            <button
+              class="btn primary"
+              type="button"
+              ref={ok}
+              disabled={answered().length === 0}
+              onClick={apply}
+            >
+              {t(answered().length === 1 ? "decide.apply_1" : "decide.apply_n", { n: answered().length })}
+            </button>
+            <button class="btn ghost" type="button" onClick={close}>
+              {t("decide.cancel_none")}
+            </button>
+            <small class="ds-ctx">{t("decide.undo_note")}</small>
+          </footer>
+        </Show>
+        <Show when={!summary() && applied() === null && ready() && current()}>
           {(d) => (
             <>
               <div class="ds-b">
                 <h2 class="ds-q">
                   <Code text={decisionTitle(d())} />
                 </h2>
-                <div class="ds-rec">
-                  <small>{t("decide.recommended")}</small>
-                  <b>{say(d().recommended ?? d().action)}</b>
-                  <p>{d().why ? say(d().why ?? "") : say(d().context)}</p>
-                </div>
-                <Show when={d().if_no}>
-                  {(n) => <p class="ds-no">{t("decide.if_no", { text: say(n()) })}</p>}
+                <Show when={mode() === "ask"}>
+                  <div class="ds-rec">
+                    <small>{t("decide.recommended")}</small>
+                    <b>{say(d().recommended ?? d().action)}</b>
+                  </div>
+                  <section class="ds-why">
+                    <h3>{t("decide.why")}</h3>
+                    <p>{d().why ? say(d().why ?? "") : say(d().context)}</p>
+                  </section>
+                  <Show when={d().if_no}>
+                    {(n) => (
+                      <section class="ds-why">
+                        <h3>{t("decide.what")}</h3>
+                        <p>{t("decide.if_no", { text: say(n()) })}</p>
+                      </section>
+                    )}
+                  </Show>
+                  <details class="ds-det">
+                    <summary>{t("decide.details")}</summary>
+                    <Details d={d()} />
+                    <p class="ds-ctx">{projectName(d().project) ?? t("drawer.all_projects")}</p>
+                  </details>
                 </Show>
-                <Show when={choosing()}>
-                  <div class="ds-opts" role="group" aria-label={t("decide.other")}>
+                <Show when={mode() === "other"}>
+                  <div class="ds-opts" role="radiogroup" aria-label={t("decide.other")}>
+                    <label class="ds-opt" classList={{ on: pick() === null && !own() }}>
+                      <input
+                        type="radio"
+                        name="ds-pick"
+                        checked={pick() === null && !own()}
+                        onChange={() => {
+                          setPick(null);
+                          setOwn("");
+                        }}
+                      />
+                      <span>
+                        <b>{say(d().recommended ?? d().action)}</b>
+                        <small>{t("decide.recommended")}</small>
+                      </span>
+                    </label>
                     <For each={others(d())}>
                       {(op) => (
-                        <button class="btn" type="button" onClick={() => choose(d(), op)}>
-                          {say(op)}
-                        </button>
+                        <label class="ds-opt" classList={{ on: pick() === op && !own() }}>
+                          <input
+                            type="radio"
+                            name="ds-pick"
+                            checked={pick() === op && !own()}
+                            onChange={() => {
+                              setPick(op);
+                              setOwn("");
+                            }}
+                          />
+                          <span>
+                            <b>{say(op)}</b>
+                          </span>
+                        </label>
                       )}
                     </For>
-                    <Show when={d().kind === "delivery"}>
-                      <button class="btn" type="button" onClick={() => setSendingBack(true)}>
-                        {t("drawer.send_back")}
-                      </button>
-                    </Show>
                   </div>
-                </Show>
-                <Show when={sendingBack()}>
                   <textarea
                     class="note"
-                    rows="3"
-                    placeholder={t("drawer.send_back_note")}
-                    value={note()}
-                    onInput={(e) => setNote(e.currentTarget.value)}
-                    ref={(el) => queueMicrotask(() => el.focus())}
+                    rows="2"
+                    aria-label={d().kind === "delivery" ? t("drawer.send_back_note") : t("decide.own")}
+                    placeholder={d().kind === "delivery" ? t("drawer.send_back_note") : t("decide.own")}
+                    value={own()}
+                    onInput={(e) => setOwn(e.currentTarget.value)}
                   />
-                  <button
-                    class="btn primary"
-                    type="button"
-                    disabled={!note().trim()}
-                    onClick={() => choose(d(), "send_back", note().trim())}
-                  >
-                    {t("drawer.send_back_go")}
-                  </button>
                 </Show>
-                <details class="ds-det">
-                  <summary>{t("decide.details")}</summary>
-                  <Details d={d()} />
-                  <p class="ds-ctx">{projectName(d().project) ?? t("drawer.all_projects")}</p>
-                </details>
               </div>
-              <footer class="ds-f">
-                <button class="btn primary" type="button" ref={ok} onClick={() => accept(d())}>
-                  {t("decide.ok")}
-                </button>
-                <Show when={others(d()).length > 0 || d().kind === "delivery"}>
+              <Show
+                when={mode() === "ask"}
+                fallback={
+                  <footer class="ds-f ds-f2">
+                    <button class="btn primary" type="button" ref={ok} onClick={() => useThis(d())}>
+                      {t("decide.use_this")}
+                    </button>
+                  </footer>
+                }
+              >
+                <footer class="ds-f">
+                  <button class="btn primary" type="button" ref={ok} onClick={() => accept(d())}>
+                    {t("decide.ok")}
+                  </button>
                   <button
                     class="btn"
                     type="button"
-                    aria-expanded={choosing()}
-                    onClick={() => setChoosing(!choosing())}
+                    disabled={others(d()).length === 0 && d().kind !== "delivery"}
+                    onClick={() => setMode("other")}
                   >
                     {t("decide.other")}
                   </button>
-                </Show>
-                <button class="btn ghost" type="button" onClick={() => later(d())}>
-                  {t("queue.later")}
-                </button>
-                <Show when={reviewing() && index() > 0}>
-                  <button class="btn ghost" type="button" onClick={back}>
-                    {t("decide.back")}
+                  <button class="btn ghost" type="button" onClick={() => later(d())}>
+                    {t("queue.later")}
                   </button>
-                </Show>
-              </footer>
+                </footer>
+              </Show>
             </>
           )}
         </Show>
