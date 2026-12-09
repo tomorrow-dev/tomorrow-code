@@ -2273,15 +2273,26 @@ fn an_autopilot_project_of_the_user_tmrw_file_lifts_the_read_wall_of_a_claude_fi
             .add_settings(Source::User, Path::new(HOME), &wall.to_string())
             .unwrap();
         if let Some(level) = level {
-            policy.add_settings(source, Path::new(HOME), &level).unwrap();
+            policy
+                .add_settings(source, Path::new(HOME), &level)
+                .unwrap();
         }
         policy
     };
     assert!(is_deny(&read(&load(None, Source::User), "/etc/passwd")));
-    assert!(is_allow(&read(&load(Some(level(CWD)), Source::User), "/etc/passwd")));
-    assert!(is_deny(&read(&load(Some(level("/work/other")), Source::User), "/etc/passwd")));
+    assert!(is_allow(&read(
+        &load(Some(level(CWD)), Source::User),
+        "/etc/passwd"
+    )));
+    assert!(is_deny(&read(
+        &load(Some(level("/work/other")), Source::User),
+        "/etc/passwd"
+    )));
     // A repository's file never lifts it.
-    assert!(is_deny(&read(&load(Some(level(CWD)), Source::Project), "/etc/passwd")));
+    assert!(is_deny(&read(
+        &load(Some(level(CWD)), Source::Project),
+        "/etc/passwd"
+    )));
 }
 
 #[test]

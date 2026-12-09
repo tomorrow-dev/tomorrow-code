@@ -43,6 +43,16 @@ impl RoleModels {
         }
     }
 
+    /// These models, with the ones a project names for itself where it does.
+    #[must_use]
+    pub fn overridden(&self, executor: Option<&str>, strong: Option<&str>) -> Self {
+        Self {
+            executor: executor.map_or_else(|| self.executor.clone(), Into::into),
+            strong: strong.map_or_else(|| self.strong.clone(), Into::into),
+            promoted: self.promoted,
+        }
+    }
+
     /// Whether the executor starts on the strong model, because the medium one rarely passes at
     /// the first try (read from the productivity journal).
     pub fn promote_executor(&mut self, promoted: bool) {
@@ -87,6 +97,16 @@ mod tests {
         assert_eq!(
             RoleModels::default().tier(Role::Executor, 0).model,
             "sonnet"
+        );
+        let own = RoleModels::default().overridden(Some("haiku"), Some("haiku"));
+        assert_eq!(own.tier(Role::Planner, 0).model, "haiku");
+        assert_eq!(own.tier(Role::Executor, 5).model, "haiku");
+        assert_eq!(
+            RoleModels::default()
+                .overridden(None, None)
+                .tier(Role::Planner, 0)
+                .model,
+            "opus"
         );
         let mut models = RoleModels::default();
         models.promote_executor(true);

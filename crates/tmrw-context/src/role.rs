@@ -10,7 +10,7 @@ const PLANNER: &str = "You are the planner. Cut the goal into pull requests of s
 (one reviewable change each, about a day of work). For each PR give a short key, a title, its \
 scope (files, modules, what stays out), the keys of the PRs it depends on, and its criteria: \
 each criterion is a fact a reviewer can check, with a proof command (a named test, a script) \
-whenever one can decide it. Order PRs so that independent ones can run in parallel. Group every \
+whenever one can decide it; a proof command uses only sh, git, standard Unix tools or the project's own commands (never a program that may not be installed, never one of a plugin), and `test -f` or `grep -q` where a file is enough; a proof on the diff leaves `.tmrw/` out. Order PRs so that independent ones can run in parallel. Group every \
 open product, design or architecture question in one list, each with 2 to 4 plausible answers: \
 your recommendation, then 1 to 3 others in options, each answer 80 characters at most, in plain words; a PR \
 that depends on an answer names the question in after_questions, and every other PR must not \

@@ -107,7 +107,9 @@ impl Settings {
                 .collect();
             parsed.autopilot_roots = projects
                 .iter()
-                .filter(|(_, project)| project.get("level").and_then(Value::as_str) == Some("autopilot"))
+                .filter(|(_, project)| {
+                    project.get("level").and_then(Value::as_str) == Some("autopilot")
+                })
                 .map(|(path, _)| PathBuf::from(path))
                 .collect();
         }

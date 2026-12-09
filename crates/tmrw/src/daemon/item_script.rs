@@ -48,13 +48,35 @@ pub fn proof_name(item: Option<&str>) -> String {
         .collect()
 }
 
+/// Whether the item is small enough to skip the capture of its result and the lessons: its card
+/// lists at most two files under `## Files`, none of them a screen.
+pub fn is_light(task: &str) -> bool {
+    const SCREENS: [&str; 9] = [
+        "tsx", "jsx", "html", "css", "scss", "vue", "svelte", "swift", "kt",
+    ];
+    let mut files = task
+        .lines()
+        .skip_while(|line| line.trim() != "## Files")
+        .skip(1)
+        .take_while(|line| !line.starts_with("## "))
+        .filter_map(|line| line.trim().strip_prefix("- "))
+        .peekable();
+    files.peek().is_some()
+        && files.clone().count() <= 2
+        && files.all(|file| {
+            let extension = file.rsplit('.').next().unwrap_or_default();
+            !SCREENS.contains(&extension.trim_matches('`'))
+        })
+}
+
 /// The command line, after the options of the client, that runs `script` on `task` with `model`.
 pub fn argv(script: &str, task: &str, model: &str, item: Option<&str>) -> Vec<String> {
     vec![
         "workflow".to_owned(),
         script.to_owned(),
         "--args".to_owned(),
-        json!({ "task": task, "model": model, "proof": proof_dir(item) }).to_string(),
+        json!({ "task": task, "model": model, "proof": proof_dir(item), "light": is_light(task) })
+            .to_string(),
     ]
 }
 
@@ -81,6 +103,16 @@ mod tests {
     fn the_proof_folder_is_named_after_the_item() {
         assert_eq!(proof_dir(Some("backlog:K7m2")), ".tmrw/proofs/backlog-k7m2");
         assert_eq!(proof_dir(None), ".tmrw/proofs/item");
+    }
+
+    #[test]
+    fn a_card_with_one_plain_file_is_light() {
+        let card = |files: &str| format!("# Task\nx\n\n## Files\n{files}\n## Proofs\n- a\n");
+        assert!(is_light(&card("- HELLO.md\n")));
+        assert!(!is_light(&card("- web/page.tsx\n")));
+        assert!(!is_light(&card("- a.rs\n- b.rs\n- c.rs\n")));
+        assert!(!is_light(&card("")));
+        assert!(!is_light("no card"));
     }
 
     #[test]

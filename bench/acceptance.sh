@@ -145,7 +145,7 @@ check "the project has an initial commit" git -C "$path" rev-parse --verify HEAD
 check "git identity: user.name is set" test -n "$(git -C "$path" config user.name)"
 check "git identity: user.email is set" test -n "$(git -C "$path" config user.email)"
 mkdir -p "$path/.tmrw"
-printf '{ "model": "%s" }\n' "$model" >"$path/.tmrw/tmrw.jsonc"
+printf '{ "model": "%s", "executorModel": "%s", "strongModel": "%s" }\n' "$model" "$model" "$model" >"$path/.tmrw/tmrw.jsonc"
 git -C "$path" add -A >/dev/null 2>&1
 git -C "$path" commit -qm "acceptance: cheap model" >/dev/null 2>&1
 

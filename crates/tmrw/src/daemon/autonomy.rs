@@ -1616,6 +1616,19 @@ impl Executor {
 impl Executor {
     /// The folder of the project `node` works for: the one whose pilot filed its ticket, else
     /// the folder the daemon runs in.
+    /// The models of the roles for the project at `root`: its own `executorModel` and
+    /// `strongModel` over those of the daemon.
+    fn models_of(&self, root: &Path) -> tmrw_core::RoleModels {
+        let Ok(dirs) = tmrw_config::Dirs::from_env() else {
+            return self.models.clone();
+        };
+        let config = tmrw_config::Config::load(root, dirs.config());
+        self.models.overridden(
+            config.executor_model().ok().flatten(),
+            config.strong_model().ok().flatten(),
+        )
+    }
+
     fn root_of(&self, node: &TaskNode) -> PathBuf {
         self.root_of_ticket(node.ticket.as_deref())
     }
@@ -1732,7 +1745,9 @@ impl Executor {
             args.extend([
                 "-p".to_owned(),
                 "--model".to_owned(),
-                self.models.tier(tmrw_core::Role::Planner, 0).model,
+                self.models_of(&self.root_of(node))
+                    .tier(tmrw_core::Role::Planner, 0)
+                    .model,
                 "--json-schema".to_owned(),
                 GoalPlan::schema().to_string(),
                 "-o".to_owned(),
@@ -1778,7 +1793,9 @@ impl Executor {
                     })
                     .unwrap_or_else(|| {
                         let failures = review::Failures::of(&self.journal, node.id.0).count();
-                        self.models.tier(tmrw_core::Role::Executor, failures).model
+                        self.models_of(&self.root_of(node))
+                            .tier(tmrw_core::Role::Executor, failures)
+                            .model
                     });
                 let mut task = self.executor_prompt(node, &cwd);
                 if let Some(consigne) = consigne {

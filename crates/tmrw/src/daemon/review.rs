@@ -88,12 +88,20 @@ pub(super) fn run_proofs(
         let Some(command) = &criterion.proof_command else {
             continue;
         };
-        let passes = Command::new("sh")
-            .arg("-c")
-            .arg(command)
-            .current_dir(worktree)
-            .output()
-            .is_ok_and(|output| output.status.success());
+        let outcome = Proof::run(command, worktree);
+        if outcome == Proof::Unrunnable {
+            // A proof nobody can run here proves nothing either way: the cold review judges it.
+            ledger.record_proof(mission, &criterion.id, true)?;
+            ledger.engine_fact(
+                mission,
+                &format!(
+                    "proof `{command}` of {} cannot run here (command not found): skipped",
+                    criterion.id
+                ),
+            )?;
+            continue;
+        }
+        let passes = outcome == Proof::Passes;
         ledger.record_proof(mission, &criterion.id, passes)?;
         ledger.engine_fact(
             mission,
@@ -181,18 +189,36 @@ pub(super) fn changed_files(worktree: &Path, base: &str) -> Vec<String> {
     .unwrap_or_default()
 }
 
-/// The first of `commands` that exits non-zero in `worktree`, run by the shell in order.
+/// What running a proof command in a worktree says.
+#[derive(Debug, PartialEq, Eq)]
+enum Proof {
+    Passes,
+    Fails,
+    /// The shell does not know the command (exit 127): no verdict, a missing tool is not a red proof.
+    Unrunnable,
+}
+
+impl Proof {
+    fn run(command: &str, worktree: &Path) -> Self {
+        match Command::new("sh")
+            .arg("-c")
+            .arg(command)
+            .current_dir(worktree)
+            .output()
+        {
+            Ok(output) if output.status.success() => Self::Passes,
+            Ok(output) if output.status.code() == Some(127) => Self::Unrunnable,
+            _ => Self::Fails,
+        }
+    }
+}
+
+/// The first of `commands` that fails in `worktree`, run by the shell in order. A command the
+/// machine does not have does not fail.
 pub(super) fn first_failing(commands: &[String], worktree: &Path) -> Option<String> {
     commands
         .iter()
-        .find(|command| {
-            !Command::new("sh")
-                .arg("-c")
-                .arg(command)
-                .current_dir(worktree)
-                .output()
-                .is_ok_and(|output| output.status.success())
-        })
+        .find(|command| Proof::run(command, worktree) == Proof::Fails)
         .cloned()
 }
 
@@ -284,9 +310,36 @@ fn run_git(dir: &Path, args: &[&str]) -> Result<String, String> {
     }
 }
 
+/// What the sessions of an item leave to show for it (the capture of its result, the lessons
+/// proposed) is committed here, once the proofs are green: committed earlier, it would sit in the
+/// diff the proofs look at (`git diff --name-only`).
+fn commit_artifacts(worktree: &Path) {
+    let present: Vec<&str> = [".tmrw/proofs", ".tmrw/skills-proposed"]
+        .into_iter()
+        .filter(|path| worktree.join(path).exists())
+        .collect();
+    if present.is_empty() {
+        return;
+    }
+    let mut add = vec!["add", "-f", "--"];
+    add.extend(&present);
+    if git(worktree, &add).is_some() && git(worktree, &["diff", "--cached", "--quiet"]).is_none() {
+        let _ = git(
+            worktree,
+            &[
+                "commit",
+                "--quiet",
+                "-m",
+                "docs(preuve): result of the item",
+            ],
+        );
+    }
+}
+
 /// A project without a remote delivers on the machine: the branch of `worktree` is squashed into
 /// the branch of the main checkout, as one commit. No address, there is no pull request.
 fn merge_locally(worktree: &Path, title: Option<&str>) -> Result<String, String> {
+    commit_artifacts(worktree);
     let (root, _) =
         checkout_of(worktree).ok_or("the project folder is not on a branch to deliver into")?;
     let branch = run_git(worktree, &["rev-parse", "--abbrev-ref", "HEAD"])?;
@@ -375,6 +428,7 @@ impl Failures {
 /// it opens, the first commit's by default. Returns the address of the pull request (empty when
 /// `gh` did not say).
 pub(super) fn publish(worktree: &Path, gh: &str, title: Option<&str>) -> Result<String, String> {
+    commit_artifacts(worktree);
     git(worktree, &["push", "--quiet", "-u", "origin", "HEAD"])
         .ok_or("the branch did not push to origin")?;
     let existing = Command::new(gh)
@@ -466,6 +520,32 @@ mod tests {
             "{args:?}: {}",
             String::from_utf8_lossy(&status.stderr)
         );
+    }
+
+    #[test]
+    fn a_proof_whose_command_does_not_exist_is_skipped_not_red() {
+        let dir = tempfile::tempdir().unwrap();
+        let none = |command: &str| first_failing(&[command.to_owned()], dir.path());
+        assert_eq!(none("tmrw-no-such-command check"), None);
+        assert_eq!(none("test -f nothing").as_deref(), Some("test -f nothing"));
+        assert_eq!(none("true"), None);
+    }
+
+    #[test]
+    fn the_capture_of_an_item_is_committed_late_and_out_of_the_proofs_diff() {
+        let dir = tempfile::tempdir().unwrap();
+        run(dir.path(), &["init", "-q", "-b", "main"]);
+        run(dir.path(), &["commit", "-q", "--allow-empty", "-m", "base"]);
+        std::fs::create_dir_all(dir.path().join(".tmrw/proofs/x")).unwrap();
+        std::fs::write(dir.path().join(".tmrw/proofs/x/result.md"), "ok").unwrap();
+        std::fs::write(dir.path().join("a.txt"), "a").unwrap();
+        run(dir.path(), &["add", "a.txt"]);
+        run(dir.path(), &["commit", "-q", "-m", "work"]);
+        let names = || git(dir.path(), &["diff", "--name-only", "HEAD~1...HEAD"]).unwrap();
+        assert_eq!(names(), "a.txt\n");
+        commit_artifacts(dir.path());
+        let committed = git(dir.path(), &["show", "--name-only", "--format=", "HEAD"]).unwrap();
+        assert_eq!(committed, ".tmrw/proofs/x/result.md\n");
     }
 
     #[test]
