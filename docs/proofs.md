@@ -2,7 +2,7 @@
 
 What Tomorrow Code claims, with the numbers behind it. This page is rewritten by the nightly guard
 (`bench/proofs.sh`) after the full test suite is green, so it never describes a build that failed.
-Measured on commit `cd8b3684`.
+Measured on commit `91492c14`.
 
 ## Compatibility with what you bring from Claude Code
 
@@ -11,12 +11,12 @@ arguments, plugin skills), and plugins (manifest, marketplace, install, hooks an
 
 | Corpus | Passing | Rate |
 | --- | --- | --- |
-| Hooks | not run | |
-| Skills | not run | |
-| Plugins | not run | |
+| Hooks | 104 / 104 | 100 % |
+| Skills | 24 / 24 | 100 % |
+| Plugins | 5 / 5 | 100 % |
 
-Line-by-line parity with Claude Code, Codex and the other harnesses: 396 lines done,
-19 to do (`docs/internal/parity.md`).
+Line-by-line parity with Claude Code, Codex and the other harnesses: 414 lines done,
+1 to do (`docs/internal/parity.md`).
 
 ## Performance
 
@@ -25,16 +25,16 @@ target is missed or when instructions retired, memory or allocations regress by 
 
 | Measure | Now | Target |
 | --- | --- | --- |
-| First input of `tmrw -p` | 3.1 ms | 50 ms |
+| First input of `tmrw -p` | 3.7 ms | 50 ms |
 | Private memory of a session at rest | 0.06 MiB | 10 MiB |
-| Memory of a session at 10,000 turns | 0.91 MiB | 25 MiB |
-| First response, 50 sessions at once (p95) | 148 ms | n/a |
-| Daemon, memory per background session | 3.80 MiB | 10 MiB |
-| Web client, JS payload | 86 KiB | n/a |
+| Memory of a session at 10,000 turns | 0.89 MiB | 25 MiB |
+| First response, 50 sessions at once (p95) | 4013 ms | n/a |
+| Daemon, memory per background session | 4.14 MiB | 10 MiB |
+| Web client, JS payload | 87 KiB | n/a |
 
 ## Clean console
 
 Every page of the web client runs against a fake daemon in headless Chrome, and the run fails on any console
 message, exception, 4xx/5xx response or lost request.
 
-Last run: not run.
+Last run: clean: no console message, exception, 4xx/5xx or lost request on any page.
