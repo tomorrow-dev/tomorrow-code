@@ -271,8 +271,14 @@ mod tests {
         put(root, ".tmrw/backlog/3.md", &child("cccc", "c", "bbbb"));
         put(root, ".tmrw/backlog/4.md", &child("dddd", "d", "zzzz"));
         let kinds = check(root).into_iter().map(|p| p.kind).collect::<Vec<_>>();
-        assert!(kinds.contains(&ProblemKind::NestedParent("bbbb".into())), "{kinds:?}");
-        assert!(kinds.contains(&ProblemKind::UnknownParent("zzzz".into())), "{kinds:?}");
+        assert!(
+            kinds.contains(&ProblemKind::NestedParent("bbbb".into())),
+            "{kinds:?}"
+        );
+        assert!(
+            kinds.contains(&ProblemKind::UnknownParent("zzzz".into())),
+            "{kinds:?}"
+        );
     }
 
     #[test]

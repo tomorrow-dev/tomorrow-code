@@ -123,13 +123,17 @@ pub(super) fn read(roots: &[PathBuf], parallel: impl Fn(&Path) -> usize) -> Back
         }
         backlog
             .views
-            .extend(store.views().unwrap_or_default().into_iter().map(|view| {
-                ProjectView {
-                    project: project.clone(),
-                    slug: view.slug(),
-                    view: web_view(view),
-                }
-            }));
+            .extend(
+                store
+                    .views()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|view| ProjectView {
+                        project: project.clone(),
+                        slug: view.slug(),
+                        view: web_view(view),
+                    }),
+            );
         backlog.skills.extend(
             crate::skills_proposed::proposed(root)
                 .into_iter()
@@ -327,7 +331,11 @@ fn web_item(store: &TrackedStore, item: &Item, items: &[Item], project: &str) ->
         iteration: item.iteration.clone(),
         lane: item.lane.clone(),
         fields: item.fields.clone(),
-        inferred: effective.inferred().into_iter().map(str::to_owned).collect(),
+        inferred: effective
+            .inferred()
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
         id: item.id.clone(),
         project: project.to_owned(),
         title: item.title.clone(),
@@ -520,7 +528,9 @@ pub(super) fn set_fields(
     set: &std::collections::BTreeMap<String, String>,
     unset: &[String],
 ) -> Result<(), tmrw_work::Error> {
-    TrackedStore::open(root).set_fields(id, set, unset).map(drop)
+    TrackedStore::open(root)
+        .set_fields(id, set, unset)
+        .map(drop)
 }
 
 pub(super) fn set_after(root: &Path, id: &str, after: &[String]) -> Result<(), tmrw_work::Error> {

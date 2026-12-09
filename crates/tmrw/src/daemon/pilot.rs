@@ -895,7 +895,11 @@ mod tests {
             .await
             .unwrap();
         let titles = |graph: &TaskGraph| graph.nodes().map(|n| n.title.clone()).collect::<Vec<_>>();
-        assert_eq!(titles(&graph), ["Beta"], "one place left under the limit of 2");
+        assert_eq!(
+            titles(&graph),
+            ["Beta"],
+            "one place left under the limit of 2"
+        );
         put_item(&root, "bbbb", "b", "doing", "", "Beta");
         assert!(
             !pilot
@@ -909,7 +913,11 @@ mod tests {
             .advance(&mut graph, |_| true, 4, true, &[])
             .await
             .unwrap();
-        assert_eq!(titles(&graph), ["Beta", "Gamma"], "the person can go over it");
+        assert_eq!(
+            titles(&graph),
+            ["Beta", "Gamma"],
+            "the person can go over it"
+        );
     }
 
     #[tokio::test]

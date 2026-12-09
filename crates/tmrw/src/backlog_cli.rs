@@ -162,7 +162,9 @@ fn health(root: &Path, only: Option<&str>, out: &mut dyn Write) -> i32 {
         .filter(|m| only.is_none_or(|only| m.id == only || m.title == only))
     {
         shown = true;
-        let health = milestone.health.map_or("not said yet", tmrw_work::Health::as_str);
+        let health = milestone
+            .health
+            .map_or("not said yet", tmrw_work::Health::as_str);
         let note = milestone.health_note.as_deref().unwrap_or_default();
         let _ = writeln!(out, "{}: {health} {note}", milestone.title);
     }
@@ -414,13 +416,32 @@ mod tests {
         let mut out = Vec::new();
         let pairs = |p: &[&str]| p.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
         assert_eq!(
-            super::set(project.path(), &item.id, &pairs(&["priority=urgent", "field.x=1"]), &mut out),
+            super::set(
+                project.path(),
+                &item.id,
+                &pairs(&["priority=urgent", "field.x=1"]),
+                &mut out
+            ),
             0
         );
         assert_eq!(store.items().unwrap()[0].fields["x"], "1");
-        assert_eq!(super::set(project.path(), &item.id, &pairs(&["priority=soon"]), &mut out), 1);
-        assert_eq!(super::set(project.path(), &item.id, &pairs(&["priority"]), &mut out), 2);
-        assert_eq!(super::triage(project.path(), &item.id, "accept", &mut out), 0);
+        assert_eq!(
+            super::set(
+                project.path(),
+                &item.id,
+                &pairs(&["priority=soon"]),
+                &mut out
+            ),
+            1
+        );
+        assert_eq!(
+            super::set(project.path(), &item.id, &pairs(&["priority"]), &mut out),
+            2
+        );
+        assert_eq!(
+            super::triage(project.path(), &item.id, "accept", &mut out),
+            0
+        );
         assert_eq!(store.items().unwrap()[0].status, Status::Todo);
         assert_eq!(super::health(project.path(), Some("none"), &mut out), 1);
     }

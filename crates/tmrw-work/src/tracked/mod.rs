@@ -25,9 +25,7 @@ pub use edit::MilestonePatch;
 pub use first_run::{FirstRun, Stage};
 pub use import::Imported;
 pub use infer::{Effective, Provenance};
-pub use item::{
-    Criterion, Estimate, Item, Link, LinkKind, Priority, Status, is_iteration,
-};
+pub use item::{Criterion, Estimate, Item, Link, LinkKind, Priority, Status, is_iteration};
 pub use layout::Layout;
 pub use milestone::{Health, Horizon, Milestone, PilotMode};
 pub use propose::{Proposal, Proposed, Written, open_issues};

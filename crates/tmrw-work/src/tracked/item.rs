@@ -419,7 +419,8 @@ mod tests {
     fn an_old_file_is_written_back_to_the_byte_and_unknown_keys_survive() {
         let old = "---\nid: k7m2\ntitle: \"Hello world\"\nstatus: todo\nmilestone: m1\nrank: n\nafter:\n  - a1b2\n---\nBody\n";
         assert_eq!(Item::parse(old).unwrap().render(), old);
-        let odd = "---\nid: k7m2\nmystery: 42\ntitle: T\nstatus: todo\nrank: n\nowner: \"x y\"\n---\n";
+        let odd =
+            "---\nid: k7m2\nmystery: 42\ntitle: T\nstatus: todo\nrank: n\nowner: \"x y\"\n---\n";
         let mut item = Item::parse(odd).unwrap();
         assert_eq!(item.render(), odd);
         item.status = Status::Doing;

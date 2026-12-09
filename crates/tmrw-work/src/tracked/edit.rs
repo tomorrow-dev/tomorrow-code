@@ -35,7 +35,10 @@ fn date(text: &str) -> Result<(), Error> {
         text.get(5..7).and_then(|m| m.parse::<u8>().ok()),
         text.get(8..10).and_then(|d| d.parse::<u8>().ok()),
     );
-    if shaped && month.is_some_and(|m| (1..=12).contains(&m)) && day.is_some_and(|d| (1..=31).contains(&d)) {
+    if shaped
+        && month.is_some_and(|m| (1..=12).contains(&m))
+        && day.is_some_and(|d| (1..=31).contains(&d))
+    {
         Ok(())
     } else {
         Err(invalid(format!("`{text}` is not a date (YYYY-MM-DD)")))
@@ -102,7 +105,9 @@ impl TrackedStore {
                 return Err(Error::UnknownTicket(before.clone()));
             }
             if before == id || waits_for(&waits, before, id) {
-                return Err(invalid(format!("`{id}` and `{before}` would wait for each other")));
+                return Err(invalid(format!(
+                    "`{id}` and `{before}` would wait for each other"
+                )));
             }
             if !list.contains(before) {
                 list.push(before.clone());
@@ -200,12 +205,18 @@ fn apply(
     match key {
         "priority" => {
             item.priority = value
-                .map(|v| v.parse::<Priority>().map_err(|()| invalid(format!("invalid priority `{v}`"))))
+                .map(|v| {
+                    v.parse::<Priority>()
+                        .map_err(|()| invalid(format!("invalid priority `{v}`")))
+                })
                 .transpose()?;
         }
         "estimate" => {
             item.estimate = value
-                .map(|v| v.parse().map_err(|()| invalid(format!("invalid estimate `{v}`"))))
+                .map(|v| {
+                    v.parse()
+                        .map_err(|()| invalid(format!("invalid estimate `{v}`")))
+                })
                 .transpose()?;
         }
         "iteration" => {
@@ -249,10 +260,18 @@ fn apply(
                     return Err(invalid("an item cannot be its own parent"));
                 }
                 if other.parent.is_some() {
-                    return Err(invalid(format!("`{parent}` is a sub-item itself: one level only")));
+                    return Err(invalid(format!(
+                        "`{parent}` is a sub-item itself: one level only"
+                    )));
                 }
-                if items.iter().any(|child| child.parent.as_deref() == Some(&item.id)) {
-                    return Err(invalid(format!("`{}` has sub-items: one level only", item.id)));
+                if items
+                    .iter()
+                    .any(|child| child.parent.as_deref() == Some(&item.id))
+                {
+                    return Err(invalid(format!(
+                        "`{}` has sub-items: one level only",
+                        item.id
+                    )));
                 }
             }
             item.parent = value.map(str::to_owned);
@@ -323,11 +342,23 @@ mod tests {
         assert_eq!(again, done);
         assert_eq!(again.fields["client"], "Acme");
         let cleared = store
-            .set_fields(&a.id, &BTreeMap::new(), &["priority".into(), "field.client".into()])
+            .set_fields(
+                &a.id,
+                &BTreeMap::new(),
+                &["priority".into(), "field.client".into()],
+            )
             .unwrap();
         assert_eq!((cleared.priority, cleared.fields.len()), (None, 0));
-        for bad in [("priority", "soon"), ("iteration", "now"), ("nope", "x"), ("milestone", "zz")] {
-            assert!(store.set_fields(&a.id, &set(&[bad]), &[]).is_err(), "{bad:?}");
+        for bad in [
+            ("priority", "soon"),
+            ("iteration", "now"),
+            ("nope", "x"),
+            ("milestone", "zz"),
+        ] {
+            assert!(
+                store.set_fields(&a.id, &set(&[bad]), &[]).is_err(),
+                "{bad:?}"
+            );
         }
     }
 
@@ -337,10 +368,24 @@ mod tests {
         let a = item(&store, "A", Status::Todo);
         let b = item(&store, "B", Status::Todo);
         let c = item(&store, "C", Status::Todo);
-        store.set_fields(&b.id, &set(&[("parent", &a.id)]), &[]).unwrap();
-        assert!(store.set_fields(&c.id, &set(&[("parent", &b.id)]), &[]).is_err());
-        assert!(store.set_fields(&a.id, &set(&[("parent", &c.id)]), &[]).is_err());
-        assert!(store.set_fields(&a.id, &set(&[("parent", &a.id)]), &[]).is_err());
+        store
+            .set_fields(&b.id, &set(&[("parent", &a.id)]), &[])
+            .unwrap();
+        assert!(
+            store
+                .set_fields(&c.id, &set(&[("parent", &b.id)]), &[])
+                .is_err()
+        );
+        assert!(
+            store
+                .set_fields(&a.id, &set(&[("parent", &c.id)]), &[])
+                .is_err()
+        );
+        assert!(
+            store
+                .set_fields(&a.id, &set(&[("parent", &a.id)]), &[])
+                .is_err()
+        );
     }
 
     #[test]
@@ -351,11 +396,20 @@ mod tests {
         let c = item(&store, "C", Status::Todo);
         store.set_after(&b.id, &[a.id.clone()]).unwrap();
         store.set_after(&c.id, &[b.id.clone()]).unwrap();
-        let error = store.set_after(&a.id, &[c.id.clone()]).unwrap_err().to_string();
+        let error = store
+            .set_after(&a.id, &[c.id.clone()])
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("wait for each other"), "{error}");
         assert!(store.set_after(&a.id, &[a.id.clone()]).is_err());
         assert!(store.set_after(&a.id, &["zzzz".into()]).is_err());
-        assert!(store.items().unwrap().iter().all(|i| i.id != a.id || i.after.is_empty()));
+        assert!(
+            store
+                .items()
+                .unwrap()
+                .iter()
+                .all(|i| i.id != a.id || i.after.is_empty())
+        );
     }
 
     #[test]
@@ -373,7 +427,10 @@ mod tests {
             goal: Some("g1".into()),
         };
         let m2 = store.set_milestone("m2", &patch).unwrap();
-        assert_eq!((m2.start.as_deref(), m2.after.clone()), (Some("2027-01-05"), vec!["m1".to_owned()]));
+        assert_eq!(
+            (m2.start.as_deref(), m2.after.clone()),
+            (Some("2027-01-05"), vec!["m1".to_owned()])
+        );
         let back = MilestonePatch {
             after: Some(vec!["m2".into()]),
             ..MilestonePatch::default()
@@ -389,7 +446,9 @@ mod tests {
             ..MilestonePatch::default()
         };
         assert_eq!(store.set_milestone("m2", &clear).unwrap().due, None);
-        store.set_health("m2", Health::Red, "Late. Cut scope.").unwrap();
+        store
+            .set_health("m2", Health::Red, "Late. Cut scope.")
+            .unwrap();
         let read = store.milestones().unwrap();
         assert_eq!(read[1].health, Some(Health::Red));
         assert_eq!(read[1].goal.as_deref(), Some("g1"));

@@ -148,10 +148,16 @@ impl TrackedStore {
     pub fn save_view(&self, view: &SavedView) -> Result<String, Error> {
         let slug = view.slug();
         if slug.is_empty() || slug == BOARD {
-            return Err(Error::Invalid(format!("`{}` is not a name for a view", view.name)));
+            return Err(Error::Invalid(format!(
+                "`{}` is not a name for a view",
+                view.name
+            )));
         }
         let text = serde_json::to_string_pretty(view).expect("a view serializes");
-        write_atomic(&self.views_dir().join(format!("{slug}.json")), &(text + "\n"))?;
+        write_atomic(
+            &self.views_dir().join(format!("{slug}.json")),
+            &(text + "\n"),
+        )?;
         Ok(slug)
     }
 
@@ -174,7 +180,11 @@ impl TrackedStore {
     }
 
     /// Changes the settings of the board; a `wip` of 0 removes the limit.
-    pub fn set_board(&self, wip: Option<u32>, lanes: Option<Option<ViewGroup>>) -> Result<(), Error> {
+    pub fn set_board(
+        &self,
+        wip: Option<u32>,
+        lanes: Option<Option<ViewGroup>>,
+    ) -> Result<(), Error> {
         let mut board = self.board()?;
         match wip {
             Some(0) => {
@@ -189,7 +199,10 @@ impl TrackedStore {
             board.lanes = lanes;
         }
         let text = serde_json::to_string_pretty(&board).expect("settings serialize");
-        write_atomic(&self.views_dir().join(format!("{BOARD}.json")), &(text + "\n"))
+        write_atomic(
+            &self.views_dir().join(format!("{BOARD}.json")),
+            &(text + "\n"),
+        )
     }
 
     /// The limit of items in progress: the one set, else the parallel agents of the pilot (one at
@@ -295,7 +308,9 @@ mod tests {
             }
         );
         assert_eq!(store.wip_limit(3).unwrap().limit, 3);
-        store.set_board(Some(2), Some(Some(ViewGroup::Milestone))).unwrap();
+        store
+            .set_board(Some(2), Some(Some(ViewGroup::Milestone)))
+            .unwrap();
         let limit = store.wip_limit(3).unwrap();
         assert_eq!((limit.limit, limit.inferred), (2, false));
         assert_eq!(store.board().unwrap().lanes, Some(ViewGroup::Milestone));
