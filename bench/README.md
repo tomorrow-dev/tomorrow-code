@@ -77,6 +77,12 @@ Les résultats de `claude -p` sont mis en cache dans `$XDG_CACHE_HOME/tmrw/bench
 
 Perf de `tmrw` (sans bloquer, `--no-perf` pour l'omettre) : `tmrw -p` est lancé avec un stdin ouvert ; le temps jusqu'à ce qu'il attende sa première saisie (premier lancement, puis médiane de `--perf-runs`) et sa mémoire anonyme (`RssAnon`, ce que coûte une session de plus) sont comparés à 50 ms et 10 Mo ; le pic résident (`VmHWM`) est affiché pour information, car il compte les pages du binaire partagées par toutes les sessions. Mesurer un build release (`cargo run --release -p tmrw -- bench`) : un build debug gonfle les deux. Linux uniquement. C'est une mesure du processus seul, pas encore de l'interface interactive ni de plusieurs sessions concurrentes.
 
+## Dogfood de l'autonomie
+
+`bench/autonomy-dogfood.sh [chemin/vers/tmrw]` (défaut : `target/debug/tmrw`) rejoue l'autonomie de bout en bout, sans réseau ni vrai modèle : un dépôt jetable de quatre items `.tmrw/backlog`, un démon isolé (HOME et XDG dans `/var/tmp`, ports libres) et un serveur Chat Completions scripté (`bench/autonomy-mock.py`). Le script vérifie l'ordre des items, la branche `<id>-<slug>`, les transitions todo, doing, done, la fusion seulement quand les preuves ont tourné, les nœuds du graphe, le jeton de builds lourds, le nœud adhoc de `tmrw workflow --bg`, le résumé du soir et ce que le web en lit : carte du backlog, périodes, projets (jamais un dossier `.tmrw/worktrees`), `sessions[].ticket` et `delivered` avec le lien de PR. `KEEP=1` garde le dossier ; `TIMEOUT=<s>` borne l'attente (300 s).
+
+La nightly (`release/nightly.sh`) le lance après sa garde verte, si `target/debug/tmrw` existe : optionnel, il ne bloque jamais la release ; le résultat va dans `~/.local/state/tmrw-release/history` et `dogfood.log`.
+
 ## A/B de version de prompt
 
 `tmrw bench --harness tmrw,tmrw-b --prompt-b-file <texte>` rejoue le corpus avec deux versions du prompt

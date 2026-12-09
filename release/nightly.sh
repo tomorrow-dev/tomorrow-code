@@ -74,6 +74,14 @@ if cargo fmt --all --check >"$state/guard.log" 2>&1 &&
   cargo clippy -j 6 --workspace --all-targets -- -D warnings >>"$state/guard.log" 2>&1 &&
   cargo test -j 6 --workspace --no-fail-fast -- --test-threads=4 >>"$state/guard.log" 2>&1; then
   echo "$started ${commit:0:8} green" >>"$state/history"
+  # The autonomy dogfood (no network, no model): optional, it never blocks the release.
+  if [ -x "$work/target/debug/tmrw" ]; then
+    if TIMEOUT=300 "$work/bench/autonomy-dogfood.sh" "$work/target/debug/tmrw" >"$state/dogfood.log" 2>&1; then
+      echo "$started ${commit:0:8} autonomy dogfood green" >>"$state/history"
+    else
+      echo "$started ${commit:0:8} autonomy dogfood red, see $state/dogfood.log" >>"$state/history"
+    fi
+  fi
   "$root/release/release.sh" "$commit"
   # The Proofs page of the README is rewritten from this green run; a failure here never undoes the release.
   if "$work/bench/proofs.sh" >>"$state/guard.log" 2>&1 && ! git diff --quiet -- docs/proofs.md; then
