@@ -327,7 +327,8 @@ impl Interface {
     }
 
     /// The `theme` of tmrw, else the one of `~/.claude.json`, else the dark one, with its name.
-    /// `auto` follows the background `COLORFGBG` tells; a custom theme is a file of `dirs`.
+    /// `auto`, the default, follows the background `COLORFGBG` tells; a custom theme is a file of
+    /// `dirs`.
     fn theme(
         own: Option<Value>,
         claude: &ClaudeFiles,
@@ -336,11 +337,13 @@ impl Interface {
         warnings: &mut Vec<String>,
     ) -> (Theme, String) {
         let dark = || (Theme::default(), "dark".to_owned());
+        // No theme chosen: the terminal's background decides.
+        let auto = || (Theme::auto(colorfgbg), "auto".to_owned());
         let (name, source) = match own.as_ref().and_then(Value::as_str) {
             Some(name) => (name.to_owned(), "theme".to_owned()),
             None => {
                 let Some(global) = &claude.global else {
-                    return dark();
+                    return auto();
                 };
                 let found = match read_json(global) {
                     Ok(file) => file,
@@ -351,7 +354,7 @@ impl Interface {
                 };
                 match found.as_ref().and_then(|file| file.get("theme")?.as_str()) {
                     Some(name) => (name.to_owned(), global.display().to_string()),
-                    None => return dark(),
+                    None => return auto(),
                 }
             }
         };
@@ -526,6 +529,26 @@ mod tests {
         setup.store().set("lang", "en", &Scope::User).unwrap();
 
         assert_eq!(load().lang, Lang::En);
+    }
+
+    #[test]
+    fn with_no_theme_chosen_the_terminal_background_decides() {
+        let setup = Setup::new();
+        let load = |colorfgbg: &str| {
+            let vars = HashMap::from([
+                ("HOME".to_owned(), setup.home.path().display().to_string()),
+                ("COLORFGBG".to_owned(), colorfgbg.to_owned()),
+            ]);
+            Interface::load(
+                &vars,
+                setup.project.path(),
+                Some(&setup.store()),
+                &FolderTrust::default(),
+            )
+        };
+
+        assert_eq!(load("0;15").theme, Theme::named("light").unwrap());
+        assert_eq!(load("15;0").theme, Theme::named("dark").unwrap());
     }
 
     #[test]
