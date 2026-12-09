@@ -752,6 +752,9 @@ impl DaemonBackend {
             if let Some(running) = running {
                 deltas.extend(self.vue().ran(id, running));
             }
+            if let Some(doing) = tmrw_web::doing_of(&event, now) {
+                deltas.extend(self.vue().did(id, doing));
+            }
             if let tmrw_core::Event::Progress { progress, .. } = &event {
                 let root = self.card(id).map(|card| card.cwd).unwrap_or_default();
                 let line =
@@ -3108,6 +3111,8 @@ struct Vue {
     progress: BTreeMap<String, tmrw_web_types::ProgressLine>,
     /// The background tasks each session runs now, which its row carries.
     running: BTreeMap<String, Vec<tmrw_web_types::BackgroundTask>>,
+    /// What each session did last, which its row carries.
+    doing: BTreeMap<String, tmrw_web_types::Doing>,
     kept: VecDeque<Delta>,
     /// The last change of the skills told, and when: the sessions that saw the same one on disk
     /// tell it once.
@@ -3171,6 +3176,12 @@ impl Vue {
         for (id, line) in &self.progress {
             if let Some(row) = rows.get_mut(id) {
                 row.progress.get_or_insert_with(|| line.clone());
+            }
+        }
+        self.doing.retain(|id, _| rows.contains_key(id));
+        for (id, doing) in &self.doing {
+            if let Some(row) = rows.get_mut(id) {
+                row.doing = Some(doing.clone());
             }
         }
         self.running.retain(|id, _| rows.contains_key(id));
@@ -3275,6 +3286,25 @@ impl Vue {
             return Vec::new();
         }
         row.progress = Some(line);
+        let change = Change::SessionUpsert { value: row.clone() };
+        self.number(vec![change])
+    }
+
+    /// The session `id` did `doing`: its row carries it; the deltas it took. The same thing seen
+    /// again keeps its first time, so the row does not change at every piece of text.
+    fn did(&mut self, id: &str, doing: tmrw_web_types::Doing) -> Vec<Delta> {
+        let Some(row) = self.rows.get_mut(id) else {
+            return Vec::new();
+        };
+        if row
+            .doing
+            .as_ref()
+            .is_some_and(|last| last.kind == doing.kind && last.target == doing.target)
+        {
+            return Vec::new();
+        }
+        self.doing.insert(id.to_owned(), doing.clone());
+        row.doing = Some(doing);
         let change = Change::SessionUpsert { value: row.clone() };
         self.number(vec![change])
     }
@@ -3432,6 +3462,45 @@ fn ticket_of(args: &[String]) -> Option<String> {
         })
 }
 
+/// The title of a session: its name, else the title of the item of its ticket (a session of the
+/// background has no name of its own).
+fn title_of(card: &Card) -> String {
+    if !card.name.trim().is_empty() {
+        return card.name.clone();
+    }
+    let ticket = ticket_of(&card.args).unwrap_or_default();
+    let Some((root, id)) = super::pilot::tracked_item(&ticket) else {
+        return String::new();
+    };
+    tmrw_work::TrackedStore::open(Path::new(root))
+        .items()
+        .ok()
+        .and_then(|items| items.into_iter().find(|item| item.id == id))
+        .map(|item| item.title)
+        .unwrap_or_default()
+}
+
+/// The branch checked out in `cwd`, read from its `HEAD` (a worktree holds a `.git` file that
+/// names its folder); empty on a detached head or off a repository.
+fn branch_of(cwd: &Path) -> String {
+    let dot = cwd.join(".git");
+    let dir = match std::fs::read_to_string(&dot) {
+        Ok(text) => match text.trim().strip_prefix("gitdir:") {
+            Some(path) => cwd.join(path.trim()),
+            None => return String::new(),
+        },
+        Err(_) => dot,
+    };
+    std::fs::read_to_string(dir.join("HEAD"))
+        .ok()
+        .and_then(|head| {
+            head.trim()
+                .strip_prefix("ref: refs/heads/")
+                .map(str::to_owned)
+        })
+        .unwrap_or_default()
+}
+
 fn row(card: &Card) -> Session {
     let (state, status) = match card.state {
         JobState::Starting => (SessionState::Working, "daemon.session_starting".to_owned()),
@@ -3453,9 +3522,9 @@ fn row(card: &Card) -> Session {
     };
     Session {
         id: card.id.clone(),
-        title: card.name.clone(),
+        title: title_of(card),
         project: super::backlog::project_of(&card.cwd).display().to_string(),
-        branch: String::new(),
+        branch: branch_of(&card.cwd),
         state,
         status,
         account: String::new(),
@@ -3468,6 +3537,7 @@ fn row(card: &Card) -> Session {
         progress: None,
         resumes_at: None,
         running: Vec::new(),
+        doing: None,
     }
 }
 
@@ -3568,6 +3638,7 @@ fn queued_row(queued: &super::queue::Queued) -> Session {
         progress: None,
         resumes_at: None,
         running: Vec::new(),
+        doing: None,
     }
 }
 
@@ -4315,7 +4386,7 @@ fn page(card: &Card, journal: &Path) -> SessionProjection {
     if !called.is_empty() {
         identity.model = called;
     }
-    SessionProjection::replay(identity, &messages, false)
+    SessionProjection::replay(identity, &messages, false).on_branch(branch_of(&card.cwd))
 }
 
 /// The messages of the session `id` as its page tells them: a row holds the blocks of a message
@@ -4396,18 +4467,18 @@ fn last_model(journal: &Path, id: &str) -> String {
 }
 
 fn blank_page(card: &Card) -> SessionProjection {
-    SessionProjection::new(identity(card))
+    SessionProjection::new(identity(card)).on_branch(branch_of(&card.cwd))
 }
 
 fn identity(card: &Card) -> SessionIdentity {
     SessionIdentity {
         id: SessionId(card.id.clone()),
-        title: card.name.clone(),
-        project: card.cwd.display().to_string(),
+        title: title_of(card),
+        project: super::backlog::project_of(&card.cwd).display().to_string(),
         account: super::quota::account_flag(&card.args).unwrap_or_default(),
         model: started_model(&card.args),
         host: String::new(),
-        worktree: String::new(),
+        worktree: card.cwd.display().to_string(),
         journal: String::new(),
         permission: PermissionMode::Ask,
         started_at: card.started as i64,

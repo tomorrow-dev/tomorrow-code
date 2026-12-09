@@ -19,6 +19,7 @@ type CodeKey = keyof typeof import("../pages/code/strings").fr;
 type OnboardingKey = keyof typeof import("../pages/onboarding/strings").fr;
 type ComposerKey = keyof typeof import("../pages/view/strings").fr;
 type BacklogKey = keyof typeof import("../pages/backlog/strings").fr;
+type DoingKey = keyof typeof import("../doing/strings").fr;
 type TicketsKey = keyof typeof import("../pages/tickets/strings").fr;
 /** Every key of the interface: the core ones and those of the pages, which load with their page. */
 export type Key =
@@ -37,7 +38,8 @@ export type Key =
   | NewKey
   | CodeKey
   | OnboardingKey
-  | ComposerKey;
+  | ComposerKey
+  | DoingKey;
 
 type Dict = Record<string, string>;
 interface Strings {
@@ -62,6 +64,7 @@ const NAMESPACES: Record<string, () => Promise<Strings>> = {
   code: () => import("../pages/code/strings"),
   onboarding: () => import("../pages/onboarding/strings"),
   composer: () => import("../pages/view/strings"),
+  doing: () => import("../doing/strings"),
   daemon: () => import("./daemon"),
 };
 export type Namespace = keyof typeof NAMESPACES;

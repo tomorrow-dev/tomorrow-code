@@ -1,0 +1,85 @@
+/* Les agents au travail : une ligne cliquable sous leur élément, un compteur en tête de l'accueil. */
+.agent-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 28px;
+  padding: 4px 0 4px var(--sp-1);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+.agent-line:hover .agent-tx {
+  color: var(--strong);
+}
+.agent-tx {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  /* A sentence says all it has to say: it wraps rather than ends with an ellipsis. */
+  .agent-tx {
+    white-space: normal;
+  }
+}
+.agent-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  justify-self: start;
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctl);
+  color: var(--strong);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+.agent-count:hover {
+  background: var(--hover);
+}
+.agent-count b {
+  font-weight: 500;
+}
+.agent-group {
+  border-bottom: 1px solid var(--border);
+}
+.agent-group > .hm-row {
+  border-bottom: 0;
+}
+.wk-agents {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+}
+.s-live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.s-live .num {
+  flex: none;
+}
+.s-live-tx {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 640px) {
+  .s-live-tx {
+    display: none;
+  }
+}
+.s-start {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  color: var(--strong);
+}

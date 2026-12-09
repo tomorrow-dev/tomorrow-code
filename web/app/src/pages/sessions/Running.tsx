@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { send, state } from "../../data";
-import { duration, nowSecs, plainTitle, projectName } from "../../format";
+import { sessionTitle } from "../../doing/rules";
+import { duration, nowSecs, projectName } from "../../format";
 import type { BackgroundTask } from "../../gen/BackgroundTask";
 import type { Session } from "../../gen/Session";
 import { t } from "../../i18n";
@@ -99,7 +100,7 @@ export default function Running() {
   );
   const interrupt = (s: Session) => {
     void send({ cmd: "session", session: s.id, command: { type: "interrupt" } });
-    toast(t("sessions.run_interrupted", { name: s.title }));
+    toast(t("sessions.run_interrupted", { name: sessionTitle(s, [], t("doing.untitled")) }));
   };
   return (
     <main class="page pg-sessions">
@@ -115,7 +116,7 @@ export default function Running() {
               <div class="ses">
                 <span class={`st ${s.state === "working" ? "run" : "idle"}`} />
                 <span class="tx">
-                  <b>{plainTitle(s.title)}</b> <span class="dim">{projectName(s.project)}</span>
+                  <b>{sessionTitle(s, [], t("doing.untitled"))}</b> <span class="dim">{projectName(s.project)}</span>
                 </span>
                 <span class="dim">{duration(Math.max(0, now() - s.started_at))}</span>
                 <a class="btn ghost" href={href(`/session?s=${s.id}`)}>

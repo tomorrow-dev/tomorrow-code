@@ -5,6 +5,8 @@ import { plainDate, projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { Decision } from "../../gen/Decision";
+import { AgentCount, AgentLine } from "../../doing/Agent";
+import { workingOn } from "../../doing/rules";
 import { say, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { href, navigate, project } from "../../router";
@@ -128,6 +130,7 @@ export default function Home() {
           }
         >
           <div class="hm">
+            <AgentCount sessions={state.sessions.filter((s) => inScope(s.project))} />
             <UpToYou />
             <Show when={waiting() === 0}>
               <p class="hm-calm">{t("home.calm")}</p>
@@ -222,13 +225,16 @@ export default function Home() {
                 fallback={<p class="hm-none">{t("home.doing_none")}</p>}
               >
                 {(i) => (
-                  <div class="hm-row">
-                    <Who project={i.project} title={i.title} />
-                    <span class="hm-step">
-                      <small>{step(i)}</small>
-                      <Progress pct={pct(i)} status="run" label={`${i.title} ${step(i)}`} />
-                    </span>
-                    <small class="hm-eta">{remaining(i)}</small>
+                  <div class="agent-group">
+                    <div class="hm-row">
+                      <Who project={i.project} title={i.title} />
+                      <span class="hm-step">
+                        <small>{step(i)}</small>
+                        <Progress pct={pct(i)} status="run" label={`${i.title} ${step(i)}`} />
+                      </span>
+                      <small class="hm-eta">{remaining(i)}</small>
+                    </div>
+                    <For each={workingOn(state.sessions, i.project, i.id)}>{(s) => <AgentLine s={s} />}</For>
                   </div>
                 )}
               </For>

@@ -50,11 +50,11 @@ const Tour = lazy(() => import("./Tour"));
 /** A lazy page: its code and its strings arrive together. */
 const page = (ns: Namespace | Namespace[], load: () => Promise<{ default: Component }>) =>
   lazy(() => Promise.all([loadStrings(ns), load()]).then(([, m]) => m));
-const Sessions = page("sessions", () => import("../pages/sessions/Sessions"));
-const SessionPage = page("session", () => import("../pages/session/SessionPage"));
-const Running = page("sessions", () => import("../pages/sessions/Running"));
+const Sessions = page(["sessions", "doing"], () => import("../pages/sessions/Sessions"));
+const SessionPage = page(["session", "doing"], () => import("../pages/session/SessionPage"));
+const Running = page(["sessions", "doing"], () => import("../pages/sessions/Running"));
 const Tickets = page(["tickets", "goals"], () => import("../pages/tickets/Tickets"));
-const Travail = page("backlog", () => import("../pages/backlog/Travail"));
+const Travail = page(["backlog", "doing"], () => import("../pages/backlog/Travail"));
 const Capacite = page(["capacity", "onboarding"], () => import("../pages/capacite/Capacite"));
 const Journal = page(["journal", "onboarding"], () => import("../pages/journal/Journal"));
 const Artifacts = page([], () => import("../pages/artifacts/Artifacts"));

@@ -1,5 +1,8 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { send, state } from "../../data";
+import { what } from "../../doing/Agent";
+import { useItems } from "../../doing/items";
+import { sessionTitle } from "../../doing/rules";
 import { duration, nowSecs, projectName } from "../../format";
 import type { Command } from "../../gen/Command";
 import type { Session } from "../../gen/Session";
@@ -25,14 +28,12 @@ const ST: Record<SessionState, string> = {
   done: "ok",
   failed: "bad",
 };
-const GROUPS: { state: SessionState; label: Key }[] = [
-  { state: "waiting", label: "sessions.g.att" },
-  { state: "working", label: "sessions.g.run" },
-  { state: "queued", label: "sessions.g.wait" },
-  { state: "paused", label: "sessions.g.pause" },
-  { state: "failed", label: "sessions.g.bad" },
-  { state: "idle", label: "sessions.g.idle" },
-  { state: "done", label: "sessions.g.ok" },
+/** Three groups, said in the words of a person: what runs (or waits), what is over, what failed. */
+type Group = "run" | "done" | "failed";
+const GROUPS: { id: Group; label: Key; states: SessionState[] }[] = [
+  { id: "run", label: "doing.g.run", states: ["waiting", "working", "queued", "paused", "idle"] },
+  { id: "failed", label: "doing.g.failed", states: ["failed"] },
+  { id: "done", label: "doing.g.done", states: ["done"] },
 ];
 const PAGE = 25;
 
@@ -111,8 +112,11 @@ function Places() {
   );
 }
 
-function Row(props: { s: Session; index: number }) {
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function Row(props: { s: Session; index: number; items: { id: string; project: string; title: string }[] }) {
   const s = () => props.s;
+  const title = () => sessionTitle(s(), props.items, t("doing.untitled"));
   const p = () => state.projects.find((x) => x.id === s().project);
   const why = () =>
     s().state === "paused" || s().state === "queued" ? "warn" : s().state === "failed" ? "bad" : "";
@@ -141,16 +145,19 @@ function Row(props: { s: Session; index: number }) {
         <span class={`st ${ST[s().state]}`} />
       )}
       <span class="tx">
-        <b title={s().title}>
-          <Code text={s().title} />
+        <b title={title()}>
+          <Code text={title()} />
         </b>
         <small>
           <Show when={p()}>{(x) => <span class={`pdot p${x().color}`} />}</Show>
-          {project() ? "" : projectName(s().project)}
-          <Show when={s().state === "waiting" || s().state === "failed"}>
-            {project() ? "" : " · "}
-            <span class={`why ${why()}`}>{say(s().status)}</span>
-          </Show>
+          <span class={`why ${why()}`}>
+            {s().status && (s().state === "failed" || s().state === "waiting")
+              ? say(s().status)
+              : sentence(what(s(), nowSecs()))}
+          </span>
+          {project() ? "" : ` · ${projectName(s().project)}`}
+          <Show when={s().branch}>{` · ${s().branch}`}</Show>
+          <Show when={["paused", "failed", "waiting"].includes(s().state)}>{` · ${dur()}`}</Show>
         </small>
       </span>
       <span class="sa">
@@ -237,7 +244,8 @@ function Row(props: { s: Session; index: number }) {
 }
 
 export default function Sessions() {
-  const [filter, setFilter] = createSignal<SessionState | "all" | "planned">(
+  const items = useItems();
+  const [filter, setFilter] = createSignal<Group | "all" | "planned">(
     param("f") === "planned" ? "planned" : "all",
   );
   const [account, setAccount] = createSignal("");
@@ -245,10 +253,11 @@ export default function Sessions() {
   const scoped = createMemo(() =>
     state.sessions.filter((s) => inScope(s.project) && (!param("o") || s.objective === param("o"))),
   );
-  const count = (st: SessionState) => scoped().filter((s) => s.state === st).length;
+  const inGroup = (g: Group, st: SessionState) => GROUPS.find((x) => x.id === g)?.states.includes(st) ?? false;
+  const count = (g: Group) => scoped().filter((s) => inGroup(g, s.state)).length;
   const list = createMemo(() =>
     scoped().filter(
-      (s) => (filter() === "all" || s.state === filter()) && (!account() || s.account === account()),
+      (s) => (filter() === "all" || inGroup(filter() as Group, s.state)) && (!account() || s.account === account()),
     ),
   );
 
@@ -287,19 +296,15 @@ export default function Sessions() {
           >
             {t("sessions.all")}
           </button>
-          <For each={GROUPS.filter((g) => count(g.state) > 0)}>
+          <For each={GROUPS.filter((g) => count(g.id) > 0)}>
             {(g) => (
               <button
                 class="chip"
                 type="button"
-                aria-pressed={filter() === g.state}
-                onClick={() => setFilter(g.state)}
+                aria-pressed={filter() === g.id}
+                onClick={() => setFilter(g.id)}
               >
-                {t(g.label)}
-                <Show when={g.state === "waiting"}>
-                  {" "}
-                  <span class="muted">{count(g.state)}</span>
-                </Show>
+                {t(g.label)} <span class="muted">{count(g.id)}</span>
               </button>
             )}
           </For>
@@ -331,7 +336,7 @@ export default function Sessions() {
         <div>
           <For each={GROUPS} fallback={null}>
             {(g, gi) => {
-              const xs = () => list().filter((s) => s.state === g.state);
+              const xs = () => list().filter((s) => g.states.includes(s.state));
               const [shown, setShown] = createSignal(PAGE);
               const group = (
                 <>
@@ -340,7 +345,7 @@ export default function Sessions() {
                     <span class="muted">{xs().length}</span>
                   </div>
                   <div class="list">
-                    <For each={xs().slice(0, shown())}>{(s, i) => <Row s={s} index={i()} />}</For>
+                    <For each={xs().slice(0, shown())}>{(s, i) => <Row s={s} index={i()} items={items()} />}</For>
                     <Show when={xs().length > shown()}>
                       <button class="more-rows" type="button" onClick={() => setShown(shown() + PAGE)}>
                         {t("sessions.more", { n: xs().length - shown() })}

@@ -299,6 +299,14 @@ impl SessionProjection {
         page
     }
 
+    /// The branch the session starts on, until a checkout tells another.
+    pub fn on_branch(mut self, branch: String) -> Self {
+        if self.branch.is_empty() {
+            self.branch = branch;
+        }
+        self
+    }
+
     pub fn submitted(&mut self, text: String, at: Timestamp) {
         self.pending_prompt = Some((text, at));
     }
@@ -353,6 +361,7 @@ impl SessionProjection {
             progress: self.progress.clone(),
             resumes_at: None,
             running: Vec::new(),
+            doing: None,
         }
     }
 
@@ -1929,6 +1938,30 @@ fn event_session(event: &Event) -> Option<&SessionId> {
 }
 
 /// The kind of a call and its raw detail, which shows in grey under its title.
+/// What an event says the session is doing: a tool it calls, or its own thinking and writing.
+pub fn doing_of(event: &Event, now: u64) -> Option<tmrw_web_types::Doing> {
+    let (kind, target) = match event {
+        Event::ToolCall { name, input, .. } => match Activity::of(name, input) {
+            Activity::Running { command, .. } => (StepKind::Bash, command),
+            Activity::Reading { path } => (StepKind::Read, path),
+            Activity::Searching { pattern } => (StepKind::Grep, pattern),
+            Activity::Editing { path } => (StepKind::Edit, path),
+            Activity::Fetching { url } => (StepKind::Other, url),
+            Activity::Delegating { agent, task } => (StepKind::Other, format!("{agent}: {task}")),
+            Activity::Using { tool } => (StepKind::Other, tool),
+        },
+        Event::TurnStarted { .. } | Event::ThinkingDelta { .. } | Event::TextDelta { .. } => {
+            (StepKind::Reasoning, String::new())
+        }
+        _ => return None,
+    };
+    Some(tmrw_web_types::Doing {
+        kind,
+        target,
+        at: now as i64,
+    })
+}
+
 fn describe(activity: &Activity) -> (StepKind, String) {
     match activity {
         Activity::Running { command, .. } => (StepKind::Bash, format!("`{command}`")),

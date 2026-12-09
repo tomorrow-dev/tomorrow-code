@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
-import { send } from "../../data";
-import { progressGauge, progressWaits, projectName } from "../../format";
+import { send, state } from "../../data";
+import { live } from "../../doing/rules";
+import { nowSecs, progressGauge, progressWaits, projectName } from "../../format";
 import type { AgentStory } from "../../gen/AgentStory";
 import type { Autocompact } from "../../gen/Autocompact";
 import type { BackgroundTask } from "../../gen/BackgroundTask";
@@ -401,10 +402,26 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
       <section>
         <div class="label">{t("session.details")}</div>
         <div class="kv">
-          <span>{t("session.kv.branch")}</span>
-          <span>{props.d.head.branch}</span>
           <span>{t("session.kv.project")}</span>
           <span>{projectName(props.d.head.project)}</span>
+          <span>{t("session.kv.branch")}</span>
+          <span>{props.d.head.branch || "—"}</span>
+          <Show when={props.d.head.worktree}>
+            <span>{t("session.kv.worktree")}</span>
+            <span>{props.d.head.worktree}</span>
+          </Show>
+          <Show when={state.sessions.find((s) => s.id === props.d.head.id)}>
+            {(row) => (
+              <>
+                <span>{t("doing.duration")}</span>
+                <span>{live((row().ended_at ?? nowSecs()) - row().started_at)}</span>
+              </>
+            )}
+          </Show>
+          <Show when={props.d.head.model}>
+            <span>{t("session.kv.model")}</span>
+            <span>{props.d.head.model}</span>
+          </Show>
           <span>{t("session.kv.cost")}</span>
           <span>
             {props.d.head.cost}
@@ -420,10 +437,6 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
                 <span>{[progressGauge(p()), progressWaits(p())].filter(Boolean).join(" · ")}</span>
               </>
             )}
-          </Show>
-          <Show when={props.d.head.worktree}>
-            <span>{t("session.kv.worktree")}</span>
-            <span>{props.d.head.worktree}</span>
           </Show>
           <Show when={props.d.head.journal}>
             <span>{t("session.kv.journal")}</span>

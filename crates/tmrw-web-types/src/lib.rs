@@ -224,6 +224,20 @@ pub struct Session {
     /// Its subagents and commands that run in the background now, for the running view.
     #[serde(default)]
     pub running: Vec<BackgroundTask>,
+    /// What the session did last, for the line « reads the project » of the Vue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub doing: Option<Doing>,
+}
+
+/// The last thing a session did: the kind of the tool it called and what it aimed at.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Doing {
+    pub kind: StepKind,
+    /// The file, the command, the pattern or the agent; empty while it only thinks.
+    pub target: String,
+    pub at: Timestamp,
 }
 
 /// The line of a pushed state: `3 agents · 2/5 · ETA 25 min · nothing waits`.

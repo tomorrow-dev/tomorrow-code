@@ -19,7 +19,7 @@ const screened = () => {
   return reviewing() || (d !== undefined && onPhone() && onScreen(d));
 };
 const Home = lazy(() =>
-  Promise.all([loadStrings(["composer", "backlog"]), import("./Home")]).then(([, m]) => m),
+  Promise.all([loadStrings(["composer", "backlog", "doing"]), import("./Home")]).then(([, m]) => m),
 );
 const FirstRunCard = lazy(() =>
   Promise.all([loadStrings("onboarding"), import("../onboarding/FirstRunCard")]).then(([, m]) => m),

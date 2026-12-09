@@ -82,6 +82,7 @@ mod tests {
             progress: None,
             resumes_at: None,
             running: Vec::new(),
+            doing: None,
         }
     }
 

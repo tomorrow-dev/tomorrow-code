@@ -10,7 +10,10 @@ import {
   Show,
   Suspense,
 } from "solid-js";
-import { send } from "../../data";
+import { send, state } from "../../data";
+import { LiveMeter, Starting } from "../../doing/Agent";
+import { useItems } from "../../doing/items";
+import { sessionTitle } from "../../doing/rules";
 import { plainTitle } from "../../format";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SessionState } from "../../gen/SessionState";
@@ -73,6 +76,7 @@ const budgetClass = (pct: number) => (pct >= 100 ? "bad" : pct >= 85 ? "warn" : 
 
 export default function SessionPage() {
   const session = createSessionDetail(() => param("s") ?? "");
+  const items = useItems();
   const [heldDismissed, setHeldDismissed] = createSignal(false);
   /** The answers come whole from now on (Settings > Advanced): the stream no longer shows them in pieces. */
   const completeAnswers = () => {
@@ -270,8 +274,17 @@ export default function SessionPage() {
                       title={t("session.rename_title")}
                       onDblClick={() => askRename(detail().head.id, detail().head.title)}
                     >
-                      {plainTitle(detail().head.title)}
+                      {sessionTitle(
+                        {
+                          title: plainTitle(detail().head.title),
+                          ticket: state.sessions.find((x) => x.id === detail().head.id)?.ticket ?? null,
+                          project: detail().head.project,
+                        },
+                        items(),
+                        t("doing.untitled"),
+                      )}
                     </h1>
+                    <LiveMeter head={detail().head} />
                     <Show when={detail().head.state === "working"}>
                       <button class="btn" type="button" title={t("session.stop_title")} onClick={interrupt}>
                         <Icon name="stop" />
@@ -326,6 +339,9 @@ export default function SessionPage() {
                 <div class="feed" ref={feed} onScroll={onScroll} onMouseUp={grabSelection}>
                   <Show when={detail().head.state === "done" || detail().head.state === "failed"}>
                     <ExitCard d={detail()} />
+                  </Show>
+                  <Show when={detail().turns.length === 0 && detail().head.state === "working"}>
+                    <Starting head={detail().head} />
                   </Show>
                   <Show when={detail().turns.length === 0}>
                     <Resume

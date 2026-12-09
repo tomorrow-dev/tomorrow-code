@@ -286,7 +286,7 @@ export function detailFor(s: Session): SessionDetail {
       journal: "sess_01JDQ7…4KX",
       host: "atlas",
     },
-    turns: isMain ? [turn1(t0), turn2(t0)] : [{ ...turn1(t0), id: "t1" }],
+    turns: isMain ? [turn1(t0), turn2(t0)] : s.id === "c249432f" ? [] : [{ ...turn1(t0), id: "t1" }],
     team: mates("waiting", ""),
     todos: todos(0),
     files: [

@@ -5,7 +5,7 @@ import type { Session } from "../src/gen/Session.ts";
 import type { Snapshot } from "../src/gen/Snapshot.ts";
 import type { Ticket } from "../src/gen/Ticket.ts";
 
-export type Scenario = "default" | "load" | "empty" | "extreme" | "real";
+export type Scenario = "default" | "load" | "empty" | "extreme" | "real" | "agents";
 
 /** Fixture of the default scenario: timestamps are offsets in seconds from "now", rebased on load. */
 const fixture = JSON.parse(
@@ -82,7 +82,40 @@ export function snapshot(scenario: Scenario, seq: number): Snapshot {
   }
   if (scenario === "extreme") return extreme(base);
   if (scenario === "real") return real(base);
+  if (scenario === "agents") return agents(base);
   return base;
+}
+
+/** What a daemon of 0.1.4 sent: one session at work that said nothing yet, two done and one failed, none with a title
+ * (the title is the one of their item) and none with a branch. */
+function agents(base: Snapshot): Snapshot {
+  const out = structuredClone(base);
+  const at = now();
+  const row = (id: string, item: string, state: Session["state"], started: number, ended: number | null) => ({
+    id,
+    title: "",
+    project: "tomorrow-code",
+    branch: "",
+    state,
+    status: state === "failed" ? "daemon.session_stopped" : "",
+    account: "perso",
+    started_at: at - started,
+    ended_at: ended === null ? null : at - ended,
+    objective: null,
+    ticket: `tracked:tomorrow-code#item:${item}`,
+    segments: [],
+    running: [],
+  });
+  out.sessions = [
+    {
+      ...row("c249432f", "k7m2", "working", 95, null),
+      doing: { kind: "read", target: "src/pay.ts", at: at - 5 },
+    },
+    row("a1b2c3d4", "d2f6", "done", 5400, 3600),
+    row("e5f6a7b8", "h5j1", "done", 9000, 7200),
+    row("0f9e8d7c", "r8t4", "failed", 1800, 1500),
+  ];
+  return out;
 }
 
 /** Texts no layout expects: one word of 2 000 characters, a deep path, a URL, inline code, nothing. */

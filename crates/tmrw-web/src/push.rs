@@ -652,6 +652,7 @@ mod tests {
                 }),
                 resumes_at: None,
                 running: Vec::new(),
+                doing: None,
             },
         };
         assert!(watch.notice(&session(SessionState::Working, 1)).is_none());

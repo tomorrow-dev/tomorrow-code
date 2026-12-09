@@ -79,7 +79,7 @@ export function Rail() {
   const atelier = () => (project() ? [...ATELIER.slice(0, 4), ...BUILD, ...ATELIER.slice(4)] : ATELIER);
   const inAtelier = () => {
     const here = PARENT[path()] ?? path();
-    return [...atelier(), RUNNING, NEW_SESSION].some((p) => p.path === here);
+    return [...atelier(), NEW_SESSION].some((p) => p.path === here);
   };
   const waits = (id: string) =>
     state.sessions.filter((s) => s.project === id && s.state === "waiting").length;
@@ -190,6 +190,9 @@ export function Rail() {
         <div class="nav-grp">{t("nav.pilot")}</div>
         <Link page={PILOT[0] as Page} right={<span class="count">{inScopeCounts.waiting() || ""}</span>} />
         <Link page={PILOT[1] as Page} />
+        <Show when={running() > 0}>
+          <Link page={RUNNING} right={<span class="count">{running()}</span>} />
+        </Show>
         <Link page={PILOT[2] as Page} />
         <Show when={!currentProject()}>
           <>
@@ -337,13 +340,7 @@ export function Rail() {
           <summary>
             <Icon name="layers" />
             <span class="txt">{t("nav.atelier")}</span>
-            <Show when={running() > 0}>
-              <span class="count">{running()}</span>
-            </Show>
           </summary>
-          <Show when={running() > 0}>
-            <Link page={RUNNING} right={<span class="count">{running()}</span>} />
-          </Show>
           <For each={atelier()}>{(p) => <Link page={p} />}</For>
         </details>
       </div>
