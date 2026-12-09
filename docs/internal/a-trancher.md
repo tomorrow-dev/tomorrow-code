@@ -114,3 +114,16 @@ Douze éléments étaient hors `done` ; `d0g1` et `d0g2` sont corrigés (preuve 
 - **`s4yh` (valider les 9 tâches Rust du corpus)** : `bench/validate.sh --all` veut `build-host`, injoignable le 2026-12-09 ; une validation locale écraserait la règle des builds lourds sur l'hôte dédié.
 - **`rpuz` (P12)** : le parallélisme calculé, l'enchaînement, la préparation, le nettoyage disque et le cache (décision : pas de cache commun, mesure dans `docs/backlog.md`) sont livrés. Les trois lots restants sont livrés : tests ciblés (Cargo par paquet, Node par script `test`, sans preuve de plugin), reprise sans perte (sessions adoptées ou relancées, worktrees préparés gardés), mise à jour sans attendre les tours (les sessions sont adoptées par le nouveau daemon). Ferme.
 - **`tagn` (A2)** : les restes sont ceux de la section « A2 : audit A1-008 et suivants » (A1-009, 010, 020 à faire dans l'ordre ; A1-017, 023, 025, 026, 012 en attente de décision ou de la passe sur le web réel avec un build qui embarque le front).
+
+
+## Défauts de Claude Code non repris (2026-12-09, `docs/internal/cc-defaults.md`)
+
+- **Descriptions d'outils (Bash : protocole de commit et de PR ; TodoWrite ; Task) :** elles ouvrent la requête, donc
+  toute modification change le préfixe en cache. Recommandation : les ajouter en un seul lot après le noyau de l'agent
+  « ton », puis refaire les empreintes du banc de cache ; lire alors `includeGitInstructions`.
+- **`showTurnDuration` (durée de chaque tour, défaut vrai chez Claude Code) :** sans risque pour le cache, mais le
+  type web, `web_bindings` et le TUI changent ensemble. Recommandation : le livrer comme un lot à part, utile sur VPS.
+- **Notifications de fin de tour et de demande (`taskCompleteNotifEnabled`, `inputNeededNotifEnabled`,
+  `agentPushNotifEnabled`, `messageIdleNotifThresholdMs`) :** recommandation : les lier à la notification existante.
+- **`DISABLE_COMPACT` coupe aussi `/compact` chez Claude Code :** tmrw ne coupe que l'automatique (la commande reste
+  volontaire). Recommandation : garder.

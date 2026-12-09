@@ -1855,3 +1855,9 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
   `{"status":"starting"}` avec `Retry-After: 1` (une page HTML qui se rafraîchit pour une navigation). La PWA redemande d'elle-même
   (bandeau doux, sans toast). Mesure à froid : `tmrw-perf cold` et `bench/perf.sh` (503 ms avant, port ouvert à 144 ms et prêt à
   342 ms après, dossiers vides) ; la base garde ces deux chiffres, informatifs.
+
+## Défauts de Claude Code : audit et écarts repris (2026-12-09)
+
+- `docs/internal/cc-defaults.md` classe les défauts de Claude Code absents de tmrw par impact et par risque pour le cache de préfixe ; seuls les écarts hors préfixe sont repris, un commit chacun avec test.
+- Repris : `autoCompactEnabled: false`, `DISABLE_AUTO_COMPACT` et `DISABLE_COMPACT` coupent la compaction automatique (pas `/compact`) ; `--autocompact` et une zone de qualité de `context.autocompact` l'emportent.
+- Gardés tels quels : aucune attribution dans les commits, rétention du journal à 90 jours. Le reste attend dans `a-trancher.md`.
