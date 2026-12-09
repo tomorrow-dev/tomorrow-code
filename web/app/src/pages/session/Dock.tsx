@@ -11,7 +11,7 @@ import type { SessionState } from "../../gen/SessionState";
 import type { SettingsDoc } from "../../gen/SettingsDoc";
 import type { Todo } from "../../gen/Todo";
 import { loadStrings, t } from "../../i18n";
-import { modelPick, modelRows } from "../../models";
+import { AUTO_MODEL, modelPick, modelRows } from "../../models";
 import { NEW_SESSION } from "../../nav";
 import { getJson, http } from "../../net";
 import { createResource } from "../../resource";
@@ -752,7 +752,8 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
             onPick={(o) => {
               if (o.value === props.d.head.model) return;
               setModelError(null);
-              awaitModel(id(), props.d.head.model);
+              if (o.value === AUTO_MODEL) toast(t("session.t.model", { model: AUTO_MODEL }));
+              else awaitModel(id(), props.d.head.model);
               for (const command of modelPick(id(), props.d.head.model, o.value, null))
                 void refusal(command).then((why) => {
                   if (why?.startsWith("unknown model"))

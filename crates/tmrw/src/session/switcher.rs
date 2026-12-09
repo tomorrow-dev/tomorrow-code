@@ -948,6 +948,16 @@ impl SessionHost for Switcher {
             .take()
     }
 
+    fn route_by_router(&self) -> Result<(), String> {
+        if self.inner.router != tmrw_core::RouterMode::On {
+            return Err("router.mode is not `on`: the model stays the one in force.".to_owned());
+        }
+        self.inner
+            .pinned
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
+    }
+
     fn routed(&self) -> Option<String> {
         let inner = &self.inner;
         if inner.router != tmrw_core::RouterMode::On

@@ -8,7 +8,7 @@ import type { SandboxMode } from "../../gen/SandboxMode";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SkillShown } from "../../gen/SkillShown";
 import { t } from "../../i18n";
-import { modelPick, modelRows } from "../../models";
+import { AUTO_MODEL, modelPick, modelRows } from "../../models";
 import { http, inFlight } from "../../net";
 import { createResource } from "../../resource";
 import { Icon } from "../../shell/Icon";
@@ -57,9 +57,10 @@ export function ModelSheet(props: { d: SessionDetail; onClose: () => void }) {
   const pick = async (name: string, effort: Effort | "auto" | null) => {
     // A new model is said once the terminal took it (store.ts); an effort alone is said now.
     const same = name === current();
-    if (!same) awaitModel(props.d.head.id, current());
+    if (!same && name !== AUTO_MODEL) awaitModel(props.d.head.id, current());
     for (const command of modelPick(props.d.head.id, current(), name, effort)) await send(command);
-    if (same) toast(t("session.t.model", { model: effort ? `${name} · ${effort}` : name }));
+    if (same || name === AUTO_MODEL)
+      toast(t("session.t.model", { model: effort ? `${name} · ${effort}` : name }));
     props.onClose();
   };
   return (

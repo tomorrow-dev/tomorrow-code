@@ -3415,6 +3415,9 @@ fn known_model(root: &Path, model: &str) -> Result<(), Rejected> {
 /// [`known_model`], the user's files read from `config_dir` (`~/.config/tmrw`).
 fn known_model_in(root: &Path, config_dir: Option<&Path>, model: &str) -> Result<(), Rejected> {
     let name = model.trim();
+    if name.eq_ignore_ascii_case(tmrw_tui::AUTO_MODEL) {
+        return Ok(());
+    }
     let catalog = [
         tmrw_provider::ANTHROPIC,
         tmrw_provider::OPENAI,

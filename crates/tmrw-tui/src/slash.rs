@@ -1444,16 +1444,20 @@ impl SlashCommand for Model {
         if !names.contains(&current) {
             names.insert(0, current.clone());
         }
-        let items = names
-            .into_iter()
-            .map(|name| {
+        let auto = Item::new(
+            Choice::Model(crate::host::AUTO_MODEL.to_owned()),
+            crate::host::AUTO_MODEL,
+            "the Router chooses at a frontier",
+        );
+        let items = std::iter::once(auto)
+            .chain(names.into_iter().map(|name| {
                 let item = Item::new(Choice::Model(name.clone()), name.clone(), "");
                 if name == current {
                     item.current()
                 } else {
                     item
                 }
-            })
+            }))
             .collect();
         let efforts = host
             .models()
@@ -3750,13 +3754,22 @@ mod tests {
     }
 
     #[test]
+    fn model_auto_hands_the_choice_to_the_router_and_switches_nothing() {
+        let mut app = hosted(&["opus", "m"], &[]);
+
+        submit(&mut app, "/model auto");
+
+        assert_eq!(app.take_switch(), None);
+    }
+
+    #[test]
     fn model_opens_the_selector_on_the_current_model_and_choosing_asks_for_it() {
         let mut app = hosted(&["opus", "m", "haiku"], &[]);
 
         submit(&mut app, "/model");
 
         let picker = app.picker().expect("the selector is open");
-        assert_eq!(picker.len(), 3);
+        assert_eq!(picker.len(), 4, "auto, then the models");
         assert_eq!(
             picker.chosen(),
             Some(&Choice::Model("m".into())),

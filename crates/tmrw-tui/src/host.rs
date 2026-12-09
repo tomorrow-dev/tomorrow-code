@@ -201,6 +201,9 @@ pub trait PilotWatch: Send + Sync + fmt::Debug {
     fn stop(&self) -> Option<String>;
 }
 
+/// What `/model` takes for the choice of the Router instead of a model.
+pub const AUTO_MODEL: &str = "auto";
+
 pub trait SessionHost: Send + Sync + fmt::Debug {
     /// The models the session's provider serves, to choose from.
     fn models(&self) -> Vec<String>;
@@ -331,6 +334,14 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
     /// switch stopped on that question.
     fn take_confirmation(&self) -> Option<String> {
         None
+    }
+
+    /// `/model auto`: the model is not held any more, the Router chooses it at the next frontier.
+    ///
+    /// # Errors
+    /// A message for the user when the Router is not in `on` mode.
+    fn route_by_router(&self) -> Result<(), String> {
+        Err("the Router is not available in this session.".to_owned())
     }
 
     /// The model the Router switches to before the next prompt, when the cache is cold and the

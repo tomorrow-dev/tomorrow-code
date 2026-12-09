@@ -44,7 +44,7 @@ use crate::agents_panel::{AgentsKey, AgentsOutcome, AgentsPanel};
 use crate::attention::{Attention, NotifChannel, Signal};
 use crate::editor::Place;
 use crate::files::FileIndex;
-use crate::host::{Exit, SessionHost, Switch};
+use crate::host::{AUTO_MODEL, Exit, SessionHost, Switch};
 use crate::images::{self, Attachments};
 use crate::inquiry::{Input, Sent};
 use crate::interrupted::{Choice as AfterInterrupt, Choices};
@@ -1678,7 +1678,29 @@ impl App {
 
     /// Asks to go to another session; the loop of the screen does it.
     pub(crate) fn request(&mut self, switch: Switch) {
+        // `auto` is not a model: it hands the choice back to the Router.
+        if let Switch::Model(name) | Switch::Picked(name) = &switch
+            && name.eq_ignore_ascii_case(AUTO_MODEL)
+        {
+            self.route_by_router();
+            return;
+        }
         self.switch = Some(switch);
+    }
+
+    /// `/model auto`: the Router chooses the model again at the next frontier.
+    fn route_by_router(&mut self) {
+        let Some(host) = self.host() else {
+            self.notice(Level::Warning, "/model auto is not available in this session.");
+            return;
+        };
+        match host.route_by_router() {
+            Ok(()) => self.notice(
+                Level::Info,
+                "Model: auto, the Router chooses at the next frontier (cold cache).",
+            ),
+            Err(why) => self.notice(Level::Warning, why),
+        }
     }
 
     /// `/rewind` cut the conversation before `prompt`: it comes back to the input, unless the

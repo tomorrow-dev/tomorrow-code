@@ -78,7 +78,7 @@ pub use code_mode::{CodeModeAnswer, ask_code_mode};
 pub use conversation::Level;
 pub use files::FileIndex;
 pub use host::{
-    Accounting, Exit, ExternalEntry, ExternalTurn, Goal, Leaving, Opened, PastPrompt, Pilot,
+    Accounting, AUTO_MODEL, Exit, ExternalEntry, ExternalTurn, Goal, Leaving, Opened, PastPrompt, Pilot,
     PilotWatch, ServiceOffer, SessionEntry, SessionHost, Standing, Switch, Wakeups,
 };
 pub use inquiry::{Form, Input, Page, Reviewed, Sent, TabLabel};

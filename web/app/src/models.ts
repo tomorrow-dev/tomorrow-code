@@ -13,9 +13,15 @@ export const PRESETS: Preset[] = [
   { label: "gpt-5.2-codex", model: "gpt-5.2-codex", effort: null },
 ];
 
-/** The rows of `/model`: the session's own model first when the host does not list it. */
-export const modelRows = (models: ModelChoice[], current: string): ModelChoice[] =>
-  current && !models.some((m) => m.name === current) ? [{ name: current, efforts: [] }, ...models] : models;
+/** Not a model: the Router chooses at the next frontier (the TUI's `/model auto`). */
+export const AUTO_MODEL = "auto";
+
+/** The rows of `/model`: auto, then the session's own model when the host does not list it, then the host's. */
+export const modelRows = (models: ModelChoice[], current: string): ModelChoice[] => [
+  { name: AUTO_MODEL, efforts: [] },
+  ...(current && !models.some((m) => m.name === current) ? [{ name: current, efforts: [] }] : []),
+  ...models,
+];
 
 /** What a pick of `/model` sends: the model when it changes, then the effort when one was picked. */
 export function modelPick(

@@ -16,8 +16,12 @@ describe("/model", () => {
   const listed = [{ name: "claude-opus-5-5", efforts: ["low", "high"] }];
 
   it("lists the host's models, the session's own first when the host lacks it", () => {
-    expect(modelRows(listed, "claude-opus-5-5")).toEqual(listed);
-    expect(modelRows(listed, "local/mine").map((m) => m.name)).toEqual(["local/mine", "claude-opus-5-5"]);
+    expect(modelRows(listed, "claude-opus-5-5")).toEqual([{ name: "auto", efforts: [] }, ...listed]);
+    expect(modelRows(listed, "local/mine").map((m) => m.name)).toEqual([
+      "auto",
+      "local/mine",
+      "claude-opus-5-5",
+    ]);
   });
 
   it("relaunches on another model, then sends the effort to the session", () => {
