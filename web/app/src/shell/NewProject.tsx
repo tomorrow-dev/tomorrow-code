@@ -5,7 +5,9 @@ import type { Discovery } from "../gen/Discovery";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
 import { say, t } from "../i18n";
 import { http, inFlight } from "../net";
+import { bumpBacklog } from "../pages/backlog/backlog";
 import { createResource } from "../resource";
+import { navigate } from "../router";
 import { setNewProjectOpen, toast } from "../ui";
 import { Icon, Logo } from "./Icon";
 import { currentGroup } from "./scope";
@@ -147,7 +149,16 @@ export default function NewProject() {
     const reason = await refusal({ cmd: "add_project", host: host(), project });
     if (reason !== null) return setFailed(reason);
     toast(t(tab() === "clone" ? "np.cloning" : "np.added"), { ms: 3500 });
+    // The first launch of the project that was just made, not of another one.
+    const made =
+      tab() === "new"
+        ? path()
+        : tab() === "open"
+          ? folderValue()
+          : `${workspace()}/${repoValue().split("/")[1] ?? repoValue()}`;
     close();
+    bumpBacklog();
+    navigate("/demarrer", { project: made });
   });
 
   const keys = (e: KeyboardEvent) => e.key === "Escape" && close();
