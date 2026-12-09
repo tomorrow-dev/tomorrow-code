@@ -9,8 +9,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use tmrw_config::Lang;
 use tmrw_core::{
-    Activity, Change, PaceLevel, Question, QueuedPrompt, Refusal, RuleScope, Severity, StepState,
-    Topic,
+    Activity, Change, Question, QueuedPrompt, Refusal, RuleScope, Severity, StepState, Topic,
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -22,7 +21,6 @@ use crate::conversation::{
 };
 use crate::inquiry::{self, Form, Page};
 use crate::links::Link;
-use crate::mode::ModeBadge;
 use crate::narration;
 use crate::permission::{CallChoice, Choice, EnterChoice, PlanChoice};
 use crate::shell::ShellOutput;
@@ -31,10 +29,10 @@ use crate::words;
 use crate::wrap;
 
 const PROMPT: &str = "› ";
-/// The context shows in the status line past this share of the window.
-const CONTEXT_SHOWN: u8 = 60;
-/// A window of the quota shows unasked from this share used.
-const QUOTA_ALERT: u8 = 85;
+/// The footer turns the quota amber below this share left.
+const QUOTA_LOW: u8 = 20;
+/// Under this width the footer keeps one key.
+const NARROW: usize = 80;
 /// Rows the input grows to before it scrolls.
 const MAX_INPUT_ROWS: usize = 8;
 
@@ -133,6 +131,8 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         draw_picker(app, frame, conversation);
     } else if app.shows_details() {
         draw_details(app, frame, conversation);
+    } else if app.shows_help() {
+        draw_help(app, frame, conversation);
     } else {
         draw_conversation(app, frame, conversation);
         if let Some(list) = draw_suggestions(app, frame, conversation) {
@@ -790,6 +790,57 @@ fn draw_suggestions(app: &App, frame: &mut Frame, area: Rect) -> Option<Rect> {
     Some(list)
 }
 
+/// The shortcuts of `?`, over the conversation: eight, in everyday words, on two columns from 80
+/// columns and on one below, then the reminder that asking does it too.
+fn draw_help(app: &App, frame: &mut Frame, area: Rect) {
+    let theme = app.theme();
+    let lang = app.lang();
+    let width = area.width as usize;
+    let dim = Style::new().fg(theme.dim);
+    let rows = words::footer::help_rows(lang);
+    let narrow = width < NARROW;
+    let label_width = rows
+        .iter()
+        .map(|(label, _)| label.width())
+        .max()
+        .unwrap_or(0);
+    let key_width = rows.iter().map(|(_, key)| key.width()).max().unwrap_or(0);
+    let cell = |(label, key): &(&str, &str)| {
+        let pad = label_width.saturating_sub(label.width());
+        format!("{label}{}  {key:<key_width$}", " ".repeat(pad))
+    };
+    let mut lines = vec![
+        Line::from(Span::styled(
+            words::footer::help_title(lang),
+            Style::new().add_modifier(Modifier::BOLD),
+        )),
+        Line::from(""),
+    ];
+    let half = rows.len() / 2;
+    if narrow {
+        lines.extend(
+            rows.iter()
+                .map(|row| Line::from(format!("  {}", cell(row)))),
+        );
+    } else {
+        for at in 0..half {
+            let (left, right) = (cell(&rows[at]), cell(&rows[at + half]));
+            lines.push(Line::from(format!("  {left}    {right}")));
+        }
+    }
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        words::footer::help_note(lang, narrow),
+        dim,
+    )));
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        words::footer::help_close(lang),
+        dim,
+    )));
+    frame.render_widget(Paragraph::new(lines), area);
+}
+
 /// The screen of the first launch or the settings, over the conversation.
 fn draw_panel(app: &App, frame: &mut Frame, area: Rect) {
     let theme = app.theme();
@@ -839,6 +890,39 @@ fn welcome(app: &App, width: usize) -> Vec<Line<'static>> {
     let dim_style = Style::new().fg(theme.dim);
     let mut lines = masthead(app, width);
     let now = narration::now_ms();
+    lines.push(Line::from(Span::styled(
+        words::welcome::back(lang),
+        Style::new().add_modifier(Modifier::BOLD),
+    )));
+    lines.push(Line::from(""));
+    let asks = app.parked_asks();
+    if let Some((urgent, _)) = asks.first() {
+        let project = clean(
+            std::path::Path::new(&app.header().cwd)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default(),
+        );
+        lines.push(dim(words::welcome::waiting(lang).to_owned(), theme));
+        lines.push(Line::from(vec![
+            Span::styled("● ", Style::new().fg(theme.warn)),
+            Span::styled(project, Style::new().bold()),
+            Span::raw(format!("  {}", words::welcome::questions(lang, asks.len()))),
+        ]));
+        let ask = urgent.lines().next().unwrap_or_default();
+        let ask = words::welcome::most_urgent(lang, &clean(ask));
+        lines.push(dim(wrap::truncate(&format!("  {ask}"), width), theme));
+        lines.push(Line::from(""));
+        lines.push(Line::from(vec![
+            Span::styled("Enter", Style::new().bold()),
+            Span::raw(
+                words::welcome::answer(lang)
+                    .trim_start_matches("Enter")
+                    .to_owned(),
+            ),
+        ]));
+        lines.push(Line::from(""));
+    }
     if !app.waiting().is_empty() {
         for session in app.waiting() {
             lines.push(Line::from(vec![
@@ -871,6 +955,10 @@ fn welcome(app: &App, width: usize) -> Vec<Line<'static>> {
         }
         lines.push(Line::from(""));
     }
+    lines.push(dim(
+        words::welcome::reminder(lang, width < NARROW).to_owned(),
+        theme,
+    ));
     lines
 }
 
@@ -1796,6 +1884,16 @@ fn input_rows(app: &App, width: usize) -> (Vec<Line<'static>>, (usize, usize)) {
             }
             rows.push(Line::from(spans));
         }
+    }
+    if composer.is_empty()
+        && app.suggestion().is_none()
+        && let Some(first) = rows.first_mut()
+    {
+        let started = !app.conversation().is_empty();
+        first.spans.push(Span::styled(
+            words::welcome::placeholder(app.lang(), started),
+            Style::new().fg(app.theme().dim),
+        ));
     }
     if let (Some(text), Some(first)) = (app.suggestion(), rows.first_mut()) {
         first.spans.push(Span::styled(
@@ -2936,42 +3034,57 @@ fn wait_line(app: &App, width: usize) -> Line<'static> {
     ])
 }
 
-/// The footer: at the left the mode in Claude Code's words, the model and how full the context
-/// is, then the keys or the news of the moment; at the right the alerts, then what the user's
-/// status line printed. `?` shows there what `/status` tells too.
+/// The footer, one sober line: at the left a dot and what is happening, how careful the session
+/// is and what the account leaves; at the right the alerts that change a decision, what the
+/// user's status line printed, then the two keys that matter (one on a narrow terminal). The
+/// model, the tokens and the cost are in `/status`.
 fn status_line(app: &App, width: usize) -> Line<'static> {
     let theme = app.theme();
     let lang = app.lang();
     let dim = Style::new().fg(theme.dim);
-    let side = app.shows_side() && width > crate::side_panel::WIDTH as usize * 2;
-    let help = app.shows_help();
-    let alerts = alerts(app, side, help);
-    let alerts_width = spans_width(&alerts);
-    let budget = width.saturating_sub(alerts_width + 1);
+    let alerts = alerts(app);
+    let keys = if app.dialog().is_open() || app.shows_transcript() {
+        String::new()
+    } else {
+        words::footer::keys(lang, width < NARROW).to_owned()
+    };
+    let right_width = spans_width(&alerts)
+        + keys.width()
+        + if alerts.is_empty() || keys.is_empty() {
+            0
+        } else {
+            3
+        };
+    let budget = width.saturating_sub(right_width + 1);
 
     let mut left: Vec<Span<'static>> = Vec::new();
     if let Some(indicator) = app.vim_indicator() {
         left.push(Span::styled(indicator, Style::new().bold()));
         left.push(Span::raw(" "));
     }
-    // The badge only outside the default mode.
-    if let Some(badge) =
-        ModeBadge::of(&app.header().permission_mode).filter(|badge| *badge != ModeBadge::Manual)
-    {
-        left.push(Span::styled(
-            badge.label(lang),
-            Style::new().fg(badge.color(theme)),
-        ));
-    }
+    // The state, in words, behind a dot: filled while it moves or waits.
+    let waits = !app.waiting().is_empty() || app.parked().count() > 0 || app.dialog().is_open();
+    let (dot, state, color) = if waits {
+        (
+            "●",
+            words::footer::waiting_for_you(lang).to_owned(),
+            theme.warn,
+        )
+    } else if app.is_running() {
+        let minutes = app.elapsed().map_or(0, |elapsed| elapsed.as_secs() / 60);
+        ("●", words::footer::working(lang, minutes), theme.working)
+    } else {
+        ("○", words::footer::ready(lang).to_owned(), theme.dim)
+    };
+    left.push(Span::styled(format!("{dot} "), Style::new().fg(color)));
+    left.push(Span::raw(state));
     // `/goal active` or `/goal paused`, as in Claude Code.
     if let Some(goal) = app.goal() {
-        if !left.is_empty() {
-            left.push(Span::styled(" · ", dim));
-        }
         let label = match goal.paused {
             Some(_) => "/goal paused",
             None => "/goal active",
         };
+        left.push(Span::styled(" · ", dim));
         left.push(Span::styled(label, Style::new().fg(theme.working)));
     }
     let hint = match app.hint() {
@@ -2989,95 +3102,63 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
         .auto_skipped()
         .map(|why| crate::mode::unavailable(why, lang));
     let hint = hint.or(skipped.as_deref());
-    // Claude Code parts the mode from what follows with a grey middle dot.
-    let dot = if left.is_empty() { "" } else { " · " };
-    let used: usize = left.iter().map(|span| span.content.width()).sum();
-    let room = budget.saturating_sub(used + dot.width()).max(1);
-    let middle: Vec<Span<'static>> = if let Some(keys) = app.keymap().pending() {
-        vec![Span::styled(
-            wrap::truncate(&words::keys::pending(lang, &keys), room),
+    let room = budget.saturating_sub(spans_width(&left) + 3).max(1);
+    // The news of the moment takes the place of the profile and of the quota.
+    let news: Option<(String, Style)> = if let Some(keys) = app.keymap().pending() {
+        Some((
+            words::keys::pending(lang, &keys),
             Style::new().fg(theme.warn),
-        )]
+        ))
     } else if let Some(hint) = hint {
-        vec![Span::styled(
-            wrap::truncate(hint, room),
-            Style::new().fg(theme.warn),
-        )]
+        Some((hint.to_owned(), Style::new().fg(theme.warn)))
     } else if app.shows_transcript() {
-        vec![Span::styled(
-            wrap::truncate(words::footer::transcript_keys(lang), room),
-            dim,
-        )]
-    } else if app.shows_help() {
-        vec![Span::styled(
-            wrap::truncate(&app.keymap().help(lang), room),
-            dim,
-        )]
+        Some((words::footer::transcript_keys(lang).to_owned(), dim))
     } else if app.is_running() {
         // The dialog says its own keys; while the agent works, how to take back the prompts that
         // wait, once some do.
-        match app.dialog().is_open() || app.queued().is_empty() {
-            true => Vec::new(),
-            false => vec![Span::styled(
-                wrap::truncate(words::footer::queued_keys(lang), room),
-                dim,
-            )],
-        }
+        (!app.dialog().is_open() && !app.queued().is_empty())
+            .then(|| (words::footer::queued_keys(lang).to_owned(), dim))
     } else if let Some(keys) = app.interruption_keys() {
-        vec![Span::styled(wrap::truncate(keys, room), dim)]
+        Some((keys.to_owned(), dim))
     } else if app.resume_armed() {
-        vec![Span::styled(
-            wrap::truncate(words::welcome::resume_keys(lang), room),
-            dim,
-        )]
-    } else if let Some(status) = app.status() {
-        vec![Span::styled(wrap::truncate(&clean(status), room), dim)]
+        Some((words::welcome::resume_keys(lang).to_owned(), dim))
     } else {
-        Vec::new()
+        app.status().map(|status| (clean(status), dim))
     };
-    // The model, the context past 60 % and the branch when it is not `main`, while they fit
-    // beside the keys or the news.
-    let mut facts = vec![(model_label(&app.header().model), dim)];
-    if let Some(context) = app
-        .context_gauge()
-        .filter(|context| context.percent() > CONTEXT_SHOWN)
-    {
-        let color = severity_color(context.severity(), theme).unwrap_or(theme.dim);
-        facts.push((
-            format!("ctx {}%", context.percent()),
-            Style::new().fg(color),
-        ));
-    }
-    if let Some(branch) = app
-        .checkout()
-        .and_then(tmrw_core::Checkout::branch)
-        .filter(|branch| *branch != "main")
-    {
-        facts.push((clean(branch), dim));
-    }
-    for (text, style) in facts {
-        let lead = if left.is_empty() { "" } else { " · " };
-        let after = spans_width(&middle) + if middle.is_empty() { 0 } else { 3 };
-        if spans_width(&left) + lead.width() + text.width() + after > budget {
-            break;
+    if let Some((text, style)) = news {
+        left.push(Span::styled(" · ", dim));
+        left.push(Span::styled(wrap::truncate(&text, room), style));
+    } else {
+        let profile = words::footer::Profile::of(app.level(), &app.header().permission_mode);
+        let mut facts = vec![(profile.label(lang).to_owned(), dim)];
+        if let Some(left_percent) = quota_left(app) {
+            let style = match left_percent < QUOTA_LOW {
+                true => Style::new().fg(theme.warn),
+                false => dim,
+            };
+            facts.push((words::footer::quota_left(lang, left_percent), style));
         }
-        if !lead.is_empty() {
-            left.push(Span::styled(lead, dim));
+        for (text, style) in facts {
+            if spans_width(&left) + 3 + text.width() > budget {
+                break;
+            }
+            left.push(Span::styled(" · ", dim));
+            left.push(Span::styled(text, style));
         }
-        left.push(Span::styled(text, style));
     }
-    let dot = if left.is_empty() { "" } else { " · " };
-    if !middle.is_empty() && !dot.is_empty() {
-        left.push(Span::styled(dot, dim));
-    }
-    left.extend(middle);
     let used = spans_width(&left);
-    // What the user's status line printed, after the alerts, in what the rest leaves, after the
-    // spaces of its `padding`.
     let mut right = alerts;
-    if !help && let Some(text) = app.status_text() {
+    if !keys.is_empty() {
+        if !right.is_empty() {
+            right.push(Span::styled(" · ", dim));
+        }
+        right.push(Span::styled(keys, dim));
+    }
+    // What the user's status line printed, last, in what the rest leaves, after the spaces of its
+    // `padding`.
+    if let Some(text) = app.status_text() {
         let lead = if right.is_empty() { "" } else { " · " };
-        let room = width.saturating_sub(used + alerts_width + lead.width() + 1);
+        let room = width.saturating_sub(used + right_width + lead.width() + 1);
         let padding = app.status_padding().min(room.saturating_sub(1));
         if room > padding {
             if !lead.is_empty() {
@@ -3094,9 +3175,22 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
     Line::from(spans)
 }
 
+/// What the tightest window of the account leaves, in percent; `None` when it is not known.
+fn quota_left(app: &App) -> Option<u8> {
+    let windows = app
+        .quota()
+        .iter()
+        .map(|pace| 100u8.saturating_sub(pace.used().percent().min(100) as u8));
+    let standing = app
+        .standing()
+        .into_iter()
+        .flat_map(|standing| [standing.five_hour_left, standing.seven_day_left]);
+    windows.chain(standing).min()
+}
+
 /// `sonnet 4.5` for `claude-sonnet-4-5-20250929`: the family and the version; any other name as
 /// it is.
-fn model_label(model: &str) -> String {
+pub(crate) fn model_label(model: &str) -> String {
     let name = model.strip_prefix("claude-").unwrap_or(model);
     let mut parts: Vec<&str> = name.split('-').collect();
     if parts.len() > 1
@@ -3115,23 +3209,6 @@ fn model_label(model: &str) -> String {
     clean(&format!("{} {}", family.join("-"), version.join(".")))
 }
 
-/// `● fix the date parser waits`, `● for you: 3`: what waits for the user, the other sessions and
-/// the decisions parked in the inbox.
-fn waiting_label(app: &App) -> Option<String> {
-    let lang = app.lang();
-    match (app.waiting(), app.parked().count()) {
-        ([], 0) => None,
-        ([one], 0) => Some(format!(
-            "● {}",
-            words::footer::session_waits(lang, &clean(one.title()))
-        )),
-        (sessions, parked) => Some(format!(
-            "● {}",
-            words::footer::for_you(lang, sessions.len() + parked)
-        )),
-    }
-}
-
 /// The colour of a gauge, `None` when it keeps quiet.
 fn severity_color(severity: Severity, theme: Theme) -> Option<ratatui::style::Color> {
     match severity {
@@ -3142,12 +3219,10 @@ fn severity_color(severity: Severity, theme: Theme) -> Option<ratatui::style::Co
     }
 }
 
-/// The right of the footer: what changes a decision, in the colour of its severity (a window used
-/// past 75 % or on its way to the limit, a budget past its threshold, a window of the account
-/// nearly empty, the account to switch to, the reopening, the sessions that wait). With `help`,
-/// what `/status` tells too: the windows, the cost, the account, the wake-up, the worktree and the
-/// branch. The windows stay in the side panel when it shows (`side`).
-fn alerts(app: &App, side: bool, help: bool) -> Vec<Span<'static>> {
+/// The right of the footer: what changes a decision, in the colour of its severity (the context
+/// nearly full, a budget past its threshold, the account to switch to, the reopening). The
+/// windows, the cost and the account are in `/status`.
+fn alerts(app: &App) -> Vec<Span<'static>> {
     let theme = app.theme();
     let lang = app.lang();
     let dim = Style::new().fg(theme.dim);
@@ -3158,29 +3233,20 @@ fn alerts(app: &App, side: bool, help: bool) -> Vec<Span<'static>> {
         }
         spans.push(Span::styled(text, style));
     };
-    for pace in app.quota().iter().filter(|_| !side) {
-        let severity = pace.severity();
-        let color = severity_color(severity, theme);
-        let alert = pace.used().percent() >= QUOTA_ALERT;
-        if !(alert || help && color.is_some()) {
-            continue;
-        }
-        let mut text = format!("{} {}%", pace.window().label(), pace.used().percent());
-        if let Some(limit_at) = pace.limit_before_reset() {
-            text.push(' ');
-            text.push_str(&narration::pace(lang, limit_at));
-        }
-        let color = match pace.level() {
-            PaceLevel::Error => theme.error,
-            PaceLevel::Warning => theme.warn,
-            PaceLevel::Ok => color.unwrap_or(theme.dim),
-        };
-        push(text, Style::new().fg(color));
+    if let Some(context) = app
+        .context_gauge()
+        .filter(|context| context.severity() >= Severity::Warning)
+    {
+        let color = severity_color(context.severity(), theme).unwrap_or(theme.dim);
+        push(
+            format!("ctx {}%", context.percent()),
+            Style::new().fg(color),
+        );
     }
     if let Some(cost) = app.tree_cost()
         && let Some(limit) = cost.limit_usd()
         && let Some(color) = severity_color(cost.severity(), theme)
-        && (help || cost.severity() >= Severity::Warning)
+        && cost.severity() >= Severity::Warning
     {
         push(
             format!("${:.2}/${limit:.2}", cost.spent_usd()),
@@ -3188,24 +3254,6 @@ fn alerts(app: &App, side: bool, help: bool) -> Vec<Span<'static>> {
         );
     }
     if let Some(standing) = app.standing() {
-        let low = standing.five_hour_left <= 100 - QUOTA_ALERT
-            || standing.seven_day_left <= 100 - QUOTA_ALERT;
-        if help || low {
-            let style = if low {
-                Style::new().fg(theme.warn)
-            } else {
-                dim
-            };
-            push(
-                words::footer::standing(
-                    lang,
-                    &clean(&standing.account),
-                    standing.five_hour_left,
-                    standing.seven_day_left,
-                ),
-                style,
-            );
-        }
         if let Some(to) = &standing.switch_to {
             let key = app
                 .keymap()
@@ -3223,32 +3271,7 @@ fn alerts(app: &App, side: bool, help: bool) -> Vec<Span<'static>> {
             );
         }
     }
-    if help && let Some(at) = app.next_wakeup() {
-        push(words::footer::wakes(lang, &narration::clock(at)), dim);
-    }
-    if let Some(waiting) = waiting_label(app) {
-        push(waiting, Style::new().bold());
-    } else if help && let Some(checkout) = app.checkout() {
-        push(checkout_label(checkout), dim);
-    }
     spans
-}
-
-/// `slot-1 · parity/tool-search ↑2 ~3`: the worktree, the branch, the commits ahead of the
-/// upstream and the files changed.
-fn checkout_label(checkout: &tmrw_core::Checkout) -> String {
-    let mut label = format!(
-        "{} · {}",
-        clean(checkout.worktree()),
-        clean(checkout.branch().unwrap_or("HEAD"))
-    );
-    if checkout.ahead() > 0 {
-        label.push_str(&format!(" ↑{}", checkout.ahead()));
-    }
-    if checkout.changed() > 0 {
-        label.push_str(&format!(" ~{}", checkout.changed()));
-    }
-    label
 }
 
 fn dim(text: impl Into<String>, theme: Theme) -> Line<'static> {
@@ -3491,8 +3514,9 @@ mod tests {
         assert!(screen.contains("/work"), "{screen}");
         let footer = screen.split('\n').next_back().unwrap_or_default();
         assert_eq!(
-            footer, "sonnet 4.5",
-            "the default mode shows nothing: {screen}"
+            footer.split_whitespace().collect::<Vec<_>>().join(" "),
+            "○ ready · Careful Ctrl+A agents · ? help",
+            "{screen}"
         );
     }
 
@@ -5085,12 +5109,12 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let screen = screen(&mut app, 100, 10);
 
         let footer = status_row(&screen);
-        assert_eq!(footer, "⏸ plan mode on · sonnet 4.5", "{screen}");
+        assert!(footer.starts_with("● working · Plan"), "{screen}");
         assert!(!footer.contains("claude-sonnet-4-5"), "{screen}");
         assert!(screen.contains("esc to interrupt"), "{screen}");
         assert_eq!(
-            status_colour(&mut app, "⏸ plan mode on"),
-            Some(app.theme().plan_mode)
+            status_colour(&mut app, "● working"),
+            Some(app.theme().working)
         );
     }
 
@@ -5222,7 +5246,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn the_sessions_that_wait_take_the_place_of_the_branch() {
+    fn the_sessions_that_wait_turn_the_footer_to_waiting_for_you() {
         let mut app = app();
         app.on_event(&Event::Checkout {
             session_id: session(),
@@ -5238,10 +5262,10 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
 
         app.on_event(&waits(&["fix the parser"]));
         let one = screen(&mut app, 100, 8);
-        assert!(one.ends_with("● fix the parser waits"), "{one}");
+        assert!(status_row(&one).starts_with("● waiting for you"), "{one}");
 
         app.on_event(&waits(&["a", "b"]));
-        assert!(screen(&mut app, 100, 8).ends_with("● for you: 2"));
+        assert!(status_row(&screen(&mut app, 100, 8)).starts_with("● waiting for you"));
 
         app.on_event(&waits(&[]));
         assert!(!screen(&mut app, 100, 8).contains("slot-1"));
@@ -5251,9 +5275,8 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     fn what_the_status_command_printed_shows_at_the_right_of_the_footer() {
         let mut app = app().with_status_command(crate::statusline::StatusCommand::new("x"));
         let plain = screen(&mut app, 80, 8);
-        assert_eq!(
-            plain.split('\n').next_back().unwrap_or_default(),
-            "sonnet 4.5",
+        assert!(
+            status_row(&plain).starts_with("○ ready · Careful"),
             "{plain}"
         );
 
@@ -5262,7 +5285,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
 
         let custom = screen(&mut app, 80, 8);
         let footer = status_row(&custom);
-        assert!(footer.starts_with("sonnet 4.5 "), "{custom}");
+        assert!(footer.starts_with("○ ready "), "{custom}");
         assert!(footer.ends_with(" branch main"), "at the right: {custom}");
 
         app.update(Update::Status(None));
@@ -5443,7 +5466,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn the_context_shows_in_the_status_past_60_percent_amber_from_85() {
+    fn the_context_shows_in_the_status_only_amber_from_85() {
         let mut app = app().with_host(Arc::new(SmallWindow));
         answered(&mut app, 6_000);
         assert!(
@@ -5453,11 +5476,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         );
 
         answered(&mut app, 6_100);
-        assert!(screen(&mut app, 120, 8).contains("sonnet 4.5 · ctx 61%"));
-        assert_eq!(
-            status_colour(&mut app, "ctx 61%"),
-            Some(Theme::default().dim)
-        );
+        assert!(!screen(&mut app, 120, 8).contains("ctx"), "a calm footer");
         answered(&mut app, 8_600);
         assert_eq!(
             status_colour(&mut app, "ctx 86%"),
@@ -5496,19 +5515,19 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn a_window_that_runs_out_before_its_reset_shows_red_with_the_hour() {
+    fn the_quota_left_turns_amber_under_20_percent() {
         let mut app = app();
         // Half the time gone, 30 % used: on pace, under the threshold.
         quota(&mut app, 0.3, 9_000);
-        assert!(!screen(&mut app, 120, 8).contains("5h"));
+        assert!(screen(&mut app, 120, 8).contains("70% left"));
 
-        // Two hours gone, 86 % used: past the alert, and the limit comes before the reset.
+        // Two hours gone, 86 % used: under 20 % left, in amber.
         quota(&mut app, 0.86, 3 * 3600);
         let screen = screen(&mut app, 120, 8);
-        assert!(screen.contains("5h 86% → limit "), "{screen}");
+        assert!(screen.contains("14% left"), "{screen}");
         assert_eq!(
-            status_colour(&mut app, "5h 86%"),
-            Some(Theme::default().error)
+            status_colour(&mut app, "14% left"),
+            Some(Theme::default().warn)
         );
     }
 
@@ -5528,17 +5547,14 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn the_footer_shows_the_account_what_its_windows_leave_and_the_reopening() {
+    fn the_footer_shows_the_tightest_window_and_the_reopening() {
         let mut open = app().with_accounting(std::sync::Arc::new(Held(None)));
         let shown = screen(&mut open, 140, 8);
-        assert!(
-            shown.contains("perso · 5h 12% left · 7d 64% left"),
-            "{shown}"
-        );
+        assert!(status_row(&shown).contains("12% left"), "{shown}");
         assert!(!shown.contains("resumes at"), "{shown}");
         let mut held = app().with_accounting(std::sync::Arc::new(Held(Some(1_800_000_000))));
         let shown = screen(&mut held, 140, 8);
-        assert!(shown.contains("· resumes at "), "{shown}");
+        assert!(shown.contains("resumes at "), "{shown}");
     }
 
     #[derive(Debug)]
@@ -5659,43 +5675,110 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn the_footer_names_the_worktree_and_the_branch_under_help_only() {
+    fn the_footer_hides_the_model_and_the_branch_and_the_help_lists_eight_shortcuts() {
         let mut app = app();
         app.on_event(&Event::Checkout {
             session_id: session(),
             checkout: tmrw_core::Checkout::new("slot-1".into(), Some("parity/x".into()), 2, 3),
         });
-        assert!(!screen(&mut app, 100, 8).contains("slot-1"));
+        let calm = screen(&mut app, 100, 12);
+        assert!(!status_row(&calm).contains("parity/x"), "{calm}");
+        assert!(!status_row(&calm).contains("sonnet"), "{calm}");
 
         app.apply(Action::Insert('?'));
-        let screen = screen(&mut app, 100, 8);
+        let help = screen(&mut app, 100, 14);
 
-        let last = screen.split('\n').next_back().unwrap_or_default();
-        assert!(last.ends_with("slot-1 · parity/x ↑2 ~3"), "{screen}");
+        assert!(help.contains("Shortcuts"), "{help}");
+        for key in [
+            "Enter",
+            "Shift+Enter",
+            "Ctrl+A",
+            "Ctrl+Q",
+            "Esc",
+            "Shift+Tab",
+            "?",
+        ] {
+            assert!(help.contains(key), "{key}: {help}");
+        }
+        assert!(help.contains("Everything here is also possible by asking me."));
+        assert!(help.contains("Esc to close"), "{help}");
+        // Two columns at 100: the first row holds two shortcuts.
+        let first = help
+            .lines()
+            .find(|row| row.contains("Send"))
+            .unwrap_or_default();
+        assert!(first.contains("Stop what I'm doing"), "{help}");
+        let mut small = self::app();
+        small.apply(Action::Insert('?'));
+        let narrow = screen(&mut small, 60, 16);
+        let first = narrow
+            .lines()
+            .find(|row| row.contains("Send"))
+            .unwrap_or_default();
+        assert!(!first.contains("Stop"), "{narrow}");
+        assert!(narrow.contains("Or just ask me."), "{narrow}");
     }
 
     #[test]
-    fn the_footer_keeps_only_the_windows_from_85_percent() {
-        let mut app = app();
-        quota(&mut app, 0.84, 600);
-        assert!(!screen(&mut app, 120, 8).contains("5h"));
-
-        quota(&mut app, 0.85, 600);
-        assert!(screen(&mut app, 120, 8).contains("5h 85%"));
+    fn the_footer_keeps_two_keys_at_100_columns_and_one_at_60() {
+        for (width, keys) in [(100, "Ctrl+A agents · ? help"), (60, "? help")] {
+            let mut app = app();
+            let shown = screen(&mut app, width, 10);
+            let footer = status_row(&shown);
+            assert!(footer.ends_with(keys), "{width}: {shown}");
+            assert!(
+                width != 60 || !footer.contains("Ctrl+A"),
+                "{width}: {shown}"
+            );
+            assert!(footer.width() <= width as usize, "{width}: {shown}");
+        }
     }
 
     #[test]
-    fn the_status_line_names_the_branch_unless_it_is_main() {
+    fn the_footer_says_working_with_the_profile_in_both_widths() {
+        for width in [100, 60] {
+            let mut app = app();
+            app.send("go".into());
+            let shown = screen(&mut app, width, 10);
+            assert!(
+                status_row(&shown).starts_with("● working · Careful"),
+                "{width}: {shown}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_start_screen_greets_and_reminds_the_keys_at_100_and_60_columns() {
+        for (width, reminder) in [
+            (100, "/ commands · ? shortcuts · Ctrl+A agents"),
+            (60, "/ · ? · Ctrl+A"),
+        ] {
+            let mut app = app();
+            let shown = screen(&mut app, width, 14);
+            assert!(shown.contains("Welcome back"), "{width}: {shown}");
+            assert!(shown.contains(reminder), "{width}: {shown}");
+            assert!(shown.contains("› Tell me what to do…"), "{width}: {shown}");
+            assert!(
+                shown.lines().all(|row| row.width() <= width as usize),
+                "{width}: {shown}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_status_page_says_everything_is_running_well_in_plain_words() {
         let mut app = app();
-        let on = |app: &mut App, branch: &str| {
-            app.on_event(&Event::Checkout {
-                session_id: session(),
-                checkout: tmrw_core::Checkout::new("slot-1".into(), Some(branch.into()), 0, 0),
-            });
-            status_row(&screen(app, 100, 8)).to_owned()
-        };
-        assert_eq!(on(&mut app, "main"), "sonnet 4.5");
-        assert_eq!(on(&mut app, "parity/x"), "sonnet 4.5 · parity/x");
+        for ch in "/status".chars() {
+            app.apply(Action::Insert(ch));
+        }
+        app.apply(Action::Submit);
+        let shown = screen(&mut app, 60, 20);
+        assert!(shown.contains("✓ Everything is running well"), "{shown}");
+        assert!(shown.contains("Autonomy"), "{shown}");
+        assert!(shown.contains("Careful"), "{shown}");
+        for banned in ["pilot", "framing", "scoping", "objective", "slug", "node"] {
+            assert!(!shown.to_lowercase().contains(banned), "{banned}: {shown}");
+        }
     }
 
     #[test]
@@ -5718,7 +5801,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let status = top + 3;
         assert!(rows[top + 1].starts_with('›'), "{rows:?}");
         assert!(rule(&rows[top + 2]), "{rows:?}");
-        assert!(rows[status].starts_with("sonnet 4.5"), "{rows:?}");
+        assert!(rows[status].starts_with("● working"), "{rows:?}");
         let agent = rows
             .iter()
             .position(|row| row.starts_with("● explore  map the parser"))
@@ -6169,7 +6252,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
                 .with_depth(tmrw_core::Depth::Direct);
                 footer.send(text.clone());
                 let shown = whole_screen(&mut footer, width, 20);
-                assert!(shown.contains("plan mode"), "{width}: {shown}");
+                assert!(shown.contains("working"), "{width}: {shown}");
             }
         }
     }

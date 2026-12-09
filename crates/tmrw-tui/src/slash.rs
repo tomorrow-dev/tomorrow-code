@@ -2302,6 +2302,7 @@ pub(crate) fn pick_sessions(app: &mut App, search: &str, unfold: bool) {
                 crate::palette::Unfold {
                     open: unfold,
                     palette: false,
+                    ..Default::default()
                 },
             )
             .into_items();
@@ -2791,7 +2792,66 @@ impl SlashCommand for Status {
         "model, session, permissions and directory"
     }
 
-    fn run(&self, app: &mut App, _args: &str) {
+    fn run(&self, app: &mut App, args: &str) {
+        match args.trim() {
+            "verbose" => Self::verbose(app),
+            _ => Self::calm(app),
+        }
+    }
+}
+
+impl Status {
+    /// The calm page: all is well, or the problem in a sentence, then a few rows.
+    fn calm(app: &mut App) {
+        use crate::words::footer as words;
+        let lang = app.lang();
+        let tightest = app
+            .quota()
+            .iter()
+            .max_by_key(|pace| pace.used().percent())
+            .map(|pace| {
+                (
+                    100u8.saturating_sub(pace.used().percent().min(100) as u8),
+                    crate::narration::day_clock(pace.reset()),
+                )
+            });
+        let mut text = format!("{}\n\n", words::status_title(lang));
+        match &tightest {
+            Some((0, until)) => {
+                text.push_str(&format!("✗ {}\n\n", words::status_used_up(lang, until)));
+            }
+            _ => text.push_str(&format!("✓ {}\n\n", words::status_ok(lang))),
+        }
+        let mut row = |index: usize, value: String| {
+            text.push_str(&format!("{:<12}{value}\n", words::status_row(lang, index)));
+        };
+        if let Some(standing) = app.standing() {
+            row(0, words::status_signed_in(lang, &standing.account));
+        }
+        match tightest {
+            Some((left, until)) => row(1, words::status_left_until(lang, left, &until)),
+            None => {
+                if let Some(left) = app
+                    .standing()
+                    .map(|s| s.five_hour_left.min(s.seven_day_left))
+                {
+                    row(1, words::quota_left(lang, left));
+                }
+            }
+        }
+        let profile = words::Profile::of(app.level(), &app.header().permission_mode);
+        row(2, profile.label(lang).to_owned());
+        row(3, crate::view::model_label(&app.header().model));
+        if let Some(context) = app.context_gauge() {
+            row(4, format!("{}%", context.percent()));
+        }
+        row(5, crate::view::clean(&app.header().cwd));
+        text.push_str(&format!("\n{}", words::status_more(lang)));
+        app.notice(Level::Info, text);
+    }
+
+    /// Everything the session knows: the page of before the calm one.
+    fn verbose(app: &mut App) {
         let header = app.header();
         let mut text = format!(
             "Model: {}\nEffort: {}\nSession: {}\nPermissions: {}\nDirectory: {}\nTurn: {}",
@@ -4202,7 +4262,7 @@ mod tests {
     fn effort_lists_the_levels_of_the_model_and_choosing_one_asks_the_core() {
         let mut app = hosted(&[], &[]);
         submit(&mut app, "/effort medium");
-        submit(&mut app, "/status");
+        submit(&mut app, "/status verbose");
         assert!(last_notice(&app).contains("Effort: medium"));
 
         assert_eq!(submit(&mut app, "/effort"), None);
@@ -4263,7 +4323,7 @@ mod tests {
     fn exit_quits_and_status_and_cost_report() {
         let mut app = hosted(&[], &[]);
 
-        submit(&mut app, "/status");
+        submit(&mut app, "/status verbose");
         let status = last_notice(&app);
         assert!(
             status.contains("Model: m")

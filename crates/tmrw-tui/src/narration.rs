@@ -72,7 +72,6 @@ const JUST_NOW: Localized = Localized::new("à l'instant", "just now");
 const MINUTES_AGO: Localized = Localized::new("il y a {} min", "{} min ago");
 const HOURS_AGO: Localized = Localized::new("il y a {} h", "{} h ago");
 const DAYS_AGO: Localized = Localized::new("il y a {} j", "{} d ago");
-const PACE: Localized = Localized::new("→ limite {}", "→ limit {}");
 const MAIN: Localized = Localized::new("principal", "main");
 const MISSION: Localized = Localized::new("Mission", "Mission");
 const MISSION_GROUPS: [Localized; 4] = [
@@ -368,11 +367,6 @@ pub fn no_quota(lang: Lang) -> &'static str {
 /// What `/rate-limit-options` offers once a window is spent.
 pub fn rate_limit_options(lang: Lang) -> &'static str {
     RATE_LIMIT_OPTIONS.get(lang)
-}
-
-/// `→ limit 16:40`: the hour the pace reaches the limit, before the reset.
-pub fn pace(lang: Lang, limit_at: u64) -> String {
-    PACE.get(lang).replacen("{}", &clock(limit_at), 1)
 }
 
 pub fn plan(lang: Lang) -> &'static str {

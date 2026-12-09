@@ -31,9 +31,9 @@ const PALETTE_TITLE: Localized = Localized::new(
     "Palette : commandes, skills, sessions, modèles",
     "Palette: commands, skills, sessions, models",
 );
-const WAITS: Localized = Localized::new("attend", "waits");
-const WORKS: Localized = Localized::new("travaille", "works");
-const DONE: Localized = Localized::new("finie", "done");
+const WAITS: Localized = Localized::new("attend ta réponse", "waiting for you");
+const WORKS: Localized = Localized::new("en cours", "working");
+const DONE: Localized = Localized::new("terminé", "done");
 const DONE_TODAY: Localized = Localized::new("{} finies aujourd'hui", "{} finished today");
 const UNFOLD: Localized = Localized::new("entrée déplie", "enter unfolds");
 const ACCOUNT_KIND: Localized = Localized::new("compte · /login", "account · /login");
@@ -184,4 +184,17 @@ pub(crate) fn account_kind(lang: Lang) -> &'static str {
 /// A model of the palette.
 pub(crate) fn model_kind(lang: Lang) -> &'static str {
     MODEL_KIND.get(lang)
+}
+
+const AGENTS_TITLE: Localized = Localized::new("Agents", "Agents");
+const NO_AGENTS: Localized = Localized::new("Aucun agent pour l'instant.", "No agents yet.");
+
+/// The title of the list of Ctrl+A, before the count.
+pub(crate) fn agents_title(lang: Lang) -> &'static str {
+    AGENTS_TITLE.get(lang)
+}
+
+/// Ctrl+A with no other session to show.
+pub(crate) fn no_agents(lang: Lang) -> &'static str {
+    NO_AGENTS.get(lang)
 }

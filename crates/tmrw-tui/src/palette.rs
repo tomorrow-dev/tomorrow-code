@@ -93,10 +93,24 @@ impl Sessions {
                 continue;
             }
             let age = narration::age(lang, now, session.last_active_ms);
-            let short: String = session.id.chars().take(8).collect();
-            let pr = session.pr.map_or(String::new(), |pr| format!(" · #{pr}"));
-            let detail = format!("{} · {age} · {short}{pr}", words::keys::state(lang, state));
-            let item = Item::new(Choice::Session(session.id), session.title, detail);
+            let item = if unfold.agents {
+                // One line per agent: the glyph of its state, its title, what it does and since when.
+                let glyph = match state {
+                    State::Waits => "●",
+                    State::Works => "◐",
+                    State::DoneToday | State::Older => "✓",
+                };
+                Item::new(
+                    Choice::Session(session.id),
+                    format!("{glyph} {}", session.title),
+                    format!("{} · {age}", words::keys::state(lang, state)),
+                )
+            } else {
+                let short: String = session.id.chars().take(8).collect();
+                let pr = session.pr.map_or(String::new(), |pr| format!(" · #{pr}"));
+                let detail = format!("{} · {age} · {short}{pr}", words::keys::state(lang, state));
+                Item::new(Choice::Session(session.id), session.title, detail)
+            };
             match state {
                 State::Waits => grouped.waiting.push(item),
                 _ => grouped.rest.push(item),
@@ -118,6 +132,8 @@ impl Sessions {
 pub(crate) struct Unfold {
     pub open: bool,
     pub palette: bool,
+    /// The list of Ctrl+A: one clean line per agent.
+    pub agents: bool,
 }
 
 /// The rows of the palette, in their order.
@@ -241,6 +257,7 @@ mod tests {
             let open = Unfold {
                 open: true,
                 palette: false,
+                agents: false,
             };
             assert_eq!(
                 Sessions::group(Lang::En, "", &[], sessions(), open)

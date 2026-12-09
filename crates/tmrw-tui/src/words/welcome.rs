@@ -32,6 +32,68 @@ const RESUME_KEYS: Localized = Localized::new(
     "entrée reprend · ↑↓ choisit · /resume toutes",
     "enter resume · ↑↓ choose · /resume all",
 );
+const BACK: Localized = Localized::new("Content de te revoir", "Welcome back");
+const WAITING: Localized = Localized::new("Ça t'attend", "Waiting for you");
+const QUESTIONS: Localized = Localized::new("{} questions", "{} questions");
+const QUESTION: Localized = Localized::new("{} question", "{} question");
+const MOST_URGENT: Localized = Localized::new("La plus urgente : {}", "Most urgent: {}");
+const ANSWER: Localized = Localized::new(
+    "Enter  Répondre   ou écris une demande ci-dessous",
+    "Enter  Answer   or type a request below",
+);
+const REMINDER: Localized = Localized::new(
+    "/ commandes · ? raccourcis · Ctrl+A agents",
+    "/ commands · ? shortcuts · Ctrl+A agents",
+);
+const REMINDER_SHORT: Localized = Localized::new("/ · ? · Ctrl+A", "/ · ? · Ctrl+A");
+const PLACEHOLDER: Localized = Localized::new("Dis-moi quoi faire…", "Tell me what to do…");
+const PLACEHOLDER_NEXT: Localized =
+    Localized::new("Dis-moi quoi faire ensuite…", "Tell me what to do next…");
+
+/// The greeting of the start screen.
+pub(crate) fn back(lang: Lang) -> &'static str {
+    BACK.get(lang)
+}
+
+/// The heading of what waits for the person.
+pub(crate) fn waiting(lang: Lang) -> &'static str {
+    WAITING.get(lang)
+}
+
+/// `16 questions`: how many decisions wait.
+pub(crate) fn questions(lang: Lang, count: usize) -> String {
+    match count {
+        1 => QUESTION.fill(lang, &[&count]),
+        _ => QUESTIONS.fill(lang, &[&count]),
+    }
+}
+
+/// `Most urgent: install "qrcode"?`.
+pub(crate) fn most_urgent(lang: Lang, ask: &str) -> String {
+    MOST_URGENT.fill(lang, &[&ask])
+}
+
+/// The one key of the start screen, and the other way to go on.
+pub(crate) fn answer(lang: Lang) -> &'static str {
+    ANSWER.get(lang)
+}
+
+/// The last line of the start screen, shorter on a narrow terminal.
+pub(crate) fn reminder(lang: Lang, narrow: bool) -> &'static str {
+    match narrow {
+        true => REMINDER_SHORT.get(lang),
+        false => REMINDER.get(lang),
+    }
+}
+
+/// What the empty input says, at the start and after.
+pub(crate) fn placeholder(lang: Lang, started: bool) -> &'static str {
+    match started {
+        true => PLACEHOLDER_NEXT.get(lang),
+        false => PLACEHOLDER.get(lang),
+    }
+}
+
 /// The title of the panel of the first launch.
 pub(crate) fn title(lang: Lang) -> &'static str {
     TITLE.get(lang)

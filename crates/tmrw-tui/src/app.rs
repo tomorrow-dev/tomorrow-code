@@ -4163,6 +4163,18 @@ impl App {
                     return Some(self.open_agent(&task.id, &task.name, true));
                 }
             }
+            // Enter on the start screen with questions that wait: their questionnaire.
+            Action::Submit
+                if self.composer.is_empty()
+                    && !self.is_running()
+                    && self.conversation.is_empty()
+                    && self.parked().count() > 0 =>
+            {
+                let command = slash::run(self, "inbox");
+                if command.is_some() {
+                    self.asked = command;
+                }
+            }
             // Enter on an empty input, with no question to open, no agent running and no turn:
             // « go », the next item of the project's backlog.
             Action::Submit
@@ -4180,6 +4192,12 @@ impl App {
                 return command;
             }
             // With no turn running, Ctrl+Q sends as Enter does.
+            Action::QueueAfterTurn if self.composer.is_empty() && !self.is_running() => {
+                let command = slash::run(self, "inbox");
+                if command.is_some() {
+                    self.asked = command;
+                }
+            }
             Action::QueueAfterTurn => {
                 let command = self.submit(Queuing::AfterTurn);
                 self.unstash_after_send();
@@ -4239,6 +4257,7 @@ impl App {
             }
             Action::Down => self.composer.down(),
             Action::SearchHistory => self.search_history(),
+            Action::LineStart if self.composer.is_empty() => self.open_agent_list(),
             Action::LineStart => self.composer.line_start(),
             Action::LineEnd => self.composer.line_end(),
             Action::WordLeft => self.composer.word_left(),
@@ -4332,6 +4351,7 @@ impl App {
             crate::palette::Unfold {
                 open: unfold,
                 palette: true,
+                agents: false,
             },
         );
         let items = crate::palette::items(
@@ -4346,6 +4366,39 @@ impl App {
             crate::words::keys::palette_title(self.lang),
             items,
         ));
+    }
+
+    /// Ctrl+A: the agents of the project, one line each, the one that waits for the person first.
+    fn open_agent_list(&mut self) {
+        let sessions = match self.host().map(|host| host.sessions()) {
+            Some(Ok(sessions)) => sessions,
+            _ => Vec::new(),
+        };
+        let items = crate::palette::Sessions::group(
+            self.lang,
+            &self.header.session_id,
+            &self.waiting,
+            sessions,
+            crate::palette::Unfold {
+                open: true,
+                palette: false,
+                agents: true,
+            },
+        )
+        .into_items();
+        if items.is_empty() {
+            self.notice(
+                Level::Info,
+                crate::words::keys::no_agents(self.lang).to_owned(),
+            );
+            return;
+        }
+        let title = format!(
+            "{} · {}",
+            crate::words::keys::agents_title(self.lang),
+            items.len()
+        );
+        self.pick(Picker::new(title, items).menu());
     }
 
     /// A command chosen in the palette: one of the screen runs; a skill or a command of the
