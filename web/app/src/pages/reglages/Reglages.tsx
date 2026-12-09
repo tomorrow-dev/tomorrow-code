@@ -29,6 +29,7 @@ const groupName = (g: Group) => t(`set.g.${g}`);
 export default function Reglages() {
   const [doc, { refetch, mutate }] = createResource("global", load);
   const [query, setQuery] = createSignal("");
+  const [current, setCurrent] = createSignal<Group | null>("autonomy");
   const [open, setOpen] = createSignal(!!param("s") || !!param("adv"));
   const q = () => query().trim().toLowerCase();
   const item = (key: string) =>
@@ -242,22 +243,6 @@ export default function Reglages() {
           </div>
         }
       >
-        <div class="set-pills" role="group" aria-label={t("set.groups")}>
-          <For each={GROUPS}>
-            {(g) => (
-              <a
-                href={`#g-${g}`}
-                hidden={shown(g).length === 0}
-                onClick={(e) => {
-                  e.preventDefault();
-                  document.getElementById(`g-${g}`)?.scrollIntoView({ behavior: "smooth" });
-                }}
-              >
-                {groupName(g)}
-              </a>
-            )}
-          </For>
-        </div>
         <Show
           when={doc() || doc.error}
           fallback={
@@ -269,8 +254,14 @@ export default function Reglages() {
           <For each={GROUPS}>
             {(g) => (
               <Show when={shown(g).length > 0}>
-                <section class="set-grp" id={`g-${g}`}>
-                  <h2>{groupName(g)}</h2>
+                <details
+                  class="set-grp"
+                  open={current() === g || !!q()}
+                  onToggle={(e) =>
+                    e.currentTarget.open ? setCurrent(g) : setCurrent((c) => (c === g ? null : c))
+                  }
+                >
+                  <summary>{groupName(g)}</summary>
                   <div class="box">
                     <For each={shown(g)}>
                       {(r) => (
@@ -286,7 +277,7 @@ export default function Reglages() {
                       )}
                     </For>
                   </div>
-                </section>
+                </details>
               </Show>
             )}
           </For>
