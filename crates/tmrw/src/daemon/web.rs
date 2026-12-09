@@ -141,9 +141,8 @@ pub async fn start(
     }));
     let serve = tokio::spawn(async move {
         let _stop = stop;
-        match serve.await {
-            Ok(Err(error)) => log(&format!("[web] stopped: {error}")),
-            Ok(Ok(())) | Err(_) => {}
+        if let Ok(Err(error)) = serve.await {
+            log(&format!("[web] stopped: {error}"));
         }
     });
     Ok(vec![follow, news, serve])
