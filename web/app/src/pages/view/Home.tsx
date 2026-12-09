@@ -1,4 +1,4 @@
-import { For, type JSX, Show } from "solid-js";
+import { For, type JSX, lazy, Show } from "solid-js";
 import { state } from "../../data";
 import { decisionTitle, queue, short } from "../../decisions";
 import { AgentCount, AgentLine } from "../../doing/Agent";
@@ -21,6 +21,7 @@ import Evening from "./Evening";
 import { onScreen, setOpenDecision, setReviewing, setReviewScope } from "./openDecision";
 import { UpToYou } from "./UpToYou";
 
+const FirstWin = lazy(() => import("./FirstWin"));
 const LINE = 120;
 const DOING_MAX = 3;
 const SHIPPED_MAX = 4;
@@ -132,6 +133,7 @@ export default function Home() {
           <div class="hm">
             <AgentCount sessions={state.sessions.filter((s) => inScope(s.project))} />
             <UpToYou />
+            <FirstWin items={items()} />
             <Show when={waiting() === 0}>
               <p class="hm-calm">{t("home.calm")}</p>
             </Show>
@@ -285,6 +287,11 @@ export default function Home() {
               </section>
             </Show>
             <Evening />
+            <Show when={project() || state.projects.length === 1}>
+              <a class="hm-none" href={href("/mise-en-place", project() || state.projects[0]?.id)}>
+                {t("home.setup")}
+              </a>
+            </Show>
           </div>
         </Show>
       </Show>

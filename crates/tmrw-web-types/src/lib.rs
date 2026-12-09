@@ -851,6 +851,52 @@ pub enum FirstRunAnswer {
     Skip,
 }
 
+/// Something the optional setup of a project found in its repository, as the web says it
+/// (« j'ai vu {value} dans {place} »): `kind` names the sentence, the web owns the words.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SetupEvidence {
+    pub kind: String,
+    pub value: String,
+    pub place: String,
+}
+
+/// A question of the setup, drawn from what was found: `id` names the words, `options` are the
+/// answers it accepts, the recommended one first.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SetupQuestion {
+    pub id: String,
+    pub evidence: Vec<SetupEvidence>,
+    pub options: Vec<String>,
+}
+
+/// What git still lacks in a project to save and keep its work.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SetupGit {
+    /// Git knows no name or no email to sign with.
+    pub identity_missing: bool,
+    /// A remote repository exists; without one a delivery stays on the machine.
+    pub has_origin: bool,
+    /// The `gh` program is there to create a private repository.
+    pub can_publish: bool,
+}
+
+/// The read-only analysis of a project (`GET /api/setup`) and the questions it leads to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SetupReport {
+    pub project: String,
+    /// What the project is made of (`rust`, `node`, `python`, `go`, `ruby`, `java`).
+    pub stack: Vec<String>,
+    /// Five at most.
+    pub questions: Vec<SetupQuestion>,
+    pub git: SetupGit,
+    /// The answers were already recorded in `.tmrw/setup.json`.
+    pub done: bool,
+}
+
 /// An error of the web client, as it reports it (`POST /api/client-errors`): the message of the
 /// error, a short stack and the page, never anything the person typed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1489,6 +1535,22 @@ pub enum Command {
     FirstRun {
         project: String,
         answer: FirstRunAnswer,
+    },
+    /// Records the answers of the optional setup of `project` (question id to option) in its
+    /// `.tmrw/setup.json` and applies what they decide.
+    Setup {
+        project: String,
+        answers: BTreeMap<String, String>,
+    },
+    /// Sets the name and email git signs with in `project` only.
+    GitIdentity {
+        project: String,
+        name: String,
+        email: String,
+    },
+    /// Creates a private GitHub repository for `project` as its `origin`.
+    GitPublish {
+        project: String,
     },
     /// Sets the status of the tracked item `id`.
     BacklogSetStatus {

@@ -191,6 +191,11 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// The setup analysis of `project`; `None` when the backend keeps no project.
+    fn setup(&self, _project: &str) -> Option<tmrw_web_types::SetupReport> {
+        None
+    }
+
     /// The page of the objective `id`: `Some(None)` when there is none of that id.
     fn objective(&self, _id: &str) -> Option<Option<tmrw_web_types::ObjectiveDetail>> {
         None

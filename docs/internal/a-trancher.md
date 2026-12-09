@@ -17,7 +17,7 @@ Ce qui attend une décision ou une action de l'utilisateur (mise à jour le 2026
 - **`showTurnDuration` :** le livrer seul (type web, `web_bindings`, TUI ensemble) ; utile sur VPS.
 - **Notifications de fin de tour et de demande :** les lier à la notification existante.
 - **Historique des actions de la personne :** aujourd'hui dans `localStorage` (100 lignes). Recommandation : une table du journal SQLite et `GET/POST /api/v1/actions`.
-- **Dépôt privé GitHub et identité git dans le web :** seule `tmrw project publish` existe. À livrer avec ton accord explicite.
+- **Dépôt privé GitHub et identité git dans le web :** livrés sur `/mise-en-place` (commandes `git_publish`, `git_identity`), sur demande de la personne seulement.
 - **Captures avant/après par élément (P8b) :** le faire après la fusion, sans bloquer l'élément.
 - **Audit A1 :** restent A1-008 à 011, 014 à 016, 018, 019, 020 (dans l'ordre, rien à trancher) ; A1-012 à confirmer dans un vrai terminal.
 

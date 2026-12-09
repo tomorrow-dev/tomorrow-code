@@ -316,6 +316,13 @@ export default function SessionPage() {
                         <a role="menuitem" href={href(NEW_SESSION.path)}>
                           {t("session.new")}
                         </a>
+                        <Show when={detail().head.project}>
+                          {(p) => (
+                            <a role="menuitem" href={href("/mise-en-place", p())}>
+                              {t("session.setup")}
+                            </a>
+                          )}
+                        </Show>
                         <button role="menuitem" type="button" onClick={undoTurn}>
                           {t("session.undo")}
                         </button>

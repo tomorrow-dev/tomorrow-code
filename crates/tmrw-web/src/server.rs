@@ -308,6 +308,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/bilan", get(bilan))
         .route("/api/objective", get(objective))
         .route("/api/capacity", get(capacity))
+        .route("/api/setup", get(setup))
         .route("/api/summary", get(summary))
         .route("/api/summary/seen", post(summary_seen))
         .route("/api/summary/at", post(summary_at))
@@ -765,6 +766,21 @@ async fn objective(State(app): State<Arc<App>>, Query(query): Query<ObjectiveQue
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+/// The optional setup analysis of a project.
+async fn setup(State(app): State<Arc<App>>, Query(query): Query<ProofProject>) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.setup(&query.p)).await {
+        Ok(Some(report)) => Json(report).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct ProofProject {
+    p: String,
 }
 
 #[derive(Deserialize)]

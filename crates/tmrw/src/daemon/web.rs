@@ -2430,6 +2430,42 @@ impl Backend for DaemonBackend {
                 crate::first_run::answer(Path::new(&project), &answer).map_err(Rejected::new)?;
                 Ok(None)
             }
+            Command::Setup { project, answers } => {
+                self.known_project(Some(project.clone()))?;
+                crate::setup::Setup::new(Path::new(&project))
+                    .apply(&answers)
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
+            Command::GitIdentity {
+                project,
+                name,
+                email,
+            } => {
+                self.known_project(Some(project.clone()))?;
+                let root = Path::new(&project);
+                let runner = crate::projects::System;
+                crate::projects::ready::set_identity(&runner, root, &name, &email)
+                    .and_then(|()| crate::projects::ready::first_commit(&runner, root).map(drop))
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
+            Command::GitPublish { project } => {
+                self.known_project(Some(project.clone()))?;
+                let root = Path::new(&project);
+                if crate::projects::ready::has_origin(root) {
+                    return Err(Rejected::new(
+                        "this project already has a remote repository",
+                    ));
+                }
+                let name = root
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .ok_or_else(|| Rejected::new("this folder has no name"))?;
+                crate::projects::ready::publish(&crate::projects::System, root, &name)
+                    .map_err(Rejected::new)?;
+                Ok(None)
+            }
             Command::BacklogSetStatus { id, status } => {
                 let root = self.backlog_owner(&id)?;
                 super::backlog::set_status(&root, &id, status)
@@ -3026,6 +3062,12 @@ impl Backend for DaemonBackend {
             &journal,
             jiff::Timestamp::now().as_second(),
         )
+    }
+
+    fn setup(&self, project: &str) -> Option<tmrw_web_types::SetupReport> {
+        self.vue().projects.contains_key(project).then_some(())?;
+        let root = Path::new(project);
+        Some(crate::setup::Setup::new(root).report(crate::setup::git_state(root)))
     }
 
     fn backlog_proof(&self, project: &str, id: &str, shot: &str) -> Option<Vec<u8>> {

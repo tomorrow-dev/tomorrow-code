@@ -69,6 +69,7 @@ const Nouvelle = page("newSession", () => import("../pages/nouvelle/Nouvelle"));
 const Code = page("code", () => import("../pages/code/Code"));
 const Objectifs = page(["goals", "onboarding"], () => import("../pages/objectifs/Objectifs"));
 const Objectif = page("goals", () => import("../pages/objectif/Objectif"));
+const SetupPage = page("onboarding", () => import("../pages/setup/Setup"));
 const FirstRun = page("onboarding", () => import("../pages/onboarding/FirstRun"));
 
 /** An old address that now lives under another one. */
@@ -234,6 +235,9 @@ export function Shell() {
             </Match>
             <Match when={path() === "/objectif"}>
               <Objectif />
+            </Match>
+            <Match when={path() === "/mise-en-place"}>
+              <SetupPage />
             </Match>
             <Match when={path() === "/demarrer"}>
               <FirstRun />
