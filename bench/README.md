@@ -87,6 +87,20 @@ Perf de `tmrw` (sans bloquer, `--no-perf` pour l'omettre) : `tmrw -p` est lancé
 
 La nightly (`release/nightly.sh`) le lance après sa garde verte, si `target/debug/tmrw` existe : optionnel, il ne bloque jamais la release ; le résultat va dans `~/.local/state/tmrw-release/history` et `dogfood.log`.
 
+## Recette réelle (`bench/acceptance.sh`), avant chaque release
+
+Les tests tournent sur fixtures ; les défauts graves du 2026-12-09 n'ont été vus que sur le VPS
+réel. Étape manuelle avant chaque release : `bench/acceptance.sh [--budget 1] [--timeout 900]
+[<hôte ssh>]` (défaut `root@100.124.123.77`, puis `su - sam`). Il crée un projet jetable
+`acceptance-<heure>` (dépôt distant privé si `gh` est connecté), déroule phrase d'objectif,
+éléments, niveau d'autonomie, pilote sur un seul élément (HELLO.md), vérifie le résultat observable
+(fichier, commit, PR ou fusion locale, élément « fait », aucun refus de permission, aucune clé
+brute `daemon.`, session avec messages, niveau affiché = niveau appliqué) puis supprime tout
+(`tmrw project delete --files`). Une ligne verte ou rouge par vérification ; code de sortie 1 si
+une est rouge. `release/nightly.sh --acceptance` l'ajoute à la passe (désactivé par défaut : il
+consomme du quota ; informatif, il ne bloque pas la release). Il ne touche que les projets
+`acceptance-*`.
+
 ## A/B de version de prompt
 
 `tmrw bench --harness tmrw,tmrw-b --prompt-b-file <texte>` rejoue le corpus avec deux versions du prompt

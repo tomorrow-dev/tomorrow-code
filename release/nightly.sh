@@ -3,6 +3,8 @@
 # clippy, tests) and, when green, publishes it on the `latest` channel with release.sh. A red commit
 # is not guarded twice. Run every 3 h by the user timer `tmrw-nightly` on the release machine.
 # Usage: release/nightly.sh            one pass
+#        release/nightly.sh --acceptance   one pass, then the real acceptance (bench/acceptance.sh on the
+#                                      VPS; off by default, it spends model quota; it never blocks the release)
 #        release/nightly.sh install    writes and starts the timer
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -10,6 +12,8 @@ work="${TMRW_RELEASE_DIR:-$HOME/.cache/tmrw-release}"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/tmrw-release"
 mkdir -p "$state"
 
+acceptance=
+[ "${1:-}" = --acceptance ] && acceptance=1
 if [ "${1:-}" = install ]; then
   units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
   mkdir -p "$units"
@@ -97,6 +101,13 @@ if cargo fmt --all --check >"$state/guard.log" 2>&1 &&
       echo "$started ${commit:0:8} autonomy dogfood green" >>"$state/history"
     else
       echo "$started ${commit:0:8} autonomy dogfood red, see $state/dogfood.log" >>"$state/history"
+    fi
+  fi
+  if [ -n "$acceptance" ]; then
+    if "$work/bench/acceptance.sh" >"$state/acceptance.log" 2>&1; then
+      echo "$started ${commit:0:8} real acceptance green" >>"$state/history"
+    else
+      echo "$started ${commit:0:8} real acceptance red, see $state/acceptance.log" >>"$state/history"
     fi
   fi
   "$root/release/release.sh" "$commit"

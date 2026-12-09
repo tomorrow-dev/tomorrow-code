@@ -44,6 +44,18 @@ enum ProjectCommand {
     /// Archive a project (by id, folder or name; the current one by default): it leaves the lists,
     /// nothing is deleted
     Remove { project: Option<String> },
+    /// Delete a project for good: it leaves the registry, its pilot settings and the `.tmrw` of
+    /// its worktrees go, and its sessions and decisions are hidden in the journal (which stays
+    /// append-only). The folder stays unless `--files`.
+    Delete {
+        project: String,
+        /// Also erase the project's folder and its worktrees
+        #[arg(long)]
+        files: bool,
+        /// Do not ask for confirmation
+        #[arg(long, short = 'y')]
+        yes: bool,
+    },
     /// The host the new sessions of a project or group go to when it is online with room
     /// (`preferredHost`); without HOST, the router chooses again
     Host {
@@ -107,6 +119,11 @@ impl ProjectCommand {
                 };
                 return Ok(());
             }
+            Self::Delete {
+                project,
+                files,
+                yes,
+            } => return delete(file, &project, files, yes, out),
             Self::Remove { project } => {
                 let project = project.unwrap_or_else(|| {
                     crate::projects::Checkout::root_of(cwd)
@@ -131,6 +148,81 @@ impl ProjectCommand {
         let _ = writeln!(out, "added {} ({})", made.0.as_str(), made.1.display());
         Ok(())
     }
+}
+
+/// The worktrees of the repository at `root`, other than `root` itself.
+fn worktrees_of(root: &Path) -> Vec<PathBuf> {
+    let Ok(output) = std::process::Command::new("git")
+        .args(["worktree", "list", "--porcelain"])
+        .current_dir(root)
+        .output()
+    else {
+        return Vec::new();
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| line.strip_prefix("worktree "))
+        .map(PathBuf::from)
+        .filter(|path| path != root)
+        .collect()
+}
+
+/// `tmrw project delete`: see [`ProjectCommand::Delete`].
+fn delete(
+    file: &RegistryFile,
+    key: &str,
+    files: bool,
+    yes: bool,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let registry = file.load()?;
+    let project = registry
+        .find(key)
+        .ok_or_else(|| format!("no project {key}"))?;
+    let id = project.id().as_str().to_owned();
+    let name = project.name().to_owned();
+    let root = project.local_path().map(PathBuf::from);
+    if !yes {
+        let _ = write!(
+            out,
+            "Delete {name}{}? [y/N] ",
+            if files { " and its files" } else { "" }
+        );
+        let _ = out.flush();
+        let mut answer = String::new();
+        let _ = std::io::stdin().read_line(&mut answer);
+        if !matches!(answer.trim(), "y" | "Y" | "yes") {
+            return Err("not deleted".to_owned());
+        }
+    }
+    let worktrees = root.as_deref().map(worktrees_of).unwrap_or_default();
+    for path in worktrees.iter().chain(root.iter()) {
+        let _ = std::fs::remove_dir_all(path.join(".tmrw"));
+    }
+    let journal = tmrw_store::Journal::open(file.data().join("journal.db"))
+        .map_err(|error| error.to_string())?;
+    for path in worktrees.iter().chain(root.iter()) {
+        journal
+            .bury_project(&path.to_string_lossy())
+            .map_err(|error| error.to_string())?;
+    }
+    if let Some(root) = &root {
+        crate::daemon::autopilot::forget_project(file.data(), &root.to_string_lossy())?;
+    }
+    crate::daemon::autopilot::forget_project(file.data(), &id)?;
+    file.update(|registry, _| registry.forget(&id))?;
+    if files && let Some(root) = &root {
+        for path in &worktrees {
+            let _ = std::fs::remove_dir_all(path);
+        }
+        std::fs::remove_dir_all(root).map_err(|error| format!("{}: {error}", root.display()))?;
+        let _ = std::process::Command::new("git")
+            .args(["worktree", "prune"])
+            .current_dir(root.parent().unwrap_or(root))
+            .output();
+    }
+    let _ = writeln!(out, "deleted {name}");
+    Ok(())
 }
 
 #[derive(Debug, Args)]
@@ -383,6 +475,64 @@ mod tests {
             )
         );
         assert!(workspace.join("app/.tmrw/AGENTS.md").is_file());
+    }
+
+    #[test]
+    fn a_deleted_project_recreated_at_the_same_path_gets_nothing_back() {
+        let home = tempfile::tempdir().unwrap();
+        let workspace = home.path().join("Workspace");
+        std::fs::create_dir_all(&workspace).unwrap();
+        let data = home.path().join(".local/share/tmrw");
+        let file = RegistryFile::new(
+            &data,
+            Folders::new(workspace.clone(), Some(home.path().to_path_buf()), vec![]),
+        );
+        let fake = Fake::default();
+        run(&file, &fake, &workspace, &["new", "acceptance-a"]).unwrap();
+        let root = workspace.join("acceptance-a");
+        let path = root.to_string_lossy().into_owned();
+        let notice = |at: i64| tmrw_core::InboxEntry {
+            id: format!("n{at}"),
+            session: tmrw_core::SessionId(String::new()),
+            project: path.clone(),
+            kind: tmrw_core::InboxKind::Notice,
+            question: serde_json::json!({ "notice": "old" }),
+            recommendation: None,
+            reversible: true,
+            due_at: None,
+            state: tmrw_core::InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: at,
+            updated_at: at,
+        };
+        let journal = tmrw_store::Journal::open(data.join("journal.db")).unwrap();
+        journal.record_inbox(&notice(1)).unwrap();
+        std::fs::write(
+            data.join("autopilot.json"),
+            format!(r#"{{"version":2,"global":true,"stops":{{"{path}":"old stop"}}}}"#),
+        )
+        .unwrap();
+
+        run(&file, &fake, &workspace, &["delete", "acceptance-a", "-y"]).unwrap();
+        assert!(root.is_dir(), "the folder stays without --files");
+        assert!(journal.inbox_pending(0, 10).unwrap().entries.is_empty());
+        let modes = std::fs::read_to_string(data.join("autopilot.json")).unwrap();
+        assert!(!modes.contains("old stop"), "{modes}");
+        assert!(file.load().unwrap().find("acceptance-a").is_none());
+
+        run(&file, &fake, &workspace, &["delete", "acceptance-a", "-y"]).unwrap_err();
+        std::fs::remove_dir_all(&root).unwrap();
+        run(&file, &fake, &workspace, &["new", "acceptance-a"]).unwrap();
+        assert!(journal.inbox_pending(0, 10).unwrap().entries.is_empty());
+        run(
+            &file,
+            &fake,
+            &workspace,
+            &["delete", "acceptance-a", "-y", "--files"],
+        )
+        .unwrap();
+        assert!(!root.exists());
     }
 
     #[derive(Parser)]

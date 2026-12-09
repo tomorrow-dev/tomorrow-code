@@ -158,6 +158,27 @@ impl Modes {
     }
 }
 
+/// Takes everything `autopilot.json` of `data` holds about `project` (and its objectives
+/// `project#…`), so that a project recreated at the same path starts without the old settings.
+pub(crate) fn forget_project(data: &Path, project: &str) -> Result<(), String> {
+    let file = ModesFile::new(data);
+    if !file.0.exists() {
+        return Ok(());
+    }
+    let mut modes = file.load();
+    let prefix = format!("{project}#");
+    let ours = |key: &String| key == project || key.starts_with(&prefix);
+    modes.objectives.retain(|key, _| !ours(key));
+    modes.targets.retain(|key, _| !ours(key));
+    modes.projects.remove(project);
+    modes.go.remove(project);
+    modes.stops.remove(project);
+    modes.order.remove(project);
+    modes.notes.remove(project);
+    modes.pilots.remove(project);
+    file.save(&modes)
+}
+
 /// `autopilot.json` of the daemon's folder.
 pub(super) struct ModesFile(PathBuf);
 

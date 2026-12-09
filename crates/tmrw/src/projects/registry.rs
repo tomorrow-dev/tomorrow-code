@@ -295,6 +295,29 @@ impl Registry {
         Ok(())
     }
 
+    /// Forgets the project `id`: it leaves its group and the proposals and answers about its
+    /// folders, as if it had never been added.
+    pub fn forget(&mut self, id: &str) -> Result<(), String> {
+        let at = self
+            .projects
+            .iter()
+            .position(|project| project.id.as_str() == id)
+            .ok_or_else(|| format!("no project {id}"))?;
+        let project = self.projects.remove(at);
+        for group in &mut self.groups {
+            group.projects.retain(|member| member != project.id());
+        }
+        for copy in project.copies() {
+            let key = Proposal::Project {
+                path: copy.path().to_owned(),
+            }
+            .key();
+            self.proposals.retain(|proposal| proposal.key() != key);
+            self.answers.remove(&key);
+        }
+        Ok(())
+    }
+
     /// Offers `proposal`, unless it was answered, is open already or no longer applies.
     pub fn propose(&mut self, proposal: Proposal) {
         let key = proposal.key();
