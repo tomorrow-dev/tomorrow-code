@@ -2335,6 +2335,21 @@ impl Backend for DaemonBackend {
                     .map_err(|e| Rejected::new(e.to_string()))?;
                 Ok(None)
             }
+            Command::BacklogTriage { id, verdict } => {
+                let root = self.backlog_owner(&id)?;
+                super::backlog::triage(&root, &id, verdict)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::BacklogMerge { from, into } => {
+                let root = self.backlog_owner(&from)?;
+                if self.backlog_owner(&into)? != root {
+                    return Err(Rejected::new("the two items are not of the same project"));
+                }
+                super::backlog::merge(&root, &from, &into)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
             Command::BacklogRemove { id } => {
                 let root = self.backlog_owner(&id)?;
                 super::backlog::remove(&root, &id).map_err(|e| Rejected::new(e.to_string()))?;

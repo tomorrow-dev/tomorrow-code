@@ -13,6 +13,7 @@ mod propose;
 mod rank;
 mod source;
 mod store;
+mod triage;
 
 pub use check::{Problem, ProblemKind, check};
 pub use conflict::{AppetiteConflict, PriorityConflict};
@@ -23,3 +24,4 @@ pub use milestone::{Horizon, Milestone, PilotMode};
 pub use propose::{Proposal, Proposed, Written, open_issues};
 pub use rank::between;
 pub use store::{NewItem, Placement, TrackedStore};
+pub use triage::{Verdict, duplicates};

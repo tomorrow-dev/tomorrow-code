@@ -36,6 +36,22 @@ pub enum BacklogCommand {
         #[arg(long)]
         milestone: Option<String>,
     },
+    /// Decide a proposed item: `accept` (to do), `later` (to do, at the end) or `reject` (to the
+    /// trash, `.tmrw/trash/`)
+    Triage {
+        /// The id of the item
+        id: String,
+        /// `accept`, `later` or `reject`
+        verdict: String,
+    },
+    /// Fold a duplicate into another item: criteria, links and notes move, the duplicate goes to
+    /// the trash
+    Merge {
+        /// The id of the duplicate
+        from: String,
+        /// The id of the item that keeps everything
+        into: String,
+    },
     /// Propose a roadmap from the repository (README, TODO files, comments, open issues): shown
     /// only, `--write` keeps it as `proposed` items that the pilot does not take
     Propose {
@@ -58,6 +74,14 @@ impl BacklogArgs {
                 body,
                 milestone,
             } => add(root, title, body.as_deref(), milestone.as_deref(), out),
+            BacklogCommand::Triage { id, verdict } => triage(root, id, verdict, out),
+            BacklogCommand::Merge { from, into } => {
+                let merged = tmrw_work::TrackedStore::open(root).merge_item(from, into);
+                report(
+                    merged.map(|item| format!("merged {from} into {}: {}", item.id, item.title)),
+                    out,
+                )
+            }
             BacklogCommand::Propose { write, goal } => propose(root, *write, goal.as_deref(), out),
             BacklogCommand::Check => {
                 let problems = tmrw_work::check(root);
@@ -90,6 +114,31 @@ fn add(
     match created {
         Ok(item) => {
             let _ = writeln!(out, "proposed {}: {}", item.id, item.title);
+            0
+        }
+        Err(error) => {
+            let _ = writeln!(out, "{error}");
+            1
+        }
+    }
+}
+
+fn triage(root: &Path, id: &str, verdict: &str, out: &mut dyn Write) -> i32 {
+    let Ok(parsed) = verdict.parse::<tmrw_work::Verdict>() else {
+        let _ = writeln!(out, "the verdict is accept, later or reject");
+        return 2;
+    };
+    let done = tmrw_work::TrackedStore::open(root).triage(id, parsed);
+    report(
+        done.map(|item| format!("{verdict} {}: {}", item.id, item.title)),
+        out,
+    )
+}
+
+fn report(result: Result<String, tmrw_work::Error>, out: &mut dyn Write) -> i32 {
+    match result {
+        Ok(line) => {
+            let _ = writeln!(out, "{line}");
             0
         }
         Err(error) => {

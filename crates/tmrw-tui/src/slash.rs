@@ -2528,6 +2528,26 @@ impl SlashCommand for Inbox {
             }
             return;
         }
+        if let Some(gesture @ ("accept" | "later" | "reject" | "merge")) =
+            args.split_whitespace().next()
+        {
+            let mut ids = args.split_whitespace().skip(1);
+            let verdict = match (app.host(), ids.next(), ids.next()) {
+                (Some(host), Some(from), Some(into)) if gesture == "merge" => {
+                    host.merge_items(from, into)
+                }
+                (Some(host), Some(id), None) if gesture != "merge" => host.triage_item(id, gesture),
+                (Some(_), ..) => Err(String::from(
+                    "Usage: /inbox accept|later|reject <id> · /inbox merge <id> <into>",
+                )),
+                (None, ..) => Err("/inbox is not available in this session.".to_owned()),
+            };
+            match verdict {
+                Ok(line) => app.notice(Level::Info, line),
+                Err(message) => app.notice(Level::Error, message),
+            }
+            return;
+        }
         let mut lines = Vec::new();
         for (asks, due) in app.parked_asks() {
             let mut line = format!("? {asks}");
@@ -2548,6 +2568,24 @@ impl SlashCommand for Inbox {
                 .map(|host| host.items_to_try())
                 .unwrap_or_default(),
         );
+        for (id, title, twin) in app
+            .host()
+            .map(|host| host.proposed_items())
+            .unwrap_or_default()
+        {
+            let twin = twin.map_or_else(String::new, |twin| match french {
+                true => format!(" · doublon possible de {twin} : /inbox merge {id} {twin}"),
+                false => format!(" · maybe a duplicate of {twin}: /inbox merge {id} {twin}"),
+            });
+            lines.push(match french {
+                true => {
+                    format!("+ proposé {id} : {title} (/inbox accept {id} · later · reject){twin}")
+                }
+                false => {
+                    format!("+ proposed {id}: {title} (/inbox accept {id} · later · reject){twin}")
+                }
+            });
+        }
         for (name, description) in app
             .host()
             .map(|host| host.proposed_skills())

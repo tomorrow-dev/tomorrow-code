@@ -1145,6 +1145,39 @@ impl SessionHost for Switcher {
         crate::daemon::backlog_to_try(Path::new(&self.inner.cwd))
     }
 
+    fn proposed_items(&self) -> Vec<(String, String, Option<String>)> {
+        let Ok(items) = tmrw_work::TrackedStore::open(&self.inner.cwd).items() else {
+            return Vec::new();
+        };
+        items
+            .iter()
+            .filter(|item| item.status == tmrw_work::Status::Proposed)
+            .map(|item| {
+                let twin = tmrw_work::duplicates(item, &items)
+                    .first()
+                    .map(|other| other.id.clone());
+                (item.id.clone(), item.title.clone(), twin)
+            })
+            .collect()
+    }
+
+    fn triage_item(&self, id: &str, verdict: &str) -> Result<String, String> {
+        let parsed = verdict
+            .parse::<tmrw_work::Verdict>()
+            .map_err(|()| "the verdict is accept, later or reject".to_owned())?;
+        tmrw_work::TrackedStore::open(&self.inner.cwd)
+            .triage(id, parsed)
+            .map(|item| format!("{verdict}: {}", item.title))
+            .map_err(|error| error.to_string())
+    }
+
+    fn merge_items(&self, from: &str, into: &str) -> Result<String, String> {
+        tmrw_work::TrackedStore::open(&self.inner.cwd)
+            .merge_item(from, into)
+            .map(|item| format!("merged into {}", item.title))
+            .map_err(|error| error.to_string())
+    }
+
     fn decide_skill(&self, name: &str, keep: bool) -> Result<String, String> {
         let root = Path::new(&self.inner.cwd);
         if keep {

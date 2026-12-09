@@ -281,6 +281,28 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
         Vec::new()
     }
 
+    /// The proposed items of the tracked backlog that wait for the person, as `(id, title,
+    /// duplicate)`: the duplicate is the id of an item whose title says the same, if any.
+    fn proposed_items(&self) -> Vec<(String, String, Option<String>)> {
+        Vec::new()
+    }
+
+    /// Decides the proposed item `id`: `accept`, `later` or `reject`; the line to tell the person.
+    ///
+    /// # Errors
+    /// A message for the user.
+    fn triage_item(&self, _id: &str, _verdict: &str) -> Result<String, String> {
+        Err("no item is proposed".to_owned())
+    }
+
+    /// Folds the duplicate `from` into `into`; the line to tell the person.
+    ///
+    /// # Errors
+    /// A message for the user.
+    fn merge_items(&self, _from: &str, _into: &str) -> Result<String, String> {
+        Err("no item is proposed".to_owned())
+    }
+
     /// Keeps (`keep`) or discards the proposed skill `name`; the line to tell the person.
     ///
     /// # Errors

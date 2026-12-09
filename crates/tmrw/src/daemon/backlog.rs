@@ -5,9 +5,11 @@ use std::path::{Path, PathBuf};
 
 use tmrw_web_types::{
     Backlog, BacklogAssignee, BacklogCriterion, BacklogHorizon, BacklogItem, BacklogLink,
-    BacklogMilestone, BacklogStatus, FirstRunAt, ItemProof, ProposedSkill,
+    BacklogMilestone, BacklogStatus, BacklogVerdict, FirstRunAt, ItemProof, ProposedSkill,
 };
-use tmrw_work::{Horizon, Item, LinkKind, Milestone, NewItem, Placement, Status, TrackedStore};
+use tmrw_work::{
+    Horizon, Item, LinkKind, Milestone, NewItem, Placement, Status, TrackedStore, Verdict,
+};
 
 /// Whether `root` is a linked worktree (its `.git` is a file): the session of an item runs in one,
 /// and its copy of the backlog is the branch's, not the project's.
@@ -366,6 +368,23 @@ pub(super) fn set_status(root: &Path, id: &str, to: BacklogStatus) -> Result<(),
     TrackedStore::open(root)
         .set_status(id, status(to))
         .map(drop)
+}
+
+pub(super) fn triage(
+    root: &Path,
+    id: &str,
+    verdict: BacklogVerdict,
+) -> Result<(), tmrw_work::Error> {
+    let verdict = match verdict {
+        BacklogVerdict::Accept => Verdict::Accept,
+        BacklogVerdict::Later => Verdict::Later,
+        BacklogVerdict::Reject => Verdict::Reject,
+    };
+    TrackedStore::open(root).triage(id, verdict).map(drop)
+}
+
+pub(super) fn merge(root: &Path, from: &str, into: &str) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root).merge_item(from, into).map(drop)
 }
 
 pub(super) fn remove(root: &Path, id: &str) -> Result<(), tmrw_work::Error> {

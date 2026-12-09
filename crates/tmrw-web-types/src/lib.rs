@@ -476,6 +476,16 @@ pub enum BacklogStatus {
     Blocked,
 }
 
+/// What the person decides about a proposed item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum BacklogVerdict {
+    Accept,
+    Later,
+    Reject,
+}
+
 /// Who has the ball: the agent, or the person (to try, to unblock).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -1266,6 +1276,17 @@ pub enum Command {
     BacklogSetStatus {
         id: String,
         status: BacklogStatus,
+    },
+    /// Decides a proposed tracked item `id`: accepted (`todo`), put off (`todo`, last), or put
+    /// aside like `BacklogRemove`.
+    BacklogTriage {
+        id: String,
+        verdict: BacklogVerdict,
+    },
+    /// Folds the duplicate `from` into `into` (criteria, links and body), then puts `from` aside.
+    BacklogMerge {
+        from: String,
+        into: String,
     },
     /// Puts the tracked item `id` aside (`.tmrw/trash/`); `BacklogRestore` brings it back.
     BacklogRemove {

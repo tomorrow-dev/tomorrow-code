@@ -32,7 +32,7 @@ pub use sync::{Changes, Conflict, Sync};
 pub use tracked::{
     AppetiteConflict, Criterion, FirstRun, Horizon, Imported, Item, Link, LinkKind, Milestone,
     NewItem, PilotMode, Placement, PriorityConflict, Problem, ProblemKind, Proposal, Proposed,
-    Stage, Status, TrackedStore, Written, between, check, open_issues,
+    Stage, Status, TrackedStore, Verdict, Written, between, check, duplicates, open_issues,
 };
 
 #[derive(Debug, thiserror::Error)]
