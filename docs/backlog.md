@@ -124,7 +124,7 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 - [x] P3. Décision sur téléphone : un écran, question en mots métier, recommandation pré-sélectionnée et son pourquoi,
   ce que change un non, « OK / Autre choix / Plus tard », détails repliés ; lot de décisions en une notification,
   « tout accepter ». TUI : `/inbox`, « à toi : N » dans le pied. (Web fait ; TUI `/inbox` et « à toi : N » fait.)
-- [ ] P4. Moteur de backlog : `.tmrw/backlog/<id>-<slug>.md` et `.tmrw/roadmap/<id>.md` (frontmatter, rang
+- [x] P4. (vérifié 2026-12-09 : `tmrw-work/src/tracked` fichiers, rang et archive par jalon `archive_milestone`, `tmrw backlog check`, index relu à chaque requête `daemon/backlog.rs`, transitions en un commit groupé `daemon/transitions.rs`) Moteur de backlog : `.tmrw/backlog/<id>-<slug>.md` et `.tmrw/roadmap/<id>.md` (frontmatter, rang
   fractionnaire, id base32 court, archive par jalon), index du daemon, `tmrw backlog check` ; statut d'exécution dans le
   daemon, transitions écrites sur `main` en un commit groupé.
 - [x] P4c. (première moitié faite) Pilote sur le nouveau backlog (décision « Pilote, backlog et roadmap : consolidation ») : champ `after` et
@@ -184,7 +184,7 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   automatique, reprise sans perte et mise à jour du daemon sans attendre les tours.
 - [x] P13. Mode externe : connecteur GitHub Projects (miroir, la source gagne, écritures ciblées, tests de contrat),
   import ponctuel ; Linear et Jira ensuite. (tmrw-work: sources externes livrées)
-- [ ] P14. Autopilote en workflow (décision « Autopilote : un script de workflow par élément ») : correctif de « Go » qui
+- [x] P14. Autopilote en workflow (décision « Autopilote : un script de workflow par élément ») : correctif de « Go » qui
   ne lance rien (A1-002) et de l'état au repos passé en `Done`, puis nœud de graphe dont le travail est un script de
   workflow (modèle par défaut remplaçable par projet), `/batch` et workflows sur ce chemin, concurrence adaptative,
   échelle d'escalade, journal de productivité (délai, premier coup, coût, inactivité) dans le résumé du soir.
@@ -199,8 +199,11 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   Livré (tranche 3) : concurrence adaptative (`Admission` compte cœurs, RAM, disque et fenêtres de quota) ; réglage d'après
   le journal (`Productivity::tuning` : un nœud de moins si moins de la moitié des 8 derniers passent du premier coup,
   exécuteur au modèle fort d'emblée si le moyen passe rarement du premier coup) ; résumé du jour lu du journal
-  (`GET /api/summary`, carte en tête de l'accueil web). Reste : jeton de builds lourds (2 au plus), workflows
-  lancés à la main comme nœuds du graphe.
+  (`GET /api/summary`, carte en tête de l'accueil web). Livré (tranche 4) : jeton de builds lourds (`tmrw-tools/src/heavy.rs` :
+  2 places au plus par machine, verrous de fichiers partagés entre sessions ; réglage `delivery.heavyCommands`, défaut
+  `cargo build|test|clippy|check|nextest`, `docker build`, `pnpm build` ; la commande attend sa place et le dit) et
+  workflows lancés à la main (`tmrw workflow --bg`) enregistrés comme nœuds `adhoc` sans PR, réglés par l'exécutant
+  (`daemon/adhoc.rs`, `settle_adhoc`).
 - [x] P15. Skills proposés en fin d'élément (`.tmrw/skills-proposed/`, validés en un geste).
   Livré : phase `Learn` du script par défaut (0 à 2 skills, jamais de réécriture d'un skill existant) ;
   `tmrw skills proposed|accept <nom>|reject <nom>` (accepter déplace vers `.tmrw/skills/`, rejeter supprime).
@@ -488,8 +491,8 @@ Ouverture : cadrage et élagage.
 - [x] Mission durable, ledger, reset au jalon, `/goal`, boucle `auto` (vérifié 2026-12-08 : parity l.331, 332, 344, 345 faites).
 - [x] Preuves, DoD, reviewer froid, merge autonome au vert (vérifié 2026-12-08 : parity l.311, 346, 438 faites ; `daemon/autonomy.rs` garde, relecteur, `merge_queue.rs`, `066b9ecf`). Reste : la proposition « fusion seule après 10 livraisons » (D4a) est cadrée dans `a-trancher.md` (défaut `fast` contre D4a à trancher), pas construite, le profil `guardProfile` fusionne déjà seul au vert.
 - [x] Pool de worktrees chauds, conflits notifiés, isolation en worktree, hooks `WorktreeCreate` (vérifié 2026-12-08 : parity l.298, 305, 396 faites, `tmrw-worktree` verte, Système sert l'état du pool et `CleanWorktrees`).
-- [ ] `/batch`, workflows, `/code-review`, `/security-review`, `ReportFindings`.
-- [ ] Backlog piloté, post-mortem, estimation et best-of-N, méthode de plugin `tomorrow.*`.
+- [x] `/batch`, workflows, `/code-review`, `/security-review`, `ReportFindings` (vérifié 2026-12-09 : parity l.142, 148, 281, 304, 306, 415, 416, 421 faites ; skills `batch`, `code-review`, `security-review` embarqués, `tmrw batch`, `tmrw workflow`, outil `ReportFindings` ; `ultra` hors périmètre).
+- [x] Backlog piloté, post-mortem, estimation et best-of-N, méthode de plugin `tomorrow.*` (vérifié 2026-12-09 : parity l.349-357 et 438 faites ; `tmrw-core` `postmortem.rs`, `best_of_n.rs`, `autonomy/estimate.rs`, `autonomy/method.rs`).
 
 ## Phase 5 : tranche 6
 
