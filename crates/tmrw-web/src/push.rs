@@ -236,7 +236,10 @@ impl Pacing {
 
     /// What goes out now: the one notice held, or the most urgent of several with their count.
     pub(crate) fn release(&mut self, now: Instant, quiet: bool) -> Option<PushNotice> {
-        if quiet || self.held.is_empty() || self.sent.is_some_and(|at| now.duration_since(at) < GROUP) {
+        if quiet
+            || self.held.is_empty()
+            || self.sent.is_some_and(|at| now.duration_since(at) < GROUP)
+        {
             return None;
         }
         self.sent = Some(now);
@@ -259,7 +262,8 @@ fn quiet_now() -> bool {
     };
     let cwd = std::env::current_dir().unwrap_or_default();
     let now = jiff::tz::TimeZone::system().to_datetime(jiff::Timestamp::now());
-    let minute = u16::try_from(now.hour()).unwrap_or(0) * 60 + u16::try_from(now.minute()).unwrap_or(0);
+    let minute =
+        u16::try_from(now.hour()).unwrap_or(0) * 60 + u16::try_from(now.minute()).unwrap_or(0);
     tmrw_config::Config::load(&cwd, dirs.config())
         .channels()
         .is_ok_and(|settings| settings.is_quiet(minute))
@@ -299,7 +303,9 @@ pub(crate) async fn follow(backend: Arc<dyn Backend>, push: Arc<Pusher>) {
 }
 
 async fn release(pacing: &mut Pacing, push: &Arc<Pusher>) {
-    let quiet = tokio::task::spawn_blocking(quiet_now).await.unwrap_or(false);
+    let quiet = tokio::task::spawn_blocking(quiet_now)
+        .await
+        .unwrap_or(false);
     if let Some(notice) = pacing.release(Instant::now(), quiet) {
         let push = Arc::clone(push);
         tokio::spawn(async move { push.notify(&notice).await });
@@ -700,7 +706,11 @@ mod tests {
         assert_eq!(pacing.release(at, false).unwrap().title, "app");
         pacing.hold(PushNotice::new(PushKind::Batch, "api"));
         pacing.hold(PushNotice::new(PushKind::Question, "web").in_session("s1"));
-        assert!(pacing.release(at + Duration::from_secs(60), false).is_none());
+        assert!(
+            pacing
+                .release(at + Duration::from_secs(60), false)
+                .is_none()
+        );
         let group = pacing.release(at + GROUP, false).unwrap();
         assert_eq!(
             (group.kind, group.title.as_str(), group.session),
