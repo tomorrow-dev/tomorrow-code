@@ -23,6 +23,12 @@ for arg in "$@"; do
   esac
 done
 key="${MINISIGN_KEY:-$HOME/.minisign/tmrw.key}"
+# One release at a time on a machine: the nightly timer, a manual run and a remote build share ~/.cache/tmrw-release.
+exec 8>"${TMPDIR:-/tmp}/tmrw-release.lock"
+if ! flock -n 8; then
+  echo "error: another release is running on this machine (lock ${TMPDIR:-/tmp}/tmrw-release.lock); wait for it or stop it first" >&2
+  exit 1
+fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="${TMRW_RELEASE_DIR:-$HOME/.cache/tmrw-release}"
 
