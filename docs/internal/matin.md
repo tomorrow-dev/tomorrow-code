@@ -25,12 +25,12 @@ Synthèse de la nuit (146 commits sur `main` depuis le 2026-12-08 20 h), d'aprè
 1. **D4a, défaut de fusion** : garder `fast` ou passer à « Fusionner / Renvoyer » par défaut ? Reco : suivre D4a, défaut `safe`, proposition de fusion seule au dixième succès. Si oui : le comportement de tous les projets existants change ; compteur par projet et entrée d'inbox à construire.
 2. **P17, bascule du backlog** : `.tmrw/backlog` seule source ? Reco : oui, `docs/backlog.md` en archive lecture seule.
 3. **Disque** : `cargo clean` dans slot-3 ? Reco : oui (15 Go libérés, builds suivants à froid).
-5. **A1-025 / 026, démarrage lent** : ouvrir le port d'abord avec 503 « démarrage » ? Reco : oui, mesurer avec `bench/perf.sh` avant tout chiffre.
-6. **P9, « Annuler » une décision appliquée** : enregistrer l'inverse des actions réversibles ? Reco : oui.
-7. **A1-023, installation du service** : proposer pour tout daemon sans service, une fois par appareil, refusable ? Reco : oui.
-8. **A1-036** : aucune suggestion tant que l'instance est vide ? Reco : oui, déjà le cas dans le code.
-9. **Temps gagné par élément** : max(30 min, 6 × délai machine), à confirmer.
-10. **Pilote en mode « Je valide »** : un élément arrête tout le pilote (fusion irréversible) ; voulu par le texte du pilote, à confirmer.
+4. **A1-025 / 026, démarrage lent** : ouvrir le port d'abord avec 503 « démarrage » ? Reco : oui, mesurer avec `bench/perf.sh` avant tout chiffre.
+5. **P9, « Annuler » une décision appliquée** : enregistrer l'inverse des actions réversibles ? Reco : oui.
+6. **A1-023, installation du service** : proposer pour tout daemon sans service, une fois par appareil, refusable ? Reco : oui.
+7. **A1-036** : aucune suggestion tant que l'instance est vide ? Reco : oui, déjà le cas dans le code.
+8. **Temps gagné par élément** : max(30 min, 6 × délai machine), à confirmer.
+9. **Pilote en mode « Je valide »** : un élément arrête tout le pilote (fusion irréversible) ; voulu par le texte du pilote, à confirmer.
 
 ## 4. Risques
 
