@@ -178,12 +178,18 @@ impl Checkup {
             (
                 lang.pick("Réglages (settings.json)", "Settings (settings.json)"),
                 found(user("settings.json")) || found(project(".claude/settings.json")),
-                lang.pick("lus, ceux de tmrw passent devant", "read, tmrw's own come first"),
+                lang.pick(
+                    "lus, ceux de tmrw passent devant",
+                    "read, tmrw's own come first",
+                ),
             ),
             (
                 "Hooks",
                 found(user("settings.json")) || found(project(".claude/settings.json")),
-                lang.pick("même protocole, mêmes événements", "same protocol, same events"),
+                lang.pick(
+                    "même protocole, mêmes événements",
+                    "same protocol, same events",
+                ),
             ),
             (
                 "MCP (.mcp.json)",

@@ -161,10 +161,7 @@ pub(super) fn nothing_written(worktree: &Path) -> bool {
     let Some(base) = merge_base(worktree) else {
         return false;
     };
-    let ahead = git(
-        worktree,
-        &["rev-list", "--count", &format!("{base}..HEAD")],
-    );
+    let ahead = git(worktree, &["rev-list", "--count", &format!("{base}..HEAD")]);
     let dirty = git(worktree, &["status", "--porcelain"]);
     matches!((ahead, dirty), (Some(ahead), Some(dirty)) if ahead.trim() == "0" && dirty.trim().is_empty())
 }

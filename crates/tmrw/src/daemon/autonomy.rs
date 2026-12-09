@@ -1191,8 +1191,8 @@ impl Executor {
     /// stops after its attempts, and the inbox says it in a sentence.
     fn empty_delivery(&mut self, node: &TaskNode, card: &Card) -> Result<(), tmrw_store::Error> {
         let root = self.root_of(node);
-        let granted = std::fs::metadata(review::side_file(&self.journal, "grant", node.id.0))
-            .is_ok();
+        let granted =
+            std::fs::metadata(review::side_file(&self.journal, "grant", node.id.0)).is_ok();
         if !granted && super::level::in_force(&root) == tmrw_config::Level::ValidateAll {
             return self.ask_permission(node, &root);
         }

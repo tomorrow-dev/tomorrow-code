@@ -404,9 +404,7 @@ impl Stop {
             Self::Irreversible => {
                 "pilot stopped: an irreversible action waits for your decision".to_owned()
             }
-            Self::Quota(_) => {
-                "paused until the quota resets, it resumes by itself".to_owned()
-            }
+            Self::Quota(_) => "paused until the quota resets, it resumes by itself".to_owned(),
             Self::Sources(why) => format!("pilot stopped: {why}"),
         }
     }
