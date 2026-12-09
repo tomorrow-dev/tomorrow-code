@@ -33,7 +33,10 @@ await bench({ chrome: values.chrome as string, scenario: "first-run" }, async (p
   await must("document.querySelector('.first-card')", "la Vue ne propose pas de démarrer le projet");
   await evaluate("document.querySelector('.first-card').click()");
   await must("document.querySelector('.first h1')", "l'écran de premier lancement est absent");
-  // Step 1: the draft comes from the repository, and the goal is added to it.
+  // Step 1: nothing of the repository is read before "Propose"; then the draft comes from it, and the goal is added.
+  if (await evaluate<boolean>("!!document.querySelector('.first-draft')"))
+    problems.push("le dépôt est lu avant que la personne ait lancé Proposer");
+  await evaluate("document.querySelector('.first-goal button[type=submit]').click()");
   await must("document.querySelectorAll('.first-draft li').length >= 2", "pas de brouillon de roadmap");
   if (!/1 sur 3|1 of 3/.test(await step())) problems.push(`étape 1 attendue, vue : ${await step()}`);
   await check(375, 5, "étape 1");
@@ -61,8 +64,14 @@ await bench({ chrome: values.chrome as string, scenario: "first-run" }, async (p
   await check(375, 5, "étape 3");
   await page.view(1440);
   await check(1440, 8, "étape 3");
-  await evaluate("document.querySelector('.first > .btn.ghost').click()");
-  await must("location.pathname === '/'", "la fin du parcours ne rend pas la main à la Vue");
+  if (
+    !(await evaluate<boolean>(
+      "document.querySelectorAll('.first-choices .btn')[1].getAttribute('aria-pressed') === 'true'",
+    ))
+  )
+    problems.push("« Je valide les livraisons » n'est pas présélectionné");
+  await evaluate("document.querySelector('.first .first-go').click()");
+  await must("location.pathname === '/travail'", "la fin du parcours n'emmène pas sur la page Travail");
   await page.settle();
   if (await evaluate<boolean>("!!document.querySelector('.first-card')"))
     problems.push("la carte de démarrage reste après le parcours");
