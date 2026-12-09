@@ -143,6 +143,14 @@ impl Pilot {
         };
         let reference = |ticket: &Ticket| format!("{id}#{}", ticket.reference());
         let tracked = id.starts_with(TRACKED);
+        // A project with nothing delivered yet goes one item at a time, so a new project does
+        // not burn the quota of the person before its first delivery.
+        let fresh = !snapshot.tickets().iter().any(Ticket::is_delivered);
+        let free = if tracked && fresh && !go {
+            free.min(1usize.saturating_sub(busy.len()))
+        } else {
+            free
+        };
         // The limit of items in progress holds back the pilot, not the person who asked for one.
         let free = match TrackedStore::open(&self.root).wip_room(places, busy.len()) {
             Ok(room) if tracked && !go => free.min(room),
