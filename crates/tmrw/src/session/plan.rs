@@ -160,10 +160,18 @@ impl SessionPlan {
         })
     }
 
+    /// Whether a new session cannot take `id`. A session a workflow opened for its agent
+    /// (`open_child_session`) has no message yet: the agent takes it over. One that has already
+    /// spoken is in use.
+    fn in_use(journal: &Journal, id: &str) -> Result<bool, String> {
+        Ok(journal.has_session(id).map_err(store_error)?
+            && !journal.messages(id).map_err(store_error)?.is_empty())
+    }
+
     /// A new session, with the id `--session-id` gives it if any.
     fn fresh(journal: Journal, env: &Env, id: Option<&str>) -> Result<Self, String> {
         let id = id.map_or_else(uuid, str::to_owned);
-        if journal.has_session(&id).map_err(store_error)? {
+        if Self::in_use(&journal, &id)? {
             return Err(format!("Session ID {id} is already in use."));
         }
         Ok(Self {
@@ -606,6 +614,25 @@ mod open_tasks_tests {
         // No end in the journal: the process was killed before it recorded one.
         assert!(unheard[1].contains("<task-id>a2</task-id>\n<status>killed</status>"));
     }
+    #[test]
+    fn a_session_id_opened_for_a_workflow_agent_is_free_until_it_speaks() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = Journal::open(dir.path().join("journal.db")).unwrap();
+        journal.open_session("parent", "/p").unwrap();
+        assert!(!SessionPlan::in_use(&journal, "child").unwrap());
+        journal.open_child_session("child", "parent", "/p").unwrap();
+        assert!(
+            !SessionPlan::in_use(&journal, "child").unwrap(),
+            "opened, not spoken"
+        );
+        let said = Message {
+            role: Role::User,
+            content: vec![ContentBlock::text("hi")],
+        };
+        journal.append("child", &SharedMessage::new(&said)).unwrap();
+        assert!(SessionPlan::in_use(&journal, "child").unwrap());
+    }
+
     #[test]
     fn a_session_reopened_by_a_switch_is_told_once_of_the_agents_it_never_heard_end() {
         let dir = tempfile::tempdir().unwrap();

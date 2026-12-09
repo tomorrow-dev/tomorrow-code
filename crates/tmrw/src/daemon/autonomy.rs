@@ -286,8 +286,13 @@ impl Executor {
                 self.transitions
                     .record(&ticket, Change::Status(Status::Doing));
             }
-            for (ticket, reason) in abandoned(&self.graph, &mut self.reported) {
-                self.transitions.record(&ticket, Change::Abandoned(reason));
+            for (ticket, reason, failed) in abandoned(&self.graph, &mut self.reported) {
+                let change = if failed >= ATTEMPTS {
+                    Change::Blocked(format!("stopped after {failed} failed attempts: {reason}"))
+                } else {
+                    Change::Abandoned(reason)
+                };
+                self.transitions.record(&ticket, change);
             }
             if self.judged.elapsed() >= HEALTH_EVERY {
                 self.judged = Instant::now();
@@ -1957,8 +1962,8 @@ fn proofs_of(journal: &Path, mission: &str) -> Vec<(String, String)> {
 
 /// The tickets of the tracked backlog that nothing works on any more and whose last attempt
 /// failed, each with why, once per failed node.
-fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<(String, String)> {
-    let mut by_ticket: BTreeMap<&str, (bool, Option<&TaskNode>)> = BTreeMap::new();
+fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<(String, String, u32)> {
+    let mut by_ticket: BTreeMap<&str, (bool, Option<&TaskNode>, u32)> = BTreeMap::new();
     for node in graph.nodes() {
         let Some(ticket) = node
             .ticket
@@ -1971,10 +1976,11 @@ fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<(String,
         entry.0 |= !matches!(node.state, NodeState::Done | NodeState::Failed);
         if node.state == NodeState::Failed && matches!(node.kind, NodeKind::Plan | NodeKind::Pr) {
             entry.1 = Some(node);
+            entry.2 += 1;
         }
     }
     let mut out = Vec::new();
-    for (ticket, (active, failed)) in by_ticket {
+    for (ticket, (active, failed, count)) in by_ticket {
         let Some(failed) = failed.filter(|_| !active) else {
             continue;
         };
@@ -1986,7 +1992,7 @@ fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<(String,
             .ok()
             .and_then(|runs| runs.last().map(|run| run.issue.clone()))
             .unwrap_or_else(|| "failed".to_owned());
-        out.push((ticket.to_owned(), reason));
+        out.push((ticket.to_owned(), reason, count));
     }
     out
 }
@@ -2089,7 +2095,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             abandoned(&graph, &mut reported),
-            [(ticket.to_owned(), "attempts exhausted".to_owned())]
+            [(ticket.to_owned(), "attempts exhausted".to_owned(), 1)]
         );
         assert!(abandoned(&graph, &mut reported).is_empty(), "told once");
         let other = node(
@@ -2099,6 +2105,22 @@ mod tests {
         );
         graph.finish(other, false, run(other, "x")).unwrap();
         assert!(abandoned(&graph, &mut reported).is_empty(), "tracked only");
+    }
+
+    #[test]
+    fn an_item_whose_pr_keeps_failing_counts_its_failures_to_be_blocked_after_three() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let mut reported = BTreeSet::new();
+        let mut counts = Vec::new();
+        for _ in 0..3 {
+            let pr = node(&mut graph, NodeKind::Pr, ticket);
+            graph.finish(pr, false, run(pr, "crash loop")).unwrap();
+            counts.extend(abandoned(&graph, &mut reported).iter().map(|out| out.2));
+        }
+        assert_eq!(counts, [1, 2, 3]);
+        assert!(counts.last().is_some_and(|count| *count >= ATTEMPTS));
     }
 
     fn run(node: NodeId, issue: &str) -> TaskRun {
