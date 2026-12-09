@@ -218,7 +218,11 @@ impl Checkup {
         ]);
         let mut lines = Vec::new();
         let mut problems = Vec::new();
+        let mut seen = std::collections::HashSet::new();
         for path in candidates {
+            if !seen.insert(path.clone()) {
+                continue;
+            }
             let text = match std::fs::read_to_string(&path) {
                 Ok(text) => text,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
