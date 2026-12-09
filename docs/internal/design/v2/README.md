@@ -25,14 +25,14 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 
 | Écran | Maquette | Code | Fiche |
 |---|---|---|---|
-| Accueil | faite | à coder | `accueil/home.md` |
-| Carte de décision (standard, irréversible, après réponse) | faite | à coder | `accueil/decision-card.md` |
+| Accueil | faite | codé | `accueil/home.md` |
+| Carte de décision (standard, irréversible, après réponse) | faite | codé (standard ; irréversible à faire) | `accueil/decision-card.md` |
 | Questionnaire par projet (5 étapes) | faite | à coder | `accueil/questionnaire.md` |
-| Barre « Dis-moi » | faite | à coder | `accueil/say-bar.md` |
-| Palette de commandes | faite | à coder | `accueil/palette.md` |
+| Barre « Dis-moi » | faite | partiel (textes, erreur « pas compris », aperçu Vas-y/Annuler ; collée en bas à faire) | `accueil/say-bar.md` |
+| Palette de commandes | faite | codé | `accueil/palette.md` |
 | Briefing du matin | faite | à coder | `accueil/briefing.md` |
 | Notifications (push, Telegram) | faite | à coder | `accueil/notifications.md` |
-| Visite guidée (3 bulles) | faite | à coder | `accueil/tour.md` |
+| Visite guidée (3 bulles) | faite | codé | `accueil/tour.md` |
 
 ### Web : travail
 
@@ -73,13 +73,13 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 
 | Écran | Maquette | Code | Fiche |
 |---|---|---|---|
-| Chargement | faite | à coder | `session-reglages/state-loading.md` |
-| Erreur serveur | faite | à coder | `session-reglages/state-error.md` |
-| Page introuvable (404) | faite | à coder | `session-reglages/state-404.md` |
-| Hors ligne (et file d'attente) | faite | à coder | `session-reglages/state-offline.md` |
-| Démarrage du moteur (503) | faite | à coder | `session-reglages/state-starting.md` |
+| Chargement | faite | codé (squelettes de l'accueil) | `session-reglages/state-loading.md` |
+| Erreur serveur | faite | codé (bandeau, réessayer) | `session-reglages/state-error.md` |
+| Page introuvable (404) | faite | codé | `session-reglages/state-404.md` |
+| Hors ligne (et file d'attente) | faite | codé (bandeau ; file d'attente à faire) | `session-reglages/state-offline.md` |
+| Démarrage du moteur (503) | faite | codé (bandeau) | `session-reglages/state-starting.md` |
 | Mise à jour disponible | faite | à coder | `session-reglages/state-update.md` |
-| Installer le service | faite | à coder | `session-reglages/state-service.md` |
+| Installer le service | faite | codé (offre, textes) | `session-reglages/state-service.md` |
 
 ### Terminal (TUI)
 
