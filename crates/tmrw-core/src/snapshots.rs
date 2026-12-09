@@ -86,16 +86,16 @@ impl Snapshots {
     /// The files the turn in progress changed, as they stand: none when it took no snapshot, or
     /// when the snapshots cannot tell.
     pub(crate) async fn turn_edits(&self) -> Vec<String> {
-        if self
+        let Some(snapshot) = self
             .checkpoints
             .as_ref()
-            .is_none_or(|checkpoints| checkpoints.pending())
-        {
+            .and_then(|checkpoints| checkpoints.snapshot())
+        else {
             return Vec::new();
-        }
-        self.blocking(|checkpoints| {
+        };
+        self.blocking(move |checkpoints| {
             checkpoints
-                .review()
+                .review_of(Some(&snapshot))
                 .map(|review| {
                     review
                         .files()

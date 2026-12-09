@@ -195,7 +195,7 @@ impl Pilot {
             self.taken.push(reference(next));
             graph.add(NewNode {
                 kind: NodeKind::Plan,
-                title: match next.objective() {
+                title: match next.objective().filter(|objective| !objective.trim().is_empty()) {
                     Some(objective) => format!("{} (objective: {objective})", next.title()),
                     None => next.title().to_owned(),
                 },
