@@ -33,7 +33,7 @@ await bench(
     await page.send("Page.addScriptToEvaluateOnNewDocument", {
       source: `window.__offline = false;
         setInterval(() => {
-          if ([...document.querySelectorAll(".banner")].some((b) => /Hors ligne|Offline/i.test(b.textContent ?? "")))
+          if ([...document.querySelectorAll(".banner")].some((b) => /^\\s*(Hors ligne|Offline)\\b/i.test(b.textContent ?? "")))
             window.__offline = true;
         }, 20)`,
     });
