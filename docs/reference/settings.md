@@ -620,6 +620,16 @@ Daemon channels
 
 `servers`: channel MCP servers the daemon launches and sends the decisions of the inbox (`tomorrow/decision`) and the notifications to. `webhooks`: `[{url, events}]`, `${ENV}` allowed in the URL. `notify`: `immediate`, `grouped` (default: at most one group an hour) or `never`. `quietHours`: `{from, to}` as HH:MM (22:00 → 08:00 by default), `false` for none. `telegram`: `{token, chat, summaryAt}` (Telegram gateway: decision cards with OK / Other choice / Later, the evening summary at `summaryAt`, 18:00 by default, `false` for none). User only.
 
+### `channels.quietHours`
+
+Quiet hours
+
+- Type: true or false
+- Default: `true`
+- Scopes: user
+
+No notification from 22:00 to 08:00; what waits goes out in the morning. `false` turns them off. For other hours, write `{from, to}` as HH:MM in the file.
+
 ### `notifications.push.question`
 
 Web Push: questions

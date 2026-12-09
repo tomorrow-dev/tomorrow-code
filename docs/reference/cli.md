@@ -56,6 +56,7 @@ Every command and subcommand of `tmrw`, with its options and arguments.
   - [`tmrw app-server`](#tmrw-app-server)
   - [`tmrw models`](#tmrw-models)
   - [`tmrw doctor`](#tmrw-doctor)
+  - [`tmrw alias`](#tmrw-alias)
   - [`tmrw install`](#tmrw-install)
   - [`tmrw update`](#tmrw-update)
   - [`tmrw release-notes`](#tmrw-release-notes)
@@ -290,7 +291,7 @@ tmrw [OPTIONS] [PROMPT] [COMMAND]
 | `--tmux` | `[<MODE>]` |  |  | Create a tmux session for the worktree (requires --worktree) |
 | `--add-dir` | `<DIRECTORIES>...` |  |  | More directories the model can access, beside the working directory |
 
-Subcommands: [`login`](#tmrw-login), [`logout`](#tmrw-logout), [`auth`](#tmrw-auth), [`bench`](#tmrw-bench), [`skill`](#tmrw-skill), [`policy`](#tmrw-policy), [`mcp`](#tmrw-mcp), [`plugin`](#tmrw-plugin), [`config`](#tmrw-config), [`acp`](#tmrw-acp), [`app-server`](#tmrw-app-server), [`models`](#tmrw-models), [`doctor`](#tmrw-doctor), [`install`](#tmrw-install), [`update`](#tmrw-update), [`release-notes`](#tmrw-release-notes), [`uninstall`](#tmrw-uninstall), [`import`](#tmrw-import), [`export`](#tmrw-export), [`audit`](#tmrw-audit), [`web`](#tmrw-web), [`api`](#tmrw-api), [`docs`](#tmrw-docs), [`desktop`](#tmrw-desktop), [`github`](#tmrw-github), [`pr`](#tmrw-pr), [`backlog`](#tmrw-backlog), [`goal`](#tmrw-goal), [`ticket`](#tmrw-ticket), [`pilot`](#tmrw-pilot), [`skills`](#tmrw-skills), [`schedule`](#tmrw-schedule), [`trigger`](#tmrw-trigger), [`queue`](#tmrw-queue), [`daemon`](#tmrw-daemon), [`project`](#tmrw-project), [`group`](#tmrw-group), [`remote`](#tmrw-remote), [`teleport`](#tmrw-teleport), [`worker`](#tmrw-worker), [`attach`](#tmrw-attach), [`logs`](#tmrw-logs), [`stop`](#tmrw-stop), [`rm`](#tmrw-rm), [`batch`](#tmrw-batch), [`workflow`](#tmrw-workflow), [`respawn`](#tmrw-respawn), [`agents`](#tmrw-agents), [`apply`](#tmrw-apply), [`serve`](#tmrw-serve), [`exec`](#tmrw-exec), [`session`](#tmrw-session), [`debug`](#tmrw-debug), [`db`](#tmrw-db), [`purge`](#tmrw-purge), [`agent`](#tmrw-agent), [`usage`](#tmrw-usage), [`stats`](#tmrw-stats), [`auto-mode`](#tmrw-auto-mode), [`auto`](#tmrw-auto), [`run`](#tmrw-run), [`review`](#tmrw-review), [`resume`](#tmrw-resume), [`fork`](#tmrw-fork), [`archive`](#tmrw-archive), [`unarchive`](#tmrw-unarchive), [`sandbox`](#tmrw-sandbox), [`completion`](#tmrw-completion).
+Subcommands: [`login`](#tmrw-login), [`logout`](#tmrw-logout), [`auth`](#tmrw-auth), [`bench`](#tmrw-bench), [`skill`](#tmrw-skill), [`policy`](#tmrw-policy), [`mcp`](#tmrw-mcp), [`plugin`](#tmrw-plugin), [`config`](#tmrw-config), [`acp`](#tmrw-acp), [`app-server`](#tmrw-app-server), [`models`](#tmrw-models), [`doctor`](#tmrw-doctor), [`alias`](#tmrw-alias), [`install`](#tmrw-install), [`update`](#tmrw-update), [`release-notes`](#tmrw-release-notes), [`uninstall`](#tmrw-uninstall), [`import`](#tmrw-import), [`export`](#tmrw-export), [`audit`](#tmrw-audit), [`web`](#tmrw-web), [`api`](#tmrw-api), [`docs`](#tmrw-docs), [`desktop`](#tmrw-desktop), [`github`](#tmrw-github), [`pr`](#tmrw-pr), [`backlog`](#tmrw-backlog), [`goal`](#tmrw-goal), [`ticket`](#tmrw-ticket), [`pilot`](#tmrw-pilot), [`skills`](#tmrw-skills), [`schedule`](#tmrw-schedule), [`trigger`](#tmrw-trigger), [`queue`](#tmrw-queue), [`daemon`](#tmrw-daemon), [`project`](#tmrw-project), [`group`](#tmrw-group), [`remote`](#tmrw-remote), [`teleport`](#tmrw-teleport), [`worker`](#tmrw-worker), [`attach`](#tmrw-attach), [`logs`](#tmrw-logs), [`stop`](#tmrw-stop), [`rm`](#tmrw-rm), [`batch`](#tmrw-batch), [`workflow`](#tmrw-workflow), [`respawn`](#tmrw-respawn), [`agents`](#tmrw-agents), [`apply`](#tmrw-apply), [`serve`](#tmrw-serve), [`exec`](#tmrw-exec), [`session`](#tmrw-session), [`debug`](#tmrw-debug), [`db`](#tmrw-db), [`purge`](#tmrw-purge), [`agent`](#tmrw-agent), [`usage`](#tmrw-usage), [`stats`](#tmrw-stats), [`auto-mode`](#tmrw-auto-mode), [`auto`](#tmrw-auto), [`run`](#tmrw-run), [`review`](#tmrw-review), [`resume`](#tmrw-resume), [`fork`](#tmrw-fork), [`archive`](#tmrw-archive), [`unarchive`](#tmrw-unarchive), [`sandbox`](#tmrw-sandbox), [`completion`](#tmrw-completion).
 
 ## tmrw login
 
@@ -936,6 +937,14 @@ tmrw doctor [OPTIONS] [prompt [PATH] | stream <FILE|URL> [SECONDS]]...
 | Argument | Value | Default | Possible values | Description |
 | --- | --- | --- | --- | --- |
 | `[prompt [PATH] \| stream <FILE\|URL> [SECONDS]]...` |  |  |  | `prompt [<path>]` audits the instruction files with the model, as `/doctor prompt-audit`; `stream <file\|url> [seconds]` reads the timestamps of a streamed answer (`TMRW_STREAM_PROBE`) or the stream a daemon serves at a URL |
+
+## tmrw alias
+
+Explain how to type `claude` for tmrw, with the line to copy; nothing is changed
+
+```text
+tmrw alias [OPTIONS]
+```
 
 ## tmrw install
 

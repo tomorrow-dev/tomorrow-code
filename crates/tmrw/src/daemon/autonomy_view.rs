@@ -53,16 +53,14 @@ impl<'a> AutonomyScreen<'a> {
         };
         let store = SettingsStore::open(Schema::builtin(), self.root, dir);
         let config = Config::load(self.root, dir);
-        let source_of = |key: &str| {
-            match store
-                .get(key, None)
-                .ok()
-                .and_then(|effective| effective.decided_by().cloned())
-            {
-                Some(Scope::Project | Scope::Objective(_)) => SettingSource::Project,
-                Some(Scope::User) => SettingSource::Account,
-                None => SettingSource::Default,
-            }
+        let source_of = |key: &str| match store
+            .get(key, None)
+            .ok()
+            .and_then(|effective| effective.decided_by().cloned())
+        {
+            Some(Scope::Project | Scope::Objective(_)) => SettingSource::Project,
+            Some(Scope::User) => SettingSource::Account,
+            None => SettingSource::Default,
         };
         let permission = match super::web::autonomy(self.root) {
             tmrw_web_types::Autonomy::Cautious => "cautious",
