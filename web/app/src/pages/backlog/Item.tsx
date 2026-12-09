@@ -1,11 +1,13 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { ask, send } from "../../data";
+import { ask, send, state } from "../../data";
+import { AgentLine } from "../../doing/Agent";
+import { itemOfTicket, workingOn } from "../../doing/rules";
 import { ago } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
 import { type Key, t } from "../../i18n";
-import { navigate } from "../../router";
+import { href, navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { Dot, dayLabel } from "./List";
@@ -298,6 +300,25 @@ export default function Item(props: {
               </button>
             </Show>
           </section>
+
+          <Show
+            when={
+              state.sessions
+                .filter((x) => x.project === item().project && itemOfTicket(x.ticket) === item().id)
+                .sort((a, b) => b.started_at - a.started_at)[0]
+            }
+          >
+            {(last) => (
+              <section class="wk-agents">
+                <For each={workingOn(state.sessions, item().project, item().id)}>
+                  {(a) => <AgentLine s={a} />}
+                </For>
+                <a class="btn sm" href={href(`/session?s=${last().id}`)}>
+                  {t("doing.open")}
+                </a>
+              </section>
+            )}
+          </Show>
 
           <details class="wi-more">
             <summary>{t("wi.details")}</summary>
