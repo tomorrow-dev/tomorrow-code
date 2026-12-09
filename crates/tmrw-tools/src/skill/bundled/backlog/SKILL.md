@@ -112,4 +112,5 @@ both `.tmrw/backlog` and the default `docs/backlog.md`, the file is ignored and 
 
 - One file per element; never rewrite the others to change one.
 - Keep ids, never reuse one. Do not rename a file by hand: the slug follows the title.
+- A `docs/backlog.md` file is an archive once `.tmrw/backlog` exists: never write it, tick no box in it. Every status, note and new item goes to `.tmrw/backlog`.
 - Set `status: done` only when every criterion holds, with its proof. During a pilot's work, leave the item file alone: the engine writes it.

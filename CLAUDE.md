@@ -2,6 +2,7 @@
 
 Harnais d'agent de code en Rust, compatible Claude Code. Décisions : `docs/internal/decisions.md` et `docs/internal/adr/`.
 Spec : `docs/internal/specs/1-tomorrow-code.md` ; client web : `docs/internal/specs/2-web.md` (à corriger avec chaque décision web). Champs `tomorrow.*` : `docs/internal/specs/3-tomorrow-fields.md` (interface publique). Parité : `docs/internal/parity.md`.
+Backlog : `.tmrw/backlog` (`tmrw backlog`) est la seule source ; `docs/backlog.md` est une archive en lecture seule, personne n'y écrit (test `backlog_archive`).
 Conception : tout le code suit l'ADR 0017 (objet, SOLID, encapsulation) ; un agent de revue confronte chaque diff à l'ADR avant la PR.
 
 ## Commandes

@@ -1,5 +1,9 @@
 # Backlog
 
+> **Archive en lecture seule (décision du 2026-12-09).** Le backlog vit dans `.tmrw/backlog` (`tmrw backlog`, Kanban du web) ;
+> ce fichier garde le texte libre et l'historique d'avant la bascule. Ni le pilote, ni le web, ni un agent, ni un skill n'y écrit.
+> Le test `crates/tmrw/tests/backlog_archive.rs` échoue si ce bandeau disparaît ou si du code ou une consigne y écrit.
+
 Feuille de route cadrée le 2026-12-01, jusqu'à la bascule. « Fini » = matrice de parité à 100 % (fait,
 remplacé ou hors périmètre validé), critères d'acceptation des 7 tranches tenus, bascule proposée.
 

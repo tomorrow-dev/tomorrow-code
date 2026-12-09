@@ -110,7 +110,7 @@ Open an issue or a discussion on [GitHub](https://github.com/tomorrow-dev/tomorr
 
 ### Where is the roadmap?
 
-The working backlog is public in [`docs/backlog.md`](backlog.md). It is written in French, as are the internal notes under `docs/internal/`. Native macOS support is planned, and the VS Code extension is in progress.
+The working backlog lives in `.tmrw/backlog` of the repository; [`docs/backlog.md`](backlog.md) is its read-only archive. It is written in French, as are the internal notes under `docs/internal/`. Native macOS support is planned, and the VS Code extension is in progress.
 
 ## Next
 
