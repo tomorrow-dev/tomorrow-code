@@ -713,6 +713,8 @@ struct Settings {
     project_autonomy: Result<Vec<(PathBuf, String)>, ConfigError>,
     tickets_source: Result<Option<String>, ConfigError>,
     heavy_commands: Result<Vec<String>, ConfigError>,
+    delivery_check: Result<Option<String>, ConfigError>,
+    delivery_preview: Result<Option<String>, ConfigError>,
     autopilot_default: Result<Option<bool>, ConfigError>,
     fleet_external: Result<Option<String>, ConfigError>,
 }
@@ -843,6 +845,24 @@ impl Settings {
                     file: file.into(),
                     field: "delivery.heavyCommands".into(),
                     expected: "a list of commands such as `cargo test`",
+                }),
+            },
+            delivery_check: match &value["delivery"]["check"] {
+                Value::Null => Ok(None),
+                Value::String(text) if !text.trim().is_empty() => Ok(Some(text.trim().to_owned())),
+                _ => Err(ConfigError::Context {
+                    file: file.into(),
+                    field: "delivery.check".into(),
+                    expected: "a command line",
+                }),
+            },
+            delivery_preview: match &value["delivery"]["preview"] {
+                Value::Null => Ok(None),
+                Value::String(text) if !text.trim().is_empty() => Ok(Some(text.trim().to_owned())),
+                _ => Err(ConfigError::Context {
+                    file: file.into(),
+                    field: "delivery.preview".into(),
+                    expected: "an http(s) URL",
                 }),
             },
             fleet_external: match &value["fleet"]["external"] {
@@ -1240,6 +1260,28 @@ impl Config {
         Ok(commands)
     }
 
+    /// `delivery.check` of the nearest file that sets it: the single command run on the default
+    /// branch after a merge; `None` is the `tomorrow.proofs` commands of the project.
+    pub fn delivery_check(&self) -> Result<Option<&str>, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(command) = layer.settings()?.delivery_check.as_ref()? {
+                return Ok(Some(command.as_str()));
+            }
+        }
+        Ok(None)
+    }
+
+    /// `delivery.preview` of the nearest file that sets it: the URL of the deployed preview
+    /// called after a merge; `None` checks nothing.
+    pub fn delivery_preview(&self) -> Result<Option<&str>, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(url) = layer.settings()?.delivery_preview.as_ref()? {
+                return Ok(Some(url.as_str()));
+            }
+        }
+        Ok(None)
+    }
+
     /// `progress.interval` of the nearest file that sets it, in minutes: how often autonomous
     /// work pushes its state; `None` is every 30 minutes.
     pub fn progress_interval(&self) -> Result<Option<u64>, &ConfigError> {
@@ -1464,6 +1506,29 @@ mod tests {
             r#"{ "notifications": { "push": { "failure": "no" } } }"#,
         );
         assert!(Config::load(project.path(), user.path()).push().is_err());
+    }
+
+    #[test]
+    fn the_delivery_check_and_preview_come_from_the_nearest_file() {
+        let user = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        std::fs::create_dir(project.path().join(".git")).unwrap();
+        let load = || Config::load(project.path(), user.path());
+        assert_eq!(load().delivery_check().unwrap(), None);
+        assert_eq!(load().delivery_preview().unwrap(), None);
+        write(user.path(), r#"{ "delivery": { "check": "make user" } }"#);
+        write_in_tmrw(
+            project.path(),
+            FILE,
+            r#"{ "delivery": { "check": " cargo check ", "preview": "https://p.example" } }"#,
+        );
+        assert_eq!(load().delivery_check().unwrap(), Some("cargo check"));
+        assert_eq!(
+            load().delivery_preview().unwrap(),
+            Some("https://p.example")
+        );
+        write_in_tmrw(project.path(), FILE, r#"{ "delivery": { "check": "" } }"#);
+        assert!(load().delivery_check().is_err());
     }
 
     #[test]

@@ -34,24 +34,13 @@ Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé 
   .tmrw/backlog .tmrw/roadmap` puis `tmrw backlog import`).
 
 
-## Publication des SDK (2026-12-08)
-
-- **Question :** publier `@tmrw/sdk` (npm) et `tmrw_sdk` (PyPI) à la bascule B1, ou les garder livrés par le dépôt ?
-  Aujourd'hui version 0.0.0, `private`.
-- **Recommandation :** publier à la bascule, version alignée sur celle de `tmrw`, nom npm sous l'org `tomorrow-dev`
-  (compte et jeton à fournir par Sycatle). Rien ne bloque côté code.
-
 ## Bascule B1 : état de la matrice (2026-12-08)
 
 - `parity-totals.sh` : 396 faites, 21 remplacées, 67 hors périmètre, 19 à faire (18 dans « TUI → web », 1 dans
   « Intégrations » : extension VS Code, T7). B1 attend la clôture de ces 19 lignes, la garde verte 3 jours et l'audit A1.
 
-## Contrôle après fusion et prévisualisation (P8, 2026-12-08)
+## Captures après fusion (P8b, 2026-12-08)
 
-- **Question :** que vérifie « annulation automatique si `main` casse » quand le projet ne déclare aucune commande ?
-  Livré : les commandes `tomorrow.proofs` du plugin du projet tournent sur `main` après la fusion ; sans commande, rien
-  n'est vérifié. Recommandation : un réglage `delivery.check` par projet (commande unique, défaut vide), et pour une
-  prévisualisation déployée une URL `delivery.preview` appelée (HTTP 2xx) après la fusion.
 - **Question :** captures avant/après par élément : lancées par le skill `run` (P8b), sur la prévisualisation locale
   avec les données de démo. Recommandation : le faire en P8b, après la fusion, sans bloquer l'élément.
 ## P9 : « Annuler » une décision prise pour toi (2026-12-08)
@@ -132,11 +121,10 @@ sont vérifiés (tests ajoutés pour `tmrw github` et la dictée).
 Douze éléments étaient hors `done` ; `d0g1` et `d0g2` sont corrigés (preuve : `bench/autonomy-dogfood.sh` vert, trois contrôles de plus sur le snapshot ; la nightly le lance, sans bloquer). Passés `done` avec preuve : `n2ia` (#182 : les six lignes « worktree » de `parity.md` sont `fait`, service `tmrw-worktree`, tests verts) et `xwol` (les six correctifs sont sur `main` : `3169eba4`, `de4c5fb6`, `c9aa8caa`, `7b48491b`, `80ca2a88`, `d4e39fb4` ; `cargo fmt --check` et `clippy --workspace --all-targets -D warnings` verts, tests ciblés verts ; la suite complète reste celle de la nightly, rouge au 2026-12-08 sur le formatage de `tmrw-work`, corrigé depuis). Restent ouverts, chacun pour une raison que seul un humain, un hôte ou le temps lève :
 
 - **`3kbx` (matrice à 100 %) et `vfu3` (intégrations retenues)** : `parity-totals.sh` donne une seule ligne à faire, l'extension VS Code (preuve d'usage dans un VS Code réel, voir « B1 : matrice à 100 % »). Toutes les autres intégrations de `vfu3` sont `fait`. Action : l'essai de 5 minutes, puis passer la ligne à `fait`.
-- **`v4ua` (B1)** : trois jours de garde verte (la nightly était rouge les 2026-12-08, aucun vert depuis le 2026-12-07), A1 sans P0/P1 et une semaine d'usage exclusif : durée, pas du code. Dépend aussi de la décision sur la ligne VS Code.
+- **`v4ua` (B1)** : trois jours de garde verte (la nightly était rouge les 2026-12-08, aucun vert depuis le 2026-12-07), A1 sans P0/P1 et une semaine d'usage exclusif : durée, pas du code. Le compteur de garde verte est démarré le 2026-12-09 (`docs/internal/guard-log.md`) ; reste l'essai VS Code (`docs/internal/b1-bascule.md`).
 - **`au5n` (V15, GIF de l'autonomie)** : demande une capture d'écran de l'interface réelle avec de vrais tickets ; ni écran ni compte de démo ici. `bench/autonomy-dogfood.sh` donne la trame du scénario (quatre items, décision, PR) ; la capture se fait à la main une fois V12 et A1 stabilisés.
 - **`jhk5` (maquettes premium, `glow-up`)** : maquettes produites dans `docs/internal/glow-up/`, en attente de la validation de la personne.
 - **`p3fx` (V5, doc publique)** : tout est livré sauf l'essai du guide « VPS en 10 minutes » sur une machine vierge ; `sya-dev-01` et `build-host` sont injoignables (ssh en délai dépassé le 2026-12-09), aucune machine vierge sous la main.
 - **`s4yh` (valider les 9 tâches Rust du corpus)** : `bench/validate.sh --all` veut `build-host`, injoignable le 2026-12-09 ; une validation locale écraserait la règle des builds lourds sur l'hôte dédié.
 - **`rpuz` (P12)** : le parallélisme calculé, l'enchaînement, la préparation, le nettoyage disque et le cache (décision : pas de cache commun, mesure dans `docs/backlog.md`) sont livrés. Les trois lots restants sont livrés : tests ciblés (Cargo par paquet, Node par script `test`, sans preuve de plugin), reprise sans perte (sessions adoptées ou relancées, worktrees préparés gardés), mise à jour sans attendre les tours (les sessions sont adoptées par le nouveau daemon). Ferme.
-- **`xut7` (P8)** : fusion seule sur preuves, annulation automatique si `main` casse (`cdbe8ba1`), « Annuler » en un geste, lien de PR et captures par élément sont livrés. Reste la décision de la section « Contrôle après fusion et prévisualisation » (réglages `delivery.check` et `delivery.preview`) : sans elle, un projet sans commande `tomorrow.proofs` n'a pas de contrôle après fusion.
 - **`tagn` (A2)** : les restes sont ceux de la section « A2 : audit A1-008 et suivants » (A1-009, 010, 020 à faire dans l'ordre ; A1-017, 023, 025, 026, 012 en attente de décision ou de la passe sur le web réel avec un build qui embarque le front).

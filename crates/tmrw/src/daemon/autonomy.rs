@@ -959,7 +959,7 @@ impl Executor {
         }
         let root = Path::new(root);
         super::delivery::keep(&self.journal, root, id);
-        let checks = self.mechanics.proofs(&review::base(root));
+        let checks = super::delivery::checks(root, self.mechanics.proofs(&review::base(root)));
         let Some(command) = super::delivery::broken_by(root, &checks) else {
             if let Some(url) = super::delivery::preview_url(root)
                 && let Some(why) =

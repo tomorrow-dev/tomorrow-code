@@ -256,6 +256,26 @@ Heavy build commands
 
 Command prefixes (`cargo test`) that take one of the two heavy-build slots of the              machine, all sessions together; the others wait their turn. By default: `cargo build|test|clippy|check|nextest`, `docker build`, `pnpm build`.
 
+### `delivery.check`
+
+Check after merge
+
+- Type: a text
+- Default: none
+- Scopes: user, project
+
+Single command run on the default branch after an item is merged; if it fails, the merge is reverted (revert pushed) and the item goes to Blocked with the failing command. Without a value: the project's `tomorrow.proofs` commands.
+
+### `delivery.preview`
+
+Preview URL
+
+- Type: a text
+- Default: none
+- Scopes: user, project
+
+`http(s)` URL of the deployed preview, called after the merge (3 tries, 10 s apart, a 2xx answer expected); without one, the person is told. Without a value: nothing is checked.
+
 ### `tickets.source`
 
 Ticket source

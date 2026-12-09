@@ -1821,3 +1821,14 @@ D'après l'étude des concurrents (Hermes Agent de Nous Research, opencode, Amp,
 - **Mesurer avant de corriger :** la chaîne fournisseur, cœur, daemon, SSE, client est horodatée (`TMRW_STREAM_PROBE`, `tmrw doctor stream`, `bench/stream.sh` avec un proxy simulé : latence, tampon, gzip, brotli, débit) ; `docs/guides/vps-streaming.md` donne les commandes à lancer sur le VPS.
 - **Correctifs :** un bloc de texte en cours part en `block_append` (ce qu'il a ajouté, `from` en unités UTF-16) et non en bloc entier à chaque envoi (octets en carré) ; `no-cache, no-transform`, `: ping` après 15 s de silence, `TCP_NODELAY`, pause de 50 à 200 ms quand un client prend du retard ; rendu Markdown incrémental côté page.
 - **Réponse complète :** réglage `completeAnswers` (Avancé), désactivé par défaut, proposé par la page quand elle voit deux fois des morceaux attendre 1 s puis arriver ensemble ; le terminal n'est pas concerné.
+
+## Contrôle après fusion, SDK et compteur B1 (2026-12-09)
+
+- **P8, réglages de projet :** `delivery.check` (commande unique lancée sur la branche principale après la fusion, défaut vide) :
+  rouge, le revert est poussé et l'élément passe en Bloqué avec la commande en cause ; vide, ce sont les commandes
+  `tomorrow.proofs` du plugin. `delivery.preview` (URL `http(s)`, défaut vide) est appelée 3 fois à 10 s d'écart après la fusion.
+  `.tmrw/delivery.json` reste lu en repli pour la prévisualisation ; le réglage l'emporte.
+- **SDK :** `@tmrw/sdk` (npm) et `tmrw_sdk` (PyPI) sont publiés à la bascule B1, version alignée sur `tmrw`, org `tomorrow-dev` ;
+  étapes dans `docs/internal/b1-bascule.md`, rien n'est publié avant.
+- **B1, compteur :** garde verte comptée depuis le 2026-12-09 (`docs/internal/guard-log.md`, `release/guard-days.sh`) ; à 3 jours
+  l'inbox propose de démarrer la semaine d'usage exclusif (`docs/internal/usage-week.md`).

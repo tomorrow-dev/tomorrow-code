@@ -486,7 +486,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 62] = [
+static SETTINGS: [Setting; 64] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -825,6 +825,36 @@ static SETTINGS: [Setting; 62] = [
             "Débuts de commande (`cargo test`) qui prennent l'une des deux places de builds              lourds de la machine, toutes sessions confondues ; les autres attendent leur tour.              Par défaut : `cargo build|test|clippy|check|nextest`, `docker build`, `pnpm build`.",
             "Command prefixes (`cargo test`) that take one of the two heavy-build slots of the              machine, all sessions together; the others wait their turn. By default: `cargo \
              build|test|clippy|check|nextest`, `docker build`, `pnpm build`.",
+        ),
+    ),
+    Setting::new(
+        "delivery.check",
+        Group::Agents,
+        Kind::Text { default: None },
+        USER_AND_PROJECT,
+        Localized::new("Contrôle après fusion", "Check after merge"),
+        Localized::new(
+            "Commande unique lancée sur la branche principale après la fusion d'un élément ; si \
+             elle échoue, la fusion est annulée (revert poussé) et l'élément passe en Bloqué avec \
+             la commande en cause. Sans valeur : les commandes `tomorrow.proofs` du projet.",
+            "Single command run on the default branch after an item is merged; if it fails, the \
+             merge is reverted (revert pushed) and the item goes to Blocked with the failing \
+             command. Without a value: the project's `tomorrow.proofs` commands.",
+        ),
+    ),
+    Setting::new(
+        "delivery.preview",
+        Group::Agents,
+        Kind::Text { default: None },
+        USER_AND_PROJECT,
+        Localized::new("URL de prévisualisation", "Preview URL"),
+        Localized::new(
+            "URL `http(s)` de la prévisualisation déployée, appelée après la fusion (3 essais, \
+             10 s d'écart, réponse 2xx attendue) ; sans réponse, la personne en est prévenue. \
+             Sans valeur : rien n'est contrôlé.",
+            "`http(s)` URL of the deployed preview, called after the merge (3 tries, 10 s apart, \
+             a 2xx answer expected); without one, the person is told. Without a value: nothing is \
+             checked.",
         ),
     ),
     Setting::new(
@@ -1493,6 +1523,19 @@ mod tests {
         assert_eq!(account.parse("max").unwrap(), json!("max"));
         assert!(account.parse("").is_err());
         assert!(account.accept(&json!(3)).is_err());
+    }
+
+    #[test]
+    fn the_delivery_check_and_preview_are_texts_empty_by_default() {
+        for key in ["delivery.check", "delivery.preview"] {
+            let found = setting(key);
+            assert!(found.parse("").is_err());
+            assert!(found.scopes.contains(&ScopeKind::Project));
+        }
+        assert_eq!(
+            setting("delivery.check").parse("cargo check").unwrap(),
+            json!("cargo check")
+        );
     }
 
     #[test]

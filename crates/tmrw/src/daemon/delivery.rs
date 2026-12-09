@@ -39,14 +39,37 @@ pub(super) fn broken_by(root: &Path, commands: &[String]) -> Option<String> {
     first_failing(commands, root)
 }
 
-/// The URL of the deployed preview the project declares in `.tmrw/delivery.json`
-/// (`{ "preview": "https://..." }`), if any.
+/// The configuration of the project at `root`.
+fn config(root: &Path) -> Option<tmrw_config::Config> {
+    let dirs = tmrw_config::Dirs::from_env().ok()?;
+    Some(tmrw_config::Config::load(root, dirs.config()))
+}
+
+/// The commands that check the default branch after a merge: the `delivery.check` setting of the
+/// project when it has one, else the `proofs` of its plugin.
+pub(super) fn checks(root: &Path, proofs: Vec<String>) -> Vec<String> {
+    match config(root).and_then(|config| config.delivery_check().ok().flatten().map(str::to_owned))
+    {
+        Some(command) => vec![command],
+        None => proofs,
+    }
+}
+
+/// The URL of the deployed preview the project declares: the `delivery.preview` setting, else
+/// `.tmrw/delivery.json` (`{ "preview": "https://..." }`, the former place), if any.
 pub(super) fn preview_url(root: &Path) -> Option<String> {
+    let valid = |url: &str| url.starts_with("http://") || url.starts_with("https://");
+    if let Some(url) =
+        config(root).and_then(|config| config.delivery_preview().ok().flatten().map(str::to_owned))
+        && valid(&url)
+    {
+        return Some(url);
+    }
     let text = std::fs::read_to_string(root.join(".tmrw/delivery.json")).ok()?;
     let found: serde_json::Value = serde_json::from_str(&text).ok()?;
     found["preview"]
         .as_str()
-        .filter(|url| url.starts_with("http://") || url.starts_with("https://"))
+        .filter(|url| valid(url))
         .map(str::to_owned)
 }
 
@@ -186,6 +209,30 @@ mod tests {
         )
         .unwrap();
         assert_eq!(preview_url(dir.path()), None);
+    }
+
+    #[test]
+    fn the_check_setting_replaces_the_proofs_and_the_preview_setting_wins_over_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let proofs = vec!["cargo test".to_owned()];
+        assert_eq!(checks(dir.path(), proofs.clone()), proofs);
+        std::fs::create_dir_all(dir.path().join(".git")).unwrap();
+        std::fs::create_dir_all(dir.path().join(".tmrw")).unwrap();
+        std::fs::write(
+            dir.path().join(".tmrw/tmrw.jsonc"),
+            r#"{ "delivery": { "check": "make check", "preview": "https://new.example" } }"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join(".tmrw/delivery.json"),
+            r#"{"preview":"https://old.example"}"#,
+        )
+        .unwrap();
+        assert_eq!(checks(dir.path(), proofs), vec!["make check".to_owned()]);
+        assert_eq!(
+            preview_url(dir.path()).as_deref(),
+            Some("https://new.example")
+        );
     }
 
     #[test]
