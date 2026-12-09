@@ -254,7 +254,7 @@ Heavy build commands
 - Default: none
 - Scopes: user, project
 
-Command prefixes (`cargo test`) that take one of the two heavy-build slots of the machine, all sessions together; the others wait their turn. By default: `cargo build|test|clippy|check|nextest`, `docker build`, `pnpm build`.
+Command prefixes (`cargo test`) that take one of the two heavy-build slots of the              machine, all sessions together; the others wait their turn. By default: `cargo build|test|clippy|check|nextest`, `docker build`, `pnpm build`.
 
 ### `tickets.source`
 

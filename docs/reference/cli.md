@@ -1580,7 +1580,7 @@ tmrw daemon stop [OPTIONS]
 
 | Argument | Value | Default | Possible values | Description |
 | --- | --- | --- | --- | --- |
-| `--any` |  |  |  | Also stop a transient (non-service) daemon |
+| `--any` |  |  |  | Also stop a transient daemon, started on demand by a client |
 | `--keep-workers` |  |  |  | Leave detached sessions running |
 
 ## tmrw project
