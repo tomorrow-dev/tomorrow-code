@@ -308,6 +308,21 @@ async fn run() -> ExitCode {
                 None => ExitCode::FAILURE,
             }
         }
+        Some(Command::Alias) => {
+            let Some(dirs) = dirs() else {
+                return ExitCode::FAILURE;
+            };
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let vars = tmrw_config::Env::from_process().into_vars();
+            let lang = tmrw_config::SettingsStore::open(
+                tmrw_config::Schema::builtin(),
+                &cwd,
+                dirs.config(),
+            )
+            .lang(|name| vars.get(name).cloned());
+            print!("{}", doctor::alias_page(lang));
+            ExitCode::SUCCESS
+        }
         Some(Command::Update) => {
             let Some(dirs) = dirs() else {
                 return ExitCode::FAILURE;

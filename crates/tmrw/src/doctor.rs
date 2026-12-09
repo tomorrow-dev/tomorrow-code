@@ -29,6 +29,27 @@ pub fn run(cwd: &Path, dirs: &Dirs, out: &mut impl Write, err: &mut impl Write) 
     i32::from(problems)
 }
 
+/// `tmrw alias`: how to type `claude` for tmrw. It only tells; the shell and the files of Claude
+/// Code and Codex are never touched.
+pub fn alias_page(lang: Lang) -> String {
+    match lang {
+        Lang::Fr => "Taper `claude` pour lancer tmrw\n\n\
+             tmrw lit déjà vos réglages et vos conversations de Claude Code : il n'y a rien à configurer.\n\
+             Pour lancer tmrw en tapant `claude`, copiez cette ligne dans le fichier de démarrage de \
+             votre shell (`~/.bashrc` ou `~/.zshrc`) :\n\n  alias claude=tmrw\n\n\
+             tmrw ne modifie jamais votre shell ni les fichiers de Claude Code ou de Codex.\n\
+             Pour vérifier que tout est en place : tmrw doctor\n"
+            .to_owned(),
+        Lang::En => "Type `claude` to start tmrw\n\n\
+             tmrw already reads your Claude Code settings and conversations: there is nothing to set up.\n\
+             To start tmrw by typing `claude`, copy this line into the startup file of your shell \
+             (`~/.bashrc` or `~/.zshrc`):\n\n  alias claude=tmrw\n\n\
+             tmrw never changes your shell or the files of Claude Code or Codex.\n\
+             To check that everything is in place: tmrw doctor\n"
+            .to_owned(),
+    }
+}
+
 /// What a checkup reads: the folder it is run from and the directories of tmrw and Claude Code.
 #[derive(Debug, Clone)]
 pub struct Checkup {

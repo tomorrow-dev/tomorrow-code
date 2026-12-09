@@ -543,6 +543,8 @@ pub enum Command {
         #[arg(value_name = "prompt [PATH] | stream <FILE|URL> [SECONDS]", num_args = 0..=3)]
         args: Vec<String>,
     },
+    /// Explain how to type `claude` for tmrw, with the line to copy; nothing is changed
+    Alias,
     /// Download a signed release (`stable`, `latest` or a version) and put it in `~/.local/bin`
     Install {
         /// The channel or version to install; the `autoUpdatesChannel` setting when absent
