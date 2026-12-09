@@ -116,7 +116,8 @@ export default function Running() {
               <div class="ses">
                 <span class={`st ${s.state === "working" ? "run" : "idle"}`} />
                 <span class="tx">
-                  <b>{sessionTitle(s, [], t("doing.untitled"))}</b> <span class="dim">{projectName(s.project)}</span>
+                  <b>{sessionTitle(s, [], t("doing.untitled"))}</b>{" "}
+                  <span class="dim">{projectName(s.project)}</span>
                 </span>
                 <span class="dim">{duration(Math.max(0, now() - s.started_at))}</span>
                 <a class="btn ghost" href={href(`/session?s=${s.id}`)}>

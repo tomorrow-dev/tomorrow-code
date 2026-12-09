@@ -71,7 +71,8 @@
   text-overflow: ellipsis;
 }
 @media (max-width: 640px) {
-  .s-live-tx {
+  .s-live-tx,
+  .s-live .num + .num {
     display: none;
   }
 }

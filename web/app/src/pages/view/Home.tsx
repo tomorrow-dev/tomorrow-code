@@ -1,12 +1,12 @@
 import { For, type JSX, Show } from "solid-js";
 import { state } from "../../data";
 import { decisionTitle, queue, short } from "../../decisions";
+import { AgentCount, AgentLine } from "../../doing/Agent";
+import { workingOn } from "../../doing/rules";
 import { plainDate, projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { Decision } from "../../gen/Decision";
-import { AgentCount, AgentLine } from "../../doing/Agent";
-import { workingOn } from "../../doing/rules";
 import { say, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { href, navigate, project } from "../../router";

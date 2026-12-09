@@ -23,7 +23,8 @@ export type Phase =
 const STARTING_SECS = 20;
 
 const TESTS = /\b(tests?|vitest|jest|pytest|nextest|mocha|playwright|e2e|lint|clippy|biome|fmt)\b/i;
-const BUILDS = /\b(build|compile|tsc|make|cargo (check|build)|vite|webpack|pnpm (install|i)|npm (install|i))\b/i;
+const BUILDS =
+  /\b(build|compile|tsc|make|cargo (check|build)|vite|webpack|pnpm (install|i)|npm (install|i))\b/i;
 const SAVES = /\bgit (commit|push|merge|rebase)\b/i;
 
 /** The phase of one tool call: reads and searches read, edits write, a command is a test, a build, a save or plain work. */

@@ -253,11 +253,14 @@ export default function Sessions() {
   const scoped = createMemo(() =>
     state.sessions.filter((s) => inScope(s.project) && (!param("o") || s.objective === param("o"))),
   );
-  const inGroup = (g: Group, st: SessionState) => GROUPS.find((x) => x.id === g)?.states.includes(st) ?? false;
+  const inGroup = (g: Group, st: SessionState) =>
+    GROUPS.find((x) => x.id === g)?.states.includes(st) ?? false;
   const count = (g: Group) => scoped().filter((s) => inGroup(g, s.state)).length;
   const list = createMemo(() =>
     scoped().filter(
-      (s) => (filter() === "all" || inGroup(filter() as Group, s.state)) && (!account() || s.account === account()),
+      (s) =>
+        (filter() === "all" || inGroup(filter() as Group, s.state)) &&
+        (!account() || s.account === account()),
     ),
   );
 
@@ -345,7 +348,9 @@ export default function Sessions() {
                     <span class="muted">{xs().length}</span>
                   </div>
                   <div class="list">
-                    <For each={xs().slice(0, shown())}>{(s, i) => <Row s={s} index={i()} items={items()} />}</For>
+                    <For each={xs().slice(0, shown())}>
+                      {(s, i) => <Row s={s} index={i()} items={items()} />}
+                    </For>
                     <Show when={xs().length > shown()}>
                       <button class="more-rows" type="button" onClick={() => setShown(shown() + PAGE)}>
                         {t("sessions.more", { n: xs().length - shown() })}
