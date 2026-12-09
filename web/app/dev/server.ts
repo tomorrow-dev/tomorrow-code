@@ -486,6 +486,26 @@ const server = createServer(async (req, res) => {
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify(clientErrors));
     }
+  } else if (url.pathname === "/api/backlog/metrics") {
+    const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify({
+        done: 3,
+        total: 6,
+        burnup: Array.from({ length: 30 }, (_, i) => ({
+          day: day(29 - i),
+          done: Math.min(3, Math.floor(i / 9)),
+          total: 6,
+        })),
+        velocity: [0, 1, 0, 1, 2, 1, 1, 2].map((done, i) => ({ week: day((8 - i) * 7), done })),
+        per_week: 1.3,
+        cycle_median_secs: 172_800,
+        cycle_p85_secs: 432_000,
+        forecast: day(-14),
+        by_status: [],
+      }),
+    );
   } else if (url.pathname === "/api/backlog") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ ...backlog, first_run: firstRun }));

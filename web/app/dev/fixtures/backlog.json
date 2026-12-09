@@ -9,7 +9,9 @@
       "appetite_days": 10,
       "due": "2026-12-12",
       "done": 3,
-      "total": 6
+      "total": 6,
+      "health": "amber",
+      "health_note": "4 sur 10 finis, fin prévue le 18 janv. (échéance le 12 déc.).\nGarder le rythme, la marge est courte."
     },
     {
       "id": "espace",
@@ -19,7 +21,9 @@
       "appetite_days": 14,
       "due": null,
       "done": 0,
-      "total": 2
+      "total": 2,
+      "health": "green",
+      "health_note": "3 sur 6 finis.\nRien à faire, on continue."
     },
     {
       "id": "mobile",
@@ -29,7 +33,9 @@
       "appetite_days": null,
       "due": null,
       "done": 0,
-      "total": 1
+      "total": 1,
+      "health": "red",
+      "health_note": "1 sur 5 finis.\nRéduire le périmètre ou repousser l'échéance."
     },
     {
       "id": "notif",
@@ -210,5 +216,6 @@
       "name": "release-checks",
       "description": "Run the release checks in the right order"
     }
-  ]
+  ],
+  "views": []
 }

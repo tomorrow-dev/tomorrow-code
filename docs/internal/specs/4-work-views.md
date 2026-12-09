@@ -279,4 +279,6 @@ Acceptation : un graphe de test donne le chemin critique attendu (test Rust du c
 **C5. Suivi et Avancé.** Santé § 7 écrite par le pilote (battement + résumé du soir), respect de la limite WIP par le pilote, `/api/backlog/metrics`, burn-up / vélocité / délai de cycle, vues enregistrées et tableaux de bord, couloirs.
 Acceptation : formules testées sur un `productivity.jsonl` fixe (vélocité, médiane, p85, fin prévue, couleur) ; le pilote ne démarre pas un élément quand la limite est atteinte (test d'engine) ; santé + 2 lignes présentes dans le résumé du soir ; une vue enregistrée se relit après redémarrage ; Avancé fermé, le budget de simplicité de C2 tient toujours.
 
+**C5, volet rapports : fait (2026-12-09).** Santé écrite par le pilote (battement, résumé du soir, pastille de la frise), `/api/backlog/metrics`, burn-up, vélocité, délai de cycle, prévision, `tmrw backlog health`, tableau de bord par filtre et vues enregistrées derrière Avancé (SVG, chargement paresseux). Reste : limite WIP, couloirs, et les types de champs du chantier données (`health`, `start`, `after`) à relire une fois sur `main`.
+
 Ordre : C1 d'abord (types partagés) ; C2, C3, C4 en parallèle ensuite ; C5 en dernier (dépend des métriques et du pilote). C2 seul suffit à livrer la valeur pour une personne non technique.

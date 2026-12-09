@@ -1,7 +1,10 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, lazy, Show } from "solid-js";
+import type { ProjectView } from "../../gen/ProjectView";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
 import type { View } from "./work";
+
+const Dash = lazy(() => import("./Dash"));
 
 export interface Saved {
   name: string;
@@ -28,6 +31,9 @@ export default function Advanced(props: {
   layout: View;
   filter: string;
   applyView: (v: Saved) => void;
+  /** The project the charts follow, and the dashboards it keeps. */
+  project: string;
+  views: ProjectView[];
 }) {
   const [views, setViews] = createSignal(read());
   const [name, setName] = createSignal("");
@@ -88,6 +94,9 @@ export default function Advanced(props: {
             )}
           </For>
         </div>
+      </Show>
+      <Show when={props.project}>
+        <Dash project={props.project} views={props.views} />
       </Show>
     </section>
   );

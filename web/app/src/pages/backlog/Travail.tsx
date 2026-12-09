@@ -787,6 +787,11 @@ export default function Travail() {
             setCritical={setCritical}
             layout={view()}
             filter={filter()}
+            project={target()}
+            views={(() => {
+              const d = data();
+              return d && d !== "error" ? d.views : [];
+            })()}
             applyView={(v) => {
               setFilter(v.filter);
               setGroup(v.group);

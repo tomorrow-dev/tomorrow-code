@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { plainDate, projectName } from "../../format";
+import type { BacklogHealth } from "../../gen/BacklogHealth";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import { type Key, t } from "../../i18n";
 import { project } from "../../router";
@@ -15,6 +16,20 @@ import {
   ZOOMS,
   type Zoom,
 } from "./timeline";
+
+const HEALTH: Record<BacklogHealth, Key> = {
+  green: "rm.health_green",
+  amber: "rm.health_amber",
+  red: "rm.health_red",
+};
+
+function Dot(props: { m: Dated }) {
+  return (
+    <Show when={props.m.health}>
+      {(h) => <i class={`rm-health ${h()}`} role="img" aria-label={t(HEALTH[h()])} title={t(HEALTH[h()])} />}
+    </Show>
+  );
+}
 
 const ROW = 40;
 const SUB = 28;
@@ -104,7 +119,10 @@ export default function Timeline(props: Props) {
           <For each={props.milestones}>
             {(m) => (
               <li class="tl-li">
-                <b class="rm-title">{m.title}</b>
+                <b class="rm-title">
+                  <Dot m={m} />
+                  {m.title}
+                </b>
                 <Show when={!project()}>
                   <small class="muted">{projectName(m.project)}</small>
                 </Show>
@@ -116,6 +134,7 @@ export default function Timeline(props: Props) {
                 <span class="muted tl-meta">
                   {t("rm.items", { done: m.done, total: m.total })} · {dueText(m)}
                 </span>
+                <Show when={m.health_note}>{(note) => <p class="rm-note muted">{note()}</p>}</Show>
               </li>
             )}
           </For>
@@ -147,6 +166,7 @@ export default function Timeline(props: Props) {
                     <span class="tl-caret" aria-hidden="true">
                       {open().has(s.m.id) ? "▾" : "▸"}
                     </span>
+                    <Dot m={s.m} />
                     <span class="tl-label">{s.m.title}</span>
                   </button>
                   <Show when={open().has(s.m.id)}>

@@ -559,3 +559,67 @@ body.kb-dragging {
 .pg-backlog .wk-ask.picked {
   box-shadow: inset 3px 0 0 var(--acc);
 }
+.pg-backlog .rm-health {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.pg-backlog .rm-health.amber {
+  background: var(--warn);
+}
+.pg-backlog .rm-health.red {
+  background: var(--bad);
+}
+.pg-backlog .rm-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  white-space: pre-line;
+}
+.pg-backlog .flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.pg-backlog .flow-big {
+  font-size: var(--fs-xl);
+  color: var(--strong);
+}
+.pg-backlog .flow-svg {
+  width: 100%;
+  height: 72px;
+  overflow: visible;
+}
+.pg-backlog .flow-total {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+.pg-backlog .flow-done {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.pg-backlog .flow-bar {
+  fill: var(--muted);
+}
+.pg-backlog .rm-dash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+.pg-backlog .rm-dash-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.pg-backlog .rm-dash-form input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
