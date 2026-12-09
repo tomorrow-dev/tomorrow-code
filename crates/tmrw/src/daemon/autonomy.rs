@@ -179,6 +179,7 @@ impl Executor {
                 .collect();
             self.federation.bring_back(&trees).await;
             self.settle();
+            self.settle_adhoc();
             let journal = self.journal.clone();
             let _ = Planning::new(&mut self.graph, &journal).open_answered();
             let (root, registry) = (self.root.clone(), self.registry.clone());
@@ -331,6 +332,48 @@ impl Executor {
                 self.publish(&Event::TaskParked {
                     node: node.id.0,
                     reason: error.to_string(),
+                });
+            }
+        }
+    }
+
+    /// The workflows started by hand end with their session: done when it exited clean, failed
+    /// after a crash loop or when the daemon no longer knows it. They are never relaunched.
+    fn settle_adhoc(&mut self) {
+        let cards = self.jobs.list();
+        let running: Vec<TaskNode> = self
+            .graph
+            .running()
+            .into_iter()
+            .filter(|node| node.kind == NodeKind::Adhoc)
+            .cloned()
+            .collect();
+        for node in running {
+            let Some(session) = node.session_id.clone() else {
+                continue;
+            };
+            let (success, issue) = match cards.iter().find(|card| card.id == session) {
+                None => (false, "lost"),
+                Some(card) if card.state == JobState::Exited => {
+                    if card.crashes == 0 {
+                        (true, "exited")
+                    } else {
+                        (false, "crash loop")
+                    }
+                }
+                Some(_) => continue,
+            };
+            let run = TaskRun {
+                node: node.id,
+                session_id: session,
+                issue: issue.to_owned(),
+                cost_micro_usd: None,
+                proofs: vec![],
+            };
+            if self.graph.finish(node.id, success, run).is_ok() {
+                self.publish(&Event::TaskFinished {
+                    node: node.id.0,
+                    success,
                 });
             }
         }

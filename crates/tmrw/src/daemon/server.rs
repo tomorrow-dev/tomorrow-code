@@ -823,7 +823,14 @@ impl Connection {
             launch.exe = std::env::current_exe().unwrap_or_default();
             launch.env = std::env::vars().collect();
         }
+        let script = super::adhoc::script_of(&launch.args).map(str::to_owned);
         let card = state.jobs.spawn(launch)?;
+        // A workflow started by hand is a node of the graph, which the executor settles.
+        if let (Some(script), Some(journal)) = (script, &state.journal)
+            && let Err(error) = super::adhoc::register(journal, &card, &script)
+        {
+            state.log.line(&format!("[daemon] workflow node not filed: {error}"));
+        }
         state.log.line(&format!(
             "[daemon] session {} started pid={}",
             short(&card.id),

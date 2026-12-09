@@ -82,6 +82,9 @@ pub enum NodeKind {
     Supervision,
     /// A routine of the scheduler that came due: one run of it.
     Routine,
+    /// A workflow started by hand (`tmrw workflow --bg`): it runs on its own session, with no
+    /// PR, and counts against the places of the engine.
+    Adhoc,
 }
 
 impl NodeKind {
@@ -92,6 +95,7 @@ impl NodeKind {
             Self::Review => "review",
             Self::Supervision => "supervision",
             Self::Routine => "routine",
+            Self::Adhoc => "adhoc",
         }
     }
 
@@ -102,6 +106,7 @@ impl NodeKind {
             "review" => Self::Review,
             "supervision" => Self::Supervision,
             "routine" => Self::Routine,
+            "adhoc" => Self::Adhoc,
             _ => return None,
         })
     }

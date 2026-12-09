@@ -2,6 +2,7 @@
 //! by a lock, and is driven by JSON-RPC on a 0600 Unix socket that only its uid may use.
 
 mod accounts;
+mod adhoc;
 mod agents_view;
 pub mod attach;
 mod autonomy;
