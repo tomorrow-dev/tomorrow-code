@@ -23,6 +23,9 @@ const Home = lazy(() =>
   Promise.all([loadStrings(["composer", "backlog"]), import("./Home")]).then(([, m]) => m),
 );
 const Accounts = lazy(() => import("./Side").then((m) => ({ default: m.Accounts })));
+const FirstRunCard = lazy(() =>
+  Promise.all([loadStrings("onboarding"), import("../onboarding/FirstRunCard")]).then(([, m]) => m),
+);
 const Welcome = lazy(() => Promise.all([loadStrings("onboarding"), import("./Welcome")]).then(([, m]) => m));
 
 export default function View() {
@@ -60,6 +63,9 @@ export default function View() {
         }
       >
         <Composer />
+        <Suspense>
+          <FirstRunCard />
+        </Suspense>
         <div class="grid">
           <div>
             <Suspense>

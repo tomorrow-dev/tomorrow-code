@@ -14,6 +14,7 @@
     "e2e": "node e2e/smoke.ts",
     "bench": "node bench/run.ts",
     "e2e:errors": "node e2e/errors.ts",
+    "e2e:first-run": "node e2e/first-run.ts",
     "e2e:load": "node e2e/smoke.ts --scenario load",
     "e2e:all": "node e2e/all.ts",
     "e2e:real": "node e2e/real.ts",

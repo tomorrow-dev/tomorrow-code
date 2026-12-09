@@ -14,6 +14,7 @@ import type { Delta } from "../src/gen/Delta.ts";
 import type { DetailChange } from "../src/gen/DetailChange.ts";
 import type { DetailDelta } from "../src/gen/DetailDelta.ts";
 import type { Extensions } from "../src/gen/Extensions.ts";
+import type { FirstRunAt } from "../src/gen/FirstRunAt.ts";
 import type { HostRoute } from "../src/gen/HostRoute.ts";
 import type { ObjectiveDetail } from "../src/gen/ObjectiveDetail.ts";
 import type { Pairing } from "../src/gen/Pairing.ts";
@@ -53,6 +54,46 @@ const backlog = JSON.parse(
 ) as Backlog;
 // In the fixture `updated_at` is an age in seconds, so "done today" stays true whatever the day.
 for (const item of backlog.items) item.updated_at = Math.floor(Date.now() / 1000) - item.updated_at;
+
+/** The first launch of a project (`--scenario first-run`): the step it stands at, advanced by the answers. */
+const firstRun: FirstRunAt[] =
+  values.scenario === "first-run" && state.projects[0]
+    ? [{ project: state.projects[0].id, stage: "goal" }]
+    : [];
+if (values.scenario === "first-run")
+  backlog.items = backlog.items.filter((i) => i.project !== state.projects[0]?.id);
+
+function answerFirstRun(cmd: Extract<Command, { cmd: "first_run" }>): void {
+  const at = firstRun.find((f) => f.project === cmd.project);
+  if (!at) return;
+  const a = cmd.answer;
+  const propose = (title: string) =>
+    backlog.items.push({
+      id: `n${next++}`,
+      project: cmd.project,
+      title,
+      status: "proposed",
+      milestone: null,
+      rank: `z${next}`,
+      criteria: [],
+      links: [],
+      assignee: "agent",
+      proof: null,
+      updated_at: Math.floor(Date.now() / 1000),
+    });
+  const mine = () => backlog.items.filter((i) => i.project === cmd.project);
+  if (a.step === "draft") {
+    if (mine().length === 0) for (const title of ["Brancher le paiement", "Écrire le README"]) propose(title);
+    if (a.goal) propose(a.goal);
+    return;
+  }
+  if (a.step === "accept") for (const item of mine()) if (item.status === "proposed") item.status = "todo";
+  if (a.step === "kind" && a.greenfield) propose("Poser le squelette du projet");
+  const order: FirstRunAt["stage"][] = ["goal", "kind", "autonomy"];
+  const next_stage = order[order.indexOf(at.stage) + 1];
+  if (next_stage) at.stage = next_stage;
+  else firstRun.splice(firstRun.indexOf(at), 1);
+}
 
 /** The errors the client reported, as the daemon keeps them. */
 const clientErrors: ClientError[] = [];
@@ -408,7 +449,7 @@ const server = createServer(async (req, res) => {
     }
   } else if (url.pathname === "/api/backlog") {
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(backlog));
+    res.end(JSON.stringify({ ...backlog, first_run: firstRun }));
   } else if (url.pathname === "/api/projects") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ projects: [], groups: [], proposals: [] }));
@@ -548,6 +589,7 @@ const server = createServer(async (req, res) => {
     }
     if (cmd.cmd === "backlog_create" || cmd.cmd === "backlog_set_status" || cmd.cmd === "backlog_move")
       changeBacklog(cmd);
+    if (cmd.cmd === "first_run") answerFirstRun(cmd);
     if (cmd.cmd === "save_file") saveFile(cmd.path, cmd.text);
     if (cmd.cmd === "add_project")
       emit({ op: "project_upsert", value: projectFrom(cmd.host, cmd.project, state.projects) });
