@@ -108,7 +108,9 @@ pub(super) fn revert(journal: &Path, root: &Path, id: &str, change: Change) -> R
         return Err(format!("the delivery cannot be reverted cleanly: {why}"));
     }
     let branch = git(root, &["symbolic-ref", "--short", "HEAD"])?;
-    git(root, &["push", "origin", &format!("HEAD:{branch}")])?;
+    if crate::projects::ready::has_origin(root) {
+        git(root, &["push", "origin", &format!("HEAD:{branch}")])?;
+    }
     let _ = std::fs::remove_file(file);
     apply_now(root, id, change)
 }

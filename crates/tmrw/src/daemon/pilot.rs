@@ -143,6 +143,13 @@ impl Pilot {
         };
         let reference = |ticket: &Ticket| format!("{id}#{}", ticket.reference());
         let tracked = id.starts_with(TRACKED);
+        if tracked
+            && self.root.join(".git").exists()
+            && let Some(why) = crate::projects::ready::blocker(&crate::projects::System, &self.root)
+        {
+            self.idle = why;
+            return Ok(false);
+        }
         // A project with nothing delivered yet goes one item at a time, so a new project does
         // not burn the quota of the person before its first delivery.
         let fresh = !snapshot.tickets().iter().any(Ticket::is_delivered);
@@ -194,6 +201,18 @@ impl Pilot {
                 filed
                     .get(&reference(ticket))
                     .is_none_or(|state| *state == NodeState::Failed)
+            })
+            .collect();
+        // A project with nothing delivered yet starts with its first item, never a later one
+        // while the first waits or has not been delivered.
+        let head_only = tracked && fresh && !go;
+        let waiting: Vec<&Ticket> = waiting
+            .into_iter()
+            .filter(|ticket| {
+                !head_only
+                    || open
+                        .first()
+                        .is_some_and(|first| first.reference() == ticket.reference())
             })
             .collect();
         let items: Vec<Item> = waiting.iter().map(|ticket| Item::of(ticket)).collect();

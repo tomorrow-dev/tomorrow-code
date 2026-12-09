@@ -130,6 +130,11 @@ pub(super) fn base(worktree: &Path) -> String {
 }
 
 fn base_with(worktree: &Path, gh: &str) -> String {
+    if !crate::projects::ready::has_origin(worktree)
+        && let Some((_, branch)) = checkout_of(worktree)
+    {
+        return branch;
+    }
     let named = |out: String| Some(out.trim().to_owned()).filter(|name| !name.is_empty());
     git(
         worktree,
@@ -254,12 +259,66 @@ pub(super) fn size(worktree: &Path) -> &'static str {
     }
 }
 
+/// The folder of the main checkout of the repository of `worktree`, and the branch it stands on.
+fn checkout_of(worktree: &Path) -> Option<(PathBuf, String)> {
+    let listed = git(worktree, &["worktree", "list", "--porcelain"])?;
+    let mut block = listed.split("\n\n").next()?.lines();
+    let root = block.next()?.strip_prefix("worktree ")?;
+    let branch = block
+        .find_map(|line| line.strip_prefix("branch refs/heads/"))?
+        .to_owned();
+    Some((PathBuf::from(root), branch))
+}
+
+fn run_git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .map_err(|error| error.to_string())?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
+    }
+}
+
+/// A project without a remote delivers on the machine: the branch of `worktree` is squashed into
+/// the branch of the main checkout, as one commit. No address, there is no pull request.
+fn merge_locally(worktree: &Path, title: Option<&str>) -> Result<String, String> {
+    let (root, _) =
+        checkout_of(worktree).ok_or("the project folder is not on a branch to deliver into")?;
+    let branch = run_git(worktree, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    let branch = branch.trim();
+    // What the person left unsaved stays as it is: the merge refuses by itself when it overlaps.
+    if run_git(&root, &["diff", "--cached", "--quiet"]).is_err() {
+        return Err(
+            "the project folder has staged changes: commit or unstage them, then deliver again"
+                .to_owned(),
+        );
+    }
+    if let Err(why) = run_git(&root, &["merge", "--squash", branch]) {
+        let _ = run_git(&root, &["reset", "--merge"]);
+        return Err(format!("the work does not merge cleanly: {why}"));
+    }
+    let message = title.unwrap_or(branch);
+    run_git(
+        &root,
+        &["commit", "--quiet", "--allow-empty", "-m", message],
+    )?;
+    Ok(String::new())
+}
+
 /// Merges the pull request of the branch of `worktree`, squashed; its address. `title` names the
 /// pull request when it is opened here.
 ///
 /// # Errors
 /// What `gh` said.
 pub(super) fn merge(worktree: &Path, title: Option<&str>) -> Result<String, String> {
+    if !crate::projects::ready::has_origin(worktree) {
+        return merge_locally(worktree, title);
+    }
     let url = publish(worktree, "gh", title)?;
     let output = Command::new("gh")
         .args(["pr", "merge", "--squash", "--delete-branch"])
@@ -351,6 +410,9 @@ pub(super) fn publish(worktree: &Path, gh: &str, title: Option<&str>) -> Result<
 /// Brings the project checkout up to its remote after a merge, so the pilot reads the box the
 /// merged PR checked: only a clean checkout on the default branch, and only by fast-forward.
 pub(super) fn fast_forward(checkout: &Path) -> Result<(), String> {
+    if !crate::projects::ready::has_origin(checkout) {
+        return Ok(());
+    }
     let branch = git(checkout, &["symbolic-ref", "--short", "HEAD"])
         .map(|out| out.trim().to_owned())
         .ok_or("the checkout is not on a branch")?;
@@ -523,6 +585,7 @@ mod tests {
             assert!(status.success(), "git {args:?}");
         };
         run(&["init", "-q"]);
+        run(&["remote", "add", "origin", "."]);
         std::fs::write(dir.path().join("Cargo.toml"), "[package]\n").unwrap();
         run(&["add", "."]);
         run(&["commit", "-qm", "base"]);

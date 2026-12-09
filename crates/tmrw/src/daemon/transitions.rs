@@ -205,6 +205,8 @@ fn commit(root: &Path, paths: &[PathBuf], message: &str) -> Result<(), String> {
     .ok()
     .and_then(|name| name.strip_prefix("origin/").map(str::to_owned))
     .unwrap_or_else(|| "main".to_owned());
+    let remote = crate::projects::ready::has_origin(root);
+    let default = if remote { default } else { branch.clone() };
     if branch != default {
         return Err(format!(
             "the checkout is on {branch}, not {default}: the backlog files changed but were not committed"
@@ -235,6 +237,9 @@ fn commit(root: &Path, paths: &[PathBuf], message: &str) -> Result<(), String> {
         return Ok(());
     }
     run(with_files(&["commit", "-q", "--only", "-m", message]))?;
+    if !remote {
+        return Ok(());
+    }
     if git(root, &["push", "-q", "origin", "HEAD"]).is_err() {
         git(
             root,
