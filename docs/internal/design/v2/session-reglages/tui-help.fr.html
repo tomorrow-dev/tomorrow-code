@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TUI · Aide des raccourcis</title>
+<link rel="stylesheet" href="../../../../../web/app/src/styles.css">
+<link rel="stylesheet" href="design.css">
+</head>
+<body>
+<div class="x-bar"><b>TUI · Aide des raccourcis</b><span class="x-sp"></span><a href="tui-help.html">English</a><button id="th" aria-label="theme">Clair</button></div>
+<div class="x-stage" data-state="normal" ><div class="x-main"><div class="x-wrap wide"><div class="x-head"><h1 class="x-h1">Aide des raccourcis</h1><p class="x-sub">S'ouvre avec ?. Huit raccourcis, en mots de tous les jours.</p></div><div class="x-cols"><b>100 colonnes</b><span>terminal large</span></div><div class="x-term-wrap"><pre class="x-term" style="width:calc(100ch + 34px);min-width:0"><span class="ln bt cf"> <span class="b">Raccourcis</span>                                                                                         </span><span class="ln bx cf">                                                                                                    </span><span class="ln bx cf"> Envoyer                   <span class="v"> Enter </span>         Arrêter ce que je fais    <span class="v"> Esc </span>                          </span><span class="ln bx cf"> Retour à la ligne         <span class="v"> Shift+Enter </span>   Changer l'autonomie       <span class="v"> Shift+Tab </span>                    </span><span class="ln bx cf"> Agents                    <span class="v"> Ctrl+A </span>        Commandes                 <span class="v"> / </span>                            </span><span class="ln bx cf"> Répondre aux questions    <span class="v"> Ctrl+Q </span>        Cette aide                <span class="v"> ? </span>                            </span><span class="ln bx cf">                                                                                                    </span><span class="ln bx cf"> <span class="m">Tout ceci se fait aussi en me le demandant.</span>                                                        </span><span class="ln bb cf">                                                                                                    </span><span class="ln ">                                                                                                    </span><span class="ln "><span class="m">Échap pour fermer</span>                                                                                   </span></pre></div><div class="x-cols"><b>60 colonnes</b><span>terminal étroit ou volet</span></div><div class="x-term-wrap"><pre class="x-term" style="width:calc(60ch + 34px);min-width:0"><span class="ln bt cf"> <span class="b">Raccourcis</span>                                                 </span><span class="ln bx cf">                                                            </span><span class="ln bx cf"> Envoyer                       <span class="v"> Enter </span>                      </span><span class="ln bx cf"> Retour à la ligne             <span class="v"> Shift+Enter </span>                </span><span class="ln bx cf"> Agents                        <span class="v"> Ctrl+A </span>                     </span><span class="ln bx cf"> Répondre aux questions        <span class="v"> Ctrl+Q </span>                     </span><span class="ln bx cf"> Arrêter ce que je fais        <span class="v"> Esc </span>                        </span><span class="ln bx cf"> Changer l'autonomie           <span class="v"> Shift+Tab </span>                  </span><span class="ln bx cf"> Commandes                     <span class="v"> / </span>                          </span><span class="ln bx cf"> Cette aide                    <span class="v"> ? </span>                          </span><span class="ln bx cf">                                                            </span><span class="ln bx cf"> <span class="m">Ou demande-moi.</span>                                            </span><span class="ln bb cf">                                                            </span><span class="ln ">                                                            </span><span class="ln "><span class="m">Échap pour fermer</span>                                           </span></pre></div></div></div></div>
+<script>
+(() => {
+  const h = document.documentElement, tk = (location.hash || "").slice(1).split(",");
+  const th = document.getElementById("th");
+  const set = (v) => { h.dataset.theme = v; th.textContent = v === "dark" ? "Clair" : "Sombre"; };
+  set(tk.includes("light") ? "light" : "dark");
+  th.onclick = () => set(h.dataset.theme === "dark" ? "light" : "dark");
+  if (tk.includes("nobar")) document.body.classList.add("nobar");
+  const show = (k) => { document.querySelectorAll(".x-stage").forEach((s) => (s.hidden = s.dataset.state !== k)); document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === k)); };
+  document.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => show(b.dataset.s)));
+  const st = tk.find((x) => document.querySelector('.x-stage[data-state="' + x + '"]')); if (st) show(st);
+  document.querySelectorAll("[data-filter]").forEach((i) => i.addEventListener("input", () => {
+    const q = i.value.toLowerCase(); i.closest(".x-stage").querySelectorAll("[data-k]").forEach((e) => (e.hidden = !!q && !e.dataset.k.toLowerCase().includes(q)));
+  }));
+  document.querySelectorAll("[role=radio], [role=radiogroup] button").forEach((r) => r.addEventListener("click", () => { r.parentElement.querySelectorAll("[aria-checked]").forEach((x) => x.setAttribute("aria-checked", x === r)); }));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TUI · Panneau des agents</title>
+<link rel="stylesheet" href="../../../../../web/app/src/styles.css">
+<link rel="stylesheet" href="design.css">
+</head>
+<body>
+<div class="x-bar"><b>TUI · Panneau des agents</b><span class="x-sp"></span><a href="tui-agents.html">English</a><button id="th" aria-label="theme">Clair</button></div>
+<div class="x-stage" data-state="normal" ><div class="x-main"><div class="x-wrap wide"><div class="x-head"><h1 class="x-h1">Panneau des agents</h1><p class="x-sub">S'ouvre avec Ctrl+A. Une ligne par agent, celui qui t'attend en premier.</p></div><div class="x-cols"><b>100 colonnes</b><span>terminal large</span></div><div class="x-term-wrap"><pre class="x-term" style="width:calc(100ch + 34px);min-width:0"><span class="ln bt cm"> <span class="b">Agents · 3</span>                                                                                         </span><span class="ln bx cm">                                                                                                    </span><span class="ln bx cm">  <span class="r">◐</span> <span class="b">Ajouter un bouton Partager à la liste</span>                                   <span class="m">écrit le code  4 min</span>    </span><span class="ln bx cm">    <span class="m">totolist</span>                                                                                        </span><span class="ln bx cm">                                                                                                    </span><span class="ln bx cm">  <span class="w">●</span> <span class="b">Corriger la redirection après connexion</span>                            <span class="m">attend ta réponse  12 min</span>    </span><span class="ln bx cm">    <span class="m">site-boulangerie</span>                                                                                </span><span class="ln bx cm">                                                                                                    </span><span class="ln bx cm">  <span class="o">✓</span> <span class="b">Mettre à jour les horaires</span>                                               <span class="m">terminé  il y a 1 h</span>    </span><span class="ln bx cm">    <span class="m">site-boulangerie</span>                                                                                </span><span class="ln bx cm">                                                                                                    </span><span class="ln bx cm"> <span class="m">↑↓ choisir · Enter ouvrir · x arrêter · Esc fermer</span>                                                 </span><span class="ln bb cm">                                                                                                    </span></pre></div><div class="x-cols"><b>60 colonnes</b><span>terminal étroit ou volet</span></div><div class="x-term-wrap"><pre class="x-term" style="width:calc(60ch + 34px);min-width:0"><span class="ln bt cm"> <span class="b">Agents · 3</span>                                                 </span><span class="ln bx cm">                                                            </span><span class="ln bx cm">  <span class="r">◐</span> <span class="b">Ajouter un bouton Partager</span>                     <span class="m">4 min</span>    </span><span class="ln bx cm">    <span class="m">totolist</span>                                                </span><span class="ln bx cm">                                                            </span><span class="ln bx cm">  <span class="w">●</span> <span class="b">Corriger la redirection</span>                       <span class="m">12 min</span>    </span><span class="ln bx cm">    <span class="m">site-boulangerie</span>                                        </span><span class="ln bx cm">                                                            </span><span class="ln bx cm">  <span class="o">✓</span> <span class="b">Horaires</span>                                  <span class="m">il y a 1 h</span>    </span><span class="ln bx cm">    <span class="m">site-boulangerie</span>                                        </span><span class="ln bx cm">                                                            </span><span class="ln bx cm"> <span class="m">↑↓ · Enter · x · Esc</span>                                       </span><span class="ln bb cm">                                                            </span></pre></div></div></div></div>
+<script>
+(() => {
+  const h = document.documentElement, tk = (location.hash || "").slice(1).split(",");
+  const th = document.getElementById("th");
+  const set = (v) => { h.dataset.theme = v; th.textContent = v === "dark" ? "Clair" : "Sombre"; };
+  set(tk.includes("light") ? "light" : "dark");
+  th.onclick = () => set(h.dataset.theme === "dark" ? "light" : "dark");
+  if (tk.includes("nobar")) document.body.classList.add("nobar");
+  const show = (k) => { document.querySelectorAll(".x-stage").forEach((s) => (s.hidden = s.dataset.state !== k)); document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === k)); };
+  document.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => show(b.dataset.s)));
+  const st = tk.find((x) => document.querySelector('.x-stage[data-state="' + x + '"]')); if (st) show(st);
+  document.querySelectorAll("[data-filter]").forEach((i) => i.addEventListener("input", () => {
+    const q = i.value.toLowerCase(); i.closest(".x-stage").querySelectorAll("[data-k]").forEach((e) => (e.hidden = !!q && !e.dataset.k.toLowerCase().includes(q)));
+  }));
+  document.querySelectorAll("[role=radio], [role=radiogroup] button").forEach((r) => r.addEventListener("click", () => { r.parentElement.querySelectorAll("[aria-checked]").forEach((x) => x.setAttribute("aria-checked", x === r)); }));
+})();
+</script>
+</body>
+</html>
