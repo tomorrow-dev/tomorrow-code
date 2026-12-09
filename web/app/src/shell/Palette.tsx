@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
-import { send, state } from "../data";
+import { act } from "../activity/store";
+import { refusalAll, state } from "../data";
 import { queue } from "../decisions";
 import { type Key, locale, say, setLocale, t } from "../i18n";
 import { modelPick, PRESETS } from "../models";
@@ -191,8 +192,10 @@ export default function Palette() {
           label: p.label,
           hint: "",
           run: () => {
-            for (const command of modelPick(param("s") ?? "", "", p.model, p.effort)) void send(command);
-            toast(t("session.t.model", { model: p.label }));
+            void act({
+              label: t("session.t.model", { model: p.label }),
+              run: () => refusalAll(modelPick(param("s") ?? "", "", p.model, p.effort)),
+            });
           },
         }))
       : []),
@@ -241,8 +244,11 @@ export default function Palette() {
     const peer = target();
     if (peer) {
       if (ev.key === "Enter" && query().trim()) {
-        void send({ cmd: "session", session: peer.id, command: { type: "prompt", text: query().trim() } });
-        toast(t("palette.sent", { name: peer.title }));
+        const text = query().trim();
+        void act({
+          label: t("palette.sent", { name: peer.title }),
+          run: () => refusalAll([{ cmd: "session", session: peer.id, command: { type: "prompt", text } }]),
+        });
         close();
       }
       return;
