@@ -174,8 +174,16 @@ export const short = (text: string, max = 60): string =>
 /** Texts the journal already holds in the words of the daemon, said plainly. */
 function plain(text: string): string {
   const ended = /^Background session (.+) (finished|failed)\.$/.exec(text.trim());
-  if (ended)
-    return t(ended[2] === "failed" ? "decide.task_failed" : "decide.task_done", { title: ended[1] ?? "" });
+  if (ended) {
+    const title = short(
+      (ended[1] ?? "")
+        .replace(/[*_`#>]+/g, "")
+        .replace(/\([^)]*\)?/g, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    );
+    return t(ended[2] === "failed" ? "decide.task_failed" : "decide.task_done", { title });
+  }
   if (/^pilot stopped: a question waits for you/.test(text)) return t("decide.paused");
   return text;
 }

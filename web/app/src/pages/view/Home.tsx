@@ -75,7 +75,17 @@ export default function Home() {
   const lines = () => {
     const by = new Map<string, Decision[]>();
     for (const d of queue()) by.set(d.project ?? "", [...(by.get(d.project ?? "") ?? []), d]);
-    return [...by.entries()].map(([key, list]) => ({ key, list }));
+    // The same text said several times for a project is one line with a counter.
+    return [...by.entries()].map(([key, list]) => {
+      const titles = new Map<string, number>();
+      for (const d of list) titles.set(decisionTitle(d), (titles.get(decisionTitle(d)) ?? 0) + 1);
+      return {
+        key,
+        list,
+        distinct: titles.size,
+        repeat: titles.get(list[0] ? decisionTitle(list[0]) : "") ?? 1,
+      };
+    });
   };
   const answer = (key: string, list: Decision[]) => {
     if (list.some(onScreen)) {
@@ -130,16 +140,17 @@ export default function Home() {
               <section class="hm-sec" aria-label={t("home.you")}>
                 <h2>{t("home.you")}</h2>
                 <For each={lines()}>
-                  {({ key, list }) => (
+                  {({ key, list, distinct, repeat }) => (
                     <div class="hm-row hm-q" data-id={list[0]?.id} onClick={() => answer(key, list)}>
                       <span class="tx">
                         <b>
                           {key ? projectName(key) : t("drawer.all_projects")}
                           {" — "}
-                          {t("home.questions", { n: list.length })}
+                          {t("home.questions", { n: distinct })}
                         </b>
                         <small title={list[0] ? decisionTitle(list[0]) : ""}>
                           {list[0] ? short(decisionTitle(list[0])) : ""}
+                          {repeat > 1 ? ` ×${repeat}` : ""}
                         </small>
                         <Show when={list[0]?.if_no ?? list[0]?.why}>
                           {(why) => <small class="hm-why">{short(say(why()))}</small>}

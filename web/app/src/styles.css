@@ -3714,10 +3714,11 @@ body.compact-rail .rail-foot .btn {
 
 .tour {
   position: fixed;
-  left: 16px;
-  bottom: 96px;
+  left: 8px;
+  bottom: 8px;
   z-index: 60;
-  width: min(320px, calc(100vw - 32px));
+  width: calc(var(--rail) - 16px);
+  min-width: 190px;
   padding: 14px;
   display: grid;
   gap: var(--sp-2);
@@ -3725,6 +3726,19 @@ body.compact-rail .rail-foot .btn {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-menu);
+}
+@media (max-width: 1100px) {
+  /* No side column to live in: a slim bar above the bottom bar, the body of the bubble folded. */
+  .tour {
+    left: 8px;
+    right: 8px;
+    bottom: 64px;
+    width: auto;
+    padding: 8px 12px;
+  }
+  .tour p {
+    display: none;
+  }
 }
 .tour p {
   margin: 0;
