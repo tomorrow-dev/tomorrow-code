@@ -29,8 +29,8 @@ const NOTES: [Localized; 2] = [
 ];
 const RESUME: Localized = Localized::new("Reprendre", "Resume");
 const RESUME_KEYS: Localized = Localized::new(
-    "entrée reprend · ↑↓ choisit · /resume toutes",
-    "enter resume · ↑↓ choose · /resume all",
+    "entrée reprend · ↑↓ choisit · échap nouvelle · /resume toutes",
+    "enter resume · ↑↓ choose · esc new · /resume all",
 );
 const BACK: Localized = Localized::new("Content de te revoir", "Welcome back");
 const WAITING: Localized = Localized::new("Ça t'attend", "Waiting for you");
