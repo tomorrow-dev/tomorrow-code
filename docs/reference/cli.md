@@ -83,6 +83,18 @@ Every command and subcommand of `tmrw`, with its options and arguments.
     - [`tmrw backlog import`](#tmrw-backlog-import)
     - [`tmrw backlog add`](#tmrw-backlog-add)
     - [`tmrw backlog propose`](#tmrw-backlog-propose)
+  - [`tmrw goal`](#tmrw-goal)
+    - [`tmrw goal list`](#tmrw-goal-list)
+    - [`tmrw goal pilot`](#tmrw-goal-pilot)
+  - [`tmrw ticket`](#tmrw-ticket)
+    - [`tmrw ticket list`](#tmrw-ticket-list)
+    - [`tmrw ticket add`](#tmrw-ticket-add)
+    - [`tmrw ticket move`](#tmrw-ticket-move)
+  - [`tmrw pilot`](#tmrw-pilot)
+    - [`tmrw pilot status`](#tmrw-pilot-status)
+    - [`tmrw pilot off`](#tmrw-pilot-off)
+    - [`tmrw pilot on`](#tmrw-pilot-on)
+    - [`tmrw pilot next`](#tmrw-pilot-next)
   - [`tmrw skills`](#tmrw-skills)
     - [`tmrw skills proposed`](#tmrw-skills-proposed)
     - [`tmrw skills accept`](#tmrw-skills-accept)
@@ -271,7 +283,7 @@ tmrw [OPTIONS] [PROMPT] [COMMAND]
 | `--tmux` | `[<MODE>]` |  |  | Create a tmux session for the worktree (requires --worktree) |
 | `--add-dir` | `<DIRECTORIES>...` |  |  | More directories the model can access, beside the working directory |
 
-Subcommands: [`login`](#tmrw-login), [`logout`](#tmrw-logout), [`auth`](#tmrw-auth), [`bench`](#tmrw-bench), [`skill`](#tmrw-skill), [`policy`](#tmrw-policy), [`mcp`](#tmrw-mcp), [`plugin`](#tmrw-plugin), [`config`](#tmrw-config), [`acp`](#tmrw-acp), [`app-server`](#tmrw-app-server), [`models`](#tmrw-models), [`doctor`](#tmrw-doctor), [`install`](#tmrw-install), [`update`](#tmrw-update), [`release-notes`](#tmrw-release-notes), [`uninstall`](#tmrw-uninstall), [`import`](#tmrw-import), [`export`](#tmrw-export), [`audit`](#tmrw-audit), [`web`](#tmrw-web), [`api`](#tmrw-api), [`docs`](#tmrw-docs), [`desktop`](#tmrw-desktop), [`github`](#tmrw-github), [`pr`](#tmrw-pr), [`backlog`](#tmrw-backlog), [`skills`](#tmrw-skills), [`schedule`](#tmrw-schedule), [`trigger`](#tmrw-trigger), [`queue`](#tmrw-queue), [`daemon`](#tmrw-daemon), [`project`](#tmrw-project), [`group`](#tmrw-group), [`remote`](#tmrw-remote), [`teleport`](#tmrw-teleport), [`worker`](#tmrw-worker), [`attach`](#tmrw-attach), [`logs`](#tmrw-logs), [`stop`](#tmrw-stop), [`rm`](#tmrw-rm), [`batch`](#tmrw-batch), [`workflow`](#tmrw-workflow), [`respawn`](#tmrw-respawn), [`agents`](#tmrw-agents), [`apply`](#tmrw-apply), [`serve`](#tmrw-serve), [`exec`](#tmrw-exec), [`session`](#tmrw-session), [`debug`](#tmrw-debug), [`db`](#tmrw-db), [`purge`](#tmrw-purge), [`agent`](#tmrw-agent), [`usage`](#tmrw-usage), [`stats`](#tmrw-stats), [`auto-mode`](#tmrw-auto-mode), [`auto`](#tmrw-auto), [`run`](#tmrw-run), [`review`](#tmrw-review), [`resume`](#tmrw-resume), [`fork`](#tmrw-fork), [`archive`](#tmrw-archive), [`unarchive`](#tmrw-unarchive), [`sandbox`](#tmrw-sandbox), [`completion`](#tmrw-completion).
+Subcommands: [`login`](#tmrw-login), [`logout`](#tmrw-logout), [`auth`](#tmrw-auth), [`bench`](#tmrw-bench), [`skill`](#tmrw-skill), [`policy`](#tmrw-policy), [`mcp`](#tmrw-mcp), [`plugin`](#tmrw-plugin), [`config`](#tmrw-config), [`acp`](#tmrw-acp), [`app-server`](#tmrw-app-server), [`models`](#tmrw-models), [`doctor`](#tmrw-doctor), [`install`](#tmrw-install), [`update`](#tmrw-update), [`release-notes`](#tmrw-release-notes), [`uninstall`](#tmrw-uninstall), [`import`](#tmrw-import), [`export`](#tmrw-export), [`audit`](#tmrw-audit), [`web`](#tmrw-web), [`api`](#tmrw-api), [`docs`](#tmrw-docs), [`desktop`](#tmrw-desktop), [`github`](#tmrw-github), [`pr`](#tmrw-pr), [`backlog`](#tmrw-backlog), [`goal`](#tmrw-goal), [`ticket`](#tmrw-ticket), [`pilot`](#tmrw-pilot), [`skills`](#tmrw-skills), [`schedule`](#tmrw-schedule), [`trigger`](#tmrw-trigger), [`queue`](#tmrw-queue), [`daemon`](#tmrw-daemon), [`project`](#tmrw-project), [`group`](#tmrw-group), [`remote`](#tmrw-remote), [`teleport`](#tmrw-teleport), [`worker`](#tmrw-worker), [`attach`](#tmrw-attach), [`logs`](#tmrw-logs), [`stop`](#tmrw-stop), [`rm`](#tmrw-rm), [`batch`](#tmrw-batch), [`workflow`](#tmrw-workflow), [`respawn`](#tmrw-respawn), [`agents`](#tmrw-agents), [`apply`](#tmrw-apply), [`serve`](#tmrw-serve), [`exec`](#tmrw-exec), [`session`](#tmrw-session), [`debug`](#tmrw-debug), [`db`](#tmrw-db), [`purge`](#tmrw-purge), [`agent`](#tmrw-agent), [`usage`](#tmrw-usage), [`stats`](#tmrw-stats), [`auto-mode`](#tmrw-auto-mode), [`auto`](#tmrw-auto), [`run`](#tmrw-run), [`review`](#tmrw-review), [`resume`](#tmrw-resume), [`fork`](#tmrw-fork), [`archive`](#tmrw-archive), [`unarchive`](#tmrw-unarchive), [`sandbox`](#tmrw-sandbox), [`completion`](#tmrw-completion).
 
 ## tmrw login
 
@@ -1217,6 +1229,131 @@ tmrw backlog propose [OPTIONS]
 | --- | --- | --- | --- | --- |
 | `--write` |  |  |  | Write the proposal under `.tmrw/` (a project with a backlog or a roadmap is left alone) |
 | `--goal` | `<GOAL>` |  |  | What to deliver first, when the repository says nothing |
+
+## tmrw goal
+
+The objectives of the project and the mode of their pilot
+
+```text
+tmrw goal [OPTIONS] <COMMAND>
+```
+
+Subcommands: [`list`](#tmrw-goal-list), [`pilot`](#tmrw-goal-pilot).
+
+## tmrw goal list
+
+The objectives of the project with the mode of their pilot and how far they are
+
+```text
+tmrw goal list [OPTIONS]
+```
+
+## tmrw goal pilot
+
+Switch the pilot of an objective: `auto`, `night` (nights only) or `off`; without a mode, `auto` and `off` flip
+
+```text
+tmrw goal pilot [OPTIONS] <NAME> [MODE]
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<NAME>` |  |  |  | The title of the objective, or the start of it |
+| `[MODE]` |  |  | `auto`, `night`, `off` |  |
+
+## tmrw ticket
+
+The tickets of the project: list, add, move
+
+```text
+tmrw ticket [OPTIONS] <COMMAND>
+```
+
+Subcommands: [`list`](#tmrw-ticket-list), [`add`](#tmrw-ticket-add), [`move`](#tmrw-ticket-move).
+
+## tmrw ticket list
+
+The tickets of the project (`.tmrw/backlog`), the delivered ones apart unless `--all`
+
+```text
+tmrw ticket list [OPTIONS]
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `--all` |  |  |  |  |
+
+## tmrw ticket add
+
+Add a ticket at the end of the backlog
+
+```text
+tmrw ticket add [OPTIONS] <TITLE>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<TITLE>` |  |  |  |  |
+| `--goal` | `<GOAL>` |  |  | The objective it belongs to |
+
+## tmrw ticket move
+
+Move a ticket to a column: `todo`, `doing`, `test`, `done` or `blocked`
+
+```text
+tmrw ticket move [OPTIONS] <ID> <STATUS>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<ID>` |  |  |  |  |
+| `<STATUS>` |  |  |  |  |
+
+## tmrw pilot
+
+The backlog pilot of the project: status, on, off, next
+
+```text
+tmrw pilot [OPTIONS] [COMMAND]
+```
+
+Subcommands: [`status`](#tmrw-pilot-status), [`off`](#tmrw-pilot-off), [`on`](#tmrw-pilot-on), [`next`](#tmrw-pilot-next).
+
+## tmrw pilot status
+
+Whether the pilot of the project goes, how far, and why it stopped
+
+```text
+tmrw pilot status [OPTIONS]
+```
+
+## tmrw pilot off
+
+Cut the pilot of the project
+
+```text
+tmrw pilot off [OPTIONS]
+```
+
+## tmrw pilot on
+
+Restart the pilot of the project: always, by day only, or each merge asked
+
+```text
+tmrw pilot on [OPTIONS] [HOW]
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `[HOW]` |  | `always` | `always`, `day`, `validate` |  |
+
+## tmrw pilot next
+
+The next item of the backlog, now
+
+```text
+tmrw pilot next [OPTIONS]
+```
 
 ## tmrw skills
 
