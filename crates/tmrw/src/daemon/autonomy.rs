@@ -113,7 +113,6 @@ impl Executor {
         let trees: Vec<PathBuf> = self
             .graph
             .nodes()
-            .into_iter()
             .filter_map(|node| node.worktree.clone())
             .filter(|tree| !busy.contains(tree))
             .map(PathBuf::from)
