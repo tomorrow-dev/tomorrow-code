@@ -41,7 +41,11 @@
   border-bottom: 1px solid var(--border);
   min-width: 0;
 }
+.pg-code .itop > :not(.pn, .qo, .sp) {
+  flex: none;
+}
 .pg-code .itop .pn {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -50,6 +54,8 @@
   white-space: nowrap;
 }
 .pg-code .itop .pn small {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font: 400 var(--fs-xs) var(--mono);
   color: var(--muted);
 }
@@ -93,6 +99,8 @@
   gap: var(--sp-2);
   height: 28px;
   width: min(340px, 30vw);
+  min-width: 0;
+  flex-shrink: 1;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -104,6 +112,11 @@
 }
 .pg-code .qo:hover {
   border-color: var(--border-strong);
+}
+.pg-code .qo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pg-code .qo kbd {
   margin-left: auto;
