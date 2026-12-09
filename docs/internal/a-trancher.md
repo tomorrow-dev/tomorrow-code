@@ -102,3 +102,7 @@ Douze éléments étaient hors `done` ; `d0g1` et `d0g2` sont corrigés (preuve 
   `agentPushNotifEnabled`, `messageIdleNotifThresholdMs`) :** recommandation : les lier à la notification existante.
 - **`DISABLE_COMPACT` coupe aussi `/compact` chez Claude Code :** tmrw ne coupe que l'automatique (la commande reste
   volontaire). Recommandation : garder.
+
+## Historique des actions de la personne (2026-12-09)
+
+- Le tiroir « Activité » (`web/app/src/activity/`) garde les actions finies et leur résultat dans `localStorage` (clé `tmrw.activity`, 100 lignes au plus) et les montre dans le Journal, filtre « Mes actions ». Aucune route du daemon ne les garde : à décider, une table du journal SQLite (`tmrw-store`) et `GET/POST /api/v1/actions`. Le web bascule dessus sans changer `act()`.

@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { saved } from "../../activity/store";
 import { ask, isEmpty, state } from "../../data";
 import { clock, dayClock, duration, longDay, plainDate, plainTitle, projectName } from "../../format";
 import type { Bilan } from "../../gen/Bilan";
@@ -324,6 +325,7 @@ function SessionsView() {
   const [repo, setRepo] = createSignal(project());
   const [source, setSource] = createSignal("");
   const [open, setOpen] = createSignal("");
+  const [mine, setMine] = createSignal(false);
   const [history, { refetch }] = createResource(
     () => ({ q: q().trim(), state: st(), repo: repo(), source: source() }),
     loadHistory,
@@ -373,6 +375,9 @@ function SessionsView() {
               </button>
             )}
           </For>
+          <button class="chip" type="button" aria-pressed={mine()} onClick={() => setMine(!mine())}>
+            {t("act.mine")}
+          </button>
         </div>
         <span class="sp" />
         <select
@@ -393,112 +398,142 @@ function SessionsView() {
           <For each={SOURCES}>{([v, key]) => <option value={v}>{t(key)}</option>}</For>
         </select>
       </div>
-      <Show when={open()}>
-        <ExternalView id={open()} onClose={() => setOpen("")} />
-      </Show>
-      <Show when={(h()?.hits.length ?? 0) > 0}>
-        <div>
-          <div class="label">
-            {t("journal.in_journal")} <span class="n">{h()?.hits.length}</span>
-          </div>
-          <div class="list">
-            <For each={h()?.hits}>
-              {(hit) => (
-                <a class="hit" href={href("/sessions")}>
-                  <span class="where">
-                    <span class="tag">{hit.kind}</span>
-                    <span class="strong">{hit.session}</span>
-                    <span>{dayClock(hit.at)}</span>
-                  </span>
-                  <span class="snip">
-                    <Mark text={hit.text} needle={q()} />
-                  </span>
-                </a>
-              )}
-            </For>
-          </div>
-          <div style="height:24px" />
+      <Show when={mine()}>
+        <div class="list">
+          <For
+            each={[...saved()].reverse()}
+            fallback={
+              <div class="card empty">
+                <b>{t("act.none")}</b>
+              </div>
+            }
+          >
+            {(a) => (
+              <div class="item">
+                <span class={`st ${a.state === "refused" ? "bad" : a.state === "done" ? "ok" : "idle"}`} />
+                <span class="t">
+                  <b>{a.label}</b>
+                  <small>
+                    {t(`act.${a.state}` as const)}
+                    {a.reason ? ` : ${a.reason}` : ""}
+                  </small>
+                </span>
+                <span class="meta">
+                  <span class="num">{dayClock(Math.floor(a.at / 1000))}</span>
+                </span>
+              </div>
+            )}
+          </For>
         </div>
       </Show>
-      <div>
-        <For
-          each={h()?.days}
-          fallback={
-            <>
-              <Show when={history.error}>
-                <ErrorCard what={t("journal.what_history")} retry={() => void refetch()} />
-              </Show>
-              <Show when={!history.loading && !history.error}>
-                <div class="card empty">
-                  <b>{t("journal.none")}</b>
-                  {t("journal.none_hint")}
+      <div hidden={mine()}>
+        <Show when={open()}>
+          <ExternalView id={open()} onClose={() => setOpen("")} />
+        </Show>
+        <Show when={(h()?.hits.length ?? 0) > 0}>
+          <div>
+            <div class="label">
+              {t("journal.in_journal")} <span class="n">{h()?.hits.length}</span>
+            </div>
+            <div class="list">
+              <For each={h()?.hits}>
+                {(hit) => (
+                  <a class="hit" href={href("/sessions")}>
+                    <span class="where">
+                      <span class="tag">{hit.kind}</span>
+                      <span class="strong">{hit.session}</span>
+                      <span>{dayClock(hit.at)}</span>
+                    </span>
+                    <span class="snip">
+                      <Mark text={hit.text} needle={q()} />
+                    </span>
+                  </a>
+                )}
+              </For>
+            </div>
+            <div style="height:24px" />
+          </div>
+        </Show>
+        <div>
+          <For
+            each={h()?.days}
+            fallback={
+              <>
+                <Show when={history.error}>
+                  <ErrorCard what={t("journal.what_history")} retry={() => void refetch()} />
+                </Show>
+                <Show when={!history.loading && !history.error}>
+                  <div class="card empty">
+                    <b>{t("journal.none")}</b>
+                    {t("journal.none_hint")}
+                  </div>
+                </Show>
+              </>
+            }
+          >
+            {(d, i) => (
+              <>
+                <div class="label" style={{ "margin-top": i() === 0 ? "0" : "20px" }}>
+                  {label(d.day)} <span class="n">{d.items.length}</span>
                 </div>
-              </Show>
-            </>
-          }
-        >
-          {(d, i) => (
-            <>
-              <div class="label" style={{ "margin-top": i() === 0 ? "0" : "20px" }}>
-                {label(d.day)} <span class="n">{d.items.length}</span>
-              </div>
-              <div class="list">
-                <For each={d.items}>
-                  {(it) => (
-                    <a
-                      class="item"
-                      href={href(it.state === "done" ? "/pull-requests" : `/session?s=${it.id}`)}
-                      onClick={(e) => {
-                        if (!it.source) return;
-                        e.preventDefault();
-                        setOpen(it.id);
-                      }}
-                    >
-                      <span class={`st ${ST[it.state]}`} />
-                      <span class="t">
-                        <b>
-                          <Mark text={it.title} needle={q()} />
-                        </b>
-                        <small>
-                          <Mark text={it.result} needle={q()} />
-                        </small>
-                      </span>
-                      <span class="meta">
-                        <Show when={it.source}>{(src) => <span class="tag">{src()}</span>}</Show>
-                        <span class="tag mono hide-sm">{projectName(it.project)}</span>
-                        <span class="num hide-sm">
-                          {money(it.cost_cents)}
-                          <Show when={it.estimate_cents}>
-                            {(est) => (
-                              <small title={t("journal.estimate")}>
-                                {" "}
-                                / ~{money(est())} ({gap(it.cost_cents, est())})
-                              </small>
-                            )}
+                <div class="list">
+                  <For each={d.items}>
+                    {(it) => (
+                      <a
+                        class="item"
+                        href={href(it.state === "done" ? "/pull-requests" : `/session?s=${it.id}`)}
+                        onClick={(e) => {
+                          if (!it.source) return;
+                          e.preventDefault();
+                          setOpen(it.id);
+                        }}
+                      >
+                        <span class={`st ${ST[it.state]}`} />
+                        <span class="t">
+                          <b>
+                            <Mark text={it.title} needle={q()} />
+                          </b>
+                          <small>
+                            <Mark text={it.result} needle={q()} />
+                          </small>
+                        </span>
+                        <span class="meta">
+                          <Show when={it.source}>{(src) => <span class="tag">{src()}</span>}</Show>
+                          <span class="tag mono hide-sm">{projectName(it.project)}</span>
+                          <span class="num hide-sm">
+                            {money(it.cost_cents)}
+                            <Show when={it.estimate_cents}>
+                              {(est) => (
+                                <small title={t("journal.estimate")}>
+                                  {" "}
+                                  / ~{money(est())} ({gap(it.cost_cents, est())})
+                                </small>
+                              )}
+                            </Show>
+                          </span>
+                          <span class="num">{clock(it.at)}</span>
+                          <Show when={it.state === "paused"}>
+                            <button
+                              class="btn sm"
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                toast(t("journal.resumed"), { ms: 1500 });
+                                setTimeout(() => navigate(`/session?s=${it.id}`), 900);
+                              }}
+                            >
+                              {t("journal.resume")}
+                            </button>
                           </Show>
                         </span>
-                        <span class="num">{clock(it.at)}</span>
-                        <Show when={it.state === "paused"}>
-                          <button
-                            class="btn sm"
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              toast(t("journal.resumed"), { ms: 1500 });
-                              setTimeout(() => navigate(`/session?s=${it.id}`), 900);
-                            }}
-                          >
-                            {t("journal.resume")}
-                          </button>
-                        </Show>
-                      </span>
-                    </a>
-                  )}
-                </For>
-              </div>
-            </>
-          )}
-        </For>
+                      </a>
+                    )}
+                  </For>
+                </div>
+              </>
+            )}
+          </For>
+        </div>
       </div>
     </section>
   );
