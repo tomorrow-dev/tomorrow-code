@@ -233,9 +233,11 @@ details.x-more[open] > summary svg { transform: rotate(90deg); }
   .x-comp { padding: var(--sp-2) var(--sp-3) var(--sp-3); }
   .x-desk { display: none !important; }
   .x-big { font-size: 64px; }
-  .x-bar-row { grid-template-columns: 90px 1fr 44px; }
+  .x-bar-row { grid-template-columns: 1fr 44px; row-gap: 6px; }
+  .x-bar-row .x-gauge { grid-column: 1 / -1; grid-row: 2; }
   .x-term { font-size: 11px; }
   .x-field { flex-wrap: wrap; }
+  .x-field .x-seg { flex: 1 1 100%; }
   .x-table { display: block; overflow-x: auto; }
   .x-full { padding: var(--sp-4); }
 }
