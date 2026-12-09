@@ -12,7 +12,7 @@ import { toast } from "../../ui";
 import { Badge } from "../../ui/Badge";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
-import { Skeleton } from "../../ui/Skeleton";
+import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
 import { backlogStamp, loadBacklog } from "./backlog";
 import "./backlog.css";
@@ -144,6 +144,7 @@ function Card(props: {
 function Skeletons() {
   return (
     <div class="kb-board" aria-busy="true">
+      <SkeletonWord />
       <For each={COLUMNS}>
         {() => (
           <section class="kb-col">

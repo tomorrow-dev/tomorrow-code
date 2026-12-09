@@ -3638,6 +3638,20 @@ body.compact-rail .rail-foot .btn {
 .bar.done i {
   background: var(--st-done);
 }
+.wait-word {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  color: var(--faint);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+}
+.skel-word {
+  grid-column: 1 / -1;
+  color: var(--faint);
+  font-size: var(--fs-sm);
+}
 .skel {
   display: block;
   height: 1em;

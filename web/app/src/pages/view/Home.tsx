@@ -11,7 +11,7 @@ import { inScope } from "../../shell/scope";
 import { Badge } from "../../ui/Badge";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
-import { Skeleton } from "../../ui/Skeleton";
+import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import { backlogStamp, loadBacklog } from "../backlog/backlog";
 import { EmptyBig } from "../shared/EmptyBig";
 import Evening from "./Evening";
@@ -43,6 +43,7 @@ function Who(props: { project: string | null; title: string }) {
 function Skeletons() {
   return (
     <div class="hm" aria-busy="true">
+      <SkeletonWord />
       <Skeleton width="60%" height="24px" />
       <For each={[0, 1, 2]}>{() => <Skeleton height="48px" />}</For>
     </div>

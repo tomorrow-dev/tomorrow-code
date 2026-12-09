@@ -136,6 +136,11 @@ export function Shell() {
       <Rail />
       <div class="main">
         <Banners />
+        <Show when={loadState() === "loading"}>
+          <div class="wait-word" role="status">
+            {t("state.loading")}…
+          </div>
+        </Show>
         <Show when={!["/session", "/nouvelle", "/code"].includes(path())}>
           <Suspense>
             <Tell />

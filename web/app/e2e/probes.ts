@@ -84,3 +84,40 @@ export async function moving(page: Page, path: string): Promise<string[]> {
   const moved = await page.eval<[string, number][]>("[...window.__moved]");
   return moved.map(([what, n]) => `${path} ${what} ×${n}`);
 }
+
+/** How long a placeholder may stand without a word, in ms. */
+export const SPINNER_MS = 300;
+
+/**
+ * Installed before the page's own scripts: every 50 ms, looks for the placeholders (`aria-busy`, skeletons, the body while
+ * the first snapshot loads). One that stays more than `SPINNER_MS` while the part of the page it stands in shows no word
+ * is recorded in `window.__spinners`.
+ */
+const SPINNERS = `(() => {
+  const since = new WeakMap();
+  window.__spinners = new Set();
+  const name = (el) => el.tagName.toLowerCase() + [...el.classList].slice(0, 3).map((c) => "." + c).join("");
+  setInterval(() => {
+    const now = performance.now();
+    const busy = document.body
+      ? [...document.querySelectorAll('[aria-busy="true"], .skel'), ...(document.body.classList.contains("etat-chargement") ? [document.body] : [])]
+      : [];
+    for (const el of busy) {
+      if (!since.has(el)) since.set(el, now);
+      if (now - since.get(el) < ${SPINNER_MS}) continue;
+      const scope = el.closest('[aria-busy="true"]') ?? document.querySelector(".main") ?? document.body;
+      if (!/\\p{L}{3}/u.test(scope.innerText)) window.__spinners.add(name(el) + " in " + name(scope));
+    }
+  }, 50);
+})()`;
+
+/** Starts watching the placeholders of every page opened from now on. */
+export async function watchSpinners(page: Page): Promise<void> {
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: SPINNERS });
+}
+
+/** What stood more than `SPINNER_MS` without a word on the page open now, as `<path> <placeholder> in <scope>`. */
+export async function wordlessSpinners(page: Page, path: string): Promise<string[]> {
+  const found = await page.eval<string[]>("[...window.__spinners]");
+  return found.map((what) => `${path} ${what}`);
+}

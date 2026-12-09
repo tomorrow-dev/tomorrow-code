@@ -10,7 +10,7 @@ import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
-import { Skeleton } from "../../ui/Skeleton";
+import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
 import { backlogStamp, loadBacklog } from "./backlog";
 import "./backlog.css";
@@ -108,6 +108,7 @@ export default function Roadmap() {
         when={data() !== null}
         fallback={
           <div class="rm-lanes" aria-busy="true">
+            <SkeletonWord />
             <For each={LANES}>
               {() => (
                 <section class="rm-lane">
