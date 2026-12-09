@@ -1815,3 +1815,9 @@ D'après l'étude des concurrents (Hermes Agent de Nous Research, opencode, Amp,
 - **Vues :** Liste, Tableau, Frise sur les mêmes données (comme GitHub Projects, inspiré de Jira), mobile d'abord ; hiérarchie objectif › jalon › élément › sous-élément, dépendances `after` sur la frise, chemin critique ; triage des proposés façon Linear ; santé du jalon écrite par le pilote ; burn-up, vélocité et délai de cycle depuis `productivity.jsonl`.
 - **Données :** `.tmrw/backlog` et `.tmrw/roadmap` inchangés, champs optionnels seulement ; vues enregistrées et réglages du tableau dans `.tmrw/views/*.json`. Les 8 propositions des maquettes `glow-up` sont acceptées ; captures publiques en mode sombre.
 - Spec : `docs/internal/specs/4-work-views.md` (5 chantiers, critères d'acceptation, budget de simplicité).
+
+## Streaming web sur un VPS (2026-12-09)
+
+- **Mesurer avant de corriger :** la chaîne fournisseur, cœur, daemon, SSE, client est horodatée (`TMRW_STREAM_PROBE`, `tmrw doctor stream`, `bench/stream.sh` avec un proxy simulé : latence, tampon, gzip, brotli, débit) ; `docs/guides/vps-streaming.md` donne les commandes à lancer sur le VPS.
+- **Correctifs :** un bloc de texte en cours part en `block_append` (ce qu'il a ajouté, `from` en unités UTF-16) et non en bloc entier à chaque envoi (octets en carré) ; `no-cache, no-transform`, `: ping` après 15 s de silence, `TCP_NODELAY`, pause de 50 à 200 ms quand un client prend du retard ; rendu Markdown incrémental côté page.
+- **Réponse complète :** réglage `completeAnswers` (Avancé), désactivé par défaut, proposé par la page quand elle voit deux fois des morceaux attendre 1 s puis arriver ensemble ; le terminal n'est pas concerné.
