@@ -3874,7 +3874,7 @@ mod tests {
         submit(&mut app, "/model");
 
         let picker = app.picker().unwrap();
-        assert_eq!(picker.len(), 2);
+        assert_eq!(picker.len(), 3, "auto, opus, and the model in use");
         assert_eq!(picker.chosen(), Some(&Choice::Model("m".into())));
     }
 
