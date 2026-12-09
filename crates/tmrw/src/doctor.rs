@@ -151,10 +151,78 @@ impl Checkup {
             ],
         );
         push(&mut text, "Worktrees", &self.worktrees());
+        push(
+            &mut text,
+            lang.pick("Compatibilité Claude Code", "Claude Code compatibility"),
+            &self.compatibility(),
+        );
         if !problems.is_empty() {
             push(&mut text, lang.pick("Problèmes", "Problems"), &problems);
         }
         (text, !problems.is_empty())
+    }
+
+    /// What tmrw reads of Claude Code, what is the same, what differs; nothing of it is written.
+    fn compatibility(&self) -> Vec<String> {
+        let root = tmrw_config::project_root(&self.cwd, self.home.as_deref());
+        let lang = self.lang;
+        let found = |path: Option<PathBuf>| path.is_some_and(|path| path.exists());
+        let user = |name: &str| self.claude_dir.as_ref().map(|dir| dir.join(name));
+        let project = |name: &str| Some(root.join(name));
+        let rows = [
+            (
+                "CLAUDE.md",
+                found(user("CLAUDE.md")) || found(project("CLAUDE.md")),
+                lang.pick("lu comme instructions", "read as instructions"),
+            ),
+            (
+                lang.pick("Réglages (settings.json)", "Settings (settings.json)"),
+                found(user("settings.json")) || found(project(".claude/settings.json")),
+                lang.pick("lus, ceux de tmrw passent devant", "read, tmrw's own come first"),
+            ),
+            (
+                "Hooks",
+                found(user("settings.json")) || found(project(".claude/settings.json")),
+                lang.pick("même protocole, mêmes événements", "same protocol, same events"),
+            ),
+            (
+                "MCP (.mcp.json)",
+                found(project(".mcp.json")) || found(self.claude_json.clone()),
+                lang.pick("serveurs lus et lancés", "servers read and started"),
+            ),
+            (
+                "Skills",
+                found(user("skills")) || found(project(".claude/skills")),
+                lang.pick("lus tels quels", "read as they are"),
+            ),
+            (
+                lang.pick("Permissions", "Permissions"),
+                found(user("settings.json")) || found(project(".claude/settings.json")),
+                lang.pick(
+                    "mêmes règles allow/deny ; le bac à sable de tmrw s'y ajoute (différent)",
+                    "same allow/deny rules; tmrw's sandbox comes on top (different)",
+                ),
+            ),
+        ];
+        let mut lines: Vec<String> = rows
+            .into_iter()
+            .map(|(name, present, how)| {
+                let state = if present {
+                    lang.pick("trouvé", "found")
+                } else {
+                    lang.pick("absent", "not found")
+                };
+                format!("{name}: {state}, {how}")
+            })
+            .collect();
+        lines.push(
+            lang.pick(
+                "aucun fichier de Claude Code n'est modifié",
+                "no Claude Code file is modified",
+            )
+            .to_owned(),
+        );
+        lines
     }
 
     /// The warm pool of worktrees of the repository: size, places taken and what they weigh.
