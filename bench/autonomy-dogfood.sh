@@ -72,6 +72,18 @@ cat >"$D/scenario.json" <<'EOF'
   "command": "slowbuild && echo MIT > LICENSE && git add LICENSE && git commit -qm 'Add the license file'",
   "plan": {"prs": [{"key": "pr1", "title": "Add a license file", "scope": "LICENSE", "files": ["LICENSE"],
      "criteria": [{"text": "LICENSE holds MIT"}]}]}},
+ {"match": "Add a changelog file",
+  "command": "slowbuild && echo '# Changes' > CHANGELOG.md && git add CHANGELOG.md && git commit -qm 'Add the changelog file'",
+  "plan": {"prs": [{"key": "pr1", "title": "Add a changelog file", "scope": "CHANGELOG.md", "files": ["CHANGELOG.md"],
+     "criteria": [{"text": "CHANGELOG.md has a title", "proof_command": "grep -q Changes CHANGELOG.md"}]}]}},
+ {"match": "Add a contributing file",
+  "command": "slowbuild && echo 'Send a pull request.' > CONTRIBUTING.md && git add CONTRIBUTING.md && git commit -qm 'Add the contributing file'",
+  "plan": {"prs": [{"key": "pr1", "title": "Add a contributing file", "scope": "CONTRIBUTING.md", "files": ["CONTRIBUTING.md"],
+     "criteria": [{"text": "CONTRIBUTING.md names the pull request", "proof_command": "grep -q 'pull request' CONTRIBUTING.md"}]}]}},
+ {"match": "Add a security file",
+  "command": "slowbuild && echo 'Mail the team.' > SECURITY.md && git add SECURITY.md && git commit -qm 'Add the security file'",
+  "plan": {"prs": [{"key": "pr1", "title": "Add a security file", "scope": "SECURITY.md", "files": ["SECURITY.md"],
+     "criteria": [{"text": "SECURITY.md names the team", "proof_command": "grep -q team SECURITY.md"}]}]}},
  {"match": "Add a version file",
   "command": "slowbuild && echo 1.0.0 > VERSION && git add VERSION && git commit -qm 'Add the version file'",
   "plan": {"prs": [{"key": "pr1", "title": "Add a version file", "scope": "VERSION", "files": ["VERSION"],
@@ -227,6 +239,24 @@ EOF
 check "the workflow started with --bg answers" test "$?" -eq 0
 adhoc_done() { sqlite3 "$db" "select state from task_node_events where kind = 'adhoc'" | grep -q done; }
 check "its adhoc node reaches done in the graph" wait_for 40 adhoc_done
+
+# The pilot « Je valide »: each merge is asked. The item that waits for its merge holds only itself and
+# the item that follows it (`after`); the independent item goes on and asks its merge too.
+cd "$D/proj" || exit 1
+item eee5 add-a-changelog-file "Add a changelog file" e "" "CHANGELOG.md has a title"
+item fff6 add-a-contributing-file "Add a contributing file" f "" "CONTRIBUTING.md names the pull request"
+item ggg7 add-a-security-file "Add a security file" g "after:
+  - eee5
+" "SECURITY.md names the team"
+git add -A && git commit -qm "demo: three items for the pilot Je valide" && git push -q origin HEAD:main
+"$tmrw" pilot on validate >/dev/null 2>&1 || bad "the pilot does not switch to Je valide"
+merges_asked() {
+  [ "$(sqlite3 "$db" "select count(*) from decisions d where d.kind = 'merge' and d.state = 'pending'
+    and not exists (select 1 from decisions l where l.id = d.id and l.seq > d.seq)")" -eq 2 ]
+}
+check "Je valide: the merges of eee5 and fff6 wait in the inbox, the pilot went on with the independent one" wait_for 120 merges_asked
+check "Je valide: nothing of the two was merged" sh -c '! grep -q "merge eee5" "$0/gh.log" && ! grep -q "merge fff6" "$0/gh.log"' "$D"
+check "Je valide: ggg7 (after eee5) is not started while eee5 waits" sh -c '! grep -q "create ggg7" "$0/gh.log" && ! grep -q "Add a security file" "$0/model.log"' "$D"
 
 # The web: the map of the backlog, the summary of the day.
 token="$("$tmrw" web pair --token dogfood 2>/dev/null)"

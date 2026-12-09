@@ -2,8 +2,8 @@
 //! `tickets.source` names: GitHub issues or board, Linear, Jira, a program) and an objective, the open tickets are given to the planner, the
 //! independent ones in parallel (no declared dependency, no file known to both) up to the free
 //! places of the project. It stops only on an exception (a question that waits, two failures in a
-//! row on an item, an irreversible action submitted to the person, the quota) and says why; it
-//! never creates a ticket of its own. The last PR of a backlog item checks its box in its own diff;
+//! row on an item, an irreversible action submitted to the person, the quota) and says why; a merge that waits for
+//! the person holds only its item and the ones that follow it (`after`). It never creates a ticket of its own. The last PR of a backlog item checks its box in its own diff;
 //! the last PR of an issue closes it. Each project the daemon knows has its own pilot, rooted at
 //! its folder.
 
@@ -76,7 +76,7 @@ impl Pilot {
         }
         if mine
             .clone()
-            .any(|entry| !entry.reversible && entry.kind != InboxKind::Notice)
+            .any(|entry| !entry.reversible && !matches!(entry.kind, InboxKind::Notice | InboxKind::Merge))
         {
             return Some(Stop::Irreversible);
         }
@@ -1011,7 +1011,13 @@ mod tests {
         let question = [entry("/p", InboxKind::Question, true)];
         assert_eq!(pilot.stop(&graph, &question, None), Some(Stop::Question));
         let merge = [entry("/p", InboxKind::Merge, false)];
-        assert_eq!(pilot.stop(&graph, &merge, None), Some(Stop::Irreversible));
+        assert_eq!(
+            pilot.stop(&graph, &merge, None),
+            None,
+            "a merge that waits holds its own item, the independent ones go on"
+        );
+        let wipe = [entry("/p", InboxKind::Escalation, false)];
+        assert_eq!(pilot.stop(&graph, &wipe, None), Some(Stop::Irreversible));
         let ended = [entry("/p", InboxKind::Notice, false)];
         assert_eq!(
             pilot.stop(&graph, &ended, None),
