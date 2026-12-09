@@ -213,6 +213,7 @@
 .pg-perm .perm-tab th,
 .pg-perm .perm-tab td {
   padding: 8px 12px;
+  overflow-wrap: normal;
   text-align: left;
   border-top: 1px solid var(--border);
 }

@@ -120,7 +120,11 @@
   width: 14px;
   height: 14px;
 }
+.pg-nouvelle .route span {
+  flex: none;
+}
 .pg-nouvelle .route select {
+  min-width: 0;
   font: inherit;
   color: inherit;
   background: transparent;

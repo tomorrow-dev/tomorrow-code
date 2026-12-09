@@ -29,6 +29,7 @@
 .pg-extensions .sec-h b {
   color: var(--strong);
   font-weight: 600;
+  flex: none;
 }
 .pg-extensions .sec-h small {
   color: var(--muted);
