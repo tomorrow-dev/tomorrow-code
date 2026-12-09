@@ -1298,3 +1298,8 @@
     border-radius: var(--radius-lg);
   }
 }
+.pg-view .hm-eve .eve-li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

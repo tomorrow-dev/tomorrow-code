@@ -1,10 +1,13 @@
 import { For, Show } from "solid-js";
+import { firstSentence } from "../../decisions";
 import { duration } from "../../format";
 import type { EveningSummary } from "../../gen/EveningSummary";
 import { t } from "../../i18n";
 import { getJson, http } from "../../net";
 import { createResource } from "../../resource";
 import { ErrorCard } from "../../ui/ErrorCard";
+
+const WAITING_SHOWN = 3;
 
 const load = (): Promise<EveningSummary | "error"> =>
   getJson<EveningSummary>("/api/summary").catch(() => "error" as const);
@@ -76,14 +79,21 @@ export default function Evening() {
             <Show when={s().in_progress.length > 0}>
               <h2>{t("eve.doing")}</h2>
               <ul>
-                <For each={s().in_progress}>{(title) => <li>{title}</li>}</For>
+                <For each={s().in_progress.slice(0, WAITING_SHOWN)}>
+                  {(title) => <li class="eve-li">{firstSentence(title, 80)}</li>}
+                </For>
               </ul>
             </Show>
             <Show when={s().waiting.length > 0}>
               <h2>{t("eve.waiting")}</h2>
               <ul>
-                <For each={s().waiting}>{(title) => <li>{title}</li>}</For>
+                <For each={s().waiting.slice(0, WAITING_SHOWN)}>
+                  {(title) => <li class="eve-li">{firstSentence(title, 80)}</li>}
+                </For>
               </ul>
+              <Show when={s().waiting.length > WAITING_SHOWN}>
+                <p class="muted">{t("home.more", { n: s().waiting.length - WAITING_SHOWN })}</p>
+              </Show>
             </Show>
             <Show when={s().decided.length > 0}>
               <h2>{t("eve.decided")}</h2>
