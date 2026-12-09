@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision card · tmrw</title>
+<link rel="stylesheet" href="../../../../../web/app/src/styles.css">
+<link rel="stylesheet" href="accueil.css">
+</head>
+<body class="">
+<div class="ac-mockbar"><b>Mockup · Decision card</b><span class="ac-grp"><button data-set-state="normal">Normal</button><button data-set-state="empty">Empty</button><button data-set-state="loading">Loading</button><button data-set-state="error">Error</button><button data-set-state="long">Long text</button></span><span class="ac-grp"><button data-theme-toggle>Dark / light</button><button data-ctl-toggle>Controls: <span data-count>0</span></button><a href="decision-card.fr.html">FR</a></span></div>
+<main class="ac-main" style="padding-bottom:60px"><div class="ac-col" style="max-width:720px;gap:32px">
+    <header class="ac-hello"><h1>Decision card</h1><p>It always says what happens if you accept and if you refuse.</p></header>
+    <div data-show="normal"><div class="ac-cap">Standard</div><article class="ac-decision">
+  <div class="ac-who"><span class="ac-dotp ac-you"></span><b class="ac-strong">Atelier Lumière</b><span>·</span><span>Ready since 09:12</span></div>
+  <h2>Publish the new product pages to your live shop?</h2>
+  <p class="ac-why">I finished and tested the 12 pages. All 24 checks pass.</p>
+  <div class="ac-conseq">
+    <div class="ac-yes"><b><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>If you publish</b><p>The pages go live now. Visitors see them within a minute. You can undo for 24 hours.</p></div>
+    <div class="ac-no"><b><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>If you don't</b><p>Nothing changes on your shop. I keep the work safe and ask again tomorrow morning.</p></div>
+  </div>
+  <div class="ac-acts"><button class="ac-btn ac-pri ac-lg" data-ctl>Publish now</button><button class="ac-btn ac-lg" data-ctl>Other choice</button></div>
+</article><div style="height:32px"></div><div class="ac-cap">Irreversible action: the primary button leads to a preview, not to the action</div><article class="ac-decision"><div class="ac-who"><span class="ac-dotp ac-you"></span><b class="ac-strong">Facture Facile</b><span>·</span><span>Asks for your OK</span><span class="ac-chip ac-warn">Can't be undone</span></div>
+    <h2>Send a reminder to 12 late customers?</h2><p class="ac-why">They owe 4 180 € in total, from 9 to 41 days late. I wrote a polite email signed with your name.</p>
+    <div class="ac-conseq"><div class="ac-yes"><b><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>If you send</b><p>12 emails leave now. An email can't be taken back, so I show you the text first.</p></div><div class="ac-no"><b><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>If you don't</b><p>No email leaves. I'll remind you again in 3 days.</p></div></div>
+    <div class="ac-acts"><button class="ac-btn ac-pri ac-lg" data-ctl>Read the email first</button><button class="ac-btn ac-lg" data-ctl>Other choice</button></div></article><div style="height:32px"></div><div class="ac-cap">After the answer, the card turns into a confirmation with Undo</div><article class="ac-decision" style="box-shadow:none"><div class="ac-who"><span class="ac-dotp ac-ok"></span><b class="ac-strong">Atelier Lumière</b></div><h2>Published. 12 pages are live.</h2><p class="ac-why">Visitors see them now. You have until tomorrow 09:16 to undo.</p><div class="ac-acts"><button class="ac-btn ac-lg" data-ctl><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button><button class="ac-btn ac-ghost ac-lg" data-ctl>Next decision</button></div></article></div>
+    <div data-show="long" hidden><article class="ac-decision">
+  <div class="ac-who"><span class="ac-dotp ac-you"></span><b class="ac-strong">Atelier Lumière</b><span>·</span><span>Ready since 09:12</span></div>
+  <h2>Publish the new product pages, the gift-box configurator and the revised delivery times for the winter collection to the live shop?</h2>
+  <p class="ac-why">I finished and tested all 38 pages, including the three languages and the mobile layout. 24 automatic checks pass. One thing to know: the photos of the Cèdre et Ambre candle are still the old ones because the new shoot is not in the folder yet, and I did not want to guess which file you meant.</p>
+  <div class="ac-conseq">
+    <div class="ac-yes"><b><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>If you publish</b><p>The pages go live right away and visitors see them within a minute. I add the old photos to a to-do list so the new ones replace them later. You can undo for 24 hours and the old pages come back as they were.</p></div>
+    <div class="ac-no"><b><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>If you don't</b><p>Nothing changes on your shop. I keep the work safe and ask again tomorrow morning.</p></div>
+  </div>
+  <div class="ac-acts"><button class="ac-btn ac-pri ac-lg" data-ctl>Publish now</button><button class="ac-btn ac-lg" data-ctl>Other choice</button></div>
+</article></div>
+    <div data-show="loading" hidden><div class="ac-decision" aria-busy="true"><div class="ac-sk" style="height:12px;width:30%"></div><div class="ac-sk" style="height:24px;width:85%"></div><div class="ac-sk" style="height:14px;width:95%"></div><div class="ac-conseq"><div class="ac-sk" style="height:84px"></div><div class="ac-sk" style="height:84px"></div></div><div class="ac-sk" style="height:44px;width:200px"></div></div></div>
+    <div data-show="error" hidden><div class="ac-err"><div><b>This decision was already handled.</b><p>You answered it on your phone at 09:16. Nothing was done twice.</p></div><button class="ac-btn" data-ctl>Next decision</button></div></div>
+    <div data-show="empty" hidden class="ac-empty"><div class="ac-art"><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div><h2>You're all caught up</h2><p>Nothing needs you right now. I'll tell you when something does, and not before.</p></div>
+  </div></main>
+
+<script src="accueil.js"></script>
+</body>
+</html>
