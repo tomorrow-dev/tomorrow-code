@@ -7,4 +7,9 @@ export type DecidedForYou = { id: string,
 /**
  * What was asked and what was chosen, in words.
  */
-text: string, };
+text: string, 
+/**
+ * Whether taking it back also reverses what the choice did; without it, the decision
+ * returns to the person and the effect stays.
+ */
+inverse: boolean, };

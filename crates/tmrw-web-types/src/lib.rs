@@ -2444,6 +2444,9 @@ pub struct DecidedForYou {
     pub id: String,
     /// What was asked and what was chosen, in words.
     pub text: String,
+    /// Whether taking it back also reverses what the choice did; without it, the decision
+    /// returns to the person and the effect stays.
+    pub inverse: bool,
 }
 
 /// The body of `POST /api/summary/at`: the hour of the evening summary, `None` to turn it off.

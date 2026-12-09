@@ -5836,6 +5836,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             label: label.into(),
             description: format!("about {}", label.trim_end_matches(" (Recommended)")),
             preview: preview.map(str::to_owned),
+            undo: None,
         }
     }
 

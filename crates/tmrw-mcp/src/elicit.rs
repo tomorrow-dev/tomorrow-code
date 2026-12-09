@@ -298,6 +298,7 @@ fn option(label: &str, description: &str) -> InquiryOption {
         label: label.into(),
         description: description.into(),
         preview: None,
+        undo: None,
     }
 }
 

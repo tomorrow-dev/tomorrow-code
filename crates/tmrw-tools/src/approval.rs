@@ -192,6 +192,27 @@ impl Inquiry {
             })
             .collect()
     }
+
+    /// The commands that reverse what `answer` picked, the last question first. `None` when
+    /// nothing was picked or when a picked option has no `undo`: that decision cannot be taken
+    /// back, only put to the person again.
+    pub fn inverse(&self, answer: &Answer) -> Option<Vec<String>> {
+        let Answer::Replied { replies, .. } = answer else {
+            return None;
+        };
+        let mut commands = Vec::new();
+        for question in &self.questions {
+            let Some(Reply::Picked(labels)) = replies.get(&question.question) else {
+                return None;
+            };
+            for label in labels {
+                let option = question.options.iter().find(|option| &option.label == label)?;
+                commands.push(option.undo.clone()?);
+            }
+        }
+        commands.reverse();
+        (!commands.is_empty()).then_some(commands)
+    }
 }
 
 /// One question and the options the person picks from; they may write their own answer too.
@@ -214,6 +235,11 @@ pub struct InquiryOption {
     /// What the client shows when the option has the focus: a mockup, a snippet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<String>,
+    /// A shell command that reverses what the option does, run in the project when the person
+    /// takes back a decision the delay settled with it. Without it, taking back puts the
+    /// decision to the person again and leaves the effect as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<String>,
 }
 
 /// The mode an approved plan goes on in: Claude Code's two choices, and nothing else.
@@ -438,6 +464,7 @@ mod tests {
             label: label.into(),
             description: "-".into(),
             preview: None,
+            undo: None,
         };
         Topic::Inquiry(
             Inquiry::new(vec![InquiryQuestion {
@@ -479,6 +506,44 @@ mod tests {
         for other in &others {
             assert!(!other.accepts(&replied), "{:?}", other.topic);
         }
+    }
+
+    #[test]
+    fn the_inverse_of_an_answer_is_the_undo_of_what_it_picked_and_none_when_one_is_missing() {
+        let option = |label: &str, undo: Option<&str>| InquiryOption {
+            label: label.into(),
+            description: "-".into(),
+            preview: None,
+            undo: undo.map(str::to_owned),
+        };
+        let inquiry = Inquiry::new(vec![
+            InquiryQuestion {
+                question: "First?".into(),
+                header: "H".into(),
+                options: vec![option("a", Some("undo-a")), option("b", None)],
+                multi_select: false,
+            },
+            InquiryQuestion {
+                question: "Second?".into(),
+                header: "H".into(),
+                options: vec![option("c", Some("undo-c")), option("d", Some("undo-d"))],
+                multi_select: false,
+            },
+        ])
+        .unwrap();
+        let picked = |first: &str| Answer::Replied {
+            replies: BTreeMap::from([
+                ("First?".to_owned(), Reply::Picked(vec![first.into()])),
+                ("Second?".to_owned(), Reply::Picked(vec!["c".into()])),
+            ]),
+            notes: BTreeMap::new(),
+        };
+        assert_eq!(
+            inquiry.inverse(&picked("a")),
+            Some(vec!["undo-c".to_owned(), "undo-a".to_owned()])
+        );
+        assert_eq!(inquiry.inverse(&picked("b")), None);
+        assert_eq!(inquiry.inverse(&Answer::Allow), None);
     }
 
     #[test]

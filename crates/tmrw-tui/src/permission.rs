@@ -943,6 +943,7 @@ mod tests {
             label: label.into(),
             description: "-".into(),
             preview: None,
+            undo: None,
         };
         Question {
             tool: "AskUserQuestion".into(),

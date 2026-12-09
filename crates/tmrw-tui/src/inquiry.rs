@@ -604,6 +604,7 @@ mod tests {
             label: label.into(),
             description: "-".into(),
             preview: None,
+            undo: None,
         }
     }
 

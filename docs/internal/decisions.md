@@ -1832,3 +1832,11 @@ D'après l'étude des concurrents (Hermes Agent de Nous Research, opencode, Amp,
   étapes dans `docs/internal/b1-bascule.md`, rien n'est publié avant.
 - **B1, compteur :** garde verte comptée depuis le 2026-12-09 (`docs/internal/guard-log.md`, `release/guard-days.sh`) ; à 3 jours
   l'inbox propose de démarrer la semaine d'usage exclusif (`docs/internal/usage-week.md`).
+
+## P9 : « Annuler » exécute l'inverse des actions réversibles (2026-12-09)
+
+Tranché : toutes les recommandations. Une option d'une question peut porter `undo`, la commande qui défait son effet ; elle
+est enregistrée avec la question, donc à côté de la décision. « Annuler » dans « Décidé pour toi » l'exécute (dans le
+projet, une minute au plus, dernière question d'abord) avant de remettre la décision en attente ; si elle échoue, rien
+ne bouge. Sans `undo` sur une option choisie, la décision revient en attente, l'effet reste, et le bouton le dit.
+

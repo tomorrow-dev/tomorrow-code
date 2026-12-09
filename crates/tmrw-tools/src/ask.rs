@@ -219,6 +219,8 @@ struct RequestQuestion {
 struct RequestOption {
     label: String,
     description: String,
+    #[serde(default)]
+    undo: Option<String>,
 }
 
 impl Tool for RequestUserInput {
@@ -227,7 +229,8 @@ impl Tool for RequestUserInput {
             "type": "object",
             "properties": {
                 "label": {"type": "string", "description": "User-facing label (1-5 words)."},
-                "description": {"type": "string", "description": "One short sentence explaining impact/tradeoff if selected."}
+                "description": {"type": "string", "description": "One short sentence explaining impact/tradeoff if selected."},
+                "undo": {"type": "string", "description": "Optional shell command that reverses what this option does, run in the project if the person takes back a decision made for them. Omit it when the effect cannot be reversed."}
             },
             "required": ["label", "description"],
             "additionalProperties": false
@@ -293,6 +296,7 @@ impl Tool for RequestUserInput {
                                 label: o.label,
                                 description: o.description,
                                 preview: None,
+                                undo: o.undo,
                             })
                             .collect(),
                     })

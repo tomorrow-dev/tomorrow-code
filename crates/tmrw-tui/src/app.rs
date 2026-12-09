@@ -5976,6 +5976,7 @@ mod tests {
                     label: label.into(),
                     description: "-".into(),
                     preview: None,
+                    undo: None,
                 })
                 .to_vec(),
             multi_select: false,

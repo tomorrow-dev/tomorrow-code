@@ -403,6 +403,7 @@ mod tests {
             label: label.into(),
             description: "-".into(),
             preview: None,
+            undo: None,
         };
         let question = Question {
             tool: "AskUserQuestion".into(),
@@ -455,6 +456,7 @@ mod tests {
             label: label.into(),
             description: "-".into(),
             preview: None,
+            undo: None,
         };
         let inquiry = Topic::Inquiry(
             tmrw_tools::Inquiry::new(vec![tmrw_tools::InquiryQuestion {

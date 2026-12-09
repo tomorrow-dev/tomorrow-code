@@ -2553,6 +2553,7 @@ impl Backend for DaemonBackend {
                     let decision = inbox_decision(entry)?;
                     Some(tmrw_web_types::DecidedForYou {
                         id: entry.id.clone(),
+                        inverse: inverse_of(entry).is_some(),
                         text: match decision.recommended {
                             Some(chosen) => format!("{} : {chosen}", decision.title),
                             None => decision.title,
@@ -2579,7 +2580,15 @@ impl Backend for DaemonBackend {
             .flatten()
             .filter(|entry| entry.settled_by == Some(tmrw_core::SettledBy::Delay))
             .ok_or_else(|| Rejected::new("no such decision of the delay"))?;
-        if !super::productivity::Productivity::new(&self.data).undo(id) {
+        let productivity = super::productivity::Productivity::new(&self.data);
+        if productivity.undone(id) {
+            return Err(Rejected::new("the decision was put back already"));
+        }
+        // The inverse runs first: when it fails, the decision stays where it was.
+        if let Some(commands) = inverse_of(&entry) {
+            run_inverse(&commands, std::path::Path::new(&entry.project)).map_err(Rejected::new)?;
+        }
+        if !productivity.undo(id) {
             return Err(Rejected::new("the decision was put back already"));
         }
         let now = jiff::Timestamp::now().as_millisecond();
@@ -3604,6 +3613,51 @@ fn blocks(entry: &tmrw_core::InboxEntry) -> bool {
 /// takes it by itself when nobody answers in time.
 const RECOMMENDED: &str = "(Recommended)";
 
+/// The commands that reverse what the delay applied for `entry`, when every option it picked
+/// carries its `undo`; `None` when the effect cannot be taken back.
+fn inverse_of(entry: &tmrw_core::InboxEntry) -> Option<Vec<String>> {
+    if entry.kind != tmrw_core::InboxKind::Question {
+        return None;
+    }
+    let inquiry = serde_json::from_value::<tmrw_tools::Inquiry>(entry.question.clone()).ok()?;
+    let answer = serde_json::from_value(entry.answer.clone()?).ok()?;
+    inquiry.inverse(&answer)
+}
+
+/// Runs the inverse commands one after the other in `project`, each within a minute; the first
+/// to fail stops the rest and says why.
+fn run_inverse(commands: &[String], project: &std::path::Path) -> Result<(), String> {
+    const LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
+    for command in commands {
+        let mut child = std::process::Command::new("sh")
+            .args(["-c", command])
+            .current_dir(project)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|error| format!("the inverse `{command}` does not start: {error}"))?;
+        let started = std::time::Instant::now();
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status,
+                Ok(None) if started.elapsed() < LIMIT => {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(format!("the inverse `{command}` did not end"));
+                }
+            }
+        };
+        if !status.success() {
+            return Err(format!("the inverse `{command}` failed ({status})"));
+        }
+    }
+    Ok(())
+}
+
 /// An entry the inbox holds, as a decision of the Vue: what channels show of it (title, context,
 /// options), its choices offered as answers, the recommended one first.
 fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
@@ -4595,5 +4649,52 @@ mod inbox_tests {
             detail.head.state,
             SessionState::Done | SessionState::Failed
         ));
+    }
+
+    fn settled_question(undo: Option<&str>) -> tmrw_core::InboxEntry {
+        let option = |label: &str, undo: Option<&str>| {
+            serde_json::json!({"label": label, "description": "-", "undo": undo})
+        };
+        tmrw_core::InboxEntry {
+            id: "d1".into(),
+            session: tmrw_core::SessionId("s".into()),
+            project: String::new(),
+            kind: tmrw_core::InboxKind::Question,
+            question: serde_json::json!({"questions": [{
+                "question": "Which?", "header": "H", "multiSelect": false,
+                "options": [option("a (Recommended)", undo), option("b", None)],
+            }]}),
+            recommendation: None,
+            reversible: true,
+            due_at: None,
+            state: tmrw_core::InboxState::Applied,
+            answer: Some(serde_json::json!({
+                "type": "replied",
+                "replies": {"Which?": {"type": "picked", "value": ["a (Recommended)"]}},
+                "notes": {},
+            })),
+            settled_by: Some(tmrw_core::SettledBy::Delay),
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    #[test]
+    fn a_decision_has_an_inverse_only_when_what_it_picked_carries_its_undo() {
+        assert_eq!(
+            super::inverse_of(&settled_question(Some("rm made"))),
+            Some(vec!["rm made".to_owned()])
+        );
+        assert_eq!(super::inverse_of(&settled_question(None)), None);
+    }
+
+    #[test]
+    fn the_inverse_runs_in_the_project_and_its_failure_is_told() {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::write(project.path().join("made"), "").unwrap();
+        super::run_inverse(&["rm made".to_owned()], project.path()).unwrap();
+        assert!(!project.path().join("made").exists());
+        let why = super::run_inverse(&["rm made".to_owned()], project.path()).unwrap_err();
+        assert!(why.contains("rm made"), "{why}");
     }
 }

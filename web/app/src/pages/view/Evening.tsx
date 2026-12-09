@@ -93,7 +93,7 @@ export default function Evening() {
                     <li>
                       {d.text}{" "}
                       <button class="btn sm ghost" type="button" onClick={() => void undo(d.id)}>
-                        {t("eve.undo")}
+                        {t(d.inverse ? "eve.undo_effect" : "eve.undo_asks")}
                       </button>
                     </li>
                   )}
