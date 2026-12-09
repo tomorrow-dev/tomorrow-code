@@ -55,14 +55,21 @@ pub fn answer(root: &Path, answer: &FirstRunAnswer) -> Result<Option<Stage>, Str
         FirstRunAnswer::Draft { goal } => {
             let empty = store.items().map_err(failed)?.is_empty()
                 && store.milestones().map_err(failed)?.is_empty();
+            let goal = goal.as_deref().map(str::trim).filter(|g| !g.is_empty());
+            // The repository is read only now, the person having asked for a proposal.
+            let mut found = false;
             if empty {
                 let proposal = Proposal::scan(root, tmrw_work::open_issues(root));
-                if !proposal.is_empty() {
+                found = !proposal.is_empty();
+                if found {
                     store.propose(&proposal).map_err(failed)?;
                 }
             }
-            if let Some(goal) = goal.as_deref().map(str::trim).filter(|g| !g.is_empty()) {
+            if let Some(goal) = goal {
                 store.append(&Proposal::goal(goal)).map_err(failed)?;
+                if empty && !found {
+                    store.append_starters(goal).map_err(failed)?;
+                }
             }
             return Ok(Some(at));
         }
