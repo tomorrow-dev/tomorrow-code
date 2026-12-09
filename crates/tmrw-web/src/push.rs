@@ -607,6 +607,7 @@ mod tests {
             DecisionKind::Question,
             Detail::Question {
                 question: tmrw_web_types::Question {
+                    id: String::new(),
                     text: "Which?".into(),
                     options: vec!["A".into(), "B".into()],
                 },
