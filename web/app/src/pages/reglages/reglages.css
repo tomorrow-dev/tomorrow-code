@@ -402,3 +402,27 @@
   font: 500 var(--fs-sm) / 30px var(--mono);
   color: var(--strong);
 }
+
+@media (max-width: 720px) {
+  .pg-set .set-pills a,
+  .pg-set .set-row .ct .select,
+  .pg-set .set-row .ct .sw-btn,
+  .pg-set .set-row .ct .btn.sm,
+  .pg-set .num-in,
+  .pg-set .rg-q input,
+  .pg-set .set-adv > summary,
+  .pg-set .rg-auto > a {
+    min-height: 44px;
+  }
+  .pg-set .set-row .ct .seg button {
+    min-height: 40px;
+  }
+  .pg-set .num-in button {
+    width: 44px;
+  }
+  .pg-set .set-adv > summary,
+  .pg-set .rg-auto > a {
+    display: flex;
+    align-items: center;
+  }
+}
