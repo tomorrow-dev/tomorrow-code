@@ -246,6 +246,16 @@ Guard profile
 
 Engine guard per node: `fast` merges once the proofs are green (full guard by script, an agent only when red), `safe` adds the cold reviewer.
 
+### `delivery.heavyCommands`
+
+Heavy build commands
+
+- Type: a JSON list of texts
+- Default: none
+- Scopes: user, project
+
+Command prefixes (`cargo test`) that take one of the two heavy-build slots of the machine, all sessions together; the others wait their turn. By default: `cargo build|test|clippy|check|nextest`, `docker build`, `pnpm build`.
+
 ### `tickets.source`
 
 Ticket source

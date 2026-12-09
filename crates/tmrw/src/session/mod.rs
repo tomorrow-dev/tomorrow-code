@@ -941,6 +941,14 @@ impl Harness {
         };
         // The `bin` folders of the plugins, as Claude Code adds them to the commands' `PATH`.
         let bash = bash.with_path(plugins.bin_dirs());
+        // Two heavy builds at once on the machine, whichever session starts them.
+        let bash = match env.journal.parent() {
+            Some(data) => bash.with_heavy_builds(tmrw_tools::HeavyBuilds::new(
+                data.join("heavy-builds"),
+                &heavy_commands(&env.cwd, tmrw_dir.as_deref(), warnings),
+            )),
+            None => bash,
+        };
         // The files a command changes, compared in the shadow git of the snapshots.
         let edit_diff =
             crate::settings::bash_edit_diff(&env.cwd, config_dir.as_deref(), edit_diff.as_deref());
@@ -1983,6 +1991,23 @@ pub(crate) fn ask_delay(root: &std::path::Path) -> std::time::Duration {
 
 /// `progress.interval`: how often autonomous work pushes its state, every 30 minutes unless
 /// `tmrw.jsonc` says.
+/// `delivery.heavyCommands`: the commands that take a slot of heavy builds; empty is the defaults.
+fn heavy_commands(
+    cwd: &std::path::Path,
+    user_dir: Option<&std::path::Path>,
+    warnings: &mut Vec<String>,
+) -> Vec<String> {
+    let Some(user_dir) = user_dir else {
+        return Vec::new();
+    };
+    tmrw_config::Config::load(cwd, user_dir)
+        .heavy_commands()
+        .unwrap_or_else(|error| {
+            warnings.push(format!("{error}: the default heavy builds apply"));
+            Vec::new()
+        })
+}
+
 fn progress_interval(
     cwd: &std::path::Path,
     user_dir: Option<&std::path::Path>,

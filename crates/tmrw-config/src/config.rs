@@ -712,6 +712,7 @@ struct Settings {
     /// file only.
     project_autonomy: Result<Vec<(PathBuf, String)>, ConfigError>,
     tickets_source: Result<Option<String>, ConfigError>,
+    heavy_commands: Result<Vec<String>, ConfigError>,
     autopilot_default: Result<Option<bool>, ConfigError>,
     fleet_external: Result<Option<String>, ConfigError>,
 }
@@ -824,6 +825,24 @@ impl Settings {
                     file: file.into(),
                     field: "tickets.source".into(),
                     expected: "a backlog path or github:<owner>/<repo>",
+                }),
+            },
+            heavy_commands: match &value["delivery"]["heavyCommands"] {
+                Value::Null => Ok(Vec::new()),
+                Value::Array(items) => items
+                    .iter()
+                    .map(|item| item.as_str().map(str::trim).filter(|text| !text.is_empty()))
+                    .map(|item| item.map(str::to_owned))
+                    .collect::<Option<Vec<_>>>()
+                    .ok_or_else(|| ConfigError::Context {
+                        file: file.into(),
+                        field: "delivery.heavyCommands".into(),
+                        expected: "a list of commands such as `cargo test`",
+                    }),
+                _ => Err(ConfigError::Context {
+                    file: file.into(),
+                    field: "delivery.heavyCommands".into(),
+                    expected: "a list of commands such as `cargo test`",
                 }),
             },
             fleet_external: match &value["fleet"]["external"] {
@@ -1205,6 +1224,20 @@ impl Config {
             }
         }
         Ok(None)
+    }
+
+    /// `delivery.heavyCommands` of every file, the nearest first: the commands (`cargo test`)
+    /// that take one of the two slots of heavy builds; empty is the defaults.
+    pub fn heavy_commands(&self) -> Result<Vec<String>, &ConfigError> {
+        let mut commands: Vec<String> = Vec::new();
+        for layer in &self.layers {
+            for command in layer.settings()?.heavy_commands.as_ref()? {
+                if !commands.contains(command) {
+                    commands.push(command.clone());
+                }
+            }
+        }
+        Ok(commands)
     }
 
     /// `progress.interval` of the nearest file that sets it, in minutes: how often autonomous

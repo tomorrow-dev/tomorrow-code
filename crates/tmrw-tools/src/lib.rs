@@ -22,6 +22,7 @@ mod file_tree;
 mod files;
 mod glob;
 mod grep;
+mod heavy;
 mod isolation;
 mod list_agents;
 mod lsp;
@@ -87,6 +88,7 @@ pub use cron::{CronCreate, CronDelete, CronList, ScheduleWakeup, entry as cron_e
 pub use deferred::{DeferredTools, UPFRONT_DESCRIPTION_CHARS};
 pub use edit::Edit;
 pub use edit_diff::{BashEditDiff, FileDiff, Hunk};
+pub use heavy::{HeavyBuilds, HeavyToken};
 pub use files::FileState;
 pub use glob::{Glob, ReadDenials};
 pub use grep::Grep;

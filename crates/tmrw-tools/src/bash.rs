@@ -13,6 +13,7 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio::process::Command;
 
 use crate::edit_diff::EditWatch;
+use crate::heavy::HeavyBuilds;
 use crate::output_cap::OutputCap;
 use crate::shadow::ShadowRepo;
 use crate::shell::{DEFAULT_LIMIT, MAX_LIMIT, Shells, kill_group};
@@ -84,6 +85,8 @@ pub struct Bash {
     memory: Option<Arc<MemoryCap>>,
     /// `shell_environment_policy`, from the user's settings.
     env_policy: Option<Arc<EnvPolicy>>,
+    /// The token of heavy builds (`delivery.heavyCommands`), two at once across the sessions.
+    heavy: Option<HeavyBuilds>,
 }
 
 impl Bash {
@@ -100,6 +103,15 @@ impl Bash {
             edits: None,
             memory: None,
             env_policy: None,
+            heavy: None,
+        }
+    }
+
+    /// Makes the commands `heavy` tells apart wait for one of the two slots of heavy builds.
+    pub fn with_heavy_builds(self, heavy: HeavyBuilds) -> Self {
+        Self {
+            heavy: Some(heavy),
+            ..self
         }
     }
 
@@ -436,6 +448,13 @@ impl Tool for Bash {
             // the background does not move the session.
             // Without shells (background tasks off), a call that asks for it runs in the foreground.
             let background = input.run_in_background && self.shells.is_some();
+            // A heavy build waits for its slot, kept until the command ends (a background one,
+            // until the task does).
+            let token = match &self.heavy {
+                Some(heavy) if heavy.is_heavy(&input.command) => heavy.acquire().await,
+                _ => None,
+            };
+            let waited = token.as_ref().and_then(crate::heavy::HeavyToken::note);
             let marker = (!background).then(CwdMarker::new);
             let script = self.script(&input.command, &cwd, marker.as_ref(), true);
             let sandboxed = input.dangerously_disable_sandbox != Some(true);
@@ -461,6 +480,7 @@ impl Tool for Bash {
                 // command keeps it alive until it ends.
                 let started = shells.start(command, &input.command, limit, move || {
                     let _sandbox = sandbox;
+                    let _token = token;
                     let blocked = finish(run);
                     (!blocked.is_empty()).then(|| tmrw_sandbox::blocked_note(&blocked))
                 })?;
@@ -534,6 +554,7 @@ impl Tool for Bash {
                 let started =
                     shells.take_over(child, path, &input.command, limit, marker, move || {
                         let _sandbox = sandbox;
+                        let _token = token;
                         let blocked = finish(run);
                         (!blocked.is_empty()).then(|| tmrw_sandbox::blocked_note(&blocked))
                     });
@@ -594,7 +615,7 @@ impl Tool for Bash {
                 text = format!("{text}\n{}", tmrw_sandbox::blocked_note(&blocked));
             }
             let settled = ended.and_then(|ended| self.dirs.settle(&session, &cwd, &ended));
-            for note in [moved, settled].into_iter().flatten() {
+            for note in [moved, settled, waited].into_iter().flatten() {
                 text = format!("{text}\n{note}");
             }
             match status.code() {

@@ -486,7 +486,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 60] = [
+static SETTINGS: [Setting; 61] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -813,6 +813,18 @@ static SETTINGS: [Setting; 60] = [
              complète par script, agent seulement si rouge), `safe` ajoute le relecteur à froid.",
             "Engine guard per node: `fast` merges once the proofs are green (full guard by \
              script, an agent only when red), `safe` adds the cold reviewer.",
+        ),
+    ),
+    Setting::new(
+        "delivery.heavyCommands",
+        Group::Agents,
+        Kind::List,
+        USER_AND_PROJECT,
+        Localized::new("Commandes de builds lourds", "Heavy build commands"),
+        Localized::new(
+            "Débuts de commande (`cargo test`) qui prennent l'une des deux places de builds              lourds de la machine, toutes sessions confondues ; les autres attendent leur tour.              Par défaut : `cargo build|test|clippy|check|nextest`, `docker build`, `pnpm build`.",
+            "Command prefixes (`cargo test`) that take one of the two heavy-build slots of the              machine, all sessions together; the others wait their turn. By default: `cargo \
+             build|test|clippy|check|nextest`, `docker build`, `pnpm build`.",
         ),
     ),
     Setting::new(
