@@ -61,13 +61,13 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 
 | Écran | Maquette | Code | Fiche |
 |---|---|---|---|
-| Session | faite | à coder | `session-reglages/session.md` |
-| Journal d'activité | faite | à coder | `session-reglages/journal.md` |
-| Usage et quotas | faite | à coder | `session-reglages/usage.md` |
-| Système | faite | à coder | `session-reglages/system.md` |
-| Réglages (5 groupes + Avancé) | faite | à coder | `session-reglages/settings.md` |
-| Permissions (3 profils) | faite | à coder | `session-reglages/permissions.md` |
-| Projets et ordinateurs | faite | à coder | `session-reglages/projects.md` |
+| Session | faite | codé (pas-à-pas en phrases, puce de profil ; diff lisible et jauge à venir) | `session-reglages/session.md` |
+| Journal d'activité | faite | codé | `session-reglages/journal.md` |
+| Usage et quotas | faite | codé | `session-reglages/usage.md` |
+| Système | faite | codé | `session-reglages/system.md` |
+| Réglages (5 groupes + Avancé) | faite | codé | `session-reglages/settings.md` |
+| Permissions (3 profils) | faite | codé | `session-reglages/permissions.md` |
+| Projets et ordinateurs | faite | codé | `session-reglages/projects.md` |
 
 ### Web : états du produit
 
@@ -107,7 +107,7 @@ Pas de pages séparées : chaque maquette web a sa capture 390 px et son comport
 | Bandeau d'erreur avec « Réessayer » | toutes les pages | à coder |
 | Squelettes de chargement | toutes les pages | à coder |
 | Toast « Annuler » | toutes les actions réversibles | à coder |
-| Sélecteur d'autonomie à trois niveaux | réglages, permissions | à coder |
+| Sélecteur d'autonomie à trois niveaux | réglages, permissions, session, page Code (`ui/Autonomy.tsx`) | codé |
 | Bulle de visite guidée | accueil | à coder |
 | Encadré terminal (titre, pied, raccourcis) | TUI | à coder |
 
