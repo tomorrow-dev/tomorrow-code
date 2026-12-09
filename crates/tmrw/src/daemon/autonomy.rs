@@ -1265,6 +1265,7 @@ impl Executor {
     }
 
     async fn start_ready(&mut self, load: &Load) {
+        self.release_places().await;
         if let Some(quota) = &self.quota {
             let now = super::quota::now();
             let rooms = super::quota::rooms(self.registry.path(), now);
@@ -1333,6 +1334,25 @@ impl Executor {
                     reason: error.to_string(),
                 }),
             }
+        }
+    }
+
+    /// Gives back the worktrees made ahead for the PR nodes that no longer wait to start
+    /// (cancelled, parked, done, gone from the graph): their place of the pool is free again.
+    async fn release_places(&mut self) {
+        let waiting: BTreeSet<NodeId> = self
+            .graph
+            .ready()
+            .into_iter()
+            .filter(|node| node.kind == NodeKind::Pr)
+            .map(|node| node.id)
+            .collect();
+        for (id, place) in self.places.take_unwanted(&waiting) {
+            let root = self
+                .graph
+                .node(id)
+                .map_or_else(|| self.root.clone(), |node| self.root_of(node));
+            super::places::release(&root, &place.1, &place).await;
         }
     }
 
