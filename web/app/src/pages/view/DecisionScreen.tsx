@@ -19,6 +19,12 @@ import {
 /** What a person staged for one question of the walk: the recommended answer (`choice` null), another one, or later. */
 type Staged = { choice: string | null; note: string | null; later: boolean };
 
+/** The name of a project folder, not its path. */
+function projectName(path: string | null | undefined): string | null {
+  if (!path) return null;
+  return path.replace(/\/+$/, "").split("/").pop() || path;
+}
+
 /** The other answers a decision offers: the options of a question after the recommended one. */
 function others(d: Decision): string[] {
   return d.detail.kind === "question" ? d.detail.question.options.slice(1) : [];
@@ -288,22 +294,23 @@ export default function DecisionScreen() {
                 <details class="ds-det">
                   <summary>{t("decide.details")}</summary>
                   <Details d={d()} />
-                  <p class="ds-ctx">{d().project ?? t("drawer.all_projects")}</p>
+                  <p class="ds-ctx">{projectName(d().project) ?? t("drawer.all_projects")}</p>
                 </details>
               </div>
               <footer class="ds-f">
                 <button class="btn primary" type="button" ref={ok} onClick={() => accept(d())}>
                   {t("decide.ok")}
                 </button>
-                <button
-                  class="btn"
-                  type="button"
-                  disabled={others(d()).length === 0 && d().kind !== "delivery"}
-                  aria-expanded={choosing()}
-                  onClick={() => setChoosing(!choosing())}
-                >
-                  {t("decide.other")}
-                </button>
+                <Show when={others(d()).length > 0 || d().kind === "delivery"}>
+                  <button
+                    class="btn"
+                    type="button"
+                    aria-expanded={choosing()}
+                    onClick={() => setChoosing(!choosing())}
+                  >
+                    {t("decide.other")}
+                  </button>
+                </Show>
                 <button class="btn ghost" type="button" onClick={() => later(d())}>
                   {t("queue.later")}
                 </button>
