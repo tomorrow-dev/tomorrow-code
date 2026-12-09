@@ -3331,6 +3331,12 @@ body.compact-rail .rail-foot .btn {
 .empty-big .ob-acts {
   justify-content: center;
 }
+.empty-big label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: var(--sp-3);
+  text-align: left;
+}
 
 /* Saisie repliée (Vue) : même ligne de texte fermée ou ouverte, la barre d'outils apparaît dessous. */
 .cmp.compact {

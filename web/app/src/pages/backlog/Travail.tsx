@@ -262,14 +262,15 @@ function Propose(props: { target: string; done: () => void }) {
   };
   return (
     <form
-      class="card card-pad rm-propose"
+      class="card empty-big rm-propose"
       data-content
       onSubmit={(e) => {
         e.preventDefault();
         void run();
       }}
     >
-      <p class="muted">{t("rm.propose_hint")}</p>
+      <b>{t("kb.none")}</b>
+      <p>{t("rm.propose_hint")}</p>
       <label>
         <span class="muted">{t("rm.goal")}</span>
         <input type="text" value={goal()} onInput={(e) => setGoal(e.currentTarget.value)} />
@@ -895,10 +896,12 @@ export default function Travail() {
           <Show
             when={items().length > 0 || milestones().length > 0}
             fallback={
-              <>
-                <EmptyBig title={t("kb.none")} text={t("kb.none_hint")} actions={[]} />
-                <Show when={target()}>{(p) => <Propose target={p()} done={() => void refetch()} />}</Show>
-              </>
+              <Show
+                when={target()}
+                fallback={<EmptyBig title={t("kb.none")} text={t("kb.none_hint")} actions={[]} />}
+              >
+                {(p) => <Propose target={p()} done={() => void refetch()} />}
+              </Show>
             }
           >
             <Show when={view() === "timeline"}>
