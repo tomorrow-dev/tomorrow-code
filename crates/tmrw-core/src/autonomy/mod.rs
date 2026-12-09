@@ -81,7 +81,7 @@ impl Load {
         let quota = if self
             .windows
             .iter()
-            .any(|pace| pace.limit_before_reset().is_some())
+            .any(|pace| pace.runs_out())
         {
             0
         } else {
@@ -175,7 +175,7 @@ impl Admission {
         if let Some(pace) = load
             .windows
             .iter()
-            .find(|pace| pace.limit_before_reset().is_some())
+            .find(|pace| pace.runs_out())
         {
             return Err(Wait::because(format_args!(
                 "the {} window reaches its limit before the reset",

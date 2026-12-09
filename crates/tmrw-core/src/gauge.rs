@@ -170,6 +170,13 @@ impl WindowPace {
         self.limit_at.filter(|at| *at < self.reset)
     }
 
+    /// Whether work should wait for the reset: the limit comes before it at the pace so far, and
+    /// the pace is a worry (see [`PaceLevel`]). A window just opened, or barely used, projects
+    /// its first few percent to a limit that never comes: that alone pauses nothing.
+    pub fn runs_out(&self) -> bool {
+        self.limit_before_reset().is_some() && self.level() >= PaceLevel::Warning
+    }
+
     /// How the use reads against the time gone (see [`PaceLevel`]).
     pub fn level(&self) -> PaceLevel {
         let used = self.used.used;
@@ -274,6 +281,25 @@ mod tests {
                 .limit_before_reset()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn a_window_barely_used_early_on_does_not_pause_work() {
+        let now = 100_000;
+        // 3 % used 2.4 h into a 7-day window projects a limit before the reset: no worry yet.
+        let early = Quota {
+            seven_day: Some(Window {
+                utilization: 0.03,
+                reset: Some(now + 7 * 24 * 3600 - 8_640),
+                status: None,
+            }),
+            ..quota(0.0, 0)
+        };
+        let pace = &WindowPace::of(&early, now)[1];
+        assert!(pace.limit_before_reset().is_some());
+        assert!(!pace.runs_out());
+        // 70 % used two hours into five: it does.
+        assert!(WindowPace::of(&quota(0.7, now + 3 * 3600), now)[0].runs_out());
     }
 
     #[test]

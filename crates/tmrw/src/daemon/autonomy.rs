@@ -227,7 +227,7 @@ impl Executor {
             let quota = load
                 .windows
                 .iter()
-                .find(|pace| pace.limit_before_reset().is_some())
+                .find(|pace| pace.runs_out())
                 .map(|pace| {
                     format!(
                         "the {} window reaches its limit before the reset",
