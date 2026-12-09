@@ -61,7 +61,7 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 
 | Écran | Maquette | Code | Fiche |
 |---|---|---|---|
-| Session | faite | codé (pas-à-pas en phrases, puce de profil ; diff lisible et jauge à venir) | `session-reglages/session.md` |
+| Session | faite | codé (pas-à-pas en phrases, puce de profil, phrase du diff, quota en mots) | `session-reglages/session.md` |
 | Journal d'activité | faite | codé | `session-reglages/journal.md` |
 | Usage et quotas | faite | codé | `session-reglages/usage.md` |
 | Système | faite | codé | `session-reglages/system.md` |
