@@ -517,6 +517,17 @@ impl DaemonBackend {
         if entry.kind == tmrw_core::InboxKind::PlanB {
             return self.plan_b(inbox, &entry, choice.as_deref()).await;
         }
+        // A task that failed: Retry starts its session again where it stopped.
+        if entry.kind == tmrw_core::InboxKind::Notice
+            && choice.as_deref()
+                == Some(String::from(tmrw_web_types::Phrase::new("daemon.retry")).as_str())
+            && let Some(session) = entry.question["retry"].as_str()
+        {
+            let _ = self
+                .jobs
+                .respawn(session, std::env::current_exe().unwrap_or_default())
+                .await;
+        }
         // A failed pull request of a set: once answered, the set reads it again and merges.
         if let Some(ticket) = entry.question["pr_set"].as_str() {
             let sets = super::pr_set::PrSets::new(&self.data);
@@ -4023,6 +4034,10 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
             .unwrap_or_else(|| entry.kind.as_str().to_owned()),
     };
     let mut options: Vec<String> = match entry.kind {
+        InboxKind::Notice if question["retry"].is_string() => vec![
+            Phrase::new("daemon.retry").into(),
+            Phrase::new("daemon.seen").into(),
+        ],
         InboxKind::Notice => vec![Phrase::new("daemon.seen").into()],
         InboxKind::Escalation => vec![HAND_OFF.to_owned(), LEAVE.to_owned()],
         InboxKind::PlanB => question["options"]

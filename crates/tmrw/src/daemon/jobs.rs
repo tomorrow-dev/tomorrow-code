@@ -201,6 +201,62 @@ pub struct Report {
     pub pid: Option<u32>,
 }
 
+/// Why a background session failed, in one short sentence, from the end of its output: what git
+/// says about a missing identity in plain words, else the last line that names an error.
+fn failure_cause(tail: &[u8]) -> String {
+    let mut text = String::new();
+    let mut chars = String::from_utf8_lossy(tail)
+        .chars()
+        .collect::<Vec<_>>()
+        .into_iter();
+    while let Some(ch) = chars.next() {
+        if ch == '\u{1b}' {
+            match chars.next() {
+                Some('[') => {
+                    for next in chars.by_ref() {
+                        if next.is_ascii_alphabetic() {
+                            break;
+                        }
+                    }
+                }
+                Some(']') => {
+                    for next in chars.by_ref() {
+                        if next == '\u{7}' {
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        } else if ch == '\r' {
+            text.push('\n');
+        } else if !ch.is_control() || ch == '\n' {
+            text.push(ch);
+        }
+    }
+    if text.contains("Author identity unknown") || text.contains("unable to auto-detect email") {
+        return "git does not know your name and email yet (tmrw project identity \"Your Name\" you@example.com)".to_owned();
+    }
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    let named = lines.iter().rev().find(|line| {
+        let lower = line.to_lowercase();
+        lower.contains("error") || lower.contains("fatal") || lower.contains("failed")
+    });
+    match named.or(lines.last()) {
+        Some(line) => line
+            .chars()
+            .take(160)
+            .collect::<String>()
+            .trim_end_matches('.')
+            .to_owned(),
+        None => "it stopped before finishing".to_owned(),
+    }
+}
+
 /// The output of a worker, as far back as the ring goes.
 #[derive(Debug, Default)]
 struct Ring(VecDeque<u8>);
@@ -466,7 +522,7 @@ impl Jobs {
                     } else {
                         job.card.crashes += 1;
                     }
-                    self.notice_end(&job.card, success);
+                    self.notice_end(&job.card, success, &[]);
                     self.write_card(&job.card);
                 }
                 self.broadcast(&mut inner);
@@ -712,17 +768,24 @@ impl Jobs {
         let _ = self.ends.set(inbox);
     }
 
-    fn notice_end(&self, card: &Card, success: bool) {
+    fn notice_end(&self, card: &Card, success: bool, tail: &[u8]) {
         let Some(inbox) = self.ends.get().cloned() else {
             return;
         };
-        let what = if success { "finished" } else { "failed" };
-        let notice = format!("Background session {} {what}.", card.name);
+        let question = if success {
+            let notice = format!("Background session {} finished.", card.name);
+            json!({"notice": notice})
+        } else {
+            let notice = tmrw_web_types::Phrase::new("daemon.task_failed")
+                .with(&card.name)
+                .with(failure_cause(tail));
+            json!({"notice": String::from(notice), "retry": card.id})
+        };
         let parked = Parked {
             session: SessionId(card.id.clone()),
             project: card.cwd.to_string_lossy().into_owned(),
             kind: InboxKind::Notice,
-            question: json!({"notice": notice}),
+            question,
             recommendation: None,
             reversible: false,
         };
@@ -736,6 +799,17 @@ impl Jobs {
         if let Some(job) = inner.jobs.get_mut(id)
             && job.worker.as_ref().is_some_and(|worker| worker.pid == pid)
         {
+            let tail = job
+                .worker
+                .as_ref()
+                .map(|worker| {
+                    worker
+                        .ring
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .bytes()
+                })
+                .unwrap_or_default();
             job.worker = None;
             job.card.pid = None;
             job.card.state = JobState::Exited;
@@ -747,7 +821,7 @@ impl Jobs {
                 job.card.crashes += 1;
             }
             if job.card.kind == Kind::Background && !job.stopping {
-                self.notice_end(&job.card, success);
+                self.notice_end(&job.card, success, &tail);
             }
             job.stopping = false;
             self.write_card(&job.card);
