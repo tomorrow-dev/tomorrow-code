@@ -64,6 +64,8 @@ pub struct Supervisor {
 #[derive(Debug)]
 struct State {
     started: Instant,
+    /// Why the web did not start (port taken, invalid settings), when it did not.
+    web_error: std::sync::Mutex<Option<String>>,
     origin: Origin,
     uid: u32,
     log: DaemonLog,
@@ -143,6 +145,7 @@ impl Supervisor {
             listener,
             state: Arc::new(State {
                 started: Instant::now(),
+                web_error: std::sync::Mutex::new(None),
                 origin,
                 uid,
                 log,
@@ -347,6 +350,16 @@ impl Supervisor {
             move |line| log.log.line(line),
         )
         .await;
+        if let Err(reason) = &web {
+            if self.state.origin == Origin::Foreground {
+                eprintln!("web not started: {reason}");
+            }
+            *self
+                .state
+                .web_error
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = Some(reason.clone());
+        }
         let mut stopped = self.state.stop.subscribe();
         let mut terminate = signal(SignalKind::terminate()).ok();
         let reason = loop {
@@ -402,6 +415,11 @@ impl State {
             version: protocol::VERSION.to_owned(),
             uptime_secs: self.started.elapsed().as_secs(),
             origin: self.origin,
+            web_error: self
+                .web_error
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone(),
             log: self.log.path().display().to_string(),
             places: Some(super::web::session_cap(
                 self.jobs

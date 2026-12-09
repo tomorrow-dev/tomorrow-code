@@ -370,6 +370,9 @@ pub fn health(service: &Service, paths: &DaemonPaths) -> (Vec<String>, Vec<Strin
                 status.version,
                 status.origin.name()
             ));
+            if let Some(reason) = &status.web_error {
+                problems.push(format!("the web did not start: {reason}"));
+            }
             if status.version != protocol::VERSION {
                 problems.push(format!(
                     "the daemon is version {}, tmrw is {}: run 'tmrw daemon restart'",

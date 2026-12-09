@@ -194,6 +194,9 @@ pub struct DaemonStatus {
     pub uptime_secs: u64,
     pub origin: Origin,
     pub log: String,
+    /// Why the web did not start, when it did not; absent from an older daemon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web_error: Option<String>,
     /// The ceiling of sessions this daemon runs at once (`maxConcurrent`); absent from an older
     /// daemon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -259,6 +262,7 @@ mod tests {
             uptime_secs: 0,
             origin: Origin::Foreground,
             log: String::new(),
+            web_error: None,
             places: None,
         };
         assert!(status("1.1.9").check_against("1.2.0").is_err());
