@@ -2296,6 +2296,24 @@ fn an_autopilot_project_of_the_user_tmrw_file_lifts_the_read_wall_of_a_claude_fi
 }
 
 #[test]
+fn the_level_of_a_project_holds_in_its_worktrees() {
+    let project = tempfile::tempdir().unwrap();
+    let worktree = project.path().join(".tmrw/worktrees/item-1");
+    std::fs::create_dir_all(&worktree).unwrap();
+    std::fs::write(worktree.join(".git"), "gitdir: x").unwrap();
+    let wall = json!({ "permissions": { "blockReadsOutsideWorkingDirectories": true }});
+    let level = json!({ "projects": { project.path().to_str().unwrap(): { "level": "autopilot" } } });
+    let mut policy = Policy::new(Mode::BypassPermissions, &worktree, None);
+    policy
+        .add_settings(Source::User, Path::new(HOME), &wall.to_string())
+        .unwrap();
+    policy
+        .add_settings(Source::User, Path::new(HOME), &level.to_string())
+        .unwrap();
+    assert!(is_allow(&read(&policy, "/etc/passwd")));
+}
+
+#[test]
 fn the_wall_follows_a_dangling_link_to_where_a_write_would_create_its_file() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();

@@ -443,6 +443,20 @@ impl Policy {
         self.add_settings_of(source, anchor, None, json)
     }
 
+    /// Whether `root`, the root of the session's repository, is the project at `path` or one of
+    /// its worktrees (`<project>/.tmrw/worktrees/<id>`, which has a `.git` of its own and so is
+    /// its own root): a project's level holds for the sessions of its worktrees.
+    fn is_project(path: &Path, root: &Path, real: Option<&Path>) -> bool {
+        let worktrees = path.join(".tmrw").join("worktrees");
+        if path == root || root.starts_with(&worktrees) {
+            return true;
+        }
+        let (Some(real), Ok(path)) = (real, path.canonicalize()) else {
+            return false;
+        };
+        path == real || real.starts_with(path.join(".tmrw").join("worktrees"))
+    }
+
     /// [`Self::add_settings`] for the content of `file`, which its deny rules name in a refusal.
     fn add_settings_of(
         &mut self,
@@ -477,22 +491,20 @@ impl Policy {
         }
         let root = self.workspace.root();
         let real = root.canonicalize().ok();
-        if let Some((_, mode)) = settings.project_modes.iter().find(|(path, _)| {
-            path == root
-                || real
-                    .as_ref()
-                    .is_some_and(|real| path.canonicalize().ok().as_ref() == Some(real))
-        }) {
+        if let Some((_, mode)) = settings
+            .project_modes
+            .iter()
+            .find(|(path, _)| Self::is_project(path, root, real.as_deref()))
+        {
             self.project_mode = Some(mode);
         }
         // The person chose autopilot for this project in tmrw's own file: that choice wins over the
         // read wall of a Claude file (a repository's file never does).
-        if settings.autopilot_roots.iter().any(|path| {
-            path == root
-                || real
-                    .as_ref()
-                    .is_some_and(|real| path.canonicalize().ok().as_ref() == Some(real))
-        }) {
+        if settings
+            .autopilot_roots
+            .iter()
+            .any(|path| Self::is_project(path, root, real.as_deref()))
+        {
             self.boundary.join(Boundary::lifting_reads());
         }
         // A repository's directory is one for the file tools: only the user opens the sandbox.

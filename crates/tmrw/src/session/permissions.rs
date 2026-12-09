@@ -339,6 +339,11 @@ impl Permissions {
         }
         // The output files of background commands: the model reads them with `Read`.
         policy.add_read_directory(&tmrw_tools::scratch_dir());
+        // tmrw's own memory of the projects (`<data>/projects`): its sessions read and keep it.
+        // The rest of the data folder holds the logins and stays out.
+        if let Ok(dirs) = tmrw_config::Dirs::from_vars(vars) {
+            policy.add_read_directory(&dirs.data().join("projects"));
+        }
         let mode = mode
             .or_else(|| {
                 let name = policy.default_mode()?;
