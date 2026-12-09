@@ -27,7 +27,7 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 |---|---|---|---|
 | Accueil | faite | codé | `accueil/home.md` |
 | Carte de décision (standard, irréversible, après réponse) | faite | codé (standard ; irréversible à faire) | `accueil/decision-card.md` |
-| Questionnaire par projet (5 étapes) | faite | à coder | `accueil/questionnaire.md` |
+| Questionnaire par projet (5 étapes) | faite | codé (web ; TUI à coder) | `accueil/questionnaire.md` |
 | Barre « Dis-moi » | faite | partiel (textes, erreur « pas compris », aperçu Vas-y/Annuler ; collée en bas à faire) | `accueil/say-bar.md` |
 | Palette de commandes | faite | codé | `accueil/palette.md` |
 | Briefing du matin | faite | à coder | `accueil/briefing.md` |
@@ -52,10 +52,10 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 
 | Écran | Maquette | Code | Fiche |
 |---|---|---|---|
-| 1 · Ton idée | faite | à coder | `travail-demarrer/start-1-phrase.md` |
-| 2 · Le plan | faite | à coder | `travail-demarrer/start-2-plan.md` |
-| 3 · Première victoire | faite | à coder | `travail-demarrer/start-3-first-win.md` |
-| Importer un projet | faite | à coder | `travail-demarrer/start-4-import.md` |
+| 1 · Ton idée | faite | codé | `travail-demarrer/start-1-phrase.md` |
+| 2 · Le plan | faite | codé (sans pile technique ni durées) | `travail-demarrer/start-2-plan.md` |
+| 3 · Première victoire | faite | codé | `travail-demarrer/start-3-first-win.md` |
+| Importer un projet | faite | partiel (ouvre Nouveau projet ; phrase vide = lecture du dépôt) | `travail-demarrer/start-4-import.md` |
 
 ### Web : session, suivi, réglages
 
