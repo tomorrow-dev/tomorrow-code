@@ -85,12 +85,12 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 
 | Écran | Maquette | Code | Fiche |
 |---|---|---|---|
-| Écran de démarrage | faite | à coder | `session-reglages/tui-start.md` |
-| Pied de page | faite | à coder | `session-reglages/tui-footer.md` |
-| Panneau des agents | faite | à coder | `session-reglages/tui-agents.md` |
-| `/status` | faite | à coder | `session-reglages/tui-status.md` |
-| Aide des raccourcis | faite | à coder | `session-reglages/tui-help.md` |
-| Questionnaire `/inbox` | faite | à coder | `accueil/questionnaire-tui.md` |
+| Écran de démarrage | faite | codé | `session-reglages/tui-start.md` |
+| Pied de page | faite | codé | `session-reglages/tui-footer.md` |
+| Panneau des agents | faite | codé | `session-reglages/tui-agents.md` |
+| `/status` | faite | codé | `session-reglages/tui-status.md` |
+| Aide des raccourcis | faite | codé | `session-reglages/tui-help.md` |
+| Questionnaire `/inbox` | faite | partiel (barre « 3 sur 16 » ; reste : pourquoi, ce qui se passe, plus tard, résumé) | `accueil/questionnaire-tui.md` |
 
 ### Mobile
 
