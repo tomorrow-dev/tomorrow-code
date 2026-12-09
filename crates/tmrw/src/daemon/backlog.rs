@@ -9,10 +9,17 @@ use tmrw_web_types::{
 };
 use tmrw_work::{Horizon, Item, LinkKind, Milestone, NewItem, Placement, Status, TrackedStore};
 
-/// The backlogs of `roots`; a project with no tracked files, or unreadable ones, adds nothing.
+/// Whether `root` is a linked worktree (its `.git` is a file): the session of an item runs in one,
+/// and its copy of the backlog is the branch's, not the project's.
+fn linked_worktree(root: &Path) -> bool {
+    root.join(".git").is_file()
+}
+
+/// The backlogs of `roots`; a project with no tracked files, or unreadable ones, adds nothing, and a
+/// worktree of a project is not a project.
 pub(super) fn read(roots: &[PathBuf]) -> Backlog {
     let mut backlog = Backlog::default();
-    for root in roots {
+    for root in roots.iter().filter(|root| !linked_worktree(root)) {
         let store = TrackedStore::open(root);
         let (Ok(items), Ok(milestones)) = (store.items(), store.milestones()) else {
             continue;
@@ -299,6 +306,7 @@ pub(super) fn propose(project: &Path, goal: Option<&str>) -> Result<(), String> 
 pub(super) fn owner(roots: &[PathBuf], id: &str) -> Option<PathBuf> {
     roots
         .iter()
+        .filter(|root| !linked_worktree(root))
         .find(|root| {
             TrackedStore::open(root)
                 .items()
@@ -344,6 +352,20 @@ pub(super) fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_worktree_of_an_item_is_not_a_project_of_the_backlog() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, tree) = (dir.path().join("p"), dir.path().join("p/.tmrw/worktrees/x"));
+        for folder in [&root, &tree] {
+            create(folder, "export", None).unwrap();
+        }
+        std::fs::write(tree.join(".git"), "gitdir: ../../../.git/worktrees/x\n").unwrap();
+        let roots = [tree.clone(), root.clone()];
+        assert_eq!(read(&roots).items.len(), 1);
+        let id = TrackedStore::open(&root).items().unwrap().remove(0).id;
+        assert_eq!(owner(&roots, &id), Some(root));
+    }
 
     #[test]
     fn what_an_item_delivered_with_is_read_from_its_proof_folder_and_skills_wait_to_be_decided() {
