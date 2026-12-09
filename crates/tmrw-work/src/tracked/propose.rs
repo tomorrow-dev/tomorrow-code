@@ -414,6 +414,6 @@ mod tests {
         let proposal = Proposal::goal(" ship a landing page ");
         let store = TrackedStore::open(dir.path());
         store.propose(&proposal).unwrap();
-        assert_eq!(store.items().unwrap()[0].title, "ship a landing page");
+        assert_eq!(store.items().unwrap()[0].title, "Ship a landing page");
     }
 }

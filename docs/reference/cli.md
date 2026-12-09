@@ -82,6 +82,10 @@ Every command and subcommand of `tmrw`, with its options and arguments.
     - [`tmrw backlog check`](#tmrw-backlog-check)
     - [`tmrw backlog import`](#tmrw-backlog-import)
     - [`tmrw backlog add`](#tmrw-backlog-add)
+    - [`tmrw backlog set`](#tmrw-backlog-set)
+    - [`tmrw backlog triage`](#tmrw-backlog-triage)
+    - [`tmrw backlog merge`](#tmrw-backlog-merge)
+    - [`tmrw backlog health`](#tmrw-backlog-health)
     - [`tmrw backlog propose`](#tmrw-backlog-propose)
   - [`tmrw goal`](#tmrw-goal)
     - [`tmrw goal list`](#tmrw-goal-list)
@@ -122,6 +126,7 @@ Every command and subcommand of `tmrw`, with its options and arguments.
     - [`tmrw project clone`](#tmrw-project-clone)
     - [`tmrw project list`](#tmrw-project-list)
     - [`tmrw project remove`](#tmrw-project-remove)
+    - [`tmrw project delete`](#tmrw-project-delete)
     - [`tmrw project host`](#tmrw-project-host)
   - [`tmrw group`](#tmrw-group)
     - [`tmrw group list`](#tmrw-group-list)
@@ -923,12 +928,12 @@ tmrw models [OPTIONS]
 Check the machine, the logins and the settings files, and tell what is wrong
 
 ```text
-tmrw doctor [OPTIONS] [prompt [PATH]]...
+tmrw doctor [OPTIONS] [prompt [PATH] | stream <FILE|URL> [SECONDS]]...
 ```
 
 | Argument | Value | Default | Possible values | Description |
 | --- | --- | --- | --- | --- |
-| `[prompt [PATH]]...` |  |  |  | `prompt [<path>]` audits the instruction files with the model, as `/doctor prompt-audit` |
+| `[prompt [PATH] \| stream <FILE\|URL> [SECONDS]]...` |  |  |  | `prompt [<path>]` audits the instruction files with the model, as `/doctor prompt-audit`; `stream <file\|url> [seconds]` reads the timestamps of a streamed answer (`TMRW_STREAM_PROBE`) or the stream a daemon serves at a URL |
 
 ## tmrw install
 
@@ -1181,7 +1186,7 @@ Check the backlog files of the project (`.tmrw/backlog`, `.tmrw/roadmap`)
 tmrw backlog [OPTIONS] <COMMAND>
 ```
 
-Subcommands: [`check`](#tmrw-backlog-check), [`import`](#tmrw-backlog-import), [`add`](#tmrw-backlog-add), [`propose`](#tmrw-backlog-propose).
+Subcommands: [`check`](#tmrw-backlog-check), [`import`](#tmrw-backlog-import), [`add`](#tmrw-backlog-add), [`set`](#tmrw-backlog-set), [`triage`](#tmrw-backlog-triage), [`merge`](#tmrw-backlog-merge), [`health`](#tmrw-backlog-health), [`propose`](#tmrw-backlog-propose).
 
 ## tmrw backlog check
 
@@ -1216,6 +1221,57 @@ tmrw backlog add [OPTIONS] <TITLE>
 | `<TITLE>` |  |  |  | The title of the item |
 | `--body` | `<BODY>` |  |  | Why it matters, written as the body of the item |
 | `--milestone` | `<MILESTONE>` |  |  | The milestone it belongs to |
+
+## tmrw backlog set
+
+Set fields of an item: `priority=urgent estimate=0.5 labels=api,web iteration=2026-W50 lane=web parent=<id> field.<name>=<text>`; `key=` clears one
+
+```text
+tmrw backlog set [OPTIONS] <ID> <PAIRS>...
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<ID>` |  |  |  |  |
+| `<PAIRS>...` |  |  |  | `key=value` pairs |
+
+## tmrw backlog triage
+
+Decide a proposed item: `accept` (to do), `later` (to do, at the end) or `reject` (to the trash, `.tmrw/trash/`)
+
+```text
+tmrw backlog triage [OPTIONS] <ID> <VERDICT>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<ID>` |  |  |  | The id of the item |
+| `<VERDICT>` |  |  |  | `accept`, `later` or `reject` |
+
+## tmrw backlog merge
+
+Fold a duplicate into another item: criteria, links and notes move, the duplicate goes to the trash
+
+```text
+tmrw backlog merge [OPTIONS] <FROM> <INTO>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<FROM>` |  |  |  | The id of the duplicate |
+| `<INTO>` |  |  |  | The id of the item that keeps everything |
+
+## tmrw backlog health
+
+Say how the milestones are going (green, amber or red, as the pilot last wrote it)
+
+```text
+tmrw backlog health [OPTIONS] [MILESTONE]
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `[MILESTONE]` |  |  |  | The milestone, by id or title; all of them when left out |
 
 ## tmrw backlog propose
 
@@ -1591,7 +1647,7 @@ Create, add, clone, list and archive the projects of the registry
 tmrw project [OPTIONS] <COMMAND>
 ```
 
-Subcommands: [`new`](#tmrw-project-new), [`add`](#tmrw-project-add), [`clone`](#tmrw-project-clone), [`list`](#tmrw-project-list), [`remove`](#tmrw-project-remove), [`host`](#tmrw-project-host).
+Subcommands: [`new`](#tmrw-project-new), [`add`](#tmrw-project-add), [`clone`](#tmrw-project-clone), [`list`](#tmrw-project-list), [`remove`](#tmrw-project-remove), [`delete`](#tmrw-project-delete), [`host`](#tmrw-project-host).
 
 ## tmrw project new
 
@@ -1652,6 +1708,20 @@ tmrw project remove [OPTIONS] [PROJECT]
 | Argument | Value | Default | Possible values | Description |
 | --- | --- | --- | --- | --- |
 | `[PROJECT]` |  |  |  |  |
+
+## tmrw project delete
+
+Delete a project for good: it leaves the registry, its pilot settings and the `.tmrw` of its worktrees go, and its sessions and decisions are hidden in the journal (which stays append-only). The folder stays unless `--files`
+
+```text
+tmrw project delete [OPTIONS] <PROJECT>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<PROJECT>` |  |  |  |  |
+| `--files` |  |  |  | Also erase the project's folder and its worktrees |
+| `-y`, `--yes` |  |  |  | Do not ask for confirmation |
 
 ## tmrw project host
 
@@ -1898,6 +1968,7 @@ tmrw workflow [OPTIONS] <SCRIPT>
 | `--args` | `<JSON>` |  |  | The value the script reads as `args`, in JSON |
 | `--resume` | `<RUN_ID>` |  |  | Reuse the calls of a stopped run, up to the first that changed |
 | `--bg` |  |  |  | Run it as a job of the daemon |
+| `--permission-mode` | `<MODE>` |  |  | The `--permission-mode` every `agent()` starts in: the engine sets it from the level of the project, since a session of a worktree has no one to answer |
 
 ## tmrw respawn
 

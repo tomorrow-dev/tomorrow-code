@@ -1067,7 +1067,7 @@ mod tests {
         propose(other.path(), Some("ship it")).unwrap();
         assert_eq!(
             read(&[other.path().to_path_buf()], |_| 1).items[0].title,
-            "ship it"
+            "Ship it"
         );
 
         let backlog = read(&roots, |_| 1);
