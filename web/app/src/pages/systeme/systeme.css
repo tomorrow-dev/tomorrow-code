@@ -78,7 +78,7 @@
   gap: var(--sp-3);
 }
 .pg-systeme .host.off {
-  opacity: 0.72;
+  opacity: 0.9;
 }
 .pg-systeme .h-top {
   display: flex;
