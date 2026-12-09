@@ -33,6 +33,8 @@ use super::transitions::{Change, Transitions};
 
 /// The pause between two looks at the graph.
 const BEAT: Duration = Duration::from_secs(5);
+/// How often the pilot writes the health of the milestones.
+const HEALTH_EVERY: Duration = Duration::from_secs(60);
 /// The provider whose windows pace the engine.
 /// The model of the planner sessions: the strong one.
 /// The model of the supervisor sessions.
@@ -80,6 +82,8 @@ pub(super) struct Executor {
     swept: Instant,
     /// The trust projects earn before their deliveries merge by themselves (D4a); unset in tests.
     trust: Option<super::trust::Trust>,
+    /// When the pilot last wrote the health of the milestones.
+    judged: Instant,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -163,6 +167,7 @@ impl Executor {
             account: None,
             swept: Instant::now(),
             trust: None,
+            judged: Instant::now() - HEALTH_EVERY,
         }
     }
 
@@ -276,6 +281,15 @@ impl Executor {
             }
             for (ticket, reason) in abandoned(&self.graph, &mut self.reported) {
                 self.transitions.record(&ticket, Change::Abandoned(reason));
+            }
+            if self.judged.elapsed() >= HEALTH_EVERY {
+                self.judged = Instant::now();
+                let journal = self.productivity().flow();
+                let roots = self.pilots.roots();
+                let _ = tokio::task::spawn_blocking(move || {
+                    super::backlog::write_health(&roots, &journal, now_secs())
+                })
+                .await;
             }
             if self.swept.elapsed() >= super::build_cache::SWEEP_EVERY {
                 self.swept = Instant::now();

@@ -2375,6 +2375,18 @@ impl Backend for DaemonBackend {
                     .map_err(|e| Rejected::new(e.to_string()))?;
                 Ok(None)
             }
+            Command::ViewSave { project, view } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::save_view(Path::new(&project), view)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::ViewRemove { project, slug } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::remove_view(Path::new(&project), &slug)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
             Command::BacklogRename { id, title } => {
                 let title = title.trim();
                 if title.is_empty() {
@@ -2445,18 +2457,6 @@ impl Backend for DaemonBackend {
                     goal,
                 };
                 super::backlog::set_milestone(Path::new(&project), &id, &patch)
-                    .map_err(|e| Rejected::new(e.to_string()))?;
-                Ok(None)
-            }
-            Command::ViewSave { project, view } => {
-                self.known_project(Some(project.clone()))?;
-                super::backlog::save_view(Path::new(&project), view)
-                    .map_err(|e| Rejected::new(e.to_string()))?;
-                Ok(None)
-            }
-            Command::ViewRemove { project, slug } => {
-                self.known_project(Some(project.clone()))?;
-                super::backlog::remove_view(Path::new(&project), &slug)
                     .map_err(|e| Rejected::new(e.to_string()))?;
                 Ok(None)
             }
@@ -2660,6 +2660,7 @@ impl Backend for DaemonBackend {
         let roots: Vec<PathBuf> = self.vue().projects.keys().map(PathBuf::from).collect();
         summary.conflicts =
             super::backlog::conflicts(&roots, |ticket| productivity.taken_at(ticket), now);
+        summary.milestones = super::backlog::health_of(&roots, &productivity.flow(), now);
         for watched in self.work.tickets(&roots) {
             let ticket = watched.row.ticket;
             let list = match tmrw_work::TicketState::parse(&ticket.state) {
@@ -2898,6 +2899,21 @@ impl Backend for DaemonBackend {
         Some(super::backlog::read(&roots, |root| {
             share_of(&self.data, root).map_or(1, |share| share.places())
         }))
+    }
+
+    fn backlog_metrics(
+        &self,
+        project: &str,
+        filter: &str,
+    ) -> Option<tmrw_web_types::BacklogMetrics> {
+        self.vue().projects.contains_key(project).then_some(())?;
+        let journal = super::productivity::Productivity::new(&self.data).flow();
+        super::backlog::metrics(
+            Path::new(project),
+            filter,
+            &journal,
+            jiff::Timestamp::now().as_second(),
+        )
     }
 
     fn backlog_proof(&self, project: &str, id: &str, shot: &str) -> Option<Vec<u8>> {

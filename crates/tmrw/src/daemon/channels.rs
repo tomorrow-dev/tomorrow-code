@@ -398,8 +398,18 @@ impl ChannelHost {
             return;
         }
         self.summary_day = Some(day);
-        let summary = super::productivity::Productivity::new(&self.data)
-            .evening(jiff::Timestamp::now().as_second(), None);
+        let now = jiff::Timestamp::now().as_second();
+        let productivity = super::productivity::Productivity::new(&self.data);
+        let mut summary = productivity.evening(now, None);
+        summary.milestones = super::backlog::health_of(
+            &super::projects::ProjectList::new(&self.data)
+                .paths()
+                .into_iter()
+                .map(std::path::PathBuf::from)
+                .collect::<Vec<_>>(),
+            &productivity.flow(),
+            now,
+        );
         if let Some(telegram) = &self.telegram {
             telegram.send(&telegram::evening_text(&summary), None).await;
         }

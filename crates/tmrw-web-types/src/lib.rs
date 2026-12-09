@@ -721,6 +721,52 @@ pub struct BacklogMilestone {
     pub forecast: Option<String>,
 }
 
+/// One day of a burn-up: what is done and the whole scope at the end of the day (`YYYY-MM-DD`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BurnupPoint {
+    pub day: String,
+    pub done: u32,
+    pub total: u32,
+}
+
+/// The items delivered in the week that starts on `week` (`YYYY-MM-DD`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WeekDelivered {
+    pub week: String,
+    pub done: u32,
+}
+
+/// The items of a filter in one state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StatusCount {
+    pub status: BacklogStatus,
+    pub count: u32,
+}
+
+/// What the journal says of the flow of the items of a filter (`GET /api/backlog/metrics`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogMetrics {
+    pub done: u32,
+    pub total: u32,
+    /// Two curves per day over 30 days: what is done and the scope.
+    pub burnup: Vec<BurnupPoint>,
+    /// The items delivered per week, over 8 weeks, oldest first.
+    pub velocity: Vec<WeekDelivered>,
+    /// Items per week, mean of the last four.
+    pub per_week: f64,
+    /// The median and the 85th percentile of the delay from start to delivery, in seconds, over
+    /// 30 days.
+    pub cycle_median_secs: Option<u32>,
+    pub cycle_p85_secs: Option<u32>,
+    /// The day the work left ends at this velocity (`YYYY-MM-DD`).
+    pub forecast: Option<String>,
+    pub by_status: Vec<StatusCount>,
+}
+
 /// The tracked backlogs and roadmaps of the projects (`GET /api/backlog`); the items are in the
 /// order of their rank within each project.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -2702,6 +2748,19 @@ pub struct EveningSummary {
     pub saved_secs: u32,
     /// The hour of the evening summary, `HH:MM`; `None` when it is off.
     pub at: Option<String>,
+    /// The health of the milestones the pilot follows, with their two lines.
+    pub milestones: Vec<SummaryMilestone>,
+}
+
+/// A milestone in the evening summary: its health and its two lines.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SummaryMilestone {
+    pub project: String,
+    pub id: String,
+    pub title: String,
+    pub health: BacklogHealth,
+    pub note: String,
 }
 
 /// An item ranked before an item it waits for.

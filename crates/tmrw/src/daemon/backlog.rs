@@ -9,10 +9,13 @@ use tmrw_web_types::{
     ChartBy, ChartKind, FirstRunAt, ItemProof, ProjectView, ProposedSkill, SavedView, ViewChart,
     ViewGroup, ViewLayout, ViewSort,
 };
+use tmrw_work::flow::{self, DAY, WEEK};
 use tmrw_work::{
     Effective, Health, Horizon, Item, LinkKind, Milestone, MilestonePatch, NewItem, Placement,
     Priority, Status, TrackedStore, Verdict,
 };
+
+use super::productivity::Flow;
 
 /// Whether `root` is a linked worktree (its `.git` is a file): the session of an item runs in one,
 /// and its copy of the backlog is the branch's, not the project's.
@@ -145,6 +148,282 @@ pub(super) fn read(roots: &[PathBuf], parallel: impl Fn(&Path) -> usize) -> Back
         );
     }
     backlog
+}
+
+/// The ticket the journal of the pilot keeps for the item `id` of the project `root`.
+fn ticket(root: &Path, id: &str) -> String {
+    format!("tracked:{}#item:{id}", root.display())
+}
+
+/// What the journal says of the items `mine`: the deliveries and their times.
+fn delivered_of(root: &Path, mine: &[&Item], journal: &Flow) -> Vec<flow::Delivery> {
+    journal
+        .deliveries
+        .iter()
+        .filter(|delivery| {
+            mine.iter()
+                .any(|item| delivery.item == ticket(root, &item.id))
+        })
+        .cloned()
+        .collect()
+}
+
+fn times(deliveries: &[flow::Delivery]) -> Vec<i64> {
+    deliveries
+        .iter()
+        .map(|delivery| delivery.delivered)
+        .collect()
+}
+
+/// The health of each milestone of the project `root` that has items, read from its files and the
+/// journal: the velocity of the milestone when it has three deliveries in the window, the
+/// project's otherwise.
+pub(super) fn judge(root: &Path, journal: &Flow, now: i64) -> Vec<(Milestone, flow::Verdict)> {
+    let store = TrackedStore::open(root);
+    let (Ok(items), Ok(milestones)) = (store.items(), store.milestones()) else {
+        return Vec::new();
+    };
+    let everyone: Vec<&Item> = items.iter().collect();
+    let project = times(&delivered_of(root, &everyone, journal));
+    let mut judged = Vec::new();
+    for milestone in milestones {
+        let mine: Vec<&Item> = items
+            .iter()
+            .filter(|item| item.milestone.as_deref() == Some(&milestone.id))
+            .collect();
+        if mine.is_empty() {
+            continue;
+        }
+        let own = times(&delivered_of(root, &mine, journal));
+        let recent = |times: &[i64], span: i64| times.iter().filter(|at| **at > now - span).count();
+        let used = if recent(&own, 4 * WEEK) >= 3 {
+            &own
+        } else {
+            &project
+        };
+        let started = mine
+            .iter()
+            .filter_map(|item| journal.started(&ticket(root, &item.id)))
+            .min();
+        let due = milestone.due.as_deref().and_then(flow::parse_day);
+        let length = due.map_or(0, |due| {
+            let start = started
+                .or_else(|| milestone.appetite.map(|days| due - i64::from(days) * DAY))
+                .unwrap_or(due - 4 * WEEK);
+            (due - start).max(WEEK)
+        });
+        let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+        let blocked_for = mine
+            .iter()
+            .filter(|item| item.status == Status::Blocked)
+            .map(|item| now - updated_at(&store, &item.id))
+            .max();
+        let remaining = mine.iter().any(|item| item.status != Status::Done);
+        let gauge = flow::Gauge {
+            now,
+            due,
+            length,
+            done: count(
+                mine.iter()
+                    .filter(|item| item.status == Status::Done)
+                    .count(),
+            ),
+            total: count(mine.len()),
+            velocity: flow::velocity(used, now),
+            stalled: remaining
+                && journal.since.is_some_and(|since| since <= now - 2 * WEEK)
+                && recent(used, 2 * WEEK) == 0,
+            blocked_for,
+            over_appetite: !tmrw_work::AppetiteConflict::scan(
+                std::slice::from_ref(&milestone),
+                &items,
+                |id| journal.started(&ticket(root, id)),
+                now,
+            )
+            .is_empty(),
+        };
+        judged.push((milestone, gauge.verdict()));
+    }
+    judged
+}
+
+/// The pilot writes the health of the milestones of `roots` and its two lines into their files;
+/// only a change touches a file. The ids of the milestones written.
+pub(super) fn write_health(roots: &[PathBuf], journal: &Flow, now: i64) -> Vec<String> {
+    let mut written = Vec::new();
+    for root in roots.iter().filter(|root| !linked_worktree(root)) {
+        let store = TrackedStore::open(root);
+        for (milestone, verdict) in judge(root, journal, now) {
+            let said = (milestone.health, milestone.health_note.as_deref());
+            if said == (Some(verdict.health), Some(verdict.note.as_str())) {
+                continue;
+            }
+            if store
+                .set_health(&milestone.id, verdict.health, &verdict.note)
+                .is_ok()
+            {
+                written.push(milestone.id);
+            }
+        }
+    }
+    written
+}
+
+/// The health of the milestones of `roots`, as the evening summary tells it.
+pub(super) fn health_of(
+    roots: &[PathBuf],
+    journal: &Flow,
+    now: i64,
+) -> Vec<tmrw_web_types::SummaryMilestone> {
+    roots
+        .iter()
+        .filter(|root| !linked_worktree(root))
+        .flat_map(|root| {
+            judge(root, journal, now)
+                .into_iter()
+                .map(|(milestone, verdict)| tmrw_web_types::SummaryMilestone {
+                    project: root.display().to_string(),
+                    id: milestone.id,
+                    title: milestone.title,
+                    health: web_health(verdict.health),
+                    note: verdict.note,
+                })
+        })
+        .collect()
+}
+
+/// The items of `items` that `filter` keeps: `milestone:<id>` and `status:<state>` (`jalon:` and
+/// `état:` too), separated by spaces, commas for several values; any other word keeps everything.
+fn filtered<'a>(items: &'a [Item], filter: &str) -> Vec<&'a Item> {
+    let mut mine: Vec<&Item> = items.iter().collect();
+    for word in filter.split_whitespace() {
+        let Some((key, values)) = word.split_once(':') else {
+            continue;
+        };
+        match key {
+            "milestone" | "jalon" => mine.retain(|item| {
+                values
+                    .split(',')
+                    .any(|value| item.milestone.as_deref() == Some(value))
+            }),
+            "status" | "état" | "etat" => {
+                mine.retain(|item| values.split(',').any(|value| item.status.as_str() == value));
+            }
+            _ => {}
+        }
+    }
+    mine
+}
+
+/// The flow of the items of the project `root` that `filter` keeps.
+pub(super) fn metrics(
+    root: &Path,
+    filter: &str,
+    journal: &Flow,
+    now: i64,
+) -> Option<tmrw_web_types::BacklogMetrics> {
+    let items = TrackedStore::open(root).items().ok()?;
+    let mine = filtered(&items, filter);
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    let delivered = delivered_of(root, &mine, journal);
+    let at = times(&delivered);
+    let done = count(
+        mine.iter()
+            .filter(|item| item.status == Status::Done)
+            .count(),
+    );
+    let total = count(mine.len());
+    let per_week = flow::velocity(&at, now);
+    let cycle = flow::cycle(&delivered, now);
+    let secs = |secs: i64| u32::try_from(secs.max(0)).unwrap_or(u32::MAX);
+    Some(tmrw_web_types::BacklogMetrics {
+        done,
+        total,
+        burnup: flow::burnup(done, total, &at, now, 30)
+            .into_iter()
+            .map(|point| tmrw_web_types::BurnupPoint {
+                day: flow::iso_day(point.day * DAY),
+                done: point.done,
+                total: point.total,
+            })
+            .collect(),
+        velocity: (0..8)
+            .rev()
+            .map(|back| {
+                let (from, to) = (now - (back + 1) * WEEK, now - back * WEEK);
+                tmrw_web_types::WeekDelivered {
+                    week: flow::iso_day(from),
+                    done: count(at.iter().filter(|t| **t > from && **t <= to).count()),
+                }
+            })
+            .collect(),
+        per_week,
+        cycle_median_secs: cycle.map(|c| secs(c.median_secs)),
+        cycle_p85_secs: cycle.map(|c| secs(c.p85_secs)),
+        forecast: flow::forecast(now, total.saturating_sub(done), per_week).map(flow::iso_day),
+        by_status: Status::ALL
+            .into_iter()
+            .map(|state| tmrw_web_types::StatusCount {
+                status: web_status(state),
+                count: count(mine.iter().filter(|item| item.status == state).count()),
+            })
+            .filter(|row| row.count > 0)
+            .collect(),
+    })
+}
+
+/// One line of blocks, from the lowest to the highest of `values`.
+fn spark(values: &[u32]) -> String {
+    const BLOCKS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+    let top = values.iter().copied().max().unwrap_or(0).max(1);
+    values
+        .iter()
+        .map(|value| BLOCKS[(*value as usize * (BLOCKS.len() - 1)).div_ceil(top as usize)])
+        .collect()
+}
+
+/// The health of the milestones of the project `root` as text, for the terminal: a dot with the
+/// word, the two lines, the curves as blocks and the figures. `only` names one milestone.
+pub(crate) fn health_text(root: &Path, data: &Path, only: Option<&str>, now: i64) -> String {
+    let journal = super::productivity::Productivity::new(data).flow();
+    let mut out = Vec::new();
+    for (milestone, verdict) in judge(root, &journal, now) {
+        if only.is_some_and(|name| name != milestone.id && name != milestone.title) {
+            continue;
+        }
+        let word = match verdict.health {
+            Health::Green => "vert",
+            Health::Amber => "ambre",
+            Health::Red => "rouge",
+        };
+        out.push(format!("● {} ({word})", milestone.title));
+        out.extend(verdict.note.lines().map(|line| format!("  {line}")));
+        let Some(figures) = metrics(root, &format!("milestone:{}", milestone.id), &journal, now)
+        else {
+            continue;
+        };
+        let done: Vec<u32> = figures.burnup.iter().map(|point| point.done).collect();
+        let weeks: Vec<u32> = figures.velocity.iter().map(|week| week.done).collect();
+        out.push(format!("  fini sur 30 j  {}", spark(&done)));
+        out.push(format!(
+            "  par semaine    {}  {:.1} en moyenne",
+            spark(&weeks),
+            figures.per_week
+        ));
+        if let (Some(median), Some(p85)) = (figures.cycle_median_secs, figures.cycle_p85_secs) {
+            let days = |secs: u32| f64::from(secs) / 86_400.0;
+            out.push(format!(
+                "  délai : {:.1} j en médiane, {:.1} j dans 85 % des cas",
+                days(median),
+                days(p85)
+            ));
+        }
+    }
+    if out.is_empty() {
+        "Aucun jalon avec des éléments.".to_owned()
+    } else {
+        out.join("\n")
+    }
 }
 
 /// The inverted dependencies of the backlogs of `roots`, each with its proposal.
@@ -613,6 +892,75 @@ pub(super) fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_health_of_a_milestone_is_judged_from_the_journal_and_written_when_it_changes() {
+        let project = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let root = project.path();
+        let store = TrackedStore::open(root);
+        store
+            .create_milestone(&Milestone {
+                due: Some("2027-01-31".into()),
+                ..Milestone::new("m1".into(), "Beta".into(), Horizon::Now)
+            })
+            .unwrap();
+        let productivity = super::super::productivity::Productivity::new(data.path());
+        let now = flow::parse_day("2027-01-04").unwrap();
+        for n in 0..6 {
+            let item = store
+                .create_item(NewItem {
+                    title: format!("Item {n}"),
+                    milestone: Some("m1".into()),
+                    status: Some(Status::Todo),
+                    ..NewItem::default()
+                })
+                .unwrap();
+            if n < 3 {
+                store.set_status(&item.id, Status::Done).unwrap();
+                productivity.started(&ticket(root, &item.id), now - 10 * DAY);
+                productivity.delivered(&ticket(root, &item.id), now - (n + 1) * DAY, true, 0, "m");
+            }
+        }
+        let journal = productivity.flow();
+        let judged = judge(root, &journal, now);
+        assert_eq!(judged.len(), 1);
+        // 3 left at 0.75 a week: four weeks, the day after the due date, within the slack.
+        assert_eq!(judged[0].1.health, Health::Amber);
+        assert!(
+            judged[0]
+                .1
+                .note
+                .starts_with("3 sur 6 finis, fin prévue le 1 févr.")
+        );
+        let roots = [root.to_path_buf()];
+        assert_eq!(write_health(&roots, &journal, now), ["m1"]);
+        assert!(write_health(&roots, &journal, now).is_empty());
+        let read = read(&roots, |_| 1);
+        assert_eq!(read.milestones[0].health, Some(BacklogHealth::Amber));
+        assert_eq!(health_of(&roots, &journal, now)[0].title, "Beta");
+        let figures = metrics(root, "milestone:m1", &journal, now).unwrap();
+        assert_eq!((figures.done, figures.total), (3, 6));
+        assert_eq!(figures.burnup.len(), 30);
+        assert_eq!(figures.burnup.last().unwrap().done, 3);
+        assert_eq!(figures.burnup[0].done, 0);
+        assert_eq!(figures.velocity.len(), 8);
+        assert_eq!(figures.velocity.iter().map(|w| w.done).sum::<u32>(), 3);
+        assert_eq!(
+            figures.cycle_median_secs,
+            Some(u32::try_from(8 * DAY).unwrap())
+        );
+        assert_eq!(figures.forecast.as_deref(), Some("2027-02-01"));
+        let todo = metrics(root, "milestone:m1 status:todo", &journal, now).unwrap();
+        assert_eq!(todo.total, 3);
+        assert!(health_text(root, data.path(), Some("Beta"), now).contains("● Beta (ambre)"));
+    }
+
+    #[test]
+    fn blocks_follow_the_values() {
+        assert_eq!(spark(&[0, 1, 2, 4]), "▁▃▅█");
+        assert_eq!(spark(&[]), "");
+    }
 
     #[test]
     fn a_session_in_the_worktree_of_an_item_belongs_to_the_project() {

@@ -91,6 +91,23 @@ pub(super) struct Tuning {
     pub(super) promote_executor: bool,
 }
 
+/// The deliveries of the journal and the starts of the work, read once for a pass over the
+/// milestones.
+#[derive(Debug, Default)]
+pub(super) struct Flow {
+    pub(super) deliveries: Vec<tmrw_work::flow::Delivery>,
+    starts: BTreeMap<String, i64>,
+    /// When the journal begins: no trend is told from less than two weeks of it.
+    pub(super) since: Option<i64>,
+}
+
+impl Flow {
+    /// When the work of `ticket` started.
+    pub(super) fn started(&self, ticket: &str) -> Option<i64> {
+        self.starts.get(ticket).copied()
+    }
+}
+
 pub(crate) struct Productivity(PathBuf);
 
 impl Productivity {
@@ -147,6 +164,39 @@ impl Productivity {
             .collect();
         found.sort_by_key(|(_, at)| std::cmp::Reverse(*at));
         found
+    }
+
+    /// What the journal says of the flow of the work: each ticket delivered, with the start of its
+    /// work when known, and when the journal begins.
+    pub(super) fn flow(&self) -> Flow {
+        let records = self.read();
+        let mut starts: BTreeMap<String, i64> = BTreeMap::new();
+        let mut ends: BTreeMap<String, i64> = BTreeMap::new();
+        let mut since: Option<i64> = None;
+        for record in records {
+            match record {
+                Record::Started { ticket, at } => {
+                    since = Some(since.map_or(at, |first| first.min(at)));
+                    starts.entry(ticket).or_insert(at);
+                }
+                Record::Delivered { ticket, at, .. } => {
+                    since = Some(since.map_or(at, |first| first.min(at)));
+                    ends.insert(ticket, at);
+                }
+            }
+        }
+        Flow {
+            deliveries: ends
+                .into_iter()
+                .map(|(ticket, delivered)| tmrw_work::flow::Delivery {
+                    started: starts.get(&ticket).copied(),
+                    item: ticket,
+                    delivered,
+                })
+                .collect(),
+            starts,
+            since,
+        }
     }
 
     /// The summary of `from..to`: items delivered in it, the machine idle when nothing was in flight.
@@ -258,6 +308,7 @@ impl Productivity {
                 .filter(|line| !line.is_empty())
                 .collect(),
             conflicts: Vec::new(),
+            milestones: Vec::new(),
         }
     }
 

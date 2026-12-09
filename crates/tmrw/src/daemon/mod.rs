@@ -7,7 +7,7 @@ mod agents_view;
 pub mod attach;
 mod autonomy;
 pub(crate) mod autopilot;
-mod backlog;
+pub(crate) mod backlog;
 mod build_cache;
 pub(crate) use backlog::to_try as backlog_to_try;
 pub mod batch;

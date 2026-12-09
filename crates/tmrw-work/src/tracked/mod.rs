@@ -6,6 +6,7 @@ mod check;
 mod conflict;
 mod edit;
 mod first_run;
+pub mod flow;
 mod frontmatter;
 mod import;
 mod infer;

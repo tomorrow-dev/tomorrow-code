@@ -29,6 +29,7 @@ pub use projects::GithubProjectSource;
 pub use remote::Remote;
 pub use source::{Keyring, NewTicket, SourceSetting, TicketEdit, TicketSource};
 pub use sync::{Changes, Conflict, Sync};
+pub use tracked::flow;
 pub use tracked::{
     AppetiteConflict, BoardSettings, Chart, ChartBy, ChartKind, Criterion, Effective, Estimate,
     FirstRun, Health, Horizon, Imported, Item, Layout, Link, LinkKind, Milestone, MilestonePatch,

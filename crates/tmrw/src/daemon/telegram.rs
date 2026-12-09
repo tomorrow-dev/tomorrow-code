@@ -9,7 +9,7 @@ use std::time::Duration;
 use reqwest::Client;
 use serde_json::{Value, json};
 use tmrw_config::TelegramSettings;
-use tmrw_web_types::EveningSummary;
+use tmrw_web_types::{BacklogHealth, EveningSummary};
 use tokio::sync::mpsc;
 use tokio::time::sleep;
 
@@ -148,16 +148,16 @@ fn duration(secs: u32) -> String {
 
 /// The evening summary as a message.
 pub(super) fn evening_text(summary: &EveningSummary) -> String {
+    let mut lines = vec!["Résumé du soir".to_owned()];
     if summary.delivered == 0 {
-        return "Résumé du soir\nRien de livré sur les dernières 24 h.".to_owned();
+        lines.push("Rien de livré sur les dernières 24 h.".to_owned());
+        lines.extend(health_lines(summary));
+        return lines.join("\n");
     }
-    let mut lines = vec![
-        "Résumé du soir".to_owned(),
-        format!(
-            "{} livré(s), dont {} du premier coup",
-            summary.delivered, summary.first_try
-        ),
-    ];
+    lines.push(format!(
+        "{} livré(s), dont {} du premier coup",
+        summary.delivered, summary.first_try
+    ));
     if let Some(delay) = summary.median_delay_secs {
         lines.push(format!("Délai médian : {}", duration(delay)));
     }
@@ -178,7 +178,28 @@ pub(super) fn evening_text(summary: &EveningSummary) -> String {
             .collect::<Vec<_>>();
         lines.push(format!("Modèles : {}", models.join(", ")));
     }
+    lines.extend(health_lines(summary));
     lines.join("\n")
+}
+
+/// The health of each milestone with its two lines, for the summary.
+fn health_lines(summary: &EveningSummary) -> Vec<String> {
+    summary
+        .milestones
+        .iter()
+        .map(|milestone| {
+            let dot = match milestone.health {
+                BacklogHealth::Green => "vert",
+                BacklogHealth::Amber => "ambre",
+                BacklogHealth::Red => "rouge",
+            };
+            format!(
+                "{} ({dot}) : {}",
+                milestone.title,
+                milestone.note.replace('\n', " ")
+            )
+        })
+        .collect()
 }
 
 /// The bot: sends the cards and the summary, hears the chat.
@@ -338,7 +359,7 @@ impl Poller {
 mod tests {
     use std::sync::{Arc, Mutex};
 
-    use tmrw_web_types::ModelDelivered;
+    use tmrw_web_types::{ModelDelivered, SummaryMilestone};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
@@ -432,8 +453,16 @@ mod tests {
             decided: Vec::new(),
             saved_secs: 0,
             at: None,
+            milestones: vec![SummaryMilestone {
+                project: "/p".into(),
+                id: "m1".into(),
+                title: "Bêta".into(),
+                health: BacklogHealth::Amber,
+                note: "4 sur 10 finis.\nGarder le rythme.".into(),
+            }],
         };
         let text = evening_text(&summary);
+        assert!(text.contains("Bêta (ambre) : 4 sur 10 finis. Garder le rythme."));
         assert!(text.contains("3 livré(s), dont 2 du premier coup"));
         assert!(text.contains("Délai médian : 12 min"));
         assert!(text.contains("1 h 05"));

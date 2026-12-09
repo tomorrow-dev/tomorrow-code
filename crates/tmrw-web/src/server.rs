@@ -295,6 +295,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/route", get(route))
         .route("/api/tickets", get(tickets))
         .route("/api/backlog", get(backlog))
+        .route("/api/backlog/metrics", get(backlog_metrics))
         .route("/api/backlog/proof", get(backlog_proof))
         .route("/api/client-errors", get(client_errors).post(client_error))
         .route("/api/history", get(history))
@@ -833,6 +834,33 @@ struct ProofQuery {
     p: String,
     id: String,
     shot: String,
+}
+
+#[derive(Deserialize)]
+struct MetricsQuery {
+    p: String,
+    #[serde(default)]
+    milestone: String,
+    #[serde(default)]
+    filter: String,
+}
+
+/// The flow of the items a filter keeps: burn-up, velocity, cycle time, forecast.
+async fn backlog_metrics(
+    State(app): State<Arc<App>>,
+    Query(query): Query<MetricsQuery>,
+) -> Response {
+    let backend = Arc::clone(&app.backend);
+    let filter = if query.milestone.is_empty() {
+        query.filter
+    } else {
+        format!("milestone:{} {}", query.milestone, query.filter)
+    };
+    match tokio::task::spawn_blocking(move || backend.backlog_metrics(&query.p, &filter)).await {
+        Ok(Some(metrics)) => Json(metrics).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
 }
 
 /// A capture an item delivered with.

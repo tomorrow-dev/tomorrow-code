@@ -148,31 +148,23 @@ fn set(root: &Path, id: &str, pairs: &[String], out: &mut dyn Write) -> i32 {
     )
 }
 
-fn health(root: &Path, only: Option<&str>, out: &mut dyn Write) -> i32 {
-    let milestones = match tmrw_work::TrackedStore::open(root).milestones() {
-        Ok(milestones) => milestones,
-        Err(error) => {
-            let _ = writeln!(out, "{error}");
-            return 1;
-        }
-    };
-    let mut shown = false;
-    for milestone in milestones
-        .iter()
-        .filter(|m| only.is_none_or(|only| m.id == only || m.title == only))
-    {
-        shown = true;
-        let health = milestone
-            .health
-            .map_or("not said yet", tmrw_work::Health::as_str);
-        let note = milestone.health_note.as_deref().unwrap_or_default();
-        let _ = writeln!(out, "{}: {health} {note}", milestone.title);
-    }
-    if !shown {
-        let _ = writeln!(out, "no such milestone");
+fn health(root: &Path, milestone: Option<&str>, out: &mut dyn Write) -> i32 {
+    let Ok(dirs) = tmrw_config::Dirs::from_env() else {
+        let _ = writeln!(out, "no home directory");
         return 1;
-    }
-    0
+    };
+    let journal = dirs.journal();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(0));
+    let text = crate::daemon::backlog::health_text(
+        root,
+        journal.parent().unwrap_or(Path::new(".")),
+        milestone,
+        now,
+    );
+    let _ = writeln!(out, "{text}");
+    i32::from(text.starts_with("Aucun"))
 }
 
 fn add(

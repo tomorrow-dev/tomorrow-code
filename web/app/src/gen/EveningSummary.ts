@@ -2,6 +2,7 @@
 import type { DecidedForYou } from "./DecidedForYou";
 import type { ModelDelivered } from "./ModelDelivered";
 import type { SummaryConflict } from "./SummaryConflict";
+import type { SummaryMilestone } from "./SummaryMilestone";
 
 /**
  * The evening summary of the home: what the pilot delivered over the last 24 hours, from the
@@ -47,4 +48,8 @@ saved_secs: number,
 /**
  * The hour of the evening summary, `HH:MM`; `None` when it is off.
  */
-at: string | null, };
+at: string | null, 
+/**
+ * The health of the milestones the pilot follows, with their two lines.
+ */
+milestones: Array<SummaryMilestone>, };

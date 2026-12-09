@@ -240,6 +240,16 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// The flow of the items of `project` that a filter keeps (`milestone:<id> status:<state>`);
+    /// `None` when the backend keeps no journal.
+    fn backlog_metrics(
+        &self,
+        _project: &str,
+        _filter: &str,
+    ) -> Option<tmrw_web_types::BacklogMetrics> {
+        None
+    }
+
     /// The capture `shot` (`before` or `after`) the item `id` of `project` delivered with.
     fn backlog_proof(&self, _project: &str, _id: &str, _shot: &str) -> Option<Vec<u8>> {
         None
