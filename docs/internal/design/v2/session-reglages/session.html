@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session</title>
+<link rel="stylesheet" href="../../../../../web/app/src/styles.css">
+<link rel="stylesheet" href="design.css">
+</head>
+<body>
+<div class="x-bar"><b>Session</b><button data-s="normal" aria-pressed="true">normal</button><button data-s="empty" aria-pressed="false">empty</button><button data-s="loading" aria-pressed="false">loading</button><button data-s="error" aria-pressed="false">error</button><button data-s="long" aria-pressed="false">long</button><button data-s="quota" aria-pressed="false">quota</button><span class="x-sp"></span><a href="session.fr.html">Français</a><button id="th" aria-label="theme">Light</button></div>
+<div class="x-stage" data-state="normal" ><div class="x-app">
+<nav class="x-rail" aria-label="Main">
+ <div class="x-brand">tmrw</div><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Work</a><a class="x-nav" href="#" aria-current="page"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Sessions</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>Projects</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</a><div class="x-sp"></div>
+ <button class="x-ask"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg>Tell me…<kbd>Ctrl K</kbd></button>
+ <a class="x-health" href="#"><span class="x-dot ok"></span>All good</a>
+</nav>
+<main class="x-main flush"><div class="x-sess"><header class="x-sess-head"><button class="x-ibtn" aria-label="Back"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+<div class="x-grow"><h1 class="x-ellip">Add a Share button to the task list</h1>
+<p class="x-meta x-ellip"><span class="x-dot run"></span> Working · 4 min · totolist · <span >68% left</span></p></div>
+<button class="x-ibtn" aria-label="More"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header><div class="x-thread" style=""><div>
+<div class="x-me">Add a Share button next to each task. It should copy a link.</div>
+<p class="x-say">Sure. I'll put the button on the right of each row and reuse the link format you already have for lists.</p>
+<div class="x-steps">
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><b>Read 6 files</b><span class="faint">12 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>src/components/TaskRow.tsx</li><li>src/lib/links.ts</li><li>src/components/TaskList.tsx</li></ul></details>
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg><b>Changed 3 files</b><span class="faint">48 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>TaskRow.tsx  +18 −3</li><li>links.ts  +6</li><li>TaskRow.test.tsx  +22</li></ul></details>
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><b>Ran the tests — 24 passed</b><span class="faint">9 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>npm test</li></ul></details>
+</div>
+<div class="x-diff">
+<div class="x-diff-h"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><span class="mono x-grow x-ellip">src/components/TaskRow.tsx</span><span class="x-add">+18</span><span class="x-del">−3</span></div>
+<p class="x-diff-say">Added a Share button on each row. It copies the task link and shows “Link copied”.</p>
+<pre><span>export function TaskRow({ task }: Props) {</span><span class="d">  return &lt;li&gt;{task.title}&lt;/li&gt;;</span><span class="a">  const copy = () =&gt; navigator.clipboard.writeText(taskLink(task.id));</span><span class="a">  return (</span><span class="a">    &lt;li&gt;{task.title}&lt;ShareButton onClick={copy} /&gt;&lt;/li&gt;</span><span class="a">  );</span><span>}</span></pre>
+<div class="x-diff-f"><span>2 more files changed</span><a class="x-link" href="#">Show the full diff</a></div>
+</div>
+</div></div><footer class="x-comp"><div><div class="x-ask-card" style="margin-bottom:var(--sp-3)"><p>Can I install the “qrcode” package? It adds one small dependency.</p><div class="x-acts"><button class="x-btn pri sm">Yes</button><button class="x-btn sm">Not now</button></div></div>
+<div class="x-box"><button class="x-ibtn x-desk" aria-label="Attach"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input placeholder="Tell me what to do next…" aria-label="Message"><button class="x-send" aria-label="Send"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+<div class="x-under x-desk"><button class="x-chip"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Balanced</button><span>Enter to send · Shift+Enter for a new line</span></div></div></footer></div></main>
+
+</div></div>
+<div class="x-stage" data-state="empty" hidden><div class="x-app">
+<nav class="x-rail" aria-label="Main">
+ <div class="x-brand">tmrw</div><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Work</a><a class="x-nav" href="#" aria-current="page"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Sessions</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>Projects</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</a><div class="x-sp"></div>
+ <button class="x-ask"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg>Tell me…<kbd>Ctrl K</kbd></button>
+ <a class="x-health" href="#"><span class="x-dot ok"></span>All good</a>
+</nav>
+<main class="x-main flush"><div class="x-sess"><header class="x-sess-head"><button class="x-ibtn" aria-label="Back"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+<div class="x-grow"><h1 class="x-ellip">Add a Share button to the task list</h1>
+<p class="x-meta x-ellip"><span class="x-dot run"></span> Working · 4 min · totolist · <span >68% left</span></p></div>
+<button class="x-ibtn" aria-label="More"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header><div class="x-thread" style=""><div style="padding-top:12vh"><div class="x-state "><div class="x-art"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg></div><h2>What should we work on in totolist?</h2><p>Describe it the way you'd tell a colleague. I'll ask when something is unclear.</p><div class="x-acts"><button class="x-btn">Fix a bug</button><button class="x-btn">Add a feature</button><button class="x-btn x-desk">Explain this project</button></div></div></div></div><footer class="x-comp"><div>
+<div class="x-box"><button class="x-ibtn x-desk" aria-label="Attach"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input placeholder="Tell me what to do next…" aria-label="Message"><button class="x-send" aria-label="Send"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+<div class="x-under x-desk"><button class="x-chip"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Balanced</button><span>Enter to send · Shift+Enter for a new line</span></div></div></footer></div></main>
+
+</div></div>
+<div class="x-stage" data-state="loading" hidden><div class="x-app">
+<nav class="x-rail" aria-label="Main">
+ <div class="x-brand">tmrw</div><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Work</a><a class="x-nav" href="#" aria-current="page"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Sessions</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>Projects</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</a><div class="x-sp"></div>
+ <button class="x-ask"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg>Tell me…<kbd>Ctrl K</kbd></button>
+ <a class="x-health" href="#"><span class="x-dot ok"></span>All good</a>
+</nav>
+<main class="x-main flush"><div class="x-sess"><header class="x-sess-head"><button class="x-ibtn" aria-label="Back"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+<div class="x-grow"><h1 class="x-ellip">Add a Share button to the task list</h1>
+<p class="x-meta x-ellip"><span class="x-dot run"></span> Working · 4 min · totolist · <span >68% left</span></p></div>
+<button class="x-ibtn" aria-label="More"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header><div class="x-thread" style=""><div><span class="x-skel" style="width:55%;height:44px;align-self:flex-end;border-radius:12px"></span><span class="x-skel" style="width:90%;margin:12px 0"></span><span class="x-skel" style="width:70%;margin:12px 0"></span><span class="x-skel" style="width:40%;margin:12px 0"></span><span class="x-skel" style="height:120px;border-radius:10px"></span></div></div><footer class="x-comp"><div>
+<div class="x-box"><button class="x-ibtn x-desk" aria-label="Attach"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input placeholder="Tell me what to do next…" aria-label="Message"><button class="x-send" aria-label="Send"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+<div class="x-under x-desk"><button class="x-chip"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Balanced</button><span>Enter to send · Shift+Enter for a new line</span></div></div></footer></div></main>
+
+</div></div>
+<div class="x-stage" data-state="error" hidden><div class="x-app">
+<nav class="x-rail" aria-label="Main">
+ <div class="x-brand">tmrw</div><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Work</a><a class="x-nav" href="#" aria-current="page"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Sessions</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>Projects</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</a><div class="x-sp"></div>
+ <button class="x-ask"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg>Tell me…<kbd>Ctrl K</kbd></button>
+ <a class="x-health" href="#"><span class="x-dot ok"></span>All good</a>
+</nav>
+<main class="x-main flush"><div class="x-sess"><header class="x-sess-head"><button class="x-ibtn" aria-label="Back"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+<div class="x-grow"><h1 class="x-ellip">Add a Share button to the task list</h1>
+<p class="x-meta x-ellip"><span class="x-dot bad"></span> Disconnected · totolist · <span >68% left</span></p></div>
+<button class="x-ibtn" aria-label="More"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header><div class="x-thread" style=""><div>
+<div class="x-me">Add a Share button next to each task. It should copy a link.</div>
+<p class="x-say">Sure. I'll put the button on the right of each row and reuse the link format you already have for lists.</p>
+<div class="x-steps">
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><b>Read 6 files</b><span class="faint">12 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>src/components/TaskRow.tsx</li><li>src/lib/links.ts</li><li>src/components/TaskList.tsx</li></ul></details>
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg><b>Changed 3 files</b><span class="faint">48 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>TaskRow.tsx  +18 −3</li><li>links.ts  +6</li><li>TaskRow.test.tsx  +22</li></ul></details>
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><b>Ran the tests — 24 passed</b><span class="faint">9 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>npm test</li></ul></details>
+</div>
+<div class="x-diff">
+<div class="x-diff-h"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><span class="mono x-grow x-ellip">src/components/TaskRow.tsx</span><span class="x-add">+18</span><span class="x-del">−3</span></div>
+<p class="x-diff-say">Added a Share button on each row. It copies the task link and shows “Link copied”.</p>
+<pre><span>export function TaskRow({ task }: Props) {</span><span class="d">  return &lt;li&gt;{task.title}&lt;/li&gt;;</span><span class="a">  const copy = () =&gt; navigator.clipboard.writeText(taskLink(task.id));</span><span class="a">  return (</span><span class="a">    &lt;li&gt;{task.title}&lt;ShareButton onClick={copy} /&gt;&lt;/li&gt;</span><span class="a">  );</span><span>}</span></pre>
+<div class="x-diff-f"><span>2 more files changed</span><a class="x-link" href="#">Show the full diff</a></div>
+</div>
+</div></div><footer class="x-comp"><div><div class="x-banner bad" style="margin-bottom:var(--sp-3)"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M5 9a10 10 0 0 1 6-2.5M19 9a10 10 0 0 0-3-1.8M8.5 12.5a5.5 5.5 0 0 1 3-1.4M15.5 12.5a5.5 5.5 0 0 0-1-.7"/><circle cx="12" cy="17" r="1"/></svg><div class="x-grow">I lost the connection. Your work is saved.</div><button class="x-btn sm"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4M4 5v4h4M4 13a8 8 0 0 0 14 4M20 19v-4h-4"/></svg>Reconnect</button></div>
+<div class="x-box"><button class="x-ibtn x-desk" aria-label="Attach"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input placeholder="Tell me what to do next…" aria-label="Message"><button class="x-send" aria-label="Send"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+<div class="x-under x-desk"><button class="x-chip"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Balanced</button><span>Enter to send · Shift+Enter for a new line</span></div></div></footer></div></main>
+
+</div></div>
+<div class="x-stage" data-state="long" hidden><div class="x-app">
+<nav class="x-rail" aria-label="Main">
+ <div class="x-brand">tmrw</div><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Work</a><a class="x-nav" href="#" aria-current="page"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Sessions</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>Projects</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</a><div class="x-sp"></div>
+ <button class="x-ask"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg>Tell me…<kbd>Ctrl K</kbd></button>
+ <a class="x-health" href="#"><span class="x-dot ok"></span>All good</a>
+</nav>
+<main class="x-main flush"><div class="x-sess"><header class="x-sess-head"><button class="x-ibtn" aria-label="Back"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+<div class="x-grow"><h1 class="x-clamp">Add a Share button to every task in the list, copy a public link to the clipboard, and warn the person when the task is private</h1>
+<p class="x-meta x-ellip"><span class="x-dot run"></span> Working · 4 min · totolist · <span >68% left</span></p></div>
+<button class="x-ibtn" aria-label="More"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header><div class="x-thread" style=""><div>
+<div class="x-me">Add a Share button next to each task. It should copy a link.</div>
+<p class="x-say">Sure. I'll put the button on the right of each row and reuse the link format you already have for lists.</p>
+<div class="x-steps">
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><b>Read 6 files</b><span class="faint">12 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>src/components/TaskRow.tsx</li><li>src/lib/links.ts</li><li>src/components/tasks/list/rows/TaskRowWithInlineActionsAndSharingMenu.tsx</li></ul></details>
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg><b>Changed 3 files</b><span class="faint">48 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>TaskRow.tsx  +18 −3</li><li>links.ts  +6</li><li>TaskRow.test.tsx  +22</li></ul></details>
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><b>Ran the tests — 24 passed</b><span class="faint">9 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>npm test</li></ul></details>
+</div>
+<div class="x-diff">
+<div class="x-diff-h"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><span class="mono x-grow x-ellip">src/components/tasks/list/rows/TaskRowWithInlineActionsAndSharingMenu.tsx</span><span class="x-add">+18</span><span class="x-del">−3</span></div>
+<p class="x-diff-say">Added a Share button on each row. It copies the task link and shows “Link copied”.</p>
+<pre><span>export function TaskRow({ task }: Props) {</span><span class="d">  return &lt;li&gt;{task.title}&lt;/li&gt;;</span><span class="a">  const copy = () =&gt; navigator.clipboard.writeText(taskLink(task.id));</span><span class="a">  return (</span><span class="a">    &lt;li&gt;{task.title}&lt;ShareButton onClick={copy} /&gt;&lt;/li&gt;</span><span class="a">  );</span><span>}</span></pre>
+<div class="x-diff-f"><span>2 more files changed</span><a class="x-link" href="#">Show the full diff</a></div>
+</div>
+</div></div><footer class="x-comp"><div><div class="x-ask-card" style="margin-bottom:var(--sp-3)"><p>Can I install the “qrcode” package? It adds one small dependency.</p><div class="x-acts"><button class="x-btn pri sm">Yes</button><button class="x-btn sm">Not now</button></div></div>
+<div class="x-box"><button class="x-ibtn x-desk" aria-label="Attach"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input placeholder="Tell me what to do next…" aria-label="Message"><button class="x-send" aria-label="Send"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+<div class="x-under x-desk"><button class="x-chip"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Balanced</button><span>Enter to send · Shift+Enter for a new line</span></div></div></footer></div></main>
+
+</div></div>
+<div class="x-stage" data-state="quota" hidden><div class="x-app">
+<nav class="x-rail" aria-label="Main">
+ <div class="x-brand">tmrw</div><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Work</a><a class="x-nav" href="#" aria-current="page"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Sessions</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>Projects</a><a class="x-nav" href="#" ><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</a><div class="x-sp"></div>
+ <button class="x-ask"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg>Tell me…<kbd>Ctrl K</kbd></button>
+ <a class="x-health" href="#"><span class="x-dot ok"></span>All good</a>
+</nav>
+<main class="x-main flush"><div class="x-sess"><header class="x-sess-head"><button class="x-ibtn" aria-label="Back"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+<div class="x-grow"><h1 class="x-ellip">Add a Share button to the task list</h1>
+<p class="x-meta x-ellip"><span class="x-dot run"></span> Working · 4 min · totolist · <span class="warn">9% left</span></p></div>
+<button class="x-ibtn" aria-label="More"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header><div class="x-banner warn"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/></svg><div class="x-grow">You have 9% of your week left. I'll keep going slowly so there's enough for your open question.</div><a class="x-link" href="#">See usage</a></div><div class="x-thread" style="padding-top:var(--sp-3)"><div>
+<div class="x-me">Add a Share button next to each task. It should copy a link.</div>
+<p class="x-say">Sure. I'll put the button on the right of each row and reuse the link format you already have for lists.</p>
+<div class="x-steps">
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><b>Read 6 files</b><span class="faint">12 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>src/components/TaskRow.tsx</li><li>src/lib/links.ts</li><li>src/components/TaskList.tsx</li></ul></details>
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg><b>Changed 3 files</b><span class="faint">48 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>TaskRow.tsx  +18 −3</li><li>links.ts  +6</li><li>TaskRow.test.tsx  +22</li></ul></details>
+<details class="x-step" ><summary><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><b>Ran the tests — 24 passed</b><span class="faint">9 s</span><svg class="i x-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary><ul><li>npm test</li></ul></details>
+</div>
+<div class="x-diff">
+<div class="x-diff-h"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><span class="mono x-grow x-ellip">src/components/TaskRow.tsx</span><span class="x-add">+18</span><span class="x-del">−3</span></div>
+<p class="x-diff-say">Added a Share button on each row. It copies the task link and shows “Link copied”.</p>
+<pre><span>export function TaskRow({ task }: Props) {</span><span class="d">  return &lt;li&gt;{task.title}&lt;/li&gt;;</span><span class="a">  const copy = () =&gt; navigator.clipboard.writeText(taskLink(task.id));</span><span class="a">  return (</span><span class="a">    &lt;li&gt;{task.title}&lt;ShareButton onClick={copy} /&gt;&lt;/li&gt;</span><span class="a">  );</span><span>}</span></pre>
+<div class="x-diff-f"><span>2 more files changed</span><a class="x-link" href="#">Show the full diff</a></div>
+</div>
+</div></div><footer class="x-comp"><div><div class="x-ask-card" style="margin-bottom:var(--sp-3)"><p>Can I install the “qrcode” package? It adds one small dependency.</p><div class="x-acts"><button class="x-btn pri sm">Yes</button><button class="x-btn sm">Not now</button></div></div>
+<div class="x-box"><button class="x-ibtn x-desk" aria-label="Attach"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input placeholder="Tell me what to do next…" aria-label="Message"><button class="x-send" aria-label="Send"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+<div class="x-under x-desk"><button class="x-chip"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Balanced</button><span>Enter to send · Shift+Enter for a new line</span></div></div></footer></div></main>
+
+</div></div>
+<script>
+(() => {
+  const h = document.documentElement, tk = (location.hash || "").slice(1).split(",");
+  const th = document.getElementById("th");
+  const set = (v) => { h.dataset.theme = v; th.textContent = v === "dark" ? "Light" : "Dark"; };
+  set(tk.includes("light") ? "light" : "dark");
+  th.onclick = () => set(h.dataset.theme === "dark" ? "light" : "dark");
+  if (tk.includes("nobar")) document.body.classList.add("nobar");
+  const show = (k) => { document.querySelectorAll(".x-stage").forEach((s) => (s.hidden = s.dataset.state !== k)); document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === k)); };
+  document.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => show(b.dataset.s)));
+  const st = tk.find((x) => document.querySelector('.x-stage[data-state="' + x + '"]')); if (st) show(st);
+  document.querySelectorAll("[data-filter]").forEach((i) => i.addEventListener("input", () => {
+    const q = i.value.toLowerCase(); i.closest(".x-stage").querySelectorAll("[data-k]").forEach((e) => (e.hidden = !!q && !e.dataset.k.toLowerCase().includes(q)));
+  }));
+  document.querySelectorAll("[role=radio], [role=radiogroup] button").forEach((r) => r.addEventListener("click", () => { r.parentElement.querySelectorAll("[aria-checked]").forEach((x) => x.setAttribute("aria-checked", x === r)); }));
+})();
+</script>
+</body>
+</html>
