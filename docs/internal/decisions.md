@@ -1880,3 +1880,12 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 - **P17 :** `.tmrw/backlog` est la seule source ; `docs/backlog.md` est une archive en lecture seule (bandeau en tête),
   que ni le pilote, ni le web, ni un agent, ni un skill n'écrit ; le test `crates/tmrw/tests/backlog_archive.rs` échoue
   si elle change ou si du code ou une consigne y écrit.
+
+## Ton par défaut : équivalent mesuré de Claude Code (2026-12-09)
+
+- Le ton par défaut de tmrw vise un équivalent MESURÉ de Claude Code, avec notre noyau de prompt (ADR 0015), sans copier le
+  texte de Claude Code.
+- `DEFAULT_SYSTEM` gagne des consignes de ton (court et direct, pas de préambule, pas d'emojis sauf demande, dire ce qui a
+  changé, pas de récapitulatif inutile). Le noyau reste fixe d'un tour à l'autre : le préfixe de cache ne bouge pas.
+- Le banc mesure le ton (`tmrw bench`, `bench/tone.rs`) ; la mesure contre `claude -p` se fait sur le VPS, plafond 3 $.
+  Méthode et état : `docs/internal/tone-parity.md`.
