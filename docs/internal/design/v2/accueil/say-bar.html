@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>“Tell me” bar · tmrw</title>
+<link rel="stylesheet" href="../../../../../web/app/src/styles.css">
+<link rel="stylesheet" href="accueil.css">
+</head>
+<body class="">
+<div class="ac-mockbar"><b>Mockup · “Tell me” bar</b><span class="ac-grp"><button data-set-state="normal">Normal</button><button data-set-state="empty">Empty</button><button data-set-state="loading">Loading</button><button data-set-state="error">Error</button><button data-set-state="long">Long text</button></span><span class="ac-grp"><button data-theme-toggle>Dark / light</button><button data-ctl-toggle>Controls: <span data-count>0</span></button><a href="say-bar.fr.html">FR</a></span></div>
+<main class="ac-main" style="padding-bottom:40px"><div class="ac-col" style="max-width:640px;gap:40px">
+    <header class="ac-hello"><h1>The “Tell me” bar</h1><p>Anything you can click, you can also say or type.</p></header>
+    <div data-show="normal"><div class="ac-demo"><h2>1. At rest, always at the bottom of the screen</h2>
+    <div class="ac-say" data-ctl><span class="ac-in">Tell me what you want…</span><span class="ac-rnd"><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span></div>
+    <div class="ac-sugs"><span class="ac-chip">Postpone the discount codes</span><span class="ac-chip">What did you do today?</span><span class="ac-chip">Start a new project</span></div></div><div style="height:40px"></div><div class="ac-demo"><h2>2. Typing, I show what I understood before doing anything</h2>
+    <div class="ac-say"><span class="ac-in ac-typed">Postpone the discount codes to next week<span class="ac-caret"></span></span><span class="ac-rnd ac-pri"><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div>
+    <div class="ac-sugs"><span class="ac-chip"><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg>Move 1 item to Mon 14 Dec</span></div></div><div style="height:40px"></div><div class="ac-demo"><h2>3. Voice, tap the mic and talk</h2>
+    <div class="ac-say ac-listening"><span class="ac-rnd"><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></span><span class="ac-wave"><i style="height:6px;animation-delay:0s"></i><i style="height:13px;animation-delay:0.1s"></i><i style="height:20px;animation-delay:0.2s"></i><i style="height:7px;animation-delay:0.30000000000000004s"></i><i style="height:14px;animation-delay:0.4s"></i><i style="height:21px;animation-delay:0.5s"></i><i style="height:8px;animation-delay:0.6000000000000001s"></i><i style="height:15px;animation-delay:0.7000000000000001s"></i><i style="height:22px;animation-delay:0.8s"></i><i style="height:9px;animation-delay:0s"></i><i style="height:16px;animation-delay:0.1s"></i><i style="height:23px;animation-delay:0.2s"></i><i style="height:10px;animation-delay:0.30000000000000004s"></i><i style="height:17px;animation-delay:0.4s"></i><i style="height:24px;animation-delay:0.5s"></i><i style="height:11px;animation-delay:0.6000000000000001s"></i><i style="height:18px;animation-delay:0.7000000000000001s"></i><i style="height:25px;animation-delay:0.8s"></i><i style="height:12px;animation-delay:0s"></i><i style="height:19px;animation-delay:0.1s"></i><i style="height:6px;animation-delay:0.2s"></i><i style="height:13px;animation-delay:0.30000000000000004s"></i><i style="height:20px;animation-delay:0.4s"></i><i style="height:7px;animation-delay:0.5s"></i><i style="height:14px;animation-delay:0.6000000000000001s"></i><i style="height:21px;animation-delay:0.7000000000000001s"></i><i style="height:8px;animation-delay:0.8s"></i><i style="height:15px;animation-delay:0s"></i></span><span class="ac-rnd ac-pri"><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></div>
+    <p class="ac-muted" style="text-align:center">“Postpone the discount codes to next week…”</p></div><div style="height:40px"></div><div class="ac-demo"><h2>4. Preview of the action, with Undo afterwards</h2>
+    <div class="ac-preview"><div class="ac-you">Postpone the discount codes to next week</div>
+      <h3>Here's what I'll do</h3>
+      <div class="ac-diff"><div class="ac-minus"><span class="ac-muted">Discount codes</span> <s>Today, Tue 9 Dec</s></div><div class="ac-plus"><span class="ac-muted">Discount codes</span> <b class="ac-strong">Mon 14 Dec</b></div></div>
+      <p class="ac-muted">Atelier Lumière · 1 item moves. Nothing else changes.</p>
+      <div class="ac-acts"><button class="ac-btn ac-pri" data-ctl>Do it</button><button class="ac-btn" data-ctl>Cancel</button></div></div>
+    <div class="ac-toast"><span class="ac-dotp ac-ok"></span><span>Done. Discount codes moved to Mon 14 Dec.</span><button class="ac-btn ac-sm" data-ctl><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button></div><div class="ac-timer"><i></i></div></div></div>
+    <div data-show="long" hidden><div class="ac-demo"><h2>2. Typing, I show what I understood before doing anything</h2>
+    <div class="ac-say"><span class="ac-in ac-typed">Move everything about the checkout and the gift-box configurator to next week, except the Apple Pay part, and tell the people on the shop thread why<span class="ac-caret"></span></span><span class="ac-rnd ac-pri"><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div>
+    <div class="ac-sugs"><span class="ac-chip"><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg>Move 1 item to Mon 14 Dec</span></div></div></div>
+    <div data-show="loading" hidden class="ac-demo"><h2>Thinking, under a second most of the time</h2><div class="ac-say"><span class="ac-in ac-typed">Postpone the discount codes to next week</span><span class="ac-rnd"><span class="ac-sk" style="width:18px;height:18px;border-radius:99px"></span></span></div><div class="ac-preview"><div class="ac-sk" style="height:16px;width:50%"></div><div class="ac-sk" style="height:48px"></div><div class="ac-sk" style="height:12px;width:70%"></div></div></div>
+    <div data-show="error" hidden class="ac-demo"><h2>I didn't understand, or I'm offline</h2><div class="ac-say"><span class="ac-in ac-typed">do the thing with the stuff</span><span class="ac-rnd ac-pri"><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div>
+      <div class="ac-err"><div><b>I didn't get that one.</b><p>Try naming the project or the item, for example “Postpone the discount codes”.</p></div></div>
+      <div class="ac-err" style="border-color:var(--warn);background:var(--warn-bg)"><div><b>You're offline.</b><p>I keep what you typed and send it when the connection is back.</p></div></div></div>
+    <div data-show="empty" hidden class="ac-demo"><h2>First time: nothing to suggest yet</h2><div class="ac-say"><span class="ac-in">Tell me what you want…</span><span class="ac-rnd"><svg class="ac-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span></div><div class="ac-sugs"><span class="ac-chip">I want a task app</span><span class="ac-chip">Bring in a project I already have</span></div></div>
+  </div></main>
+
+<script src="accueil.js"></script>
+</body>
+</html>
