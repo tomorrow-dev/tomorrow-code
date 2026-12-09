@@ -124,9 +124,12 @@ chmod +x "$D/bin/slowbuild" "$D/bin/gh"
 export PATH="$D/bin:$PATH"
 
 web_port="$(free_port)"
+# The old first-run assistant left `autonomy: cautious` in the user file: the level chosen for the
+# project (autopilot) must win, so the sessions of the pilot (headless, nobody to approve) write
+# and commit in their worktree.
 cat >"$XDG_CONFIG_HOME/tmrw/tmrw.jsonc" <<EOF
 {
-  "autonomy": "autonomous",
+  "autonomy": "cautious",
   "projects": { "$D/proj": { "level": "autopilot" } },
   "executorModel": "mock/m",
   "strongModel": "mock/m",

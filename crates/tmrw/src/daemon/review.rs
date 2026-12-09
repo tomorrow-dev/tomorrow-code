@@ -155,6 +155,20 @@ pub(super) fn merge_base(worktree: &Path) -> Option<String> {
     git(worktree, &["merge-base", &base(worktree), "HEAD"]).map(|out| out.trim().to_owned())
 }
 
+/// Whether the session of `worktree` produced nothing: no commit since the base, no file
+/// changed. `false` when git cannot tell.
+pub(super) fn nothing_written(worktree: &Path) -> bool {
+    let Some(base) = merge_base(worktree) else {
+        return false;
+    };
+    let ahead = git(
+        worktree,
+        &["rev-list", "--count", &format!("{base}..HEAD")],
+    );
+    let dirty = git(worktree, &["status", "--porcelain"]);
+    matches!((ahead, dirty), (Some(ahead), Some(dirty)) if ahead.trim() == "0" && dirty.trim().is_empty())
+}
+
 /// The files the change of `worktree` touches since `base`, relative to its root.
 pub(super) fn changed_files(worktree: &Path, base: &str) -> Vec<String> {
     git(
@@ -393,6 +407,25 @@ mod tests {
             "{args:?}: {}",
             String::from_utf8_lossy(&status.stderr)
         );
+    }
+
+    #[test]
+    fn a_session_that_wrote_nothing_is_no_delivery() {
+        let dir = tempfile::tempdir().unwrap();
+        let work = dir.path().join("work");
+        run(dir.path(), &["init", "--bare", "-b", "main", "origin"]);
+        run(dir.path(), &["clone", "-q", "origin", "work"]);
+        run(&work, &["commit", "-q", "--allow-empty", "-m", "base"]);
+        run(&work, &["push", "-q", "origin", "HEAD:main"]);
+        run(&work, &["fetch", "-q"]);
+        run(&work, &["remote", "set-head", "origin", "main"]);
+        run(&work, &["checkout", "-q", "-b", "pr/1"]);
+        assert!(nothing_written(&work));
+        std::fs::write(work.join("a.txt"), "x").unwrap();
+        assert!(!nothing_written(&work));
+        run(&work, &["add", "."]);
+        run(&work, &["commit", "-q", "-m", "a"]);
+        assert!(!nothing_written(&work));
     }
 
     #[test]

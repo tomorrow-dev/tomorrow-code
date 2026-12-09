@@ -40,6 +40,8 @@ const HEALTH_EVERY: Duration = Duration::from_secs(60);
 /// The model of the supervisor sessions.
 const SUPERVISOR_MODEL: &str = "opus";
 /// The title of a supervision node starts with this, then the id of the PR node it looks at.
+const GRANT: &str = "OK";
+const LATER: &str = "Plus tard";
 const SUPERVISION_OF: &str = "supervision of node ";
 const PACED_PROVIDER: &str = "anthropic";
 /// The task list is required in autonomous work: the node goes back to its executor while a task
@@ -205,6 +207,7 @@ impl Executor {
                 .await
                 .unwrap_or_default();
             self.settle_merges();
+            self.settle_grants();
             self.settle_trust();
             let data = self
                 .journal
@@ -515,6 +518,9 @@ impl Executor {
         {
             ledger.file_report(&mission, &card.id, &report)?;
             let _ = std::fs::remove_file(&file);
+        }
+        if review::nothing_written(&worktree) {
+            return self.empty_delivery(node, card);
         }
         // The executor got stuck, or asked what nobody answered: the supervisor looks at it, once
         // per PR, before anything else is judged.
@@ -1180,6 +1186,100 @@ impl Executor {
         }
     }
 
+    /// The session ended without a commit nor a file: never a success. A prudent project asks the
+    /// person once for the permission the sessions lacked; else the node goes back in line, then
+    /// stops after its attempts, and the inbox says it in a sentence.
+    fn empty_delivery(&mut self, node: &TaskNode, card: &Card) -> Result<(), tmrw_store::Error> {
+        let root = self.root_of(node);
+        let granted = std::fs::metadata(review::side_file(&self.journal, "grant", node.id.0))
+            .is_ok();
+        if !granted && super::level::in_force(&root) == tmrw_config::Level::ValidateAll {
+            return self.ask_permission(node, &root);
+        }
+        self.notice(
+            node,
+            "L'agent n'a rien produit (ni fichier ni commit) : sans doute une permission refusée, \
+             il réessaie.",
+        )?;
+        self.retry(
+            node,
+            card,
+            "The previous session wrote nothing: no file, no commit. Its tools may have been \
+             refused; work in this worktree and commit.",
+        )
+    }
+
+    /// Files the permission the sessions of `pr` lacked as a decision of the inbox; the node
+    /// waits for the answer.
+    fn ask_permission(&mut self, pr: &TaskNode, root: &Path) -> Result<(), tmrw_store::Error> {
+        let id = crate::session::uuid();
+        let now = now_secs() * 1000;
+        let subject = pr.title.lines().next().unwrap_or_default();
+        Journal::open(&self.journal)?.record_inbox(&InboxEntry {
+            id: id.clone(),
+            session: SessionId(pr.session_id.clone().unwrap_or_default()),
+            project: root.to_string_lossy().into_owned(),
+            kind: InboxKind::Question,
+            question: json!({
+                "text": format!("L'agent a besoin de ton accord pour écrire et lancer des commandes dans le projet (« {subject} »)."),
+                "options": [GRANT, LATER],
+            }),
+            recommendation: Some(json!(GRANT)),
+            reversible: true,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: now,
+            updated_at: now,
+        })?;
+        std::fs::write(review::side_file(&self.journal, "ask", pr.id.0), id)?;
+        self.graph.wait_for_decision(pr.id)?;
+        Ok(())
+    }
+
+    /// Takes the answers to the permissions asked: « OK » starts the node again with sessions that
+    /// work alone in their worktree, « Plus tard » leaves it waiting.
+    fn settle_grants(&mut self) {
+        let waiting: Vec<(TaskNode, String)> = self
+            .graph
+            .nodes()
+            .filter(|node| node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision)
+            .filter_map(|node| {
+                let id =
+                    std::fs::read_to_string(review::side_file(&self.journal, "ask", node.id.0))
+                        .ok()?;
+                Some((node.clone(), id))
+            })
+            .collect();
+        let Ok(journal) = Journal::open(&self.journal) else {
+            return;
+        };
+        for (node, question) in waiting {
+            let Some(entry) = journal.inbox_entry(&question).ok().flatten() else {
+                continue;
+            };
+            if !matches!(entry.state, InboxState::Settled | InboxState::Applied) {
+                continue;
+            }
+            let _ = std::fs::remove_file(review::side_file(&self.journal, "ask", node.id.0));
+            let _ = journal.record_inbox(&InboxEntry {
+                state: InboxState::Applied,
+                updated_at: now_secs() * 1000,
+                ..entry.clone()
+            });
+            let granted = entry
+                .answer
+                .as_ref()
+                .and_then(|answer| answer["choice"].as_str())
+                .is_none_or(|choice| choice == GRANT);
+            if granted {
+                let _ = std::fs::write(review::side_file(&self.journal, "grant", node.id.0), "");
+                let _ = self.graph.requeue(node.id);
+            }
+        }
+    }
+
     /// Where the answer of the planner session of `node` is written.
     fn plan_file(&self, node: NodeId) -> PathBuf {
         self.journal.with_file_name(format!("plan-{}.json", node.0))
@@ -1682,6 +1782,17 @@ impl Executor {
                     &model,
                     node.ticket.as_deref(),
                 ));
+                // Nobody answers in a worktree: the sessions start in the mode of the level of
+                // the project, over any older `autonomy` of another file.
+                let granted =
+                    std::fs::metadata(review::side_file(&self.journal, "grant", node.id.0)).is_ok();
+                let mode = match super::level::in_force(&self.root_of(node)) {
+                    tmrw_config::Level::ValidateAll if granted => {
+                        tmrw_config::Level::ValidateDeliveries.session_mode()
+                    }
+                    level => level.session_mode(),
+                };
+                args.push(format!("--permission-mode={mode}"));
                 workflow = true;
             }
             NodeKind::Review => {
