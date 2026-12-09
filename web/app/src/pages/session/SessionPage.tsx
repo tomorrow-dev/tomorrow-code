@@ -90,9 +90,9 @@ export default function SessionPage() {
   const [panelOpen, setPanelOpen] = createSignal(
     (() => {
       try {
-        return innerWidth > 1280 && localStorage.getItem(PANEL_KEY) !== "0";
+        return innerWidth > 1280 && localStorage.getItem(PANEL_KEY) === "1";
       } catch {
-        return innerWidth > 1280;
+        return false;
       }
     })(),
   );

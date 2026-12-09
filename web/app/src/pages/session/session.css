@@ -92,7 +92,7 @@
 .pg-session .feed {
   flex: 1;
   width: 100%;
-  max-width: 808px;
+  max-width: 768px;
   margin: 0 auto;
   padding: var(--sp-5);
 }
@@ -501,11 +501,18 @@
   position: sticky;
   bottom: 0;
   z-index: 5;
-  background: linear-gradient(to bottom, transparent, var(--bg) 22px);
-  padding: 22px var(--sp-5) var(--sp-4);
+  background: linear-gradient(to bottom, transparent, var(--bg) 16px);
+  padding: 16px var(--sp-5) var(--sp-4);
+}
+.pg-session .dock .cmp {
+  border-color: var(--border);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+}
+.pg-session .dock .cmp:focus-within {
+  border-color: var(--border-strong);
 }
 .pg-session .dock-in {
-  max-width: 800px;
+  max-width: 720px;
   margin: 0 auto;
 }
 .pg-session .team {

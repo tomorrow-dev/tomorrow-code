@@ -62,7 +62,7 @@ export function QuotaBars(props: { lines: QuotaLine[]; alerts?: boolean }) {
                 <b aria-hidden="true" style={{ left: `${x.pace.elapsed * 100}%` }} />
               </span>
               <span class="qp num">{Math.round(x.q.used)} %</span>
-              <span class="qr num">{left(x.q.reset, now())}</span>
+              <span class="qleft num">{left(x.q.reset, now())}</span>
             </span>
           )}
         </For>
