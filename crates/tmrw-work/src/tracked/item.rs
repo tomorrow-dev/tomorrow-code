@@ -103,6 +103,13 @@ impl Item {
                 .map(str::to_owned)
                 .ok_or_else(|| Error::Invalid(format!("no `{key}`")))
         };
+        for key in ["after", "criteria", "links"] {
+            if front.scalar(key).is_some() {
+                return Err(Error::Invalid(format!(
+                    "`{key}` is a list: one `  - ` line per entry, not `{key}: [..]`"
+                )));
+            }
+        }
         let status = need("status")?;
         let status = status
             .parse()
@@ -205,6 +212,13 @@ fn json_items<T: Serialize>(items: &[T]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_list_written_on_one_line_is_refused_not_read_as_empty() {
+        let text = "---\nid: bbb2\ntitle: B\nstatus: todo\nrank: b\nafter: [aaa1]\n---\n";
+        let error = Item::parse(text).unwrap_err().to_string();
+        assert!(error.contains("`after` is a list"), "{error}");
+    }
 
     #[test]
     fn round_trips() {
