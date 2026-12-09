@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, type JSX, Show } from "solid-js";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
-import { type Inline, type Item, type Node, parse } from "./md";
+import { createParser, type Inline, type Item, type Node } from "./md";
 import { PathLink } from "./Rich";
 
 function Spans(props: { c: Inline[] }) {
@@ -196,6 +196,7 @@ function BlockNode(props: { n: Node }): JSX.Element {
 
 /** Markdown (an answer, a plan) rendered from plain data; `code` spans and path links open their file. */
 export function Markdown(props: { text: string; class?: string }) {
+  const parse = createParser();
   const nodes = createMemo<Node[]>((prev) => share(prev, parse(props.text)), []);
   return (
     <div class={`md ${props.class ?? ""}`}>

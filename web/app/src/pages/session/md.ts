@@ -132,3 +132,30 @@ function block(tokens: Token[]): Node[] {
 export function parse(source: string): Node[] {
   return block(lexer(source, { gfm: true }));
 }
+
+/**
+ * A parser for a text that only grows (an answer that streams): the blocks before the last one are
+ * settled, parsed once and kept, so that a new piece only parses the end. A text that does not
+ * continue the previous one starts over.
+ */
+export function createParser(): (source: string) => Node[] {
+  let settledRaw = 0;
+  let settled: Node[] = [];
+  let seen = "";
+  return (source) => {
+    if (!source.startsWith(seen)) {
+      settledRaw = 0;
+      settled = [];
+    }
+    seen = source;
+    const tokens = lexer(source.slice(settledRaw), { gfm: true });
+    let last = tokens.length - 1;
+    while (last >= 0 && tokens[last]?.type === "space") last--;
+    if (last > 0) {
+      const done = tokens.slice(0, last);
+      settledRaw += done.reduce((n, tok) => n + tok.raw.length, 0);
+      settled = [...settled, ...block(done)];
+    }
+    return [...settled, ...block(tokens.slice(Math.max(last, 0)))];
+  };
+}

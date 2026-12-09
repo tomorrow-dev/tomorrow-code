@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Inline, type Node, parse, pathOf } from "./md";
+import { createParser, type Inline, type Node, parse, pathOf } from "./md";
 
 const text = (c: Inline[]): string =>
   c.map((x) => (x.t === "text" || x.t === "code" ? x.v : "c" in x ? text(x.c) : "\n")).join("");
@@ -50,5 +50,28 @@ describe("parse", () => {
       for (const x of (n as Extract<Node, { t: "p" }>).c) expect(["text", "strong", "em"]).toContain(x.t);
     }
     expect(flat).toContain("<script>");
+  });
+});
+
+describe("createParser", () => {
+  const answer = [
+    "# Titre\n\nUn paragraphe avec **gras** et `code`.\n\n",
+    "- un\n- deux\n\n```ts\nconst a = 1;\n\nconst b = 2;\n```\n\n",
+    "| a | b |\n|---|---|\n| 1 | 2 |\n\nFin de la réponse.\n",
+  ].join("");
+
+  it("gives, at each piece of a growing text, what a whole parse gives", () => {
+    const next = createParser();
+    for (let end = 1; end <= answer.length; end++) {
+      expect(next(answer.slice(0, end))).toEqual(parse(answer.slice(0, end)));
+    }
+  });
+
+  it("keeps the settled blocks as they were and starts over on another text", () => {
+    const next = createParser();
+    const first = next("un\n\ndeux");
+    const second = next("un\n\ndeux et plus");
+    expect(second[0]).toBe(first[0]);
+    expect(next("autre")).toEqual(parse("autre"));
   });
 });
