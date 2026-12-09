@@ -860,6 +860,7 @@ mod tests {
         put_item(&root, "cccc", "c", "todo", "", "Gamma");
         put_item(&root, "dddd", "d", "proposed", "", "Delta");
         put_item(&root, "eeee", "e", "blocked", "", "Epsilon");
+        put_item(&root, "ffff", "f", "done", "", "Zeta");
         let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
         let mut pilot = Pilot::new(root.clone());
         pilot
