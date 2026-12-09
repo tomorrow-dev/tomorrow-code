@@ -82,6 +82,8 @@ Every command and subcommand of `tmrw`, with its options and arguments.
     - [`tmrw backlog check`](#tmrw-backlog-check)
     - [`tmrw backlog import`](#tmrw-backlog-import)
     - [`tmrw backlog add`](#tmrw-backlog-add)
+    - [`tmrw backlog triage`](#tmrw-backlog-triage)
+    - [`tmrw backlog merge`](#tmrw-backlog-merge)
     - [`tmrw backlog propose`](#tmrw-backlog-propose)
   - [`tmrw goal`](#tmrw-goal)
     - [`tmrw goal list`](#tmrw-goal-list)
@@ -923,12 +925,12 @@ tmrw models [OPTIONS]
 Check the machine, the logins and the settings files, and tell what is wrong
 
 ```text
-tmrw doctor [OPTIONS] [prompt [PATH]]...
+tmrw doctor [OPTIONS] [prompt [PATH] | stream <FILE|URL> [SECONDS]]...
 ```
 
 | Argument | Value | Default | Possible values | Description |
 | --- | --- | --- | --- | --- |
-| `[prompt [PATH]]...` |  |  |  | `prompt [<path>]` audits the instruction files with the model, as `/doctor prompt-audit` |
+| `[prompt [PATH] \| stream <FILE\|URL> [SECONDS]]...` |  |  |  | `prompt [<path>]` audits the instruction files with the model, as `/doctor prompt-audit`; `stream <file\|url> [seconds]` reads the timestamps of a streamed answer (`TMRW_STREAM_PROBE`) or the stream a daemon serves at a URL |
 
 ## tmrw install
 
@@ -1181,7 +1183,7 @@ Check the backlog files of the project (`.tmrw/backlog`, `.tmrw/roadmap`)
 tmrw backlog [OPTIONS] <COMMAND>
 ```
 
-Subcommands: [`check`](#tmrw-backlog-check), [`import`](#tmrw-backlog-import), [`add`](#tmrw-backlog-add), [`propose`](#tmrw-backlog-propose).
+Subcommands: [`check`](#tmrw-backlog-check), [`import`](#tmrw-backlog-import), [`add`](#tmrw-backlog-add), [`triage`](#tmrw-backlog-triage), [`merge`](#tmrw-backlog-merge), [`propose`](#tmrw-backlog-propose).
 
 ## tmrw backlog check
 
@@ -1216,6 +1218,32 @@ tmrw backlog add [OPTIONS] <TITLE>
 | `<TITLE>` |  |  |  | The title of the item |
 | `--body` | `<BODY>` |  |  | Why it matters, written as the body of the item |
 | `--milestone` | `<MILESTONE>` |  |  | The milestone it belongs to |
+
+## tmrw backlog triage
+
+Decide a proposed item: `accept` (to do), `later` (to do, at the end) or `reject` (to the trash, `.tmrw/trash/`)
+
+```text
+tmrw backlog triage [OPTIONS] <ID> <VERDICT>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<ID>` |  |  |  | The id of the item |
+| `<VERDICT>` |  |  |  | `accept`, `later` or `reject` |
+
+## tmrw backlog merge
+
+Fold a duplicate into another item: criteria, links and notes move, the duplicate goes to the trash
+
+```text
+tmrw backlog merge [OPTIONS] <FROM> <INTO>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<FROM>` |  |  |  | The id of the duplicate |
+| `<INTO>` |  |  |  | The id of the item that keeps everything |
 
 ## tmrw backlog propose
 

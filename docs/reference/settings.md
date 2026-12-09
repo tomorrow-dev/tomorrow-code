@@ -368,6 +368,16 @@ Workspace
 
 Root folder of the projects: new ones are created and cloned there, out of a group, and "All the workspace" targets it. `~` is the home folder. The variable `TMRW_WORKSPACE` overrides it.
 
+### `completeAnswers`
+
+Whole answer
+
+- Type: true or false
+- Default: `false`
+- Scopes: user
+
+The web shows each answer at once, when it ends, instead of letting it scroll. Turn it on when a proxy holds the stream back (the page offers it itself when it detects that). The terminal is not concerned.
+
 ### `autoUpdatesChannel`
 
 Update channel
