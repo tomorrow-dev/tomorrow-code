@@ -666,6 +666,7 @@ export default function Travail() {
               onClick={() => setFiltering((f) => !f)}
             >
               <Icon name="search" /> {t("wl.filter")}
+              {chip() !== "all" && " •"}
             </button>
           </Show>
         </div>
@@ -692,6 +693,22 @@ export default function Travail() {
             </button>
           </div>
         </Show>
+        <Show when={filtering() && view() !== "timeline"}>
+          <div class="wl-chips" role="group" aria-label={t("wl.views")}>
+            <For each={CHIPS}>
+              {(c) => (
+                <button
+                  class="wl-chip"
+                  type="button"
+                  aria-pressed={chip() === c.id}
+                  onClick={() => setChip(c.id)}
+                >
+                  {t(c.label)} <span class="wl-c">{count(c.id)}</span>
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
         <Show when={filtering() && advanced()}>
           <Suspense>
             <Advanced
@@ -708,22 +725,6 @@ export default function Travail() {
               }}
             />
           </Suspense>
-        </Show>
-        <Show when={view() !== "timeline"}>
-          <div class="wl-chips" role="group" aria-label={t("wl.views")}>
-            <For each={CHIPS}>
-              {(c) => (
-                <button
-                  class="wl-chip"
-                  type="button"
-                  aria-pressed={chip() === c.id}
-                  onClick={() => setChip(c.id)}
-                >
-                  {t(c.label)} <span class="wl-c">{count(c.id)}</span>
-                </button>
-              )}
-            </For>
-          </div>
         </Show>
         <Show when={view() === "list"}>
           <Show
