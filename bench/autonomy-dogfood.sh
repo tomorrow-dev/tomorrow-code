@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+# The autonomy end to end, no network, no model: a throwaway repository with four items of
+# `.tmrw/backlog`, an isolated daemon (HOME and XDG in a folder of its own under /var/tmp, free ports), and a scripted
+# Chat Completions server (bench/autonomy-mock.py) standing in for the model. The pilot takes the
+# items; the script checks what the pilot did:
+#   order (an item waits for its predecessor), branch `<id>-<slug>`, doing -> done transitions,
+#   merge only when the proofs ran, the workflow node of each item, the heavy-build token (two at a
+#   time at most), an adhoc node for `tmrw workflow --bg`, the evening summary, the web map.
+#
+#   bench/autonomy-dogfood.sh [path/to/tmrw]     (default: target/debug/tmrw of this checkout)
+#   KEEP=1 keeps $DOGFOOD_BASE (/var/tmp)/tmrw-dogfood.* for a look; TIMEOUT=<seconds> bounds the wait (default 300).
+set -uo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tmrw="$(readlink -f "${1:-${CARGO_TARGET_DIR:-$root/target}/debug/tmrw}")"
+[ -x "$tmrw" ] || { echo "no binary: $tmrw" >&2; exit 2; }
+timeout="${TIMEOUT:-300}"
+# Not under /tmp: the daemon leaves the temporary and cache folders out of its projects.
+D="$(mktemp -d "${DOGFOOD_BASE:-/var/tmp}/tmrw-dogfood.XXXXXX")"
+fails=0
+pids=()
+
+say() { printf '%s\n' "$*"; }
+ok() { say "ok    $*"; }
+bad() { say "FAIL  $*"; fails=$((fails + 1)); }
+check() { # description, command...
+  local what="$1"
+  shift
+  if "$@" >/dev/null 2>&1; then ok "$what"; else bad "$what"; fi
+}
+cleanup() {
+  for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null; done
+  wait 2>/dev/null
+  if [ -n "${KEEP:-}" ] || [ "$fails" -ne 0 ]; then say "kept: $D"; else rm -rf "$D"; fi
+}
+trap cleanup EXIT
+
+free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+wait_for() { # seconds, command...
+  local until=$((SECONDS + $1))
+  shift
+  while ! "$@" >/dev/null 2>&1; do
+    [ "$SECONDS" -lt "$until" ] || return 1
+    sleep 1
+  done
+}
+
+# The environment of the daemon and of everything it starts: nothing of the real home.
+export HOME="$D/home" XDG_CONFIG_HOME="$D/home/config" XDG_DATA_HOME="$D/home/data" \
+  XDG_STATE_HOME="$D/home/state" XDG_CACHE_HOME="$D/home/cache" XDG_RUNTIME_DIR="$D/run"
+mkdir -p "$HOME" "$XDG_CONFIG_HOME/tmrw" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR" "$D/bin"
+chmod 700 "$XDG_RUNTIME_DIR"
+# Nothing of the other tools: their variables name their folders (CLAUDE_CONFIG_DIR) or their sessions.
+for name in $(env | cut -d= -f1 | grep -E '^(CLAUDE|CODEX|OPENCODE|AI_AGENT|ANTHROPIC|OPENAI|GEMINI)'); do unset "$name"; done
+unset TMRW_JOB_ID TMRW_TOKEN
+git config --global user.name dogfood
+git config --global user.email dogfood@example.test
+git config --global init.defaultBranch main
+git config --global protocol.file.allow always
+
+# The model: a scripted server, and the endpoint that names it.
+cat >"$D/scenario.json" <<'EOF'
+{"items": [
+ {"match": "Add a greeting script",
+  "command": "slowbuild && printf '#!/bin/sh\\necho hello\\n' > greet.sh && git add greet.sh && git commit -qm 'Add the greeting script'",
+  "plan": {"prs": [{"key": "pr1", "title": "Add a greeting script", "scope": "greet.sh", "files": ["greet.sh"],
+     "criteria": [{"text": "greet.sh prints hello", "proof_command": "sh greet.sh | grep -q hello"}]}]}},
+ {"match": "Add a farewell script",
+  "command": "slowbuild; if [ -f @D@/bbb2.flag ]; then printf '#!/bin/sh\\necho bye\\n' > bye.sh; else touch @D@/bbb2.flag; printf '#!/bin/sh\\necho nope\\n' > bye.sh; fi; git add bye.sh && git commit -qm 'Add the farewell script'",
+  "plan": {"prs": [{"key": "pr1", "title": "Add a farewell script", "scope": "bye.sh", "files": ["bye.sh"],
+     "criteria": [{"text": "bye.sh prints bye", "proof_command": "sh bye.sh | grep -q bye"}]}]}},
+ {"match": "Add a license file",
+  "command": "slowbuild && echo MIT > LICENSE && git add LICENSE && git commit -qm 'Add the license file'",
+  "plan": {"prs": [{"key": "pr1", "title": "Add a license file", "scope": "LICENSE", "files": ["LICENSE"],
+     "criteria": [{"text": "LICENSE holds MIT"}]}]}},
+ {"match": "Add a version file",
+  "command": "slowbuild && echo 1.0.0 > VERSION && git add VERSION && git commit -qm 'Add the version file'",
+  "plan": {"prs": [{"key": "pr1", "title": "Add a version file", "scope": "VERSION", "files": ["VERSION"],
+     "criteria": [{"text": "VERSION holds 1.0.0", "proof_command": "grep -qx 1.0.0 VERSION"}]}]}}
+]}
+EOF
+sed -i "s|@D@|$D|g" "$D/scenario.json"
+python3 "$root/bench/autonomy-mock.py" "$D/scenario.json" "$D/model.port" "$D/model.log" &
+pids+=("$!")
+wait_for 10 test -s "$D/model.port" || { bad "the scripted model does not start"; exit 1; }
+
+# A heavy build the Bash tool counts (`delivery.heavyCommands`): it logs when it runs.
+cat >"$D/bin/slowbuild" <<EOF
+#!/bin/sh
+echo "start \$(date +%s.%N)" >> "$D/slowbuild.log"
+sleep 3
+echo "end \$(date +%s.%N)" >> "$D/slowbuild.log"
+EOF
+# `gh` of a repository whose origin is a folder: a pull request is a branch, its merge a squash.
+cat >"$D/bin/gh" <<EOF
+#!/bin/sh
+branch=\$(git rev-parse --abbrev-ref HEAD)
+case "\$1 \$2" in
+  "pr view") [ -f "$D/prs/\$branch" ] && cat "$D/prs/\$branch" || exit 1 ;;
+  "pr create") mkdir -p "$D/prs"; echo "https://example.test/pr/\$branch" | tee "$D/prs/\$branch"; echo "create \$branch" >> "$D/gh.log" ;;
+  "pr merge")
+    echo "merge \$branch" >> "$D/gh.log"
+    flock "$D/merge.lock" sh -c '
+      set -e
+      rm -rf "\$0/merger"; git clone -q "\$0/origin.git" "\$0/merger"; cd "\$0/merger"
+      git fetch -q origin "\$1"; git merge --squash -q FETCH_HEAD
+      git commit -q -m "Merge \$1"; git push -q origin main' "$D" "\$branch" ;;
+  "repo view") echo main ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "$D/bin/slowbuild" "$D/bin/gh"
+export PATH="$D/bin:$PATH"
+
+web_port="$(free_port)"
+cat >"$XDG_CONFIG_HOME/tmrw/tmrw.jsonc" <<EOF
+{
+  "autonomy": "autonomous",
+  "executorModel": "mock/m",
+  "strongModel": "mock/m",
+  "endpoints": { "mock": { "base_url": "http://127.0.0.1:$(cat "$D/model.port")/v1", "local": true, "models": ["m"] } },
+  "delivery": { "heavyCommands": ["slowbuild"] },
+  "web": { "port": $web_port }
+}
+EOF
+
+# The project: a bare origin, a checkout, three items.
+git init -q --bare "$D/origin.git"
+git clone -q "$D/origin.git" "$D/proj" 2>/dev/null
+cd "$D/proj" || exit 1
+mkdir -p .tmrw/backlog .tmrw/roadmap
+printf '{ "maxConcurrent": 3 }\n' >.tmrw/tmrw.jsonc
+printf '# demo\n' >README.md
+cat >.tmrw/roadmap/v1.md <<'EOF'
+---
+id: v1
+title: "First release"
+horizon: now
+---
+EOF
+item() { # id slug title rank after-lines criterion
+  cat >".tmrw/backlog/$1-$2.md" <<EOF
+---
+id: $1
+title: "$3"
+status: todo
+milestone: v1
+rank: $4
+$5criteria:
+  - {"text": "$6"}
+---
+$3
+EOF
+}
+item aaa1 add-a-greeting-script "Add a greeting script" a "" "greet.sh prints hello"
+item bbb2 add-a-farewell-script "Add a farewell script" b "after:
+  - aaa1
+" "bye.sh prints bye"
+item ccc3 add-a-version-file "Add a version file" c "" "VERSION holds 1.0.0"
+git add -A && git commit -qm "demo: three items" && git push -q origin HEAD:main
+git remote set-head origin main >/dev/null 2>&1
+check "the backlog reads" "$tmrw" backlog check
+
+# The daemon, and the pilot on.
+"$tmrw" daemon run >"$D/daemon.out" 2>&1 &
+pids+=("$!")
+wait_for 30 "$tmrw" daemon status || { bad "the daemon does not answer"; cat "$D/daemon.out"; exit 1; }
+"$tmrw" project add >/dev/null 2>&1 || bad "the project is not added"
+"$tmrw" pilot on >/dev/null 2>&1 || bad "the pilot does not start"
+
+# bbb2 writes a wrong farewell the first time: its proof refuses it, nothing is merged, a second
+# executor gets the report and the merge comes only then.
+settled() {
+  git -C "$D/proj" pull -q --ff-only origin main 2>/dev/null
+  [ "$(grep -l '^status: done' "$D/proj/.tmrw/backlog/"*.md | wc -l)" -eq 3 ]
+}
+say "waiting for the items (up to ${timeout}s)"
+wait_for "$timeout" settled || bad "the items are not settled after ${timeout}s"
+
+# What happened.
+cd "$D/proj" || exit 1
+check "the three items are done" settled
+check "the deliveries are in main, with the farewell of the second attempt" sh -c 'test -f greet.sh && grep -q bye bye.sh && test -f VERSION'
+check "bbb2 was merged once, after a second attempt (the proof refused the first)" sh -c '
+  [ "$(grep -c "merge bbb2" "$0/gh.log")" -eq 1 ] && [ "$(sqlite3 "$1" "select max(attempt) from task_node_events where branch like \"bbb2%\"")" -eq 2 ]' "$D" "$XDG_DATA_HOME/tmrw/journal.db"
+check "the criteria of aaa1 hold the proof that ran" sh -c 'grep -q "greet.sh prints hello" .tmrw/backlog/aaa1-*.md && grep -q "sh greet.sh" .tmrw/backlog/aaa1-*.md'
+check "the branch of each item carries its id and slug" sh -c 'grep -q "create aaa1-add-a-greeting-script" "$0/gh.log" && grep -q "create bbb2-add-a-farewell-script" "$0/gh.log" && grep -q "create ccc3-add-a-version-file" "$0/gh.log"' "$D"
+check "bbb2 waits for aaa1 (merged after it)" sh -c '
+  a=$(grep -n "merge aaa1" "$0/gh.log" | cut -d: -f1); b=$(grep -n "merge bbb2" "$0/gh.log" | cut -d: -f1)
+  [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]' "$D"
+check "aaa1 went through todo, doing, done, in commits of main" sh -c '
+  h=$(git log --reverse -p --format= -- .tmrw/backlog/aaa1-*.md | grep "^+status:" | tr -d "\n")
+  [ "$h" = "+status: todo+status: doing+status: done" ]'
+check "the heavy builds ran two at a time, never three" python3 - "$D/slowbuild.log" <<'EOF'
+import sys
+events = sorted((float(l.split()[1]), 1 if l.startswith("start") else -1)
+                for l in open(sys.argv[1]) if l.strip())
+level = peak = 0
+for _, delta in events:
+    level += delta
+    peak = max(peak, level)
+assert peak == 2, peak
+EOF
+check "a planner and a cold review ran against the scripted model" sh -c 'grep -q "\"kind\": \"plan\"" "$0/model.log" && grep -q "\"kind\": \"review\"" "$0/model.log"' "$D"
+db="$XDG_DATA_HOME/tmrw/journal.db"
+check "each item has a plan node and a pr node that ended done" sh -c '
+  n=$(sqlite3 "$0" "select kind || state from task_node_events"); echo "$n" | grep -q plandone && echo "$n" | grep -q prdone' "$db"
+
+# An item with a criterion no proof command can decide waits in `test`, its pull request open,
+# nothing merged until a person decides.
+cd "$D/proj" || exit 1
+item ddd4 add-a-license-file "Add a license file" d "after:
+  - ccc3
+" "LICENSE holds MIT"
+git add -A && git commit -qm "demo: a fourth item" && git push -q origin HEAD:main
+held() { git -C "$D/proj" pull -q --ff-only origin main 2>/dev/null; grep -q '^status: test' "$D/proj/.tmrw/backlog/ddd4-"*.md; }
+check "ddd4 (a criterion with no proof command) waits in test" wait_for 120 held
+check "its pull request is open and not merged" sh -c 'grep -q "create ddd4-add-a-license-file" "$0/gh.log" && ! grep -q "merge ddd4" "$0/gh.log"' "$D"
+check "its pull request is linked on the item" sh -c 'grep -q "example.test/pr/ddd4" .tmrw/backlog/ddd4-*.md'
+
+# A workflow started by hand with --bg is an adhoc node of the graph.
+cat >"$D/adhoc.js" <<'EOF'
+export const meta = { name: 'adhoc', description: 'say hello', phases: ['Say'] }
+await phase('Say', () => agent({ prompt: 'Say hello', model: 'mock/m' }))
+return 'said'
+EOF
+"$tmrw" workflow "$D/adhoc.js" --bg >"$D/adhoc.out" 2>&1
+check "the workflow started with --bg answers" test "$?" -eq 0
+adhoc_done() { sqlite3 "$db" "select state from task_node_events where kind = 'adhoc'" | grep -q done; }
+check "its adhoc node reaches done in the graph" wait_for 40 adhoc_done
+
+# The web: the map of the backlog, the summary of the day.
+token="$("$tmrw" web pair --token dogfood 2>/dev/null)"
+api() { curl -fsS -H "authorization: Bearer $token" "http://127.0.0.1:$web_port$1"; }
+wait_for 20 api /api/snapshot || bad "the web does not answer"
+api /api/snapshot >"$D/snapshot.json" 2>/dev/null
+api /api/summary >"$D/summary.json" 2>/dev/null
+api /api/backlog >"$D/backlog.json" 2>/dev/null
+check "the web map lists the items with their status and proof" python3 - "$D/backlog.json" <<'EOF'
+import json, sys
+items = {i["id"]: i for i in json.load(open(sys.argv[1]))["items"]}
+assert items["aaa1"]["status"] == "done" and items["bbb2"]["status"] == "done", items
+assert items["ccc3"]["status"] == "done", items["ccc3"]
+assert items["aaa1"]["criteria"][0]["proof"], items["aaa1"]
+EOF
+check "the web counts the deliveries of today (the periods of the snapshot)" python3 - "$D/snapshot.json" <<'EOF'
+import json, sys
+today = next(p for p in json.load(open(sys.argv[1]))["periods"] if p["id"] == "today")
+assert today["delivered"] == 3, today
+EOF
+check "the summary of the day counts three deliveries (the held item is not one)" sh -c 'grep -Eq "\"delivered\": ?3" "$0/summary.json"' "$D"
+
+if [ "$fails" -eq 0 ]; then say "autonomy dogfood: all green"; else say "autonomy dogfood: $fails failed"; fi
+exit "$([ "$fails" -eq 0 ] && echo 0 || echo 1)"
