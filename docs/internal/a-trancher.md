@@ -90,11 +90,11 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
   (`daemon status`, `doctor` et `daemon run` disent que le web n'a pas démarré), A1-027, A1-032, A1-033, A1-034
   (`daemon stop` arrête un daemon au premier plan), A1-035, A1-038 (Contexte masqué à 0k), A1-040 (plus de choix
   Réorienter/En file quand rien ne tourne). Le texte « (objective: ) » de A1-038 n'a pas été retrouvé dans le code.
-- **A1-017 non refait :** la passe sur le web réel (navigateur + build avec front) n'a pas été faite ; le bandeau vient de
-  `onerror` de la source d'événements (`data.ts`), rien n'a été changé.
-- **Question A1-017 :** le bandeau « Hors ligne » vu derrière le relais de l'audit n'est pas confirmé sur un binaire avec
-  front. Recommandation : refaire la passe sur le web réel (A1-001 corrigé) avant tout changement ; ne rien toucher si
-  le bandeau ne revient pas.
+- **A1-017 et A1-020 refaits sur le web réel (2026-12-09) :** le bandeau « Hors ligne » venait de `connected`, faux tant que
+  la source d'événements n'était pas ouverte (et à la coupure d'un onglet caché) ; il ne s'affiche plus qu'après une erreur
+  du flux. Le retard de la page Session : `/api/system` (appelé par chaque page pour l'offre du service) sondait le socket du
+  daemon lui-même sur un thread du runtime et attendait 2 s, bloquant les autres requêtes, dont le snapshot. Aussi corrigés :
+  422 à l'ouverture d'une session finie (menu, titre, historique) et 401 de la page d'appairage. Garde : `pnpm -C web/app e2e:real`.
 - **Question A1-023 :** proposer d'installer le service pour tout daemon lancé à la main, ou seulement quand l'origine est
   `transient` ? Recommandation : tout daemon sans service (« Service: not installed »), une fois par appareil, refusable.
 - **Question A1-025 / A1-026 :** le web écoute 8 à 10 s après le démarrage et l'API est lente à froid. Recommandation :
