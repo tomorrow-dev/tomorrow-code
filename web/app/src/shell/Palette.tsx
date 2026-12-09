@@ -104,7 +104,7 @@ export default function Palette() {
       group: t("palette.actions"),
       label: t("palette.language", { name: locale() === "fr" ? "English" : "Français" }),
       hint: "",
-      run: () => void setLocale(locale() === "fr" ? "en" : "fr"),
+      run: () => void setLocale(locale() === "fr" ? "en" : "fr", true),
     },
     ...state.sessions.map((s) => ({
       group: t("palette.sessions"),

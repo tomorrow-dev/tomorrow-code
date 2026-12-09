@@ -13,6 +13,12 @@ const load = (): Promise<EveningSummary | "error"> =>
   getJson<EveningSummary>("/api/summary").catch(() => "error" as const);
 
 /** The card at the top of the home: what the pilot delivered over the day and the notes of the new version. */
+/** The hours of the day in 24 h, plus the time already set when it is not on the hour. */
+const hours = (at: string | null): string[] => {
+  const all = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+  return at && !all.includes(at) ? [...all, at].sort() : all;
+};
+
 export default function Evening() {
   const [data, { mutate, refetch }] = createResource(load, { initialValue: null });
   const shown = () => {
@@ -86,7 +92,7 @@ export default function Evening() {
             </Show>
             <Show when={s().waiting.length > 0}>
               <h2>{t("eve.waiting")}</h2>
-              <ul>
+              <ul class="eve-waiting">
                 <For each={s().waiting.slice(0, WAITING_SHOWN)}>
                   {(title) => <li class="eve-li">{firstSentence(title, 80)}</li>}
                 </For>
@@ -113,13 +119,11 @@ export default function Evening() {
             <p>
               <label>
                 {t("eve.at")}{" "}
-                <input
-                  type="time"
-                  value={s().at ?? ""}
-                  onChange={(e) => void setAt(e.currentTarget.value || null)}
-                />
+                <select value={s().at ?? ""} onChange={(e) => void setAt(e.currentTarget.value || null)}>
+                  <option value="">{t("eve.off")}</option>
+                  <For each={hours(s().at)}>{(h) => <option value={h}>{h}</option>}</For>
+                </select>
               </label>
-              <Show when={s().at === null}> ({t("eve.off")})</Show>
             </p>
             <Show when={s().whats_new.length > 0}>
               <h2>{t("eve.new")}</h2>

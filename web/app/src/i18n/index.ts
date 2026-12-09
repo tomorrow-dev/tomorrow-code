@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { http } from "../net";
 import { en } from "./en";
 import type { CoreKey } from "./fr";
 
@@ -66,10 +67,34 @@ const NAMESPACES: Record<string, () => Promise<Strings>> = {
 export type Namespace = keyof typeof NAMESPACES;
 
 const STORAGE = "tmrw.locale";
-const initial = (): Locale => {
+
+/** The language of the person: the `lang` setting of tmrw when it names one, else the language the daemon speaks
+ * (the label of that setting is written in it, which follows the system locale), else the browser's. */
+async function daemonLocale(): Promise<Locale | null> {
+  try {
+    const res = await http("/api/settings?scope=global", undefined, {
+      background: true,
+      expect: [401, 403, 404, 501],
+    });
+    if (!res.ok) return null;
+    const doc = (await res.json()) as {
+      sections: { items: { key: string; label: string; value: { t: string; v: unknown } }[] }[];
+    };
+    const item = doc.sections.flatMap((s) => s.items).find((i) => i.key === "lang");
+    if (!item) return null;
+    const set = item.value.t === "text" ? String(item.value.v).toLowerCase() : "";
+    if (set.startsWith("fr")) return "fr";
+    if (set.startsWith("en")) return "en";
+    return item.label === "Langue" ? "fr" : "en";
+  } catch {
+    return null;
+  }
+}
+
+const initial = async (): Promise<Locale> => {
   const saved = localStorage.getItem(STORAGE);
   if (saved === "fr" || saved === "en") return saved;
-  return navigator.language.startsWith("fr") ? "fr" : "en";
+  return (await daemonLocale()) ?? (navigator.language.startsWith("fr") ? "fr" : "en");
 };
 
 const [locale, setLocaleSignal] = createSignal<Locale>("en");
@@ -84,12 +109,12 @@ const merge = (lang: Locale): Dict => {
 };
 
 /** English is bundled; French is a separate chunk, loaded only for French users. */
-export async function setLocale(next: Locale): Promise<void> {
+export async function setLocale(next: Locale, remember = false): Promise<void> {
   core = next === "fr" ? (await import("./fr")).fr : en;
   setLocaleSignal(next);
   setDict(merge(next));
   document.documentElement.lang = next;
-  localStorage.setItem(STORAGE, next);
+  if (remember) localStorage.setItem(STORAGE, next);
 }
 
 /** Loads the strings of a page; the page renders only once they are there. */
@@ -102,7 +127,10 @@ export async function loadStrings(ns: Namespace | Namespace[]): Promise<void> {
   setDict(merge(locale()));
 }
 
-export const initLocale = (): Promise<void> => setLocale(initial()).then(() => loadStrings("daemon"));
+export const initLocale = (): Promise<void> =>
+  initial()
+    .then((l) => setLocale(l))
+    .then(() => loadStrings("daemon"));
 export { locale };
 
 /** Resolves the `(s)` of a text for the count `n`: French writes 0 and 1 in the singular, English only 1. */
