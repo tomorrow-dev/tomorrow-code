@@ -60,11 +60,15 @@ impl MainAgent {
 
     /// The system prompt of the main conversation: the agent's, then the memory it keeps
     /// (`memory:`), kept in tmrw's folders; what `config_dir` (Claude Code's) held is copied in.
-    pub(crate) fn prompt(&self, config_dir: Option<&Path>, cwd: &Path) -> String {
-        let memory = self
-            .0
-            .memory
-            .and_then(|scope| Some(agent_memory(scope, &self.0.name, config_dir, cwd)?.prompt()));
+    pub(crate) fn prompt(
+        &self,
+        tmrw_dir: Option<&Path>,
+        config_dir: Option<&Path>,
+        cwd: &Path,
+    ) -> String {
+        let memory = self.0.memory.and_then(|scope| {
+            Some(agent_memory(scope, &self.0.name, tmrw_dir, config_dir, cwd)?.prompt())
+        });
         self.0.instructions(memory.as_deref())
     }
 
@@ -116,18 +120,16 @@ impl MainAgent {
 }
 
 /// The memory of the agent `name` for `scope`, in tmrw's folders: the user's folder of tmrw, or
-/// `.tmrw` of the project `cwd`. What Claude Code kept (`config_dir`, `.claude`) is read, never
+/// `.tmrw` of the project `cwd`; `tmrw_dir` comes from the variables of the run. What Claude Code kept (`config_dir`, `.claude`) is read, never
 /// written.
 pub(crate) fn agent_memory(
     scope: tmrw_tools::MemoryScope,
     name: &str,
+    tmrw_dir: Option<&Path>,
     config_dir: Option<&Path>,
     cwd: &Path,
 ) -> Option<AgentMemory> {
-    let tmrw_dir = tmrw_config::Dirs::from_env()
-        .ok()
-        .map(|dirs| dirs.config().to_path_buf());
-    let dir = scope.dir(name, tmrw_dir.as_deref(), cwd)?;
+    let dir = scope.dir(name, tmrw_dir, cwd)?;
     let legacy = scope.legacy_dir(name, config_dir, cwd);
     Some(AgentMemory::new(dir, scope.guideline()).migrating_from(legacy))
 }
@@ -185,6 +187,6 @@ mod tests {
     #[test]
     fn the_prompt_is_the_agents_without_the_briefing_of_task() {
         let main = MainAgent(agent("a", None));
-        assert_eq!(main.prompt(None, Path::new("/work")), "You are a.");
+        assert_eq!(main.prompt(None, None, Path::new("/work")), "You are a.");
     }
 }

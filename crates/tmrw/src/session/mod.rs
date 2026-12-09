@@ -1313,7 +1313,7 @@ impl Harness {
             system: SystemPrompt::new(
                 options.system_prompt().map(str::to_owned).or_else(|| {
                     let agent = main_agent.as_ref()?;
-                    Some(agent.prompt(config_dir.as_deref(), &env.cwd))
+                    Some(agent.prompt(tmrw_dir.as_deref(), config_dir.as_deref(), &env.cwd))
                 }),
                 &cwd,
                 services.note().into_iter().collect(),
@@ -1375,6 +1375,7 @@ impl Harness {
                 schedule: schedule.clone(),
                 glob,
                 config_dir: config_dir.clone(),
+                tmrw_dir: tmrw_dir.clone(),
                 lsp,
                 code_mode,
                 worktrees: worktrees.clone(),

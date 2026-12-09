@@ -86,6 +86,8 @@ pub struct Target {
     pub glob: Glob,
     /// The user's configuration folder, where an agent of `memory: user` keeps its memory.
     pub config_dir: Option<PathBuf>,
+    /// tmrw's user folder, resolved from the variables of the run.
+    pub tmrw_dir: Option<PathBuf>,
     /// `LSP` over the language servers of the plugins; `None` when they declare none.
     pub lsp: Option<Lsp>,
     /// Code Mode: the main conversation's one tool is `REPL`, whose scripts call the others.
@@ -289,6 +291,7 @@ pub fn registry(
         schedule: target.schedule,
         glob: target.glob,
         config_dir: target.config_dir,
+        tmrw_dir: target.tmrw_dir,
         servers: AgentServers::default(),
         worktrees: AgentWorktrees::new(target.worktrees),
         lsp: target.lsp.as_ref().map(Lsp::diagnostics),
@@ -515,6 +518,7 @@ struct Host {
     forker: Arc<OnceLock<Weak<dyn Forker>>>,
     /// Where an agent of `memory: user` keeps its memory.
     config_dir: Option<PathBuf>,
+    tmrw_dir: Option<PathBuf>,
     /// The servers of their own that the running subagents brought.
     servers: AgentServers,
     /// The worktrees of the running subagents that work in one.
@@ -755,6 +759,7 @@ impl SubagentHost for Host {
             super::main_agent::agent_memory(
                 scope,
                 &agent.name,
+                self.tmrw_dir.as_deref(),
                 self.config_dir.as_deref(),
                 &self.cwd,
             )?
