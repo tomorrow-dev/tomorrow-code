@@ -1,5 +1,5 @@
 export const fr = {
-  "cap.sub": "Ce que tes comptes peuvent encore porter",
+  "cap.sub": "Combien il te reste ?",
   "cap.order": "Ordre et bascule",
   "cap.add": "Ajouter un compte",
   "cap.what": "la capacité",
@@ -47,10 +47,19 @@ export const fr = {
   "cap.th.cache": "Cache",
   "cap.share_week_short": "{n} % sem.",
   "cap.billed": "facturé",
+  "cap.left": "de ta semaine reste disponible",
+  "cap.renews": "Se renouvelle {day}, dans {in}.",
+  "cap.left_aria": "{n} % de la semaine reste disponible",
+  "cap.short": "À ce rythme, tu seras à court {day}.",
+  "cap.slow": "Passer sur {target}",
+  "cap.unused": "Rien utilisé pour l'instant cette semaine",
+  "cap.unused_h": "Toute ta réserve est disponible. Lance une session et le chiffre bouge ici.",
+  "cap.start": "Commencer quelque chose",
+  "cap.detail": "Détail par modèle",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
-  "cap.sub": "What your accounts can still carry",
+  "cap.sub": "How much do I have left?",
   "cap.order": "Order and switch",
   "cap.add": "Add an account",
   "cap.what": "the capacity",
@@ -98,4 +107,13 @@ export const en: Record<keyof typeof fr, string> = {
   "cap.th.cache": "Cache",
   "cap.share_week_short": "{n} % wk.",
   "cap.billed": "billed",
+  "cap.left": "of your week is left",
+  "cap.renews": "Renews on {day}, in {in}.",
+  "cap.left_aria": "{n}% of the week is left",
+  "cap.short": "At this pace you'll run out on {day}.",
+  "cap.slow": "Switch to {target}",
+  "cap.unused": "Nothing used yet this week",
+  "cap.unused_h": "All of your allowance is available. Start a session and the number moves here.",
+  "cap.start": "Start something",
+  "cap.detail": "Detail by model",
 };

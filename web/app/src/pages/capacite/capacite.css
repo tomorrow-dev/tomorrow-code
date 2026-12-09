@@ -248,3 +248,57 @@
     display: none;
   }
 }
+
+/* Usage: one big number (design v2) */
+.pg-capacite .use-hero {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-5);
+}
+.pg-capacite .use-hero h2 {
+  margin: 0;
+  color: var(--strong);
+  overflow-wrap: anywhere;
+}
+.pg-capacite .use-hero p {
+  margin: 0;
+}
+.pg-capacite .use-hero .big {
+  color: var(--strong);
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1;
+}
+.pg-capacite .use-hero .bar {
+  width: 100%;
+  height: 10px;
+  margin: var(--sp-2) 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.pg-capacite .use-hero .bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok, var(--strong));
+}
+.pg-capacite .use-hero .bar.hot i {
+  background: var(--warn, var(--strong));
+}
+.pg-capacite .use-hero .bar.full i {
+  background: var(--bad, var(--strong));
+}
+.pg-capacite .use-alert {
+  color: var(--strong);
+  font-weight: 500;
+}
+.pg-capacite .use-detail {
+  margin-top: var(--sp-5);
+}
+.pg-capacite .use-detail > summary {
+  cursor: pointer;
+  color: var(--strong);
+  font-weight: 500;
+}
