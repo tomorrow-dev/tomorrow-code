@@ -609,7 +609,10 @@ impl Executor {
             {
                 return self.ask_merge(node, &mission, why);
             }
-            if let Some(why) = unproven(&self.journal, &self.graph, node) {
+            if let Some(why) = held_for_test(
+                unproven(&self.journal, &self.graph, node),
+                super::level::in_force(&self.root_of(node)),
+            ) {
                 return self.hold_for_test(node, &mission, why);
             }
             return self.merge(node, &card.id);
@@ -1966,6 +1969,15 @@ fn unproven(journal: &Path, graph: &TaskGraph, pr: &TaskNode) -> Option<&'static
     .then_some("has a criterion no test or command proved")
 }
 
+/// The hold of an unproven delivery: only a level that holds merges waits for the person to try
+/// it; « Autopilote » merges by itself.
+fn held_for_test(
+    unproven: Option<&'static str>,
+    level: tmrw_config::Level,
+) -> Option<&'static str> {
+    unproven.filter(|_| level.holds_merge())
+}
+
 /// The criteria of `mission` a proof command proved, with that command: what the item records.
 fn proofs_of(journal: &Path, mission: &str) -> Vec<(String, String)> {
     MissionLedger::open(journal)
@@ -2241,6 +2253,17 @@ mod tests {
             unproven(&journal, &graph, &other).is_none(),
             "tracked items only"
         );
+    }
+
+    #[test]
+    fn an_unproven_delivery_waits_for_the_person_except_at_the_autopilot_level() {
+        let why = Some("has a criterion no test or command proved");
+        assert_eq!(held_for_test(why, tmrw_config::Level::Autopilot), None);
+        assert_eq!(
+            held_for_test(why, tmrw_config::Level::ValidateDeliveries),
+            why
+        );
+        assert_eq!(held_for_test(None, tmrw_config::Level::ValidateAll), None);
     }
 
     #[test]
