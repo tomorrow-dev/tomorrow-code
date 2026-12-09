@@ -116,6 +116,14 @@ mod tests {
             criteria: vec![],
             links: vec![],
             body: String::new(),
+            parent: None,
+            priority: None,
+            estimate: None,
+            labels: vec![],
+            iteration: None,
+            lane: None,
+            fields: Default::default(),
+            layout: Default::default(),
         }
     }
 
@@ -149,12 +157,12 @@ mod tests {
     #[test]
     fn a_milestone_past_its_appetite_with_items_left_is_a_conflict() {
         let milestone = |appetite| Milestone {
-            id: "m".to_owned(),
-            title: "Launch".to_owned(),
-            horizon: super::super::milestone::Horizon::Now,
             appetite,
-            due: None,
-            pilot: None,
+            ..Milestone::new(
+                "m".to_owned(),
+                "Launch".to_owned(),
+                super::super::milestone::Horizon::Now,
+            )
         };
         let mut a = item("a", Status::Todo, &[]);
         a.milestone = Some("m".to_owned());

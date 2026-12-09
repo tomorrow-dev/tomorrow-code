@@ -30,9 +30,11 @@ pub use remote::Remote;
 pub use source::{Keyring, NewTicket, SourceSetting, TicketEdit, TicketSource};
 pub use sync::{Changes, Conflict, Sync};
 pub use tracked::{
-    AppetiteConflict, Criterion, FirstRun, Horizon, Imported, Item, Link, LinkKind, Milestone,
-    NewItem, PilotMode, Placement, PriorityConflict, Problem, ProblemKind, Proposal, Proposed,
-    Stage, Status, TrackedStore, Verdict, Written, between, check, duplicates, open_issues,
+    AppetiteConflict, BoardSettings, Chart, ChartBy, ChartKind, Criterion, Effective, Estimate,
+    FirstRun, Health, Horizon, Imported, Item, Layout, Link, LinkKind, Milestone, MilestonePatch,
+    NewItem, PilotMode, Placement, Priority, PriorityConflict, Problem, ProblemKind, Proposal,
+    Proposed, Provenance, SavedView, Stage, Status, TrackedStore, Verdict, ViewGroup, ViewLayout,
+    ViewSort, WipLimit, Written, between, check, duplicates, is_iteration, open_issues,
 };
 
 #[derive(Debug, thiserror::Error)]

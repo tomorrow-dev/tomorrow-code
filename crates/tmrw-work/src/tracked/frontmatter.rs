@@ -93,6 +93,32 @@ impl Frontmatter {
         self.put(key, Entry::List(items));
     }
 
+    /// Sets `key` to `value`, or drops it when `value` is `None`.
+    pub fn set_opt(&mut self, key: &str, value: Option<&str>) {
+        match value {
+            Some(value) => self.set(key, value),
+            None => self.remove(key),
+        }
+    }
+
+    /// Sets the list `key`, or drops it when `items` is empty (the key keeps its place when set).
+    pub fn set_list_opt(&mut self, key: &str, items: Vec<String>) {
+        if items.is_empty() {
+            self.remove(key);
+        } else {
+            self.set_list(key, items);
+        }
+    }
+
+    pub fn remove(&mut self, key: &str) {
+        self.entries.retain(|(k, _)| k != key);
+    }
+
+    /// The keys, in file order.
+    pub fn keys(&self) -> impl Iterator<Item = &str> {
+        self.entries.iter().map(|(key, _)| key.as_str())
+    }
+
     fn put(&mut self, key: &str, entry: Entry) {
         match self.entries.iter_mut().find(|(k, _)| k == key) {
             Some((_, slot)) => *slot = entry,

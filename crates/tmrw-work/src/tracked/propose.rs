@@ -131,14 +131,11 @@ impl TrackedStore {
         };
         for milestone in &proposal.milestones {
             if !known.contains(&milestone.id) {
-                self.create_milestone(&Milestone {
-                    id: milestone.id.clone(),
-                    title: milestone.title.clone(),
-                    horizon: milestone.horizon,
-                    appetite: None,
-                    due: None,
-                    pilot: None,
-                })?;
+                self.create_milestone(&Milestone::new(
+                    milestone.id.clone(),
+                    milestone.title.clone(),
+                    milestone.horizon,
+                ))?;
                 written.milestones += 1;
             }
             for title in &milestone.items {

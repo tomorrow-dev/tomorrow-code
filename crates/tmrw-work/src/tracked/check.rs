@@ -28,6 +28,10 @@ pub enum ProblemKind {
         rank: String,
         other: String,
     },
+    /// `parent` names an id no item has.
+    UnknownParent(String),
+    /// The parent is a sub-item itself: only one level exists.
+    NestedParent(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +53,10 @@ impl fmt::Display for Problem {
             ProblemKind::Cycle(ids) => write!(f, "items wait for each other: {}", ids.join(" -> ")),
             ProblemKind::DuplicateRank { rank, other } => {
                 write!(f, "rank `{rank}` is also in {other}")
+            }
+            ProblemKind::UnknownParent(id) => write!(f, "`parent` names the unknown item `{id}`"),
+            ProblemKind::NestedParent(id) => {
+                write!(f, "the parent `{id}` is a sub-item itself: one level only")
             }
         }
     }
@@ -78,6 +86,7 @@ pub fn check(root: &Path) -> Vec<Problem> {
     let mut ids: HashMap<String, String> = HashMap::new();
     let mut ranks: HashMap<String, String> = HashMap::new();
     let mut waits: Vec<(String, String, Vec<String>)> = Vec::new();
+    let mut parents: Vec<(String, String, Option<String>)> = Vec::new();
     for path in markdown_files(&store.backlog_dir()).unwrap_or_default() {
         let name = file(&path);
         let mut problem = |kind| {
@@ -113,6 +122,7 @@ pub fn check(root: &Path) -> Vec<Problem> {
             });
         }
         waits.push((item.id.clone(), name.clone(), item.after.clone()));
+        parents.push((item.id.clone(), name.clone(), item.parent.clone()));
         if let Some(id) = item.milestone.filter(|id| !milestones.contains(id)) {
             problem(ProblemKind::UnknownMilestone(id));
         }
@@ -126,6 +136,20 @@ pub fn check(root: &Path) -> Vec<Problem> {
                 });
             }
         }
+    }
+    for (_, name, parent) in &parents {
+        let Some(parent) = parent else {
+            continue;
+        };
+        let kind = match parents.iter().find(|(id, _, _)| id == parent) {
+            None => ProblemKind::UnknownParent(parent.clone()),
+            Some((_, _, Some(_))) => ProblemKind::NestedParent(parent.clone()),
+            Some(_) => continue,
+        };
+        problems.push(Problem {
+            file: name.clone(),
+            kind,
+        });
     }
     problems.extend(cycles(&waits));
     problems
@@ -233,6 +257,22 @@ mod tests {
                 ]),
             ]
         );
+    }
+
+    #[test]
+    fn reports_a_sub_item_of_a_sub_item_and_an_unknown_parent() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let child = |id: &str, rank: &str, parent: &str| {
+            format!("---\nid: {id}\ntitle: t\nstatus: todo\nrank: {rank}\nparent: {parent}\n---\n")
+        };
+        put(root, ".tmrw/backlog/1.md", &item("aaaa", "todo", "a", "x"));
+        put(root, ".tmrw/backlog/2.md", &child("bbbb", "b", "aaaa"));
+        put(root, ".tmrw/backlog/3.md", &child("cccc", "c", "bbbb"));
+        put(root, ".tmrw/backlog/4.md", &child("dddd", "d", "zzzz"));
+        let kinds = check(root).into_iter().map(|p| p.kind).collect::<Vec<_>>();
+        assert!(kinds.contains(&ProblemKind::NestedParent("bbbb".into())), "{kinds:?}");
+        assert!(kinds.contains(&ProblemKind::UnknownParent("zzzz".into())), "{kinds:?}");
     }
 
     #[test]

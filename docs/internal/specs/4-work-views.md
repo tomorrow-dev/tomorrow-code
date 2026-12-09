@@ -264,7 +264,7 @@ Budgets : JS initial ≤ 60 Ko brotli, CSS ≤ 14 Ko brotli ; Frise, palette, gr
 
 Chaque chantier : un commit par élément, `cargo check` des crates touchées, `pnpm -C web/app check`, e2e overflow/errors/real verts, budgets tenus, TUI et web dans le même lot.
 
-**C1. Modèle et API (fondation).** `tmrw-work::tracked` : champs § 1.2-1.3 (optionnels, conservés), `check` (cycle, parent imbriqué), valeurs déduites avec provenance, `.tmrw/views/` (lecture/écriture), commandes § 10, CLI.
+**C1. Modèle et API (fondation) — FAIT (données, commandes, routes, limite WIP du pilote ; reste : `sdk/openapi.json` si les routes changent).** `tmrw-work::tracked` : champs § 1.2-1.3 (optionnels, conservés), `check` (cycle, parent imbriqué), valeurs déduites avec provenance, `.tmrw/views/` (lecture/écriture), commandes § 10, CLI.
 Acceptation : un fichier de l'ancien format se lit et se réécrit à l'octet près ; un champ inconnu survit à une réécriture ; un cycle `after` est refusé par `BacklogSetAfter` et signalé par `check` ; `web_bindings` vert ; `sdk/openapi.json` à jour.
 
 **C2. Écran unique simple (Liste + Tableau + décision).** Route `/travail`, redirections, 3 états, bloc « Ce qui attend ta décision » avec triage (Oui / Plus tard / Non / Fusionner), mobile d'abord, test `e2e:controls`.

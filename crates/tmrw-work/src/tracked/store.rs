@@ -44,6 +44,10 @@ impl TrackedStore {
         }
     }
 
+    pub(super) fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// What identifies the source in the journal.
     pub(super) fn source_id(&self) -> &str {
         &self.id
@@ -124,6 +128,14 @@ impl TrackedStore {
             criteria: new.criteria,
             links: Vec::new(),
             body: new.body,
+            parent: None,
+            priority: None,
+            estimate: None,
+            labels: Vec::new(),
+            iteration: None,
+            lane: None,
+            fields: Default::default(),
+            layout: Default::default(),
         };
         write_atomic(&self.backlog_dir().join(item.file_name()), &item.render())?;
         Ok(item)
@@ -283,7 +295,7 @@ pub(super) fn read(path: &Path) -> Result<String, Error> {
     fs::read_to_string(path).map_err(|e| io(path, e))
 }
 
-fn write_atomic(path: &Path, text: &str) -> Result<(), Error> {
+pub(super) fn write_atomic(path: &Path, text: &str) -> Result<(), Error> {
     let dir = path.parent().expect("a file has a folder");
     fs::create_dir_all(dir).map_err(|e| io(dir, e))?;
     let name = path
@@ -295,7 +307,7 @@ fn write_atomic(path: &Path, text: &str) -> Result<(), Error> {
     fs::rename(&temporary, path).map_err(|e| io(path, e))
 }
 
-fn io(path: &Path, source: std::io::Error) -> Error {
+pub(super) fn io(path: &Path, source: std::io::Error) -> Error {
     Error::Io {
         path: path.display().to_string(),
         source,

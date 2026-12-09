@@ -4,24 +4,36 @@
 
 mod check;
 mod conflict;
+mod edit;
 mod first_run;
 mod frontmatter;
 mod import;
+mod infer;
 mod item;
+mod layout;
 mod milestone;
 mod propose;
 mod rank;
 mod source;
 mod store;
 mod triage;
+mod views;
 
 pub use check::{Problem, ProblemKind, check};
 pub use conflict::{AppetiteConflict, PriorityConflict};
+pub use edit::MilestonePatch;
 pub use first_run::{FirstRun, Stage};
 pub use import::Imported;
-pub use item::{Criterion, Item, Link, LinkKind, Status};
-pub use milestone::{Horizon, Milestone, PilotMode};
+pub use infer::{Effective, Provenance};
+pub use item::{
+    Criterion, Estimate, Item, Link, LinkKind, Priority, Status, is_iteration,
+};
+pub use layout::Layout;
+pub use milestone::{Health, Horizon, Milestone, PilotMode};
 pub use propose::{Proposal, Proposed, Written, open_issues};
 pub use rank::between;
 pub use store::{NewItem, Placement, TrackedStore};
 pub use triage::{Verdict, duplicates};
+pub use views::{
+    BoardSettings, Chart, ChartBy, ChartKind, SavedView, ViewGroup, ViewLayout, ViewSort, WipLimit,
+};

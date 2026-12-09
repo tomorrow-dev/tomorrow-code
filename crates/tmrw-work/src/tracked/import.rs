@@ -49,14 +49,11 @@ impl TrackedStore {
             } else {
                 Horizon::Next
             };
-            self.create_milestone(&Milestone {
-                id: id.clone(),
-                title: objective.name().to_owned(),
+            self.create_milestone(&Milestone::new(
+                id.clone(),
+                objective.name().to_owned(),
                 horizon,
-                appetite: None,
-                due: None,
-                pilot: None,
-            })?;
+            ))?;
             milestones.push((id, objective.name().to_owned()));
         }
         let mut done = 0;
