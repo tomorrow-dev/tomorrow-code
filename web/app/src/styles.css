@@ -754,6 +754,7 @@ svg.i {
 }
 .np-f {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
   padding: var(--sp-3) var(--sp-4);
@@ -762,7 +763,11 @@ svg.i {
 .np-f .sp {
   flex: 1;
 }
+.np-f .btn {
+  white-space: nowrap;
+}
 .np-host {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;

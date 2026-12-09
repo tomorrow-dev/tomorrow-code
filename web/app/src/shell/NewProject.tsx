@@ -89,11 +89,12 @@ export default function NewProject() {
     state.projects.find((p) => p.repo)?.repo?.split("/")[0] ??
     "";
   const path = () => `${workspace()}/${slug()}`;
-  /** The name offered before one is typed: `mon-projet`, else the first of `mon-projet-2`, `-3`… that is free. */
+  /** The name offered before one is typed, in the language of the page, else the first of `-2`, `-3`… that is free. */
   const freeName = () => {
     const taken = new Set(found()?.taken ?? []);
-    let name = "mon-projet";
-    for (let n = 2; taken.has(`${workspace()}/${name}`); n++) name = `mon-projet-${n}`;
+    const base = t("np.default_name");
+    let name = base;
+    for (let n = 2; taken.has(`${workspace()}/${name}`); n++) name = `${base}-${n}`;
     return name;
   };
   const name = () => typed() ?? freeName();
@@ -332,18 +333,19 @@ export default function NewProject() {
           </p>
         </Show>
         <div class="np-f">
-          <label for="np-host" class="np-host">
-            {t("np.host")}{" "}
-            <select
-              id="np-host"
-              name="np-host"
-              value={host()}
-              onChange={(e) => setHost(e.currentTarget.value)}
-            >
-              <For each={online()}>{(h) => <option value={h.id}>{h.name}</option>}</For>
-            </select>{" "}
-            <span class="muted">{t("np.host_local")}</span>
-          </label>
+          <Show when={online().length > 1}>
+            <label for="np-host" class="np-host">
+              {t("np.host")}{" "}
+              <select
+                id="np-host"
+                name="np-host"
+                value={host()}
+                onChange={(e) => setHost(e.currentTarget.value)}
+              >
+                <For each={online()}>{(h) => <option value={h.id}>{h.name}</option>}</For>
+              </select>
+            </label>
+          </Show>
           <Show when={(known()?.length ?? 0) > 0}>
             <label for="np-group" class="np-host">
               {t("np.group")}{" "}
