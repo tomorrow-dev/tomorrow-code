@@ -16,6 +16,10 @@ const out = values.out as string;
 mkdirSync(out, { recursive: true });
 
 await bench({ chrome: values.chrome as string, scenario: "default" }, async (page) => {
+  // Les données de démonstration sont en français : l'interface l'est aussi, sinon les deux langues se mêlent.
+  await page.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: "localStorage.setItem('tmrw.locale', 'fr')",
+  });
   for (const dark of [true, false]) {
     for (const width of [375, 1024, 1440]) {
       await page.view(width, dark);

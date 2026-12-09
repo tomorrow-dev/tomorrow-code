@@ -208,10 +208,8 @@
 }
 .pg-objectif .tg {
   padding: 10px 14px var(--sp-1);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--fs-sm);
+  font-weight: 600;
   color: var(--muted);
   border-top: 1px solid var(--border);
 }

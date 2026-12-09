@@ -389,17 +389,21 @@ export default function Capacite() {
         <Show when={r()}>
           {(rep) => (
             <>
-              <p class="say">
-                {t("cap.say_pre")} <b>{rep().week_pct} %</b> {t("cap.say_mid")}{" "}
-                <b class="sig-warn">{rep().forecast_pct} %</b>
-                <Show when={rep().full_account}>
-                  {" "}
-                  {t("cap.say_full", {
-                    name: state.accounts.find((a) => a.id === rep().full_account)?.name ?? "",
-                    day: weekday(rep().full_at ?? 0),
-                  })}
-                </Show>
-              </p>
+              <div class="hero">
+                <b class="big">{rep().week_pct} %</b>
+                <p>
+                  {t("cap.hero", { end: rep().forecast_pct })}
+                  <Show when={rep().full_account && rep().full_at}>
+                    {" "}
+                    <Bold
+                      text={t("cap.hero_full", {
+                        name: state.accounts.find((a) => a.id === rep().full_account)?.name ?? "",
+                        day: weekdayLong(rep().full_at ?? 0),
+                      })}
+                    />
+                  </Show>
+                </p>
+              </div>
               <div class="label">
                 {t("cap.accounts")} <span class="n">{state.accounts.length}</span>
                 <span class="sp" />

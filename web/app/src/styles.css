@@ -76,6 +76,16 @@
   --fs-xs: 11.5px;
   --fs-lg: 15px;
   --fs-xl: 20px;
+  /* Quatre rôles de texte : titre, section, corps, méta ; les capitales sont réservées aux en-têtes du rail. */
+  --text-title: var(--fs-xl);
+  --text-section: var(--fs-lg);
+  --text-body: var(--fs);
+  --text-meta: var(--fs-xs);
+  --card: var(--surface);
+  --radius-ctl: var(--radius);
+  --radius-card: var(--radius-lg);
+  --dur-fast: 120ms;
+  --dur-panel: 200ms;
   --row: 34px;
   --radius: 6px;
   --radius-sm: 4px;
@@ -1193,11 +1203,9 @@ kbd,
   align-items: center;
   gap: var(--sp-2);
   margin: 0 0 var(--sp-2);
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  color: var(--strong);
+  font-size: var(--text-section);
+  font-weight: 600;
 }
 .label .n {
   font-family: var(--mono);
@@ -1217,7 +1225,7 @@ kbd,
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
 }
 .card-pad {
   padding: 14px var(--sp-4);
@@ -1587,6 +1595,7 @@ button.item:hover {
 .qbar .qp,
 .qbar .qr {
   flex-shrink: 0;
+  white-space: nowrap;
 }
 .qbar .qp {
   color: var(--strong);

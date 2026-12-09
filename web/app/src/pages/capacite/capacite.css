@@ -1,4 +1,5 @@
 .pg-capacite .alert {
+  border-radius: var(--radius-card);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -21,7 +22,7 @@
   gap: var(--sp-3);
 }
 .pg-capacite .acc {
-  padding: 14px var(--sp-4);
+  padding: var(--sp-4);
 }
 .pg-capacite .acc-head {
   display: flex;
@@ -69,7 +70,7 @@
   min-height: 2px;
 }
 .pg-capacite .bars i.today {
-  background: var(--run);
+  background: var(--muted);
 }
 .pg-capacite .fc-line {
   display: flex;
@@ -86,17 +87,29 @@
 .pg-capacite .fc-line b.warn {
   color: var(--warn);
 }
-.pg-capacite .say {
-  font-size: var(--fs-lg);
-  margin: 0 0 18px;
-  color: var(--text);
+.pg-capacite .hero {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0 0 var(--sp-5);
 }
-.pg-capacite .say b {
+.pg-capacite .hero .big {
+  font-weight: 600;
+  font-size: 40px;
+  line-height: 1;
+  font-family: var(--mono);
+  color: var(--strong);
+}
+.pg-capacite .hero p {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: var(--text-section);
+  color: var(--muted);
+}
+.pg-capacite .hero p b {
   color: var(--strong);
   font-weight: 600;
-}
-.pg-capacite .say b.sig-warn {
-  color: var(--warn);
 }
 .pg-capacite .projs {
   display: grid;
