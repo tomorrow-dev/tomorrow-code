@@ -197,3 +197,16 @@ mod tests {
         );
     }
 }
+
+const PROGRESS: Localized = Localized::new("{} sur {}", "{} of {}");
+const MANY: usize = 5;
+
+/// Past this many questions the tabs give way to a bar of progress.
+pub(crate) fn many(count: usize) -> bool {
+    count >= MANY
+}
+
+/// `3 of 16`.
+pub(crate) fn progress(lang: Lang, at: usize, total: usize) -> String {
+    PROGRESS.fill(lang, &[&at, &total])
+}

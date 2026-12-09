@@ -2409,6 +2409,24 @@ fn tab_bar(form: &Form, width: usize, theme: Theme, lang: Lang) -> Line<'static>
     let current = Style::new().bg(theme.selection).bold();
     let dim_style = Style::new().fg(theme.dim);
     let mut spans = Vec::new();
+    let total = form.tabs().count();
+    if words::question::many(total) {
+        // Many questions: a bar of blocks and « 3 of 16 » instead of a row of tabs.
+        let at = match form.on_review() {
+            true => total,
+            false => form
+                .tabs()
+                .position(|tab| tab.current)
+                .map_or(0, |at| at + 1),
+        };
+        const BAR: usize = 16;
+        let filled = (at * BAR).div_ceil(total).min(BAR);
+        return Line::from(vec![
+            Span::styled("█".repeat(filled), Style::new().fg(theme.accent)),
+            Span::styled("░".repeat(BAR - filled), dim_style),
+            Span::raw(format!("  {}", words::question::progress(lang, at, total))),
+        ]);
+    }
     if form.has_tabs() {
         spans.push(Span::styled("←  ", dim_style));
     }
@@ -5951,6 +5969,35 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             call: None,
             agent: None,
         }
+    }
+
+    #[test]
+    fn sixteen_questions_show_a_bar_of_progress_instead_of_sixteen_tabs() {
+        let mut app = app();
+        let names: Vec<String> = (1..=16).map(|n| format!("Question number {n}?")).collect();
+        let questions: Vec<(&str, &str, bool)> = names
+            .iter()
+            .map(|name| (name.as_str(), "Shop", false))
+            .collect();
+        for (id, group) in questions.chunks(4).enumerate() {
+            app.on_event(&inquiry(&format!("q{id}"), None, group));
+        }
+        app.settle_dialog();
+
+        for width in [100, 60] {
+            let shown = screen(&mut app, width, 30);
+            assert!(shown.contains("█░░░░░░░░░░░░░░░  1 of 16"), "{shown}");
+            assert!(!shown.contains("☐ Shop"), "{shown}");
+            assert!(
+                shown.lines().all(|row| row.width() <= width as usize),
+                "{shown}"
+            );
+        }
+        app.apply(Action::Insert('1'));
+        assert!(
+            screen(&mut app, 100, 30).contains("██░░░░░░░░░░░░░░  2 of 16"),
+            "the bar moves with the answers"
+        );
     }
 
     #[test]
