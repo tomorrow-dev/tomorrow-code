@@ -317,6 +317,27 @@ impl Workspace {
         )
     }
 
+    /// The resources and templates the `@` menu offers, `server:uri` with their names, from the
+    /// servers the daemon keeps.
+    pub async fn resources(&self) -> Value {
+        let Some(mcp) = &self.mcp else {
+            return Value::Array(Vec::new());
+        };
+        let mut listed = mcp.mentionable_resources().await;
+        listed.extend(mcp.mentionable_templates().await);
+        Value::Array(
+            listed
+                .into_iter()
+                .map(|(label, name)| json!({ "label": label, "name": name }))
+                .collect(),
+        )
+    }
+
+    /// The resource `uri` of `server`, or why it cannot be read; `None` when no server has that name.
+    pub async fn resource(&self, server: &str, uri: &str) -> Option<Result<String, String>> {
+        self.mcp.as_ref()?.read_resource(server, uri).await
+    }
+
     pub fn mcp(&self) -> Value {
         Value::Array(
             self.mcp

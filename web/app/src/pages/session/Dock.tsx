@@ -542,11 +542,22 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     const sent = images()
       .filter((x) => value.includes(`[Image #${x.n}]`))
       .map((x) => x.image);
-    void send({
-      cmd: "session",
-      session: id(),
-      command: { type: "enqueue", text: value, after_turn: queue, ...(sent.length ? { images: sent } : {}) },
-    });
+    const mentionsResource = /(^|\s)@[^\s:]+:\S/.test(value);
+    void (
+      mentionsResource ? import("../view/assist").then((a) => a.resourceBlocks(value)) : Promise.resolve(null)
+    ).then((prepared) =>
+      send({
+        cmd: "session",
+        session: id(),
+        command: {
+          type: "enqueue",
+          text: value,
+          after_turn: queue,
+          ...(prepared ? { prepared } : {}),
+          ...(sent.length ? { images: sent } : {}),
+        },
+      }),
+    );
     setImages([]);
     setText("");
     if (field) field.style.height = "";

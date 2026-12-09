@@ -207,6 +207,8 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/preview", get(code_preview))
         .route("/api/files", get(code_files))
         .route("/api/search", get(code_search))
+        .route("/api/mcp/resources", get(mcp_resources))
+        .route("/api/mcp/resource", get(mcp_resource))
         .route("/api/git", get(code_git))
         .route("/api/commit", get(code_commit))
         .route("/api/capture", get(code_capture))
@@ -866,6 +868,33 @@ async fn code_preview(State(app): State<Arc<App>>, Query(query): Query<CodeQuery
 
 async fn code_files(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>) -> Response {
     on_code(&app, query.p.as_deref(), |code, _| Ok(code.files())).await
+}
+
+/// The MCP resources a prompt may mention (`@server:uri`), as the daemon's servers list them.
+async fn mcp_resources(State(app): State<Arc<App>>) -> Response {
+    match app.backend.workspace() {
+        Some(workspace) => Json(workspace.resources().await).into_response(),
+        None => Json(Vec::<String>::new()).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct ResourceQuery {
+    server: String,
+    uri: String,
+}
+
+/// The text of one MCP resource: 404 when no server has that name, 502 with the reason when the
+/// server cannot read it.
+async fn mcp_resource(State(app): State<Arc<App>>, Query(query): Query<ResourceQuery>) -> Response {
+    let Some(workspace) = app.backend.workspace() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    match workspace.resource(&query.server, &query.uri).await {
+        Some(Ok(text)) => ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response(),
+        Some(Err(why)) => (StatusCode::BAD_GATEWAY, why).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn code_search(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>) -> Response {

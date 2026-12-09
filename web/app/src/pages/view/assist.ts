@@ -77,9 +77,20 @@ async function suggest(sigil: "@" | "/", query: string, project: string): Promis
         icon: "bot" as const,
         ins: `@${x.name}`,
       }));
+    const resources = await once<{ label: string; name: string }[]>(`/api/mcp/resources`, []);
     const files = project ? await once<string[]>(`/api/files?p=${p}`, []) : [];
     return [
       ...agents,
+      ...resources
+        .filter((r) => r.label.toLowerCase().includes(q))
+        .slice(0, 8)
+        .map((r) => ({
+          grp: t("ac.resources"),
+          label: `@${r.label}`,
+          note: r.name,
+          icon: "server" as const,
+          ins: `@${r.label}`,
+        })),
       ...files
         .filter((f) => f.toLowerCase().includes(q))
         .slice(0, 8)
@@ -105,6 +116,34 @@ async function suggest(sigil: "@" | "/", query: string, project: string): Promis
       ins: v,
     })),
   ];
+}
+
+/**
+ * What the model reads after a prompt that mentions `@server:uri`: each resource the daemon lists
+ * and reads, as the terminal attaches it. `null` when the prompt mentions none.
+ */
+export async function resourceBlocks(text: string): Promise<string | null> {
+  const listed = await once<{ label: string }[]>(`/api/mcp/resources`, []);
+  const known = new Set(listed.map((r) => r.label));
+  const blocks: string[] = [];
+  for (const [, label] of text.matchAll(/(?:^|\s)@(\S+)/g)) {
+    const mention = label?.replace(/[.,;:!?)]+$/, "") ?? "";
+    const found = [label ?? "", mention].find((m) => known.has(m));
+    if (!found) continue;
+    const at = found.indexOf(":");
+    const server = found.slice(0, at);
+    const uri = found.slice(at + 1);
+    const res = await http(
+      `/api/mcp/resource?server=${encodeURIComponent(server)}&uri=${encodeURIComponent(uri)}`,
+    );
+    const open = `<mcp-resource server="${server}" uri="${uri}"`;
+    blocks.push(
+      res.ok
+        ? `${open}>\n${await res.text()}\n</mcp-resource>`
+        : `${open} attached="no">${await res.text()}</mcp-resource>`,
+    );
+  }
+  return blocks.length ? `${text}\n\n[tmrw] The user mentioned files with @:\n${blocks.join("\n")}` : null;
 }
 
 /** Sends a file to the daemon and returns the id the session start refers to. */

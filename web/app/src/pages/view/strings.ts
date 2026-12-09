@@ -1,6 +1,7 @@
 export const fr = {
   "ac.agents": "Agents",
   "ac.files": "Fichiers",
+  "ac.resources": "Ressources MCP",
   "ac.skills": "Skills",
   "ac.commands": "Commandes",
   "ac.you": "toi",
@@ -59,6 +60,7 @@ export const fr = {
 export const en: Record<keyof typeof fr, string> = {
   "ac.agents": "Agents",
   "ac.files": "Files",
+  "ac.resources": "MCP resources",
   "ac.skills": "Skills",
   "ac.commands": "Commands",
   "ac.you": "you",
