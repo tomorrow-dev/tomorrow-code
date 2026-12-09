@@ -28,8 +28,6 @@ Synthèse de la nuit (146 commits sur `main` depuis le 2026-12-08 20 h), d'aprè
 4. **A1-025 / 026, démarrage lent** : ouvrir le port d'abord avec 503 « démarrage » ? Reco : oui, mesurer avec `bench/perf.sh` avant tout chiffre.
 6. **A1-023, installation du service** : proposer pour tout daemon sans service, une fois par appareil, refusable ? Reco : oui.
 7. **A1-036** : aucune suggestion tant que l'instance est vide ? Reco : oui, déjà le cas dans le code.
-8. **Temps gagné par élément** : max(30 min, 6 × délai machine), à confirmer.
-9. **Pilote en mode « Je valide »** : un élément arrête tout le pilote (fusion irréversible) ; voulu par le texte du pilote, à confirmer.
 
 ## 4. Risques
 

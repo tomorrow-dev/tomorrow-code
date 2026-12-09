@@ -1840,3 +1840,8 @@ est enregistrée avec la question, donc à côté de la décision. « Annuler »
 projet, une minute au plus, dernière question d'abord) avant de remettre la décision en attente ; si elle échoue, rien
 ne bouge. Sans `undo` sur une option choisie, la décision revient en attente, l'effet reste, et le bouton le dit.
 
+## Pilote « Je valide » et temps gagné (2026-12-09)
+
+Tranché : toutes les recommandations. En mode « Je valide », seul l'élément dont la fusion attend (entrée `merge` de
+l'inbox) est retenu, avec ceux qui le suivent par `after` ; le pilote continue avec les éléments indépendants. Temps
+gagné par élément livré : max(30 min, 6 × délai machine), formule confirmée.

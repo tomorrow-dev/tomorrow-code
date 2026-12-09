@@ -43,10 +43,6 @@ Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé 
 
 - **Question :** captures avant/après par élément : lancées par le skill `run` (P8b), sur la prévisualisation locale
   avec les données de démo. Recommandation : le faire en P8b, après la fusion, sans bloquer l'élément.
-## Temps gagné par élément (2026-12-08)
-
-- **Estimation du temps gagné :** max(30 min, 6 × délai machine) par élément livré, à confirmer ou remplacer.
-
 ## Critique de complétude du backlog (2026-12-09)
 
 Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par ligne dans `parity.md`), A1-002, `tmrw update` qui relance le daemon ; les 6 éléments `.tmrw/backlog` déjà cochés dans l'archive sont passés `done`. Restent ouverts, sans travail possible seul :
@@ -56,7 +52,7 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
 - **P14, workflows lancés à la main comme nœuds du graphe, fait le 2026-12-09 (nœud `adhoc` sans PR)** : dépend de la même décision sur le graphe durable (moteur d'autonomie, ligne « Moteur d'autonomie » du backlog) ; recommandation : enregistrer `tmrw workflow --bg` comme nœud `adhoc` sans PR.
 - **Vitesse perçue mesurée, P12, P4 (fin), `/batch` et workflows, backlog piloté, intégrations retenues, B1, matrice à 100 %** : chacun est un lot de plusieurs éléments non spécifiés ou attend une mesure de 3 jours de garde verte ; à découper en éléments du backlog avant de les confier à un agent.
 - **Valider les 9 tâches Rust du corpus, #182** : hôte injoignable (`build-host`) et session tierce.
-- **Rejouer en conditions réelles (dogfood)** : activité continue d'usage ; premier rejeu fait le 2026-12-09 par `bench/autonomy-dogfood.sh` (sans réseau, à relancer à chaque friction), restes `d0g1` et `d0g2`. Un élément du pilote en mode « Je valide » arrête tout le pilote (la demande de fusion est irréversible) : voulu par le texte du pilote, à confirmer.
+- **Rejouer en conditions réelles (dogfood)** : activité continue d'usage ; premier rejeu fait le 2026-12-09 par `bench/autonomy-dogfood.sh` (sans réseau, à relancer à chaque friction), restes `d0g1` et `d0g2`.
 ## A2 : audit A1-008 et suivants, reste et cadrage (2026-12-09)
 
 - **Corrigé (attendu sans ambiguïté) :** A1-021 pour les états de session du daemon (« waiting for a message », « starting »,
