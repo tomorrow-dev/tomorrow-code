@@ -157,9 +157,12 @@ pub(super) fn merge_base(worktree: &Path) -> Option<String> {
 
 /// The files the change of `worktree` touches since `base`, relative to its root.
 pub(super) fn changed_files(worktree: &Path, base: &str) -> Vec<String> {
-    git(worktree, &["diff", "--name-only", &format!("{base}...HEAD")])
-        .map(|names| names.lines().map(str::to_owned).collect())
-        .unwrap_or_default()
+    git(
+        worktree,
+        &["diff", "--name-only", &format!("{base}...HEAD")],
+    )
+    .map(|names| names.lines().map(str::to_owned).collect())
+    .unwrap_or_default()
 }
 
 /// The first of `commands` that exits non-zero in `worktree`, run by the shell in order.

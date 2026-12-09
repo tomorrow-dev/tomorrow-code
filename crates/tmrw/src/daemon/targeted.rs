@@ -32,7 +32,10 @@ pub(super) fn commands(root: &Path, files: &[String]) -> Vec<String> {
     }
     for dir in nodes {
         let dir = if dir.is_empty() { ".".to_owned() } else { dir };
-        commands.push(format!("npm --prefix '{}' test", dir.replace('\'', "'\\''")));
+        commands.push(format!(
+            "npm --prefix '{}' test",
+            dir.replace('\'', "'\\''")
+        ));
     }
     commands
 }

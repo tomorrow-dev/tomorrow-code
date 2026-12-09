@@ -371,7 +371,11 @@ mod tests {
             available: Some("0.1.1".to_owned()),
             ..Status::default()
         };
-        assert!(status.detail().ends_with("0.1.1 ready, put in place at once"));
+        assert!(
+            status
+                .detail()
+                .ends_with("0.1.1 ready, put in place at once")
+        );
         assert_eq!(
             status.phrase(),
             format!("daemon.update_ready\u{1f}{VERSION}\u{1f}0.1.1")
@@ -389,9 +393,7 @@ mod tests {
         .write(data.path());
         assert!(!Switch::new(data.path()).on_start(&mut |_| {}));
         let status = Status::read(data.path());
-        assert_eq!(
-            status.available, None
-        );
+        assert_eq!(status.available, None);
         assert!(status.phrase().starts_with("daemon.update_checked"));
     }
 }
