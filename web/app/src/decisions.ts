@@ -149,5 +149,32 @@ export function snooze(list: Decision[]): void {
   settle(list, t("queue.snoozed"), (d) => send({ cmd: "snooze_decision", id: d.id }), 2500);
 }
 
+const KIND_WORDS = new Set(["framing", "scoping", "scope", "question", "notice", "drift", "budget", "trust"]);
+
+/** The first sentence of a text, Markdown marks dropped, cut at `max` characters. */
+export function firstSentence(text: string, max = 90): string {
+  const plain = text
+    .replace(/[*_`#>]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const cut = /^.*?[.!?…](?=\s|$)/.exec(plain)?.[0] ?? plain;
+  return cut.length > max ? `${cut.slice(0, max - 1).trimEnd()}…` : cut;
+}
+
+/** What a decision is about in plain words: a title that only repeats its kind ("framing") is replaced by its content. */
+export function decisionTitle(d: Decision): string {
+  const title = say(d.title);
+  const bare = KIND_WORDS.has(title.trim().toLowerCase()) || title.trim().toLowerCase() === d.kind;
+  if (!bare) return firstSentence(title);
+  const det = d.detail;
+  const q = det.kind === "scoping" ? det.questions[0] : det.kind === "question" ? det.question : undefined;
+  const text =
+    (q && q.text.trim().toLowerCase() !== title.trim().toLowerCase() ? q.text : "") ||
+    (d.recommended ? say(d.recommended) : "") ||
+    q?.options[0] ||
+    title;
+  return firstSentence(say(text));
+}
+
 /** Kinds settled on the row itself; scoping and drift open the drawer. */
 export const SIMPLE_KINDS = new Set(["delivery", "budget", "trust", "permission", "question"]);

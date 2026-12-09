@@ -1,6 +1,6 @@
 import { createSignal, For, type JSX, Show } from "solid-js";
 import { state } from "../../data";
-import { queue, resolve, SIMPLE_KINDS } from "../../decisions";
+import { decisionTitle, queue, resolve, SIMPLE_KINDS } from "../../decisions";
 import { plainDate, projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
@@ -129,7 +129,7 @@ export default function Home() {
                         else setOpenDecision(d.id);
                       }}
                     >
-                      <Who project={d.project} title={say(d.title)} />
+                      <Who project={d.project} title={decisionTitle(d)} />
                       <button class="btn sm" type="button" data-act>
                         {say(d.action)}
                       </button>

@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { isLeaving, queue, resolve, snooze } from "../../decisions";
+import { decisionTitle, isLeaving, queue, resolve, snooze } from "../../decisions";
 import type { Decision } from "../../gen/Decision";
 import { say, t } from "../../i18n";
 import { Code } from "../../rich";
@@ -157,7 +157,7 @@ export default function DecisionScreen() {
             <>
               <div class="ds-b">
                 <h2 class="ds-q">
-                  <Code text={say(d().title)} />
+                  <Code text={decisionTitle(d())} />
                 </h2>
                 <div class="ds-rec">
                   <small>{t("decide.recommended")}</small>
