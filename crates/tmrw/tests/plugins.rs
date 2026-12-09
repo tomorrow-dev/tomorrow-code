@@ -210,8 +210,9 @@ async fn an_installed_plugin_brings_its_skills_and_agents_and_says_nothing_of_to
     );
     assert!(tools.contains("senior-mode:reviewer"), "{tools}");
     assert!(
-        home.claude()
-            .join("plugins/data/senior-mode-senior-mode")
+        home.dir
+            .path()
+            .join("home/.config/tmrw/plugins/data/senior-mode-senior-mode")
             .is_dir()
     );
 }
@@ -274,8 +275,9 @@ async fn plugin_dir_loads_a_plugin_for_the_session() {
             .contains(&json!("senior-mode:verify"))
     );
     assert!(
-        home.claude()
-            .join("plugins/data/senior-mode-inline")
+        home.dir
+            .path()
+            .join("home/.config/tmrw/plugins/data/senior-mode-inline")
             .is_dir()
     );
 }

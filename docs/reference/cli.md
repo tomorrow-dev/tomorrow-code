@@ -58,6 +58,7 @@ Every command and subcommand of `tmrw`, with its options and arguments.
   - [`tmrw doctor`](#tmrw-doctor)
   - [`tmrw install`](#tmrw-install)
   - [`tmrw update`](#tmrw-update)
+  - [`tmrw release-notes`](#tmrw-release-notes)
   - [`tmrw uninstall`](#tmrw-uninstall)
   - [`tmrw import`](#tmrw-import)
   - [`tmrw export`](#tmrw-export)
@@ -77,6 +78,15 @@ Every command and subcommand of `tmrw`, with its options and arguments.
     - [`tmrw github install`](#tmrw-github-install)
     - [`tmrw github run`](#tmrw-github-run)
   - [`tmrw pr`](#tmrw-pr)
+  - [`tmrw backlog`](#tmrw-backlog)
+    - [`tmrw backlog check`](#tmrw-backlog-check)
+    - [`tmrw backlog import`](#tmrw-backlog-import)
+    - [`tmrw backlog add`](#tmrw-backlog-add)
+    - [`tmrw backlog propose`](#tmrw-backlog-propose)
+  - [`tmrw skills`](#tmrw-skills)
+    - [`tmrw skills proposed`](#tmrw-skills-proposed)
+    - [`tmrw skills accept`](#tmrw-skills-accept)
+    - [`tmrw skills reject`](#tmrw-skills-reject)
   - [`tmrw schedule`](#tmrw-schedule)
     - [`tmrw schedule add`](#tmrw-schedule-add)
     - [`tmrw schedule list`](#tmrw-schedule-list)
@@ -261,7 +271,7 @@ tmrw [OPTIONS] [PROMPT] [COMMAND]
 | `--tmux` | `[<MODE>]` |  |  | Create a tmux session for the worktree (requires --worktree) |
 | `--add-dir` | `<DIRECTORIES>...` |  |  | More directories the model can access, beside the working directory |
 
-Subcommands: [`login`](#tmrw-login), [`logout`](#tmrw-logout), [`auth`](#tmrw-auth), [`bench`](#tmrw-bench), [`skill`](#tmrw-skill), [`policy`](#tmrw-policy), [`mcp`](#tmrw-mcp), [`plugin`](#tmrw-plugin), [`config`](#tmrw-config), [`acp`](#tmrw-acp), [`app-server`](#tmrw-app-server), [`models`](#tmrw-models), [`doctor`](#tmrw-doctor), [`install`](#tmrw-install), [`update`](#tmrw-update), [`uninstall`](#tmrw-uninstall), [`import`](#tmrw-import), [`export`](#tmrw-export), [`audit`](#tmrw-audit), [`web`](#tmrw-web), [`api`](#tmrw-api), [`docs`](#tmrw-docs), [`desktop`](#tmrw-desktop), [`github`](#tmrw-github), [`pr`](#tmrw-pr), [`schedule`](#tmrw-schedule), [`trigger`](#tmrw-trigger), [`queue`](#tmrw-queue), [`daemon`](#tmrw-daemon), [`project`](#tmrw-project), [`group`](#tmrw-group), [`remote`](#tmrw-remote), [`teleport`](#tmrw-teleport), [`worker`](#tmrw-worker), [`attach`](#tmrw-attach), [`logs`](#tmrw-logs), [`stop`](#tmrw-stop), [`rm`](#tmrw-rm), [`batch`](#tmrw-batch), [`workflow`](#tmrw-workflow), [`respawn`](#tmrw-respawn), [`agents`](#tmrw-agents), [`apply`](#tmrw-apply), [`serve`](#tmrw-serve), [`exec`](#tmrw-exec), [`session`](#tmrw-session), [`debug`](#tmrw-debug), [`db`](#tmrw-db), [`purge`](#tmrw-purge), [`agent`](#tmrw-agent), [`usage`](#tmrw-usage), [`stats`](#tmrw-stats), [`auto-mode`](#tmrw-auto-mode), [`auto`](#tmrw-auto), [`run`](#tmrw-run), [`review`](#tmrw-review), [`resume`](#tmrw-resume), [`fork`](#tmrw-fork), [`archive`](#tmrw-archive), [`unarchive`](#tmrw-unarchive), [`sandbox`](#tmrw-sandbox), [`completion`](#tmrw-completion).
+Subcommands: [`login`](#tmrw-login), [`logout`](#tmrw-logout), [`auth`](#tmrw-auth), [`bench`](#tmrw-bench), [`skill`](#tmrw-skill), [`policy`](#tmrw-policy), [`mcp`](#tmrw-mcp), [`plugin`](#tmrw-plugin), [`config`](#tmrw-config), [`acp`](#tmrw-acp), [`app-server`](#tmrw-app-server), [`models`](#tmrw-models), [`doctor`](#tmrw-doctor), [`install`](#tmrw-install), [`update`](#tmrw-update), [`release-notes`](#tmrw-release-notes), [`uninstall`](#tmrw-uninstall), [`import`](#tmrw-import), [`export`](#tmrw-export), [`audit`](#tmrw-audit), [`web`](#tmrw-web), [`api`](#tmrw-api), [`docs`](#tmrw-docs), [`desktop`](#tmrw-desktop), [`github`](#tmrw-github), [`pr`](#tmrw-pr), [`backlog`](#tmrw-backlog), [`skills`](#tmrw-skills), [`schedule`](#tmrw-schedule), [`trigger`](#tmrw-trigger), [`queue`](#tmrw-queue), [`daemon`](#tmrw-daemon), [`project`](#tmrw-project), [`group`](#tmrw-group), [`remote`](#tmrw-remote), [`teleport`](#tmrw-teleport), [`worker`](#tmrw-worker), [`attach`](#tmrw-attach), [`logs`](#tmrw-logs), [`stop`](#tmrw-stop), [`rm`](#tmrw-rm), [`batch`](#tmrw-batch), [`workflow`](#tmrw-workflow), [`respawn`](#tmrw-respawn), [`agents`](#tmrw-agents), [`apply`](#tmrw-apply), [`serve`](#tmrw-serve), [`exec`](#tmrw-exec), [`session`](#tmrw-session), [`debug`](#tmrw-debug), [`db`](#tmrw-db), [`purge`](#tmrw-purge), [`agent`](#tmrw-agent), [`usage`](#tmrw-usage), [`stats`](#tmrw-stats), [`auto-mode`](#tmrw-auto-mode), [`auto`](#tmrw-auto), [`run`](#tmrw-run), [`review`](#tmrw-review), [`resume`](#tmrw-resume), [`fork`](#tmrw-fork), [`archive`](#tmrw-archive), [`unarchive`](#tmrw-unarchive), [`sandbox`](#tmrw-sandbox), [`completion`](#tmrw-completion).
 
 ## tmrw login
 
@@ -928,6 +938,14 @@ Replace this binary by the newest release of the channel, after checking its sig
 tmrw update [OPTIONS]
 ```
 
+## tmrw release-notes
+
+Show what is new in each release, from the notes compiled into this binary
+
+```text
+tmrw release-notes [OPTIONS]
+```
+
 ## tmrw uninstall
 
 Remove the binary put by `tmrw install`; `--purge` also removes the data and settings
@@ -1142,6 +1160,105 @@ tmrw pr [OPTIONS] <NUMBER>
 | Argument | Value | Default | Possible values | Description |
 | --- | --- | --- | --- | --- |
 | `<NUMBER>` |  |  |  | Number of the pull request to check out |
+
+## tmrw backlog
+
+Check the backlog files of the project (`.tmrw/backlog`, `.tmrw/roadmap`)
+
+```text
+tmrw backlog [OPTIONS] <COMMAND>
+```
+
+Subcommands: [`check`](#tmrw-backlog-check), [`import`](#tmrw-backlog-import), [`add`](#tmrw-backlog-add), [`propose`](#tmrw-backlog-propose).
+
+## tmrw backlog check
+
+Check the items and milestones of `.tmrw/backlog` and `.tmrw/roadmap`
+
+```text
+tmrw backlog check [OPTIONS]
+```
+
+## tmrw backlog import
+
+Convert a backlog file into items of `.tmrw/backlog`, one milestone per section; the file is kept
+
+```text
+tmrw backlog import [OPTIONS]
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `--from` | `<FROM>` |  |  | The backlog file, relative to the project (`tickets.source`, else `docs/backlog.md`) |
+
+## tmrw backlog add
+
+File what an agent found (a bug, a sub-task, a risk) as a `proposed` item at the end of the backlog: nothing is notified, nothing is reordered, the pilot does not take it
+
+```text
+tmrw backlog add [OPTIONS] <TITLE>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<TITLE>` |  |  |  | The title of the item |
+| `--body` | `<BODY>` |  |  | Why it matters, written as the body of the item |
+| `--milestone` | `<MILESTONE>` |  |  | The milestone it belongs to |
+
+## tmrw backlog propose
+
+Propose a roadmap from the repository (README, TODO files, comments, open issues): shown only, `--write` keeps it as `proposed` items that the pilot does not take
+
+```text
+tmrw backlog propose [OPTIONS]
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `--write` |  |  |  | Write the proposal under `.tmrw/` (a project with a backlog or a roadmap is left alone) |
+| `--goal` | `<GOAL>` |  |  | What to deliver first, when the repository says nothing |
+
+## tmrw skills
+
+The skills the agent proposes at the end of an item: list, accept or reject them
+
+```text
+tmrw skills [OPTIONS] <COMMAND>
+```
+
+Subcommands: [`proposed`](#tmrw-skills-proposed), [`accept`](#tmrw-skills-accept), [`reject`](#tmrw-skills-reject).
+
+## tmrw skills proposed
+
+List the skills proposed by the agent and waiting for you
+
+```text
+tmrw skills proposed [OPTIONS]
+```
+
+## tmrw skills accept
+
+Keep a proposed skill: it moves to `.tmrw/skills`
+
+```text
+tmrw skills accept [OPTIONS] <NAME>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<NAME>` |  |  |  |  |
+
+## tmrw skills reject
+
+Delete a proposed skill
+
+```text
+tmrw skills reject [OPTIONS] <NAME>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<NAME>` |  |  |  |  |
 
 ## tmrw schedule
 
