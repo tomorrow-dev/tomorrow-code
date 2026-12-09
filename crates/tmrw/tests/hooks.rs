@@ -1023,7 +1023,7 @@ async fn the_hooks_of_an_enabled_plugin_run_with_its_root_and_data() {
     let data = project
         .dir
         .path()
-        .join("home/.claude/plugins/data/guard-market");
+        .join("home/.config/tmrw/plugins/data/guard-market");
     assert_eq!(
         logged.trim(),
         format!("{}|{}", root.display(), data.display())

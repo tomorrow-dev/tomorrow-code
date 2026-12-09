@@ -109,7 +109,7 @@ fn mcp_add_get_list_and_remove_share_the_files_of_claude_code() {
         "x",
     ]);
     assert_eq!(added.0, Some(0), "{added:?}");
-    let file = std::fs::read_to_string(cwd.join(".mcp.json")).unwrap();
+    let file = std::fs::read_to_string(cwd.join(".tmrw/mcp.json")).unwrap();
     let file = serde_json::from_str::<serde_json::Value>(&file).unwrap();
     assert_eq!(
         file["mcpServers"]["db"],
@@ -131,7 +131,7 @@ fn mcp_add_get_list_and_remove_share_the_files_of_claude_code() {
         "https://example.test/mcp",
     ]);
     assert_eq!(web.0, Some(0), "{web:?}");
-    assert!(home.join(".claude.json").exists());
+    assert!(home.join(".config/tmrw/mcp.json").exists());
 
     let list = run(&["list"]);
     assert_eq!(list.0, Some(0), "{list:?}");

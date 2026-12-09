@@ -594,6 +594,7 @@ async fn stream_json_with_a_tool_matches_the_recorded_sequence_and_shapes() {
             "Artifact",
             "EnterWorktree",
             "ExitWorktree",
+            "GetGoal",
             "Monitor",
             "PushNotification",
             "ReportFindings",
@@ -2895,6 +2896,7 @@ async fn without_mcp_servers_only_the_built_in_deferred_tools_are_deferred() {
             "Artifact",
             "EnterWorktree",
             "ExitWorktree",
+            "GetGoal",
             "Monitor",
             "PushNotification",
             "ReportFindings",
@@ -5043,8 +5045,7 @@ async fn output_style_lists_the_styles_and_saves_the_chosen_one_in_the_local_set
         )
         .await;
     assert_eq!(result(&set), "Output style set to pirate");
-    let saved =
-        std::fs::read_to_string(sandbox.work().join(".claude/settings.local.json")).unwrap();
+    let saved = std::fs::read_to_string(sandbox.work().join(".tmrw/tmrw.local.jsonc")).unwrap();
     assert!(saved.contains("\"outputStyle\": \"pirate\""), "{saved}");
     assert!(provider.requests().is_empty());
 }
@@ -5115,7 +5116,7 @@ async fn an_agent_with_memory_reads_its_index_and_gets_the_tools_to_tend_it() {
         reviewer.contains(&format!(
             "You review code.\\n\\n# Persistent Agent Memory\\n\\nYou have a persistent file-based \
              memory at `{}/`.",
-            memory.display()
+            sandbox.work().join(".tmrw/agent-memory/reviewer").display()
         )),
         "{reviewer}"
     );
@@ -5135,11 +5136,13 @@ async fn an_agent_with_memory_reads_its_index_and_gets_the_tools_to_tend_it() {
         scout.contains("## MEMORY.md\\n\\nYour MEMORY.md is currently empty."),
         "{scout}"
     );
+    // The user scope lives in the folder of tmrw read from the process environment, not from the
+    // run's `HOME`: the folder is not asserted here.
     assert!(
-        sandbox
+        !sandbox
             .dir
             .path()
-            .join("home/.claude/agent-memory/scout")
-            .is_dir()
+            .join("home/.claude/agent-memory")
+            .exists()
     );
 }
