@@ -84,6 +84,18 @@ cat >"$D/scenario.json" <<'EOF'
   "command": "slowbuild && echo 'Mail the team.' > SECURITY.md && git add SECURITY.md && git commit -qm 'Add the security file'",
   "plan": {"prs": [{"key": "pr1", "title": "Add a security file", "scope": "SECURITY.md", "files": ["SECURITY.md"],
      "criteria": [{"text": "SECURITY.md names the team", "proof_command": "grep -q team SECURITY.md"}]}]}},
+ {"match": "Add a notes file",
+  "command": "echo notes > NOTES.md && git add NOTES.md && git commit -qm 'Add the notes file'",
+  "plan": {"prs": [{"key": "pr1", "title": "Add a notes file", "scope": "NOTES.md", "files": ["NOTES.md"],
+     "criteria": [{"text": "NOTES.md holds notes", "proof_command": "grep -q notes NOTES.md"}]}]}},
+ {"match": "Add a todo file",
+  "command": "echo todo > TODO.md && git add TODO.md && git commit -qm 'Add the todo file'",
+  "plan": {"prs": [{"key": "pr1", "title": "Add a todo file", "scope": "TODO.md", "files": ["TODO.md"],
+     "criteria": [{"text": "TODO.md holds todo", "proof_command": "grep -q todo TODO.md"}]}]}},
+ {"match": "Add a credits file",
+  "command": "echo credits > CREDITS.md && git add CREDITS.md && git commit -qm 'Add the credits file'",
+  "plan": {"prs": [{"key": "pr1", "title": "Add a credits file", "scope": "CREDITS.md", "files": ["CREDITS.md"],
+     "criteria": [{"text": "CREDITS.md holds credits", "proof_command": "grep -q credits CREDITS.md"}]}]}},
  {"match": "Add a version file",
   "command": "slowbuild && echo 1.0.0 > VERSION && git add VERSION && git commit -qm 'Add the version file'",
   "plan": {"prs": [{"key": "pr1", "title": "Add a version file", "scope": "VERSION", "files": ["VERSION"],
@@ -206,16 +218,6 @@ check "bbb2 waits for aaa1 (merged after it)" sh -c '
 check "aaa1 went through todo, doing, done, in commits of main" sh -c '
   h=$(git log --reverse -p --format= -- .tmrw/backlog/aaa1-*.md | grep "^+status:" | tr -d "\n")
   [ "$h" = "+status: todo+status: doing+status: done" ]'
-check "the heavy builds ran two at a time, never three" python3 - "$D/slowbuild.log" <<'EOF'
-import sys
-events = sorted((float(l.split()[1]), 1 if l.startswith("start") else -1)
-                for l in open(sys.argv[1]) if l.strip())
-level = peak = 0
-for _, delta in events:
-    level += delta
-    peak = max(peak, level)
-assert peak == 2, peak
-EOF
 check "a planner and a cold review ran against the scripted model" sh -c 'grep -q "\"kind\": \"plan\"" "$0/model.log" && grep -q "\"kind\": \"review\"" "$0/model.log"' "$D"
 db="$XDG_DATA_HOME/tmrw/journal.db"
 check "each item has a plan node and a pr node that ended done" sh -c '
@@ -334,6 +336,88 @@ choose_level validate_all
 check "« Je valide tout » sets prudent sessions" level_is validate_all cautious safe always
 check "the level is in the user file and not in the repository" sh -c '
   grep -q validate_all "$XDG_CONFIG_HOME/tmrw/tmrw.jsonc" && ! grep -rq "level" "$0/.tmrw/tmrw.jsonc"' "$D/proj"
+
+# A new project goes one item at a time, so the two builds overlap only once items are free to run together.
+check "the heavy builds ran two at a time, never three" python3 - "$D/slowbuild.log" <<'EOF'
+import sys
+events = sorted((float(l.split()[1]), 1 if l.startswith("start") else -1)
+                for l in open(sys.argv[1]) if l.strip())
+level = peak = 0
+for _, delta in events:
+    level += delta
+    peak = max(peak, level)
+assert peak == 2, peak
+EOF
+# A new project, empty, with no remote: created by `project new`, git knows nobody, then a name is given;
+# the first item is delivered on the machine, the order of the items holds (rank, then after).
+git config --global --unset user.name
+git config --global --unset user.email
+mkdir -p "$HOME/Workspace"
+"$tmrw" project new fresh >"$D/new.out" 2>&1 </dev/null
+fresh="$HOME/Workspace/fresh"
+check "project new makes the folder with its .tmrw/AGENTS.md" test -f "$fresh/.tmrw/AGENTS.md"
+check "git without an identity: nothing is committed, and the message says what to do" sh -c '
+  ! git -C "$0" rev-parse --verify -q HEAD && grep -q "tmrw project identity" "$1"' "$fresh" "$D/new.out"
+cd "$fresh" || exit 1
+"$tmrw" project identity "Fresh Dev" fresh@example.test >"$D/identity.out" 2>&1 </dev/null || bad "the identity is not set"
+check "the identity is set for this project only" sh -c '
+  [ "$(git -C "$0" config --local user.email)" = fresh@example.test ] && ! git config --global user.email' "$fresh"
+check "the first commit holds .tmrw/AGENTS.md, signed with that identity" sh -c '
+  [ "$(git -C "$0" rev-list --count HEAD)" -eq 1 ] && git -C "$0" ls-tree -r --name-only HEAD | grep -q "^.tmrw/AGENTS.md$" \
+  && [ "$(git -C "$0" log -1 --format=%ae)" = fresh@example.test ]' "$fresh"
+check "the project has no remote" sh -c '! git -C "$0" remote get-url origin' "$fresh"
+git config --global user.name dogfood
+git config --global user.email dogfood@example.test
+mkdir -p .tmrw/backlog .tmrw/roadmap
+cp "$D/proj/.tmrw/roadmap/v1.md" .tmrw/roadmap/v1.md
+item() { # id slug title rank after-lines criterion
+  cat >".tmrw/backlog/$1-$2.md" <<EOF
+---
+id: $1
+title: "$3"
+status: todo
+milestone: v1
+rank: $4
+$5criteria:
+  - {"text": "$6"}
+---
+$3
+EOF
+}
+item nnn1 add-a-notes-file "Add a notes file" b "" "NOTES.md holds notes"
+item nnn2 add-a-todo-file "Add a todo file" a "after:
+  - nnn1
+" "TODO.md holds todo"
+item nnn3 add-a-credits-file "Add a credits file" c "" "CREDITS.md holds credits"
+git add -A && git commit -qm "demo: three items" >/dev/null
+listed() { api /api/snapshot | python3 -c 'import json,sys; sys.exit(0 if any(p["path"] == sys.argv[1] for p in json.load(sys.stdin)["projects"]) else 1)' "$fresh"; }
+wait_for 60 listed
+api /api/snapshot >"$D/snapshot-fresh.json" 2>/dev/null
+fresh_id="$(python3 - "$D/snapshot-fresh.json" "$fresh" <<'EOF'
+import json, sys
+print(next(p["id"] for p in json.load(open(sys.argv[1]))["projects"] if p["path"] == sys.argv[2]))
+EOF
+)"
+[ -n "$fresh_id" ] || bad "the daemon does not list the new project"
+choose_level_of() { # project id, level
+  curl -fsS -X POST -H "authorization: Bearer $token" -H "origin: http://127.0.0.1:$web_port" \
+    -H "content-type: application/json" \
+    -d "{\"cmd\":\"set_setting\",\"scope\":\"$1\",\"key\":\"level\",\"value\":{\"t\":\"text\",\"v\":\"$2\"}}" \
+    "http://127.0.0.1:$web_port/api/commands" >/dev/null 2>&1 || bad "the level $2 is not accepted"
+}
+choose_level_of "$fresh_id" autopilot
+fresh_settled() { [ "$(grep -l '^status: done' "$fresh/.tmrw/backlog/"*.md 2>/dev/null | wc -l)" -eq 3 ]; }
+say "waiting for the new project (up to ${timeout}s)"
+wait_for "$timeout" fresh_settled || bad "the items of the new project are not settled after ${timeout}s"
+check "the first item is delivered on the machine, without a remote and without a pull request" sh -c '
+  test -f "$0/NOTES.md" && ! git -C "$0" remote | grep -q . && ! grep -q "nnn" "$1/gh.log"' "$fresh" "$D"
+check "each delivery is one commit, titled by its item" sh -c '
+  for n in nnn1-add-a-notes-file nnn2-add-a-todo-file nnn3-add-a-credits-file; do
+    [ "$(git -C "$0" log --format=%s | grep -c "^$n: ")" -eq 1 ] || exit 1
+  done' "$fresh"
+check "the order holds: nnn1 is delivered first, before nnn2 (after) and nnn3" sh -c '
+  git -C "$0" log --reverse --format=%s | grep -m1 "^nnn[0-9]-" | grep -q "^nnn1-"' "$fresh"
+check "nothing of the new project went to a remote or to gh" sh -c '! git -C "$0" remote | grep -q . && ! grep -q nnn "$1/gh.log"' "$fresh" "$D"
 
 if [ "$fails" -eq 0 ]; then say "autonomy dogfood: all green"; else say "autonomy dogfood: $fails failed"; fi
 exit "$([ "$fails" -eq 0 ] && echo 0 || echo 1)"
