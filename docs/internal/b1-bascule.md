@@ -11,20 +11,21 @@ rouge). Il est écrit dans `docs/proofs.md` (section « Green guard »). À 3 jo
 dossier de données de tmrw ; le daemon pose alors une fois dans l'inbox « Bascule B1 prête, démarre la semaine d'usage
 exclusif ? » (recommandation : oui). Le oui démarre `docs/internal/usage-week.md`.
 
-## Publication des SDK à la bascule (décision du 2026-12-09)
+## Publication des SDK (décision du 2026-12-09, faite le jour même en préversion)
 
-Rien n'est publié avant la bascule. Les SDK sont aujourd'hui en 0.0.0 : `sdk/ts/package.json` (`@tmrw/sdk`, `private`) et
-`sdk/python/pyproject.toml` (`tmrw-sdk`, paquet `tmrw_sdk`).
+Premières préversions publiées le 2026-12-09 : `@tomorrow-dev/sdk` 0.1.0-alpha.1 (npm, tag `next`) et `tmrw-sdk` 0.1.0a1 (PyPI,
+import `tmrw_sdk`). L'organisation npm `tomorrow-dev` existe. À la bascule, on publie les versions stables.
 
-1. Comptes et jetons (à fournir par Sycatle) : organisation npm `tomorrow-dev` (nom de paquet `@tomorrow-dev/sdk`, ou
-   `@tmrw/sdk` si l'org `tmrw` est obtenue : choisir avant la première publication, le nom ne se change pas), jeton npm
-   `automation` ; compte PyPI et jeton limité au projet `tmrw-sdk`. Les jetons restent hors du dépôt
-   (`NPM_TOKEN`, `PYPI_TOKEN` dans l'environnement de la machine de release).
-2. Version : celle de `tmrw` à la bascule, `release/version.sh next` (X.Y.Z), reportée à la main dans `sdk/ts/package.json`
-   (`version`, et retirer `"private": true`, ajouter `"publishConfig": {"access": "public"}`) et `sdk/python/pyproject.toml`
-   (`version`).
-3. Contrôle : `tmrw api openapi | diff - sdk/openapi.json` (identique), `pnpm -C sdk/ts generate && pnpm -C sdk/ts typecheck`,
-   `python -m pytest sdk/python/tests`.
-4. Construction à sec : `cd sdk/ts && pnpm pack --dry-run` ; `cd sdk/python && python -m build && python -m twine check dist/*`.
-5. Publication : `cd sdk/ts && pnpm publish --access public` ; `cd sdk/python && python -m twine upload dist/*`.
+1. npm : la publication directe sans 2FA disparaît en janvier 2027. Chemin retenu : un jeton granulaire « Read and write
+   (stage only) » limité à la portée `@tomorrow-dev` (7 jours), `npm stage publish --tag next` (npm 12 : `npx npm@latest`)
+   depuis `sdk/ts`, puis une personne approuve dans « Staged Packages » avec sa 2FA. Le tag `latest` pointe sur `0.0.0-stage`
+   (créé par npm au premier envoi) : le déplacer avec `npm dist-tag add @tomorrow-dev/sdk@<version> latest` (2FA).
+2. PyPI : le premier envoi d'un projet exige un jeton « entire account » ; le créer, `twine upload`, puis le supprimer
+   aussitôt. Ensuite jeton limité au projet. La licence s'écrit en texte (`license = { text = "FSL-1.1-ALv2" }`), PyPI refuse
+   l'identifiant FSL comme expression SPDX.
+3. Version : celle de `tmrw` à la bascule, `release/version.sh next`, reportée dans `sdk/ts/package.json` et
+   `sdk/python/pyproject.toml` (alpha : `0.1.0-alpha.N` / `0.1.0aN`).
+4. Contrôle : `tmrw api openapi | diff - sdk/openapi.json` (identique), `pnpm -C sdk/ts typecheck && pnpm -C sdk/ts build`,
+   `python -m pytest sdk/python/tests`, `pnpm -C sdk/ts pack --dry-run`, `python -m build && twine check dist/*`.
+5. Les jetons restent hors du dépôt, et sont supprimés après l'envoi.
 6. Après : étiquette `sdk-vX.Y.Z`, ligne dans le CHANGELOG, et la version du SDK suit celle de `tmrw` à chaque release stable.
