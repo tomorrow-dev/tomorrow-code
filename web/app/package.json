@@ -19,6 +19,7 @@
     "e2e:real": "node e2e/real.ts",
     "e2e:problems": "node e2e/problems.ts",
     "e2e:overflow": "node e2e/overflow.ts",
+    "e2e:controls": "node e2e/controls.ts",
     "e2e:rest": "node e2e/rest.ts",
     "e2e:spinners": "node e2e/spinners.ts",
     "e2e:shots": "node e2e/shots.ts"

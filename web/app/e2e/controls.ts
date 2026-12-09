@@ -1,0 +1,46 @@
+// Budget de simplicité : faux daemon `default`, Chrome sans tête. Compte les contrôles visibles dans le premier écran de
+// chaque vue du travail (hors en-tête de l'app, barre « Dis-moi » et contenu `data-content`) : 5 sur mobile, 8 sur
+// bureau. Échoue aussi si un mot de jargon apparaît à l'écran par défaut.
+// Usage : node e2e/controls.ts [--chrome /usr/bin/google-chrome]
+import { parseArgs } from "node:util";
+import { bench } from "./cdp.ts";
+
+const { values } = parseArgs({ options: { chrome: { type: "string", default: "google-chrome" } } });
+
+const VIEWS = ["/travail?v=list", "/travail?v=board", "/travail?v=timeline"];
+const SIZES = [
+  { width: 375, max: 5 },
+  { width: 1440, max: 8 },
+];
+const JARGON = /\b(epic|sprint|story|points?|WIP|swimlane|backlog|triage|velocity)\b/i;
+
+const COUNT = `(() => {
+  const sel = 'button, a[href], input, select, textarea, [role="button"], [role="tab"], [role="switch"], [role="combobox"], [tabindex="0"]';
+  const seen = [...document.querySelectorAll("main " + sel)].filter((el) => {
+    if (el.closest("[data-content], [data-chrome], .rail, .tabbar, .tell, .scrim")) return false;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && r.top < innerHeight && r.bottom > 0 && r.left < innerWidth;
+  });
+  return { n: seen.length, names: seen.map((el) => (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 24)) };
+})()`;
+
+const found: string[] = [];
+await bench({ chrome: values.chrome as string, scenario: "default" }, async (page) => {
+  for (const size of SIZES) {
+    await page.view(size.width);
+    for (const path of VIEWS) {
+      await page.open(path);
+      await page.settle();
+      const { n, names } = await page.eval<{ n: number; names: string[] }>(COUNT);
+      console.log(`${size.width} ${path}: ${n}/${size.max} (${names.join(", ")})`);
+      if (n > size.max) found.push(`${path} à ${size.width} px : ${n} contrôles > ${size.max}`);
+      const text = await page.eval<string>(`document.querySelector("main").innerText`);
+      const word = JARGON.exec(text);
+      if (word) found.push(`${path} à ${size.width} px : le mot « ${word[0]} » à l'écran`);
+    }
+  }
+});
+for (const line of found) console.log(line);
+console.log(found.length ? `${found.length} écart(s)` : "ok");
+process.exit(found.length ? 1 : 0);

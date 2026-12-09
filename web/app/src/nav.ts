@@ -5,8 +5,7 @@ export type PageId =
   | "view"
   | "goals"
   | "tickets"
-  | "kanban"
-  | "roadmap"
+  | "work"
   | "sessions"
   | "running"
   | "new"
@@ -41,7 +40,7 @@ const page = (id: PageId, path: string, label: Key, question: Key, icon: IconNam
 /** Always visible: no technical word. */
 export const PILOT: Page[] = [
   page("view", "/", "nav.view", "page.view.q", "dash", "a"),
-  page("roadmap", "/roadmap", "nav.roadmap", "page.roadmap.q", "calendar", "m"),
+  page("work", "/travail", "nav.work", "page.work.q", "calendar", "w"),
   page("settings", "/reglages", "nav.settings", "page.settings.q", "settings", "r"),
 ];
 
@@ -49,7 +48,6 @@ export const PILOT: Page[] = [
 export const ATELIER: Page[] = [
   page("goals", "/objectifs", "nav.goals", "page.goals.q", "target", "o"),
   page("tickets", "/tickets", "nav.tickets", "page.tickets.q", "inbox", "t"),
-  page("kanban", "/kanban", "nav.kanban", "page.kanban.q", "panel", "b"),
   page("sessions", "/sessions", "nav.sessions", "page.sessions.q", "layers", "e"),
   page("capacity", "/capacite", "nav.capacity", "page.capacity.q", "gauge", "c"),
   page("journal", "/journal", "nav.journal", "page.journal.q", "history", "j"),

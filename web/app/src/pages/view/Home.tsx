@@ -94,7 +94,7 @@ export default function Home() {
             <EmptyBig
               title={t("home.empty")}
               text={t("home.empty_hint")}
-              actions={[{ label: t("home.to_backlog"), run: () => navigate("/kanban") }]}
+              actions={[{ label: t("home.to_backlog"), run: () => navigate("/travail") }]}
             />
           }
         >
@@ -151,7 +151,7 @@ export default function Home() {
                     <div class="hm-row">
                       <Who project={i.project} title={i.title} />
                       <Badge status={i.status === "blocked" ? "block" : "test"} />
-                      <a class="btn sm" href={href(`/kanban?item=${i.id}`)}>
+                      <a class="btn sm" href={href(`/travail?item=${i.id}`)}>
                         {t("home.open")}
                       </a>
                     </div>

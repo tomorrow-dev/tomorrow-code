@@ -52,8 +52,7 @@ const Sessions = page("sessions", () => import("../pages/sessions/Sessions"));
 const SessionPage = page("session", () => import("../pages/session/SessionPage"));
 const Running = page("sessions", () => import("../pages/sessions/Running"));
 const Tickets = page(["tickets", "goals"], () => import("../pages/tickets/Tickets"));
-const Kanban = page("backlog", () => import("../pages/backlog/Kanban"));
-const Roadmap = page("backlog", () => import("../pages/backlog/Roadmap"));
+const Travail = page("backlog", () => import("../pages/backlog/Travail"));
 const Capacite = page(["capacity", "onboarding"], () => import("../pages/capacite/Capacite"));
 const Journal = page(["journal", "onboarding"], () => import("../pages/journal/Journal"));
 const Artifacts = page([], () => import("../pages/artifacts/Artifacts"));
@@ -66,6 +65,12 @@ const Nouvelle = page("newSession", () => import("../pages/nouvelle/Nouvelle"));
 const Code = page("code", () => import("../pages/code/Code"));
 const Objectifs = page(["goals", "onboarding"], () => import("../pages/objectifs/Objectifs"));
 const Objectif = page("goals", () => import("../pages/objectif/Objectif"));
+
+/** An old address that now lives under another one. */
+function Redirect(props: { to: string }) {
+  createEffect(() => navigate(props.to, { replace: true }));
+  return <main class="page" />;
+}
 
 const typing = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
@@ -168,11 +173,11 @@ export function Shell() {
             <Match when={path() === "/tickets"}>
               <Tickets />
             </Match>
-            <Match when={path() === "/kanban"}>
-              <Kanban />
+            <Match when={path() === "/travail"}>
+              <Travail />
             </Match>
-            <Match when={path() === "/roadmap"}>
-              <Roadmap />
+            <Match when={path() === "/kanban" || path() === "/roadmap"}>
+              <Redirect to={path() === "/kanban" ? "/travail?v=board" : "/travail?v=timeline"} />
             </Match>
             <Match when={path() === "/capacite"}>
               <Capacite />
