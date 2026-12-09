@@ -97,6 +97,8 @@ export const fr = {
   "first.auto_pilot": "Autopilote",
   "first.auto_pilot_d": "Le travail avance et se livre seul, sauf blocage",
   "first.skip": "Passer",
+  "first.finish": "Terminer",
+  "first.pick_q": "Quel projet démarrer ?",
   "first.done": "C'est prêt. Les agents peuvent commencer.",
 };
 
@@ -197,5 +199,7 @@ export const en: Record<keyof typeof fr, string> = {
   "first.auto_pilot": "Autopilot",
   "first.auto_pilot_d": "Work moves on and ships itself, unless blocked",
   "first.skip": "Skip",
+  "first.finish": "Finish",
+  "first.pick_q": "Which project to start?",
   "first.done": "All set. The agents can start.",
 };

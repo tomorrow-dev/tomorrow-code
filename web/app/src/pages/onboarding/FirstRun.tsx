@@ -6,7 +6,7 @@ import type { FirstRunAnswer } from "../../gen/FirstRunAnswer";
 import type { FirstRunStage } from "../../gen/FirstRunStage";
 import { t } from "../../i18n";
 import { createResource } from "../../resource";
-import { navigate, project } from "../../router";
+import { navigate, param, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { bumpBacklog, loadBacklog } from "../backlog/backlog";
@@ -31,7 +31,6 @@ export default function FirstRun() {
   const [busy, setBusy] = createSignal(false);
   const [goal, setGoal] = createSignal("");
   const [heard, setHeard] = createSignal<number | null>(null);
-  const [drafted, setDrafted] = createSignal("");
   let stopListening: (() => void) | null = null;
   onCleanup(() => stopListening?.());
 
@@ -39,10 +38,26 @@ export default function FirstRun() {
     const d = data();
     return d && d !== "error" ? d : null;
   };
+  const pending = () => loaded()?.first_run ?? [];
+  const [chosen, setChosen] = createSignal<string | null>(null);
+  const [level, setLevel] = createSignal<AutonomyChoice>("validate_deliveries");
+  // The project the page is about: the one picked here, else the one in scope; never another one by default.
+  // With nothing in scope and one project waiting, that one.
   const at = () => {
-    const pending = loaded()?.first_run ?? [];
-    return pending.find((f) => f.project === project()) ?? pending[0];
+    const wanted = chosen() ?? project();
+    const list = pending();
+    return list.find((f) => f.project === wanted) ?? (wanted || list.length !== 1 ? undefined : list[0]);
   };
+  // A project just created reaches the list a moment later: it is read again a few times.
+  let tries = 0;
+  createEffect(() => {
+    if (!loaded() || at() || !param("p") || tries >= 8) return;
+    const timer = setTimeout(() => {
+      tries += 1;
+      void refetch();
+    }, 1000);
+    onCleanup(() => clearTimeout(timer));
+  });
   const draft = () => {
     const found = at();
     return (loaded()?.items ?? []).filter((i) => i.project === found?.project && i.status === "proposed");
@@ -59,19 +74,10 @@ export default function FirstRun() {
     await refetch();
     if (!at()) {
       toast(t("first.done"));
-      navigate("/", { project: found.project });
+      navigate("/travail", { project: found.project });
     }
     return true;
   };
-
-  // The draft of the roadmap is drawn from the repository as the first step opens.
-  createEffect(() => {
-    const found = at();
-    if (found?.stage === "goal" && drafted() !== found.project) {
-      setDrafted(found.project);
-      void send({ step: "draft", goal: null });
-    }
-  });
 
   const speak = () => {
     if (stopListening) return stopListening();
@@ -85,8 +91,8 @@ export default function FirstRun() {
     });
   };
   const propose = async () => {
-    const text = goal().trim();
-    if (text && (await send({ step: "draft", goal: text }))) setGoal("");
+    // The repository of the project is read only now, on the person's request.
+    if (await send({ step: "draft", goal: goal().trim() || null })) setGoal("");
   };
 
   return (
@@ -126,7 +132,7 @@ export default function FirstRun() {
                       <Icon name="mic" />
                     </button>
                   </Show>
-                  <button class="btn sm" type="submit" disabled={busy() || !goal().trim()}>
+                  <button class="btn sm" type="submit" disabled={busy()}>
                     {t("first.propose")}
                   </button>
                 </form>
@@ -178,10 +184,11 @@ export default function FirstRun() {
                   <For each={LEVELS}>
                     {(l) => (
                       <button
-                        class={`btn ${l.level === "validate_deliveries" ? "primary" : ""}`}
+                        class={`btn ${l.level === level() ? "primary" : ""}`}
                         type="button"
+                        aria-pressed={l.level === level()}
                         disabled={busy()}
-                        onClick={() => void send({ step: "autonomy", level: l.level })}
+                        onClick={() => setLevel(l.level)}
                       >
                         {t(l.label)}
                         <small>{t(`${l.label}_d`)}</small>
@@ -189,6 +196,14 @@ export default function FirstRun() {
                     )}
                   </For>
                 </div>
+                <button
+                  class="btn primary first-go"
+                  type="button"
+                  disabled={busy()}
+                  onClick={() => void send({ step: "autonomy", level: level() })}
+                >
+                  {t("first.finish")}
+                </button>
               </Match>
             </Switch>
             <button
@@ -201,6 +216,20 @@ export default function FirstRun() {
             </button>
           </section>
         )}
+      </Show>
+      <Show when={!at() && pending().length > 0}>
+        <section class="card card-pad first first-pick">
+          <h1>{t("first.pick_q")}</h1>
+          <div class="first-choices">
+            <For each={pending()}>
+              {(f) => (
+                <button class="btn" type="button" onClick={() => setChosen(f.project)}>
+                  {projectName(f.project)}
+                </button>
+              )}
+            </For>
+          </div>
+        </section>
       </Show>
     </main>
   );
