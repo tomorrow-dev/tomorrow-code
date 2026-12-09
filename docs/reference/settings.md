@@ -366,7 +366,7 @@ Automatic updates
 - Default: `true`
 - Scopes: user
 
-The installed daemon checks the channel every hour and puts the new release in place when no session is in a turn, without cutting the sessions. `false` freezes the installed version (`tmrw install <version>`), as `DISABLE_AUTOUPDATER` does.
+The installed daemon checks the channel every hour and puts the new release in place without waiting for the turns to end; the new daemon adopts the sessions again. `false` freezes the installed version (`tmrw install <version>`), as `DISABLE_AUTOUPDATER` does.
 
 ## Interface
 

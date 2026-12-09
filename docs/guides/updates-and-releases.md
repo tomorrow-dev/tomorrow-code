@@ -32,8 +32,7 @@ The installed daemon, the one that runs as the systemd user service `tmrw.servic
 1. It checks your channel five minutes after it starts, then every hour.
 2. When the channel holds a version other than the one it runs, it downloads the binary for your architecture and checks its minisign signature against the public key built into `tmrw`. A release with a bad signature is never installed.
 3. It writes the new binary beside the current one and runs it with `--version`, to make sure it starts and names the expected version.
-4. It waits until no session is in the middle of a turn.
-5. It keeps the current binary as `tmrw.previous`, puts the new one in its place and restarts on it. Background sessions keep running and the new daemon adopts them.
+4. It keeps the current binary as `tmrw.previous`, puts the new one in its place and restarts on it, without waiting for the turns to end. Background sessions keep running and the new daemon adopts them.
 
 If the new version fails to stay up for two minutes, three starts in a row, the daemon puts the previous binary back on the next start. A version that is rolled back, or that fails its `--version` check, is never taken again.
 

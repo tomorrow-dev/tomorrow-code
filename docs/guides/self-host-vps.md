@@ -9,7 +9,7 @@ Your laptop sleeps, travels and runs out of battery. A server does not. With `tm
 - **It is always on.** Background sessions and ticket work keep going at night and while your laptop is closed.
 - **It is isolated from your laptop.** The agents work on a machine that holds only the code and the logins you put there, not your personal files.
 - **You reach it from anywhere.** The web client is served privately over Tailscale, so you can follow sessions and answer the agents' questions from your phone.
-- **It updates itself.** The daemon takes each signed release when no session is in a turn, and rolls back on its own if a release fails to start.
+- **It updates itself.** The daemon takes each signed release without waiting for the turns, and rolls back on its own if a release fails to start.
 - **Your subscriptions work while you do not.** The Claude, ChatGPT or Google subscriptions you already pay for can serve agents that pick up tickets overnight. See [Autonomous work](autonomous-work.md).
 
 Here is what you build. Nothing on the server listens on a public port except SSH:
@@ -304,7 +304,7 @@ Check that:
 
 ## What happens next
 
-The daemon checks your release channel five minutes after it starts and every hour after that. When a new signed release is out, it downloads and verifies it, waits until no session is in a turn, and restarts on it. If the new version fails to start, it goes back to the previous one. You can follow this in the web client, under **System**, **Maintenance**, and switch to the `stable` channel or freeze a version at any time: see [Updates and releases](updates-and-releases.md).
+The daemon checks your release channel five minutes after it starts and every hour after that. When a new signed release is out, it downloads and verifies it, restarts on it at once, and the new daemon adopts the sessions again. If the new version fails to start, it goes back to the previous one. You can follow this in the web client, under **System**, **Maintenance**, and switch to the `stable` channel or freeze a version at any time: see [Updates and releases](updates-and-releases.md).
 
 Now give the agents work. Point a project at its backlog or its GitHub issues, choose how much autonomy they get, and let them deliver pull requests while you sleep: see [Autonomous work](autonomous-work.md).
 

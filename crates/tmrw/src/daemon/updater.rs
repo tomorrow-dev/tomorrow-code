@@ -1,6 +1,6 @@
 //! Updates taken by the installed daemon itself (decision of 2026-12-05). It checks the channel
-//! every hour, downloads and verifies the release, and once no session is in a turn puts it in
-//! place and restarts on it: the workers keep running under their guardians and are adopted again.
+//! every hour, downloads and verifies the release, and puts it in place at once, without waiting
+//! for the turns to end: the workers keep running under their guardians and are adopted again.
 //! The previous binary stays beside the new one; a version that cannot start [`ATTEMPTS`] times is
 //! rolled back and never taken again. `autoUpdates: false` or `DISABLE_AUTOUPDATER` freezes the
 //! version.
@@ -30,15 +30,12 @@ const ATTEMPTS: u32 = 3;
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Status {
     pub checked: Option<String>,
-    /// A release downloaded and verified, waiting for the sessions to rest.
+    /// A release downloaded and verified, put in place at the next tick.
     pub available: Option<String>,
     pub error: Option<String>,
     /// Versions rolled back or failing their check: never taken again.
     #[serde(default)]
     pub rejected: Vec<String>,
-    /// The sessions in a turn that the release waits for, by short id.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub held_by: Vec<String>,
 }
 
 impl Status {
@@ -59,9 +56,8 @@ impl Status {
     /// whose loop staged it. Installed or not, this one stages it again before saying so.
     fn forget_ready(data: &Path) {
         let mut status = Self::read(data);
-        if status.available.is_some() || !status.held_by.is_empty() {
+        if status.available.is_some() {
             status.available = None;
-            status.held_by.clear();
             status.write(data);
         }
     }
@@ -69,12 +65,6 @@ impl Status {
     /// The line of the Maintenance section, as a phrase the page words in its language.
     pub fn phrase(&self) -> String {
         let phrase = match (&self.available, &self.error, &self.checked) {
-            (Some(version), _, _) if !self.held_by.is_empty() => {
-                Phrase::new("daemon.update_waiting")
-                    .with(VERSION)
-                    .with(version)
-                    .with(self.held_by.join(", "))
-            }
             (Some(version), _, _) => Phrase::new("daemon.update_ready")
                 .with(VERSION)
                 .with(version),
@@ -92,13 +82,7 @@ impl Status {
     /// The line of `tmrw doctor`.
     pub fn detail(&self) -> String {
         let state = match (&self.available, &self.error, &self.checked) {
-            (Some(version), _, _) if !self.held_by.is_empty() => format!(
-                "{version} ready, waiting for {} to end a turn",
-                self.held_by.join(", ")
-            ),
-            (Some(version), _, _) => {
-                format!("{version} ready, put in place once no session is mid-turn")
-            }
+            (Some(version), _, _) => format!("{version} ready, put in place at once"),
             (None, Some(error), _) => format!("last attempt failed: {error}"),
             (None, None, Some(checked)) => format!("up to date, checked {checked}"),
             (None, None, None) => "checked every hour by the installed daemon".to_owned(),
@@ -247,7 +231,6 @@ impl Updater {
     pub async fn run(self) {
         let mut next = Instant::now() + FIRST_CHECK;
         let mut ready: Option<String> = None;
-        let mut held: Vec<String> = Vec::new();
         loop {
             tokio::time::sleep(TICK).await;
             let asked = Request::take(self.dirs.data());
@@ -260,35 +243,24 @@ impl Updater {
             let Some(version) = &ready else {
                 continue;
             };
-            let holding = self.jobs.in_turn();
-            if holding != held {
-                self.held(version, &holding);
-                held = holding;
+            let turns = self.jobs.in_turn();
+            if !turns.is_empty() {
+                (self.log)(&format!(
+                    "[update] {version}: {} adopted again after the restart",
+                    turns.join(", ")
+                ));
             }
-            if held.is_empty() {
-                match self.swap(version) {
-                    Ok(()) => {
-                        (self.log)(&format!("[update] restarting on {version}"));
-                        (self.restart)();
-                        return;
-                    }
-                    Err(error) => {
-                        self.fail(&format!("{version} : {error}"));
-                        ready = None;
-                    }
+            match self.swap(version) {
+                Ok(()) => {
+                    (self.log)(&format!("[update] restarting on {version}"));
+                    (self.restart)();
+                    return;
+                }
+                Err(error) => {
+                    self.fail(&format!("{version} : {error}"));
+                    ready = None;
                 }
             }
-        }
-    }
-
-    /// Notes the sessions in a turn that `version` waits for, when they change.
-    fn held(&self, version: &str, by: &[String]) {
-        let data = self.dirs.data();
-        let mut status = Status::read(data);
-        status.held_by = by.to_vec();
-        status.write(data);
-        if !by.is_empty() {
-            (self.log)(&format!("[update] {version} waiting for {}", by.join(", ")));
         }
     }
 
@@ -340,7 +312,7 @@ impl Updater {
         status.error = None;
         status.write(data);
         (self.log)(&format!(
-            "[update] {version} ready, waiting for the sessions to rest"
+            "[update] {version} ready, put in place at the next tick"
         ));
         Some(version)
     }
@@ -394,19 +366,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_status_names_the_sessions_an_update_waits_for() {
-        let mut status = Status {
+    fn a_release_ready_is_put_in_place_without_waiting_for_the_turns() {
+        let status = Status {
             available: Some("0.1.1".to_owned()),
-            held_by: vec!["ab12cd34".to_owned(), "ef56ab78".to_owned()],
             ..Status::default()
         };
-        assert!(
-            status
-                .detail()
-                .ends_with("0.1.1 ready, waiting for ab12cd34, ef56ab78 to end a turn")
-        );
-        status.held_by.clear();
-        assert!(status.detail().ends_with("once no session is mid-turn"));
+        assert!(status.detail().ends_with("0.1.1 ready, put in place at once"));
         assert_eq!(
             status.phrase(),
             format!("daemon.update_ready\u{1f}{VERSION}\u{1f}0.1.1")
@@ -418,7 +383,6 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         Status {
             available: Some(VERSION.to_owned()),
-            held_by: vec!["ab12cd34".to_owned()],
             checked: Some("2026-12-08 10:00".to_owned()),
             ..Status::default()
         }
@@ -426,8 +390,7 @@ mod tests {
         assert!(!Switch::new(data.path()).on_start(&mut |_| {}));
         let status = Status::read(data.path());
         assert_eq!(
-            (status.available.as_deref(), status.held_by.len()),
-            (None, 0)
+            status.available, None
         );
         assert!(status.phrase().starts_with("daemon.update_checked"));
     }

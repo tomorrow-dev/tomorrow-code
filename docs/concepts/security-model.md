@@ -162,7 +162,7 @@ Every release binary is signed with minisign. The public key is compiled into `t
 | Path | Verification |
 | --- | --- |
 | `tmrw install`, `tmrw update` | Download the binary and its `.minisig`, verify the signature against the embedded key, and only then replace the binary. |
-| The daemon's automatic updates | Check the channel every hour (the first time five minutes after start), download and verify the same way, then switch once no session is in a turn. The previous binary is kept, and a version that fails to start three times is rolled back and never taken again. |
+| The daemon's automatic updates | Check the channel every hour (the first time five minutes after start), download and verify the same way, then switch at once, without waiting for the turns: the new daemon adopts the sessions again. The previous binary is kept, and a version that fails to start three times is rolled back and never taken again. |
 | `release/install.sh` | Verifies the signature when `minisign` is installed. Without it, the first download is trusted on HTTPS, and every later update is verified by `tmrw` itself. |
 
 `autoUpdates: false` or `DISABLE_AUTOUPDATER` freezes the version. See [Updates and releases](../guides/updates-and-releases.md) to pick a channel and verify a download by hand.

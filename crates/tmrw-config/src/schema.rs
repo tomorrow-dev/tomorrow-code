@@ -1044,10 +1044,10 @@ static SETTINGS: [Setting; 61] = [
         Localized::new("Mises à jour automatiques", "Automatic updates"),
         Localized::new(
             "Le daemon installé vérifie le canal toutes les heures et pose la nouvelle release \
-             quand aucune session n'est en plein tour, sans couper les sessions. `false` fige la \
+             sans attendre la fin des tours ; les sessions sont reprises par le nouveau daemon. `false` fige la \
              version installée (`tmrw install <version>`), comme `DISABLE_AUTOUPDATER`.",
             "The installed daemon checks the channel every hour and puts the new release in place \
-             when no session is in a turn, without cutting the sessions. `false` freezes the \
+             without waiting for the turns to end; the new daemon adopts the sessions again. `false` freezes the \
              installed version (`tmrw install <version>`), as `DISABLE_AUTOUPDATER` does.",
         ),
     ),

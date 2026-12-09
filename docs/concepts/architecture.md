@@ -112,7 +112,7 @@ All code follows the object design rules of ADR 0017 (`docs/internal/adr/0017-ob
 | Foreground sessions | A terminal session connects to the daemon in the background, only to publish its state, events and prompts for the web pages. With no daemon, it costs nothing. |
 | Remote hosts | No TCP port is opened for the daemon. Another machine reaches it through SSH (`tmrw remote add`, then `ssh <host> tmrw daemon connect`). |
 | Work | The daemon reads each project's tickets, runs the task graph of autonomous work and keeps the inbox of decisions. See [Autonomous work](../guides/autonomous-work.md). |
-| Updates | The installed service checks for signed releases and restarts on a new one when no session is in a turn. See [Updates and releases](../guides/updates-and-releases.md). |
+| Updates | The installed service checks for signed releases and restarts on a new one without waiting for the turns. See [Updates and releases](../guides/updates-and-releases.md). |
 
 The daemon also starts the web server, bound to `127.0.0.1` on port 7420 unless `web.port` says otherwise.
 
