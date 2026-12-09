@@ -32,6 +32,7 @@ const [dirs, setDirs] = createStore<Record<string, TreeEntry[]>>({});
 const asked = new Set<string>();
 let shown = "";
 function read(project: string, dir: string): void {
+  if (!project) return;
   if (project !== shown) {
     shown = project;
     asked.clear();

@@ -47,22 +47,22 @@ const EXTERNAL_BEAT: std::time::Duration = std::time::Duration::from_secs(10);
 /// Items of the feed a period shows.
 const FEED: u32 = 7;
 
-/// Binds the server and serves it, with the task that follows the cards; `None` when the port is
-/// taken or the user file is invalid, which the log says.
+/// Binds the server and serves it, with the task that follows the cards; the reason when the port
+/// is taken or the user file is invalid, which the log also says.
 pub async fn start(
     jobs: Arc<Jobs>,
     routines: Arc<Routines>,
     work: Arc<Work>,
     journal: Option<PathBuf>,
     log: impl Fn(&str) + Send + Sync + 'static,
-) -> Option<Vec<JoinHandle<()>>> {
-    let dirs = tmrw_config::Dirs::from_env().ok()?;
+) -> Result<Vec<JoinHandle<()>>, String> {
+    let dirs = tmrw_config::Dirs::from_env().map_err(|error| error.to_string())?;
     let cwd = std::env::current_dir().unwrap_or_default();
     let settings = match tmrw_config::Config::load(&cwd, dirs.config()).web() {
         Ok(web) => WebSettings::new(web.port.unwrap_or(DEFAULT_PORT), web.allowed_hosts),
         Err(error) => {
             log(&format!("[web] not started: {error}"));
-            return None;
+            return Err(error.to_string());
         }
     };
     let backend = Arc::new(DaemonBackend::new(
@@ -78,7 +78,7 @@ pub async fn start(
         Ok(server) => server,
         Err(error) => {
             log(&format!("[web] not started: {error}"));
-            return None;
+            return Err(error.to_string());
         }
     };
     let port = settings.port();
@@ -99,7 +99,7 @@ pub async fn start(
             log(&format!("[web] stopped: {error}"));
         }
     });
-    Some(vec![follow, news, serve])
+    Ok(vec![follow, news, serve])
 }
 
 /// The backend of the server on the daemon's sessions.
@@ -132,13 +132,14 @@ struct DaemonBackend {
 /// The workspace of the daemon with the MCP servers it keeps, which live as long as it.
 struct DaemonWorkspace {
     read: Arc<tmrw_web::Workspace>,
-    _mcp: tmrw_mcp::Manager,
+    /// `None` when the MCP configuration cannot be read: the rest of the workspace still answers.
+    _mcp: Option<tmrw_mcp::Manager>,
 }
 
 impl DaemonWorkspace {
     /// The user's servers and those of `cwd`, connected in the background. Needs a Tokio runtime.
     fn start(cwd: PathBuf, dirs: tmrw_config::Dirs, env: HashMap<String, String>) -> Option<Self> {
-        let mcp = tmrw_mcp::Manager::launch(tmrw_mcp::Settings::new(cwd.clone(), env)).ok()?;
+        let mcp = tmrw_mcp::Manager::launch(tmrw_mcp::Settings::new(cwd.clone(), env)).ok();
         let user_roots = std::iter::once(dirs.config().to_path_buf())
             .chain(
                 std::env::home_dir()
@@ -146,7 +147,10 @@ impl DaemonWorkspace {
                     .flat_map(|home| [home.join(".agents"), home.join(".claude")]),
             )
             .collect();
-        let read = tmrw_web::Workspace::new(cwd, dirs, user_roots).with_mcp(mcp.control());
+        let mut read = tmrw_web::Workspace::new(cwd, dirs, user_roots);
+        if let Some(mcp) = &mcp {
+            read = read.with_mcp(mcp.control());
+        }
         Some(Self {
             read: Arc::new(read),
             _mcp: mcp,
@@ -1650,7 +1654,10 @@ impl Backend for DaemonBackend {
                 Ok(None)
             }
             Command::Session { session, command } => {
-                if self.jobs.command(&session, &command) {
+                // The page asks for the mission as it opens, maybe before the worker is connected:
+                // nothing to show yet is not a refusal.
+                let view = matches!(command, tmrw_core::Command::MissionView);
+                if self.jobs.command(&session, &command) || view {
                     Ok(None)
                 } else {
                     Err(Rejected::new("the session is not connected"))
@@ -4039,7 +4046,7 @@ mod tests {
 
         let workspace =
             super::DaemonWorkspace::start(cwd.path().to_owned(), dirs, env).expect("started");
-        workspace._mcp.settled().await;
+        workspace._mcp.as_ref().unwrap().settled().await;
 
         let servers = workspace.read.mcp();
         let gone = servers
