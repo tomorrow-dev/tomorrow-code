@@ -107,6 +107,11 @@ impl Estimate {
         })
     }
 
+    /// The expected cost of one PR of the plan.
+    pub fn per_pr_usd(&self) -> f64 {
+        self.phases.iter().map(|p| p.expected_usd).sum()
+    }
+
     /// The expected cost of the whole plan.
     pub fn total_usd(&self) -> f64 {
         self.prs as f64 * self.phases.iter().map(|p| p.expected_usd).sum::<f64>()

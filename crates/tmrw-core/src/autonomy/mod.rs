@@ -90,6 +90,11 @@ impl Load {
         cores.min(memory).min(disk).min(quota).saturating_sub(cut)
     }
 
+    /// Whether the disk holding the worktrees is under the free room a node needs to start.
+    pub fn disk_short(&self) -> bool {
+        self.free_disk_mb.is_some_and(|mb| mb < MIN_FREE_DISK_MB)
+    }
+
     /// Counts a node that just started, before the next sample sees it: the nodes started in one
     /// pass do not all read the same free room.
     pub fn reserve(&mut self) {
@@ -241,5 +246,16 @@ mod tests {
         assert_eq!(admission.capacity(0, &roomy()), 8);
         assert_eq!(admission.with_cut(3).capacity(0, &roomy()), 5);
         assert_eq!(Admission::new(Some(4)).with_cut(9).capacity(0, &roomy()), 1);
+    }
+
+    #[test]
+    fn the_disk_is_short_under_the_room_a_node_needs_and_unknown_never_is() {
+        let tight = Load {
+            free_disk_mb: Some(3 * 1024),
+            ..roomy()
+        };
+        assert!(tight.disk_short());
+        assert!(!roomy().disk_short());
+        assert!(!Load::default().disk_short());
     }
 }

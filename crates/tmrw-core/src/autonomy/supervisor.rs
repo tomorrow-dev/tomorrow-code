@@ -29,6 +29,11 @@ pub enum SupervisorEvent {
         spent_usd: String,
         limit_usd: String,
     },
+    /// The node spent more than twice what its plan estimated for a PR.
+    NodeOverBudget {
+        spent_usd: String,
+        estimate_usd: String,
+    },
     ExecutorQuestion {
         question: String,
     },
@@ -48,6 +53,13 @@ impl fmt::Display for SupervisorEvent {
             } => {
                 write!(f, "budget at 80 %: ${spent_usd} of ${limit_usd}")
             }
+            Self::NodeOverBudget {
+                spent_usd,
+                estimate_usd,
+            } => write!(
+                f,
+                "the node spent ${spent_usd} against an estimate of ${estimate_usd}"
+            ),
             Self::ExecutorQuestion { question } => write!(f, "the executor asks: {question}"),
             Self::MergeConflict { files } => write!(f, "merge conflict in {}", files.join(", ")),
         }

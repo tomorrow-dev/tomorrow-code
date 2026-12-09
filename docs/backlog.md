@@ -182,6 +182,16 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 - [ ] P12. Productivité : parallélisme calculé (RAM, CPU, disque, quotas), enchaînement sans attente, préparation des
   éléments suivants, modèle par tâche avec escalade, cache de compilation commun et tests ciblés, nettoyage disque
   automatique, reprise sans perte et mise à jour du daemon sans attendre les tours.
+  Livré (2026-12-09) : parallélisme calculé de bout en bout par `Admission` (cœurs, RAM, disque, fenêtres de quota ;
+  `Load::disk_short`) ; enchaînement au battement suivant la fin d'un nœud ; worktree du premier PR en attente préparé
+  d'avance (une seule place, jamais un doublon à l'admission, rien si le disque est court) ; nettoyage des `target` des
+  worktrees inactifs (`daemon/build_cache.rs` : jamais sous 2 h d'inactivité si le disque est court, balayage horaire
+  à 24 h, jamais un nœud en cours, chaque suppression une ligne `build_cleanups` du journal). Cache de compilation :
+  mesuré (`cargo check -p tmrw-worktree`, à froid 53 s ; `CARGO_TARGET_DIR` commun vu d'un autre chemin 46 s ; copie
+  de `deps`/`.fingerprint`/`build` 49 s, 269 Mo) : gain de 7 à 13 %, car les crates du dépôt se recompilent à chaque
+  chemin ; le dossier commun sérialise les builds par son verrou. Décision : pas de cache commun ; le pool de worktrees
+  chauds garde déjà `target` entre deux branches. Reste : tests ciblés par fichier touché, reprise sans perte, mise à
+  jour du daemon sans attendre les tours (non démarrés).
 - [x] P13. Mode externe : connecteur GitHub Projects (miroir, la source gagne, écritures ciblées, tests de contrat),
   import ponctuel ; Linear et Jira ensuite. (tmrw-work: sources externes livrées)
 - [x] P14. Autopilote en workflow (décision « Autopilote : un script de workflow par élément ») : correctif de « Go » qui
@@ -484,8 +494,15 @@ Ouverture : cadrage et élagage.
 ## Phase 4 : tranche 5
 
 - [x] Méthode intégrée : cadrage groupé, plan court, registre de critères, une session par PR (vérifié 2026-12-08 : `autonomy::planner`, `autonomy::method`, `tmrw-store/src/mission.rs`, parity l.352 fait ; spec 1 T5 amendée).
-- [ ] Moteur d'autonomie (décision du 2026-12-03) : graphe de tâches durable dans le daemon, planificateur, exécutant
-  neuf par PR, relecteur, superviseur sur événement, concurrence adaptative.
+- [x] Moteur d'autonomie (décision du 2026-12-03) : graphe de tâches durable dans le daemon, planificateur, exécutant
+  neuf par PR, relecteur, superviseur sur événement, concurrence adaptative. (Vérifié 2026-12-09, critère par critère :
+  un seul moteur (`tmrw-store/src/graph.rs`, pilote, `/batch`, workflows, routines, `adhoc`) ; planificateur, exécutant
+  neuf, relecteur, superviseur sur événement (`SupervisorEvent`, dont `NodeOverBudget` ajouté) ; fiche de 4 Ko
+  (`NodeCard`, extracteur sans LLM `from_numbered_sections`) ; modèles par rôle et escalade (`RoleModels`) ; deux
+  profils de garde (`fast`) ; concurrence adaptative (`Admission`) ; disque : seuil de démarrage et nettoyage des
+  `target` inactifs seulement par règle d'ancienneté, avec trace au journal ; pas de kill en replanification : le plan
+  n'ajoute que des nœuds, un nœud interrompu reprend son worktree ; budget par nœud : estimation au découpage
+  (`node-budgets.json`), dépassement du double = superviseur ; coût par nœud au cockpit.)
 - [x] Tâches planifiées, ponctuelles et récurrentes, et déclencheurs (avancées de la tranche 6) : `CronCreate`,
   `ScheduleWakeup`, `/loop`, `/schedule`, rattrapage au réveil (vérifié 2026-12-08 : parity l.322-334 faites, `tmrw-schedule` verte). Reste : daemon distant (tranche 6, Remote).
 - [x] Mission durable, ledger, reset au jalon, `/goal`, boucle `auto` (vérifié 2026-12-08 : parity l.331, 332, 344, 345 faites).

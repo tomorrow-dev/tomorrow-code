@@ -5,6 +5,7 @@
 //! the core before they reach the journal; `tmrw db prune` erases what is past retention.
 
 mod artifact;
+mod build_cleanup;
 mod graph;
 mod inbox;
 mod insights;
@@ -28,6 +29,7 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension, TransactionBehavior, pa
 use tmrw_provider::{AccountSwitch, CacheTurn, MissCause, Role, SharedMessage};
 
 pub use artifact::ArtifactVersion;
+pub use build_cleanup::BuildCleanup;
 pub use graph::{NewNode, NodeId, NodeKind, NodeState, TaskGraph, TaskNode, TaskRun};
 pub use insights::{SessionInsight, render_html as insights_html};
 pub use inspect::Health;
@@ -1469,6 +1471,7 @@ fn connect(path: &Path) -> Result<Connection, Error> {
     conn.execute_batch(workflow::SCHEMA)?;
     conn.execute_batch(routine::SCHEMA)?;
     conn.execute_batch(retention::SCHEMA)?;
+    conn.execute_batch(build_cleanup::SCHEMA)?;
     migrate(&mut conn)?;
     Ok(conn)
 }

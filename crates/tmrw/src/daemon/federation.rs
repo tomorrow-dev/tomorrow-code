@@ -103,6 +103,11 @@ impl Federation {
         self.placed.len()
     }
 
+    /// Whether a host could take a node now.
+    pub(super) fn has_room(&self) -> bool {
+        self.hosts.values().any(Host::has_room)
+    }
+
     pub(super) fn forget(&mut self, node: NodeId) {
         if self.placed.remove(&node.0).is_some() {
             self.save();

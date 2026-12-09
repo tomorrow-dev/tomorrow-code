@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::json;
 use tmrw_config::Probe;
@@ -76,6 +76,8 @@ pub(super) struct Executor {
     quota: Option<Arc<super::quota::Steward>>,
     /// The account the nodes start on while the default one is full.
     account: Option<String>,
+    /// When the periodic sweep of the idle build caches last ran.
+    swept: Instant,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -98,26 +100,28 @@ impl Executor {
         self
     }
 
-    /// Removes the build cache of the worktrees no running node uses, when the disk is short.
-    fn free_build_caches(&self) {
+    /// Removes the build cache of the worktrees no running node uses and that were idle for
+    /// `min_idle` at least; each removal is a row of the journal.
+    fn free_build_caches(&self, min_idle: Duration, reason: &str) {
         let busy: Vec<_> = self
             .graph
             .running()
             .into_iter()
             .filter_map(|node| node.worktree.clone())
+            .chain(self.places.values().map(|(path, _)| path.clone()))
             .collect();
-        for node in self.graph.nodes() {
-            let Some(tree) = node
-                .worktree
-                .as_deref()
-                .filter(|tree| !busy.iter().any(|b| b == tree))
-            else {
-                continue;
-            };
-            let target = PathBuf::from(tree).join("target");
-            if target.is_dir() {
-                let _ = std::fs::remove_dir_all(target);
-            }
+        let trees: Vec<PathBuf> = self
+            .graph
+            .nodes()
+            .into_iter()
+            .filter_map(|node| node.worktree.clone())
+            .filter(|tree| !busy.contains(tree))
+            .map(PathBuf::from)
+            .collect();
+        let freed =
+            super::build_cache::free(&self.journal, &trees, min_idle, reason, SystemTime::now());
+        if freed > 0 {
+            tracing::info!("build caches removed ({reason}): {} MB", freed >> 20);
         }
     }
 }
@@ -155,6 +159,7 @@ impl Executor {
             models: tmrw_core::RoleModels::default(),
             quota: None,
             account: None,
+            swept: Instant::now(),
         }
     }
 
@@ -263,12 +268,20 @@ impl Executor {
             for (ticket, reason) in abandoned(&self.graph, &mut self.reported) {
                 self.transitions.record(&ticket, Change::Abandoned(reason));
             }
+            if self.swept.elapsed() >= super::build_cache::SWEEP_EVERY {
+                self.swept = Instant::now();
+                self.free_build_caches(super::build_cache::WHEN_STALE, "idle for a day");
+            }
             self.start_ready(&load).await;
             for (root, why) in self.transitions.flush() {
                 self.notice_stop(&root, &format!("backlog update: {why}"));
             }
             tokio::time::sleep(BEAT).await;
         }
+    }
+
+    fn node_budgets(&self) -> super::node_budget::NodeBudgets {
+        super::node_budget::NodeBudgets::new(self.journal.parent().unwrap_or(Path::new(".")))
     }
 
     fn productivity(&self) -> super::productivity::Productivity {
@@ -526,6 +539,17 @@ impl Executor {
                 limit_usd: format!("{limit:.2}"),
             };
             return self.call_supervisor(node, &card.id, event, "Budget at 80 %");
+        }
+        if !self.supervised(node.id)
+            && let Some((estimate, limit)) = self.node_budgets().limit(&mission)
+            && let Ok(spent) = self.graph.cost_micro_usd(node.id)
+            && spent as f64 / 1e6 > limit
+        {
+            let event = SupervisorEvent::NodeOverBudget {
+                spent_usd: format!("{:.2}", spent as f64 / 1e6),
+                estimate_usd: format!("{estimate:.2}"),
+            };
+            return self.call_supervisor(node, &card.id, event, "Over the node estimate");
         }
         let base = review::merge_base(&worktree).unwrap_or_else(|| review::base(&worktree));
         if let Some(command) = review::first_failing(&self.mechanics.proofs(&base), &worktree) {
@@ -1134,7 +1158,7 @@ impl Executor {
             .materialize(&plan, &mission, &session, &project)
             .is_ok();
         if made {
-            self.journal_estimate(&plan, &session, node.ticket.as_deref());
+            self.journal_estimate(&plan, &session, node.ticket.as_deref(), &mission);
             if let Some(ticket) = node.ticket.as_deref() {
                 let texts = MissionLedger::open(&self.journal)
                     .and_then(|ledger| ledger.criteria(&mission))
@@ -1148,7 +1172,13 @@ impl Executor {
 
     /// Estimates the plan from what the journal counted, journals the calculation, announces it;
     /// past the budget the ticket has left, a decision goes to the inbox.
-    fn journal_estimate(&self, plan: &GoalPlan, session: &str, ticket: Option<&str>) {
+    fn journal_estimate(
+        &self,
+        plan: &GoalPlan,
+        session: &str,
+        ticket: Option<&str>,
+        mission: &str,
+    ) {
         let Ok(journal) = tmrw_store::Journal::open(&self.journal) else {
             return;
         };
@@ -1162,6 +1192,7 @@ impl Executor {
             return;
         };
         let _ = journal.record_route_decision(session, &estimate.journaled());
+        self.node_budgets().set(mission, estimate.per_pr_usd());
         let remaining = ticket.and_then(|ticket| self.remaining_budget(&journal, ticket));
         let over_budget = estimate.exceeds(remaining);
         self.publish(&Event::TaskEstimated {
@@ -1269,20 +1300,27 @@ impl Executor {
         self.waits
             .retain(|id, _| ready.iter().any(|node| node.id == *id));
         let mut load = load.clone();
+        let mut prepared = false;
         for node in ready {
             if let Err(wait) = self.admission.admit(running, &load) {
-                if load.free_disk_mb.is_some_and(|mb| mb < 30 * 1024) {
-                    self.free_build_caches();
+                if load.disk_short() {
+                    self.free_build_caches(super::build_cache::WHEN_SHORT, "disk short");
                 }
                 if node.kind == NodeKind::Pr && self.place_remote(&node).await {
                     self.waits.remove(&node.id);
                 } else {
                     self.waits.insert(node.id, wait.to_string());
+                    // The first PR in line gets its worktree now, so it starts the beat room
+                    // opens; the disk short, nothing more is made.
+                    if !prepared && !load.disk_short() && self.needs_place(&node) {
+                        prepared = true;
+                        self.place(&node).await;
+                    }
                 }
                 continue;
             }
             self.waits.remove(&node.id);
-            if node.kind == NodeKind::Pr && node.worktree.is_none() {
+            if self.needs_place(&node) {
                 self.place(&node).await;
             }
             match self.launch(&node) {
@@ -1296,6 +1334,11 @@ impl Executor {
                 }),
             }
         }
+    }
+
+    /// Whether `node` is a PR with no worktree yet, made or in the making.
+    fn needs_place(&self, node: &TaskNode) -> bool {
+        node.kind == NodeKind::Pr && node.worktree.is_none() && !self.places.contains_key(&node.id)
     }
 
     /// Makes the worktree of a PR node that has none, a warm one when the pool has one.
@@ -1422,7 +1465,10 @@ impl Executor {
 
     /// Gives a ready PR node to a host with room: the session runs there, its worktree stays here.
     async fn place_remote(&mut self, node: &TaskNode) -> bool {
-        if node.worktree.is_none() && !self.places.contains_key(&node.id) {
+        if !self.federation.has_room() {
+            return false;
+        }
+        if self.needs_place(node) {
             self.place(node).await;
         }
         let place = self.places.get(&node.id).cloned();
