@@ -475,11 +475,13 @@ impl DaemonBackend {
                     continue;
                 }
             };
-            let decisions = entries
-                .iter()
-                .filter(|entry| blocks(entry))
-                .filter_map(inbox_decision)
-                .collect();
+            let decisions = group_framing(
+                entries
+                    .iter()
+                    .filter(|entry| blocks(entry))
+                    .filter_map(|entry| inbox_decision(entry).map(|decision| (entry, decision)))
+                    .collect(),
+            );
             let deltas = self.vue().decide(INBOX, decisions);
             for delta in deltas {
                 let _ = self.live.send(delta);
@@ -523,7 +525,7 @@ impl DaemonBackend {
                 sets.put(&set);
             }
         }
-        let answer = inbox_answer(&entry, choice, note);
+        let answer = inbox_answer(&entry, choice, note.clone());
         // A session that runs here settles it itself and gets the answer back.
         let decide = tmrw_core::Command::Decide {
             id: id.to_owned(),
@@ -538,6 +540,9 @@ impl DaemonBackend {
         }
         match inbox.settle(id, answer, tmrw_core::SettledBy::Person).await {
             Ok(Some(_)) => {
+                if is_pilot_framing(&entry) {
+                    self.settle_siblings(inbox, &entry, note.as_deref()).await;
+                }
                 if super::work::asks_a_write(&entry) {
                     self.work.sync(Some(Path::new(&entry.project)));
                 }
@@ -549,6 +554,39 @@ impl DaemonBackend {
             }
             Ok(None) => Err(Rejected::new("the decision was already settled")),
             Err(error) => Err(Rejected::new(error)),
+        }
+    }
+
+    /// The other framing questions of the project, gathered with `entry` in one decision of the
+    /// queue, answered with it: each takes its own recommendation, or the note written.
+    async fn settle_siblings(
+        &self,
+        inbox: &tmrw_core::Inbox,
+        entry: &tmrw_core::InboxEntry,
+        note: Option<&str>,
+    ) {
+        let journal = self.data.join("journal.db");
+        let pending = tokio::task::spawn_blocking(move || {
+            tmrw_store::Journal::open(journal)
+                .and_then(|journal| journal.inbox_pending(0, 200))
+                .map(|page| page.entries)
+                .unwrap_or_default()
+        })
+        .await
+        .unwrap_or_default();
+        for other in pending {
+            if other.id == entry.id || other.project != entry.project || !is_pilot_framing(&other) {
+                continue;
+            }
+            let answer = inbox_answer(&other, None, note.map(str::to_owned));
+            if let Ok(Some(_)) = inbox
+                .settle(&other.id, answer, tmrw_core::SettledBy::Person)
+                .await
+            {
+                for delta in self.vue().decide_one_less(&format!("{INBOX}/{}", other.id)) {
+                    let _ = self.live.send(delta);
+                }
+            }
         }
     }
 
@@ -3870,6 +3908,7 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
             .map(String::from)
             .or_else(|| text(pick("title")))
             .or_else(|| text(pick("question")))
+            .or_else(|| text(pick("text")))
             .unwrap_or_else(|| entry.kind.as_str().to_owned()),
     };
     let mut options: Vec<String> = match entry.kind {
@@ -3974,6 +4013,54 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
         outside_envelope: !entry.reversible && entry.kind != InboxKind::Notice,
         detail,
     })
+}
+
+/// Whether `entry` is a question the pilot parked while framing a project (not an approval).
+fn is_pilot_framing(entry: &tmrw_core::InboxEntry) -> bool {
+    entry.kind == tmrw_core::InboxKind::Framing && entry.question["mission"].is_string()
+}
+
+/// The decisions of the queue, the framing questions of one project gathered in a single decision
+/// « Cadrage de <projet> » which lists each question with its recommendation; the others stay as
+/// they are, in order.
+fn group_framing(decisions: Vec<(&tmrw_core::InboxEntry, Decision)>) -> Vec<Decision> {
+    let mut out: Vec<Decision> = Vec::new();
+    let mut heads: HashMap<String, usize> = HashMap::new();
+    for (entry, decision) in decisions {
+        let Some(project) = is_pilot_framing(entry)
+            .then(|| entry.project.clone())
+            .filter(|project| !project.is_empty())
+        else {
+            out.push(decision);
+            continue;
+        };
+        match heads.get(&project) {
+            None => {
+                heads.insert(project, out.len());
+                out.push(decision);
+            }
+            Some(&at) => {
+                let head = &mut out[at];
+                if let (Detail::Scoping { questions }, Detail::Scoping { questions: more }) =
+                    (&mut head.detail, decision.detail)
+                {
+                    questions.extend(more);
+                    head.title = Phrase::new("daemon.framing_of")
+                        .with(
+                            Path::new(&project)
+                                .file_name()
+                                .map_or(project.clone(), |name| {
+                                    name.to_string_lossy().into_owned()
+                                }),
+                        )
+                        .into();
+                    head.recommended = None;
+                    head.context = String::new();
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The answer the person gives an entry of the inbox: `{choice, text}` as the channels give it,

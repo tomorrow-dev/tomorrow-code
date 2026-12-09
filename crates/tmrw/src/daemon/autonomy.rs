@@ -892,21 +892,35 @@ impl Executor {
                 question,
                 recommendation,
             } => {
-                journal.record_inbox(&InboxEntry {
-                    id: crate::session::uuid(),
-                    session: SessionId(pr.session_id.clone().unwrap_or_default()),
-                    project: self.root_of(&pr).to_string_lossy().into_owned(),
-                    kind: InboxKind::Framing,
-                    question: json!({ "text": question, "mission": mission }),
-                    recommendation: Some(json!(recommendation)),
-                    reversible: true,
-                    due_at: due(now, crate::session::ask_delay(&self.root_of(&pr))),
-                    state: InboxState::Pending,
-                    answer: None,
-                    settled_by: None,
-                    created_at: now,
-                    updated_at: now,
-                })?;
+                let project = self.root_of(&pr).to_string_lossy().into_owned();
+                // The same question, still open for the project, is not asked twice.
+                let asked = journal
+                    .inbox_pending(0, 200)
+                    .map(|page| page.entries)
+                    .unwrap_or_default()
+                    .iter()
+                    .any(|entry| {
+                        entry.kind == InboxKind::Framing
+                            && entry.project == project
+                            && entry.question["text"].as_str() == Some(question.as_str())
+                    });
+                if !asked {
+                    journal.record_inbox(&InboxEntry {
+                        id: crate::session::uuid(),
+                        session: SessionId(pr.session_id.clone().unwrap_or_default()),
+                        project,
+                        kind: InboxKind::Framing,
+                        question: json!({ "text": question, "mission": mission }),
+                        recommendation: Some(json!(recommendation)),
+                        reversible: true,
+                        due_at: due(now, crate::session::ask_delay(&self.root_of(&pr))),
+                        state: InboxState::Pending,
+                        answer: None,
+                        settled_by: None,
+                        created_at: now,
+                        updated_at: now,
+                    })?;
+                }
                 if let Some(ticket) = pr.ticket.as_deref() {
                     self.transitions
                         .record(ticket, Change::Blocked(question.clone()));
