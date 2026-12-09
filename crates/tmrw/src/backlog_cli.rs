@@ -36,6 +36,14 @@ pub enum BacklogCommand {
         #[arg(long)]
         milestone: Option<String>,
     },
+    /// Set fields of an item: `priority=urgent estimate=0.5 labels=api,web iteration=2026-W50
+    /// lane=web parent=<id> field.<name>=<text>`; `key=` clears one
+    Set {
+        id: String,
+        /// `key=value` pairs
+        #[arg(required = true)]
+        pairs: Vec<String>,
+    },
     /// Decide a proposed item: `accept` (to do), `later` (to do, at the end) or `reject` (to the
     /// trash, `.tmrw/trash/`)
     Triage {
@@ -51,6 +59,11 @@ pub enum BacklogCommand {
         from: String,
         /// The id of the item that keeps everything
         into: String,
+    },
+    /// Say how the milestones are going (green, amber or red, as the pilot last wrote it)
+    Health {
+        /// The milestone, by id or title; all of them when left out
+        milestone: Option<String>,
     },
     /// Propose a roadmap from the repository (README, TODO files, comments, open issues): shown
     /// only, `--write` keeps it as `proposed` items that the pilot does not take
@@ -74,6 +87,7 @@ impl BacklogArgs {
                 body,
                 milestone,
             } => add(root, title, body.as_deref(), milestone.as_deref(), out),
+            BacklogCommand::Set { id, pairs } => set(root, id, pairs, out),
             BacklogCommand::Triage { id, verdict } => triage(root, id, verdict, out),
             BacklogCommand::Merge { from, into } => {
                 let merged = tmrw_work::TrackedStore::open(root).merge_item(from, into);
@@ -82,6 +96,7 @@ impl BacklogArgs {
                     out,
                 )
             }
+            BacklogCommand::Health { milestone } => health(root, milestone.as_deref(), out),
             BacklogCommand::Propose { write, goal } => propose(root, *write, goal.as_deref(), out),
             BacklogCommand::Check => {
                 let problems = tmrw_work::check(root);
@@ -92,6 +107,70 @@ impl BacklogArgs {
             }
         }
     }
+}
+
+/// Prints what `result` made, or its error; the exit code.
+fn done(
+    result: Result<tmrw_work::Item, tmrw_work::Error>,
+    said: impl FnOnce(&tmrw_work::Item) -> String,
+    out: &mut dyn Write,
+) -> i32 {
+    match result {
+        Ok(item) => {
+            let _ = writeln!(out, "{}", said(&item));
+            0
+        }
+        Err(error) => {
+            let _ = writeln!(out, "{error}");
+            1
+        }
+    }
+}
+
+fn set(root: &Path, id: &str, pairs: &[String], out: &mut dyn Write) -> i32 {
+    let mut set = std::collections::BTreeMap::new();
+    let mut unset = Vec::new();
+    for pair in pairs {
+        let Some((key, value)) = pair.split_once('=') else {
+            let _ = writeln!(out, "`{pair}` is not `key=value`");
+            return 2;
+        };
+        if value.is_empty() {
+            unset.push(key.to_owned());
+        } else {
+            set.insert(key.to_owned(), value.to_owned());
+        }
+    }
+    done(
+        tmrw_work::TrackedStore::open(root).set_fields(id, &set, &unset),
+        |item| format!("updated {}: {}", item.id, item.title),
+        out,
+    )
+}
+
+fn health(root: &Path, only: Option<&str>, out: &mut dyn Write) -> i32 {
+    let milestones = match tmrw_work::TrackedStore::open(root).milestones() {
+        Ok(milestones) => milestones,
+        Err(error) => {
+            let _ = writeln!(out, "{error}");
+            return 1;
+        }
+    };
+    let mut shown = false;
+    for milestone in milestones
+        .iter()
+        .filter(|m| only.is_none_or(|only| m.id == only || m.title == only))
+    {
+        shown = true;
+        let health = milestone.health.map_or("not said yet", tmrw_work::Health::as_str);
+        let note = milestone.health_note.as_deref().unwrap_or_default();
+        let _ = writeln!(out, "{}: {health} {note}", milestone.title);
+    }
+    if !shown {
+        let _ = writeln!(out, "no such milestone");
+        return 1;
+    }
+    0
 }
 
 fn add(
@@ -320,5 +399,29 @@ mod tests {
         assert_eq!(items[1].status, Status::Proposed);
         assert_eq!(items[1].body.trim(), "seen in login");
         assert_eq!(super::add(project.path(), "  ", None, None, &mut out), 2);
+    }
+
+    #[test]
+    fn fields_are_set_from_pairs_and_a_proposed_item_is_decided() {
+        let project = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(project.path());
+        let item = store
+            .create_item(tmrw_work::NewItem {
+                title: "idea".into(),
+                ..tmrw_work::NewItem::default()
+            })
+            .unwrap();
+        let mut out = Vec::new();
+        let pairs = |p: &[&str]| p.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            super::set(project.path(), &item.id, &pairs(&["priority=urgent", "field.x=1"]), &mut out),
+            0
+        );
+        assert_eq!(store.items().unwrap()[0].fields["x"], "1");
+        assert_eq!(super::set(project.path(), &item.id, &pairs(&["priority=soon"]), &mut out), 1);
+        assert_eq!(super::set(project.path(), &item.id, &pairs(&["priority"]), &mut out), 2);
+        assert_eq!(super::triage(project.path(), &item.id, "accept", &mut out), 0);
+        assert_eq!(store.items().unwrap()[0].status, Status::Todo);
+        assert_eq!(super::health(project.path(), Some("none"), &mut out), 1);
     }
 }

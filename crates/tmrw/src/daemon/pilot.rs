@@ -143,6 +143,15 @@ impl Pilot {
         };
         let reference = |ticket: &Ticket| format!("{id}#{}", ticket.reference());
         let tracked = id.starts_with(TRACKED);
+        // The limit of items in progress holds back the pilot, not the person who asked for one.
+        let free = match TrackedStore::open(&self.root).wip_room(places, busy.len()) {
+            Ok(room) if tracked && !go => free.min(room),
+            _ => free,
+        };
+        if free == 0 {
+            self.idle = "the limit of items in progress is reached: it waits for one to finish before starting another";
+            return Ok(false);
+        }
         let mut open: Vec<&Ticket> = snapshot
             .tickets()
             .iter()
@@ -868,6 +877,39 @@ mod tests {
             .map(|node| node.title.clone())
             .collect::<Vec<_>>();
         assert_eq!(titles, ["Alpha", "Gamma", "Beta"]);
+    }
+
+    #[tokio::test]
+    async fn the_pilot_starts_nothing_while_the_limit_of_items_in_progress_is_reached() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        put_item(&root, "aaaa", "a", "doing", "", "Alpha");
+        put_item(&root, "bbbb", "b", "todo", "", "Beta");
+        put_item(&root, "cccc", "c", "todo", "", "Gamma");
+        let store = TrackedStore::open(&root);
+        store.set_board(Some(2), None).unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilot = Pilot::new(root.clone());
+        pilot
+            .advance(&mut graph, |_| true, 4, false, &[])
+            .await
+            .unwrap();
+        let titles = |graph: &TaskGraph| graph.nodes().map(|n| n.title.clone()).collect::<Vec<_>>();
+        assert_eq!(titles(&graph), ["Beta"], "one place left under the limit of 2");
+        put_item(&root, "bbbb", "b", "doing", "", "Beta");
+        assert!(
+            !pilot
+                .advance(&mut graph, |_| true, 4, false, &[])
+                .await
+                .unwrap()
+        );
+        assert!(pilot.idle_reason().contains("limit of items in progress"));
+        assert_eq!(titles(&graph), ["Beta"]);
+        pilot
+            .advance(&mut graph, |_| true, 4, true, &[])
+            .await
+            .unwrap();
+        assert_eq!(titles(&graph), ["Beta", "Gamma"], "the person can go over it");
     }
 
     #[tokio::test]

@@ -4,11 +4,14 @@
 use std::path::{Path, PathBuf};
 
 use tmrw_web_types::{
-    Backlog, BacklogAssignee, BacklogCriterion, BacklogHorizon, BacklogItem, BacklogLink,
-    BacklogMilestone, BacklogStatus, BacklogVerdict, FirstRunAt, ItemProof, ProposedSkill,
+    Backlog, BacklogAssignee, BacklogCriterion, BacklogHealth, BacklogHorizon, BacklogItem,
+    BacklogLink, BacklogMilestone, BacklogPriority, BacklogStatus, BacklogVerdict, BacklogWip,
+    ChartBy, ChartKind, FirstRunAt, ItemProof, ProjectView, ProposedSkill, SavedView, ViewChart,
+    ViewGroup, ViewLayout, ViewSort,
 };
 use tmrw_work::{
-    Horizon, Item, LinkKind, Milestone, NewItem, Placement, Status, TrackedStore, Verdict,
+    Effective, Health, Horizon, Item, LinkKind, Milestone, MilestonePatch, NewItem, Placement,
+    Priority, Status, TrackedStore, Verdict,
 };
 
 /// Whether `root` is a linked worktree (its `.git` is a file): the session of an item runs in one,
@@ -59,8 +62,9 @@ pub(super) fn delivered(entries: Vec<(String, i64)>) -> Vec<tmrw_web_types::Deli
 }
 
 /// The backlogs of `roots`; a project with no tracked files, or unreadable ones, adds nothing, and a
-/// worktree of a project is not a project.
-pub(super) fn read(roots: &[PathBuf]) -> Backlog {
+/// worktree of a project is not a project. `parallel` gives the agents a project runs at once,
+/// from which its limit of items in progress is deduced.
+pub(super) fn read(roots: &[PathBuf], parallel: impl Fn(&Path) -> usize) -> Backlog {
     let mut backlog = Backlog::default();
     for root in roots.iter().filter(|root| !linked_worktree(root)) {
         let store = TrackedStore::open(root);
@@ -94,11 +98,38 @@ pub(super) fn read(roots: &[PathBuf]) -> Backlog {
                             .count(),
                     ),
                     total: count(mine.count()),
+                    goal: milestone.goal.clone(),
+                    start: milestone.start.clone(),
+                    after: milestone.after.clone(),
+                    health: milestone.health.map(web_health),
+                    health_note: milestone.health_note.clone(),
+                    forecast: None,
                 }
             }));
+        backlog.items.extend(
+            items
+                .iter()
+                .map(|item| web_item(&store, item, &items, &project)),
+        );
+        if let (Ok(wip), Ok(board)) = (store.wip_limit(parallel(root)), store.board()) {
+            backlog.wip.insert(
+                project.clone(),
+                BacklogWip {
+                    limit: wip.limit,
+                    inferred: wip.inferred,
+                    lanes: board.lanes.map(web_group),
+                },
+            );
+        }
         backlog
-            .items
-            .extend(items.iter().map(|item| web_item(&store, item, &project)));
+            .views
+            .extend(store.views().unwrap_or_default().into_iter().map(|view| {
+                ProjectView {
+                    project: project.clone(),
+                    slug: view.slug(),
+                    view: web_view(view),
+                }
+            }));
         backlog.skills.extend(
             crate::skills_proposed::proposed(root)
                 .into_iter()
@@ -159,6 +190,109 @@ fn horizon(milestone: &Milestone) -> BacklogHorizon {
     }
 }
 
+fn web_health(health: Health) -> BacklogHealth {
+    match health {
+        Health::Green => BacklogHealth::Green,
+        Health::Amber => BacklogHealth::Amber,
+        Health::Red => BacklogHealth::Red,
+    }
+}
+
+fn web_priority(priority: Priority) -> BacklogPriority {
+    match priority {
+        Priority::Urgent => BacklogPriority::Urgent,
+        Priority::High => BacklogPriority::High,
+        Priority::Normal => BacklogPriority::Normal,
+        Priority::Low => BacklogPriority::Low,
+    }
+}
+
+fn web_group(group: tmrw_work::ViewGroup) -> ViewGroup {
+    match group {
+        tmrw_work::ViewGroup::Status => ViewGroup::Status,
+        tmrw_work::ViewGroup::Milestone => ViewGroup::Milestone,
+        tmrw_work::ViewGroup::Lane => ViewGroup::Lane,
+        tmrw_work::ViewGroup::Priority => ViewGroup::Priority,
+        tmrw_work::ViewGroup::Label => ViewGroup::Label,
+        tmrw_work::ViewGroup::None => ViewGroup::None,
+    }
+}
+
+fn group(group: ViewGroup) -> tmrw_work::ViewGroup {
+    match group {
+        ViewGroup::Status => tmrw_work::ViewGroup::Status,
+        ViewGroup::Milestone => tmrw_work::ViewGroup::Milestone,
+        ViewGroup::Lane => tmrw_work::ViewGroup::Lane,
+        ViewGroup::Priority => tmrw_work::ViewGroup::Priority,
+        ViewGroup::Label => tmrw_work::ViewGroup::Label,
+        ViewGroup::None => tmrw_work::ViewGroup::None,
+    }
+}
+
+fn web_view(view: tmrw_work::SavedView) -> SavedView {
+    SavedView {
+        name: view.name,
+        layout: match view.layout {
+            tmrw_work::ViewLayout::List => ViewLayout::List,
+            tmrw_work::ViewLayout::Board => ViewLayout::Board,
+            tmrw_work::ViewLayout::Timeline => ViewLayout::Timeline,
+        },
+        filter: view.filter,
+        group: web_group(view.group),
+        sort: match view.sort {
+            tmrw_work::ViewSort::Rank => ViewSort::Rank,
+            tmrw_work::ViewSort::Priority => ViewSort::Priority,
+            tmrw_work::ViewSort::Due => ViewSort::Due,
+            tmrw_work::ViewSort::Updated => ViewSort::Updated,
+        },
+        chart: view.chart.map(|chart| ViewChart {
+            kind: match chart.kind {
+                tmrw_work::ChartKind::Burnup => ChartKind::Burnup,
+                tmrw_work::ChartKind::Velocity => ChartKind::Velocity,
+                tmrw_work::ChartKind::Cycle => ChartKind::Cycle,
+                tmrw_work::ChartKind::Count => ChartKind::Count,
+            },
+            by: match chart.by {
+                tmrw_work::ChartBy::Week => ChartBy::Week,
+                tmrw_work::ChartBy::Status => ChartBy::Status,
+                tmrw_work::ChartBy::Label => ChartBy::Label,
+            },
+        }),
+    }
+}
+
+fn view(view: SavedView) -> tmrw_work::SavedView {
+    tmrw_work::SavedView {
+        name: view.name,
+        layout: match view.layout {
+            ViewLayout::List => tmrw_work::ViewLayout::List,
+            ViewLayout::Board => tmrw_work::ViewLayout::Board,
+            ViewLayout::Timeline => tmrw_work::ViewLayout::Timeline,
+        },
+        filter: view.filter,
+        group: group(view.group),
+        sort: match view.sort {
+            ViewSort::Rank => tmrw_work::ViewSort::Rank,
+            ViewSort::Priority => tmrw_work::ViewSort::Priority,
+            ViewSort::Due => tmrw_work::ViewSort::Due,
+            ViewSort::Updated => tmrw_work::ViewSort::Updated,
+        },
+        chart: view.chart.map(|chart| tmrw_work::Chart {
+            kind: match chart.kind {
+                ChartKind::Burnup => tmrw_work::ChartKind::Burnup,
+                ChartKind::Velocity => tmrw_work::ChartKind::Velocity,
+                ChartKind::Cycle => tmrw_work::ChartKind::Cycle,
+                ChartKind::Count => tmrw_work::ChartKind::Count,
+            },
+            by: match chart.by {
+                ChartBy::Week => tmrw_work::ChartBy::Week,
+                ChartBy::Status => tmrw_work::ChartBy::Status,
+                ChartBy::Label => tmrw_work::ChartBy::Label,
+            },
+        }),
+    }
+}
+
 fn web_status(status: Status) -> BacklogStatus {
     match status {
         Status::Proposed => BacklogStatus::Proposed,
@@ -182,8 +316,18 @@ fn status(status: BacklogStatus) -> Status {
 }
 
 /// The person has the ball when an item waits for a try or for an unblocking.
-fn web_item(store: &TrackedStore, item: &Item, project: &str) -> BacklogItem {
+fn web_item(store: &TrackedStore, item: &Item, items: &[Item], project: &str) -> BacklogItem {
+    let effective = Effective::of(item, items, None);
     BacklogItem {
+        after: item.after.clone(),
+        parent: item.parent.clone(),
+        priority: web_priority(effective.priority),
+        estimate: effective.estimate.map(|estimate| estimate.to_string()),
+        labels: item.labels.clone(),
+        iteration: item.iteration.clone(),
+        lane: item.lane.clone(),
+        fields: item.fields.clone(),
+        inferred: effective.inferred().into_iter().map(str::to_owned).collect(),
         id: item.id.clone(),
         project: project.to_owned(),
         title: item.title.clone(),
@@ -370,6 +514,19 @@ pub(super) fn set_status(root: &Path, id: &str, to: BacklogStatus) -> Result<(),
         .map(drop)
 }
 
+pub(super) fn set_fields(
+    root: &Path,
+    id: &str,
+    set: &std::collections::BTreeMap<String, String>,
+    unset: &[String],
+) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root).set_fields(id, set, unset).map(drop)
+}
+
+pub(super) fn set_after(root: &Path, id: &str, after: &[String]) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root).set_after(id, after).map(drop)
+}
+
 pub(super) fn triage(
     root: &Path,
     id: &str,
@@ -385,6 +542,34 @@ pub(super) fn triage(
 
 pub(super) fn merge(root: &Path, from: &str, into: &str) -> Result<(), tmrw_work::Error> {
     TrackedStore::open(root).merge_item(from, into).map(drop)
+}
+
+pub(super) fn set_milestone(
+    root: &Path,
+    id: &str,
+    patch: &MilestonePatch,
+) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root).set_milestone(id, patch).map(drop)
+}
+
+pub(super) fn save_view(root: &Path, saved: SavedView) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root).save_view(&view(saved)).map(drop)
+}
+
+pub(super) fn remove_view(root: &Path, slug: &str) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root).remove_view(slug)
+}
+
+pub(super) fn set_board(
+    root: &Path,
+    wip: Option<u32>,
+    lanes: Option<ViewGroup>,
+) -> Result<(), tmrw_work::Error> {
+    let lanes = lanes.map(|lanes| match lanes {
+        ViewGroup::None => None,
+        lanes => Some(group(lanes)),
+    });
+    TrackedStore::open(root).set_board(wip, lanes)
 }
 
 pub(super) fn remove(root: &Path, id: &str) -> Result<(), tmrw_work::Error> {
@@ -452,7 +637,7 @@ mod tests {
         }
         std::fs::write(tree.join(".git"), "gitdir: ../../../.git/worktrees/x\n").unwrap();
         let roots = [tree.clone(), root.clone()];
-        assert_eq!(read(&roots).items.len(), 1);
+        assert_eq!(read(&roots, |_| 1).items.len(), 1);
         let id = TrackedStore::open(&root).items().unwrap().remove(0).id;
         assert_eq!(owner(&roots, &id), Some(root));
     }
@@ -490,10 +675,10 @@ mod tests {
             "---\nname: steps\ndescription: do it\n---\n",
         )
         .unwrap();
-        assert_eq!(read(&[root.to_path_buf()]).skills[0].name, "steps");
+        assert_eq!(read(&[root.to_path_buf()], |_| 1).skills[0].name, "steps");
         keep_skill(root, "steps").unwrap();
         assert!(root.join(".tmrw/skills/steps/SKILL.md").is_file());
-        assert!(read(&[root.to_path_buf()]).skills.is_empty());
+        assert!(read(&[root.to_path_buf()], |_| 1).skills.is_empty());
     }
 
     #[test]
@@ -516,11 +701,11 @@ mod tests {
         );
         propose(other.path(), Some("ship it")).unwrap();
         assert_eq!(
-            read(&[other.path().to_path_buf()]).items[0].title,
+            read(&[other.path().to_path_buf()], |_| 1).items[0].title,
             "ship it"
         );
 
-        let backlog = read(&roots);
+        let backlog = read(&roots, |_| 1);
         assert_eq!(backlog.items.len(), 2);
         assert_eq!(backlog.items[0].title, "one");
         assert_eq!(backlog.items[0].project, root.display().to_string());
@@ -538,11 +723,11 @@ mod tests {
         place(&root, &two, Some(&one), None).unwrap();
         rename(&root, &one, "uno").unwrap();
         remove(&root, &one).unwrap();
-        assert_eq!(read(&roots).items.len(), 1);
+        assert_eq!(read(&roots, |_| 1).items.len(), 1);
         restore(&root, &one).unwrap();
-        assert_eq!(read(&roots).items.len(), 2);
+        assert_eq!(read(&roots, |_| 1).items.len(), 2);
 
-        let backlog = read(&roots);
+        let backlog = read(&roots, |_| 1);
         assert_eq!(backlog.items[0].id, two);
         assert_eq!(backlog.items[0].assignee, BacklogAssignee::You);
         let now = std::time::SystemTime::now()

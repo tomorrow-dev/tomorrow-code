@@ -2400,6 +2400,64 @@ impl Backend for DaemonBackend {
                     .map_err(|e| Rejected::new(e.to_string()))?;
                 Ok(None)
             }
+            Command::BacklogSetFields {
+                project,
+                id,
+                set,
+                unset,
+            } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::set_fields(Path::new(&project), &id, &set, &unset)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::BacklogSetAfter { project, id, after } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::set_after(Path::new(&project), &id, &after)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::MilestoneSet {
+                project,
+                id,
+                start,
+                due,
+                after,
+                goal,
+            } => {
+                self.known_project(Some(project.clone()))?;
+                let patch = tmrw_work::MilestonePatch {
+                    start,
+                    due,
+                    after,
+                    goal,
+                };
+                super::backlog::set_milestone(Path::new(&project), &id, &patch)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::ViewSave { project, view } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::save_view(Path::new(&project), view)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::ViewRemove { project, slug } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::remove_view(Path::new(&project), &slug)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::BoardSet {
+                project,
+                wip,
+                lanes,
+            } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::set_board(Path::new(&project), wip, lanes)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
             Command::GiveToAgent { ticket } => self.give_to_agent(&ticket).await.map(Some),
             Command::SetTicketRepos { ticket, repos } => {
                 self.set_ticket_repos(&ticket, repos).map(|()| None)
@@ -2825,7 +2883,9 @@ impl Backend for DaemonBackend {
             .filter(|key| project.is_none_or(|only| only == key.as_str()))
             .map(PathBuf::from)
             .collect();
-        Some(super::backlog::read(&roots))
+        Some(super::backlog::read(&roots, |root| {
+            share_of(&self.data, root).map_or(1, |share| share.places())
+        }))
     }
 
     fn backlog_proof(&self, project: &str, id: &str, shot: &str) -> Option<Vec<u8>> {
