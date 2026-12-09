@@ -1808,3 +1808,10 @@ D'après l'étude des concurrents (Hermes Agent de Nous Research, opencode, Amp,
 
 - **Maquettes (`glow-up`) :** l'agent les génère à partir du web réel (`docs/internal/glow-up/` : captures, une fiche par écran, récapitulatif d'une page) ; la personne valide ; rien n'est produit dans le code avant sa validation.
 - **VS Code (T7, B1) :** l'essai de 5 minutes est fait par la personne (`docs/guides/vscode-essai.md`) ; la ligne de parité reste « à faire » jusqu'à l'essai, puis passe à `fait`. tmrw n'a pas d'extension propre : pas de `.vsix`, il sert de `claudeProcessWrapper` à l'extension Claude Code.
+
+## Vues du travail, le simple d'abord (2026-12-09)
+
+- **Principe, prioritaire :** le plus simple et intuitif possible. Écran par défaut : une vue, trois états (À faire, En cours, Fini), « Ce qui attend ta décision » en tête ; WIP, couloirs, champs, vues enregistrées, tableaux de bord et chemin critique derrière « Avancé », la palette (Cmd-K) ou « Dis-moi ». Zéro configuration (le pilote déduit priorité, santé, WIP, ordre). Plafond de 5 contrôles visibles sur mobile, 8 sur bureau, vérifié par un e2e. Vocabulaire courant, aucun jargon Jira à l'écran par défaut. Une fonction qui échoue au test « compris en 5 s sans aide » est cachée ou retirée.
+- **Vues :** Liste, Tableau, Frise sur les mêmes données (comme GitHub Projects, inspiré de Jira), mobile d'abord ; hiérarchie objectif › jalon › élément › sous-élément, dépendances `after` sur la frise, chemin critique ; triage des proposés façon Linear ; santé du jalon écrite par le pilote ; burn-up, vélocité et délai de cycle depuis `productivity.jsonl`.
+- **Données :** `.tmrw/backlog` et `.tmrw/roadmap` inchangés, champs optionnels seulement ; vues enregistrées et réglages du tableau dans `.tmrw/views/*.json`. Les 8 propositions des maquettes `glow-up` sont acceptées ; captures publiques en mode sombre.
+- Spec : `docs/internal/specs/4-work-views.md` (5 chantiers, critères d'acceptation, budget de simplicité).
