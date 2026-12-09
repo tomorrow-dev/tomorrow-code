@@ -5,6 +5,7 @@
 pub(crate) mod create;
 pub(crate) mod folders;
 mod identity;
+pub mod ready;
 mod registry;
 pub mod route;
 

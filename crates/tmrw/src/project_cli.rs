@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use clap::{Args, Subcommand};
 use tmrw_config::Dirs;
 
+use crate::projects::ready;
 use crate::projects::{Creator, GitHub, RegistryFile, Runner, System};
 
 #[derive(Debug, Args)]
@@ -26,7 +27,19 @@ enum ProjectCommand {
         /// Also create a private GitHub repository, in ORG (by default the org of the group)
         #[arg(long, value_name = "ORG", num_args = 0..=1, default_missing_value = "")]
         github: Option<String>,
+        /// The name git signs with in this project only, when git has none yet
+        #[arg(long, requires = "git_email")]
+        git_name: Option<String>,
+        /// The email git signs with in this project only
+        #[arg(long, requires = "git_name")]
+        git_email: Option<String>,
     },
+    /// Give git the name and email to sign with, in the current project only, and make its first
+    /// commit when it has none
+    Identity { name: String, email: String },
+    /// Create a private GitHub repository for the current project and send it there; without it,
+    /// deliveries are merged on this machine
+    Publish,
     /// Register an existing folder (the current one by default)
     Add {
         path: Option<PathBuf>,
@@ -93,13 +106,62 @@ impl ProjectCommand {
                 name,
                 group,
                 github,
+                git_name,
+                git_email,
             } => {
                 let github = match github {
                     None => GitHub::Off,
                     Some(org) if org.is_empty() => GitHub::OfGroup,
                     Some(org) => GitHub::Org(org),
                 };
-                creator.create(&name, group.as_deref(), true, github, true)?
+                let remote = github != GitHub::Off;
+                let creator = match (&git_name, &git_email) {
+                    (Some(name), Some(email)) => creator.signing_as(name, email),
+                    _ => creator,
+                };
+                let made = creator.create(&name, group.as_deref(), true, github, true)?;
+                let folder = &made.1;
+                if ready::identity_missing(runner, folder) {
+                    let given = ask_identity(out);
+                    match given {
+                        Some((who, email)) => {
+                            ready::set_identity(runner, folder, &who, &email)?;
+                            ready::first_commit(runner, folder)?;
+                        }
+                        None => {
+                            let _ = writeln!(out, "{}", ready::IDENTITY_MISSING);
+                        }
+                    }
+                }
+                if !remote {
+                    let _ = writeln!(
+                        out,
+                        "Deliveries stay on this machine. To also keep a private copy on GitHub: tmrw project publish"
+                    );
+                }
+                made
+            }
+            Self::Identity { name, email } => {
+                let root =
+                    crate::projects::Checkout::root_of(cwd).unwrap_or_else(|| cwd.to_path_buf());
+                ready::set_identity(runner, &root, &name, &email)?;
+                ready::first_commit(runner, &root)?;
+                let _ = writeln!(out, "git signs as {name} <{email}> in {}", root.display());
+                return Ok(());
+            }
+            Self::Publish => {
+                let root =
+                    crate::projects::Checkout::root_of(cwd).unwrap_or_else(|| cwd.to_path_buf());
+                if ready::has_origin(&root) {
+                    return Err("this project already has a remote repository".to_owned());
+                }
+                let name = root
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .ok_or("this folder has no name")?;
+                ready::publish(runner, &root, &name)?;
+                let _ = writeln!(out, "private repository created and sent: {name}");
+                return Ok(());
             }
             Self::Add { path, group } => {
                 let path = path.map_or_else(|| cwd.to_path_buf(), |path| cwd.join(path));
@@ -223,6 +285,29 @@ fn delete(
     }
     let _ = writeln!(out, "deleted {name}");
     Ok(())
+}
+
+/// Asks for the name and email of git on a terminal; `None` without one or without an answer.
+fn ask_identity(out: &mut impl Write) -> Option<(String, String)> {
+    use std::io::{BufRead, IsTerminal};
+    let stdin = std::io::stdin();
+    if !stdin.is_terminal() {
+        return None;
+    }
+    let _ = writeln!(
+        out,
+        "Git needs your name and email to save work. They stay in this project only."
+    );
+    let mut line = |question: &str| {
+        let _ = write!(out, "{question}");
+        let _ = out.flush();
+        let mut text = String::new();
+        stdin.lock().read_line(&mut text).ok()?;
+        Some(text.trim().to_owned()).filter(|text| !text.is_empty())
+    };
+    let name = line("Your name: ")?;
+    let email = line("Your email: ")?;
+    Some((name, email))
 }
 
 #[derive(Debug, Args)]

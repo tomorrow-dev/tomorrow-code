@@ -59,11 +59,24 @@ pub struct Detected {
 pub struct Creator<'a> {
     file: &'a RegistryFile,
     runner: &'a dyn Runner,
+    identity: Option<(String, String)>,
 }
 
 impl<'a> Creator<'a> {
     pub fn new(file: &'a RegistryFile, runner: &'a dyn Runner) -> Self {
-        Self { file, runner }
+        Self {
+            file,
+            runner,
+            identity: None,
+        }
+    }
+
+    /// The name and email git signs with in the projects this creates, set for the repository
+    /// only, when the person gave them.
+    #[must_use]
+    pub fn signing_as(mut self, name: &str, email: &str) -> Self {
+        self.identity = Some((name.to_owned(), email.to_owned()));
+        self
     }
 
     /// A new folder `name`, as its [`slug`], in the folder of `group`, else the workspace, with
@@ -119,6 +132,11 @@ impl<'a> Creator<'a> {
         }
         if git || github != GitHub::Off {
             self.runner.run(&folder, "git", &["init", "--quiet"])?;
+            if let Some((name, email)) = &self.identity {
+                super::ready::set_identity(self.runner, &folder, name, email)?;
+            }
+            // Without an identity nothing is committed yet: the person is asked for one.
+            super::ready::first_commit(self.runner, &folder)?;
         }
         let owner = match github {
             GitHub::Off => None,
@@ -440,6 +458,8 @@ pub(crate) mod tests {
                 .push(format!("{program} {}", args.join(" ")));
             match (program, args) {
                 ("git", ["init", ..]) => repo(dir, None),
+                ("git", ["config", "user.name" | "user.email"]) => return Ok("t".to_owned()),
+                ("git", ["rev-parse", ..]) => return Err("no commit".to_owned()),
                 ("git", ["clone", _, url, target]) => repo(Path::new(target), Some(url)),
                 ("gh", ["repo", "clone", name, target]) => {
                     repo(
@@ -559,6 +579,11 @@ pub(crate) mod tests {
             *fake.calls.lock().unwrap(),
             [
                 "git init --quiet",
+                "git rev-parse --verify --quiet HEAD",
+                "git config user.name",
+                "git config user.email",
+                "git add -A",
+                "git commit --quiet --allow-empty -m Start the project",
                 "gh repo create dev/neuf --private --source . --remote origin",
                 format!("gh repo clone dev/c {}", workspace.join("dev/c").display()).as_str(),
                 format!(
