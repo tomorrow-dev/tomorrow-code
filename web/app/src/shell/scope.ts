@@ -10,7 +10,11 @@ const loadRegistry = (): Promise<ProjectRegistry> => getJson("/api/projects");
 
 const derived = createRoot(() => {
   // The registry, read again when the projects of the Vue change or a group is changed.
-  const [registry, { refetch }] = createResource(() => state.projects.length + 1, loadRegistry);
+  // Not on the pairing page: the device has no cookie yet, the daemon would answer 401.
+  const [registry, { refetch }] = createResource(
+    () => location.pathname !== "/pair" && state.projects.length + 1,
+    loadRegistry,
+  );
   const currentGroup = createMemo(() => registry()?.groups.find((g) => g.id === project()));
   /** The folders of the projects of the group in scope (the ids of the Vue) and its own folder. */
   const groupPaths = createMemo(() => {
