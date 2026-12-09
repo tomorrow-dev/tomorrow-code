@@ -2,6 +2,7 @@
 import type { BacklogAssignee } from "./BacklogAssignee";
 import type { BacklogCriterion } from "./BacklogCriterion";
 import type { BacklogLink } from "./BacklogLink";
+import type { BacklogPriority } from "./BacklogPriority";
 import type { BacklogStatus } from "./BacklogStatus";
 import type { ItemProof } from "./ItemProof";
 
@@ -20,4 +21,32 @@ proof: ItemProof | null,
 /**
  * Last change of the item file, in Unix seconds: the day it went to done once it is done.
  */
-updated_at: number, };
+updated_at: number, 
+/**
+ * The items it waits for.
+ */
+after: Array<string>, 
+/**
+ * The item it is a sub-item of.
+ */
+parent: string | null, 
+/**
+ * The effective priority: the one set, else the one the pilot deduces (see `inferred`).
+ */
+priority: BacklogPriority, 
+/**
+ * The effective estimate in days (`3`, `0.5`); `None` while nothing is set or known.
+ */
+estimate: string | null, labels: Array<string>, 
+/**
+ * The week, `YYYY-Www`.
+ */
+iteration: string | null, lane: string | null, 
+/**
+ * The custom fields, by name.
+ */
+fields: { [key in string]: string }, 
+/**
+ * The keys among `priority` and `estimate` whose value is deduced, not set.
+ */
+inferred: Array<string>, };

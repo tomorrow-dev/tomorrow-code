@@ -98,6 +98,15 @@ function answerFirstRun(cmd: Extract<Command, { cmd: "first_run" }>): void {
       assignee: "agent",
       proof: null,
       updated_at: Math.floor(Date.now() / 1000),
+      after: [],
+      parent: null,
+      priority: "normal",
+      estimate: null,
+      labels: [],
+      iteration: null,
+      lane: null,
+      fields: {},
+      inferred: [],
     });
   const mine = () => backlog.items.filter((i) => i.project === cmd.project);
   if (a.step === "draft") {
@@ -132,6 +141,15 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       assignee: "agent",
       proof: null,
       updated_at: Math.floor(Date.now() / 1000),
+      after: [],
+      parent: null,
+      priority: "normal",
+      estimate: null,
+      labels: [],
+      iteration: null,
+      lane: null,
+      fields: {},
+      inferred: [],
     });
   const named =
     cmd.cmd === "backlog_create" ? `n${next - 1}` : cmd.cmd === "backlog_merge" ? cmd.from : cmd.id;

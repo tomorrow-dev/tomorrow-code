@@ -11,6 +11,12 @@ const ms = (id: string, extra: Partial<Dated> = {}): Dated => ({
   due: null,
   done: 0,
   total: 4,
+  goal: null,
+  start: null,
+  after: [],
+  health: null,
+  health_note: null,
+  forecast: null,
   ...extra,
 });
 

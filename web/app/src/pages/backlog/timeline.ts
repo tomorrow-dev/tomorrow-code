@@ -1,8 +1,8 @@
 import type { BacklogHorizon } from "../../gen/BacklogHorizon";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 
-/** A milestone with the optional tracked fields (`start`, `after`) the daemon adds. */
-export type Dated = BacklogMilestone & { start?: string | null; after?: string[] };
+/** A milestone with its dates and predecessors. */
+export type Dated = BacklogMilestone;
 
 export interface Span {
   m: Dated;

@@ -17,6 +17,15 @@ const item = (id: string, title: string, project = "/p/a"): BacklogItem => ({
   assignee: "agent",
   proof: null,
   updated_at: 0,
+  after: [],
+  parent: null,
+  priority: "normal",
+  estimate: null,
+  labels: [],
+  iteration: null,
+  lane: null,
+  fields: {},
+  inferred: [],
 });
 
 describe("the keys of the work", () => {
