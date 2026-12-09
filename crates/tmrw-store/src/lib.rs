@@ -17,6 +17,7 @@ mod route;
 mod routine;
 mod share;
 mod stagnation;
+mod tombstone;
 mod transfer;
 mod work;
 mod workflow;
@@ -1093,9 +1094,10 @@ impl Journal {
 
     /// The folders the sessions ran in, subagents left out: the projects the journal knows.
     pub fn session_folders(&self) -> Result<Vec<String>, Error> {
-        let mut statement = self
-            .conn
-            .prepare("SELECT DISTINCT cwd FROM sessions WHERE parent_id IS NULL ORDER BY cwd")?;
+        let mut statement = self.conn.prepare(&format!(
+            "SELECT DISTINCT s.cwd FROM sessions s WHERE s.parent_id IS NULL AND {} ORDER BY s.cwd",
+            tombstone::SESSION_VISIBLE
+        ))?;
         let rows = statement.query_map([], |row| row.get(0))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -1108,11 +1110,14 @@ impl Journal {
         Ok(self
             .conn
             .query_row(
-                "SELECT id FROM (
+                &format!(
+                    "SELECT id FROM (
                      SELECT s.id, (SELECT MAX(m.seq) FROM messages m WHERE m.session_id = s.id)
                          AS last
-                     FROM sessions s WHERE s.cwd = ?1 AND s.parent_id IS NULL
+                     FROM sessions s WHERE s.cwd = ?1 AND s.parent_id IS NULL AND {}
                  ) WHERE last IS NOT NULL ORDER BY last DESC LIMIT 1",
+                    tombstone::SESSION_VISIBLE
+                ),
                 [cwd],
                 |row| row.get(0),
             )
@@ -1237,15 +1242,22 @@ impl Journal {
     /// calls to the model cost since then, in millionths of a dollar.
     pub fn activity_since(&self, cwd: &str, since_ms: i64) -> Result<(u64, u64), Error> {
         let sessions = self.conn.query_row(
-            "SELECT COUNT(*) FROM sessions s WHERE s.cwd = ?1 AND s.parent_id IS NULL
+            &format!(
+                "SELECT COUNT(*) FROM sessions s WHERE s.cwd = ?1 AND s.parent_id IS NULL
+             AND {}
              AND (SELECT MAX(m.created_at) FROM messages m WHERE m.session_id = s.id) >= ?2",
+                tombstone::SESSION_VISIBLE
+            ),
             params![cwd, since_ms],
             |row| row.get::<_, i64>(0),
         )?;
         let cost = self.conn.query_row(
-            "SELECT COALESCE(SUM(u.cost_micro_usd), 0) FROM turn_usage u
+            &format!(
+                "SELECT COALESCE(SUM(u.cost_micro_usd), 0) FROM turn_usage u
              JOIN sessions s ON s.id = u.session_id
-             WHERE s.cwd = ?1 AND u.created_at >= ?2",
+             WHERE s.cwd = ?1 AND u.created_at >= ?2 AND {}",
+                tombstone::SESSION_VISIBLE
+            ),
             params![cwd, since_ms],
             |row| row.get::<_, i64>(0),
         )?;
@@ -1258,7 +1270,7 @@ impl Journal {
     /// The sessions of `cwd` that hold messages, most recently active first, at most `limit`.
     /// Subagent sessions are left out, as for [`Journal::latest_session`].
     pub fn recent_sessions(&self, cwd: &str, limit: usize) -> Result<Vec<SessionSummary>, Error> {
-        let mut sessions = self.conn.prepare(
+        let mut sessions = self.conn.prepare(&format!(
             "SELECT id, last, last_ms,
                     (SELECT t.title FROM session_titles t WHERE t.session_id = id
                      AND t.kind = 'custom' ORDER BY t.seq DESC LIMIT 1),
@@ -1272,9 +1284,10 @@ impl Journal {
                         (SELECT m.created_at FROM messages m WHERE m.session_id = s.id
                          ORDER BY m.seq DESC LIMIT 1) AS last_ms
                  FROM sessions s WHERE s.cwd = ?1 AND s.parent_id IS NULL
-                      AND s.archived_at IS NULL
+                      AND s.archived_at IS NULL AND {}
              ) WHERE last IS NOT NULL ORDER BY last DESC LIMIT ?2",
-        )?;
+            tombstone::SESSION_VISIBLE
+        ))?;
         // Only the `text` blocks leave SQLite: the base64 of an image, or a large tool result, is
         // never copied into the process for a title. A row that is not JSON is left out.
         let mut opening = self.conn.prepare(
@@ -1472,6 +1485,7 @@ fn connect(path: &Path) -> Result<Connection, Error> {
     conn.execute_batch(routine::SCHEMA)?;
     conn.execute_batch(retention::SCHEMA)?;
     conn.execute_batch(build_cleanup::SCHEMA)?;
+    conn.execute_batch(tombstone::SCHEMA)?;
     migrate(&mut conn)?;
     Ok(conn)
 }

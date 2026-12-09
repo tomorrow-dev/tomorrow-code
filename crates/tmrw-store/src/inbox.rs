@@ -46,7 +46,10 @@ const COLUMNS: &str = "d.seq, d.id, d.session_id, d.project, d.kind, d.question,
 
 /// The row is the last version of its decision.
 const LATEST: &str =
-    "NOT EXISTS (SELECT 1 FROM decisions later WHERE later.id = d.id AND later.seq > d.seq)";
+    "NOT EXISTS (SELECT 1 FROM decisions later WHERE later.id = d.id AND later.seq > d.seq)
+    AND NOT EXISTS (SELECT 1 FROM project_tombstones t
+        WHERE (d.project = t.path OR substr(d.project, 1, length(t.path) + 1) = t.path || '/')
+          AND d.created_at <= t.created_at)";
 
 /// Inserts a version of a decision: what [`Journal::record_inbox`] and the writer thread both do.
 pub(crate) fn insert_inbox(conn: &Connection, entry: &InboxEntry) -> Result<(), Error> {
