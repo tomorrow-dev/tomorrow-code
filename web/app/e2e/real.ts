@@ -58,6 +58,7 @@ await bench(
       "/nouvelle",
       ...snapshot.sessions.map((s) => `/session?s=${s.id}`),
     ];
+    await page.send("Emulation.setLocaleOverride", { locale: "fr-FR" });
     await page.view(1440);
     for (const path of pages) {
       const start = Date.now();
@@ -87,6 +88,12 @@ await bench(
         await page.open(path);
         await page.settle();
         problems.push(...(await overflowing(page, path, width)));
+        // Un navigateur en français sur un projet français : pas de texte de développement, pas de mot d'accueil anglais.
+        const text = await page.eval<string>("document.body.innerText");
+        const dev = /later batch|\[object|undefined/i.exec(text);
+        if (dev) problems.push(`${width}px ${path} texte de développement « ${dev[0]} »`);
+        if (/^\/(travail|reglages)?$/.test(path) && /\b(Today|Waiting|For you|Evening summary)\b/.test(text))
+          problems.push(`${width}px ${path} interface restée en anglais`);
         if (await offline()) problems.push(`${width}px ${path} bandeau « Hors ligne »`);
       }
     }
