@@ -177,7 +177,6 @@ export const fr = {
   "err.cause": "Le daemon n'a pas répondu comme prévu. Vérifie qu'il tourne, puis réessaie.",
   "state.simulated": "État simulé : {state}",
   "state.empty": "Rien ici pour l'instant.",
-  "page.coming": "Cette page arrive dans un prochain lot.",
   "page.missing": "Cette page n'existe pas.",
   "page.view.q": "Qu'est-ce qui m'attend, qu'est-ce qui avance, qu'est-ce qui a été livré ?",
   "page.goals.q": "Mes objectifs tiendront-ils leur date, et lequel demande mon attention ?",

@@ -198,6 +198,9 @@ export function Shell() {
             <Match when={path() === "/extensions"}>
               <ExtensionsPage />
             </Match>
+            <Match when={path() === "/settings"}>
+              <Redirect to="/reglages" />
+            </Match>
             <Match when={path() === "/reglages"}>
               <Reglages />
             </Match>

@@ -1,23 +1,20 @@
-import { Show } from "solid-js";
-import { isEmpty } from "../data";
 import { t } from "../i18n";
-import { ALL_PAGES } from "../nav";
-import { path } from "../router";
+import { href } from "../router";
 
-/** Placeholder of the pages not built yet: title, the question the page answers, and the empty state. */
+/** The page of an address that leads nowhere: said plainly, with the way back. */
 export default function Stub() {
-  const page = () => ALL_PAGES.find((p) => p.path === path());
   return (
     <main class="page">
       <header class="page-head">
         <div>
-          <h1>{page() ? t(page()?.label ?? "nav.view") : t("page.missing")}</h1>
-          <Show when={page()}>{(p) => <p>{t(p().question)}</p>}</Show>
+          <h1>{t("page.missing")}</h1>
         </div>
       </header>
       <div class="box">
         <div class="calm">
-          <span>{isEmpty() ? t("state.empty") : t("page.coming")}</span>
+          <a class="btn primary" href={href("/")}>
+            {t("nav.view")}
+          </a>
         </div>
       </div>
     </main>

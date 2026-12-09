@@ -177,7 +177,6 @@ export const en: Record<CoreKey, string> = {
   "err.cause": "The daemon did not answer as expected. Check that it is running, then retry.",
   "state.simulated": "Simulated state: {state}",
   "state.empty": "Nothing here yet.",
-  "page.coming": "This page arrives in a later batch.",
   "page.missing": "This page does not exist.",
   "page.view.q": "What waits for me, what is moving, what shipped?",
   "page.goals.q": "Will my goals make their date, and which one needs me?",
