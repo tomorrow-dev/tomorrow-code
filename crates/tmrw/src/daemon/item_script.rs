@@ -29,8 +29,14 @@ pub fn script_of(root: &Path, config: Option<&Path>) -> String {
 /// The folder, relative to the worktree, where the item keeps the proof of its delivery: the
 /// before and after captures and the sentence of result.
 pub fn proof_dir(item: Option<&str>) -> String {
-    let id: String = item
-        .unwrap_or("item")
+    format!(".tmrw/proofs/{}", proof_name(item))
+}
+
+/// The name of the folder of the proof of `item`: its id for a tracked item, else the ticket
+/// reduced to lowercase letters, digits and dashes.
+pub fn proof_name(item: Option<&str>) -> String {
+    let item = item.map(|ticket| super::pilot::tracked_item(ticket).map_or(ticket, |(_, id)| id));
+    item.unwrap_or("item")
         .chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() {
@@ -39,8 +45,7 @@ pub fn proof_dir(item: Option<&str>) -> String {
                 '-'
             }
         })
-        .collect();
-    format!(".tmrw/proofs/{id}")
+        .collect()
 }
 
 /// The command line, after the options of the client, that runs `script` on `task` with `model`.

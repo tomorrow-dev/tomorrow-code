@@ -1124,6 +1124,26 @@ impl SessionHost for Switcher {
         ))
     }
 
+    fn proposed_skills(&self) -> Vec<(String, String)> {
+        crate::skills_proposed::proposed(Path::new(&self.inner.cwd))
+            .into_iter()
+            .map(|skill| (skill.name, skill.description))
+            .collect()
+    }
+
+    fn items_to_try(&self) -> Vec<String> {
+        crate::daemon::backlog_to_try(Path::new(&self.inner.cwd))
+    }
+
+    fn decide_skill(&self, name: &str, keep: bool) -> Result<String, String> {
+        let root = Path::new(&self.inner.cwd);
+        if keep {
+            crate::skills_proposed::accept(root, name).map(|to| format!("kept: {}", to.display()))
+        } else {
+            crate::skills_proposed::reject(root, name).map(|()| format!("discarded: {name}"))
+        }
+    }
+
     fn cockpit(&self) -> Result<String, String> {
         let journal = Journal::open(&self.inner.journal)
             .map_err(|error| format!("cannot open the journal: {error}"))?;

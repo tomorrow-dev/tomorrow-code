@@ -240,6 +240,11 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// The capture `shot` (`before` or `after`) the item `id` of `project` delivered with.
+    fn backlog_proof(&self, _project: &str, _id: &str, _shot: &str) -> Option<Vec<u8>> {
+        None
+    }
+
     /// Keeps an error the web client reported; `false` when the backend keeps none.
     fn record_client_error(&self, _error: tmrw_web_types::ClientErrorReport) -> bool {
         false

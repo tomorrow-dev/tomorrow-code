@@ -18,6 +18,7 @@ const item = (
   criteria: [],
   links: [],
   assignee: "agent",
+  proof: null,
   updated_at: 0,
 });
 

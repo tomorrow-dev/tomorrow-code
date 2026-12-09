@@ -182,6 +182,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/route", get(route))
         .route("/api/tickets", get(tickets))
         .route("/api/backlog", get(backlog))
+        .route("/api/backlog/proof", get(backlog_proof))
         .route("/api/client-errors", get(client_errors).post(client_error))
         .route("/api/history", get(history))
         .route("/api/external", get(external))
@@ -708,6 +709,27 @@ async fn backlog(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>) ->
     match tokio::task::spawn_blocking(move || backend.backlog(project.as_deref())).await {
         Ok(Some(backlog)) => Json(backlog).into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct ProofQuery {
+    p: String,
+    id: String,
+    shot: String,
+}
+
+/// A capture an item delivered with.
+async fn backlog_proof(State(app): State<Arc<App>>, Query(query): Query<ProofQuery>) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || {
+        backend.backlog_proof(&query.p, &query.id, &query.shot)
+    })
+    .await
+    {
+        Ok(Some(bytes)) => ([(header::CONTENT_TYPE, "image/png")], bytes).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

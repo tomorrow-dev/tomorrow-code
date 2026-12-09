@@ -2265,6 +2265,16 @@ impl Backend for DaemonBackend {
                     .map_err(|e| Rejected::new(e.to_string()))?;
                 Ok(None)
             }
+            Command::KeepSkill { project, name } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::keep_skill(Path::new(&project), &name).map_err(Rejected::new)?;
+                Ok(None)
+            }
+            Command::DiscardSkill { project, name } => {
+                self.known_project(Some(project.clone()))?;
+                super::backlog::discard_skill(Path::new(&project), &name).map_err(Rejected::new)?;
+                Ok(None)
+            }
             Command::BacklogUndo { id } => {
                 let root = self.backlog_owner(&id)?;
                 super::delivery::revert(
@@ -2699,6 +2709,11 @@ impl Backend for DaemonBackend {
             .map(PathBuf::from)
             .collect();
         Some(super::backlog::read(&roots))
+    }
+
+    fn backlog_proof(&self, project: &str, id: &str, shot: &str) -> Option<Vec<u8>> {
+        self.vue().projects.contains_key(project).then_some(())?;
+        super::backlog::proof_shot(Path::new(project), id, shot)
     }
 
     fn record_client_error(&self, error: tmrw_web_types::ClientErrorReport) -> bool {

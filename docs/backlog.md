@@ -147,13 +147,17 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   vérifications du projet (`tomorrow.proofs`) tournent sur la branche par défaut ; si elles échouent, la fusion est
   annulée (`git revert` poussé), l'élément passe en Bloqué avec la commande en cause et une note le dit ; « Annuler la
   livraison » sur la carte Kanban d'un élément livré (`backlog_undo`) fait la même chose en un geste, l'élément
-  retourne à « À faire » avec la raison. Reste : contrôle d'une prévisualisation déployée (voir `a-trancher.md`).
+  retourne à « À faire » avec la raison. Livré ensuite : contrôle d'une prévisualisation déployée (`.tmrw/delivery.json`
+  `{"preview": url}`, appelée 3 fois à 10 s d'intervalle après des vérifications vertes ; sinon une note dit qu'elle ne
+  répond pas, sans annuler la fusion). Réglage `delivery.check` (commande unique) : voir `a-trancher.md`.
 - [x] P8b. Skill `run` (lancer l'app et montrer le changement en marche, d'après Claude Code) : il fournit les captures
   avant/après et le lien à tester de P8, et sert de preuve de livraison par élément.
   Livré : le skill `run` embarqué décrit la preuve de livraison (`.tmrw/proofs/<id>/` : `before.png`, `after.png`,
   `result.md` avec le lien à tester et une phrase sans mot technique) ; le script par défaut de l'élément
-  (`item_default.js`) a une phase `Show` qui le suit, le dossier lui est passé (`args.proof`). Reste : afficher les
-  captures sur la carte de l'élément (web et TUI) et le contrôle de la prévisualisation après fusion (P8).
+  (`item_default.js`) a une phase `Show` qui le suit, le dossier lui est passé (`args.proof`). Livré ensuite : le dossier de preuve porte l'id
+  de l'élément ; la carte Kanban affiche le lien de prévisualisation, la phrase, le lien à tester et les captures
+  avant/après (`GET /api/backlog/proof`) ; `/inbox` du TUI liste les éléments à essayer avec phrase, lien et dossier des
+  captures.
 - [x] P9. Résumé du soir (18 h, réglable) : livré avec liens, en cours, ce qui attend, « décidé pour toi » annulable,
   temps gagné estimé ; notification et carte en tête de l'accueil. Nouveautés après mise à jour : section du CHANGELOG
   embarquée, bloc sous le logo du TUI, carte web, `/release-notes` et alias `/changelog`.
@@ -195,7 +199,8 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 - [x] P15. Skills proposés en fin d'élément (`.tmrw/skills-proposed/`, validés en un geste).
   Livré : phase `Learn` du script par défaut (0 à 2 skills, jamais de réécriture d'un skill existant) ;
   `tmrw skills proposed|accept <nom>|reject <nom>` (accepter déplace vers `.tmrw/skills/`, rejeter supprime).
-  Reste : le geste « Garder / Écarter » sur la carte web de l'élément et dans le TUI (`/inbox`).
+  Livré ensuite : « Garder / Écarter » en haut du Kanban web (`keep_skill`, `discard_skill`) et dans le TUI
+  (`/inbox` les liste, `/inbox keep <nom>` / `/inbox discard <nom>`).
 - [x] P16. Passerelle Telegram (après P3) : carte de décision et résumé du soir. Livré : `channels.telegram`
   (`{token, chat, summaryAt}`, `crates/tmrw/src/daemon/telegram.rs`) : carte OK / Autre choix / Plus tard par décision
   (boutons d'options ou réponse en texte à la carte), notices en texte, résumé du soir du journal de productivité à

@@ -7,6 +7,7 @@ pub mod attach;
 mod autonomy;
 pub(crate) mod autopilot;
 mod backlog;
+pub(crate) use backlog::to_try as backlog_to_try;
 pub mod batch;
 mod capacity;
 mod channels;

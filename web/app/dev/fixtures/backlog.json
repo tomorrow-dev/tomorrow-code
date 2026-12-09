@@ -47,7 +47,13 @@
       ],
       "links": [],
       "assignee": "agent",
-      "updated_at": 1800
+      "updated_at": 1800,
+      "proof": {
+        "before": false,
+        "after": false,
+        "link": "http://localhost:3000",
+        "summary": "The export button now shows on the list."
+      }
     },
     {
       "id": "p3q9",
@@ -64,7 +70,8 @@
         }
       ],
       "assignee": "you",
-      "updated_at": 7200
+      "updated_at": 7200,
+      "proof": null
     },
     {
       "id": "r8t4",
@@ -76,7 +83,8 @@
       "criteria": [],
       "links": [],
       "assignee": "you",
-      "updated_at": 20000
+      "updated_at": 20000,
+      "proof": null
     },
     {
       "id": "d2f6",
@@ -88,7 +96,8 @@
       "criteria": [],
       "links": [],
       "assignee": "agent",
-      "updated_at": 3600
+      "updated_at": 3600,
+      "proof": null
     },
     {
       "id": "h5j1",
@@ -100,7 +109,8 @@
       "criteria": [],
       "links": [],
       "assignee": "agent",
-      "updated_at": 3600
+      "updated_at": 3600,
+      "proof": null
     },
     {
       "id": "m4n8",
@@ -112,7 +122,8 @@
       "criteria": [],
       "links": [],
       "assignee": "agent",
-      "updated_at": 259200
+      "updated_at": 259200,
+      "proof": null
     },
     {
       "id": "w6x3",
@@ -124,7 +135,8 @@
       "criteria": [],
       "links": [],
       "assignee": "agent",
-      "updated_at": 259200
+      "updated_at": 259200,
+      "proof": null
     },
     {
       "id": "z9c5",
@@ -136,7 +148,8 @@
       "criteria": [],
       "links": [],
       "assignee": "agent",
-      "updated_at": 259200
+      "updated_at": 259200,
+      "proof": null
     },
     {
       "id": "d4h8",
@@ -153,7 +166,8 @@
       ],
       "links": [],
       "assignee": "agent",
-      "updated_at": 600
+      "updated_at": 600,
+      "proof": null
     },
     {
       "id": "e5j1",
@@ -165,7 +179,15 @@
       "criteria": [],
       "links": [],
       "assignee": "agent",
-      "updated_at": 90000
+      "updated_at": 90000,
+      "proof": null
+    }
+  ],
+  "skills": [
+    {
+      "project": "tomorrow-code",
+      "name": "release-checks",
+      "description": "Run the release checks in the right order"
     }
   ]
 }

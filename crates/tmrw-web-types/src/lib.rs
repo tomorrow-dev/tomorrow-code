@@ -511,6 +511,29 @@ pub struct BacklogLink {
     pub url: String,
 }
 
+/// What an item delivered shows: the captures before and after and the plain sentence of what
+/// the person will see, read from `.tmrw/proofs/<id>/`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ItemProof {
+    /// Whether `before.png` and `after.png` exist; they come from `GET /api/backlog/proof`.
+    pub before: bool,
+    pub after: bool,
+    /// The link to test, from `result.md`.
+    pub link: Option<String>,
+    /// The sentence of what changes, from `result.md`.
+    pub summary: Option<String>,
+}
+
+/// A skill the agent proposed at the end of an item, waiting for « Garder » or « Écarter ».
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ProposedSkill {
+    pub project: String,
+    pub name: String,
+    pub description: String,
+}
+
 /// An item of `.tmrw/backlog/` of a project.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -525,6 +548,8 @@ pub struct BacklogItem {
     pub criteria: Vec<BacklogCriterion>,
     pub links: Vec<BacklogLink>,
     pub assignee: BacklogAssignee,
+    /// The captures and the sentence the item delivered with; `None` when it left none.
+    pub proof: Option<ItemProof>,
     /// Last change of the item file, in Unix seconds: the day it went to done once it is done.
     pub updated_at: i64,
 }
@@ -551,6 +576,8 @@ pub struct BacklogMilestone {
 pub struct Backlog {
     pub items: Vec<BacklogItem>,
     pub milestones: Vec<BacklogMilestone>,
+    /// The skills proposed by the agents that wait for the person.
+    pub skills: Vec<ProposedSkill>,
 }
 
 /// An error of the web client, as it reports it (`POST /api/client-errors`): the message of the
@@ -1199,6 +1226,16 @@ pub enum Command {
     /// item goes back to `todo`.
     BacklogUndo {
         id: String,
+    },
+    /// Keeps the skill `name` the agent proposed in `project`: it moves to `.tmrw/skills`.
+    KeepSkill {
+        project: String,
+        name: String,
+    },
+    /// Discards the skill `name` the agent proposed in `project`.
+    DiscardSkill {
+        project: String,
+        name: String,
     },
     /// Moves the tracked item `id` before or after another item of its project.
     BacklogMove {

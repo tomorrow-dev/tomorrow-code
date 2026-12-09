@@ -71,6 +71,7 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       criteria: [],
       links: [],
       assignee: "agent",
+      proof: null,
       updated_at: Math.floor(Date.now() / 1000),
     });
   const item = items.find((x) => x.id === (cmd.cmd === "backlog_create" ? `n${next - 1}` : cmd.id));

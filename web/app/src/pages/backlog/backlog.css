@@ -208,3 +208,49 @@ body.kb-dragging {
     padding: 8px 12px;
   }
 }
+
+.pg-backlog .kb-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.pg-backlog .kb-skill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pg-backlog .kb-skill > span {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pg-backlog .kb-proof summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+}
+.pg-backlog .kb-shots {
+  display: flex;
+  gap: 6px;
+}
+.pg-backlog .kb-shots figure {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+.pg-backlog .kb-shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.pg-backlog .kb-link {
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}

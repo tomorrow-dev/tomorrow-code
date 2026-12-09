@@ -39,6 +39,37 @@ pub(super) fn broken_by(root: &Path, commands: &[String]) -> Option<String> {
     first_failing(commands, root)
 }
 
+/// The URL of the deployed preview the project declares in `.tmrw/delivery.json`
+/// (`{ "preview": "https://..." }`), if any.
+pub(super) fn preview_url(root: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(root.join(".tmrw/delivery.json")).ok()?;
+    let found: serde_json::Value = serde_json::from_str(&text).ok()?;
+    found["preview"]
+        .as_str()
+        .filter(|url| url.starts_with("http://") || url.starts_with("https://"))
+        .map(str::to_owned)
+}
+
+/// Calls the deployed preview `url` after a merge: the deploy takes a while, so it is tried
+/// `tries` times, `wait` apart. Returns why it does not answer 2xx, `None` when it does.
+pub(super) fn preview_down(url: &str, tries: u32, wait: std::time::Duration) -> Option<String> {
+    let mut why = String::new();
+    for attempt in 0..tries {
+        if attempt > 0 {
+            std::thread::sleep(wait);
+        }
+        let output = Command::new("curl")
+            .args(["-fsS", "-L", "-m", "15", "-o", "/dev/null", url])
+            .output();
+        match output {
+            Ok(out) if out.status.success() => return None,
+            Ok(out) => why = String::from_utf8_lossy(&out.stderr).trim().to_owned(),
+            Err(error) => why = error.to_string(),
+        }
+    }
+    Some(why)
+}
+
 /// Reverts the delivery of item `id` on the default branch of `root`, pushes the revert, and puts
 /// the item back with `change` (why in its body).
 pub(super) fn revert(journal: &Path, root: &Path, id: &str, change: Change) -> Result<(), String> {
@@ -135,6 +166,26 @@ mod tests {
                 .contains("Revert")
         );
         assert!(revert(&journal, &work, id, Change::Undone(String::new())).is_err());
+    }
+
+    #[test]
+    fn the_preview_url_comes_from_the_project_file_and_a_dead_one_is_told() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(preview_url(dir.path()), None);
+        std::fs::create_dir_all(dir.path().join(".tmrw")).unwrap();
+        std::fs::write(
+            dir.path().join(".tmrw/delivery.json"),
+            r#"{"preview":"http://127.0.0.1:9/ok"}"#,
+        )
+        .unwrap();
+        let url = preview_url(dir.path()).unwrap();
+        assert!(preview_down(&url, 1, std::time::Duration::ZERO).is_some());
+        std::fs::write(
+            dir.path().join(".tmrw/delivery.json"),
+            r#"{"preview":"ftp://x"}"#,
+        )
+        .unwrap();
+        assert_eq!(preview_url(dir.path()), None);
     }
 
     #[test]

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use tmrw_web_types::{
     Backlog, BacklogAssignee, BacklogCriterion, BacklogHorizon, BacklogItem, BacklogLink,
-    BacklogMilestone, BacklogStatus,
+    BacklogMilestone, BacklogStatus, ItemProof, ProposedSkill,
 };
 use tmrw_work::{Horizon, Item, LinkKind, Milestone, NewItem, Placement, Status, TrackedStore};
 
@@ -43,6 +43,15 @@ pub(super) fn read(roots: &[PathBuf]) -> Backlog {
         backlog
             .items
             .extend(items.iter().map(|item| web_item(&store, item, &project)));
+        backlog.skills.extend(
+            crate::skills_proposed::proposed(root)
+                .into_iter()
+                .map(|skill| ProposedSkill {
+                    project: project.clone(),
+                    name: skill.name,
+                    description: skill.description,
+                }),
+        );
     }
     backlog
 }
@@ -150,8 +159,100 @@ fn web_item(store: &TrackedStore, item: &Item, project: &str) -> BacklogItem {
             Status::Test | Status::Blocked => BacklogAssignee::You,
             _ => BacklogAssignee::Agent,
         },
+        proof: proof_of(Path::new(project), &item.id),
         updated_at: updated_at(store, &item.id),
     }
+}
+
+/// The folder of the proof of the item `id` in the project `root`.
+fn proof_folder(root: &Path, id: &str) -> PathBuf {
+    root.join(".tmrw/proofs")
+        .join(super::item_script::proof_name(Some(id)))
+}
+
+/// The captures and the sentence an item delivered with, if it left any.
+fn proof_of(root: &Path, id: &str) -> Option<ItemProof> {
+    let folder = proof_folder(root, id);
+    let (before, after) = (
+        folder.join("before.png").is_file(),
+        folder.join("after.png").is_file(),
+    );
+    let result = std::fs::read_to_string(folder.join("result.md")).unwrap_or_default();
+    let mut lines = result
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty());
+    let link = result.split_whitespace().find_map(|word| {
+        let word =
+            word.trim_matches(|c: char| matches!(c, '(' | ')' | '<' | '>' | '*' | '`' | ','));
+        (word.starts_with("http://") || word.starts_with("https://")).then(|| word.to_owned())
+    });
+    let summary = lines
+        .by_ref()
+        .filter(|line| !line.starts_with('#'))
+        .map(|line| line.trim_start_matches(['-', '*', ' ']))
+        .find(|line| !line.contains("://"))
+        .map(str::to_owned);
+    (before || after || link.is_some() || summary.is_some()).then_some(ItemProof {
+        before,
+        after,
+        link,
+        summary,
+    })
+}
+
+/// The bytes of the capture `shot` (`before` or `after`) of the item `id` of `root`.
+pub(super) fn proof_shot(root: &Path, id: &str, shot: &str) -> Option<Vec<u8>> {
+    if !matches!(shot, "before" | "after") {
+        return None;
+    }
+    std::fs::read(proof_folder(root, id).join(format!("{shot}.png"))).ok()
+}
+
+/// The items of the project at `root` that wait to be tried, each as a line: its title, what
+/// changes, the link to test (or the preview) and the folder of the captures.
+pub(crate) fn to_try(root: &Path) -> Vec<String> {
+    let store = TrackedStore::open(root);
+    let Ok(items) = store.items() else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter(|item| item.status == Status::Test)
+        .map(|item| {
+            let proof = proof_of(root, &item.id);
+            let preview = item
+                .links
+                .iter()
+                .find(|link| link.kind == LinkKind::Preview)
+                .map(|link| link.url.clone());
+            let mut line = format!("✓ {}", item.title);
+            if let Some(summary) = proof.as_ref().and_then(|p| p.summary.as_deref()) {
+                line.push_str(&format!(": {summary}"));
+            }
+            for link in proof
+                .as_ref()
+                .and_then(|p| p.link.clone())
+                .into_iter()
+                .chain(preview)
+            {
+                line.push_str(&format!(" → {link}"));
+            }
+            if proof.is_some_and(|p| p.before || p.after) {
+                let folder = proof_folder(root, &item.id);
+                line.push_str(&format!(" (captures: {})", folder.display()));
+            }
+            line
+        })
+        .collect()
+}
+
+pub(super) fn keep_skill(root: &Path, name: &str) -> Result<(), String> {
+    crate::skills_proposed::accept(root, name).map(drop)
+}
+
+pub(super) fn discard_skill(root: &Path, name: &str) -> Result<(), String> {
+    crate::skills_proposed::reject(root, name)
 }
 
 /// The mtime of the file of item `id`, in Unix seconds; 0 when it cannot be read.
@@ -243,6 +344,45 @@ pub(super) fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_an_item_delivered_with_is_read_from_its_proof_folder_and_skills_wait_to_be_decided() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        create(root, "export", None).unwrap();
+        let id = TrackedStore::open(root).items().unwrap().remove(0).id;
+        set_status(root, &id, BacklogStatus::Test).unwrap();
+        let proofs = proof_folder(root, &id);
+        std::fs::create_dir_all(&proofs).unwrap();
+        std::fs::write(proofs.join("after.png"), b"png").unwrap();
+        std::fs::write(
+            proofs.join("result.md"),
+            "http://localhost:3000/list\nThe list shows an export button.\n",
+        )
+        .unwrap();
+        let proof = proof_of(root, &id).unwrap();
+        assert_eq!((proof.before, proof.after), (false, true));
+        assert_eq!(proof.link.as_deref(), Some("http://localhost:3000/list"));
+        assert_eq!(
+            proof.summary.as_deref(),
+            Some("The list shows an export button.")
+        );
+        assert_eq!(proof_shot(root, &id, "after").unwrap(), b"png");
+        assert!(proof_shot(root, &id, "../x").is_none());
+        assert!(to_try(root)[0].contains("export button"));
+
+        let skill = root.join(".tmrw/skills-proposed/steps");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(
+            skill.join("SKILL.md"),
+            "---\nname: steps\ndescription: do it\n---\n",
+        )
+        .unwrap();
+        assert_eq!(read(&[root.to_path_buf()]).skills[0].name, "steps");
+        keep_skill(root, "steps").unwrap();
+        assert!(root.join(".tmrw/skills/steps/SKILL.md").is_file());
+        assert!(read(&[root.to_path_buf()]).skills.is_empty());
+    }
 
     #[test]
     fn the_backlog_of_a_project_is_read_from_its_files_and_changed_through_the_store() {

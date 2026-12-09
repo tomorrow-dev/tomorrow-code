@@ -2510,8 +2510,20 @@ impl SlashCommand for Inbox {
         "what waits for you: parked decisions and sessions that wait"
     }
 
-    fn run(&self, app: &mut App, _args: &str) {
+    fn run(&self, app: &mut App, args: &str) {
         let french = app.lang() != Lang::En;
+        let mut words = args.split_whitespace();
+        if let (Some(gesture @ ("keep" | "discard")), Some(name)) = (words.next(), words.next()) {
+            let verdict = app
+                .host()
+                .map(|host| host.decide_skill(name, gesture == "keep"))
+                .unwrap_or_else(|| Err("/inbox is not available in this session.".to_owned()));
+            match verdict {
+                Ok(line) => app.notice(Level::Info, line),
+                Err(message) => app.notice(Level::Error, message),
+            }
+            return;
+        }
         let mut lines = Vec::new();
         for (asks, due) in app.parked_asks() {
             let mut line = format!("? {asks}");
@@ -2526,6 +2538,25 @@ impl SlashCommand for Inbox {
         }
         for session in app.waiting() {
             lines.push(format!("● {}", session.title()));
+        }
+        lines.extend(
+            app.host()
+                .map(|host| host.items_to_try())
+                .unwrap_or_default(),
+        );
+        for (name, description) in app
+            .host()
+            .map(|host| host.proposed_skills())
+            .unwrap_or_default()
+        {
+            lines.push(match french {
+                true => format!(
+                    "+ skill proposé {name} : {description} (/inbox keep {name} · /inbox discard {name})"
+                ),
+                false => format!(
+                    "+ skill proposed {name}: {description} (/inbox keep {name} · /inbox discard {name})"
+                ),
+            });
         }
         if lines.is_empty() {
             lines.push(match french {

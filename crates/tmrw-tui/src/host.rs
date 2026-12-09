@@ -266,6 +266,26 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
         Err("the journal is not available".to_owned())
     }
 
+    /// The skills the agent proposed at the end of an item and that wait for the person, as
+    /// `(name, description)`.
+    fn proposed_skills(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
+    /// The items of the project that wait to be tried, one line each: what changes, the link to
+    /// test and where the before and after captures are.
+    fn items_to_try(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Keeps (`keep`) or discards the proposed skill `name`; the line to tell the person.
+    ///
+    /// # Errors
+    /// A message for the user.
+    fn decide_skill(&self, _name: &str, _keep: bool) -> Result<String, String> {
+        Err("no skill is proposed".to_owned())
+    }
+
     /// A new read-only link to the session, or, with `revoke`, the revocation of its links.
     ///
     /// # Errors

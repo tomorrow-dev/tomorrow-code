@@ -893,7 +893,20 @@ impl Executor {
         let root = Path::new(root);
         super::delivery::keep(&self.journal, root, id);
         let checks = self.mechanics.proofs(&review::base(root));
-        let command = super::delivery::broken_by(root, &checks)?;
+        let Some(command) = super::delivery::broken_by(root, &checks) else {
+            if let Some(url) = super::delivery::preview_url(root)
+                && let Some(why) =
+                    super::delivery::preview_down(&url, 3, std::time::Duration::from_secs(10))
+            {
+                let _ = self.notice(
+                    pr,
+                    &format!(
+                        "The merge is in, but the deployed preview {url} does not answer: {why}"
+                    ),
+                );
+            }
+            return None;
+        };
         let why = format!("main broke after the merge ({command}); the merge was reverted");
         match super::delivery::revert(&self.journal, root, id, Change::Blocked(why.clone())) {
             Ok(()) => {

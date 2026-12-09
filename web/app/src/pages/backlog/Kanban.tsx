@@ -3,6 +3,7 @@ import { send, state } from "../../data";
 import { projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
+import type { ProposedSkill } from "../../gen/ProposedSkill";
 import { type Key, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { navigate, project } from "../../router";
@@ -49,6 +50,11 @@ interface Over {
   before: string | null;
 }
 
+const SHOTS = [
+  { id: "before", label: "kb.before" },
+  { id: "after", label: "kb.after" },
+] as const;
+
 function Card(props: {
   item: BacklogItem;
   milestone?: string;
@@ -85,6 +91,44 @@ function Card(props: {
         <button class="btn sm ghost" type="button" onClick={() => void props.onUndo?.(item())}>
           {t("kb.undo_delivery")}
         </button>
+      </Show>
+      <Show when={item().links.find((l) => l.kind === "preview")}>
+        {(l) => (
+          <a class="kb-link" href={l().url} target="_blank" rel="noreferrer">
+            {t("kb.preview")}
+          </a>
+        )}
+      </Show>
+      <Show when={item().proof}>
+        {(proof) => (
+          <details class="kb-proof">
+            <summary>{t("kb.proof")}</summary>
+            <Show when={proof().summary}>
+              <p>{proof().summary}</p>
+            </Show>
+            <Show when={proof().link}>
+              {(link) => (
+                <a class="kb-link" href={link()} target="_blank" rel="noreferrer">
+                  {t("kb.test")}
+                </a>
+              )}
+            </Show>
+            <div class="kb-shots">
+              <For each={SHOTS.filter((s) => proof()[s.id])}>
+                {(shot) => (
+                  <figure>
+                    <img
+                      loading="lazy"
+                      alt={t(shot.label)}
+                      src={`/api/backlog/proof?p=${encodeURIComponent(item().project)}&id=${encodeURIComponent(item().id)}&shot=${shot.id}`}
+                    />
+                    <figcaption class="muted">{t(shot.label)}</figcaption>
+                  </figure>
+                )}
+              </For>
+            </div>
+          </details>
+        )}
       </Show>
       <Show when={item().criteria.length > 0}>
         <Progress
@@ -196,6 +240,20 @@ export default function Kanban() {
     );
   };
 
+  const skills = () => {
+    const d = data();
+    return d && d !== "error" ? d.skills.filter((s) => inScope(s.project)) : [];
+  };
+  const decide = async (skill: ProposedSkill, keep: boolean) => {
+    const ok = await send({
+      cmd: keep ? "keep_skill" : "discard_skill",
+      project: skill.project,
+      name: skill.name,
+    });
+    if (ok) toast(t(keep ? "kb.kept" : "kb.discarded", { name: skill.name }));
+    await refetch();
+  };
+
   const undoDelivery = async (item: BacklogItem) => {
     if (await send({ cmd: "backlog_undo", id: item.id })) toast(t("kb.undone"));
     await refetch();
@@ -265,6 +323,26 @@ export default function Kanban() {
           when={data() !== "error"}
           fallback={<ErrorCard what={t("kb.what")} retry={() => void refetch()} />}
         >
+          <Show when={skills().length > 0}>
+            <section class="kb-skills" aria-label={t("kb.skills")}>
+              <b>{t("kb.skills")}</b>
+              <For each={skills()}>
+                {(skill) => (
+                  <div class="kb-skill">
+                    <span>
+                      <b>{skill.name}</b> <span class="muted">{skill.description}</span>
+                    </span>
+                    <button class="btn sm" type="button" onClick={() => void decide(skill, true)}>
+                      {t("kb.keep")}
+                    </button>
+                    <button class="btn sm ghost" type="button" onClick={() => void decide(skill, false)}>
+                      {t("kb.discard")}
+                    </button>
+                  </div>
+                )}
+              </For>
+            </section>
+          </Show>
           <Show
             when={items().length > 0}
             fallback={

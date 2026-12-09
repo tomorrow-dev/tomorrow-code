@@ -3,6 +3,7 @@ import type { BacklogAssignee } from "./BacklogAssignee";
 import type { BacklogCriterion } from "./BacklogCriterion";
 import type { BacklogLink } from "./BacklogLink";
 import type { BacklogStatus } from "./BacklogStatus";
+import type { ItemProof } from "./ItemProof";
 
 /**
  * An item of `.tmrw/backlog/` of a project.
@@ -12,6 +13,10 @@ export type BacklogItem = { id: string, project: string, title: string, status: 
  * The fractional key that orders the items.
  */
 rank: string, criteria: Array<BacklogCriterion>, links: Array<BacklogLink>, assignee: BacklogAssignee, 
+/**
+ * The captures and the sentence the item delivered with; `None` when it left none.
+ */
+proof: ItemProof | null, 
 /**
  * Last change of the item file, in Unix seconds: the day it went to done once it is done.
  */
