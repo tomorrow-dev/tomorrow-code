@@ -371,6 +371,7 @@ export const en: Record<CoreKey, string> = {
   "decide.cancel": "Cancel",
   "decide.back": "Back",
   "decide.paused": "Paused: a question needs you",
+  "decide.quota_paused": "Paused until the quota resets, it resumes by itself",
   "decide.task_done": "Task done: {title}",
   "decide.task_failed": "Task failed: {title}",
   "decide.review": "Review one by one",

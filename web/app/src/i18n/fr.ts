@@ -373,6 +373,7 @@ export const fr = {
   "decide.cancel": "Annuler",
   "decide.back": "Retour",
   "decide.paused": "En pause : une question t'attend",
+  "decide.quota_paused": "En pause jusqu'à la réinitialisation du quota, reprise automatique",
   "decide.task_done": "Tâche terminée : {title}",
   "decide.task_failed": "Tâche échouée : {title}",
   "decide.review": "Les passer en revue",

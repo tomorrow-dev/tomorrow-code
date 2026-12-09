@@ -184,6 +184,7 @@ function plain(text: string): string {
     return t(ended[2] === "failed" ? "decide.task_failed" : "decide.task_done", { title });
   }
   if (/^pilot stopped: a question waits for you/.test(text)) return t("decide.paused");
+  if (/^paused until the quota resets/.test(text)) return t("decide.quota_paused");
   return text;
 }
 

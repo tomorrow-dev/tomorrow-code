@@ -258,7 +258,9 @@ impl Executor {
                 for (root, stop) in changed {
                     let reason = stop.as_ref().map(super::pilot::Stop::reason);
                     let _ = file.set_stop(&key(&root), reason.as_deref());
-                    if let Some(reason) = reason {
+                    if let Some(reason) = reason
+                        && !matches!(stop, Some(super::pilot::Stop::Quota(_)))
+                    {
                         self.notice_stop(&root, &reason);
                     }
                 }
