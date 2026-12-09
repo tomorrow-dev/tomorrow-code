@@ -19,9 +19,9 @@ import { href } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
-import { Skeleton } from "../../ui/Skeleton";
 import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
+import { Health } from "./Health";
 import "./systeme.css";
 import { getJson, http } from "../../net";
 
@@ -411,357 +411,356 @@ export default function Systeme() {
           />
         }
       >
-        <Show when={report.loading && !report()}>
-          <div aria-busy="true">
-            <For each={[0, 1, 2]}>{() => <Skeleton height="64px" />}</For>
-          </div>
-        </Show>
-        <Show when={report.error}>
-          <ErrorCard what={t("sys.what")} retry={() => void refetch()} />
-        </Show>
-        <Show when={report()}>
-          {(r) => (
-            <>
-              <section class="section" id="hotes">
-                <div class="label">
-                  {t("sys.hosts")} <span class="n">{r().hosts.length}</span>
-                  <span class="sp" />
-                  <button
-                    class="btn sm"
-                    type="button"
-                    style="text-transform:none;letter-spacing:0"
-                    onClick={() => setAdding(!adding())}
-                  >
-                    {t("sys.add_host")}
-                  </button>
-                </div>
-                <div class="hosts">
-                  <For each={r().hosts}>{(h) => <Host h={h} mutate={() => void refetch()} />}</For>
-                </div>
-                <Show when={adding()}>
-                  <div class="card add-host">
-                    <b class="strong">{t("sys.add_machine")}</b>
-                    <ol>
-                      <li>
-                        {t("sys.add_1")} <code>curl -fsSL tmrw.sh | sh</code> {t("sys.add_then")}{" "}
-                        <code>tmrw daemon --join</code>.
-                      </li>
-                      <li>
-                        {t("sys.add_2")}{" "}
-                        <input
-                          class="input"
-                          inputmode="numeric"
-                          maxlength="6"
-                          placeholder="000000"
-                          style="width:110px;display:inline-block;height:28px;margin-left:4px;font-family:var(--mono)"
-                          ref={(el) => queueMicrotask(() => el.focus())}
-                          onInput={(e) => {
-                            if (e.currentTarget.value.length === 6) {
-                              const code = e.currentTarget.value;
-                              e.currentTarget.value = "";
-                              setAdding(false);
-                              void ask({ cmd: "join_host", code }).then((reply) => {
-                                if (reply?.reply === "answer") {
-                                  toast(t("sys.joined", { host: reply.text }));
-                                  void refetch();
-                                } else {
-                                  if (reply) toast(t("sys.join_failed"), { error: true });
-                                }
-                              });
-                            }
-                          }}
-                        />
-                      </li>
-                      <li>{t("sys.add_3")}</li>
-                    </ol>
-                    <AddOverSsh
-                      done={() => {
-                        setAdding(false);
-                        void refetch();
-                      }}
-                    />
+        <Health
+          report={report()}
+          failed={!!report.error}
+          checking={report.loading}
+          recheck={() => void refetch()}
+        >
+          <Show when={report()}>
+            {(r) => (
+              <>
+                <section class="section" id="hotes">
+                  <div class="label">
+                    {t("sys.hosts")} <span class="n">{r().hosts.length}</span>
+                    <span class="sp" />
+                    <button
+                      class="btn sm"
+                      type="button"
+                      style="text-transform:none;letter-spacing:0"
+                      onClick={() => setAdding(!adding())}
+                    >
+                      {t("sys.add_host")}
+                    </button>
                   </div>
-                </Show>
-              </section>
-
-              <section class="section">
-                <div class="label" id="appareils">
-                  {t("sys.devices")} <span class="n">{r().devices.length}</span>
-                  <span class="sp" />
-                  <button
-                    class="btn sm"
-                    type="button"
-                    style="text-transform:none;letter-spacing:0"
-                    onClick={() => void openPair()}
-                  >
-                    {t("sys.pair")}
-                  </button>
-                </div>
-                <div class="list">
-                  <For each={r().devices}>
-                    {(d) => (
-                      <div class="item dev">
-                        <span class="ico">
-                          <Icon
-                            name={d.kind === "phone" ? "phone" : d.kind === "script" ? "code" : "laptop"}
+                  <div class="hosts">
+                    <For each={r().hosts}>{(h) => <Host h={h} mutate={() => void refetch()} />}</For>
+                  </div>
+                  <Show when={adding()}>
+                    <div class="card add-host">
+                      <b class="strong">{t("sys.add_machine")}</b>
+                      <ol>
+                        <li>
+                          {t("sys.add_1")} <code>curl -fsSL tmrw.sh | sh</code> {t("sys.add_then")}{" "}
+                          <code>tmrw daemon --join</code>.
+                        </li>
+                        <li>
+                          {t("sys.add_2")}{" "}
+                          <input
+                            class="input"
+                            inputmode="numeric"
+                            maxlength="6"
+                            placeholder="000000"
+                            style="width:110px;display:inline-block;height:28px;margin-left:4px;font-family:var(--mono)"
+                            ref={(el) => queueMicrotask(() => el.focus())}
+                            onInput={(e) => {
+                              if (e.currentTarget.value.length === 6) {
+                                const code = e.currentTarget.value;
+                                e.currentTarget.value = "";
+                                setAdding(false);
+                                void ask({ cmd: "join_host", code }).then((reply) => {
+                                  if (reply?.reply === "answer") {
+                                    toast(t("sys.joined", { host: reply.text }));
+                                    void refetch();
+                                  } else {
+                                    if (reply) toast(t("sys.join_failed"), { error: true });
+                                  }
+                                });
+                              }
+                            }}
                           />
-                        </span>
-                        <span class="t">
-                          <b>{d.name}</b>
-                          <small>
-                            {d.detail} · {t("sys.seen", { when: d.current ? t("sys.now") : ago(d.seen) })}
-                          </small>
-                        </span>
-                        <span class="meta">
-                          <Show when={d.push}>
-                            <span class="tag">{t("sys.push")}</span>
-                          </Show>
-                          <Show
-                            when={d.current}
-                            fallback={
-                              <button
-                                class="btn sm danger"
-                                type="button"
-                                onClick={() => {
-                                  void send({ cmd: "revoke_device", name: d.name });
-                                  void refetch();
-                                  toast(t("sys.revoked", { name: d.name }), {
-                                    undo: () => toast(t("sys.restored")),
-                                  });
-                                }}
-                              >
-                                {t("sys.revoke")}
-                              </button>
+                        </li>
+                        <li>{t("sys.add_3")}</li>
+                      </ol>
+                      <AddOverSsh
+                        done={() => {
+                          setAdding(false);
+                          void refetch();
+                        }}
+                      />
+                    </div>
+                  </Show>
+                </section>
+
+                <section class="section">
+                  <div class="label" id="appareils">
+                    {t("sys.devices")} <span class="n">{r().devices.length}</span>
+                    <span class="sp" />
+                    <button
+                      class="btn sm"
+                      type="button"
+                      style="text-transform:none;letter-spacing:0"
+                      onClick={() => void openPair()}
+                    >
+                      {t("sys.pair")}
+                    </button>
+                  </div>
+                  <div class="list">
+                    <For each={r().devices}>
+                      {(d) => (
+                        <div class="item dev">
+                          <span class="ico">
+                            <Icon
+                              name={d.kind === "phone" ? "phone" : d.kind === "script" ? "code" : "laptop"}
+                            />
+                          </span>
+                          <span class="t">
+                            <b>{d.name}</b>
+                            <small>
+                              {d.detail} · {t("sys.seen", { when: d.current ? t("sys.now") : ago(d.seen) })}
+                            </small>
+                          </span>
+                          <span class="meta">
+                            <Show when={d.push}>
+                              <span class="tag">{t("sys.push")}</span>
+                            </Show>
+                            <Show
+                              when={d.current}
+                              fallback={
+                                <button
+                                  class="btn sm danger"
+                                  type="button"
+                                  onClick={() => {
+                                    void send({ cmd: "revoke_device", name: d.name });
+                                    void refetch();
+                                    toast(t("sys.revoked", { name: d.name }), {
+                                      undo: () => toast(t("sys.restored")),
+                                    });
+                                  }}
+                                >
+                                  {t("sys.revoke")}
+                                </button>
+                              }
+                            >
+                              <span class="tag">{t("sys.this_device")}</span>
+                            </Show>
+                          </span>
+                        </div>
+                      )}
+                    </For>
+                  </div>
+                  <Show when={pushSupported()}>
+                    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
+                      <Show
+                        when={r().devices.some((d) => d.current && d.push)}
+                        fallback={
+                          <button
+                            class="btn sm"
+                            type="button"
+                            onClick={() =>
+                              void enablePush().then((ok) => {
+                                toast(t(ok ? "sys.push_sent" : "sys.push_none"));
+                                if (ok) void testPush();
+                                void refetch();
+                              })
                             }
                           >
-                            <span class="tag">{t("sys.this_device")}</span>
-                          </Show>
-                        </span>
-                      </div>
-                    )}
-                  </For>
-                </div>
-                <Show when={pushSupported()}>
-                  <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
-                    <Show
-                      when={r().devices.some((d) => d.current && d.push)}
-                      fallback={
+                            {t("sys.push_on")}
+                          </button>
+                        }
+                      >
                         <button
                           class="btn sm"
                           type="button"
                           onClick={() =>
-                            void enablePush().then((ok) => {
-                              toast(t(ok ? "sys.push_sent" : "sys.push_none"));
-                              if (ok) void testPush();
-                              void refetch();
-                            })
+                            void testPush().then((ok) => toast(t(ok ? "sys.push_sent" : "sys.push_failed")))
                           }
                         >
-                          {t("sys.push_on")}
+                          {t("sys.push_test")}
                         </button>
-                      }
-                    >
-                      <button
-                        class="btn sm"
-                        type="button"
-                        onClick={() =>
-                          void testPush().then((ok) => toast(t(ok ? "sys.push_sent" : "sys.push_failed")))
-                        }
-                      >
-                        {t("sys.push_test")}
-                      </button>
-                      <button
-                        class="btn sm ghost"
-                        type="button"
-                        onClick={() => void disablePush().then(() => void refetch())}
-                      >
-                        {t("sys.push_off")}
-                      </button>
-                    </Show>{" "}
-                    <small class="muted">{t("sys.push_types")}</small>
-                  </div>
-                </Show>
-                <Show when={access.error}>
-                  <ErrorCard what={t("sys.what_access")} retry={() => void refetchAccess()} />
-                </Show>
-                <Show when={access()}>
-                  {(a) => (
-                    <div class="card pair">
-                      <Show when={a().qr_svg}>
-                        <div class="qr" aria-label={t("sys.qr")} innerHTML={a().qr_svg ?? ""} />
-                      </Show>
-                      <div>
-                        <h3>{t("sys.access")}</h3>
-                        <Show when={a().funnel}>
-                          <p style="color:var(--bad)">{t("sys.funnel")}</p>
+                        <button
+                          class="btn sm ghost"
+                          type="button"
+                          onClick={() => void disablePush().then(() => void refetch())}
+                        >
+                          {t("sys.push_off")}
+                        </button>
+                      </Show>{" "}
+                      <small class="muted">{t("sys.push_types")}</small>
+                    </div>
+                  </Show>
+                  <Show when={access.error}>
+                    <ErrorCard what={t("sys.what_access")} retry={() => void refetchAccess()} />
+                  </Show>
+                  <Show when={access()}>
+                    {(a) => (
+                      <div class="card pair">
+                        <Show when={a().qr_svg}>
+                          <div class="qr" aria-label={t("sys.qr")} innerHTML={a().qr_svg ?? ""} />
                         </Show>
-                        <Show when={a().state === "served"}>
-                          <p class="muted">
-                            {t("sys.served")} <code>{a().url}</code>
-                          </p>
-                        </Show>
-                        <Show when={a().activation_url}>
-                          {(link) => (
+                        <div>
+                          <h3>{t("sys.access")}</h3>
+                          <Show when={a().funnel}>
+                            <p style="color:var(--bad)">{t("sys.funnel")}</p>
+                          </Show>
+                          <Show when={a().state === "served"}>
                             <p class="muted">
-                              {t("sys.activation")}{" "}
-                              <a href={link()} target="_blank" rel="noreferrer">
-                                {link()}
+                              {t("sys.served")} <code>{a().url}</code>
+                            </p>
+                          </Show>
+                          <Show when={a().activation_url}>
+                            {(link) => (
+                              <p class="muted">
+                                {t("sys.activation")}{" "}
+                                <a href={link()} target="_blank" rel="noreferrer">
+                                  {link()}
+                                </a>
+                              </p>
+                            )}
+                          </Show>
+                          <Show when={a().state === "not_served" && !a().activation_url}>
+                            <p class="muted">{t("sys.not_served")}</p>
+                            <p>
+                              <code>{a().serve_command}</code>
+                            </p>
+                          </Show>
+                          <Show when={a().state === "absent"}>
+                            <p class="muted">{t("sys.absent")}</p>
+                            <p>
+                              <code>{a().ssh_command}</code>
+                            </p>
+                            <p class="muted">
+                              <a href={a().install_url} target="_blank" rel="noreferrer">
+                                {t("sys.install")}
                               </a>
                             </p>
-                          )}
-                        </Show>
-                        <Show when={a().state === "not_served" && !a().activation_url}>
-                          <p class="muted">{t("sys.not_served")}</p>
-                          <p>
-                            <code>{a().serve_command}</code>
-                          </p>
-                        </Show>
-                        <Show when={a().state === "absent"}>
-                          <p class="muted">{t("sys.absent")}</p>
-                          <p>
-                            <code>{a().ssh_command}</code>
-                          </p>
-                          <p class="muted">
-                            <a href={a().install_url} target="_blank" rel="noreferrer">
-                              {t("sys.install")}
-                            </a>
-                          </p>
-                        </Show>
-                      </div>
-                    </div>
-                  )}
-                </Show>
-                <Show when={pair()}>
-                  {(p) => (
-                    <div class="card pair">
-                      <div class="qr" aria-label={t("sys.qr")} innerHTML={p().qr_svg} />
-                      <div>
-                        <h3>{t("sys.scan")}</h3>
-                        <p class="muted" style="margin:4px 0 0">
-                          {t("sys.pair_text")}{" "}
-                          <b class="num strong">
-                            {Math.floor(ttl() / 60)}:{String(Math.max(0, ttl() % 60)).padStart(2, "0")}
-                          </b>
-                          . {t("sys.pair_net")}
-                        </p>
-                        <ol>
-                          <li>{t("sys.pair_1")}</li>
-                          <li>{t("sys.pair_2")}</li>
-                          <li>{t("sys.pair_3")}</li>
-                        </ol>
-                        <p class="muted" style="margin:12px 0 0;font-size:var(--fs-xs)">
-                          {t("sys.pair_cli")} <code>tmrw web pair</code> {t("sys.pair_cli2")}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </Show>
-              </section>
-
-              <Show when={r().sandbox}>{(sb) => <Sandbox s={sb()} mutate={() => void refetch()} />}</Show>
-
-              <section class="section" id="maintenance">
-                <div class="label">{t("sys.maintenance")}</div>
-                <div class="list maint">
-                  <For each={r().maintenance}>
-                    {(m) => (
-                      <div class="row">
-                        <span>
-                          <b>{t(`sys.m.${m.id}_title` as Key)}</b>
-                          <small>{say(m.detail)}</small>
-                        </span>
-                        <Show
-                          when={m.id === "retention"}
-                          fallback={
-                            <button
-                              class={`btn sm ${m.id === "update" ? "" : "ghost"}`}
-                              type="button"
-                              onClick={() => {
-                                void send({ cmd: "run_maintenance", id: m.id });
-                                toast(t(`sys.m.${m.id}` as Key));
-                              }}
-                            >
-                              {t(`sys.m.${m.id}_btn` as Key)}
-                            </button>
-                          }
-                        >
-                          <a class="btn sm ghost" href={href("/reglages")}>
-                            {t("goal.tune")}
-                          </a>
-                        </Show>
+                          </Show>
+                        </div>
                       </div>
                     )}
-                  </For>
-                </div>
-              </section>
+                  </Show>
+                  <Show when={pair()}>
+                    {(p) => (
+                      <div class="card pair">
+                        <div class="qr" aria-label={t("sys.qr")} innerHTML={p().qr_svg} />
+                        <div>
+                          <h3>{t("sys.scan")}</h3>
+                          <p class="muted" style="margin:4px 0 0">
+                            {t("sys.pair_text")}{" "}
+                            <b class="num strong">
+                              {Math.floor(ttl() / 60)}:{String(Math.max(0, ttl() % 60)).padStart(2, "0")}
+                            </b>
+                            . {t("sys.pair_net")}
+                          </p>
+                          <ol>
+                            <li>{t("sys.pair_1")}</li>
+                            <li>{t("sys.pair_2")}</li>
+                            <li>{t("sys.pair_3")}</li>
+                          </ol>
+                          <p class="muted" style="margin:12px 0 0;font-size:var(--fs-xs)">
+                            {t("sys.pair_cli")} <code>tmrw web pair</code> {t("sys.pair_cli2")}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </Show>
+                </section>
 
-              <Show when={problems.error}>
-                <ErrorCard what={t("sys.what_problems")} retry={() => void refetchProblems()} />
-              </Show>
-              <Show when={problems()?.length}>
-                <section class="section" id="problemes">
-                  <div class="label">
-                    {t("sys.problems")} <span class="n">{problems()?.length}</span>
-                  </div>
+                <Show when={r().sandbox}>{(sb) => <Sandbox s={sb()} mutate={() => void refetch()} />}</Show>
+
+                <section class="section" id="maintenance">
+                  <div class="label">{t("sys.maintenance")}</div>
                   <div class="list maint">
-                    <For each={problems()}>
-                      {(e) => (
+                    <For each={r().maintenance}>
+                      {(m) => (
                         <div class="row">
                           <span>
-                            <b>{e.message}</b>
-                            <small>
-                              {e.page} · {e.version} · {ago(e.last_at)}
-                              {e.count > 1 ? ` · ${t("sys.problem_times", { n: e.count })}` : ""}
-                            </small>
+                            <b>{t(`sys.m.${m.id}_title` as Key)}</b>
+                            <small>{say(m.detail)}</small>
                           </span>
-                          <a class="btn sm ghost" href={issueUrl(e)} target="_blank" rel="noreferrer">
-                            {t("sys.problem_report")}
-                          </a>
+                          <Show
+                            when={m.id === "retention"}
+                            fallback={
+                              <button
+                                class={`btn sm ${m.id === "update" ? "" : "ghost"}`}
+                                type="button"
+                                onClick={() => {
+                                  void send({ cmd: "run_maintenance", id: m.id });
+                                  toast(t(`sys.m.${m.id}` as Key));
+                                }}
+                              >
+                                {t(`sys.m.${m.id}_btn` as Key)}
+                              </button>
+                            }
+                          >
+                            <a class="btn sm ghost" href={href("/reglages")}>
+                              {t("goal.tune")}
+                            </a>
+                          </Show>
                         </div>
                       )}
                     </For>
                   </div>
                 </section>
-              </Show>
 
-              <section class="section" id="securite">
-                <div class="label">
-                  {t("sys.audit")}
-                  <span class="sp" />
-                  <code style="text-transform:none;letter-spacing:0">tmrw audit</code>
-                </div>
-                <div class="chips" style="margin-bottom:10px" role="group" aria-label={t("sys.filter")}>
-                  <For each={FILTERS}>
-                    {([k, key]) => (
-                      <button
-                        class="chip"
-                        type="button"
-                        aria-pressed={filter() === k}
-                        onClick={() => setFilter(k)}
-                      >
-                        {t(key)}
-                      </button>
-                    )}
-                  </For>
-                </div>
-                <div class="list">
-                  <For each={events()}>
-                    {(a) => (
-                      <div class="ev">
-                        <span class="t">{clock(a.at)}</span>
-                        <span class={`tag ${KIND[a.kind][0]}`}>{a.label}</span>
-                        <span class="txt">
-                          <Rich text={a.text} />
-                          <span class="s">{a.session}</span>
-                        </span>
-                      </div>
-                    )}
-                  </For>
-                </div>
-              </section>
-            </>
-          )}
-        </Show>
+                <Show when={problems.error}>
+                  <ErrorCard what={t("sys.what_problems")} retry={() => void refetchProblems()} />
+                </Show>
+                <Show when={problems()?.length}>
+                  <section class="section" id="problemes">
+                    <div class="label">
+                      {t("sys.problems")} <span class="n">{problems()?.length}</span>
+                    </div>
+                    <div class="list maint">
+                      <For each={problems()}>
+                        {(e) => (
+                          <div class="row">
+                            <span>
+                              <b>{e.message}</b>
+                              <small>
+                                {e.page} · {e.version} · {ago(e.last_at)}
+                                {e.count > 1 ? ` · ${t("sys.problem_times", { n: e.count })}` : ""}
+                              </small>
+                            </span>
+                            <a class="btn sm ghost" href={issueUrl(e)} target="_blank" rel="noreferrer">
+                              {t("sys.problem_report")}
+                            </a>
+                          </div>
+                        )}
+                      </For>
+                    </div>
+                  </section>
+                </Show>
+
+                <section class="section" id="securite">
+                  <div class="label">
+                    {t("sys.audit")}
+                    <span class="sp" />
+                    <code style="text-transform:none;letter-spacing:0">tmrw audit</code>
+                  </div>
+                  <div class="chips" style="margin-bottom:10px" role="group" aria-label={t("sys.filter")}>
+                    <For each={FILTERS}>
+                      {([k, key]) => (
+                        <button
+                          class="chip"
+                          type="button"
+                          aria-pressed={filter() === k}
+                          onClick={() => setFilter(k)}
+                        >
+                          {t(key)}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                  <div class="list">
+                    <For each={events()}>
+                      {(a) => (
+                        <div class="ev">
+                          <span class="t">{clock(a.at)}</span>
+                          <span class={`tag ${KIND[a.kind][0]}`}>{a.label}</span>
+                          <span class="txt">
+                            <Rich text={a.text} />
+                            <span class="s">{a.session}</span>
+                          </span>
+                        </div>
+                      )}
+                    </For>
+                  </div>
+                </section>
+              </>
+            )}
+          </Show>
+        </Health>
       </Show>
     </main>
   );

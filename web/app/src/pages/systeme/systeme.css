@@ -212,3 +212,43 @@
     grid-column: 2;
   }
 }
+
+/* Health: « Everything is running well » or a card per problem (design v2) */
+.pg-systeme .health {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-5);
+}
+.pg-systeme .health h2 {
+  margin: 0;
+  color: var(--strong);
+  font-size: var(--fs-xl, 20px);
+  overflow-wrap: anywhere;
+}
+.pg-systeme .health p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pg-systeme .health.ok {
+  border-color: var(--ok, var(--border-strong));
+}
+.pg-systeme .health.warn,
+.pg-systeme .health.bad {
+  border-style: dashed;
+  border-color: var(--warn, var(--border-strong));
+}
+.pg-systeme .health-n {
+  margin: 0 0 var(--sp-2);
+  color: var(--strong);
+  font-size: var(--fs-lg);
+}
+.pg-systeme .sys-detail {
+  margin-top: var(--sp-5);
+}
+.pg-systeme .sys-detail > summary {
+  cursor: pointer;
+  color: var(--strong);
+  font-weight: 500;
+}
