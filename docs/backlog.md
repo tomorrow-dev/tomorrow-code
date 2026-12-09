@@ -62,7 +62,11 @@ PR) :
   `agent_lines` lisait les lignes du journal comme des messages entiers au lieu des blocs seuls.)
 - [x] Docs : `autonomous-work.md` (limites à jour : plus que `tmrw update` sans redémarrage du daemon), `CLAUDE.md` à 77
   lignes et déjà à jour (livraison directe, décision du 2026-12-03). Reste : recaler `parity.md` sur le code et les tranches 5 de ce fichier.
-- [ ] Rejouer en conditions réelles : chaque friction rencontrée devient un ticket « dogfood », corrigé le jour même.
+- [x] Rejouer en conditions réelles : chaque friction rencontrée devient un ticket « dogfood », corrigé le jour même.
+  Fait le 2026-12-09 : `bench/autonomy-dogfood.sh` rejoue la prise de quatre items sans réseau (démon isolé, modèle scripté
+  `bench/autonomy-mock.py`) ; quatre frictions corrigées avec test (liste `after: [..]` lue comme vide, notice de session
+  terminée qui arrête le pilote, dossiers de travail listés dans la carte du backlog, période « aujourd'hui » à 0) ; restes
+  `d0g1` (projets et `ticket` des sessions dans le snapshot) et `d0g2` (liste `delivered` du snapshot) dans `.tmrw/backlog`.
 
 ## Phase 0 : stabiliser (faite le 2026-12-01)
 

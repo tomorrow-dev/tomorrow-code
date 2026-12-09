@@ -73,7 +73,7 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
 - **P1 / Maquettes premium (`glow-up`)** : la validation du design system et des 3 écrans est humaine.
 - **Vitesse perçue mesurée, P12, P4 (fin), `/batch` et workflows, backlog piloté, intégrations retenues, B1, matrice à 100 %** : chacun est un lot de plusieurs éléments non spécifiés ou attend une mesure de 3 jours de garde verte ; à découper en éléments du backlog avant de les confier à un agent.
 - **Valider les 9 tâches Rust du corpus, #182** : hôte injoignable (`build-host`) et session tierce.
-- **Rejouer en conditions réelles (dogfood)** : activité continue d'usage, pas un élément livrable.
+- **Rejouer en conditions réelles (dogfood)** : activité continue d'usage ; premier rejeu fait le 2026-12-09 par `bench/autonomy-dogfood.sh` (sans réseau, à relancer à chaque friction), restes `d0g1` et `d0g2`. Un élément du pilote en mode « Je valide » arrête tout le pilote (la demande de fusion est irréversible) : voulu par le texte du pilote, à confirmer.
 ## A2 : audit A1-008 et suivants, reste et cadrage (2026-12-09)
 
 - **Corrigé (attendu sans ambiguïté) :** A1-021 pour les états de session du daemon (« waiting for a message », « starting »,
