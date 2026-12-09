@@ -54,6 +54,24 @@ const backlog = JSON.parse(
 ) as Backlog;
 // In the fixture `updated_at` is an age in seconds, so "done today" stays true whatever the day.
 for (const item of backlog.items) item.updated_at = Math.floor(Date.now() / 1000) - item.updated_at;
+// The milestones are dated from today (offset in days: start, due) and chained, so the timeline is never empty or stale.
+const PLAN: Record<string, [number, number, string[]]> = {
+  pay: [-6, 3, []],
+  espace: [4, 18, ["pay"]],
+  mobile: [20, 34, ["espace"]],
+  notif: [8, 22, ["pay"]],
+  launch: [36, 46, ["mobile", "notif"]],
+};
+for (const m of backlog.milestones as (Backlog["milestones"][number] & {
+  start?: string;
+  after?: string[];
+})[]) {
+  const [from, to, after] = PLAN[m.id] ?? [0, 14, []];
+  const iso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  m.start = iso(from);
+  m.due = iso(to);
+  m.after = after;
+}
 
 /** The first launch of a project (`--scenario first-run`): the step it stands at, advanced by the answers. */
 const firstRun: FirstRunAt[] =

@@ -7,7 +7,8 @@ export const fr = {
   "daemon.hold_boundary": "Tout est vert, mais elle sort du cadre prévu pour ce projet.",
   "daemon.hold_size": "Tout est vert, mais le changement est assez gros pour que tu le valides.",
   "daemon.hold_validate": "Tout est vert ; tu as choisi de tout valider toi-même.",
-  "daemon.hold_trust": "Tout est vert ; un projet neuf demande ton accord avant chaque fusion, le temps de gagner ta confiance.",
+  "daemon.hold_trust":
+    "Tout est vert ; un projet neuf demande ton accord avant chaque fusion, le temps de gagner ta confiance.",
   "daemon.trust": "Fusionner seul dans {0} ?",
   "daemon.why_stuck": "Elle n'avance plus avec le modèle actuel.",
   "daemon.if_no_stuck": "La session reste où elle en est, sans nouvel essai.",
@@ -74,7 +75,8 @@ export const en: typeof fr = {
   "daemon.hold_boundary": "Everything is green, but it goes outside what this project allows.",
   "daemon.hold_size": "Everything is green, but the change is big enough for you to check it.",
   "daemon.hold_validate": "Everything is green; you chose to validate everything yourself.",
-  "daemon.hold_trust": "Everything is green; a new project asks you before each merge until it earns your trust.",
+  "daemon.hold_trust":
+    "Everything is green; a new project asks you before each merge until it earns your trust.",
   "daemon.trust": "Merge on its own in {0}?",
   "daemon.why_stuck": "It no longer moves forward with the current model.",
   "daemon.if_no_stuck": "The session stays where it is, with no new attempt.",

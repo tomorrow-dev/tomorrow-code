@@ -30,6 +30,26 @@
       "due": null,
       "done": 0,
       "total": 1
+    },
+    {
+      "id": "notif",
+      "project": "tomorrow-code",
+      "title": "Notifications",
+      "horizon": "next",
+      "appetite_days": 10,
+      "due": null,
+      "done": 0,
+      "total": 0
+    },
+    {
+      "id": "launch",
+      "project": "tomorrow-code",
+      "title": "Lancement",
+      "horizon": "later",
+      "appetite_days": 7,
+      "due": null,
+      "done": 0,
+      "total": 0
     }
   ],
   "items": [

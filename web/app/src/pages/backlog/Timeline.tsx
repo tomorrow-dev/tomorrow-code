@@ -66,7 +66,8 @@ export default function Timeline(props: Props) {
   const last = () => Math.max(...spans().map((s) => s.to), 30) + 7;
   const px = () => ZOOMS[zoom()];
   const x = (d: number) => (d - first()) * px();
-  const width = () => x(last());
+  /** The room after the last bar holds its date. */
+  const width = () => x(last()) + 64;
 
   const itemsOf = (m: Dated) =>
     props.items.filter((i) => i.project === m.project && i.milestone === m.id && i.status !== "proposed");
