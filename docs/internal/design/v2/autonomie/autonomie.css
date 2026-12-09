@@ -231,8 +231,8 @@ button.au-it:hover { background: var(--hover); }
 /* Niveau (composant unique : 3 cartes) */
 .au-scrim { position: fixed; inset: 34px 0 0 0; background: var(--overlay); z-index: 40; }
 body.au-bare .au-scrim { inset: 0; }
-.au-modal-wrap { position: fixed; inset: 34px 0 0 0; z-index: 50; display: grid; place-items: center; padding: var(--sp-5); overflow-y: auto; }
-body.au-bare .au-modal-wrap { inset: 0; }
+.au-modal-wrap { position: relative; z-index: 50; min-height: calc(100vh - 34px); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: var(--sp-5); }
+body.au-bare .au-modal-wrap { min-height: 100vh; }
 .au-modal { width: 1040px; max-width: 100%; margin: auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-modal); display: flex; flex-direction: column; }
 .au-modal-h { display: flex; gap: var(--sp-3); align-items: flex-start; padding: var(--sp-5) var(--sp-5) var(--sp-3); }
 .au-modal-h h2 { font-size: var(--fs-xl); color: var(--strong); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
@@ -241,7 +241,7 @@ body.au-bare .au-modal-wrap { inset: 0; }
 .au-modal-h .au-x:hover { background: var(--hover); color: var(--strong); }
 .au-modal-b { padding: var(--sp-2) var(--sp-5) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-4); }
 .au-lv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
-.au-lc { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); text-align: left; position: relative; }
+.au-lc { display: grid; grid-template-rows: subgrid; grid-row: span 6; row-gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); text-align: left; position: relative; }
 .au-lc:hover { background: var(--hover); }
 .au-lc[aria-checked="true"] { border-color: var(--strong); background: var(--card); box-shadow: inset 0 0 0 1px var(--strong); }
 .au-lc .au-lh { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
@@ -255,14 +255,15 @@ body.au-bare .au-modal-wrap { inset: 0; }
 .au-lc li { display: flex; gap: 6px; align-items: flex-start; color: var(--text); line-height: 1.45; font-size: var(--fs-sm); }
 .au-lc li .au-ico { width: 13px; height: 13px; margin-top: 2px; stroke-width: 2; color: var(--muted); }
 .au-lc li .au-ico.au-okc { color: var(--ok); }
-.au-lc .au-eff { margin-top: auto; padding-top: var(--sp-3); border-top: 1px solid var(--border); }
+.au-lc .au-eff { padding-top: var(--sp-3); border-top: 1px solid var(--border); }
 .au-lc .au-eff div { display: flex; flex-direction: column; gap: 1px; margin-top: 6px; color: var(--text); font-size: var(--fs-sm); line-height: 1.4; }
 .au-lc .au-eff div b { color: var(--muted); font-weight: 400; font-size: var(--fs-xs); }
 .au-sum { padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); color: var(--text); line-height: 1.55; }
 .au-sum b { color: var(--strong); font-weight: 600; }
 .au-modal-f { display: flex; gap: var(--sp-2); align-items: center; padding: var(--sp-4) var(--sp-5) var(--sp-5); border-top: 1px solid var(--border); flex-wrap: wrap; }
 .au-modal-f .au-note { color: var(--faint); font-size: var(--fs-sm); flex: 1 1 260px; line-height: 1.45; }
-.au-bgfake { pointer-events: none; }
+.au-bgfake { pointer-events: none; position: fixed; inset: 34px 0 0 0; overflow: hidden; }
+body.au-bare .au-bgfake { inset: 0; }
 
 /* TUI */
 .au-term { margin: var(--sp-5) auto; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg); box-shadow: var(--shadow-menu); overflow: hidden; font: 13px/1.55 var(--mono); width: fit-content; max-width: calc(100% - 48px); }
@@ -319,7 +320,7 @@ body.au-bare .au-modal-wrap { inset: 0; }
   .au-hi { grid-template-columns: 20px minmax(0, 1fr); } .au-hi .au-btn { grid-column: 2; justify-self: start; }
   .au-warnbar .au-btn { width: 100%; height: 44px; }
   .au-lv { grid-template-columns: minmax(0, 1fr); }
-  .au-modal-wrap { padding: 0; place-items: stretch; align-items: start; }
+  .au-modal-wrap { padding: 0; place-items: stretch; }
   .au-modal { border-radius: 0; border: 0; min-height: 100%; }
   .au-modal-h, .au-modal-b, .au-modal-f { padding-left: var(--sp-4); padding-right: var(--sp-4); }
   .au-modal-f .au-btn { flex: 1; height: 48px; }

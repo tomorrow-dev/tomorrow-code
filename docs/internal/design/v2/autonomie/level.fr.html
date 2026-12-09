@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niveau · tmrw</title>
+<link rel="stylesheet" href="../../../../../web/app/src/styles.css">
+<link rel="stylesheet" href="autonomie.css">
+</head>
+<body class="">
+<div class="au-mockbar"><b>Maquette · Niveau d'autonomie</b><span class="au-grp"><button data-set-state="ok">Autonome en vigueur</button><button data-set-state="conflict">Ancien réglage</button><button data-set-state="careful">Prudent choisi</button><button data-set-state="error">Erreur</button></span><span class="au-grp"><button data-theme-toggle>Sombre / clair</button><button data-ctl-toggle>Contrôles : <span data-count>0</span></button><a href="level.html">EN</a></span></div>
+<div class="au-app au-bgfake"><aside class="au-rail">
+  <div class="au-logo"><i></i>tmrw</div>
+  <nav class="au-navlist">
+    <button class="au-nav"><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4z"/></svg>Accueil</button>
+    <button class="au-nav" data-ctl><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V5h6v2"/></svg>Travail</button>
+    <div class="au-nav" aria-current="page"><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Autonomie</div>
+    <button class="au-nav" data-ctl><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Recherche<kbd>⌘K</kbd></button>
+  </nav>
+  <div class="au-bottom"><button class="au-nav" data-ctl><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Compte et réglages</button></div>
+</aside><main class="au-main"><div class="au-col"><div class="au-sk" style="height:48px;width:60%"></div><div class="au-sk" style="height:76px"></div><div class="au-sk" style="height:220px"></div><div class="au-sk" style="height:160px"></div></div></main></div><div class="au-scrim"></div><div class="au-modal-wrap"><section class="au-modal" role="dialog" aria-labelledby="lv-t">
+<div class="au-modal-h"><div><h2 id="lv-t">Jusqu'où vais-je tout seul&nbsp;?</h2><p>Pour Atelier Lumière. Choisis-en un. Tu peux changer à tout moment, même en plein travail.</p></div><button class="au-x" aria-label="Fermer" data-ctl><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="au-modal-b">
+<div data-show="conflict" class="au-warnbar"><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18z"/><path d="M12 10v4M12 17v.5"/></svg><div class="au-wt"><b>Un ancien réglage est en vigueur.</b><p>«&nbsp;Prudent&nbsp;» est appliqué aujourd'hui, à cause d'un ancien réglage du projet. Appliquer ton choix le retire&nbsp;: ton choix devient la seule source.</p></div></div>
+<div data-show="error" class="au-err"><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18z"/><path d="M12 10v4M12 17v.5"/></svg><div><b>Je n'ai pas pu enregistrer ton choix.</b><p>Rien n'a changé&nbsp;: Prudent reste en vigueur. Réessayer.</p></div></div>
+<div class="au-lv" role="radiogroup" aria-label="Niveau"><button class="au-lc" role="radio" aria-checked="false" data-pick="careful" data-ctl>
+<div class="au-lh"><b>Prudent</b><span class="au-radio"></span></div>
+<p class="au-lead">Je demande avant de changer quoi que ce soit.</p>
+<div><h4>Je fais</h4><ul><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Lire tes fichiers</span></li><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Chercher sur le web</span></li></ul></div>
+<div><h4>Je demande d'abord</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Modifier ou créer un fichier</span></li><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Lancer une commande</span></li><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Installer un paquet</span></li></ul></div>
+<div><h4>Jamais</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Toucher à des fichiers hors du projet</span></li></ul></div>
+<div class="au-eff"><h4>Ce que ça change ici</h4><div><b>Permissions</b>Demande avant chaque modification</div><div><b>Fusion</b>Tu valides chaque livraison</div><div><b>Concurrence</b>1 élément à la fois</div></div></button><button class="au-lc" role="radio" aria-checked="false" data-pick="balanced" data-ctl>
+<div class="au-lh"><b>Équilibré</b><span class="au-chip au-ok">Recommandé</span><span class="au-radio"></span></div>
+<p class="au-lead">Je gère le quotidien et je demande pour ce qui est risqué.</p>
+<div><h4>Je fais</h4><ul><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Lire et modifier les fichiers du projet</span></li><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Lancer les tests et la compilation</span></li></ul></div>
+<div><h4>Je demande d'abord</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Installer un paquet</span></li><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Supprimer des fichiers</span></li><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Mettre des changements en ligne</span></li></ul></div>
+<div><h4>Jamais</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Toucher à des fichiers hors du projet</span></li></ul></div>
+<div class="au-eff"><h4>Ce que ça change ici</h4><div><b>Permissions</b>Modifications acceptées dans le dossier de travail</div><div><b>Fusion</b>Tu valides chaque livraison</div><div><b>Concurrence</b>Jusqu'à 2 éléments à la fois</div></div></button><button class="au-lc" role="radio" aria-checked="false" data-pick="hands" data-ctl>
+<div class="au-lh"><b>Autonome</b><span class="au-radio"></span></div>
+<p class="au-lead">Je fais, et je te le dis après.</p>
+<div><h4>Je fais</h4><ul><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Tout ce qui est dans le projet</span></li><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Installer des paquets</span></li><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Lancer n'importe quelle commande</span></li></ul></div>
+<div><h4>Je demande d'abord</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Dépasser ta limite du jour</span></li><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Publier en production</span></li></ul></div>
+<div><h4>Jamais</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Toucher à des fichiers hors du projet</span></li></ul></div>
+<div class="au-eff"><h4>Ce que ça change ici</h4><div><b>Permissions</b>Modifications acceptées, limitées au dossier de travail</div><div><b>Fusion</b>Automatique si les preuves sont vertes</div><div><b>Concurrence</b>1 élément à la fois jusqu'à la première livraison, puis 3</div></div></button></div>
+<p class="au-sum" data-sum="careful" hidden><b>Passer à Prudent&nbsp;:</b> je demande avant chaque modification et tu valides chaque livraison. Les éléments en cours finissent leur action, puis attendent ton accord.</p><p class="au-sum" data-sum="balanced" hidden><b>Passer à Équilibré&nbsp;:</b> je modifie seul les fichiers du projet et je demande pour ce qui est risqué. Tu valides chaque livraison.</p><p class="au-sum" data-sum="hands" hidden><b>Autonome reste en vigueur&nbsp;:</b> je modifie dans le dossier de travail et je fusionne seul quand les preuves sont vertes. Tu peux annuler chaque livraison pendant 24&nbsp;h.</p>
+</div>
+<div class="au-modal-f"><span class="au-note">Appliqué tout de suite, à ce projet seulement. Les éléments en cours continuent.</span><button class="au-btn au-ghost au-lg" data-ctl>Annuler</button><button class="au-btn au-pri au-lg" data-ctl><span data-show="error">Réessayer</span><span data-show="ok conflict careful">Appliquer ce niveau</span></button></div>
+</section></div>
+<script src="autonomie.js"></script>
+</body>
+</html>

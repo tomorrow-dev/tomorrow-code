@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level · tmrw</title>
+<link rel="stylesheet" href="../../../../../web/app/src/styles.css">
+<link rel="stylesheet" href="autonomie.css">
+</head>
+<body class="">
+<div class="au-mockbar"><b>Mockup · Level of autonomy</b><span class="au-grp"><button data-set-state="ok">Hands-off in force</button><button data-set-state="conflict">Old setting</button><button data-set-state="careful">Careful picked</button><button data-set-state="error">Error</button></span><span class="au-grp"><button data-theme-toggle>Dark / light</button><button data-ctl-toggle>Controls : <span data-count>0</span></button><a href="level.fr.html">FR</a></span></div>
+<div class="au-app au-bgfake"><aside class="au-rail">
+  <div class="au-logo"><i></i>tmrw</div>
+  <nav class="au-navlist">
+    <button class="au-nav"><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</button>
+    <button class="au-nav" data-ctl><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V5h6v2"/></svg>Work</button>
+    <div class="au-nav" aria-current="page"><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Autonomy</div>
+    <button class="au-nav" data-ctl><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search<kbd>⌘K</kbd></button>
+  </nav>
+  <div class="au-bottom"><button class="au-nav" data-ctl><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Account and settings</button></div>
+</aside><main class="au-main"><div class="au-col"><div class="au-sk" style="height:48px;width:60%"></div><div class="au-sk" style="height:76px"></div><div class="au-sk" style="height:220px"></div><div class="au-sk" style="height:160px"></div></div></main></div><div class="au-scrim"></div><div class="au-modal-wrap"><section class="au-modal" role="dialog" aria-labelledby="lv-t">
+<div class="au-modal-h"><div><h2 id="lv-t">How far do I go on my own?</h2><p>For Atelier Lumière. Pick one. You can change it any time, even in the middle of the work.</p></div><button class="au-x" aria-label="Close" data-ctl><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="au-modal-b">
+<div data-show="conflict" class="au-warnbar"><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18z"/><path d="M12 10v4M12 17v.5"/></svg><div class="au-wt"><b>An old setting is in force.</b><p>“Careful” is applied today, from an old setting of the project. Applying your choice removes it: your choice becomes the only source.</p></div></div>
+<div data-show="error" class="au-err"><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18z"/><path d="M12 10v4M12 17v.5"/></svg><div><b>I couldn't save your choice.</b><p>Nothing changed: Careful is still in force. Try again.</p></div></div>
+<div class="au-lv" role="radiogroup" aria-label="Level"><button class="au-lc" role="radio" aria-checked="false" data-pick="careful" data-ctl>
+<div class="au-lh"><b>Careful</b><span class="au-radio"></span></div>
+<p class="au-lead">I ask before I change anything.</p>
+<div><h4>I do it</h4><ul><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Read your files</span></li><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Search the web</span></li></ul></div>
+<div><h4>I ask first</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Edit or create a file</span></li><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Run any command</span></li><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Install a package</span></li></ul></div>
+<div><h4>I never</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Touch files outside the project</span></li></ul></div>
+<div class="au-eff"><h4>What it changes here</h4><div><b>Permissions</b>Asks before every change</div><div><b>Merge</b>You approve each delivery</div><div><b>Concurrency</b>1 item at a time</div></div></button><button class="au-lc" role="radio" aria-checked="false" data-pick="balanced" data-ctl>
+<div class="au-lh"><b>Balanced</b><span class="au-chip au-ok">Recommended</span><span class="au-radio"></span></div>
+<p class="au-lead">I handle the everyday things and ask for the risky ones.</p>
+<div><h4>I do it</h4><ul><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Read and edit files in the project</span></li><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Run tests and the build</span></li></ul></div>
+<div><h4>I ask first</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Install a package</span></li><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Delete files</span></li><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Put changes live</span></li></ul></div>
+<div><h4>I never</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Touch files outside the project</span></li></ul></div>
+<div class="au-eff"><h4>What it changes here</h4><div><b>Permissions</b>Edits accepted in the working folder</div><div><b>Merge</b>You approve each delivery</div><div><b>Concurrency</b>Up to 2 items at a time</div></div></button><button class="au-lc" role="radio" aria-checked="false" data-pick="hands" data-ctl>
+<div class="au-lh"><b>Hands-off</b><span class="au-radio"></span></div>
+<p class="au-lead">I just do it, and tell you afterwards.</p>
+<div><h4>I do it</h4><ul><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Everything inside the project</span></li><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Install packages</span></li><li><svg class="au-ico au-okc" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Run any command</span></li></ul></div>
+<div><h4>I ask first</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Spend more than your daily limit</span></li><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span>Publish to production</span></li></ul></div>
+<div><h4>I never</h4><ul><li><svg class="au-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Touch files outside the project</span></li></ul></div>
+<div class="au-eff"><h4>What it changes here</h4><div><b>Permissions</b>Edits accepted, limited to the working folder</div><div><b>Merge</b>Automatic when the proofs are green</div><div><b>Concurrency</b>1 item at a time until the first delivery, then 3</div></div></button></div>
+<p class="au-sum" data-sum="careful" hidden><b>Switching to Careful:</b> I ask before every change and you approve each delivery. Items in progress finish their current action, then wait for you.</p><p class="au-sum" data-sum="balanced" hidden><b>Switching to Balanced:</b> I edit the project's files by myself and ask for the risky things. You approve each delivery.</p><p class="au-sum" data-sum="hands" hidden><b>Hands-off stays in force:</b> I edit within the working folder and merge by myself when the proofs are green. You can undo each delivery for 24 hours.</p>
+</div>
+<div class="au-modal-f"><span class="au-note">Applied right away, to this project only. Items in progress keep going.</span><button class="au-btn au-ghost au-lg" data-ctl>Cancel</button><button class="au-btn au-pri au-lg" data-ctl><span data-show="error">Try again</span><span data-show="ok conflict careful">Apply this level</span></button></div>
+</section></div>
+<script src="autonomie.js"></script>
+</body>
+</html>
