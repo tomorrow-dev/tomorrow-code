@@ -78,6 +78,8 @@ pub(super) struct Executor {
     account: Option<String>,
     /// When the periodic sweep of the idle build caches last ran.
     swept: Instant,
+    /// The trust projects earn before their deliveries merge by themselves (D4a); unset in tests.
+    trust: Option<super::trust::Trust>,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -160,7 +162,13 @@ impl Executor {
             quota: None,
             account: None,
             swept: Instant::now(),
+            trust: None,
         }
+    }
+
+    pub(super) fn with_trust(mut self, user_dir: PathBuf) -> Self {
+        self.trust = Some(super::trust::Trust::new(self.journal.clone(), user_dir));
+        self
     }
 
     pub(super) fn with_quota(mut self, quota: Option<Arc<super::quota::Steward>>) -> Self {
@@ -192,6 +200,7 @@ impl Executor {
                 .await
                 .unwrap_or_default();
             self.settle_merges();
+            self.settle_trust();
             let data = self
                 .journal
                 .parent()
@@ -567,6 +576,7 @@ impl Executor {
             }
             if let Some(why) = review::merge_hold(&worktree, &self.mechanics, true)
                 .or_else(|| self.validated_by_hand(node))
+                .or_else(|| self.untrusted(node))
             {
                 return self.ask_merge(node, &mission, why);
             }
@@ -659,6 +669,7 @@ impl Executor {
         }
         if let Some(why) = review::merge_hold(&worktree, &self.mechanics, false)
             .or_else(|| self.validated_by_hand(&pr))
+            .or_else(|| self.untrusted(&pr))
         {
             return self.ask_merge(&pr, &mission, why);
         }
@@ -978,6 +989,12 @@ impl Executor {
         match super::delivery::revert(&self.journal, root, id, Change::Blocked(why.clone())) {
             Ok(()) => {
                 let _ = self.notice(pr, &why);
+                if let Some(trust) = &self.trust {
+                    trust.cancelled(
+                        &self.root_of(pr),
+                        pr.session_id.as_deref().unwrap_or_default(),
+                    );
+                }
             }
             Err(error) => {
                 let _ = self.notice(
@@ -1126,6 +1143,9 @@ impl Executor {
                 let _ = std::fs::remove_file(review::side_file(&self.journal, "merge", node.id.0));
                 let session = node.session_id.clone().unwrap_or_default();
                 let _ = self.merge(&node, &session);
+                if let Some(trust) = &self.trust {
+                    trust.offer(&self.root_of(&node));
+                }
             }
         }
     }
@@ -1453,6 +1473,28 @@ impl Executor {
     /// the folder the daemon runs in.
     fn root_of(&self, node: &TaskNode) -> PathBuf {
         self.root_of_ticket(node.ticket.as_deref())
+    }
+
+    /// Why the PR of `node` waits for the person: its project did not earn the right to merge by
+    /// itself yet (D4a).
+    fn untrusted(&self, node: &TaskNode) -> Option<&'static str> {
+        self.trust.as_ref()?.holds(&self.root_of(node))
+    }
+
+    /// Takes the answers to the offers to merge alone; the first time, the projects that already
+    /// have PRs keep merging by themselves.
+    fn settle_trust(&mut self) {
+        let Some(trust) = &self.trust else { return };
+        let roots: Vec<PathBuf> = self
+            .graph
+            .nodes()
+            .filter(|node| node.kind == NodeKind::Pr)
+            .map(|node| self.root_of(node))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        trust.keep_existing(&roots);
+        trust.settle();
     }
 
     /// Why the PR of `node` waits for the person: its project's pilot is « Je valide ».

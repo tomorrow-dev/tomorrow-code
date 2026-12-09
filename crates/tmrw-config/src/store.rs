@@ -429,6 +429,46 @@ impl SettingsStore {
         write(&file, document.text())
     }
 
+    /// The user's `merge` for the project at `project` (`projects.<path>.merge` of the user
+    /// file): `auto` merges its green deliveries by itself, anything else asks first. `None` when
+    /// the user never chose.
+    ///
+    /// # Errors
+    /// The user file cannot be read or understood.
+    pub fn project_merge(&self, project: &Path) -> Result<Option<String>, SettingsError> {
+        let key = project.display().to_string();
+        Ok(
+            read_object(&self.user_file)?["projects"][key.as_str()]["merge"]
+                .as_str()
+                .map(str::to_owned),
+        )
+    }
+
+    /// Writes `projects.<path>.merge` of the user file.
+    ///
+    /// # Errors
+    /// The user file cannot be read, understood or written.
+    pub fn set_project_merge(&self, project: &Path, merge: &str) -> Result<(), SettingsError> {
+        let key = project.display().to_string();
+        let file = self.user_file.clone();
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(source) => return Err(SettingsError::Unreadable { file, source }),
+        };
+        let mut document = Document::new(text);
+        document
+            .set(
+                &["projects", key.as_str(), "merge"],
+                &Value::String(merge.to_owned()),
+            )
+            .map_err(|error: EditError| SettingsError::Invalid {
+                file: file.clone(),
+                message: error.to_string(),
+            })?;
+        write(&file, document.text())
+    }
+
     /// The user's `autonomy` for the project at `project` (`projects.<path>.autonomy` of the user
     /// file), which no repository can set.
     ///

@@ -1868,3 +1868,15 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 - **Autonomie :** trois réglages lisibles, un seul sélecteur par projet : « Je valide tout », « Je valide les livraisons » (défaut), « Autopilote ». Ils règlent en coulisses fusion, pilote, limites et profil de garde (le D4a du jour : défaut sûr pour un projet neuf, proposition de fusion seule à la 10e livraison sans Renvoyer, cohérent avec le reste). Les anciens réglages restent lus, cachés derrière « Avancé ».
 - **Téléphone :** répondre aux décisions en un geste, dicter un ticket ou une consigne, écran Accueil d'un coup d'œil (à toi, en cours, livré aujourd'hui, santé des jalons), relire et fusionner une PR (diff résumé en langage simple, captures avant/après, bouton Fusionner).
 - **Notifications :** blocage, objectif terminé, résumé du soir à 18 h ; heures calmes la nuit ; au plus une notification groupée par heure ; web push et Telegram.
+
+## D4a et P17 : confiance gagnée, une seule source de backlog (2026-12-09)
+
+- **D4a :** un projet neuf demande avant chaque fusion (défaut `safe` côté fusion, `ask_merge`) ; le journal compte ses
+  livraisons fusionnées d'affilée (remis à 0 par « Renvoyer » ou une livraison annulée) ; au dixième, l'inbox propose
+  « Fusionner seul dans <projet> ? » (Accepter / Pas maintenant). Accepter écrit `projects.<chemin>.merge: auto` dans
+  le fichier utilisateur (à côté de `autonomy` du projet, qui reste une chaîne) ; refuser repousse l'offre de 10
+  livraisons. Les projets qui avaient déjà des PR au premier démarrage avec cette règle gardent la fusion seule (`auto`
+  écrit une fois). Code : `daemon/trust.rs`.
+- **P17 :** `.tmrw/backlog` est la seule source ; `docs/backlog.md` est une archive en lecture seule (bandeau en tête),
+  que ni le pilote, ni le web, ni un agent, ni un skill n'écrit ; le test `crates/tmrw/tests/backlog_archive.rs` échoue
+  si elle change ou si du code ou une consigne y écrit.

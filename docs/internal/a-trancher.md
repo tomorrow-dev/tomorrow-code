@@ -22,17 +22,6 @@ Ce qui attend une décision ou une action de l'utilisateur. Le travail décidé 
   régénérable) ou rendre `sya-dev-01` joignable. Rien n'a été supprimé.
 
 
-## Dogfooding P17 : bascule du backlog de tomorrow-code (2026-12-08)
-
-- **Question :** quand `.tmrw/backlog` devient-il la seule source, et que devient `docs/backlog.md` ? Tant que d'autres
-  agents cochent `docs/backlog.md` en parallèle, deux copies divergent.
-- **Fait :** `tmrw backlog import` a rempli `.tmrw/backlog` et `.tmrw/roadmap` d'après `docs/backlog.md` (section et
-  parent gardés dans le corps de chaque élément) ; `docs/backlog.md` est conservé tel quel (texte libre, notes
-  « Livré / Reste », historique) et n'est pas lu comme source quand `.tmrw/backlog` existe.
-- **Recommandation :** après la clôture des lots en cours, supprimer `docs/backlog.md` des cochages (le Kanban devient
-  l'outil), le garder en lecture seule comme archive, et refaire un import à vide si un écart apparaît (`rm -r
-  .tmrw/backlog .tmrw/roadmap` puis `tmrw backlog import`).
-
 
 ## Bascule B1 : état de la matrice (2026-12-08)
 
@@ -79,20 +68,6 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
   A1-012 à confirmer dans un vrai terminal avant de corriger.
   Fait : A1-028 (le texte n'existe plus depuis `ca8bb923`), A1-031 (la ligne n'est plus écrite), A1-036 (aucune suggestion
   fictive dans le code : rien à retirer).
-
-## D4a : fusion seule après 10 livraisons sans « Renvoyer » (2026-12-09)
-
-- **État :** le profil `guardProfile` `fast` (défaut du daemon) fusionne déjà seul au vert hors bornes
-  (`autonomy.rs`, `review::merge_hold`) ; D4a (cadrage `phases-3-6.md`) veut l'inverse par défaut : livraison à l'inbox
-  tant que la confiance n'est pas gagnée. Les deux ne tiennent pas ensemble.
-- **Question :** garde-t-on `fast` par défaut (aucune proposition à faire) ou passe-t-on à « Fusionner / Renvoyer »
-  par défaut, avec la proposition au dixième ?
-- **Recommandation :** suivre D4a. Défaut `safe` côté fusion (ask_merge) pour un projet neuf ; le compte des
-  livraisons fusionnées d'affilée est tenu par projet dans le journal (remis à 0 par un « Renvoyer » ou une annulation
-  de livraison) ; au dixième, une entrée d'inbox « Fusionner seul dans <projet> ? » (Accepter / Pas maintenant) ;
-  accepter écrit le réglage du projet (`autonomy.merge: auto`), refuser repousse la proposition de 10 livraisons.
-  Rien n'est construit tant que le défaut n'est pas tranché : un changement de défaut modifie le comportement de tous
-  les projets existants.
 
 ## B1 : matrice à 100 %, dernière ligne (2026-12-09)
 

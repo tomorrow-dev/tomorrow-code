@@ -51,6 +51,8 @@ pub enum InboxKind {
     Notice,
     /// A merge the rules leave to a person: a delivery, never applied by itself.
     Merge,
+    /// The offer to merge by itself in a project, after ten deliveries a person merged.
+    Trust,
 }
 
 impl InboxKind {
@@ -64,6 +66,7 @@ impl InboxKind {
             InboxKind::Escalation => "escalation",
             InboxKind::Notice => "notice",
             InboxKind::Merge => "merge",
+            InboxKind::Trust => "trust",
         }
     }
 }

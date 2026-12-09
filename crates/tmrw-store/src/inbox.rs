@@ -92,6 +92,37 @@ impl Journal {
         Ok(found.and_then(|(_, entry)| entry))
     }
 
+    /// At most `limit` deliveries and merge offers of `project`, the most recently changed first.
+    pub fn deliveries_of(&self, project: &str, limit: usize) -> Result<Vec<InboxEntry>, Error> {
+        let mut statement = self.conn.prepare_cached(&format!(
+            "SELECT {COLUMNS} FROM decisions d
+             WHERE d.project = ?1 AND d.kind IN ('merge', 'trust') AND {LATEST}
+             ORDER BY d.seq DESC LIMIT ?2"
+        ))?;
+        let rows =
+            statement.query_map(params![project, limit.clamp(1, MAX_PAGE) as i64], entry_of)?;
+        latest(rows)
+    }
+
+    /// At most `limit` decisions of `kind` that have their answer and wait to be taken, oldest
+    /// first.
+    pub fn inbox_settled_of(
+        &self,
+        kind: tmrw_core::InboxKind,
+        limit: usize,
+    ) -> Result<Vec<InboxEntry>, Error> {
+        let mut statement = self.conn.prepare_cached(&format!(
+            "SELECT {COLUMNS} FROM decisions d
+             WHERE d.kind = ?1 AND d.state = 'settled' AND {LATEST}
+             ORDER BY d.seq LIMIT ?2"
+        ))?;
+        let rows = statement.query_map(
+            params![kind.as_str(), limit.clamp(1, MAX_PAGE) as i64],
+            entry_of,
+        )?;
+        latest(rows)
+    }
+
     /// At most `limit` decisions that wait, oldest first, after the cursor `after` (0 from the
     /// first).
     pub fn inbox_pending(&self, after: u64, limit: usize) -> Result<InboxPage, Error> {

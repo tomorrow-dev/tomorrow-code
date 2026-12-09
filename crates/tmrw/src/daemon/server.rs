@@ -272,6 +272,7 @@ impl Supervisor {
         )
         .with_profile(&profile)
         .with_models(models)
+        .with_trust(dirs.config().to_path_buf())
         .with_quota(steward);
         Some(tokio::spawn(executor.run()))
     }

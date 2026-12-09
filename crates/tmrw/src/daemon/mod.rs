@@ -56,6 +56,7 @@ pub mod teleport;
 pub mod terminals;
 mod transitions;
 mod triggers;
+mod trust;
 mod updater;
 mod web;
 mod work;

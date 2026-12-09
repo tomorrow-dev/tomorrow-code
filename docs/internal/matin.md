@@ -22,8 +22,6 @@ Synthèse de la nuit (146 commits sur `main` depuis le 2026-12-08 20 h), d'aprè
 
 ## 3. Décisions pour toi (par impact)
 
-1. **D4a, défaut de fusion** : garder `fast` ou passer à « Fusionner / Renvoyer » par défaut ? Reco : suivre D4a, défaut `safe`, proposition de fusion seule au dixième succès. Si oui : le comportement de tous les projets existants change ; compteur par projet et entrée d'inbox à construire.
-2. **P17, bascule du backlog** : `.tmrw/backlog` seule source ? Reco : oui, `docs/backlog.md` en archive lecture seule.
 3. **Disque** : `cargo clean` dans slot-3 ? Reco : oui (15 Go libérés, builds suivants à froid).
 7. **A1-036** : aucune suggestion tant que l'instance est vide ? Reco : oui, déjà le cas dans le code.
 

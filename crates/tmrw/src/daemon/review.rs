@@ -191,6 +191,8 @@ pub(super) fn adds_dependency(worktree: &Path) -> bool {
 }
 
 pub(super) const HOLD_VALIDATE: &str = "waits for your validation (pilot « Je valide »)";
+pub(super) const HOLD_TRUST: &str =
+    "waits for your validation (a project that has not earned it yet)";
 const HOLD_DEPENDENCY: &str = "adds a dependency";
 const HOLD_BOUNDARY: &str = "crosses the boundary of the plugin";
 const HOLD_SIZE: &str = "is of a size the plugin leaves to a person";
@@ -202,6 +204,7 @@ pub(super) fn hold_phrase(hold: &str) -> Option<tmrw_web_types::Phrase> {
         HOLD_BOUNDARY => "daemon.hold_boundary",
         HOLD_SIZE => "daemon.hold_size",
         HOLD_VALIDATE => "daemon.hold_validate",
+        HOLD_TRUST => "daemon.hold_trust",
         _ => return None,
     };
     Some(tmrw_web_types::Phrase::new(key))

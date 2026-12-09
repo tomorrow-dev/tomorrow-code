@@ -3646,7 +3646,7 @@ const INBOX_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 fn blocks(entry: &tmrw_core::InboxEntry) -> bool {
     use tmrw_core::InboxKind;
     match entry.kind {
-        InboxKind::Budget | InboxKind::Notice => true,
+        InboxKind::Budget | InboxKind::Notice | InboxKind::Trust => true,
         InboxKind::Merge | InboxKind::Permission => false,
         InboxKind::Question | InboxKind::Framing | InboxKind::Escalation | InboxKind::PlanB => {
             entry.due_at.is_none()
@@ -3731,6 +3731,7 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
         InboxKind::Escalation | InboxKind::PlanB => (DecisionKind::Question, Signal::Bad),
         InboxKind::Framing => (DecisionKind::Scoping, Signal::Warn),
         InboxKind::Merge => (DecisionKind::Delivery, Signal::Warn),
+        InboxKind::Trust => (DecisionKind::Question, Signal::Good),
         // A question parked by a session nobody attends.
         InboxKind::Question => (DecisionKind::Question, Signal::Good),
         // A call to approve is never parked: it waits for a person in its session.
@@ -3749,6 +3750,9 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
                 None => notice,
             }
         }
+        InboxKind::Trust => Phrase::new("daemon.trust")
+            .with(question["name"].as_str().unwrap_or_default())
+            .into(),
         InboxKind::Merge if question["subject"].is_string() => Phrase::new("daemon.deliver")
             .with(question["subject"].as_str().unwrap_or_default())
             .into(),
