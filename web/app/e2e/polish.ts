@@ -6,7 +6,7 @@
 // mélange de langues. Rapport JSON et captures annotées dans /tmp/polish/ (`--out` pour un autre dossier).
 // Gravité : 3 = défaut qui se voit au premier regard, 2 = défaut net, 1 = écart de système (jetons).
 // Sortie 1 si une trouvaille atteint `--fail` (3 par défaut).
-// Usage : node e2e/polish.ts [--out /tmp/polish] [--fail 3] [--chrome /usr/bin/google-chrome]
+// Usage : node e2e/polish.ts [--out /tmp/polish] [--fail 3] [--only <regexp des pages>] [--chrome /usr/bin/google-chrome]
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -17,10 +17,13 @@ const { values } = parseArgs({
     chrome: { type: "string", default: "google-chrome" },
     out: { type: "string", default: "/tmp/polish" },
     fail: { type: "string", default: "3" },
+    only: { type: "string" },
   },
 });
 const out = values.out as string;
 const failFrom = Number(values.fail);
+/** `--only <regexp>` restricts the run to the matching pages (French passes only): to check a fix without the whole run. */
+const only = values.only ? new RegExp(values.only) : null;
 
 /** Desktop widths the person judges on, then the phone. */
 const WIDTHS = [1280, 1440, 1920, 390];
@@ -496,7 +499,7 @@ async function visit(page: Parameters<Parameters<typeof bench>[1]>[0], widths: n
   ];
   for (const width of widths) {
     await page.view(width);
-    for (const path of pages) {
+    for (const path of only ? pages.filter((p) => only.test(p)) : pages) {
       await page.open(path);
       await page.settle();
       // Scrolled to the bottom and back: the lazy sections are in.
@@ -526,19 +529,20 @@ await bench(
   },
 );
 // The first step of the guided start has its own scenario.
-await bench({ chrome: values.chrome as string, scenario: "first-run" }, async (page) => {
-  await page.send("Page.addScriptToEvaluateOnNewDocument", {
-    source: 'localStorage.setItem("tmrw.locale", "fr")',
+if (!only || only.test("/demarrer"))
+  await bench({ chrome: values.chrome as string, scenario: "first-run" }, async (page) => {
+    await page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: 'localStorage.setItem("tmrw.locale", "fr")',
+    });
+    for (const width of WIDTHS) {
+      await page.view(width);
+      await page.open("/demarrer");
+      await page.settle();
+      const list = await page.eval<Finding[]>(`(${probe})(${JSON.stringify({ mobile: width < 640 })})`);
+      record(list, "/demarrer", width, "fr");
+      await annotated(page, `demarrer-${width}.png`, list);
+    }
   });
-  for (const width of WIDTHS) {
-    await page.view(width);
-    await page.open("/demarrer");
-    await page.settle();
-    const list = await page.eval<Finding[]>(`(${probe})(${JSON.stringify({ mobile: width < 640 })})`);
-    record(list, "/demarrer", width, "fr");
-    await annotated(page, `demarrer-${width}.png`, list);
-  }
-});
 
 const findings = [...groups.values()].sort(
   (a, b) => b.severity - a.severity || b.where.length - a.where.length || b.count - a.count,
