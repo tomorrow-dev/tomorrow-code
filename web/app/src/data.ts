@@ -174,6 +174,15 @@ export async function refusalQuiet(command: Command): Promise<string | null> {
   }
 }
 
+/** Sends intents one after the other, quietly: the reason of the first refusal, null when all were taken. */
+export async function refusalAll(commands: Command[]): Promise<string | null> {
+  for (const command of commands) {
+    const reason = await refusalQuiet(command);
+    if (reason !== null) return reason;
+  }
+  return null;
+}
+
 /** Sends an intent; a refusal shows the daemon's reason in an error toast, wherever it was sent from. */
 export async function send(command: Command): Promise<boolean> {
   return (await refusal(command)) === null;

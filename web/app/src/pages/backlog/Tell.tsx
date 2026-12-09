@@ -1,9 +1,11 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
-import { send, state } from "../../data";
+import { act } from "../../activity/store";
+import { refusalAll, refusalQuiet, state } from "../../data";
 import { queue, resolve, SIMPLE_KINDS, snooze } from "../../decisions";
 import { projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
+import type { Command } from "../../gen/Command";
 import { type Key, t } from "../../i18n";
 import { project } from "../../router";
 import { Icon } from "../../shell/Icon";
@@ -38,17 +40,21 @@ function Detail(props: { item: BacklogItem; close: () => void }) {
         : []),
     ];
     props.close();
-    for (const cmd of cmds) await send(cmd);
-    bumpBacklog();
-    toast(t("tell.saved"), {
-      ms: UNDO_MS,
-      undo: () => {
-        void (async () => {
-          await send({ cmd: "backlog_rename", id: was.id, title: was.title });
-          await send({ cmd: "backlog_set_status", id: was.id, status: was.status });
-          bumpBacklog();
-          toast(t("tell.undone"));
-        })();
+    void act({
+      label: t("tell.saved"),
+      undoMs: UNDO_MS,
+      target: `item:${was.id}`,
+      run: async () => {
+        const reason = await refusalAll(cmds);
+        bumpBacklog();
+        return reason;
+      },
+      undo: async () => {
+        await refusalAll([
+          { cmd: "backlog_rename", id: was.id, title: was.title },
+          { cmd: "backlog_set_status", id: was.id, status: was.status },
+        ]);
+        bumpBacklog();
       },
     });
   };
@@ -129,19 +135,29 @@ export default function Tell() {
   let stopListening: (() => void) | null = null;
   onCleanup(() => stopListening?.());
 
-  const act = async (p: Plan) => {
+  const perform = async (p: Plan) => {
     setPending(null);
-    if (!(await p.run())) return;
-    bumpBacklog();
-    toast(t(p.message.key, p.message.vars), {
-      ms: UNDO_MS,
-      undo: () => {
-        void p.undo().then(() => {
-          bumpBacklog();
-          toast(t("tell.undone"));
-        });
+    await act({
+      label: t(p.message.key, p.message.vars),
+      undoMs: UNDO_MS,
+      run: async () => {
+        refused = null;
+        const ok = await p.run();
+        bumpBacklog();
+        return ok ? null : (refused ?? false);
+      },
+      undo: async () => {
+        await p.undo();
+        bumpBacklog();
       },
     });
+  };
+  let refused: string | null = null;
+  /** The plans send quietly: a refusal is told on the activity line, with the reason of the daemon. */
+  const quietSend = async (cmd: Command) => {
+    const reason = await refusalQuiet(cmd);
+    if (reason !== null) refused = reason;
+    return reason === null;
   };
 
   const say = async (sentence: string) => {
@@ -163,7 +179,7 @@ export default function Tell() {
       scope: project()
         ? (state.projects.find((p) => p.id === project() || projectName(p.id) === project())?.id ?? "")
         : "",
-      send,
+      send: quietSend,
       reload: items,
     };
     if (said.verb === "detail") {
@@ -178,7 +194,7 @@ export default function Tell() {
       return;
     }
     if (made.preview.length > 0) setPending(made);
-    else await act(made);
+    else await perform(made);
   };
 
   /** A sentence the palette did not recognize comes here. */
@@ -243,7 +259,7 @@ export default function Tell() {
         </button>
       </form>
       <Show when={pending()}>
-        {(p) => <Preview plan={p()} go={() => void act(p())} close={() => setPending(null)} />}
+        {(p) => <Preview plan={p()} go={() => void perform(p())} close={() => setPending(null)} />}
       </Show>
       <Show when={detail()}>{(d) => <Detail item={d()} close={() => setDetail(null)} />}</Show>
     </>

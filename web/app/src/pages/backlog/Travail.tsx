@@ -9,10 +9,12 @@ import {
   Show,
   Suspense,
 } from "solid-js";
-import { refusal, send, state } from "../../data";
+import { act } from "../../activity/store";
+import { refusal, refusalAll, send, state } from "../../data";
 import { projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
+import type { Command } from "../../gen/Command";
 import type { ProposedSkill } from "../../gen/ProposedSkill";
 import { type Key, t } from "../../i18n";
 import { createResource } from "../../resource";
@@ -149,21 +151,27 @@ function Card(props: {
 function Panel(props: { item: BacklogItem; close: () => void; changed: () => void }) {
   const item = () => props.item;
   const [title, setTitle] = createSignal(props.item.title);
-  const save = async (status: BacklogStatus) => {
+  const save = (status: BacklogStatus) => {
     const was = item();
-    if (status !== was.status) await send({ cmd: "backlog_set_status", id: was.id, status });
+    const cmds: Command[] = [];
+    if (status !== was.status) cmds.push({ cmd: "backlog_set_status", id: was.id, status });
     if (title().trim() && title().trim() !== was.title)
-      await send({ cmd: "backlog_rename", id: was.id, title: title().trim() });
-    props.changed();
+      cmds.push({ cmd: "backlog_rename", id: was.id, title: title().trim() });
     props.close();
-    toast(t("tell.saved"), {
-      undo: () => {
-        void (async () => {
-          await send({ cmd: "backlog_rename", id: was.id, title: was.title });
-          await send({ cmd: "backlog_set_status", id: was.id, status: was.status });
-          props.changed();
-          toast(t("kb.undone"));
-        })();
+    void act({
+      label: t("tell.saved"),
+      target: `item:${was.id}`,
+      run: async () => {
+        const reason = await refusalAll(cmds);
+        props.changed();
+        return reason;
+      },
+      undo: async () => {
+        await refusalAll([
+          { cmd: "backlog_rename", id: was.id, title: was.title },
+          { cmd: "backlog_set_status", id: was.id, status: was.status },
+        ]);
+        props.changed();
       },
     });
   };
@@ -411,22 +419,27 @@ export default function Travail() {
       changed: boolean,
       dest: { before: string | null; after: string | null },
     ) => {
-      if (changed) await send({ cmd: "backlog_set_status", id: item.id, status: st });
-      if (dest.before || dest.after) await send({ cmd: "backlog_move", id: item.id, ...dest });
+      const cmds: Command[] = [];
+      if (changed) cmds.push({ cmd: "backlog_set_status", id: item.id, status: st });
+      if (dest.before || dest.after) cmds.push({ cmd: "backlog_move", id: item.id, ...dest });
+      const reason = await refusalAll(cmds);
       await refetch();
+      return reason;
     };
-    void sync(status, status !== item.status, where);
-    toast(
-      status === item.status
-        ? t("kb.reordered", { title: item.title })
-        : t("kb.moved", { title: item.title, col: t(target.label) }),
-      {
-        undo: () => {
-          setItems(before);
-          void sync(item.status, status !== item.status, back).then(() => toast(t("kb.undone")));
-        },
+    void act({
+      label:
+        status === item.status
+          ? t("kb.reordered", { title: item.title })
+          : t("kb.moved", { title: item.title, col: t(target.label) }),
+      target: `item:${item.id}`,
+      key: "kanban",
+      apply: () => {
+        setItems(out);
+        return () => setItems(before);
       },
-    );
+      run: () => sync(status, status !== item.status, where),
+      undo: async () => void (await sync(item.status, status !== item.status, back)),
+    });
   };
 
   const skills = () => {
@@ -434,12 +447,14 @@ export default function Travail() {
     return d && d !== "error" ? d.skills.filter((s) => inScope(s.project)) : [];
   };
   const decideSkill = async (skill: ProposedSkill, keep: boolean) => {
-    const ok = await send({
-      cmd: keep ? "keep_skill" : "discard_skill",
-      project: skill.project,
-      name: skill.name,
+    await act({
+      label: t(keep ? "kb.kept" : "kb.discarded", { name: skill.name }),
+      target: `skill:${skill.name}`,
+      run: () =>
+        refusalAll([
+          { cmd: keep ? "keep_skill" : "discard_skill", project: skill.project, name: skill.name },
+        ]),
     });
-    if (ok) toast(t(keep ? "kb.kept" : "kb.discarded", { name: skill.name }));
     await refetch();
   };
 
@@ -447,23 +462,34 @@ export default function Travail() {
   const answer = async (item: BacklogItem, verdict: "yes" | "later" | "no") => {
     const own = items().filter((i) => i.project === item.project && i.id !== item.id);
     const last = own[own.length - 1];
-    if (verdict === "no") {
-      if (!(await send({ cmd: "backlog_remove", id: item.id }))) return;
-      bumpBacklog();
-      toast(t("wk.rejected", { title: item.title }), {
-        undo: () => {
-          void send({ cmd: "backlog_restore", project: item.project, id: item.id }).then(() => bumpBacklog());
-        },
-      });
-      return;
-    }
-    if (item.status === "proposed") await send({ cmd: "backlog_set_status", id: item.id, status: "todo" });
-    if (verdict === "later" && last)
-      await send({ cmd: "backlog_move", id: item.id, before: null, after: last.id });
-    bumpBacklog();
-    toast(t(verdict === "yes" ? "wk.accepted" : "wk.postponed", { title: item.title }), {
-      undo: () => {
-        void send({ cmd: "backlog_set_status", id: item.id, status: item.status }).then(() => bumpBacklog());
+    const cmds: Command[] =
+      verdict === "no"
+        ? [{ cmd: "backlog_remove", id: item.id }]
+        : [
+            ...(item.status === "proposed"
+              ? [{ cmd: "backlog_set_status" as const, id: item.id, status: "todo" as const }]
+              : []),
+            ...(verdict === "later" && last
+              ? [{ cmd: "backlog_move" as const, id: item.id, before: null, after: last.id }]
+              : []),
+          ];
+    const back: Command =
+      verdict === "no"
+        ? { cmd: "backlog_restore", project: item.project, id: item.id }
+        : { cmd: "backlog_set_status", id: item.id, status: item.status };
+    await act({
+      label: t(verdict === "yes" ? "wk.accepted" : verdict === "later" ? "wk.postponed" : "wk.rejected", {
+        title: item.title,
+      }),
+      target: `item:${item.id}`,
+      run: async () => {
+        const reason = await refusalAll(cmds);
+        bumpBacklog();
+        return reason;
+      },
+      undo: async () => {
+        await refusalAll([back]);
+        bumpBacklog();
       },
     });
   };
