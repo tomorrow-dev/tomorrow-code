@@ -66,9 +66,11 @@ pub fn answer(root: &Path, answer: &FirstRunAnswer) -> Result<Option<Stage>, Str
                 }
             }
             if let Some(goal) = goal {
-                store.append(&Proposal::goal(goal)).map_err(failed)?;
+                // The starters already hold the sentence: it is not filed a second time.
                 if empty && !found {
                     store.append_starters(goal).map_err(failed)?;
+                } else {
+                    store.append(&Proposal::goal(goal)).map_err(failed)?;
                 }
             }
             return Ok(Some(at));

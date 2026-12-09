@@ -60,12 +60,7 @@ impl Proposal {
     /// The proposal for a goal told by the person: one milestone, one item.
     pub fn goal(goal: &str) -> Self {
         let mut proposal = Self::default();
-        proposal.push(
-            "goal",
-            "Objectif",
-            Horizon::Now,
-            vec![goal.trim().to_owned()],
-        );
+        proposal.push("goal", "Objectif", Horizon::Now, vec![goal_title(goal)]);
         proposal
     }
 
@@ -194,6 +189,25 @@ impl TrackedStore {
         }
         Ok(accepted)
     }
+}
+
+/// A clean title for a sentence told by the person: no end punctuation, a verb up front when it
+/// names a thing, a capital first letter.
+fn goal_title(goal: &str) -> String {
+    let text = goal.trim().trim_end_matches(['.', '!', ' ']);
+    let low = text.to_lowercase();
+    let thing = ["un ", "une ", "des ", "le ", "la ", "les ", "l'"]
+        .iter()
+        .any(|article| low.starts_with(article));
+    let text = if thing {
+        format!("Créer {text}")
+    } else {
+        text.to_owned()
+    };
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
 }
 
 /// The four starting items a sentence about a new project calls for, by rules: set the project
