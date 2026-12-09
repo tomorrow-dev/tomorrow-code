@@ -711,19 +711,19 @@ toujours globale.
 - **Sur 30 jours :** la charge par jour empilée par projet, et le taux de hit du cache (cible 85 %).
 - **Sessions les plus gourmandes.**
 
-### 5.12 bis Kanban et Roadmap
+### 5.12 bis Travail (Liste, Tableau, Frise)
 
-Deux pages sur le backlog suivi (`GET /api/backlog?p=`), dans « Pilote » après Tickets ; chacune en chargement paresseux.
+Remplacé par `/travail` (détail : `4-work-views.md`, décision du 2026-12-09) ; `/kanban` et `/roadmap`
+redirigent. Principe : le plus simple possible, trois états lisibles (À faire, En cours, Fini) et, en tête, « Ce qui
+attend ta décision » (triage : Oui, Plus tard, Non, Fusionner un doublon). Trois vues sur les mêmes données, en
+chargement paresseux : Liste (téléphone par défaut), Tableau (bureau par défaut), Frise (jalons datés, dépendances
+`after`, zoom semaine, mois, trimestre). Tout le reste (regroupement par jalon, chemin critique, vues enregistrées)
+est derrière « Avancé », la palette Cmd-K ou une phrase à « Dis-moi ». Clavier : C crée, J/K naviguent, Entrée ouvre,
+`?` liste les touches. Garde : `e2e:controls` compte les contrôles visibles par écran (5 sur téléphone, 8 sur bureau)
+et refuse le jargon. Pas encore livré (chantier C5) : santé du jalon écrite par le pilote, burn-up, vélocité, tableaux
+de bord. Captures publiques : `pnpm -C web/app e2e:shots --public` écrit `docs/public/screens/` (mode sombre, 1440 et
+390 px, démo en français).
 
-- **Kanban (`/kanban`) :** 4 colonnes fixes, Proposé, À faire, En cours (`blocked` en bas, badge « Bloqué ») et
-  Prêt à tester / Livré (`test` puis `done`). Une carte porte le titre, le badge d'état, « agent » ou « toi », le jalon
-  et, hors d'un projet, le projet ; une barre montre les critères prouvés. Glisser entre colonnes change le statut
-  (`backlog_set_status`), dans une colonne réordonne (`backlog_move`, voisin du même projet). Pointeur : toute la carte ;
-  toucher : la poignée à gauche seulement (le reste défile). Un toast « Annuler » suit chaque déplacement et remet statut
-  et place. Sur téléphone, les colonnes défilent horizontalement (accroche), la page ne déborde pas.
-- **Roadmap (`/roadmap`) :** 3 couloirs Maintenant / Ensuite / Plus tard ; un bloc par jalon (progression done/total,
-  date prévue, appétit en jours) ; filtre par projet en pastilles. L'horizon est en lecture seule (aucune commande).
-  La page Objectifs n'est pas touchée.
 - **Première ouverture d'un projet (P11) :** quand la roadmap est vide, la page propose « Proposer une roadmap »
   (`propose_roadmap`, une question facultative : « Que veux-tu livrer en premier ? »). Le daemon lit le dépôt (cases
   `- [ ]` du README et des TODO, commentaires `TODO`/`FIXME`, issues ouvertes par `gh`), écrit des jalons et des éléments

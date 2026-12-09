@@ -79,6 +79,22 @@ TypeScript SDKs, and the Agent Client Protocol for Zed and other editors.
   </picture>
 </p>
 
+<details>
+<summary>More screens (dark mode, laptop and phone)</summary>
+
+| | Laptop | Phone |
+|---|---|---|
+| Home | [home](docs/public/screens/accueil-1440.png) | [home](docs/public/screens/accueil-390.png) |
+| Session | [session](docs/public/screens/session-1440.png) | [session](docs/public/screens/session-390.png) |
+| Board | [board](docs/public/screens/tableau-1440.png) | [board](docs/public/screens/tableau-390.png) |
+| List | [list](docs/public/screens/liste-1440.png) | [list](docs/public/screens/liste-390.png) |
+| Timeline | [timeline](docs/public/screens/frise-1440.png) | [timeline](docs/public/screens/frise-390.png) |
+| What waits for your decision | [triage](docs/public/screens/triage-1440.png) | [triage](docs/public/screens/triage-390.png) |
+| Goal health | [health](docs/public/screens/sante-1440.png) | [health](docs/public/screens/sante-390.png) |
+| Usage | [usage](docs/public/screens/usage-1440.png) | [usage](docs/public/screens/usage-390.png) |
+
+</details>
+
 **Safe by default.** Commands run in a sandbox (bubblewrap and seccomp), a policy decides what needs your approval,
 secrets are masked, every security decision is audited (`tmrw audit`), and every release is signed with minisign.
 
