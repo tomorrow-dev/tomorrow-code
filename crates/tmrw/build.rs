@@ -29,7 +29,11 @@ fn main() {
         }
     }
 
-    let commit = output("git", &["rev-parse", "--short", "HEAD"], &root);
+    println!("cargo:rerun-if-env-changed=TMRW_COMMIT");
+    let commit = std::env::var("TMRW_COMMIT")
+        .ok()
+        .filter(|commit| !commit.is_empty())
+        .or_else(|| output("git", &["rev-parse", "--short", "HEAD"], &root));
     let version = std::env::var("TMRW_VERSION")
         .ok()
         .filter(|version| !version.is_empty())

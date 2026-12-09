@@ -6,6 +6,9 @@
 # CHANGELOG.md section on main, pushes it and releases that commit.
 # Usage: release/release.sh [--stable] [<rev>]   (default rev: origin/main; without --stable, a nightly,
 # prerelease on the `latest` channel)
+# With TMRW_BUILD_SSH (for example `ssh root@host`) and TMRW_BUILD_USER, the two musl builds run on that host
+# (rsync of the worktree and its web client, `su - $TMRW_BUILD_USER -c cargo zigbuild`, binaries copied back) and the
+# signing and the GitHub release stay here; TMRW_RELEASE_TARGETS (default `x86_64 aarch64`) narrows the targets.
 # Needs cargo-zigbuild and zig (cross builds) and minisign. The key is ~/.minisign/tmrw.key (MINISIGN_KEY),
 # its public half crates/tmrw/minisign.pub; create the pair once with
 #   minisign -G -W -p crates/tmrw/minisign.pub -s ~/.minisign/tmrw.key
@@ -80,11 +83,25 @@ assets=()
 # The released binary embeds the web client: built once, then the `web` feature takes it in.
 nice -n 19 pnpm -C web/app install --frozen-lockfile
 nice -n 19 pnpm -C web/app build
-for arch in x86_64 aarch64; do
+remote_ssh="${TMRW_BUILD_SSH:-}"
+remote_user="${TMRW_BUILD_USER:-sam}"
+if [ -n "$remote_ssh" ]; then
+  host_dir="/home/$remote_user/build/src"
+  $remote_ssh "mkdir -p $host_dir && chown -R $remote_user:$remote_user /home/$remote_user/build"
+  rsync -a --delete -e "${remote_ssh%% *}" --exclude .git --exclude target --exclude node_modules \
+    --exclude web/app/.e2e-build "$work/" "${remote_ssh#* }:$host_dir/"
+  $remote_ssh "chown -R $remote_user:$remote_user /home/$remote_user/build"
+fi
+for arch in ${TMRW_RELEASE_TARGETS:-x86_64 aarch64}; do
   target="$arch-unknown-linux-musl"
-  nice -n 19 cargo zigbuild -j 6 --profile dist --target "$target" -p tmrw --features web
   name="tmrw-$target"
-  cp "target/$target/dist/tmrw" "$out/$name"
+  if [ -n "$remote_ssh" ]; then
+    $remote_ssh "su - $remote_user -c '. ~/.cargo/env; export PATH=\$HOME/.local/bin:\$PATH RUSTC_WRAPPER= TMRW_VERSION=$version TMRW_COMMIT=${commit:0:8}; cd build/src && cargo zigbuild -j 8 --profile dist --target $target -p tmrw --features web'"
+    scp -q "${remote_ssh#* }:$host_dir/target/$target/dist/tmrw" "$out/$name"
+  else
+    nice -n 19 cargo zigbuild -j 6 --profile dist --target "$target" -p tmrw --features web
+    cp "target/$target/dist/tmrw" "$out/$name"
+  fi
   minisign -S -s "$key" -m "$out/$name" -x "$out/$name.minisig" -t "tmrw $version $target $commit"
   assets+=("$out/$name" "$out/$name.minisig")
 done
