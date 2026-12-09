@@ -18,17 +18,17 @@
 .pg-capacite .accs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--sp-3);
 }
 .pg-capacite .acc {
-  padding: 14px 16px;
+  padding: 14px var(--sp-4);
 }
 .pg-capacite .acc-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 24px;
-  margin-bottom: 12px;
+  margin-bottom: var(--sp-3);
 }
 .pg-capacite .acc-head b {
   color: var(--strong);
@@ -46,7 +46,7 @@
   margin-left: auto;
 }
 .pg-capacite .hist {
-  margin-top: 16px;
+  margin-top: var(--sp-4);
 }
 .pg-capacite .hist .top {
   display: flex;
@@ -74,7 +74,7 @@
 .pg-capacite .fc-line {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
   margin-top: 10px;
   font-size: var(--fs-xs);
   color: var(--muted);
@@ -108,13 +108,13 @@
   grid-template-columns: 170px minmax(0, 1fr) 64px minmax(0, 220px);
   gap: 14px;
   align-items: center;
-  padding: 8px 16px;
+  padding: var(--sp-2) var(--sp-4);
   font-size: var(--fs-sm);
 }
 .pg-capacite .pj .nm {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   color: var(--strong);
   font-weight: 500;
   white-space: nowrap;
@@ -122,14 +122,14 @@
 }
 .pg-capacite .pj .tr {
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--border);
   overflow: hidden;
 }
 .pg-capacite .pj .tr i {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .pg-capacite .pj .num {
   text-align: right;
@@ -144,7 +144,7 @@
 .pg-capacite .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: var(--sp-1) 14px;
   font-size: var(--fs-xs);
   color: var(--muted);
 }
@@ -166,7 +166,7 @@
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   font: 10.5px var(--mono);
   color: var(--faint);
   text-align: center;
@@ -181,11 +181,11 @@
   font-weight: 500;
   color: var(--muted);
   font-size: var(--fs-xs);
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 .pg-capacite td {
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
   height: var(--row);
   border-top: 1px solid var(--border);
   white-space: nowrap;
@@ -216,7 +216,7 @@
 .pg-capacite .charts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--sp-3);
 }
 @media (max-width: 900px) {
   .pg-capacite .accs,

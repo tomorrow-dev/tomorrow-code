@@ -1,16 +1,16 @@
 .pg-backlog .kb-board {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: start;
 }
 .pg-backlog .kb-col,
 .pg-backlog .rm-lane {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 0;
-  padding: 8px;
+  padding: var(--sp-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
@@ -24,14 +24,14 @@
 .pg-backlog .kb-head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  padding: 2px 2px 4px;
+  gap: var(--sp-2);
+  padding: 2px 2px var(--sp-1);
 }
 .pg-backlog .kb-head b {
   color: var(--strong);
 }
 .pg-backlog .kb-empty {
-  padding: 14px 4px;
+  padding: 14px var(--sp-1);
   text-align: center;
   font-size: var(--fs-sm);
 }
@@ -80,7 +80,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: var(--sp-1) 10px;
   font-size: var(--fs-xs);
 }
 .pg-backlog .kb-ms,
@@ -94,13 +94,13 @@
 .pg-backlog .rm-lanes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: start;
 }
 .pg-backlog .rm-ms {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .pg-backlog .card + .card {
   margin-top: 0;
@@ -112,7 +112,7 @@
   z-index: 60;
   pointer-events: none;
   opacity: 0.92;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+  box-shadow: var(--shadow-menu);
 }
 .kb-ghost .kb-card {
   cursor: grabbing;
@@ -128,7 +128,7 @@ body.kb-dragging {
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     margin-inline: -4px;
-    padding-bottom: 8px;
+    padding-bottom: var(--sp-2);
   }
   .pg-backlog .kb-col {
     flex: 0 0 82%;
@@ -158,13 +158,13 @@ body.kb-dragging {
 
 .pg-backlog .rm-propose {
   display: grid;
-  gap: var(--s-3, 12px);
+  gap: var(--sp-3);
   max-width: 520px;
-  margin-top: var(--s-3, 12px);
+  margin-top: var(--sp-3);
 }
 .pg-backlog .rm-propose label {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .tell {
@@ -173,8 +173,8 @@ body.kb-dragging {
   z-index: 30;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 32px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-6);
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
@@ -184,8 +184,8 @@ body.kb-dragging {
 }
 .tell-sheet {
   display: grid;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
   max-height: 70vh;
   overflow: auto;
 }
@@ -201,20 +201,20 @@ body.kb-dragging {
 .tell-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 @media (max-width: 640px) {
   .tell {
-    padding: 8px 12px;
+    padding: var(--sp-2) var(--sp-3);
   }
 }
 
 .pg-backlog .kb-skills {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: 10px;
-  margin-bottom: 12px;
+  margin-bottom: var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -223,7 +223,7 @@ body.kb-dragging {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .pg-backlog .kb-skill > span {
   flex: 1 1 200px;
@@ -248,7 +248,7 @@ body.kb-dragging {
   width: 100%;
   height: auto;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .pg-backlog .kb-link {
   font-size: var(--fs-sm);

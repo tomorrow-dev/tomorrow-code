@@ -2,7 +2,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   margin-bottom: 14px;
 }
 .pg-tickets .bar-f .sp {
@@ -23,8 +23,8 @@
 .pg-tickets .grp-h {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin: 22px 2px 8px;
+  gap: var(--sp-2);
+  margin: 22px 2px var(--sp-2);
 }
 .pg-tickets .grp-h b {
   color: var(--strong);
@@ -36,9 +36,9 @@
 .pg-tickets .tr {
   display: grid;
   grid-template-columns: 16px 46px minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: center;
-  padding: 8px 14px;
+  padding: var(--sp-2) 14px;
   border-top: 1px solid var(--border);
   font-size: var(--fs-sm);
 }
@@ -87,7 +87,7 @@
 .pg-tickets .tr .tx small > span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .pg-tickets .tr .tx small .i {
   width: 12px;
@@ -96,12 +96,12 @@
 .pg-tickets .tr .lb {
   padding: 0 5px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 10.5px;
 }
 .pg-tickets .tr .act {
   display: flex;
-  gap: 4px;
+  gap: var(--sp-1);
   justify-content: flex-end;
 }
 @media (max-width: 900px) {
@@ -139,7 +139,7 @@
 }
 .pg-tickets .tr .edit {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   min-width: 0;
 }
 .pg-tickets .tr .edit .input {

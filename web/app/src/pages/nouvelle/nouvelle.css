@@ -32,9 +32,9 @@
 .pg-nouvelle .what-next {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   justify-content: center;
-  margin-top: 12px;
+  margin-top: var(--sp-3);
   color: var(--muted);
   font-size: var(--fs-xs);
   text-align: center;
@@ -52,7 +52,7 @@
 .pg-nouvelle .starters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--sp-2);
   margin-top: 28px;
 }
 .pg-nouvelle .starter[hidden] {
@@ -64,7 +64,7 @@
   text-align: left;
   padding: 11px 13px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: none;
   color: var(--text);
   cursor: pointer;
@@ -110,9 +110,9 @@
 .pg-nouvelle .route {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   justify-content: center;
-  margin-top: 8px;
+  margin-top: var(--sp-2);
   color: var(--muted);
   font-size: var(--fs-xs);
 }
@@ -125,6 +125,6 @@
   color: inherit;
   background: transparent;
   border: 1px solid currentColor;
-  border-radius: 6px;
+  border-radius: var(--radius);
   padding: 2px 6px;
 }

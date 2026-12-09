@@ -9,11 +9,11 @@
   flex: 1 1 320px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   height: 38px;
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .pg-reglages .rg-q:focus-within {
@@ -36,11 +36,11 @@
   min-width: 0;
   max-width: 100%;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   height: 38px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   font-size: var(--fs-sm);
   color: var(--muted);
@@ -69,7 +69,7 @@
 .pg-reglages .rg {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  gap: 32px;
+  gap: var(--sp-6);
   align-items: start;
 }
 .pg-reglages .rg-nav {
@@ -83,7 +83,7 @@
   align-items: center;
   gap: 9px;
   height: 30px;
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   border-radius: var(--radius-sm);
   color: var(--muted);
   text-decoration: none;
@@ -118,8 +118,8 @@
 .pg-reglages .grp h2 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 4px;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-1);
   font-size: var(--fs-lg);
   font-weight: 600;
   color: var(--strong);
@@ -131,15 +131,15 @@
 }
 .pg-reglages .box {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .pg-reglages .st-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
-  gap: 8px 24px;
+  gap: var(--sp-2) var(--sp-5);
   align-items: center;
-  padding: 13px 16px;
+  padding: 13px var(--sp-4);
   border-top: 1px solid var(--border);
 }
 .pg-reglages .st-row:first-child {
@@ -187,7 +187,7 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -203,14 +203,14 @@
 .pg-reglages .sw-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   border: 0;
   background: none;
   color: var(--muted);
   font: inherit;
   font-size: var(--fs-sm);
   cursor: pointer;
-  padding: 4px 0;
+  padding: var(--sp-1) 0;
 }
 .pg-reglages .sw-btn[aria-pressed="true"] {
   color: var(--run);
@@ -218,7 +218,7 @@
 .pg-reglages .sw {
   width: 30px;
   height: 17px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--border-strong);
   position: relative;
   flex: none;
@@ -246,7 +246,7 @@
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   height: 30px;
 }
@@ -276,7 +276,7 @@
   height: 30px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--muted);
   font: inherit;
@@ -297,9 +297,9 @@
   width: 220px;
 }
 .pg-reglages .ct select {
-  padding: 0 8px;
+  padding: 0 var(--sp-2);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   font: inherit;
@@ -334,7 +334,7 @@
 .pg-reglages .tags .tag button {
   border: 0;
   background: none;
-  padding: 0 0 0 4px;
+  padding: 0 0 0 var(--sp-1);
   color: var(--muted);
   cursor: pointer;
 }
@@ -348,7 +348,7 @@
 }
 .pg-reglages .order {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
   width: 100%;
 }
 .pg-reglages .order li {
@@ -359,7 +359,7 @@
   align-items: center;
   padding: 7px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   font-size: var(--fs-sm);
 }
@@ -383,7 +383,7 @@
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -396,7 +396,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .pg-reglages .ext-t {
   width: 100%;
@@ -404,7 +404,7 @@
   font-size: var(--fs-sm);
 }
 .pg-reglages .ext-t td {
-  padding: 7px 8px;
+  padding: 7px var(--sp-2);
   border-top: 1px solid var(--border);
   vertical-align: middle;
 }
@@ -428,7 +428,7 @@
   width: 12px;
   height: 12px;
   vertical-align: -2px;
-  margin-right: 4px;
+  margin-right: var(--sp-1);
 }
 .pg-reglages .ext-t td:last-child {
   text-align: right;
@@ -437,7 +437,7 @@
 .pg-reglages .ext-k {
   display: flex;
   gap: 6px;
-  margin: 2px 0 8px;
+  margin: 2px 0 var(--sp-2);
 }
 .pg-reglages .file {
   margin: 0;
@@ -447,13 +447,13 @@
 .pg-reglages .file-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
   font-size: var(--fs-xs);
   color: var(--muted);
 }
 .pg-reglages .empty-q {
-  padding: 30px 16px;
+  padding: 30px var(--sp-4);
   text-align: center;
   color: var(--muted);
 }
@@ -469,8 +469,8 @@
     position: static;
     display: flex;
     overflow-x: auto;
-    gap: 4px;
-    padding-bottom: 4px;
+    gap: var(--sp-1);
+    padding-bottom: var(--sp-1);
   }
   .pg-reglages .rg-nav a {
     flex: none;

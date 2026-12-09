@@ -20,7 +20,7 @@
   background: color-mix(in srgb, var(--bg) 94%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
-  padding: 10px 24px;
+  padding: 10px var(--sp-5);
 }
 .pg-session .s-title {
   display: flex;
@@ -47,11 +47,11 @@
   top: 36px;
   z-index: 40;
   min-width: 180px;
-  padding: 4px;
+  padding: var(--sp-1);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-pop);
 }
 .pg-session .s-dd[hidden] {
   display: none;
@@ -59,9 +59,9 @@
 .pg-session .s-dd :is(a, button) {
   display: block;
   width: 100%;
-  padding: 8px 10px;
+  padding: var(--sp-2) 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: none;
   text-align: left;
   color: var(--text);
@@ -94,7 +94,7 @@
   width: 100%;
   max-width: 808px;
   margin: 0 auto;
-  padding: 24px;
+  padding: var(--sp-5);
 }
 .pg-session .turn + .turn {
   margin-top: 36px;
@@ -107,7 +107,7 @@
 }
 .pg-session .you {
   max-width: 85%;
-  padding: 10px 16px;
+  padding: 10px var(--sp-4);
   border-radius: 18px;
   background: var(--surface-2);
   color: var(--strong);
@@ -119,14 +119,14 @@
 .pg-session .you-meta,
 .pg-session .msg-foot .acts {
   display: flex;
-  gap: 12px;
+  gap: var(--sp-3);
   color: var(--faint);
   font-size: var(--fs-xs);
   opacity: 0;
   transition: opacity 0.12s;
 }
 .pg-session .you-meta {
-  margin: 4px 6px 0;
+  margin: var(--sp-1) 6px 0;
 }
 .pg-session .you-row:hover .you-meta,
 .pg-session .you-row:focus-within .you-meta,
@@ -153,7 +153,7 @@
 .pg-session .agent > p.intent {
   color: var(--strong);
   font-weight: 500;
-  margin: 0 0 8px;
+  margin: 0 0 var(--sp-2);
 }
 .pg-session .agent > .z {
   border-top: 0;
@@ -168,13 +168,13 @@
 }
 .pg-session .agent > .z + .prose,
 .pg-session .agent > .prose + .z {
-  margin-top: 12px;
+  margin-top: var(--sp-3);
 }
 .pg-session .msg-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 16px;
+  gap: var(--sp-1) var(--sp-4);
   margin-top: 10px;
 }
 .pg-session .recap {
@@ -192,7 +192,7 @@
 .pg-session .recap[open] {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--sp-1) var(--sp-3);
 }
 .pg-session .zg .body .z {
   border-top: 0;
@@ -278,7 +278,7 @@
   text-underline-offset: 2px;
 }
 .md pre.md-code {
-  padding: 12px 14px;
+  padding: var(--sp-3) 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -293,9 +293,9 @@
   position: absolute;
   top: 6px;
   right: 6px;
-  padding: 2px 8px;
+  padding: 2px var(--sp-2);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--bg);
   color: var(--muted);
   font-size: var(--fs-xs);
@@ -340,7 +340,7 @@
   line-height: 1.45;
 }
 .md :is(th, td) {
-  padding: 6px 12px;
+  padding: 6px var(--sp-3);
   border: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
@@ -385,7 +385,7 @@
 /* Sorties : au plus douze lignes, puis « Afficher tout » ; jamais de défilement imbriqué */
 .clamp {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
 }
 .clamp > pre {
@@ -402,7 +402,7 @@
 
 .pg-session .steer {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: baseline;
   margin: 10px 0;
   padding: 6px 10px;
@@ -419,7 +419,7 @@
 .pg-session .findings summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: var(--sp-1) 10px;
   cursor: pointer;
 }
 .pg-session .findings .sev {
@@ -430,8 +430,8 @@
 .pg-session .exit-card {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  padding: 9px 12px;
+  gap: var(--sp-1) 14px;
+  padding: 9px var(--sp-3);
   margin-bottom: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -450,15 +450,15 @@
   font-weight: 500;
 }
 .pg-session .interrupted {
-  margin-top: 12px;
-  padding: 8px 12px;
+  margin-top: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius);
   color: var(--text);
   font-size: var(--fs-sm);
 }
 .pg-session .notice {
-  margin-top: 8px;
+  margin-top: var(--sp-2);
   color: var(--muted);
   font-size: var(--fs-sm);
 }
@@ -469,8 +469,8 @@
   color: var(--bad);
 }
 .pg-session .askbox {
-  margin-top: 12px;
-  padding: 12px 14px;
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
@@ -502,7 +502,7 @@
   bottom: 0;
   z-index: 5;
   background: linear-gradient(to bottom, transparent, var(--bg) 22px);
-  padding: 22px 24px 16px;
+  padding: 22px var(--sp-5) var(--sp-4);
 }
 .pg-session .dock-in {
   max-width: 800px;
@@ -510,9 +510,9 @@
 }
 .pg-session .team {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-2);
   overflow: hidden;
 }
 .pg-session .team[hidden] {
@@ -521,8 +521,8 @@
 .pg-session .team .head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
+  gap: var(--sp-2);
+  padding: 5px var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 .pg-session .team .head .label {
@@ -567,9 +567,9 @@
 .pg-session .team .mate {
   display: grid;
   grid-template-columns: 16px 64px minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: center;
-  padding: 4px 12px;
+  padding: var(--sp-1) var(--sp-3);
   font-size: var(--fs-sm);
 }
 .pg-session .team .mate .who {
@@ -584,14 +584,14 @@
   white-space: nowrap;
 }
 .pg-session .queued {
-  margin-top: 16px;
+  margin-top: var(--sp-4);
   opacity: 0.55;
 }
 .pg-session .usage-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--sp-2);
+  padding: 10px var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 
@@ -602,7 +602,7 @@
   top: 0;
   height: 100vh;
   overflow: auto;
-  padding: 14px 16px 32px;
+  padding: 14px var(--sp-4) var(--sp-6);
 }
 .pg-session .panel[hidden] {
   display: none;
@@ -611,7 +611,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: var(--sp-3);
 }
 .pg-session .panel .ph b {
   color: var(--strong);
@@ -625,7 +625,7 @@
 }
 .pg-session .todo {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: baseline;
   font-size: var(--fs-sm);
   padding: 3px 0;
@@ -642,9 +642,9 @@
 .pg-session .files button {
   display: flex;
   width: 100%;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: baseline;
-  padding: 4px 0;
+  padding: var(--sp-1) 0;
   border: 0;
   background: none;
   cursor: pointer;
@@ -666,7 +666,7 @@
 .pg-session .kv {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 4px 12px;
+  gap: var(--sp-1) var(--sp-3);
   font-size: var(--fs-xs);
   color: var(--muted);
 }
@@ -706,10 +706,10 @@
     display: none;
   }
   .pg-session .s-head {
-    padding: 10px 16px;
+    padding: 10px var(--sp-4);
   }
   .pg-session .feed {
-    padding: 16px;
+    padding: var(--sp-4);
   }
   .pg-session .dock {
     padding: 14px 10px calc(10px + env(safe-area-inset-bottom));
@@ -757,7 +757,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-  padding: 6px 4px 0;
+  padding: 6px var(--sp-1) 0;
   font-size: 12px;
   color: var(--muted, inherit);
 }
@@ -784,14 +784,14 @@
 .insp-list {
   flex: 1;
   overflow: auto;
-  padding: 8px 16px;
+  padding: var(--sp-2) var(--sp-4);
 }
 .insp-row {
   display: block;
   width: 100%;
   text-align: left;
-  padding: 6px 8px;
-  border-radius: 6px;
+  padding: 6px var(--sp-2);
+  border-radius: var(--radius);
 }
 .insp-row.user {
   color: var(--strong);
@@ -803,7 +803,7 @@
   background: var(--hover, rgba(127, 127, 127, 0.14));
 }
 .insp-help {
-  padding: 8px 16px;
+  padding: var(--sp-2) var(--sp-4);
   border-top: 1px solid var(--border);
   font-size: 12px;
 }
@@ -811,7 +811,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 8px;
+  margin-top: var(--sp-2);
 }
 .review-file .split {
   display: grid;
@@ -836,11 +836,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  gap: 6px var(--sp-3);
   margin: 10px 0;
-  padding: 10px 12px;
+  padding: 10px var(--sp-3);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-size: var(--fs-sm);
 }
 .pg-session .interrupt-card .acts {
@@ -857,7 +857,7 @@
   gap: 0.5rem;
   padding: 0.75rem;
   border: 1px solid var(--line, currentColor);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .ask-cols {
   display: grid;
@@ -904,11 +904,11 @@
   z-index: 5;
 }
 .cmp-search {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
   color: var(--muted);
 }
 .pins {
-  margin: 4px 0 8px;
+  margin: var(--sp-1) 0 var(--sp-2);
   padding-left: 18px;
   font-size: var(--fs-xs);
 }
@@ -919,11 +919,11 @@ textarea.cmp-big {
   width: 90vw;
   height: 90vh !important;
   max-height: none;
-  padding: 16px;
+  padding: var(--sp-4);
   background: var(--bg);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
 }
 .foot .qbars {
   flex-direction: row;

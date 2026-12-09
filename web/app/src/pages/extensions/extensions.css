@@ -5,7 +5,7 @@
   align-items: center;
   padding: 10px 14px;
   margin-bottom: 18px;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--run-bg);
   font-size: var(--fs-sm);
 }
@@ -18,13 +18,13 @@
   font-size: var(--fs-xs);
 }
 .pg-extensions .sec + .sec {
-  margin-top: 24px;
+  margin-top: var(--sp-5);
 }
 .pg-extensions .sec-h {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin: 0 2px 8px;
+  gap: var(--sp-2);
+  margin: 0 2px var(--sp-2);
 }
 .pg-extensions .sec-h b {
   color: var(--strong);
@@ -37,7 +37,7 @@
 .pg-extensions .xr {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 170px 90px minmax(44px, auto);
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: center;
   padding: 9px 14px;
   border-top: 1px solid var(--border);
@@ -88,7 +88,7 @@
   margin-left: 6px;
   padding: 0 5px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 10.5px;
   color: var(--faint);
   font-family: var(--sans);
@@ -143,20 +143,20 @@
 }
 .sk-prev {
   overflow: auto;
-  padding: 12px 16px;
+  padding: var(--sp-3) var(--sp-4);
 }
 .sk-in {
-  padding-bottom: 16px;
+  padding-bottom: var(--sp-4);
 }
 .sk-in > :not(.sheet-head) {
-  margin: 0 16px;
+  margin: 0 var(--sp-4);
 }
 .sk-in .list {
   overflow: auto;
 }
 .sk-src {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 @media (max-width: 760px) {
   .pg-extensions .xr.sk {

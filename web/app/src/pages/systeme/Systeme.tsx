@@ -593,7 +593,7 @@ export default function Systeme() {
                       <div>
                         <h3>{t("sys.access")}</h3>
                         <Show when={a().funnel}>
-                          <p style="color:var(--bad, #c0392b)">{t("sys.funnel")}</p>
+                          <p style="color:var(--bad)">{t("sys.funnel")}</p>
                         </Show>
                         <Show when={a().state === "served"}>
                           <p class="muted">
