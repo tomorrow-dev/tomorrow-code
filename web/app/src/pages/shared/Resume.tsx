@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import { state } from "../../data";
-import { ago } from "../../format";
+import { ago, plainTitle } from "../../format";
 import type { CheckoutInfo } from "../../gen/CheckoutInfo";
 import { say, t } from "../../i18n";
 import { href } from "../../router";
@@ -40,7 +40,7 @@ export function Resume(props: { project: string | undefined; checkout?: Checkout
             <For each={waiting()}>
               {(s) => (
                 <a href={link(s.id)}>
-                  {s.title} <span class="muted">{say(s.status)}</span>
+                  {plainTitle(s.title)} <span class="muted">{say(s.status)}</span>
                 </a>
               )}
             </For>
@@ -52,7 +52,7 @@ export function Resume(props: { project: string | undefined; checkout?: Checkout
             <For each={last()}>
               {(s) => (
                 <a href={link(s.id)}>
-                  {s.title} <span class="muted">{ago(s.ended_at ?? s.started_at)}</span>
+                  {plainTitle(s.title)} <span class="muted">{ago(s.ended_at ?? s.started_at)}</span>
                 </a>
               )}
             </For>

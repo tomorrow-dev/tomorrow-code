@@ -57,7 +57,7 @@ const Capacite = page(["capacity", "onboarding"], () => import("../pages/capacit
 const Journal = page(["journal", "onboarding"], () => import("../pages/journal/Journal"));
 const Artifacts = page([], () => import("../pages/artifacts/Artifacts"));
 const Prs = page("prs", () => import("../pages/prs/Prs"));
-const DeliveryPage = page("prs", () => import("../pages/delivery/Delivery"));
+const DeliveryPage = page(["prs", "session"], () => import("../pages/delivery/Delivery"));
 const ExtensionsPage = page("extensions", () => import("../pages/extensions/Extensions"));
 const Reglages = page(["settings", "extensions", "goals"], () => import("../pages/reglages/Reglages"));
 const Systeme = page(["system", "goals", "onboarding"], () => import("../pages/systeme/Systeme"));
