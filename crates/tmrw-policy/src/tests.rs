@@ -2302,7 +2302,8 @@ fn the_level_of_a_project_holds_in_its_worktrees() {
     std::fs::create_dir_all(&worktree).unwrap();
     std::fs::write(worktree.join(".git"), "gitdir: x").unwrap();
     let wall = json!({ "permissions": { "blockReadsOutsideWorkingDirectories": true }});
-    let level = json!({ "projects": { project.path().to_str().unwrap(): { "level": "autopilot" } } });
+    let level =
+        json!({ "projects": { project.path().to_str().unwrap(): { "level": "autopilot" } } });
     let mut policy = Policy::new(Mode::BypassPermissions, &worktree, None);
     policy
         .add_settings(Source::User, Path::new(HOME), &wall.to_string())

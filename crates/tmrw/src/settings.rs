@@ -243,7 +243,10 @@ fn set(
         .map_err(|error: SettingsError| error.to_string())?;
     write_line(
         out,
-        &format!("{key} set in {scope}: {}", store.file_written(key, scope).display()),
+        &format!(
+            "{key} set in {scope}: {}",
+            store.file_written(key, scope).display()
+        ),
     )?;
     // A more specific scope may still decide what applies.
     let objective = match scope {
