@@ -208,6 +208,18 @@ impl SettingsStore {
         }
     }
 
+    /// The file `set` writes `key` in at `scope`: the user file for the level of a project.
+    pub fn file_written(&self, key: &str, scope: &Scope) -> PathBuf {
+        if Self::in_user_file(key, scope) {
+            return self.user_file.clone();
+        }
+        self.file_of(scope)
+    }
+
+    fn in_user_file(key: &str, scope: &Scope) -> bool {
+        key == "level" && *scope == Scope::Project
+    }
+
     /// The effective value of `key`; `objective` adds the scope of that objective on top.
     ///
     /// # Errors
@@ -328,6 +340,12 @@ impl SettingsStore {
             key: setting.key(),
             source,
         })?;
+        // The level of a project is the person's choice: it lives in the user file, never in the
+        // repository's (a repository does not raise the autonomy of its own sessions).
+        if Self::in_user_file(key, scope) {
+            let text = value.as_str().unwrap_or(raw);
+            return self.set_project_level(&self.cwd, Some(text));
+        }
         let file = self.file_of(scope);
         let text = match std::fs::read_to_string(&file) {
             Ok(text) => text,
@@ -1011,6 +1029,23 @@ mod tests {
             Some(&json!({ "a": { "url": "u" } }))
         );
         assert!(dirs.read(&Scope::Project).contains("\"objectives\""));
+    }
+
+    #[test]
+    fn the_level_of_a_project_set_at_project_scope_goes_to_the_user_file() {
+        let dirs = Dirs::new();
+        let store = dirs.store(Schema::builtin());
+
+        store.set("level", "autopilot", &Scope::Project).unwrap();
+
+        assert_eq!(
+            store.project_level(dirs.project.path()).unwrap().as_deref(),
+            Some("autopilot")
+        );
+        assert_eq!(
+            store.file_written("level", &Scope::Project),
+            store.file_of(&Scope::User)
+        );
     }
 
     #[test]
