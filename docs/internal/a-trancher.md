@@ -119,3 +119,14 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
   accepter écrit le réglage du projet (`autonomy.merge: auto`), refuser repousse la proposition de 10 livraisons.
   Rien n'est construit tant que le défaut n'est pas tranché : un changement de défaut modifie le comportement de tous
   les projets existants.
+
+## B1 : matrice à 100 %, dernière ligne (2026-12-09)
+
+`parity-totals.sh` : 414 faites, 21 remplacées, 67 hors périmètre, 1 à faire (Intégrations, extension VS Code : preuve d'usage
+dans un VS Code réel). Les six lignes « TUI → web » sont faites ; GitHub Actions, `tmrw github`/`pr`, OTel, dictée et agent teams
+sont vérifiés (tests ajoutés pour `tmrw github` et la dictée).
+
+- **Question :** passer la ligne VS Code à `fait` sur la seule foi du `claudeProcessWrapper` (testé sans éditeur), ou attendre
+  l'essai d'une personne dans VS Code ?
+- **Recommandation :** attendre l'essai (5 minutes : ouvrir l'extension Claude Code avec `claudeProcessWrapper` sur tmrw, un prompt),
+  puis passer la ligne à `fait` et proposer la bascule B1 dans l'inbox.

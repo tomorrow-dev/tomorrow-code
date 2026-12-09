@@ -460,7 +460,7 @@ matrice T1-T3 à zéro.
 - Critères T1 à T3 vérifiés dans le binaire : pas de passe de vérification datée dans le log, à faire.
 - Banc refait : non ; dernière base le 2026-12-03 (31c28b38), à rejouer (`bench/perf.sh`) à la clôture.
 - Refontes : non ; #13 (tools), #14 (CLI), #15 (store), #16 (provider) et qualité #7 ouvertes, constats encore présents.
-- Matrice T1-T3 à zéro : oui (`parity-totals.sh` : 0 de T1 à T6, 1 en T7) ; 6 lignes « TUI → web » restent (parity.md resynchronisée le 2026-12-09 : juge de sécurité, `/model` auto = Router, `@server:resource`, page `/context`, usage des skills au journal, `statusMessage` des hooks).
+- Matrice T1-T3 à zéro : oui (`parity-totals.sh` : 0 de T1 à T6, 1 en T7) ; les 6 lignes « TUI → web » restantes sont faites (2026-12-09).
 
 ## Phase 3 : tranche 4
 
@@ -505,7 +505,7 @@ Ouverture : cadrage et élagage.
 
 - [x] Client web léger et Tailscale, coque desktop Linux (vérifié 2026-12-09 : `tmrw-web`, `desktop.rs`, `daemon/access.rs`, parity « Distant et multi-appareils » faite ; `cargo check -p tmrw-web -p tmrw --all-targets` vert). Reste : essai réel sur machine vierge (V5), voir `release/vps-trial.sh`.
 - [x] API HTTP, SDK, Agent SDK TS et Python (vérifié 2026-12-08 : `tmrw api openapi | diff - sdk/openapi.json` vide, `pnpm typecheck` du SDK TS vert, 3 tests Python verts, parity l.485 faite, Agent SDK 0.3.336 vérifié). Reste : publication des SDK (0.0.0, `private`), voir `docs/internal/a-trancher.md`.
-- [ ] Intégrations retenues : VS Code, GitHub Actions et `tmrw github`/`pr`, OTel, dictée, agent teams,
+- [ ] Intégrations retenues (vérifié 2026-12-09 : GitHub Actions, `tmrw github`/`pr`, OTel, dictée, agent teams faits, tests ajoutés ; reste l'essai réel de VS Code, voir `a-trancher.md` B1) : VS Code, GitHub Actions et `tmrw github`/`pr`, OTel, dictée, agent teams,
   navigateur par MCP, `Artifact`, export et partage, `update`, évals de skills et de plugins, `/insights`.
 - [ ] Matrice à 100 % : bascule proposée dans l'inbox.
 
