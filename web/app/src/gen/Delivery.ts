@@ -2,9 +2,26 @@
 import type { Autonomy } from "./Autonomy";
 import type { DeliveryProof } from "./DeliveryProof";
 import type { FileChange } from "./FileChange";
+import type { ItemProof } from "./ItemProof";
 import type { TimelineEvent } from "./TimelineEvent";
 
 /**
  * The page of a delivery: can I merge without reading line by line?
  */
-export type Delivery = { number: number, title: string, project: string, branch: string, ticket: string | null, objective: string | null, autonomy: Autonomy, secs: number, waiting_since: number | null, merged: boolean, changes: Array<string>, proofs: Array<DeliveryProof>, files: Array<FileChange>, files_total: number, added: number, removed: number, account: string, quota: string, equiv_cents: number, cache_pct: number, subagents: number, retries: number, timeline: Array<TimelineEvent>, };
+export type Delivery = { number: number, title: string, project: string, branch: string, ticket: string | null, objective: string | null, autonomy: Autonomy, secs: number, waiting_since: number | null, merged: boolean, 
+/**
+ * What changed in a sentence of everyday words (a `Phrase`), told by rules from the diff.
+ */
+summary: string, 
+/**
+ * The captures before and after and the sentence of the backlog item the PR delivers.
+ */
+proof: ItemProof | null, 
+/**
+ * The id of that item, which `GET /api/backlog/proof` serves the captures of.
+ */
+item: string | null, 
+/**
+ * The decision of the Vue that waits for the merge of this PR, which « Renvoyer » settles.
+ */
+decision: string | null, changes: Array<string>, proofs: Array<DeliveryProof>, files: Array<FileChange>, files_total: number, added: number, removed: number, account: string, quota: string, equiv_cents: number, cache_pct: number, subagents: number, retries: number, timeline: Array<TimelineEvent>, };

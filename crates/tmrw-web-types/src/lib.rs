@@ -3045,6 +3045,14 @@ pub struct Delivery {
     pub secs: u32,
     pub waiting_since: Option<Timestamp>,
     pub merged: bool,
+    /// What changed in a sentence of everyday words (a `Phrase`), told by rules from the diff.
+    pub summary: String,
+    /// The captures before and after and the sentence of the backlog item the PR delivers.
+    pub proof: Option<ItemProof>,
+    /// The id of that item, which `GET /api/backlog/proof` serves the captures of.
+    pub item: Option<String>,
+    /// The decision of the Vue that waits for the merge of this PR, which « Renvoyer » settles.
+    pub decision: Option<String>,
     pub changes: Vec<String>,
     pub proofs: Vec<DeliveryProof>,
     pub files: Vec<FileChange>,
