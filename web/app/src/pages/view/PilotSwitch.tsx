@@ -1,9 +1,9 @@
 import { createSignal, For } from "solid-js";
 import { send, state } from "../../data";
-import type { AutonomyChoice } from "../../gen/AutonomyChoice";
 import type { Pilot } from "../../gen/Pilot";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
+import { AutonomyPicker } from "../../ui/Autonomy";
 
 export function PilotSwitch() {
   const on = () => state.settings.autopilot;
@@ -29,24 +29,13 @@ export function PilotSwitch() {
 }
 
 const PILOTS: Pilot[] = ["off", "validate", "day", "always"];
-const LEVELS: AutonomyChoice[] = ["validate_all", "validate_deliveries", "autopilot"];
 
-/** The level of autonomy of one project as one choice (« Je valide tout », « Je valide les
- * livraisons », « Autopilote »), the pilot and the guard profile it sets under « Avancé », and
+/** The level of autonomy of one project as one choice (Careful, Balanced, Hands-off), the pilot and the guard profile it sets under « Avancé », and
  * « Suivant », the next item of its backlog now. */
 export function ProjectPilot(props: { project: string }) {
   const pilot = () => state.projects.find((p) => p.id === props.project)?.pilot ?? "always";
   const [chosen, setGuard] = createSignal<string | null>(null);
   const guard = () => chosen() ?? state.projects.find((p) => p.id === props.project)?.guard ?? "fast";
-  const level = () => state.projects.find((p) => p.id === props.project)?.level ?? "validate_deliveries";
-  const setLevel = (next: AutonomyChoice) => {
-    const was = level();
-    if (next === was) return;
-    const send_ = (v: AutonomyChoice) =>
-      send({ cmd: "set_setting", scope: props.project, key: "level", value: { t: "text", v } });
-    void send_(next);
-    toast(t("lvl.set", { level: t(`lvl.${next}`) }), { undo: () => void send_(was), ms: 5000 });
-  };
   const choose = (next: Pilot) => {
     const was = pilot();
     if (next === was) return;
@@ -67,15 +56,7 @@ export function ProjectPilot(props: { project: string }) {
   };
   return (
     <>
-      <span class="seg sm" role="group" aria-label={t("lvl.title")}>
-        <For each={LEVELS}>
-          {(l) => (
-            <button type="button" aria-pressed={level() === l} onClick={() => setLevel(l)}>
-              {t(`lvl.${l}`)}
-            </button>
-          )}
-        </For>
-      </span>
+      <AutonomyPicker project={props.project} />
       <details class="pilot-adv">
         <summary class="txt-sm">{t("view.pilot_advanced")}</summary>
         <span class="adv">

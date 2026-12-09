@@ -295,6 +295,10 @@ export const fr = {
   "session.trust.no": "Non",
   "session.trust.added": "ajouté",
   "session.trust.removed": "retiré",
+  "session.v_read": "A lu",
+  "session.v_edit": "A modifié",
+  "session.v_search": "A cherché",
+  "session.v_run": "A lancé",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -594,4 +598,8 @@ export const en: Record<keyof typeof fr, string> = {
   "session.trust.no": "No",
   "session.trust.added": "added",
   "session.trust.removed": "removed",
+  "session.v_read": "Read",
+  "session.v_edit": "Changed",
+  "session.v_search": "Searched",
+  "session.v_run": "Ran",
 };

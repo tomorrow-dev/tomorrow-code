@@ -20,6 +20,7 @@ import { Icon, ProviderLogo } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
 import { cycleTheme, theme } from "../../theme";
 import { composerInsert, dismissable, setComposerInsert, setKeysOpen, toast } from "../../ui";
+import { levelOf } from "../../ui/Autonomy";
 import { branchSession } from "./branch";
 import { shellCommand, shellOutput } from "./context";
 import { exitSession } from "./exit";
@@ -777,6 +778,13 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
               {modelError()}
             </small>
           </Show>
+          <a
+            class="pill-b prof-chip"
+            href={href("/permissions", props.d.head.project ?? "")}
+            title={t("lvl.title")}
+          >
+            {t(`lvl.${levelOf(props.d.head.project ?? "")}`)}
+          </a>
           <Pill
             icon="lock"
             title={t("session.pill.perm")}

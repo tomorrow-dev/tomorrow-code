@@ -955,3 +955,21 @@ textarea.cmp-big {
   flex: none;
   max-width: 40%;
 }
+
+/* Profile chip: opens Permissions (design v2); on a phone it lives in the menu */
+@media (max-width: 720px) {
+  .prof-chip {
+    display: none;
+  }
+}
+.prof-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--strong);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}

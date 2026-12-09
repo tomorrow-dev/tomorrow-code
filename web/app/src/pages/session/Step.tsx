@@ -158,6 +158,21 @@ export function Part(props: { p: BodyPart }) {
   );
 }
 
+const VERBS = {
+  Read: "session.v_read",
+  Edit: "session.v_edit",
+  Write: "session.v_edit",
+  Grep: "session.v_search",
+  Glob: "session.v_search",
+  Bash: "session.v_run",
+} as const;
+
+/** « Edit `a.rs` » said as a sentence: « Changed `a.rs` ». Other titles are left as they are. */
+export function plainStep(title: string): string {
+  const m = /^(Read|Edit|Write|Grep|Glob|Bash)\b\s*([\s\S]*)$/.exec(title);
+  return m ? `${t(VERBS[m[1] as keyof typeof VERBS])} ${m[2]}`.trim() : title;
+}
+
 /** A tool call holds on one folded line; a click or ctrl+o opens it. A failure stays open (spec 5.6). The state is
  * then the user's. */
 export function StepView(props: { step: Step }) {
@@ -197,7 +212,7 @@ export function StepView(props: { step: Step }) {
     <details class={`z k-${props.step.kind}`} open={open}>
       <summary>
         <span class="what">
-          <Show when={props.step.heading} fallback={<Rich text={props.step.title} />}>
+          <Show when={props.step.heading} fallback={<Rich text={plainStep(props.step.title)} />}>
             {(h) => (
               <>
                 {h()[locale()]}
