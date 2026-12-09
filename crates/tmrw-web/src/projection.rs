@@ -73,6 +73,8 @@ pub struct SessionProjection {
     models: Vec<tmrw_web_types::ModelChoice>,
     queued: Vec<QueuedItem>,
     waiting: Option<Waiting>,
+    /// What the line that waits said before a hook put its `statusMessage` there, and that message.
+    hook_wait: Option<(String, String)>,
     quota: Option<Vec<QuotaPace>>,
     checkout: Option<CheckoutInfo>,
     review: Option<ReviewSummary>,
@@ -133,9 +135,9 @@ impl SessionProjection {
                 groups: Vec::new(),
                 pins: Vec::new(),
                 cache: None,
+                detail: None,
             },
             context_pct: 0,
-                detail: None,
             cache_pct: 0,
             cost: money(0.0),
             budget_pct: None,
@@ -143,6 +145,7 @@ impl SessionProjection {
             models: Vec::new(),
             queued: Vec::new(),
             waiting: None,
+            hook_wait: None,
             quota: None,
             checkout: None,
             review: None,
@@ -650,6 +653,30 @@ impl SessionProjection {
                 out.push(DetailChange::HeadSet {
                     head: Box::new(self.head()),
                 });
+            }
+            // The hook that runs says what it does on the line that waits, until it ends.
+            Event::HookStatus { message, .. } => {
+                let held = self.hook_wait.take();
+                if let Some(waiting) = &mut self.waiting {
+                    match (message, held) {
+                        (Some(text), held) => {
+                            // The line kept what it said before the first hook of a run.
+                            let before = match held {
+                                Some((before, said)) if said == waiting.what => before,
+                                _ => waiting.what.clone(),
+                            };
+                            self.hook_wait = Some((before, text.clone()));
+                            waiting.what.clone_from(text);
+                        }
+                        (None, Some((before, said))) if said == waiting.what => {
+                            waiting.what = before;
+                        }
+                        (None, _) => {}
+                    }
+                    out.push(DetailChange::WaitingSet {
+                        waiting: self.waiting.clone(),
+                    });
+                }
             }
             Event::ModelChanged { model, .. } => {
                 self.identity.model = model.clone();
@@ -1493,6 +1520,7 @@ impl SessionProjection {
                     })
                     .collect(),
             }),
+            detail: Some(context_detail(report)),
         };
         if let Some(pct) = (used * 100).checked_div(report.window) {
             self.context_pct = pct.min(100) as u8;
@@ -1520,7 +1548,6 @@ impl SessionProjection {
             index: index as u32,
             block,
         });
-            detail: Some(context_detail(report)),
         Some(index)
     }
 
@@ -1788,6 +1815,7 @@ fn event_session(event: &Event) -> Option<&SessionId> {
         PermissionResolved,
         ModeChanged,
         ModelChanged,
+        HookStatus,
         EffortChanged,
         SandboxChanged,
         RemoteModel,
@@ -1911,34 +1939,6 @@ fn quota_pace(pace: &WindowPace) -> QuotaPace {
     }
 }
 
-fn money(usd: f64) -> String {
-    format!("${usd:.2}")
-}
-
-/// What the user is told when `/rewind` put the files back over another commit of their git.
-fn head_moved_notice(moved: &tmrw_core::HeadMoved) -> String {
-    format!(
-        "Le HEAD git a changé depuis ce point ({} → {}) : les fichiers sont revenus quand même, à \
-         vérifier avec `git status`.",
-        short(&moved.from),
-        short(&moved.to)
-    )
-}
-
-fn short(commit: &str) -> &str {
-    commit.get(..8).unwrap_or(commit)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-    use tmrw_provider::{Message, Role};
-
-    fn identity(id: &str) -> SessionIdentity {
-        SessionIdentity {
-            id: SessionId(id.into()),
-            title: "lead".into(),
 /// What the full page `/context` adds to the map, as the terminal prints it.
 fn context_detail(report: &tmrw_core::ContextReport) -> tmrw_web_types::ContextDetail {
     let tokens = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
@@ -1984,6 +1984,34 @@ fn context_detail(report: &tmrw_core::ContextReport) -> tmrw_web_types::ContextD
     }
 }
 
+fn money(usd: f64) -> String {
+    format!("${usd:.2}")
+}
+
+/// What the user is told when `/rewind` put the files back over another commit of their git.
+fn head_moved_notice(moved: &tmrw_core::HeadMoved) -> String {
+    format!(
+        "Le HEAD git a changé depuis ce point ({} → {}) : les fichiers sont revenus quand même, à \
+         vérifier avec `git status`.",
+        short(&moved.from),
+        short(&moved.to)
+    )
+}
+
+fn short(commit: &str) -> &str {
+    commit.get(..8).unwrap_or(commit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use tmrw_provider::{Message, Role};
+
+    fn identity(id: &str) -> SessionIdentity {
+        SessionIdentity {
+            id: SessionId(id.into()),
+            title: "lead".into(),
             project: "/p".into(),
             account: String::new(),
             model: String::new(),

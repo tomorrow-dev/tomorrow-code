@@ -737,6 +737,13 @@ pub enum Event {
         session_id: SessionId,
         mode: String,
     },
+    /// What the hook that runs says it does (its `statusMessage`), for the line that waits; `None`
+    /// once no hook with a message runs. Sent by the host as the hooks start and end.
+    HookStatus {
+        session_id: SessionId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
+    },
     /// The conversation goes on with `model`, after `/model` or a switch of the Router.
     ModelChanged {
         session_id: SessionId,

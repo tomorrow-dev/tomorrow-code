@@ -64,6 +64,11 @@
     "mode": "plan"
   },
   {
+    "type": "hook_status",
+    "session_id": "s1",
+    "message": "Checking"
+  },
+  {
     "type": "model_changed",
     "session_id": "s1",
     "model": "m"

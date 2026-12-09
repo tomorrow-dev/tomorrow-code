@@ -259,6 +259,10 @@ fn heavy() -> Vec<Event> {
             session_id: session(),
             mode: "plan".into(),
         },
+        Event::HookStatus {
+            session_id: session(),
+            message: Some("Checking".into()),
+        },
         Event::ModelChanged {
             session_id: session(),
             model: "m".into(),

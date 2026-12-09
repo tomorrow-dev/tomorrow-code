@@ -117,6 +117,7 @@ enum Remote {
 /// `Event::ModelRefused`.
 fn sync_modes(
     permissions: Permissions,
+    hook_status: Arc<tmrw_hooks::HookStatus>,
     session: tmrw_core::SessionId,
     mut events: mpsc::Receiver<tmrw_core::Event>,
     commands: mpsc::Sender<tmrw_core::Command>,
@@ -170,6 +171,7 @@ fn sync_modes(
     tokio::spawn(async move {
         let mut changes = permissions.changes();
         changes.mark_changed();
+        let mut hooks = hook_status.changes();
         let (mut mode, mut sandbox) = (String::new(), "");
         loop {
             let mut out = Vec::new();
@@ -189,6 +191,13 @@ fn sync_modes(
                         reason,
                     },
                 }),
+                Ok(()) = hooks.changed() => {
+                    let message = hooks.borrow_and_update().clone();
+                    out.push(Event::HookStatus {
+                        session_id: session.clone(),
+                        message,
+                    });
+                }
                 Ok(()) = changes.changed() => {
                     let now = permissions.mode().name();
                     if now != mode {
@@ -376,10 +385,17 @@ pub async fn run(
     let otel = crate::otel::Otel::from_env(&info.id, &info.model)
         .map(|otel| Arc::new(std::sync::Mutex::new(otel)));
     let permissions = harness.permissions();
+    let hook_status = harness.hook_status();
     let wire = move |session: tmrw_core::SessionId,
                      events: mpsc::Receiver<tmrw_core::Event>,
                      commands: mpsc::Sender<tmrw_core::Command>| {
-        let (events, commands) = sync_modes(permissions.clone(), session.clone(), events, commands);
+        let (events, commands) = sync_modes(
+            permissions.clone(),
+            hook_status.clone(),
+            session.clone(),
+            events,
+            commands,
+        );
         let (events, commands) = match &control {
             Some(control) => control.relay(session.clone(), events, commands),
             None => (events, commands),

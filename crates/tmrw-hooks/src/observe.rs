@@ -170,12 +170,27 @@ fn response(id: String, name: String, event: HookEvent, response: &Response) -> 
 }
 
 /// The `statusMessage` of the hooks that run now, for the line that waits.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct HookStatus {
     running: std::sync::Mutex<Vec<(String, String)>>,
+    changes: tokio::sync::watch::Sender<Option<String>>,
+}
+
+impl Default for HookStatus {
+    fn default() -> Self {
+        Self {
+            running: std::sync::Mutex::default(),
+            changes: tokio::sync::watch::channel(None).0,
+        }
+    }
 }
 
 impl HookStatus {
+    /// Wakes when the message of the hook that runs changes, to say it to the clients.
+    pub fn changes(&self) -> tokio::sync::watch::Receiver<Option<String>> {
+        self.changes.subscribe()
+    }
+
     /// The message of the hook that started last and still runs.
     pub fn current(&self) -> Option<String> {
         let running = self.running.lock().unwrap_or_else(|p| p.into_inner());
@@ -196,5 +211,11 @@ impl HookObserver for HookStatus {
             HookLine::Response { id, .. } => running.retain(|(run, _)| *run != id),
             HookLine::Started { .. } => {}
         }
+        let current = running.last().map(|(_, text)| text.clone());
+        self.changes.send_if_modified(|held| {
+            let changed = *held != current;
+            *held = current;
+            changed
+        });
     }
 }
