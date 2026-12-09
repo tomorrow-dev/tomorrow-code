@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tmrw_provider::Usage;
 
+use super::tone::Tone;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "snake_case")]
 pub enum Harness {
@@ -103,6 +105,9 @@ pub struct Metrics {
     /// What the judge of the gray zone said, and what it took (#73); claude has none.
     #[serde(default)]
     pub judge: JudgeMetrics,
+    /// How the agent talked: length, emojis, openers, recap. Zero for the codex harness.
+    #[serde(default)]
+    pub tone: Tone,
 }
 
 /// The opinions of the judge in one run, read from its `system/judge` lines.
@@ -293,6 +298,9 @@ pub fn parse(stream: &str) -> Option<Metrics> {
                         input: count("input_tokens"),
                     });
                 }
+                for block in blocks.clone().filter(|block| block["type"] == "text") {
+                    metrics.tone.heard(block["text"].as_str().unwrap_or_default());
+                }
                 for block in blocks.filter(|block| block["type"] == "tool_use") {
                     // One `assistant` line per content block: count each call once.
                     if !calls.insert(block["id"].as_str().unwrap_or_default().to_owned()) {
@@ -318,6 +326,9 @@ pub fn parse(stream: &str) -> Option<Metrics> {
         }
     }
     let result = result?;
+    metrics
+        .tone
+        .concluded(result["result"].as_str().unwrap_or_default());
     let count = |key: &str| result["usage"][key].as_u64().unwrap_or(0);
     metrics.input_tokens = count("input_tokens");
     metrics.output_tokens = count("output_tokens");
@@ -480,6 +491,18 @@ not json
         assert_eq!((judge.total_ms(), judge.max_ms()), (5_000, 4_000));
         assert!((judge.cost_usd() - 0.003).abs() < 1e-9);
         assert_eq!(parse(STREAM).unwrap().judge, JudgeMetrics::default());
+    }
+
+    #[test]
+    fn the_tone_is_read_from_the_text_blocks_and_the_final_answer() {
+        let stream = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Sure! Looking."}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Done ✅"}]}}
+{"type":"result","is_error":false,"result":"Done ✅\n# Summary","usage":{}}"#;
+        let tone = parse(stream).unwrap().tone;
+        assert_eq!((tone.messages, tone.openers, tone.emojis), (2, 1, 1));
+        assert!(tone.recap);
+        assert_eq!(tone.final_chars, 16);
     }
 
     #[test]

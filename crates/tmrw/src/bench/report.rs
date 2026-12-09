@@ -85,6 +85,15 @@ pub fn render(report: &Report) -> String {
         out.push_str(&table(&cache, 1));
     }
 
+    let tone = tone_rows(report);
+    if tone.len() > 1 {
+        out.push_str(
+            "\nTone per run (means; openers = text blocks that open with a courtesy formula, \
+             recap = final answers with a recap section)\n",
+        );
+        out.push_str(&table(&tone, 1));
+    }
+
     let judge = judge_rows(report);
     if judge.len() > 1 {
         out.push_str("\nJudge of the gray zone per run (opinions by decision, latency, cost)\n");
@@ -287,6 +296,54 @@ fn cache_rows(report: &Report) -> Vec<[String; 6]> {
             } else {
                 causes.join(", ")
             },
+        ]);
+    }
+    rows
+}
+
+/// How each harness talked, as means over its runs that wrote text. The first row is the header.
+fn tone_rows(report: &Report) -> Vec<[String; 8]> {
+    let mut rows = vec![
+        [
+            "harness",
+            "runs",
+            "final chars",
+            "messages",
+            "emojis",
+            "openers",
+            "recap",
+            "tool calls",
+        ]
+        .map(String::from),
+    ];
+    for harness in [Harness::Tmrw, Harness::TmrwB, Harness::Claude] {
+        let measured = report
+            .runs
+            .iter()
+            .filter(|run| run.harness == harness)
+            .filter_map(|run| run.metrics.as_ref())
+            .filter(|metrics| metrics.tone.messages > 0)
+            .collect::<Vec<_>>();
+        if measured.is_empty() {
+            continue;
+        }
+        let runs = measured.len() as f64;
+        let mean = |value: &dyn Fn(&Metrics) -> u64| {
+            format!(
+                "{:.1}",
+                measured.iter().map(|metrics| value(metrics)).sum::<u64>() as f64 / runs
+            )
+        };
+        let recaps = measured.iter().filter(|metrics| metrics.tone.recap).count();
+        rows.push([
+            harness.name().into(),
+            measured.len().to_string(),
+            mean(&|metrics| metrics.tone.final_chars),
+            mean(&|metrics| metrics.tone.messages),
+            mean(&|metrics| metrics.tone.emojis),
+            mean(&|metrics| metrics.tone.openers),
+            format!("{recaps}/{}", measured.len()),
+            mean(&|metrics| metrics.tool_calls),
         ]);
     }
     rows
@@ -516,6 +573,22 @@ mod tests {
         );
         let quiet = render(&report(vec![run(Harness::Tmrw, &[], None)]));
         assert!(!quiet.contains("Judge of the gray zone"), "{quiet}");
+    }
+
+    #[test]
+    fn the_tone_section_gives_means_per_harness_and_only_with_text() {
+        let mut talking = run(Harness::Claude, &[], None);
+        let metrics = talking.metrics.as_mut().unwrap();
+        metrics.tone.messages = 2;
+        metrics.tone.final_chars = 300;
+        metrics.tone.recap = true;
+        metrics.tool_calls = 4;
+
+        let rendered = render(&report(vec![talking, run(Harness::Tmrw, &[], None)]));
+
+        assert!(rendered.contains("Tone per run"), "{rendered}");
+        assert!(rendered.contains("claude      1        300.0"), "{rendered}");
+        assert!(!rendered.contains("tmrw      1"), "{rendered}");
     }
 
     #[test]

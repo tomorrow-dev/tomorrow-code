@@ -20,6 +20,7 @@ pub mod plugin_eval;
 mod report;
 mod runner;
 pub mod skill_eval;
+mod tone;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
