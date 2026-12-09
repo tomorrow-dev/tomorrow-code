@@ -2538,7 +2538,12 @@ fn task_line(
         tail.push_str(&format!(" · {tool}"));
     }
     let room = width.saturating_sub(tail.width() + 2).max(1);
-    let text = wrap::truncate(&clean(&format!("{} {}", task.name, task.doing())), room);
+    // The assignment tells the agents apart; what the agent does now follows it.
+    let line = match task.doing() == task.label || task.label.is_empty() {
+        true => format!("{} {}", task.name, task.doing()),
+        false => format!("{} {} · {}", task.name, task.label, task.doing()),
+    };
+    let text = wrap::truncate(&clean(&line), room);
     let text = match selected {
         true => Span::styled(
             format!(" {text}"),

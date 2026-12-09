@@ -3673,7 +3673,17 @@ impl App {
                     words::interruption::stopped_tasks(self.lang(), *count),
                 );
             }
-            Event::TurnStarted { .. } => self.interrupted = None,
+            // A notification of an agent starts a turn of its own: the stop of the background
+            // tasks stays offered, the rest of the choices is over.
+            Event::TurnStarted { .. } => {
+                if let Some((choices, _)) = self
+                    .interrupted
+                    .take()
+                    .filter(|(choices, _)| choices.stop())
+                {
+                    self.offer(choices.only_stop());
+                }
+            }
             // A skill the person typed ran in its agent: its turn is over.
             Event::SkillForked { .. } => {
                 self.turn_started = None;

@@ -60,6 +60,14 @@ impl Choices {
         }
     }
 
+    /// Only the stop of the background tasks is left to choose.
+    pub(crate) fn only_stop(self) -> Self {
+        Self {
+            undo: false,
+            stop: self.stop,
+        }
+    }
+
     /// The tasks of the background were stopped: nothing left to stop.
     pub(crate) fn stopped(&mut self) {
         self.stop = false;

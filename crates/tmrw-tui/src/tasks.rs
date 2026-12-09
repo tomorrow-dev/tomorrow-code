@@ -13,6 +13,9 @@ use tmrw_core::Event;
 /// How long a task that ended stays in the pile before it folds into the story.
 const LINGER: Duration = Duration::from_secs(5);
 
+/// How long an agent that ended stays in the list of Ctrl+T.
+const LISTED: Duration = Duration::from_secs(600);
+
 /// How long an agent that runs stays quiet before it counts as stuck.
 const QUIET: Duration = Duration::from_secs(60);
 
@@ -301,10 +304,14 @@ impl Tasks {
             .find(|task| task.kind == Kind::Agent && !task.id.is_empty())
     }
 
-    /// The agents the pile shows, which Ctrl+T lists and Enter opens.
+    /// The agents Ctrl+T lists and Enter opens: those that run and those that ended in the last
+    /// ten minutes, in red when they failed or were stopped, so that none vanishes from the list.
     pub fn agents_in_pile(&self) -> impl Iterator<Item = &Task> {
-        self.in_pile()
-            .filter(|task| task.kind == Kind::Agent && !task.id.is_empty())
+        self.tasks.iter().filter(|task| {
+            task.kind == Kind::Agent
+                && !task.id.is_empty()
+                && task.ended.is_none_or(|(at, _)| at.elapsed() < LISTED)
+        })
     }
 
     /// A chore of the screen itself (`/project clone`) that runs in the background: its line in
