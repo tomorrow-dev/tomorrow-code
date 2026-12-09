@@ -29,6 +29,7 @@ mod log;
 mod node_budget;
 mod objectives;
 mod pilot;
+mod places;
 mod plan_b;
 mod planning;
 mod pr_set;

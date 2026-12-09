@@ -56,7 +56,7 @@ pub(super) struct Executor {
     /// Why each ready node waits, as the clients read it.
     waits: BTreeMap<NodeId, String>,
     /// The worktree and branch made for a node that starts, until the graph holds them.
-    places: BTreeMap<NodeId, (String, String)>,
+    places: super::places::Places,
     pilots: Pilots,
     /// What the engine writes into the tracked backlogs, flushed at the end of each beat.
     transitions: Transitions,
@@ -108,7 +108,7 @@ impl Executor {
             .running()
             .into_iter()
             .filter_map(|node| node.worktree.clone())
-            .chain(self.places.values().map(|(path, _)| path.clone()))
+            .chain(self.places.paths().cloned())
             .collect();
         let trees: Vec<PathBuf> = self
             .graph
@@ -138,6 +138,7 @@ impl Executor {
         mechanics: Mechanics,
         federation: Federation,
     ) -> Self {
+        let places = super::places::Places::open(journal.with_file_name("places.json"));
         Self {
             journal,
             graph,
@@ -150,7 +151,7 @@ impl Executor {
             root: std::env::current_dir().unwrap_or_default(),
             registry,
             waits: BTreeMap::new(),
-            places: BTreeMap::new(),
+            places,
             method,
             mechanics,
             federation,
@@ -1337,7 +1338,7 @@ impl Executor {
 
     /// Whether `node` is a PR with no worktree yet, made or in the making.
     fn needs_place(&self, node: &TaskNode) -> bool {
-        node.kind == NodeKind::Pr && node.worktree.is_none() && !self.places.contains_key(&node.id)
+        node.kind == NodeKind::Pr && node.worktree.is_none() && !self.places.contains(node.id)
     }
 
     /// Makes the worktree of a PR node that has none, a warm one when the pool has one.
@@ -1406,7 +1407,7 @@ impl Executor {
     fn launch(&mut self, node: &TaskNode) -> Result<(), tmrw_store::Error> {
         self.federation.forget(node.id);
         let id = crate::session::uuid();
-        let place = self.places.remove(&node.id);
+        let place = self.places.remove(node.id);
         let cwd = Self::cwd_of(node, place.as_ref(), &self.root_of(node));
         let launch = self.spec(node, &id, cwd);
         if let Err(error) = self.jobs.spawn(launch) {
@@ -1470,14 +1471,14 @@ impl Executor {
         if self.needs_place(node) {
             self.place(node).await;
         }
-        let place = self.places.get(&node.id).cloned();
+        let place = self.places.get(node.id).cloned();
         let cwd = Self::cwd_of(node, place.as_ref(), &self.root_of(node));
         let id = crate::session::uuid();
         let launch = self.spec(node, &id, cwd.clone());
         if !self.federation.place(node.id, &cwd, launch).await {
             return false;
         }
-        self.places.remove(&node.id);
+        self.places.remove(node.id);
         let (path, branch) = place.unzip();
         let started = self
             .graph
