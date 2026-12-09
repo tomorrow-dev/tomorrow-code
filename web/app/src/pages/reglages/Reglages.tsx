@@ -114,6 +114,8 @@ function Control(props: { s: Setting; scope: string; set: (v: SettingValue) => v
   const c = () => s().control;
   const [pct, setPct] = createSignal(num(s().value));
   const bool = () => s().value.t === "bool" && (s().value as { v: boolean }).v;
+  /** The level of autonomy is said in words; the other choices as the schema spells them. */
+  const label = (o: string) => (s().key === "level" ? t(`lvl.${o}` as "lvl.autopilot") : o);
   return (
     <>
       {c().kind === "switch" && (
@@ -136,7 +138,7 @@ function Control(props: { s: Setting; scope: string; set: (v: SettingValue) => v
                 aria-pressed={text(s().value) === o}
                 onClick={() => props.set({ t: "text", v: o })}
               >
-                {o}
+                {label(o)}
               </button>
             )}
           </For>
@@ -144,7 +146,13 @@ function Control(props: { s: Setting; scope: string; set: (v: SettingValue) => v
       )}
       {c().kind === "select" && (
         <select value={text(s().value)} onChange={(e) => props.set({ t: "text", v: e.currentTarget.value })}>
-          <For each={c().options}>{(o) => <option selected={text(s().value) === o}>{o}</option>}</For>
+          <For each={c().options}>
+            {(o) => (
+              <option value={o} selected={text(s().value) === o}>
+                {label(o)}
+              </option>
+            )}
+          </For>
         </select>
       )}
       {c().kind === "text" && (

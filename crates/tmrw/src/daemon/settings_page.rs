@@ -5,7 +5,10 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use tmrw_config::{AUTO, Effective, Group, Kind, Lang, Origin, Schema, Scope, SettingsStore};
+use tmrw_config::{
+    Config,
+    AUTO, Effective, Group, Kind, Lang, Level, Origin, Schema, Scope, SettingsStore,
+};
 use tmrw_web_types::{
     Control, ControlKind, ScopeInfo, Setting, SettingValue, SettingsDoc, SettingsSection,
 };
@@ -15,6 +18,9 @@ const GLOBAL: &str = "global";
 /// The setting a project's scope writes in the user's file (`projects.<path>.autonomy`), not in
 /// the project's: a repository cannot raise it, the user can for one project.
 const AUTONOMY: &str = "autonomy";
+/// The level of autonomy of a project (`projects.<path>.level`), one choice over `autonomy`, the
+/// guard profile and the pilot: written in the user's file too.
+const LEVEL: &str = "level";
 
 /// The settings of the page: the user's, and each project's.
 pub(super) struct SettingsPage {
@@ -166,7 +172,33 @@ impl SettingsPage {
         at: &Scope,
         scope: &str,
     ) -> Setting {
-        if item.key != AUTONOMY || *at != Scope::Project {
+        if *at != Scope::Project {
+            return item;
+        }
+        if item.key == LEVEL {
+            let root = Path::new(scope);
+            let (_, pilot, _) = super::autopilot::pilot_state(&self.data, scope);
+            let config = Config::load(root, &self.user_dir);
+            let permission = config
+                .project_autonomy(root)
+                .ok()
+                .flatten()
+                .or_else(|| config.autonomy().ok())
+                .unwrap_or("cautious");
+            let level = super::level::in_force_with(
+                Some(&self.user_dir),
+                root,
+                super::web::autonomy_level(permission),
+                pilot,
+            );
+            item.value = SettingValue::Text {
+                v: level.as_str().to_owned(),
+            };
+            item.modified = store.project_level(root).ok().flatten().is_some();
+            item.from = scope.to_owned();
+            return item;
+        }
+        if item.key != AUTONOMY {
             return item;
         }
         if let Ok(Some(level)) = store.project_autonomy(Path::new(scope)) {
@@ -188,6 +220,14 @@ impl SettingsPage {
     /// `SetSetting`: the value the page sent, checked by the schema, in the file of `scope`.
     pub(super) fn set(&self, scope: &str, key: &str, value: &SettingValue) -> Result<(), String> {
         let (store, at) = self.store(scope)?;
+        if key == LEVEL && at == Scope::Project {
+            let level = match value {
+                SettingValue::Text { v } => Level::parse(v),
+                _ => None,
+            }
+            .ok_or("level is validate_all, validate_deliveries or autopilot")?;
+            return super::level::choose(&self.user_dir, &self.data, Path::new(scope), level);
+        }
         if key == AUTONOMY && at == Scope::Project {
             let SettingValue::Text { v } = value else {
                 return Err("autonomy is cautious, balanced or autonomous".to_owned());
@@ -216,6 +256,11 @@ impl SettingsPage {
     /// `ResetSetting`: the value set at `scope` goes; the one above applies again.
     pub(super) fn reset(&self, scope: &str, key: &str) -> Result<(), String> {
         let (store, at) = self.store(scope)?;
+        if key == LEVEL && at == Scope::Project {
+            return store
+                .set_project_level(Path::new(scope), None)
+                .map_err(|error| error.to_string());
+        }
         if key == AUTONOMY && at == Scope::Project {
             return store
                 .set_project_autonomy(Path::new(scope), None)
@@ -357,6 +402,67 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn the_level_of_a_project_is_one_choice_that_sets_the_older_settings() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir(home.path().join("data")).unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let id = project.path().display().to_string();
+        let page = SettingsPage::new(
+            home.path().join("tmrw"),
+            home.path().join("data"),
+            vec![id.clone()],
+        );
+        let level = |page: &SettingsPage| {
+            page.doc(&id)
+                .unwrap()
+                .sections
+                .into_iter()
+                .flat_map(|section| section.items)
+                .find(|item| item.key == LEVEL)
+                .expect("level is on the page")
+        };
+
+        // Nothing chosen: cautious sessions and a merge that asks (D4a) add up to « Je valide tout »,
+        // and it is not a value set here.
+        let item = level(&page);
+        assert_eq!(
+            item.value,
+            SettingValue::Text {
+                v: "validate_all".into()
+            }
+        );
+        assert!(!item.modified);
+
+        page.set(
+            &id,
+            LEVEL,
+            &SettingValue::Text {
+                v: "validate_all".into(),
+            },
+        )
+        .unwrap();
+        let item = level(&page);
+        assert_eq!(
+            item.value,
+            SettingValue::Text {
+                v: "validate_all".into()
+            }
+        );
+        assert!(item.modified);
+        assert!(
+            !project.path().join(".tmrw").exists(),
+            "nothing in the repository"
+        );
+        assert!(
+            page.set(&id, LEVEL, &SettingValue::Text { v: "reckless".into() })
+                .is_err()
+        );
+
+        page.reset(&id, LEVEL).unwrap();
+        assert!(!level(&page).modified);
     }
 
     #[test]

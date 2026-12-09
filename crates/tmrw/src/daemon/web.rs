@@ -1508,6 +1508,9 @@ impl Backend for DaemonBackend {
         ));
         let vue = self.vue();
         let modes = self.modes().load();
+        let config_dir = tmrw_config::Dirs::from_env()
+            .ok()
+            .map(|dirs| dirs.config().to_path_buf());
         Snapshot {
             seq: vue.seq,
             hosts: vec![Host {
@@ -1532,6 +1535,15 @@ impl Backend for DaemonBackend {
                         tmrw_web_types::Autopilot::Manual
                     });
                     project.pilot = modes.pilot(&project.path);
+                    // The settings change under the daemon: read again, not kept from the first look.
+                    project.autonomy = autonomy(Path::new(&project.path));
+                    project.guard = guard_profile(Path::new(&project.path));
+                    project.level = super::level::wire(super::level::in_force_with(
+                        config_dir.as_deref(),
+                        Path::new(&project.path),
+                        project.autonomy,
+                        project.pilot,
+                    ));
                     project
                 })
                 .collect(),
@@ -3564,8 +3576,12 @@ fn guard_profile(root: &Path) -> String {
     let Ok(dirs) = tmrw_config::Dirs::from_env() else {
         return "fast".to_owned();
     };
-    tmrw_config::Config::load(root, dirs.config())
-        .guard_profile()
+    let config = tmrw_config::Config::load(root, dirs.config());
+    config
+        .guard_profile_for(root)
+        .ok()
+        .flatten()
+        .or_else(|| config.guard_profile().ok())
         .unwrap_or("fast")
         .to_owned()
 }
@@ -3574,7 +3590,7 @@ fn autonomy_of(config: &tmrw_config::Config) -> Autonomy {
     autonomy_level(config.autonomy().unwrap_or_default())
 }
 
-fn autonomy_level(level: &str) -> Autonomy {
+pub(super) fn autonomy_level(level: &str) -> Autonomy {
     match level {
         "balanced" => Autonomy::Balanced,
         "autonomous" => Autonomy::Autonomous,
@@ -3688,6 +3704,7 @@ fn project(path: &str) -> Project {
         pilot: tmrw_web_types::Pilot::default(),
         autonomy: autonomy(root),
         guard: guard_profile(root),
+        level: tmrw_web_types::AutonomyChoice::ValidateDeliveries,
         ticket_source: TicketSource::None,
         repo: None,
         synced_at: None,

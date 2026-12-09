@@ -21,6 +21,14 @@ const DECLINE: &str = "Pas maintenant";
 pub(super) const RESEND: &str = "Renvoyer";
 const AUTO: &str = "auto";
 
+/// Whether the project at `root` merges its green deliveries by itself: `merge: auto` (what
+/// accepting the offer writes), or the level « Autopilote », which stands for it.
+pub(super) fn merges_alone(store: &SettingsStore, root: &Path) -> bool {
+    store.project_merge(root).ok().flatten().as_deref() == Some(AUTO)
+        || store.project_level(root).ok().flatten().as_deref()
+            == Some(tmrw_config::Level::Autopilot.as_str())
+}
+
 pub(super) struct Trust {
     journal: PathBuf,
     user_dir: PathBuf,
@@ -36,12 +44,7 @@ impl Trust {
     }
 
     fn granted(&self, root: &Path) -> bool {
-        self.store(root)
-            .project_merge(root)
-            .ok()
-            .flatten()
-            .as_deref()
-            == Some(AUTO)
+        merges_alone(&self.store(root), root)
     }
 
     /// Why a delivery of `root` waits for a person: the project did not earn the right to merge

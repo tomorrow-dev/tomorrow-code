@@ -469,6 +469,14 @@ impl SettingsStore {
         write(&file, document.text())
     }
 
+    /// Takes `projects.<path>.merge` out of the user file: the project asks before each merge.
+    ///
+    /// # Errors
+    /// The user file cannot be read, understood or written.
+    pub fn clear_project_merge(&self, project: &Path) -> Result<(), SettingsError> {
+        self.set_project_key(project, "merge", None)
+    }
+
     /// The user's `autonomy` for the project at `project` (`projects.<path>.autonomy` of the user
     /// file), which no repository can set.
     ///
@@ -493,8 +501,42 @@ impl SettingsStore {
         project: &Path,
         level: Option<&str>,
     ) -> Result<(), SettingsError> {
+        self.set_project_key(project, "autonomy", level)
+    }
+
+    /// The user's `level` for the project at `project` (`projects.<path>.level` of the user
+    /// file): one of `validate_all`, `validate_deliveries` and `autopilot`.
+    ///
+    /// # Errors
+    /// The user file cannot be read or understood.
+    pub fn project_level(&self, project: &Path) -> Result<Option<String>, SettingsError> {
         let key = project.display().to_string();
-        let path = ["projects", key.as_str(), "autonomy"];
+        Ok(read_object(&self.user_file)?["projects"][key.as_str()]["level"]
+            .as_str()
+            .map(str::to_owned))
+    }
+
+    /// Writes the user's `level` for the project at `project`, or takes it out (`None`):
+    /// `projects.<path>.level`, checked as `level` is.
+    ///
+    /// # Errors
+    /// The level is not one of `level`, or the user file cannot be read, understood or written.
+    pub fn set_project_level(
+        &self,
+        project: &Path,
+        level: Option<&str>,
+    ) -> Result<(), SettingsError> {
+        self.set_project_key(project, "level", level)
+    }
+
+    fn set_project_key(
+        &self,
+        project: &Path,
+        name: &str,
+        level: Option<&str>,
+    ) -> Result<(), SettingsError> {
+        let key = project.display().to_string();
+        let path = ["projects", key.as_str(), name];
         let file = self.user_file.clone();
         let text = match std::fs::read_to_string(&file) {
             Ok(text) => text,
@@ -513,8 +555,8 @@ impl SettingsStore {
             Some(level) => {
                 let setting = self
                     .schema
-                    .get("autonomy")
-                    .ok_or_else(|| SettingsError::UnknownKey("autonomy".to_owned()))?;
+                    .get(name)
+                    .ok_or_else(|| SettingsError::UnknownKey(name.to_owned()))?;
                 let value = setting
                     .parse(level)
                     .map_err(|source| SettingsError::Value {
@@ -795,6 +837,28 @@ mod tests {
             !left.contains(&project.path().display().to_string()),
             "{left}"
         );
+    }
+
+    #[test]
+    fn the_level_of_a_project_goes_to_the_user_file_and_back_out() {
+        let user = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let store = SettingsStore::open(Schema::builtin(), project.path(), user.path());
+        store
+            .set_project_level(project.path(), Some("autopilot"))
+            .unwrap();
+        assert_eq!(
+            store.project_level(project.path()).unwrap().as_deref(),
+            Some("autopilot")
+        );
+        assert!(!project.path().join(PROJECT_DIR).exists());
+        assert!(
+            store
+                .set_project_level(project.path(), Some("reckless"))
+                .is_err()
+        );
+        store.set_project_level(project.path(), None).unwrap();
+        assert_eq!(store.project_level(project.path()).unwrap(), None);
     }
 
     struct Dirs {

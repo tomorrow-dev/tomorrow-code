@@ -294,6 +294,8 @@ pub struct App {
     tree_cost: Option<TreeCost>,
     /// The worktree and the branch the session works in, as the core last told them.
     checkout: Option<Checkout>,
+    /// The level of autonomy of the project, as its name, when it has one in force.
+    level: Option<String>,
     /// The other sessions that wait for the user, as the core last told them.
     waiting: Vec<WaitingSession>,
     /// The decisions parked in the inbox that wait, by id, with their due date and what they ask.
@@ -602,6 +604,7 @@ impl App {
             quota: Vec::new(),
             tree_cost: None,
             checkout: None,
+            level: None,
             waiting: Vec::new(),
             parked: HashMap::new(),
             resume_point: None,
@@ -3002,6 +3005,16 @@ impl App {
             return None;
         }
         self.refresh_agent_page()
+    }
+
+    /// The level of autonomy of the project, `/status` says it in place of the permissions and the
+    /// guard it sets.
+    pub fn set_level(&mut self, name: String) {
+        self.level = Some(name);
+    }
+
+    pub fn level(&self) -> Option<&str> {
+        self.level.as_deref()
     }
 
     /// The worktree and the branch the session works in, out of a repository `None`.

@@ -11,9 +11,8 @@ import { Icon, Logo } from "./Icon";
 import { currentGroup, currentProject, registry } from "./scope";
 
 const dot = (p: Project) => `pdot p${p.color}`;
-/** « nuit » or « prudent »: the mode of a project, shown in this menu rather than in the rail. */
-const tag = (p: Project) =>
-  p.mode === "night" ? t("tag.night") : p.autonomy === "cautious" ? t("tag.cautious") : "";
+/** « nuit », or the level of autonomy: the mode of a project, shown in this menu rather than in the rail. */
+const tag = (p: Project) => (p.mode === "night" ? t("tag.night") : t(`lvl.${p.level}` as const));
 
 /** Whether the folder `path` is a project of the group `id`. */
 const groupHas = (id: string, path: string): boolean =>

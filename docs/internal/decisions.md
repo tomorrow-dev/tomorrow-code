@@ -1889,3 +1889,9 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
   changé, pas de récapitulatif inutile). Le noyau reste fixe d'un tour à l'autre : le préfixe de cache ne bouge pas.
 - Le banc mesure le ton (`tmrw bench`, `bench/tone.rs`) ; la mesure contre `claude -p` se fait sur le VPS, plafond 3 $.
   Méthode et état : `docs/internal/tone-parity.md`.
+
+## Autonomie en trois réglages lisibles (2026-12-09)
+
+- **Un seul sélecteur par projet :** « Je valide tout » (sessions prudentes, chaque fusion demandée), « Je valide les livraisons » (défaut pour un projet configuré maintenant : sessions équilibrées, fusion demandée, garde `safe`), « Autopilote » (sessions autonomes, garde `fast`, fusion seule : `merge: auto`). Il règle en coulisses `autonomy`, `guardProfile` et `merge` du projet (le D4a tient la fusion demandée tant que le projet n'a pas gagné `merge: auto`) ; table dans `docs/reference/autonomy-levels.md` (générée).
+- **Anciens réglages :** `autonomy`, `guardProfile`, `merge` et le pilote restent lus, cachés derrière « Avancé », et l'emportent s'ils sont posés à la main. Un projet sans niveau affiche celui que ses anciens réglages additionnent : aucun comportement ne change tant que personne n'en choisit un. Les limites (`maxConcurrent`, frontière, irréversible) ne dépendent pas du niveau.
+- **D4a :** livré à part (`trust.rs`) : « Autopilote » vaut `merge: auto` ; accepter la proposition de fusion seule écrit `merge: auto` sans changer le niveau.

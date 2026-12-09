@@ -25,6 +25,7 @@ pub(crate) mod intent;
 pub(crate) mod item_script;
 pub mod jobs;
 mod journal_page;
+pub(crate) mod level;
 mod log;
 mod node_budget;
 mod objectives;

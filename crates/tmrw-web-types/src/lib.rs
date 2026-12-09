@@ -879,6 +879,8 @@ pub struct Project {
     pub autonomy: Autonomy,
     /// The guard profile in force for the project (`fast` or `safe`).
     pub guard: String,
+    /// The level of autonomy in force: what the permissions, the guard and the merge say together.
+    pub level: AutonomyChoice,
     /// Where the tickets of the project live; `None` when it has no source.
     pub ticket_source: TicketSource,
     /// `owner/name` on GitHub, when the project has a remote.

@@ -712,6 +712,10 @@ fn opening_screen(
         cwd: info.cwd.clone(),
         effort: info.effort,
     });
+    app.set_level(
+        crate::daemon::level::name(crate::daemon::level::in_force(Path::new(&info.cwd)), false)
+            .to_owned(),
+    );
     if !past.is_empty() {
         app.replay(past);
     }

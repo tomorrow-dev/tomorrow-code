@@ -127,6 +127,7 @@ web_port="$(free_port)"
 cat >"$XDG_CONFIG_HOME/tmrw/tmrw.jsonc" <<EOF
 {
   "autonomy": "autonomous",
+  "projects": { "$D/proj": { "level": "autopilot" } },
   "executorModel": "mock/m",
   "strongModel": "mock/m",
   "endpoints": { "mock": { "base_url": "http://127.0.0.1:$(cat "$D/model.port")/v1", "local": true, "models": ["m"] } },
@@ -252,7 +253,7 @@ git add -A && git commit -qm "demo: three items for the pilot Je valide" && git 
 "$tmrw" pilot on validate >/dev/null 2>&1 || bad "the pilot does not switch to Je valide"
 merges_asked() {
   [ "$(sqlite3 "$db" "select count(*) from decisions d where d.kind = 'merge' and d.state = 'pending'
-    and not exists (select 1 from decisions l where l.id = d.id and l.seq > d.seq)")" -eq 2 ]
+    and (d.question like '%item:eee5%' or d.question like '%item:fff6%') and not exists (select 1 from decisions l where l.id = d.id and l.seq > d.seq)")" -eq 2 ]
 }
 check "Je valide: the merges of eee5 and fff6 wait in the inbox, the pilot went on with the independent one" wait_for 120 merges_asked
 check "Je valide: nothing of the two was merged" sh -c '! grep -q "merge eee5" "$0/gh.log" && ! grep -q "merge fff6" "$0/gh.log"' "$D"
@@ -297,6 +298,39 @@ done = {d["id"]: d for d in json.load(open(sys.argv[1]))["delivered"]}
 assert {"aaa1", "bbb2", "ccc3"} <= set(done) and "ddd4" not in done, done
 assert all(done[i]["pr"] and "example.test/pr/" in done[i]["pr"] for i in ("aaa1", "bbb2", "ccc3")), done
 EOF
+
+# The level of autonomy. The project of this run is set to « Autopilote » (autonomous sessions, fast
+# guard, merges by itself, which is why its items merged); the pilot « Je valide » above is an older
+# setting set by hand, and it wins: the level in force reads « Je valide les livraisons ». Choosing a
+# level sets the three behind it, in the user file, never in the repository.
+check "an older setting set by hand (the pilot Je valide) wins: the level in force is deliveries" python3 - "$D/snapshot.json" <<'EOF'
+import json, sys
+project = json.load(open(sys.argv[1]))["projects"][0]
+assert project["level"] == "validate_deliveries", project
+EOF
+pid="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["projects"][0]["id"])' "$D/snapshot.json")"
+choose_level() { # level
+  curl -fsS -X POST -H "authorization: Bearer $token" -H "origin: http://127.0.0.1:$web_port" \
+    -H "content-type: application/json" \
+    -d "{\"cmd\":\"set_setting\",\"scope\":\"$pid\",\"key\":\"level\",\"value\":{\"t\":\"text\",\"v\":\"$1\"}}" \
+    "http://127.0.0.1:$web_port/api/commands" >/dev/null 2>&1 || bad "the level $1 is not accepted"
+  api /api/snapshot >"$D/snapshot-$1.json" 2>/dev/null
+}
+level_is() { # level, autonomy, guard, pilot
+  python3 - "$D/snapshot-$1.json" "$@" <<'EOF'
+import json, sys
+project = json.load(open(sys.argv[1]))["projects"][0]
+assert [project[k] for k in ("level", "autonomy", "guard", "pilot")] == sys.argv[2:], project
+EOF
+}
+choose_level autopilot
+check "« Autopilote » sets autonomous sessions, the fast guard and ends the pilot Je valide" level_is autopilot autonomous fast always
+choose_level validate_deliveries
+check "« Je valide les livraisons » sets balanced sessions and the cold review" level_is validate_deliveries balanced safe always
+choose_level validate_all
+check "« Je valide tout » sets prudent sessions" level_is validate_all cautious safe always
+check "the level is in the user file and not in the repository" sh -c '
+  grep -q validate_all "$XDG_CONFIG_HOME/tmrw/tmrw.jsonc" && ! grep -rq "level" "$0/.tmrw/tmrw.jsonc"' "$D/proj"
 
 if [ "$fails" -eq 0 ]; then say "autonomy dogfood: all green"; else say "autonomy dogfood: $fails failed"; fi
 exit "$([ "$fails" -eq 0 ] && echo 0 || echo 1)"

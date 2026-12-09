@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use crate::jsonc;
+use crate::level::Level;
 use crate::overrides::Overrides;
 
 pub(crate) const FILE: &str = "tmrw.jsonc";
@@ -711,6 +712,9 @@ struct Settings {
     /// `projects.<absolute path>.autonomy`: the user's level for one project, read from the user
     /// file only.
     project_autonomy: Result<Vec<(PathBuf, String)>, ConfigError>,
+    /// `projects.<absolute path>.level`: the user's level of autonomy for one project, read from
+    /// the user file only.
+    project_level: Result<Vec<(PathBuf, Level)>, ConfigError>,
     tickets_source: Result<Option<String>, ConfigError>,
     heavy_commands: Result<Vec<String>, ConfigError>,
     delivery_check: Result<Option<String>, ConfigError>,
@@ -820,6 +824,7 @@ impl Settings {
                 }),
             },
             project_autonomy: Self::project_autonomy_from(file, &value["projects"]),
+            project_level: Self::project_level_from(file, &value["projects"]),
             tickets_source: match &value["tickets"]["source"] {
                 Value::Null => Ok(None),
                 Value::String(source) if !source.trim().is_empty() => Ok(Some(source.clone())),
@@ -933,6 +938,36 @@ impl Settings {
                     if matches!(level.as_str(), "cautious" | "balanced" | "autonomous") =>
                 {
                     levels.push((path, level.clone()));
+                }
+                _ => return Err(error()),
+            }
+        }
+        Ok(levels)
+    }
+
+    fn project_level_from(
+        file: &Path,
+        value: &Value,
+    ) -> Result<Vec<(PathBuf, Level)>, ConfigError> {
+        let error = || ConfigError::Context {
+            file: file.into(),
+            field: "projects".into(),
+            expected: "an object of absolute paths, each with a `level` of validate_all, \
+                       validate_deliveries or autopilot",
+        };
+        let Some(found) = value.as_object() else {
+            return if value.is_null() {
+                Ok(Vec::new())
+            } else {
+                Err(error())
+            };
+        };
+        let mut levels = Vec::new();
+        for (path, project) in found {
+            match &project["level"] {
+                Value::Null => {}
+                Value::String(level) => {
+                    levels.push((PathBuf::from(path), Level::parse(level).ok_or_else(error)?));
                 }
                 _ => return Err(error()),
             }
@@ -1349,16 +1384,32 @@ impl Config {
     }
 
     /// `projects.<root>.autonomy` of the user file only, a repository never raises it: the
-    /// level the user chose for the project at `root`, over every file's `autonomy`.
+    /// level the user chose for the project at `root`, over every file's `autonomy`; else the
+    /// permissions of the project's `level`.
     pub fn project_autonomy(&self, root: &Path) -> Result<Option<&str>, &ConfigError> {
         let Some(layer) = self.layers.last().filter(|_| self.user) else {
             return Ok(None);
         };
+        let explicit = layer.settings()?.project_autonomy.as_ref()?;
+        if let Some(level) = Self::entry_of(root, explicit) {
+            return Ok(Some(level.as_str()));
+        }
+        Ok(self.project_level(root)?.map(Level::permission))
+    }
+
+    /// `projects.<root>.level` of the user file only: the level of autonomy the user chose for
+    /// the project at `root` (`validate_all`, `validate_deliveries` or `autopilot`).
+    pub fn project_level(&self, root: &Path) -> Result<Option<Level>, &ConfigError> {
+        let Some(layer) = self.layers.last().filter(|_| self.user) else {
+            return Ok(None);
+        };
+        Ok(Self::entry_of(root, layer.settings()?.project_level.as_ref()?).copied())
+    }
+
+    /// The entry of `entries` for the project at `root`, by its path or its real path.
+    fn entry_of<'a, T>(root: &Path, entries: &'a [(PathBuf, T)]) -> Option<&'a T> {
         let real = root.canonicalize().ok();
-        Ok(layer
-            .settings()?
-            .project_autonomy
-            .as_ref()?
+        entries
             .iter()
             .find(|(path, _)| {
                 path == root
@@ -1366,18 +1417,31 @@ impl Config {
                         .as_ref()
                         .is_some_and(|real| path.canonicalize().ok().as_ref() == Some(real))
             })
-            .map(|(_, level)| level.as_str()))
+            .map(|(_, value)| value)
     }
 
     /// `guardProfile` of the nearest file that sets it: `fast` (the default) merges a node once
     /// its proofs are green, `safe` also asks the cold reviewer.
     pub fn guard_profile(&self) -> Result<&str, &ConfigError> {
+        Ok(self.guard_profile_set()?.unwrap_or("fast"))
+    }
+
+    /// The guard profile a file sets, else the one of the level of the project at `root`; `None`
+    /// when nothing does and the daemon's own applies.
+    pub fn guard_profile_for(&self, root: &Path) -> Result<Option<&str>, &ConfigError> {
+        if let Some(profile) = self.guard_profile_set()? {
+            return Ok(Some(profile));
+        }
+        Ok(self.project_level(root)?.map(Level::guard))
+    }
+
+    fn guard_profile_set(&self) -> Result<Option<&str>, &ConfigError> {
         for layer in &self.layers {
             if let Some(profile) = layer.settings()?.guard_profile.as_ref()? {
-                return Ok(profile);
+                return Ok(Some(profile));
             }
         }
-        Ok("fast")
+        Ok(None)
     }
 
     /// The named endpoints (`"endpoints": { "name": { "base_url": ... } }`): those of the user
@@ -1750,6 +1814,58 @@ mod tests {
         assert!(
             Config::load(project.path(), user.path())
                 .project_autonomy(project.path())
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn the_level_of_a_project_sets_its_permissions_and_guard_unless_older_settings_say_otherwise() {
+        let user = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let key = project.path().display().to_string();
+        write(
+            user.path(),
+            &serde_json::json!({ "projects": { key.clone(): { "level": "validate_deliveries" } } })
+                .to_string(),
+        );
+        let config = Config::load(project.path(), user.path());
+        assert_eq!(
+            config.project_level(project.path()).ok().flatten(),
+            Some(Level::ValidateDeliveries)
+        );
+        assert_eq!(
+            config.project_autonomy(project.path()).ok().flatten(),
+            Some("balanced")
+        );
+        assert_eq!(
+            config.guard_profile_for(project.path()).ok().flatten(),
+            Some("safe")
+        );
+        assert_eq!(config.guard_profile().ok(), Some("fast"));
+
+        write(
+            user.path(),
+            &serde_json::json!({ "projects": { key: { "level": "validate_all", "autonomy": "autonomous" } } })
+                .to_string(),
+        );
+        write_in_tmrw(project.path(), FILE, r#"{ "guardProfile": "fast" }"#);
+        let config = Config::load(project.path(), user.path());
+        assert_eq!(
+            config.project_autonomy(project.path()).ok().flatten(),
+            Some("autonomous")
+        );
+        assert_eq!(
+            config.guard_profile_for(project.path()).ok().flatten(),
+            Some("fast")
+        );
+
+        write(
+            user.path(),
+            r#"{ "projects": { "/p": { "level": "reckless" } } }"#,
+        );
+        assert!(
+            Config::load(project.path(), user.path())
+                .project_level(project.path())
                 .is_err()
         );
     }

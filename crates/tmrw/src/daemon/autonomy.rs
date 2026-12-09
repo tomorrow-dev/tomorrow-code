@@ -568,7 +568,7 @@ impl Executor {
         if let Some(command) = review::first_failing(&proofs, &worktree) {
             return self.retry(node, card, &format!("The proof failed: `{command}`"));
         }
-        if self.fast {
+        if self.fast_for(node) {
             for criterion in ledger.criteria(&mission)? {
                 if criterion.proof_command.is_none() {
                     ledger.record_proof(&mission, &criterion.id, true)?;
@@ -1495,6 +1495,23 @@ impl Executor {
             .collect();
         trust.keep_existing(&roots);
         trust.settle();
+    }
+
+    /// Whether the fast guard applies to `node`: the profile of its project (its own
+    /// `guardProfile`, else its level of autonomy) over the daemon's.
+    fn fast_for(&self, node: &TaskNode) -> bool {
+        let root = self.root_of(node);
+        tmrw_config::Dirs::from_env()
+            .ok()
+            .and_then(|dirs| {
+                let config = tmrw_config::Config::load(&root, dirs.config());
+                config
+                    .guard_profile_for(&root)
+                    .ok()
+                    .flatten()
+                    .map(|profile| profile != "safe")
+            })
+            .unwrap_or(self.fast)
     }
 
     /// Why the PR of `node` waits for the person: its project's pilot is « Je valide ».

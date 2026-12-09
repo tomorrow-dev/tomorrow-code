@@ -33,6 +33,7 @@ Generated from the code by `tmrw docs reference`, so it always matches the relea
 - [Command line](reference/cli.md)
 - [Settings](reference/settings.md)
 - [Hooks](reference/hooks.md)
+- [Autonomy levels](reference/autonomy-levels.md)
 - [HTTP API](../sdk/openapi.json) (OpenAPI)
 
 ## Help

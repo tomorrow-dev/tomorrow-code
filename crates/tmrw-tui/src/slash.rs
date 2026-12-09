@@ -2802,6 +2802,9 @@ impl SlashCommand for Status {
             header.cwd,
             if app.is_running() { "running" } else { "idle" }
         );
+        if let Some(level) = app.level() {
+            text.push_str(&format!("\nAutonomy: {level}"));
+        }
         // What the masthead and the footer leave out: the windows, the cost, the account, the
         // wake-up, the checkout, the name of the session.
         if let Some(context) = app.context_gauge() {

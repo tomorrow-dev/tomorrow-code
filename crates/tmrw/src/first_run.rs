@@ -7,15 +7,6 @@ use std::path::Path;
 use tmrw_web_types::{AutonomyChoice, FirstRunAnswer, FirstRunStage};
 use tmrw_work::{FirstRun, Proposal, Stage, TrackedStore};
 
-/// The autonomy setting each choice stands for, in the vocabulary of `tmrw-config`.
-pub fn autonomy_setting(choice: AutonomyChoice) -> &'static str {
-    match choice {
-        AutonomyChoice::ValidateAll => "cautious",
-        AutonomyChoice::ValidateDeliveries => "balanced",
-        AutonomyChoice::Autopilot => "autonomous",
-    }
-}
-
 pub fn web_stage(stage: Stage) -> FirstRunStage {
     match stage {
         Stage::Goal => FirstRunStage::Goal,
@@ -83,9 +74,12 @@ pub fn answer(root: &Path, answer: &FirstRunAnswer) -> Result<Option<Stage>, Str
         }
         FirstRunAnswer::Autonomy { level } => {
             let dirs = tmrw_config::Dirs::from_env().map_err(|e| e.to_string())?;
-            tmrw_config::SettingsStore::open(tmrw_config::Schema::builtin(), root, dirs.config())
-                .set_project_autonomy(root, Some(autonomy_setting(*level)))
-                .map_err(|e| e.to_string())?;
+            crate::daemon::level::choose(
+                dirs.config(),
+                dirs.data(),
+                root,
+                crate::daemon::level::from_wire(*level),
+            )?;
         }
         FirstRunAnswer::Kind { greenfield: false } | FirstRunAnswer::Skip => {}
     }

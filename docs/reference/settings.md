@@ -136,15 +136,15 @@ Inbox
 
 Decisions that wait for sessions without a client. `delay` (seconds, 3600 by default) is how long a question waits before its recommendation applies by itself.
 
-### `autonomy`
+### `level`
 
-Autonomy
+Level of autonomy
 
-- Type: one of cautious, balanced, autonomous
-- Default: `cautious`
-- Scopes: user, project
+- Type: one of validate_all, validate_deliveries, autopilot
+- Default: `validate_deliveries`
+- Scopes: project
 
-Autonomy level of the sessions: `cautious` (Prudent, `default` mode), `balanced` (Équilibré, `acceptEdits`) or `autonomous` (Autonome, `bypassPermissions`; never from a project file). `permissions.defaultMode` wins, and so does `--permission-mode`. Per project, on the user's side: `projects.<absolute path>.autonomy` of the user file, which the Settings page writes for a project, wins over every file and may be `autonomous`. The boundary (`boundary`) and the irreversible apply at every level.
+One choice per project: `validate_all` ("Je valide tout": prudent sessions, each merge asked), `validate_deliveries` ("Je valide les livraisons", the default: balanced sessions, merge asked, cold reviewer) or `autopilot` ("Autopilote": autonomous sessions, merge by itself once green). It sets `autonomy`, `guardProfile` and `merge` of the project behind the scenes; those are still read and win when set by hand (Advanced section). Written to `projects.<absolute path>.level` of the user file.
 
 ### `default_permissions`
 
@@ -235,16 +235,6 @@ Engine strong model
 - Scopes: user, project, objective
 
 Model of the planner, the reviewer, the closings and the executor after two failures. With no value: `opus`.
-
-### `guardProfile`
-
-Guard profile
-
-- Type: one of fast, safe
-- Default: `fast`
-- Scopes: user, project, objective
-
-Engine guard per node: `fast` merges once the proofs are green (full guard by script, an agent only when red), `safe` adds the cold reviewer.
 
 ### `delivery.heavyCommands`
 
@@ -337,6 +327,26 @@ Auto-dream
 Consolidates the auto memory in the background, once a day, and extracts the memories of the last turns. Off by default: each pass costs tokens. The Auto-dream row of `/memory` toggles it.
 
 ## Advanced
+
+### `autonomy`
+
+Autonomy
+
+- Type: one of cautious, balanced, autonomous
+- Default: `cautious`
+- Scopes: user, project
+
+Autonomy level of the sessions: `cautious` (Prudent, `default` mode), `balanced` (Équilibré, `acceptEdits`) or `autonomous` (Autonome, `bypassPermissions`; never from a project file). `permissions.defaultMode` wins, and so does `--permission-mode`. Per project, on the user's side: `projects.<absolute path>.autonomy` of the user file, which the Settings page writes for a project, wins over every file and may be `autonomous`. The boundary (`boundary`) and the irreversible apply at every level.
+
+### `guardProfile`
+
+Guard profile
+
+- Type: one of fast, safe
+- Default: `fast`
+- Scopes: user, project, objective
+
+Engine guard per node: `fast` merges once the proofs are green (full guard by script, an agent only when red), `safe` adds the cold reviewer.
 
 ### `cleanupPeriodDays`
 

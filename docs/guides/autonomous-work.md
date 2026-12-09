@@ -187,6 +187,8 @@ The daemon reads the sources of each project every 60 seconds while a client is 
 
 ## Autonomy levels
 
+In the web, each project has one choice: **I approve everything**, **I approve deliveries** or **Autopilot**. It sets the permission mode below, the guard profile and the pilot for you; [the table](../reference/autonomy-levels.md) says which. The older settings stay under **Advanced** and win when you set them by hand.
+
 The `autonomy` setting is a preset of the permission mode of every session, interactive or in the background.
 
 | Level | Web label | Permission mode | What runs without asking |

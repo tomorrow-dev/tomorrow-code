@@ -482,11 +482,12 @@ fn merge_fields(
 
 const USER_AND_PROJECT: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project];
 const USER: &[ScopeKind] = &[ScopeKind::User];
+const PROJECT: &[ScopeKind] = &[ScopeKind::Project];
 const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind::Objective];
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 64] = [
+static SETTINGS: [Setting; 65] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -633,8 +634,34 @@ static SETTINGS: [Setting; 64] = [
         ),
     ),
     Setting::new(
-        "autonomy",
+        "level",
         Group::Agents,
+        Kind::Choice {
+            options: &["validate_all", "validate_deliveries", "autopilot"],
+            default: "validate_deliveries",
+        },
+        PROJECT,
+        Localized::new("Niveau d'autonomie", "Level of autonomy"),
+        Localized::new(
+            "Un seul choix par projet : `validate_all` (« Je valide tout » : sessions prudentes, \
+             chaque fusion demandée), `validate_deliveries` (« Je valide les livraisons », le \
+             défaut : sessions équilibrées, fusion demandée, relecteur à froid) ou `autopilot` \
+             (« Autopilote » : sessions autonomes, fusion seule au vert). Il règle en coulisses \
+             `autonomy`, `guardProfile` et `merge` du projet ; ces réglages \
+             restent lus et l'emportent s'ils sont posés à la main (section Avancé). Écrit dans \
+             `projects.<chemin absolu>.level` du fichier utilisateur.",
+            "One choice per project: `validate_all` (\"Je valide tout\": prudent sessions, each \
+             merge asked), `validate_deliveries` (\"Je valide les livraisons\", the default: \
+             balanced sessions, merge asked, cold reviewer) or `autopilot` (\"Autopilote\": \
+             autonomous sessions, merge by itself once green). It sets `autonomy`, \
+             `guardProfile` and `merge` of the project behind the scenes; those are still \
+             read and win when set by hand (Advanced section). Written to \
+             `projects.<absolute path>.level` of the user file.",
+        ),
+    ),
+    Setting::new(
+        "autonomy",
+        Group::Advanced,
         Kind::Choice {
             options: &["cautious", "balanced", "autonomous"],
             default: "cautious",
@@ -801,7 +828,7 @@ static SETTINGS: [Setting; 64] = [
     ),
     Setting::new(
         "guardProfile",
-        Group::Agents,
+        Group::Advanced,
         Kind::Choice {
             options: &["fast", "safe"],
             default: "fast",
