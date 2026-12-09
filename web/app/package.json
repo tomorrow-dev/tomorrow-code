@@ -16,7 +16,7 @@
     "e2e:errors": "node e2e/errors.ts",
     "e2e:first-run": "node e2e/first-run.ts",
     "e2e:load": "node e2e/smoke.ts --scenario load",
-    "e2e:all": "node e2e/all.ts",
+    "e2e:all": "node e2e/all.ts && node e2e/polish.ts --fail 4",
     "e2e:real": "node e2e/real.ts",
     "e2e:problems": "node e2e/problems.ts",
     "e2e:overflow": "node e2e/overflow.ts",

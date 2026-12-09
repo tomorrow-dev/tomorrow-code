@@ -110,6 +110,16 @@ if cargo fmt --all --check >"$state/guard.log" 2>&1 &&
       echo "$started ${commit:0:8} real acceptance red, see $state/acceptance.log" >>"$state/history"
     fi
   fi
+  # The web finish guard (cut words, overlaps, contrast, raw keys): optional while its sev-3 findings are being
+  # cleared, it never blocks the release. Once `--fail 3` stays green for three passes, drop `|| true` to block.
+  if [ -d "$work/web/app" ] && command -v pnpm >/dev/null; then
+    if (cd "$work/web/app" && pnpm install --frozen-lockfile >/dev/null 2>&1 &&
+      flock /tmp/tmrw-bench.lock pnpm e2e:polish --out "$state/polish") >"$state/polish.log" 2>&1; then
+      echo "$started ${commit:0:8} polish guard green" >>"$state/history"
+    else
+      echo "$started ${commit:0:8} polish guard red, see $state/polish.log" >>"$state/history"
+    fi
+  fi
   "$root/release/release.sh" "$commit"
   # The Proofs page of the README is rewritten from this green run; a failure here never undoes the release.
   if "$work/bench/proofs.sh" >>"$state/guard.log" 2>&1 && ! git diff --quiet -- docs/proofs.md; then
