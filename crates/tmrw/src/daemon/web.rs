@@ -2913,6 +2913,31 @@ impl Backend for DaemonBackend {
         let Some(mut delivery) = found else {
             return Some(None);
         };
+        let root = PathBuf::from(&delivery.project);
+        let link = format!("/pull/{number}");
+        if let Some(item) = super::backlog::read(std::slice::from_ref(&root), |_| 1)
+            .items
+            .into_iter()
+            .find(|item| {
+                item.links
+                    .iter()
+                    .any(|l| l.kind == "pr" && l.url.ends_with(&link))
+            })
+        {
+            delivery.proof = item.proof;
+            delivery.item = Some(item.id);
+        }
+        let subject = delivery.title.lines().next().unwrap_or_default().to_owned();
+        delivery.decision = self
+            .vue()
+            .decisions
+            .values()
+            .find(|d| {
+                d.kind == DecisionKind::Delivery
+                    && d.project.as_deref() == Some(delivery.project.as_str())
+                    && d.title.contains(&subject)
+            })
+            .map(|d| d.id.clone());
         if let Ok(journal) = tmrw_store::Journal::open(self.data.join("journal.db"))
             && let Ok(Some(session)) = journal.session_for_pr(&number.to_string())
         {

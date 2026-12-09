@@ -1,12 +1,13 @@
 import { createSignal, For, Show } from "solid-js";
-import { send } from "../../data";
+import { send, state } from "../../data";
+import { resolve } from "../../decisions";
 import { clock, duration } from "../../format";
 import type { Delivery } from "../../gen/Delivery";
-import { locale, t } from "../../i18n";
+import { locale, say, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { Code } from "../../rich";
 import { href, navigate, param } from "../../router";
-import { Icon, Logo } from "../../shell/Icon";
+import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Rich } from "../session/Rich";
@@ -23,6 +24,12 @@ const number = (n: number) => new Intl.NumberFormat(locale()).format(n);
 export default function DeliveryPage() {
   const [data, { refetch }] = createResource(() => param("pr") ?? "", load);
   const [merged, setMerged] = createSignal(false);
+  const [confirming, setConfirming] = createSignal(false);
+  const [sendingBack, setSendingBack] = createSignal(false);
+  const [note, setNote] = createSignal("");
+  const decision = () => state.decisions.find((x) => x.id === data()?.decision);
+  const shot = (id: string, which: "before" | "after") =>
+    `/api/backlog/proof?p=${encodeURIComponent(data()?.project ?? "")}&id=${encodeURIComponent(id)}&shot=${which}`;
   const isMerged = () => merged() || data()?.merged;
   return (
     <main class="page pg-delivery">
@@ -87,29 +94,69 @@ export default function DeliveryPage() {
                         })}
                       </span>
                     </div>
+                    <Show when={sendingBack()}>
+                      <textarea
+                        class="note"
+                        rows="3"
+                        placeholder={t("drawer.send_back_note")}
+                        value={note()}
+                        onInput={(e) => setNote(e.currentTarget.value)}
+                      />
+                    </Show>
                     <div class="acts">
-                      <button
-                        class="btn primary"
-                        type="button"
-                        onClick={() => {
-                          void send({ cmd: "merge_pr", number: d().number });
-                          setMerged(true);
-                          toast(t("prs.merged", { n: d().number }), {
-                            undo: () => {
-                              setMerged(false);
-                            },
-                          });
-                        }}
+                      <Show
+                        when={!sendingBack()}
+                        fallback={
+                          <button
+                            class="btn primary"
+                            type="button"
+                            disabled={!note().trim()}
+                            onClick={() => {
+                              const x = decision();
+                              if (x) resolve([x], "send_back", note().trim());
+                              navigate("/");
+                            }}
+                          >
+                            {t("drawer.send_back_go")}
+                          </button>
+                        }
                       >
-                        {t("prs.merge")}
-                      </button>
-                      <button class="btn" type="button" onClick={() => navigate("/")}>
-                        {t("drawer.send_back")}
-                      </button>
-                      <a class="btn ghost" href="#">
-                        <Logo name="github" />
-                        GitHub
-                      </a>
+                        <Show
+                          when={confirming()}
+                          fallback={
+                            <>
+                              <button class="btn primary" type="button" onClick={() => setConfirming(true)}>
+                                {t("prs.merge")}
+                              </button>
+                              <Show when={decision()}>
+                                <button class="btn" type="button" onClick={() => setSendingBack(true)}>
+                                  {t("drawer.send_back")}
+                                </button>
+                              </Show>
+                            </>
+                          }
+                        >
+                          <button
+                            class="btn primary"
+                            type="button"
+                            onClick={() => {
+                              void send({ cmd: "merge_pr", number: d().number });
+                              setMerged(true);
+                              toast(t("prs.merged", { n: d().number }), {
+                                undo: () => {
+                                  setMerged(false);
+                                  setConfirming(false);
+                                },
+                              });
+                            }}
+                          >
+                            {t("delivery.confirm")}
+                          </button>
+                          <button class="btn ghost" type="button" onClick={() => setConfirming(false)}>
+                            {t("delivery.cancel")}
+                          </button>
+                        </Show>
+                      </Show>
                     </div>
                   </>
                 }
@@ -127,6 +174,37 @@ export default function DeliveryPage() {
                 </div>
               </Show>
             </div>
+
+            <p class="lead">{say(d().summary)}</p>
+            <Show when={d().item && d().proof && (d().proof?.before || d().proof?.after)}>
+              <section class="section">
+                <div class="label">{t("delivery.shots")}</div>
+                <div class="shots">
+                  <For
+                    each={
+                      [
+                        ["before", d().proof?.before],
+                        ["after", d().proof?.after],
+                      ] as const
+                    }
+                  >
+                    {([which, there]) => (
+                      <Show when={there}>
+                        <figure>
+                          <img
+                            src={shot(d().item ?? "", which)}
+                            alt={t(`delivery.${which}` as const)}
+                            loading="lazy"
+                            onError={(e) => (e.currentTarget.parentElement!.hidden = true)}
+                          />
+                          <figcaption>{t(`delivery.${which}` as const)}</figcaption>
+                        </figure>
+                      </Show>
+                    )}
+                  </For>
+                </div>
+              </section>
+            </Show>
 
             <div class="cols">
               <div>

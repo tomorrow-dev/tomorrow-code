@@ -9,6 +9,10 @@
   "secs": 8040,
   "waiting_since": -840,
   "merged": false,
+  "summary": "Touche 14 fichiers (crates, docs, web) : 820 lignes ajoutées, 310 retirées.",
+  "proof": { "before": true, "after": true, "link": null, "summary": null },
+  "item": "backlog:K7m2",
+  "decision": "isolation",
   "changes": [
     "Chaque session tourne dans sa propre tâche avec son état ; plus aucun verrou global sur l'agent.",
     "Le journal SQLite est servi par un acteur unique : écritures groupées, lectures concurrentes.",

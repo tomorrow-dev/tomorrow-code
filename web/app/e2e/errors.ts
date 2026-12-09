@@ -8,8 +8,8 @@ const { values } = parseArgs({
   options: { chrome: { type: "string", default: "google-chrome" }, only: { type: "string", default: "" } },
 });
 const MODES = ["500", "404", "drop"];
-/** Routes that are not loads of a page: the stream of changes and the actions are tested by the other benches. */
-const SKIPPED = new Set(["/api/events", "/api/commands", "/api/upload"]);
+/** Routes that are not loads of a page: the stream of changes and the actions are tested by the other benches; a proof image that does not load just leaves its figure out. */
+const SKIPPED = new Set(["/api/events", "/api/commands", "/api/upload", "/api/backlog/proof"]);
 /** The offer to install the service reads `/api/system` on every page, in the background: it only matters to Système. */
 const OFFER = "/api/system";
 

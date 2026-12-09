@@ -137,6 +137,10 @@ fn parse_delivery(pr: &Value, diff: &str, project: &str) -> Delivery {
         secs: 0,
         waiting_since: merged.is_none().then_some(created),
         merged: merged.is_some(),
+        summary: summary(&files, count("additions"), count("deletions")),
+        proof: None,
+        item: None,
+        decision: None,
         changes: commits
             .iter()
             .filter_map(|commit| commit["messageHeadline"].as_str().map(str::to_owned))
@@ -173,6 +177,24 @@ fn parse_delivery(pr: &Value, diff: &str, project: &str) -> Delivery {
         retries: 0,
         timeline,
     }
+}
+
+/// What a diff does in a sentence of everyday words: how many files, in which areas, how much.
+fn summary(files: &[FileChange], added: u32, removed: u32) -> String {
+    let mut areas: Vec<&str> = Vec::new();
+    for file in files {
+        let area = file.path.split('/').next().unwrap_or_default();
+        if !area.is_empty() && !areas.contains(&area) {
+            areas.push(area);
+        }
+    }
+    let shown = areas.iter().take(3).copied().collect::<Vec<_>>().join(", ");
+    tmrw_web_types::Phrase::new("daemon.pr_summary")
+        .with(files.len())
+        .with(shown)
+        .with(added)
+        .with(removed)
+        .into()
 }
 
 /// The files of a unified diff, each with its first hunk cut to [`LINES`] lines.

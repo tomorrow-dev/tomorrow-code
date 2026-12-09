@@ -430,6 +430,11 @@ const server = createServer(async (req, res) => {
     prs.auto_merge = prs.auto_merge.map((a) => ({ ...a, since: t + a.since }));
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(shown(prs)));
+  } else if (url.pathname === "/api/backlog/proof") {
+    res.setHeader("content-type", "image/svg+xml");
+    res.end(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="390" height="260"><rect width="390" height="260" fill="#888"/></svg>',
+    );
   } else if (url.pathname === "/api/delivery") {
     const del = JSON.parse(
       readFileSync(new URL("./fixtures/delivery.json", import.meta.url), "utf8"),
