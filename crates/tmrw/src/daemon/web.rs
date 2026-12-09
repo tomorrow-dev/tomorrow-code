@@ -86,7 +86,10 @@ pub async fn open(log: &(dyn Fn(&str) + Sync)) -> Result<Opened, String> {
             return Err(error.to_string());
         }
     };
-    log(&format!("[web] listening on http://{} (starting)", door.local_addr()));
+    log(&format!(
+        "[web] listening on http://{} (starting)",
+        door.local_addr()
+    ));
     Ok(Opened {
         settings,
         dirs,
@@ -4716,9 +4719,7 @@ mod inbox_tests {
     }
 
     fn settled_question(undo: Option<&str>) -> tmrw_core::InboxEntry {
-        let option = |label: &str, undo: Option<&str>| {
-            serde_json::json!({"label": label, "description": "-", "undo": undo})
-        };
+        let option = |label: &str, undo: Option<&str>| serde_json::json!({"label": label, "description": "-", "undo": undo});
         tmrw_core::InboxEntry {
             id: "d1".into(),
             session: tmrw_core::SessionId("s".into()),

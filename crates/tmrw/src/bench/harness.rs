@@ -299,7 +299,9 @@ pub fn parse(stream: &str) -> Option<Metrics> {
                     });
                 }
                 for block in blocks.clone().filter(|block| block["type"] == "text") {
-                    metrics.tone.heard(block["text"].as_str().unwrap_or_default());
+                    metrics
+                        .tone
+                        .heard(block["text"].as_str().unwrap_or_default());
                 }
                 for block in blocks.filter(|block| block["type"] == "tool_use") {
                     // One `assistant` line per content block: count each call once.

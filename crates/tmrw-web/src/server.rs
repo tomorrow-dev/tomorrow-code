@@ -160,7 +160,10 @@ impl Door {
     /// the PWA follows without an error.
     /// A page that is asked for (a navigation) gets one that asks again by itself.
     fn starting(request: &HeaderMap) -> Response {
-        let kept = [(header::RETRY_AFTER, "1"), (header::CACHE_CONTROL, "no-store")];
+        let kept = [
+            (header::RETRY_AFTER, "1"),
+            (header::CACHE_CONTROL, "no-store"),
+        ];
         let page = request
             .get(header::ACCEPT)
             .and_then(|accept| accept.to_str().ok())

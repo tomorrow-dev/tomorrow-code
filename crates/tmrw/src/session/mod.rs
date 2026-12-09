@@ -1006,9 +1006,7 @@ impl Harness {
         };
         // Claude Code's switches turn the default off; a `context.autocompact` that sets a
         // quality zone, and `--autocompact`, win over them.
-        if context_policy.autocompact == Autocompact::On
-            && auto_compact_off
-        {
+        if context_policy.autocompact == Autocompact::On && auto_compact_off {
             context_policy.autocompact = Autocompact::Off;
         }
         // `--autocompact` wins over `context.autocompact` for this session.

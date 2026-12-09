@@ -74,10 +74,9 @@ impl Pilot {
         {
             return Some(Stop::Question);
         }
-        if mine
-            .clone()
-            .any(|entry| !entry.reversible && !matches!(entry.kind, InboxKind::Notice | InboxKind::Merge))
-        {
+        if mine.clone().any(|entry| {
+            !entry.reversible && !matches!(entry.kind, InboxKind::Notice | InboxKind::Merge)
+        }) {
             return Some(Stop::Irreversible);
         }
         let mut tails: BTreeMap<&str, (u32, &str)> = BTreeMap::new();

@@ -587,7 +587,10 @@ mod tests {
         let rendered = render(&report(vec![talking, run(Harness::Tmrw, &[], None)]));
 
         assert!(rendered.contains("Tone per run"), "{rendered}");
-        assert!(rendered.contains("claude      1        300.0"), "{rendered}");
+        assert!(
+            rendered.contains("claude      1        300.0"),
+            "{rendered}"
+        );
         assert!(!rendered.contains("tmrw      1"), "{rendered}");
     }
 

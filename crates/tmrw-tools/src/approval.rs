@@ -206,7 +206,10 @@ impl Inquiry {
                 return None;
             };
             for label in labels {
-                let option = question.options.iter().find(|option| &option.label == label)?;
+                let option = question
+                    .options
+                    .iter()
+                    .find(|option| &option.label == label)?;
                 commands.push(option.undo.clone()?);
             }
         }
