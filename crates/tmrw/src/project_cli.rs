@@ -188,6 +188,9 @@ impl GroupCommand {
         match self {
             Self::List => {
                 let registry = file.load()?;
+                if registry.groups().is_empty() {
+                    let _ = writeln!(out, "No groups.");
+                }
                 for group in registry.groups() {
                     let place = [group.folder(), group.org()]
                         .into_iter()
@@ -272,6 +275,12 @@ pub fn run_line(
 /// The projects by group, then those of no group; archived ones left out.
 fn list(file: &RegistryFile, out: &mut impl Write) -> Result<(), String> {
     let registry = file.load()?;
+    if registry.projects().iter().all(|project| project.archived()) {
+        let _ = writeln!(
+            out,
+            "No projects. Add one with `tmrw project add <folder>`."
+        );
+    }
     let line = |out: &mut dyn Write, project: &crate::projects::Project| {
         let _ = writeln!(
             out,

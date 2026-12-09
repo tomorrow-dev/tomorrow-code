@@ -49,7 +49,11 @@ impl AgentCatalogue {
                     .flat_map(|home| [home.join(".agents"), home.join(".claude")]),
             )
             .collect();
-        for def in load_agents(&ExtensionRoots::new(&self.cwd, &dirs)) {
+        let defs = load_agents(&ExtensionRoots::new(&self.cwd, &dirs));
+        if defs.is_empty() {
+            writeln!(out, "No agents.")?;
+        }
+        for def in defs {
             let origin = def
                 .file
                 .as_ref()
