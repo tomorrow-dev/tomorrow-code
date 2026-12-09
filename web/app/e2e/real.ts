@@ -56,6 +56,7 @@ await bench(
       "/pull-requests",
       "/extensions",
       "/reglages",
+      "/permissions",
       "/systeme",
       "/nouvelle",
       ...snapshot.sessions.map((s) => `/session?s=${s.id}`),

@@ -33,6 +33,8 @@ export const PAGES = [
   "/livraison?pr=93",
   "/extensions",
   "/reglages",
+  "/permissions",
+  "/projets",
   "/systeme",
   "/nouvelle",
   "/session?s=sse",

@@ -337,7 +337,7 @@ function Control(props: { s: Setting; scope: string; set: (v: SettingValue) => v
   );
 }
 
-export default function Reglages() {
+export default function Avance() {
   const [scope, setScope] = createSignal(param("s") ?? param("p") ?? "global");
   const [doc, { refetch, mutate }] = createResource(scope, load);
   const [query, setQuery] = createSignal("");
@@ -402,12 +402,8 @@ export default function Reglages() {
   void mutate;
 
   return (
-    <main class="page pg-reglages">
+    <div class="pg-reglages adv-form">
       <header class="page-head">
-        <div>
-          <h1>{t("nav.settings")}</h1>
-          <p>{t("settings.sub")}</p>
-        </div>
         <div class="actions">
           <div class="seg" role="group" aria-label={t("settings.view")}>
             <button type="button" aria-pressed={view() === "form"} onClick={() => setView("form")}>
@@ -603,6 +599,6 @@ export default function Reglages() {
           </Show>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
