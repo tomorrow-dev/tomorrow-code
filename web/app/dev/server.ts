@@ -61,7 +61,11 @@ const backlog = JSON.parse(
   readFileSync(new URL("./fixtures/backlog.json", import.meta.url), "utf8"),
 ) as Backlog;
 // In the fixture `updated_at` is an age in seconds, so "done today" stays true whatever the day.
-for (const item of backlog.items) item.updated_at = Math.floor(Date.now() / 1000) - item.updated_at;
+for (const item of backlog.items) {
+  item.updated_at = Math.floor(Date.now() / 1000) - item.updated_at;
+  item.fields ??= {};
+  item.inferred ??= [];
+}
 // The milestones are dated from today (offset in days: start, due) and chained, so the timeline is never empty or stale.
 const PLAN: Record<string, [number, number, string[]]> = {
   pay: [-6, 3, []],

@@ -211,11 +211,11 @@ export default function Travail() {
     milestones().find((m) => m.id === i.milestone && m.project === i.project);
   const milestoneOf = (i: BacklogItem) => milestoneFor(i)?.title;
 
-  const screen = (): Screen => asScreen(param("v")) ?? asView(localStorage.getItem(VIEW_KEY)) ?? "list";
+  const screen = (): Screen => asScreen(param("v")) ?? asView(localStorage.getItem(VIEW_KEY)) ?? "board";
   /** The layout in use: milestones and ideas are screens of their own, not layouts. */
   const view = (): View => {
     const s = screen();
-    return s === "milestones" || s === "triage" ? (asView(localStorage.getItem(VIEW_KEY)) ?? "list") : s;
+    return s === "milestones" || s === "triage" ? (asView(localStorage.getItem(VIEW_KEY)) ?? "board") : s;
   };
   const setScreen = (s: Screen) => {
     if (s === "list" || s === "board" || s === "timeline") localStorage.setItem(VIEW_KEY, s);
