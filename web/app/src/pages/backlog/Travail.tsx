@@ -1,4 +1,14 @@
-import { createEffect, createMemo, createSignal, For, lazy, onCleanup, Show, Suspense } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  lazy,
+  onCleanup,
+  onMount,
+  Show,
+  Suspense,
+} from "solid-js";
 import { refusal, send, state } from "../../data";
 import { projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
@@ -16,6 +26,8 @@ import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
 import { backlogStamp, bumpBacklog, loadBacklog } from "./backlog";
 import { parseFilter, type Row } from "./filter";
+import { covered, duplicates, handled, type KeyAction, keyAction, STATE_OF, typing, workAsked } from "./keys";
+import { merge } from "./merge";
 import { asView, COLUMNS, type Column, column, decisions, RECENT_S, VIEWS, type View } from "./work";
 import "./backlog.css";
 
@@ -73,6 +85,8 @@ function Card(props: {
   row?: boolean;
   dragging?: boolean;
   marked?: boolean;
+  current?: boolean;
+  picked?: boolean;
   open?: (item: BacklogItem) => void;
   onUndo?: (item: BacklogItem) => void;
 }) {
@@ -86,8 +100,11 @@ function Card(props: {
         marked: props.marked,
         row: props.row,
         done: item().status === "done",
+        current: props.current,
+        picked: props.picked,
       }}
       data-id={item().id}
+      aria-current={props.current ? "true" : undefined}
       data-content
     >
       <span class="grip" role="img" aria-label={t("kb.grip", { title: item().title })} />
@@ -326,6 +343,7 @@ export default function Travail() {
     );
   });
   const waiting = createMemo(() => decisions(items()));
+  const askedNow = () => waiting().slice(0, allDecisions() ? undefined : SHOWN_DECISIONS);
   const recent = (i: BacklogItem) => allDone() || Date.now() / 1000 - i.updated_at < RECENT_S;
   const cards = (col: Column) =>
     col.statuses.flatMap((s) => shown().filter((i) => i.status === s && (col.id !== "done" || recent(i))));
@@ -339,6 +357,11 @@ export default function Travail() {
       return { key: id, title: list[0] ? (milestoneOf(list[0]) ?? "") : "", items: list };
     });
   });
+
+  const [current, setCurrent] = createSignal<string | null>(null);
+  const [picked, setPicked] = createSignal<Set<string>>(new Set<string>());
+  const [heard, setHeard] = createSignal("");
+  let filterBox: HTMLInputElement | undefined;
 
   const [drag, setDrag] = createSignal<Drag | null>(null);
   const [over, setOver] = createSignal<Over | null>(null);
@@ -466,6 +489,138 @@ export default function Travail() {
     }
   };
 
+  /** What the keys walk through, in the order of the screen: the decisions, then each column. */
+  const order = (): BacklogItem[] =>
+    view() === "timeline" ? [] : [...askedNow(), ...COLUMNS.flatMap((c) => cards(c))];
+  const currentItem = () => order().find((i) => i.id === current()) ?? null;
+  /** The items a gesture applies to: the selected ones, else the current one. */
+  const targets = () => {
+    const chosen = order().filter((i) => picked().has(i.id));
+    const one = currentItem();
+    return chosen.length > 0 ? chosen : one ? [one] : [];
+  };
+  const select = (item: BacklogItem | undefined) => {
+    setCurrent(item?.id ?? null);
+    if (!item) return;
+    const col = column(item.status);
+    const list = col ? cards(col) : askedNow();
+    setHeard(
+      t("kb.current", {
+        title: item.title,
+        col: t(col?.label ?? "kb.proposed"),
+        at: list.findIndex((i) => i.id === item.id) + 1,
+        total: list.length,
+      }),
+    );
+    queueMicrotask(() =>
+      document.querySelector(`[data-id="${CSS.escape(item.id)}"]`)?.scrollIntoView({ block: "nearest" }),
+    );
+  };
+  const step = (by: number) => {
+    const all = order();
+    if (all.length === 0) return;
+    const at = all.findIndex((i) => i.id === current());
+    select(all[at < 0 ? (by > 0 ? 0 : all.length - 1) : Math.min(Math.max(at + by, 0), all.length - 1)]);
+  };
+  /** Left and right: the item at the same height in the neighbouring column. */
+  const sideways = (by: number) => {
+    const item = currentItem();
+    if (!item) return step(1);
+    const from = COLUMNS.findIndex((c) => c === column(item.status));
+    for (let c = from + by; c >= 0 && c < COLUMNS.length; c += by) {
+      const list = cards(COLUMNS[c] as Column);
+      if (list.length === 0) continue;
+      const own = from < 0 ? 0 : cards(COLUMNS[from] as Column).findIndex((i) => i.id === item.id);
+      return select(list[Math.min(Math.max(own, 0), list.length - 1)]);
+    }
+  };
+  /** Shift J and K: one place down or up in the order of the column. */
+  const rank = (item: BacklogItem, by: 1 | -1) => {
+    const col = column(item.status);
+    if (!col) return;
+    const list = cards(col);
+    const at = list.findIndex((i) => i.id === item.id);
+    if (at + by < 0 || at + by >= list.length) return;
+    void place(item, { col: col.id, before: (by > 0 ? list[at + 2] : list[at - 1])?.id ?? null });
+  };
+  const run = (action: KeyAction) => {
+    const [first] = targets();
+    switch (action) {
+      case "next":
+        return step(1);
+      case "prev":
+        return step(-1);
+      case "left":
+        return sideways(-1);
+      case "right":
+        return sideways(1);
+      case "create":
+        return setAdding(true);
+      case "filter":
+        return filterBox?.focus();
+      case "view": {
+        const at = VIEWS.findIndex((v) => v.id === view());
+        return setView((VIEWS[(at + 1) % VIEWS.length] as { id: View }).id);
+      }
+      case "open":
+      case "edit":
+        return first ? setOpened(first) : undefined;
+      case "mark": {
+        const item = currentItem();
+        if (!item) return;
+        const next = new Set(picked());
+        if (!next.delete(item.id)) next.add(item.id);
+        setPicked(next);
+        return setHeard(t("kb.marked", { n: next.size }));
+      }
+      case "clear":
+        setPicked(new Set<string>());
+        return setCurrent(null);
+      case "down":
+      case "up":
+        return first ? rank(first, action === "down" ? 1 : -1) : undefined;
+      case "accept":
+      case "later":
+      case "reject":
+        for (const item of targets())
+          if (item.status === "proposed")
+            void answer(item, action === "accept" ? "yes" : action === "later" ? "later" : "no");
+        return;
+      case "merge": {
+        const item = targets().find((i) => i.status === "proposed");
+        const twin = item ? duplicates(item, items())[0] : undefined;
+        if (!item || !twin) return void toast(t("triage.no_twin"));
+        return void merge(item, twin);
+      }
+      default: {
+        const status = STATE_OF[action];
+        const col = status ? column(status) : undefined;
+        if (!status || !col) return;
+        for (const item of targets())
+          if (item.status !== status) void place(item, { col: col.id, before: null });
+      }
+    }
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || typing(e.target) || covered()) return;
+    const action = keyAction(e);
+    if (!action) return;
+    // Enter on a button or a link is theirs; Escape with nothing chosen is the shell's.
+    if (action === "open" && (e.target as Element).closest("button, a, summary")) return;
+    if (action === "clear" && !current() && picked().size === 0) return;
+    e.preventDefault();
+    run(action);
+  };
+  onMount(() => document.addEventListener("keydown", onKey));
+  onCleanup(() => document.removeEventListener("keydown", onKey));
+  /** What the palette asks, once each, even when it asked before the page was there. */
+  createEffect(() => {
+    const asked = workAsked();
+    if (!asked || asked.n <= handled.n) return;
+    handled.n = asked.n;
+    run(asked.action);
+  });
+
   let stop: (() => void) | undefined;
   onCleanup(() => stop?.());
   const onPointerDown = (e: PointerEvent) => {
@@ -542,6 +697,8 @@ export default function Travail() {
                   milestone={row ? milestoneOf(item) : undefined}
                   dragging={drag()?.id === item.id}
                   marked={over()?.col === col.id && over()?.before === item.id}
+                  current={current() === item.id}
+                  picked={picked().has(item.id)}
                   open={setOpened}
                   onUndo={undoDelivery}
                 />
@@ -564,6 +721,9 @@ export default function Travail() {
 
   return (
     <main class="page pg-backlog wk">
+      <p class="sr" role="status" aria-live="polite">
+        {heard()}
+      </p>
       <header class="wk-bar">
         <select
           class="input wk-pick"
@@ -587,8 +747,11 @@ export default function Travail() {
           type="search"
           placeholder={t("wk.filter")}
           aria-label={t("wk.filter")}
+          ref={filterBox}
+          aria-keyshortcuts="/"
           value={filter()}
           onInput={(e) => setFilter(e.currentTarget.value)}
+          onKeyDown={(e) => e.key === "Escape" && e.currentTarget.blur()}
         />
         <button
           class="btn sm ghost wk-adv"
@@ -642,9 +805,15 @@ export default function Travail() {
               <h2>
                 {t("wk.decide")} <span class="muted">{waiting().length + skills().length}</span>
               </h2>
-              <For each={waiting().slice(0, allDecisions() ? undefined : SHOWN_DECISIONS)}>
+              <For each={askedNow()}>
                 {(item) => (
-                  <div class="wk-ask" data-content>
+                  <div
+                    class="wk-ask"
+                    classList={{ current: current() === item.id, picked: picked().has(item.id) }}
+                    data-id={item.id}
+                    aria-current={current() === item.id ? "true" : undefined}
+                    data-content
+                  >
                     <span class="wk-ask-t">
                       <b>{item.title}</b>
                       <small class="muted">
@@ -666,6 +835,18 @@ export default function Travail() {
                         <button class="btn sm ghost" type="button" onClick={() => void answer(item, "no")}>
                           {t("wk.no")}
                         </button>
+                        <Show when={duplicates(item, items())[0]}>
+                          {(twin) => (
+                            <button
+                              class="btn sm ghost"
+                              type="button"
+                              title={t("triage.merge_hint", { title: twin().title })}
+                              onClick={() => void merge(item, twin())}
+                            >
+                              {t("triage.merge")}
+                            </button>
+                          )}
+                        </Show>
                       </Show>
                     </span>
                   </div>

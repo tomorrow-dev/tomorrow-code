@@ -115,8 +115,11 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       proof: null,
       updated_at: Math.floor(Date.now() / 1000),
     });
-  const item = items.find((x) => x.id === (cmd.cmd === "backlog_create" ? `n${next - 1}` : cmd.id));
+  const named =
+    cmd.cmd === "backlog_create" ? `n${next - 1}` : cmd.cmd === "backlog_merge" ? cmd.from : cmd.id;
+  const item = items.find((x) => x.id === named);
   if (!item) return;
+  if (cmd.cmd === "backlog_merge") items.splice(items.indexOf(item), 1);
   if (cmd.cmd === "backlog_set_status") {
     item.status = cmd.status;
     item.updated_at = Math.floor(Date.now() / 1000);
@@ -587,7 +590,12 @@ const server = createServer(async (req, res) => {
         for (const c of stream.clients) c.write(`id: ${delta.seq}\ndata: ${JSON.stringify(delta)}\n\n`);
       }
     }
-    if (cmd.cmd === "backlog_create" || cmd.cmd === "backlog_set_status" || cmd.cmd === "backlog_move")
+    if (
+      cmd.cmd === "backlog_create" ||
+      cmd.cmd === "backlog_set_status" ||
+      cmd.cmd === "backlog_move" ||
+      cmd.cmd === "backlog_merge"
+    )
       changeBacklog(cmd);
     if (cmd.cmd === "first_run") answerFirstRun(cmd);
     if (cmd.cmd === "save_file") saveFile(cmd.path, cmd.text);

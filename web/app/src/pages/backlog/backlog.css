@@ -550,3 +550,12 @@ body.kb-dragging {
     min-height: 32px;
   }
 }
+.pg-backlog .kb-card.current,
+.pg-backlog .wk-ask.current {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+.pg-backlog .kb-card.picked,
+.pg-backlog .wk-ask.picked {
+  box-shadow: inset 3px 0 0 var(--acc);
+}

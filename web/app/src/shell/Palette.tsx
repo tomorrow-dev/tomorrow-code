@@ -1,11 +1,30 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { send, state } from "../data";
-import { locale, setLocale, t } from "../i18n";
+import { type Key, locale, setLocale, t } from "../i18n";
 import { modelPick, PRESETS } from "../models";
 import { ALL_PAGES } from "../nav";
+import { askWork, type KeyAction, setTellAsked } from "../pages/backlog/keys";
 import { navigate, param, path, project } from "../router";
 import { applyTheme, THEMES } from "../theme";
 import { paletteOpen, sessionCommands, setComposerInsert, setPaletteOpen, toast } from "../ui";
+
+/** The page has no bar "Dis-moi" (session, new session, code): the work page opens first. */
+const withTell = (run: () => void) => () => {
+  if (["/session", "/nouvelle", "/code"].includes(path())) {
+    navigate("/travail");
+    setTimeout(run, 400);
+  } else run();
+};
+
+const WORK_KEYS: [KeyAction, Key, string][] = [
+  ["todo", "palette.work_todo", "1"],
+  ["doing", "palette.work_doing", "2"],
+  ["done", "palette.work_done", "3"],
+  ["accept", "palette.work_accept", "A"],
+  ["later", "palette.work_later", "L"],
+  ["reject", "palette.work_reject", "R"],
+  ["merge", "palette.work_merge", "M"],
+];
 
 interface Entry {
   group: string;
@@ -37,6 +56,37 @@ export default function Palette() {
       hint: p.path,
       run: () => navigate("/", { project: p.id }),
     })),
+    {
+      group: t("keys.work"),
+      label: t("palette.work_create"),
+      hint: "C",
+      run: () => {
+        if (path() !== "/travail") navigate("/travail");
+        askWork("create");
+      },
+    },
+    ...(["list", "board", "timeline"] as const).map((v) => ({
+      group: t("keys.work"),
+      label: t(`wk.${v}` as Key),
+      hint: "V",
+      run: () => navigate(`/travail?v=${v}`),
+    })),
+    ...(path() === "/travail"
+      ? [
+          {
+            group: t("keys.work"),
+            label: t("palette.work_filter"),
+            hint: "/",
+            run: () => askWork("filter"),
+          },
+          ...WORK_KEYS.map(([action, label, hint]) => ({
+            group: t("keys.work"),
+            label: t(label),
+            hint,
+            run: () => askWork(action),
+          })),
+        ]
+      : []),
     { group: t("palette.actions"), label: t("nav.new_session"), hint: "n", run: () => navigate("/nouvelle") },
     {
       group: t("palette.actions"),
@@ -114,9 +164,20 @@ export default function Palette() {
   const results = createMemo(() => {
     if (target()) return [];
     const q = query().trim().toLowerCase();
-    return q
-      ? entries().filter((e) => `${e.label} ${e.hint} ${e.group}`.toLowerCase().includes(q))
-      : entries();
+    if (!q) return entries();
+    const found = entries().filter((e) => `${e.label} ${e.hint} ${e.group}`.toLowerCase().includes(q));
+    // A sentence nothing here recognizes goes to the bar "Dis-moi".
+    const said = query().trim();
+    return found.length > 0
+      ? found
+      : [
+          {
+            group: t("keys.work"),
+            label: t("palette.work_ask", { text: said }),
+            hint: "",
+            run: withTell(() => setTellAsked(said)),
+          },
+        ];
   });
   createEffect(() => {
     if (paletteOpen()) {

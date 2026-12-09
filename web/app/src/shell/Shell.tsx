@@ -35,7 +35,7 @@ import { Rail } from "./Rail";
 import { TabBar } from "./TabBar";
 import { Toasts } from "./Toasts";
 
-const Palette = lazy(() => import("./Palette"));
+const Palette = lazy(() => Promise.all([loadStrings("backlog"), import("./Palette")]).then(([, m]) => m));
 const NewProject = lazy(() =>
   Promise.all([loadStrings("onboarding"), import("./NewProject")]).then(([, m]) => m),
 );

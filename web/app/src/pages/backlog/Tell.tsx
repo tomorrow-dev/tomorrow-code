@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { send, state } from "../../data";
 import { queue, resolve, SIMPLE_KINDS, snooze } from "../../decisions";
 import { projectName } from "../../format";
@@ -10,6 +10,7 @@ import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { setOpenDecision } from "../view/openDecision";
 import { backlogStamp, bumpBacklog, loadBacklog } from "./backlog";
+import { setTellAsked, tellAsked } from "./keys";
 import { type Context, designate, type Plan, parse, plan } from "./tell";
 import "./backlog.css";
 
@@ -179,6 +180,15 @@ export default function Tell() {
     if (made.preview.length > 0) setPending(made);
     else await act(made);
   };
+
+  /** A sentence the palette did not recognize comes here. */
+  createEffect(() => {
+    const asked = tellAsked();
+    if (asked) {
+      setTellAsked(null);
+      void say(asked);
+    }
+  });
 
   const speak = async () => {
     if (stopListening) {

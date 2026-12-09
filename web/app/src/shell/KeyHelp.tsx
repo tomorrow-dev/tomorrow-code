@@ -1,11 +1,14 @@
-import { For } from "solid-js";
-import { t } from "../i18n";
+import { createEffect, For } from "solid-js";
+import { loadStrings, t } from "../i18n";
 import { ALL_PAGES } from "../nav";
 import { keysOpen, setKeysOpen } from "../ui";
 
 /** `?` outside a field: the keys of the client, those of every page and those of a session. */
 export function KeyHelp() {
   const close = () => setKeysOpen(false);
+  createEffect(() => {
+    if (keysOpen()) void loadStrings("backlog");
+  });
   const rows = (): [string, string][] => [
     ["Ctrl K", t("keys.palette")],
     ["n", t("keys.new")],
@@ -14,6 +17,15 @@ export function KeyHelp() {
     ["↵", `${t("queue.title")} : ${t("queue.hint_open")}`],
     ["X", `${t("queue.title")} : ${t("queue.hint_select")}`],
     ["A", `${t("queue.title")} : ${t("queue.hint_accept")}`],
+    ["C", `${t("keys.work")} : ${t("keys.work_create")}`],
+    ["J K ← ↑ ↓ →", `${t("keys.work")} : ${t("keys.work_walk")}`],
+    ["↵ · E", `${t("keys.work")} : ${t("keys.work_open")}`],
+    ["X", `${t("keys.work")} : ${t("keys.work_mark")}`],
+    ["1 2 3", `${t("keys.work")} : ${t("keys.work_state")}`],
+    ["⇧ J · ⇧ K", `${t("keys.work")} : ${t("keys.work_rank")}`],
+    ["/", `${t("keys.work")} : ${t("keys.work_filter")}`],
+    ["V", `${t("keys.work")} : ${t("keys.work_view")}`],
+    ["A L R M", `${t("keys.work")} : ${t("keys.work_triage")}`],
     ["p", t("keys.panel")],
     ["o", t("keys.inspect")],
     ["t", t("keys.plan")],
