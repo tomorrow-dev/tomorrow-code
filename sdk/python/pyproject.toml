@@ -1,12 +1,24 @@
 [project]
 name = "tmrw-sdk"
-version = "0.0.0"
-description = "Client of the HTTP API of tmrw (/api/v1)"
+version = "0.1.0a1"
+description = "Client of the HTTP API of tmrw (Tomorrow Code), /api/v1"
+readme = "README.md"
 requires-python = ">=3.9"
+license = "FSL-1.1-ALv2"
 dependencies = []
+keywords = ["tmrw", "tomorrow-code", "agent", "sdk"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/tomorrow-dev/tomorrow-code"
+Repository = "https://github.com/tomorrow-dev/tomorrow-code"
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
