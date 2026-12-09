@@ -1545,6 +1545,12 @@ impl Backend for DaemonBackend {
             jiff::Timestamp::now().as_second(),
         ));
         let vue = self.vue();
+        // The journal only grows: the decisions of a deleted or archived project are not shown.
+        let live: Option<std::collections::HashSet<String>> =
+            crate::projects::RegistryFile::of_machine(&self.data)
+                .load()
+                .ok()
+                .map(|registry| registry.local_paths().into_iter().collect());
         let modes = self.modes().load();
         let config_dir = tmrw_config::Dirs::from_env()
             .ok()
@@ -1585,7 +1591,16 @@ impl Backend for DaemonBackend {
                     project
                 })
                 .collect(),
-            decisions: vue.decisions.values().cloned().collect(),
+            decisions: vue
+                .decisions
+                .values()
+                .filter(|decision| {
+                    decision.project.as_ref().is_none_or(|project| {
+                        live.as_ref().is_none_or(|live| live.contains(project))
+                    })
+                })
+                .cloned()
+                .collect(),
             sessions: vue.rows.values().cloned().collect(),
             routines: vue.routines.values().cloned().collect(),
             delivered,
