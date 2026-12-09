@@ -1182,8 +1182,12 @@ impl SessionSummary {
     /// characters.
     pub fn title(&self) -> String {
         let first = || {
-            let blocks: Vec<serde_json::Value> = serde_json::from_str(self.opening.last()?).ok()?;
-            Some(blocks.first()?["text"].as_str()?.to_owned())
+            self.opening
+                .iter()
+                .filter_map(|message| serde_json::from_str::<Vec<serde_json::Value>>(message).ok())
+                .flatten()
+                .filter_map(|block| block["text"].as_str().map(str::trim).map(str::to_owned))
+                .find(|text| !text.is_empty() && !text.starts_with("<system-reminder>"))
         };
         let text = self
             .custom_title

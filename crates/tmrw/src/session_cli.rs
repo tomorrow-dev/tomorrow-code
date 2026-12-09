@@ -25,10 +25,7 @@ pub fn run(
                 .recent_sessions(&cwd, *max_count)
                 .map_err(|error| error.to_string())?;
             for session in sessions {
-                let title = session
-                    .custom_title
-                    .or(session.ai_title)
-                    .unwrap_or_else(|| session.opening.first().cloned().unwrap_or_default());
+                let title = session.title();
                 writeln!(
                     out,
                     "{}\t{}\t{}",
