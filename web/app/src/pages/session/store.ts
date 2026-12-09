@@ -7,6 +7,7 @@ import { say, t } from "../../i18n";
 import { http } from "../../net";
 import { applyDetailDelta } from "../../sessionState";
 import { toast } from "../../ui";
+import { createStreamWatch } from "./streamWatch";
 
 const HIDDEN_CUTOFF_MS = 30_000;
 
@@ -43,6 +44,10 @@ export function createSessionDetail(param: () => string) {
     const [detail, setDetail] = createStore<{ value: SessionDetail | null }>({ value: null });
     const [load, setLoad] = createSignal<DetailLoad>("loading");
     const [connected, setConnected] = createSignal(false);
+    const [buffered, setBuffered] = createSignal(false);
+    const watch = createStreamWatch();
+    // For the browser console: `tmrwStream()` says when the pieces of the last answers arrived and were painted.
+    (window as unknown as { tmrwStream?: () => unknown }).tmrwStream = () => watch.stats();
     let source: EventSource | undefined;
     let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
     let current = "";
@@ -79,11 +84,18 @@ export function createSessionDetail(param: () => string) {
     function listen(target: string, since: number): void {
       close();
       source = new EventSource(`/api/session/events?id=${encodeURIComponent(target)}&since=${since}`);
-      source.onopen = () => setConnected(true);
+      source.onopen = () => {
+        watch.reset();
+        setConnected(true);
+      };
       source.onerror = () => setConnected(false);
       source.addEventListener("resync", () => void start());
       source.onmessage = (e) => {
         const delta: DetailDelta = JSON.parse(e.data);
+        const c = delta.change;
+        if (c.op === "block_append" || (c.op === "block_set" && c.block.block === "text")) {
+          if (watch.text()) setBuffered(true);
+        }
         if (delta.seq > (detail.value?.seq ?? Number.POSITIVE_INFINITY)) announce(target, delta.change);
         let ok = true;
         setDetail(
@@ -121,6 +133,8 @@ export function createSessionDetail(param: () => string) {
       detail: () => detail.value,
       load,
       connected,
+      /** The pieces of an answer came in bursts after silences: a proxy holds the stream back. */
+      buffered,
       retry: () => void start(),
       dispose: () => {
         document.removeEventListener("visibilitychange", onVisibility);

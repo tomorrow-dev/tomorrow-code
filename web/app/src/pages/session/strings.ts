@@ -145,6 +145,11 @@ export const fr = {
   "session.kv.ticket": "Ticket",
   "session.missing": "Session introuvable",
   "session.stream_cut": "Le fil de la session est coupé : la page ne se met plus à jour.",
+  "session.stream_buffered":
+    "Les réponses arrivent par paquets : un proxy retient le flux. Recevoir les réponses en entier, d'un seul coup ?",
+  "session.stream_complete": "Réponse complète",
+  "session.stream_keep": "Garder le flux",
+  "session.stream_complete_on": "Réponse complète activée (Réglages > Avancé) : valable dès le prochain tour",
   "session.extensions_failed": "Les compétences n'ont pas pu être lues : le menu « / » est incomplet.",
   "session.what": "la session",
   "session.undo": "Annuler le tour",
@@ -439,6 +444,11 @@ export const en: Record<keyof typeof fr, string> = {
   "session.kv.ticket": "Ticket",
   "session.missing": "Session not found",
   "session.stream_cut": "The stream of the session is cut: the page no longer updates.",
+  "session.stream_buffered":
+    "Answers arrive in batches: a proxy holds the stream back. Receive answers whole, all at once?",
+  "session.stream_complete": "Whole answer",
+  "session.stream_keep": "Keep streaming",
+  "session.stream_complete_on": "Whole answer on (Settings > Advanced): from the next turn",
   "session.extensions_failed": 'The skills could not be read: the "/" menu is incomplete.',
   "session.what": "the session",
   "session.undo": "Undo the turn",

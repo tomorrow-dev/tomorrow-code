@@ -645,6 +645,9 @@ impl DaemonBackend {
         } else if let Ok(event) = serde_json::from_value::<tmrw_core::Event>(item["event"].clone())
         {
             self.work.heard(id, &event);
+            if matches!(event, tmrw_core::Event::TurnStarted { .. }) {
+                page.projection.whole_answers(complete_answers());
+            }
             if let tmrw_core::Event::TextDelta { text, .. } = &event {
                 tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Heard, text.len());
             }
@@ -3936,6 +3939,24 @@ fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Dec
         ))
     }));
     list
+}
+
+/// The `completeAnswers` setting of the user: the answers go to the pages whole.
+fn complete_answers() -> bool {
+    tmrw_config::Dirs::from_env()
+        .ok()
+        .and_then(|dirs| {
+            tmrw_config::SettingsStore::open(
+                tmrw_config::Schema::builtin(),
+                Path::new("/"),
+                dirs.config(),
+            )
+            .get("completeAnswers", None)
+            .ok()?
+            .value()?
+            .as_bool()
+        })
+        .unwrap_or(false)
 }
 
 /// The page of a session from its card: its head, before its events.

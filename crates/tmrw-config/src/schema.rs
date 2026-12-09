@@ -486,7 +486,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 61] = [
+static SETTINGS: [Setting; 62] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -950,6 +950,21 @@ static SETTINGS: [Setting; 61] = [
             "Root folder of the projects: new ones are created and cloned there, out of a group, \
              and \"All the workspace\" targets it. `~` is the home folder. The variable \
              `TMRW_WORKSPACE` overrides it.",
+        ),
+    ),
+    Setting::new(
+        "completeAnswers",
+        Group::Advanced,
+        Kind::Bool { default: false },
+        USER,
+        Localized::new("Réponse complète", "Whole answer"),
+        Localized::new(
+            "Le web montre chaque réponse d'un seul coup, à la fin, au lieu de la faire défiler. \
+             À activer quand un proxy retient le flux (la page le propose elle-même quand elle le \
+             détecte). Le terminal n'est pas concerné.",
+            "The web shows each answer at once, when it ends, instead of letting it scroll. Turn it \
+             on when a proxy holds the stream back (the page offers it itself when it detects \
+             that). The terminal is not concerned.",
         ),
     ),
     Setting::new(

@@ -73,6 +73,13 @@ const budgetClass = (pct: number) => (pct >= 100 ? "bad" : pct >= 85 ? "warn" : 
 
 export default function SessionPage() {
   const session = createSessionDetail(() => param("s") ?? "");
+  const [heldDismissed, setHeldDismissed] = createSignal(false);
+  /** The answers come whole from now on (Settings > Advanced): the stream no longer shows them in pieces. */
+  const completeAnswers = () => {
+    void send({ cmd: "set_setting", scope: "global", key: "completeAnswers", value: { t: "bool", v: true } });
+    setHeldDismissed(true);
+    toast(t("session.stream_complete_on"));
+  };
   onCleanup(() => session.dispose());
   // The stream of a loaded session that stays cut for a moment: said on the page, with a way to take it up again.
   const [cut, setCut] = createSignal(false);
@@ -232,6 +239,18 @@ export default function SessionPage() {
           {(detail) => (
             <div class="sess" classList={{ "with-panel": panelOpen() }}>
               <div class="s-col">
+                <Show when={session.buffered() && !heldDismissed()}>
+                  <div class="banner soft" role="status">
+                    <span>{t("session.stream_buffered")}</span>
+                    <span style="margin-left:auto" />
+                    <button class="btn sm" type="button" onClick={completeAnswers}>
+                      {t("session.stream_complete")}
+                    </button>
+                    <button class="btn ghost sm" type="button" onClick={() => setHeldDismissed(true)}>
+                      {t("session.stream_keep")}
+                    </button>
+                  </div>
+                </Show>
                 <Show when={cut()}>
                   <div class="banner err" role="alert">
                     <span>{t("session.stream_cut")}</span>

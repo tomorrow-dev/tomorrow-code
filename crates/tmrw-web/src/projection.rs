@@ -67,6 +67,8 @@ pub struct SessionProjection {
     held: Option<DetailChange>,
     /// The text block the pages hold, as the last delta left it: what a streaming block goes on from.
     sent: Option<SentText>,
+    /// The answers go out whole, when their message ends: the pieces of text are not shown.
+    whole_answers: bool,
     recap: TurnRecap,
     edits: BTreeMap<String, EditDiff>,
     calls: BTreeMap<String, usize>,
@@ -132,6 +134,7 @@ impl SessionProjection {
             thinking: None,
             held: None,
             sent: None,
+            whole_answers: false,
             recap: TurnRecap::default(),
             edits: BTreeMap::new(),
             calls: BTreeMap::new(),
@@ -404,6 +407,11 @@ impl SessionProjection {
         self.number(changes)
     }
 
+    /// From now on the pieces of an answer are not shown: the block comes whole with its message.
+    pub fn whole_answers(&mut self, on: bool) {
+        self.whole_answers = on;
+    }
+
     /// Whether a piece of the block that streams waits for [`SessionProjection::flush`].
     pub fn holding(&self) -> bool {
         self.held.is_some()
@@ -470,6 +478,7 @@ impl SessionProjection {
                     head: Box::new(self.head()),
                 });
             }
+            Event::TextDelta { .. } if self.whole_answers => {}
             Event::TextDelta { text, .. } => self.text_delta(text, out),
             Event::ThinkingDelta { text, .. } => self.thinking_delta(text, out),
             Event::AssistantMessage { message, usage, .. } => {
@@ -2495,6 +2504,26 @@ mod tests {
             ),
             "the held piece goes out before the next change: {deltas:?}"
         );
+        assert!(!page.holding());
+    }
+
+    #[test]
+    fn a_whole_answer_shows_no_piece_of_text() {
+        let mut page = SessionProjection::new(identity("s"));
+        let session_id = SessionId("s".into());
+        page.whole_answers(true);
+        page.apply(
+            &Event::TurnStarted {
+                session_id: session_id.clone(),
+                at: 1,
+            },
+            1,
+        );
+        let piece = Event::TextDelta {
+            session_id,
+            text: "a".into(),
+        };
+        assert!(page.apply(&piece, 1).is_empty());
         assert!(!page.holding());
     }
 }
