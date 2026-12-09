@@ -183,7 +183,7 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   seulement sur `/api/summary` 404 : binaire du faux daemon périmé, à reconstruire.)
 - [x] P11. Premier lancement d'un projet : roadmap proposée d'après le dépôt (README, issues, TODO, tests en échec,
   dépendances), court entretien si l'information manque ; rien ne part avant validation. (Dépôt lu : README/TODO, commentaires, issues ; tests en échec et dépendances : par le skill `/roadmap`, pas en code.)
-- [ ] P12. Productivité : parallélisme calculé (RAM, CPU, disque, quotas), enchaînement sans attente, préparation des
+- [x] P12. Productivité : parallélisme calculé (RAM, CPU, disque, quotas), enchaînement sans attente, préparation des
   éléments suivants, modèle par tâche avec escalade, cache de compilation commun et tests ciblés, nettoyage disque
   automatique, reprise sans perte et mise à jour du daemon sans attendre les tours.
   Livré (2026-12-09) : parallélisme calculé de bout en bout par `Admission` (cœurs, RAM, disque, fenêtres de quota ;
@@ -194,8 +194,11 @@ Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
   mesuré (`cargo check -p tmrw-worktree`, à froid 53 s ; `CARGO_TARGET_DIR` commun vu d'un autre chemin 46 s ; copie
   de `deps`/`.fingerprint`/`build` 49 s, 269 Mo) : gain de 7 à 13 %, car les crates du dépôt se recompilent à chaque
   chemin ; le dossier commun sérialise les builds par son verrou. Décision : pas de cache commun ; le pool de worktrees
-  chauds garde déjà `target` entre deux branches. Reste : tests ciblés par fichier touché, reprise sans perte, mise à
-  jour du daemon sans attendre les tours (non démarrés).
+  chauds garde déjà `target` entre deux branches. Livré ensuite : sans preuve de plugin, la garde lance les tests des
+  paquets touchés (`cargo test -p`, `npm --prefix … test`), pas le workspace (`daemon/targeted.rs`) ; reprise sans perte :
+  les sessions sont adoptées ou relancées par `Jobs::recover`, les worktrees préparés sont gardés dans `places.json` et
+  retrouvés par leur nœud ; mise à jour du daemon sans attendre les tours (les gardiens gardent les workers, le nouveau
+  daemon les adopte) ; la place préparée d'un nœud annulé avant son départ retourne au pool.
 - [x] P13. Mode externe : connecteur GitHub Projects (miroir, la source gagne, écritures ciblées, tests de contrat),
   import ponctuel ; Linear et Jira ensuite. (tmrw-work: sources externes livrées)
 - [x] P14. Autopilote en workflow (décision « Autopilote : un script de workflow par élément ») : correctif de « Go » qui
