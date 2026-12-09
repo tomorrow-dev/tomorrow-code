@@ -1,5 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { t } from "../i18n";
+import { path } from "../router";
 
 const STORAGE = "tmrw.tour";
 const STEPS = ["home", "roadmap", "workshop"] as const;
@@ -9,13 +10,15 @@ export default function Tour() {
   const [step, setStep] = createSignal(0);
   const [open, setOpen] = createSignal(localStorage.getItem(STORAGE) !== "done");
   const close = () => {
-    localStorage.setItem(STORAGE, "done");
     setOpen(false);
+    try {
+      localStorage.setItem(STORAGE, "done");
+    } catch {}
   };
   const last = () => step() === STEPS.length - 1;
   const name = () => STEPS[step()] ?? "home";
   return (
-    <Show when={open()}>
+    <Show when={open() && path() === "/"}>
       <div class="tour" role="dialog" aria-label={t("tour.aria")} data-step={name()}>
         <b>{t(`tour.${name()}_title`)}</b>
         <p>{t(`tour.${name()}_body`)}</p>
