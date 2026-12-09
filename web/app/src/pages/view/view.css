@@ -1495,6 +1495,7 @@
     white-space: nowrap;
     color: var(--muted);
   }
+}
 
 .pg-view .ds-proj {
   min-width: 0;
