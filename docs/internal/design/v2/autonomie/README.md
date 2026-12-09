@@ -50,7 +50,7 @@ Règles : la `source` de chaque réglage est celle réellement appliquée (jamai
 
 ## Écarts avec le glossaire
 
-Le glossaire interdit « cadrage » et « pilote automatique » : l'étape s'appelle donc **Questions** et le niveau **Autonome** (Hands-off), comme dans `session-reglages/permissions.md`. « Session » ne s'affiche pas : on dit « travail » et « travaux liés ». À ajouter au glossaire : Autonomie / Autonomy, Concurrence / Concurrency, Garde / Guard, Preuves / Proofs, Travail lié / Linked task, Réglages en vigueur / Settings in force. `index.html` et le `README.md` de `v2/` n'ont pas été modifiés (hors périmètre) : à compléter avec les quatre écrans.
+Le glossaire interdit « cadrage » et « pilote automatique » : l'étape s'appelle donc **Questions** et le niveau **Autonome** (Hands-off), comme dans `session-reglages/permissions.md`. « Session » ne s'affiche pas : on dit « travail » et « travaux liés ». À ajouter au glossaire : Autonomie / Autonomy, Concurrence / Concurrency, Garde / Guard, Preuves / Proofs, Travail lié / Linked task, Réglages en vigueur / Settings in force. `index.html` et le `README.md` de `v2/` listent les quatre écrans.
 
 ## Critères de réussite
 

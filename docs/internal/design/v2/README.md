@@ -2,7 +2,7 @@
 
 Point d'entrée visuel : `index.html` (miniatures, filtres Web / TUI / Mobile, liens). Mots et ton : `glossary.md`. Chaque écran a une fiche `.md` à côté de sa maquette (rôle, montré, caché, mots, interactions, états, contrôles mesurés).
 
-Trois pistes : `accueil/`, `travail-demarrer/`, `session-reglages/`. Chaque page existe en anglais (`x.html`) et en français (`x.fr.html`), avec des captures 1440 px et 390 px dans `captures/`.
+Quatre pistes : `accueil/`, `travail-demarrer/`, `session-reglages/`, `autonomie/` (voir son `README.md`). Chaque page existe en anglais (`x.html`) et en français (`x.fr.html`), avec des captures 1440 px et 390 px dans `captures/`.
 
 ## Principes
 
@@ -19,7 +19,7 @@ Trois pistes : `accueil/`, `travail-demarrer/`, `session-reglages/`. Chaque page
 
 ## Inventaire
 
-Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder (rien n'est implémenté d'après ces maquettes) ; **À maquetter** = écran absent.
+Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = état dans `main` (codé, partiel, à coder) ; **À maquetter** = écran absent.
 
 ### Web : accueil et décisions
 
@@ -44,7 +44,7 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 | Tri des idées | faite | codé | `travail-demarrer/work-triage.md` |
 | Jalons et santé | faite | codé | `travail-demarrer/work-milestones.md` |
 | Frise | faite | codé | `travail-demarrer/work-timeline.md` |
-| Livraison (relire et fusionner) | faite | à coder | `travail-demarrer/delivery.md` |
+| Livraison (relire et fusionner) | faite | codé (`/livraison`) | `travail-demarrer/delivery.md` |
 | Composants du travail (statuts, pastilles, anneau, ajout rapide) | faite | codé | `travail-demarrer/components.md` |
 | États vides, chargement, erreur | faite | codé | `travail-demarrer/empty-states.md` |
 
@@ -81,6 +81,14 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 | Mise à jour disponible | faite | à coder | `session-reglages/state-update.md` |
 | Installer le service | faite | codé (offre, textes) | `session-reglages/state-service.md` |
 
+### Web : autonomie
+
+| Écran | Maquette | Code | Fiche |
+|---|---|---|---|
+| Autonomie (`/autonomie`) | faite | à coder (design seulement ; le niveau d'autonomie existe comme composant, pas l'écran) | `autonomie/overview.md` |
+| Élément | faite | à coder | `autonomie/item.md` |
+| Niveau (trois cartes) | faite | codé (`ui/Autonomy.tsx`) | `autonomie/level.md` |
+
 ### Terminal (TUI)
 
 | Écran | Maquette | Code | Fiche |
@@ -90,6 +98,7 @@ Légende : **Maquette** = faite (EN, FR, captures, fiche) ; **Code** = à coder 
 | Panneau des agents | faite | codé | `session-reglages/tui-agents.md` |
 | `/status` | faite | codé | `session-reglages/tui-status.md` |
 | Aide des raccourcis | faite | codé | `session-reglages/tui-help.md` |
+| Autonomie (`/autonomy`) | faite | à coder | `autonomie/tui.md` |
 | Questionnaire `/inbox` | faite | partiel (barre « 3 sur 16 » ; reste : pourquoi, ce qui se passe, plus tard, résumé) | `accueil/questionnaire-tui.md` |
 
 ### Mobile
@@ -100,15 +109,15 @@ Pas de pages séparées : chaque maquette web a sa capture 390 px et son comport
 
 | Composant | Où il vit | Code |
 |---|---|---|
-| Carte de décision | accueil, notifications, questionnaire | à coder |
-| Ligne de projet | accueil, projets | à coder |
-| Barre « Dis-moi » et palette | toutes les pages | à coder |
-| Statuts, pastilles, anneau de jalon, ajout rapide, puces de vue | travail | à coder |
-| Bandeau d'erreur avec « Réessayer » | toutes les pages | à coder |
-| Squelettes de chargement | toutes les pages | à coder |
+| Carte de décision | accueil, notifications, questionnaire | codé |
+| Ligne de projet | accueil, projets | codé |
+| Barre « Dis-moi » et palette | toutes les pages | codé |
+| Statuts, pastilles, anneau de jalon, ajout rapide, puces de vue | travail | codé |
+| Bandeau d'erreur avec « Réessayer » | toutes les pages | codé |
+| Squelettes de chargement | toutes les pages | codé |
 | Toast « Annuler » | toutes les actions réversibles | à coder |
 | Sélecteur d'autonomie à trois niveaux | réglages, permissions, session, page Code (`ui/Autonomy.tsx`) | codé |
-| Bulle de visite guidée | accueil | à coder |
+| Bulle de visite guidée | accueil | codé |
 | Encadré terminal (titre, pied, raccourcis) | TUI | à coder |
 
 ### À maquetter (trous repérés)
