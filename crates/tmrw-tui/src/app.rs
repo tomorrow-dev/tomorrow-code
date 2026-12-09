@@ -1818,7 +1818,6 @@ impl App {
                     .then(|| commands.approve_blocked(&approved, now))
                     .flatten()
                 else {
-                    self.notice(Level::Info, "Permissions dialog dismissed");
                     return true;
                 };
                 let them = if calls.len() == 1 { "it" } else { "them" };
