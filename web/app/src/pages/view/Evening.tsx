@@ -17,13 +17,20 @@ const hours = (at: string | null): string[] => {
   return at && !all.includes(at) ? [...all, at].sort() : all;
 };
 
+/** Before noon the card is the morning briefing: the same night, and what waits for the person. */
+const morning = () => new Date().getHours() < 12;
+
 export default function Evening() {
   const [data, { mutate, refetch }] = createResource(load, { initialValue: null });
   const shown = () => {
     const s = data();
     return s &&
       s !== "error" &&
-      (s.delivered > 0 || s.whats_new.length > 0 || s.decided.length > 0 || s.conflicts.length > 0)
+      (s.delivered > 0 ||
+        (morning() && s.waiting.length > 0) ||
+        s.whats_new.length > 0 ||
+        s.decided.length > 0 ||
+        s.conflicts.length > 0)
       ? s
       : null;
   };
@@ -54,7 +61,7 @@ export default function Evening() {
         {(s) => (
           <section class="hm-sec hm-eve" aria-label={t("eve.title")}>
             <Show when={s().delivered > 0}>
-              <h2>{t("eve.title")}</h2>
+              <h2>{t(morning() ? "eve.morning" : "eve.title")}</h2>
               <p>
                 {t("eve.delivered", { n: s().delivered, first: s().first_try })}
                 <Show when={s().median_delay_secs !== null}>
@@ -68,6 +75,15 @@ export default function Evening() {
                 {" · "}
                 {t("eve.saved", { time: duration(s().saved_secs) })}
               </p>
+            </Show>
+            <Show when={morning() && s().waiting.length > 0}>
+              <h2>{t("eve.waits")}</h2>
+              <ul>
+                <For each={s().waiting.slice(0, 3)}>{(w) => <li>{w}</li>}</For>
+                <Show when={s().waiting.length > 3}>
+                  <li>{t("eve.more", { n: s().waiting.length - 3 })}</li>
+                </Show>
+              </ul>
             </Show>
             <Show when={s().conflicts.length > 0}>
               <h2>{t("eve.conflicts")}</h2>

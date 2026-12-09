@@ -86,6 +86,10 @@ export const fr = {
   "set.n_need": "Quand j'ai besoin de toi",
   "set.n_need_h": "Une question attend ou un changement demande un coup d'œil.",
   "set.n_done": "Quand une tâche est terminée",
+  "set.n_fail": "Quand quelque chose échoue",
+  "set.n_night": "Silence la nuit",
+  "set.n_night_h":
+    "Rien de 22 h à 8 h ; ce qui attend part au matin. Les notifications arrivent sur ton téléphone une fois l'appareil appairé.",
   "set.usage": "Usage cette semaine",
   "set.usage_h": "Combien il te reste.",
   "set.journal": "Journal d'activité",
@@ -268,6 +272,10 @@ export const en: Record<keyof typeof fr, string> = {
   "set.n_need": "When I need you",
   "set.n_need_h": "A question is waiting or a change needs a look.",
   "set.n_done": "When a task is done",
+  "set.n_fail": "When something fails",
+  "set.n_night": "Quiet at night",
+  "set.n_night_h":
+    "Nothing from 10 pm to 8 am; what waits goes out in the morning. Notifications reach your phone once it is paired.",
   "set.usage": "Usage this week",
   "set.usage_h": "What's left.",
   "set.journal": "Activity log",

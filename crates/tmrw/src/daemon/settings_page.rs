@@ -321,7 +321,9 @@ impl Panel {
             "lang" | "prefersReducedMotion" => Self::Look,
             "notifications.push.question"
             | "notifications.push.permission"
-            | "notifications.push.failure" => Self::Notifications,
+            | "notifications.push.failure"
+            | "notifications.push.batch"
+            | "channels.quietHours" => Self::Notifications,
             "account" => Self::Account,
             "cleanupPeriodDays" => Self::Privacy,
             _ => Self::Advanced,

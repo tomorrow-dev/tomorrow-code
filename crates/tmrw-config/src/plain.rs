@@ -523,6 +523,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "channels.quietHours",
+        l("Silence la nuit", "Quiet at night"),
+        l(
+            "Rien de 22 h à 8 h ; ce qui attend part au matin.",
+            "Nothing from 10 pm to 8 am; what waits goes out in the morning.",
+        ),
+        NONE,
+        NONE,
+    ),
+    entry(
         "notifications.push.question",
         l("Quand j'ai besoin de toi", "When I need you"),
         l(

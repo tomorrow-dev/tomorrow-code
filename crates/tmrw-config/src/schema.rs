@@ -487,7 +487,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 65] = [
+static SETTINGS: [Setting; 66] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -1419,6 +1419,17 @@ static SETTINGS: [Setting; 65] = [
              none. `telegram`: `{token, chat, summaryAt}` (Telegram gateway: decision cards with OK / Other \
              choice / Later, the evening summary at `summaryAt`, 18:00 by default, `false` for none). \
              User only.",
+        ),
+    ),
+    Setting::new(
+        "channels.quietHours",
+        Group::Interface,
+        Kind::Bool { default: true },
+        USER,
+        Localized::new("Heures calmes", "Quiet hours"),
+        Localized::new(
+            "Aucune notification de 22:00 à 08:00 ; ce qui attend part au matin. `false` les coupe. Pour d'autres heures, écris `{from, to}` en HH:MM dans le fichier.",
+            "No notification from 22:00 to 08:00; what waits goes out in the morning. `false` turns them off. For other hours, write `{from, to}` as HH:MM in the file.",
         ),
     ),
     Setting::new(

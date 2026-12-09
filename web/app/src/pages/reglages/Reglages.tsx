@@ -160,6 +160,18 @@ export default function Reglages() {
       hint: "",
       node: () => switchOf("notifications.push.batch", t("set.n_done")),
     },
+    {
+      group: "notif",
+      title: t("set.n_fail"),
+      hint: "",
+      node: () => switchOf("notifications.push.failure", t("set.n_fail")),
+    },
+    {
+      group: "notif",
+      title: t("set.n_night"),
+      hint: t("set.n_night_h"),
+      node: () => switchOf("channels.quietHours", t("set.n_night")),
+    },
     { group: "account", title: t("set.usage"), hint: t("set.usage_h"), node: () => link("/capacite") },
     { group: "account", title: t("set.journal"), hint: t("set.journal_h"), node: () => link("/journal") },
     { group: "account", title: t("set.projects"), hint: t("set.projects_h"), node: () => link("/projets") },

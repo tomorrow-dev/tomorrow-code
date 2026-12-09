@@ -351,7 +351,7 @@ impl ChannelSettings {
             Some(_) => return Err(invalid("channels.notify", "immediate, grouped or never")),
         };
         let quiet = match section.get("quietHours") {
-            None => Some((22 * 60, 8 * 60)),
+            None | Some(Value::Bool(true)) => Some((22 * 60, 8 * 60)),
             Some(Value::Null | Value::Bool(false)) => None,
             Some(hours) => {
                 let minutes = |key: &str| {
