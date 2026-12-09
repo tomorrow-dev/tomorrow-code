@@ -68,12 +68,29 @@ if [ "$(du -s --block-size=1G "$work/target" 2>/dev/null | cut -f1)" -gt 20 ] 2>
   cargo clean --manifest-path "$work/Cargo.toml"
 fi
 
+# Writes the result of this pass in docs/internal/guard-log.md (the count of green days comes from it) and
+# publishes it; at 3 green days in a row it leaves `b1-ready` in the data folder, which the daemon turns into
+# the inbox question « Bascule B1 prête ». A failure here never changes the result of the guard.
+record_guard() {
+  local log=docs/internal/guard-log.md days data="${XDG_DATA_HOME:-$HOME/.local/share}/tmrw"
+  echo "- $started ${commit:0:8} $1" >>"$log"
+  days="$("$work/release/guard-days.sh" "$work/$log")"
+  if [ "$days" -ge 3 ] && [ ! -e "$data/b1-proposed" ]; then
+    mkdir -p "$data" && echo "$days" >"$data/b1-ready"
+  fi
+  git add "$log"
+  git -c user.name=tmrw-nightly -c user.email=nightly@localhost commit -qm "docs: guard $1 on ${commit:0:8}" &&
+    git fetch -q origin && git rebase -q origin/main && git push -q origin HEAD:main ||
+    echo "nightly: the guard log was not published" >&2
+}
+
 cd "$work"
 started="$(date -u +%FT%TZ)"
 if cargo fmt --all --check >"$state/guard.log" 2>&1 &&
   cargo clippy -j 6 --workspace --all-targets -- -D warnings >>"$state/guard.log" 2>&1 &&
   cargo test -j 6 --workspace --no-fail-fast -- --test-threads=4 >>"$state/guard.log" 2>&1; then
   echo "$started ${commit:0:8} green" >>"$state/history"
+  record_guard green
   # The autonomy dogfood (no network, no model): optional, it never blocks the release.
   if [ -x "$work/target/debug/tmrw" ]; then
     if TIMEOUT=300 "$work/bench/autonomy-dogfood.sh" "$work/target/debug/tmrw" >"$state/dogfood.log" 2>&1; then
@@ -93,6 +110,7 @@ if cargo fmt --all --check >"$state/guard.log" 2>&1 &&
 else
   echo "$commit" >"$state/red"
   echo "$started ${commit:0:8} red, see $state/guard.log" >>"$state/history"
+  record_guard red || true
   echo "nightly: the guard is red on ${commit:0:8}, see $state/guard.log" >&2
   exit 1
 fi

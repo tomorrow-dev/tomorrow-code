@@ -628,6 +628,8 @@ impl Coordinator {
             let (data, cards) = (self.data.clone(), self.jobs.list());
             let _ = tokio::task::spawn_blocking(move || Self::pass(&data, &cards, &System)).await;
             Self::clean(&self.data).await;
+            let data = self.data.clone();
+            let _ = tokio::task::spawn_blocking(move || propose_switch(&data)).await;
         }
     }
 
@@ -750,11 +752,70 @@ fn ask(data: &Path, set: &PrSet, session: &str, repo: &str, reason: &str) {
     }
 }
 
+/// When the nightly left `b1-ready` in the data folder (3 green days in a row), asks the person in
+/// the inbox, once, whether to start the week of exclusive use; the marker becomes `b1-proposed`.
+fn propose_switch(data: &Path) {
+    let ready = data.join("b1-ready");
+    let Ok(days) = std::fs::read_to_string(&ready) else {
+        return;
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_millis() as i64);
+    let Ok(journal) = tmrw_store::Journal::open(data.join("journal.db")) else {
+        return;
+    };
+    let recorded = journal.record_inbox(&tmrw_core::InboxEntry {
+        id: crate::session::uuid(),
+        session: tmrw_core::SessionId(String::new()),
+        project: String::new(),
+        kind: tmrw_core::InboxKind::Framing,
+        question: serde_json::json!({
+            "text": format!(
+                "Bascule B1 prête ({} jours de garde verte), démarre la semaine d'usage exclusif ?",
+                days.trim()
+            ),
+            "options": ["Oui, démarrer", "Pas encore"],
+        }),
+        recommendation: Some(serde_json::json!("Oui, démarrer")),
+        reversible: true,
+        due_at: None,
+        state: tmrw_core::InboxState::Pending,
+        answer: None,
+        settled_by: None,
+        created_at: now,
+        updated_at: now,
+    });
+    if recorded.is_ok() {
+        let _ = std::fs::rename(&ready, data.join("b1-proposed"));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
 
     use super::*;
+
+    #[test]
+    fn the_switch_is_proposed_once_when_the_nightly_says_it_is_ready() {
+        let data = tempfile::tempdir().unwrap();
+        propose_switch(data.path());
+        assert!(!data.path().join("b1-proposed").exists());
+        std::fs::write(data.path().join("b1-ready"), "3\n").unwrap();
+        propose_switch(data.path());
+        assert!(!data.path().join("b1-ready").exists());
+        assert!(data.path().join("b1-proposed").exists());
+        let journal = tmrw_store::Journal::open(data.path().join("journal.db")).unwrap();
+        let pending = journal.inbox_pending(0, 10).unwrap().entries;
+        assert_eq!(pending.len(), 1);
+        assert!(
+            pending[0].question["text"]
+                .as_str()
+                .unwrap()
+                .contains("Bascule B1 prête (3 jours")
+        );
+    }
 
     /// A `git` and a `gh` that answer from a script and write down what they were asked.
     #[derive(Default)]

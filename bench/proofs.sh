@@ -65,6 +65,7 @@ print(f"| Daemon, memory per background session | {d['daemon']['per_session_kib'
 print(f"| Web client, JS payload | {d['web']['client_kib']:.0f} KiB | n/a |")
 PY
 )"
+green_days="$("$root/release/guard-days.sh" 2>/dev/null || echo 0)"
 commit="$(git -C "$root" rev-parse --short HEAD)"
 totals="$(bash docs/internal/parity-totals.sh | awk '/^(fait|à faire|remplacé|hors périmètre) :/')"
 done_lines="$(awk -F' : ' '$1 == "fait" { print $2 }' <<<"$totals")"
@@ -99,6 +100,11 @@ target is missed or when instructions retired, memory or allocations regress by 
 | Measure | Now | Target |
 | --- | --- | --- |
 $perf
+
+## Green guard
+
+Days in a row the full guard (fmt, clippy, tests) has been green on \`main\`: $green_days
+(\`docs/internal/guard-log.md\`, written by the nightly).
 
 ## Clean console
 

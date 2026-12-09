@@ -1,0 +1,8 @@
+# Journal de la garde complète
+
+Une ligne par passage de la nightly (`release/nightly.sh`) : date UTC, commit, résultat. Le compteur de jours verts
+consécutifs (`release/guard-days.sh`) part de la première garde verte qui suit la dernière rouge ; il alimente
+`docs/proofs.md` et, à 3 jours, la proposition de bascule B1 dans l'inbox (`docs/internal/b1-bascule.md`).
+Compteur démarré le 2026-12-09 (décision du jour).
+
+- 2026-12-09T07:00:00Z a4011416 green

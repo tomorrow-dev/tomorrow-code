@@ -32,6 +32,11 @@ target is missed or when instructions retired, memory or allocations regress by 
 | Daemon, memory per background session | 4.14 MiB | 10 MiB |
 | Web client, JS payload | 87 KiB | n/a |
 
+## Green guard
+
+Days in a row the full guard (fmt, clippy, tests) has been green on `main`: 0
+(`docs/internal/guard-log.md`, written by the nightly).
+
 ## Clean console
 
 Every page of the web client runs against a fake daemon in headless Chrome, and the run fails on any console
