@@ -227,6 +227,7 @@
   {
     "type": "subagent_usage",
     "session_id": "s1",
+    "agent": "a1",
     "model": "m",
     "usage": {
       "input_tokens": 0,
