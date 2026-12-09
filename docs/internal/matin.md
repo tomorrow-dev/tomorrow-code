@@ -1,6 +1,6 @@
 # Matin du 2026-12-09
 
-Synthèse de la nuit (114 commits sur `main` depuis le 2026-12-08 20 h). Version 1 à 02 h 20 ; mise à jour jusqu'à la fin des autres agents.
+Synthèse de la nuit (114 commits sur `main` depuis le 2026-12-08 20 h). Dernière passe à 02 h 51 : aucun commit des autres agents depuis 02 h 09, a-trancher.md inchangé.
 
 ## 1. Livré
 
