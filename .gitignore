@@ -1,3 +1,7 @@
 /target
 bench/corpus.jsonl
 __pycache__/
+
+sdk/ts/dist/
+sdk/python/build/
+sdk/python/*.egg-info/

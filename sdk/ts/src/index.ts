@@ -1,8 +1,8 @@
 import { spawn, type ChildProcess } from "node:child_process"
-import { createTmrwClient, type ClientOptions, type TmrwClient } from "./client"
+import { createTmrwClient, type ClientOptions, type TmrwClient } from "./client.js"
 
-export * from "./client"
-export type { paths, components } from "./schema"
+export * from "./client.js"
+export type { paths, components } from "./schema.js"
 
 const DEFAULT_PORT = 7420
 

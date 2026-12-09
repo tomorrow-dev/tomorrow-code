@@ -1,4 +1,4 @@
-import type { paths } from "./schema"
+import type { paths } from "./schema.js"
 
 type Json<T> = T extends { content: { "application/json": infer B } } ? B : unknown
 type Body<P extends keyof paths, M extends keyof paths[P]> = paths[P][M] extends {
