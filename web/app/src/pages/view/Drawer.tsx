@@ -275,7 +275,7 @@ export default function Drawer() {
                 <h3 class="title2" title={say(d().title)}>
                   <Code text={say(d().title)} />
                 </h3>
-                <p class="lead">{d().context}</p>
+                <p class="lead">{say(d().context)}</p>
                 <Body d={d()} />
                 <Show when={sendingBack()}>
                   <textarea

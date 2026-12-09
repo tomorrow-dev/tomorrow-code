@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { send, state } from "../data";
-import { type Key, locale, setLocale, t } from "../i18n";
+import { type Key, locale, say, setLocale, t } from "../i18n";
 import { modelPick, PRESETS } from "../models";
 import { ALL_PAGES } from "../nav";
 import { askWork, type KeyAction, setTellAsked } from "../pages/backlog/keys";
@@ -125,7 +125,7 @@ export default function Palette() {
       })),
     ...state.decisions.map((dec) => ({
       group: t("palette.waiting"),
-      label: dec.title,
+      label: say(dec.title),
       hint: dec.impact_label,
       run: () => navigate("/"),
     })),

@@ -30,7 +30,7 @@ function Details(props: { d: Decision }) {
   return (
     <>
       <Show when={props.d.why}>
-        <p class="ds-ctx">{props.d.context}</p>
+        <p class="ds-ctx">{say(props.d.context)}</p>
       </Show>
       <Show
         when={d().kind === "permission" ? (d() as Extract<Decision["detail"], { kind: "permission" }>) : null}
@@ -246,7 +246,7 @@ export default function DecisionScreen() {
                 <div class="ds-rec">
                   <small>{t("decide.recommended")}</small>
                   <b>{say(d().recommended ?? d().action)}</b>
-                  <p>{d().why ? say(d().why ?? "") : d().context}</p>
+                  <p>{d().why ? say(d().why ?? "") : say(d().context)}</p>
                 </div>
                 <Show when={d().if_no}>
                   {(n) => <p class="ds-no">{t("decide.if_no", { text: say(n()) })}</p>}
