@@ -69,14 +69,17 @@ export function PeriodMenu() {
         class="per-b"
         type="button"
         ref={button}
+        aria-label={t("per.aria")}
         aria-haspopup="listbox"
         aria-expanded={open()}
         onClick={() => show(!open())}
       >
         <Icon name="calendar" />
-        <span class="l">
-          <b>{summary() ? labels(summary() as NonNullable<ReturnType<typeof summary>>).seg : ""}</b>
-        </span>
+        <Show when={period() !== "today"}>
+          <span class="l">
+            <b>{summary() ? labels(summary() as NonNullable<ReturnType<typeof summary>>).seg : ""}</b>
+          </span>
+        </Show>
         <Icon name="down" class="chev" />
       </button>
       <div class="per-m" role="listbox" aria-label={t("per.aria")} hidden={!open()}>

@@ -1,5 +1,6 @@
 import { createMemo, lazy, Show, Suspense } from "solid-js";
 import { isEmpty, state } from "../../data";
+import { projectName } from "../../format";
 import { loadStrings, t } from "../../i18n";
 import { Lazy } from "../../lazy";
 import { navigate, project } from "../../router";
@@ -41,7 +42,7 @@ export default function View() {
               {(p) => (
                 <span class="scope">
                   <span class={`pdot p${p().color}`} />
-                  {p().id}
+                  {projectName(p().id)}
                   <button type="button" title={t("ctx.all")} onClick={() => navigate("/", { project: "" })}>
                     <Icon name="x" />
                   </button>
