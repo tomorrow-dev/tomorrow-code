@@ -5,7 +5,7 @@ import type { Session } from "../src/gen/Session.ts";
 import type { Snapshot } from "../src/gen/Snapshot.ts";
 import type { Ticket } from "../src/gen/Ticket.ts";
 
-export type Scenario = "default" | "load" | "empty" | "extreme";
+export type Scenario = "default" | "load" | "empty" | "extreme" | "real";
 
 /** Fixture of the default scenario: timestamps are offsets in seconds from "now", rebased on load. */
 const fixture = JSON.parse(
@@ -81,6 +81,7 @@ export function snapshot(scenario: Scenario, seq: number): Snapshot {
     };
   }
   if (scenario === "extreme") return extreme(base);
+  if (scenario === "real") return real(base);
   return base;
 }
 
@@ -158,3 +159,65 @@ export function extremize<T>(value: T): T {
   };
   return walk(value) as T;
 }
+
+/** Invented items of a backlog file: the shape and length of a real one (a sentence of about 200 characters, with code). */
+const BACKLOG_TITLES = [
+  "Mettre en place le gabarit de l'application avec `pnpm`, la configuration stricte de `tsconfig.json` et un fichier `.npmrc` qui fige les versions exactes de chaque dépendance du projet",
+  "Écrire la page de liste des tâches : affichage groupé par jour, tri par échéance, état vide illustré et raccourcis clavier pour ajouter, cocher et supprimer une tâche sans quitter le clavier",
+  "Persister les tâches dans `localStorage` avec un schéma versionné, une migration de la première version et un test qui vérifie qu'une donnée corrompue ne bloque pas le démarrage de l'application",
+  "Ajouter le filtre par étiquette : puces cliquables sous le champ de saisie, compteur par étiquette, mémorisation du filtre actif dans l'adresse de la page pour pouvoir le partager facilement",
+  "Brancher la synchronisation avec le serveur de sauvegarde : file d'attente hors ligne, reprise après coupure du réseau, résolution des conflits en gardant la modification la plus récente de chaque champ",
+  "Préparer le thème sombre : variables CSS pour les couleurs, respect de `prefers-color-scheme`, bouton de bascule accessible au clavier et vérification du contraste de chaque texte avec l'outil d'audit",
+  "Découper `App.tsx` en composants testables : en-tête, liste, ligne de tâche, formulaire, avec des propriétés typées et un test de rendu par composant pour figer le comportement attendu avant la refonte",
+  "Mettre en place l'intégration continue locale : un script `check` qui enchaîne le lint, le typage, les tests et la construction, avec une sortie lisible et un code de retour non nul au premier échec",
+  "Gérer les dates récurrentes : tous les jours, chaque semaine, le dernier vendredi du mois, avec un aperçu des trois prochaines occurrences et la possibilité de sauter une occurrence sans casser la série",
+  "Rendre l'interface utilisable sur téléphone : cibles tactiles de 44 pixels, geste de balayage pour terminer une tâche, barre d'ajout fixée en bas et aucun défilement horizontal à 375 pixels de large",
+  "Documenter le projet : un `README.md` qui explique l'installation, les commandes utiles, l'organisation des dossiers et la manière d'ajouter une nouvelle fonctionnalité en suivant les conventions du dépôt",
+  "Exporter et importer les tâches au format JSON : bouton dans les réglages, validation du fichier à l'import, message clair en cas d'erreur et aperçu du nombre de tâches qui seront ajoutées ou remplacées",
+];
+
+/** The default snapshot with the shape of a real project that was just framed: one project whose tickets come from a
+ * backlog file, and one scoping decision per question, all titled with their kind. */
+function real(base: Snapshot): Snapshot {
+  const out = structuredClone(base);
+  const project = {
+    ...(out.projects[0] as Snapshot["projects"][number]),
+    id: "totolist",
+    path: "/home/someone/totolist",
+    github: false,
+    repo: null,
+    ticket_source: "backlog_file" as const,
+    backlog_file: "docs/backlog.md",
+    tickets: BACKLOG_TITLES.length,
+    autonomy: "cautious" as const,
+  };
+  out.projects = [project];
+  out.objectives = [];
+  out.decisions = BACKLOG_TITLES.concat(BACKLOG_TITLES.slice(0, 4)).map((title, i) => ({
+    id: `framing-${i}`,
+    kind: "scoping" as const,
+    title: "framing",
+    context: "",
+    impact: 1000 - i,
+    impact_label: "",
+    signal: "good" as const,
+    estimate_secs: 30,
+    created_at: now() - i * 30,
+    action: "Accept",
+    recommended: title.slice(0, 120),
+    objective: null,
+    project: project.id,
+    outside_envelope: false,
+    detail: {
+      kind: "scoping" as const,
+      questions: [{ text: "framing", options: [title.slice(0, 120), "Autre choix"] }],
+    },
+  }));
+  out.sessions = out.sessions
+    .slice(0, 2)
+    .map((x) => ({ ...x, project: project.id, title: BACKLOG_TITLES[0] as string }));
+  return out;
+}
+
+/** The waiting list of the evening summary in the `real` scenario: 12 titles of 200 characters. */
+export const REAL_WAITING = BACKLOG_TITLES.map((t) => t.padEnd(200, ".").slice(0, 200));

@@ -1,5 +1,5 @@
 // Faux daemon pour le développement du front : même contrat que `tmrw-web`, données factices.
-// Usage : node dev/server.ts [--scenario default|load|empty|extreme] [--latency ms] [--tick ms] [--echo ms]
+// Usage : node dev/server.ts [--scenario default|load|empty|extreme|real] [--latency ms] [--tick ms] [--echo ms]
 import { readFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { parseArgs } from "node:util";
@@ -26,7 +26,15 @@ import type { SystemReport } from "../src/gen/SystemReport.ts";
 import { applyDetailChange } from "../src/sessionState.ts";
 import { attachTerminals, files, git, preview, readFile, saveFile, search, tree } from "./code.ts";
 import { DISCOVERY, projectFrom, WELCOME } from "./project.ts";
-import { extra, extremize, makeDecision, makeSession, type Scenario, snapshot } from "./scenarios.ts";
+import {
+  extra,
+  extremize,
+  makeDecision,
+  makeSession,
+  REAL_WAITING,
+  type Scenario,
+  snapshot,
+} from "./scenarios.ts";
 import { detailFor, liveScript } from "./session.ts";
 import { setSetting, settingsDoc } from "./settings.ts";
 
@@ -573,7 +581,7 @@ const server = createServer(async (req, res) => {
         whats_new: [],
         conflicts: [],
         in_progress: [],
-        waiting: [],
+        waiting: values.scenario === "real" ? REAL_WAITING : [],
         decided: [],
         saved_secs: 0,
         at: null,
