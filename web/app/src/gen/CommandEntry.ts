@@ -29,4 +29,13 @@ fork_tokens?: number | null,
 /**
  * Where a skill was found: `project`, `user`, `plugin` or `bundled`; `None` for the rest.
  */
-source?: string | null, };
+source?: string | null, 
+/**
+ * How many times a skill was used in this project, and the tokens its uses of the last seven
+ * days cost, from the journal; `None` for the rest or without a journal.
+ */
+uses?: number | null, use_tokens?: number | null, 
+/**
+ * When it was last used, in milliseconds since the epoch.
+ */
+last_used_ms?: number | null, };

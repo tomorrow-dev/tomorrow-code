@@ -47,6 +47,15 @@ pub struct CommandEntry {
     /// Where a skill was found: `project`, `user`, `plugin` or `bundled`; `None` for the rest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    /// How many times a skill was used in this project, and the tokens its uses of the last seven
+    /// days cost, from the journal; `None` for the rest or without a journal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uses: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub use_tokens: Option<u32>,
+    /// When it was last used, in milliseconds since the epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_ms: Option<i64>,
 }
 
 /// The commands of a session, and the visibility of its skills.
@@ -72,6 +81,9 @@ mod tests {
             tokens: Some(12),
             fork_tokens: None,
             source: Some("project".into()),
+            uses: Some(3),
+            use_tokens: None,
+            last_used_ms: None,
         };
         let json = serde_json::to_value(&skill).unwrap();
         assert_eq!(json["source"], "project");

@@ -3,7 +3,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tmrw_mcp::Roster;
 use tmrw_store::{Journal, SkillInvocation};
@@ -19,7 +20,15 @@ pub struct SkillDoctor {
     claude_json: Option<PathBuf>,
     /// The working directory of the session: the uses of this project.
     cwd: String,
+    /// What [`SkillDoctor::uses`] last read, and when: reading the journal takes a scan.
+    uses: Arc<Mutex<Option<(Instant, Uses)>>>,
 }
+
+/// The uses of each skill: the count, the tokens of the last seven days, the last use.
+pub(super) type Uses = HashMap<String, (u32, u32, Option<i64>)>;
+
+/// How long the uses read from the journal stay fresh.
+const USES_FRESH: Duration = Duration::from_secs(60);
 
 /// What the report says of one skill.
 #[derive(Default)]
@@ -45,6 +54,7 @@ impl SkillDoctor {
             journal,
             claude_json,
             cwd,
+            uses: Arc::default(),
         }
     }
 
@@ -63,12 +73,7 @@ impl SkillDoctor {
             .as_ref()
             .and_then(|journal| journal.skill_invocations(since).ok())
             .unwrap_or_default();
-        let mut usage = self.usage(session, &invocations);
-        for (name, (count, last)) in self.claude_usage() {
-            let entry = usage.entry(name).or_default();
-            entry.project += count;
-            entry.last_ms = entry.last_ms.max(last);
-        }
+        let usage = self.used(session, &invocations);
         let context = loaded.iter().map(|row| row.tokens).sum::<usize>();
         let mut out = vec![
             format!(
@@ -187,6 +192,61 @@ impl SkillDoctor {
             );
         }
         out.join("\n")
+    }
+
+    /// What each skill was used for: the journal of tmrw and the count of Claude Code together.
+    fn used(&self, session: &str, invocations: &[SkillInvocation]) -> HashMap<String, Usage> {
+        let mut usage = self.usage(session, invocations);
+        for (name, (count, last)) in self.claude_usage() {
+            let entry = usage.entry(name).or_default();
+            entry.project += count;
+            entry.last_ms = entry.last_ms.max(last);
+        }
+        usage
+    }
+
+    /// The uses of each skill in this project over the last seven days, for the menu of the web:
+    /// the count, the tokens of the invocations and the last use in milliseconds.
+    ///
+    /// The last reading is given at once; a stale one is read again in the background, so that
+    /// the scan of the journal never holds the session.
+    pub(super) fn uses(&self) -> Uses {
+        let mut held = self
+            .uses
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let stale = held
+            .as_ref()
+            .is_none_or(|(at, _)| at.elapsed() >= USES_FRESH);
+        if stale {
+            // Marked fresh now, so that one reader at a time refreshes it.
+            let kept = held.take().map(|(_, uses)| uses).unwrap_or_default();
+            *held = Some((Instant::now(), kept));
+            let (this, cell) = (self.clone(), self.uses.clone());
+            std::thread::spawn(move || {
+                let read = this.read_uses();
+                *cell.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+                    Some((Instant::now(), read));
+            });
+        }
+        held.as_ref().map(|(_, uses)| uses.clone()).unwrap_or_default()
+    }
+
+    fn read_uses(&self) -> Uses {
+        let invocations = Journal::open(&self.journal)
+            .ok()
+            .and_then(|journal| journal.skill_invocations(now_ms() - 7 * DAY_MS).ok())
+            .unwrap_or_default();
+        let clamp = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+        self.used("", &invocations)
+            .into_iter()
+            .map(|(name, used)| {
+                (
+                    name,
+                    (clamp(used.project), clamp(used.tokens_7d), used.last_ms),
+                )
+            })
+            .collect()
     }
 
     fn usage(&self, session: &str, invocations: &[SkillInvocation]) -> HashMap<String, Usage> {

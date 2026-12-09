@@ -24,9 +24,10 @@ import {
   memoryNote,
   rulesOf,
   skillRows,
+  skillUse,
 } from "./context";
-import { awaitModel } from "./store";
 import { ContextView } from "./Panel";
+import { awaitModel } from "./store";
 
 function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
@@ -109,7 +110,7 @@ export function SkillsSheet(props: { d: SessionDetail; onClose: () => void }) {
             <li>
               <code>/{s.name}</code>
               <span class="muted">
-                {s.source ?? ""} · {s.tokens ?? 0} tok
+                {s.source ?? ""} · {s.tokens ?? 0} tok · {skillUse(s)}
               </span>
               <select
                 aria-label={s.name}
@@ -459,7 +460,6 @@ export function HooksSheet(props: { d: SessionDetail; onClose: () => void }) {
   );
 }
 
-/** `/memory`: the instruction and memory files of the session; one opens in an editor and saves. */
 /** `/context`: the map of the request, the cache and what the cost model decided, in a full page. */
 export function ContextSheet(props: { d: SessionDetail; onClose: () => void }) {
   const c = () => props.d.context;
@@ -540,6 +540,7 @@ export function ContextSheet(props: { d: SessionDetail; onClose: () => void }) {
   );
 }
 
+/** `/memory`: the instruction and memory files of the session; one opens in an editor and saves. */
 export function MemorySheet(props: { d: SessionDetail; onClose: () => void }) {
   const [settings, { refetch }] = createResource(() => props.d.head.id, loadSettings);
   const [open, setOpen] = createSignal<string | null>(null);

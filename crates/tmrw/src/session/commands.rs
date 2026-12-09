@@ -1085,6 +1085,7 @@ impl tmrw_core::CommandCatalog for SessionCommands {
     fn entries(&self) -> Vec<tmrw_core::CommandEntry> {
         use tmrw_core::{CommandEntry, CommandKind, SkillShown};
         let rows = costs(&self.skills, &self.root);
+        let uses = self.doctor.as_ref().map(SkillDoctor::uses).unwrap_or_default();
         SlashCommands::menu(self)
             .into_iter()
             .map(|command| {
@@ -1111,6 +1112,9 @@ impl tmrw_core::CommandCatalog for SessionCommands {
                         Some(u32::try_from(bytes.div_ceil(4)).unwrap_or(u32::MAX))
                     }),
                     source: row.map(|(.., source)| (*source).to_owned()),
+                    uses: row.map(|_| uses.get(&command.name).map_or(0, |used| used.0)),
+                    use_tokens: row.and_then(|_| uses.get(&command.name).map(|used| used.1)),
+                    last_used_ms: row.and_then(|_| uses.get(&command.name).and_then(|used| used.2)),
                     name: command.name,
                     summary: command.summary,
                 }

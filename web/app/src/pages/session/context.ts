@@ -78,6 +78,13 @@ export const statusKey = (
 export const skillRows = (commands: CommandEntry[]): CommandEntry[] =>
   commands.filter((c) => c.shown != null).sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0));
 
+/** What `/skills` says of the use of a skill: its uses in the project and the day of the last one. */
+export function skillUse(s: CommandEntry, now = Date.now()): string {
+  const days = s.last_used_ms == null ? null : Math.max(0, Math.floor((now - s.last_used_ms) / 86_400_000));
+  const last = days == null ? "" : `${days}d`;
+  return [`${s.uses ?? 0}×`, last].filter(Boolean).join(" · ");
+}
+
 /** What the folder of the session sets, for `/sandbox` and `/permissions`; `null` when unknown. */
 export async function loadSettings(session: string): Promise<SessionSettings | null> {
   const res = await http(`/api/session/settings?${new URLSearchParams({ id: session })}`).catch(() => null);
