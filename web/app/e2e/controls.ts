@@ -42,7 +42,7 @@ const COUNT_SETTINGS = `(() => {
     const cs = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && r.top < innerHeight && r.bottom > 0 && r.left < innerWidth;
   });
-  const units = new Set(seen.map((el) => el.closest('[role="radiogroup"], .av-num') ?? el));
+  const units = new Set(seen.map((el) => el.closest('[role="radiogroup"], .av-num, .seg, .num-in') ?? el));
   return { n: units.size, h: document.documentElement.scrollHeight, vh: innerHeight };
 })()`;
 

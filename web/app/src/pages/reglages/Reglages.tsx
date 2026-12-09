@@ -19,7 +19,7 @@ const Avance = lazy(() => import("./Avance"));
 const load = (): Promise<SettingsDoc> => getJson("/api/settings?scope=global");
 
 const THEME_CHOICES = ["system", "dark", "light"] as const;
-const GROUPS = ["look", "autonomy", "notif", "account", "privacy"] as const;
+const GROUPS = ["autonomy", "look", "notif", "account", "privacy"] as const;
 type Group = (typeof GROUPS)[number];
 type Row = { group: Group; title: string; hint: string; node: () => JSX.Element };
 const groupName = (g: Group) => t(`set.g.${g}`);
@@ -75,6 +75,7 @@ export default function Reglages() {
       hint: t("set.lang_h"),
       node: () => (
         <select
+          class="select"
           aria-label={t("set.lang")}
           value={locale()}
           onChange={(e) => void setLocale(e.currentTarget.value as Locale, true)}
