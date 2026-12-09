@@ -3737,7 +3737,10 @@ body.compact-rail .rail-foot .btn {
     padding: 8px 12px;
   }
   .tour p {
-    display: none;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 }
 .tour p {

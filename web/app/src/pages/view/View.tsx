@@ -1,14 +1,13 @@
 import { createMemo, lazy, Show, Suspense } from "solid-js";
 import { isEmpty, state } from "../../data";
+import { queue } from "../../decisions";
 import { projectName } from "../../format";
 import { loadStrings, t } from "../../i18n";
-import { Lazy } from "../../lazy";
 import { navigate, project } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { Composer } from "./Composer";
 import { onPhone, onScreen, openDecision, reviewing } from "./openDecision";
 import { PeriodMenu } from "./PeriodMenu";
-import { labels, summary } from "./period";
+import { labels, period, summary } from "./period";
 import "./view.css";
 
 const Drawer = lazy(() => import("./Drawer"));
@@ -19,15 +18,26 @@ const screened = () => {
   const d = state.decisions.find((x) => x.id === openDecision());
   return reviewing() || (d !== undefined && onPhone() && onScreen(d));
 };
-const Planned = lazy(() => import("../shared/Routines").then((m) => ({ default: m.Planned })));
 const Home = lazy(() =>
   Promise.all([loadStrings(["composer", "backlog"]), import("./Home")]).then(([, m]) => m),
 );
-const Accounts = lazy(() => import("./Side").then((m) => ({ default: m.Accounts })));
 const FirstRunCard = lazy(() =>
   Promise.all([loadStrings("onboarding"), import("../onboarding/FirstRunCard")]).then(([, m]) => m),
 );
 const Welcome = lazy(() => Promise.all([loadStrings("onboarding"), import("./Welcome")]).then(([, m]) => m));
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return t(h < 12 ? "home.hi_am" : h < 18 ? "home.hi_pm" : "home.hi_eve");
+};
+
+/** « 4 things need you today. About 4 min. »: what waits and how long it takes, never a count of internals. */
+const need = (): string => {
+  const n = queue().length;
+  if (n === 0) return t("home.calm");
+  const min = Math.max(1, Math.round(queue().reduce((s, d) => s + d.estimate_secs, 0) / 60));
+  return t(n === 1 ? "home.need_one" : "home.need", { n, min });
+};
 
 export default function View() {
   const scoped = createMemo(() => state.projects.find((p) => p.id === project()));
@@ -36,8 +46,9 @@ export default function View() {
     <main class="page pg-view">
       <header class="page-head">
         <div>
-          <h1>{sub()?.title ?? t("per.today.title")}</h1>
+          <h1>{period() === "today" ? greeting() : (sub()?.title ?? greeting())}</h1>
           <p class="head-sub">
+            <Show when={period() === "today"}>{need()} </Show>
             <Show when={scoped()}>
               {(p) => (
                 <span class="scope">
@@ -63,7 +74,6 @@ export default function View() {
           </Suspense>
         }
       >
-        <Composer />
         <Suspense>
           <FirstRunCard />
         </Suspense>
@@ -73,12 +83,6 @@ export default function View() {
               <Home />
             </Suspense>
           </div>
-          <aside>
-            <Planned />
-            <Lazy height={0}>
-              <Accounts />
-            </Lazy>
-          </aside>
         </div>
         <Show when={openDecision() || reviewing()}>
           <Show when={screened()} fallback={<Drawer />}>

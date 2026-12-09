@@ -3,9 +3,9 @@ import { t } from "../i18n";
 import { path } from "../router";
 
 const STORAGE = "tmrw.tour";
-const STEPS = ["home", "roadmap", "workshop"] as const;
+const STEPS = ["bar", "you", "jump"] as const;
 
-/** First launch: three bubbles (Home, Roadmap, Atelier); seen once, kept on the device. */
+/** First launch: three bubbles (the bar, what waits, the palette); seen once, kept on the device. */
 export default function Tour() {
   const [step, setStep] = createSignal(0);
   const [open, setOpen] = createSignal(localStorage.getItem(STORAGE) !== "done");
@@ -16,7 +16,7 @@ export default function Tour() {
     } catch {}
   };
   const last = () => step() === STEPS.length - 1;
-  const name = () => STEPS[step()] ?? "home";
+  const name = () => STEPS[step()] ?? "bar";
   return (
     <Show when={open() && path() === "/"}>
       <div class="tour" role="dialog" aria-label={t("tour.aria")} data-step={name()}>

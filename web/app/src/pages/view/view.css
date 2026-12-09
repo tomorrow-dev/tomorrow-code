@@ -224,9 +224,8 @@
 
 .pg-view .grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 28px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
 }
 .pg-view .sec + .sec {
   margin-top: 28px;
@@ -1106,7 +1105,7 @@
 }
 .pg-view .hm-sum {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--fs-lg);
   color: var(--strong);
 }
 .pg-view .hm-done {
@@ -1127,6 +1126,19 @@
   font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--muted);
+}
+.pg-view .hm-sec h2 small {
+  margin-left: var(--sp-2);
+  font-weight: 400;
+  color: var(--faint);
+}
+.pg-view .hm-calm {
+  margin: 0;
+  color: var(--muted);
+}
+.pg-view .hm-ok .tx b {
+  color: var(--muted);
+  font-weight: 500;
 }
 .pg-view .hm-none {
   margin: 0;
@@ -1179,6 +1191,125 @@
   }
   .pg-view .hm-eta {
     display: none;
+  }
+}
+
+/* Accueil v2 : « À toi maintenant », une carte, le reste replié */
+.pg-view .uy h2 small {
+  margin-left: var(--sp-2);
+  font-weight: 400;
+  color: var(--faint);
+}
+.pg-view .uy-card {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.pg-view .uy-who {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  min-width: 0;
+  color: var(--muted);
+}
+.pg-view .uy-who b {
+  color: var(--strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-view .uy-card h3 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  color: var(--strong);
+  overflow-wrap: anywhere;
+}
+.pg-view .uy-ctx {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.pg-view .uy-cons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--sp-3);
+}
+.pg-view .uy-cons > div {
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+.pg-view .uy-cons b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+}
+.pg-view .uy-yes b {
+  color: var(--ok);
+}
+.pg-view .uy-no b {
+  color: var(--muted);
+}
+.pg-view .uy-cons p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.pg-view .uy-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.pg-view .uy-fold,
+.pg-view .uy-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--sp-2);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pg-view .uy-fold[aria-expanded="true"] .i {
+  transform: rotate(90deg);
+}
+.pg-view .uy-rest {
+  display: grid;
+}
+.pg-view .uy-line {
+  color: var(--text);
+}
+.pg-view .uy-line .tx {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.pg-view .uy-line b,
+.pg-view .uy-line small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .pg-view .uy-acts .btn {
+    flex: 1 1 100%;
+    min-height: 48px;
   }
 }
 

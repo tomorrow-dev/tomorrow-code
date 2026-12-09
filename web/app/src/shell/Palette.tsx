@@ -1,12 +1,20 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { send, state } from "../data";
+import { queue } from "../decisions";
 import { type Key, locale, say, setLocale, t } from "../i18n";
 import { modelPick, PRESETS } from "../models";
 import { ALL_PAGES } from "../nav";
 import { askWork, type KeyAction, setTellAsked } from "../pages/backlog/keys";
 import { navigate, param, path, project } from "../router";
 import { applyTheme, THEMES } from "../theme";
-import { paletteOpen, sessionCommands, setComposerInsert, setPaletteOpen, toast } from "../ui";
+import {
+  paletteOpen,
+  sessionCommands,
+  setComposerInsert,
+  setNewProjectOpen,
+  setPaletteOpen,
+  toast,
+} from "../ui";
 
 /** The page has no bar "Dis-moi" (session, new session, code): the work page opens first. */
 const withTell = (run: () => void) => () => {
@@ -31,7 +39,12 @@ interface Entry {
   label: string;
   hint: string;
   run: () => void;
+  /** Rare commands only show once something is typed. */
+  rare?: boolean;
 }
+
+/** What the palette shows at rest: the few things most people come for. */
+const REST_PAGES = new Set(["view", "work", "settings"]);
 
 export default function Palette() {
   const [query, setQuery] = createSignal("");
@@ -44,11 +57,28 @@ export default function Palette() {
   let input: HTMLInputElement | undefined;
 
   const entries = createMemo<Entry[]>(() => [
+    ...(queue().length > 0
+      ? [
+          {
+            group: t("palette.suggested"),
+            label: t("palette.answer_n", { n: queue().length }),
+            hint: "",
+            run: () => navigate("/"),
+          },
+        ]
+      : []),
+    {
+      group: t("palette.suggested"),
+      label: t("palette.start"),
+      hint: "",
+      run: () => setNewProjectOpen(true),
+    },
     ...ALL_PAGES.filter((p) => p.id !== "new" && (p.id !== "code" || project())).map((p) => ({
       group: t("palette.go"),
       label: t(p.label),
       hint: p.key ? `g ${p.key}` : "",
       run: () => navigate(p.path),
+      rare: !REST_PAGES.has(p.id),
     })),
     ...state.projects.map((p) => ({
       group: t("palette.projects"),
@@ -58,6 +88,7 @@ export default function Palette() {
     })),
     {
       group: t("keys.work"),
+      rare: true,
       label: t("palette.work_create"),
       hint: "C",
       run: () => {
@@ -67,6 +98,7 @@ export default function Palette() {
     },
     ...(["list", "board", "timeline"] as const).map((v) => ({
       group: t("keys.work"),
+      rare: true,
       label: t(`wk.${v}` as Key),
       hint: "V",
       run: () => navigate(`/travail?v=${v}`),
@@ -75,12 +107,14 @@ export default function Palette() {
       ? [
           {
             group: t("keys.work"),
+            rare: true,
             label: t("palette.work_filter"),
             hint: "/",
             run: () => askWork("filter"),
           },
           ...WORK_KEYS.map(([action, label, hint]) => ({
             group: t("keys.work"),
+            rare: true,
             label: t(label),
             hint,
             run: () => askWork(action),
@@ -90,6 +124,7 @@ export default function Palette() {
     { group: t("palette.actions"), label: t("nav.new_session"), hint: "n", run: () => navigate("/nouvelle") },
     {
       group: t("palette.actions"),
+      rare: true,
       label: t("palette.pair"),
       hint: t("palette.pair_hint"),
       run: () => navigate("/systeme"),
@@ -102,12 +137,14 @@ export default function Palette() {
     })),
     {
       group: t("palette.actions"),
+      rare: true,
       label: t("palette.language", { name: locale() === "fr" ? "English" : "Français" }),
       hint: "",
       run: () => void setLocale(locale() === "fr" ? "en" : "fr", true),
     },
     ...state.sessions.map((s) => ({
       group: t("palette.sessions"),
+      rare: true,
       label: s.title,
       hint: s.status,
       run: () => navigate(`/session?s=${s.id}`),
@@ -116,6 +153,7 @@ export default function Palette() {
       .filter((s) => s.state === "working" || s.state === "waiting" || s.state === "queued")
       .map((s) => ({
         group: t("palette.peers"),
+        rare: true,
         label: t("palette.message_to", { name: s.title }),
         hint: s.status,
         run: () => {
@@ -125,6 +163,7 @@ export default function Palette() {
       })),
     ...state.decisions.map((dec) => ({
       group: t("palette.waiting"),
+      rare: true,
       label: say(dec.title),
       hint: dec.impact_label,
       run: () => navigate("/"),
@@ -133,12 +172,14 @@ export default function Palette() {
       .filter((s) => s.state === "waiting")
       .map((s) => ({
         group: t("palette.waiting"),
+        rare: true,
         label: s.title,
         hint: s.status,
         run: () => navigate(`/session?s=${s.id}`),
       })),
     ...sessionCommands().map((c) => ({
       group: t("palette.commands"),
+      rare: true,
       label: `/${c.name}`,
       hint: c.summary,
       run: () => setComposerInsert(`/${c.name} `),
@@ -146,6 +187,7 @@ export default function Palette() {
     ...(path() === "/session" && param("s")
       ? PRESETS.map((p) => ({
           group: t("palette.models"),
+          rare: true,
           label: p.label,
           hint: "",
           run: () => {
@@ -156,6 +198,7 @@ export default function Palette() {
       : []),
     ...state.accounts.map((a) => ({
       group: t("palette.accounts"),
+      rare: true,
       label: t("palette.switch_to", { name: a.name }),
       hint: `${a.provider} · ${a.plan}`,
       run: () => toast(t("palette.switched", { name: a.name })),
@@ -164,20 +207,19 @@ export default function Palette() {
   const results = createMemo(() => {
     if (target()) return [];
     const q = query().trim().toLowerCase();
-    if (!q) return entries();
+    if (!q) return entries().filter((e) => !e.rare);
     const found = entries().filter((e) => `${e.label} ${e.hint} ${e.group}`.toLowerCase().includes(q));
-    // A sentence nothing here recognizes goes to the bar "Dis-moi".
+    // What nothing here recognizes, or anything typed: « Or ask me » sends the sentence to the bar "Dis-moi".
     const said = query().trim();
-    return found.length > 0
-      ? found
-      : [
-          {
-            group: t("keys.work"),
-            label: t("palette.work_ask", { text: said }),
-            hint: "",
-            run: withTell(() => setTellAsked(said)),
-          },
-        ];
+    return [
+      ...found,
+      {
+        group: t("palette.ask"),
+        label: t("palette.work_ask", { text: said }),
+        hint: "",
+        run: withTell(() => setTellAsked(said)),
+      },
+    ];
   });
   createEffect(() => {
     if (paletteOpen()) {

@@ -17,7 +17,11 @@ import { backlogStamp, loadBacklog } from "../backlog/backlog";
 import { EmptyBig } from "../shared/EmptyBig";
 import Evening from "./Evening";
 import { onScreen, setOpenDecision, setReviewing, setReviewScope } from "./openDecision";
+import { UpToYou } from "./UpToYou";
 
+const LINE = 120;
+const DOING_MAX = 3;
+const SHIPPED_MAX = 4;
 const startOfToday = (): number => new Date().setHours(0, 0, 0, 0) / 1000;
 const dueSecs = (due: string): number => new Date(`${due}T00:00:00`).getTime() / 1000;
 const proven = (i: BacklogItem): number => i.criteria.filter((c) => c.proof !== null).length;
@@ -44,6 +48,7 @@ function Skeletons() {
   return (
     <div class="hm" aria-busy="true">
       <SkeletonWord />
+      <Skeleton height="220px" />
       <Skeleton width="60%" height="24px" />
       <For each={[0, 1, 2]}>{() => <Skeleton height="48px" />}</For>
     </div>
@@ -87,6 +92,9 @@ export default function Home() {
       };
     });
   };
+  /** The projects in scope that have no question: said as « All clear », never left out. */
+  const clear = () =>
+    state.projects.filter((p) => inScope(p.id) && !queue().some((d) => d.project === p.id)).slice(0, 5);
   const answer = (key: string, list: Decision[]) => {
     if (list.some(onScreen)) {
       setReviewScope(key);
@@ -120,62 +128,48 @@ export default function Home() {
           }
         >
           <div class="hm">
-            <Evening />
-            <div class="hm-glance" role="group" aria-label={t("home.today")}>
-              <div classList={{ "hm-you": waiting() > 0 }}>
-                <b>{waiting()}</b>
-                <small>{t("home.you")}</small>
-              </div>
-              <div>
-                <b>{doing().length}</b>
-                <small>{t("home.doing_title")}</small>
-              </div>
-              <div>
-                <b>{shipped().length}</b>
-                <small>{t("home.shipped")}</small>
-              </div>
-            </div>
-            <p class="hm-sum">
-              {t("home.today")}{" "}
-              <span class="hm-done">
-                {shipped().length === 1
-                  ? t("home.delivered_one")
-                  : t("home.delivered", { n: shipped().length })}
-              </span>
-              {" · "}
-              <span class="hm-run">{t("home.doing", { n: doing().length })}</span>
-              {" · "}
-              <span classList={{ "hm-you": waiting() > 0, "hm-nil": waiting() === 0 }}>
-                {waiting() > 0 ? t("home.waiting", { n: waiting() }) : t("home.nothing")}
-              </span>
-            </p>
-
-            <Show when={waiting() > 0}>
-              <section class="hm-sec" aria-label={t("home.you")}>
-                <h2>{t("home.you")}</h2>
-                <For each={lines()}>
-                  {({ key, list, distinct, repeat }) => (
-                    <div class="hm-row hm-q" data-id={list[0]?.id} onClick={() => answer(key, list)}>
-                      <span class="tx">
-                        <b>
-                          {key ? projectName(key) : t("drawer.all_projects")}
-                          {" — "}
-                          {t("home.questions", { n: distinct })}
-                        </b>
-                        <small title={list[0] ? decisionTitle(list[0]) : ""}>
-                          {list[0] ? short(decisionTitle(list[0])) : ""}
-                          {repeat > 1 ? ` ×${repeat}` : ""}
-                        </small>
-                        <Show when={list[0]?.if_no ?? list[0]?.why}>
-                          {(why) => <small class="hm-why">{short(say(why()))}</small>}
-                        </Show>
-                      </span>
-                      <button class="btn sm" type="button" data-act>
-                        {t("home.answer")}
-                      </button>
-                    </div>
-                  )}
-                </For>
+            <UpToYou />
+            <Show when={waiting() === 0}>
+              <p class="hm-calm">{t("home.calm")}</p>
+            </Show>
+            <Show when={lines().length > 0 || clear().length > 0 || mine().length > 0}>
+              <section class="hm-sec" aria-label={t("home.projects")}>
+                <h2>
+                  {t("home.projects")}
+                  <small>{t("home.in_total", { n: queue().length })}</small>
+                </h2>
+                <div class="hm-box">
+                  <For each={lines()}>
+                    {({ key, list, distinct, repeat }) => (
+                      <div class="hm-row hm-q" data-id={list[0]?.id} onClick={() => answer(key, list)}>
+                        <span class="tx">
+                          <b>{key ? projectName(key) : t("drawer.all_projects")}</b>
+                          <small title={list[0] ? decisionTitle(list[0]) : ""}>
+                            {t("home.urgent", {
+                              text: list[0] ? short(decisionTitle(list[0]), LINE) : "",
+                            })}
+                            {repeat > 1 ? ` ×${repeat}` : ""}
+                          </small>
+                        </span>
+                        <small class="hm-eta">{t("home.questions", { n: distinct })}</small>
+                        <button class="btn sm" type="button" data-act>
+                          {t("home.answer")}
+                        </button>
+                      </div>
+                    )}
+                  </For>
+                  <For each={clear()}>
+                    {(p) => (
+                      <div class="hm-row hm-ok">
+                        <span class="tx">
+                          <b>{projectName(p.id)}</b>
+                          <small>{t("home.nothing_line")}</small>
+                        </span>
+                        <small class="hm-eta">{t("home.clear")}</small>
+                      </div>
+                    )}
+                  </For>
+                </div>
                 <Show when={lines().length > 1 && queue().filter(onScreen).length > 1}>
                   <button
                     class="btn sm"
@@ -202,9 +196,31 @@ export default function Home() {
               </section>
             </Show>
 
+            <div class="hm-glance" role="group" aria-label={t("home.today")}>
+              <div classList={{ "hm-you": waiting() > 0 }}>
+                <b>{waiting()}</b>
+                <small>{t("uy.title")}</small>
+              </div>
+              <div>
+                <b>{doing().length}</b>
+                <small>{t("home.doing_title")}</small>
+              </div>
+              <div>
+                <b>{shipped().length}</b>
+                <small>{t("home.shipped")}</small>
+              </div>
+            </div>
+            <p class="hm-sum">{t("home.sum", { doing: doing().length, done: shipped().length })}</p>
+
             <section class="hm-sec" aria-label={t("home.doing_title")}>
-              <h2>{t("home.doing_title")}</h2>
-              <For each={doing()} fallback={<p class="hm-none">{t("home.doing_none")}</p>}>
+              <h2>
+                {t("home.doing_title")}
+                <small>{doing().length}</small>
+              </h2>
+              <For
+                each={doing().slice(0, DOING_MAX)}
+                fallback={<p class="hm-none">{t("home.doing_none")}</p>}
+              >
                 {(i) => (
                   <div class="hm-row">
                     <Who project={i.project} title={i.title} />
@@ -216,18 +232,27 @@ export default function Home() {
                   </div>
                 )}
               </For>
+              <Show when={doing().length > DOING_MAX}>
+                <p class="hm-none">{t("home.more_n", { n: doing().length - DOING_MAX })}</p>
+              </Show>
             </section>
 
             <section class="hm-sec" aria-label={t("home.shipped")}>
               <h2>{t("home.shipped")}</h2>
-              <For each={shipped()} fallback={<p class="hm-none">{t("home.shipped_none")}</p>}>
+              <For
+                each={shipped().slice(0, SHIPPED_MAX)}
+                fallback={<p class="hm-none">{t("home.shipped_none")}</p>}
+              >
                 {(i) => (
                   <div class="hm-row">
                     <Who project={i.project} title={i.title} />
-                    <Badge status="done" />
+                    <small class="hm-eta">{plainDate(i.updated_at)}</small>
                   </div>
                 )}
               </For>
+              <Show when={shipped().length > SHIPPED_MAX}>
+                <p class="hm-none">{t("home.more_n", { n: shipped().length - SHIPPED_MAX })}</p>
+              </Show>
             </section>
 
             <Show when={active().length > 0}>
@@ -253,6 +278,7 @@ export default function Home() {
                 </For>
               </section>
             </Show>
+            <Evening />
           </div>
         </Show>
       </Show>

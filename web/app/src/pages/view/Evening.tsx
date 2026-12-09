@@ -7,8 +7,6 @@ import { getJson, http } from "../../net";
 import { createResource } from "../../resource";
 import { ErrorCard } from "../../ui/ErrorCard";
 
-const WAITING_SHOWN = 3;
-
 const load = (): Promise<EveningSummary | "error"> =>
   getJson<EveningSummary>("/api/summary").catch(() => "error" as const);
 
@@ -25,12 +23,7 @@ export default function Evening() {
     const s = data();
     return s &&
       s !== "error" &&
-      (s.delivered > 0 ||
-        s.whats_new.length > 0 ||
-        s.in_progress.length > 0 ||
-        s.waiting.length > 0 ||
-        s.decided.length > 0 ||
-        s.conflicts.length > 0)
+      (s.delivered > 0 || s.whats_new.length > 0 || s.decided.length > 0 || s.conflicts.length > 0)
       ? s
       : null;
   };
@@ -82,25 +75,6 @@ export default function Evening() {
                 <For each={s().conflicts}>{(c) => <li>{c.proposal}</li>}</For>
               </ul>
             </Show>
-            <Show when={s().in_progress.length > 0}>
-              <h2>{t("eve.doing")}</h2>
-              <ul>
-                <For each={s().in_progress.slice(0, WAITING_SHOWN)}>
-                  {(title) => <li class="eve-li">{firstSentence(title, 80)}</li>}
-                </For>
-              </ul>
-            </Show>
-            <Show when={s().waiting.length > 0}>
-              <h2>{t("eve.waiting")}</h2>
-              <ul class="eve-waiting">
-                <For each={s().waiting.slice(0, WAITING_SHOWN)}>
-                  {(title) => <li class="eve-li">{firstSentence(title, 80)}</li>}
-                </For>
-              </ul>
-              <Show when={s().waiting.length > WAITING_SHOWN}>
-                <p class="muted">{t("home.more", { n: s().waiting.length - WAITING_SHOWN })}</p>
-              </Show>
-            </Show>
             <Show when={s().decided.length > 0}>
               <h2>{t("eve.decided")}</h2>
               <ul>
@@ -116,7 +90,8 @@ export default function Evening() {
                 </For>
               </ul>
             </Show>
-            <p>
+            <details class="eve-adv">
+              <summary>{t("eve.advanced")}</summary>
               <label>
                 {t("eve.at")}{" "}
                 <select value={s().at ?? ""} onChange={(e) => void setAt(e.currentTarget.value || null)}>
@@ -124,7 +99,7 @@ export default function Evening() {
                   <For each={hours(s().at)}>{(h) => <option value={h}>{h}</option>}</For>
                 </select>
               </label>
-            </p>
+            </details>
             <Show when={s().whats_new.length > 0}>
               <h2>{t("eve.new")}</h2>
               <ul>

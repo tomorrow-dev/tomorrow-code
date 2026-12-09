@@ -146,7 +146,7 @@ export default function Tell() {
 
   const say = async (sentence: string) => {
     const said = parse(sentence);
-    if (!said) return;
+    if (!said) return void (sentence.trim() && toast(t("tell.unknown"), { error: true }));
     setText("");
     if (said.verb === "yes" || said.verb === "later") {
       const [first] = queue();
