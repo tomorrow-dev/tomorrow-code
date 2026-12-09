@@ -20,6 +20,7 @@ async-trait.workspace = true
 clap.workspace = true
 futures.workspace = true
 perf-event2.workspace = true
+ratatui.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

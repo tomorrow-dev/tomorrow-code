@@ -5010,6 +5010,7 @@ dependencies = [
  "divan",
  "futures",
  "perf-event2",
+ "ratatui",
  "serde",
  "serde_json",
  "tempfile",

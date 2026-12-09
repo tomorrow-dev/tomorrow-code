@@ -24,7 +24,7 @@ use tmrw::bench::perf::Perf;
 use crate::daemon::DaemonFootprint;
 use crate::hot::{Micro, Peak};
 use crate::load::Point;
-use crate::tui::TuiFootprint;
+use crate::tui::{TuiFootprint, TuiLatency};
 use crate::web::WebFootprint;
 
 /// Spec target: first input of `tmrw -p`, in ms.
@@ -43,6 +43,13 @@ pub const TARGET_CONCURRENT_PEAK_RATIO: f64 = 1.5;
 
 /// Spec target (3, memory control): what the terminal screen holds at 10 000 turns, in KiB.
 pub const TARGET_TUI_KIB: f64 = 25.0 * 1024.0;
+/// Spec target (backlog, perceived speed): the first screen of the terminal, in ms.
+pub const TARGET_TUI_FIRST_FRAME_MS: f64 = 50.0;
+/// Target (backlog, perceived speed, "instant"): a session of 1 000 turns restored and drawn, in ms.
+pub const TARGET_TUI_OPEN_MS: f64 = 100.0;
+/// Target (backlog, perceived speed, "no stutter"): the 99th percentile of one streamed delta
+/// applied and drawn, in ms: a frame at 60 Hz.
+pub const TARGET_TUI_STREAM_P99_MS: f64 = 16.0;
 /// Spec target (2-web § 1): what the idle web server adds to the daemon, in KiB.
 pub const TARGET_WEB_IDLE_KIB: f64 = 2.0 * 1024.0;
 /// Spec target (2-web § 1): what one connected web client costs, in KiB.
@@ -76,6 +83,9 @@ pub struct Report {
     /// The terminal screen's memory after 10 000 turns.
     #[serde(default)]
     pub tui: Option<TuiFootprint>,
+    /// The time the terminal screen takes: first frame, session open, streaming.
+    #[serde(default)]
+    pub tui_latency: Option<TuiLatency>,
     /// The sessions of the real daemon, informational: it never blocks.
     #[serde(default)]
     pub daemon: Option<DaemonFootprint>,
@@ -301,6 +311,26 @@ impl Report {
                 Some(TARGET_TUI_KIB),
             );
         }
+        if let Some(latency) = &self.tui_latency {
+            push(
+                "tui.first_frame_ms".into(),
+                latency.first_frame_ms,
+                Unit::Ms,
+                Some(TARGET_TUI_FIRST_FRAME_MS),
+            );
+            push(
+                "tui.open_ms".into(),
+                latency.open_ms,
+                Unit::Ms,
+                Some(TARGET_TUI_OPEN_MS),
+            );
+            push(
+                "tui.stream_p99_ms".into(),
+                latency.stream_p99_ms,
+                Unit::Ms,
+                Some(TARGET_TUI_STREAM_P99_MS),
+            );
+        }
         for peak in &self.peaks {
             push(
                 format!("peak.{}.ratio", peak.name),
@@ -512,6 +542,19 @@ pub fn render_summary(report: &Report) -> String {
             tui.growth_kib, TARGET_TUI_KIB
         );
     }
+    if let Some(latency) = &report.tui_latency {
+        let _ = writeln!(
+            out,
+            "terminal time: first frame {:.2} ms, 1 000-turn session open {:.1} ms, streaming p99 {:.2} ms (max {:.2} ms) (targets {} ms, {} ms, {} ms)",
+            latency.first_frame_ms,
+            latency.open_ms,
+            latency.stream_p99_ms,
+            latency.stream_max_ms,
+            TARGET_TUI_FIRST_FRAME_MS,
+            TARGET_TUI_OPEN_MS,
+            TARGET_TUI_STREAM_P99_MS
+        );
+    }
     if let Some(daemon) = &report.daemon {
         let _ = writeln!(
             out,
@@ -629,6 +672,7 @@ mod tests {
             peaks: Vec::new(),
             web: None,
             tui: None,
+            tui_latency: None,
             daemon: None,
             not_measurable: Vec::new(),
             known_misses: BTreeMap::new(),

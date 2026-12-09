@@ -53,9 +53,11 @@ PR) :
   `progress` n'existe plus (la clé de config `notifications.push.progress` reste acceptée, sans effet).
 - [ ] Maquettes premium (`glow-up`) : design system et 3 écrans (chat, objectifs, usage), à valider avant de les
   produire.
-- [ ] Vitesse perçue mesurée : première saisie ≤ 50 ms, aucun spinner de plus de 300 ms sans texte, ouverture de
-  session instantanée, flux sans saccade ; le web en banc aussi. Fait (TUI) : tests de `view.rs` (première image
-  < 50 ms en médiane, jamais de spinner sans mot). Reste : ouverture de session, flux sans saccade, banc web.
+- [x] Vitesse perçue mesurée : première saisie ≤ 50 ms, aucun spinner de plus de 300 ms sans texte, ouverture de
+  session instantanée, flux sans saccade ; le web en banc aussi. Fait : tests de `view.rs` (première image
+  < 50 ms en médiane, jamais de spinner sans mot) ; `bench/perf.sh` chronomètre l'écran du TUI (première image, ouverture d'une session de
+  1 000 tours ≤ 100 ms, flux p99 ≤ 16 ms ; base refaite) ; banc web `e2e:spinners` (aucun placeholder > 300 ms sans mot). Le démarrage du
+  processus TUI sous pty n'est pas chronométré.
 - [x] Audit A1-002 (fait : `24bef07a`, la raison du « Go » est dite dans la note du pilote) et `tmrw update` qui relance le démon (fait le 2026-12-09 : `update::update` redémarre le service installé après une installation). (A1-003 fait :
   `agent_lines` lisait les lignes du journal comme des messages entiers au lieu des blocs seuls.)
 - [x] Docs : `autonomous-work.md` (limites à jour : plus que `tmrw update` sans redémarrage du daemon), `CLAUDE.md` à 77
@@ -109,10 +111,13 @@ Détail : `docs/internal/decisions.md`, de « Pilotage : le développeur non tec
 Ordre de livraison (décision du 2026-12-08 : après P5, P4c, P2, P3, P11, P14, puis le reste) ; chaque écran passe la recette de « Finition » (captures 375/1024/1440 clair et sombre,
 Lighthouse ≥ 95, clavier complet). TUI et web dans le même lot.
 
-- [ ] P1. Design system : jetons (couleurs d'état uniques partout, espacements, rayons, ombres, Inter + JetBrains
+- [x] P1. Design system : jetons (couleurs d'état uniques partout, espacements, rayons, ombres, Inter + JetBrains
   Mono embarquées, icônes Lucide), composants (ligne, carte, bouton, badge d'état, barre de progression, feuille
   mobile, palette Ctrl+K), états vides, squelettes stables, erreurs ; clair et sombre. Banc de captures de référence
-  et test « DOM au repos » (aucune mutation sans événement) dans `e2e`.
+  et test « DOM au repos » (aucune mutation sans événement) dans `e2e`. Livré : jetons d'état (`--st-*`), échelles d'espacement
+  (`--sp-1..6`), de rayons (`--radius*`) et trois ombres (`--shadow-menu|pop|modal`) appliquées à toutes les feuilles, Inter et
+  JetBrains Mono embarquées, icônes Lucide inline, composants, squelettes avec leur mot, bancs de captures et de repos. Reste humain :
+  la validation des maquettes (`glow-up`).
 - [x] P2. Accueil : « Aujourd'hui : N livrés · N en cours · N qui t'attend », boîte « à toi », liste « En cours » (une
   ligne vivante par élément : projet, titre, étape en mots simples, progression, temps restant), fil « Livré
   aujourd'hui », une ligne par jalon actif ; tous projets confondus. TUI : compteurs dans le pied, liste dans `/status`. (Web fait ; TUI : « à toi : N » dans le pied fait, liste dans `/status` : reste.)

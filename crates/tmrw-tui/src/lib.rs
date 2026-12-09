@@ -93,6 +93,7 @@ pub use permission::{
 pub use permissions_panel::{BlockedCall, PermissionsDialog, RuleKind, RuleRow, RuleWhere};
 pub use release_notes::ReleaseNotes;
 pub use run::run;
+pub use view::render;
 pub use shell::{Shell, ShellOutput};
 pub use skills::{Expanded, MenuCommand, Origin, Shown, SkillRow, SlashCommands};
 pub use spinner::Spinner;

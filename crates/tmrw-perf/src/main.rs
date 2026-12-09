@@ -72,6 +72,9 @@ enum Command {
     /// One measure of the terminal screen in this process; run by the others, which read its JSON
     #[command(hide = true)]
     TuiPoint,
+    /// The time the terminal screen takes, in this process; run by the others, which read its JSON
+    #[command(hide = true)]
+    TuiLatency,
 }
 
 #[derive(Subcommand)]
@@ -143,6 +146,13 @@ fn run(command: Command) -> Result<ExitCode, String> {
             println!(
                 "{}",
                 serde_json::to_string(&tui::run_point()).map_err(|error| error.to_string())?
+            );
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::TuiLatency => {
+            println!(
+                "{}",
+                serde_json::to_string(&tui::run_latency()?).map_err(|error| error.to_string())?
             );
             Ok(ExitCode::SUCCESS)
         }
@@ -255,6 +265,8 @@ fn collect(measure: &Measure) -> Result<Report, String> {
     let web = web::run_points(measure.runs)?;
     eprintln!("terminal screen");
     let tui = tui::run_points(measure.runs)?;
+    eprintln!("terminal latency");
+    let tui_latency = tui::run_latency_points(measure.runs)?;
     eprintln!("daemon sessions");
     let daemon = daemon::run(&tmrw_bin)
         .map_err(|error| eprintln!("daemon bench skipped: {error}"))
@@ -277,6 +289,7 @@ fn collect(measure: &Measure) -> Result<Report, String> {
         peaks,
         web: Some(web),
         tui: Some(tui),
+        tui_latency: Some(tui_latency),
         daemon,
         not_measurable: not_measurable(),
         known_misses: Default::default(),
@@ -287,7 +300,7 @@ fn collect(measure: &Measure) -> Result<Report, String> {
 fn not_measurable() -> Vec<String> {
     [
         "Per-session private memory: the figures are the growth of the whole process divided by the session count; the allocator does not attribute bytes to a session.",
-        "Interactive first input: only `tmrw -p` waiting on stdin is timed, not the TUI.",
+        "Interactive first input: `tmrw -p` waiting on stdin is timed as a process; the TUI is timed in-process (first frame, session open, streaming), without a pty or the process start.",
     ]
     .map(String::from)
     .to_vec()
