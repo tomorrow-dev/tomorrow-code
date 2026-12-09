@@ -74,8 +74,6 @@ Cochés avec preuve : connecteurs de tickets, parité web (restes ligne par lign
   du flux. Le retard de la page Session : `/api/system` (appelé par chaque page pour l'offre du service) sondait le socket du
   daemon lui-même sur un thread du runtime et attendait 2 s, bloquant les autres requêtes, dont le snapshot. Aussi corrigés :
   422 à l'ouverture d'une session finie (menu, titre, historique) et 401 de la page d'appairage. Garde : `pnpm -C web/app e2e:real`.
-- **Question A1-023 :** proposer d'installer le service pour tout daemon lancé à la main, ou seulement quand l'origine est
-  `transient` ? Recommandation : tout daemon sans service (« Service: not installed »), une fois par appareil, refusable.
 - **Question A1-025 / A1-026 :** le web écoute 8 à 10 s après le démarrage et l'API est lente à froid. Recommandation :
   ouvrir le port d'abord (réponse 503 « démarrage » avec reprise automatique côté PWA), puis charger le reste ; mesurer
   avec `bench/perf.sh` avant de viser un chiffre.

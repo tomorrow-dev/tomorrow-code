@@ -1845,3 +1845,9 @@ ne bouge. Sans `undo` sur une option choisie, la décision revient en attente, l
 Tranché : toutes les recommandations. En mode « Je valide », seul l'élément dont la fusion attend (entrée `merge` de
 l'inbox) est retenu, avec ceux qui le suivent par `after` ; le pilote continue avec les éléments indépendants. Temps
 gagné par élément livré : max(30 min, 6 × délai machine), formule confirmée.
+
+## Offre du service et démarrage du web (2026-12-09)
+
+- **A1-023 :** l'offre d'installer le service vaut pour tout daemon sans service (« Service: not installed »), quelle que soit
+  son origine (transitoire ou au premier plan), une fois par appareil ; le refus est mémorisé (`service-offer`). Web, TUI
+  et `tmrw doctor` partagent `ServiceOffer::pending`.

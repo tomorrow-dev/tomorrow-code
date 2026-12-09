@@ -165,7 +165,7 @@ impl Service {
     }
 }
 
-/// The offer to install the service while a transient daemon runs without one, which a reboot
+/// The offer to install the service while a daemon runs without one, which a reboot
 /// would kill: made by the TUI, the web and `tmrw doctor`, answered once and remembered.
 #[derive(Debug)]
 pub struct ServiceOffer {
@@ -185,11 +185,9 @@ impl ServiceOffer {
         }
     }
 
-    /// Whether to make the offer: no service, a transient daemon running, no answer yet.
+    /// Whether to make the offer: no service, a daemon running (whatever started it), no answer yet.
     pub fn pending(&self) -> bool {
-        !self.file.exists()
-            && !self.service.installed()
-            && probe(&self.socket).is_ok_and(|status| status.origin == protocol::Origin::Transient)
+        !self.file.exists() && !self.service.installed() && probe(&self.socket).is_ok()
     }
 
     /// Keeps the answer; an accepted offer starts `tmrw daemon install` in the background, which
@@ -289,27 +287,20 @@ pub async fn hand_over(
         Err(error) => return Err(format!("cannot reach the running daemon: {error}")),
     };
     let status = client.status().await.map_err(|error| error.to_string())?;
-    match status.origin {
-        protocol::Origin::Service => return Ok(()),
-        protocol::Origin::Foreground => {
-            return Err(format!(
-                "a foreground daemon is running (pid={}): stop it before installing the service",
-                status.pid
-            ));
-        }
-        protocol::Origin::Transient => {}
+    if status.origin == protocol::Origin::Service {
+        return Ok(());
     }
     client
         .stop(true, wait)
         .await
-        .map_err(|error| format!("cannot stop the transient daemon: {error}"))?;
+        .map_err(|error| format!("cannot stop the running daemon: {error}"))?;
     let deadline = tokio::time::Instant::now() + wait;
     while paths.socket().exists() && tokio::time::Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     let _ = writeln!(
         out,
-        "took over the transient daemon (pid={}): its background sessions go on under the service",
+        "took over the running daemon (pid={}): its background sessions go on under the service",
         status.pid
     );
     Ok(())

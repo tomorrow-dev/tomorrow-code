@@ -205,6 +205,9 @@ Les captures sont dans `/home/sycatle/Workspace/tomorrow-dev/.playwright-mcp/` (
 - Observé : `service_offer: false`, `doctor` dit « Service: not installed · Daemon: running (foreground) » sans
   proposer ; Système dit « checked every hour by the installed daemon » alors qu'il n'y en a pas. L'offre semble
   limitée à l'origine `transient`.
+- **Fermé (2026-12-09) :** l'offre vaut pour tout daemon sans service, quelle que soit son origine ; accepter prend la
+  place d'un daemon au premier plan comme d'un daemon transitoire ; le refus est mémorisé. Le libellé « checked every hour by the installed daemon » (Maintenance) reste tel quel : il
+  décrit le service, que l'offre propose justement d'installer.
 
 ### Daemon et CLI
 
