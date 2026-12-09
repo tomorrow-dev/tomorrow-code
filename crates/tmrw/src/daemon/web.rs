@@ -526,7 +526,12 @@ impl DaemonBackend {
         .flatten()
         .map(|(id, from)| {
             let digest = self.work.digest(from * 1000);
-            let delivered = digest["delivered"].as_u64().unwrap_or(0);
+            // The items of the tracked backlog leave no ticket transition: the pilot's own
+            // journal of deliveries counts them.
+            let piloted = super::productivity::Productivity::new(&self.data)
+                .summary(from, to)
+                .delivered as u64;
+            let delivered = digest["delivered"].as_u64().unwrap_or(0).max(piloted);
             let cost = journal
                 .as_ref()
                 .and_then(|journal| journal.cost_since(from * 1000).ok())
