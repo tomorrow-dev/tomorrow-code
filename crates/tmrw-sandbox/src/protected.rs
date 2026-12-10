@@ -35,6 +35,28 @@ const PROJECT_NAMES: [&str; 13] = [
     ".idea",
 ];
 
+/// The zones the person chose to protect in `.tmrw/setup.json`, inside the project: a path that
+/// leaves it is ignored. Asked about whatever the level, never lifted by a bypass.
+fn chosen_zones(cwd: &Path) -> Vec<PathBuf> {
+    let zones = std::fs::read_to_string(cwd.join(".tmrw").join("setup.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|saved| saved.get("protected").cloned())
+        .and_then(|zones| serde_json::from_value::<Vec<String>>(zones).ok())
+        .unwrap_or_default();
+    zones
+        .into_iter()
+        .map(PathBuf::from)
+        .filter(|zone| {
+            zone.is_relative()
+                && !zone
+                    .components()
+                    .any(|part| matches!(part, std::path::Component::ParentDir))
+        })
+        .map(|zone| cwd.join(zone))
+        .collect()
+}
+
 impl ProtectedPaths {
     /// The protected paths of the project in `cwd`, plus the Claude Code config directory,
     /// `~/.claude.json`, `~/.agents` and `~/.config/tmrw` when they are known.
@@ -68,6 +90,7 @@ impl ProtectedPaths {
             .chain(home.map(|home| home.join(".claude.json")))
             .chain(home.map(|home| home.join(".agents")))
             .chain(home.map(|home| home.join(".config").join("tmrw")))
+            .chain(chosen_zones(cwd))
             // The daemon's cards and its configuration: it alone writes them, so that a session
             // cannot edit what runs the other sessions (as Claude Code's jobs and daemon.json).
             .chain(home.map(|home| home.join(".claude").join("jobs")))
@@ -167,6 +190,21 @@ impl ProtectedPaths {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_zones_chosen_in_the_setup_are_protected_and_those_outside_are_not() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join(".tmrw")).unwrap();
+        std::fs::write(
+            dir.path().join(".tmrw/setup.json"),
+            r#"{"answers":{},"protected":["migrations","../other","/etc"]}"#,
+        )
+        .unwrap();
+        let protected = ProtectedPaths::for_project(dir.path(), None, None).unwrap();
+        assert!(protected.covers(&dir.path().join("migrations/1.sql")));
+        assert!(!protected.covers(&dir.path().join("src/a.rs")));
+        assert!(!protected.covers(&dir.path().join("../other")));
+    }
 
     #[test]
     fn protected_paths_cover_the_settings_and_the_env_files() {

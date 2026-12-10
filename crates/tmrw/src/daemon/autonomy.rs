@@ -597,6 +597,16 @@ impl Executor {
         if let Some(command) = review::first_failing(&proofs, &worktree) {
             return self.retry(node, card, &format!("The proof failed: `{command}`"));
         }
+        if let Some(command) = review::first_failing(
+            &crate::setup::required_checks(&self.root_of(node)),
+            &worktree,
+        ) {
+            return self.retry(
+                node,
+                card,
+                &format!("The tests you asked for before a delivery fail: `{command}`"),
+            );
+        }
         if self.fast_for(node) {
             for criterion in ledger.criteria(&mission)? {
                 if criterion.proof_command.is_none() {

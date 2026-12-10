@@ -835,7 +835,11 @@ Page facultative, jamais obligatoire : liens discrets depuis l'accueil et le men
 sans rien écrire (`GET /api/setup?p=`) : pile, tests, CI et déploiement, CODEOWNERS, règle de commits, zones sensibles,
 fichier de tâches existant. Cinq questions au plus, chacune avec la preuve trouvée (« j'ai vu X dans Y ») et la réponse
 conseillée cochée. Commande `setup` : applique l'autonomie, reprend le fichier de tâches (lu, jamais modifié) et enregistre
-les réponses dans `.tmrw/setup.json`. La page propose aussi, quand ils manquent, l'identité git (`git_identity`, ce projet
+les réponses dans `.tmrw/setup.json`. Ces réponses sont lues : « tests exigés » ajoute la commande de test au garde de
+livraison (preuve rouge : l'élément repart avec une phrase, quel que soit le niveau, donc aussi en Autopilote ; commande
+absente de la machine : ignorée) ; « zones à protéger » s'ajoute aux chemins protégés en écriture du bac à sable et de
+la politique pour ce projet (demande avant modification, jamais levée par bypass, chemins hors du projet ignorés) ;
+« garder mon outil » n'importe rien et ne modifie pas le fichier. La page propose aussi, quand ils manquent, l'identité git (`git_identity`, ce projet
 seulement) et un dépôt privé GitHub (`git_publish`). Sur l'accueil, la carte « Voici ce que j'ai changé » montre le premier
 résultat livré (avant/après si visuel, sinon la phrase de livraison et le lien vers le diff lisible), masquable.
 

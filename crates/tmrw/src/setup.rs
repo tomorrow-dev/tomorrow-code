@@ -281,6 +281,15 @@ struct Saved {
     checks: Vec<String>,
 }
 
+/// The commands the person asked to run before every delivery of the project at `root`
+/// (`.tmrw/setup.json`); none when the setup was not done or no test was required.
+pub(crate) fn required_checks(root: &Path) -> Vec<String> {
+    read_text(&root.join(SAVED))
+        .and_then(|text| serde_json::from_str::<Saved>(&text).ok())
+        .map(|saved| saved.checks)
+        .unwrap_or_default()
+}
+
 /// The setup of the project at `root`.
 pub struct Setup<'a> {
     root: &'a Path,
@@ -466,5 +475,30 @@ mod tests {
             "no tickets file was found"
         );
         assert!(Setup::new(root).report(git()).done);
+    }
+
+    #[test]
+    fn the_required_checks_are_read_back_and_none_without_setup() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        assert!(required_checks(root).is_empty());
+        write(root, "go.mod", "module x\n");
+        let answers = BTreeMap::from([("checks".to_owned(), "require".to_owned())]);
+        Setup::new(root).apply(&answers).unwrap();
+        assert_eq!(required_checks(root), ["go test ./..."]);
+    }
+
+    #[test]
+    fn keeping_the_tickets_tool_imports_nothing_and_leaves_the_file_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(root, "backlog.md", "# Backlog\n- pay\n");
+        let answers = BTreeMap::from([("tracker".to_owned(), "keep".to_owned())]);
+        Setup::new(root).apply(&answers).unwrap();
+        assert!(!root.join(".tmrw/backlog").exists());
+        assert_eq!(
+            std::fs::read_to_string(root.join("backlog.md")).unwrap(),
+            "# Backlog\n- pay\n"
+        );
     }
 }
