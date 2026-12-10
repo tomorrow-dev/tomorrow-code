@@ -15,6 +15,8 @@ on your projects.
 | --- | --- |
 | [Models and subscriptions](guides/models-and-subscriptions.md) | Claude, ChatGPT (Codex) and Gemini sign-ins, API keys, Ollama and compatible endpoints, several accounts |
 | [Coming from Claude Code](guides/coming-from-claude-code.md) | What carries over unchanged, what is different, migrating in two minutes |
+| [Autonomy](guides/autonomy.md) | The three levels in plain words |
+| [My phone](guides/phone.md) | Pair a phone with a QR code and install the app |
 | [Web and phone](guides/web-and-phone.md) | The web client, installing it on your phone, private access |
 | [Autonomous work](guides/autonomous-work.md) | Projects, tickets, autonomy levels, parallel agents, pull requests |
 | [Headless and CI](guides/headless-and-ci.md) | `tmrw -p`, the GitHub Action, the HTTP API and SDKs, editors over ACP |

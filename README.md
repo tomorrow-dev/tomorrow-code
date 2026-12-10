@@ -25,6 +25,12 @@
 
 ---
 
+## What it is, in three sentences
+
+Tomorrow Code is a program that writes and fixes software for you: you describe what you want, and an AI agent does
+the work on your computer or on your own server. You choose how much it may do alone, and it comes back to you only
+for the decisions that matter. You follow it from a terminal, a web page or your phone.
+
 ## The tool you'll use tomorrow. Today.
 
 Writing software is turning into directing agents that write it. The teams that get there first don't type faster:
@@ -98,7 +104,7 @@ TypeScript SDKs, and the Agent Client Protocol for Zed and other editors.
 **Safe by default.** Commands run in a sandbox (bubblewrap and seccomp), a policy decides what needs your approval,
 secrets are masked, every security decision is audited (`tmrw audit`), and every release is signed with minisign.
 
-**Fast and light.** Written in Rust. On our bench machine the terminal is ready for input in about 3 ms, and an idle
+**Fast and light.** Written in Rust. On our bench machine the terminal is ready for input in about 4 ms, and an idle
 session costs well under a megabyte. Performance budgets are measured at every phase and block a regression
 ([bench](bench/README.md)).
 
@@ -119,6 +125,30 @@ keeps it up to date. Details in [Getting started](docs/getting-started.md).
 > The setup we recommend is a VPS: agents keep working when your laptop is closed, and you check in from your phone.
 > Follow [Run it on a VPS](docs/guides/self-host-vps.md).
 
+## Works with Claude Code
+
+If you already use Claude Code, nothing to redo: tmrw reads its files (`CLAUDE.md`, settings, hooks, skills, MCP
+servers) and never creates, changes or deletes them; what it writes goes to `.tmrw/` and `~/.config/tmrw/`. Typing
+`claude` for tmrw is optional: `tmrw alias` explains how and prints the line to copy, and changes nothing. Details:
+[Coming from Claude Code](docs/guides/coming-from-claude-code.md).
+
+## How much it does alone
+
+One choice per project, changeable at any time:
+
+| Level | What it means |
+| --- | --- |
+| I approve everything | Every change and every merge waits for you. |
+| I approve deliveries | Agents work freely; you approve what gets merged. |
+| Autopilot | Agents work and merge on their own once the proofs are green. |
+
+Irreversible commands still ask for confirmation at every level. See [Autonomy](docs/guides/autonomy.md).
+
+## On your phone
+
+Open the web client from your phone, scan a QR code to pair it, and install it as an app. Reach your server privately
+through Tailscale. See [My phone](docs/guides/phone.md).
+
 ## Models and subscriptions
 
 | Source | How you connect | Good for |
@@ -134,7 +164,9 @@ Each provider's own terms of service apply to your account. Full guide:
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md): install, connect a model, first session.
+- [Getting started](docs/getting-started.md): install, connect a model, first session, in about five minutes.
+- [Autonomy](docs/guides/autonomy.md) and [My phone](docs/guides/phone.md): the two things to set up next.
+- [FAQ](docs/faq.md).
 - [Run it on a VPS](docs/guides/self-host-vps.md): the recommended setup, with Tailscale.
 - [Coming from Claude Code](docs/guides/coming-from-claude-code.md): what carries over, what is different.
 - [Autonomous work](docs/guides/autonomous-work.md): projects, tickets, autonomy, parallel agents.
