@@ -89,13 +89,27 @@ await bench({ chrome: values.chrome as string, scenario: "agents" }, async (page
 // One palette for all images, then the loop: each image stays its own duration.
 const dir = values.frames as string;
 const list = STEPS.map(([step, secs], i) => `file 'f${i}-${step}.png'\nduration ${secs}`).join("\n");
-writeFileSync(join(dir, "list.txt"), `${list}\nfile 'f${STEPS.length - 1}-${STEPS[STEPS.length - 1]?.[0]}.png'\n`);
+writeFileSync(
+  join(dir, "list.txt"),
+  `${list}\nfile 'f${STEPS.length - 1}-${STEPS[STEPS.length - 1]?.[0]}.png'\n`,
+);
 execFileSync(
   "ffmpeg",
   [
-    "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", join(dir, "list.txt"),
-    "-vf", "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none",
-    "-loop", "0", values.out as string,
+    "-y",
+    "-v",
+    "error",
+    "-f",
+    "concat",
+    "-safe",
+    "0",
+    "-i",
+    join(dir, "list.txt"),
+    "-vf",
+    "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none",
+    "-loop",
+    "0",
+    values.out as string,
   ],
   { stdio: "inherit" },
 );

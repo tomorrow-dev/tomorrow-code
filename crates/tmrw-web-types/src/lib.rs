@@ -910,6 +910,8 @@ pub struct AutonomyView {
     pub pilot: Pilot,
     pub stop: Option<AutonomyStop>,
     pub settings: Vec<AutonomySetting>,
+    /// What git still lacks to sign and deliver the work of the project.
+    pub git: SetupGit,
 }
 
 /// What the person answers at a step of the first launch.

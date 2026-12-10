@@ -44,6 +44,7 @@ impl<'a> AutonomyScreen<'a> {
             pilot,
             stop: stop.as_deref().map(super::pilot::Stop::wire),
             settings: self.settings(level, chosen, pilot),
+            git: crate::setup::git_state(self.root),
         }
     }
 

@@ -27,6 +27,7 @@ export function KeyHelp() {
     ["/", `${t("keys.work")} : ${t("keys.work_filter")}`],
     ["V", `${t("keys.work")} : ${t("keys.work_view")}`],
     ["A L R M", `${t("keys.work")} : ${t("keys.work_triage")}`],
+    ["J K · P", `${t("nav.autonomy")} : ${t("keys.autonomy")}`],
     ["p", t("keys.panel")],
     ["o", t("keys.inspect")],
     ["t", t("keys.plan")],

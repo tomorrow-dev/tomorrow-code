@@ -128,8 +128,56 @@
   width: 120px;
   color: var(--muted);
 }
-.au-pick {
+.au-id {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
   padding: 0 var(--sp-4) var(--sp-4);
+}
+.au-id .input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.au-lv-body {
+  display: grid;
+  gap: var(--sp-3);
+  align-content: start;
+  padding: var(--sp-4);
+  overflow: auto;
+}
+.au-lv-cards {
+  display: grid;
+  gap: var(--sp-2);
+}
+.au-lv-cards .lvl-card {
+  min-height: 72px;
+  text-align: left;
+}
+.au-lv-warn {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-card);
+  background: var(--warn-bg);
+}
+.au-lv h3 {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-lg);
+}
+.au-lv-sets {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.au-lv-sets li {
+  display: flex;
+  gap: var(--sp-3);
+}
+.au-lv-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
 }
 .au-stages {
   display: grid;

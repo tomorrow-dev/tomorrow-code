@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { ActMark } from "../../activity/Activity";
 import { act } from "../../activity/store";
 import { refusalQuiet, send, state } from "../../data";
@@ -14,11 +14,12 @@ import { t } from "../../i18n";
 import { getJson } from "../../net";
 import { createResource } from "../../resource";
 import { href, navigate, project } from "../../router";
-import { AutonomyPicker } from "../../ui/Autonomy";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { backlogStamp, loadBacklog } from "../backlog/backlog";
+import { covered, typing } from "../backlog/keys";
 import { EmptyBig } from "../shared/EmptyBig";
 import { type Engine, engineOf, type Row, rowsOf, STAGES, type Stage } from "./engine";
+import { LevelSheet } from "./LevelSheet";
 import "./autonomie.css";
 
 const REFRESH_MS = 15_000;
@@ -206,11 +207,10 @@ export default function Autonomie() {
     paused() ? setPilot("always", t("au.resumed_set")) : setPilot("off", t("au.paused_set"));
 
   const conflicts = () => (view()?.settings ?? []).filter((s) => s.chosen !== null);
-  const fixLevel = () => {
-    const level = view()?.level;
-    if (!level) return;
-    void act({
-      label: t("au.fixed"),
+  /** Writes a level in the settings of tmrw for this project, then reads the screen again. */
+  const writeLevel = (level: AutonomyChoice, label: string, failed: string) =>
+    act({
+      label,
       target: "au-level",
       key: "au-level",
       run: async () =>
@@ -219,8 +219,38 @@ export default function Autonomie() {
           scope: pid(),
           key: "level",
           value: { t: "text", v: level },
-        })) && t("au.fix_failed"),
+        })) && failed,
     }).then((ok) => ok && void refetchView());
+  const fixLevel = () => {
+    const level = view()?.level;
+    if (level) void writeLevel(level, t("au.fixed"), t("au.fix_failed"));
+  };
+  // A level that asks for every change cannot be answered in the background: the next one writes alone in the worktree.
+  const allow = () => void writeLevel("validate_deliveries", t("au.allowed"), t("au.allow_failed"));
+  const publish = () =>
+    void act({
+      label: t("au.published"),
+      target: "au-git",
+      key: "au-git",
+      run: async () => (await refusalQuiet({ cmd: "git_publish", project: pid() })) && t("au.publish_failed"),
+    }).then((ok) => ok && void refetchView());
+  const [identity, setIdentity] = createSignal(false);
+  const [name, setName] = createSignal("");
+  const [email, setEmail] = createSignal("");
+  const saveIdentity = (e: SubmitEvent) => {
+    e.preventDefault();
+    void act({
+      label: t("au.id_saved"),
+      target: "au-git",
+      key: "au-git",
+      run: async () =>
+        (await refusalQuiet({ cmd: "git_identity", project: pid(), name: name(), email: email() })) &&
+        t("au.id_failed"),
+    }).then((ok) => {
+      if (!ok) return;
+      setIdentity(false);
+      void refetchView();
+    });
   };
 
   const diagnostics = createMemo((): Diagnostic[] => {
@@ -275,6 +305,17 @@ export default function Autonomie() {
         note: t("au.d.quota_note"),
         fix: { label: t("au.d.account"), run: go("/capacite") },
       });
+    if (
+      stop?.kind === "failures" &&
+      view()?.settings.some((x) => x.key === "permissions" && x.value === "cautious")
+    )
+      out.push({
+        id: "headless",
+        severity: "blocks",
+        title: t("au.d.headless"),
+        note: t("au.d.headless_note"),
+        fix: { label: t("au.d.allow"), run: allow },
+      });
     if (conflicts().length > 0)
       out.push({
         id: "conflict",
@@ -295,6 +336,25 @@ export default function Autonomie() {
         note: t("au.d.review_note"),
         fix: { label: t("au.d.see"), run: go("/travail") },
       });
+    const git = view()?.git;
+    if (git && rows().length > 0) {
+      if (git.identity_missing)
+        out.push({
+          id: "identity",
+          severity: "waits",
+          title: t("au.d.identity"),
+          note: t("au.d.identity_note"),
+          fix: { label: t("au.d.identity_set"), run: () => setIdentity(!identity()) },
+        });
+      if (!git.has_origin && git.can_publish)
+        out.push({
+          id: "no_remote",
+          severity: "waits",
+          title: t("au.d.no_remote"),
+          note: t("au.d.no_remote_note"),
+          fix: { label: t("au.d.publish"), run: publish },
+        });
+    }
     if (engine().state === "ready" && out.length === 0)
       out.push({
         id: "idle",
@@ -319,6 +379,21 @@ export default function Autonomie() {
   });
   const [opened, setOpened] = createSignal<string | null>(null);
   const [changing, setChanging] = createSignal(false);
+  const walk = (by: number) => {
+    const all = [...document.querySelectorAll<HTMLElement>(".au-it")];
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    all[at < 0 ? (by > 0 ? 0 : all.length - 1) : Math.max(0, Math.min(all.length - 1, at + by))]?.focus();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || covered() || changing()) return;
+    const key = e.key.toLowerCase();
+    if (key === "j" || key === "k") walk(key === "j" ? 1 : -1);
+    else if (key === "p" && engine().state !== "empty" && engine().state !== "offline") toggle();
+    else return;
+    e.preventDefault();
+  };
+  onMount(() => document.addEventListener("keydown", onKey));
+  onCleanup(() => document.removeEventListener("keydown", onKey));
   const history = createMemo(() =>
     rows()
       .filter((r) => r.stage === "done")
@@ -385,6 +460,33 @@ export default function Autonomie() {
                   </div>
                 )}
               </For>
+            </Show>
+            <Show when={identity() && view()?.git.identity_missing}>
+              <form class="au-id" onSubmit={saveIdentity}>
+                <input
+                  class="input"
+                  required
+                  autocomplete="name"
+                  aria-label={t("au.id_name")}
+                  placeholder={t("au.id_name")}
+                  value={name()}
+                  onInput={(e) => setName(e.currentTarget.value)}
+                />
+                <input
+                  class="input"
+                  required
+                  type="email"
+                  autocomplete="email"
+                  aria-label={t("au.id_email")}
+                  placeholder={t("au.id_email")}
+                  value={email()}
+                  onInput={(e) => setEmail(e.currentTarget.value)}
+                />
+                <button class="btn" type="submit">
+                  {t("au.id_save")}
+                  <ActMark target="au-git" />
+                </button>
+              </form>
             </Show>
           </div>
         </section>
@@ -456,21 +558,11 @@ export default function Autonomie() {
                 <b>{t(`lvl.${level()}`)}</b>
                 <small>{t(`lvl.${level()}_note`)}</small>
               </span>
-              <button
-                class="btn sm"
-                type="button"
-                aria-expanded={changing()}
-                onClick={() => setChanging(!changing())}
-              >
-                {changing() ? t("au.change_done") : t("au.change")}
+              <button class="btn sm" type="button" aria-haspopup="dialog" onClick={() => setChanging(true)}>
+                {t("au.change")}
                 <ActMark target="au-level" />
               </button>
             </div>
-            <Show when={changing()}>
-              <div class="au-pick">
-                <AutonomyPicker project={pid()} note />
-              </div>
-            </Show>
             <For each={view()?.settings ?? []}>
               {(s) => (
                 <div class="au-sr" classList={{ bad: s.chosen !== null }}>
@@ -505,6 +597,16 @@ export default function Autonomie() {
             </Show>
           </div>
         </section>
+
+        <Show when={changing()}>
+          <LevelSheet
+            project={pid()}
+            current={level()}
+            legacy={conflicts().length > 0}
+            onClose={() => setChanging(false)}
+            applied={() => void refetchView()}
+          />
+        </Show>
 
         <details class="au-tech">
           <summary>{t("au.tech")}</summary>

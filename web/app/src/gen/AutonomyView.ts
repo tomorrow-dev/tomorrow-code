@@ -3,6 +3,7 @@ import type { AutonomyChoice } from "./AutonomyChoice";
 import type { AutonomySetting } from "./AutonomySetting";
 import type { AutonomyStop } from "./AutonomyStop";
 import type { Pilot } from "./Pilot";
+import type { SetupGit } from "./SetupGit";
 
 /**
  * What the Autonomy screen says of one project that the snapshot and the backlog do not: the
@@ -13,4 +14,8 @@ export type AutonomyView = { project: string, level: AutonomyChoice,
 /**
  * The person chose that level for this project, rather than it coming from older settings.
  */
-chosen: boolean, pilot: Pilot, stop: AutonomyStop | null, settings: Array<AutonomySetting>, };
+chosen: boolean, pilot: Pilot, stop: AutonomyStop | null, settings: Array<AutonomySetting>, 
+/**
+ * What git still lacks to sign and deliver the work of the project.
+ */
+git: SetupGit, };
