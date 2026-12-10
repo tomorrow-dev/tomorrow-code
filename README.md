@@ -69,6 +69,10 @@ releases and rolls back on its own if a version fails to start. [Ten minutes, st
 through it in parallel worktrees, bringing you only the decisions that need you. GitHub issues sync in and can be
 handed to an agent in one click.
 
+<p align="center">
+  <img alt="The Autonomy screen: one item moves from to do through questions, preparation and checks to your approval and delivery, with its work listed under it" src="docs/assets/media/autonomy-pipeline.gif" width="640">
+</p>
+
 **Everywhere you are.** A terminal UI, a web client you can install on your phone, headless mode for scripts
 (`tmrw -p`, stream JSON like Claude Code), a GitHub Action that answers `@tmrw`, an HTTP API with Python and
 TypeScript SDKs, and the Agent Client Protocol for Zed and other editors.
