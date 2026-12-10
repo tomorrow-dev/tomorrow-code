@@ -174,6 +174,21 @@ pub trait SlashCommands: Send + Sync + fmt::Debug {
         None
     }
 
+    /// What the `/autonomy` screen shows; `None` when the host has none and `/autonomy` answers
+    /// in text.
+    fn autonomy_dialog(&self) -> Option<crate::AutonomyDialog> {
+        None
+    }
+
+    /// Pauses the work of the project, or resumes it.
+    ///
+    /// # Errors
+    /// Why the pause could not be saved.
+    fn set_autonomy_paused(&self, paused: bool) -> Result<(), String> {
+        let _ = paused;
+        Err("the host keeps no pilot".to_owned())
+    }
+
     /// What the `/memory` dialog shows; `None` when the host has no dialog and `/memory`
     /// answers in text.
     fn memory_dialog(&self) -> Option<MemoryDialog> {

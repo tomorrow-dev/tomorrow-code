@@ -102,6 +102,7 @@ fn command(prompt: &str) -> Option<(&str, &str)> {
 
 /// The name of `/memory`, which the terminal alone has, as in Claude Code.
 const MEMORY: &str = "memory";
+const AUTONOMY: &str = "autonomy";
 
 /// The name of `/hooks`, which the terminal alone has.
 const HOOKS: &str = "hooks";
@@ -806,11 +807,29 @@ impl std::fmt::Debug for SessionCommands {
     }
 }
 
+impl SessionCommands {
+    /// What `read` makes of the Autonomy screen of the project of the session; `None` when the
+    /// folders of the user are unknown.
+    fn autonomy_screen<T>(
+        &self,
+        read: impl FnOnce(&crate::daemon::autonomy_view::AutonomyScreen<'_>) -> T,
+    ) -> Option<T> {
+        let dirs = tmrw_config::Dirs::from_env().ok()?;
+        let screen = crate::daemon::autonomy_view::AutonomyScreen::new(
+            dirs.data(),
+            Some(dirs.config()),
+            &self.root,
+        );
+        Some(read(&screen))
+    }
+}
+
 impl SlashCommands for SessionCommands {
     fn knows(&self, name: &str) -> bool {
         Own::named(name).is_some()
             || (name == MEMORY && self.memory.is_some())
             || (name == HOOKS && self.memory.is_some())
+            || (name == AUTONOMY && self.memory.is_some())
             || (name == OUTPUT_STYLE && self.style.is_some())
             || (name == ADD_DIR && self.adder.is_some())
             || ((name == CD || name == PWD) && self.dir.is_some())
@@ -826,6 +845,16 @@ impl SlashCommands for SessionCommands {
                 .find(name)
                 .is_some_and(|def| def.is_user_invocable())
             || self.mcp.knows_prompt(name)
+    }
+
+    fn autonomy_dialog(&self) -> Option<tmrw_tui::AutonomyDialog> {
+        self.memory.as_ref()?;
+        self.autonomy_screen(|screen| screen.dialog())
+    }
+
+    fn set_autonomy_paused(&self, paused: bool) -> Result<(), String> {
+        self.autonomy_screen(|screen| screen.pause(paused))
+            .unwrap_or_else(|| Err("tmrw's folders are unknown".to_owned()))
     }
 
     fn memory_dialog(&self) -> Option<MemoryDialog> {
@@ -971,6 +1000,12 @@ impl SlashCommands for SessionCommands {
                     .as_ref()
                     .map(|_| (HOOKS, "View hook configurations for tool events")),
             )
+            .chain(self.memory.as_ref().map(|_| {
+                (
+                    AUTONOMY,
+                    "Show why the work moves or not, and pause or resume it",
+                )
+            }))
             .chain(self.style.as_ref().map(|_| {
                 (
                     OUTPUT_STYLE,

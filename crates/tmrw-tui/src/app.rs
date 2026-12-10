@@ -49,6 +49,7 @@ use ratatui::layout::Rect;
 
 use crate::agents_panel::{AgentsKey, AgentsOutcome, AgentsPanel};
 use crate::attention::{Attention, NotifChannel, Signal};
+use crate::autonomy_panel::AutonomyPanel;
 use crate::editor::Place;
 use crate::files::FileIndex;
 use crate::host::{AUTO_MODEL, Exit, SessionHost, Switch};
@@ -428,6 +429,7 @@ pub struct App {
     agents_panel: Option<AgentsPanel>,
     /// The dialog of `/memory`.
     memory_panel: Option<MemoryPanel>,
+    autonomy_panel: Option<AutonomyPanel>,
     permissions_panel: Option<PermissionsPanel>,
     /// The list under the input: the commands or the files that fit the word being typed.
     suggestions: Option<Suggestions>,
@@ -679,6 +681,7 @@ impl App {
             skills_panel: None,
             agents_panel: None,
             memory_panel: None,
+            autonomy_panel: None,
             permissions_panel: None,
             suggestions: None,
             dismissed: None,
@@ -1799,6 +1802,69 @@ impl App {
 
     pub(crate) fn agents_panel(&self) -> Option<&AgentsPanel> {
         self.agents_panel.as_ref()
+    }
+
+    pub(crate) fn autonomy_panel(&self) -> Option<&AutonomyPanel> {
+        self.autonomy_panel.as_ref()
+    }
+
+    pub(crate) fn autonomy_panel_mut(&mut self) -> Option<&mut AutonomyPanel> {
+        self.autonomy_panel.as_mut()
+    }
+
+    /// `/autonomy` with a host that has the screen: it opens. `false` leaves `/autonomy` to the
+    /// host's text.
+    fn open_autonomy(&mut self) -> bool {
+        let Some(dialog) = self
+            .commands
+            .as_ref()
+            .and_then(|commands| commands.autonomy_dialog())
+        else {
+            return false;
+        };
+        self.composer.take();
+        self.autonomy_panel = Some(AutonomyPanel::new(dialog));
+        self.suggestions = None;
+        true
+    }
+
+    /// The keys of the `/autonomy` screen: `p` pauses or resumes the work, the arrows scroll,
+    /// Esc closes.
+    fn read_autonomy(&mut self, action: &Action) -> bool {
+        let Some(panel) = self.autonomy_panel.as_mut() else {
+            return false;
+        };
+        match action {
+            Action::Quit | Action::EndOfInput | Action::Suspend => return false,
+            Action::Up | Action::ScrollUp(_) | Action::PageUp => panel.up(),
+            Action::Down | Action::ScrollDown(_) | Action::PageDown => panel.down(),
+            Action::Interrupt => self.autonomy_panel = None,
+            Action::Insert('p' | 'P') => {
+                let paused = !panel.paused();
+                let saved = self
+                    .commands
+                    .as_ref()
+                    .map(|commands| commands.set_autonomy_paused(paused));
+                match saved {
+                    Some(Ok(())) => {
+                        let dialog = self
+                            .commands
+                            .as_ref()
+                            .and_then(|commands| commands.autonomy_dialog());
+                        match (dialog, self.autonomy_panel.as_mut()) {
+                            (Some(dialog), Some(panel)) => panel.refresh(dialog),
+                            _ => self.autonomy_panel = None,
+                        }
+                    }
+                    Some(Err(error)) => {
+                        self.notice(Level::Error, format!("Pause not saved: {error}"));
+                    }
+                    None => {}
+                }
+            }
+            _ => {}
+        }
+        true
     }
 
     pub(crate) fn memory_panel(&self) -> Option<&MemoryPanel> {
@@ -3961,7 +4027,7 @@ impl App {
         if let Read::Taken(command) = self.read_transcript(&action) {
             return command;
         }
-        if self.read_skills(&action) || self.read_memory(&action) {
+        if self.read_skills(&action) || self.read_memory(&action) || self.read_autonomy(&action) {
             return None;
         }
         if self.read_permissions(&action) {
@@ -5499,6 +5565,9 @@ impl App {
             return None;
         }
         if line.trim() == "/skills" && self.open_skills() {
+            return None;
+        }
+        if line.trim() == "/autonomy" && self.open_autonomy() {
             return None;
         }
         if line.trim() == "/memory" && self.open_memory() {

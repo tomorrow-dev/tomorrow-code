@@ -561,6 +561,11 @@ const server = createServer(async (req, res) => {
           { key: "guard", value: "safe", source: "level", chosen: null },
           { key: "concurrency", value: "2", source: "default", chosen: null },
         ],
+        git: {
+          identity_missing: values.scenario === "extreme",
+          has_origin: values.scenario !== "extreme",
+          can_publish: true,
+        },
       }),
     );
   } else if (url.pathname === "/api/projects") {

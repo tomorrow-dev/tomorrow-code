@@ -15,6 +15,7 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::agents_panel::Drawn;
 use crate::app::{App, Hint};
+use crate::autonomy_panel::Tone;
 use crate::config_panel::{Emphasis, Screen};
 use crate::conversation::{
     Denial, Doing, Entry, FindingsZoom, Level, Outcome, Shown, ToolCall, ToolState, Turn,
@@ -125,6 +126,8 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         draw_skills(app, frame, conversation);
     } else if app.agents_panel().is_some() {
         draw_agents(app, frame, conversation);
+    } else if app.autonomy_panel().is_some() {
+        draw_autonomy(app, frame, conversation);
     } else if app.memory_panel().is_some() {
         draw_memory(app, frame, conversation);
     } else if app.picker().is_some() {
@@ -706,6 +709,36 @@ fn draw_agents(app: &App, frame: &mut Frame, area: Rect) {
         })
         .collect::<Vec<_>>();
     frame.render_widget(Paragraph::new(rows), area);
+}
+
+/// The screen of `/autonomy`: its lines cut at the width, scrolled by the arrows.
+fn draw_autonomy(app: &mut App, frame: &mut Frame, area: Rect) {
+    let (theme, lang) = (app.theme(), app.lang());
+    let Some(panel) = app.autonomy_panel_mut() else {
+        return;
+    };
+    let width = area.width as usize;
+    let rows: Vec<Line> = panel
+        .lines(lang, width)
+        .into_iter()
+        .flat_map(|(tone, text)| {
+            let style = match tone {
+                Tone::Title => Style::new().add_modifier(Modifier::BOLD),
+                Tone::Plain => Style::new(),
+                Tone::Dim => Style::new().fg(theme.dim),
+                Tone::Ok => Style::new().fg(theme.ok),
+                Tone::Warn => Style::new().fg(theme.warn),
+                Tone::Bad => Style::new().fg(theme.error),
+            };
+            let cut = wrap::words(&clean(&text), width);
+            cut.into_iter()
+                .map(|row| Line::from(Span::styled(row, style)))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    panel.keep_in(rows.len(), area.height as usize);
+    let scroll = u16::try_from(panel.scroll()).unwrap_or(u16::MAX);
+    frame.render_widget(Paragraph::new(rows).scroll((scroll, 0)), area);
 }
 
 fn draw_memory(app: &App, frame: &mut Frame, area: Rect) {

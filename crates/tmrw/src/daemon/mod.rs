@@ -6,7 +6,7 @@ mod adhoc;
 mod agents_view;
 pub mod attach;
 mod autonomy;
-mod autonomy_view;
+pub(crate) mod autonomy_view;
 pub(crate) mod autopilot;
 pub(crate) mod backlog;
 mod build_cache;

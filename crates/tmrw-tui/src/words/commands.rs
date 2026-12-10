@@ -152,6 +152,10 @@ const FRENCH: &[(&str, &str)] = &[
         "mcp",
         "Serveurs MCP (/mcp reconnect|enable|disable <serveur>|all)",
     ),
+    (
+        "autonomy",
+        "Dit pourquoi le travail avance ou non, et le met en pause ou le reprend",
+    ),
     ("memory", "Modifie les fichiers de mémoire"),
     ("model", "choisit le modèle des prochains tours"),
     (
