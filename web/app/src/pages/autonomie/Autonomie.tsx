@@ -405,10 +405,10 @@ export default function Autonomie() {
 
   return (
     <main class="page pg-au">
-      <Show when={failed() && !view()}>
+      <Show when={failed()}>
         <ErrorCard what={t("au.what")} retry={() => (void refetchBacklog(), void refetchView())} />
       </Show>
-      <Show when={pid() && !loading()}>
+      <Show when={pid() && !loading() && backlog() !== "error"}>
         <p class="crumb">{t("au.crumb", { project: projectName(pid()) })}</p>
         <header class="au-head">
           <span class={`au-orb ${orb(engine())}`} aria-hidden="true" />
