@@ -7,9 +7,12 @@ audit A1 sans P0/P1 ouvert, 3 jours de garde verte consécutifs, puis une semain
 
 Démarré le 2026-12-09. La nightly (`release/nightly.sh`) ajoute chaque résultat à `docs/internal/guard-log.md` ;
 `release/guard-days.sh` en tire le nombre de jours verts consécutifs (depuis la première garde verte qui suit la dernière
-rouge). Il est écrit dans `docs/proofs.md` (section « Green guard »). À 3 jours, la nightly dépose `b1-ready` dans le
-dossier de données de tmrw ; le daemon pose alors une fois dans l'inbox « Bascule B1 prête, démarre la semaine d'usage
-exclusif ? » (recommandation : oui). Le oui démarre `docs/internal/usage-week.md`.
+rouge). Il est écrit dans `docs/proofs.md` (section « Green guard »). Quand la matrice de parité n'a plus rien « à faire »
+(`parity-totals.sh`), la nightly dépose `b1-ready` (les jours verts) dans le dossier de données ; le daemon pose alors UNE décision
+dans l'inbox (`daemon/switch.rs`, une seule langue, FR/EN) : « Prêt à passer à tmrw au quotidien ? ». Réponses : « Oui, voir
+comment » (une notice donne `tmrw doctor` puis `tmrw alias`), « Pas maintenant » (revient dans 30 jours), « Ne plus me le
+demander ». Recommandée : « Oui » à 3 jours verts, « Pas maintenant » avant. L'état est dans `b1-switch.json` (jamais deux
+questions en même temps, plus rien après « Oui » ou « Ne plus me le demander »).
 
 ## Publication des SDK (décision du 2026-12-09, faite le jour même en préversion)
 

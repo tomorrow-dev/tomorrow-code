@@ -50,6 +50,7 @@ mod service;
 mod session_settings;
 pub mod sessions;
 mod settings_page;
+mod switch;
 pub(crate) mod system;
 mod tailnet;
 mod targeted;

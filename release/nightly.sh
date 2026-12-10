@@ -73,13 +73,13 @@ if [ "$(du -s --block-size=1G "$work/target" 2>/dev/null | cut -f1)" -gt 20 ] 2>
 fi
 
 # Writes the result of this pass in docs/internal/guard-log.md (the count of green days comes from it) and
-# publishes it; at 3 green days in a row it leaves `b1-ready` in the data folder, which the daemon turns into
-# the inbox question « Bascule B1 prête ». A failure here never changes the result of the guard.
+# publishes it; once the parity matrix has nothing left to do it leaves `b1-ready` (the green days) in the data
+# folder, which the daemon turns into the inbox question « Prêt à passer à tmrw au quotidien ? ». A failure here never changes the result of the guard.
 record_guard() {
   local log=docs/internal/guard-log.md days data="${XDG_DATA_HOME:-$HOME/.local/share}/tmrw"
   echo "- $started ${commit:0:8} $1" >>"$log"
   days="$("$work/release/guard-days.sh" "$work/$log")"
-  if [ "$days" -ge 3 ] && [ ! -e "$data/b1-proposed" ]; then
+  if ! bash docs/internal/parity-totals.sh | grep -q '^à faire :'; then
     mkdir -p "$data" && echo "$days" >"$data/b1-ready"
   fi
   git add "$log"
