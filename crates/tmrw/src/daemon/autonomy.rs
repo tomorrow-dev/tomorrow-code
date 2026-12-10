@@ -286,6 +286,19 @@ impl Executor {
                 self.transitions
                     .record(&ticket, Change::Status(Status::Doing));
             }
+            for (ticket, change) in unmerged_done(&self.graph, |ticket| {
+                super::pilot::tracked_item(ticket).is_some_and(|(root, id)| {
+                    tmrw_work::TrackedStore::open(Path::new(root))
+                        .items()
+                        .is_ok_and(|items| {
+                            items
+                                .iter()
+                                .any(|item| item.id == id && item.status == Status::Done)
+                        })
+                })
+            }) {
+                self.transitions.record(&ticket, change);
+            }
             for (ticket, reason, failed) in abandoned(&self.graph, &mut self.reported) {
                 let change = if failed >= ATTEMPTS {
                     Change::Blocked(format!("stopped after {failed} failed attempts: {reason}"))
@@ -1999,6 +2012,48 @@ fn proofs_of(journal: &Path, mission: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The invariant of a delivery: an item is `done` only once its work is merged (the PR merged, or
+/// the local merge made). An item found `done` while a PR node of it is unfinished, or failed
+/// with no merge, was marked by something else than the merge (an agent editing the file): it is
+/// put back, `test` when its merge waits for a person, `blocked` when nothing is left to merge.
+fn unmerged_done(graph: &TaskGraph, is_done: impl Fn(&str) -> bool) -> Vec<(String, Change)> {
+    // (live node, waiting for a person, failed node, merged node)
+    let mut by_ticket: BTreeMap<&str, (bool, bool, bool, bool)> = BTreeMap::new();
+    for node in graph.nodes().filter(|node| node.kind == NodeKind::Pr) {
+        let Some(ticket) = node
+            .ticket
+            .as_deref()
+            .filter(|ticket| super::pilot::tracked_item(ticket).is_some())
+        else {
+            continue;
+        };
+        let entry = by_ticket.entry(ticket).or_default();
+        match node.state {
+            NodeState::Done => entry.3 = true,
+            NodeState::Failed => entry.2 = true,
+            NodeState::WaitingDecision => {
+                entry.0 = true;
+                entry.1 = true;
+            }
+            _ => entry.0 = true,
+        }
+    }
+    by_ticket
+        .into_iter()
+        .filter(|(ticket, _)| is_done(ticket))
+        .filter_map(|(ticket, (live, waiting, failed, merged))| {
+            let change = if live {
+                Change::Status(if waiting { Status::Test } else { Status::Doing })
+            } else if failed && !merged {
+                Change::Blocked("marked done without its work being merged".to_owned())
+            } else {
+                return None;
+            };
+            Some((ticket.to_owned(), change))
+        })
+        .collect()
+}
+
 /// The tickets of the tracked backlog that nothing works on any more and whose last attempt
 /// failed, each with why, once per failed node.
 fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<(String, String, u32)> {
@@ -2117,6 +2172,33 @@ mod tests {
                 worktree: None,
             })
             .unwrap()
+    }
+
+    #[test]
+    fn an_item_is_never_done_before_its_work_is_merged() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let pr = node(&mut graph, NodeKind::Pr, ticket);
+        assert_eq!(
+            unmerged_done(&graph, |_| true),
+            [(ticket.to_owned(), Change::Status(Status::Doing))],
+            "marked done while its PR runs"
+        );
+        assert!(unmerged_done(&graph, |_| false).is_empty(), "not done");
+        graph.wait_for_decision(pr).unwrap();
+        assert_eq!(
+            unmerged_done(&graph, |_| true),
+            [(ticket.to_owned(), Change::Status(Status::Test))]
+        );
+        graph.finish(pr, false, run(pr, "crash loop")).unwrap();
+        assert!(matches!(
+            unmerged_done(&graph, |_| true).as_slice(),
+            [(_, Change::Blocked(_))]
+        ));
+        let merged = node(&mut graph, NodeKind::Pr, ticket);
+        graph.finish(merged, true, run(merged, "merged")).unwrap();
+        assert!(unmerged_done(&graph, |_| true).is_empty(), "merged");
     }
 
     #[test]
