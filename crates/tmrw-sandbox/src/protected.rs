@@ -16,6 +16,9 @@ pub struct ProtectedPaths {
     paths: Vec<PathBuf>,
     /// The project whose `.env.*` files are all protected, whenever they appear.
     project: Option<PathBuf>,
+    /// The `.tmrw` directory of the main checkout, when the project is the worktree of an item:
+    /// its `*.json` files are protected whenever they appear.
+    main_state: Option<PathBuf>,
 }
 
 /// The names of the project directory that are protected.
@@ -57,6 +60,14 @@ fn chosen_zones(cwd: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// The `.tmrw` directory of the main checkout when `cwd` is `<project>/.tmrw/worktrees/<id>`.
+fn main_state_of_worktree(cwd: &Path) -> Option<PathBuf> {
+    let worktrees = cwd.parent()?;
+    let state = worktrees.parent()?;
+    (worktrees.file_name()? == "worktrees" && state.file_name()? == ".tmrw")
+        .then(|| state.to_path_buf())
+}
+
 impl ProtectedPaths {
     /// The protected paths of the project in `cwd`, plus the Claude Code config directory,
     /// `~/.claude.json`, `~/.agents` and `~/.config/tmrw` when they are known.
@@ -81,6 +92,21 @@ impl ProtectedPaths {
             .then(|| [git.join("hooks"), git.join("config")])
             .into_iter()
             .flatten();
+        let main_state = absolute(cwd).ok().and_then(|cwd| main_state_of_worktree(&cwd));
+        // Only the engine changes the status of an item: a session in its worktree cannot write
+        // the backlog, the roadmap or the state of the main checkout.
+        let main_files = main_state.iter().flat_map(|state| {
+            let json = std::fs::read_dir(state)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| path.extension().is_some_and(|ext| ext == "json"));
+            [state.join("backlog"), state.join("roadmap")]
+                .into_iter()
+                .chain(json)
+                .collect::<Vec<_>>()
+        });
         let paths = PROJECT_NAMES
             .iter()
             .map(|name| cwd.join(name))
@@ -91,6 +117,7 @@ impl ProtectedPaths {
             .chain(home.map(|home| home.join(".agents")))
             .chain(home.map(|home| home.join(".config").join("tmrw")))
             .chain(chosen_zones(cwd))
+            .chain(main_files)
             // The daemon's cards and its configuration: it alone writes them, so that a session
             // cannot edit what runs the other sessions (as Claude Code's jobs and daemon.json).
             .chain(home.map(|home| home.join(".claude").join("jobs")))
@@ -106,6 +133,7 @@ impl ProtectedPaths {
         Ok(Self {
             paths: absolute_all(&paths)?,
             project: Some(absolute(cwd)?),
+            main_state,
         })
     }
 
@@ -157,6 +185,12 @@ impl ProtectedPaths {
         {
             return true;
         }
+        if let Some(state) = &self.main_state
+            && path.parent() == Some(state.as_path())
+            && path.extension().is_some_and(|ext| ext == "json")
+        {
+            return true;
+        }
         let Some(project) = &self.project else {
             return false;
         };
@@ -178,6 +212,7 @@ impl ProtectedPaths {
         Self {
             paths,
             project: None,
+            main_state: None,
         }
     }
 
@@ -255,6 +290,28 @@ mod tests {
         assert!(!protected.covers(Path::new("/elsewhere/.env")));
         assert!(!protected.covers(&under(".tmrw/proofs/item/result.md")));
         assert!(!protected.covers(&under(".tmrw/skills-proposed/x/SKILL.md")));
+    }
+
+    #[test]
+    fn a_worktree_session_cannot_write_the_backlog_of_the_main_checkout() {
+        let root = tempfile::tempdir().unwrap();
+        let state = root.path().join(".tmrw");
+        let worktree = state.join("worktrees/item-1");
+        std::fs::create_dir_all(&worktree).unwrap();
+        let protected = ProtectedPaths::for_project(&worktree, None, None).unwrap();
+        for name in [
+            "backlog/item-1.md",
+            "roadmap/r.md",
+            "autopilot.json",
+            "later.json",
+        ] {
+            assert!(protected.covers(&state.join(name)), "{name}");
+        }
+        assert!(!protected.covers(&state.join("notes.md")));
+        assert!(!protected.covers(&worktree.join("src/a.rs")));
+        assert!(!protected.covers(&worktree.join(".tmrw/proofs/item-1/result.md")));
+        let main = ProtectedPaths::for_project(root.path(), None, None).unwrap();
+        assert!(main.covers(&state.join("backlog/item-1.md")));
     }
 
     #[test]
