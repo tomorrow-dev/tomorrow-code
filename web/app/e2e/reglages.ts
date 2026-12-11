@@ -31,11 +31,11 @@ await bench({ chrome: values.chrome as string, scenario: "default" }, async (pag
         if (data) writeFileSync(join(out, `${name}-${lang}-${width}.png`), Buffer.from(data, "base64"));
       };
       await shot("reglages", false);
-      await page.eval(`document.querySelector(".set-adv > summary")?.click()`);
-      await page.settle(300);
+      await page.open("/settings/advanced");
+      await page.settle(800);
       await shot("avance", true);
       const stat = await page.eval<{ h: number; words: string[] }>(`(() => {
-        const bad = [...document.querySelectorAll(".adv-form button, .adv-form b, .pg-set button")].filter((el) => {
+        const bad = [...document.querySelectorAll(".pg-set button, .pg-set b")].filter((el) => {
           const r = el.getBoundingClientRect();
           return r.width > 0 && el.scrollWidth > el.clientWidth + 1;
         }).map((el) => el.textContent.trim().slice(0, 30));
@@ -48,19 +48,19 @@ await bench({ chrome: values.chrome as string, scenario: "default" }, async (pag
 
   // Trois réglages modifiés en bas de la page : ni défilement, ni remontage.
   await page.view(1440, true);
-  await page.open("/settings");
+  await page.open("/settings/agents");
   await page.settle(800);
-  await page.eval(`document.querySelector(".set-adv > summary")?.click()`);
+  await page.eval(`document.querySelector(".set-more-b")?.click()`);
   await page.settle(300);
   const before = await page.eval<{ ok: boolean; keys: string[] }>(`(() => {
-    const rows = [...document.querySelectorAll(".set-adv .av-row")].filter((r) => r.querySelector(".av-sw"));
+    const rows = [...document.querySelectorAll(".set-more .set-row")].filter((r) => r.querySelector(".av-sw"));
     const pick = rows.slice(-3);
-    pick.forEach((r) => { r.__mark = true; });
+    pick.forEach((r, i) => { r.__mark = true; r.dataset.key = "k" + i; });
     pick[0]?.scrollIntoView({ block: "center" });
     window.scrollTo(0, document.documentElement.scrollHeight - innerHeight - 40);
     return { ok: pick.length === 3, keys: pick.map((r) => r.dataset.key) };
   })()`);
-  if (!before.ok) problems.push("pas trois interrupteurs dans Avancé");
+  if (!before.ok) problems.push("pas trois interrupteurs dans Agents › Plus de réglages");
   await sleep(300);
   const top0 = await page.eval<number>(`scrollY`);
   for (const key of before.keys) {

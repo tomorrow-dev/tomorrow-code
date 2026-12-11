@@ -38,7 +38,7 @@ const COUNT_SETTINGS = `(() => {
   const sel = 'button, a[href], input, select, textarea, [role="switch"]';
   const seen = [...document.querySelectorAll("main " + sel)].filter((el) => {
     if (el.closest(".set-pills, .rail, .tabbar, .tell, .scrim, [data-chrome]") || el.classList.contains("av-more")) return false;
-    if (el.closest(".set-adv") && !el.matches("summary")) return false;
+    if (el.closest(".set-more > [hidden]")) return false;
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && r.top < innerHeight && r.bottom > 0 && r.left < innerWidth;

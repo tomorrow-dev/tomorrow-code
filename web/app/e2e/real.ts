@@ -55,8 +55,8 @@ await bench(
       "/pull-requests",
       "/extensions",
       "/settings",
-      "/permissions",
-      "/system",
+      "/settings/permissions",
+      "/settings/system",
       "/new",
       ...snapshot.sessions.map((s) => `/session?s=${s.id}`),
     ];
@@ -100,11 +100,11 @@ await bench(
       }
     }
     await page.view(1440);
-    await page.open("/system");
+    await page.open("/settings/system");
     for (let i = 0; i < IDLE_S; i++) {
       await sleep(1000);
       if (await offline()) {
-        problems.push(`/system bandeau « Hors ligne » après ${i} s au repos`);
+        problems.push(`/settings/system bandeau « Hors ligne » après ${i} s au repos`);
         break;
       }
     }

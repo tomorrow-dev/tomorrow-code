@@ -18,11 +18,12 @@ await bench({ chrome: values.chrome as string, scenario: "default", allow }, asy
   await page.eval(`setTimeout(() => { throw new Error(${JSON.stringify(MESSAGE)}); }, 0)`);
   // The report goes through the anti-bounce and a POST: given a moment before Système reads the list.
   await page.eval(`new Promise((done) => setTimeout(done, 500))`);
-  await page.open("/system");
+  await page.open("/settings/system");
   await page.settle();
   const probe = `(() => {
-    const section = document.querySelector("#problemes");
-    return { text: section?.innerText ?? "", report: !!section?.querySelector("a[href*='/issues/new']") };
+    document.querySelector(".set-more-b[aria-expanded='false']")?.click();
+    const rows = [...document.querySelectorAll(".set-row")].filter((r) => r.querySelector("a[href*='/issues/new']"));
+    return { text: rows.map((r) => r.innerText).join(" "), report: rows.length > 0 };
   })()`;
   let seen = await page.eval<{ text: string; report: boolean }>(probe);
   for (let i = 0; i < 80 && !seen.text.includes(MESSAGE); i++) {
