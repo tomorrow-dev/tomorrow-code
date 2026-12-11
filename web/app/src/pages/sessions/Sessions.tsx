@@ -138,12 +138,18 @@ function setParam(name: string, value: string | null): void {
   navigate(u.pathname + u.search, { replace: true });
 }
 
-/** The places taken, in the bar; the cards per project and host open under it. */
+/**
+ * The places taken, in the bar; the cards per project and host open under it. Only a session that works holds a
+ * place: one that waits for you or for its turn, or whose tasks alone run in the background, holds none, though it
+ * is still under way (`underWay`). Past the total, the rest is said to wait in line.
+ */
 function Places() {
   const projects = () => state.projects.filter((p) => inScope(p.id));
   const host = () => state.hosts[0];
-  const runs = () => state.sessions.filter((s) => s.state === "working").length;
+  const counted = () => (host() ? state.sessions : state.sessions.filter((s) => inScope(s.project)));
+  const runs = () => counted().filter((s) => s.state === "working").length;
   const cap = () => host()?.slots ?? projects().reduce((n, p) => n + p.slots, 0);
+  const queued = () => counted().filter((s) => s.state === "queued").length + Math.max(0, runs() - cap());
   const full = () =>
     projects().some((p) =>
       ["full", "over"].includes(
@@ -152,7 +158,11 @@ function Places() {
     );
   return (
     <details class="places-line">
-      <summary classList={{ warn: full() }}>{t("sessions.places_line", { n: runs(), cap: cap() })}</summary>
+      <summary classList={{ warn: full() }}>
+        {queued() > 0
+          ? t("sessions.places_queue", { n: Math.min(runs(), cap()), cap: cap(), q: queued() })
+          : t("sessions.places_line", { n: runs(), cap: cap() })}
+      </summary>
       <div class="places">
         <For each={projects()}>
           {(p) => {
@@ -198,7 +208,10 @@ function Places() {
                 <Icon name="server" />
                 {h().name}
               </b>
-              <span class="num">{t("sessions.total", { n: runs(), cap: h().slots })}</span>
+              <span class="num">
+                {t("sessions.total", { n: Math.min(runs(), h().slots), cap: h().slots })}
+                <Show when={queued() > 0}> · {t("sessions.queued_n", { n: queued() })}</Show>
+              </span>
               <span class="slots">
                 <For each={Array.from({ length: h().slots })}>
                   {(_, i) => <i classList={{ on: i() < runs() }} />}
