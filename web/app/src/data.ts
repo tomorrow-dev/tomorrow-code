@@ -8,6 +8,7 @@ import type { Snapshot } from "./gen/Snapshot";
 import { adoptLanguage, say, t } from "./i18n";
 import { http } from "./net";
 import { param } from "./router";
+import { createSharedStream } from "./sharedStream";
 import { applyDelta } from "./state";
 import { toast } from "./ui";
 
@@ -65,7 +66,6 @@ const derived = createRoot(() => ({
 export const { loadState, online, isEmpty, waiting, working } = derived;
 
 const STREAM_RETRY_MS = 2000;
-let source: EventSource | undefined;
 let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function resync(): Promise<void> {
@@ -89,30 +89,29 @@ async function resync(): Promise<void> {
   }
 }
 
-function openStream(): void {
-  source?.close();
-  source = new EventSource(`/api/events?since=${state.seq}`);
-  source.onopen = () => setConnected(true);
-  source.onerror = () => {
-    setConnected(false);
-    // A stream refused (the daemon restarts, 503) is closed for good: start over from a snapshot.
-    if (source?.readyState === EventSource.CLOSED) setTimeout(() => void start(), STREAM_RETRY_MS);
-  };
-  // The daemon no longer holds our `seq`: start over from a snapshot.
-  source.addEventListener("resync", () => void start());
-  source.onmessage = (e) => {
-    const delta: Delta = JSON.parse(e.data);
-    let ok = true;
-    setState(
-      produce((draft) => {
-        ok = applyDelta(draft, delta);
-      }),
-    );
-    if (!ok) void start();
-    else if (delta.change.op === "skills_changed") told(delta.change.added, delta.change.removed);
-    else if (delta.change.op === "sandbox_changed") setSandboxSeen(sandboxSeen() + 1);
-  };
+function receive(data: string): void {
+  const delta: Delta = JSON.parse(data);
+  let ok = true;
+  setState(
+    produce((draft) => {
+      ok = applyDelta(draft, delta);
+    }),
+  );
+  if (!ok) void start();
+  else if (delta.change.op === "skills_changed") told(delta.change.added, delta.change.removed);
+  else if (delta.change.op === "sandbox_changed") setSandboxSeen(sandboxSeen() + 1);
 }
+
+/** One stream for every tab of the origin, opened by one of them. */
+const events = createSharedStream("tmrw.events", {
+  url: () => `/api/events?since=${state.seq}`,
+  live: setConnected,
+  // A stream refused (the daemon restarts, 503) is closed for good: start over from a snapshot.
+  closed: () => setTimeout(() => void start(), STREAM_RETRY_MS),
+  // The daemon no longer holds our `seq`: start over from a snapshot.
+  resync: () => void start(),
+  message: receive,
+});
 
 /** Bumped each time a session tells a new sandbox mode: the System page reads the sandbox again. */
 export const [sandboxSeen, setSandboxSeen] = createSignal(0);
@@ -132,24 +131,25 @@ function told(added: string[], removed: string[]): void {
 export async function start(): Promise<void> {
   try {
     await resync();
-    openStream();
+    events.open();
   } catch {
     setConnected(false);
   }
 }
 
 export function stop(): void {
-  source?.close();
-  source = undefined;
+  events.close();
 }
 
 /** A hidden tab cuts its stream after 30 s and comes back by snapshot, to spare battery and daemon. */
 export function watchVisibility(): void {
+  // A tab opened in the background is hidden from the start.
+  if (document.hidden) hiddenTimer = setTimeout(stop, HIDDEN_CUTOFF_MS);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) hiddenTimer = setTimeout(stop, HIDDEN_CUTOFF_MS);
     else {
       clearTimeout(hiddenTimer);
-      if (!source) void start();
+      if (!events.active()) void start();
     }
   });
 }
