@@ -22,6 +22,7 @@ import { PageHeader } from "../../ui/PageHeader";
 import { Panel } from "../../ui/Panel";
 import { Row } from "../../ui/Row";
 import { Skeleton } from "../../ui/Skeleton";
+import { TipOfDay } from "../../ui/TipOfDay";
 import { RoutineList } from "../shared/Routines";
 import { Preview } from "./Preview";
 import { slotState } from "./slots";
@@ -619,6 +620,7 @@ export default function Sessions() {
       <Show when={menu()}>
         {(m) => <Menu at={m()} acts={actionsOf(m().s, title(m().s))} close={() => setMenu(null)} />}
       </Show>
+      <TipOfDay place="sessions" />
     </main>
   );
 }

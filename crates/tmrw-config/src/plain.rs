@@ -466,6 +466,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "tips",
+        l("Astuce du jour", "Tip of the day"),
+        l(
+            "Une ligne par jour au plus pour découvrir ce que je sais faire.",
+            "One line a day at most to find out what I can do.",
+        ),
+        NONE,
+        NONE,
+    ),
+    entry(
         "prefersReducedMotion",
         l("Réduire les animations", "Reduce animations"),
         l("Moins de mouvement à l'écran.", "Less movement on screen."),

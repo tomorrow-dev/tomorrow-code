@@ -520,6 +520,16 @@ Custom tips
 
 `{ "tips": ["…"], "excludeDefault": true }`: tips added, without tmrw's own with `excludeDefault`.
 
+### `tips`
+
+Tip of the day
+
+- Type: true or false
+- Default: `true`
+- Scopes: user
+
+One line a day at most, after three sessions, on what tmrw does beyond Claude Code; the terminal and the web never repeat one.
+
 ### `prefersReducedMotion`
 
 Reduced motion

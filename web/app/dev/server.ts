@@ -370,6 +370,10 @@ if (echo > 0) {
 
 const seeded = values.scenario === "default" || values.scenario === "load";
 const born = Math.floor(Date.now() / 1000);
+/** The tip of the day of each page (`/api/tip`), until it is closed. */
+const TIPS: Record<string, string> = { home: "palette", work: "work_panel", sessions: "search" };
+let tipClosed = false;
+
 /** What the delay decided for the person, newest first: `/api/summary` field `decided`. */
 const decided: DecidedForYou[] = seeded
   ? [
@@ -933,6 +937,19 @@ const server = createServer(async (req, res) => {
         at: null,
       }),
     );
+  } else if (url.pathname === "/api/tip") {
+    const id = tipClosed ? undefined : TIPS[url.searchParams.get("place") ?? ""];
+    if (id) {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ id }));
+    } else {
+      res.statusCode = 204;
+      res.end();
+    }
+  } else if (url.pathname === "/api/tip/close") {
+    tipClosed = true;
+    res.statusCode = 204;
+    res.end();
   } else if (url.pathname === "/api/summary/undo") {
     let body = "";
     for await (const chunk of req) body += chunk;

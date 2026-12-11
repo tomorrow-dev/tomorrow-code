@@ -16,6 +16,14 @@ const SERVICE_OFFER: Localized = Localized::new(
     "Le démon tourne sans service : un redémarrage l'arrête. i + entrée l'installe · n + entrée refuse",
     "The daemon runs without the service: a reboot stops it. i + enter installs it · n + enter declines",
 );
+const TIP_OF_DAY: Localized = Localized::new(
+    "Astuce : {} · x + entrée : plus d'astuces",
+    "Tip: {} · x + enter: no more tips",
+);
+const TIPS_OFF: Localized = Localized::new(
+    "Plus d'astuces. Réglages > Astuce du jour les remet.",
+    "No more tips. Settings > Tip of the day brings them back.",
+);
 const SERVICE_INSTALLING: Localized = Localized::new(
     "Installation du service : 'tmrw daemon status' dit quand il tourne",
     "Installing the service: 'tmrw daemon status' tells when it runs",
@@ -143,6 +151,16 @@ pub(crate) fn shell_running(lang: Lang) -> &'static str {
 /// The offer of the service, over the input, with its keys.
 pub(crate) fn service_offer(lang: Lang) -> &'static str {
     SERVICE_OFFER.get(lang)
+}
+
+/// The tip of the day, under the input, with the key that turns tips off.
+pub(crate) fn tip_of_day(lang: Lang, tip: &str) -> String {
+    TIP_OF_DAY.fill(lang, &[&tip])
+}
+
+/// Tips were turned off.
+pub(crate) fn tips_off(lang: Lang) -> &'static str {
+    TIPS_OFF.get(lang)
 }
 
 /// What the answer to the offer of the service did.

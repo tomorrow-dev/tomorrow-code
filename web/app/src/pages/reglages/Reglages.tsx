@@ -50,7 +50,7 @@ type Section = (typeof SECTIONS)[number];
 const PLACE: Record<Section, { main: string[]; more: string[] }> = {
   general: { main: ["workspace", "cleanupPeriodDays", "autoUpdates"], more: ["autoUpdatesChannel"] },
   appearance: {
-    main: ["prefersReducedMotion", "axScreenReader"],
+    main: ["prefersReducedMotion", "axScreenReader", "tips"],
     more: [
       "theme",
       "editorMode",

@@ -26,6 +26,7 @@ import { inScope, inScopeCounts, scopedProject } from "../../shell/scope";
 import { ask as prompt, toast } from "../../ui";
 import { PageHeader } from "../../ui/PageHeader";
 import { Skeleton } from "../../ui/Skeleton";
+import { TipOfDay } from "../../ui/TipOfDay";
 import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
@@ -887,6 +888,7 @@ export default function Travail() {
           </div>
         )}
       </Show>
+      <TipOfDay place="work" />
     </main>
   );
 }

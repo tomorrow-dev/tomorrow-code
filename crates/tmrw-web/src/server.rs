@@ -317,6 +317,8 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/summary/at", post(summary_at))
         .route("/api/summary/undo", post(summary_undo))
         .route("/api/whats-new", get(whats_new))
+        .route("/api/tip", get(tip))
+        .route("/api/tip/close", post(tip_closed))
         .route(
             "/api/upload",
             post(upload).layer(DefaultBodyLimit::max(crate::UPLOAD_MAX)),
@@ -706,6 +708,30 @@ async fn whats_new(State(app): State<Arc<App>>) -> Response {
     match app.backend.whats_new() {
         Some(news) => Json(news).into_response(),
         None => StatusCode::NOT_IMPLEMENTED.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct TipPlace {
+    place: String,
+}
+
+/// The tip of the day for a page; nothing when there is none.
+async fn tip(State(app): State<Arc<App>>, Query(query): Query<TipPlace>) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.tip(&query.place)).await {
+        Ok(Some(id)) => Json(tmrw_web_types::TipOfDay { id }).into_response(),
+        Ok(None) => StatusCode::NO_CONTENT.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The tip of the day was closed.
+async fn tip_closed(State(app): State<Arc<App>>) -> StatusCode {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.tip_closed()).await {
+        Ok(()) => StatusCode::NO_CONTENT,
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
 

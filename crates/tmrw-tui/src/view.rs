@@ -2809,6 +2809,12 @@ fn stack_rows(app: &App, width: usize, tall: bool) -> Vec<Line<'static>> {
         })
         .into_iter()
         .collect();
+    rows.extend(app.tip_of_day().map(|tip| {
+        Line::styled(
+            wrap::truncate(&words::footer::tip_of_day(lang, tip), width.max(1)),
+            dim,
+        )
+    }));
     rows.extend(
         dialog
             .announced()

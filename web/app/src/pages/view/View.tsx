@@ -5,6 +5,7 @@ import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import { loadStrings, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { inScope, scopedProject } from "../../shell/scope";
+import { TipOfDay } from "../../ui/TipOfDay";
 import { backlogStamp, loadColumn } from "../backlog/backlog";
 import { onPhone, onScreen, openDecision, reviewing } from "./openDecision";
 import "./view.css";
@@ -68,6 +69,7 @@ export default function View() {
       >
         <div class="hm">
           <h1 class="hm-title">{t("home.title")}</h1>
+          <TipOfDay place="home" />
           <Suspense fallback={<div class="cmp cmp-wait" aria-busy="true" />}>
             <Home week={week() ?? null} />
           </Suspense>

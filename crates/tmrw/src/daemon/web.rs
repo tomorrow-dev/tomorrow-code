@@ -2999,6 +2999,20 @@ impl Backend for DaemonBackend {
         })
     }
 
+    fn tip(&self, place: &str) -> Option<String> {
+        let place = super::discovery::Place::named(place)?;
+        let dirs = tmrw_config::Dirs::from_env().ok()?;
+        super::discovery::Discovery::new(&self.data, dirs.config())
+            .tip(place)
+            .map(str::to_owned)
+    }
+
+    fn tip_closed(&self) {
+        if let Ok(dirs) = tmrw_config::Dirs::from_env() {
+            super::discovery::Discovery::new(&self.data, dirs.config()).close();
+        }
+    }
+
     fn summary_seen(&self) {
         if let Some(notes) =
             crate::release_notes::ReleaseNotes::embedded(env!("TMRW_VERSION"), &self.data)

@@ -268,3 +268,46 @@ mark {
   text-decoration-color: var(--muted);
   text-underline-offset: 3px;
 }
+
+/* ui/TipOfDay : l'astuce du jour, une ligne discrète. */
+.tipday {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.tipday-k {
+  flex: none;
+  color: var(--strong);
+  font-weight: 600;
+}
+.tipday-t {
+  min-width: 0;
+}
+.tipday button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.tipday button:hover {
+  color: var(--strong);
+}
+.tipday-off {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tipday-x {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+}
+.wk-page > .tipday,
+.pg-sessions > .tipday {
+  padding: var(--sp-2) var(--sp-5);
+  border-top: 1px solid var(--border);
+}

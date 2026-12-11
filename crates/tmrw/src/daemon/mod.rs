@@ -19,6 +19,7 @@ mod client_errors;
 mod consignes;
 pub mod control;
 mod delivery;
+pub(crate) mod discovery;
 mod extensions;
 mod federation;
 pub mod guard;

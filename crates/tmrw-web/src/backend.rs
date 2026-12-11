@@ -190,6 +190,15 @@ pub trait Backend: Send + Sync + 'static {
         Err(Rejected::new("this backend keeps no evening summary"))
     }
 
+    /// The id of the tip of the day for the page `place` (`home`, `work`, `sessions`); `None` when
+    /// there is none to show, or the backend keeps no tips.
+    fn tip(&self, _place: &str) -> Option<String> {
+        None
+    }
+
+    /// The person closed the tip of the day: it does not come back today.
+    fn tip_closed(&self) {}
+
     /// The text of the evening notification when its hour has come and it was not sent today.
     fn evening_due(&self) -> Option<String> {
         None

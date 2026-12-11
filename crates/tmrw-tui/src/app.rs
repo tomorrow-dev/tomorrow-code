@@ -316,6 +316,8 @@ pub struct App {
     interrupted: Option<(Choices, String)>,
     /// The offer of the service, over the input until it is answered.
     service_offer: Option<Arc<dyn crate::host::ServiceOffer>>,
+    /// The tip of the day under the input until the first turn, and who keeps the tips.
+    tip_of_day: Option<(String, Arc<dyn crate::host::Discovery>)>,
     /// The steps of the plan, as the core last told them.
     steps: Vec<PlanStep>,
     /// The state the session last pushed: what the line over the input draws from.
@@ -622,6 +624,7 @@ impl App {
             resume_point: None,
             interrupted: None,
             service_offer: None,
+            tip_of_day: None,
             steps: Vec::new(),
             progress: None,
             unnotified: None,
@@ -1412,6 +1415,22 @@ impl App {
     pub fn with_service_offer(mut self, offer: Arc<dyn crate::host::ServiceOffer>) -> Self {
         self.service_offer = Some(offer);
         self
+    }
+
+    /// The tip of the day shows under the input until the first turn; `x` then Enter turns tips
+    /// off.
+    #[must_use]
+    pub fn with_discovery(mut self, discovery: Arc<dyn crate::host::Discovery>) -> Self {
+        self.tip_of_day = discovery.tip(self.lang).map(|tip| (tip, discovery));
+        self
+    }
+
+    /// The tip of the day, while nothing was asked yet.
+    pub(crate) fn tip_of_day(&self) -> Option<&str> {
+        self.tip_of_day
+            .as_ref()
+            .filter(|_| self.conversation.turn_count() == 0 && !self.is_running())
+            .map(|(tip, _)| tip.as_str())
     }
 
     /// Whether the offer of the service shows over the input.
@@ -4023,6 +4042,9 @@ impl App {
         if self.answer_service_offer(&action) {
             return None;
         }
+        if self.turn_tips_off(&action) {
+            return None;
+        }
         let scrolls = matches!(
             action,
             Action::ScrollUp(_) | Action::ScrollDown(_) | Action::PageUp | Action::PageDown
@@ -5403,6 +5425,26 @@ impl App {
         true
     }
 
+    /// Enter on an input that holds only `x` while the tip of the day shows: tips are turned off.
+    fn turn_tips_off(&mut self, action: &Action) -> bool {
+        if !matches!(action, Action::Submit)
+            || self.composer.single() != Some('x')
+            || self.tip_of_day().is_none()
+        {
+            return false;
+        }
+        let Some((_, discovery)) = self.tip_of_day.take() else {
+            return false;
+        };
+        self.composer.take();
+        self.suggestions = None;
+        match discovery.turn_off() {
+            Ok(()) => self.notice(Level::Info, words::footer::tips_off(self.lang())),
+            Err(error) => self.notice(Level::Error, error),
+        }
+        true
+    }
+
     /// Goes on with the turn the user interrupted: a turn opens on the core's own prompt.
     fn resume_turn(&mut self) -> Option<Command> {
         if self.stopped {
@@ -5784,6 +5826,33 @@ mod tests {
         assert!(!app.offers_service());
         assert!(app.composer.is_empty());
         assert_eq!(*offer.0.lock().unwrap(), vec![true]);
+    }
+
+    #[derive(Debug, Default)]
+    struct Tips(std::sync::Mutex<bool>);
+
+    impl crate::host::Discovery for Tips {
+        fn tip(&self, _lang: Lang) -> Option<String> {
+            (!*self.0.lock().unwrap()).then(|| "Ctrl-K opens everything".to_owned())
+        }
+
+        fn turn_off(&self) -> Result<(), String> {
+            *self.0.lock().unwrap() = true;
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn the_tip_of_the_day_shows_until_x_then_enter_turns_tips_off() {
+        let tips = Arc::new(Tips::default());
+        let mut shown = app().with_discovery(tips.clone());
+        assert_eq!(shown.tip_of_day(), Some("Ctrl-K opens everything"));
+        type_text(&mut shown, "x");
+        shown.apply(Action::Submit);
+        assert_eq!(shown.tip_of_day(), None);
+        assert!(shown.composer.is_empty());
+        assert!(*tips.0.lock().unwrap());
+        assert_eq!(app().with_discovery(tips).tip_of_day(), None);
     }
 
     fn type_text(app: &mut App, text: &str) {

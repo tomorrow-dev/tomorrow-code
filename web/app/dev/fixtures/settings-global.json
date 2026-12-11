@@ -1637,6 +1637,43 @@
         "wide": false
       },
       {
+        "key": "tips",
+        "label": "Astuce du jour",
+        "hint": "Une ligne par jour au plus, après trois sessions, sur ce que tmrw fait de plus que Claude Code ; le terminal et le web ne répètent jamais la même.",
+        "fr": {
+          "title": "Astuce du jour",
+          "plain": "Une ligne par jour au plus pour découvrir ce que je sais faire.",
+          "detail": "Une ligne par jour au plus, après trois sessions, sur ce que tmrw fait de plus que Claude Code ; le terminal et le web ne répètent jamais la même.",
+          "placeholder": null,
+          "unit": null
+        },
+        "en": {
+          "title": "Tip of the day",
+          "plain": "One line a day at most to find out what I can do.",
+          "detail": "One line a day at most, after three sessions, on what tmrw does beyond Claude Code; the terminal and the web never repeat one.",
+          "placeholder": null,
+          "unit": null
+        },
+        "control": {
+          "kind": "switch",
+          "options": [],
+          "mono": false,
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "auto": null,
+          "link": null
+        },
+        "value": {
+          "t": "bool",
+          "v": true
+        },
+        "from": "default",
+        "modified": false,
+        "wide": false
+      },
+      {
         "key": "showThinkingSummaries",
         "label": "Résumés de réflexion",
         "hint": "Une réflexion repliée montre son résumé au lieu de sa taille ; le résumé n'est demandé aux API qu'avec ce réglage.",

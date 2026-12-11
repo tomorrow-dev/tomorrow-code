@@ -487,7 +487,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 67] = [
+static SETTINGS: [Setting; 68] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -1272,6 +1272,19 @@ static SETTINGS: [Setting; 67] = [
              celles de tmrw si `excludeDefault`.",
             "`{ \"tips\": [\"…\"], \"excludeDefault\": true }`: tips added, without tmrw's own \
              with `excludeDefault`.",
+        ),
+    ),
+    Setting::new(
+        "tips",
+        Group::Interface,
+        Kind::Bool { default: true },
+        USER,
+        Localized::new("Astuce du jour", "Tip of the day"),
+        Localized::new(
+            "Une ligne par jour au plus, après trois sessions, sur ce que tmrw fait de plus que \
+             Claude Code ; le terminal et le web ne répètent jamais la même.",
+            "One line a day at most, after three sessions, on what tmrw does beyond Claude Code; \
+             the terminal and the web never repeat one.",
         ),
     ),
     Setting::new(

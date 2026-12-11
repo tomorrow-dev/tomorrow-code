@@ -525,6 +525,10 @@ pub async fn run(
             None => store,
         };
         app = app.with_settings(Arc::new(store), lang);
+        app = app.with_discovery(Arc::new(crate::daemon::discovery::Discovery::new(
+            dirs.data(),
+            dirs.config(),
+        )));
         if let Some(machine) = &machine {
             let tuning = settings::tuning_for(&cwd, dirs.config(), machine);
             let first = FirstRun::new(dirs.data());
@@ -641,6 +645,10 @@ async fn hand_over(leaving: &tmrw_tui::Leaving, prompt: Option<&str>) {
             .unwrap_or(false);
         }
         _ => {}
+    }
+    if attached && let Ok(dirs) = tmrw_config::Dirs::from_env() {
+        crate::daemon::discovery::Discovery::new(dirs.data(), dirs.config())
+            .note(crate::daemon::discovery::BACKGROUND);
     }
     if let Some(line) = leaving.closing(attached) {
         println!("\n{line}");

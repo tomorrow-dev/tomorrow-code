@@ -3145,6 +3145,14 @@ pub struct EveningUndo {
     pub id: String,
 }
 
+/// `GET /api/tip`: the tip of the day for the page that asks, by its id; the client holds its
+/// words. The terminal and the web share the day and the tips already shown.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TipOfDay {
+    pub id: String,
+}
+
 // ---------------------------------------------------------------------------
 // Journal page: the review of a period and the history of sessions.
 // ---------------------------------------------------------------------------

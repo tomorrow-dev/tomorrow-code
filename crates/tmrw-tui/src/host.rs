@@ -184,6 +184,17 @@ pub trait ServiceOffer: Send + Sync + fmt::Debug {
     fn answer(&self, install: bool) -> Result<(), String>;
 }
 
+/// The tip of the day (decision « Découverte des fonctions propres à tmrw »): the host keeps the
+/// day and the tips already shown, so that the terminal and the web never repeat one.
+pub trait Discovery: Send + Sync + fmt::Debug {
+    /// The tip for the start of a session, in `lang`, kept as shown; `None` when tips are off,
+    /// before the third session, or once one was shown today.
+    fn tip(&self, lang: tmrw_config::Lang) -> Option<String>;
+
+    /// « Plus d'astuces »: no tip shows again until the setting turns them back on.
+    fn turn_off(&self) -> Result<(), String>;
+}
+
 /// The account a session runs on and what its usage windows leave (Quota géré).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Standing {
