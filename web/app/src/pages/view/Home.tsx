@@ -1,5 +1,5 @@
 import { For, lazy, Show, Suspense } from "solid-js";
-import { state } from "../../data";
+import { asksYou, state } from "../../data";
 import { decisionTitle, dueIn, queue, resolve, SIMPLE_KINDS, short } from "../../decisions";
 import { useNow, what } from "../../doing/Agent";
 import { isWorking, live, sessionTitle } from "../../doing/rules";
@@ -59,7 +59,7 @@ function Head(props: { title: string; n?: number; right?: string; to?: string })
 /** The home: the input first, then what waits for you, what runs and the last sessions, one line each. */
 export default function Home(props: { week: Week | null }) {
   const now = useNow();
-  const mine = () => queue().filter((d) => inScope(d.project));
+  const mine = () => queue().filter((d) => asksYou(d) && inScope(d.project));
   const working = () => state.sessions.filter((s) => isWorking(s) && inScope(s.project));
   const recent = () =>
     state.sessions

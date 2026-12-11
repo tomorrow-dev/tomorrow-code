@@ -2839,10 +2839,9 @@ impl Backend for DaemonBackend {
                     Some(tmrw_web_types::DecidedForYou {
                         id: entry.id.clone(),
                         inverse: inverse_of(entry).is_some(),
-                        text: match decision.recommended {
-                            Some(chosen) => format!("{} : {chosen}", decision.title),
-                            None => decision.title,
-                        },
+                        title: decision.title,
+                        chosen: decision.recommended,
+                        at: entry.updated_at / 1000,
                     })
                 })
                 .collect();

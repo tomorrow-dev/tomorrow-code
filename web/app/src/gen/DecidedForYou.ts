@@ -5,9 +5,17 @@
  */
 export type DecidedForYou = { id: string, 
 /**
- * What was asked and what was chosen, in words.
+ * What was asked, in words.
  */
-text: string, 
+title: string, 
+/**
+ * The option the recommendation applied; absent when the question names none.
+ */
+chosen: string | null, 
+/**
+ * When the delay settled it.
+ */
+at: number, 
 /**
  * Whether taking it back also reverses what the choice did; without it, the decision
  * returns to the person and the effect stays.

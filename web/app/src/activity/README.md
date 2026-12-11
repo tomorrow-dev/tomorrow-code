@@ -54,7 +54,10 @@ function setAutonomy(next: string) {
   - `target` : l'élément modifié ; `markOf(target)` et `<ActMark>` montrent chargement, coche ou croix.
 - `post(url, init)` : requête au daemon sans toast propre, rend la raison du refus ou `null`.
 - `acts()`, `runningCount()`, `saved()` (historique borné à 100, `localStorage`, page Journal, « Mes actions »).
-- `unread()` : les refus pas encore vus, pastille de la cloche.
+- `unread()` : les refus pas encore vus ; la pastille de la cloche y ajoute les décisions du délai et les notices
+  arrivées depuis la dernière ouverture (`unseen(secs)`).
+- `decided()`, `refreshDecided()`, `undoDecided(d)` : « Décidé pour toi » (`/api/summary`, champ `decided`), en tête
+  de la cloche ; « Annuler » défait l'effet quand il a un inverse, sinon « Redemander » remet seulement la question.
 - `openActivity`, `closeActivity`, `toggleActivity` (raccourci `Alt A`).
 
 Un refus ou une action annulable passe par le toast (`toast()` de `ui.ts` : un seul à la fois, en bas à gauche, 4 s,

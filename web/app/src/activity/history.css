@@ -83,3 +83,12 @@
 .act-btn:hover {
   background: var(--hover);
 }
+.act-h {
+  margin: 0 0 var(--sp-1);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.act-line[data-state="decided"] .act-ico {
+  color: var(--acc);
+}

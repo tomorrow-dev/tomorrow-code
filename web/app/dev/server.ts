@@ -9,6 +9,7 @@ import type { CapacityReport } from "../src/gen/CapacityReport.ts";
 import type { Change } from "../src/gen/Change.ts";
 import type { ClientError } from "../src/gen/ClientError.ts";
 import type { Command } from "../src/gen/Command.ts";
+import type { DecidedForYou } from "../src/gen/DecidedForYou.ts";
 import type { Delivery } from "../src/gen/Delivery.ts";
 import type { Delta } from "../src/gen/Delta.ts";
 import type { DetailChange } from "../src/gen/DetailChange.ts";
@@ -363,6 +364,50 @@ if (echo > 0) {
     for (const value of [...state.decisions]) emit({ op: "decision_upsert", value });
   }, echo);
 }
+
+const seeded = values.scenario === "default" || values.scenario === "load";
+const born = Math.floor(Date.now() / 1000);
+/** What the delay decided for the person, newest first: `/api/summary` field `decided`. */
+const decided: DecidedForYou[] = seeded
+  ? [
+      {
+        id: "dec-cache",
+        title: "Garder le cache des réponses entre deux sessions ?",
+        chosen: "Oui, 24 h",
+        at: born - 7 * 60,
+        inverse: true,
+      },
+      {
+        id: "dec-issue",
+        title: "Ouvrir une issue pour le test instable de `tmrw-store` ?",
+        chosen: "Ouvrir l'issue",
+        at: born - 3 * 3600,
+        inverse: false,
+      },
+    ]
+  : [];
+if (seeded)
+  state.decisions.push({
+    id: "notice-update",
+    kind: "question",
+    title: "Nouvelle version",
+    context: "",
+    impact: 0,
+    impact_label: "",
+    signal: "good",
+    estimate_secs: 0,
+    created_at: born - 20 * 60,
+    action: "daemon.ok",
+    objective: null,
+    project: null,
+    outside_envelope: false,
+    detail: {
+      kind: "notice",
+      text: "tmrw 0.1.12 est installé : les questions prennent leur recommandation au bout de 15 min.",
+      file: null,
+      download: null,
+    },
+  });
 
 const QUESTION = /^(o[uù] en est|qu.est-ce|combien|co[uû]t|montre|pause|where|what|how)/i;
 
@@ -781,11 +826,19 @@ const server = createServer(async (req, res) => {
         conflicts: [],
         in_progress: [],
         waiting: values.scenario === "real" ? REAL_WAITING : [],
-        decided: [],
+        decided,
         saved_secs: 0,
         at: null,
       }),
     );
+  } else if (url.pathname === "/api/summary/undo") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const { id } = JSON.parse(body) as { id: string };
+    const at = decided.findIndex((d) => d.id === id);
+    if (at >= 0) decided.splice(at, 1);
+    res.statusCode = 204;
+    res.end();
   } else if (url.pathname.startsWith("/api/summary/")) {
     res.statusCode = 204;
     res.end();

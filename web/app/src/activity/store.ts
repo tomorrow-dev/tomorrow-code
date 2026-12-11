@@ -1,4 +1,6 @@
 import { createSignal } from "solid-js";
+import type { DecidedForYou } from "../gen/DecidedForYou";
+import type { EveningSummary } from "../gen/EveningSummary";
 import { t } from "../i18n";
 import { http } from "../net";
 import { toast } from "../ui";
@@ -126,6 +128,48 @@ export const markOf = (target: string): ActState | undefined => ticks()[target];
 export const runningCount = (): number => list().filter((a) => a.state === "running").length;
 /** The refusals the person has not seen yet: the dot on the bell. */
 export const unread = (): number => saved().filter((a) => a.state === "refused" && a.at > seen()).length;
+/** Whether something dated `secs` (Unix seconds) came after the bell was last opened. */
+export const unseen = (secs: number): boolean => secs * 1000 > seen();
+
+/** What the delay decided for the person over the last 24 hours (`/api/summary`), newest first. */
+const [decided, setDecided] = createSignal<DecidedForYou[]>([]);
+
+export { decided };
+
+let decidedKnown: Set<string> | null = null;
+
+/** Reads what the delay decided again; resolves to the entries that are new since the last read (none the first time). */
+export async function refreshDecided(): Promise<DecidedForYou[]> {
+  try {
+    const res = await http("/api/summary", undefined, { background: true });
+    if (!res.ok) return [];
+    const list = ((await res.json()) as EveningSummary).decided;
+    const fresh = decidedKnown ? list.filter((d) => !decidedKnown?.has(d.id)) : [];
+    decidedKnown = new Set([...(decidedKnown ?? []), ...list.map((d) => d.id)]);
+    setDecided(list);
+    return fresh;
+  } catch {
+    return [];
+  }
+}
+
+/** « Annuler » on a decision of the delay: reverses its effect when it has an inverse, and asks the question again. */
+export function undoDecided(d: DecidedForYou): Promise<boolean> {
+  return act({
+    label: t("act.decided_undone", { what: d.title }),
+    apply: () => {
+      const before = decided();
+      setDecided((l) => l.filter((x) => x.id !== d.id));
+      return () => setDecided(before);
+    },
+    run: () =>
+      post("/api/summary/undo", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: d.id }),
+      }),
+  });
+}
 /** Opens the history under the bell, which marks everything as seen. */
 export function openActivity(): void {
   setOpen(true);
@@ -268,6 +312,8 @@ export function resetActivity(): void {
   setList([]);
   setTicks({});
   setSaved([]);
+  setDecided([]);
+  decidedKnown = null;
   setOpen(false);
   setSeen(0);
 }

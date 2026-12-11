@@ -3087,8 +3087,12 @@ pub struct SummaryConflict {
 #[ts(export)]
 pub struct DecidedForYou {
     pub id: String,
-    /// What was asked and what was chosen, in words.
-    pub text: String,
+    /// What was asked, in words.
+    pub title: String,
+    /// The option the recommendation applied; absent when the question names none.
+    pub chosen: Option<String>,
+    /// When the delay settled it.
+    pub at: Timestamp,
     /// Whether taking it back also reverses what the choice did; without it, the decision
     /// returns to the person and the effect stays.
     pub inverse: bool,

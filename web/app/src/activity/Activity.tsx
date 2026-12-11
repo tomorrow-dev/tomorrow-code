@@ -1,7 +1,32 @@
-import { createEffect, createSignal, lazy, Show, Suspense } from "solid-js";
-import { t } from "../i18n";
+import { createEffect, createSignal, lazy, onMount, Show, Suspense } from "solid-js";
+import { asksYou, state } from "../data";
+import type { DecidedForYou } from "../gen/DecidedForYou";
+import { say, t } from "../i18n";
 import { Icon } from "../shell/Icon";
-import { type Act, activityOpen, acts, markOf, runningCount, toggleActivity, unread } from "./store";
+import {
+  type Act,
+  activityOpen,
+  acts,
+  decided,
+  markOf,
+  refreshDecided,
+  runningCount,
+  toggleActivity,
+  unread,
+  unseen,
+} from "./store";
+
+/** The informations of the daemon: they wait for no answer, the bell keeps them. */
+export const notices = () => state.decisions.filter((d) => !asksYou(d));
+
+/** « Question : choix » in words, for a line or a toast. */
+export const decidedText = (d: DecidedForYou): string =>
+  d.chosen ? `${say(d.title)} : ${say(d.chosen)}` : say(d.title);
+
+const unreadAll = () =>
+  unread() +
+  decided().filter((d) => unseen(d.at)).length +
+  notices().filter((d) => unseen(d.created_at)).length;
 
 /** The tick, the spinner or the cross after the element an action changes: `<ActMark target="autonomy" />`. */
 export function ActMark(props: { target: string }) {
@@ -23,7 +48,7 @@ export function ActMark(props: { target: string }) {
 
 const stateKey = (a: Act) => `act.${a.state}` as const;
 
-/** The bell at the top of the rail: a dot with the number of unseen refusals; it opens the history in the panel. */
+/** The bell at the top of the rail: a dot with the number of what is unseen; it opens the history in the panel. */
 export function Bell() {
   return (
     <button
@@ -36,8 +61,8 @@ export function Bell() {
       onClick={toggleActivity}
     >
       <Icon name="bell" />
-      <Show when={unread() > 0}>
-        <span class="bell-n">{unread()}</span>
+      <Show when={unreadAll() > 0}>
+        <span class="bell-n">{unreadAll()}</span>
       </Show>
     </button>
   );
@@ -50,6 +75,8 @@ export function Activity() {
   const last = () => acts()[0];
   const [wanted, setWanted] = createSignal(false);
   createEffect(() => activityOpen() && setWanted(true));
+  createEffect(() => activityOpen() && void refreshDecided());
+  onMount(() => void refreshDecided());
   return (
     <>
       <p class="sr" role="status" aria-live="polite">
