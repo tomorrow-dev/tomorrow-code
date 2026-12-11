@@ -172,7 +172,7 @@ function Pill(props: {
 /** Sessions whose owner confirmed the bypass mode here, asked once each. */
 const bypassConfirmed = new Set<string>();
 
-/** Steer the turn at its next safe point, or wait for its end. */
+/** Wait for the end of the turn, as Claude Code does, or steer it at its next safe point. */
 type SendMode = "steer" | "queue";
 
 export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => void }) {
@@ -187,7 +187,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     const next = order[(order.indexOf(props.d.head.permission) + 1) % order.length] ?? "ask";
     void send({ cmd: "set_permission", id: id(), mode: next });
   };
-  const [mode, setMode] = createSignal<SendMode>("steer");
+  const [mode, setMode] = createSignal<SendMode>("queue");
   /** Model, account, permissions, effort and the send mode, under « … ». */
   const [extra, setExtra] = createSignal(false);
   const [usage, setUsage] = createSignal(false);
@@ -821,16 +821,13 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
           <span class="sp" />
           <Show when={props.d.head.state === "working"}>
             <div class="seg sm" role="group" aria-label={t("session.send_mode")}>
-              <button type="button" aria-pressed={mode() === "steer"} onClick={() => setMode("steer")}>
-                {t("session.mode.steer")}
-              </button>
               <button type="button" aria-pressed={mode() === "queue"} onClick={() => setMode("queue")}>
                 {t("session.mode.queue")}
               </button>
+              <button type="button" aria-pressed={mode() === "steer"} onClick={() => setMode("steer")}>
+                {t("session.mode.steer")}
+              </button>
             </div>
-            <button class="btn" type="button" onClick={() => submit(true)}>
-              {t("session.enqueue")}
-            </button>
           </Show>
         </div>
       </Show>

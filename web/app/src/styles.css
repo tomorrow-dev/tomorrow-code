@@ -2913,26 +2913,27 @@ body.compact-rail .rail-foot .btn {
   gap: 6px;
   flex-wrap: wrap;
 }
-@media (min-width: 641px) {
-  .cmp-bar {
-    flex-wrap: nowrap;
-  }
-  .cmp-bar .pill {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  .cmp-bar .pill span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .cmp-bar > :not(.pill) {
-    flex: none;
-  }
+/* A pill keeps its whole label: the bar wraps before it cuts one. */
+.cmp-bar > * {
+  flex: none;
+}
+.cmp-bar .pill {
+  max-width: 100%;
 }
 .cmp-bar .sp {
   flex: 1;
+}
+/* One height and one size for everything in the bar; a phone keeps its larger targets. */
+@media (min-width: 641px) {
+  .cmp-bar .ib,
+  .cmp .cmp-bar .send {
+    width: 28px;
+    height: 28px;
+  }
+  .cmp-bar .seg.sm button {
+    height: 22px;
+    font-size: 13px;
+  }
 }
 .ib {
   display: inline-grid;
@@ -2964,7 +2965,7 @@ body.compact-rail .rail-foot .btn {
   background: none;
   color: var(--text);
   cursor: pointer;
-  font-size: var(--fs-xs);
+  font-size: 13px;
   white-space: nowrap;
   max-width: 220px;
 }

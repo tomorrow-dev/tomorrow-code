@@ -974,13 +974,14 @@ textarea.cmp-big {
 .prof-chip {
   display: inline-flex;
   align-items: center;
-  height: 26px;
+  height: 28px;
   padding: 0 var(--sp-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   color: var(--strong);
-  font-size: var(--fs-sm);
+  font-size: 13px;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .diff-said {
