@@ -151,6 +151,7 @@ export const fr = {
   "palette.nav": "naviguer",
   "palette.open": "ouvrir",
   "palette.close": "fermer",
+  "palette.esc": "Échap",
   "state.loading": "Chargement",
   "repos.title": "Dépôts du groupe que touche le ticket, dans l'ordre de fusion",
   "repos.branch": "branche ouverte",

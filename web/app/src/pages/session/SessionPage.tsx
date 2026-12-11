@@ -138,6 +138,10 @@ export default function SessionPage() {
   const [overlay, setOverlay] = createSignal<Overlay | null>(null);
   const [todosOpen, setTodosOpen] = createSignal(false);
   let lastEsc = 0;
+  /** A menu, list or sheet open on the page, which Escape closes before anything else. */
+  const openLayer = () =>
+    document.querySelector('[role="menu"]:not([hidden]), [role="listbox"]:not([hidden]), dialog[open]') !==
+    null;
   const onKey = (e: KeyboardEvent) => {
     if (overlay()) return;
     // Ctrl+T as in Claude Code, where the browser lets it through (an installed app); Alt+T everywhere.
@@ -163,6 +167,11 @@ export default function SessionPage() {
       e.metaKey
     )
       return;
+    // Escape first closes what is open (a menu, a list, a sheet): it never interrupts the turn behind it.
+    if (e.key === "Escape" && (e.defaultPrevented || menu() || openLayer())) {
+      setMenu(false);
+      return;
+    }
     if (e.key === "p") setPanel(!panelOpen());
     else if (e.key === "o") setOverlay("inspect");
     else if (e.key === "t") setOverlay("plan");

@@ -153,7 +153,7 @@ export default function Palette() {
       group: t("palette.sessions"),
       rare: true,
       label: s.title,
-      hint: s.status,
+      hint: say(s.status),
       run: () => navigate(`/session?s=${s.id}`),
     })),
     ...state.sessions
@@ -319,7 +319,7 @@ export default function Palette() {
             <kbd>↵</kbd> {t("palette.open")}
           </span>
           <span>
-            <kbd>Échap</kbd> {t("palette.close")}
+            <kbd>{t("palette.esc")}</kbd> {t("palette.close")}
           </span>
         </div>
       </div>

@@ -151,6 +151,7 @@ export const en: Record<CoreKey, string> = {
   "palette.nav": "navigate",
   "palette.open": "open",
   "palette.close": "close",
+  "palette.esc": "Esc",
   "state.loading": "Loading",
   "repos.title": "Repositories of the group the ticket touches, in merge order",
   "repos.branch": "branch open",
