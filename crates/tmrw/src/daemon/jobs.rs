@@ -44,6 +44,8 @@ pub(super) const CONTINUE: &str = "Go on with what you were doing when I interru
 const START_GRACE: u64 = 10 * 60;
 /// The terminal a worker starts in, until someone attaches.
 const START_SIZE: (u16, u16) = (120, 40);
+/// The longest title a notice of end quotes, in characters.
+const TITLE_CHARS: usize = 80;
 
 /// What a session is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -111,6 +113,10 @@ pub struct Card {
     /// The options the worker was started with, for `respawn`; kept in the file only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
+    /// Started by the pilot for a node of the graph: its end tells nobody, the item does; kept
+    /// in the file only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pilot: bool,
 }
 
 impl Card {
@@ -119,6 +125,7 @@ impl Card {
         let mut value = json!(self);
         if let Some(map) = value.as_object_mut() {
             map.remove("args");
+            map.remove("pilot");
         }
         value
     }
@@ -522,7 +529,9 @@ impl Jobs {
                     } else {
                         job.card.crashes += 1;
                     }
-                    self.notice_end(&job.card, success, &[]);
+                    if !job.card.pilot {
+                        self.notice_end(job, success, &[]);
+                    }
                     self.write_card(&job.card);
                 }
                 self.broadcast(&mut inner);
@@ -644,6 +653,18 @@ impl Jobs {
     /// # Errors
     /// The session runs already, or the worker cannot start.
     pub fn spawn(self: &Arc<Self>, launch: Launch) -> Result<Card, RpcError> {
+        self.start(launch, false)
+    }
+
+    /// Starts a worker for a node of the pilot, whose end parks no notice.
+    ///
+    /// # Errors
+    /// The session runs already, or the worker cannot start.
+    pub fn spawn_pilot(self: &Arc<Self>, launch: Launch) -> Result<Card, RpcError> {
+        self.start(launch, true)
+    }
+
+    fn start(self: &Arc<Self>, launch: Launch, pilot: bool) -> Result<Card, RpcError> {
         let mut inner = self.lock();
         if inner
             .jobs
@@ -665,6 +686,7 @@ impl Jobs {
             .clone()
             .or_else(|| inner.jobs.get(&launch.id).map(|job| job.card.name.clone()))
             .unwrap_or_else(|| short(&launch.id).to_owned());
+        let pilot = pilot || inner.jobs.get(&launch.id).is_some_and(|job| job.card.pilot);
         let worker = self.start_worker(&launch)?;
         let card = Card {
             id: launch.id.clone(),
@@ -678,6 +700,7 @@ impl Jobs {
             started,
             updated: now(),
             args: launch.args.clone(),
+            pilot,
         };
         self.write_card(&card);
         inner.jobs.insert(
@@ -768,16 +791,34 @@ impl Jobs {
         let _ = self.ends.set(inbox);
     }
 
-    fn notice_end(&self, card: &Card, success: bool, tail: &[u8]) {
+    /// The end of a session the person started in the background, named by its title, never by
+    /// its id; the sessions of the pilot tell nothing, their item does.
+    fn notice_end(&self, job: &Job, success: bool, tail: &[u8]) {
         let Some(inbox) = self.ends.get().cloned() else {
             return;
         };
+        let card = &job.card;
+        let title = Some(card.name.trim())
+            .filter(|name| !name.is_empty() && *name != short(&card.id))
+            .or_else(|| {
+                job.launch
+                    .prompt
+                    .as_deref()
+                    .and_then(|prompt| prompt.lines().map(str::trim).find(|line| !line.is_empty()))
+            })
+            .map(|title| match title.char_indices().nth(TITLE_CHARS) {
+                Some((at, _)) => format!("{}…", &title[..at]),
+                None => title.to_owned(),
+            });
         let question = if success {
-            let notice = format!("Background session {} finished.", card.name);
-            json!({"notice": notice})
+            let notice = match &title {
+                Some(title) => tmrw_web_types::Phrase::new("daemon.task_done").with(title),
+                None => tmrw_web_types::Phrase::new("daemon.task_done_untitled"),
+            };
+            json!({"notice": String::from(notice)})
         } else {
             let notice = tmrw_web_types::Phrase::new("daemon.task_failed")
-                .with(&card.name)
+                .with(title.as_deref().unwrap_or(&card.name))
                 .with(failure_cause(tail));
             json!({"notice": String::from(notice), "retry": card.id})
         };
@@ -820,8 +861,8 @@ impl Jobs {
             } else if !job.stopping {
                 job.card.crashes += 1;
             }
-            if job.card.kind == Kind::Background && !job.stopping {
-                self.notice_end(&job.card, success, &tail);
+            if job.card.kind == Kind::Background && !job.stopping && !job.card.pilot {
+                self.notice_end(job, success, &tail);
             }
             job.stopping = false;
             self.write_card(&job.card);
@@ -1101,6 +1142,7 @@ impl Jobs {
                 started: now(),
                 updated: now(),
                 args: Vec::new(),
+                pilot: false,
             };
             Job {
                 launch: Launch {
@@ -1400,6 +1442,7 @@ mod tests {
             started: 1,
             updated: 1,
             args: Vec::new(),
+            pilot: false,
         }
     }
 

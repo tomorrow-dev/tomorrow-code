@@ -309,6 +309,7 @@ impl Federation {
                     started: 0,
                     updated: 0,
                     args: Vec::new(),
+                    pilot: false,
                 },
             })
             .collect()

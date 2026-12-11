@@ -1623,7 +1623,7 @@ impl Executor {
         let place = self.places.remove(node.id);
         let cwd = Self::cwd_of(node, place.as_ref(), &self.root_of(node));
         let launch = self.spec(node, &id, cwd);
-        if let Err(error) = self.jobs.spawn(launch) {
+        if let Err(error) = self.jobs.spawn_pilot(launch) {
             self.publish(&Event::TaskParked {
                 node: node.id.0,
                 reason: error.message().to_owned(),
