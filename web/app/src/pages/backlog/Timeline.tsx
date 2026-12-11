@@ -3,7 +3,7 @@ import type { BacklogHealth } from "../../gen/BacklogHealth";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import { type Key, t } from "../../i18n";
-import { Icon } from "../../shell/Icon";
+import { Empty } from "../../ui/Empty";
 import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { dayLabel } from "./List";
@@ -52,26 +52,25 @@ export default function Timeline(props: {
   const pct = (m: BacklogMilestone) => (m.total > 0 ? (m.done / m.total) * 100 : 0);
   const differs = (m: BacklogMilestone) => !!m.forecast && !!m.due && m.forecast !== m.due;
 
+  /** Nothing dated: no milestone nor item has a date, the chart would be empty. */
+  const dated = () => props.milestones.some((m) => m.due) || props.items.some((i) => dueOf(i));
+  /** The health the pilot wrote, never « on track » while nothing is delivered. */
+  const health = (m: BacklogMilestone) => (m.health === "green" && m.done === 0 ? null : m.health);
   const Pill = (p: { m: BacklogMilestone }) => (
-    <Show when={p.m.health}>
+    <Show when={health(p.m)}>
       {(h) => <span class={`wl-pill ${HEALTH[h()].tone}`}>{t(HEALTH[h()].label)}</span>}
     </Show>
   );
 
   return (
     <Show
-      when={props.milestones.length > 0}
+      when={dated()}
       fallback={
-        <div class="wl-empty" data-content>
-          <span class="wl-art" aria-hidden="true">
-            <Icon name="calendar" />
-          </span>
-          <b>{t("we.ms_t")}</b>
-          <p class="muted">{t("we.tl_p")}</p>
-          <button class="btn sm primary" type="button" onClick={props.add}>
-            {t("we.ms_a")}
-          </button>
-        </div>
+        <Empty
+          icon="calendar"
+          text={props.milestones.length > 0 ? t("wk.tl_none") : t("we.tl_p")}
+          action={{ label: t("we.ms_a"), run: props.add }}
+        />
       }
     >
       <div class="tl-d" data-content style={{ "--t": pos(now) }}>

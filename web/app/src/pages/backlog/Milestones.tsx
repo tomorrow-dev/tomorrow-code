@@ -17,8 +17,14 @@ const HEALTH: Record<BacklogHealth, { label: Key; tone: string }> = {
 const pct = (m: BacklogMilestone) => (m.total > 0 ? Math.round((m.done / m.total) * 100) : 0);
 
 /** The ring of a milestone: the share delivered, its colour doubled by the word beside it. */
+/** The health the pilot wrote, never « on track » while nothing is delivered. */
+const health = (m: BacklogMilestone) => (m.health === "green" && m.done === 0 ? null : m.health);
+
 function Ring(props: { m: BacklogMilestone }) {
-  const tone = () => (props.m.health ? HEALTH[props.m.health].tone : "");
+  const tone = () => {
+    const h = health(props.m);
+    return h ? HEALTH[h].tone : "";
+  };
   return (
     <span
       class={`wl-ring ${tone()}`}
@@ -110,8 +116,8 @@ export default function Milestones(props: {
                   </span>
                 </span>
                 <span class="wm-pills">
-                  <span class={`wl-pill ${m.health ? HEALTH[m.health].tone : ""}`}>
-                    {m.health ? t(HEALTH[m.health].label) : t("wm.none")}
+                  <span class={`wl-pill ${health(m) ? HEALTH[health(m) as BacklogHealth].tone : ""}`}>
+                    {health(m) ? t(HEALTH[health(m) as BacklogHealth].label) : t("wm.none")}
                   </span>
                   <span class="muted wm-dates">
                     <Show when={m.due}>
