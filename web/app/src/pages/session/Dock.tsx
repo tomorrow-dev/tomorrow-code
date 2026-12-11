@@ -11,7 +11,7 @@ import type { SessionState } from "../../gen/SessionState";
 import type { SettingsDoc } from "../../gen/SettingsDoc";
 import type { Todo } from "../../gen/Todo";
 import { loadStrings, t } from "../../i18n";
-import { AUTO_MODEL, modelPick, modelRows } from "../../models";
+import { AUTO_MODEL, effortName, modelPick, modelRows } from "../../models";
 import { NEW_SESSION } from "../../nav";
 import { getJson, http } from "../../net";
 import { createResource } from "../../resource";
@@ -202,7 +202,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
   const [picked, setEffort] = createSignal<string | null>(null);
   const effort = () => props.d.head.effort ?? picked() ?? props.d.head.model.split(" · ")[1] ?? "auto";
   const efforts = (): Option[] =>
-    ["auto", "low", "medium", "high", "xhigh", "max"].map((e) => ({ label: e, value: e }));
+    ["auto", "low", "medium", "high", "xhigh", "max"].map((e) => ({ label: effortName(e), value: e }));
   const cyclePermission = () => {
     const order: PermissionMode[] = ["ask", "accept_edits", "plan", "auto"];
     const next = order[(order.indexOf(props.d.head.permission) + 1) % order.length] ?? "ask";
@@ -452,7 +452,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
   ];
   /** « Opus 5.5 · high »: the effort joins the model once it is not the automatic one. */
   const modelLabel = () =>
-    [modelName(props.d.head.model.split(" · ")[0] ?? ""), effort() === "auto" ? "" : effort()]
+    [modelName(props.d.head.model.split(" · ")[0] ?? ""), effort() === "auto" ? "" : effortName(effort())]
       .filter(Boolean)
       .join(" · ");
   const pickModel = (o: Option) => {

@@ -3,7 +3,7 @@ import { modelPick, modelRows, PRESETS } from "./models";
 
 describe("presets", () => {
   it("send the model id, never the label, and the effort apart", () => {
-    const medium = PRESETS.find((p) => p.label === "opus-5.5 · medium");
+    const medium = PRESETS.find((p) => p.label === "opus-5.5" && p.effort === "medium");
     expect(medium && modelPick("s1", "", medium.model, medium.effort)).toEqual([
       { cmd: "set_model", id: "s1", model: "claude-opus-5-5" },
       { cmd: "session", session: "s1", command: { type: "effort", effort: "medium" } },

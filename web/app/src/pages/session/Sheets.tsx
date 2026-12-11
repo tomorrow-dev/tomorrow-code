@@ -9,7 +9,7 @@ import type { SandboxMode } from "../../gen/SandboxMode";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SkillShown } from "../../gen/SkillShown";
 import { t } from "../../i18n";
-import { AUTO_MODEL, modelPick, modelRows } from "../../models";
+import { AUTO_MODEL, effortName, modelPick, modelRows } from "../../models";
 import { http, inFlight } from "../../net";
 import { createResource } from "../../resource";
 import { Icon } from "../../shell/Icon";
@@ -100,7 +100,11 @@ export function ModelSheet(props: { d: SessionDetail; onClose: () => void }) {
     if (!same && name !== AUTO_MODEL) awaitModel(props.d.head.id, current());
     for (const command of modelPick(props.d.head.id, current(), name, effort)) await send(command);
     if (same || name === AUTO_MODEL)
-      toast(t("session.t.model", { model: effort ? `${modelName(name)} · ${effort}` : modelName(name) }));
+      toast(
+        t("session.t.model", {
+          model: effort ? `${modelName(name)} · ${effortName(effort)}` : modelName(name),
+        }),
+      );
     props.onClose();
   };
   return (
@@ -129,7 +133,7 @@ export function ModelSheet(props: { d: SessionDetail; onClose: () => void }) {
                         }
                         onClick={() => void pick(m.name, e)}
                       >
-                        {e}
+                        {effortName(e)}
                       </button>
                     )}
                   </For>

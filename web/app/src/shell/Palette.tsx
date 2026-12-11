@@ -4,7 +4,7 @@ import { refusalAll, state } from "../data";
 import { queue } from "../decisions";
 import { projectName } from "../format";
 import { type Key, locale, say, setLocale, t } from "../i18n";
-import { modelPick, PRESETS } from "../models";
+import { effortName, modelPick, PRESETS } from "../models";
 import { ALL_PAGES } from "../nav";
 import { askWork, type KeyAction, setTellAsked } from "../pages/backlog/keys";
 import { navigate, param, path, project } from "../router";
@@ -189,18 +189,21 @@ export default function Palette() {
       run: () => setComposerInsert(`/${c.name} `),
     })),
     ...(path() === "/session" && param("s")
-      ? PRESETS.map((p) => ({
-          group: t("palette.models"),
-          rare: true,
-          label: p.label,
-          hint: "",
-          run: () => {
-            void act({
-              label: t("session.t.model", { model: p.label }),
-              run: () => refusalAll(modelPick(param("s") ?? "", "", p.model, p.effort)),
-            });
-          },
-        }))
+      ? PRESETS.map((p) => {
+          const label = p.effort ? `${p.label} · ${effortName(p.effort)}` : p.label;
+          return {
+            group: t("palette.models"),
+            rare: true,
+            label,
+            hint: "",
+            run: () => {
+              void act({
+                label: t("session.t.model", { model: label }),
+                run: () => refusalAll(modelPick(param("s") ?? "", "", p.model, p.effort)),
+              });
+            },
+          };
+        })
       : []),
     ...state.accounts.map((a) => ({
       group: t("palette.accounts"),

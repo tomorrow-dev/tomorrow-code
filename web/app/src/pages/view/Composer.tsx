@@ -13,10 +13,12 @@ import { createStore } from "solid-js/store";
 import { ask, send, state } from "../../data";
 import { isProject, projectName } from "../../format";
 import type { Autonomy } from "../../gen/Autonomy";
+import type { Effort } from "../../gen/Effort";
 import type { HostRoute } from "../../gen/HostRoute";
 import type { Reply } from "../../gen/Reply";
 import type { TrustScreen } from "../../gen/TrustScreen";
 import { loadStrings, t } from "../../i18n";
+import { effortName } from "../../models";
 import { getJson } from "../../net";
 import { createResource } from "../../resource";
 import { navigate, project } from "../../router";
@@ -38,6 +40,7 @@ const Trust = lazy(() => loadStrings("session").then(() => import("../session/Tr
 const WS = "workspace";
 const AUTONOMY: Autonomy[] = ["cautious", "balanced", "autonomous"];
 const WT_NEW = 1;
+const EFFORTS: Effort[] = ["low", "medium", "high", "max"];
 
 interface Option {
   label: string;
@@ -182,7 +185,7 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
       id: "effort",
       icon: "gauge",
       title: t("cmp.more.effort"),
-      options: [t("cmp.more.adaptive"), "low", "medium", "high", "max"].map((label) => ({ label })),
+      options: [t("cmp.more.adaptive"), ...EFFORTS.map(effortName)].map((label) => ({ label })),
     },
     {
       id: "wt",
@@ -460,7 +463,7 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
           autonomy: AUTONOMY[pick.level] ?? "balanced",
           account: pick.acc > 0 ? (acc?.id ?? null) : null,
           model: pick.model > 0 ? (option("model") ?? null) : null,
-          effort: pick.effort > 0 ? (option("effort") ?? null) : null,
+          effort: EFFORTS[pick.effort - 1] ?? null,
           budget_cents: null,
           new_worktree: pick.wt === WT_NEW,
           when: (["now", "night", "after_current"] as const)[pick.when] ?? "now",

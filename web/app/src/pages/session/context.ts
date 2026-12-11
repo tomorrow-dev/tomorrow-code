@@ -6,6 +6,7 @@ import type { PermissionRuleRow } from "../../gen/PermissionRuleRow";
 import type { RuleBehavior } from "../../gen/RuleBehavior";
 import type { SessionSettings } from "../../gen/SessionSettings";
 import { t } from "../../i18n";
+import { effortName } from "../../models";
 import { http } from "../../net";
 
 /** The footer line of each permission mode, as Claude Code words it. */
@@ -105,7 +106,7 @@ export function hooksByEvent(hooks: HookRow[]): [string, HookRow[]][] {
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
 /** A model as a person says it: `claude-sonnet-5-5` is « Sonnet 5.5 », `gpt-5.2-codex` « GPT-5.2 Codex ». What
- * follows ` · ` (an effort the host appended) is kept. */
+ * follows ` · ` (an effort the host appended) is kept, in words. */
 export function modelName(id: string): string {
   const [name = "", ...rest] = id.split(" · ");
   const claude = /^(?:claude-)?(opus|sonnet|haiku|fable)-(\d+)(?:[-.](\d+))?/i.exec(name);
@@ -117,7 +118,7 @@ export function modelName(id: string): string {
       : name.includes("-")
         ? name.split("-").map(cap).join(" ")
         : cap(name);
-  return [nice, ...rest].join(" · ");
+  return [nice, ...rest.map(effortName)].join(" · ");
 }
 
 /** The cost of a session, or nothing when it is zero (« $0.00 » on a subscription says nothing). */
