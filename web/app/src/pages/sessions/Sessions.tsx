@@ -1,15 +1,29 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
-import { state } from "../../data";
+import {
+  createEffect,
+  createMemo,
+  createResource,
+  createSignal,
+  For,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+} from "solid-js";
+import { send, state } from "../../data";
 import { useItems } from "../../doing/items";
 import { sessionTitle } from "../../doing/rules";
-import { fullDate, projectName, when } from "../../format";
+import { fullDate, plainDate, projectName, when } from "../../format";
+import type { Command } from "../../gen/Command";
+import type { History } from "../../gen/History";
 import type { Session } from "../../gen/Session";
 import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
 import { t } from "../../i18n";
+import { http } from "../../net";
 import { href, navigate, param } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
+import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { PageHeader } from "../../ui/PageHeader";
 import { Row } from "../../ui/Row";
@@ -42,7 +56,87 @@ const VIEWS: { id: View; label: Key; has: (s: Session) => boolean }[] = [
 const PAGE = 30;
 
 /** When the session last moved: its end, its last step, its start. */
-const last = (s: Session) => s.ended_at ?? s.doing?.at ?? s.started_at;
+const moved = (s: Session) => s.ended_at ?? s.doing?.at ?? s.started_at;
+/** The date of its line: none while it waits in the queue. */
+const last = (s: Session) => (s.state === "queued" ? 0 : moved(s));
+
+/** What the pilot glues to the title of a session it starts for a goal. */
+const OBJECTIVE = /\s*\(objective: [^)]*\)\s*$/;
+
+/** The first prompt of each session as the journal keeps it (summed up by the small model, else cut at 80). */
+async function loadOpenings(): Promise<Map<string, string>> {
+  const res = await http("/api/history", undefined, { background: true });
+  if (!res.ok) return new Map();
+  const history: History = await res.json();
+  return new Map(history.days.flatMap((d) => d.items.map((i) => [i.id, i.title] as const)));
+}
+
+/** The title of a line, never « untitled »: its own, its item's, its first prompt, else the day it started. */
+function nameOf(
+  s: Session,
+  items: { id: string; project: string; title: string }[],
+  openings: Map<string, string>,
+) {
+  const own = sessionTitle(s, items, "").replace(OBJECTIVE, "").trim();
+  const first = (openings.get(s.id) ?? "").split("\n")[0]?.trim() ?? "";
+  const name = own || (first !== "Untitled" ? first : "");
+  return (
+    name.replace(/`|\*\*/g, "") ||
+    t("sessions.untitled_on", { date: plainDate(s.started_at || Date.now() / 1000) })
+  );
+}
+
+type Act = { id: string; label: string; run: () => void; href?: string };
+
+/** What can be done on a session: open it, resume or retry it, stop it while it works. */
+function actionsOf(s: Session, name: string): Act[] {
+  const page = `/session?s=${s.id}`;
+  const open = () => navigate(page);
+  const act = (cmd: Command, message: string, undo?: Command) => {
+    void send(cmd);
+    toast(message, { undo: undo ? () => void send(undo) : undefined });
+  };
+  const out: Act[] = [{ id: "open", label: t("sessions.a.open"), run: open, href: href(page) }];
+  if (s.state === "paused")
+    out.push({
+      id: "resume",
+      label: t("sessions.a.resume"),
+      run: () =>
+        act({ cmd: "resume_session", id: s.id }, t("sessions.m.resume", { title: name }), {
+          cmd: "pause_session",
+          id: s.id,
+        }),
+    });
+  else if (s.state === "failed")
+    out.push({
+      id: "retry",
+      label: t("sessions.a.retry"),
+      run: () => act({ cmd: "retry", id: s.id }, t("sessions.m.retry", { title: name })),
+    });
+  else if (s.state === "idle" || s.state === "done")
+    out.push({ id: "resume", label: t("sessions.a.resume"), run: open, href: href(page) });
+  if (s.state === "queued")
+    out.push({
+      id: "now",
+      label: t("sessions.a.now"),
+      run: () =>
+        act({ cmd: "start_now", id: s.id }, t("sessions.m.now", { title: name }), {
+          cmd: "pause_session",
+          id: s.id,
+        }),
+    });
+  if (s.state === "working")
+    out.push({
+      id: "stop",
+      label: t("sessions.a.stop"),
+      run: () =>
+        act(
+          { cmd: "session", session: s.id, command: { type: "interrupt" } },
+          t("sessions.run_interrupted", { name }),
+        ),
+    });
+  return out;
+}
 
 /** Changes one parameter of the address, without a new entry in the history. */
 function setParam(name: string, value: string | null): void {
@@ -127,22 +221,100 @@ function Places() {
   );
 }
 
-function Line(props: { s: Session; title: string }) {
+function Line(props: { s: Session; title: string; onMenu: (e: MouseEvent) => void }) {
   const s = () => props.s;
   const p = () => state.projects.find((x) => x.id === s().project);
+  const label = () => t(`sessions.s.${s().state}` as Key);
   return (
-    <Row
-      title={props.title}
-      status={<span class={`st ${ST[s().state]}`} />}
-      project={
-        <>
-          <span class={`pdot p${p()?.color ?? 0}`} />
-          {projectName(s().project)}
-        </>
-      }
-      meta={<span title={last(s()) ? fullDate(last(s())) : undefined}>{when(last(s()))}</span>}
-      href={href(`/session?s=${s().id}`)}
-    />
+    <div class="ses-row" data-id={s().id} onContextMenu={(e) => props.onMenu(e)}>
+      <Row
+        title={props.title}
+        status={<span class={`st ${ST[s().state]}`} role="img" aria-label={label()} title={label()} />}
+        project={
+          <>
+            <span class={`pdot p${p()?.color ?? 0}`} />
+            {projectName(s().project)}
+          </>
+        }
+        meta={<span title={last(s()) ? fullDate(last(s())) : undefined}>{when(last(s()))}</span>}
+        href={href(`/session?s=${s().id}`)}
+        actions={
+          <For each={actionsOf(s(), props.title)}>
+            {(a) =>
+              a.href ? (
+                <a class="btn sm ghost" href={a.href}>
+                  {a.label}
+                </a>
+              ) : (
+                <button class="btn sm ghost" type="button" onClick={() => a.run()}>
+                  {a.label}
+                </button>
+              )
+            }
+          </For>
+        }
+      />
+    </div>
+  );
+}
+
+/** The menu of a line, where the right click was. */
+function Menu(props: { at: { x: number; y: number }; acts: Act[]; close: () => void }) {
+  let box: HTMLDivElement | undefined;
+  const away = (e: Event) => {
+    if (!box?.contains(e.target as Node)) props.close();
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      props.close();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const items = [...(box?.querySelectorAll("button") ?? [])];
+      const i = items.indexOf(document.activeElement as HTMLButtonElement);
+      items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+    }
+  };
+  onMount(() => {
+    box?.querySelector("button")?.focus();
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", key, true);
+    window.addEventListener("blur", props.close);
+    window.addEventListener("resize", props.close);
+    document.addEventListener("scroll", props.close, true);
+  });
+  onCleanup(() => {
+    document.removeEventListener("pointerdown", away, true);
+    document.removeEventListener("keydown", key, true);
+    window.removeEventListener("blur", props.close);
+    window.removeEventListener("resize", props.close);
+    document.removeEventListener("scroll", props.close, true);
+  });
+  return (
+    <div
+      ref={box}
+      class="ses-menu"
+      role="menu"
+      style={{
+        left: `${Math.min(props.at.x, innerWidth - 216)}px`,
+        top: `${Math.min(props.at.y, innerHeight - 8 - props.acts.length * 32)}px`,
+      }}
+    >
+      <For each={props.acts}>
+        {(a) => (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              props.close();
+              a.run();
+            }}
+          >
+            {a.label}
+          </button>
+        )}
+      </For>
+    </div>
   );
 }
 
@@ -156,7 +328,15 @@ export default function Sessions() {
   const [account, setAccount] = createSignal("");
   const scoped = createMemo(() => state.sessions.filter((s) => inScope(s.project)));
   const count = (v: View) => scoped().filter(VIEWS.find((x) => x.id === v)?.has ?? (() => false)).length;
-  const title = (s: Session) => sessionTitle(s, items(), t("doing.untitled"));
+  const [openings] = createResource(loadOpenings, { initialValue: new Map<string, string>() });
+  const title = (s: Session) => nameOf(s, items(), openings());
+  const [menu, setMenu] = createSignal<{ s: Session; x: number; y: number } | null>(null);
+  const openMenu = (s: Session, e: MouseEvent) => {
+    e.preventDefault();
+    // From the keyboard (menu key, Shift+F10) the event has no place: the menu opens under the line.
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setMenu({ s, x: e.clientX || r.left + 48, y: e.clientY || r.bottom });
+  };
   const list = createMemo(() => {
     const v = VIEWS.find((x) => x.id === view());
     const q = query().trim().toLowerCase();
@@ -167,7 +347,7 @@ export default function Sessions() {
           (!account() || s.account === account()) &&
           (!q || `${title(s)} ${projectName(s.project)} ${s.branch}`.toLowerCase().includes(q)),
       )
-      .sort((a, b) => Number(b.state === "waiting") - Number(a.state === "waiting") || last(b) - last(a));
+      .sort((a, b) => Number(b.state === "waiting") - Number(a.state === "waiting") || moved(b) - moved(a));
   });
 
   const [shown, setShown] = createSignal(PAGE);
@@ -265,13 +445,18 @@ export default function Sessions() {
       </Show>
       <div class="ses-list" ref={scroller}>
         <Show when={view() !== "planned"} fallback={<RoutineList />}>
-          <For each={list().slice(0, shown())}>{(s) => <Line s={s} title={title(s)} />}</For>
+          <For each={list().slice(0, shown())}>
+            {(s) => <Line s={s} title={title(s)} onMenu={(e) => openMenu(s, e)} />}
+          </For>
           <Show when={list().length === 0}>
             <p class="ses-none">{t("sessions.no_match")}</p>
           </Show>
         </Show>
         <div ref={end} />
       </div>
+      <Show when={menu()}>
+        {(m) => <Menu at={m()} acts={actionsOf(m().s, title(m().s))} close={() => setMenu(null)} />}
+      </Show>
     </main>
   );
 }
