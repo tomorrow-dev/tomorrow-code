@@ -803,6 +803,15 @@
 .insp-row.user {
   color: var(--strong);
 }
+.insp-row .md {
+  margin-top: 2px;
+}
+.insp-list .raw-toggle {
+  text-align: left;
+  text-decoration: none;
+  color: inherit;
+  font-size: inherit;
+}
 .insp-row.bad {
   color: var(--bad, inherit);
 }

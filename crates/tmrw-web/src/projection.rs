@@ -1402,6 +1402,25 @@ impl SessionProjection {
     }
 
     fn bash_diff(&mut self, id: &str, diff: &tmrw_core::BashEditDiff, out: &mut Vec<DetailChange>) {
+        // A command that edits files changed them as much as an edit does.
+        for path in diff.changed_files() {
+            let (added, removed) = diff
+                .files()
+                .iter()
+                .filter(|file| file.path() == path)
+                .flat_map(|file| file.hunks())
+                .map(|hunk| hunk.counts())
+                .fold((0, 0), |(a, r), (added, removed)| (a + added, r + removed));
+            self.recap.changed(path, added, removed);
+            let counted = self.files.entry(path.clone()).or_default();
+            counted.0 += added as u32;
+            counted.1 += removed as u32;
+        }
+        if !diff.changed_files().is_empty() {
+            out.push(DetailChange::FilesSet {
+                files: self.changed_files(),
+            });
+        }
         self.update_step(id, out, |step| {
             for file in diff.files() {
                 let lines = file

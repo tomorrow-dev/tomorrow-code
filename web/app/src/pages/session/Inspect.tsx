@@ -8,7 +8,8 @@ import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { ask, toast } from "../../ui";
-import { Proofs, Unverified, unverifiedTodo } from "./Feed";
+import { Proofs, splitPrompt, Unverified, unverifiedTodo } from "./Feed";
+import { Markdown } from "./Markdown";
 import { Rich } from "./Rich";
 import { Part, splitSides } from "./Step";
 
@@ -41,7 +42,11 @@ const stepText = (s: Step): string =>
 function items(d: SessionDetail): Item[] {
   const out: Item[] = [];
   d.turns.forEach((turn, i) => {
-    out.push({ turn: i, at: -1, user: true, text: turn.user.text });
+    const prompt = splitPrompt(turn.user.text);
+    const ended = prompt.ended.map((task) =>
+      t(task.failed ? "session.bg_failed" : "session.bg_done", { what: task.what }),
+    );
+    out.push({ turn: i, at: -1, user: true, text: [...ended, prompt.typed].filter(Boolean).join("\n\n") });
     turn.blocks.forEach((block, at) => {
       const step = block.block === "step" ? block.step : undefined;
       const text =
@@ -154,13 +159,14 @@ function Inspect(props: {
               >
                 <Switch>
                   <Match when={it.user}>
-                    <b>{t("session.you")}</b> <span>{it.text}</span>
+                    <b>{t("session.you")}</b>
+                    <Markdown text={it.text} />
                   </Match>
                   <Match when={it.step}>
                     {(s) => (
                       <>
                         <button class="raw-toggle" type="button" onClick={() => toggle(it)}>
-                          {isOpen(it) ? "▾" : "▸"} {s().title}
+                          {isOpen(it) ? "▾" : "▸"} <Rich text={s().title} />
                         </button>
                         <Show when={s().summary}>
                           <span class="num muted"> {s().summary}</span>
@@ -174,7 +180,7 @@ function Inspect(props: {
                     )}
                   </Match>
                   <Match when={true}>
-                    <Rich text={it.text} />
+                    <Markdown text={it.text} />
                   </Match>
                 </Switch>
               </div>

@@ -1000,9 +1000,14 @@ pub struct TurnRecap {
 impl TurnRecap {
     /// An edit of the turn succeeded.
     pub fn edited(&mut self, diff: &EditDiff) {
-        let file = self.files.entry(diff.path.clone()).or_default();
-        file.added += diff.added;
-        file.removed += diff.removed;
+        self.changed(&diff.path, diff.added, diff.removed);
+    }
+
+    /// A call of the turn changed `path` some other way (a command that edits files).
+    pub fn changed(&mut self, path: &str, added: usize, removed: usize) {
+        let file = self.files.entry(path.to_owned()).or_default();
+        file.added += added;
+        file.removed += removed;
     }
 
     /// A test run of the turn ended with `report`.
