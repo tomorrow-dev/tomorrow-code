@@ -253,7 +253,9 @@ function Tasks(props: { session: string; tasks: BackgroundTask[]; story: AgentSt
   const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
   onCleanup(() => clearInterval(timer));
   const running = () => props.tasks.filter((x) => x.ended_at === null).length;
-  const took = (x: BackgroundTask) => `${Math.max(0, (x.ended_at ?? now()) - x.started_at)} s`;
+  const took = (x: BackgroundTask) => live((x.ended_at ?? now()) - x.started_at);
+  /** A command without a description is named by itself: once is enough. */
+  const label = (x: BackgroundTask) => (x.label && x.label !== x.name ? `${x.label} · ` : "");
   const cls = (x: BackgroundTask) =>
     x.state === "failed" || x.state === "paused"
       ? "bad"
@@ -281,7 +283,8 @@ function Tasks(props: { session: string; tasks: BackgroundTask[]; story: AgentSt
                       <span class={`st ${cls(x)}`} />
                       {x.name}{" "}
                       <span class="dim">
-                        {x.label} · {took(x)}
+                        {label(x)}
+                        {took(x)}
                       </span>
                     </summary>
                     <pre class="muted" style="white-space:pre-wrap;font-size:var(--fs-xs)">

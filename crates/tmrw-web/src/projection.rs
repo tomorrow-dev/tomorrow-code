@@ -270,9 +270,18 @@ impl SessionProjection {
                 if open {
                     page.apply(&end, at);
                 }
-                page.submitted(text, at as Timestamp);
+                page.submitted(text.clone(), at as Timestamp);
                 page.apply(&start, at);
                 open = true;
+            }
+            for (id, is_error, summary) in notified(&text) {
+                let ended = Event::BackgroundResult {
+                    session_id: session_id.clone(),
+                    id: id.to_owned(),
+                    content: summary.to_owned().into(),
+                    is_error,
+                };
+                page.apply(&ended, at);
             }
             for block in &message.content {
                 if let ContentBlock::ToolResult {
@@ -1812,6 +1821,28 @@ fn launched_output(text: &str) -> Option<String> {
     let rest = &text[text.find(marker)? + marker.len()..];
     let path = rest.lines().next()?.trim();
     (!path.is_empty()).then(|| path.to_owned())
+}
+
+/// The background tasks the `<task-notification>` blocks of a prompt say ended: their id, whether
+/// they failed, and their summary.
+fn notified(text: &str) -> Vec<(&str, bool, &str)> {
+    fn tag<'a>(within: &'a str, name: &str) -> Option<&'a str> {
+        let start = within.find(&format!("<{name}>"))? + name.len() + 2;
+        let end = start + within[start..].find(&format!("</{name}>"))?;
+        Some(&within[start..end])
+    }
+    text.split("<task-notification>")
+        .skip(1)
+        .filter_map(|block| {
+            let block = &block[..block.find("</task-notification>")?];
+            let failed = tag(block, "status").is_some_and(|status| status != "completed");
+            Some((
+                tag(block, "task-id")?,
+                failed,
+                tag(block, "summary").unwrap_or_default(),
+            ))
+        })
+        .collect()
 }
 
 /// The id a background launch names in its result.

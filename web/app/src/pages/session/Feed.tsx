@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { send } from "../../data";
+import { live } from "../../doing/rules";
 import { clock, exact, nowSecs } from "../../format";
 import type { Block } from "../../gen/Block";
 import type { Recap } from "../../gen/Recap";
@@ -262,7 +263,7 @@ function WaitingView(props: { w: Waiting }) {
     <div class="waiting">
       <span class="st run" />
       <span>
-        <b>{say(props.w.what)}</b> · <span class="num">{Math.max(0, now() - props.w.since)} s</span>
+        <b>{say(props.w.what)}</b> · <span class="num">{live(now() - props.w.since)}</span>
       </span>
     </div>
   );
