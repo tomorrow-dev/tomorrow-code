@@ -58,7 +58,7 @@ impl Service {
     /// its web server on the socket of `port`, and starts them.
     pub fn install(&self, log: &Path, port: u16, out: &mut dyn Write) -> Result<(), String> {
         let exe = std::env::current_exe().map_err(|error| format!("cannot find tmrw: {error}"))?;
-        let text = unit_text(&exe, log);
+        let text = unit_text(&exe, log, std::env::var("PATH").ok().as_deref());
         if let Some(dir) = self.unit.parent() {
             std::fs::create_dir_all(dir)
                 .map_err(|error| format!("cannot create {}: {error}", dir.display()))?;
@@ -258,10 +258,21 @@ impl tmrw_tui::ServiceOffer for ServiceOffer {
     }
 }
 
-/// The text of `tmrw.service`: the daemon of `exe`, its log in `log`.
-fn unit_text(exe: &Path, log: &Path) -> String {
+/// The text of `tmrw.service`: the daemon of `exe`, its log in `log`, with the `PATH` of the
+/// install: systemd starts it with its own, without `~/.local/bin` where `gh` or `claude` live.
+fn unit_text(exe: &Path, log: &Path, path: Option<&str>) -> String {
+    let env = path
+        .filter(|path| !path.is_empty())
+        .map(|path| {
+            let quoted = path
+                .replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace('%', "%%");
+            format!("Environment=\"PATH={quoted}\"\n")
+        })
+        .unwrap_or_default();
     format!(
-        "[Unit]\nDescription=Tomorrow Code background sessions\n\n[Service]\n\
+        "[Unit]\nDescription=Tomorrow Code background sessions\n\n[Service]\n{env}\
          ExecStart={} daemon --log-file {} run --origin service\n\
          Restart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n",
         exe.display(),
@@ -417,7 +428,9 @@ mod tests {
         let text = unit_text(
             Path::new("/home/u/.local/bin/tmrw"),
             Path::new("/home/u/.local/state/tmrw/daemon.log"),
+            Some("/home/u/.local/bin:/usr/bin"),
         );
+        assert!(text.contains("Environment=\"PATH=/home/u/.local/bin:/usr/bin\"\n"));
         assert!(text.contains(
             "ExecStart=/home/u/.local/bin/tmrw daemon --log-file /home/u/.local/state/tmrw/daemon.log run --origin service\n"
         ));
