@@ -291,7 +291,7 @@
 .pg-prj .prj-menu[open] > button {
   position: absolute;
   right: 0;
-  z-index: 5;
+  z-index: var(--z-sticky);
 }
 .pg-prj .prj-hosts {
   display: grid;

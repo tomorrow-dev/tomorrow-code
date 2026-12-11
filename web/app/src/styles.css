@@ -94,6 +94,13 @@
   --radius-card: var(--radius-lg);
   --dur-fast: 120ms;
   --dur-panel: 200ms;
+  /* Plans, du bas vers le haut : un menu s'ouvre aussi depuis une feuille, un toast passe au-dessus de tout. */
+  --z-base: 1;
+  --z-sticky: 10;
+  --z-panel: 40;
+  --z-modal: 50;
+  --z-menu: 60;
+  --z-toast: 70;
   --row: 36px;
   --head: 56px;
   --bar: 44px;
@@ -354,7 +361,7 @@ svg.i {
 .rail {
   position: sticky;
   top: 0;
-  z-index: 35;
+  z-index: var(--z-sticky);
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -469,7 +476,7 @@ svg.i {
   position: absolute;
   left: 10px;
   top: 96px;
-  z-index: 30;
+  z-index: var(--z-menu);
   width: 300px;
   max-height: calc(100vh - 120px);
   overflow: auto;
@@ -1841,7 +1848,7 @@ button.item:hover {
 .scrim {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--z-modal);
   background: var(--overlay);
   display: grid;
   justify-items: center;
@@ -1912,7 +1919,7 @@ button.item:hover {
   position: fixed;
   left: calc(var(--rail) + var(--sp-5));
   bottom: max(var(--sp-5), var(--toast-lift, 0px));
-  z-index: 60;
+  z-index: var(--z-toast);
   display: flex;
   align-items: center;
   gap: var(--sp-3);
@@ -2229,7 +2236,7 @@ body.compact-rail .rail-foot .btn {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 40;
+    z-index: var(--z-sticky);
     background: color-mix(in srgb, var(--bg) 92%, transparent);
     backdrop-filter: blur(12px);
     border-top: 1px solid var(--border);
@@ -2299,7 +2306,7 @@ body.compact-rail .rail-foot .btn {
 /* Infobulle partagée */
 .tip {
   position: fixed;
-  z-index: 70;
+  z-index: var(--z-toast);
   pointer-events: none;
   max-width: 280px;
   padding: 7px 9px;
@@ -2754,7 +2761,7 @@ body.compact-rail .rail-foot .btn {
 .sheet-scrim {
   position: fixed;
   inset: 0;
-  z-index: 55;
+  z-index: var(--z-modal);
   background: var(--overlay);
   display: flex;
   justify-content: flex-end;
@@ -3001,7 +3008,7 @@ body.compact-rail .rail-foot .btn {
 .cmp-pop {
   position: absolute;
   bottom: calc(100% + 6px);
-  z-index: 20;
+  z-index: var(--z-menu);
   width: 300px;
   max-width: calc(100vw - 32px);
   max-height: 300px;
@@ -3231,7 +3238,7 @@ body.compact-rail .rail-foot .btn {
   left: 50%;
   transform: translateX(-50%);
   bottom: 16px;
-  z-index: 60;
+  z-index: var(--z-toast);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3447,7 +3454,7 @@ body.compact-rail .rail-foot .btn {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 75;
+    z-index: var(--z-modal);
     max-height: 82vh;
     overflow: auto;
     padding: var(--sp-3) var(--sp-3) calc(var(--sp-3) + env(safe-area-inset-bottom));
@@ -3485,7 +3492,7 @@ body.compact-rail .rail-foot .btn {
 .banner {
   position: sticky;
   top: 0;
-  z-index: 45;
+  z-index: var(--z-sticky);
   background: color-mix(in srgb, var(--bad) 22%, var(--bg));
   border-bottom-color: color-mix(in srgb, var(--bad) 40%, var(--border));
 }
@@ -3548,7 +3555,7 @@ body.compact-rail .rail-foot .btn {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 5;
+  z-index: var(--z-sticky);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -3717,7 +3724,7 @@ body.compact-rail .rail-foot .btn {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 40;
+  z-index: var(--z-sticky);
   color: var(--faint);
   font-size: var(--fs-sm);
   pointer-events: none;
@@ -3771,7 +3778,7 @@ main.page[aria-busy="true"]:empty::before {
   position: fixed;
   left: 8px;
   bottom: 8px;
-  z-index: 60;
+  z-index: var(--z-toast);
   width: calc(var(--rail) - 16px);
   min-width: 190px;
   padding: 14px;

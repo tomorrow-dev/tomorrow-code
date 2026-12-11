@@ -16,7 +16,7 @@
 .pg-session .s-head {
   position: sticky;
   top: 0;
-  z-index: 6;
+  z-index: calc(var(--z-sticky) + 1);
   background: color-mix(in srgb, var(--bg) 94%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
@@ -45,7 +45,7 @@
   position: absolute;
   right: 0;
   top: 36px;
-  z-index: 40;
+  z-index: var(--z-menu);
   min-width: 180px;
   padding: var(--sp-1);
   border: 1px solid var(--border-strong);
@@ -425,7 +425,7 @@
 .pg-session .findings .sev {
   color: var(--strong);
   text-transform: uppercase;
-  font-size: var(--fs-xs, 11px);
+  font-size: var(--fs-xs);
 }
 .pg-session .exit-card {
   display: flex;
@@ -500,7 +500,7 @@
 .pg-session .dock {
   position: sticky;
   bottom: 0;
-  z-index: 5;
+  z-index: var(--z-sticky);
   background: linear-gradient(to bottom, transparent, var(--bg) 16px);
   padding: 16px var(--sp-5) var(--sp-4);
 }
@@ -694,7 +694,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 44;
+    z-index: calc(var(--z-panel) - 1);
     background: rgba(0, 0, 0, 0.45);
   }
   .pg-session .panel {
@@ -703,7 +703,7 @@
     top: 0;
     bottom: 0;
     width: min(360px, 100vw);
-    z-index: 45;
+    z-index: var(--z-panel);
     height: auto;
     box-shadow: -16px 0 40px rgba(0, 0, 0, 0.3);
   }
@@ -917,7 +917,7 @@
   position: absolute;
   right: 16px;
   bottom: 120px;
-  z-index: 5;
+  z-index: var(--z-sticky);
 }
 .cmp-search {
   margin: 0 0 var(--sp-1);
@@ -931,7 +931,7 @@
 textarea.cmp-big {
   position: fixed;
   inset: 5vh 5vw;
-  z-index: 60;
+  z-index: var(--z-modal);
   width: 90vw;
   height: 90vh !important;
   max-height: none;

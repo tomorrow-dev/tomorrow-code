@@ -153,7 +153,7 @@
   position: absolute;
   right: 0;
   top: 34px;
-  z-index: 40;
+  z-index: var(--z-menu);
   width: 280px;
   padding: var(--sp-1);
   border: 1px solid var(--border-strong);
@@ -964,7 +964,7 @@
     top: 44px;
     bottom: 0;
     width: min(300px, 84vw);
-    z-index: 30;
+    z-index: var(--z-panel);
     background: var(--bg);
     box-shadow: 12px 0 32px rgba(0, 0, 0, 0.4);
   }
@@ -988,7 +988,7 @@
     top: 44px;
     bottom: 0;
     width: min(320px, 88vw);
-    z-index: 30;
+    z-index: var(--z-panel);
     background: var(--bg);
     box-shadow: -12px 0 32px rgba(0, 0, 0, 0.4);
   }

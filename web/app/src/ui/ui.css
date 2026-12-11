@@ -83,7 +83,7 @@ button.ui-row-title {
 }
 .ui-row-acts {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-base);
   display: none;
   gap: var(--sp-1);
 }

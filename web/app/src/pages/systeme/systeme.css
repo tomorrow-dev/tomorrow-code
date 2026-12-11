@@ -224,7 +224,7 @@
 .pg-systeme .health h2 {
   margin: 0;
   color: var(--strong);
-  font-size: var(--fs-xl, 20px);
+  font-size: var(--fs-xl);
   overflow-wrap: anywhere;
 }
 .pg-systeme .health p {

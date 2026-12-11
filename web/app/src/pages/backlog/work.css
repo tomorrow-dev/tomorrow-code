@@ -356,13 +356,13 @@
 .wi-scrim {
   position: fixed;
   inset: 0;
-  z-index: 65;
+  z-index: calc(var(--z-modal) - 1);
   background: var(--overlay);
 }
 .wi {
   position: fixed;
   inset: 56px 0 0;
-  z-index: 70;
+  z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -972,7 +972,7 @@
     left: calc(240px + (100% - 240px) * var(--t));
     border-left: 1.5px solid var(--bad);
     pointer-events: none;
-    z-index: 2;
+    z-index: calc(var(--z-base) + 1);
   }
   .tl-r {
     min-height: 38px;
@@ -1005,7 +1005,7 @@
     position: absolute;
     top: 50%;
     margin: -6px 0 0 -6px;
-    z-index: 1;
+    z-index: var(--z-base);
   }
   .tl-bx {
     position: absolute;
