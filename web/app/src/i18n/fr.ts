@@ -470,6 +470,8 @@ export const fr = {
   "quota.left_m": "{minutes} min",
   "quota.left_h": "{hours} h {minutes}",
   "quota.left_d": "{days} j {hours} h",
+  "news.title": "Nouveautés",
+  "news.updated": "tmrw a été mis à jour : {n} nouveauté(s)",
   "quota.at_pace": "Au rythme actuel :",
   "quota.work_for": "{d} de travail sur {window}",
   "quota.lasts_until": "{window} tient jusqu'à {at}",

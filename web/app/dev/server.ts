@@ -887,6 +887,33 @@ const server = createServer(async (req, res) => {
       .map((x) => ({ session: x.id, branch: x.branch, title: x.title, state: x.state }));
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(git(sess)));
+  } else if (url.pathname === "/api/whats-new") {
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify({
+        version: "0.1.14",
+        versions: [
+          {
+            version: "0.1.14",
+            fr: [
+              "Le web a une nouvelle interface : une barre latérale, un accueil plus simple, un panneau à droite pour le détail.",
+              "Une question restée sans réponse prend l'option recommandée au bout de 15 min ; la cloche te permet d'annuler.",
+              "Chaque session démarre en direct, comme dans Claude Code.",
+            ],
+            en: [
+              "The web has a new interface: a sidebar, a simpler home, a panel on the right for the details.",
+              "A question left unanswered takes the recommended option after 15 min; the bell lets you undo it.",
+              "Every session starts direct, as in Claude Code.",
+            ],
+          },
+          {
+            version: "0.1.0",
+            fr: ["Après une mise à jour, tmrw te dit ce qui change ; `/release-notes` le redonne."],
+            en: ["After an update, tmrw tells you what changed; `/release-notes` shows it again."],
+          },
+        ],
+      }),
+    );
   } else if (url.pathname === "/api/summary") {
     res.setHeader("content-type", "application/json");
     res.end(

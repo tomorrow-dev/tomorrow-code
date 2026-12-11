@@ -175,6 +175,11 @@ pub trait Backend: Send + Sync + 'static {
     /// The person read the notes of the installed version.
     fn summary_seen(&self) {}
 
+    /// The news of each version; `None` when the backend has no changelog.
+    fn whats_new(&self) -> Option<tmrw_web_types::WhatsNew> {
+        None
+    }
+
     /// Sets the hour of the evening summary (`HH:MM`), or turns it off with `None`.
     fn summary_at(&self, _at: Option<String>) -> Result<(), Rejected> {
         Err(Rejected::new("this backend keeps no evening summary"))

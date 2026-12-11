@@ -3037,6 +3037,25 @@ pub struct ModelDelivered {
     pub count: u32,
 }
 
+/// What is new in each version (`GET /api/whats-new`): the « Nouveautés » of the changelog
+/// compiled into the daemon, newest first. The device keeps the last version it showed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WhatsNew {
+    /// The version the daemon runs, `X.Y.Z`.
+    pub version: String,
+    pub versions: Vec<VersionNotes>,
+}
+
+/// The news of one version, in both languages.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct VersionNotes {
+    pub version: String,
+    pub fr: Vec<String>,
+    pub en: Vec<String>,
+}
+
 /// The evening summary of the home: what the pilot delivered over the last 24 hours, from the
 /// productivity journal, and the notes of the version the person has not been told about yet.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -220,6 +220,16 @@ impl ReleaseNotes {
         let _ = self.seen.write(self.current);
     }
 
+    /// The version that runs.
+    pub fn current(&self) -> Version {
+        self.current
+    }
+
+    /// Every version with notes in `lang`, newest first.
+    pub fn versions(&self, lang: Lang) -> Vec<(Version, Vec<String>)> {
+        self.changelog.all(self.current, lang)
+    }
+
     /// The whole text: every version with notes, newest first.
     pub fn full(&self, lang: Lang) -> String {
         let all = self.changelog.all(self.current, lang);

@@ -11,6 +11,7 @@ import { say, t } from "../../i18n";
 import { href } from "../../router";
 import { inScope, underWay } from "../../shell/scope";
 import { Row } from "../../ui/Row";
+import { UpdateLine } from "../shared/WhatsNew";
 import { Composer } from "./Composer";
 import { onScreen, setOpenDecision, setReviewing, setReviewScope } from "./openDecision";
 import type { Week } from "./View";
@@ -79,6 +80,7 @@ export default function Home(props: { week: Week | null }) {
   return (
     <>
       <Composer variant="home" />
+      <UpdateLine />
       <Suspense>
         <FirstRunCard />
       </Suspense>

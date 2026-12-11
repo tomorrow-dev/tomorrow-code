@@ -1,0 +1,34 @@
+.news-line {
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+.news-line button {
+  all: unset;
+  color: var(--muted);
+  cursor: pointer;
+}
+.news-line button:hover,
+.news-line button:focus-visible {
+  color: var(--strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.news-v + .news-v {
+  margin-top: var(--sp-4);
+}
+.news-v h3 {
+  margin: 0 0 var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.news-v ul {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding-left: var(--sp-5);
+  overflow-wrap: anywhere;
+}
+.news-history {
+  margin-top: var(--sp-3);
+}

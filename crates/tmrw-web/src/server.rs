@@ -316,6 +316,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/summary/seen", post(summary_seen))
         .route("/api/summary/at", post(summary_at))
         .route("/api/summary/undo", post(summary_undo))
+        .route("/api/whats-new", get(whats_new))
         .route(
             "/api/upload",
             post(upload).layer(DefaultBodyLimit::max(crate::UPLOAD_MAX)),
@@ -697,6 +698,14 @@ async fn summary_seen(State(app): State<Arc<App>>) -> StatusCode {
     match tokio::task::spawn_blocking(move || backend.summary_seen()).await {
         Ok(()) => StatusCode::NO_CONTENT,
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
+    }
+}
+
+/// The news of each version.
+async fn whats_new(State(app): State<Arc<App>>) -> Response {
+    match app.backend.whats_new() {
+        Some(news) => Json(news).into_response(),
+        None => StatusCode::NOT_IMPLEMENTED.into_response(),
     }
 }
 

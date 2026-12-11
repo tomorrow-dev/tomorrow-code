@@ -2940,6 +2940,28 @@ impl Backend for DaemonBackend {
         ))
     }
 
+    fn whats_new(&self) -> Option<tmrw_web_types::WhatsNew> {
+        let notes = crate::release_notes::ReleaseNotes::embedded(env!("TMRW_VERSION"), &self.data)?;
+        let english = notes.versions(tmrw_config::Lang::En);
+        let versions = notes
+            .versions(tmrw_config::Lang::Fr)
+            .into_iter()
+            .map(|(version, fr)| tmrw_web_types::VersionNotes {
+                version: version.to_string(),
+                en: english
+                    .iter()
+                    .find(|(other, _)| *other == version)
+                    .map(|(_, en)| en.clone())
+                    .unwrap_or_default(),
+                fr,
+            })
+            .collect();
+        Some(tmrw_web_types::WhatsNew {
+            version: notes.current().to_string(),
+            versions,
+        })
+    }
+
     fn summary_seen(&self) {
         if let Some(notes) =
             crate::release_notes::ReleaseNotes::embedded(env!("TMRW_VERSION"), &self.data)

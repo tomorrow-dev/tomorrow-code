@@ -27,6 +27,7 @@ import { EmptyBig } from "../shared/EmptyBig";
 import { Health } from "./Health";
 import "./systeme.css";
 import { getJson, http } from "../../net";
+import { NewsHistory } from "../shared/WhatsNew";
 
 const load = (): Promise<SystemReport> => getJson("/api/system");
 const loadProblems = (): Promise<ClientError[]> => getJson("/api/client-errors");
@@ -676,6 +677,8 @@ export function SystemSection(props: { children?: JSX.Element }) {
           )}
         </Show>
       </Show>
+      <h3 class="sys-h">{t("news.title")}</h3>
+      <NewsHistory />
     </div>
   );
 }

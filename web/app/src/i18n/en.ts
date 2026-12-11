@@ -468,6 +468,8 @@ export const en: Record<CoreKey, string> = {
   "quota.left_m": "{minutes} min",
   "quota.left_h": "{hours} h {minutes}",
   "quota.left_d": "{days} d {hours} h",
+  "news.title": "What's new",
+  "news.updated": "tmrw was updated: {n} new thing(s)",
   "quota.at_pace": "At this pace:",
   "quota.work_for": "{d} of work on {window}",
   "quota.lasts_until": "{window} lasts until {at}",

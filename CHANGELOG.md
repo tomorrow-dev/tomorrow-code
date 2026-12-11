@@ -55,6 +55,11 @@ Since the first release, `v0.1.0-nightly.202612051353`:
 
 #### Nouveautés
 
+- Le web a une nouvelle interface : une barre latérale, un accueil plus simple, un panneau à droite pour le détail.
+- Une question restée sans réponse prend l'option recommandée au bout de 15 min ; la cloche te permet d'annuler.
+- Chaque session démarre en direct, comme dans Claude Code.
+- Pour une grosse tâche, l'agent te propose de la confier en autonome, ou de continuer ici.
+- tmrw ne touche jamais aux fichiers de Claude Code ; Réglages › Compatibilité montre ce qu'il en lit.
 - Le terminal est plus calme : une ligne par appel d'outil, une barre d'état silencieuse au repos.
 - Tu peux noter un ticket avec `/t` et piloter l'autopilote en mots simples.
 - Une commande Bash longue passe en arrière-plan après 10 s, et reste listée dans les tâches.
@@ -63,6 +68,11 @@ Since the first release, `v0.1.0-nightly.202612051353`:
 
 #### What's new
 
+- The web has a new interface: a sidebar, a simpler home, a panel on the right for the details.
+- A question left unanswered takes the recommended option after 15 min; the bell lets you undo it.
+- Every session starts direct, as in Claude Code.
+- For a big task, the agent offers to hand it off to autonomous work, or to go on here.
+- tmrw never touches Claude Code's files; Settings › Compatibility shows what it reads from them.
 - The terminal is calmer: one line per tool call, a quiet status bar at rest.
 - You can jot a ticket with `/t` and drive the autopilot in plain words.
 - A long Bash command moves to the background after 10 s and stays listed among the tasks.
