@@ -370,6 +370,17 @@ impl SessionProjection {
         self.standing = standing;
     }
 
+    /// The state the host gives a session whose worker is gone (`Done`, `Failed`): a turn the
+    /// journal left open is over, so the page no longer says it thinks.
+    pub fn ended(&mut self, state: SessionState) {
+        if matches!(state, SessionState::Done | SessionState::Failed)
+            && matches!(self.state, SessionState::Working | SessionState::Waiting)
+        {
+            self.state = state;
+            self.waiting = None;
+        }
+    }
+
     /// The models `/model` offers, as the host lists them now.
     pub fn offer(&mut self, models: Vec<tmrw_web_types::ModelChoice>) {
         self.models = models;

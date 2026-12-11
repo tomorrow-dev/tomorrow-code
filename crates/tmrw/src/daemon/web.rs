@@ -1680,6 +1680,7 @@ impl Backend for DaemonBackend {
             .entry(card.id.clone())
             .or_insert_with(|| Page::new(&card, &self.data.join("journal.db")));
         page.projection.stand(standing);
+        page.projection.ended(row(&card).state);
         let models = choices(&page.projection.head().model);
         page.projection.offer(models);
         Some(page.projection.detail())
@@ -1696,12 +1697,14 @@ impl Backend for DaemonBackend {
             );
             return Some(page.follow(since));
         };
-        Some(
-            self.pages()
+        Some({
+            let mut pages = self.pages();
+            let page = pages
                 .entry(card.id.clone())
-                .or_insert_with(|| Page::new(&card, &self.data.join("journal.db")))
-                .follow(since),
-        )
+                .or_insert_with(|| Page::new(&card, &self.data.join("journal.db")));
+            page.projection.ended(row(&card).state);
+            page.follow(since)
+        })
     }
 
     fn artifacts(&self) -> Option<Arc<dyn tmrw_tools::ArtifactShelf>> {
