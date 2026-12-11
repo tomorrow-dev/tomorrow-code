@@ -223,16 +223,16 @@ db="$XDG_DATA_HOME/tmrw/journal.db"
 check "each item has a plan node and a pr node that ended done" sh -c '
   n=$(sqlite3 "$0" "select kind || state from task_node_events"); echo "$n" | grep -q plandone && echo "$n" | grep -q prdone' "$db"
 
-# An item with a criterion no proof command can decide waits in `test`, its pull request open,
-# nothing merged until a person decides.
+# An item with a criterion no proof command can decide: at the Autopilot level of this project it
+# merges by itself once its proofs and review are green; a level that holds merges keeps it in `test`.
 cd "$D/proj" || exit 1
 item ddd4 add-a-license-file "Add a license file" d "after:
   - ccc3
 " "LICENSE holds MIT"
 git add -A && git commit -qm "demo: a fourth item" && git push -q origin HEAD:main
-held() { git -C "$D/proj" pull -q --ff-only origin main 2>/dev/null; grep -q '^status: test' "$D/proj/.tmrw/backlog/ddd4-"*.md; }
-check "ddd4 (a criterion with no proof command) waits in test" wait_for 120 held
-check "its pull request is open and not merged" sh -c 'grep -q "create ddd4-add-a-license-file" "$0/gh.log" && ! grep -q "merge ddd4" "$0/gh.log"' "$D"
+merged() { git -C "$D/proj" pull -q --ff-only origin main 2>/dev/null; grep -q '^status: done' "$D/proj/.tmrw/backlog/ddd4-"*.md; }
+check "ddd4 (a criterion with no proof command) merges by itself at the Autopilot level" wait_for 120 merged
+check "its pull request was opened and merged once" sh -c 'grep -q "create ddd4-add-a-license-file" "$0/gh.log" && [ "$(grep -c "merge ddd4" "$0/gh.log")" -eq 1 ]' "$D"
 check "its pull request is linked on the item" sh -c 'grep -q "example.test/pr/ddd4" .tmrw/backlog/ddd4-*.md'
 
 # A workflow started by hand with --bg is an adhoc node of the graph.
@@ -281,9 +281,9 @@ EOF
 check "the web counts the deliveries of today (the periods of the snapshot)" python3 - "$D/snapshot.json" <<'EOF'
 import json, sys
 today = next(p for p in json.load(open(sys.argv[1]))["periods"] if p["id"] == "today")
-assert today["delivered"] == 3, today
+assert today["delivered"] == 4, today
 EOF
-check "the summary of the day counts three deliveries (the held item is not one)" sh -c 'grep -Eq "\"delivered\": ?3" "$0/summary.json"' "$D"
+check "the summary of the day counts four deliveries (the merges waiting for Je valide are not)" sh -c 'grep -Eq "\"delivered\": ?4" "$0/summary.json"' "$D"
 
 check "the projects of the snapshot are the registry folders, never a worktree of an item" python3 - "$D/snapshot.json" <<'EOF'
 import json, sys
@@ -300,8 +300,8 @@ EOF
 check "the snapshot lists the items the pilot delivered, with their pull request" python3 - "$D/snapshot.json" <<'EOF'
 import json, sys
 done = {d["id"]: d for d in json.load(open(sys.argv[1]))["delivered"]}
-assert {"aaa1", "bbb2", "ccc3"} <= set(done) and "ddd4" not in done, done
-assert all(done[i]["pr"] and "example.test/pr/" in done[i]["pr"] for i in ("aaa1", "bbb2", "ccc3")), done
+assert {"aaa1", "bbb2", "ccc3", "ddd4"} <= set(done) and not {"eee5", "fff6"} & set(done), done
+assert all(done[i]["pr"] and "example.test/pr/" in done[i]["pr"] for i in ("aaa1", "bbb2", "ccc3", "ddd4")), done
 EOF
 
 # The level of autonomy. The project of this run is set to « Autopilote » (autonomous sessions, fast
