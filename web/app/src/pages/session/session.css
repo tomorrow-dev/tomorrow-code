@@ -34,10 +34,13 @@
 .pg-session .s-back {
   display: none;
 }
+.pg-session .s-title > :is(.btn, .s-more, .s-budget) {
+  flex-shrink: 0;
+}
+/* From a zero basis, the project and branch take only the room left: they give way before the title does. */
 .pg-session .s-meta {
-  flex: 0 1000 auto;
+  flex: 1 1 0;
   min-width: 0;
-  margin-right: auto;
   color: var(--muted);
   font-size: var(--fs-xs);
   white-space: nowrap;
@@ -881,6 +884,50 @@
   align-items: baseline;
   font-size: var(--fs-sm);
   padding: 3px 0;
+}
+/* A background task on one line: its state, its name, what it does (which gives way), how long it has run. */
+.pg-session .task-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--sp-1) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  list-style: none;
+  cursor: pointer;
+}
+.pg-session .task-line::-webkit-details-marker {
+  display: none;
+}
+.pg-session .task-line > .st {
+  flex: none;
+}
+.pg-session .task-line > :is(.task-name, .dim) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-session .task-line > .task-name {
+  flex: 0 1 auto;
+  color: var(--strong);
+}
+.pg-session .task-line > .dim {
+  flex: 1 1 0;
+  color: var(--muted);
+}
+.pg-session .task-line > .task-took {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .pg-session .todo.done {
   color: var(--muted);

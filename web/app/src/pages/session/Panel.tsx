@@ -255,8 +255,6 @@ function Tasks(props: { session: string; tasks: BackgroundTask[]; story: AgentSt
   onCleanup(() => clearInterval(timer));
   const running = () => props.tasks.filter((x) => x.ended_at === null).length;
   const took = (x: BackgroundTask) => live((x.ended_at ?? now()) - x.started_at);
-  /** A command without a description is named by itself: once is enough. */
-  const label = (x: BackgroundTask) => (x.label && x.label !== x.name ? `${x.label} · ` : "");
   const cls = (x: BackgroundTask) =>
     x.state === "failed" || x.state === "paused"
       ? "bad"
@@ -272,21 +270,31 @@ function Tasks(props: { session: string; tasks: BackgroundTask[]; story: AgentSt
       fallback={
         <section>
           <div class="label">
-            {t("session.tasks")} <span class="n">{running()}</span>
+            {t("session.tasks")} <span class="n">{props.tasks.length}</span>
+            <span class="sp" />
+            <Show when={running() > 0}>
+              <button
+                class="btn ghost sm"
+                type="button"
+                onClick={() =>
+                  void send({ cmd: "session", session: props.session, command: { type: "stop_background" } })
+                }
+              >
+                {t("session.tasks_stop")}
+              </button>
+            </Show>
           </div>
           <For each={props.tasks}>
             {(x) => (
               <Show
                 when={x.kind === "agent"}
                 fallback={
-                  <details class="todo">
-                    <summary>
+                  <details class="task">
+                    <summary class="task-line">
                       <span class={`st ${cls(x)}`} />
-                      {x.name}{" "}
-                      <span class="dim">
-                        {label(x)}
-                        {took(x)}
-                      </span>
+                      <span class="task-name">{x.label || x.name}</span>
+                      <span class="dim">{x.label && x.label !== x.name ? x.name : ""}</span>
+                      <span class="task-took">{took(x)}</span>
                     </summary>
                     <pre class="muted" style="white-space:pre-wrap;font-size:var(--fs-xs)">
                       {x.report || t("session.tasks_running")}
@@ -294,28 +302,18 @@ function Tasks(props: { session: string; tasks: BackgroundTask[]; story: AgentSt
                   </details>
                 }
               >
-                <button class={`todo agent-line ${cls(x)}`} type="button" onClick={() => setOpen(x.id)}>
+                <button class={`task-line ${cls(x)}`} type="button" onClick={() => setOpen(x.id)}>
                   <span class={`st ${cls(x)}`} />
-                  {x.name}{" "}
+                  <span class="task-name">{x.name}</span>
                   <span class="dim">
-                    {x.doing ?? x.label} · {took(x)}
+                    {x.doing ?? x.label}
                     {x.tool ? ` · ${x.tool}` : ""}
                   </span>
+                  <span class="task-took">{took(x)}</span>
                 </button>
               </Show>
             )}
           </For>
-          <Show when={running() > 0}>
-            <button
-              class="btn ghost"
-              type="button"
-              onClick={() =>
-                void send({ cmd: "session", session: props.session, command: { type: "stop_background" } })
-              }
-            >
-              {t("session.tasks_stop")}
-            </button>
-          </Show>
         </section>
       }
     >

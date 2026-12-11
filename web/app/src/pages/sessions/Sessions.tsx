@@ -13,7 +13,7 @@ import { t } from "../../i18n";
 import { http } from "../../net";
 import { href, navigate, param } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { inScope } from "../../shell/scope";
+import { inScope, underWay } from "../../shell/scope";
 import { toast } from "../../ui";
 import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
@@ -41,11 +41,7 @@ const ST: Record<SessionState, string> = {
 /** The views of the list: what runs, what waits for the person, what is over. */
 type View = "running" | "mine" | "done";
 const VIEWS: { id: View; label: Key; has: (s: Session) => boolean }[] = [
-  {
-    id: "running",
-    label: "sessions.f.running",
-    has: (s) => s.state === "working" || s.state === "queued" || s.running.length > 0,
-  },
+  { id: "running", label: "sessions.f.running", has: underWay },
   { id: "mine", label: "sessions.f.mine", has: (s) => s.state === "waiting" || s.state === "failed" },
   { id: "done", label: "sessions.f.done", has: (s) => s.state === "done" },
 ];

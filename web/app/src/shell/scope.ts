@@ -2,6 +2,7 @@ import { createEffect, createMemo, createRoot } from "solid-js";
 import { asksYou, state } from "../data";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
+import type { Session } from "../gen/Session";
 import { getJson } from "../net";
 import { createResource } from "../resource";
 import { project, setProject } from "../router";
@@ -57,10 +58,13 @@ export const groupOf = (id: string): ProjectGroup | undefined => {
 export const inScope = (p: string | null | undefined): boolean =>
   !project() || p === project() || (!!p && !!derived.groupPaths()?.has(p));
 
+/** What « en cours » means everywhere: the session works, or a task of it runs in the background. */
+export const underWay = (s: Session): boolean => s.state === "working" || s.running.length > 0;
+
 const counts = createRoot(() => ({
   currentProject: createMemo(() => state.projects.find((p) => p.id === project())),
   waiting: createMemo(() => state.decisions.filter((d) => asksYou(d) && inScope(d.project)).length),
-  working: createMemo(() => state.sessions.filter((s) => s.state === "working" && inScope(s.project)).length),
+  working: createMemo(() => state.sessions.filter((s) => underWay(s) && inScope(s.project)).length),
   goals: createMemo(() => state.objectives.filter((o) => o.done < o.total && inScope(o.project)).length),
 }));
 

@@ -43,6 +43,8 @@ function Task(props: { session: Session; task: BackgroundTask }) {
   const [open, setOpen] = createSignal(false);
   const live = () => props.task.kind === "command" && !!props.task.output;
   const name = () => props.task.label || props.task.name;
+  const what = () =>
+    props.task.kind === "command" ? props.task.name : (props.task.doing ?? props.task.name);
   const stop = () => {
     void send({
       cmd: "session",
@@ -57,8 +59,8 @@ function Task(props: { session: Session; task: BackgroundTask }) {
         title={name()}
         status={<Icon name={props.task.kind === "command" ? "terminal" : "bot"} />}
         project={
-          <span class="mono">
-            {props.task.kind === "command" ? props.task.name : (props.task.doing ?? props.task.name)}
+          <span class="mono" title={what()}>
+            {what()}
           </span>
         }
         meta={<span title={fullDate(props.task.started_at)}>{when(props.task.started_at)}</span>}

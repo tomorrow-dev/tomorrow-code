@@ -103,6 +103,11 @@ button.ui-row-title {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.ui-row-proj > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ui-row-meta {
   flex: none;
   width: 96px;
