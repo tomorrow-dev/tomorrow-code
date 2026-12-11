@@ -22,7 +22,7 @@ import { cycleTheme, theme } from "../../theme";
 import { composerInsert, dismissable, setComposerInsert, setKeysOpen, toast } from "../../ui";
 import { levelOf } from "../../ui/Autonomy";
 import { branchSession } from "./branch";
-import { shellCommand, shellOutput } from "./context";
+import { modelName, shellCommand, shellOutput } from "./context";
 import { exitSession } from "./exit";
 import { answerText, exportSession } from "./exportText";
 import { Foot, UsageCard } from "./Foot";
@@ -41,8 +41,15 @@ const ST: Record<SessionState, string> = {
   failed: "bad",
 };
 
+/** The subagents of the session as one pill of the input; their list opens above it. */
 export function Team(props: { team: Mate[] }) {
   const [open, setOpen] = createSignal(false);
+  let root: HTMLSpanElement | undefined;
+  dismissable(
+    () => root,
+    open,
+    () => setOpen(false),
+  );
   const mates = () => props.team.filter((m) => m.parent !== null);
   const summary = createMemo(() => {
     const c = (s: SessionState) => mates().filter((m) => m.state === s).length;
@@ -57,25 +64,31 @@ export function Team(props: { team: Mate[] }) {
   });
   return (
     <Show when={mates().length > 0}>
-      <div class="team" classList={{ open: open() }}>
-        <button class="head" type="button" aria-expanded={open()} onClick={() => setOpen(!open())}>
-          <span class="label">
-            {t("session.team")} <span class="n">{mates().length}</span>
-          </span>
-          <span class="team-sum">{summary()}</span>
-          <Icon name="down" />
+      <span class="pill-w" ref={root}>
+        <button
+          class="pill"
+          type="button"
+          aria-expanded={open()}
+          title={summary()}
+          onClick={() => setOpen(!open())}
+        >
+          <Icon name="users" />
+          <span>{`${t("session.team")} ${mates().length}`}</span>
         </button>
-        <For each={mates()}>
-          {(m) => (
-            <div class="mate">
-              <span class={`st ${ST[m.state]}`} />
-              <span class="who">{m.name}</span>
-              <span class="what">{m.what}</span>
-              <span class="num muted">{m.time ?? ""}</span>
-            </div>
-          )}
-        </For>
-      </div>
+        <div class="cmp-pop mates" hidden={!open()}>
+          <div class="grp">{summary()}</div>
+          <For each={mates()}>
+            {(m) => (
+              <div class="mate">
+                <span class={`st ${ST[m.state]}`} />
+                <span class="who">{m.name}</span>
+                <span class="what">{m.what}</span>
+                <span class="num muted">{m.time ?? ""}</span>
+              </div>
+            )}
+          </For>
+        </div>
+      </span>
     </Show>
   );
 }
@@ -107,6 +120,8 @@ interface Option {
   note?: string;
   value: string;
   logo?: string;
+  /** The heading of the group the option opens, in a list of several groups. */
+  group?: string;
 }
 
 /** Pill with a small popover, as in the mockup's input component. */
@@ -130,7 +145,7 @@ function Pill(props: {
   );
   const current = () => props.options.find((o) => o.value === props.value) ?? props.options[0];
   return (
-    <span ref={root} style="position:relative;display:inline-flex">
+    <span ref={root} class="pill-w">
       <button class="pill" type="button" title={props.title} onClick={() => setOpen(!open())}>
         <Show when={current()?.logo} fallback={<Icon name={props.icon} />}>
           <ProviderLogo provider={current()?.logo ?? ""} />
@@ -138,30 +153,35 @@ function Pill(props: {
         <span>{props.shown ?? current()?.label}</span>
         <Icon name="down" class="chev" />
       </button>
-      <div class="cmp-pop" role="listbox" hidden={!open()} style="left:0;bottom:calc(100% + 6px);top:auto">
+      <div class="cmp-pop" role="listbox" hidden={!open()}>
         <For each={props.options}>
           {(o) => (
-            <div
-              class="opt"
-              role="option"
-              aria-selected={props.chosen ? props.chosen(o) : o.value === props.value}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                setOpen(false);
-                props.onPick(o);
-              }}
-            >
-              <Show when={o.logo}>
-                <ProviderLogo provider={o.logo ?? ""} />
+            <>
+              <Show when={o.group}>
+                <div class="grp">{o.group}</div>
               </Show>
-              <span class="l">{o.label}</span>
-              <Show when={o.note}>
-                <small>{o.note}</small>
-              </Show>
-              <Show when={props.chosen ? props.chosen(o) : o.value === props.value}>
-                <Icon name="check" class="ck" />
-              </Show>
-            </div>
+              <div
+                class="opt"
+                role="option"
+                aria-selected={props.chosen ? props.chosen(o) : o.value === props.value}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setOpen(false);
+                  props.onPick(o);
+                }}
+              >
+                <Show when={o.logo}>
+                  <ProviderLogo provider={o.logo ?? ""} />
+                </Show>
+                <span class="l">{o.label}</span>
+                <Show when={o.note}>
+                  <small>{o.note}</small>
+                </Show>
+                <Show when={props.chosen ? props.chosen(o) : o.value === props.value}>
+                  <Icon name="check" class="ck" />
+                </Show>
+              </div>
+            </>
           )}
         </For>
       </div>
@@ -179,7 +199,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
   const [text, setText] = createSignal("");
   // The session says its effort, whoever changed it; the pick shows until it does.
   const [picked, setEffort] = createSignal<string | null>(null);
-  const effort = () => props.d.head.effort ?? picked() ?? "auto";
+  const effort = () => props.d.head.effort ?? picked() ?? props.d.head.model.split(" · ")[1] ?? "auto";
   const efforts = (): Option[] =>
     ["auto", "low", "medium", "high", "xhigh", "max"].map((e) => ({ label: e, value: e }));
   const cyclePermission = () => {
@@ -188,8 +208,14 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     void send({ cmd: "set_permission", id: id(), mode: next });
   };
   const [mode, setMode] = createSignal<SendMode>("queue");
-  /** Model, account, permissions, effort and the send mode, under « … ». */
+  /** The rest under « … »: an image to attach, the send mode while a turn runs, the level of autonomy. */
   const [extra, setExtra] = createSignal(false);
+  let moreRoot: HTMLSpanElement | undefined;
+  dismissable(
+    () => moreRoot,
+    extra,
+    () => setExtra(false),
+  );
   const [usage, setUsage] = createSignal(false);
   let field: HTMLTextAreaElement | undefined;
   let fileInput: HTMLInputElement | undefined;
@@ -365,8 +391,54 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     return true;
   };
 
-  const models = (): Option[] =>
-    modelRows(props.d.models, props.d.head.model).map((m) => ({ label: m.name, value: m.name }));
+  /** The models, then the efforts, then the accounts when there are several: one list behind the model pill. */
+  const modelOptions = (): Option[] => [
+    ...modelRows(props.d.models, props.d.head.model).map((m, i) => ({
+      label: modelName(m.name),
+      value: `model:${m.name}`,
+      group: i === 0 ? t("session.pill.model") : undefined,
+    })),
+    ...efforts().map((o, i) => ({
+      ...o,
+      value: `effort:${o.value}`,
+      group: i === 0 ? t("session.pill.effort") : undefined,
+    })),
+    ...(state.accounts.length > 1
+      ? accounts().map((o, i) => ({
+          ...o,
+          value: `account:${o.value}`,
+          group: i === 0 ? t("cmp.pill.account") : undefined,
+        }))
+      : []),
+  ];
+  /** « Opus 5.5 · high »: the effort joins the model once it is not the automatic one. */
+  const modelLabel = () =>
+    [modelName(props.d.head.model.split(" · ")[0] ?? ""), effort() === "auto" ? "" : effort()]
+      .filter(Boolean)
+      .join(" · ");
+  const pickModel = (o: Option) => {
+    const [kind, value = ""] = o.value.split(/:(.*)/s);
+    if (kind === "account") {
+      void send({ cmd: "set_session_account", id: id(), account: value });
+      toast(t("session.t.account", { name: o.label }));
+    } else if (kind === "effort") {
+      setEffort(value);
+      void send({
+        cmd: "session",
+        session: id(),
+        command: value === "auto" ? { type: "auto_effort" } : { type: "effort", effort: value as Effort },
+      });
+    } else if (value !== props.d.head.model) {
+      setModelError(null);
+      if (value === AUTO_MODEL) toast(t("session.t.model", { model: modelName(AUTO_MODEL) }));
+      else awaitModel(id(), props.d.head.model);
+      for (const command of modelPick(id(), props.d.head.model, value, null))
+        void refusal(command).then((why) => {
+          if (why?.startsWith("unknown model"))
+            setModelError(t("session.model_unknown", { name: modelName(value) }));
+        });
+    }
+  };
   const accounts = (): Option[] =>
     state.accounts.map((a) => ({
       label: a.name,
@@ -379,9 +451,6 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
             ? `${(a.usage.spent_cents / 100).toFixed(2)} $`
             : `${a.usage.used}/${a.usage.limit}`,
     }));
-  /** The account in use, said only when there is a choice between several. */
-  const accountLabel = () =>
-    state.accounts.length > 1 ? (accounts().find((o) => o.value === props.d.head.account)?.label ?? "") : "";
   const autoOff = (): string | null => {
     const why = props.d.head.auto_unavailable;
     return why ? t("session.perm.auto_off", { why: t(`session.perm.why.${why}`) }) : null;
@@ -573,7 +642,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
 
   return (
     <form
-      class="cmp below"
+      class="cmp"
       novalidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -589,7 +658,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
         <UsageCard quota={props.d.quota ?? []} />
       </Show>
       <Show when={slashMenu().length > 0}>
-        <div class="cmp-pop" role="listbox" style="left:0;bottom:calc(100% + 6px);top:auto">
+        <div class="cmp-pop" role="listbox">
           <For each={slashMenu()}>
             {(c) => (
               <div
@@ -612,7 +681,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
         </div>
       </Show>
       <Show when={mentions().length > 0}>
-        <div class="cmp-pop" role="listbox" style="left:0;bottom:calc(100% + 6px);top:auto">
+        <div class="cmp-pop" role="listbox">
           <For each={mentions()}>
             {(m) => (
               <div
@@ -640,7 +709,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
         )}
       </Show>
       <Show when={extensions.error}>
-        <small class="txt-sm" role="alert" style="color:var(--warn)">
+        <small class="txt-sm cmp-warn" role="alert">
           {t("session.extensions_failed")}{" "}
           <button class="linkish" type="button" onClick={() => void refetchExtensions()}>
             {t("state.retry")}
@@ -650,7 +719,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
       <textarea
         ref={field}
         classList={{ "cmp-big": big() }}
-        rows="2"
+        rows="1"
         placeholder={t("session.placeholder")}
         aria-label={t("cmp.aria")}
         value={text()}
@@ -740,99 +809,8 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
           }
         }}
       />
-      <Show when={extra()}>
-        <div class="cmp-bar cmp-extra">
-          <button class="ib" type="button" title={t("cmp.attach")} onClick={() => fileInput?.click()}>
-            <Icon name="clip" />
-          </button>
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            ref={fileInput}
-            onChange={(e) => {
-              addImages(e.currentTarget.files ?? []);
-              e.currentTarget.value = "";
-            }}
-          />
-          <Pill
-            icon="bot"
-            title={t("session.pill.model")}
-            options={models()}
-            value={props.d.head.model}
-            onPick={(o) => {
-              if (o.value === props.d.head.model) return;
-              setModelError(null);
-              if (o.value === AUTO_MODEL) toast(t("session.t.model", { model: AUTO_MODEL }));
-              else awaitModel(id(), props.d.head.model);
-              for (const command of modelPick(id(), props.d.head.model, o.value, null))
-                void refusal(command).then((why) => {
-                  if (why?.startsWith("unknown model"))
-                    setModelError(t("session.model_unknown", { name: o.value }));
-                });
-            }}
-          />
-          <Show when={modelError()}>
-            <small role="alert" style="color:var(--warn);align-self:center">
-              {modelError()}
-            </small>
-          </Show>
-          <a
-            class="pill-b prof-chip"
-            href={href("/settings/permissions", props.d.head.project ?? "")}
-            title={t("lvl.title")}
-          >
-            {t(`lvl.${levelOf(props.d.head.project ?? "")}`)}
-          </a>
-          <Pill
-            icon="lock"
-            title={t("session.pill.perm")}
-            options={perms()}
-            value={props.d.head.permission}
-            onPick={(o) => void pickPermission(o.value as PermissionMode)}
-          />
-          <Pill
-            icon="user"
-            title={`${t("cmp.pill.account")} · ${t("session.pill.effort")}`}
-            options={[
-              ...accounts().map((o) => ({ ...o, value: `account:${o.value}` })),
-              ...efforts().map((o) => ({ ...o, value: `effort:${o.value}` })),
-            ]}
-            value=""
-            shown={[accountLabel(), effort()].filter(Boolean).join(" · ")}
-            chosen={(o) => o.value === `account:${props.d.head.account}` || o.value === `effort:${effort()}`}
-            onPick={(o) => {
-              const [kind, value = ""] = o.value.split(/:(.*)/s);
-              if (kind === "account") {
-                void send({ cmd: "set_session_account", id: id(), account: value });
-                toast(t("session.t.account", { name: o.label }));
-                return;
-              }
-              setEffort(value);
-              void send({
-                cmd: "session",
-                session: id(),
-                command:
-                  value === "auto" ? { type: "auto_effort" } : { type: "effort", effort: value as Effort },
-              });
-            }}
-          />
-          <span class="sp" />
-          <Show when={props.d.head.state === "working"}>
-            <div class="seg sm" role="group" aria-label={t("session.send_mode")}>
-              <button type="button" aria-pressed={mode() === "queue"} onClick={() => setMode("queue")}>
-                {t("session.mode.queue")}
-              </button>
-              <button type="button" aria-pressed={mode() === "steer"} onClick={() => setMode("steer")}>
-                {t("session.mode.steer")}
-              </button>
-            </div>
-          </Show>
-        </div>
-      </Show>
       <Show when={consent()}>
-        <div class="cmp-pop" role="dialog" style="left:0;bottom:calc(100% + 6px);top:auto;max-width:28rem">
+        <div class="cmp-pop cmp-ask" role="dialog">
           <strong>{t("session.perm.consent_title")}</strong>
           <p>{t("session.perm.consent")}</p>
           <button class="pill" type="button" onClick={() => void acceptAuto()}>
@@ -844,7 +822,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
         </div>
       </Show>
       <Show when={bypassAsk()}>
-        <div class="cmp-pop" role="dialog" style="left:0;bottom:calc(100% + 6px);top:auto;max-width:28rem">
+        <div class="cmp-pop cmp-ask" role="dialog">
           <strong>{t("session.perm.bypass_title")}</strong>
           <p>{t("session.perm.bypass_consent")}</p>
           <button class="pill" type="button" onClick={acceptBypass}>
@@ -855,22 +833,93 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
           </button>
         </div>
       </Show>
+      <input
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        ref={fileInput}
+        onChange={(e) => {
+          addImages(e.currentTarget.files ?? []);
+          e.currentTarget.value = "";
+        }}
+      />
       <div class="cmp-bar">
-        <button
-          class="ib"
-          type="button"
-          aria-expanded={extra()}
-          title={t("session.more_opts")}
-          onClick={() => setExtra(!extra())}
-        >
-          <Icon name="more" />
-        </button>
-        <span class="sp" />
+        <Pill
+          icon="bot"
+          title={`${t("session.pill.model")} · ${t("session.pill.effort")}`}
+          options={modelOptions()}
+          value=""
+          shown={modelLabel()}
+          chosen={(o) =>
+            o.value === `model:${props.d.head.model}` ||
+            o.value === `effort:${effort()}` ||
+            o.value === `account:${props.d.head.account}`
+          }
+          onPick={pickModel}
+        />
+        <Show when={modelError()}>
+          <small class="cmp-warn" role="alert">
+            {modelError()}
+          </small>
+        </Show>
+        <Pill
+          icon="lock"
+          title={t("session.pill.perm")}
+          options={perms()}
+          value={props.d.head.permission}
+          onPick={(o) => void pickPermission(o.value as PermissionMode)}
+        />
+        <Team team={props.d.team} />
+        <Foot d={props.d} />
+        <Show when={props.d.head.state === "working"}>
+          <span class="cmp-hint">{t(mode() === "queue" ? "session.hint.queue" : "session.hint.steer")}</span>
+        </Show>
+        <span class="pill-w" ref={moreRoot}>
+          <button
+            class="ib"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={extra()}
+            title={t("session.more_opts")}
+            onClick={() => setExtra(!extra())}
+          >
+            <Icon name="more" />
+          </button>
+          <div class="cmp-pop cmp-more" role="menu" hidden={!extra()} onClick={() => setExtra(false)}>
+            <button class="opt" role="menuitem" type="button" onClick={() => fileInput?.click()}>
+              <Icon name="clip" />
+              <span class="l">{t("cmp.attach")}</span>
+            </button>
+            <Show when={props.d.head.state === "working"}>
+              <div class="grp">{t("session.send_mode")}</div>
+              <For each={["queue", "steer"] as SendMode[]}>
+                {(m) => (
+                  <button
+                    class="opt"
+                    role="menuitemradio"
+                    type="button"
+                    aria-checked={mode() === m}
+                    onClick={() => setMode(m)}
+                  >
+                    <span class="l">{t(`session.mode.${m}`)}</span>
+                    <Show when={mode() === m}>
+                      <Icon name="check" class="ck" />
+                    </Show>
+                  </button>
+                )}
+              </For>
+            </Show>
+            <div class="grp">{t("lvl.title")}</div>
+            <a class="opt" role="menuitem" href={href("/settings/permissions", props.d.head.project ?? "")}>
+              <span class="l">{t(`lvl.${levelOf(props.d.head.project ?? "")}`)}</span>
+            </a>
+          </div>
+        </span>
         <button class="btn primary icon send" type="submit" title={t("cmp.send")}>
           <Icon name="up" />
         </button>
       </div>
-      <Foot d={props.d} />
     </form>
   );
 }

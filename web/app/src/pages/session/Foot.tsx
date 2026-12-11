@@ -8,7 +8,7 @@ import { FIVE_HOUR, SEVEN_DAY } from "../../quota";
 import { createResource } from "../../resource";
 import { href } from "../../router";
 import { QuotaBars, type QuotaLine } from "../shared/QuotaBars";
-import { FOOTMODE, statusKey } from "./context";
+import { statusKey } from "./context";
 
 /** Amber from 70 %, orange from 85 %, red from 95 %, as the footer of the TUI. */
 export const gaugeLevel = (pct: number) => (pct >= 95 ? "bad" : pct >= 85 ? "hot" : pct >= 70 ? "warn" : "");
@@ -52,18 +52,12 @@ const quotaLeft = (quota: QuotaPace[]): number | null => {
   return quota.length > 0 && used >= 80 ? Math.max(0, Math.round(100 - used)) : null;
 };
 
-/** The foot of the input, on one line: the model and the user's statusLine. Only alerts join it: a mode other than
- * manual, the context and a quota from 70 % (a quota ahead of its pace too), the resume time, the other sessions that
- * wait. The keys are behind `?`. */
+/** The alerts of the input, in its bar: the context and a quota from 70 % (a quota ahead of its pace too), the
+ * resume time, the other sessions that wait. The keys are behind `?`. */
 export function Foot(props: { d: SessionDetail }) {
   const others = () => state.sessions.filter((x) => x.state === "waiting" && x.id !== props.d.head.id).length;
-  const [line, { refetch }] = createResource(() => statusKey(props.d.head, props.d.turns.length), statusLine);
   return (
     <div class="foot">
-      <Show when={props.d.head.permission !== "ask"}>
-        <span class={`mode ${props.d.head.permission}`}>{t(FOOTMODE[props.d.head.permission] as never)}</span>
-      </Show>
-      <span class="mono">{props.d.head.model}</span>
       <Show when={props.d.head.context_pct >= 70}>
         <span class={`ctx ${gaugeLevel(props.d.head.context_pct)}`}>ctx {props.d.head.context_pct} %</span>
       </Show>
@@ -82,7 +76,17 @@ export function Foot(props: { d: SessionDetail }) {
           {t("session.waiting_others", { n: others() })}
         </a>
       </Show>
+    </div>
+  );
+}
+
+/** The first line of the user's `statusLine` command, among the details of the panel; nothing without one. */
+export function StatusLine(props: { d: SessionDetail }) {
+  const [line, { refetch }] = createResource(() => statusKey(props.d.head, props.d.turns.length), statusLine);
+  return (
+    <>
       <Show when={line.error}>
+        <span>{t("session.kv.statusline")}</span>
         <span class="warn" role="alert">
           {t("session.statusline_failed")}{" "}
           <button class="linkish" type="button" onClick={() => void refetch()}>
@@ -91,8 +95,9 @@ export function Foot(props: { d: SessionDetail }) {
         </span>
       </Show>
       <Show when={line.latest}>
-        <span class="status-line">{line.latest}</span>
+        <span>{t("session.kv.statusline")}</span>
+        <span title={line.latest}>{line.latest}</span>
       </Show>
-    </div>
+    </>
   );
 }

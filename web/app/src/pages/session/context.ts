@@ -105,3 +105,25 @@ export function hooksByEvent(hooks: HookRow[]): [string, HookRow[]][] {
 /** What `/memory` says of a file beside its path: its scope, and its size or that it is missing. */
 export const memoryNote = (f: MemoryFile): string =>
   `${f.scope} · ${f.text == null ? "—" : `${f.text.split("\n").length} l.`}`;
+
+const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+
+/** A model as a person says it: `claude-sonnet-5-5` is « Sonnet 5.5 », `gpt-5.2-codex` « GPT-5.2 Codex ». What
+ * follows ` · ` (an effort the host appended) is kept. */
+export function modelName(id: string): string {
+  const [name = "", ...rest] = id.split(" · ");
+  const claude = /^(?:claude-)?(opus|sonnet|haiku|fable)-(\d+)(?:[-.](\d+))?/i.exec(name);
+  const gpt = /^gpt-([\d.]+)(?:-(.+))?$/i.exec(name);
+  const nice = claude
+    ? `${cap(claude[1] ?? "")} ${claude[2]}${claude[3] ? `.${claude[3]}` : ""}`
+    : gpt
+      ? `GPT-${gpt[1]}${gpt[2] ? ` ${gpt[2].split("-").map(cap).join(" ")}` : ""}`
+      : name.includes("-")
+        ? name.split("-").map(cap).join(" ")
+        : cap(name);
+  return [nice, ...rest].join(" · ");
+}
+
+/** The cost of a session, or nothing when it is zero (« $0.00 » on a subscription says nothing). */
+export const spent = (cost: string): string | null =>
+  /^\$?\s?0+([.,]0+)?\s?\$?$/.test(cost.trim()) ? null : cost;

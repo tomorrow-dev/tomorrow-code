@@ -16,6 +16,7 @@ import { groupOf, runsOf } from "../../sessionState";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { branchSession } from "./branch";
+import { spent } from "./context";
 import { answerText } from "./exportText";
 import { Markdown } from "./Markdown";
 import { setDiffOpen } from "./previewState";
@@ -249,7 +250,9 @@ function RecapView(props: { r: Recap; project: string }) {
       <Show when={props.r.files > 0}>
         <span class="num">{exact(props.r.secs)}</span>
       </Show>
-      <span class="num">{props.r.cost}</span>
+      <Show when={spent(props.r.cost)}>
+        <span class="num">{props.r.cost}</span>
+      </Show>
     </details>
   );
 }
@@ -503,7 +506,9 @@ export function ExitCard(props: { d: SessionDetail }) {
       <b>{h().title}</b>
       <span class="num">{t("session.exit_turns", { n: props.d.turns.length })}</span>
       <span class="num">{exact(secs())}</span>
-      <span class="num muted">{h().cost}</span>
+      <Show when={spent(h().cost)}>
+        <span class="num muted">{h().cost}</span>
+      </Show>
       <Show when={props.d.files.length > 0}>
         <span>{t("session.recap_files", { n: props.d.files.length })}</span>
       </Show>

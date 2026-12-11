@@ -13,8 +13,9 @@ import type { SessionState } from "../../gen/SessionState";
 import { t } from "../../i18n";
 import { href } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { cacheHit, missLine } from "./context";
+import { cacheHit, missLine, modelName, spent } from "./context";
 import { Proofs, Unverified, unverifiedTodo } from "./Feed";
+import { StatusLine } from "./Foot";
 import { setPreviewPath } from "./previewState";
 
 const ST: Record<SessionState, string> = {
@@ -423,16 +424,19 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
           </Show>
           <Show when={props.d.head.model}>
             <span>{t("session.kv.model")}</span>
-            <span>{props.d.head.model}</span>
+            <span>{modelName(props.d.head.model)}</span>
           </Show>
-          <span>{t("session.kv.cost")}</span>
-          <span>
-            {props.d.head.cost}
-            <Show when={props.d.head.budget_pct !== null}>
-              {" · "}
-              {props.d.head.budget_pct} % {t("session.budget")}
-            </Show>
-          </span>
+          <Show when={spent(props.d.head.cost) || props.d.head.budget_pct !== null}>
+            <span>{t("session.kv.cost")}</span>
+            <span>
+              {[
+                spent(props.d.head.cost),
+                props.d.head.budget_pct !== null ? `${props.d.head.budget_pct} % ${t("session.budget")}` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </Show>
           <Show when={props.d.progress}>
             {(p) => (
               <>
@@ -453,6 +457,7 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
             <span>{t("session.kv.ticket")}</span>
             <span>{props.d.head.ticket}</span>
           </Show>
+          <StatusLine d={props.d} />
         </div>
       </section>
     </aside>

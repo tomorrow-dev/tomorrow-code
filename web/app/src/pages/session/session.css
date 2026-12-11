@@ -676,11 +676,68 @@
   bottom: 0;
   z-index: var(--z-sticky);
   background: linear-gradient(to bottom, transparent, var(--bg) 16px);
-  padding: 16px var(--sp-5) var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
 }
 .pg-session .dock .cmp {
+  padding: var(--sp-3) var(--sp-3) var(--sp-2) var(--sp-4);
   border-color: var(--border);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+}
+.pg-session .dock .cmp textarea {
+  min-height: 24px;
+  padding: 0;
+  font-size: var(--fs);
+  line-height: 22px;
+}
+.pg-session .dock .cmp-bar {
+  flex-wrap: nowrap;
+  margin-top: var(--sp-2);
+}
+.pg-session .dock .foot {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--sp-1);
+}
+.pg-session .dock .foot > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-session .cmp > .cmp-pop,
+.pg-session .pill-w > .cmp-pop {
+  left: 0;
+}
+.pg-session .pill-w {
+  position: relative;
+  display: inline-flex;
+}
+.pg-session .pill-w > .cmp-more {
+  left: auto;
+  right: 0;
+  width: 280px;
+}
+.pg-session .cmp-more .opt {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  text-decoration: none;
+}
+.pg-session .cmp-more .opt:hover {
+  background: var(--hover);
+}
+.pg-session .cmp-hint {
+  color: var(--faint);
+  font-size: var(--fs-xs);
+}
+.pg-session .cmp-warn {
+  color: var(--warn);
+}
+.pg-session .cmp-ask {
+  max-width: 28rem;
 }
 .pg-session .dock .cmp:focus-within {
   border-color: var(--border-strong);
@@ -745,7 +802,7 @@
 .pg-session .with-panel .team {
   display: none;
 }
-.pg-session .team .mate {
+.pg-session :is(.team, .mates) .mate {
   display: grid;
   grid-template-columns: 16px 64px minmax(0, 1fr) auto;
   gap: var(--sp-2);
@@ -753,12 +810,12 @@
   padding: var(--sp-1) var(--sp-3);
   font-size: var(--fs-sm);
 }
-.pg-session .team .mate .who {
+.pg-session :is(.team, .mates) .mate .who {
   font-family: var(--mono);
   color: var(--strong);
   font-size: var(--fs-xs);
 }
-.pg-session .team .mate .what {
+.pg-session :is(.team, .mates) .mate .what {
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -904,10 +961,10 @@
   .pg-session .you {
     max-width: 92%;
   }
-  .pg-session .team .mate {
+  .pg-session :is(.team, .mates) .mate {
     grid-template-columns: 16px 56px minmax(0, 1fr);
   }
-  .pg-session .team .mate .num {
+  .pg-session :is(.team, .mates) .mate .num {
     display: none;
   }
   .pg-session .s-title .txt-sm {
@@ -1162,4 +1219,7 @@ textarea.cmp-big {
   margin: 0 0 var(--sp-2);
   color: var(--muted);
   font-size: var(--fs-sm);
+}
+.pg-session .mates {
+  width: 360px;
 }

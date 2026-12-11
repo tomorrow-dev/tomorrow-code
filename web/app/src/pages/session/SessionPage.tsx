@@ -26,7 +26,7 @@ import { setSessionCommands, toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Resume } from "../shared/Resume";
 import { AskForm } from "./AskForm";
-import { Queued, SessionComposer, Team, Todos } from "./Dock";
+import { Queued, SessionComposer, Todos } from "./Dock";
 import { exitSession } from "./exit";
 import { exportSession } from "./exportText";
 import { ExitCard, TurnView } from "./Feed";
@@ -449,7 +449,6 @@ export default function SessionPage() {
                     <Show when={todosOpen()}>
                       <Todos todos={detail().todos} />
                     </Show>
-                    <Team team={detail().team} />
                     <PermissionCard d={detail()} />
                     <AskForm d={detail()} />
                     <SessionComposer d={detail()} onInterrupt={interrupt} />

@@ -11,7 +11,6 @@
     "src/pages/code/Tree.tsx": 3,
     "src/pages/delivery/Delivery.tsx": 4,
     "src/pages/journal/Journal.tsx": 6,
-    "src/pages/session/Dock.tsx": 5,
     "src/pages/session/Inspect.tsx": 1,
     "src/pages/session/Panel.tsx": 5,
     "src/pages/session/SessionPage.tsx": 4,
