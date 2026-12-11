@@ -12,14 +12,15 @@ import type { Waiting } from "../../gen/Waiting";
 import type { WorkProof } from "../../gen/WorkProof";
 import { say, t } from "../../i18n";
 import { http } from "../../net";
-import { runsOf } from "../../sessionState";
+import { groupOf, runsOf } from "../../sessionState";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { branchSession } from "./branch";
 import { answerText } from "./exportText";
 import { Markdown } from "./Markdown";
+import { setDiffOpen } from "./previewState";
 import { Rich } from "./Rich";
-import { StepView } from "./Step";
+import { editPath, StepView } from "./Step";
 
 /** What an interrupted turn kept and cut; the buttons are also the letters `r`, `u` and `s` of the input (see `?`). */
 function InterruptCard(props: { session: string; b: Extract<Block, { block: "interrupted" }> }) {
@@ -269,25 +270,86 @@ function WaitingView(props: { w: Waiting }) {
   );
 }
 
-/** « Lu 2 fichiers, cherché 1 motif » on one folded line; open, each step as usual. */
+/** The seconds a step took, read from the end of its summary (« 41 verts · 38 s », « 1 min 4 s »); 0 if it does not say. */
+function secsOf(step: Step): number {
+  const m = /(?:^|· )(?:(\d+) min ?)?(?:(\d+) s)?$/.exec(step.summary ?? "");
+  return m ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : 0;
+}
+
+/** « Lu 4 fichiers, cherché « data: », lancé 2 commandes · 3 s » on one grey line; open, each step as usual. */
 function StepGroup(props: { steps: Step[] }) {
-  const count = (kind: Step["kind"]) => props.steps.filter((s) => s.kind === kind).length;
-  const label = () =>
-    [
-      count("read") ? t("session.group.read", { n: count("read") }) : "",
-      count("grep") ? t("session.group.grep", { n: count("grep") }) : "",
+  const of = (kind: Step["kind"]) => props.steps.filter((s) => s.kind === kind);
+  /** The pattern of a lone search, without its quotes. */
+  const pattern = () => {
+    const greps = of("grep");
+    return greps.length === 1 ? (/`"?([^`"]+)"?`/.exec(greps[0]?.title ?? "")?.[1] ?? "") : "";
+  };
+  const label = () => {
+    const greps = of("grep");
+    const said = [
+      of("reasoning").length ? t("session.group.think") : "",
+      of("read").length ? t("session.group.read", { n: of("read").length }) : "",
+      pattern()
+        ? t("session.group.grep_one", { what: pattern() })
+        : greps.length
+          ? t("session.group.grep", { n: greps.length })
+          : "",
+      of("bash").length ? t("session.group.bash", { n: of("bash").length }) : "",
+      of("other").length ? t("session.group.other", { n: of("other").length }) : "",
     ]
       .filter(Boolean)
       .join(", ");
+    return said.charAt(0).toUpperCase() + said.slice(1);
+  };
+  const secs = () => props.steps.reduce((n, s) => n + secsOf(s), 0);
   return (
     <details class="z zg">
       <summary>
+        <Show when={props.steps.some((s) => s.status === "running")}>
+          <span class="st run" />
+        </Show>
         <span class="what">{label()}</span>
+        <Show when={secs() > 0}>
+          <span class="zg-time">· {exact(secs())}</span>
+        </Show>
       </summary>
       <div class="body">
         <For each={props.steps}>{(step) => <StepView step={step} />}</For>
       </div>
     </details>
+  );
+}
+
+/** The edits of a run in one card: each file with its lines added and removed, and its diff in the panel. */
+function EditCard(props: { steps: Step[] }) {
+  return (
+    <div class="edits">
+      <For each={props.steps}>
+        {(step) => (
+          <div class="edit">
+            <Show when={step.status === "running"} fallback={<Icon name="file" />}>
+              <span class="st run" />
+            </Show>
+            <span class="edit-path">{editPath(step)}</span>
+            <span class="edit-n">
+              <Show when={step.added}>
+                <span class="plus">+{step.added}</span>
+              </Show>
+              <Show when={step.removed}>
+                <span class="minus">−{step.removed}</span>
+              </Show>
+            </span>
+            <button
+              class="btn ghost sm"
+              type="button"
+              onClick={() => setDiffOpen({ from: "steps", path: editPath(step) })}
+            >
+              {t("session.diff.see")}
+            </button>
+          </div>
+        )}
+      </For>
+    </div>
   );
 }
 
@@ -375,20 +437,28 @@ export function TurnView(props: {
       <div class="agent">
         {/* A finished turn behind the last one keeps its prompt and answer; its steps shrink to their line. */}
         <For each={runs(props.turn.blocks)}>
-          {(run) => (
-            <Show
-              when={run.length > 1 ? (run as Extract<Block, { block: "step" }>[]) : null}
-              fallback={
-                <BlockView
-                  b={run[0] as Block}
-                  session={props.session}
-                  folded={!props.last && props.turn.recap !== null}
-                />
-              }
-            >
-              {(steps) => <StepGroup steps={steps().map((b) => b.step)} />}
-            </Show>
-          )}
+          {(run) => {
+            const first = run[0] as Block;
+            const steps = () => (run as Extract<Block, { block: "step" }>[]).map((b) => b.step);
+            return (
+              <Switch
+                fallback={
+                  <BlockView
+                    b={first}
+                    session={props.session}
+                    folded={!props.last && props.turn.recap !== null}
+                  />
+                }
+              >
+                <Match when={groupOf(first) === "edits"}>
+                  <EditCard steps={steps()} />
+                </Match>
+                <Match when={groupOf(first) === "tools"}>
+                  <StepGroup steps={steps()} />
+                </Match>
+              </Switch>
+            );
+          }}
         </For>
         <Show when={answerText(props.turn) || props.turn.recap}>
           <div class="msg-foot">

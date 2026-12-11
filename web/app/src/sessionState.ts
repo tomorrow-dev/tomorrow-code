@@ -99,15 +99,18 @@ export function applyDetailDelta(d: SessionDetail, delta: DetailDelta): boolean 
   return true;
 }
 
-/** A read or a search that went well: consecutive ones share one line. */
-const explores = (b: Block) =>
-  b.block === "step" && (b.step.kind === "read" || b.step.kind === "grep") && b.step.status === "done";
+/**
+ * How a block joins its neighbours in the feed: tool calls that went well (or still run) share one grey line,
+ * edits share one card; a failure, a text or any other block stands alone.
+ */
+export const groupOf = (b: Block): "tools" | "edits" | null =>
+  b.block !== "step" || b.step.status === "failed" ? null : b.step.kind === "edit" ? "edits" : "tools";
 
 const same = (a: Block[], b: Block[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /**
- * The blocks of a turn as the page lays them out: consecutive reads and searches brought together,
- * every other block alone. A run whose blocks are the same keeps its array, so `<For>` keeps its
+ * The blocks of a turn as the page lays them out: consecutive tool calls brought together, consecutive edits
+ * too, every other block alone. A run whose blocks are the same keeps its array, so `<For>` keeps its
  * node: a block that streams is updated in place, not built again at each piece.
  */
 export function runsOf(): (blocks: Block[]) => Block[][] {
@@ -116,7 +119,8 @@ export function runsOf(): (blocks: Block[]) => Block[][] {
     const out: Block[][] = [];
     for (const b of blocks) {
       const last = out.at(-1);
-      if (last && explores(b) && explores(last[0] as Block)) last.push(b);
+      const group = groupOf(b);
+      if (last && group && group === groupOf(last[0] as Block)) last.push(b);
       else out.push([b]);
     }
     const before = new Map(prev.map((run) => [run[0], run]));

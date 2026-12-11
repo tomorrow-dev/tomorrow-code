@@ -510,7 +510,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
         else toast(t("session.resume_none"), { ms: 4000 });
       } else if ("command" in slash) {
         void send({ cmd: "session", session: id(), command: slash.command });
-        if (slash.diff) setDiffOpen(true);
+        if (slash.diff) setDiffOpen({ from: "git" });
         if (slash.open) setPanelAsk(panelAsk() + 1);
         if (slash.sheet) setSheet(slash.sheet);
       } else if ("sheet" in slash) {

@@ -57,7 +57,7 @@ const ST: Record<SessionState, string> = {
   failed: "bad",
 };
 const PANEL_KEY = "tmrw-panel";
-const DiffSheet = lazy(() => import("./DiffSheet").then((m) => ({ default: m.DiffSheet })));
+const DiffPanel = lazy(() => import("./DiffSheet").then((m) => ({ default: m.DiffPanel })));
 const Preview = lazy(() => import("./Preview"));
 const ModelSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.ModelSheet })));
 const SkillsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.SkillsSheet })));
@@ -94,7 +94,10 @@ export default function SessionPage() {
     setHeldDismissed(true);
     toast(t("session.stream_complete_on"));
   };
-  onCleanup(() => session.dispose());
+  onCleanup(() => {
+    session.dispose();
+    setDiffOpen(null);
+  });
   // The stream of a loaded session that stays cut for a moment: said on the page, with a way to take it up again.
   const [cut, setCut] = createSignal(false);
   createEffect(() => {
@@ -214,7 +217,7 @@ export default function SessionPage() {
     const id = d()?.head.id;
     if (!id) return;
     void send({ cmd: "session", session: id, command: { type: "diff", scope: "session" } });
-    setDiffOpen(true);
+    setDiffOpen({ from: "git" });
   };
   const undoTurn = () => {
     const id = d()?.head.id;
@@ -465,7 +468,9 @@ export default function SessionPage() {
       <Show when={diffOpen() && d()}>
         {(detail) => (
           <Suspense>
-            <DiffSheet d={detail()} onClose={() => setDiffOpen(false)} />
+            <Show when={diffOpen()}>
+              {(ask) => <DiffPanel d={detail()} ask={ask()} onClose={() => setDiffOpen(null)} />}
+            </Show>
           </Suspense>
         )}
       </Show>

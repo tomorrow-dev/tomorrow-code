@@ -176,6 +176,9 @@ export function plainStep(title: string): string {
   return m ? `${t(VERBS[m[1] as keyof typeof VERBS])} ${m[2]}`.trim() : title;
 }
 
+/** The path an edit step changed: the first `quoted` part of its title, else the title. */
+export const editPath = (step: Step) => /`([^`]+)`/.exec(step.title)?.[1] ?? step.title;
+
 /** A tool call holds on one folded line; a click or ctrl+o opens it. A failure stays open (spec 5.6). The state is
  * then the user's. */
 export function StepView(props: { step: Step }) {
@@ -194,7 +197,7 @@ export function StepView(props: { step: Step }) {
         </span>
       );
     }
-    if (!s.summary)
+    if (!s.summary || /^0 m?s$/.test(s.summary))
       return s.status === "running" ? (
         <span class="side">
           <span class="st run" />

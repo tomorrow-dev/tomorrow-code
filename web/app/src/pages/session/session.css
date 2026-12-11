@@ -133,12 +133,13 @@
 }
 .pg-session .you {
   max-width: 85%;
-  padding: 10px var(--sp-4);
-  border-radius: 18px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   background: var(--surface-2);
   color: var(--strong);
-  font-size: var(--fs-lg);
-  line-height: 1.55;
+  font-size: var(--fs);
+  line-height: 22px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -223,6 +224,156 @@
 .pg-session .zg .body .z {
   border-top: 0;
 }
+.pg-session .agent > .zg > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.pg-session .zg > summary .what {
+  flex: 0 1 auto;
+}
+.pg-session .zg-time {
+  flex: none;
+  color: var(--faint);
+}
+.pg-session .edits {
+  margin: var(--sp-3) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+}
+.pg-session .edit {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--row);
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+}
+.pg-session .edit + .edit {
+  border-top: 1px solid var(--border);
+}
+.pg-session .edit > .i {
+  flex: none;
+  color: var(--muted);
+}
+.pg-session .edit-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--strong);
+  font: var(--fs-xs) / var(--lh-xs) var(--mono);
+}
+.pg-session .edit-n {
+  display: flex;
+  gap: var(--sp-1);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+:is(.pg-session, .ui-panel) .plus {
+  color: var(--ok);
+}
+:is(.pg-session, .ui-panel) .minus {
+  color: var(--bad);
+}
+
+/* Diff dans le panneau : fichiers, puis lignes numérotées, repliées à la largeur du panneau */
+.dp-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.dp-tools .grow {
+  flex: 1;
+}
+.dp-files {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.dp-files button {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+.dp-files button + button {
+  border-top: 1px solid var(--border);
+}
+.dp-files button:hover,
+.dp-files button[aria-current] {
+  background: var(--hover);
+  color: var(--strong);
+}
+.dp-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+}
+.dp-hunk {
+  display: grid;
+  grid-template-columns: auto auto 16px minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  font: var(--fs-xs) / 20px var(--mono);
+}
+.dp-hunk.dp-split {
+  grid-template-columns: auto 16px minmax(0, 1fr) auto 16px minmax(0, 1fr);
+}
+.dp-head {
+  grid-column: 1 / -1;
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.dp-n {
+  min-width: 32px;
+  padding: 0 var(--sp-2);
+  color: var(--faint);
+  text-align: right;
+  user-select: none;
+}
+.dp-m {
+  text-align: center;
+  user-select: none;
+}
+.dp-t {
+  min-width: 0;
+  padding-right: var(--sp-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.dp-hunk .a {
+  background: var(--ok-bg);
+}
+.dp-hunk .d {
+  background: var(--bad-bg);
+}
+.dp-hunk .e {
+  background: var(--surface-2);
+}
+.dp-m.a {
+  color: var(--ok);
+}
+.dp-m.d {
+  color: var(--bad);
+}
 
 /* Markdown : réponses de l'agent et plans */
 .md {
@@ -292,10 +443,7 @@
   text-underline-offset: 2px;
 }
 .md code {
-  font: 0.86em var(--mono);
-  padding: 0.1em 0.35em;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  font: 0.9em var(--mono);
   color: var(--strong);
 }
 .md a.path code {
@@ -400,8 +548,8 @@
   color: var(--muted);
 }
 .pg-session .prose {
-  font-size: var(--fs-lg);
-  line-height: 1.6;
+  font-size: var(--fs);
+  line-height: 22px;
   color: var(--text);
 }
 .pg-session .prose + .prose {
@@ -755,9 +903,6 @@
   }
   .pg-session .you {
     max-width: 92%;
-  }
-  .pg-session .prose {
-    font-size: var(--fs-lg);
   }
   .pg-session .team .mate {
     grid-template-columns: 16px 56px minmax(0, 1fr);

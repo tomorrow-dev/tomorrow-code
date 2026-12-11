@@ -7,8 +7,11 @@ export const [previewPath, setPreviewPath] = createSignal<string | null>(null);
 /** `/status` asks the session page to open its panel; the count is the number of asks. */
 export const [panelAsk, setPanelAsk] = createSignal(0);
 
-/** The diff sheet of `/diff` is open on the session page. */
-export const [diffOpen, setDiffOpen] = createSignal(false);
+/** What the diff panel shows: the edits of the session from one file of the feed, or what git says (`/diff`). */
+export type DiffAsk = { from: "steps"; path: string } | { from: "git" };
+
+/** The diff panel of the session page, open on what it was asked for. */
+export const [diffOpen, setDiffOpen] = createSignal<DiffAsk | null>(null);
 
 /** The sheet a slash command opened on the session page. */
 export const [sheet, setSheet] = createSignal<Sheet | null>(null);
