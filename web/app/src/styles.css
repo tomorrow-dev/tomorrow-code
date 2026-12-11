@@ -2155,9 +2155,9 @@ body.compact-rail .rail-foot .btn {
 
 @media (max-width: 640px) {
   :root {
-    --fs: 15px;
-    --fs-sm: 13.5px;
-    --fs-xs: 12.5px;
+    --fs: 16px;
+    --fs-sm: 14px;
+    --fs-xs: 13px;
     --row: 48px;
   }
   .app {
