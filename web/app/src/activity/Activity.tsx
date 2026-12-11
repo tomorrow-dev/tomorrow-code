@@ -1,8 +1,9 @@
-import { createEffect, createSignal, lazy, onMount, Show, Suspense } from "solid-js";
+import { createEffect, createSignal, lazy, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { asksYou, state } from "../data";
 import type { DecidedForYou } from "../gen/DecidedForYou";
 import { say, t } from "../i18n";
 import { Icon } from "../shell/Icon";
+import { toast } from "../ui";
 import {
   type Act,
   activityOpen,
@@ -12,6 +13,7 @@ import {
   refreshDecided,
   runningCount,
   toggleActivity,
+  undoDecided,
   unread,
   unseen,
 } from "./store";
@@ -70,6 +72,9 @@ export function Bell() {
 
 const History = lazy(() => import("./History"));
 
+/** A question whose recommendation applied by itself leaves the queue: what the delay decided is read again. */
+const SETTLE_READ_MS = 1500;
+
 /** The live region that says each action, and the history under the bell, loaded the first time it opens. */
 export function Activity() {
   const last = () => acts()[0];
@@ -77,6 +82,20 @@ export function Activity() {
   createEffect(() => activityOpen() && setWanted(true));
   createEffect(() => activityOpen() && void refreshDecided());
   onMount(() => void refreshDecided());
+  let timed = new Set<string>();
+  let reading: ReturnType<typeof setTimeout> | undefined;
+  createEffect(() => {
+    const now = new Set(state.decisions.filter((d) => d.due_at !== undefined).map((d) => d.id));
+    const left = [...timed].some((id) => !now.has(id));
+    timed = now;
+    if (!left) return;
+    clearTimeout(reading);
+    reading = setTimeout(async () => {
+      const d = (await refreshDecided())[0];
+      if (d) toast(t("act.decided_toast", { what: decidedText(d) }), { undo: () => void undoDecided(d) });
+    }, SETTLE_READ_MS);
+  });
+  onCleanup(() => clearTimeout(reading));
   return (
     <>
       <p class="sr" role="status" aria-live="polite">

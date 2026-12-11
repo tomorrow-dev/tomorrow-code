@@ -48,6 +48,8 @@ const { values } = parseArgs({
     /** Re-sends every session and decision unchanged every `echo` ms, as the daemon's refreshes do. */
     echo: { type: "string", default: "0" },
     port: { type: "string", default: "8787" },
+    /** Brings the first decision with a delay due in this many seconds, to see it settle by itself. */
+    due: { type: "string", default: "" },
     /** Makes a route fail: `<route>:<500|404|drop>`, repeatable (`--fail /api/prs:500`). */
     fail: { type: "string", multiple: true, default: [] },
   },
@@ -408,6 +410,23 @@ if (seeded)
       download: null,
     },
   });
+
+const timed = state.decisions.find((d) => d.due_at != null);
+if (values.due && timed) timed.due_at = born + Number(values.due);
+// The delay applies the recommendation of a question nobody answered, as the daemon does.
+setInterval(() => {
+  const now = Math.floor(Date.now() / 1000);
+  for (const d of state.decisions.filter((x) => x.due_at != null && x.due_at <= now)) {
+    emit({ op: "decision_remove", id: d.id });
+    decided.unshift({
+      id: d.id,
+      title: d.title,
+      chosen: d.recommended ?? null,
+      at: now,
+      inverse: true,
+    });
+  }
+}, 1000);
 
 const QUESTION = /^(o[uù] en est|qu.est-ce|combien|co[uû]t|montre|pause|where|what|how)/i;
 
