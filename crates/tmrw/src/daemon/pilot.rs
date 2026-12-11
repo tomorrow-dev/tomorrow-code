@@ -79,6 +79,9 @@ impl Pilot {
         }) {
             return Some(Stop::Irreversible);
         }
+        if let Some(title) = self.failed_twice(graph) {
+            return Some(Stop::Failures(title));
+        }
         let mut tails: BTreeMap<&str, (u32, &str)> = BTreeMap::new();
         for node in graph.nodes().filter(|node| self.files(node)) {
             let Some(ticket) = node.ticket.as_deref() else {
@@ -100,6 +103,39 @@ impl Pilot {
             ));
         }
         quota.map(|reason| Stop::Quota(reason.to_owned()))
+    }
+
+    /// The title of an item of this pilot whose last attempt failed twice in a row on the same
+    /// cause: the attempts of one PR node, which the count of failed nodes does not see.
+    fn failed_twice(&self, graph: &TaskGraph) -> Option<String> {
+        let mut last: BTreeMap<&str, &TaskNode> = BTreeMap::new();
+        for node in graph.nodes().filter(|node| {
+            self.files(node)
+                && matches!(node.kind, NodeKind::Plan | NodeKind::Pr)
+                && !graph.stranded(node.id)
+        }) {
+            if let Some(ticket) = node.ticket.as_deref() {
+                last.insert(ticket, node);
+            }
+        }
+        let failed = last.into_values().find(|node| {
+            node.state == NodeState::Failed
+                && graph.runs(node.id).ok().is_some_and(|runs| {
+                    runs.last()
+                        .is_some_and(|run| run.issue.starts_with(super::review::SAME_TWICE))
+                })
+        })?;
+        let title = graph
+            .nodes()
+            .find(|node| node.kind == NodeKind::Plan && node.ticket == failed.ticket)
+            .map_or(failed.title.as_str(), |plan| plan.title.as_str());
+        Some(
+            title
+                .split(" (objective:")
+                .next()
+                .unwrap_or(title)
+                .to_owned(),
+        )
     }
 
     /// Files the planner nodes of the next independent items, up to `places` items in flight,
@@ -646,7 +682,7 @@ impl Pilots {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tmrw_store::TaskRun;
+    use tmrw_store::{NodeId, TaskRun};
 
     #[test]
     fn the_last_pr_of_an_issue_closes_it() {
@@ -1082,6 +1118,49 @@ mod tests {
             created_at: 0,
             updated_at: 0,
         }
+    }
+
+    #[test]
+    fn a_pr_that_fails_twice_on_the_same_cause_stops_the_pilot() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let pilot = Pilot::new(PathBuf::from("/p"));
+        let ticket = "tracked:/p#item:psew";
+        let mut add = |kind: NodeKind, title: &str, depends_on: Vec<NodeId>| {
+            graph
+                .add(NewNode {
+                    kind,
+                    title: title.into(),
+                    ticket: Some(ticket.into()),
+                    depends_on,
+                    branch: None,
+                    worktree: None,
+                })
+                .unwrap()
+        };
+        let plan = add(NodeKind::Plan, "Todo app (objective: Demo)", vec![]);
+        let api = add(NodeKind::Pr, "# Task\napi", vec![]);
+        add(NodeKind::Pr, "# Task\nweb", vec![api]);
+        let run = |node: NodeId, issue: &str| TaskRun {
+            node,
+            session_id: "s".into(),
+            issue: issue.into(),
+            cost_micro_usd: None,
+            proofs: vec![],
+        };
+        graph.finish(plan, true, run(plan, "exited")).unwrap();
+        let issue = format!(
+            "{}: The proof commands failed",
+            super::super::review::SAME_TWICE
+        );
+        graph.finish(api, false, run(api, &issue)).unwrap();
+        let stop = pilot.stop(&graph, &[], None);
+        assert_eq!(
+            stop,
+            Some(Stop::Failures("Todo app".into())),
+            "the web PR behind it never starts: the API PR is the last attempt"
+        );
+        assert!(stop.unwrap().reason().contains("failed twice"));
     }
 
     #[test]

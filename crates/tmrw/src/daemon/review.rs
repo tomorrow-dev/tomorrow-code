@@ -12,6 +12,9 @@ use tmrw_store::{Criterion, MissionLedger};
 const FALLBACK: &str = "origin/main";
 /// How many executors a PR gets before it fails.
 pub(super) const ATTEMPTS: u32 = 3;
+/// The issue of a PR node whose attempts failed twice in a row on the same cause: it stops there
+/// and the pilot of its project waits for the person.
+pub(super) const SAME_TWICE: &str = "same failure twice";
 /// The title of a review node starts with this, then the id of the PR node it judges.
 const REVIEW_OF: &str = "review of node ";
 /// Files whose change is a new dependency: a person decides before the merge.
@@ -390,13 +393,23 @@ pub(super) fn merge(worktree: &Path, title: Option<&str>) -> Result<String, Stri
 /// model after two, and the PR runs out of attempts after [`ATTEMPTS`].
 pub(super) struct Failures {
     file: PathBuf,
+    /// The cause the last attempt failed on.
+    cause: PathBuf,
 }
 
 impl Failures {
     pub(super) fn of(journal: &Path, node: i64) -> Self {
         Self {
             file: side_file(journal, "failures", node),
+            cause: side_file(journal, "cause", node),
         }
+    }
+
+    /// Notes that an attempt failed on `cause`; true when the attempt before failed on the same.
+    pub(super) fn again(&self, cause: &str) -> bool {
+        let same = std::fs::read_to_string(&self.cause).is_ok_and(|before| before == cause);
+        let _ = std::fs::write(&self.cause, cause);
+        same
     }
 
     /// The failed attempts, and the most criteria met at the end of an attempt.
@@ -633,6 +646,24 @@ mod tests {
         assert_eq!(failures.settle(4), 2);
         assert_eq!(Failures::of(&journal, 4).count(), 2);
         assert_eq!(Failures::of(&journal, 5).count(), 0);
+    }
+
+    #[test]
+    fn a_pr_stops_at_the_second_failure_of_the_same_cause() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = dir.path().join("journal.db");
+        let failures = Failures::of(&journal, 4);
+        let red = "The proof commands failed:\n- web-2: the page calls the API (proof failed)";
+        assert!(!failures.again(red), "a first failure is tried again");
+        assert!(
+            Failures::of(&journal, 4).again(red),
+            "the same cause twice stops"
+        );
+        assert!(
+            !failures.again("The proof failed: `npm test`"),
+            "another cause"
+        );
+        assert!(!Failures::of(&journal, 5).again(red), "another node");
     }
 
     #[test]

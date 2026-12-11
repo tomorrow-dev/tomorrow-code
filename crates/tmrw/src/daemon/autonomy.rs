@@ -357,7 +357,9 @@ impl Executor {
         ))
         .ok()
         .filter(|says| !says.is_empty());
-        if gone.failed >= ATTEMPTS {
+        if gone.reason.starts_with(review::SAME_TWICE) {
+            Change::Blocked(gone.reason.clone())
+        } else if gone.failed >= ATTEMPTS {
             let reason = says.as_deref().unwrap_or(&gone.reason);
             Change::Blocked(format!(
                 "stopped after {} failed attempts: {reason}",
@@ -776,8 +778,20 @@ impl Executor {
         self.merge(&pr, &card.id)
     }
 
-    /// Sends the report to a new executor, within the attempts a PR gets.
+    /// Sends the report to a new executor, within the attempts a PR gets. The same failure twice
+    /// in a row stops the PR: another attempt would spend the quota on it again, the person
+    /// decides (the pilot of the project stops, the item is blocked with the cause).
     fn retry(&mut self, pr: &TaskNode, card: &Card, report: &str) -> Result<(), tmrw_store::Error> {
+        if review::Failures::of(&self.journal, pr.id.0).again(report) {
+            let issue = format!("{}: {}", review::SAME_TWICE, report.replace('\n', " "));
+            self.graph
+                .finish(pr.id, false, Self::run_of(pr, &card.id, &issue))?;
+            self.publish(&Event::TaskFinished {
+                node: pr.id.0,
+                success: false,
+            });
+            return Ok(());
+        }
         let met = self
             .criteria(pr)
             .iter()
