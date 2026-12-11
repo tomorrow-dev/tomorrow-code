@@ -10,7 +10,9 @@ import { createResource } from "../../resource";
 import { href, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { ask, toast } from "../../ui";
+import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { PageHeader } from "../../ui/PageHeader";
 import { run } from "./skills";
 import "./extensions.css";
 import { getJson, http } from "../../net";
@@ -61,7 +63,8 @@ function source(x: Extension): string {
   return t("ext.repo_dir");
 }
 
-function Row(props: {
+/** One extension on a 36 px line; its columns line up from one section to the next. */
+function Line(props: {
   x: Extension;
   prefix: string;
   onToggle: (on: boolean) => void;
@@ -72,80 +75,87 @@ function Row(props: {
 }) {
   const x = () => props.x;
   const isRepo = () => !!project() && x().scope === project();
+  const name = () => `${props.prefix}${x().name}`;
   return (
-    <div class="xr" classList={{ off: !x().enabled, sk: !!props.onEdit }}>
-      <span class="nm">
-        <b>
-          {props.prefix}
-          {x().name}
-        </b>
-        <Show when={isRepo()}>
-          <span class="tg repo">{t("ext.repo")}</span>
-        </Show>
-        <Show when={x().scope.startsWith("plugin:")}>
-          <span class="tg">{x().scope.slice("plugin:".length)}</span>
-        </Show>
-        <Show when={x().model}>
-          <span class="tg">{x().model}</span>
-        </Show>
-        <Show
-          when={props.mcp?.status === "connected" || props.mcp?.status === "failed" || props.mcp?.restarting}
-        >
-          <span class="tg" title={props.mcp?.error}>
-            {mcpLabel(props.mcp!)}
-          </span>
-          <Show when={props.mcp?.status !== "connected"}>
-            <button class="btn sm" type="button" onClick={() => props.onRestart?.()}>
-              {t("ext.mcp_restart")}
-            </button>
-          </Show>
-        </Show>
-        <small>{x().description}</small>
-      </span>
-      <Show when={x().kind === "skill"}>
-        <span class="use">~{tokens(x())} tok</span>
+    <div class="ui-row xr" classList={{ off: !x().enabled }}>
+      <Show when={props.onEdit} fallback={<span class="ui-row-title nm">{name()}</span>}>
+        <button type="button" class="ui-row-title nm" onClick={() => props.onEdit?.()}>
+          {name()}
+        </button>
       </Show>
-      <Show when={x().tokens_7d != null}>
-        <span class="use">
-          <b>{(x().tokens_7d ?? 0).toLocaleString()}</b> {t("ext.tokens_7d")}
+      <Show when={isRepo()}>
+        <span class="tg repo">{t("ext.repo")}</span>
+      </Show>
+      <Show when={x().scope.startsWith("plugin:")}>
+        <span class="tg">{x().scope.slice("plugin:".length)}</span>
+      </Show>
+      <Show when={x().model}>
+        <span class="tg">{x().model}</span>
+      </Show>
+      <Show
+        when={props.mcp?.status === "connected" || props.mcp?.status === "failed" || props.mcp?.restarting}
+      >
+        <span class="tg" classList={{ bad: props.mcp?.status !== "connected" }} title={props.mcp?.error}>
+          {mcpLabel(props.mcp!)}
         </span>
       </Show>
-      <span class="src">
-        <Show when={isRepo()} fallback={source(x())}>
-          <a href={href("/code")}>{source(x())}</a>
-        </Show>
+      <span class="desc" title={x().description}>
+        {x().description}
       </span>
-      <span class="use">
-        <Show when={x().uses_7d} fallback="—">
-          <b>{x().uses_7d}</b> {t("ext.uses")}
+      <span class="ui-row-acts">
+        <Show when={props.mcp && props.mcp.status !== "connected"}>
+          <button class="btn sm" type="button" onClick={() => props.onRestart?.()}>
+            {t("ext.mcp_restart")}
+          </button>
         </Show>
-      </span>
-      <Show when={props.onEdit}>
-        <span class="xa">
+        <Show when={props.onEdit}>
           <button
             class="btn ghost icon sm"
             type="button"
             title={t("ext.edit")}
+            aria-label={t("ext.edit")}
             onClick={() => props.onEdit?.()}
           >
             <Icon name="pencil" />
           </button>
-          <Show when={props.onMove}>
-            <button
-              class="btn ghost icon sm"
-              type="button"
-              title={isRepo() ? t("ext.to_user") : t("ext.to_project")}
-              onClick={() => props.onMove?.()}
-            >
-              <Icon name={isRepo() ? "up" : "down"} />
-            </button>
-          </Show>
-        </span>
-      </Show>
+        </Show>
+        <Show when={props.onMove}>
+          <button
+            class="btn ghost icon sm"
+            type="button"
+            title={isRepo() ? t("ext.to_user") : t("ext.to_project")}
+            aria-label={isRepo() ? t("ext.to_user") : t("ext.to_project")}
+            onClick={() => props.onMove?.()}
+          >
+            <Icon name={isRepo() ? "up" : "down"} />
+          </button>
+        </Show>
+      </span>
+      <span class="ui-row-meta">
+        <Show
+          when={x().kind === "skill"}
+          fallback={
+            <Show when={x().tokens_7d != null}>
+              {t("ext.tokens_7d", { n: (x().tokens_7d ?? 0).toLocaleString() })}
+            </Show>
+          }
+        >
+          {t("ext.tokens", { n: tokens(x()) })}
+        </Show>
+      </span>
+      <span class="ui-row-proj src">
+        <Show when={isRepo()} fallback={source(x())}>
+          <a href={href("/code")}>{source(x())}</a>
+        </Show>
+      </span>
+      <span class="ui-row-meta">
+        <Show when={x().uses_7d}>{t("ext.uses", { n: x().uses_7d ?? 0 })}</Show>
+      </span>
       <button
         class="sw-btn"
         type="button"
         aria-pressed={x().enabled}
+        aria-label={project() ? t("ext.active_here") : t("ext.active_everywhere")}
         title={project() ? t("ext.active_here") : t("ext.active_everywhere")}
         onClick={() => props.onToggle(!x().enabled)}
       >
@@ -212,70 +222,82 @@ export default function ExtensionsPage() {
       },
     );
   };
+  const shown = () => items().filter((x) => SECTIONS.some((sec) => sec.kind === x.kind) && found(x));
   return (
-    <main class="page pg-extensions">
-      <header class="page-head">
-        <div>
-          <h1>{t("nav.extensions")}</h1>
-          <p>
-            {project()
-              ? t("ext.sub_project", { n: items().length, repo: repoCount() })
-              : t("ext.sub_global", { n: items().length })}
-          </p>
-        </div>
-        <div class="actions">
-          <button class="btn" type="button" onClick={() => setInstalling(true)}>
-            {t("ext.install")}
-          </button>
-          <button class="btn primary" type="button" onClick={() => setEditing({ name: null })}>
-            {t("ext.skill_new")}
-          </button>
-        </div>
-      </header>
-      <input
-        class="input"
-        type="search"
-        placeholder={t("ext.search")}
-        aria-label={t("ext.search")}
-        value={query()}
-        onInput={(e) => setQuery(e.currentTarget.value)}
-      />
-      <Show when={data.error}>
-        <ErrorCard what={t("ext.what")} retry={() => void refetch()} />
-      </Show>
-      <Show when={mcp.error}>
-        <ErrorCard what={t("ext.what_mcp")} retry={() => void refetchMcp()} />
-      </Show>
-      <Show when={data()?.suggestion}>
-        {(s) => (
-          <div class="sugg">
-            <Icon name="wand" />
-            <span>
-              <b>{s().title}</b>
-              <small>{s().detail}</small>
-            </span>
-            <button class="btn sm" type="button" onClick={() => toast(t("ext.hook_added"))}>
-              {t("ext.create_hook")}
+    <main class="page ui-page pg-extensions">
+      <PageHeader
+        title={t("nav.extensions")}
+        count={shown().length}
+        action={
+          <>
+            <button class="btn sm" type="button" onClick={() => setInstalling(true)}>
+              {t("ext.install")}
             </button>
-          </div>
-        )}
-      </Show>
-      <div>
+            <button class="btn sm primary" type="button" onClick={() => setEditing({ name: null })}>
+              {t("ext.skill_new")}
+            </button>
+          </>
+        }
+        bar={
+          <>
+            <label class="ext-filter">
+              <Icon name="search" />
+              <input
+                id="extensions-filter"
+                name="q"
+                type="search"
+                placeholder={t("ext.search")}
+                aria-label={t("ext.search")}
+                value={query()}
+                onInput={(e) => setQuery(e.currentTarget.value)}
+              />
+            </label>
+            <span class="ext-where">
+              {project()
+                ? t(repoCount() === 1 ? "ext.sub_project_one" : "ext.sub_project_other", {
+                    repo: repoCount(),
+                  })
+                : t("ext.sub_global")}
+            </span>
+          </>
+        }
+      />
+      <div class="ui-scroll">
+        <Show when={data.error}>
+          <ErrorCard what={t("ext.what")} retry={() => void refetch()} />
+        </Show>
+        <Show when={mcp.error}>
+          <ErrorCard what={t("ext.what_mcp")} retry={() => void refetchMcp()} />
+        </Show>
+        <Show when={data()?.suggestion}>
+          {(s) => (
+            <div class="sugg">
+              <Icon name="wand" />
+              <span>
+                <b>{s().title}</b>
+                <small>{s().detail}</small>
+              </span>
+              <button class="btn sm" type="button" onClick={() => toast(t("ext.hook_added"))}>
+                {t("ext.create_hook")}
+              </button>
+            </div>
+          )}
+        </Show>
         <For each={SECTIONS}>
           {(sec, i) => {
             const xs = () => items().filter((x) => x.kind === sec.kind && found(x));
             const section = (
               <Show when={xs().length > 0}>
-                <section class="sec">
-                  <div class="sec-h">
+                <section>
+                  <div class="ui-group">
                     <b>{t(sec.title)}</b>
-                    <span class="muted">{xs().length}</span>
-                    <small>{t(sec.hint)}</small>
+                    <span class="num">{xs().length}</span>
+                    <span>{t(sec.hint)}</span>
                   </div>
-                  <div class="list">
+                  <div>
                     <For each={xs()}>
                       {(x) => (
-                        <Row
+                        <Line
                           x={x}
                           prefix={sec.prefix}
                           onToggle={(on) => toggle(x, on)}
@@ -297,6 +319,13 @@ export default function ExtensionsPage() {
             return i() === 0 ? section : <Lazy height={160}>{section}</Lazy>;
           }}
         </For>
+        <Show when={data() && shown().length === 0}>
+          <Empty
+            icon="search"
+            text={t("ext.no_match", { query: query().trim() })}
+            action={{ label: t("ext.clear"), run: () => setQuery("") }}
+          />
+        </Show>
       </div>
       <Show when={editing()}>
         {(e) => (
