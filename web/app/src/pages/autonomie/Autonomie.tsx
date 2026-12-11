@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { ActMark } from "../../activity/Activity";
 import { act } from "../../activity/store";
-import { refusalQuiet, send, state } from "../../data";
+import { asksYou, refusalQuiet, send, state } from "../../data";
 import { AgentLine } from "../../doing/Agent";
 import { isWorking, sessionTitle } from "../../doing/rules";
 import { age, ago, nowSecs, projectName } from "../../format";
@@ -403,6 +403,16 @@ export default function Autonomie() {
     for (const r of rows()) by[r.stage].push(r);
     return by;
   });
+  /** One count of what waits for my answer: the items I clarify with you and the questions of the project in the inbox,
+   * never less than the one the pilot stops for. */
+  const asking = () =>
+    state.decisions.filter(
+      (d) => d.project === pid() && asksYou(d) && (d.kind === "question" || d.kind === "scoping"),
+    ).length;
+  const stageCount = (s: Stage) =>
+    s === "questions"
+      ? Math.max(counts().questions.length + asking(), view()?.stop?.kind === "question" ? 1 : 0)
+      : counts()[s].length;
   const [opened, setOpened] = createSignal<string | null>(null);
   const [changing, setChanging] = createSignal(false);
   const walk = (by: number) => {
@@ -548,7 +558,7 @@ export default function Autonomie() {
               <For each={STAGES}>
                 {(s) => (
                   <div class="au-stage">
-                    <span class="au-n">{counts()[s].length}</span>
+                    <span class="au-n">{stageCount(s)}</span>
                     <b>{t(`au.st.${s}`)}</b>
                     <span>{t(`au.stn.${s}`)}</span>
                   </div>

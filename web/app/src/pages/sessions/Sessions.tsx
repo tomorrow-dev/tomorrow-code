@@ -44,7 +44,12 @@ type View = "running" | "mine" | "done";
 const VIEWS: { id: View; label: Key; has: (s: Session) => boolean }[] = [
   { id: "running", label: "sessions.f.running", has: underWay },
   { id: "mine", label: "sessions.f.mine", has: (s) => s.state === "waiting" || s.state === "failed" },
-  { id: "done", label: "sessions.f.done", has: (s) => s.state === "done" },
+  // A session at rest has ended its turn: it is finished for the person until a new message.
+  {
+    id: "done",
+    label: "sessions.f.done",
+    has: (s) => !underWay(s) && (s.state === "done" || s.state === "idle"),
+  },
 ];
 /** Rows built at first, then as many more each time the end of the list nears. */
 const PAGE = 30;
@@ -467,7 +472,6 @@ export default function Sessions() {
     <main class="page pg-sessions">
       <PageHeader
         title={t("nav.sessions")}
-        count={phase() === "list" ? scoped().length : undefined}
         action={
           <a class="btn primary sm" href={href("/new")}>
             {t("nav.new_session")}
@@ -492,6 +496,9 @@ export default function Sessions() {
               <div class="seg" role="group" aria-label={t("sessions.state")}>
                 <button type="button" aria-pressed={view() === null} onClick={() => pick(null)}>
                   {t("sessions.f.all")}
+                  <Show when={phase() === "list"}>
+                    <span class="n">{scoped().length}</span>
+                  </Show>
                 </button>
                 <For each={VIEWS}>
                   {(v) => (

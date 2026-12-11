@@ -3005,6 +3005,11 @@ impl Backend for DaemonBackend {
             .filter(|key| project.is_none_or(|only| only == key.as_str()))
             .map(PathBuf::from)
             .collect();
+        summary.cost_cents = super::productivity::day_cost_cents(
+            &self.data,
+            now,
+            project.is_some().then_some(roots.as_slice()),
+        );
         summary.conflicts =
             super::backlog::conflicts(&roots, |ticket| productivity.taken_at(ticket), now);
         summary.milestones = super::backlog::health_of(&roots, &productivity.flow(), now);

@@ -468,6 +468,30 @@ impl Productivity {
     }
 }
 
+/// What the calls to the model cost over the 24 hours up to `now`, in cents, read in the journal
+/// of `data` as the Capacity page reads it: every turn, delivered or not; `roots` keeps those of
+/// these projects only.
+pub(super) fn day_cost_cents(data: &Path, now: i64, roots: Option<&[PathBuf]>) -> u32 {
+    let Ok(journal) = tmrw_store::Journal::open(data.join("journal.db")) else {
+        return 0;
+    };
+    let since = (now - 24 * 3600) * 1000;
+    let micro = match roots {
+        None => journal
+            .cost_since(since)
+            .map_or(0, |cost| cost.cost_micro_usd),
+        Some(roots) => roots
+            .iter()
+            .map(|root| {
+                journal
+                    .activity_since(&root.display().to_string(), since)
+                    .map_or(0, |(_, cost)| cost)
+            })
+            .sum(),
+    };
+    u32::try_from(micro / 10_000).unwrap_or(u32::MAX)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
