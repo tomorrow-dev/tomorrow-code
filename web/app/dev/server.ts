@@ -85,6 +85,86 @@ for (const m of backlog.milestones as (Backlog["milestones"][number] & {
   m.after = after;
 }
 
+// `--scenario load`: hundreds of items over three projects, so the board pages and its counts can be seen at scale.
+if (values.scenario === "load") {
+  const TITLES = [
+    "Pagination par colonne de `/api/backlog`",
+    "Routes en anglais et redirections",
+    "Gabarit des listes : `ui/Panel` sur dialog",
+    "Connecteur Linear",
+    "LOD des falaises",
+    "Toast unique et cloche",
+    "Corrige le parseur SSE Gemini quand un bloc `data:` est coupé entre deux trames",
+    "CLAUDE.md dans le préfixe de cache",
+    "Hooks PreToolUse délégués à Codex",
+    "Shader de l'eau",
+    "Borne du contexte par session",
+    "Délai des questions à 15 min",
+    "Ombres portées du terrain",
+    "Supprimer/src/very/long/path/without/any/space/that/should/never/overflow/the/card.rs",
+  ];
+  const PROJECTS = ["tomorrow-code", "sycode-v1", "lowpoly-engine"];
+  const STATUSES: Backlog["items"][number]["status"][] = [
+    "todo",
+    "todo",
+    "todo",
+    "proposed",
+    "doing",
+    "test",
+    "blocked",
+  ];
+  const base = backlog.items[0] as Backlog["items"][number];
+  const now = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < 640; i++) {
+    const done = i % 3 === 0 || i > 420;
+    backlog.items.push({
+      ...structuredClone(base),
+      id: `l${i}`,
+      project: PROJECTS[i % PROJECTS.length] as string,
+      title: `${TITLES[i % TITLES.length]} (${i})`,
+      status: done ? "done" : (STATUSES[i % STATUSES.length] as Backlog["items"][number]["status"]),
+      milestone: i % 4 === 0 ? "pay" : null,
+      rank: `l${String(i).padStart(4, "0")}`,
+      assignee: i % 5 === 0 ? "you" : "agent",
+      proof: null,
+      links: [],
+      updated_at: now - i * 1700,
+      fields:
+        i % 9 === 0 ? { due: new Date(Date.now() + (i % 30) * 86_400_000).toISOString().slice(0, 10) } : {},
+    });
+  }
+}
+
+/** `GET /api/backlog` as the daemon cuts it: a column (`status`) and a page (`limit`, `cursor`), newest change first. */
+function backlogPage(q: URLSearchParams): Backlog {
+  const column = (s: string) => (s === "proposed" || s === "todo" ? "todo" : s === "done" ? "done" : "doing");
+  const p = q.get("p");
+  const status = q.get("status");
+  const limit = q.get("limit");
+  const cursor = q.get("cursor");
+  let items = backlog.items.filter((i) => !p || i.project === p);
+  const counts = { todo: 0, doing: 0, done: 0 };
+  for (const i of items) counts[column(i.status)] += 1;
+  if (status) items = items.filter((i) => column(i.status) === status);
+  const total = items.length;
+  let next_cursor: string | null = null;
+  if (status || limit || cursor) {
+    const key = (i: (typeof items)[number]) =>
+      `${String(1e10 - i.updated_at).padStart(11, "0")}\n${i.project}\n${i.id}`;
+    items = [...items].sort((a, b) => key(a).localeCompare(key(b)));
+    if (cursor) {
+      const after = Buffer.from(cursor, "base64url").toString();
+      items = items.filter((i) => key(i) > after);
+    }
+    const n = Math.min(200, Math.max(1, Number(limit) || items.length));
+    if (items.length > n) {
+      items = items.slice(0, n);
+      next_cursor = Buffer.from(key(items[n - 1] as (typeof items)[number])).toString("base64url");
+    }
+  }
+  return { ...backlog, items, total, counts, next_cursor, first_run: firstRun };
+}
+
 /** The first launch of a project (`--scenario first-run`): the step it stands at, advanced by the answers. */
 const firstRun: FirstRunAt[] =
   values.scenario === "first-run" && state.projects[0]
@@ -545,7 +625,7 @@ const server = createServer(async (req, res) => {
     );
   } else if (url.pathname === "/api/backlog") {
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify({ ...backlog, first_run: firstRun }));
+    res.end(JSON.stringify(backlogPage(url.searchParams)));
   } else if (url.pathname === "/api/autonomy") {
     res.setHeader("content-type", "application/json");
     res.end(
