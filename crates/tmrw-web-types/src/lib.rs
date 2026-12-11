@@ -1095,28 +1095,13 @@ pub struct CompatItem {
     pub files: Vec<String>,
 }
 
-/// The only times tmrw writes in the files of Claude Code, each asked for by the person.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum CompatWrite {
-    /// `/agents` in the terminal creates an agent in `.claude/agents` or `~/.claude/agents`, or
-    /// deletes the one picked.
-    Agents,
-    /// `/keybindings` creates `~/.claude/keybindings.json` when it does not exist.
-    Keybindings,
-    /// An `autoMemoryDirectory` set in Claude Code's settings: the memory is written there.
-    MemoryDirectory,
-}
-
 /// What tmrw reads of Claude Code for a project (`GET /api/compat?p=`): what was found, in the
-/// order of the page, then what is never read; and the only writes there can be.
+/// order of the page, then what is never read. tmrw writes nothing in the files of Claude Code.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CompatReport {
     pub project: String,
     pub items: Vec<CompatItem>,
-    pub writes: Vec<CompatWrite>,
 }
 
 /// An error of the web client, as it reports it (`POST /api/client-errors`): the message of the

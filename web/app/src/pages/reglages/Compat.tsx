@@ -24,7 +24,7 @@ const TONE: Record<CompatState, string> = {
   unsupported: "",
 };
 
-/** What tmrw reads of Claude Code for the project in view, how it takes each thing, and what it writes there. */
+/** What tmrw reads of Claude Code for the project in view, how it takes each thing, and that it writes nothing there. */
 export function CompatSection() {
   const st = useSettings();
   const q = useContext(Query);
@@ -78,11 +78,7 @@ export function CompatSection() {
           </Show>
           <h3 class="compat-h">{t("compat.writes")}</h3>
           <p class="compat-lead">{t("compat.writes_h")}</p>
-          <div class="compat-list">
-            <For each={report()?.writes ?? []}>
-              {(w) => <Row title={<code>{t(`compat.w.${w}`)}</code>} meta={t(`compat.w.${w}_h`)} />}
-            </For>
-          </div>
+          <p class="compat-lead">{t("compat.writes_tech")}</p>
         </Show>
       </Show>
     </div>

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use tmrw_config::{Config, Dirs, Lang, Machine, Probe, Report, Schema, SettingsStore, Tuning};
-use tmrw_web_types::{CompatItem, CompatReport, CompatState, CompatThing, CompatWrite};
+use tmrw_web_types::{CompatItem, CompatReport, CompatState, CompatThing};
 
 use crate::{accounts, settings};
 
@@ -185,8 +185,7 @@ impl Checkup {
     }
 
     /// What tmrw reads of Claude Code for the project (`GET /api/compat`): each thing found, the
-    /// files it comes from and how tmrw takes it, then what is never read; and the only writes
-    /// there can be, each asked for by the person.
+    /// files it comes from and how tmrw takes it, then what is never read.
     pub fn compat(&self, project: &str) -> CompatReport {
         let root = tmrw_config::project_root(&self.cwd, self.home.as_deref());
         let user = |name: &str| self.claude_dir.as_ref().map(|dir| dir.join(name));
@@ -353,19 +352,9 @@ impl Checkup {
             state: CompatState::Unsupported,
             files: Vec::new(),
         });
-        let mut writes = vec![CompatWrite::Agents, CompatWrite::Keybindings];
-        // The shared settings of the project cannot set it, as in Claude Code.
-        let shared = root.join(".claude").join("settings.json");
-        if settings
-            .iter()
-            .any(|(path, json)| *path != shared && json.get("autoMemoryDirectory").is_some())
-        {
-            writes.push(CompatWrite::MemoryDirectory);
-        }
         CompatReport {
             project: project.to_owned(),
             items,
-            writes,
         }
     }
 
@@ -406,8 +395,8 @@ impl Checkup {
             .collect();
         lines.push(
             lang.pick(
-                "aucun fichier de Claude Code n'est modifié, sauf à ta demande : /agents (créer ou supprimer un agent), /keybindings (crée keybindings.json s'il manque)",
-                "no Claude Code file is modified, except when you ask: /agents (create or delete an agent), /keybindings (creates keybindings.json when missing)",
+                "rien n'est jamais modifié chez Claude Code : ce que tmrw écrit va dans .tmrw/ du projet ou dans son propre dossier (détail technique : dans le bac à sable, un .claude absent est bouché par un fichier vide le temps d'une commande, puis retiré)",
+                "nothing is ever changed in Claude Code's files: what tmrw writes goes to the project's .tmrw/ or to its own folder (technical detail: in the sandbox, a missing .claude is held by an empty file while a command runs, then removed)",
             )
             .to_owned(),
         );

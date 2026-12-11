@@ -834,7 +834,6 @@ const server = createServer(async (req, res) => {
             : []),
           { thing: "cloud", state: "unsupported", files: [] },
         ],
-        writes: ["agents", "keybindings"],
       }),
     );
   } else if (url.pathname === "/api/projects") {
