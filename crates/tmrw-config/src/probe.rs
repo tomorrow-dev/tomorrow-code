@@ -134,6 +134,71 @@ impl Probe {
     }
 }
 
+/// The processes of the machine by their parent: what a process and all it started take.
+#[derive(Debug, Default)]
+pub struct ProcessTree {
+    children: std::collections::HashMap<u32, Vec<u32>>,
+}
+
+impl ProcessTree {
+    /// The processes `/proc` lists now.
+    pub fn read() -> Self {
+        let mut children: std::collections::HashMap<u32, Vec<u32>> = Default::default();
+        for entry in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+            let Some(pid) = entry
+                .file_name()
+                .to_str()
+                .and_then(|name| name.parse().ok())
+            else {
+                continue;
+            };
+            let parent = std::fs::read_to_string(entry.path().join("stat"))
+                .ok()
+                .and_then(|stat| parent_of(&stat));
+            if let Some(parent) = parent {
+                children.entry(parent).or_default().push(pid);
+            }
+        }
+        Self { children }
+    }
+
+    /// The resident megabytes of `pid` and of every process under it.
+    pub fn resident_mb(&self, pid: u32) -> u64 {
+        let mut kilobytes = 0;
+        let mut next = vec![pid];
+        while let Some(pid) = next.pop() {
+            kilobytes += std::fs::read_to_string(format!("/proc/{pid}/status"))
+                .ok()
+                .and_then(|status| resident_kb(&status))
+                .unwrap_or_default();
+            next.extend(self.children.get(&pid).into_iter().flatten());
+        }
+        kilobytes / 1024
+    }
+}
+
+/// The parent of a process, the field after the state in `/proc/<pid>/stat`; the name before
+/// may hold spaces and parentheses.
+fn parent_of(stat: &str) -> Option<u32> {
+    stat.rsplit_once(')')?
+        .1
+        .split_whitespace()
+        .nth(1)?
+        .parse()
+        .ok()
+}
+
+/// `VmRSS` of `/proc/<pid>/status`, in kilobytes.
+fn resident_kb(status: &str) -> Option<u64> {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmRSS:"))?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
+}
+
 /// The first executable file called `name` in the directories of `path`.
 fn find_in(path: &OsStr, name: &str) -> Option<PathBuf> {
     std::env::split_paths(path)

@@ -11,9 +11,9 @@ use serde_json::json;
 use tmrw_config::Probe;
 use tmrw_context::AgentRole;
 use tmrw_core::{
-    Admission, Bounds, Estimate, Event, GoalPlan, InboxEntry, InboxKind, InboxState, Load,
-    Mechanics, Method, MethodPhase, Router, SessionId, SupervisorBrief, SupervisorDecision,
-    SupervisorEvent, WindowPace,
+    Admission, Bounds, Estimate, Event, Footprints, GoalPlan, InboxEntry, InboxKind, InboxState,
+    Load, Mechanics, Method, MethodPhase, NodeMemory, Router, SessionId, SupervisorBrief,
+    SupervisorDecision, SupervisorEvent, WindowPace,
 };
 use tmrw_provider::AccountRegistry;
 use tmrw_store::{
@@ -33,6 +33,8 @@ use super::transitions::{Change, Transitions};
 
 /// The pause between two looks at the graph.
 const BEAT: Duration = Duration::from_secs(5);
+/// The file, beside the journal, of what the nodes of each project took of the memory at most.
+const FOOTPRINTS: &str = "footprints.json";
 /// How often the pilot writes the health of the milestones.
 const HEALTH_EVERY: Duration = Duration::from_secs(60);
 /// The provider whose windows pace the engine.
@@ -88,6 +90,8 @@ pub(super) struct Executor {
     judged: Instant,
     /// The daemon log; unset in tests.
     log: Option<super::channels::Logger>,
+    /// What the last nodes of each project took of the memory at most.
+    footprints: Footprints,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -149,6 +153,10 @@ impl Executor {
         federation: Federation,
     ) -> Self {
         let places = super::places::Places::open(journal.with_file_name("places.json"));
+        let footprints = std::fs::read_to_string(journal.with_file_name(FOOTPRINTS))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
         Self {
             journal,
             graph,
@@ -173,6 +181,7 @@ impl Executor {
             trust: None,
             judged: Instant::now() - HEALTH_EVERY,
             log: None,
+            footprints,
         }
     }
 
@@ -215,9 +224,10 @@ impl Executor {
                 Planning::new(&mut self.graph, &journal).apply_due(now_secs().saturating_mul(1000));
             let _ = Planning::new(&mut self.graph, &journal).open_answered();
             let (root, registry) = (self.root.clone(), self.registry.clone());
-            let load = tokio::task::spawn_blocking(move || sample(&root, &registry))
+            let mut load = tokio::task::spawn_blocking(move || sample(&root, &registry))
                 .await
                 .unwrap_or_default();
+            load.nodes = self.measure_nodes().await;
             self.settle_merges();
             self.settle_grants();
             self.settle_trust();
@@ -1569,8 +1579,12 @@ impl Executor {
             .retain(|id, _| ready.iter().any(|node| node.id == *id));
         let mut load = load.clone();
         let mut prepared = false;
+        let now = now_secs();
         for node in ready {
-            if let Err(wait) = self.admission.admit(running, &load) {
+            let expected = self
+                .footprints
+                .expected_mb(&self.root_of(&node).display().to_string(), now);
+            if let Err(wait) = self.admission.admit_taking(running, &load, expected) {
                 if load.disk_short() {
                     self.free_build_caches(super::build_cache::WHEN_SHORT, "disk short");
                 }
@@ -1594,7 +1608,7 @@ impl Executor {
             match self.launch(&node) {
                 Ok(()) => {
                     running += 1;
-                    load.reserve();
+                    load.reserve(expected);
                 }
                 Err(error) => self.publish(&Event::TaskParked {
                     node: node.id.0,
@@ -1748,6 +1762,46 @@ impl Executor {
             env.push(("NODE_OPTIONS".to_owned(), options));
         }
         env
+    }
+
+    /// What each node that runs here takes of the memory, its session and all it started, noted
+    /// in the footprints of its project, with what its project is expected to take.
+    async fn measure_nodes(&mut self) -> Vec<NodeMemory> {
+        let cards = self.jobs.list();
+        let running: Vec<(i64, String, u32)> = self
+            .graph
+            .running()
+            .into_iter()
+            .filter_map(|node| {
+                let session = node.session_id.as_ref()?;
+                let pid = cards.iter().find(|card| card.id == *session)?.pid?;
+                Some((node.id.0, self.root_of(node).display().to_string(), pid))
+            })
+            .collect();
+        let pids: Vec<u32> = running.iter().map(|(_, _, pid)| *pid).collect();
+        let resident = tokio::task::spawn_blocking(move || {
+            let tree = tmrw_config::ProcessTree::read();
+            pids.iter().map(|pid| tree.resident_mb(*pid)).collect()
+        })
+        .await
+        .unwrap_or_else(|_| Vec::new());
+        let now = now_secs();
+        let mut changed = false;
+        let nodes = running
+            .iter()
+            .zip(resident)
+            .map(|((node, project, _), resident_mb)| {
+                changed |= self.footprints.observe(project, *node, resident_mb, now);
+                NodeMemory {
+                    resident_mb,
+                    expected_mb: self.footprints.expected_mb(project, now),
+                }
+            })
+            .collect();
+        if changed && let Ok(text) = serde_json::to_string(&self.footprints) {
+            let _ = std::fs::write(self.journal.with_file_name(FOOTPRINTS), text);
+        }
+        nodes
     }
 
     /// The variables of the proofs the engine runs for a node that runs.
@@ -2317,9 +2371,11 @@ fn sample(root: &std::path::Path, registry: &AccountRegistry) -> Load {
     Load {
         cores: machine.cpus(),
         load: probe.load_average(),
+        total_mb: machine.memory().map(|memory| memory.total_mb()),
         available_mb: machine.memory().map(|memory| memory.available_mb()),
         free_disk_mb: probe.disk().map(|disk| disk.free_mb()),
         windows,
+        nodes: Vec::new(),
     }
 }
 

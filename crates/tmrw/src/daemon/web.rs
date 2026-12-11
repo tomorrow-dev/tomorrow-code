@@ -4152,9 +4152,9 @@ pub(super) fn session_cap(running: usize) -> usize {
     let load = tmrw_core::Load {
         cores: machine.cpus(),
         load: probe.load_average(),
+        total_mb: machine.memory().map(|memory| memory.total_mb()),
         available_mb: machine.memory().map(|memory| memory.available_mb()),
-        free_disk_mb: None,
-        windows: Vec::new(),
+        ..tmrw_core::Load::default()
     };
     tmrw_core::Admission::new(configured).capacity(running, &load)
 }

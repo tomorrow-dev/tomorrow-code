@@ -28,7 +28,7 @@ pub use level::Level;
 pub use machine::{Disk, FirstRun, Gpu, Machine, Memory, Report, Role, Section, Tool};
 pub use overrides::Overrides;
 pub use plain::PLAIN_MAX;
-pub use probe::Probe;
+pub use probe::{Probe, ProcessTree};
 pub use retention::RetentionPeriod;
 pub use schema::{
     AUTO, Group, Kind, Lang, Localized, Schema, Scope, ScopeKind, Setting, ValueError,

@@ -2,7 +2,10 @@
 //! and the subscription windows must have room for it. A node that is refused stays ready, and
 //! the reason is what the person reads ("waits: 3 GB free disk").
 
+use std::collections::BTreeMap;
 use std::fmt;
+
+use serde::{Deserialize, Serialize};
 
 use crate::gauge::WindowPace;
 
@@ -27,8 +30,19 @@ pub use supervisor::{
 
 /// Load of one core above which no node starts (share of the cores busy over one minute).
 const MAX_LOAD_PER_CORE: f64 = 0.8;
-/// Memory a node needs to start, in megabytes.
-const MIN_AVAILABLE_MB: u64 = 4 * 1024;
+/// Memory the first node needs free to start, and what a node of a project never seen running is
+/// expected to take, in megabytes.
+const NODE_MB: u64 = 4 * 1024;
+/// The least a node is expected to take, in megabytes.
+const MIN_NODE_MB: u64 = 1024;
+/// Memory left free beside the nodes, for the person and the system, in megabytes.
+const MARGIN_MB: u64 = 2 * 1024;
+/// The RAM of one node: never more nodes at once than the RAM holds of them, less one.
+const RAM_PER_NODE_MB: u64 = 4 * 1024;
+/// How many of the last nodes of a project the memory a next one takes is drawn from.
+const RECENT_NODES: usize = 20;
+/// How long the peak of a node counts, in seconds.
+const PEAK_LIFE_SECS: i64 = 14 * 24 * 3600;
 /// Free disk a node needs to start, in megabytes.
 const MIN_FREE_DISK_MB: u64 = 30 * 1024;
 
@@ -107,25 +121,118 @@ pub struct Load {
     pub cores: usize,
     /// The one minute load average.
     pub load: Option<f64>,
+    /// Megabytes of RAM.
+    pub total_mb: Option<u64>,
     pub available_mb: Option<u64>,
     /// Free megabytes of the disk that holds the worktrees.
     pub free_disk_mb: Option<u64>,
     pub windows: Vec<WindowPace>,
+    /// The nodes that run on this machine, by their memory.
+    pub nodes: Vec<NodeMemory>,
+}
+
+/// What a node that runs takes of the memory now, with what started under it, and what its
+/// project is expected to take, in megabytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NodeMemory {
+    pub resident_mb: u64,
+    pub expected_mb: u64,
+}
+
+/// The memory a node waits for: what is free now and what a node of its project takes, in
+/// megabytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MemoryShort {
+    pub free_mb: u64,
+    pub need_mb: u64,
 }
 
 /// Why a node does not start yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Wait(String);
+pub struct Wait {
+    reason: String,
+    memory: Option<MemoryShort>,
+}
 
 impl Wait {
     fn because(reason: impl fmt::Display) -> Self {
-        Self(format!("waits: {reason}"))
+        Self {
+            reason: format!("waits: {reason}"),
+            memory: None,
+        }
+    }
+
+    fn short_of_memory(reason: impl fmt::Display, short: MemoryShort) -> Self {
+        Self {
+            memory: Some(short),
+            ..Self::because(reason)
+        }
+    }
+
+    /// The memory the node waits for, when the machine lacks it.
+    pub fn memory(&self) -> Option<MemoryShort> {
+        self.memory
     }
 }
 
 impl fmt::Display for Wait {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.reason)
+    }
+}
+
+/// `2.1 GB`.
+fn gigabytes(mb: u64) -> String {
+    format!("{:.1} GB", mb as f64 / 1024.0)
+}
+
+/// The peak memory of the last nodes of each project: a next node of a project is expected to
+/// take as much as the most its recent ones took.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Footprints {
+    projects: BTreeMap<String, Vec<Peak>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct Peak {
+    node: i64,
+    /// When the node was last seen, in seconds since the epoch.
+    at: i64,
+    mb: u64,
+}
+
+impl Footprints {
+    /// Notes that node `node` of `project` takes `mb` at `now` (seconds); whether its peak grew
+    /// or the node is new, so that what is kept changed.
+    pub fn observe(&mut self, project: &str, node: i64, mb: u64, now: i64) -> bool {
+        let peaks = self.projects.entry(project.to_owned()).or_default();
+        match peaks.iter_mut().find(|peak| peak.node == node) {
+            Some(peak) => {
+                peak.at = now;
+                let grew = mb > peak.mb;
+                peak.mb = peak.mb.max(mb);
+                grew
+            }
+            None => {
+                peaks.push(Peak { node, at: now, mb });
+                let over = peaks.len().saturating_sub(RECENT_NODES);
+                peaks.drain(..over);
+                true
+            }
+        }
+    }
+
+    /// What a next node of `project` is expected to take at `now`, in megabytes: the most its
+    /// recent nodes took, as much as a node takes by default when none was seen.
+    pub fn expected_mb(&self, project: &str, now: i64) -> u64 {
+        self.projects
+            .get(project)
+            .into_iter()
+            .flatten()
+            .filter(|peak| now.saturating_sub(peak.at) < PEAK_LIFE_SECS)
+            .map(|peak| peak.mb)
+            .max()
+            .map_or(NODE_MB, |mb| mb.max(MIN_NODE_MB))
     }
 }
 
@@ -141,8 +248,8 @@ impl Load {
             (free / NODE_LOAD).max(0.0) as usize
         });
         let memory = self
-            .available_mb
-            .map_or(usize::MAX, |mb| (mb / MIN_AVAILABLE_MB) as usize);
+            .spare_mb()
+            .map_or(usize::MAX, |mb| (mb / NODE_MB) as usize);
         let disk = match self.free_disk_mb {
             Some(mb) if mb < MIN_FREE_DISK_MB => 0,
             _ => usize::MAX,
@@ -160,15 +267,34 @@ impl Load {
         self.free_disk_mb.is_some_and(|mb| mb < MIN_FREE_DISK_MB)
     }
 
-    /// Counts a node that just started, before the next sample sees it: the nodes started in one
-    /// pass do not all read the same free room.
-    pub fn reserve(&mut self) {
+    /// The memory a new node may take: the available memory less the margin and what the nodes
+    /// that run may still grow by, up to what their project takes.
+    fn spare_mb(&self) -> Option<u64> {
+        let growth: u64 = self
+            .nodes
+            .iter()
+            .map(|node| node.expected_mb.saturating_sub(node.resident_mb))
+            .sum();
+        self.available_mb
+            .map(|mb| mb.saturating_sub(MARGIN_MB.saturating_add(growth)))
+    }
+
+    /// The most nodes the RAM holds at once: one per 4 GB, less one, never fewer than one.
+    fn node_ceiling(&self) -> Option<usize> {
+        self.total_mb
+            .map(|mb| ((mb / RAM_PER_NODE_MB) as usize).saturating_sub(1).max(1))
+    }
+
+    /// Counts a node that just started, expected to take `expected_mb`, before the next sample
+    /// sees it: the nodes started in one pass do not all read the same free room.
+    pub fn reserve(&mut self, expected_mb: u64) {
         if let Some(current) = &mut self.load {
             *current += NODE_LOAD;
         }
-        if let Some(mb) = &mut self.available_mb {
-            *mb = mb.saturating_sub(MIN_AVAILABLE_MB);
-        }
+        self.nodes.push(NodeMemory {
+            resident_mb: 0,
+            expected_mb,
+        });
     }
 }
 
@@ -203,24 +329,51 @@ impl Admission {
     }
 
     /// How many nodes may run at once while `running` run under `load`: the ceiling when the
-    /// person set one, else those running and as many more as the machine holds; never 0.
+    /// person set one, else those running and as many more as the machine holds; never more than
+    /// the RAM holds, never 0.
     pub fn capacity(&self, running: usize, load: &Load) -> usize {
         self.ceiling()
             .unwrap_or_else(|| running.saturating_add(load.room(self.cut)))
+            .min(load.node_ceiling().unwrap_or(usize::MAX))
             .max(1)
     }
 
-    /// Whether one more node may start while `running` run.
+    /// Whether one more node of a project never seen running may start while `running` run.
     ///
     /// # Errors
     /// What the node waits for.
     pub fn admit(&self, running: usize, load: &Load) -> Result<(), Wait> {
+        self.admit_taking(running, load, NODE_MB)
+    }
+
+    /// Whether one more node, expected to take `expected_mb`, may start while `running` run. The
+    /// first one needs 4 GB free; the next ones what they take, beside the margin and what the
+    /// nodes that run may still grow by.
+    ///
+    /// # Errors
+    /// What the node waits for.
+    pub fn admit_taking(&self, running: usize, load: &Load, expected_mb: u64) -> Result<(), Wait> {
         if let Some(ceiling) = self.ceiling()
             && running >= ceiling
         {
             return Err(Wait::because(format_args!(
                 "{running} of {ceiling} running"
             )));
+        }
+        let short = |free_mb| MemoryShort {
+            free_mb,
+            need_mb: expected_mb,
+        };
+        if let (Some(most), Some(total)) = (load.node_ceiling(), load.total_mb)
+            && running >= most
+        {
+            return Err(Wait::short_of_memory(
+                format_args!(
+                    "{running} running, as many as {} of RAM hold",
+                    gigabytes(total)
+                ),
+                short(load.available_mb.unwrap_or_default()),
+            ));
         }
         if let Some(current) = load.load
             && current + (self.cut as f64) * NODE_LOAD
@@ -231,8 +384,22 @@ impl Admission {
                 load.cores
             )));
         }
-        if let Some(mb) = load.available_mb.filter(|mb| *mb < MIN_AVAILABLE_MB) {
-            return Err(Wait::because(format_args!("{} GB free memory", mb / 1024)));
+        let spare = if running == 0 {
+            load.available_mb.map(|mb| (mb, NODE_MB))
+        } else {
+            load.spare_mb().map(|mb| (mb, expected_mb))
+        };
+        if let (Some((room, need)), Some(free)) = (spare, load.available_mb)
+            && room < need
+        {
+            return Err(Wait::short_of_memory(
+                format_args!(
+                    "the machine is short of memory ({} free, a node takes up to {})",
+                    gigabytes(free),
+                    gigabytes(expected_mb)
+                ),
+                short(free),
+            ));
         }
         if let Some(mb) = load.free_disk_mb.filter(|mb| *mb < MIN_FREE_DISK_MB) {
             return Err(Wait::because(format_args!("{} GB free disk", mb / 1024)));
@@ -255,9 +422,11 @@ mod tests {
         Load {
             cores: 16,
             load: Some(1.0),
+            total_mb: None,
             available_mb: Some(32 * 1024),
             free_disk_mb: Some(100 * 1024),
             windows: vec![],
+            nodes: vec![],
         }
     }
 
@@ -281,14 +450,14 @@ mod tests {
     fn without_a_ceiling_the_nodes_scale_with_the_free_cores_and_memory() {
         let admission = Admission::new(None);
         let mut load = roomy();
-        // 16 cores at 0.8 less a load of 1: 11 more; 32 GB by 4 GB: 8 more.
-        assert_eq!(admission.capacity(2, &load), 10);
+        // 16 cores at 0.8 less a load of 1: 11 more; 32 GB less a margin of 2 by 4 GB: 7 more.
+        assert_eq!(admission.capacity(2, &load), 9);
         let mut started = 0;
         while admission.admit(started, &load).is_ok() {
-            load.reserve();
+            load.reserve(NODE_MB);
             started += 1;
         }
-        assert_eq!(started, 8);
+        assert_eq!(started, 7);
         assert!(admission.admit(100, &roomy()).is_ok());
     }
 
@@ -304,9 +473,98 @@ mod tests {
             2,
             "no more than those running"
         );
-        assert_eq!(admission.capacity(0, &roomy()), 8);
-        assert_eq!(admission.with_cut(3).capacity(0, &roomy()), 5);
+        assert_eq!(admission.capacity(0, &roomy()), 7);
+        assert_eq!(admission.with_cut(3).capacity(0, &roomy()), 4);
         assert_eq!(Admission::new(Some(4)).with_cut(9).capacity(0, &roomy()), 1);
+    }
+
+    #[test]
+    fn a_next_node_waits_while_those_running_may_still_grow_to_what_their_project_took() {
+        let admission = Admission::new(None);
+        let machine = |resident_mb| Load {
+            total_mb: Some(32 * 1024),
+            available_mb: Some(10 * 1024),
+            nodes: vec![NodeMemory {
+                resident_mb,
+                expected_mb: 6000,
+            }],
+            ..roomy()
+        };
+        // 10 GB less 2 of margin less the 5 GB the running node may still take: 3.1 GB.
+        let wait = admission.admit_taking(1, &machine(1000), 4096).unwrap_err();
+        assert_eq!(
+            wait.memory(),
+            Some(MemoryShort {
+                free_mb: 10 * 1024,
+                need_mb: 4096
+            })
+        );
+        assert_eq!(
+            wait.to_string(),
+            "waits: the machine is short of memory (10.0 GB free, a node takes up to 4.0 GB)"
+        );
+        // Grown to what its project takes, it leaves 8 GB.
+        assert!(admission.admit_taking(1, &machine(6000), 6000).is_ok());
+        assert!(admission.admit_taking(1, &machine(6000), 9000).is_err());
+        // The first node needs 4 GB, whatever its project took.
+        assert!(
+            admission
+                .admit_taking(
+                    0,
+                    &Load {
+                        nodes: vec![],
+                        ..machine(0)
+                    },
+                    9000
+                )
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn never_more_nodes_than_the_ram_holds_of_4_gb_less_one() {
+        let small = Load {
+            total_mb: Some(15 * 1024),
+            available_mb: Some(12 * 1024),
+            ..roomy()
+        };
+        assert_eq!(Admission::new(None).capacity(0, &small), 2);
+        assert_eq!(Admission::new(Some(6)).capacity(0, &small), 2);
+        let wait = Admission::new(None)
+            .admit_taking(2, &small, 1024)
+            .unwrap_err();
+        assert!(wait.memory().is_some(), "{wait}");
+        let tiny = Load {
+            total_mb: Some(4 * 1024),
+            ..small
+        };
+        assert_eq!(Admission::new(None).capacity(0, &tiny), 1);
+        assert!(Admission::new(None).admit_taking(0, &tiny, 1024).is_ok());
+    }
+
+    #[test]
+    fn a_project_is_expected_to_take_the_most_its_recent_nodes_took() {
+        let mut footprints = Footprints::default();
+        assert_eq!(footprints.expected_mb("allo7", 0), NODE_MB, "never seen");
+        assert!(footprints.observe("allo7", 1, 900, 0));
+        assert!(footprints.observe("allo7", 1, 6500, 10));
+        assert!(!footprints.observe("allo7", 1, 2000, 20), "the peak stays");
+        assert!(footprints.observe("allo7", 2, 300, 30));
+        assert_eq!(footprints.expected_mb("allo7", 30), 6500);
+        assert_eq!(footprints.expected_mb("other", 30), NODE_MB);
+        for node in 3..=22 {
+            footprints.observe("allo7", node, 300, 40);
+        }
+        assert_eq!(
+            footprints.expected_mb("allo7", 40),
+            MIN_NODE_MB,
+            "only the last twenty count"
+        );
+        assert_eq!(
+            footprints.expected_mb("allo7", 40 + PEAK_LIFE_SECS),
+            NODE_MB,
+            "forgotten after two weeks"
+        );
     }
 
     #[test]

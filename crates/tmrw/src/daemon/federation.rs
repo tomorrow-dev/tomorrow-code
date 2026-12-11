@@ -176,7 +176,7 @@ impl Federation {
                 load,
                 available_mb,
                 free_disk_mb,
-                windows: Vec::new(),
+                ..Load::default()
             },
             cards,
             reserved: 0,
