@@ -2644,6 +2644,14 @@ impl Backend for DaemonBackend {
                 }
                 Ok(None)
             }
+            Command::BacklogStart { id } => {
+                let root = self.backlog_owner(&id)?;
+                let project = root.display().to_string();
+                self.piloted_project(&project)?;
+                super::backlog::start(&root, &id).map_err(Rejected::new)?;
+                self.modes().set_go(&project, true).map_err(Rejected::new)?;
+                Ok(None)
+            }
             Command::BacklogTriage { id, verdict } => {
                 let root = self.backlog_owner(&id)?;
                 super::backlog::triage(&root, &id, verdict)

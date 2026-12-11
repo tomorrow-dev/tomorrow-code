@@ -1784,6 +1784,12 @@ pub enum Command {
         id: String,
         status: BacklogStatus,
     },
+    /// Starts the tracked item `id` now (« go »): to do and first of its project, the pilot takes
+    /// it at its next beat even when a question of another item stops it; refused with why when
+    /// it cannot start.
+    BacklogStart {
+        id: String,
+    },
     /// Decides a proposed tracked item `id`: accepted (`todo`), put off (`todo`, last), or put
     /// aside like `BacklogRemove`.
     BacklogTriage {

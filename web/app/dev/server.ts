@@ -298,6 +298,8 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
     item.updated_at = Math.floor(Date.now() / 1000);
     item.done_at = cmd.status === "done" ? item.updated_at : null;
   }
+  // The pilot of the fixture takes the item at once.
+  if (cmd.cmd === "backlog_start") item.status = "doing";
   if (cmd.cmd === "backlog_move") {
     const to = cmd.before ?? cmd.after;
     items.splice(items.indexOf(item), 1);
@@ -1070,6 +1072,7 @@ const server = createServer(async (req, res) => {
     if (
       cmd.cmd === "backlog_create" ||
       cmd.cmd === "backlog_set_status" ||
+      cmd.cmd === "backlog_start" ||
       cmd.cmd === "backlog_move" ||
       cmd.cmd === "backlog_merge" ||
       cmd.cmd === "backlog_remove" ||

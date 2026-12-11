@@ -173,6 +173,12 @@ export default function Item(props: {
       () => send({ cmd: "backlog_set_status", id: item().id, status: was }),
     );
   };
+  /** Asks the pilot for this item now: it stays to do until its session starts, a refusal says why. */
+  const start = async () => {
+    if (!(await send({ cmd: "backlog_start", id: item().id }))) return;
+    props.changed();
+    toast(t("wi.starting", { title: plainText(item().title) }));
+  };
   const rename = async () => {
     const was = item().title;
     const next = (await prompt(t("wk.rename"), { value: was }))?.trim();
@@ -410,7 +416,7 @@ export default function Item(props: {
 
       <div class="wk-acts">
         <Show when={item().status === "todo" || item().status === "proposed"}>
-          <button class="btn sm primary" type="button" onClick={() => void setStatus("doing")}>
+          <button class="btn sm primary" type="button" onClick={() => void start()}>
             {t("wi.start")}
           </button>
         </Show>

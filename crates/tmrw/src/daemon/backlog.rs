@@ -852,6 +852,51 @@ pub(super) fn create(
         .map(drop)
 }
 
+/// Puts the item `id` of `root` first of its backlog, to do, for the pilot to take it now; why it
+/// cannot start, as the pilot would find it.
+pub(super) fn start(root: &Path, id: &str) -> Result<(), String> {
+    if let Some(why) = super::source_conflict(root) {
+        return Err(why);
+    }
+    let store = TrackedStore::open(root);
+    let items = store.items().map_err(|e| e.to_string())?;
+    let item = items
+        .iter()
+        .find(|item| item.id == id)
+        .ok_or_else(|| format!("no item {id}"))?;
+    match item.status {
+        Status::Proposed | Status::Todo => {}
+        Status::Doing | Status::Test => return Err("this item is already in progress".to_owned()),
+        Status::Done => return Err("this item is already done".to_owned()),
+        Status::Blocked => return Err("this item is blocked: unblock it first".to_owned()),
+    }
+    if let Some(before) = items
+        .iter()
+        .find(|other| item.after.contains(&other.id) && other.status != Status::Done)
+    {
+        return Err(format!(
+            "it waits for « {} » to be done first",
+            before.title
+        ));
+    }
+    if root.join(".git").exists()
+        && let Some(why) = crate::projects::ready::blocker(&crate::projects::System, root)
+    {
+        return Err(why.to_owned());
+    }
+    if let Some(first) = items.first().filter(|first| first.id != id) {
+        store
+            .move_item(id, Placement::Before(&first.id))
+            .map_err(|e| e.to_string())?;
+    }
+    if item.status == Status::Proposed {
+        store
+            .set_status(id, Status::Todo)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Writes the roadmap the repository of `project` gives, or the goal told by the person when it
 /// gives nothing; the question to answer when there is neither.
 pub(super) fn propose(project: &Path, goal: Option<&str>) -> Result<(), String> {
@@ -1070,6 +1115,35 @@ mod tests {
         std::fs::write(gitdir.join("commondir"), "../..\n").unwrap();
         std::fs::write(tree.join(".git"), format!("gitdir: {}\n", gitdir.display())).unwrap();
         assert_eq!(project_of(&tree), main.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn a_started_item_is_first_and_to_do_and_one_that_cannot_start_says_why() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        create(root, "one", None).unwrap();
+        create(root, "two", None).unwrap();
+        let store = TrackedStore::open(root);
+        let ids: Vec<String> = store.items().unwrap().into_iter().map(|i| i.id).collect();
+        store.set_status(&ids[1], Status::Proposed).unwrap();
+
+        start(root, &ids[1]).unwrap();
+        let items = store.items().unwrap();
+        assert_eq!(items[0].id, ids[1]);
+        assert_eq!(items[0].status, Status::Todo);
+
+        store
+            .update_item(&ids[0], |item| item.after = vec![ids[1].clone()])
+            .unwrap();
+        assert_eq!(
+            start(root, &ids[0]).unwrap_err(),
+            "it waits for « two » to be done first"
+        );
+        store.set_status(&ids[1], Status::Doing).unwrap();
+        assert_eq!(
+            start(root, &ids[1]).unwrap_err(),
+            "this item is already in progress"
+        );
     }
 
     #[test]
