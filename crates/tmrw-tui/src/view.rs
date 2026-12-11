@@ -3140,6 +3140,7 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
     }
     let hint = match app.hint() {
         Some(Hint::QuitArmed) => Some(words::footer::quit_armed(lang)),
+        Some(Hint::LeaveWithWork) => Some(words::footer::leave_with_work(lang)),
         Some(Hint::TurnRunning) => Some(words::footer::turn_running(lang)),
         Some(Hint::FilesBusy) => Some(words::footer::files_busy(lang)),
         Some(Hint::ShellRunning) => Some(words::footer::shell_running(lang)),

@@ -52,6 +52,10 @@ const QUIT_ARMED: Localized = Localized::new(
     "Appuie encore sur Ctrl-C pour quitter",
     "Press Ctrl-C again to exit",
 );
+const LEAVE_WITH_WORK: Localized = Localized::new(
+    "Ça travaille encore · Entrée : continuer en arrière-plan · s : arrêter · Échap : rester",
+    "Still working · Enter: go on in the background · s: stop · Esc: stay",
+);
 const TURN_RUNNING: Localized = Localized::new(
     "Un tour est en cours : attends-le ou appuie sur Échap",
     "A turn is running: wait for it or press Esc",
@@ -113,6 +117,11 @@ pub(crate) fn transcript_help(lang: Lang) -> &'static str {
 /// A first Ctrl+C: a second one quits.
 pub(crate) fn quit_armed(lang: Lang) -> &'static str {
     QUIT_ARMED.get(lang)
+}
+
+/// Leaving while something works.
+pub(crate) fn leave_with_work(lang: Lang) -> &'static str {
+    LEAVE_WITH_WORK.get(lang)
 }
 
 /// A command asked for while a turn runs.

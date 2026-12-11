@@ -215,6 +215,8 @@ fn passes_dialog(action: &Action) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hint {
     QuitArmed,
+    /// Leaving while something works: Enter goes on in the background, `s` stops, Esc stays.
+    LeaveWithWork,
     /// The user sent a prompt while a turn runs.
     TurnRunning,
     /// The user sent a prompt while `/undo` or `/diff` still works on the files.
@@ -378,6 +380,8 @@ pub struct App {
     /// The agent is gone: nothing more can be sent.
     stopped: bool,
     quit: bool,
+    /// The user chose « Stop » as they left: what works is not handed to the background.
+    stop_on_leave: bool,
     /// How the user leaves: closing, or handing the session to the daemon.
     exit: Exit,
     /// The host `/teleport` sends the session to.
@@ -652,6 +656,7 @@ impl App {
             inbound: None,
             stopped: false,
             quit: false,
+            stop_on_leave: false,
             exit: Exit::Closed,
             teleport: None,
             account_switch: None,
@@ -2249,9 +2254,18 @@ impl App {
         self.suggestions.as_ref()
     }
 
-    /// The user leaves.
+    /// The user leaves; while something works, they first choose between the background and stop.
     pub(crate) fn leave(&mut self) {
-        self.quit = true;
+        if self.has_work() && self.host.is_some() {
+            self.hint = Some(Hint::LeaveWithWork);
+        } else {
+            self.quit = true;
+        }
+    }
+
+    /// Whether leaving hands work over to the background: something works and « Stop » was not chosen.
+    pub fn leaves_work(&self) -> bool {
+        self.has_work() && !self.stop_on_leave
     }
 
     /// The user leaves and `exit` says what becomes of the session.
@@ -3906,6 +3920,22 @@ impl App {
         }
         let hint = self.hint.take();
         let help = std::mem::take(&mut self.help);
+        if hint == Some(Hint::LeaveWithWork) {
+            match action {
+                Action::Submit | Action::Quit => {
+                    self.quit = true;
+                    return None;
+                }
+                Action::Insert('s' | 'S') => {
+                    self.stop_on_leave = true;
+                    self.quit = true;
+                    return None;
+                }
+                // Esc stays, and never interrupts the turn it was asked over.
+                Action::Interrupt => return None,
+                _ => {}
+            }
+        }
         if action == Action::Complete
             && !self.dialog.is_open()
             && !self.shows_transcript()
@@ -4312,9 +4342,9 @@ impl App {
             Action::Quit if !self.composer.is_empty() => {
                 self.composer.take();
             }
-            Action::Quit if hint == Some(Hint::QuitArmed) => self.quit = true,
+            Action::Quit if hint == Some(Hint::QuitArmed) => self.leave(),
             Action::Quit => self.hint = Some(Hint::QuitArmed),
-            Action::EndOfInput if self.composer.is_empty() => self.quit = true,
+            Action::EndOfInput if self.composer.is_empty() => self.leave(),
             Action::EndOfInput => self.composer.delete(),
             Action::ScrollUp(lines) => self.viewport.scroll_up(lines),
             Action::ScrollDown(lines) => self.viewport.scroll_down(lines),
