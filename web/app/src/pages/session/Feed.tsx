@@ -358,15 +358,38 @@ function EditCard(props: { steps: Step[] }) {
 
 const NOTIFICATION = /<task-notification>([\s\S]*?)<\/task-notification>/g;
 
-/** A prompt as the person wrote it, and the background tasks tmrw told the model ended in it. */
-export function splitPrompt(text: string): { typed: string; ended: { what: string; failed: boolean }[] } {
+const REMINDER = /<system-reminder>([\s\S]*?)<\/system-reminder>/g;
+/** A whole message the harness sends in the person's place: the demand of a structured answer. */
+const ENFORCE = /^\[structured-output-enforce\]/;
+/** The sentence of method tmrw puts before the task of a phase (`tmrw-core/src/autonomy/method.rs`). */
+const DIRECTIVE =
+  /^(?:Frame first: |Deliver exactly the scope, |Run every proof command |Judge the diff cold, |Follow the method of the plugin )[^\n]*\n\n/;
+
+/** A prompt as the person wrote it, the background tasks tmrw told the model ended in it, and the instructions of tmrw
+ * itself (reminders, method, structured output) that the thread folds into one gray line. */
+export function splitPrompt(text: string): {
+  typed: string;
+  ended: { what: string; failed: boolean }[];
+  harness: string[];
+} {
   const ended = [...text.matchAll(NOTIFICATION)].map((m) => {
     const tag = (name: string) =>
       new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(m[1] ?? "")?.[1]?.trim() ?? "";
     const summary = tag("summary");
     return { what: /"([^"]*)"/.exec(summary)?.[1] ?? summary, failed: tag("status") !== "completed" };
   });
-  return { typed: text.replace(NOTIFICATION, "").trim(), ended };
+  const harness = [...text.matchAll(REMINDER)].map((m) => (m[1] ?? "").trim());
+  let typed = text.replace(NOTIFICATION, "").replace(REMINDER, "").trim();
+  const directive = DIRECTIVE.exec(typed);
+  if (directive) {
+    harness.push(directive[0].trim());
+    typed = typed.slice(directive[0].length).trim();
+  }
+  if (ENFORCE.test(typed)) {
+    harness.push(typed);
+    typed = "";
+  }
+  return { typed, ended, harness };
 }
 
 export function TurnView(props: {
@@ -409,6 +432,12 @@ export function TurnView(props: {
           </div>
         )}
       </For>
+      <Show when={prompt().harness.length > 0}>
+        <details class="harness">
+          <summary>{t("session.harness")}</summary>
+          <pre>{prompt().harness.join("\n\n")}</pre>
+        </details>
+      </Show>
       <Show when={prompt().typed || props.turn.user.attachments.length > 0}>
         <div class="you-row">
           <div class="you">

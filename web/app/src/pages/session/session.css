@@ -735,6 +735,22 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+.pg-session .harness {
+  margin-top: var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.pg-session .harness > summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.pg-session .harness > pre {
+  margin: var(--sp-1) 0 0;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: var(--fs-xs);
+}
 .pg-session .notice.warn {
   color: var(--text);
 }
