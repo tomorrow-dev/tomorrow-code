@@ -1965,4 +1965,5 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 
 - Une session démarre toujours en mode direct, comme Claude Code. Le choix automatique par mots-clés (`Depth::choose`) et `/depth` sont retirés.
 - Pour une grosse tâche, l'agent propose dans le fil de la confier en autonome (« Confier » / « Continuer ici »).
+  - Livré par l'outil différé `SuggestDelegation` (titre, raison, intention autonome) : offert à la conversation principale d'une session avec une personne et un daemon, ni en `-p`, ni dans un worker, ni à un sous-agent, ni en ACP. Le TUI et le web le montrent comme une question à deux choix ; « Confier » dépose l'intention en travail autonome (`launch_autonomous`, `intent` avec `autonomous: true`), « Continuer ici » est le défaut que prend le délai des questions.
 - Fermer (Ctrl-C deux fois, `/exit`, terminal fermé) ne demande rien si rien ne tourne ; sinon « Continuer en arrière-plan (Entrée) / Arrêter / Annuler ». Une session fermée reste reprenable. Sur le web, quitter la page n'arrête jamais rien.
