@@ -26,8 +26,9 @@ function reachable(url: string): string {
   return u.toString();
 }
 
-/** "Show me": opens the app the session runs in a new tab, when one answers. */
-export function ShowMe(props: { id: string; tasks: BackgroundTask[] }) {
+/** "Show me": opens the app the session runs in a new tab, when one answers; an `icon` alone, its words in the tooltip,
+ * where room is short (the head of the session). */
+export function ShowMe(props: { id: string; tasks: BackgroundTask[]; icon?: boolean }) {
   const running = () => props.tasks.filter((x) => x.kind === "command" && x.ended_at === null).length;
   const [url, { refetch }] = createResource(
     () => `${props.id}:${running()}`,
@@ -42,14 +43,17 @@ export function ShowMe(props: { id: string; tasks: BackgroundTask[] }) {
     <Show when={url()}>
       {(u) => (
         <a
-          class="btn sm"
+          class={props.icon ? "btn ghost icon" : "btn sm"}
           href={reachable(u())}
           target="_blank"
           rel="noopener"
-          title={t("showme.title", { url: reachable(u()) })}
+          aria-label={t("showme.btn")}
+          title={`${t("showme.btn")} · ${t("showme.title", { url: reachable(u()) })}`}
         >
           <Icon name="play" />
-          <span class="txt-sm">{t("showme.btn")}</span>
+          <Show when={!props.icon}>
+            <span class="txt-sm">{t("showme.btn")}</span>
+          </Show>
         </a>
       )}
     </Show>

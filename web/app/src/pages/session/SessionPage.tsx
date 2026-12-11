@@ -345,7 +345,7 @@ export default function SessionPage() {
                         </button>
                       )}
                     </Show>
-                    <ShowMe id={detail().head.id} tasks={detail().tasks} />
+                    <ShowMe id={detail().head.id} tasks={detail().tasks} icon />
                     <Show when={budgetAlert(detail().head.budget_pct)}>
                       {(pct) => (
                         <span class={`s-budget ${budgetClass(pct())}`}>
