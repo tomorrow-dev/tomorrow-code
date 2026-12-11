@@ -46,7 +46,9 @@ const PACE_MIN = 3;
 const NEXT_MAX = 3;
 const STUCK_ST = { failed: "bad", drift: "pause", waiting: "att" } as const;
 
-const loadBilan = (period: BilanPeriod): Promise<Bilan> => getJson(`/api/bilan?period=${period}`);
+/** The review of `period`, of the project or group `p` in view alone when given. */
+const loadBilan = (q: { period: BilanPeriod; p: string }): Promise<Bilan> =>
+  getJson(`/api/bilan?period=${q.period}${q.p ? `&p=${encodeURIComponent(q.p)}` : ""}`);
 
 async function loadExternal(key: string): Promise<ExternalThread | null> {
   if (!key) return null;
@@ -212,7 +214,7 @@ const money = (cents: number) =>
 function BilanView() {
   const asked = param("period") as BilanPeriod | null;
   const [period, setPeriod] = createSignal<BilanPeriod>(asked && PERIODS.includes(asked) ? asked : "week");
-  const [bilan, { refetch }] = createResource(period, loadBilan);
+  const [bilan, { refetch }] = createResource(() => ({ period: period(), p: project() }), loadBilan);
   const [md, setMd] = createSignal<string | null>(null);
   const [all, setAll] = createSignal(false);
   const label = (b: Bilan) =>

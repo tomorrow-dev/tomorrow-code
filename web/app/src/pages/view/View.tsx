@@ -5,6 +5,7 @@ import type { Bilan } from "../../gen/Bilan";
 import { loadStrings, t } from "../../i18n";
 import { getJson } from "../../net";
 import { createResource } from "../../resource";
+import { project } from "../../router";
 import { inScope, scopedProject } from "../../shell/scope";
 import { TipOfDay } from "../../ui/TipOfDay";
 import { backlogStamp, readColumn } from "../backlog/backlog";
@@ -34,9 +35,11 @@ export interface Week {
   milestones: BacklogMilestone[];
 }
 
-async function loadWeek(scope: { p: string; v: number }): Promise<Week | null> {
+/** `p` narrows the backlog (none for a group), `within` the review: the project or group in view. */
+async function loadWeek(scope: { p: string; within: string; v: number }): Promise<Week | null> {
+  const within = scope.within ? `&p=${encodeURIComponent(scope.within)}` : "";
   const [bilan, page] = await Promise.all([
-    getJson<Bilan>("/api/bilan?period=week").catch(() => null),
+    getJson<Bilan>(`/api/bilan?period=week${within}`).catch(() => null),
     readColumn(scope.p, "done", () => false),
   ]);
   if (!bilan || !page) return null;
@@ -45,9 +48,13 @@ async function loadWeek(scope: { p: string; v: number }): Promise<Week | null> {
 
 export default function View() {
   // Asked with the code of the home, not after it: the numbers arrive with the page.
-  const [week] = createResource(() => ({ p: scopedProject(), v: backlogStamp() }), loadWeek, {
-    initialValue: null,
-  });
+  const [week] = createResource(
+    () => ({ p: scopedProject(), within: project(), v: backlogStamp() }),
+    loadWeek,
+    {
+      initialValue: null,
+    },
+  );
   return (
     <main class="page pg-view">
       <Show

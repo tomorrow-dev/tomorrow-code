@@ -204,8 +204,13 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
-    /// The review of `period`; `None` when the backend keeps no journal.
-    fn bilan(&self, _period: tmrw_web_types::BilanPeriod) -> Option<tmrw_web_types::Bilan> {
+    /// The review of `period`, of the project or group `project` alone when given; `None` when the
+    /// backend keeps no journal.
+    fn bilan(
+        &self,
+        _period: tmrw_web_types::BilanPeriod,
+        _project: Option<&str>,
+    ) -> Option<tmrw_web_types::Bilan> {
         None
     }
 

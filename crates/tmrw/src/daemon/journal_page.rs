@@ -43,6 +43,8 @@ pub(super) struct JournalPage<'a> {
     /// The items of the tracked backlogs moved to done, by the pilot or by hand, which the tickets
     /// do not hold.
     pilot: Vec<Delivered>,
+    /// The projects a review is narrowed to; every project when `None`.
+    within: Option<Vec<String>>,
 }
 
 impl<'a> JournalPage<'a> {
@@ -53,7 +55,21 @@ impl<'a> JournalPage<'a> {
             rows,
             external: Vec::new(),
             pilot: Vec::new(),
+            within: None,
         }
+    }
+
+    /// The page whose review counts only the projects at `folders`.
+    pub(super) fn within(mut self, folders: Vec<String>) -> Self {
+        self.within = Some(folders);
+        self
+    }
+
+    /// Whether the review counts the project at `folder`.
+    fn counts(&self, folder: &str) -> bool {
+        self.within
+            .as_ref()
+            .is_none_or(|folders| folders.iter().any(|f| f == folder))
     }
 
     /// The page with the items of the tracked backlogs moved to done, `delivered`.
@@ -85,7 +101,7 @@ impl<'a> JournalPage<'a> {
     /// The sessions of the projects that ended in the journal, newest first.
     fn items(&self) -> Vec<HistoryItem> {
         let mut items = Vec::new();
-        for project in self.projects {
+        for project in self.projects.iter().filter(|p| self.counts(p)) {
             let Ok(sessions) = self.journal.recent_sessions(project, PER_PROJECT) else {
                 continue;
             };
@@ -232,14 +248,30 @@ impl<'a> JournalPage<'a> {
             .delivered(before)
             .into_iter()
             .filter(|row| !self.pilot.iter().any(|item| item.title == row.ticket.title))
+            .filter(|row| {
+                self.within.as_ref().is_none_or(|folders| {
+                    folders
+                        .iter()
+                        .any(|folder| row.ticket.source.contains(folder.as_str()))
+                })
+            })
+            .collect();
+        let pilot: Vec<&Delivered> = self
+            .pilot
+            .iter()
+            .filter(|item| self.counts(&item.project))
+            .collect();
+        let rows: Vec<&Session> = self
+            .rows
+            .iter()
+            .filter(|row| self.counts(&row.project))
             .collect();
         let shipped_in = |start: i64, end: i64| {
             (delivered
                 .iter()
                 .filter(|row| (start * 1000..end * 1000).contains(&row.observed_at))
                 .count()
-                + self
-                    .pilot
+                + pilot
                     .iter()
                     .filter(|item| (start..end).contains(&item.at))
                     .count()) as u32
@@ -256,15 +288,16 @@ impl<'a> JournalPage<'a> {
                 })
                 .sum()
         };
-        let failed: Vec<&Session> = self
-            .rows
+        let failed: Vec<&Session> = rows
             .iter()
+            .copied()
             .filter(|row| row.state == SessionState::Failed)
             .filter(|row| row.ended_at.unwrap_or(row.started_at) >= from)
             .collect();
         let projects = self
             .projects
             .iter()
+            .filter(|project| self.counts(project))
             .map(|project| BilanProject {
                 project: project.clone(),
                 ok: (delivered
@@ -272,14 +305,12 @@ impl<'a> JournalPage<'a> {
                     .filter(|row| row.observed_at >= from * 1000)
                     .filter(|row| row.ticket.source.contains(project.as_str()))
                     .count()
-                    + self
-                        .pilot
+                    + pilot
                         .iter()
                         .filter(|item| item.at >= from && item.project == *project)
                         .count()) as u32,
                 bad: failed.iter().filter(|row| row.project == *project).count() as u32,
-                open: self
-                    .rows
+                open: rows
                     .iter()
                     .filter(|row| row.project == *project)
                     .filter(|row| {
@@ -308,8 +339,7 @@ impl<'a> JournalPage<'a> {
             .iter()
             .map(|row| stuck_of(StuckKind::Failed, row))
             .chain(
-                self.rows
-                    .iter()
+                rows.iter()
                     .filter(|row| row.state == SessionState::Waiting)
                     .map(|row| stuck_of(StuckKind::Waiting, row)),
             )
@@ -325,7 +355,7 @@ impl<'a> JournalPage<'a> {
                 project: None,
             })
             .chain(
-                self.pilot
+                pilot
                     .iter()
                     .filter(|item| item.at >= from)
                     .map(|item| BilanItem {

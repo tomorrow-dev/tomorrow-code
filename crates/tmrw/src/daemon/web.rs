@@ -1276,6 +1276,27 @@ impl DaemonBackend {
         )
     }
 
+    /// The projects of the Vue that `scope` names: the project itself, or the folders of the
+    /// projects of a group and the folder of the group.
+    fn folders_of(&self, scope: &str) -> Vec<String> {
+        let group = self.registry().and_then(|registry| {
+            let group = registry
+                .groups
+                .into_iter()
+                .find(|group| group.id == scope)?;
+            Some(
+                registry
+                    .projects
+                    .into_iter()
+                    .filter(|project| group.projects.contains(&project.id))
+                    .flat_map(|project| project.copies.into_iter().map(|copy| copy.path))
+                    .chain(group.folder)
+                    .collect(),
+            )
+        });
+        group.unwrap_or_else(|| vec![scope.to_owned()])
+    }
+
     /// The prompt, followed by the paths of the files the web attached, which the model reads.
     fn with_attachments(&self, text: String, ids: &[String]) -> String {
         let uploads = tmrw_web::Uploads::new(self.data.join("uploads"));
@@ -3093,16 +3114,23 @@ impl Backend for DaemonBackend {
         }
     }
 
-    fn bilan(&self, period: tmrw_web_types::BilanPeriod) -> Option<tmrw_web_types::Bilan> {
+    fn bilan(
+        &self,
+        period: tmrw_web_types::BilanPeriod,
+        project: Option<&str>,
+    ) -> Option<tmrw_web_types::Bilan> {
         let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok()?;
         let (projects, rows) = self.journal_scope();
         let now = jiff::Timestamp::now().as_second();
-        let mut bilan = super::journal_page::JournalPage::new(&journal, &projects, &rows)
+        let mut page = super::journal_page::JournalPage::new(&journal, &projects, &rows)
             .with_deliveries(super::backlog::done_since(
                 &super::productivity::Productivity::new(&self.data).flow(),
                 now - 60 * DAY,
-            ))
-            .bilan(period, now);
+            ));
+        if let Some(project) = project {
+            page = page.within(self.folders_of(project));
+        }
+        let mut bilan = page.bilan(period, now);
         bilan.capacity_pct = week_used();
         Some(bilan)
     }

@@ -766,13 +766,16 @@ async fn summary_undo(
 #[derive(Deserialize)]
 struct BilanQuery {
     period: Option<tmrw_web_types::BilanPeriod>,
+    p: Option<String>,
 }
 
-/// The review of a period, the week when none is given.
+/// The review of a period, the week when none is given, of the project or group `?p=` alone when
+/// given.
 async fn bilan(State(app): State<Arc<App>>, Query(query): Query<BilanQuery>) -> Response {
     let period = query.period.unwrap_or(tmrw_web_types::BilanPeriod::Week);
+    let project = ProjectScope { p: query.p }.project();
     let backend = Arc::clone(&app.backend);
-    match tokio::task::spawn_blocking(move || backend.bilan(period)).await {
+    match tokio::task::spawn_blocking(move || backend.bilan(period, project.as_deref())).await {
         Ok(Some(bilan)) => Json(bilan).into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
