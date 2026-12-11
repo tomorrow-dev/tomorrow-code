@@ -1,18 +1,23 @@
 //! The plan of a goal becomes nodes: one PR node per planned PR with its edges, a gate node per
 //! question that waits in the inbox, and the criteria of each PR in the registry of the mission.
 //! A PR that waits for no question starts without them; the answer of a question finishes its
-//! gate, which makes the dependents ready.
+//! gate, which makes the dependents ready. A question the delay decided and the person put back
+//! is asked again with a gate of its own; its answer goes to the ledger of the mission.
 
 use std::path::Path;
 use std::time::Duration;
 
 use tmrw_core::{GoalPlan, InboxEntry, InboxKind, InboxState, SessionId};
 use tmrw_store::{
-    Criterion, Journal, MissionLedger, NewNode, NodeId, NodeKind, NodeState, TaskGraph, TaskRun,
+    Criterion, Journal, LedgerEntry, LedgerKind, MissionLedger, NewNode, NodeId, NodeKind,
+    NodeState, TaskGraph, TaskRun,
 };
 
 /// The ticket of a gate node: `question:<inbox id>`.
 const GATE: &str = "question:";
+
+/// In the question of an entry asked again, the id of the entry the delay had settled.
+const REASKED: &str = "reasked";
 
 pub(super) struct Planning<'a> {
     graph: &'a mut TaskGraph,
@@ -189,6 +194,50 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Asks again the question `settled` the delay decided, which the person put back: the same
+    /// question, options and recommendation, which applies by itself after `delay` like a fresh
+    /// one (`None` at « Je valide tout » or `askTimeoutMinutes: 0`). A question of a mission gets
+    /// a gate that holds nothing: the plan already went on with the first answer, so the gate
+    /// writes the new one to the ledger of the mission, which every fresh executor reads.
+    pub(super) fn reask(
+        &mut self,
+        settled: InboxEntry,
+        delay: Option<Duration>,
+        now: i64,
+    ) -> Result<InboxEntry, tmrw_store::Error> {
+        let mut question = settled.question.clone();
+        question[REASKED] = serde_json::json!(settled.id);
+        let entry = InboxEntry {
+            id: crate::session::uuid(),
+            question,
+            due_at: settled.recommendation.as_ref().and(delay).map(|delay| {
+                now.saturating_add(i64::try_from(delay.as_millis()).unwrap_or(i64::MAX))
+            }),
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: now,
+            updated_at: now,
+            ..settled
+        };
+        Journal::open(self.journal)?.record_inbox(&entry)?;
+        if entry.question["mission"].is_string() {
+            let gate = self.graph.add(NewNode {
+                kind: NodeKind::Plan,
+                title: entry.question["text"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+                ticket: Some(format!("{GATE}{}", entry.id)),
+                depends_on: vec![],
+                branch: None,
+                worktree: None,
+            })?;
+            self.graph.wait_for_decision(gate)?;
+        }
+        Ok(entry)
+    }
+
     /// Finishes the gates whose question has its answer: the nodes that waited for them are ready.
     pub(super) fn open_answered(&mut self) -> Result<(), tmrw_store::Error> {
         let waiting: Vec<(NodeId, String)> = self
@@ -207,25 +256,87 @@ impl<'a> Planning<'a> {
         }
         let journal = Journal::open(self.journal)?;
         for (node, question) in waiting {
-            let answered = journal.inbox_entry(&question)?.is_some_and(|entry| {
-                matches!(entry.state, InboxState::Settled | InboxState::Applied)
-            });
-            if answered {
-                self.graph.finish(
-                    node,
-                    true,
-                    TaskRun {
-                        node,
-                        session_id: question,
-                        issue: "answered".to_owned(),
-                        cost_micro_usd: None,
-                        proofs: vec![],
-                    },
-                )?;
+            let Some(entry) = journal
+                .inbox_entry(&question)?
+                .filter(|entry| matches!(entry.state, InboxState::Settled | InboxState::Applied))
+            else {
+                continue;
+            };
+            if let Some((mission, decision)) = reanswered(&journal, &entry)? {
+                MissionLedger::open(self.journal)?.append(&mission, &decision)?;
             }
+            self.graph.finish(
+                node,
+                true,
+                TaskRun {
+                    node,
+                    session_id: question,
+                    issue: "answered".to_owned(),
+                    cost_micro_usd: None,
+                    proofs: vec![],
+                },
+            )?;
         }
         Ok(())
     }
+}
+
+/// Whether `entry` is a question the person asked again after the delay had decided it.
+pub(super) fn reasked(entry: &InboxEntry) -> bool {
+    entry.question[REASKED].is_string()
+}
+
+/// The decision of the person, for the ledger of its mission, when `entry` is a question asked
+/// again and the person answered it (the delay takes the same recommendation as the first time):
+/// it takes the place of what the delay had chosen.
+fn reanswered(
+    journal: &Journal,
+    entry: &InboxEntry,
+) -> Result<Option<(String, LedgerEntry)>, tmrw_store::Error> {
+    let (Some(mission), Some(before)) = (
+        entry.question["mission"].as_str(),
+        entry.question[REASKED].as_str(),
+    ) else {
+        return Ok(None);
+    };
+    if entry.settled_by != Some(tmrw_core::SettledBy::Person) {
+        return Ok(None);
+    }
+    let before = journal
+        .inbox_entry(before)?
+        .map(|before| said(before.answer.as_ref(), &before))
+        .unwrap_or_default();
+    let text = format!(
+        "The person answered again « {} »: {} (in place of {before}, which the delay had chosen).",
+        entry.question["text"].as_str().unwrap_or_default(),
+        said(entry.answer.as_ref(), entry),
+    );
+    Ok(Some((
+        mission.to_owned(),
+        LedgerEntry {
+            kind: LedgerKind::Decision,
+            text,
+            source: "person".to_owned(),
+        },
+    )))
+}
+
+/// What `answer` says: the option picked and the note written, else the recommendation of
+/// `entry`, which an answer without either takes.
+fn said(answer: Option<&serde_json::Value>, entry: &InboxEntry) -> String {
+    let words = |value: &serde_json::Value| match value {
+        serde_json::Value::String(text) => text.clone(),
+        value => [&value["choice"], &value["text"]]
+            .into_iter()
+            .filter_map(serde_json::Value::as_str)
+            .collect::<Vec<_>>()
+            .join(" — "),
+    };
+    answer
+        .map(words)
+        .filter(|text| !text.is_empty())
+        .or_else(|| entry.recommendation.as_ref().map(words))
+        .unwrap_or_default()
 }
 
 /// How long the recommendations of the framing of the project at `root` wait before they apply:
@@ -235,4 +346,87 @@ pub(super) fn framing_delay(root: &Path) -> Option<Duration> {
         return None;
     }
     Some(crate::session::ask_delay(root)).filter(|delay| !delay.is_zero())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_question_put_back_keeps_its_recommendation_gets_the_delay_and_its_answer_reaches_the_ledger()
+     {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let journal = Journal::open(&path).unwrap();
+        let mission = "tracked:/p#item:psew";
+        let decided = InboxEntry {
+            id: "first".to_owned(),
+            session: SessionId("planner".to_owned()),
+            project: "/p".to_owned(),
+            kind: InboxKind::Framing,
+            question: json!({ "text": "SQLite ?", "mission": mission, "options": ["Oui", "Non"] }),
+            recommendation: Some(json!("Oui")),
+            reversible: true,
+            due_at: Some(1_000),
+            state: InboxState::Settled,
+            answer: Some(json!("Oui")),
+            settled_by: Some(tmrw_core::SettledBy::Delay),
+            created_at: 0,
+            updated_at: 1_000,
+        };
+        journal.record_inbox(&decided).unwrap();
+        let mut graph = TaskGraph::open(&path).unwrap();
+        let asked = Planning::new(&mut graph, &path)
+            .reask(decided, Some(Duration::from_secs(60)), 5_000)
+            .unwrap();
+        let stored = journal.inbox_entry(&asked.id).unwrap().unwrap();
+        assert_ne!(stored.id, "first");
+        assert_eq!(stored.state, InboxState::Pending);
+        assert_eq!(stored.recommendation, Some(json!("Oui")));
+        assert_eq!(stored.question["options"], json!(["Oui", "Non"]));
+        assert_eq!(
+            stored.due_at,
+            Some(65_000),
+            "the delay of the project, from now"
+        );
+        let gate = graph
+            .nodes()
+            .find(|node| node.ticket == Some(format!("{GATE}{}", asked.id)))
+            .map(|node| node.state);
+        assert_eq!(gate, Some(NodeState::WaitingDecision));
+
+        journal
+            .record_inbox(&InboxEntry {
+                state: InboxState::Settled,
+                answer: Some(json!({ "choice": "Non" })),
+                settled_by: Some(tmrw_core::SettledBy::Person),
+                ..stored
+            })
+            .unwrap();
+        Planning::new(&mut graph, &path).open_answered().unwrap();
+        let ledger = MissionLedger::open(&path)
+            .unwrap()
+            .markdown(mission)
+            .unwrap();
+        assert!(
+            ledger.contains("« SQLite ? »: Non (in place of Oui"),
+            "{ledger}"
+        );
+
+        let without = Planning::new(&mut graph, &path)
+            .reask(
+                InboxEntry {
+                    id: "other".to_owned(),
+                    ..asked
+                },
+                None,
+                5_000,
+            )
+            .unwrap();
+        assert_eq!(
+            without.due_at, None,
+            "« Je valide tout » waits for the person"
+        );
+    }
 }

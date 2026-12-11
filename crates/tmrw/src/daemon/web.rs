@@ -460,8 +460,7 @@ impl DaemonBackend {
             let journal = self.data.join("journal.db");
             let read = tokio::task::spawn_blocking(move || {
                 tmrw_store::Journal::open(journal)
-                    .and_then(|journal| journal.inbox_pending(0, INBOX_SHOWN))
-                    .map(|page| page.entries)
+                    .and_then(|journal| all_pending(&journal))
                     .map_err(|error| error.to_string())
             })
             .await
@@ -3038,19 +3037,19 @@ impl Backend for DaemonBackend {
         if !productivity.undo(id) {
             return Err(Rejected::new("the decision was put back already"));
         }
-        let now = jiff::Timestamp::now().as_millisecond();
-        journal
-            .record_inbox(&tmrw_core::InboxEntry {
-                id: crate::session::uuid(),
-                recommendation: None,
-                due_at: None,
-                state: tmrw_core::InboxState::Pending,
-                answer: None,
-                settled_by: None,
-                created_at: now,
-                updated_at: now,
-                ..entry
+        // Asked again like a fresh question: its recommendation applies after the delay of the
+        // project, and the answer of the person reaches the mission through the ledger.
+        let delay = super::planning::framing_delay(Path::new(&entry.project));
+        let path = self.data.join("journal.db");
+        tmrw_store::TaskGraph::open(&path)
+            .and_then(|mut graph| {
+                super::planning::Planning::new(&mut graph, &path).reask(
+                    entry,
+                    delay,
+                    jiff::Timestamp::now().as_millisecond(),
+                )
             })
+            .map(drop)
             .map_err(|error| Rejected::new(error.to_string()))
     }
 
@@ -4328,20 +4327,37 @@ const ATTACHMENT_MAX: u64 = 100 * 1024 * 1024;
 
 /// The prefix of the decisions of the inbox in the Vue.
 const INBOX: &str = "inbox";
-/// The entries of the inbox the Vue shows, and how often it reads them again.
+/// The entries of the inbox read in one page, and how often the Vue reads them again.
 const INBOX_SHOWN: usize = 50;
 const INBOX_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Whether an entry of the inbox waits for a person, the only ones « T'attend » shows: a budget
-/// reached, a notice, and a decision whose recommendation never applies by itself. A delivery
-/// waits on its page of PRs, not in the queue.
+/// reached, a notice, a decision whose recommendation never applies by itself, and a question
+/// the person asked again (Redemander), delay or not. A delivery waits on its page of PRs, not
+/// in the queue.
 fn blocks(entry: &tmrw_core::InboxEntry) -> bool {
     use tmrw_core::InboxKind;
     match entry.kind {
         InboxKind::Budget | InboxKind::Notice | InboxKind::Trust => true,
         InboxKind::Merge | InboxKind::Permission => false,
         InboxKind::Question | InboxKind::Framing | InboxKind::Escalation | InboxKind::PlanB => {
-            entry.due_at.is_none()
+            entry.due_at.is_none() || super::planning::reasked(entry)
+        }
+    }
+}
+
+/// Every entry of the inbox that waits, oldest first: the first page alone holds the leftovers
+/// of deleted projects, which the snapshot drops, and hid what came after them.
+fn all_pending(
+    journal: &tmrw_store::Journal,
+) -> Result<Vec<tmrw_core::InboxEntry>, tmrw_store::Error> {
+    let (mut entries, mut after) = (Vec::new(), 0);
+    loop {
+        let page = journal.inbox_pending(after, INBOX_SHOWN)?;
+        entries.extend(page.entries);
+        match page.next {
+            Some(next) => after = next,
+            None => return Ok(entries),
         }
     }
 }
@@ -5425,6 +5441,67 @@ mod inbox_tests {
         assert!(blocks(&due(InboxKind::Framing, None)));
         assert!(!blocks(&due(InboxKind::Merge, None)));
         assert!(blocks(&due(InboxKind::Budget, Some(json!("hold")))));
+    }
+
+    #[test]
+    fn a_question_the_delay_decided_and_asked_again_waits_in_the_queue_with_its_recommendation() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let journal = tmrw_store::Journal::open(&path).unwrap();
+        // The leftovers of deleted projects fill more than the first page of the inbox.
+        for n in 0..INBOX_SHOWN + 5 {
+            journal
+                .record_inbox(&InboxEntry {
+                    id: format!("old-{n}"),
+                    project: "/gone".to_owned(),
+                    ..entry(InboxKind::Notice, json!({ "notice": "n" }), None)
+                })
+                .unwrap();
+        }
+        let decided = InboxEntry {
+            id: "first".to_owned(),
+            kind: InboxKind::Framing,
+            question: json!({
+                "text": "Stockage ?", "mission": "tracked:/p#item:psew",
+                "options": ["En mémoire", "Fichier JSON"],
+            }),
+            recommendation: Some(json!("Fichier JSON")),
+            reversible: true,
+            due_at: Some(1_000),
+            state: InboxState::Settled,
+            answer: Some(json!("Fichier JSON")),
+            settled_by: Some(tmrw_core::SettledBy::Delay),
+            ..entry(InboxKind::Framing, json!({}), None)
+        };
+        journal.record_inbox(&decided).unwrap();
+        let mut graph = tmrw_store::TaskGraph::open(&path).unwrap();
+        let asked = super::super::planning::Planning::new(&mut graph, &path)
+            .reask(decided, Some(std::time::Duration::from_secs(60)), 5_000)
+            .unwrap();
+
+        let pending = all_pending(&journal).unwrap();
+        let shown = pending
+            .iter()
+            .find(|entry| entry.id == asked.id)
+            .expect("past the first page");
+        assert!(blocks(shown), "in « À toi », delay or not");
+        assert_eq!(
+            shown.due_at,
+            Some(65_000),
+            "with a delay: the pilot does not stop for it"
+        );
+        let decision = inbox_decision(shown).unwrap();
+        assert_eq!(decision.id, format!("{INBOX}/{}", asked.id));
+        assert_eq!(decision.recommended.as_deref(), Some("Fichier JSON"));
+        assert_eq!(decision.due_at, Some(65));
+        let Detail::Scoping { questions } = decision.detail else {
+            panic!("a framing question");
+        };
+        assert_eq!(questions[0].options, ["Fichier JSON", "En mémoire"]);
+        let answered = journal
+            .inbox_entry(decision.id.strip_prefix(&format!("{INBOX}/")).unwrap())
+            .unwrap();
+        assert!(answered.is_some(), "the id of the queue settles it");
     }
 
     #[test]
