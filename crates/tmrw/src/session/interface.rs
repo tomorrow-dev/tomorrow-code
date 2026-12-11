@@ -85,6 +85,22 @@ fn read_json(path: &Path) -> Result<Option<Value>, String> {
     }
 }
 
+/// The language of the person: `lang` (`forced`) when it names one, else the one the answers
+/// are asked in (Claude Code's `language`), then the locale of `vars`.
+pub(crate) fn person_lang(
+    forced: Option<&str>,
+    cwd: &Path,
+    vars: &HashMap<String, String>,
+) -> Lang {
+    let spoken = Interface::claude_str(cwd, &ClaudeFiles::of(vars), "language")
+        .as_deref()
+        .and_then(Lang::spoken);
+    match (forced, spoken) {
+        (Some("fr" | "en"), _) | (_, None) => Lang::chosen(forced, |var| vars.get(var).cloned()),
+        (_, Some(spoken)) => spoken,
+    }
+}
+
 impl Interface {
     /// Reads the settings of tmrw (`settings`, when the client has a place for them) and the files
     /// of Claude Code. `vars` are the variables of the run, `cwd` the project. A `statusLine` a
@@ -122,15 +138,7 @@ impl Interface {
         // Code's `language`), then the locale.
         let forced = own("lang", &mut warnings);
         let forced = forced.as_ref().and_then(Value::as_str);
-        let spoken = Self::claude_str(cwd, &claude, "language")
-            .as_deref()
-            .and_then(Lang::spoken);
-        let lang = match (forced, spoken) {
-            (Some("fr" | "en"), _) | (_, None) => {
-                Lang::chosen(forced, |var| vars.get(var).cloned())
-            }
-            (_, Some(spoken)) => spoken,
-        };
+        let lang = person_lang(forced, cwd, vars);
         let theme_dirs: Vec<PathBuf> = settings
             .and_then(|store| {
                 store

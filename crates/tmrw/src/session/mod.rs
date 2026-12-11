@@ -30,6 +30,7 @@ mod hooks;
 mod hosts;
 mod ide_diff;
 mod interface;
+pub(crate) use interface::person_lang;
 mod judge;
 pub(crate) mod main_agent;
 mod memory;

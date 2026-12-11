@@ -4583,15 +4583,20 @@ fn identity(card: &Card) -> SessionIdentity {
 }
 
 /// The quiet hours of `channels.quietHours` in the user file, 22:00 to 08:00 unless set.
-/// The language of the person: the `lang` setting when it names one, else the locale of the daemon.
+/// The language of the person, as in the terminal: the `lang` setting when it names one, else
+/// Claude Code's `language`, else the locale of the daemon.
 fn language(config_dir: Option<&Path>) -> String {
     let Some(config_dir) = config_dir else {
         return String::new();
     };
     let cwd = std::env::current_dir().unwrap_or_default();
-    let lang = tmrw_config::SettingsStore::open(tmrw_config::Schema::builtin(), &cwd, config_dir)
-        .lang(|var| std::env::var(var).ok());
-    match lang {
+    let store = tmrw_config::SettingsStore::open(tmrw_config::Schema::builtin(), &cwd, config_dir);
+    let forced = store.get("lang", None).ok();
+    let forced = forced
+        .as_ref()
+        .and_then(|effective| effective.value()?.as_str());
+    let vars: std::collections::HashMap<String, String> = std::env::vars().collect();
+    match crate::session::person_lang(forced, &cwd, &vars) {
         tmrw_config::Lang::Fr => "fr",
         tmrw_config::Lang::En => "en",
     }
