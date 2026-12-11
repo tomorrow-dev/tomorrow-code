@@ -39,10 +39,12 @@ const FULL = 95;
 const load = (scope: { p: string }): Promise<CapacityReport> =>
   getJson(`/api/capacity${scope.p ? `?p=${encodeURIComponent(scope.p)}` : ""}`);
 
-/** Cents of dollars in euros at the rate of the settings, in dollars without it. */
+/** Cents of dollars in euros at the rate of the settings, nothing spent included; in dollars without the rate. */
 const money = (cents: number) =>
   euros(cents / 100, state.settings.eur_per_100_usd) ??
-  `${new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)} $`;
+  (state.settings.eur_per_100_usd
+    ? new Intl.NumberFormat(locale(), { style: "currency", currency: "EUR" }).format(0)
+    : `${new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)} $`);
 
 function Gauge(props: { label: string; pct: number; right: string }) {
   const cls = () => (props.pct >= FULL ? "full" : props.pct >= HOT ? "hot" : "");
@@ -117,17 +119,31 @@ function AccountCard(props: { a: Account; r: AccountReport | undefined; now: num
         if (u.kind === "api")
           return (
             <>
-              <Gauge
-                label={t("cap.month_spend")}
-                pct={Math.round((u.spent_cents / Math.max(u.budget_cents, 1)) * 100)}
-                right={`${money(u.spent_cents)} / ${money(u.budget_cents)}`}
-              />
-              <p class="muted" style="font-size:var(--fs-xs);margin:8px 0 0">
-                {t("cap.today_stop", {
-                  today: money(r()?.today_cents ?? 0),
-                  stop: money(r()?.stop_cents ?? 0),
-                })}
-              </p>
+              <Show
+                when={u.budget_cents > 0}
+                fallback={
+                  <div class="gauge">
+                    <div class="top">
+                      <span>{t("cap.month_spend")}</span>
+                      <span class="num">{money(u.spent_cents)}</span>
+                    </div>
+                  </div>
+                }
+              >
+                <Gauge
+                  label={t("cap.month_spend")}
+                  pct={Math.round((u.spent_cents / u.budget_cents) * 100)}
+                  right={`${money(u.spent_cents)} / ${money(u.budget_cents)}`}
+                />
+              </Show>
+              <Show when={r()?.today_cents != null && r()?.stop_cents != null}>
+                <p class="muted" style="font-size:var(--fs-xs);margin:8px 0 0">
+                  {t("cap.today_stop", {
+                    today: money(r()?.today_cents ?? 0),
+                    stop: money(r()?.stop_cents ?? 0),
+                  })}
+                </p>
+              </Show>
             </>
           );
         return (

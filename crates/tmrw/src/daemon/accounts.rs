@@ -7,23 +7,36 @@ use futures::future::BoxFuture;
 use serde_json::{Value, json};
 
 use tmrw_provider::{AccountRegistry, Method, Registry};
+use tmrw_store::Journal;
 use tmrw_web_types::{Account, Usage};
 
 use super::client::Bridge;
 use super::protocol::{REFUSED, RpcError};
 
-/// The accounts of the registry at `path`, the default of each provider first; none when it
-/// cannot be read.
-pub(super) fn listed(path: &Path) -> Vec<Account> {
+/// The accounts of the registry at `path`, the default of each provider first, an API account with
+/// what it spent this month as `journal` tells; none when it cannot be read.
+pub(super) fn listed(path: &Path, journal: Option<&Journal>) -> Vec<Account> {
     let Ok(registry) = AccountRegistry::new(path).load() else {
         return Vec::new();
     };
+    let since = month_start_ms();
     let mut accounts: Vec<(bool, Account)> = registry
         .accounts
         .iter()
         .map(|account| {
             let default = registry.default.get(&account.provider) == Some(&account.name);
-            (default, view(account))
+            // A session that names no account runs on the default one of Anthropic.
+            let unnamed = default && account.provider == tmrw_provider::ANTHROPIC;
+            let spent = || {
+                journal
+                    .and_then(|journal| {
+                        journal
+                            .account_cost_since(&account.name, unnamed, since)
+                            .ok()
+                    })
+                    .map_or(0, |micro| micro / 10_000)
+            };
+            (default, view(account, spent))
         })
         .collect();
     accounts.sort_by_key(|(default, _)| !default);
@@ -79,7 +92,9 @@ pub(super) async fn switch(path: &Path, to: &str) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-fn view(account: &tmrw_provider::Account) -> Account {
+/// The account as the web shows it; `spent` (cents of dollars this month) is only read for an
+/// API account, which has no budget of its own: `budget_cents` stays 0.
+fn view(account: &tmrw_provider::Account, spent: impl FnOnce() -> u64) -> Account {
     let percent = |window: Option<&tmrw_provider::Window>| {
         window.map_or(0, |window| {
             (window.utilization * 100.0).round().clamp(0.0, 100.0) as u8
@@ -109,7 +124,7 @@ fn view(account: &tmrw_provider::Account) -> Account {
         Method::ApiKey => (
             "api",
             Usage::Api {
-                spent_cents: 0,
+                spent_cents: spent(),
                 budget_cents: 0,
             },
         ),
@@ -177,6 +192,14 @@ pub(super) async fn receive(path: &Path, params: &Value) -> Result<Value, RpcErr
         .await
         .map_err(|error| refused(error.message))?;
     Ok(Value::Null)
+}
+
+/// The start of the month in the local time zone, in Unix milliseconds.
+fn month_start_ms() -> i64 {
+    let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system());
+    now.start_of_day()
+        .and_then(|day| day.first_of_month())
+        .map_or(0, |start| start.timestamp().as_millisecond())
 }
 
 /// Unix time in milliseconds.
@@ -447,7 +470,7 @@ mod tests {
         )
         .unwrap();
 
-        let accounts = listed(&path);
+        let accounts = listed(&path, None);
         assert_eq!(accounts[0].id, "anthropic/perso");
         assert_eq!(
             accounts[0].usage,
@@ -466,7 +489,7 @@ mod tests {
         assert!(switches(&path));
 
         switch(&path, "anthropic/pro").await.unwrap();
-        assert_eq!(listed(&path)[0].id, "anthropic/pro");
+        assert_eq!(listed(&path, None)[0].id, "anthropic/pro");
         assert!(switch(&path, "anthropic/absent").await.is_err());
     }
 }

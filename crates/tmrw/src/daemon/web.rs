@@ -1599,9 +1599,10 @@ impl Backend for DaemonBackend {
         let registry = tmrw_config::Dirs::from_env()
             .ok()
             .map(|dirs| dirs.accounts_registry());
+        let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok();
         let accounts = registry
             .as_deref()
-            .map(super::accounts::listed)
+            .map(|path| super::accounts::listed(path, journal.as_ref()))
             .unwrap_or_default();
         let auto_switch = registry.as_deref().is_some_and(super::accounts::switches);
         // Everything that reads the page itself comes first: the guard below is not reentrant.
@@ -1612,9 +1613,7 @@ impl Backend for DaemonBackend {
         );
         let objectives = self.piloted(super::objectives::list(
             &self.web_tickets(),
-            tmrw_store::Journal::open(self.data.join("journal.db"))
-                .ok()
-                .as_ref(),
+            journal.as_ref(),
             jiff::Timestamp::now().as_second(),
         ));
         let vue = self.vue();
@@ -4282,7 +4281,7 @@ fn run_inverse(commands: &[String], project: &std::path::Path) -> Result<(), Str
 fn week_used() -> u32 {
     tmrw_config::Dirs::from_env()
         .ok()
-        .map(|dirs| super::accounts::listed(&dirs.accounts_registry()))
+        .map(|dirs| super::accounts::listed(&dirs.accounts_registry(), None))
         .unwrap_or_default()
         .iter()
         .find_map(|account| match account.usage {

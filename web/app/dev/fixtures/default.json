@@ -752,7 +752,7 @@
       "usage": {
         "kind": "api",
         "spent_cents": 1840,
-        "budget_cents": 5000
+        "budget_cents": 0
       }
     },
     {

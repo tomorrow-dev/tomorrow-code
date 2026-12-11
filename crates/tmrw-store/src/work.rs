@@ -403,6 +403,36 @@ impl Journal {
         Ok(cost)
     }
 
+    /// What the sessions started on the account `name` cost since `since_ms`, in micro-dollars at
+    /// list prices, their subagents and the retained metrics with them; `default` also counts
+    /// the sessions that named no account.
+    pub fn account_cost_since(
+        &self,
+        name: &str,
+        default: bool,
+        since_ms: i64,
+    ) -> Result<u64, Error> {
+        let live: i64 = self.conn.query_row(
+            "SELECT COALESCE(SUM(u.cost_micro_usd), 0)
+             FROM turn_usage u JOIN sessions s ON s.id = u.session_id
+             LEFT JOIN sessions p ON p.id = s.parent_id
+             LEFT JOIN sessions g ON g.id = p.parent_id
+             WHERE u.created_at >= ?1
+               AND (COALESCE(s.account, p.account, g.account) = ?2
+                    OR (?3 AND COALESCE(s.account, p.account, g.account) IS NULL))",
+            params![since_ms, name, default],
+            |row| row.get(0),
+        )?;
+        let retained: i64 = self.conn.query_row(
+            "SELECT COALESCE(SUM(cost_micro_usd), 0) FROM retained_metrics
+             WHERE day >= strftime('%Y-%m-%d', ?1 / 1000, 'unixepoch')
+               AND (account = ?2 OR (?3 AND account = ''))",
+            params![since_ms, name, default],
+            |row| row.get(0),
+        )?;
+        Ok(u64::try_from(live.saturating_add(retained)).unwrap_or(0))
+    }
+
     /// The cost and the cache of `sessions`, the first 500 of them.
     pub fn sessions_cost(&self, sessions: &[String]) -> Result<SessionsCost, Error> {
         let sessions = &sessions[..sessions.len().min(MAX_SESSIONS)];
