@@ -24,7 +24,7 @@ export function Planned() {
       <section class="sec routines" aria-labelledby="h-plan">
         <div class="sec-h">
           <h2 id="h-plan">{t("plan.title")}</h2>
-          <a class="r" href={href("/sessions?f=planned")}>
+          <a class="r" href={href("/sessions?filter=planned")}>
             {t("plan.all")}
           </a>
         </div>

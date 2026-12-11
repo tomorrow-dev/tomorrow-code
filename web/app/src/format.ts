@@ -96,6 +96,18 @@ export function dayClock(ts: number, now = nowSecs()): string {
   return `${rel} ${clock(ts)}`;
 }
 
+/** "il y a 4 min" within 7 days, "11 déc." beyond, the year when it is another one; nothing without a date. */
+export function when(ts: number | null | undefined, now = nowSecs()): string {
+  if (!ts) return "";
+  if (Math.abs(now - ts) < 7 * DAY) return ago(ts, now);
+  const year = new Date(ts * 1000).getFullYear() !== new Date(now * 1000).getFullYear();
+  return fmt({ day: "numeric", month: "short", year: year ? "numeric" : undefined })(ts);
+}
+
+/** "jeudi 11 décembre 2026 à 14:05": the whole date, for the hover of a relative one. */
+export const fullDate = (ts: number): string =>
+  new Intl.DateTimeFormat(locale(), { dateStyle: "full", timeStyle: "short" }).format(ts * 1000);
+
 export function startOfDay(ts: number): number {
   const d = new Date(ts * 1000);
   d.setHours(0, 0, 0, 0);
