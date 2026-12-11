@@ -1,0 +1,42 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Design system</title>
+<link rel="stylesheet" href="mock.css"></head><body><div class="app"><aside class="rail">
+  <div class="top"><span class="proj"><span class="pdot p1"></span>Tous les projets</span><span class="bell"><i data-i="bell"></i><i></i></span></div>
+  <a class="nav"><i data-i="search"></i>Rechercher<span class="kbd">Ctrl K</span></a>
+  <a class="nav"><i data-i="plus"></i>Nouvelle session<span class="kbd">C</span></a>
+  <div style="height:12px"></div>
+  <a class="nav "><i data-i="home"></i>Accueil<span class="n you">2</span></a>
+  <a class="nav "><i data-i="work"></i>Travail</a>
+  <a class="nav "><i data-i="sessions"></i>Sessions<span class="n">3 en cours</span></a>
+  <div class="group"><i data-i="more"></i>Plus</div>
+  <div class="group" style="margin-top:4px">Projets</div>
+  <a class="nav"><span class="pdot p1"></span>tomorrow-code</a>
+  <a class="nav"><span class="pdot p2"></span>sycode-v1</a>
+  <a class="nav"><span class="pdot p3"></span>lowpoly-engine</a>
+  <div class="grow"></div>
+  <a class="nav"><i data-i="settings"></i>Réglages</a>
+</aside><main class="main">
+<div class="ph"><h1>Design system</h1><span class="count">jetons 2026-12-11</span></div>
+<div style="flex:1;overflow:auto;padding:var(--s5);display:grid;grid-template-columns:1fr 1fr;gap:var(--s6);align-content:start">
+<section><div class="h3">Typographie · 6 tailles, interlignes sur 4 px</div>
+  <div style="font-size:24px;line-height:32px;font-weight:600;color:var(--strong)">24 · Titre d'accueil</div>
+  <div style="font-size:20px;line-height:28px;font-weight:600;color:var(--strong)">20 · Titre de panneau</div>
+  <div style="font-size:16px;line-height:24px;font-weight:600;color:var(--strong)">16 · Titre de page</div>
+  <div style="font-size:14px;line-height:20px">14 · Corps, lignes, fil de session</div>
+  <div style="font-size:13px;line-height:20px">13 · Contrôles, navigation, cartes</div>
+  <div style="font-size:12px;line-height:16px" class="muted">12 · Méta, dates, compteurs, en-têtes de section</div>
+</section>
+<section><div class="h3">Couleur · seuls les états portent la couleur</div>
+  <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:var(--s2)"><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--bg);border:1px solid var(--border)"></div><span class="meta">fond</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--surface);border:1px solid var(--border)"></div><span class="meta">surface</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--surface-2);border:1px solid var(--border)"></div><span class="meta">surface 2</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--border);border:1px solid var(--border)"></div><span class="meta">bordure</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--muted);border:1px solid var(--border)"></div><span class="meta">méta</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--strong);border:1px solid var(--border)"></div><span class="meta">texte fort</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--run);border:1px solid var(--border)"></div><span class="meta">en cours</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--ok);border:1px solid var(--border)"></div><span class="meta">fini</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--warn);border:1px solid var(--border)"></div><span class="meta">à toi</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--bad);border:1px solid var(--border)"></div><span class="meta">bloqué</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--p3);border:1px solid var(--border)"></div><span class="meta">à relire</span></div><div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;border-radius:var(--r);background:var(--fill);border:1px solid var(--border)"></div><span class="meta">action</span></div></div></section>
+<section><div class="h3">États</div><div style="display:flex;gap:var(--s4);align-items:center;flex-wrap:wrap">
+  <span style="display:flex;gap:6px;align-items:center"><span class="st"></span>À faire</span><span style="display:flex;gap:6px;align-items:center"><span class="st doing"></span>En cours</span><span style="display:flex;gap:6px;align-items:center"><span class="st done"></span>Fini</span><span style="display:flex;gap:6px;align-items:center"><span class="st you"></span>À toi</span><span style="display:flex;gap:6px;align-items:center"><span class="st live"></span>Agent actif</span>
+  <span class="badge block">Bloqué</span><span class="badge review">À relire</span><span class="badge you">À toi</span></div></section>
+<section><div class="h3">Boutons · un seul principal par écran</div><div style="display:flex;gap:var(--s2);align-items:center"><span class="btn primary"><i data-i="plus"></i>Nouvel élément</span><span class="btn">Fusionner</span><span class="btn ghost">Plus tard</span><span class="btn sm">Petit</span><span class="kbd" style="margin:0">Ctrl K</span></div></section>
+<section style="grid-column:1/-1"><div class="h3">Ligne dense · 36 px (actions au survol)</div><div class="box" style="padding:0">
+  <div class="row"><span class="st doing"></span><span class="title">Corrige le parseur SSE Gemini</span><span class="badge review">À relire</span><span class="proj"><span class="pdot p1"></span>tomorrow-code</span><span class="meta">il y a 42 min</span></div>
+  <div class="row hover" style="border-bottom:0"><span class="st"></span><span class="title">Pagination par colonne de /api/backlog</span><span class="hov"><span class="btn sm">Démarrer</span><span class="btn ghost sm">…</span></span><span class="proj"><span class="pdot p1"></span>tomorrow-code</span><span class="meta">hier 18:04</span></div></div></section>
+<section><div class="h3">En-tête de page · 56 px + barre 44 px</div><div class="box" style="padding:0;overflow:hidden"><div class="ph" style="padding:0 var(--s4)"><h1>Sessions</h1><span class="count">48</span><div class="acts"><span class="btn primary"><i data-i="plus"></i>Nouvelle session</span></div></div><div class="tb" style="padding:0 var(--s4);border:0"><span class="filter" style="width:220px"><i data-i="search"></i>Filtrer…</span><span class="chip">en cours</span></div></div></section>
+<section><div class="h3">État vide · icône, une phrase, une action</div><div class="box" style="padding:var(--s6);display:flex;flex-direction:column;align-items:center;gap:var(--s3)"><i data-i="inbox" style="width:24px;height:24px"></i><span class="muted">Rien ne t'attend.</span><span class="btn">Lancer une session</span></div></section>
+<section><div class="h3">Toast · un seul, bas gauche, 4 s</div><div style="position:relative;height:56px"><div class="toast" style="left:0;bottom:8px">Élément archivé<span class="btn sm"><i data-i="undo"></i>Annuler</span></div></div></section>
+<section><div class="h3">Dates</div><div class="meta" style="display:flex;flex-direction:column;gap:4px;font-size:13px"><span>à l'instant · il y a 5 min · il y a 3 h</span><span>hier 14:32 · lundi 09:10</span><span>11 déc. · 3 mars 2025 (année si différente)</span><span>date absente : rien</span></div></section>
+</div></main></div>
+<script src="icons.js"></script></body></html>

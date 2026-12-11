@@ -1,0 +1,63 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Accueil</title>
+<link rel="stylesheet" href="mock.css"></head><body><div class="app"><aside class="rail">
+  <div class="top"><span class="proj"><span class="pdot p1"></span>Tous les projets</span><span class="bell"><i data-i="bell"></i><i></i></span></div>
+  <a class="nav"><i data-i="search"></i>Rechercher<span class="kbd">Ctrl K</span></a>
+  <a class="nav"><i data-i="plus"></i>Nouvelle session<span class="kbd">C</span></a>
+  <div style="height:12px"></div>
+  <a class="nav on"><i data-i="home"></i>Accueil<span class="n you">2</span></a>
+  <a class="nav "><i data-i="work"></i>Travail</a>
+  <a class="nav "><i data-i="sessions"></i>Sessions<span class="n">3 en cours</span></a>
+  <div class="group"><i data-i="more"></i>Plus</div>
+  <div class="group" style="margin-top:4px">Projets</div>
+  <a class="nav"><span class="pdot p1"></span>tomorrow-code</a>
+  <a class="nav"><span class="pdot p2"></span>sycode-v1</a>
+  <a class="nav"><span class="pdot p3"></span>lowpoly-engine</a>
+  <div class="grow"></div>
+  <a class="nav"><i data-i="settings"></i>Réglages</a>
+</aside><main class="main">
+<div style="flex:1;overflow:auto">
+<div style="max-width:var(--read);margin:0 auto;padding:var(--s7) 0 var(--s6);display:flex;flex-direction:column;gap:var(--s6)">
+  <div>
+    <h1 style="margin:0 0 var(--s4);font-size:var(--t24);line-height:32px;font-weight:600;color:var(--strong)">Bonjour Sam. Qu'est-ce qu'on fait ?</h1>
+    <div class="box" style="padding:var(--s3) var(--s4);box-shadow:var(--shadow-pop)">
+      <div style="min-height:48px;color:var(--faint)">Décris une tâche, pose une question, colle une erreur…</div>
+      <div style="display:flex;align-items:center;gap:var(--s2)">
+        <span class="chip"><span class="pdot p1"></span>tomorrow-code</span>
+        <span class="chip">Opus 5.5</span>
+        <span style="flex:1"></span>
+        <span class="meta">Entrée pour lancer</span>
+        <span class="btn primary sm"><i data-i="send"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="h3" style="display:flex;justify-content:space-between"><span>À toi · 2</span><span class="faint">sinon appliqué seul dans 15 min</span></div>
+    <div class="box" style="padding:0">
+      <div class="row" style="padding:0 var(--s4)"><span class="st you"></span><span class="title">Fusionner « Borne du contexte par session » ?</span><span class="proj"><span class="pdot p1"></span>tomorrow-code</span><span class="meta">il y a 12 min</span><span class="btn sm">Fusionner</span></div>
+      <div class="row" style="padding:0 var(--s4);border-bottom:0"><span class="st you"></span><span class="title">Quel connecteur en premier ? <span class="muted">Recommandé : GitHub</span></span><span class="proj"><span class="pdot p2"></span>sycode-v1</span><span class="meta">dans 9 min</span><span class="btn sm">GitHub</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="h3">En cours · 3</div>
+    <div class="box" style="padding:0">
+      <div class="row" style="padding:0 var(--s4)"><span class="st live"></span><span class="title">Corrige le parseur SSE Gemini <span class="muted">· lance les tests du provider</span></span><span class="proj"><span class="pdot p1"></span>tomorrow-code</span><span class="meta">42 min</span></div>
+      <div class="row" style="padding:0 var(--s4)"><span class="st live"></span><span class="title">CLAUDE.md dans le préfixe de cache <span class="muted">· modifie context/prefix.rs</span></span><span class="proj"><span class="pdot p1"></span>tomorrow-code</span><span class="meta">18 min</span></div>
+      <div class="row" style="padding:0 var(--s4);border-bottom:0"><span class="st live"></span><span class="title">Shader de l'eau <span class="muted">· attend la fin de cargo build</span></span><span class="proj"><span class="pdot p3"></span>lowpoly-engine</span><span class="meta">6 min</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="h3" style="display:flex;justify-content:space-between"><span>Sessions récentes</span><a class="muted" style="text-decoration:none">Tout voir</a></div>
+    <div class="box" style="padding:0">
+      <div class="row" style="padding:0 var(--s4)"><span class="st done"></span><span class="title">Pagination de /api/backlog</span><span class="proj"><span class="pdot p1"></span>tomorrow-code</span><span class="meta">hier 18:04</span></div>
+      <div class="row" style="padding:0 var(--s4)"><span class="st done"></span><span class="title">Migration des routes en anglais</span><span class="proj"><span class="pdot p1"></span>tomorrow-code</span><span class="meta">hier 15:31</span></div>
+      <div class="row" style="padding:0 var(--s4)"><span class="st"></span><span class="title">Pourquoi le quota baisse si vite ?</span><span class="proj"><span class="pdot p2"></span>sycode-v1</span><span class="meta">9 déc.</span></div>
+      <div class="row" style="padding:0 var(--s4)"><span class="st done"></span><span class="title">Ombres portées du terrain</span><span class="proj"><span class="pdot p3"></span>lowpoly-engine</span><span class="meta">8 déc.</span></div>
+      <div class="row" style="padding:0 var(--s4);border-bottom:0"><span class="st done"></span><span class="title">Relecture du README</span><span class="proj"><span class="pdot p1"></span>tomorrow-code</span><span class="meta">8 déc.</span></div>
+    </div>
+  </section>
+  <p class="meta" style="margin:0">Cette semaine : 14 livrés · jalon « Remplacer Claude Code » à 71 % · <a class="muted">Voir dans Travail</a></p>
+</div></div></main></div>
+<script src="icons.js"></script></body></html>

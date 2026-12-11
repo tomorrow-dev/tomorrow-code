@@ -1,0 +1,35 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Session</title>
+<link rel="stylesheet" href="mock.css"></head><body><div class="app"><aside class="rail">
+  <div class="top"><span class="proj"><span class="pdot p1"></span>Tous les projets</span><span class="bell"><i data-i="bell"></i><i></i></span></div>
+  <a class="nav"><i data-i="search"></i>Rechercher<span class="kbd">Ctrl K</span></a>
+  <a class="nav"><i data-i="plus"></i>Nouvelle session<span class="kbd">C</span></a>
+  <div style="height:12px"></div>
+  <a class="nav "><i data-i="home"></i>Accueil<span class="n you">2</span></a>
+  <a class="nav "><i data-i="work"></i>Travail</a>
+  <a class="nav on"><i data-i="sessions"></i>Sessions<span class="n">3 en cours</span></a>
+  <div class="group"><i data-i="more"></i>Plus</div>
+  <div class="group" style="margin-top:4px">Projets</div>
+  <a class="nav"><span class="pdot p1"></span>tomorrow-code</a>
+  <a class="nav"><span class="pdot p2"></span>sycode-v1</a>
+  <a class="nav"><span class="pdot p3"></span>lowpoly-engine</a>
+  <div class="grow"></div>
+  <a class="nav"><i data-i="settings"></i>Réglages</a>
+</aside><main class="main">
+<div class="ph"><span class="st live"></span><h1>Corrige le parseur SSE Gemini</h1><span class="meta">tomorrow-code · item/tc-4f2a</span><div class="acts"><span class="btn ghost sm">3 fichiers +42 −12</span><span class="btn sm"><i data-i="stop"></i>Arrêter</span></div></div>
+<div style="flex:1;overflow:auto"><div style="max-width:var(--read);margin:0 auto;padding:var(--s6) 0;display:flex;flex-direction:column;gap:var(--s5);font-size:var(--t14);line-height:22px">
+  <div style="align-self:flex-end;max-width:85%;background:var(--surface-2);border-radius:var(--r-lg);padding:var(--s2) var(--s3);color:var(--strong)">Le parseur SSE de Gemini casse quand un bloc data: est coupé entre deux trames. Corrige et ajoute un test.</div>
+  <p style="margin:0">Je regarde d'abord comment le flux est découpé, puis j'écris un test qui reproduit la coupure.</p>
+  <div class="meta" style="display:flex;align-items:center;gap:var(--s2);font-size:var(--t13)"><i data-i="tool"></i>Lu 4 fichiers, cherché « data: » dans 2 dossiers<span class="faint">· 3 s</span></div>
+  <p style="margin:0">La cause : <code class="mono">split_frames</code> jette la fin d'une ligne sans retour à la ligne. Je la garde en tampon jusqu'à la trame suivante.</p>
+  <div class="box" style="padding:0">
+    <div style="display:flex;align-items:center;gap:var(--s2);height:36px;padding:0 var(--s3);border-bottom:1px solid var(--border)"><i data-i="file"></i><span class="mono" style="color:var(--strong)">crates/tmrw-provider/src/gemini/sse.rs</span><span class="meta" style="margin-left:auto"><span style="color:var(--ok)">+18</span> <span style="color:var(--bad)">−6</span></span><span class="btn ghost sm">Voir le diff</span></div>
+    <div class="meta" style="padding:var(--s2) var(--s3)">2 autres fichiers modifiés · tests/sse.rs, CHANGELOG.md</div>
+  </div>
+  <div class="meta" style="display:flex;align-items:center;gap:var(--s2);font-size:var(--t13)"><span class="st live"></span>cargo test -p tmrw-provider sse<span class="faint">· 38 s</span></div>
+</div></div>
+<div style="flex:none;padding:0 0 var(--s5)"><div class="box" style="max-width:var(--read);margin:0 auto;padding:var(--s3) var(--s4)">
+  <div style="min-height:24px;color:var(--faint)">Réponds, ou ajoute une consigne pour la suite…</div>
+  <div style="display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2)"><span class="chip">Opus 5.5</span><span class="chip">Édite seul</span><span style="flex:1"></span><span class="meta">Entrée : mettre en file</span><span class="btn primary sm"><i data-i="send"></i></span></div>
+</div></div>
+<div class="toast">Réponse envoyée<span class="btn sm"><i data-i="undo"></i>Annuler</span></div></main></div>
+<script src="icons.js"></script></body></html>
