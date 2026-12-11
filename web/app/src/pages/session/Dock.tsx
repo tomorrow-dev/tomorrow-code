@@ -28,7 +28,8 @@ import { answerText, exportSession } from "./exportText";
 import { Foot, UsageCard } from "./Foot";
 import { panelAsk, setDiffOpen, setPanelAsk, setSheet, setShellRuns, shellRuns } from "./previewState";
 import { renameSession } from "./rename";
-import { parseSlash, SESSION_COMMANDS, SESSION_NOTES, SLASH_COMMANDS } from "./slash";
+import { editPath } from "./Step";
+import { menuCommands, parseSlash } from "./slash";
 import { awaitModel } from "./store";
 
 const ST: Record<SessionState, string> = {
@@ -229,10 +230,35 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
     const mine = ++mentionSeq;
     if (!f) return;
     if (!/(^|\s)@[^\s]*$/.test(f.value.slice(0, f.selectionStart))) return setMentions([]);
+    const bare = /(^|\s)@$/.test(f.value.slice(0, f.selectionStart));
     void Promise.all([loadStrings("composer"), import("../view/assist")]).then(async ([, a]) => {
       const found = await a.complete(f, props.d.head.project ?? "");
-      if (mine === mentionSeq) setMentions(found.map((x) => ({ label: x.label, ins: x.ins })));
+      if (mine !== mentionSeq) return;
+      if (!bare) return setMentions(found.map((x) => ({ label: x.label, ins: x.ins })));
+      // `@` alone: the files the session read or changed, newest first, then the project's, hidden folders last.
+      const seen = recentPaths();
+      const hidden = (x: { label: string }) => /(^|\/)\./.test(x.label);
+      setMentions(
+        [
+          ...seen.map((path) => ({ label: path, ins: `@${path}` })),
+          ...found.filter((x) => !seen.includes(x.label) && !hidden(x)),
+          ...found.filter((x) => !seen.includes(x.label) && hidden(x)),
+        ]
+          .slice(0, 8)
+          .map((x) => ({ label: x.label, ins: x.ins })),
+      );
     });
+  };
+  /** The files the session read or changed, the last one first. */
+  const recentPaths = () => {
+    const out: string[] = [];
+    for (const turn of [...props.d.turns].reverse())
+      for (const b of [...turn.blocks].reverse())
+        if (b.block === "step" && (b.step.kind === "read" || b.step.kind === "edit")) {
+          const path = editPath(b.step);
+          if (path && !out.includes(path)) out.push(path);
+        }
+    return out;
   };
   const pickMention = (ins: string) => {
     const f = field;
@@ -289,12 +315,25 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
       : (extensions()?.items ?? [])
           .filter((x) => x.kind === "skill" && x.enabled)
           .map((x) => ({ name: x.name, note: x.description }));
-    const all = [
-      ...SLASH_COMMANDS.map((name) => ({ name, note: "" })),
-      ...SESSION_COMMANDS.map((name) => ({ name, note: SESSION_NOTES[name] })),
-      ...skills,
-    ];
-    return all.filter((c) => c.name.startsWith(m[1] ?? "")).slice(0, 8);
+    const typed = m[1] ?? "";
+    const own = menuCommands(typed).map((c) => ({ name: c.name, note: t(c.note as never) }));
+    return [...own, ...skills.filter((c) => c.name.startsWith(typed) && !own.some((o) => o.name === c.name))];
+  };
+  /** The row of the `/` menu that Enter runs and Tab completes: the first one, until ↑ or ↓ moves it. */
+  const [slashAt, setSlashAt] = createSignal(0);
+  const [slashShut, setSlashShut] = createSignal(false);
+  const slashRows = () => (slashShut() ? [] : slashMenu());
+  createEffect(
+    on(text, () => {
+      setSlashAt(0);
+      setSlashShut(false);
+    }),
+  );
+  let slashList: HTMLDivElement | undefined;
+  const moveSlash = (by: number) => {
+    const n = slashRows().length;
+    setSlashAt((slashAt() + by + n) % n);
+    queueMicrotask(() => slashList?.children[slashAt()]?.scrollIntoView({ block: "nearest" }));
   };
   const id = () => props.d.head.id;
   createEffect(on(id, (session) => void send({ cmd: "session", session, command: { type: "commands" } })));
@@ -657,14 +696,15 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
       <Show when={usage()}>
         <UsageCard quota={props.d.quota ?? []} />
       </Show>
-      <Show when={slashMenu().length > 0}>
-        <div class="cmp-pop" role="listbox">
-          <For each={slashMenu()}>
-            {(c) => (
+      <Show when={slashRows().length > 0}>
+        <div class="cmp-pop slash-menu" role="listbox" ref={slashList}>
+          <For each={slashRows()}>
+            {(c, i) => (
               <div
                 class="opt"
                 role="option"
-                aria-selected="false"
+                aria-selected={i() === slashAt()}
+                onMouseEnter={() => setSlashAt(i())}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   setText(`/${c.name} `);
@@ -741,6 +781,24 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
           }
         }}
         onKeyDown={(e) => {
+          const row = slashRows()[slashAt()];
+          if (row && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            e.preventDefault();
+            return moveSlash(e.key === "ArrowDown" ? 1 : -1);
+          }
+          if (row && e.key === "Tab") {
+            e.preventDefault();
+            return setText(`/${row.name} `);
+          }
+          if (row && e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            setText(`/${row.name}`);
+            return submit();
+          }
+          if (row && e.key === "Escape") {
+            e.stopPropagation();
+            return setSlashShut(true);
+          }
           const first = mentions()[0];
           if (first && (e.key === "Tab" || e.key === "Enter") && !e.shiftKey) {
             e.preventDefault();

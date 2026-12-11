@@ -116,20 +116,28 @@ export const SESSION_COMMANDS = [
   "skill-doctor",
 ] as const;
 
-/** What the menu says of each session command. */
-export const SESSION_NOTES: Record<(typeof SESSION_COMMANDS)[number], string> = {
-  init: "",
-  debug: "[filter] debug log by category (--debug, --verbose)",
-  cd: "<dir> move the session, keep the conversation",
-  pwd: "the folder of the session",
-  permissions: "[allow|ask|deny <rule> | remove <rule>] the rules, with their file and the working folders",
-  sandbox: "[mode auto-allow|regular|off | fallback allow|strict | exclude <pattern>] the sandbox",
-  hooks: "the hooks, by event and matcher, with their file",
-  memory: "the instruction and memory files of the session, to edit",
-  "reload-skills": "read the skills of the session again",
-  "skill-doctor": "the use and cost of each skill",
-  plugin: "[install|enable|disable|uninstall|update|marketplace …] the plugins and their marketplaces",
+/** Other names of a command: the `/` menu lists them only once they are typed, under the description of the command. */
+export const ALIASES: Record<string, string> = {
+  reset: "clear",
+  new: "clear",
+  quit: "exit",
+  name: "rename",
+  fork: "branch",
+  keymap: "keybindings",
+  bashes: "tasks",
+  settings: "config",
+  "debug-config": "config",
+  experimental: "config",
+  peers: "list-agents",
 };
+
+/** The commands of the `/` menu, each with the key of its description: those of the web, then those the host
+ * reads; aliases only when what is typed matches them. */
+export function menuCommands(typed: string): { name: string; note: string }[] {
+  return [...SLASH_COMMANDS, "usage", ...SESSION_COMMANDS]
+    .filter((name) => name.startsWith(typed) && (typed !== "" || !(name in ALIASES)))
+    .map((name) => ({ name, note: `session.cmd.${ALIASES[name] ?? name}` }));
+}
 
 function autocompact(arg: string): Autocompact | null {
   if (arg === "on" || arg === "off") return arg;

@@ -176,7 +176,7 @@ export function plainStep(title: string): string {
   return m ? `${t(VERBS[m[1] as keyof typeof VERBS])} ${m[2]}`.trim() : title;
 }
 
-/** The path an edit step changed: the first `quoted` part of its title, else the title. */
+/** The path a read or an edit step names: the first `quoted` part of its title, else the title. */
 export const editPath = (step: Step) => /`([^`]+)`/.exec(step.title)?.[1] ?? step.title;
 
 /** A tool call holds on one folded line; a click or ctrl+o opens it. A failure stays open (spec 5.6). The state is

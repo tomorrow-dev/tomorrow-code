@@ -1311,3 +1311,14 @@ textarea.cmp-big {
 .pg-session .perm .ask-options .btn {
   justify-content: flex-start;
 }
+.pg-session .slash-menu {
+  width: min(480px, 100%);
+}
+.pg-session .slash-menu .opt .l {
+  flex: none;
+}
+.pg-session .slash-menu .opt small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
