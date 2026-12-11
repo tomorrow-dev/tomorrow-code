@@ -40,39 +40,37 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
   await evaluate(
     "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))",
   );
-  const rows = Number(await evaluate("document.querySelectorAll('.hm-q').length"));
-  if (rows < 1) throw new Error("la file T'attend est vide");
-  const first = await evaluate("document.querySelector('.hm-q')?.dataset.id");
-  await evaluate("document.querySelector('.hm-q [data-act]')?.click()");
-  await until(`document.querySelector('.hm-q')?.dataset.id !== ${JSON.stringify(first)}`);
-  // Under load the next decision takes the freed place, so the count may stay at 7: the first row changes.
-  if ((await evaluate("document.querySelector('.hm-q')?.dataset.id")) === first)
-    throw new Error("décision non retirée");
+  // « À toi »: the button of a line settles its decision at once, with Undo; the line opens the drawer.
+  const act = ".hm-you [data-act]";
+  const firstId = () => evaluate(`document.querySelector('${act}')?.dataset.id`);
+  if (Number(await evaluate(`document.querySelectorAll('${act}').length`)) < 1)
+    throw new Error("le bloc À toi est vide");
+  const first = await firstId();
+  await evaluate(`document.querySelector('${act}')?.click()`);
+  await until(`document.querySelector('${act}')?.dataset.id !== ${JSON.stringify(first)}`);
+  // Under load the next decision takes the freed place: the first line changes.
+  if ((await firstId()) === first) throw new Error("décision non retirée");
   if (!(await evaluate("!!document.querySelector('#toast button')")))
     throw new Error("pas de toast d'annulation");
   await evaluate("document.querySelector('#toast button')?.click()");
-  await until(`document.querySelector('.hm-q')?.dataset.id === ${JSON.stringify(first)}`);
-  if ((await evaluate("document.querySelector('.hm-q')?.dataset.id")) !== first)
-    throw new Error("annulation sans effet");
-  await evaluate("document.querySelector('.hm-q')?.click()");
+  await until(`document.querySelector('${act}')?.dataset.id === ${JSON.stringify(first)}`);
+  if ((await firstId()) !== first) throw new Error("annulation sans effet");
+  await evaluate("document.querySelector('.hm-you .ui-row-title')?.click()");
   await until("!document.querySelector('.drawer-scrim')?.hidden");
   if (!(await evaluate("!document.querySelector('.drawer-scrim')?.hidden")))
     throw new Error("le tiroir ne s'ouvre pas");
   if (values.scenario === "load") {
-    // Heavy load (145 decisions, 120 sessions): the Vue stays bounded whatever the volume.
-    await until("document.querySelector('.hm-q') && document.querySelector('.ob-s')");
+    // Heavy load (145 decisions, 120 sessions): the home stays bounded whatever the volume.
     const stats = JSON.parse(
       String(
         await evaluate(
-          "JSON.stringify({ qr: document.querySelectorAll('.hm-q').length, obs: document.querySelectorAll('.ob-s').length, ob: document.querySelectorAll('.ob').length, nodes: document.getElementsByTagName('*').length })",
+          "JSON.stringify({ rows: document.querySelectorAll('.pg-view .ui-row').length, nodes: document.getElementsByTagName('*').length })",
         ),
       ),
-    ) as { qr: number; obs: number; ob: number; nodes: number };
+    ) as { rows: number; nodes: number };
     console.log("charge", stats);
-    if (stats.qr > 7) throw new Error(`T'attend affiche ${stats.qr} lignes (max 7)`);
-    if (stats.obs > 6) throw new Error(`Travail affiche ${stats.obs} sessions (max 6)`);
-    if (stats.ob > 4) throw new Error(`Travail affiche ${stats.ob} objectifs (max 4)`);
-    if (stats.nodes > 1200) throw new Error(`${stats.nodes} nœuds DOM sur la Vue (max 1200)`);
+    if (stats.rows > 15) throw new Error(`l'accueil affiche ${stats.rows} lignes (max 15)`);
+    if (stats.nodes > 1200) throw new Error(`${stats.nodes} nœuds DOM sur l'accueil (max 1200)`);
   }
   // Sessions page and the live session page.
   await navigate("/sessions");

@@ -2895,11 +2895,10 @@ body.compact-rail .nav .count {
   box-shadow: var(--shadow-pop);
 }
 .cmp-pop .grp {
-  padding: 7px var(--sp-2) 3px;
-  color: var(--faint);
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
+  color: var(--muted);
   font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-weight: 500;
 }
 .cmp-pop .opt {
   display: flex;
@@ -2911,7 +2910,7 @@ body.compact-rail .nav .count {
   font-size: var(--fs-sm);
 }
 .cmp-pop .opt .l {
-  flex: 1;
+  flex: 1 0 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2919,6 +2918,9 @@ body.compact-rail .nav .count {
   color: var(--strong);
 }
 .cmp-pop .opt small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--muted);
   font-size: var(--fs-xs);
   white-space: nowrap;
@@ -3261,56 +3263,43 @@ body.compact-rail .nav .count {
   text-align: left;
 }
 
-/* Saisie repliée (Vue) : même ligne de texte fermée ou ouverte, la barre d'outils apparaît dessous. */
-.cmp.compact {
-  padding: 0;
-  box-shadow: none;
+/* Réponse du daemon sous la saisie (accueil, nouvelle session) : sur quel projet, ou ce qu'il a compris. */
+.cmp-wrap {
+  position: relative;
 }
-.cmp.compact textarea {
-  min-height: 48px;
-  padding: 13px 44px 13px 40px;
-  line-height: 22px;
+.cmp-wrap .answer {
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  display: grid;
+  gap: var(--sp-3);
 }
-.cmp.compact .cmp-lead {
-  position: absolute;
-  left: 14px;
-  top: 16px;
-  width: 16px;
-  height: 16px;
-  color: var(--faint);
-  pointer-events: none;
-  transition: color var(--t);
-}
-.cmp.compact:not(.open) .cmp-bar {
+.cmp-wrap .answer[hidden] {
   display: none;
 }
-.cmp.compact.open {
-  border-color: var(--muted);
-  box-shadow: var(--shadow-menu);
+.cmp-wrap .answer .top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--muted);
 }
-.cmp.compact.open .cmp-lead {
-  color: var(--strong);
+.cmp-wrap .answer .top .x {
+  margin-left: auto;
 }
-.cmp.compact.open textarea {
-  padding-right: 14px;
+.cmp-wrap .answer p {
+  margin: 0;
 }
-.cmp.compact .cmp-bar {
-  padding: 0 var(--sp-2) var(--sp-2) 6px;
-  animation: cmpIn 0.14s ease-out;
+.cmp-wrap .answer .acts {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
 }
-.cmp.compact .cmp-att {
-  margin: 10px 10px 0 40px;
-}
-@keyframes cmpIn {
-  from {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cmp.compact .cmp-bar {
-    animation: none;
-  }
+.cmp-hint {
+  color: var(--muted);
+  font-size: var(--fs-xs);
 }
 .cmp.below .cmp-pop {
   bottom: auto;

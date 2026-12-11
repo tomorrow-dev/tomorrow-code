@@ -6,7 +6,7 @@ import "./ui.css";
  * they line up from one row to the next. The actions show on hover. The whole line opens `href` or runs `onOpen`.
  */
 export function Row(props: {
-  title: string;
+  title: JSX.Element;
   status?: JSX.Element;
   /** Badges, right after the title. */
   children?: JSX.Element;

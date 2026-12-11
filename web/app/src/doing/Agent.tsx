@@ -47,19 +47,6 @@ export function AgentLine(props: { s: Session }) {
   );
 }
 
-/** « 2 agents au travail », at the head of the home; opens the list of the sessions. */
-export function AgentCount(props: { sessions: Session[] }) {
-  const n = () => props.sessions.filter(isWorking).length;
-  return (
-    <Show when={n() > 0}>
-      <a class="agent-count" href={href("/sessions")} title={t("doing.count_title")}>
-        <span class="st run" />
-        <b>{t("doing.count", { n: n() })}</b>
-      </a>
-    </Show>
-  );
-}
-
 /** The row of the session of a head, for what only the list of sessions tells (its last call). */
 const rowOf = (head: SessionHead): Session | undefined => state.sessions.find((s) => s.id === head.id);
 

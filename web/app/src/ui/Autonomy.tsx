@@ -1,11 +1,19 @@
 import { createSignal, For, Show } from "solid-js";
 import { refusal, state } from "../data";
+import type { Autonomy } from "../gen/Autonomy";
 import type { AutonomyChoice } from "../gen/AutonomyChoice";
 import { t } from "../i18n";
 import { toast } from "../ui";
 
 /** From the least to the most on its own: Careful, Balanced, Hands-off. */
 export const LEVELS: AutonomyChoice[] = ["validate_all", "validate_deliveries", "autopilot"];
+
+/** The level of a session's autonomy, said with the words of the project levels. */
+export const CHOICE: Record<Autonomy, AutonomyChoice> = {
+  cautious: "validate_all",
+  balanced: "validate_deliveries",
+  autonomous: "autopilot",
+};
 
 /** The level of autonomy of a project, Balanced when it has none yet. */
 export const levelOf = (project: string): AutonomyChoice =>

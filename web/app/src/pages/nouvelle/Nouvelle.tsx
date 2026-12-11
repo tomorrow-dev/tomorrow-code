@@ -1,7 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import { asksYou, state } from "../../data";
 import { isProject, projectName } from "../../format";
-import type { HostRoute } from "../../gen/HostRoute";
 import type { Starter } from "../../gen/Starter";
 import type { Key } from "../../i18n";
 import { say, t } from "../../i18n";
@@ -10,48 +9,37 @@ import { href, param, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import type { IconName } from "../../shell/icons";
 import { groupOf, inScope } from "../../shell/scope";
+import { CHOICE } from "../../ui/Autonomy";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { reached } from "../sessions/slots";
 import { Resume } from "../shared/Resume";
-import { Composer, host, pick, setHost } from "../view/Composer";
+import { Composer, host, pick, route } from "../view/Composer";
 import "./nouvelle.css";
 import { getJson } from "../../net";
 
-const LEVELS = ["cautious", "balanced", "autonomous"] as const;
+const AUTONOMY = ["cautious", "balanced", "autonomous"] as const;
 const STARTER_ICON: Record<Starter["kind"], IconName> = { paused: "pause", ticket: "target", failed: "x" };
 
 const load = (p: string): Promise<Starter[]> => getJson(`/api/starters?p=${encodeURIComponent(p)}`);
 
-/** Where a session of `p` would start; the choice is preselected and stays changeable. */
-async function route(p: string): Promise<HostRoute> {
-  const routed = await getJson<HostRoute>(`/api/route?p=${encodeURIComponent(p)}`);
-  setHost(routed.host);
-  return routed;
-}
-
 export default function Nouvelle() {
   const scoped = () => state.projects.find((p) => isProject(p.id, project()));
   const [starters, { refetch: refetchStarters }] = createResource(() => scoped()?.id ?? project(), load);
-  const [routed, { refetch: refetchRoute }] = createResource(
-    () => state.projects[pick.proj]?.path ?? project(),
-    route,
-  );
   const hour = new Date().getHours();
   const target = () => state.projects[pick.proj];
-  const level = () => LEVELS[pick.level] ?? "balanced";
-  const inherited = () =>
-    target() &&
-    pick.level === ({ cautious: 0, balanced: 1, autonomous: 2 }[target()?.autonomy ?? "balanced"] ?? 1);
+  const level = () => AUTONOMY[pick.level] ?? "balanced";
+  const inherited = () => target() && CHOICE[level()] === target()?.level;
   const working = (of: (project: string) => boolean) =>
     state.sessions.filter((s) => s.state === "working" && of(s.project)).length;
   const full = createMemo(() => {
     const p = target();
     if (!p) return undefined;
     const group = groupOf(p.id);
-    const place = routed()?.places.find((x) => x.host === host() && x.online);
+    const where = host() || route()?.host;
+    const place = route()?.places.find((x) => x.host === where && x.online);
     const machine =
-      state.hosts.find((h) => h.id === host() || h.name === host()) ??
-      (host() === "local" ? state.hosts[0] : undefined);
+      state.hosts.find((h) => h.id === where || h.name === where) ??
+      (where === "local" ? state.hosts[0] : undefined);
     return reached([
       { of: p.id, cap: p.slots, used: working((s) => s === p.id) },
       ...(group
@@ -103,7 +91,7 @@ export default function Nouvelle() {
               <>
                 <Icon name="right" />
                 <span>
-                  {t(`cmp.level.${level()}` as Key)}
+                  {t(`lvl.${CHOICE[level()]}`)}
                   {inherited() ? t("new.project_setting") : t("new.this_session")} ·{" "}
                   {t(`new.next.${level()}` as Key)}
                 </span>
@@ -118,32 +106,8 @@ export default function Nouvelle() {
           </Show>
         </div>
 
-        <Show when={routed.error}>
-          <ErrorCard what={t("new.what_route")} retry={() => void refetchRoute()} />
-        </Show>
         <Show when={starters.error}>
           <ErrorCard what={t("new.what_starters")} retry={() => void refetchStarters()} />
-        </Show>
-        <Show when={routed()}>
-          {(r) => (
-            <label class="route">
-              <Icon name="right" />
-              <span>{t("new.host")}</span>
-              <select value={host()} onChange={(e) => setHost(e.currentTarget.value)}>
-                <For each={r().places}>
-                  {(p) => (
-                    <option value={p.host} disabled={!p.online}>
-                      {p.host === "local" ? t("new.host_local") : p.host} ·{" "}
-                      {p.online ? t("new.host_free", { n: p.free }) : t("new.host_offline")}
-                    </option>
-                  )}
-                </For>
-              </select>
-              <Show when={host() === r().host}>
-                <span>({t(`new.why.${r().why.replaceAll(" ", "_")}` as Key)})</span>
-              </Show>
-            </label>
-          )}
         </Show>
 
         <Resume project={target()?.id ?? project()} />

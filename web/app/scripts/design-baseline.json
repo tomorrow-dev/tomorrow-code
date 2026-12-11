@@ -2,7 +2,6 @@
   "font-size": {
     "src/pages/onboarding/first-run.css": 1,
     "src/pages/session/session.css": 4,
-    "src/pages/view/view.css": 1,
     "src/styles.css": 3
   },
   "inline-style": {
@@ -44,14 +43,14 @@
     "src/pages/delivery/delivery.css": 10,
     "src/pages/extensions/extensions.css": 2,
     "src/pages/journal/journal.css": 12,
-    "src/pages/nouvelle/nouvelle.css": 5,
+    "src/pages/nouvelle/nouvelle.css": 4,
     "src/pages/onboarding/first-run.css": 4,
     "src/pages/session/session.css": 32,
     "src/pages/sessions/sessions.css": 2,
     "src/pages/shared/resume.css": 1,
     "src/pages/shared/routines.css": 1,
-    "src/pages/view/view.css": 65,
-    "src/styles.css": 107,
+    "src/pages/view/view.css": 49,
+    "src/styles.css": 102,
     "src/ui/ui.css": 1
   }
 }

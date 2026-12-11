@@ -9,6 +9,7 @@ import { Code } from "../../rich";
 import { href, navigate, param } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
+import { CHOICE } from "../../ui/Autonomy";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Rich } from "../session/Rich";
 import { Part } from "../session/Step";
@@ -77,7 +78,7 @@ export function DeliveryView(props: { pr: string; page?: boolean }) {
                   </Show>
                   <span class="tag">{d().objective}</span>
                   <span class="tag">
-                    {t(`cmp.level.${d().autonomy}` as const).toLowerCase()} · {duration(d().secs)}
+                    {t(`lvl.${CHOICE[d().autonomy]}`).toLowerCase()} · {duration(d().secs)}
                   </span>
                 </div>
               </div>

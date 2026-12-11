@@ -5,8 +5,7 @@ export const fr = {
   "new.waiting": "{n} décisions t'attendent",
   "new.project_setting": " (réglage du projet)",
   "new.this_session": " (pour cette session)",
-  "new.next.cautious":
-    "Worktree neuf depuis main · tu suis le travail · chaque action risquée te sera demandée",
+  "new.next.cautious": "Tu suis le travail · chaque action risquée te sera demandée",
   "new.next.balanced":
     "Quelques questions groupées dans T'attend · puis l'agent avance seul dans les règles · livraison avec preuves",
   "new.next.autonomous":
@@ -19,15 +18,7 @@ export const fr = {
   "new.waiting_sessions": "{n} sessions attendent",
   "new.last_sessions": "Dernières sessions du dossier",
   "new.resume_enter": "Entrée reprend la première",
-  "new.host": "Hôte",
   "new.what_starters": "les suggestions",
-  "new.what_route": "les machines disponibles",
-  "new.host_local": "ce poste",
-  "new.host_free": "{n} places libres",
-  "new.host_offline": "hors ligne",
-  "new.why.chosen": "choisi",
-  "new.why.preferred_host": "hôte préféré du projet",
-  "new.why.most_free_places": "le plus de places libres",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -37,7 +28,7 @@ export const en: Record<keyof typeof fr, string> = {
   "new.waiting": "{n} decisions wait for you",
   "new.project_setting": " (project setting)",
   "new.this_session": " (for this session)",
-  "new.next.cautious": "New worktree from main · you follow the work · every risky action will be asked",
+  "new.next.cautious": "You follow the work · every risky action will be asked",
   "new.next.balanced":
     "A few grouped questions in Waits for you · then the agent goes on within the rules · delivery with proofs",
   "new.next.autonomous":
@@ -50,13 +41,5 @@ export const en: Record<keyof typeof fr, string> = {
   "new.waiting_sessions": "{n} sessions waiting",
   "new.last_sessions": "Last sessions of the folder",
   "new.resume_enter": "Enter resumes the first",
-  "new.host": "Host",
   "new.what_starters": "the suggestions",
-  "new.what_route": "the available machines",
-  "new.host_local": "this machine",
-  "new.host_free": "{n} free places",
-  "new.host_offline": "offline",
-  "new.why.chosen": "chosen",
-  "new.why.preferred_host": "preferred host of the project",
-  "new.why.most_free_places": "most free places",
 };

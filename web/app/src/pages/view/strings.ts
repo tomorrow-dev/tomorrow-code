@@ -1,4 +1,14 @@
 export const fr = {
+  "home.you": "À toi",
+  "home.you_more": "{n} autres t'attendent",
+  "home.you_more_one": "1 autre t'attend",
+  "home.running": "En cours",
+  "home.recent": "Sessions récentes",
+  "home.see_all": "Tout voir",
+  "home.week": "Cette semaine : {n} livrés",
+  "home.week_one": "Cette semaine : 1 livré",
+  "home.week_ms": "jalon « {title} » à {pct} %",
+  "home.to_work": "Voir dans Travail",
   "ac.agents": "Agents",
   "ac.files": "Fichiers",
   "ac.resources": "Ressources MCP",
@@ -88,6 +98,16 @@ export const fr = {
 };
 
 export const en: Record<keyof typeof fr, string> = {
+  "home.you": "Up to you",
+  "home.you_more": "{n} more wait for you",
+  "home.you_more_one": "1 more waits for you",
+  "home.running": "Running",
+  "home.recent": "Recent sessions",
+  "home.see_all": "See all",
+  "home.week": "This week: {n} shipped",
+  "home.week_one": "This week: 1 shipped",
+  "home.week_ms": "milestone “{title}” at {pct}%",
+  "home.to_work": "See in Work",
   "ac.agents": "Agents",
   "ac.files": "Files",
   "ac.resources": "MCP resources",
