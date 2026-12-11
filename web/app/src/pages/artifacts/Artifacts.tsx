@@ -1,9 +1,15 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { age, fullDate } from "../../format";
 import { t } from "../../i18n";
 import { http } from "../../net";
 import { createResource } from "../../resource";
+import { navigate } from "../../router";
+import { Icon } from "../../shell/Icon";
+import { Empty } from "../../ui/Empty";
+import { PageHeader } from "../../ui/PageHeader";
+import { Row } from "../../ui/Row";
 
-interface Row {
+interface Artifact {
   id: string;
   link: string;
   version: number;
@@ -12,9 +18,9 @@ interface Row {
   at_ms: number;
 }
 
-async function load(): Promise<Row[]> {
+async function load(): Promise<Artifact[]> {
   const res = await http("/api/artifacts");
-  return res.ok ? ((await res.json()) as Row[]) : [];
+  return res.ok ? ((await res.json()) as Artifact[]) : [];
 }
 
 const PINS = "tmrw.artifacts.pinned";
@@ -45,24 +51,52 @@ export default function Artifacts() {
     }
   };
   return (
-    <div class="page">
-      <Show when={rows().length > 0} fallback={<p>{t("artifacts.empty")}</p>}>
-        <For each={rows()}>
-          {(row) => (
-            <p>
-              <button type="button" aria-pressed={pins().includes(row.id)} onClick={() => toggle(row.id)}>
-                {pins().includes(row.id) ? t("artifacts.unpin") : t("artifacts.pin")}
-              </button>{" "}
-              <a href={row.link} target="_blank" rel="noopener">
-                {row.title}
-              </a>{" "}
-              <small>
-                {row.kind} · v{row.version} · {new Date(row.at_ms).toLocaleString()}
-              </small>
-            </p>
-          )}
-        </For>
-      </Show>
-    </div>
+    <main class="page ui-page pg-artifacts">
+      <PageHeader title={t("nav.artifacts")} count={rows().length || undefined} />
+      <div class="ui-scroll">
+        <Show
+          when={rows().length > 0}
+          fallback={
+            <Show when={!raw.loading}>
+              <Empty
+                icon="file"
+                text={t("artifacts.empty")}
+                action={{ label: t("nav.new_session"), run: () => navigate("/new") }}
+              />
+            </Show>
+          }
+        >
+          <For each={rows()}>
+            {(row) => (
+              <Row
+                title={row.title}
+                status={<Icon name="file" />}
+                project={`${row.kind} · v${row.version}`}
+                onOpen={() => window.open(row.link, "_blank", "noopener")}
+                meta={
+                  <span title={fullDate(Math.floor(row.at_ms / 1000))}>
+                    {age(Math.floor(row.at_ms / 1000)) || t("drawer.now")}
+                  </span>
+                }
+                actions={
+                  <button
+                    class="btn sm ghost"
+                    type="button"
+                    aria-pressed={pins().includes(row.id)}
+                    onClick={() => toggle(row.id)}
+                  >
+                    {pins().includes(row.id) ? t("artifacts.unpin") : t("artifacts.pin")}
+                  </button>
+                }
+              >
+                <Show when={pins().includes(row.id)}>
+                  <span class="tag">{t("artifacts.pinned")}</span>
+                </Show>
+              </Row>
+            )}
+          </For>
+        </Show>
+      </div>
+    </main>
   );
 }
