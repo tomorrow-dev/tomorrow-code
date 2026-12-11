@@ -137,14 +137,14 @@
     --border-strong: #d4d4d8;
     --text: #3f3f46;
     --strong: #09090b;
-    --muted: #71717a;
-    --faint: #75757f;
+    --muted: #63636b;
+    --faint: #68686f;
     --fill: #18181b;
     --ink: #ffffff;
     --lift: rgba(0, 0, 0, 0.035);
     --ok: #15803d;
     --bad: #b91c1c;
-    --warn: #b45309;
+    --warn: #a14a08;
     --ok-bg: rgba(21, 128, 61, 0.08);
     --bad-bg: rgba(185, 28, 28, 0.07);
     --warn-bg: rgba(180, 83, 9, 0.08);
@@ -156,7 +156,7 @@
     --run-bg: rgba(13, 148, 136, 0.08);
     --p1: #db2777;
     --p2: #ea580c;
-    --p3: #0284c7;
+    --p3: #0369a1;
     --shadow-panel: -12px 0 32px rgba(0, 0, 0, 0.08);
     color-scheme: light;
   }
@@ -170,14 +170,14 @@
   --border-strong: #d4d4d8;
   --text: #3f3f46;
   --strong: #09090b;
-  --muted: #71717a;
-  --faint: #75757f;
+  --muted: #63636b;
+  --faint: #68686f;
   --fill: #18181b;
   --ink: #ffffff;
   --lift: rgba(0, 0, 0, 0.035);
   --ok: #15803d;
   --bad: #b91c1c;
-  --warn: #b45309;
+  --warn: #a14a08;
   --ok-bg: rgba(21, 128, 61, 0.08);
   --bad-bg: rgba(185, 28, 28, 0.07);
   --warn-bg: rgba(180, 83, 9, 0.08);
@@ -189,7 +189,7 @@
   --run-bg: rgba(13, 148, 136, 0.08);
   --p1: #db2777;
   --p2: #ea580c;
-  --p3: #0284c7;
+  --p3: #0369a1;
   --shadow-panel: -12px 0 32px rgba(0, 0, 0, 0.08);
   color-scheme: light;
 }
@@ -2316,7 +2316,7 @@ body.compact-rail .nav .count {
 /* Composer partagé (nouvelle session, session) */
 .cmp {
   position: relative;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
   padding: 10px 10px var(--sp-2);
@@ -2326,7 +2326,7 @@ body.compact-rail .nav .count {
   transition: border-color var(--t);
 }
 .cmp:focus-within {
-  border-color: var(--muted);
+  border-color: var(--border-strong);
 }
 .cmp.drag {
   border-style: dashed;
