@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createRoot, createSignal, on } from "solid-js";
-import { createStore, produce, reconcile } from "solid-js/store";
+import { createStore, produce, reconcile, unwrap } from "solid-js/store";
 import type { DetailChange } from "../../gen/DetailChange";
 import type { DetailDelta } from "../../gen/DetailDelta";
 import type { SessionDetail } from "../../gen/SessionDetail";
@@ -37,6 +37,9 @@ function announce(session: string, c: DetailChange): void {
 
 export type DetailLoad = "loading" | "ready" | "missing" | "error";
 
+/** The last version of each session seen in this tab: what the page shows while tmrw cannot be reached. */
+const known = new Map<string, SessionDetail>();
+
 /**
  * One session: its snapshot, then its numbered deltas, in a stream shared by the tabs open on it; the stream is cut
  * after 30 s on a hidden tab.
@@ -56,6 +59,9 @@ export function createSessionDetail(param: () => string) {
     let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
     let current = "";
 
+    const remember = () => {
+      if (detail.value) known.set(detail.value.head.id, unwrap(detail.value));
+    };
     const close = () => {
       stream?.close();
       stream = undefined;
@@ -115,7 +121,8 @@ export function createSessionDetail(param: () => string) {
     createEffect(
       on(id, () => {
         close();
-        setDetail("value", null);
+        remember();
+        setDetail("value", known.get(id()) ?? null);
         setLoad("loading");
         void start();
       }),
@@ -144,6 +151,7 @@ export function createSessionDetail(param: () => string) {
       buffered,
       retry: () => void start(),
       dispose: () => {
+        remember();
         document.removeEventListener("visibilitychange", onVisibility);
         close();
         dispose();

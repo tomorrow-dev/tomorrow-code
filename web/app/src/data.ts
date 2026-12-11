@@ -41,6 +41,10 @@ export type Load = "loading" | "ready" | "error";
 const [load, setLoad] = createSignal<Load>("loading");
 /** False once the stream broke or the daemon did not answer: not before it opened, nor while a hidden tab has it cut. */
 const [connected, setConnected] = createSignal(true);
+/** False while the device has no network: a stream may stay open on a dead link long after it. */
+const [network, setNetwork] = createSignal(navigator.onLine !== false);
+addEventListener("online", () => setNetwork(true));
+addEventListener("offline", () => setNetwork(false));
 
 /** Simulated state (`?state=`, formerly `?etat=`), for design review without a daemon in that state. */
 export const STATES = ["loading", "empty", "error", "offline", "load"] as const;
@@ -57,7 +61,7 @@ const derived = createRoot(() => ({
     if (s === "error") return "error";
     return load();
   }),
-  online: createMemo(() => (simulated() === "offline" ? false : connected())),
+  online: createMemo(() => (simulated() === "offline" ? false : connected() && network())),
   isEmpty: createMemo(() => simulated() === "empty" || (load() === "ready" && state.projects.length === 0)),
   waiting: createMemo(() => state.decisions.filter(asksYou).length),
   working: createMemo(() => state.sessions.filter((s) => s.state === "working").length),

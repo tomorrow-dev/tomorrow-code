@@ -222,6 +222,7 @@ export const fr = {
     "La liste des projets n'a pas pu être lue : les filtres par projet peuvent être faux.",
   "err.title": "Je n'ai pas pu charger {what}.",
   "err.cause": "Ton travail est en sécurité. Réessaie dans un instant.",
+  "err.unreachable": "Je n'arrive pas à joindre tmrw.",
   "state.simulated": "État simulé : {state}",
   "state.empty": "Rien ici pour l'instant.",
   "page.missing": "Cette page n'existe pas.",

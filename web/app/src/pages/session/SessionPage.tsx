@@ -10,7 +10,7 @@ import {
   Show,
   Suspense,
 } from "solid-js";
-import { send, state } from "../../data";
+import { online, send, state } from "../../data";
 import { Starting } from "../../doing/Agent";
 import { useItems } from "../../doing/items";
 import { sessionTitle } from "../../doing/rules";
@@ -103,10 +103,14 @@ export default function SessionPage() {
   // The stream of a loaded session that stays cut for a moment: said on the page, with a way to take it up again.
   const [cut, setCut] = createSignal(false);
   createEffect(() => {
-    if (session.connected() || session.load() !== "ready") return setCut(false);
+    // Offline, the banner of the app says it already.
+    if (session.connected() || !online() || session.load() === "loading" || session.load() === "missing")
+      return setCut(false);
     const timer = setTimeout(() => setCut(true), 1500);
     onCleanup(() => clearTimeout(timer));
   });
+  // Back online, a session that could not be read is read again.
+  createEffect(on(online, (on) => on && session.load() === "error" && session.retry(), { defer: true }));
   const d = () => session.detail();
   createEffect(() =>
     setSessionCommands(d()?.commands.map((c) => ({ name: c.name, summary: c.summary })) ?? []),
@@ -249,11 +253,17 @@ export default function SessionPage() {
           fallback={
             <main class="page">
               <Show
-                when={session.load() === "loading"}
+                when={session.load() === "loading" && online()}
                 fallback={
                   <Show
                     when={session.load() === "missing"}
-                    fallback={<ErrorCard what={t("session.what")} retry={session.retry} />}
+                    fallback={
+                      online() ? (
+                        <ErrorCard what={t("session.what")} retry={session.retry} />
+                      ) : (
+                        <ErrorCard title={t("err.unreachable")} retry={session.retry} />
+                      )
+                    }
                   >
                     <div class="box" role="alert">
                       <div class="calm">
@@ -293,7 +303,7 @@ export default function SessionPage() {
                     </button>
                   </div>
                 </Show>
-                <Show when={items.failed()}>
+                <Show when={items.failed() && online()}>
                   <ErrorCard what={t("doing.items_what")} retry={items.retry} />
                 </Show>
                 <header class="s-head">

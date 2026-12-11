@@ -1071,7 +1071,7 @@ svg.i {
 .banner .i {
   color: var(--bad);
 }
-.offline .page {
+.offline :is(.page, .sess) {
   opacity: 0.55;
   filter: grayscale(1);
 }

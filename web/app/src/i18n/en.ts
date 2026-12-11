@@ -220,6 +220,7 @@ export const en: Record<CoreKey, string> = {
   "state.registry_error": "The list of projects could not be read: the filters by project may be wrong.",
   "err.title": "I couldn't load {what}.",
   "err.cause": "Your work is safe. Try again in a moment.",
+  "err.unreachable": "I can't reach tmrw.",
   "state.simulated": "Simulated state: {state}",
   "state.empty": "Nothing here yet.",
   "page.missing": "This page doesn't exist.",
