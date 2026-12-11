@@ -1478,7 +1478,7 @@ impl SessionHost for Switcher {
     fn launch_autonomous(&self, intention: &str) -> Result<(), String> {
         let dirs = tmrw_config::Dirs::from_env().map_err(|error| error.to_string())?;
         let paths = crate::daemon::DaemonPaths::from_dirs(&dirs, None);
-        let params = serde_json::json!({ "intention": intention });
+        let params = serde_json::json!({ "intention": intention, "root": self.inner.cwd });
         std::thread::spawn(move || {
             tokio::runtime::Builder::new_current_thread()
                 .enable_all()

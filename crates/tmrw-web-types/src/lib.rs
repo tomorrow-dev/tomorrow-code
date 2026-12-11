@@ -4096,9 +4096,11 @@ pub enum Reply {
     Started {
         session: String,
     },
-    /// Autonomous work: the intention is a planner node that frames it in the inbox first.
-    Framing {
-        node: u64,
+    /// Autonomous work: the intention is the « To do » item `item` of the backlog of `project`,
+    /// which the pilot takes.
+    Filed {
+        project: String,
+        item: String,
     },
     AskProject,
     /// The folder was never trusted, or what it runs changed: nothing starts before the person

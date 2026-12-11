@@ -5,4 +5,4 @@ import type { TrustScreen } from "./TrustScreen";
 /**
  * Answer of the daemon to an `Intent`.
  */
-export type Reply = { "reply": "answer", text: string, actions: Array<ReplyAction>, } | { "reply": "started", session: string, } | { "reply": "framing", node: number, } | { "reply": "ask_project" } | { "reply": "trust", screen: TrustScreen, };
+export type Reply = { "reply": "answer", text: string, actions: Array<ReplyAction>, } | { "reply": "started", session: string, } | { "reply": "filed", project: string, item: string, } | { "reply": "ask_project" } | { "reply": "trust", screen: TrustScreen, };

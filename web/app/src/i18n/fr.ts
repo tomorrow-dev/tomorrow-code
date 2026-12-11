@@ -299,7 +299,7 @@ export const fr = {
   "composer.close": "Fermer",
   "composer.error": "Le daemon n'a pas répondu",
   "composer.started": "Session lancée",
-  "composer.framing": "Questions d’abord : elles attendent dans la boîte de réception",
+  "composer.filed": "Ajouté à Travail : je m’en occupe seul",
   "composer.deep": "Profondeur autonome",
   "composer.direct": "Profondeur directe",
   "queue.hint_browse": "parcourir",

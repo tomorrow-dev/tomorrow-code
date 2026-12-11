@@ -295,7 +295,7 @@ export const en: Record<CoreKey, string> = {
   "composer.close": "Close",
   "composer.error": "The daemon did not answer",
   "composer.started": "Session started",
-  "composer.framing": "Questions first: they wait in the inbox",
+  "composer.filed": "Added to Work: I take it on my own",
   "composer.deep": "Autonomous depth",
   "composer.direct": "Direct depth",
   "queue.hint_browse": "browse",

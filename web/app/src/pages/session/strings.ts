@@ -406,8 +406,7 @@ export const fr = {
     "Cadrée avec tes réponses, puis menée seule à part : cette conversation reste libre.",
   "session.perm.hand_off": "Confier en autonome",
   "session.perm.here": "Continuer ici (recommandé)",
-  "session.perm.handed_off":
-    "Confié en autonome : ses questions arrivent dans la boîte de réception, suis-le dans Travail",
+  "session.perm.handed_off": "Confié en autonome : ajouté à Travail, je m’en occupe seul",
   "session.perm.hand_off_failed": "Impossible de la confier : la tâche continue ici",
   "session.ask.note": "Note (Tab)",
   "session.review.title": "Revue du tour",
@@ -856,7 +855,7 @@ export const en: Record<keyof typeof fr, string> = {
     "Framed with your answers, then carried out on its own: this conversation stays free.",
   "session.perm.hand_off": "Hand off to autonomous work",
   "session.perm.here": "Continue here (recommended)",
-  "session.perm.handed_off": "Handed off: its questions come to the inbox, follow it in Work",
+  "session.perm.handed_off": "Handed off: added to Work, I take it on my own",
   "session.perm.hand_off_failed": "Could not hand it off: the task goes on here",
   "session.ask.note": "Note (Tab)",
   "session.review.title": "Turn review",

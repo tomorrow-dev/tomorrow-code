@@ -1880,21 +1880,17 @@ impl Backend for DaemonBackend {
                     },
                 }
             }
-            // Direct by default, as in Claude Code: only an intention marked autonomous is framed.
+            // Direct by default, as in Claude Code: only an intention marked autonomous is filed in
+            // the backlog of its project, for the pilot.
             Command::Intent {
                 text,
+                project: Some(project),
                 autonomous: Some(true),
-                ..
             } => {
-                let journal = self.data.join("journal.db");
-                let launched = super::intent::launch(
-                    Some(&journal),
-                    &serde_json::json!({ "intention": text }),
-                )
-                .map_err(|error| Rejected::new(error.message))?;
-                Ok(Some(Reply::Framing {
-                    node: launched["node"].as_u64().unwrap_or_default(),
-                }))
+                self.known_project(Some(project.clone()))?;
+                let item =
+                    super::intent::file(Path::new(&project), &text).map_err(Rejected::new)?;
+                Ok(Some(Reply::Filed { project, item }))
             }
             Command::Intent {
                 text,

@@ -581,7 +581,8 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
         Err("/ticket is not available in this session.".to_owned())
     }
 
-    /// Files `intention` as autonomous work: the planner frames it, then the PRs run on their own.
+    /// Files `intention` as autonomous work: a « To do » item of the backlog of the session's
+    /// project, which the pilot takes.
     ///
     /// # Errors
     /// A message for the user.

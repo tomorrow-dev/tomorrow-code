@@ -36,8 +36,8 @@ const DELEGATE_BODY: Localized = Localized::new(
 const HAND_OFF: Localized = Localized::new("Confier en autonome", "Hand off to autonomous work");
 const HERE: Localized = Localized::new("Continuer ici (recommandé)", "Continue here (recommended)");
 const HANDED_OFF: Localized = Localized::new(
-    "Confié en autonome : ses questions arrivent dans /inbox, et tu le suis dans Travail sur le web.",
-    "Handed off: its questions come to /inbox, and you follow it in Work on the web.",
+    "Confié en autonome : ajouté à Travail, je m'en occupe seul ; ses questions arrivent dans /inbox.",
+    "Handed off: added to Work, I take it on my own; its questions come to /inbox.",
 );
 const COMMANDS: Localized = Localized::new("les commandes {}", "{} commands");
 const ALWAYS_HERE: Localized = Localized::new(

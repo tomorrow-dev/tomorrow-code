@@ -384,7 +384,7 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
       }),
     );
 
-  /** Without a project (or for all of them), the daemon asks which one, or frames the work when it is deep. */
+  /** Without a project (or for all of them), the daemon asks which one, or files the work in Work when it is deep. */
   const go = async (value: string, p: string) => {
     const reply = await launch(
       ask,
@@ -394,7 +394,7 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
     if (reply === "declined") return;
     setDeep(null);
     if (!reply) return toast(t("composer.error"));
-    if (reply.reply === "framing") return toast(t("composer.framing"));
+    if (reply.reply === "filed") return toast(t("composer.filed"));
     if (reply.reply === "started") {
       toast(t("composer.started"));
       navigate(`/session?s=${reply.session}`);

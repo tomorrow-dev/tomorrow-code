@@ -138,7 +138,7 @@ export function PermissionCard(props: { d: SessionDetail }) {
       project: props.d.head.project || null,
       autonomous: true,
     });
-    const filed = reply?.reply === "framing";
+    const filed = reply?.reply === "filed";
     toast(t(filed ? "session.perm.handed_off" : "session.perm.hand_off_failed"), { error: !filed });
     answer(id, filed ? { type: "allow" } : { type: "deny", instruction: null });
   };
