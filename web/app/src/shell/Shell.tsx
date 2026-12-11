@@ -16,7 +16,7 @@ import { loadStrings, type Namespace, t } from "../i18n";
 import { ALL_PAGES } from "../nav";
 import View from "../pages/view/View";
 import { pushOffered } from "../push";
-import { navigate, param, path, project } from "../router";
+import { navigate, path, project } from "../router";
 import { cycleTheme } from "../theme";
 import {
   keysOpen,
@@ -53,7 +53,6 @@ const page = (ns: Namespace | Namespace[], load: () => Promise<{ default: Compon
   lazy(() => Promise.all([loadStrings(ns), load()]).then(([, m]) => m));
 const Sessions = page(["sessions", "doing"], () => import("../pages/sessions/Sessions"));
 const SessionPage = page(["session", "doing"], () => import("../pages/session/SessionPage"));
-const Running = page(["sessions", "doing"], () => import("../pages/sessions/Running"));
 const Autonomie = page(["autonomy", "doing"], () => import("../pages/autonomie/Autonomie"));
 const Travail = page(["backlog", "doing"], () => import("../pages/backlog/Travail"));
 const Capacite = page(["capacity", "onboarding"], () => import("../pages/capacite/Capacite"));
@@ -200,9 +199,6 @@ export function Shell() {
           <Switch fallback={<Stub />}>
             <Match when={path() === "/"}>
               <View />
-            </Match>
-            <Match when={path() === "/sessions" && param("filter") === "running"}>
-              <Running />
             </Match>
             <Match when={path() === "/sessions"}>
               <Sessions />
