@@ -3098,8 +3098,9 @@ impl Backend for DaemonBackend {
         let (projects, rows) = self.journal_scope();
         let now = jiff::Timestamp::now().as_second();
         let mut bilan = super::journal_page::JournalPage::new(&journal, &projects, &rows)
-            .with_deliveries(super::backlog::delivered(
-                super::productivity::Productivity::new(&self.data).delivered_since(now - 60 * DAY),
+            .with_deliveries(super::backlog::done_since(
+                &super::productivity::Productivity::new(&self.data).flow(),
+                now - 60 * DAY,
             ))
             .bilan(period, now);
         bilan.capacity_pct = week_used();

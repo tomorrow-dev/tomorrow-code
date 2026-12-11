@@ -160,11 +160,3 @@ export async function readColumn(
   } while (cursor);
   return { ...page, items };
 }
-
-/** The local midnight of the Monday of this week, in Unix seconds: where « this week » starts. */
-export function monday(): number {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d.getTime() / 1000;
-}

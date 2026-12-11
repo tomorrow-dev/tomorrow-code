@@ -3,7 +3,6 @@ import { saved } from "../../activity/store";
 import { ask, asksYou, isEmpty, state } from "../../data";
 import { decisionTitle, dueIn, firstSentence, queue } from "../../decisions";
 import { clock, dayClock, duration, longDay, plainDate, plainTitle, projectName } from "../../format";
-import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { Bilan } from "../../gen/Bilan";
 import type { BilanPeriod } from "../../gen/BilanPeriod";
@@ -25,7 +24,7 @@ import { ErrorCard } from "../../ui/ErrorCard";
 import { Mark } from "../../ui/Mark";
 import { PageHeader } from "../../ui/PageHeader";
 import { Skeleton } from "../../ui/Skeleton";
-import { backlogStamp, monday, readColumn } from "../backlog/backlog";
+import { backlogStamp, readColumn } from "../backlog/backlog";
 import { EmptyBig } from "../shared/EmptyBig";
 import { setOpenDecision } from "../view/openDecision";
 import "./journal.css";
@@ -108,41 +107,36 @@ async function loadHistory(p: { q: string; state: string; repo: string; source: 
   return getJson(`/api/history?${new URLSearchParams(p)}`);
 }
 
-/** The head of « this week »: the items done since Monday (the pace), in progress and to check, the nearest milestone. */
+/** The head of « this week »: in progress and to check, the nearest milestone. */
 interface WeekHead {
-  done: BacklogItem[];
   doing: number;
   test: number;
   milestone: BacklogMilestone | undefined;
 }
 
 async function loadWeekHead(scope: { p: string; v: number }): Promise<WeekHead | null> {
-  const since = monday();
-  const recent = (i: BacklogItem) => (i.done_at ?? 0) >= since;
-  const [done, open] = await Promise.all([readColumn(scope.p, "done", recent), readColumn(scope.p, "doing")]);
-  if (!done || !open) return null;
+  const open = await readColumn(scope.p, "doing");
+  if (!open) return null;
   const mine = open.items.filter((i) => inScope(i.project));
   return {
-    done: done.items.filter((i) => recent(i) && inScope(i.project)),
     doing: mine.filter((i) => i.status === "doing").length,
     test: mine.filter((i) => i.status === "test").length,
-    milestone: done.milestones
+    milestone: open.milestones
       .filter((m) => inScope(m.project) && m.total > 0 && m.done < m.total)
       .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"))[0],
   };
 }
 
-/** When the nearest milestone ends at the pace of the week, in one honest sentence. */
-function forecast(w: WeekHead): string | null {
+/** When the nearest milestone ends at the pace of the week (what its project delivered), in one honest sentence. */
+function forecast(w: WeekHead, b: Bilan): string | null {
   const m = w.milestone;
   if (!m) return null;
-  const pace = w.done.filter((i) => i.project === m.project).length;
+  const pace = b.projects.find((p) => p.project === m.project)?.ok ?? 0;
   if (pace < PACE_MIN) return t("journal.w.too_few", { title: m.title });
-  const now = Date.now() / 1000;
-  const perDay = pace / Math.max(1, (now - monday()) / 86400);
+  const perDay = pace / Math.max(1, (b.to - b.from) / 86400);
   return t("journal.w.forecast", {
     title: m.title,
-    date: plainDate(now + ((m.total - m.done) / perDay) * 86400),
+    date: plainDate(b.to + ((m.total - m.done) / perDay) * 86400),
   });
 }
 
@@ -154,7 +148,7 @@ const consequence = (d: Decision): string => {
   return firstSentence(say(d.why ?? d.context));
 };
 
-function WeekHeadView(props: { shipped: number }) {
+function WeekHeadView(props: { bilan: Bilan }) {
   const [head] = createResource(() => ({ p: scopedProject(), v: backlogStamp() }), loadWeekHead);
   const next = () =>
     queue()
@@ -167,7 +161,7 @@ function WeekHeadView(props: { shipped: number }) {
           <>
             <div class="b-wk-n">
               <span>
-                <b class="ok">{props.shipped}</b> {t("journal.w.done")}
+                <b class="ok">{props.bilan.shipped}</b> {t("journal.w.done")}
               </span>
               <span>
                 <b>{w().doing}</b> {t("journal.w.doing")}
@@ -176,7 +170,7 @@ function WeekHeadView(props: { shipped: number }) {
                 <b>{w().test}</b> {t("journal.w.test")}
               </a>
             </div>
-            <Show when={forecast(w())}>{(f) => <p class="b-say">{f()}</p>}</Show>
+            <Show when={forecast(w(), props.bilan)}>{(f) => <p class="b-say">{f()}</p>}</Show>
           </>
         )}
       </Show>
@@ -311,7 +305,7 @@ function BilanView() {
         {(b) => (
           <>
             <Show when={b().period === "week"}>
-              <WeekHeadView shipped={b().shipped} />
+              <WeekHeadView bilan={b()} />
             </Show>
             <p class="b-say">
               <b class="ok">{t("journal.say.shipped", { n: b().shipped })}</b>{" "}

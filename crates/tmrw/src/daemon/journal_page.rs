@@ -40,7 +40,8 @@ pub(super) struct JournalPage<'a> {
     rows: &'a [Session],
     /// The sessions of other tools, read-only, listed beside those of the journal.
     external: Vec<HistoryItem>,
-    /// The items of the tracked backlogs the pilot delivered, which the tickets do not hold.
+    /// The items of the tracked backlogs moved to done, by the pilot or by hand, which the tickets
+    /// do not hold.
     pilot: Vec<Delivered>,
 }
 
@@ -55,7 +56,7 @@ impl<'a> JournalPage<'a> {
         }
     }
 
-    /// The page with the items the pilot delivered, `delivered`.
+    /// The page with the items of the tracked backlogs moved to done, `delivered`.
     pub(super) fn with_deliveries(mut self, delivered: Vec<Delivered>) -> Self {
         self.pilot = delivered;
         self
@@ -224,7 +225,14 @@ impl<'a> JournalPage<'a> {
             BilanPeriod::Month => now - 30 * DAY,
         };
         let before = from - (now - from);
-        let delivered = self.delivered(before);
+        // What « delivered » counts, here only (the home reads it from the review): the items of the
+        // tracked backlogs moved to done, and the tickets of the other sources that became
+        // delivered. A line of a backlog file that is also an item counts once, as the item.
+        let delivered: Vec<ObservedTicket> = self
+            .delivered(before)
+            .into_iter()
+            .filter(|row| !self.pilot.iter().any(|item| item.title == row.ticket.title))
+            .collect();
         let shipped_in = |start: i64, end: i64| {
             (delivered
                 .iter()
@@ -259,11 +267,16 @@ impl<'a> JournalPage<'a> {
             .iter()
             .map(|project| BilanProject {
                 project: project.clone(),
-                ok: delivered
+                ok: (delivered
                     .iter()
                     .filter(|row| row.observed_at >= from * 1000)
                     .filter(|row| row.ticket.source.contains(project.as_str()))
-                    .count() as u32,
+                    .count()
+                    + self
+                        .pilot
+                        .iter()
+                        .filter(|item| item.at >= from && item.project == *project)
+                        .count()) as u32,
                 bad: failed.iter().filter(|row| row.project == *project).count() as u32,
                 open: self
                     .rows

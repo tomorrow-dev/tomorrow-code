@@ -1,12 +1,13 @@
 import { lazy, Show, Suspense } from "solid-js";
 import { isEmpty, state } from "../../data";
-import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
+import type { Bilan } from "../../gen/Bilan";
 import { loadStrings, t } from "../../i18n";
+import { getJson } from "../../net";
 import { createResource } from "../../resource";
 import { inScope, scopedProject } from "../../shell/scope";
 import { TipOfDay } from "../../ui/TipOfDay";
-import { backlogStamp, monday, readColumn } from "../backlog/backlog";
+import { backlogStamp, readColumn } from "../backlog/backlog";
 import { onPhone, onScreen, openDecision, reviewing } from "./openDecision";
 import "./view.css";
 
@@ -27,21 +28,19 @@ const Welcome = lazy(() =>
   Promise.all([loadStrings(["onboarding", "composer"]), import("./Welcome")]).then(([, m]) => m),
 );
 
-/** What the week line says: the items done since Monday and the milestones of the projects in view. */
+/** What the week line says: delivered since Monday, as the review of the week counts it, and the milestones of the projects in view. */
 export interface Week {
   done: number;
   milestones: BacklogMilestone[];
 }
 
 async function loadWeek(scope: { p: string; v: number }): Promise<Week | null> {
-  const since = monday();
-  const recent = (i: BacklogItem) => (i.done_at ?? 0) >= since;
-  const page = await readColumn(scope.p, "done", recent);
-  if (!page) return null;
-  return {
-    done: page.items.filter((i) => recent(i) && inScope(i.project)).length,
-    milestones: page.milestones.filter((m) => inScope(m.project)),
-  };
+  const [bilan, page] = await Promise.all([
+    getJson<Bilan>("/api/bilan?period=week").catch(() => null),
+    readColumn(scope.p, "done", () => false),
+  ]);
+  if (!bilan || !page) return null;
+  return { done: bilan.shipped, milestones: page.milestones.filter((m) => inScope(m.project)) };
 }
 
 export default function View() {

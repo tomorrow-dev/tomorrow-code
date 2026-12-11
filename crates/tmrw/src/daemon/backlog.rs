@@ -49,6 +49,28 @@ fn main_checkout(root: &Path) -> Option<PathBuf> {
 /// The items the pilot delivered since `from` (seconds), newest first, read from its journal of
 /// deliveries and the tracked backlog of their project.
 pub(super) fn delivered(entries: Vec<(String, i64)>) -> Vec<tmrw_web_types::Delivered> {
+    items_of(entries, |_| true)
+}
+
+/// The items of the tracked backlogs still done that went to done since `from` (seconds), by the
+/// pilot or by hand, at the time `journal` saw it: what the review counts as delivered.
+pub(super) fn done_since(journal: &Flow, from: i64) -> Vec<tmrw_web_types::Delivered> {
+    items_of(
+        journal
+            .deliveries
+            .iter()
+            .filter(|delivery| delivery.delivered >= from)
+            .map(|delivery| (delivery.item.clone(), delivery.delivered))
+            .collect(),
+        |item| item.status == Status::Done,
+    )
+}
+
+/// The items of the tickets of `entries` that `keep` holds, with their time.
+fn items_of(
+    entries: Vec<(String, i64)>,
+    keep: impl Fn(&Item) -> bool,
+) -> Vec<tmrw_web_types::Delivered> {
     entries
         .into_iter()
         .filter_map(|(ticket, at)| {
@@ -57,7 +79,7 @@ pub(super) fn delivered(entries: Vec<(String, i64)>) -> Vec<tmrw_web_types::Deli
                 .items()
                 .ok()?
                 .into_iter()
-                .find(|item| item.id == id)?;
+                .find(|item| item.id == id && keep(item))?;
             Some(tmrw_web_types::Delivered {
                 id: item.id,
                 title: item.title,
