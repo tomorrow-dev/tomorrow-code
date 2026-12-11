@@ -3,7 +3,8 @@
 //
 // Règles : tailles de police sur l'échelle, variables CSS définies, z-index en jetons `--z-*`, marges et
 // espacements en multiples de 4 px, pas de `style=` en dur, pas d'ancienne route française, pas de texte visible
-// hors `t(...)`/`say(...)`, mêmes clés en français et en anglais dans chaque catalogue.
+// hors `t(...)`/`say(...)`, mêmes clés en français et en anglais dans chaque catalogue, clés construites par gabarit
+// (`t(`lvl.${…}`)`) présentes dans les catalogues.
 //
 // L'existant est figé dans `design-baseline.json` (règle → fichier → nombre d'écarts tolérés). Ce compte ne peut
 // que baisser : au-dessus, le lint échoue ; en dessous aussi, tant que la base n'est pas resserrée. Pour la
@@ -34,6 +35,10 @@ const RULES = {
   },
   jsxText: { id: "jsx-text", fix: "passer le texte par t(...) ou say(...)" },
   i18nKeys: { id: "i18n-keys", fix: "ajouter la clé dans l'autre langue" },
+  templateKeys: {
+    id: "i18n-template",
+    fix: "ajouter la clé aux catalogues, ou ne pas appeler t(...) sans valeur",
+  },
 } satisfies Record<string, Rule>;
 
 type Hit = { file: string; line: number; rule: Rule; detail: string };
@@ -228,6 +233,85 @@ for (const { fr, en } of groups.values()) {
           RULES.i18nKeys,
           `« ${key} » absente en ${lang} (${relative(ROOT, b.file)}:${b.line})`,
         );
+}
+
+// ---------- Clés construites par gabarit ----------
+//
+// `t(`lvl.${level}`)` : le compilateur dit quelles valeurs le `${…}` peut prendre. Quand il les connaît (une union
+// de littéraux, `undefined` compris), chaque clé produite doit exister ; sinon, au moins une clé doit répondre au
+// gabarit. Une famille de clés supprimée, ou une valeur absente (« lvl.undefined »), échoue ici.
+
+const allKeys = new Set<string>();
+for (const file of files.filter((f) => /\/(fr|en|daemon|strings|\w+Strings)\.ts$/.test(f))) {
+  const sf = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAssignment(node) && (ts.isStringLiteral(node.name) || ts.isIdentifier(node.name)))
+      allKeys.add(node.name.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+}
+
+const config = ts.parseJsonConfigFileContent(
+  ts.readConfigFile(join(ROOT, "tsconfig.json"), ts.sys.readFile).config,
+  ts.sys,
+  ROOT,
+);
+const program = ts.createProgram(tsFiles, { ...config.options, noEmit: true });
+const checker = program.getTypeChecker();
+const MAX_KEYS = 200;
+
+/** The strings an expression can take, when the compiler knows them all. */
+function values(expr: ts.Expression): string[] | undefined {
+  const type = checker.getTypeAtLocation(expr);
+  const out: string[] = [];
+  for (const part of type.isUnion() ? type.types : [type]) {
+    if (part.isStringLiteral() || part.isNumberLiteral()) out.push(String(part.value));
+    else if (part.flags & ts.TypeFlags.Undefined) out.push("undefined");
+    else if (part.flags & ts.TypeFlags.Null) out.push("null");
+    else if (part.flags & ts.TypeFlags.BooleanLiteral) out.push(checker.typeToString(part));
+    else return undefined;
+  }
+  return out;
+}
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+for (const file of tsFiles) {
+  const sf = program.getSourceFile(file);
+  if (!sf) continue;
+  const at = (node: ts.Node) => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "t") {
+      let arg = node.arguments[0];
+      while (arg && (ts.isAsExpression(arg) || ts.isParenthesizedExpression(arg))) arg = arg.expression;
+      if (arg && ts.isTemplateExpression(arg)) {
+        const spans = arg.templateSpans.map((s) => ({ known: values(s.expression), tail: s.literal.text }));
+        const count = spans.reduce((n, s) => n * (s.known?.length ?? 1), 1);
+        if (spans.every((s) => s.known) && count <= MAX_KEYS) {
+          let keys = [arg.head.text];
+          for (const s of spans) keys = keys.flatMap((k) => (s.known ?? []).map((v) => k + v + s.tail));
+          for (const key of keys.filter((k) => !allKeys.has(k)))
+            report(file, at(node), RULES.templateKeys, `« ${key} » produite par ${arg.getText(sf)}`);
+        } else {
+          const pattern = new RegExp(
+            `^${escape(arg.head.text)}${spans
+              .map((s) => `${s.known ? `(${s.known.map(escape).join("|")})` : ".+"}${escape(s.tail)}`)
+              .join("")}$`,
+          );
+          if (![...allKeys].some((k) => pattern.test(k)))
+            report(file, at(node), RULES.templateKeys, `aucune clé pour ${arg.getText(sf)}`);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
 }
 
 // ---------- Base figée ----------

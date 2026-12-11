@@ -1,4 +1,4 @@
-import { createEffect, For } from "solid-js";
+import { createEffect, createSignal, For } from "solid-js";
 import { type Key, loadStrings, t } from "../i18n";
 import { ALL_PAGES } from "../nav";
 import { project } from "../router";
@@ -8,8 +8,10 @@ import { Icon } from "./Icon";
 /** `?` outside a field: the keys of the client, grouped by where they act. */
 export function KeyHelp() {
   const close = () => setKeysOpen(false);
+  // The keys of Work are words of the Work page: the help shows once they are there, never their raw keys.
+  const [ready, setReady] = createSignal(false);
   createEffect(() => {
-    if (keysOpen()) void loadStrings("backlog");
+    if (keysOpen()) void loadStrings("backlog").then(() => setReady(true));
   });
   const groups = (): [Key, [string, string][]][] => [
     [
@@ -73,7 +75,11 @@ export function KeyHelp() {
     ],
   ];
   return (
-    <div class="scrim" hidden={!keysOpen()} onClick={(e) => e.target === e.currentTarget && close()}>
+    <div
+      class="scrim"
+      hidden={!keysOpen() || !ready()}
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
       <div class="palette keyhelp" role="dialog" aria-label={t("keys.title")}>
         <div class="keyhelp-head">
           <p class="keyhelp-title">{t("keys.title")}</p>
