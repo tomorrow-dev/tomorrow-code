@@ -4503,9 +4503,17 @@ fn journaled(journal: &tmrw_store::Journal, id: &str) -> Vec<tmrw_provider::Mess
             let content: Vec<tmrw_provider::ContentBlock> = serde_json::from_str(&row.json).ok()?;
             let content: Vec<_> = content
                 .into_iter()
-                .filter(|block| {
-                    !matches!(block, tmrw_provider::ContentBlock::Text { text, .. }
-                        if text.trim_start().starts_with("<system-reminder>"))
+                .filter_map(|block| match block {
+                    tmrw_provider::ContentBlock::Text { text, citations }
+                        if text.trim_start().starts_with("<system-reminder>") =>
+                    {
+                        let typed = without_reminders(&text);
+                        (!typed.is_empty()).then(|| tmrw_provider::ContentBlock::Text {
+                            text: typed.to_owned(),
+                            citations,
+                        })
+                    }
+                    other => Some(other),
                 })
                 .collect();
             (!content.is_empty()).then_some(tmrw_provider::Message {
@@ -4514,6 +4522,20 @@ fn journaled(journal: &tmrw_store::Journal, id: &str) -> Vec<tmrw_provider::Mess
             })
         })
         .collect()
+}
+
+/// What the person wrote in `text`: the `<system-reminder>` sections tmrw put before it go (the
+/// prompt of an item starts with its role and its ledger).
+fn without_reminders(text: &str) -> &str {
+    const CLOSE: &str = "</system-reminder>";
+    let mut rest = text.trim_start();
+    while let Some(after) = rest.strip_prefix("<system-reminder>") {
+        match after.find(CLOSE) {
+            Some(end) => rest = after[end + CLOSE.len()..].trim_start(),
+            None => return "",
+        }
+    }
+    rest
 }
 
 /// The page of the session `id` from the journal alone, ended; none when the journal lacks it.

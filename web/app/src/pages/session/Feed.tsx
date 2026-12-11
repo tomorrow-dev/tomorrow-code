@@ -320,34 +320,36 @@ export function TurnView(props: {
   );
   return (
     <div class="turn">
-      <div class="you-row">
-        <div class="you">
-          <Rich text={props.turn.user.text} />
-          <Show when={props.turn.user.attachments.length > 0}>
-            <div class="files">
-              <For each={props.turn.user.attachments}>
-                {(name) => (
-                  <span class="atch">
-                    <span class="att-ico">
-                      <Icon name="file" />
+      <Show when={props.turn.user.text.trim() || props.turn.user.attachments.length > 0}>
+        <div class="you-row">
+          <div class="you">
+            <Rich text={props.turn.user.text} />
+            <Show when={props.turn.user.attachments.length > 0}>
+              <div class="files">
+                <For each={props.turn.user.attachments}>
+                  {(name) => (
+                    <span class="atch">
+                      <span class="att-ico">
+                        <Icon name="file" />
+                      </span>
+                      <span class="att-name">
+                        <b>{name}</b>
+                      </span>
                     </span>
-                    <span class="att-name">
-                      <b>{name}</b>
-                    </span>
-                  </span>
-                )}
-              </For>
-            </div>
-          </Show>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </div>
+          <div class="you-meta">
+            <span>{clock(props.turn.user.at)}</span>
+            <button class="linkish" type="button" title={t("session.rewind.here")} onClick={rewind}>
+              {t("session.rewind.short")}
+            </button>
+            {branch()}
+          </div>
         </div>
-        <div class="you-meta">
-          <span>{clock(props.turn.user.at)}</span>
-          <button class="linkish" type="button" title={t("session.rewind.here")} onClick={rewind}>
-            {t("session.rewind.short")}
-          </button>
-          {branch()}
-        </div>
-      </div>
+      </Show>
       <div class="agent">
         {/* A finished turn behind the last one keeps its prompt and answer; its steps shrink to their line. */}
         <For each={runs(props.turn.blocks)}>
