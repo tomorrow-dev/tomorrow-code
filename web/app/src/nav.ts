@@ -37,34 +37,45 @@ const page = (id: PageId, path: string, label: Key, question: Key, icon: IconNam
 });
 
 /** Always visible: no technical word. */
-export const PILOT: Page[] = [
-  page("view", "/", "nav.view", "page.view.q", "dash", "a"),
-  page("work", "/work", "nav.work", "page.work.q", "calendar", "w"),
-  page("settings", "/settings", "nav.settings", "page.settings.q", "settings", "r"),
+export const MAIN: Page[] = [
+  page("view", "/", "nav.view", "page.view.q", "home", "a"),
+  page("work", "/work", "nav.work", "page.work.q", "kanban", "w"),
+  page("sessions", "/sessions", "nav.sessions", "page.sessions.q", "chat", "e"),
 ];
 
-/** The technical pages, under the single "Atelier" menu. */
-export const ATELIER: Page[] = [
-  page("autonomy", "/autonomy", "nav.autonomy", "page.autonomy.q", "target", "o"),
-  page("sessions", "/sessions", "nav.sessions", "page.sessions.q", "layers", "e"),
-  page("capacity", "/capacity", "nav.capacity", "page.capacity.q", "gauge", "c"),
-  page("journal", "/journal", "nav.journal", "page.journal.q", "history", "j"),
-  page("artifacts", "/artifacts", "nav.artifacts", "page.artifacts.q", "ext", "l"),
-  page("system", "/system", "nav.system", "page.system.q", "shield", "y"),
-];
-
-/** Only inside a project; shown in the Atelier after the sessions. */
-export const BUILD: Page[] = [
+/** The workshop pages, under the folded group « More ». Code only inside a project. */
+export const MORE: Page[] = [
   page("code", "/code", "nav.code", "page.code.q", "code", "k"),
   page("prs", "/pull-requests", "nav.prs", "page.prs.q", "pr", "p"),
+  page("capacity", "/capacity", "nav.capacity", "page.capacity.q", "gauge", "c"),
+  page("journal", "/journal", "nav.journal", "page.journal.q", "history", "j"),
   page("extensions", "/extensions", "nav.extensions", "page.extensions.q", "ext", "x"),
+  page("artifacts", "/artifacts", "nav.artifacts", "page.artifacts.q", "file", "l"),
+  page("autonomy", "/autonomy", "nav.autonomy", "page.autonomy.q", "target", "o"),
+  page("system", "/system", "nav.system", "page.system.q", "server", "y"),
 ];
 
-/** Shown only while something runs. */
-export const RUNNING: Page = page("running", "/running", "nav.running", "page.running.q", "play");
+export const SETTINGS: Page = page(
+  "settings",
+  "/settings",
+  "nav.settings",
+  "page.settings.q",
+  "settings",
+  "r",
+);
+
+/** The sessions at work and their background tasks: a filter of the sessions. */
+export const RUNNING: Page = page(
+  "running",
+  "/sessions?filter=running",
+  "nav.running",
+  "page.running.q",
+  "play",
+);
 
 export const NEW_SESSION: Page = page("new", "/new", "nav.new_session", "page.new.q", "plus");
 
-export const ALL_PAGES: Page[] = [...PILOT, ...ATELIER, ...BUILD, NEW_SESSION];
+export const ALL_PAGES: Page[] = [...MAIN, RUNNING, ...MORE, SETTINGS, NEW_SESSION];
 
-export const pageByPath = (path: string): Page | undefined => ALL_PAGES.find((p) => p.path === path);
+/** The pages of « More » shown in the project in view: Code needs one. */
+export const morePages = (project: string): Page[] => MORE.filter((p) => p.id !== "code" || project);

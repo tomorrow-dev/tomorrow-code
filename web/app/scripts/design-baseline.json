@@ -40,9 +40,7 @@
     "src/pages/session/Panel.tsx": 11,
     "src/pages/session/PermissionCard.tsx": 1,
     "src/pages/session/Sheets.tsx": 10,
-    "src/pages/systeme/Systeme.tsx": 6,
-    "src/shell/Mark.tsx": 2,
-    "src/shell/Rail.tsx": 1
+    "src/pages/systeme/Systeme.tsx": 6
   },
   "spacing": {
     "src/pages/autonomie/autonomie.css": 9,
@@ -63,7 +61,7 @@
     "src/pages/shared/routines.css": 1,
     "src/pages/systeme/systeme.css": 14,
     "src/pages/view/view.css": 65,
-    "src/styles.css": 127,
+    "src/styles.css": 107,
     "src/ui/ui.css": 1
   }
 }

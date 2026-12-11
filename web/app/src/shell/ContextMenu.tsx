@@ -44,7 +44,6 @@ export function ContextMenu() {
   };
   onMount(() => document.addEventListener("mousedown", onDown));
   onCleanup(() => document.removeEventListener("mousedown", onDown));
-  const host = (p: Project) => state.hosts.find((h) => h.id === p.host) ?? state.hosts[0];
   const pick = (id: string) => {
     setContextOpen(false);
     navigate(location.pathname, { project: id });
@@ -60,25 +59,13 @@ export function ContextMenu() {
         title={t("ctx.title")}
         onClick={() => setContextOpen(!contextOpen())}
       >
-        <Show
-          when={currentProject()}
-          fallback={
-            <span class="dots" classList={{ [`p${currentGroup()?.color ?? 0}`]: !!currentGroup() }}>
-              <For each={state.projects}>{(p) => <span class={dot(p)} />}</For>
-            </span>
-          }
-        >
-          {(p) => <span class={dot(p())} />}
+        <Show when={currentProject() ?? currentGroup()} fallback={<Icon name="layers" />}>
+          {(p) => <span class={`pdot p${p().color ?? 0}`} />}
         </Show>
         <span class="name">
-          <b>
-            {currentProject()
-              ? projectName(currentProject()?.id ?? "")
-              : (currentGroup()?.name ?? t("ctx.all"))}
-          </b>
-          <Show when={currentProject()}>
-            {(p) => <small>{[host(p())?.name, p().branch].filter(Boolean).join(" · ")}</small>}
-          </Show>
+          {currentProject()
+            ? projectName(currentProject()?.id ?? "")
+            : (currentGroup()?.name ?? t("ctx.all"))}
         </span>
         <Icon name="sel" />
       </button>

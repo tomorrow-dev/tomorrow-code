@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { act } from "../activity/store";
 import { refusalAll, state } from "../data";
 import { queue } from "../decisions";
+import { projectName } from "../format";
 import { type Key, locale, say, setLocale, t } from "../i18n";
 import { modelPick, PRESETS } from "../models";
 import { ALL_PAGES } from "../nav";
@@ -17,9 +18,9 @@ import {
   toast,
 } from "../ui";
 
-/** The page has no bar "Dis-moi" (session, new session, code): the work page opens first. */
+/** The bar "Dis-moi" lives on the work page: it opens first. */
 const withTell = (run: () => void) => () => {
-  if (["/session", "/new", "/code"].includes(path())) {
+  if (path() !== "/work") {
     navigate("/work");
     setTimeout(run, 400);
   } else run();
@@ -43,9 +44,6 @@ interface Entry {
   /** Rare commands only show once something is typed. */
   rare?: boolean;
 }
-
-/** What the palette shows at rest: the few things most people come for. */
-const REST_PAGES = new Set(["view", "work", "settings"]);
 
 export default function Palette() {
   const [query, setQuery] = createSignal("");
@@ -79,12 +77,11 @@ export default function Palette() {
       label: t(p.label),
       hint: p.key ? `g ${p.key}` : "",
       run: () => navigate(p.path),
-      rare: !REST_PAGES.has(p.id),
     })),
     ...state.projects.map((p) => ({
       group: t("palette.projects"),
-      label: p.id,
-      hint: p.path,
+      label: projectName(p.id),
+      hint: state.hosts.length > 1 ? (state.hosts.find((h) => h.id === p.host)?.name ?? "") : "",
       run: () => navigate("/", { project: p.id }),
     })),
     {
@@ -128,7 +125,7 @@ export default function Palette() {
           })),
         ]
       : []),
-    { group: t("palette.actions"), label: t("nav.new_session"), hint: "n", run: () => navigate("/new") },
+    { group: t("palette.actions"), label: t("nav.new_session"), hint: "C", run: () => navigate("/new") },
     {
       group: t("palette.actions"),
       rare: true,

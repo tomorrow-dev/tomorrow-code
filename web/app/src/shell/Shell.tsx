@@ -16,7 +16,7 @@ import { loadStrings, type Namespace, t } from "../i18n";
 import { ALL_PAGES } from "../nav";
 import View from "../pages/view/View";
 import { pushOffered } from "../push";
-import { navigate, path, project } from "../router";
+import { navigate, param, path, project } from "../router";
 import { cycleTheme } from "../theme";
 import {
   keysOpen,
@@ -73,7 +73,8 @@ const FirstRun = page("onboarding", () => import("../pages/onboarding/FirstRun")
 
 /** Old addresses (French, or merged into another page): bookmarks, the installed app and sent notifications still land. */
 const MOVED: Record<string, string> = {
-  "/en-cours": "/running",
+  "/en-cours": "/sessions?filter=running",
+  "/running": "/sessions?filter=running",
   "/autonomie": "/autonomy",
   "/objectifs": "/autonomy",
   "/objectif": "/autonomy",
@@ -140,7 +141,7 @@ function useShortcuts() {
       e.preventDefault();
       setKeysOpen(!keysOpen());
     } else if (e.key === "g") chord = Date.now();
-    else if (e.key === "n") {
+    else if (e.key === "n" || (e.key === "c" && path() !== "/work")) {
       e.preventDefault();
       navigate("/new");
     }
@@ -185,7 +186,7 @@ export function Shell() {
             {t("state.loading")}…
           </div>
         </Show>
-        <Show when={!["/session", "/new", "/code"].includes(path())}>
+        <Show when={path() === "/work"}>
           <Suspense>
             <Tell />
           </Suspense>
@@ -200,11 +201,11 @@ export function Shell() {
             <Match when={path() === "/"}>
               <View />
             </Match>
+            <Match when={path() === "/sessions" && param("filter") === "running"}>
+              <Running />
+            </Match>
             <Match when={path() === "/sessions"}>
               <Sessions />
-            </Match>
-            <Match when={path() === "/running"}>
-              <Running />
             </Match>
             <Match when={path() === "/session"}>
               <SessionPage />
