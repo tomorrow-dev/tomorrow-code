@@ -411,28 +411,29 @@ mod tests {
         let lines: Vec<&str> = out.lines().collect();
         assert_eq!(lines[0], "Accounts");
         assert_eq!(lines[1], "  account = max  [user]  Default account");
-        assert_eq!(lines[2], "Models and endpoints");
+        assert_eq!(lines[2], "  eurPer100Usd = 86  [default]  Euro-dollar rate");
+        assert_eq!(lines[3], "Models and endpoints");
         assert_eq!(
-            lines[3],
+            lines[4],
             "  endpoints = (not set)  [default]  Compatible endpoints"
         );
         assert_eq!(
-            lines[4],
+            lines[5],
             "  executors = (not set)  [default]  External executors"
         );
-        assert_eq!(lines[5], "  router.mode = shadow  [default]  Router");
+        assert_eq!(lines[6], "  router.mode = shadow  [default]  Router");
         assert_eq!(
-            lines[6],
+            lines[7],
             "  local_model = auto  [default]  Recommended local model"
         );
         assert_eq!(
-            lines[7],
+            lines[8],
             "  alwaysThinkingEnabled = true  [default]  Thinking"
         );
-        assert_eq!(lines[8], "  fastMode = false  [default]  Fast mode");
-        assert_eq!(lines[9], "Context");
-        assert!(lines[10].starts_with("  context = "), "{out}");
-        assert_eq!(lines[11], "Agents and parallelism");
+        assert_eq!(lines[9], "  fastMode = false  [default]  Fast mode");
+        assert_eq!(lines[10], "Context");
+        assert!(lines[11].starts_with("  context = "), "{out}");
+        assert_eq!(lines[12], "Agents and parallelism");
         assert!(
             out.contains("  workers = auto  [default]  Worker threads"),
             "{out}"

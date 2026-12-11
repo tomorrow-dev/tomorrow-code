@@ -145,6 +145,16 @@ pub(crate) enum Dispatch {
     Unknown,
 }
 
+/// Whether `line` is exactly a command of the list or one of its aliases, with no arguments.
+pub(crate) fn is_command(line: &str) -> bool {
+    parse(line).is_some_and(|(name, args)| {
+        args.trim().is_empty()
+            && COMMANDS
+                .iter()
+                .any(|command| command.name() == name || command.aliases().contains(&name))
+    })
+}
+
 /// Runs `line` if it is a command of the list.
 pub(crate) fn dispatch(app: &mut App, line: &str) -> Dispatch {
     // `exit` or `quit` alone leaves as `/exit` does, as in Claude Code.

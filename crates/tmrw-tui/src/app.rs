@@ -5503,7 +5503,12 @@ impl App {
             Action::Up => suggestions.up(),
             Action::Down => suggestions.down(),
             Action::Complete => suggestions.accept(&mut self.composer),
-            Action::Submit if !suggestions.is_typed_in_full() => {
+            // A command typed in full, or one of its aliases (`/undo`), runs as typed: Enter never
+            // swaps it for a longer one the list starts with (`/undo-all`).
+            Action::Submit
+                if !suggestions.is_typed_in_full()
+                    && !slash::is_command(self.composer.text().trim()) =>
+            {
                 suggestions.accept(&mut self.composer);
             }
             Action::Interrupt => {

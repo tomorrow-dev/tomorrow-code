@@ -2407,10 +2407,7 @@ mod tests {
 
     #[test]
     fn a_reversible_recommendation_of_the_engine_is_due_after_the_inbox_delay() {
-        assert_eq!(
-            due(1_000, tmrw_core::DEFAULT_DELAY),
-            Some(1_000 + 1_800_000)
-        );
+        assert_eq!(due(1_000, tmrw_core::DEFAULT_DELAY), Some(1_000 + 900_000));
         assert_eq!(due(1_000, Duration::ZERO), None);
     }
 

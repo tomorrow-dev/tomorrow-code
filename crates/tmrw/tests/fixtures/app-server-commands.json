@@ -157,6 +157,10 @@
     "type": "redo"
   },
   {
+    "type": "undo_session",
+    "preview": false
+  },
+  {
     "type": "rewind",
     "back": 1,
     "conversation": true,

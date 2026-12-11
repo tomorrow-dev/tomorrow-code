@@ -44,8 +44,7 @@ export const bindings: Record<CoreCommand["type"], string> = {
   permission: "Session page: answer to a permission request, a plan or a question",
   undo: "Session page: Undo the turn",
   redo: "Session composer: /redo, take back the last undo of the files",
-  undo_session:
-    "Session menu and Sessions panel: Undo all; the daemon sends it for `undo_session` when the session runs",
+  undo_session: "Session menu and Sessions panel: Undo all (sent on to a running session)",
   rewind: "Session page: rewind to a prompt",
   diff: "Session page: changes of the session or of the last turn",
   review: "Session page: review of a turn, file by file",

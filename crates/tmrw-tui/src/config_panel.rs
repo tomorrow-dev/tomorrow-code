@@ -445,7 +445,8 @@ mod tests {
             lines[1],
             "› Default account  account = (not set)  [default]"
         );
-        assert_eq!(lines[2], "");
+        assert_eq!(lines[2], "  Euro-dollar rate  eurPer100Usd = 86  [default]");
+        assert_eq!(lines[3], "");
         let setting = |line: &str| line.starts_with("  ") || line.starts_with('›');
         // The list ends at its last setting; the description of the selected one follows.
         let end = lines.iter().rposition(|line| setting(line)).unwrap();
