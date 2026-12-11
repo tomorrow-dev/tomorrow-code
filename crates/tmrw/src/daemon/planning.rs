@@ -466,7 +466,7 @@ mod tests {
         Planning::new(&mut graph, &path).open_answered().unwrap();
         let ledger = MissionLedger::open(&path)
             .unwrap()
-            .markdown(mission)
+            .markdown(mission, &[])
             .unwrap();
         assert!(
             ledger.contains("« SQLite ? »: Non (in place of Oui"),
