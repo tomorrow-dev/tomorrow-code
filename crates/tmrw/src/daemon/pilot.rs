@@ -123,10 +123,17 @@ impl Pilot {
             let Some(ticket) = node.ticket.clone() else {
                 continue;
             };
+            // A node behind a failed one never starts: it holds no place, and the item it works
+            // for is filed again once the person relaunches it.
+            if graph.stranded(node.id) {
+                continue;
+            }
             if !matches!(node.state, NodeState::Done | NodeState::Failed) {
                 busy.insert(ticket.clone());
             }
-            filed.insert(ticket, node.state);
+            if matches!(node.kind, NodeKind::Plan | NodeKind::Pr) {
+                filed.insert(ticket, node.state);
+            }
         }
         let free = if go {
             1

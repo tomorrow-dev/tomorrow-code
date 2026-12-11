@@ -337,6 +337,20 @@ impl TaskGraph {
             .collect()
     }
 
+    /// Whether `id`, pending or ready, waits for a node that failed, directly or through
+    /// another: it can never start.
+    pub fn stranded(&self, id: NodeId) -> bool {
+        self.nodes.get(&id).is_some_and(|node| {
+            matches!(node.state, NodeState::Pending | NodeState::Ready)
+                && self.depends_on(id).any(|dep| {
+                    self.nodes
+                        .get(&dep)
+                        .is_some_and(|dep| dep.state == NodeState::Failed)
+                        || self.stranded(dep)
+                })
+        })
+    }
+
     /// The nodes a cut left running: the engine resumes or parks them at start.
     pub fn running(&self) -> Vec<&TaskNode> {
         self.nodes

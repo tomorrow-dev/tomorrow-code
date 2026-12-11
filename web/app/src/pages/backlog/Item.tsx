@@ -26,7 +26,7 @@ import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { dayLabel, ProjectTag, StatusIcon } from "./List";
 import { dueOf, GROUPS, groupOf } from "./rows";
-import { story } from "./story";
+import { blockedWhy, story } from "./story";
 
 const SHOTS = [
   { id: "before", label: "kb.before" },
@@ -214,6 +214,15 @@ export default function Item(props: {
       () => send({ cmd: "backlog_remove", id: item().id }),
       () => send({ cmd: "backlog_restore", project: item().project, id: item().id }),
     ).then(props.close);
+  const relaunch = async () => {
+    setBusy(true);
+    const moved =
+      (await send({ cmd: "backlog_set_status", id: item().id, status: "todo" })) &&
+      (await send({ cmd: "pilot_next", project: item().project }));
+    setBusy(false);
+    props.changed();
+    if (moved) toast(t("wi.relaunched"));
+  };
   const undoDelivery = async () => {
     if (await send({ cmd: "backlog_undo", id: item().id })) toast(t("kb.undone"));
     props.changed();
@@ -358,6 +367,26 @@ export default function Item(props: {
         </section>
       </Show>
 
+      <Show when={item().status === "blocked"}>
+        <section class="wi-decision" aria-label={t("wl.blocked")}>
+          <h3>
+            {blockedWhy(item()) ? t("wi.blocked_why", { why: blockedWhy(item()) }) : t("wi.at_blocked")}
+          </h3>
+          <div class="wk-acts">
+            <button class="btn sm primary" type="button" disabled={busy()} onClick={() => void relaunch()}>
+              {t("wi.relaunch")}
+            </button>
+            <Show when={sessions()[0]}>
+              {(last) => (
+                <a class="btn sm" href={href(`/session?s=${last().id}`)}>
+                  {t("wi.last_session")}
+                </a>
+              )}
+            </Show>
+          </div>
+        </section>
+      </Show>
+
       <Show when={item().criteria.length > 0}>
         <section class="wk-sect">
           <h3>{t("wk.criteria", { n: proved(), total: item().criteria.length })}</h3>
@@ -420,7 +449,7 @@ export default function Item(props: {
             {t("wi.start")}
           </button>
         </Show>
-        <Show when={sessions()[0]}>
+        <Show when={item().status !== "blocked" && sessions()[0]}>
           {(last) => (
             <a class="btn sm" href={href(`/session?s=${last().id}`)}>
               {t("doing.open")}

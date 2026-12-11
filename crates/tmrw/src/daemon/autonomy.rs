@@ -301,13 +301,9 @@ impl Executor {
             }) {
                 self.transitions.record(&ticket, change);
             }
-            for (ticket, reason, failed) in abandoned(&self.graph, &mut self.reported) {
-                let change = if failed >= ATTEMPTS {
-                    Change::Blocked(format!("stopped after {failed} failed attempts: {reason}"))
-                } else {
-                    Change::Abandoned(reason)
-                };
-                self.transitions.record(&ticket, change);
+            for gone in abandoned(&self.graph, &mut self.reported) {
+                let change = self.give_back(&gone);
+                self.transitions.record(&gone.ticket, change);
             }
             if self.judged.elapsed() >= HEALTH_EVERY {
                 self.judged = Instant::now();
@@ -327,6 +323,29 @@ impl Executor {
                 self.notice_stop(&root, &format!("backlog update: {why}"));
             }
             tokio::time::sleep(BEAT).await;
+        }
+    }
+
+    /// What becomes of an item whose work failed: blocked with why once a supervisor looked at
+    /// it or its PRs kept failing, the person decides; back to `todo` otherwise.
+    fn give_back(&self, gone: &Abandoned) -> Change {
+        let says = std::fs::read_to_string(review::side_file(
+            &self.journal,
+            "supervisor-says",
+            gone.node.0,
+        ))
+        .ok()
+        .filter(|says| !says.is_empty());
+        if gone.failed >= ATTEMPTS {
+            let reason = says.as_deref().unwrap_or(&gone.reason);
+            Change::Blocked(format!(
+                "stopped after {} failed attempts: {reason}",
+                gone.failed
+            ))
+        } else if let Some(says) = says.filter(|_| self.supervised(gone.node)) {
+            Change::Blocked(says)
+        } else {
+            Change::Abandoned(gone.reason.clone())
         }
     }
 
@@ -883,6 +902,16 @@ impl Executor {
             });
             return Ok(());
         };
+        let says = match &decision {
+            SupervisorDecision::Retry { instruction } => first_sentence(instruction),
+            SupervisorDecision::Split { reason } => first_sentence(reason),
+            SupervisorDecision::Park { question, .. } => first_sentence(question),
+            SupervisorDecision::RaiseModel => "",
+        };
+        std::fs::write(
+            review::side_file(&self.journal, "supervisor-says", pr.id.0),
+            says,
+        )?;
         let line = decision.ledger_line(&event);
         MissionLedger::open(&self.journal)?.append(
             &mission,
@@ -2064,9 +2093,27 @@ fn unmerged_done(graph: &TaskGraph, is_done: impl Fn(&str) -> bool) -> Vec<(Stri
         .collect()
 }
 
+/// The first sentence of `text`, on one line.
+fn first_sentence(text: &str) -> &str {
+    let text = text.trim();
+    let line = text.lines().next().unwrap_or_default();
+    line.find(". ").map_or(line, |end| &line[..=end])
+}
+
+/// A tracked item nothing works on any more, whose last attempt failed.
+#[derive(Debug, PartialEq, Eq)]
+struct Abandoned {
+    ticket: String,
+    /// The node whose failure ended it.
+    node: NodeId,
+    reason: String,
+    /// How many of its plan and PR nodes failed.
+    failed: u32,
+}
+
 /// The tickets of the tracked backlog that nothing works on any more and whose last attempt
-/// failed, each with why, once per failed node.
-fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<(String, String, u32)> {
+/// failed, each with why, once per failed node. A node behind a failed one works on nothing.
+fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<Abandoned> {
     let mut by_ticket: BTreeMap<&str, (bool, Option<&TaskNode>, u32)> = BTreeMap::new();
     for node in graph.nodes() {
         let Some(ticket) = node
@@ -2077,7 +2124,8 @@ fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<(String,
             continue;
         };
         let entry = by_ticket.entry(ticket).or_default();
-        entry.0 |= !matches!(node.state, NodeState::Done | NodeState::Failed);
+        entry.0 |=
+            !matches!(node.state, NodeState::Done | NodeState::Failed) && !graph.stranded(node.id);
         if node.state == NodeState::Failed && matches!(node.kind, NodeKind::Plan | NodeKind::Pr) {
             entry.1 = Some(node);
             entry.2 += 1;
@@ -2096,7 +2144,12 @@ fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<(String,
             .ok()
             .and_then(|runs| runs.last().map(|run| run.issue.clone()))
             .unwrap_or_else(|| "failed".to_owned());
-        out.push((ticket.to_owned(), reason, count));
+        out.push(Abandoned {
+            ticket: ticket.to_owned(),
+            node: failed.id,
+            reason,
+            failed: count,
+        });
     }
     out
 }
@@ -2226,7 +2279,12 @@ mod tests {
             .unwrap();
         assert_eq!(
             abandoned(&graph, &mut reported),
-            [(ticket.to_owned(), "attempts exhausted".to_owned(), 1)]
+            [Abandoned {
+                ticket: ticket.to_owned(),
+                node: pr,
+                reason: "attempts exhausted".to_owned(),
+                failed: 1
+            }]
         );
         assert!(abandoned(&graph, &mut reported).is_empty(), "told once");
         let other = node(
@@ -2248,7 +2306,11 @@ mod tests {
         for _ in 0..3 {
             let pr = node(&mut graph, NodeKind::Pr, ticket);
             graph.finish(pr, false, run(pr, "crash loop")).unwrap();
-            counts.extend(abandoned(&graph, &mut reported).iter().map(|out| out.2));
+            counts.extend(
+                abandoned(&graph, &mut reported)
+                    .iter()
+                    .map(|out| out.failed),
+            );
         }
         assert_eq!(counts, [1, 2, 3]);
         assert!(counts.last().is_some_and(|count| *count >= ATTEMPTS));
