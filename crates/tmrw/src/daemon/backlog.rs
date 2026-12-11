@@ -706,7 +706,10 @@ fn body_of(body: &str) -> Option<String> {
     if body.len() <= BODY_MAX {
         return Some(body.to_owned());
     }
-    let cut = body.floor_char_boundary(BODY_MAX);
+    let cut = (0..=BODY_MAX)
+        .rev()
+        .find(|&at| body.is_char_boundary(at))
+        .unwrap_or(0);
     Some(format!("{}…", body[..cut].trim_end()))
 }
 
