@@ -1418,10 +1418,13 @@ impl App {
     }
 
     /// The tip of the day shows under the input until the first turn; `x` then Enter turns tips
-    /// off.
+    /// off. Only a new conversation asks for it: a resumed one would spend the tip of the day
+    /// without showing it.
     #[must_use]
     pub fn with_discovery(mut self, discovery: Arc<dyn crate::host::Discovery>) -> Self {
-        self.tip_of_day = discovery.tip(self.lang).map(|tip| (tip, discovery));
+        if self.conversation.turn_count() == 0 {
+            self.tip_of_day = discovery.tip(self.lang).map(|tip| (tip, discovery));
+        }
         self
     }
 

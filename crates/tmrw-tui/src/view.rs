@@ -2771,6 +2771,8 @@ fn image_row(app: &App, width: usize) -> Option<Line<'static>> {
 
 /// Over this many rows the pile over the input is stacked; under it, it takes one line.
 const STACKED: u16 = 40;
+/// Below this many cells for the tip of the day itself, the whole line is cut instead.
+const TIP_ROOM: usize = 12;
 /// The most subagents listed one a line; over it, one line counts them.
 const TEAM_ROWS: usize = 4;
 
@@ -2810,10 +2812,14 @@ fn stack_rows(app: &App, width: usize, tall: bool) -> Vec<Line<'static>> {
         .into_iter()
         .collect();
     rows.extend(app.tip_of_day().map(|tip| {
-        Line::styled(
-            wrap::truncate(&words::footer::tip_of_day(lang, tip), width.max(1)),
-            dim,
-        )
+        // The tip gives way before « x + enter »: the key stays whole on a narrow terminal.
+        let width = width.max(1);
+        let room = width.saturating_sub(words::footer::tip_of_day(lang, "").width());
+        let line = match room {
+            0..TIP_ROOM => wrap::truncate(&words::footer::tip_of_day(lang, tip), width),
+            room => words::footer::tip_of_day(lang, &wrap::truncate(tip, room)),
+        };
+        Line::styled(line, dim)
     }));
     rows.extend(
         dialog
