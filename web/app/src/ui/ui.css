@@ -219,3 +219,37 @@ button.ui-row-title {
   height: 14px;
   flex: none;
 }
+
+/* A page of lists: full width, the page never scrolls, only its list does. */
+.main:has(> .ui-page) {
+  height: 100dvh;
+}
+.ui-page {
+  flex: 1;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ui-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+/* The head of a group of rows: its name, its count, a hint. */
+.ui-group {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--row);
+  padding: 0 var(--sp-5);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.ui-group b {
+  color: var(--strong);
+  font-weight: 600;
+}

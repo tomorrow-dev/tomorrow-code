@@ -182,3 +182,6 @@
   box-sizing: border-box;
   margin-bottom: 8px;
 }
+.ui-panel .pg-delivery .cols {
+  grid-template-columns: minmax(0, 1fr);
+}

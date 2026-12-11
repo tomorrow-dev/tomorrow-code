@@ -16,7 +16,7 @@ import { loadStrings, type Namespace, t } from "../i18n";
 import { ALL_PAGES } from "../nav";
 import View from "../pages/view/View";
 import { pushOffered } from "../push";
-import { navigate, path, project } from "../router";
+import { navigate, param, path, project } from "../router";
 import { cycleTheme } from "../theme";
 import {
   keysOpen,
@@ -58,7 +58,7 @@ const Travail = page(["backlog", "doing"], () => import("../pages/backlog/Travai
 const Capacite = page(["capacity", "onboarding"], () => import("../pages/capacite/Capacite"));
 const Journal = page(["journal", "onboarding"], () => import("../pages/journal/Journal"));
 const Artifacts = page([], () => import("../pages/artifacts/Artifacts"));
-const Prs = page("prs", () => import("../pages/prs/Prs"));
+const Prs = page(["prs", "session"], () => import("../pages/prs/Prs"));
 const DeliveryPage = page(["prs", "session"], () => import("../pages/delivery/Delivery"));
 const ExtensionsPage = page("extensions", () => import("../pages/extensions/Extensions"));
 const Reglages = page(
@@ -227,8 +227,11 @@ export function Shell() {
             <Match when={path() === "/pull-requests"}>
               <Prs />
             </Match>
-            <Match when={path() === "/delivery"}>
+            <Match when={path() === "/delivery" && param("pr")}>
               <DeliveryPage />
+            </Match>
+            <Match when={path() === "/delivery"}>
+              <Redirect to="/pull-requests" />
             </Match>
             <Match when={path() === "/extensions"}>
               <ExtensionsPage />

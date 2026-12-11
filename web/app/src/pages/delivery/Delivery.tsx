@@ -21,8 +21,9 @@ const money = (cents: number) =>
   `≈ ${new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)} $`;
 const number = (n: number) => new Intl.NumberFormat(locale()).format(n);
 
-export default function DeliveryPage() {
-  const [data, { refetch }] = createResource(() => param("pr") ?? "", load);
+/** The delivery of a pull request, read and decided: in the panel of Pull requests, or as its own page. */
+export function DeliveryView(props: { pr: string; page?: boolean }) {
+  const [data, { refetch }] = createResource(() => props.pr, load);
   const [merged, setMerged] = createSignal(false);
   const [confirming, setConfirming] = createSignal(false);
   const [sendingBack, setSendingBack] = createSignal(false);
@@ -32,7 +33,7 @@ export default function DeliveryPage() {
     `/api/backlog/proof?p=${encodeURIComponent(data()?.project ?? "")}&id=${encodeURIComponent(id)}&shot=${which}`;
   const isMerged = () => merged() || data()?.merged;
   return (
-    <main class="page pg-delivery">
+    <div class="pg-delivery">
       <Show
         when={data()}
         fallback={
@@ -50,15 +51,19 @@ export default function DeliveryPage() {
       >
         {(d) => (
           <>
-            <a class="crumb" href={href("/")}>
-              <Icon name="left" />
-              {t("nav.view")}
-            </a>
+            <Show when={props.page}>
+              <a class="crumb" href={href("/pull-requests")}>
+                <Icon name="left" />
+                {t("nav.prs")}
+              </a>
+            </Show>
             <header class="page-head" style="margin-bottom:16px">
               <div>
-                <h1 class="title2" title={d().title}>
-                  <Code text={d().title} />
-                </h1>
+                <Show when={props.page}>
+                  <h1 class="title2" title={d().title}>
+                    <Code text={d().title} />
+                  </h1>
+                </Show>
                 <div class="tags">
                   <a class="tag mono" href="#" style="text-decoration:none">
                     <Icon name="pr" />
@@ -327,6 +332,16 @@ export default function DeliveryPage() {
             </div>
           </>
         )}
+      </Show>
+    </div>
+  );
+}
+
+export default function DeliveryPage() {
+  return (
+    <main class="page">
+      <Show when={param("pr")} keyed>
+        {(n) => <DeliveryView pr={n} page />}
       </Show>
     </main>
   );

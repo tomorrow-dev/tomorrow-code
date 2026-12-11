@@ -1,6 +1,4 @@
 export const fr = {
-  "prs.sub": "{n} ouvertes · {ready} prêtes à fusionner",
-  "prs.sub_one": "{n} ouvertes · 1 prête à fusionner",
   "prs.open_github": "Ouvrir sur GitHub",
   "prs.auto_title": "Fusion des PR vertes accordée",
   "prs.auto_text": "sur {project} : elles fusionnent seules une fois tous les contrôles verts.",
@@ -13,13 +11,10 @@ export const fr = {
   "prs.g.draft": "En cours",
   "prs.g.draft_hint": "brouillons des sessions au travail",
   "prs.merge": "Fusionner",
-  "prs.see": "Voir",
-  "prs.review": "Relire",
   "prs.retry": "Relancer l'agent sur l'échec",
   "prs.merged": "PR #{n} fusionnée dans main · 2 tickets débloqués",
   "prs.merge_undone": "Fusion annulée (revert préparé)",
   "prs.retry_done": "L'agent reprend #{n} avec les avertissements clippy",
-  "prs.none": "Aucune pull request ouverte",
   "prs.what": "les pull requests",
   "prs.none_local": "Ce projet n'est pas relié à GitHub : les livraisons se font en branches locales.",
   "prs.none_hint": "Les sessions en ouvrent une à chaque livraison.",
@@ -57,8 +52,6 @@ export const fr = {
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
-  "prs.sub": "{n} open · {ready} ready to merge",
-  "prs.sub_one": "{n} open · 1 ready to merge",
   "prs.open_github": "Open on GitHub",
   "prs.auto_title": "Merging green PRs granted",
   "prs.auto_text": "on {project}: they merge on their own once every check is green.",
@@ -71,13 +64,10 @@ export const en: Record<keyof typeof fr, string> = {
   "prs.g.draft": "In progress",
   "prs.g.draft_hint": "drafts of the working sessions",
   "prs.merge": "Merge",
-  "prs.see": "View",
-  "prs.review": "Review",
   "prs.retry": "Send the agent back on the failure",
   "prs.merged": "PR #{n} merged into main · 2 tickets unblocked",
   "prs.merge_undone": "Merge undone (revert prepared)",
   "prs.retry_done": "The agent resumes #{n} with the clippy warnings",
-  "prs.none": "No open pull request",
   "prs.what": "the pull requests",
   "prs.none_local": "This project is not linked to GitHub: deliveries are local branches.",
   "prs.none_hint": "Sessions open one at each delivery.",
