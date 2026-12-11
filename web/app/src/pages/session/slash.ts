@@ -153,7 +153,7 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
       return setting ? { command: { type: "autocompact", setting } } : { say: say.usage };
     }
     case "context":
-      return { command: { type: "context" }, sheet: "context" };
+      return { sheet: "context" };
     case "full":
       return { command: { type: "full" } };
     case "pin":
@@ -187,7 +187,7 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
     case "logout":
       return { sheet: "accounts" };
     case "skills":
-      return { command: { type: "commands" }, sheet: "skills" };
+      return { sheet: "skills" };
     case "fast":
       return { command: { type: "fast", on: arg !== "off" } };
     case "resume":

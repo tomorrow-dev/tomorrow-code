@@ -1,5 +1,5 @@
 import { createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
-import { send } from "../../data";
+import { refusal, send } from "../../data";
 import type { Command } from "../../gen/Command";
 import type { Effort } from "../../gen/Effort";
 import type { RuleBehavior } from "../../gen/RuleBehavior";
@@ -13,6 +13,7 @@ import { http, inFlight } from "../../net";
 import { createResource } from "../../resource";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
+import { ErrorCard } from "../../ui/ErrorCard";
 import {
   accountRows,
   type DaemonAccount,
@@ -28,6 +29,21 @@ import {
 } from "./context";
 import { ContextView } from "./Panel";
 import { awaitModel } from "./store";
+
+/** What a sheet asks the session for on opening: whether the daemon took it or refused it. */
+function ask(request: () => Promise<string | null>) {
+  const [failed, setFailed] = createSignal(false);
+  const [done, setDone] = createSignal(false);
+  const load = () => {
+    setFailed(false);
+    void request().then((why) => {
+      setFailed(why !== null);
+      setDone(true);
+    });
+  };
+  onMount(load);
+  return { failed, done, load };
+}
 
 function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
@@ -102,10 +118,19 @@ const SHOWN: SkillShown[] = ["on", "name_only", "user_invocable_only", "off"];
 export function SkillsSheet(props: { d: SessionDetail; onClose: () => void }) {
   const show = (name: string, shown: SkillShown) =>
     void send({ cmd: "session", session: props.d.head.id, command: { type: "skill_shown", name, shown } });
+  const asked = ask(() =>
+    refusal({ cmd: "session", session: props.d.head.id, command: { type: "commands" } }),
+  );
   return (
     <Sheet title={t("session.skills.title")} onClose={props.onClose}>
-      <ul class="pick-list">
-        <For each={skillRows(props.d.commands)} fallback={<li class="muted">{t("session.skills.none")}</li>}>
+      <Show when={asked.failed()}>
+        <ErrorCard what={t("session.skills.what")} retry={asked.load} />
+      </Show>
+      <ul class="pick-list" hidden={asked.failed()}>
+        <For
+          each={skillRows(props.d.commands)}
+          fallback={<li class="muted">{asked.done() ? t("session.skills.none") : "…"}</li>}
+        >
           {(s) => (
             <li>
               <code>/{s.name}</code>
@@ -462,13 +487,21 @@ export function HooksSheet(props: { d: SessionDetail; onClose: () => void }) {
 
 /** `/context`: the map of the request, the cache and what the cost model decided, in a full page. */
 export function ContextSheet(props: { d: SessionDetail; onClose: () => void }) {
+  const asked = ask(() =>
+    refusal({ cmd: "session", session: props.d.head.id, command: { type: "context" } }),
+  );
   const c = () => props.d.context;
   const detail = () => c().detail;
   const n = (v: number) => v.toLocaleString("fr-FR");
   const cents = (v: number) => `${v < 0 ? "-" : ""}${(Math.abs(v) / 100).toFixed(2)} $`;
   return (
     <Sheet title="/context" onClose={props.onClose}>
-      <ContextView c={c()} session={props.d.head.id} />
+      <Show when={asked.failed()}>
+        <ErrorCard what={t("session.ctx.what")} retry={asked.load} />
+      </Show>
+      <Show when={!asked.failed() && c().total_k > 0}>
+        <ContextView c={c()} session={props.d.head.id} />
+      </Show>
       <Show when={detail()}>
         {(d) => (
           <ul class="pick-list">
