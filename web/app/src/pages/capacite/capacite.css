@@ -143,6 +143,7 @@
   display: block;
   height: 100%;
   border-radius: var(--radius-sm);
+  background: var(--muted);
 }
 .pg-capacite .pj .num {
   text-align: right;
@@ -184,8 +185,12 @@
   color: var(--faint);
   text-align: center;
 }
+.pg-capacite > .ui-scroll {
+  padding: var(--sp-5);
+}
 .pg-capacite table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--fs-sm);
 }
@@ -211,6 +216,13 @@
   text-align: right;
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
+}
+.pg-capacite th:not(:first-child) {
+  width: 120px;
+}
+.pg-capacite td.ttl {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pg-capacite td a {
   color: var(--strong);
@@ -298,7 +310,32 @@
   margin-top: var(--sp-5);
 }
 .pg-capacite .use-detail > summary {
-  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 32px;
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  border-radius: var(--radius);
   color: var(--strong);
   font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.pg-capacite .use-detail > summary::-webkit-details-marker {
+  display: none;
+}
+.pg-capacite .use-detail > summary:hover {
+  background: var(--hover);
+}
+.pg-capacite .use-detail > summary .i {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.pg-capacite .use-detail[open] > summary .i {
+  transform: rotate(90deg);
+}
+.pg-capacite .use-detail[open] > summary {
+  margin-bottom: var(--sp-3);
 }

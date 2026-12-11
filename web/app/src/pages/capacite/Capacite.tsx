@@ -13,6 +13,7 @@ import { inScope, scopedProject } from "../../shell/scope";
 import { hideTip, showTip, tip } from "../../tip";
 import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { PageHeader } from "../../ui/PageHeader";
 import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
 import { QuotaBars, subscriptionLines } from "../shared/QuotaBars";
@@ -78,7 +79,7 @@ function AccountCard(props: { a: Account; r: AccountReport | undefined; now: num
         <ProviderLogo provider={a().provider} />
         <b>{a().name}</b>
         <small>
-          {a().provider} · {a().plan}
+          {a().provider} · {a().plan === "Abonnement" ? t("cap.subscription") : a().plan}
         </small>
         <Show when={r()?.default}>
           <span class="tag">{t("cap.default")}</span>
@@ -190,7 +191,9 @@ function LoadChart(props: { report: CapacityReport }) {
           return (
             <g
               data-tip={tip(label(k()), [
-                ...state.projects.map((p, j) => [p.id, `${d.shares[j] ?? 0} %`] as [string, string]),
+                ...state.projects.map(
+                  (p, j) => [projectName(p.id), `${d.shares[j] ?? 0} %`] as [string, string],
+                ),
                 [t("cap.total"), t("goals.of_capacity", { n: total })],
               ])}
             >
@@ -386,191 +389,184 @@ export default function Capacite() {
   const alertAccount = () => state.accounts.find((a) => a.id === r()?.alert?.account);
 
   return (
-    <main class="page pg-capacite">
-      <header class="page-head">
-        <div>
-          <h1>{t("nav.capacity")}</h1>
-          <p>{isEmpty() ? t("onb.nothing") : t("cap.sub")}</p>
-        </div>
-      </header>
-      <Show when={report.error}>
-        <ErrorCard what={t("cap.what")} retry={() => void refetch()} />
-      </Show>
-      <Show
-        when={!isEmpty()}
-        fallback={
-          <>
-            <EmptyBig
-              title={t("empty.capacity")}
-              text={t("empty.capacity_d")}
-              actions={[{ label: t("empty.capacity_act"), run: () => navigate("/settings") }]}
-            />
-          </>
-        }
-      >
-        <Show when={report.loading && !r()}>
-          <div class="card use-hero" aria-busy="true">
-            <Skeleton width="30%" height="48px" />
-            <Skeleton width="60%" />
-            <Skeleton width="100%" height="10px" />
-          </div>
+    <main class="page ui-page pg-capacite">
+      <PageHeader title={t("nav.capacity")} />
+      <div class="ui-scroll">
+        <Show when={report.error}>
+          <ErrorCard what={t("cap.what")} retry={() => void refetch()} />
         </Show>
-        <Show when={r()}>
-          {(rep) => (
+        <Show
+          when={!isEmpty()}
+          fallback={
             <>
-              <Hero rep={rep()} />
-              <Show when={state.projects.length > 1}>
-                <div class="section">
-                  <div class="label">{t("cap.by_project")}</div>
-                  <div class="card projs">
-                    <For each={rep().projects.filter((p) => inScope(p.project))}>
-                      {(p) => {
-                        const pr = () => state.projects.find((x) => x.id === p.project);
-                        return (
-                          <div class="pj">
-                            <span class="nm">
-                              <span class={`pdot p${pr()?.color ?? 0}`} />
-                              {projectName(p.project)}
-                            </span>
-                            <span class="tr">
-                              <i
-                                style={{
-                                  width: `${p.pct}%`,
-                                  background: pr() ? `var(--p${pr()?.color})` : "var(--faint)",
-                                }}
-                              />
-                            </span>
-                            <span class="num">{p.pct} %</span>
-                            <small>{p.note}</small>
-                          </div>
-                        );
+              <EmptyBig
+                title={t("empty.capacity")}
+                text={t("empty.capacity_d")}
+                actions={[{ label: t("empty.capacity_act"), run: () => navigate("/settings") }]}
+              />
+            </>
+          }
+        >
+          <Show when={report.loading && !r()}>
+            <div class="card use-hero" aria-busy="true">
+              <Skeleton width="30%" height="48px" />
+              <Skeleton width="60%" />
+              <Skeleton width="100%" height="10px" />
+            </div>
+          </Show>
+          <Show when={r()}>
+            {(rep) => (
+              <>
+                <Hero rep={rep()} />
+                <Show when={state.projects.length > 1}>
+                  <div class="section">
+                    <div class="label">{t("cap.by_project")}</div>
+                    <div class="card projs">
+                      <For each={rep().projects.filter((p) => inScope(p.project))}>
+                        {(p) => {
+                          const pr = () => state.projects.find((x) => x.id === p.project);
+                          return (
+                            <div class="pj">
+                              <span class="nm">
+                                <span class={`pdot p${pr()?.color ?? 0}`} />
+                                {projectName(p.project)}
+                              </span>
+                              <span class="tr">
+                                <i style={{ width: `${p.pct}%` }} />
+                              </span>
+                              <span class="num">{p.pct} %</span>
+                              <small>{p.note}</small>
+                            </div>
+                          );
+                        }}
+                      </For>
+                    </div>
+                  </div>
+                </Show>
+
+                <details class="use-detail">
+                  <summary>
+                    <Icon name="right" />
+                    {t("cap.detail")}
+                  </summary>
+                  <div class="actions">
+                    <a class="btn ghost" href={href("/settings")}>
+                      {t("cap.order")}
+                    </a>
+                    <button class="btn" type="button" onClick={() => toast(t("cap.add_hint"))}>
+                      {t("cap.add")}
+                    </button>
+                  </div>
+
+                  <div class="label">
+                    {t("cap.accounts")} <span class="n">{state.accounts.length}</span>
+                    <span class="sp" />
+                    <button
+                      class="btn sm ghost"
+                      type="button"
+                      aria-pressed={state.settings.auto_switch}
+                      onClick={() => {
+                        const next = !state.settings.auto_switch;
+                        void send({ cmd: "set_auto_switch", enabled: next });
+                        toast(next ? t("accounts.switch_on") : t("accounts.switch_off"));
                       }}
+                    >
+                      {t("accounts.auto_switch")} ·{" "}
+                      {state.settings.auto_switch ? t("accounts.active") : t("accounts.cut")}
+                    </button>
+                  </div>
+                  <div class="accs">
+                    <For each={state.accounts}>
+                      {(a) => (
+                        <AccountCard a={a} r={rep().accounts.find((x) => x.account === a.id)} now={now()} />
+                      )}
                     </For>
                   </div>
-                </div>
-              </Show>
 
-              <details class="use-detail">
-                <summary>{t("cap.detail")}</summary>
-                <div class="actions">
-                  <a class="btn ghost" href={href("/settings")}>
-                    {t("cap.order")}
-                  </a>
-                  <button class="btn" type="button" onClick={() => toast(t("cap.add_hint"))}>
-                    {t("cap.add")}
-                  </button>
-                </div>
-
-                <div class="label">
-                  {t("cap.accounts")} <span class="n">{state.accounts.length}</span>
-                  <span class="sp" />
-                  <button
-                    class="btn sm ghost"
-                    type="button"
-                    aria-pressed={state.settings.auto_switch}
-                    onClick={() => {
-                      const next = !state.settings.auto_switch;
-                      void send({ cmd: "set_auto_switch", enabled: next });
-                      toast(next ? t("accounts.switch_on") : t("accounts.switch_off"));
-                    }}
-                  >
-                    {t("accounts.auto_switch")} ·{" "}
-                    {state.settings.auto_switch ? t("accounts.active") : t("accounts.cut")}
-                  </button>
-                </div>
-                <div class="accs">
-                  <For each={state.accounts}>
-                    {(a) => (
-                      <AccountCard a={a} r={rep().accounts.find((x) => x.account === a.id)} now={now()} />
-                    )}
-                  </For>
-                </div>
-
-                <div class="section">
-                  <div class="label">{t("cap.last30")}</div>
-                  <div class="charts">
-                    <div class="card card-pad">
-                      <div class="chart-head">
-                        <b>{t("cap.load_day")}</b>
-                        <span class="num">{t("cap.avg", { n: avgLoad() })}</span>
+                  <div class="section">
+                    <div class="label">{t("cap.last30")}</div>
+                    <div class="charts">
+                      <div class="card card-pad">
+                        <div class="chart-head">
+                          <b>{t("cap.load_day")}</b>
+                          <span class="num">{t("cap.avg", { n: avgLoad() })}</span>
+                        </div>
+                        <div class="legend" style="margin:-4px 0 8px">
+                          <For each={state.projects}>
+                            {(p) => (
+                              <span>
+                                <i style={{ background: `var(--p${p.color})` }} />
+                                {projectName(p.id)}
+                              </span>
+                            )}
+                          </For>
+                        </div>
+                        <div class="chart">
+                          <LoadChart report={rep()} />
+                        </div>
                       </div>
-                      <div class="legend" style="margin:-4px 0 8px">
-                        <For each={state.projects}>
-                          {(p) => (
-                            <span>
-                              <i style={{ background: `var(--p${p.color})` }} />
-                              {p.id}
-                            </span>
-                          )}
-                        </For>
-                      </div>
-                      <div class="chart">
-                        <LoadChart report={rep()} />
-                      </div>
-                    </div>
-                    <div class="card card-pad">
-                      <div class="chart-head">
-                        <b>{t("cap.hit")}</b>
-                        <span class="num">{t("cap.avg_hit", { n: avgHit() })}</span>
-                      </div>
-                      <div class="chart">
-                        <HitChart report={rep()} />
+                      <div class="card card-pad">
+                        <div class="chart-head">
+                          <b>{t("cap.hit")}</b>
+                          <span class="num">{t("cap.avg_hit", { n: avgHit() })}</span>
+                        </div>
+                        <div class="chart">
+                          <HitChart report={rep()} />
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <div class="section">
-                  <div class="label">{t("cap.top")}</div>
-                  <div class="list tbl">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t("cap.th.session")}</th>
-                          <th class="col-hide">{t("cap.th.account")}</th>
-                          <th class="n">{t("cap.th.share")}</th>
-                          <th class="n col-hide">{t("cap.th.duration")}</th>
-                          <th class="n col-hide">{t("cap.th.cache")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <For each={rep().top}>
-                          {(s) => (
-                            <tr>
-                              <td>
-                                <a href={href(s.session ? `/session?s=${s.session}` : "/journal")}>
-                                  {plainTitle(s.title)}
-                                </a>
-                              </td>
-                              <td class="col-hide muted">
-                                {state.accounts.find((a) => a.id === s.account)?.name ?? s.account}
-                              </td>
-                              <td class="n">
-                                {s.share.kind === "percent" ? (
-                                  t("cap.share_week_short", { n: s.share.pct })
-                                ) : (
-                                  <>
-                                    {money(s.share.cents)} ${" "}
-                                    <span class="tag" style="margin-left:4px">
-                                      {t("cap.billed")}
-                                    </span>
-                                  </>
-                                )}
-                              </td>
-                              <td class="n col-hide">{duration(s.secs)}</td>
-                              <td class="n col-hide">{s.cache_pct} %</td>
-                            </tr>
-                          )}
-                        </For>
-                      </tbody>
-                    </table>
+                  <div class="section">
+                    <div class="label">{t("cap.top")}</div>
+                    <div class="list tbl">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{t("cap.th.session")}</th>
+                            <th class="col-hide">{t("cap.th.account")}</th>
+                            <th class="n">{t("cap.th.share")}</th>
+                            <th class="n col-hide">{t("cap.th.duration")}</th>
+                            <th class="n col-hide">{t("cap.th.cache")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <For each={rep().top}>
+                            {(s) => (
+                              <tr>
+                                <td class="ttl">
+                                  <a
+                                    href={href(s.session ? `/session?s=${s.session}` : "/journal")}
+                                    title={plainTitle(s.title)}
+                                  >
+                                    {plainTitle(s.title)}
+                                  </a>
+                                </td>
+                                <td class="col-hide muted">
+                                  {state.accounts.find((a) => a.id === s.account)?.name ?? s.account}
+                                </td>
+                                <td class="n">
+                                  {s.share.kind === "percent" ? (
+                                    `${s.share.pct} %`
+                                  ) : (
+                                    <span title={t("cap.billed")}>{money(s.share.cents)} $</span>
+                                  )}
+                                </td>
+                                <td class="n col-hide">{duration(s.secs)}</td>
+                                <td class="n col-hide">{s.cache_pct} %</td>
+                              </tr>
+                            )}
+                          </For>
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
-              </details>
-            </>
-          )}
+                </details>
+              </>
+            )}
+          </Show>
         </Show>
-      </Show>
+      </div>
     </main>
   );
 }

@@ -1,5 +1,4 @@
 export const fr = {
-  "cap.sub": "Combien il te reste ?",
   "cap.order": "Ordre et bascule",
   "cap.add": "Ajouter un compte",
   "cap.what": "la capacité",
@@ -45,8 +44,8 @@ export const fr = {
   "cap.th.share": "Part",
   "cap.th.duration": "Durée",
   "cap.th.cache": "Cache",
-  "cap.share_week_short": "{n} % sem.",
-  "cap.billed": "facturé",
+  "cap.subscription": "Abonnement",
+  "cap.billed": "facturé à l'usage",
   "cap.left": "de ta semaine reste disponible",
   "cap.renews": "Se renouvelle {day}, dans {in}.",
   "cap.left_aria": "{n} % de la semaine reste disponible",
@@ -60,7 +59,6 @@ export const fr = {
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
-  "cap.sub": "How much do I have left?",
   "cap.order": "Order and switch",
   "cap.add": "Add an account",
   "cap.what": "the capacity",
@@ -106,8 +104,8 @@ export const en: Record<keyof typeof fr, string> = {
   "cap.th.share": "Share",
   "cap.th.duration": "Duration",
   "cap.th.cache": "Cache",
-  "cap.share_week_short": "{n} % wk.",
-  "cap.billed": "billed",
+  "cap.subscription": "Subscription",
+  "cap.billed": "billed by use",
   "cap.left": "of your week is left",
   "cap.renews": "Renews on {day}, in {in}.",
   "cap.left_aria": "{n}% of the week is left",
