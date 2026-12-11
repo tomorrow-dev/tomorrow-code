@@ -192,3 +192,14 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 58px;
 }
+/* En cours: dot, title, duration, then the actions grouped on the right of one line. */
+.pg-sessions .ses.run-row {
+  grid-template-columns: 16px minmax(0, 1fr) 64px auto;
+  cursor: default;
+}
+.pg-sessions .ses.run-row .acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  min-width: 176px;
+}

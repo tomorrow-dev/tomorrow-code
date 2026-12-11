@@ -57,7 +57,7 @@ function Task(props: { session: Session; task: BackgroundTask; now: number }) {
   };
   return (
     <>
-      <div class="ses">
+      <div class="ses run-row">
         <Icon name={props.task.kind === "command" ? "terminal" : "bot"} />
         <span class="tx">
           <b>{props.task.label || props.task.name}</b>{" "}
@@ -65,23 +65,25 @@ function Task(props: { session: Session; task: BackgroundTask; now: number }) {
             {props.task.kind === "command" ? props.task.name : (props.task.doing ?? props.task.name)}
           </span>
         </span>
-        <span class="dim">{duration(Math.max(0, props.now - props.task.started_at))}</span>
-        <Show
-          when={live()}
-          fallback={
-            <a class="btn ghost" href={href(`/session?s=${props.session.id}`)}>
+        <span class="dim num">{duration(Math.max(0, props.now - props.task.started_at))}</span>
+        <span class="acts">
+          <Show
+            when={live()}
+            fallback={
+              <a class="btn ghost" href={href(`/session?s=${props.session.id}`)}>
+                {t("sessions.run_logs")}
+              </a>
+            }
+          >
+            <button class="btn ghost" type="button" aria-expanded={open()} onClick={() => setOpen(!open())}>
               {t("sessions.run_logs")}
-            </a>
-          }
-        >
-          <button class="btn ghost" type="button" aria-expanded={open()} onClick={() => setOpen(!open())}>
-            {t("sessions.run_logs")}
+            </button>
+          </Show>
+          <button class="btn ghost" type="button" onClick={stop}>
+            <Icon name="stop" />
+            {t("sessions.run_stop")}
           </button>
-        </Show>
-        <button class="btn ghost" type="button" onClick={stop}>
-          <Icon name="stop" />
-          {t("sessions.run_stop")}
-        </button>
+        </span>
       </div>
       <Show when={open()}>
         <Journal session={props.session.id} task={props.task} />
@@ -99,8 +101,16 @@ export default function Running() {
     state.sessions.filter((s) => s.state === "working" || s.running.length > 0),
   );
   const interrupt = (s: Session) => {
-    void send({ cmd: "session", session: s.id, command: { type: "interrupt" } });
-    toast(t("sessions.run_interrupted", { name: sessionTitle(s, [], t("doing.untitled")) }));
+    void send({
+      cmd: "session",
+      session: s.id,
+      command: { type: "interrupt" },
+    });
+    toast(
+      t("sessions.run_interrupted", {
+        name: sessionTitle(s, [], t("doing.untitled")),
+      }),
+    );
   };
   return (
     <main class="page pg-sessions">
@@ -113,22 +123,24 @@ export default function Running() {
         <For each={active()}>
           {(s) => (
             <section>
-              <div class="ses">
+              <div class="ses run-row">
                 <span class={`st ${s.state === "working" ? "run" : "idle"}`} />
                 <span class="tx">
                   <b>{sessionTitle(s, [], t("doing.untitled"))}</b>{" "}
                   <span class="dim">{projectName(s.project)}</span>
                 </span>
-                <span class="dim">{duration(Math.max(0, now() - s.started_at))}</span>
-                <a class="btn ghost" href={href(`/session?s=${s.id}`)}>
-                  {t("sessions.run_logs")}
-                </a>
-                <Show when={s.state === "working"}>
-                  <button class="btn ghost" type="button" onClick={() => interrupt(s)}>
-                    <Icon name="stop" />
-                    {t("sessions.run_stop")}
-                  </button>
-                </Show>
+                <span class="dim num">{duration(Math.max(0, now() - s.started_at))}</span>
+                <span class="acts">
+                  <a class="btn ghost" href={href(`/session?s=${s.id}`)}>
+                    {t("sessions.run_logs")}
+                  </a>
+                  <Show when={s.state === "working"}>
+                    <button class="btn ghost" type="button" onClick={() => interrupt(s)}>
+                      <Icon name="stop" />
+                      {t("sessions.run_stop")}
+                    </button>
+                  </Show>
+                </span>
               </div>
               <For each={s.running}>{(task) => <Task session={s} task={task} now={now()} />}</For>
             </section>
