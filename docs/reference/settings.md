@@ -201,7 +201,7 @@ Minutes of autonomous work after which a session pushes its state (done, running
 Question timeout
 
 - Type: a whole number from 0 to 10080
-- Default: `30`
+- Default: `15`
 - Scopes: user, project
 
 Minutes after which a question of the agent nobody answered takes the recommended option, as if you had picked it. 0: never.

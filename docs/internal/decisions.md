@@ -1941,3 +1941,9 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 - **Un tiroir « Activité »** commun à tous les écrans (pastille avec le nombre d'actions en cours, raccourci clavier, accessible) : chaque action pose une ligne en attente puis validée ou refusée, avec « Annuler » quelques secondes ; un succès reste discret ; le tiroir ne s'ouvre seul que pour un refus ou une action annulable ; l'historique va au Journal.
 - **Enregistrement des réglages :** appliqué tout de suite, sauf les réglages sensibles (autonomie, permissions, garde) qui demandent une courte confirmation avec la conséquence.
 - **Refus du daemon ou redémarrage requis :** retour à l'ancienne valeur avec la raison et le bouton qui corrige (« Un ancien réglage l'emporte : Corriger » ; « Appliqué au prochain démarrage : Redémarrer maintenant »).
+
+## Une question attend 15 min au plus (2026-12-11)
+
+- **Constat :** l'accueil affichait « 340 décisions t'attendent » : ça décourage et ça bloque l'autonomie.
+- **Règle :** par défaut, une question restée sans réponse prend l'option recommandée au bout de 15 min (`askTimeoutMinutes`, 30 auparavant), qu'elle vienne d'une session, d'un cadrage ou d'une écriture d'issue. Seuls « Je valide tout » et `askTimeoutMinutes: 0` gardent la question ouverte ; l'irréversible (fusion, suppression, prod) attend toujours une personne.
+- **Compteurs :** une notice informe et ne compte jamais parmi ce qui t'attend.

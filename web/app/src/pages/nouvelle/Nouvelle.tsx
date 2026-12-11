@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from "solid-js";
-import { state } from "../../data";
+import { asksYou, state } from "../../data";
 import { isProject, projectName } from "../../format";
 import type { HostRoute } from "../../gen/HostRoute";
 import type { Starter } from "../../gen/Starter";
@@ -61,7 +61,7 @@ export default function Nouvelle() {
     ]);
   });
   const running = () => state.sessions.filter((s) => s.state === "working" && inScope(s.project)).length;
-  const waiting = createMemo(() => state.decisions.filter((d) => inScope(d.project)).length);
+  const waiting = createMemo(() => state.decisions.filter((d) => asksYou(d) && inScope(d.project)).length);
   const sorted = () => {
     const all = starters() ?? [];
     return project() ? all : all.filter((_, i) => i % 2 === 0).slice(0, 4);

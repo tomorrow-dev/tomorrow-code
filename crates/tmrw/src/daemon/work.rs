@@ -919,7 +919,10 @@ fn approval_question(root: &Path, write: &Write, reason: &str) -> tmrw_core::Inb
         }),
         recommendation: Some(json!(APPROVE)),
         reversible: true,
-        due_at: None,
+        // Approved by itself after the question delay, like any framing question: an answer
+        // nobody gives never stops the pilot.
+        due_at: super::planning::framing_delay(root)
+            .map(|delay| now.saturating_add(i64::try_from(delay.as_millis()).unwrap_or(i64::MAX))),
         state: tmrw_core::InboxState::Pending,
         answer: None,
         settled_by: None,

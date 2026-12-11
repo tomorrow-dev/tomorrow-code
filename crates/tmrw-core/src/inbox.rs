@@ -17,8 +17,8 @@ use serde_json::Value;
 use crate::{SessionId, uuid};
 
 /// How long a recommendation waits before it applies by itself, unless `askTimeoutMinutes`
-/// says: 30 minutes.
-pub const DEFAULT_DELAY: Duration = Duration::from_secs(30 * 60);
+/// says: 15 minutes.
+pub const DEFAULT_DELAY: Duration = Duration::from_secs(15 * 60);
 
 /// The delay `askTimeoutMinutes` sets: `None` keeps the default, 0 never applies a
 /// recommendation by itself ([`Duration::ZERO`]).

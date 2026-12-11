@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { loadState, send, state } from "../../data";
+import { asksYou, loadState, send, state } from "../../data";
 import { projectName } from "../../format";
 import { t } from "../../i18n";
 import { href } from "../../router";
@@ -12,7 +12,8 @@ import "./reglages.css";
 export default function Projets() {
   const hostName = (id: string) => state.hosts.find((h) => h.id === id)?.name ?? id;
   const online = (id: string) => state.hosts.find((h) => h.id === id)?.online ?? true;
-  const questions = (project: string) => state.decisions.filter((d) => d.project === project).length;
+  const questions = (project: string) =>
+    state.decisions.filter((d) => asksYou(d) && d.project === project).length;
   const archive = (id: string) => {
     void send({ cmd: "archive_project", project: id, archived: true });
     toast(t("prj.archived", { name: projectName(id) }), {

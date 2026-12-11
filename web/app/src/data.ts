@@ -1,6 +1,7 @@
 import { batch, createMemo, createRoot, createSignal } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
 import type { Command } from "./gen/Command";
+import type { Decision } from "./gen/Decision";
 import type { Delta } from "./gen/Delta";
 import type { Reply } from "./gen/Reply";
 import type { Snapshot } from "./gen/Snapshot";
@@ -32,6 +33,9 @@ const empty = (): Snapshot => ({
 
 export const [state, setState] = createStore<Snapshot>(empty());
 
+/** A decision that waits for an answer: a notice only informs, it never counts among what waits for you. */
+export const asksYou = (d: Decision): boolean => d.detail.kind !== "notice";
+
 export type Load = "loading" | "ready" | "error";
 const [load, setLoad] = createSignal<Load>("loading");
 /** False once the stream broke or the daemon did not answer: not before it opened, nor while a hidden tab has it cut. */
@@ -54,7 +58,7 @@ const derived = createRoot(() => ({
   }),
   online: createMemo(() => (etat() === "hors-ligne" ? false : connected())),
   isEmpty: createMemo(() => etat() === "vide" || (load() === "ready" && state.projects.length === 0)),
-  waiting: createMemo(() => state.decisions.length),
+  waiting: createMemo(() => state.decisions.filter(asksYou).length),
   working: createMemo(() => state.sessions.filter((s) => s.state === "working").length),
 }));
 

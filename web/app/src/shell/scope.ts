@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createRoot } from "solid-js";
-import { state } from "../data";
+import { asksYou, state } from "../data";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
 import { getJson } from "../net";
@@ -56,7 +56,7 @@ export const inScope = (p: string | null | undefined): boolean =>
 
 const counts = createRoot(() => ({
   currentProject: createMemo(() => state.projects.find((p) => p.id === project())),
-  waiting: createMemo(() => state.decisions.filter((d) => inScope(d.project)).length),
+  waiting: createMemo(() => state.decisions.filter((d) => asksYou(d) && inScope(d.project)).length),
   working: createMemo(() => state.sessions.filter((s) => s.state === "working" && inScope(s.project)).length),
   goals: createMemo(() => state.objectives.filter((o) => o.done < o.total && inScope(o.project)).length),
 }));

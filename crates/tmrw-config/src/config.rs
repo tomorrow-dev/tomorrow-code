@@ -1338,7 +1338,7 @@ impl Config {
     }
 
     /// `askTimeoutMinutes` of the nearest file that sets it: after how many minutes nobody
-    /// answering a question applies its recommended option, 0 never; `None` is 30 minutes.
+    /// answering a question applies its recommended option, 0 never; `None` is 15 minutes.
     pub fn ask_timeout_minutes(&self) -> Result<Option<u64>, &ConfigError> {
         for layer in &self.layers {
             if let Some(minutes) = layer.settings()?.ask_timeout_minutes.as_ref()? {

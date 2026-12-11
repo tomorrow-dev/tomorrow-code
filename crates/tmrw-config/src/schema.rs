@@ -773,7 +773,7 @@ static SETTINGS: [Setting; 66] = [
         Kind::Integer {
             min: 0,
             max: 10_080,
-            default: 30,
+            default: 15,
         },
         USER_AND_PROJECT,
         Localized::new("Délai des questions", "Question timeout"),

@@ -1991,7 +1991,7 @@ fn router_mode(
 
 /// `askTimeoutMinutes` of the settings of `root`, its group's folder between the project and the
 /// user: how long a question waits for a person before its recommended option applies, with a
-/// client or without; 30 minutes unless `tmrw.jsonc` says, [`Duration::ZERO`] never.
+/// client or without; 15 minutes unless `tmrw.jsonc` says, [`Duration::ZERO`] never.
 pub(crate) fn ask_delay(root: &std::path::Path) -> std::time::Duration {
     let Ok(dirs) = tmrw_config::Dirs::from_env() else {
         return tmrw_core::DEFAULT_DELAY;
