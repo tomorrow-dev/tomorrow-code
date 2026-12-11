@@ -62,7 +62,6 @@ export default function Milestones(props: {
     ]
       .filter(Boolean)
       .join(" · ");
-  const day = (d: string | null) => (d ? dayLabel(d) : t("wm.no_date"));
 
   return (
     <section class="wm" aria-label={t("wm.title")}>
@@ -115,10 +114,20 @@ export default function Milestones(props: {
                     {m.health ? t(HEALTH[m.health].label) : t("wm.none")}
                   </span>
                   <span class="muted wm-dates">
-                    {t("wm.your")} <b>{day(m.due)}</b>
+                    <Show when={m.due}>
+                      {(due) => (
+                        <>
+                          {t("wm.your")} <b>{dayLabel(due())}</b>
+                        </>
+                      )}
+                    </Show>
                     <Show when={m.forecast}>
-                      {" "}
-                      · {t("wm.expected")} <b>{day(m.forecast)}</b>
+                      {(end) => (
+                        <>
+                          {m.due ? " · " : ""}
+                          {t("wm.expected")} <b>{dayLabel(end())}</b>
+                        </>
+                      )}
                     </Show>
                   </span>
                 </span>

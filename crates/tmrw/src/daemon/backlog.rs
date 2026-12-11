@@ -105,6 +105,17 @@ pub(super) fn read(roots: &[PathBuf], parallel: impl Fn(&Path) -> usize) -> Back
                     .iter()
                     .filter(|item| item.milestone.as_deref() == Some(&milestone.id));
                 let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+                let done = count(
+                    mine.clone()
+                        .filter(|item| item.status == Status::Done)
+                        .count(),
+                );
+                let total = count(mine.count());
+                // « On track » needs a date to be on track for: without one, only a finished
+                // milestone or a trouble (stalled, blocked, over its appetite) is told.
+                let health = milestone.health.filter(|health| {
+                    *health != Health::Green || milestone.due.is_some() || done == total
+                });
                 BacklogMilestone {
                     id: milestone.id.clone(),
                     project: project.clone(),
@@ -112,16 +123,12 @@ pub(super) fn read(roots: &[PathBuf], parallel: impl Fn(&Path) -> usize) -> Back
                     horizon: horizon(milestone),
                     appetite_days: milestone.appetite,
                     due: milestone.due.clone(),
-                    done: count(
-                        mine.clone()
-                            .filter(|item| item.status == Status::Done)
-                            .count(),
-                    ),
-                    total: count(mine.count()),
+                    done,
+                    total,
                     goal: milestone.goal.clone(),
                     start: milestone.start.clone(),
                     after: milestone.after.clone(),
-                    health: milestone.health.map(web_health),
+                    health: health.map(web_health),
                     health_note: milestone.health_note.clone(),
                     forecast: None,
                 }

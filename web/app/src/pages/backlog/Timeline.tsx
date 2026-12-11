@@ -168,8 +168,15 @@ export default function Timeline(props: {
                 <i style={{ width: `${pct(r.m)}%` }} />
               </span>
               <p class="muted">
-                {t("wm.delivered", { done: r.m.done, total: r.m.total })} · {t("tl.date")}{" "}
-                <b>{r.m.due ? dayLabel(r.m.due) : t("wm.no_date")}</b>
+                {t("wm.delivered", { done: r.m.done, total: r.m.total })}
+                <Show when={r.m.due}>
+                  {(due) => (
+                    <>
+                      {" "}
+                      · {t("tl.date")} <b>{dayLabel(due())}</b>
+                    </>
+                  )}
+                </Show>
                 <Show when={r.m.forecast}>
                   {" "}
                   · {t("tl.forecast")} <b>{dayLabel(r.m.forecast as string)}</b>
