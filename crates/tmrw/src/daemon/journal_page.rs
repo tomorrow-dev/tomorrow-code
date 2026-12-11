@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use tmrw_store::{Journal, ObservedTicket};
 use tmrw_web_types::{
-    Bilan, BilanItem, BilanPeriod, BilanProject, History, HistoryDay, HistoryItem, JournalHit,
-    Session, SessionState, Stuck, StuckKind,
+    Bilan, BilanItem, BilanPeriod, BilanProject, Delivered, History, HistoryDay, HistoryItem,
+    JournalHit, Session, SessionState, Stuck, StuckKind,
 };
 
 /// The most sessions read per project.
@@ -40,6 +40,8 @@ pub(super) struct JournalPage<'a> {
     rows: &'a [Session],
     /// The sessions of other tools, read-only, listed beside those of the journal.
     external: Vec<HistoryItem>,
+    /// The items of the tracked backlogs the pilot delivered, which the tickets do not hold.
+    pilot: Vec<Delivered>,
 }
 
 impl<'a> JournalPage<'a> {
@@ -49,7 +51,14 @@ impl<'a> JournalPage<'a> {
             projects,
             rows,
             external: Vec::new(),
+            pilot: Vec::new(),
         }
+    }
+
+    /// The page with the items the pilot delivered, `delivered`.
+    pub(super) fn with_deliveries(mut self, delivered: Vec<Delivered>) -> Self {
+        self.pilot = delivered;
+        self
     }
 
     /// The page with the sessions of other tools of `sessions`.
@@ -216,10 +225,15 @@ impl<'a> JournalPage<'a> {
         let before = from - (now - from);
         let delivered = self.delivered(before);
         let shipped_in = |start: i64, end: i64| {
-            delivered
+            (delivered
                 .iter()
                 .filter(|row| (start * 1000..end * 1000).contains(&row.observed_at))
-                .count() as u32
+                .count()
+                + self
+                    .pilot
+                    .iter()
+                    .filter(|item| (start..end).contains(&item.at))
+                    .count()) as u32
         };
         let items = self.items();
         // The time of each session inside the period only: one that began weeks ago and ended in
@@ -261,24 +275,55 @@ impl<'a> JournalPage<'a> {
                 note: String::new(),
             })
             .collect();
-        let stuck = failed
-            .iter()
-            .map(|row| Stuck {
-                kind: StuckKind::Failed,
+        let stuck_of = |kind, row: &Session| {
+            let (project, item) = row
+                .ticket
+                .as_deref()
+                .and_then(super::pilot::tracked_item)
+                .map(|(root, id)| (root.to_owned(), id.to_owned()))
+                .unzip();
+            Stuck {
+                kind,
                 title: row.title.clone(),
                 detail: row.status.clone(),
-            })
+                item,
+                project,
+            }
+        };
+        let stuck = failed
+            .iter()
+            .map(|row| stuck_of(StuckKind::Failed, row))
             .chain(
                 self.rows
                     .iter()
                     .filter(|row| row.state == SessionState::Waiting)
-                    .map(|row| Stuck {
-                        kind: StuckKind::Waiting,
-                        title: row.title.clone(),
-                        detail: row.status.clone(),
+                    .map(|row| stuck_of(StuckKind::Waiting, row)),
+            )
+            .collect();
+        let mut shipped: Vec<BilanItem> = delivered
+            .iter()
+            .filter(|row| row.observed_at >= from * 1000)
+            .map(|row| BilanItem {
+                title: row.ticket.title.clone(),
+                detail: row.ticket.reference.clone(),
+                at: row.observed_at / 1000,
+                item: None,
+                project: None,
+            })
+            .chain(
+                self.pilot
+                    .iter()
+                    .filter(|item| item.at >= from)
+                    .map(|item| BilanItem {
+                        title: item.title.clone(),
+                        detail: item.id.clone(),
+                        at: item.at,
+                        item: Some(item.id.clone()),
+                        project: Some(item.project.clone()),
                     }),
             )
             .collect();
+        shipped.sort_by_key(|item| std::cmp::Reverse(item.at));
         Bilan {
             period,
             from,
@@ -294,16 +339,7 @@ impl<'a> JournalPage<'a> {
             fixed: 0,
             failures: failed.len() as u32,
             projects,
-            delivered: delivered
-                .iter()
-                .filter(|row| row.observed_at >= from * 1000)
-                .rev()
-                .map(|row| BilanItem {
-                    title: row.ticket.title.clone(),
-                    detail: row.ticket.reference.clone(),
-                    at: row.observed_at / 1000,
-                })
-                .collect(),
+            delivered: shipped,
             stuck,
             drift: None,
         }

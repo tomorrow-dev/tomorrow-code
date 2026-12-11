@@ -3144,6 +3144,10 @@ pub struct BilanItem {
     pub title: String,
     pub detail: String,
     pub at: Timestamp,
+    /// The item of the tracked backlog it is, to open it; `None` for a ticket of another source.
+    pub item: Option<String>,
+    /// The project of `item`.
+    pub project: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -3161,6 +3165,10 @@ pub struct Stuck {
     pub kind: StuckKind,
     pub title: String,
     pub detail: String,
+    /// The item of the tracked backlog the session works on, to open it.
+    pub item: Option<String>,
+    /// The project of `item`.
+    pub project: Option<String>,
 }
 
 /// The review of a period, compared with the previous one.

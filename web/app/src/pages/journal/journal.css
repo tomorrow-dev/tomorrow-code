@@ -151,6 +151,13 @@
 .pg-journal .b-row:first-child {
   border-top: 0;
 }
+.pg-journal a.b-row {
+  color: inherit;
+  text-decoration: none;
+}
+.pg-journal a.b-row:hover {
+  background: var(--hover);
+}
 .pg-journal .b-row small {
   display: block;
   color: var(--muted);

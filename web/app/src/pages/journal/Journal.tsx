@@ -258,7 +258,13 @@ function BilanView() {
               <div class="list">
                 <For each={all() ? b().delivered : b().delivered.slice(0, LISTED)}>
                   {(d) => (
-                    <a class="b-row" href={href("/pull-requests")} style="color:inherit;text-decoration:none">
+                    <a
+                      class="b-row"
+                      href={
+                        d.item ? href(`/work?item=${d.item}`, d.project ?? undefined) : href("/pull-requests")
+                      }
+                      style="color:inherit;text-decoration:none"
+                    >
                       <span class="st ok" />
                       <span>
                         <b class="strong" style="font-weight:500">
@@ -278,18 +284,29 @@ function BilanView() {
               <div class="label">{t("journal.stuck")}</div>
               <div class="list">
                 <For each={all() ? b().stuck : b().stuck.slice(0, LISTED)}>
-                  {(s) => (
-                    <div class="b-row">
-                      <span class={`st ${STUCK_ST[s.kind]}`} />
-                      <span>
-                        <b class="strong" style="font-weight:500">
-                          {plainTitle(s.title)}
-                        </b>
-                        <small>{s.detail}</small>
-                      </span>
-                      <span />
-                    </div>
-                  )}
+                  {(s) => {
+                    const row = (
+                      <>
+                        <span class={`st ${STUCK_ST[s.kind]}`} />
+                        <span>
+                          <b class="strong" style="font-weight:500">
+                            {plainTitle(s.title)}
+                          </b>
+                          <small>{s.detail}</small>
+                        </span>
+                        <span />
+                      </>
+                    );
+                    return (
+                      <Show when={s.item} fallback={<div class="b-row">{row}</div>}>
+                        {(id) => (
+                          <a class="b-row" href={href(`/work?item=${id()}`, s.project ?? undefined)}>
+                            {row}
+                          </a>
+                        )}
+                      </Show>
+                    );
+                  }}
                 </For>
               </div>
             </div>
