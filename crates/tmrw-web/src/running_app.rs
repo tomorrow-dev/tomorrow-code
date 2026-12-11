@@ -42,11 +42,12 @@ impl<'a> RunningApp<'a> {
 
     /// Its local URL, when something answers there. Blocking: it reads files and opens sockets.
     pub(crate) fn url(&self) -> Option<String> {
-        self.from_commands().or_else(|| self.from_dev_script())
+        self.printed_by_commands()
+            .or_else(|| self.served_by_dev_script())
     }
 
     /// The last local URL a running background command printed, the latest command first.
-    fn from_commands(&self) -> Option<String> {
+    fn printed_by_commands(&self) -> Option<String> {
         self.detail
             .tasks
             .iter()
@@ -58,7 +59,7 @@ impl<'a> RunningApp<'a> {
             .map(|(url, _)| url)
     }
 
-    fn from_dev_script(&self) -> Option<String> {
+    fn served_by_dev_script(&self) -> Option<String> {
         let manifest = Path::new(&self.detail.head.worktree).join("package.json");
         let manifest: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(manifest).ok()?).ok()?;
