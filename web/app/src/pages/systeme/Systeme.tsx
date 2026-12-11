@@ -683,7 +683,7 @@ export default function Systeme() {
                               </button>
                             }
                           >
-                            <a class="btn sm ghost" href={href("/reglages")}>
+                            <a class="btn sm ghost" href={href("/settings")}>
                               {t("goal.tune")}
                             </a>
                           </Show>

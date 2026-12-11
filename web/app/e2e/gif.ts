@@ -1,4 +1,4 @@
-// GIF de l'autonomie en action pour le README : l'écran /autonomie avec les données de démonstration, un élément qui
+// GIF de l'autonomie en action pour le README : l'écran /autonomy avec les données de démonstration, un élément qui
 // avance de l'étape « à faire » à « livré ». Chrome sans tête, une image par étape, assemblage par ffmpeg.
 // Usage : node e2e/gif.ts [--out ../../docs/assets/media/autonomy-pipeline.gif] [--frames dossier] [--chrome google-chrome]
 import { execFileSync } from "node:child_process";
@@ -68,9 +68,9 @@ await bench({ chrome: values.chrome as string, scenario: "agents" }, async (page
   let n = 0;
   for (const [step] of STEPS) {
     await page.eval(`localStorage.setItem("gif.step", "${step}")`).catch(() => {});
-    await page.open("/autonomie");
+    await page.open("/autonomy");
     await page.eval(`localStorage.setItem("gif.step", "${step}")`);
-    await page.open("/autonomie");
+    await page.open("/autonomy");
     await page.settle(800);
     // The item's row open, so its work (the assistant at it, its sessions) shows under the step.
     await page.eval(

@@ -70,9 +70,34 @@ const Code = page("code", () => import("../pages/code/Code"));
 const SetupPage = page("onboarding", () => import("../pages/setup/Setup"));
 const FirstRun = page("onboarding", () => import("../pages/onboarding/FirstRun"));
 
-/** An old address that now lives under another one. */
+/** Old addresses (French, or merged into another page): bookmarks, the installed app and sent notifications still land. */
+const MOVED: Record<string, string> = {
+  "/en-cours": "/running",
+  "/autonomie": "/autonomy",
+  "/objectifs": "/autonomy",
+  "/objectif": "/autonomy",
+  "/tickets": "/autonomy",
+  "/travail": "/work",
+  "/kanban": "/work?v=board",
+  "/roadmap": "/work?v=timeline",
+  "/capacite": "/capacity",
+  "/livraison": "/delivery",
+  "/reglages": "/settings",
+  "/projets": "/projects",
+  "/systeme": "/system",
+  "/nouvelle": "/new",
+  "/mise-en-place": "/setup",
+  "/demarrer": "/start",
+};
+
+/** Replaces an old address with its new one, keeping its parameters and its anchor. */
 function Redirect(props: { to: string }) {
-  createEffect(() => navigate(props.to, { replace: true }));
+  createEffect(() => {
+    const next = new URL(props.to, location.origin);
+    for (const [k, v] of new URLSearchParams(location.search))
+      if (!next.searchParams.has(k)) next.searchParams.set(k, v);
+    navigate(next.pathname + next.search + location.hash, { replace: true });
+  });
   return <main class="page" />;
 }
 
@@ -116,7 +141,7 @@ function useShortcuts() {
     } else if (e.key === "g") chord = Date.now();
     else if (e.key === "n") {
       e.preventDefault();
-      navigate("/nouvelle");
+      navigate("/new");
     }
   };
   onMount(() => document.addEventListener("keydown", onKey));
@@ -156,7 +181,7 @@ export function Shell() {
             {t("state.loading")}…
           </div>
         </Show>
-        <Show when={!["/session", "/nouvelle", "/code"].includes(path())}>
+        <Show when={!["/session", "/new", "/code"].includes(path())}>
           <Suspense>
             <Tell />
           </Suspense>
@@ -174,25 +199,19 @@ export function Shell() {
             <Match when={path() === "/sessions"}>
               <Sessions />
             </Match>
-            <Match when={path() === "/en-cours"}>
+            <Match when={path() === "/running"}>
               <Running />
             </Match>
             <Match when={path() === "/session"}>
               <SessionPage />
             </Match>
-            <Match when={path() === "/autonomie"}>
+            <Match when={path() === "/autonomy"}>
               <Autonomie />
             </Match>
-            <Match when={["/objectifs", "/objectif", "/tickets"].includes(path())}>
-              <Redirect to="/autonomie" />
-            </Match>
-            <Match when={path() === "/travail"}>
+            <Match when={path() === "/work"}>
               <Travail />
             </Match>
-            <Match when={path() === "/kanban" || path() === "/roadmap"}>
-              <Redirect to={path() === "/kanban" ? "/travail?v=board" : "/travail?v=timeline"} />
-            </Match>
-            <Match when={path() === "/capacite"}>
+            <Match when={path() === "/capacity"}>
               <Capacite />
             </Match>
             <Match when={path() === "/journal"}>
@@ -204,39 +223,37 @@ export function Shell() {
             <Match when={path() === "/pull-requests"}>
               <Prs />
             </Match>
-            <Match when={path() === "/livraison"}>
+            <Match when={path() === "/delivery"}>
               <DeliveryPage />
             </Match>
             <Match when={path() === "/extensions"}>
               <ExtensionsPage />
             </Match>
             <Match when={path() === "/settings"}>
-              <Redirect to="/reglages" />
-            </Match>
-            <Match when={path() === "/reglages"}>
               <Reglages />
             </Match>
-            <Match when={path() === "/projets"}>
+            <Match when={path() === "/projects"}>
               <Projets />
             </Match>
             <Match when={path() === "/permissions"}>
               <Permissions />
             </Match>
-            <Match when={path() === "/systeme"}>
+            <Match when={path() === "/system"}>
               <Systeme />
             </Match>
-            <Match when={path() === "/nouvelle"}>
+            <Match when={path() === "/new"}>
               <Nouvelle />
             </Match>
             <Match when={path() === "/code"}>
               <Code />
             </Match>
-            <Match when={path() === "/mise-en-place"}>
+            <Match when={path() === "/setup"}>
               <SetupPage />
             </Match>
-            <Match when={path() === "/demarrer"}>
+            <Match when={path() === "/start"}>
               <FirstRun />
             </Match>
+            <Match when={MOVED[path()]}>{(to) => <Redirect to={to()} />}</Match>
           </Switch>
         </Suspense>
         <TabBar />

@@ -30,7 +30,7 @@ const WIDTHS = [1280, 1440, 1920, 390];
 /** The English pass: one desktop width is enough to see a string that is missing there. */
 const EN_WIDTH = 1440;
 /** The pages beyond `PAGES`: usage and code, the 404 and the first step of the guided start. */
-const EXTRA = ["/code", "/artifacts", "/en-cours", "/page-qui-n-existe-pas"];
+const EXTRA = ["/code", "/artifacts", "/running", "/page-qui-n-existe-pas"];
 /** The fake daemon has no `/api/artifacts`, and the pages of the `default` scenario (objective, sessions) are absent from `real`. */
 const ALLOW = [/HTTP 404 .*\/api\/(artifacts|objective|session)\b/];
 
@@ -488,7 +488,7 @@ async function visit(page: Page, widths: number[], lang: string) {
     source: `localStorage.setItem("tmrw.locale", ${JSON.stringify(lang)})`,
   });
   await page.view(1440);
-  await page.open("/travail");
+  await page.open("/work");
   await calm(page);
   const item = await page.eval<string | null>(
     `document.querySelector('a[href*="item="]')?.getAttribute("href") ?? null`,
@@ -537,17 +537,17 @@ await bench(
   },
 );
 // The first step of the guided start has its own scenario.
-if (!only || only.test("/demarrer"))
+if (!only || only.test("/start"))
   await bench({ chrome: values.chrome as string, scenario: "first-run" }, async (page) => {
     await page.send("Page.addScriptToEvaluateOnNewDocument", {
       source: 'localStorage.setItem("tmrw.locale", "fr")',
     });
     for (const width of WIDTHS) {
       await page.view(width);
-      await page.open("/demarrer");
+      await page.open("/start");
       await calm(page);
       const list = await page.eval<Finding[]>(`(${probe})(${JSON.stringify({ mobile: width < 640 })})`);
-      record(list, "/demarrer", width, "fr");
+      record(list, "/start", width, "fr");
       await annotated(page, `demarrer-${width}.png`, list);
     }
   });

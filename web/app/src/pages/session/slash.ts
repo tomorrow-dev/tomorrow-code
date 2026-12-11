@@ -236,15 +236,15 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
       return { go: "/extensions" };
     case "list-agents":
     case "peers":
-      return { go: "/en-cours" };
+      return { go: "/running" };
     case "stats":
-      return { go: "/capacite" };
+      return { go: "/capacity" };
     case "cockpit":
       return { go: "/" };
     case "update":
     case "release-notes":
     case "restart":
-      return { go: "/systeme" };
+      return { go: "/system" };
     case "export":
       return { export: true };
     case "copy": {

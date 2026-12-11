@@ -326,7 +326,7 @@ function Hero(props: { rep: CapacityReport }) {
           <>
             <h2>{t("cap.unused")}</h2>
             <p class="muted">{t("cap.unused_h")}</p>
-            <a class="btn primary" href={href("/nouvelle")}>
+            <a class="btn primary" href={href("/new")}>
               {t("cap.start")}
             </a>
           </>
@@ -402,7 +402,7 @@ export default function Capacite() {
             <EmptyBig
               title={t("empty.capacity")}
               text={t("empty.capacity_d")}
-              actions={[{ label: t("empty.capacity_act"), run: () => navigate("/reglages") }]}
+              actions={[{ label: t("empty.capacity_act"), run: () => navigate("/settings") }]}
             />
           </>
         }
@@ -447,7 +447,7 @@ export default function Capacite() {
               <details class="use-detail">
                 <summary>{t("cap.detail")}</summary>
                 <div class="actions">
-                  <a class="btn ghost" href={href("/reglages")}>
+                  <a class="btn ghost" href={href("/settings")}>
                     {t("cap.order")}
                   </a>
                   <button class="btn" type="button" onClick={() => toast(t("cap.add_hint"))}>

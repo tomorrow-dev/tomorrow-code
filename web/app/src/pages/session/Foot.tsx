@@ -69,7 +69,7 @@ export function Foot(props: { d: SessionDetail }) {
       </Show>
       <Show when={quotaLeft(props.d.quota ?? [])}>
         {(left) => (
-          <a class={left() < 5 ? "warn bad" : "warn"} href={href("/capacite")}>
+          <a class={left() < 5 ? "warn bad" : "warn"} href={href("/capacity")}>
             {t("session.quota_left", { n: left() })}
           </a>
         )}

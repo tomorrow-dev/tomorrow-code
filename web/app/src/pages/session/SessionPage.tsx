@@ -327,7 +327,7 @@ export default function SessionPage() {
                         </a>
                         <Show when={detail().head.project}>
                           {(p) => (
-                            <a role="menuitem" href={href("/mise-en-place", p())}>
+                            <a role="menuitem" href={href("/setup", p())}>
                               {t("session.setup")}
                             </a>
                           )}

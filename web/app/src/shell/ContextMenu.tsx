@@ -193,7 +193,7 @@ export function ContextMenu() {
             <Icon name="plus" />
             {t("nav.new_project")}
           </button>
-          <a href={href("/systeme")} onClick={() => setContextOpen(false)}>
+          <a href={href("/system")} onClick={() => setContextOpen(false)}>
             <Icon name="server" />
             {t("ctx.hosts")}
           </a>

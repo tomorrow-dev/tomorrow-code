@@ -77,16 +77,16 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
   if (Number(await evaluate("document.querySelectorAll('.ses').length")) < 5)
     throw new Error("la liste des sessions est vide");
   for (const [path, selector, label] of [
-    ["/autonomie", ".pg-au .au-head", "Autonomie"],
-    ["/capacite", ".acc .gauge", "Capacité"],
+    ["/autonomy", ".pg-au .au-head", "Autonomie"],
+    ["/capacity", ".acc .gauge", "Capacité"],
     ["/journal", ".filters", "Journal"],
     ["/pull-requests", ".pr", "Pull requests"],
-    ["/livraison?pr=93", ".decide", "Livraison"],
+    ["/delivery?pr=93", ".decide", "Livraison"],
     ["/extensions", ".xr", "Extensions"],
-    ["/reglages", ".set-row", "Réglages"],
+    ["/settings", ".set-row", "Réglages"],
     ["/permissions", ".perm-card", "Permissions"],
-    ["/systeme", ".host", "Système"],
-    ["/nouvelle", ".starter", "Nouvelle session"],
+    ["/system", ".host", "Système"],
+    ["/new", ".starter", "Nouvelle session"],
     ["/code?p=tomorrow-code", ".pg-code .tn", "Code"],
     ["/?etat=vide", ".onb .ob-step", "Bienvenue"],
   ] as const) {

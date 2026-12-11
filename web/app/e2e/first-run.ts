@@ -30,7 +30,7 @@ await bench({ chrome: values.chrome as string, scenario: "first-run" }, async (p
     if (n > max) problems.push(`${what} : ${n} contrôles à ${width} px (max ${max})`);
     const text = await evaluate<string>("document.querySelector('.first')?.textContent ?? ''");
     if (JARGON.test(text)) problems.push(`${what} : mot interne affiché`);
-    problems.push(...(await overflowing(page, "/demarrer", width)));
+    problems.push(...(await overflowing(page, "/start", width)));
   };
 
   await page.view(375);

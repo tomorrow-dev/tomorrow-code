@@ -33,7 +33,7 @@ function setAutonomy(next: string) {
         headers: JSON_HEADERS,
         body: JSON.stringify({ autonomy: prev }),
       }),
-    fix: { label: t("settings.open_budget"), run: () => navigate("/capacite") }, // optionnel
+    fix: { label: t("settings.open_budget"), run: () => navigate("/capacity") }, // optionnel
   });
 }
 

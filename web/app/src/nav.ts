@@ -39,18 +39,18 @@ const page = (id: PageId, path: string, label: Key, question: Key, icon: IconNam
 /** Always visible: no technical word. */
 export const PILOT: Page[] = [
   page("view", "/", "nav.view", "page.view.q", "dash", "a"),
-  page("work", "/travail", "nav.work", "page.work.q", "calendar", "w"),
-  page("settings", "/reglages", "nav.settings", "page.settings.q", "settings", "r"),
+  page("work", "/work", "nav.work", "page.work.q", "calendar", "w"),
+  page("settings", "/settings", "nav.settings", "page.settings.q", "settings", "r"),
 ];
 
 /** The technical pages, under the single "Atelier" menu. */
 export const ATELIER: Page[] = [
-  page("autonomy", "/autonomie", "nav.autonomy", "page.autonomy.q", "target", "o"),
+  page("autonomy", "/autonomy", "nav.autonomy", "page.autonomy.q", "target", "o"),
   page("sessions", "/sessions", "nav.sessions", "page.sessions.q", "layers", "e"),
-  page("capacity", "/capacite", "nav.capacity", "page.capacity.q", "gauge", "c"),
+  page("capacity", "/capacity", "nav.capacity", "page.capacity.q", "gauge", "c"),
   page("journal", "/journal", "nav.journal", "page.journal.q", "history", "j"),
   page("artifacts", "/artifacts", "nav.artifacts", "page.artifacts.q", "ext", "l"),
-  page("system", "/systeme", "nav.system", "page.system.q", "shield", "y"),
+  page("system", "/system", "nav.system", "page.system.q", "shield", "y"),
 ];
 
 /** Only inside a project; shown in the Atelier after the sessions. */
@@ -61,9 +61,9 @@ export const BUILD: Page[] = [
 ];
 
 /** Shown only while something runs. */
-export const RUNNING: Page = page("running", "/en-cours", "nav.running", "page.running.q", "play");
+export const RUNNING: Page = page("running", "/running", "nav.running", "page.running.q", "play");
 
-export const NEW_SESSION: Page = page("new", "/nouvelle", "nav.new_session", "page.new.q", "plus");
+export const NEW_SESSION: Page = page("new", "/new", "nav.new_session", "page.new.q", "plus");
 
 export const ALL_PAGES: Page[] = [...PILOT, ...ATELIER, ...BUILD, NEW_SESSION];
 

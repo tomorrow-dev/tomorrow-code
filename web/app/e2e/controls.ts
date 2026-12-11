@@ -8,12 +8,12 @@ import { bench } from "./cdp.ts";
 const { values } = parseArgs({ options: { chrome: { type: "string", default: "google-chrome" } } });
 
 const VIEWS = [
-  "/travail?v=list",
-  "/travail?v=board",
-  "/travail?v=timeline",
-  "/travail?v=milestones",
-  "/travail?v=triage",
-  "/autonomie",
+  "/work?v=list",
+  "/work?v=board",
+  "/work?v=timeline",
+  "/work?v=milestones",
+  "/work?v=triage",
+  "/autonomy",
 ];
 const SIZES = [
   { width: 375, max: 5 },
@@ -66,17 +66,17 @@ await bench({ chrome: values.chrome as string, scenario: "default" }, async (pag
 await bench({ chrome: values.chrome as string, scenario: "default" }, async (page) => {
   for (const size of SIZES) {
     await page.view(size.width);
-    await page.open("/reglages");
+    await page.open("/settings");
     await page.settle();
     const { n, h, vh } = await page.eval<{ n: number; h: number; vh: number }>(COUNT_SETTINGS);
     console.log(
-      `${size.width} /reglages: ${n}/${size.max} contrôles, ${h} px de haut (${(h / vh).toFixed(1)} écrans)`,
+      `${size.width} /settings: ${n}/${size.max} contrôles, ${h} px de haut (${(h / vh).toFixed(1)} écrans)`,
     );
-    if (n > size.max) found.push(`/reglages à ${size.width} px : ${n} contrôles > ${size.max}`);
-    if (h > vh * 2) found.push(`/reglages à ${size.width} px : ${h} px de haut, plus de 2 écrans`);
+    if (n > size.max) found.push(`/settings à ${size.width} px : ${n} contrôles > ${size.max}`);
+    if (h > vh * 2) found.push(`/settings à ${size.width} px : ${h} px de haut, plus de 2 écrans`);
     const text = await page.eval<string>(`document.querySelector("main").innerText`);
     if (/`|\btmrw (auth|config)\b|[a-z]+_[a-z_]+|\b[a-z]+[A-Z][a-zA-Z]+\b/.test(text))
-      found.push(`/reglages à ${size.width} px : du code ou un nom de clé à l'écran`);
+      found.push(`/settings à ${size.width} px : du code ou un nom de clé à l'écran`);
   }
 });
 for (const line of found) console.log(line);

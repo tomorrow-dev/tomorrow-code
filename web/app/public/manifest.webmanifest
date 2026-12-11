@@ -13,5 +13,5 @@
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
-  "shortcuts": [{ "name": "New session", "url": "/nouvelle" }]
+  "shortcuts": [{ "name": "New session", "url": "/new" }]
 }

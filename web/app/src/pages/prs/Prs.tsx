@@ -30,7 +30,7 @@ const load = (): Promise<PullRequests> => getJson("/api/prs");
 function Row(props: { pr: PullRequest }) {
   const pr = () => props.pr;
   const pj = () => state.projects.find((p) => p.id === pr().project);
-  const to = () => href(`/livraison?pr=${pr().number}`);
+  const to = () => href(`/delivery?pr=${pr().number}`);
   return (
     <div class={`pr ${CLASS[pr().state]}`}>
       <Icon name={pr().state === "blocked" ? "x" : "pr"} />
@@ -137,7 +137,7 @@ export default function Prs() {
             <span>
               <b>{t("prs.auto_title")}</b> {t("prs.auto_text", { project: a().project })}
             </span>
-            <a class="btn sm ghost" href={href("/reglages")}>
+            <a class="btn sm ghost" href={href("/settings")}>
               {t("prs.tune")}
             </a>
           </div>

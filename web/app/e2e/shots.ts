@@ -19,12 +19,12 @@ const out = (values.public && values.out === "shots" ? "../../docs/public/screen
 const PUBLIC: [string, string, string?][] = [
   ["accueil", "/"],
   ["session", "/session?s=sse"],
-  ["tableau", "/travail?v=board"],
-  ["liste", "/travail?v=list"],
-  ["frise", "/travail?v=timeline"],
-  ["triage", "/travail?v=list", ".wk-decide"],
-  ["autonomie", "/autonomie"],
-  ["usage", "/capacite"],
+  ["tableau", "/work?v=board"],
+  ["liste", "/work?v=list"],
+  ["frise", "/work?v=timeline"],
+  ["triage", "/work?v=list", ".wk-decide"],
+  ["autonomie", "/autonomy"],
+  ["usage", "/capacity"],
 ];
 mkdirSync(out, { recursive: true });
 

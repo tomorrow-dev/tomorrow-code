@@ -118,7 +118,7 @@ export default function Code() {
     state.objectives.filter(
       (o) => o.project === pid() && o.done < o.total && (o.autopilot !== "manual" || o.health !== "on_track"),
     );
-  const newWith = (text: string) => `/nouvelle?q=${encodeURIComponent(text)}`;
+  const newWith = (text: string) => `/new?q=${encodeURIComponent(text)}`;
   const buffer = () => {
     const p = ws.activePath();
     const b = p ? ws.buffers[p] : undefined;
@@ -216,7 +216,7 @@ export default function Code() {
               </For>
             </div>
           </span>
-          <a class="btn primary sm" href={href("/nouvelle", pid())}>
+          <a class="btn primary sm" href={href("/new", pid())}>
             {t("code.session_btn")}
           </a>
           <button
@@ -287,13 +287,13 @@ export default function Code() {
           </For>
           <Show when={goals().length > 0}>
             <h4>
-              {t("code.p.goals")} <a href={href("/autonomie", pid())}>{t("code.p.all")}</a>
+              {t("code.p.goals")} <a href={href("/autonomy", pid())}>{t("code.p.all")}</a>
             </h4>
             <For each={goals()}>
               {(o) => (
                 <a
                   class="ob"
-                  href={href(`/objectif?o=${encodeURIComponent(o.id)}`, pid())}
+                  href={href(`/autonomy?o=${encodeURIComponent(o.id)}`, pid())}
                   style={{ color: "inherit", "text-decoration": "none" }}
                 >
                   <span class="row">
@@ -376,7 +376,7 @@ export default function Code() {
             </div>
           </div>
           <h4>
-            {t("code.p.settings")} <a href={href("/reglages", pid())}>{t("code.p.open")}</a>
+            {t("code.p.settings")} <a href={href("/settings", pid())}>{t("code.p.open")}</a>
           </h4>
           <div class="repo">
             <div class="muted">

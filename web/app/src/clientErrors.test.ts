@@ -4,9 +4,9 @@ import { debouncer, reportOf } from "./clientErrors";
 test("the report holds the message, a short stack and the page", () => {
   const e = new Error("boom");
   e.stack = Array.from({ length: 30 }, (_, n) => `at f${n}`).join("\n");
-  const r = reportOf(e, "/systeme");
+  const r = reportOf(e, "/system");
   expect(r.message).toBe("boom");
-  expect(r.page).toBe("/systeme");
+  expect(r.page).toBe("/system");
   expect(r.stack.split("\n")).toHaveLength(6);
   expect(reportOf("text", "/").message).toBe("text");
 });

@@ -220,11 +220,11 @@ export default function Travail() {
   };
   const setScreen = (s: Screen) => {
     if (s === "list" || s === "board" || s === "timeline") localStorage.setItem(VIEW_KEY, s);
-    navigate(`/travail?v=${s}`, { replace: true });
+    navigate(`/work?v=${s}`, { replace: true });
   };
   const chip = (): Chip => asChip(param("c")) ?? "all";
   const setChip = (c: Chip) =>
-    navigate(`/travail?v=${view()}${c === "all" ? "" : `&c=${c}`}`, { replace: true });
+    navigate(`/work?v=${view()}${c === "all" ? "" : `&c=${c}`}`, { replace: true });
   const [filter, setFilter] = createSignal("");
   const [filtering, setFiltering] = createSignal(false);
   const [advanced, setAdvanced] = createSignal(false);

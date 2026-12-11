@@ -80,7 +80,7 @@ function Places() {
                     </For>
                   </span>
                 </Show>
-                <a href={href("/reglages")}>
+                <a href={href("/settings")}>
                   {st() === "over"
                     ? t("sessions.over", { n: used() - p.slots })
                     : st() === "full"
@@ -104,7 +104,7 @@ function Places() {
                   {(_, i) => <i classList={{ on: i() < runs() }} />}
                 </For>
               </span>
-              <a href={href("/systeme")}>{t("sessions.cpu", { n: h().cpu_pct })}</a>
+              <a href={href("/system")}>{t("sessions.cpu", { n: h().cpu_pct })}</a>
             </div>
           )}
         </Show>
@@ -272,7 +272,7 @@ export default function Sessions() {
           <h1>{t("nav.sessions")}</h1>
         </div>
         <div class="actions">
-          <a class="btn primary" href={href("/nouvelle")}>
+          <a class="btn primary" href={href("/new")}>
             {t("nav.new_session")}
           </a>
         </div>

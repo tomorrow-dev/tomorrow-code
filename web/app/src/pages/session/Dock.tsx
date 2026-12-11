@@ -487,7 +487,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
       else if ("panel" in slash) {
         setPanelAsk(panelAsk() + 1);
         toast(`${h.model} · ${h.permission} · ${t("session.context_pct")} ${h.context_pct} %`, { ms: 4000 });
-      } else if ("config" in slash) navigate(href("/reglages", h.project));
+      } else if ("config" in slash) navigate(href("/settings", h.project));
       else if ("go" in slash) navigate(href(slash.go, h.project));
       else if ("export" in slash) exportSession(props.d);
       else if ("copy" in slash) void copyAnswer(slash.copy);

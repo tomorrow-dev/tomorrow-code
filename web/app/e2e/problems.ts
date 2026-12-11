@@ -18,7 +18,7 @@ await bench({ chrome: values.chrome as string, scenario: "default", allow }, asy
   await page.eval(`setTimeout(() => { throw new Error(${JSON.stringify(MESSAGE)}); }, 0)`);
   // The report goes through the anti-bounce and a POST: given a moment before Système reads the list.
   await page.eval(`new Promise((done) => setTimeout(done, 500))`);
-  await page.open("/systeme");
+  await page.open("/system");
   await page.settle();
   const probe = `(() => {
     const section = document.querySelector("#problemes");

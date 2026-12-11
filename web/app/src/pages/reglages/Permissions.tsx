@@ -127,7 +127,7 @@ export default function Permissions() {
         <details class="perm-adv">
           <summary>{t("perm.adv")}</summary>
           <p class="muted">
-            {t("perm.adv_note")} <a href={href("/reglages?adv=1", project())}>{t("perm.adv_open")}</a>
+            {t("perm.adv_note")} <a href={href("/settings?adv=1", project())}>{t("perm.adv_open")}</a>
           </p>
         </details>
       </Show>

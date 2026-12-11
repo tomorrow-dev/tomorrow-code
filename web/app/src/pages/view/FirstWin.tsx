@@ -63,7 +63,7 @@ export default function FirstWin(props: { items: BacklogItem[] }) {
             <a
               class="btn sm"
               href={href(
-                prNumber(item()) ? `/livraison?pr=${prNumber(item())}` : `/travail?item=${item().id}`,
+                prNumber(item()) ? `/delivery?pr=${prNumber(item())}` : `/work?item=${item().id}`,
                 item().project,
               )}
             >

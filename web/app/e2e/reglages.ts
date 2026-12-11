@@ -23,7 +23,7 @@ await bench({ chrome: values.chrome as string, scenario: "default" }, async (pag
     });
     for (const width of [1280, 1440, 1920, 390]) {
       await page.view(width, true);
-      await page.open("/reglages");
+      await page.open("/settings");
       await page.settle(800);
       const shot = async (name: string, full: boolean) => {
         const r = await page.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: full });
@@ -48,7 +48,7 @@ await bench({ chrome: values.chrome as string, scenario: "default" }, async (pag
 
   // Trois réglages modifiés en bas de la page : ni défilement, ni remontage.
   await page.view(1440, true);
-  await page.open("/reglages");
+  await page.open("/settings");
   await page.settle(800);
   await page.eval(`document.querySelector(".set-adv > summary")?.click()`);
   await page.settle(300);

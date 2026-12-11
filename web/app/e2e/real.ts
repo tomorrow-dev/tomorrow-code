@@ -44,20 +44,20 @@ await bench(
     const pages = [
       "/",
       "/sessions",
-      "/autonomie",
-      "/travail",
-      "/travail?v=board",
-      "/travail?v=timeline",
-      "/travail?v=milestones",
-      "/travail?v=triage",
-      "/capacite",
+      "/autonomy",
+      "/work",
+      "/work?v=board",
+      "/work?v=timeline",
+      "/work?v=milestones",
+      "/work?v=triage",
+      "/capacity",
       "/journal",
       "/pull-requests",
       "/extensions",
-      "/reglages",
+      "/settings",
       "/permissions",
-      "/systeme",
-      "/nouvelle",
+      "/system",
+      "/new",
       ...snapshot.sessions.map((s) => `/session?s=${s.id}`),
     ];
     await page.send("Emulation.setLocaleOverride", { locale: "fr-FR" });
@@ -100,11 +100,11 @@ await bench(
       }
     }
     await page.view(1440);
-    await page.open("/systeme");
+    await page.open("/system");
     for (let i = 0; i < IDLE_S; i++) {
       await sleep(1000);
       if (await offline()) {
-        problems.push(`/systeme bandeau « Hors ligne » après ${i} s au repos`);
+        problems.push(`/system bandeau « Hors ligne » après ${i} s au repos`);
         break;
       }
     }

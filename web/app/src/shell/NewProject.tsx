@@ -158,7 +158,7 @@ export default function NewProject() {
           : `${workspace()}/${repoValue().split("/")[1] ?? repoValue()}`;
     close();
     bumpBacklog();
-    navigate("/demarrer", { project: made });
+    navigate("/start", { project: made });
   });
 
   const keys = (e: KeyboardEvent) => e.key === "Escape" && close();

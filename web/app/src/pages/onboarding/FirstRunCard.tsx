@@ -18,7 +18,7 @@ export default function FirstRunCard() {
         <button
           class="card card-pad first-card"
           type="button"
-          onClick={() => navigate("/demarrer", { project: found().project })}
+          onClick={() => navigate("/start", { project: found().project })}
         >
           <b>{t("first.card", { name: projectName(found().project) })}</b>
           <small class="muted">{t("first.card_d")}</small>

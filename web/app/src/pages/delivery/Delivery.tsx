@@ -66,7 +66,7 @@ export default function DeliveryPage() {
                   </a>
                   <span class="tag mono">{d().branch} → main</span>
                   <Show when={d().ticket}>
-                    <a class="tag mono" href={href("/autonomie")} style="text-decoration:none">
+                    <a class="tag mono" href={href("/autonomy")} style="text-decoration:none">
                       {d().ticket}
                     </a>
                   </Show>

@@ -121,7 +121,7 @@ function Work(props: { row: Row; titles: { id: string; project: string; title: s
           </For>
         </ul>
       </Show>
-      <a class="btn sm ghost" href={href(`/travail?item=${props.row.item.id}`, props.row.item.project)}>
+      <a class="btn sm ghost" href={href(`/work?item=${props.row.item.id}`, props.row.item.project)}>
         {t("au.in_work")}
       </a>
     </div>
@@ -287,7 +287,7 @@ export default function Autonomie() {
         severity: "blocks",
         title: t("au.d.failures", { title: stop.detail ?? "" }),
         note: t("au.d.failures_note"),
-        fix: { label: t("au.d.see"), run: go("/travail") },
+        fix: { label: t("au.d.see"), run: go("/work") },
       });
     if (stop?.kind === "sources")
       out.push({
@@ -295,7 +295,7 @@ export default function Autonomie() {
         severity: "blocks",
         title: t("au.d.sources"),
         note: t("au.d.sources_note", { why: stop.detail ?? "" }),
-        fix: { label: t("au.d.set"), run: go("/reglages") },
+        fix: { label: t("au.d.set"), run: go("/settings") },
       });
     if (stop?.kind === "quota")
       out.push({
@@ -303,7 +303,7 @@ export default function Autonomie() {
         severity: "waits",
         title: t("au.d.quota"),
         note: t("au.d.quota_note"),
-        fix: { label: t("au.d.account"), run: go("/capacite") },
+        fix: { label: t("au.d.account"), run: go("/capacity") },
       });
     if (
       stop?.kind === "failures" &&
@@ -334,7 +334,7 @@ export default function Autonomie() {
         severity: "waits",
         title: t("au.d.review", { n: review }),
         note: t("au.d.review_note"),
-        fix: { label: t("au.d.see"), run: go("/travail") },
+        fix: { label: t("au.d.see"), run: go("/work") },
       });
     const git = view()?.git;
     if (git && rows().length > 0) {
@@ -498,8 +498,8 @@ export default function Autonomie() {
               title={t("au.empty_t")}
               text={t("au.empty_text")}
               actions={[
-                { label: t("au.empty_new"), run: () => navigate("/nouvelle") },
-                { label: t("au.empty_list"), run: () => navigate("/travail") },
+                { label: t("au.empty_new"), run: () => navigate("/new") },
+                { label: t("au.empty_list"), run: () => navigate("/work") },
               ]}
             />
           }
@@ -588,7 +588,7 @@ export default function Autonomie() {
             <Show when={history().length > 0} fallback={<p class="muted">{t("au.hist_none")}</p>}>
               <For each={history()}>
                 {(r) => (
-                  <a href={href(`/travail?item=${r.item.id}`, r.item.project)}>
+                  <a href={href(`/work?item=${r.item.id}`, r.item.project)}>
                     <b>{r.item.title}</b>
                     <span class="muted">{ago(r.item.updated_at, nowSecs())}</span>
                   </a>

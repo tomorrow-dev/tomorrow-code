@@ -101,7 +101,7 @@ export default function Projets() {
                     </span>
                   </span>
                   <Show when={!h.online}>
-                    <a class="btn sm" href={href("/systeme")}>
+                    <a class="btn sm" href={href("/system")}>
                       {t("prj.reconnect")}
                     </a>
                   </Show>
@@ -109,7 +109,7 @@ export default function Projets() {
               )}
             </For>
           </div>
-          <a class="btn sm ghost" href={href("/systeme#hotes")}>
+          <a class="btn sm ghost" href={href("/system#hotes")}>
             {t("prj.add_computer")}
           </a>
         </section>

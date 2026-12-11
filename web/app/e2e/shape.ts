@@ -14,7 +14,7 @@ const { values } = parseArgs({
 });
 if (values.shots) mkdirSync(values.shots, { recursive: true });
 
-const PAGES = ["/", "/travail", "/sessions", "/reglages", "/settings", "/inexistante"];
+const PAGES = ["/", "/work", "/sessions", "/settings", "/reglages", "/inexistante"];
 const KINDS = /^(framing|scoping|delivery|budget|drift|trust|permission|question)$/i;
 const DEV_TEXT = /later batch|arrives in a later|lorem ipsum|undefined|\[object/i;
 const ENGLISH = /\b(Today|Waiting|For you|Evening summary|What needs doing)\b/;

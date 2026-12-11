@@ -19,8 +19,8 @@ import {
 
 /** The page has no bar "Dis-moi" (session, new session, code): the work page opens first. */
 const withTell = (run: () => void) => () => {
-  if (["/session", "/nouvelle", "/code"].includes(path())) {
-    navigate("/travail");
+  if (["/session", "/new", "/code"].includes(path())) {
+    navigate("/work");
     setTimeout(run, 400);
   } else run();
 };
@@ -93,7 +93,7 @@ export default function Palette() {
       label: t("palette.work_create"),
       hint: "C",
       run: () => {
-        if (path() !== "/travail") navigate("/travail");
+        if (path() !== "/work") navigate("/work");
         askWork("create");
       },
     },
@@ -102,15 +102,15 @@ export default function Palette() {
       rare: true,
       label: t(`wk.${v}` as Key),
       hint: "V",
-      run: () => navigate(`/travail?v=${v}`),
+      run: () => navigate(`/work?v=${v}`),
     })),
     ...(["milestones", "triage"] as const).map((v) => ({
       group: t("keys.work"),
       label: t(v === "milestones" ? "wl.milestones" : "wt.title"),
       hint: "",
-      run: () => navigate(`/travail?v=${v}`),
+      run: () => navigate(`/work?v=${v}`),
     })),
-    ...(path() === "/travail"
+    ...(path() === "/work"
       ? [
           {
             group: t("keys.work"),
@@ -128,13 +128,13 @@ export default function Palette() {
           })),
         ]
       : []),
-    { group: t("palette.actions"), label: t("nav.new_session"), hint: "n", run: () => navigate("/nouvelle") },
+    { group: t("palette.actions"), label: t("nav.new_session"), hint: "n", run: () => navigate("/new") },
     {
       group: t("palette.actions"),
       rare: true,
       label: t("palette.pair"),
       hint: t("palette.pair_hint"),
-      run: () => navigate("/systeme"),
+      run: () => navigate("/system"),
     },
     ...THEMES.map((th) => ({
       group: t("palette.actions"),

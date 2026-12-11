@@ -559,7 +559,7 @@ export default function Journal() {
             <EmptyBig
               title={t("empty.journal")}
               text={t("empty.journal_d")}
-              actions={[{ label: t("empty.journal_act"), run: () => navigate("/nouvelle") }]}
+              actions={[{ label: t("empty.journal_act"), run: () => navigate("/new") }]}
             />
           </>
         }

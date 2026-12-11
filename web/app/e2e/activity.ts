@@ -14,7 +14,7 @@ const found: string[] = [];
 await bench({ chrome: values.chrome as string, scenario: "default" }, async (page) => {
   for (const width of [1280, 1440, 1920, 390]) {
     await page.view(width);
-    await page.open("/reglages");
+    await page.open("/settings");
     await page.settle();
     const count = await page.eval<number>(`document.querySelectorAll(${JSON.stringify(SEL)}).length`);
     if (count < 3) {

@@ -525,7 +525,7 @@ export default function Avance() {
               value={scope()}
               onChange={(e) => {
                 setScope(e.currentTarget.value);
-                navigate(`/reglages?s=${encodeURIComponent(e.currentTarget.value)}`, {
+                navigate(`/settings?s=${encodeURIComponent(e.currentTarget.value)}`, {
                   replace: true,
                   project: e.currentTarget.value === "global" ? "" : e.currentTarget.value,
                 });

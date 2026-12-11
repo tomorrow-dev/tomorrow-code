@@ -117,7 +117,7 @@ export default function FirstRun() {
     try {
       sessionStorage.setItem(`${STARTED}.${project}`, String(Math.floor(Date.now() / 1000)));
     } catch {}
-    navigate(`/demarrer?win=1`, { project });
+    navigate(`/start?win=1`, { project });
   };
   const toggle = (id: string) =>
     setDropped((s) => {
@@ -319,7 +319,7 @@ function Win(props: { project: string }) {
             <Skeleton height="14px" />
             <Skeleton height="14px" width="70%" />
             <small class="muted">{t("first.building_d")}</small>
-            <a class="first-link" href={href("/travail", props.project)}>
+            <a class="first-link" href={href("/work", props.project)}>
               {t("first.to_work")}
             </a>
           </div>
@@ -361,7 +361,7 @@ function Win(props: { project: string }) {
             </Show>
             <a
               class="btn primary first-go"
-              href={item().proof?.link ?? href(`/travail?item=${item().id}`, props.project)}
+              href={item().proof?.link ?? href(`/work?item=${item().id}`, props.project)}
               target={item().proof?.link ? "_blank" : undefined}
               rel="noreferrer"
             >
@@ -369,11 +369,7 @@ function Win(props: { project: string }) {
             </a>
             <Show when={next()}>
               {(n) => (
-                <a
-                  class="btn first-go"
-                  href={href(`/travail?item=${n().id}`, props.project)}
-                  title={n().title}
-                >
+                <a class="btn first-go" href={href(`/work?item=${n().id}`, props.project)} title={n().title}>
                   {t("first.next", { title: clip(n().title, 40) })}
                 </a>
               )}

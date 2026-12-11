@@ -113,7 +113,7 @@ export default function Nouvelle() {
             <Icon name="pause" />
             <span>
               {t("new.full", { cap: full()?.cap ?? 0, project: full()?.of ?? "" })}{" "}
-              <a href={href(`/reglages?s=${target()?.id}`)}>{t("new.change_cap")}</a>
+              <a href={href(`/settings?s=${target()?.id}`)}>{t("new.change_cap")}</a>
             </span>
           </Show>
         </div>
