@@ -1165,6 +1165,7 @@ pub struct Account {
     pub id: String,
     pub name: String,
     pub provider: String,
+    /// `subscription` or `api`, which the web names in its language.
     pub plan: String,
     pub usage: Usage,
 }

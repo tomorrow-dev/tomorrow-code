@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from
 import { act } from "../activity/store";
 import { refusalAll, state } from "../data";
 import { queue } from "../decisions";
-import { plainDate, projectName, when } from "../format";
+import { plainDate, planName, projectName, when } from "../format";
 import type { History } from "../gen/History";
 import type { JournalHit } from "../gen/JournalHit";
 import { type Key, locale, say, setLocale, t } from "../i18n";
@@ -247,7 +247,7 @@ export default function Palette() {
       group: t("palette.accounts"),
       rare: true,
       label: t("palette.switch_to", { name: a.name }),
-      hint: `${a.provider} · ${a.plan}`,
+      hint: `${a.provider} · ${planName(a.plan)}`,
       run: () => toast(t("palette.switched", { name: a.name })),
     })),
   ]);

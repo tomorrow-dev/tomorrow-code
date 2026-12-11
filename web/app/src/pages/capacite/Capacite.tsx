@@ -1,6 +1,15 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { isEmpty, send, state } from "../../data";
-import { duration, plainTitle, projectName, remaining, shortDate, weekday, weekdayLong } from "../../format";
+import {
+  duration,
+  plainTitle,
+  planName,
+  projectName,
+  remaining,
+  shortDate,
+  weekday,
+  weekdayLong,
+} from "../../format";
 import type { Account } from "../../gen/Account";
 import type { AccountReport } from "../../gen/AccountReport";
 import type { CapacityReport } from "../../gen/CapacityReport";
@@ -79,7 +88,7 @@ function AccountCard(props: { a: Account; r: AccountReport | undefined; now: num
         <ProviderLogo provider={a().provider} />
         <b>{a().name}</b>
         <small>
-          {a().provider} · {a().plan === "Abonnement" ? t("cap.subscription") : a().plan}
+          {a().provider} · {planName(a().plan)}
         </small>
         <Show when={r()?.default}>
           <span class="tag">{t("cap.default")}</span>

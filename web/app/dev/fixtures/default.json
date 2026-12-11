@@ -722,7 +722,7 @@
       "id": "perso",
       "name": "perso",
       "provider": "Anthropic",
-      "plan": "Max 20×",
+      "plan": "subscription",
       "usage": {
         "kind": "subscription",
         "window_5h": 87,
@@ -735,7 +735,7 @@
       "id": "pro",
       "name": "pro",
       "provider": "Anthropic",
-      "plan": "Max 5×",
+      "plan": "subscription",
       "usage": {
         "kind": "subscription",
         "window_5h": 23,
@@ -748,7 +748,7 @@
       "id": "openai",
       "name": "openai-api",
       "provider": "OpenAI",
-      "plan": "Clé API",
+      "plan": "api",
       "usage": {
         "kind": "api",
         "spent_cents": 1840,

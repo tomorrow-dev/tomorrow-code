@@ -84,6 +84,8 @@ export const fr = {
   "keys.panel": "Panneau latéral",
   "keys.inspect": "Inspecter le tour",
   "keys.plan": "Tâches et plan",
+  "account.subscription": "Abonnement",
+  "account.api": "Clé API",
   "keys.tasks": "La liste des tâches sur la saisie (Ctrl T seulement dans l'app installée)",
   "keys.unfold": "Déplier les appels d'outils",
   "keys.mode": "Changer de mode",

@@ -37,6 +37,12 @@ export const estimate = (secs: number): string =>
   secs < MIN ? `${secs} s` : `${Math.round(secs / MIN)} min`;
 
 /** "il y a 14 min" without the prefix: the caller adds it in its language. */
+/** The kind of an account as the daemon names it (`subscription`, `api`), in words; any other as it is. */
+export function planName(plan: string): string {
+  if (plan === "subscription") return t("account.subscription");
+  return plan === "api" ? t("account.api") : plan;
+}
+
 export function age(ts: number, now = nowSecs()): string {
   const d = Math.max(0, now - ts);
   if (d < MIN) return "";

@@ -11,7 +11,7 @@ import {
 } from "solid-js";
 import { createStore } from "solid-js/store";
 import { ask, send, state } from "../../data";
-import { isProject, projectName } from "../../format";
+import { isProject, planName, projectName } from "../../format";
 import type { Autonomy } from "../../gen/Autonomy";
 import type { Effort } from "../../gen/Effort";
 import type { HostRoute } from "../../gen/HostRoute";
@@ -142,7 +142,7 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
   ]);
   const accounts = createMemo<Option[]>(() => [
     { label: t("cmp.acc_auto"), note: "Router" },
-    ...state.accounts.map((a) => ({ label: a.name, note: a.plan, logo: a.provider })),
+    ...state.accounts.map((a) => ({ label: a.name, note: planName(a.plan), logo: a.provider })),
   ]);
   const hosts = createMemo<Option[]>(() => [
     { label: t("cmp.host_auto"), note: route()?.host === "local" ? t("cmp.host_local") : route()?.host },

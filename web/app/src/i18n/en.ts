@@ -84,6 +84,8 @@ export const en: Record<CoreKey, string> = {
   "keys.panel": "Side panel",
   "keys.inspect": "Inspect the turn",
   "keys.plan": "Tasks and plan",
+  "account.subscription": "Subscription",
+  "account.api": "API key",
   "keys.tasks": "The task list over the input (Ctrl T only in the installed app)",
   "keys.unfold": "Unfold the tool calls",
   "keys.mode": "Change the mode",

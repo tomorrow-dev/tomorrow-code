@@ -97,7 +97,7 @@ fn view(account: &tmrw_provider::Account) -> Account {
             let five = quota.and_then(|quota| quota.five_hour.as_ref());
             let seven = quota.and_then(|quota| quota.seven_day.as_ref());
             (
-                "Abonnement",
+                "subscription",
                 Usage::Subscription {
                     window_5h: percent(five),
                     window_5h_resets_at: reset(five),
@@ -107,7 +107,7 @@ fn view(account: &tmrw_provider::Account) -> Account {
             )
         }
         Method::ApiKey => (
-            "API",
+            "api",
             Usage::Api {
                 spent_cents: 0,
                 budget_cents: 0,
