@@ -96,7 +96,7 @@
 }
 .pg-capacite .hero .big {
   font-weight: 600;
-  font-size: 40px;
+  font-size: var(--fs-2xl);
   line-height: 1;
   font-family: var(--mono);
   color: var(--strong);
@@ -180,7 +180,7 @@
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
   margin-top: var(--sp-1);
-  font: 10.5px var(--mono);
+  font: var(--fs-xs) var(--mono);
   color: var(--faint);
   text-align: center;
 }
@@ -267,7 +267,7 @@
 }
 .pg-capacite .use-hero .big {
   color: var(--strong);
-  font-size: 56px;
+  font-size: var(--fs-2xl);
   font-weight: 600;
   line-height: 1;
 }

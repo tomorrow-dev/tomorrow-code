@@ -432,7 +432,12 @@ export default function Capacite() {
                               {projectName(p.project)}
                             </span>
                             <span class="tr">
-                              <i style={{ width: `${p.pct}%`, background: `var(--p${pr()?.color ?? 0})` }} />
+                              <i
+                                style={{
+                                  width: `${p.pct}%`,
+                                  background: pr() ? `var(--p${pr()?.color})` : "var(--faint)",
+                                }}
+                              />
                             </span>
                             <span class="num">{p.pct} %</span>
                             <small>{p.note}</small>

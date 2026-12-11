@@ -65,7 +65,7 @@
   color: var(--muted);
 }
 .pg-journal .hit .snip {
-  font: 12.5px / 1.5 var(--mono);
+  font: var(--fs-sm) / var(--lh-sm) var(--mono);
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -124,7 +124,7 @@
   color: var(--muted);
 }
 .pg-journal .b-kpi b {
-  font: 600 22px / 1.2 var(--mono);
+  font: 600 var(--fs-xl) / 1.2 var(--mono);
   color: var(--strong);
 }
 .pg-journal .b-kpi .d {
@@ -229,7 +229,7 @@
   flex: 1;
 }
 .pg-journal .ext-files {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 .pg-journal .ext-turn p {
@@ -237,7 +237,7 @@
   white-space: pre-wrap;
 }
 .pg-journal .ext-turn.you small {
-  color: var(--accent, inherit);
+  color: var(--acc);
 }
 
 /* Activity log in sentences (design v2) */

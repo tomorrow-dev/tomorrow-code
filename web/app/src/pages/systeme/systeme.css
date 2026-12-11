@@ -56,7 +56,7 @@
   justify-self: start;
 }
 .pg-systeme .ev .t {
-  font: 11.5px var(--mono);
+  font: var(--fs-xs) var(--mono);
   color: var(--muted);
 }
 .pg-systeme .ev .txt code {

@@ -39,7 +39,7 @@ export function TabBar() {
       <button
         class="tab"
         type="button"
-        style="border:0;background:none;font:inherit;font-size:11px"
+        style="border:0;background:none;font:inherit;font-size:var(--fs-xs)"
         onClick={() => setMoreOpen(true)}
       >
         <Icon name="more" />

@@ -71,7 +71,7 @@
   color: var(--strong);
 }
 .pg-view .per-b .l small {
-  font: 10.5px var(--mono);
+  font: var(--fs-xs) var(--mono);
   color: var(--muted);
 }
 .pg-view .per-b .chev {
@@ -147,11 +147,11 @@
   border-radius: var(--radius-pill);
   background: var(--run-bg);
   color: var(--run);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 500;
 }
 .pg-view .per-m kbd {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
 }
 .pg-view .per-m .ck {
   width: 14px;
@@ -756,7 +756,7 @@
 }
 .pg-view .dr-b h3 {
   margin: 0 0 var(--sp-1);
-  font-size: 17px;
+  font-size: var(--fs-lg);
   font-weight: 600;
   color: var(--strong);
 }
@@ -1362,7 +1362,7 @@
 }
 .pg-view .ds-q {
   margin: 0 0 var(--sp-4);
-  font-size: 20px;
+  font-size: var(--fs-xl);
   line-height: 1.3;
   font-weight: 600;
   color: var(--strong);
@@ -1496,7 +1496,7 @@
     color: var(--strong);
   }
   .pg-view .hm-glance .hm-you b {
-    color: var(--st-wait, var(--strong));
+    color: var(--st-you);
   }
   .pg-view .hm-glance small {
     max-width: 100%;

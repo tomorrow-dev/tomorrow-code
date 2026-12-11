@@ -314,7 +314,7 @@ export default function Code() {
             <For
               each={skills()}
               fallback={
-                <span class="muted" style={{ "font-size": "12px" }}>
+                <span class="muted" style={{ "font-size": "var(--fs-xs)" }}>
                   {t("code.p.none")}
                 </span>
               }
@@ -335,7 +335,7 @@ export default function Code() {
             <For
               each={agents()}
               fallback={
-                <span class="muted" style={{ "font-size": "12px" }}>
+                <span class="muted" style={{ "font-size": "var(--fs-xs)" }}>
                   {t("code.p.none")}
                 </span>
               }

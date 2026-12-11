@@ -280,7 +280,7 @@
   text-overflow: ellipsis;
 }
 .pg-code .tn .gs {
-  font: 500 10.5px var(--mono);
+  font: 500 var(--fs-xs) var(--mono);
 }
 .pg-code .tn .gs.M {
   color: var(--warn);
@@ -448,7 +448,7 @@
   background: none;
   color: var(--faint);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1;
 }
 .pg-code .tab-i .x:hover {
@@ -538,7 +538,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  font: 13px / 20px var(--mono);
+  font: var(--fs-sm) / 20px var(--mono);
 }
 .pg-code .ed .cm-editor {
   flex: 1;
@@ -609,7 +609,7 @@
   flex-direction: column;
   background: #0b0b0d;
   color: #d4d4d8;
-  font: 12.5px / 18px var(--mono);
+  font: var(--fs-sm) / var(--lh-sm) var(--mono);
 }
 :root[data-theme="light"] .pg-code .term-v {
   background: #18181b;
@@ -682,7 +682,7 @@
   flex: 1;
   overflow: auto;
   padding: 10px 0;
-  font: 12.5px / 19px var(--mono);
+  font: var(--fs-sm) / var(--lh-sm) var(--mono);
 }
 .pg-code .diff-v div {
   padding: 0 14px;

@@ -7,7 +7,7 @@
 }
 .wl-head h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--fs-2xl);
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--strong);
@@ -121,7 +121,7 @@
 }
 .wl-kbd {
   display: none;
-  font: 500 11px var(--mono);
+  font: 500 var(--fs-xs) var(--mono);
   border: 1px solid var(--border-strong);
   border-bottom-width: 2px;
   border-radius: 4px;
@@ -693,7 +693,7 @@
 }
 .wl-ring b {
   position: relative;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--strong);
   font-weight: 600;
 }
@@ -740,7 +740,7 @@
 }
 .wm-fig b {
   display: block;
-  font-size: 18px;
+  font-size: var(--fs-lg);
   color: var(--strong);
   font-weight: 600;
 }

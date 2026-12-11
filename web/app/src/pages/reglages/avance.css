@@ -66,7 +66,7 @@
 .adv-form .rg {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  gap: var(--sp-8, 32px);
+  gap: var(--sp-6);
   align-items: start;
 }
 .adv-form .av-grp {
@@ -458,7 +458,7 @@
   font-size: var(--fs-sm);
 }
 .adv-form .av-empty {
-  padding: var(--sp-8, 32px) var(--sp-4);
+  padding: var(--sp-6) var(--sp-4);
   text-align: center;
 }
 @media (max-width: 880px) {

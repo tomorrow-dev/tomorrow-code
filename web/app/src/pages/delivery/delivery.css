@@ -99,7 +99,7 @@
   position: relative;
 }
 .pg-delivery .tl li .t {
-  font: 11.5px var(--mono);
+  font: var(--fs-xs) var(--mono);
   color: var(--muted);
 }
 .pg-delivery .tl li .dot {
@@ -173,7 +173,7 @@
   border-radius: 8px;
 }
 .pg-delivery .shots figcaption {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--muted, inherit);
   margin-top: 4px;
 }
