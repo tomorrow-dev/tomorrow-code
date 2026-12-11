@@ -3641,6 +3641,13 @@ impl App {
                     slash::finish_undo(self, undo.clone());
                 }
             }
+            Event::SessionUndone { undo, .. } => {
+                // The daemon may send it for the web: what the screen waits for is kept.
+                if matches!(self.busy, Some(FilesRequest::UndoAll(_))) {
+                    self.busy = None;
+                }
+                slash::finish_undo_all(self, undo.clone());
+            }
             Event::Rewound {
                 conversation,
                 code,
@@ -5033,6 +5040,7 @@ impl App {
                         conversation,
                         code,
                     }) => slash::rewind(self, back, conversation, code),
+                    Some(Picked::UndoAll) => self.ask_files(FilesRequest::UndoAll(false)),
                     Some(Picked::Prompt(text)) => {
                         self.composer.take();
                         self.composer.paste(&text);

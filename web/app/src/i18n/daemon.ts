@@ -49,6 +49,10 @@ export const fr = {
   "daemon.starter_failed": "Échec récent",
   "daemon.compacted": "Contexte compacté : {0} k → {1} k",
   "daemon.compaction_failed": "Compaction échouée : {0}",
+  "daemon.undone_all": "Session annulée : {0} fichier(s) remis comme avant elle",
+  "daemon.undo_nothing": "Rien à annuler : cette session n'a modifié aucun fichier.",
+  "daemon.undo_published":
+    "Rien n'est annulé : {0} commit(s) de cette session sont déjà poussés, et tmrw ne réécrit jamais un historique publié. Annule-les avec git revert.",
   "daemon.skills_added": "Skill ajouté : {0}",
   "daemon.skills_removed": "Skill retiré : {0}",
   "daemon.model_refused_turn": "{0} non retenu : un tour est en cours, attends sa fin ou interromps-le",
@@ -121,6 +125,10 @@ export const en: typeof fr = {
   "daemon.starter_failed": "Recent failure",
   "daemon.compacted": "Context compacted: {0} k → {1} k",
   "daemon.compaction_failed": "Compaction failed: {0}",
+  "daemon.undone_all": "Session undone: {0} file(s) back as they were before it",
+  "daemon.undo_nothing": "Nothing to undo: this session changed no file.",
+  "daemon.undo_published":
+    "Nothing undone: {0} commit(s) of this session are already pushed, and tmrw never rewrites a published history. Undo them with git revert.",
   "daemon.skills_added": "Skill added: {0}",
   "daemon.skills_removed": "Skill removed: {0}",
   "daemon.model_refused_turn": "{0} not taken: a turn is running, wait for it or interrupt it",

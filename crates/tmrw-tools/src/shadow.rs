@@ -207,9 +207,30 @@ impl ShadowRepo {
     /// The commit the user's own repository has checked out (`HEAD`), when the project is one.
     /// The shadow git is not asked: this reads the project's `.git`.
     pub fn user_head(&self) -> Option<String> {
+        self.user_git(&["rev-parse", "--verify", "--quiet", "HEAD"])
+    }
+
+    /// How many of the commits the user's repository made on top of `commit` (`commit..HEAD`) a
+    /// remote already has: a published history, which tmrw never takes back. `None` when git
+    /// cannot tell.
+    pub fn published_since(&self, commit: &str) -> Option<usize> {
+        let range = format!("{commit}..HEAD");
+        let count = |extra: &[&str]| {
+            let mut args = vec!["rev-list", "--count", range.as_str()];
+            args.extend_from_slice(extra);
+            self.user_git(&args)?.parse::<usize>().ok()
+        };
+        let all = count(&[])?;
+        let local = count(&["--not", "--remotes"])?;
+        Some(all.saturating_sub(local))
+    }
+
+    /// What git prints for `args` in the user's own repository, trimmed; `None` when it fails or
+    /// prints nothing. The shadow git is not asked.
+    fn user_git(&self, args: &[&str]) -> Option<String> {
         let mut command = Command::new("git");
         command
-            .args(["rev-parse", "--verify", "--quiet", "HEAD"])
+            .args(args)
             .current_dir(&self.work_tree)
             .env("GIT_TERMINAL_PROMPT", "0")
             .env_remove("GIT_DIR")
@@ -223,8 +244,8 @@ impl ShadowRepo {
             .output()
             .ok()
             .filter(|output| output.status.success())?;
-        let head = text(&output.stdout).trim().to_owned();
-        (!head.is_empty()).then_some(head)
+        let out = text(&output.stdout).trim().to_owned();
+        (!out.is_empty()).then_some(out)
     }
 
     /// The message of the snapshot under `reference`.
@@ -454,6 +475,22 @@ impl ShadowRepo {
                 None,
             )?;
             Ok(text(&patch).into_owned())
+        })
+    }
+
+    /// The files that changed since `reference`, in the order git lists them.
+    ///
+    /// # Errors
+    /// Git cannot read the repository.
+    pub fn changed_since(&self, reference: &str) -> Result<Vec<String>, ShadowError> {
+        self.locked(|| {
+            let target = self.tree_of(reference)?;
+            let now = self.current_tree()?;
+            Ok(self
+                .changes(&target, &now)?
+                .into_iter()
+                .map(|change| change.path)
+                .collect())
         })
     }
 

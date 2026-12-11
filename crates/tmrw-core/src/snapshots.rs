@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tmrw_tools::{Checkpoints, TurnReview};
+use tmrw_tools::{Checkpoints, SessionUndo, TurnReview};
 use tokio::sync::mpsc;
 
 use crate::{Event, SessionId};
@@ -30,6 +30,19 @@ pub enum Undo {
     /// The files are back as they were; the paths it touched (none when the turn left them as
     /// they were).
     Restored { paths: Vec<String> },
+}
+
+/// What undoing the whole session came to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum UndoAll {
+    /// The files undoing would put back, nothing changed yet.
+    Preview { paths: Vec<String> },
+    /// The files put back; none when no turn changed files.
+    Restored { paths: Vec<String> },
+    /// A remote already has this many commits made since the session started: nothing was put
+    /// back.
+    Published { commits: usize },
 }
 
 /// The commit the user's repository had checked out at a snapshot, and the one it has now.
@@ -135,6 +148,27 @@ impl Snapshots {
             })
             .await;
         Event::Undone {
+            session_id: self.session.clone(),
+            undo,
+        }
+    }
+
+    /// Puts the files back as they were before the session changed them, or names them when
+    /// `preview`: the event that says what came of it.
+    pub(crate) async fn undo_session(&self, preview: bool) -> Event {
+        let undo = self
+            .blocking(move |checkpoints| {
+                match checkpoints
+                    .undo_session(preview)
+                    .map_err(|error| error.to_string())?
+                {
+                    SessionUndo::Published(commits) => Ok(UndoAll::Published { commits }),
+                    SessionUndo::Files(paths) if preview => Ok(UndoAll::Preview { paths }),
+                    SessionUndo::Files(paths) => Ok(UndoAll::Restored { paths }),
+                }
+            })
+            .await;
+        Event::SessionUndone {
             session_id: self.session.clone(),
             undo,
         }

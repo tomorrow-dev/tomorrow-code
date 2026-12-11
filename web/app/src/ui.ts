@@ -83,6 +83,8 @@ export interface AskRequest {
   title: string;
   value: string;
   choices: string[];
+  /** Lines shown under the title, before the choices: what the answer acts on. */
+  detail: string[];
   answer: (value: string | null) => void;
 }
 export const [asking, setAsking] = createSignal<AskRequest | null>(null);
@@ -90,7 +92,7 @@ export const [asking, setAsking] = createSignal<AskRequest | null>(null);
 /** Asks `title` in the modal of the app; `null` when the person cancels. */
 export function ask(
   title: string,
-  opts: { value?: string; choices?: string[] } = {},
+  opts: { value?: string; choices?: string[]; detail?: string[] } = {},
 ): Promise<string | null> {
   asking()?.answer(null);
   return new Promise((resolve) =>
@@ -98,6 +100,7 @@ export function ask(
       title,
       value: opts.value ?? "",
       choices: opts.choices ?? [],
+      detail: opts.detail ?? [],
       answer: (value) => {
         setAsking(null);
         resolve(value);

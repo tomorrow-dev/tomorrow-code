@@ -48,6 +48,7 @@ fn tag(command: &Command) -> &'static str {
         Command::Permission { .. } => "permission",
         Command::Undo => "undo",
         Command::Redo => "redo",
+        Command::UndoSession { .. } => "undo_session",
         Command::Rewind { .. } => "rewind",
         Command::Diff { .. } => "diff",
         Command::Review { .. } => "review",
@@ -153,6 +154,7 @@ fn every() -> Vec<Command> {
         },
         Command::Undo,
         Command::Redo,
+        Command::UndoSession { preview: false },
         Command::Rewind {
             back: 1,
             conversation: true,

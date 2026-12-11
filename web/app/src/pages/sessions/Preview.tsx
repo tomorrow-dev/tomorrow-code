@@ -6,6 +6,7 @@ import type { Key } from "../../i18n";
 import { t } from "../../i18n";
 import { http } from "../../net";
 import { Skeleton } from "../../ui/Skeleton";
+import { undoAll } from "../session/undoAll";
 
 /** Files listed before « and N more ». */
 const FILES = 12;
@@ -91,6 +92,16 @@ export function Preview(props: { s: Session }) {
                   <Show when={d().files.length > FILES}>
                     <p class="muted">{t("sessions.p.more_files", { n: d().files.length - FILES })}</p>
                   </Show>
+                  <div>
+                    <button
+                      class="btn sm"
+                      type="button"
+                      title={t("sessions.p.undo_all_title")}
+                      onClick={() => void undoAll(props.s.id, d().files)}
+                    >
+                      {t("sessions.p.undo_all")}
+                    </button>
+                  </div>
                 </Show>
               </section>
             </>

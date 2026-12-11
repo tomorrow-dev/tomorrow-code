@@ -9,6 +9,8 @@ pub(crate) enum FilesRequest {
     Undo,
     Redo,
     Diff(DiffScope),
+    /// `/undo-all`: the files of the whole session, only named first (`true`).
+    UndoAll(bool),
 }
 
 impl FilesRequest {
@@ -18,6 +20,7 @@ impl FilesRequest {
             Self::Undo => "/undo",
             Self::Redo => "/redo",
             Self::Diff(_) => "/diff",
+            Self::UndoAll(_) => "/undo-all",
         }
     }
 
@@ -27,6 +30,7 @@ impl FilesRequest {
             Self::Undo => Command::Undo,
             Self::Redo => Command::Redo,
             Self::Diff(scope) => Command::Diff { scope },
+            Self::UndoAll(preview) => Command::UndoSession { preview },
         }
     }
 }

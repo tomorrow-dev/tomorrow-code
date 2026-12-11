@@ -1930,6 +1930,11 @@ pub enum Command {
         id: String,
         name: String,
     },
+    /// "Undo all": puts every file the session changed back as it was before the session, live
+    /// or not. Refused, with nothing put back, when a remote has commits made since.
+    UndoSession {
+        id: String,
+    },
     PauseSession {
         id: String,
     },

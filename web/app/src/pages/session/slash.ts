@@ -33,6 +33,7 @@ export type SlashResult =
   | { go: string }
   | { copy: number }
   | { export: true }
+  | { undoAll: true }
   | { theme: true }
   | { keys: true }
   | { ticket: string }
@@ -78,6 +79,7 @@ export const SLASH_COMMANDS = [
   "goal",
   "recap",
   "redo",
+  "undo-all",
   "tasks",
   "bashes",
   "team",
@@ -236,6 +238,8 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
       return { command: { type: "recap" } };
     case "redo":
       return { command: { type: "redo" } };
+    case "undo-all":
+      return { undoAll: true };
     case "tasks":
     case "bashes":
     case "team":

@@ -263,6 +263,10 @@ const FRENCH: &[(&str, &str)] = &[
         "repos <ticket> <dépôt…> : choisit les dépôts du groupe que touche un ticket",
     ),
     ("tui", "affiche le rendu du terminal (plein écran)"),
+    (
+        "undo-all",
+        "remet chaque fichier modifié par cette session comme avant elle",
+    ),
     ("update", "Installe la dernière version signée du canal"),
     ("usage", "les fenêtres de l'abonnement et leur rythme"),
     ("vim", "Bascule entre les modes d'édition Vim et normal"),

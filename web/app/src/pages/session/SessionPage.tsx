@@ -35,6 +35,7 @@ import {
 } from "./previewState";
 import { askRename } from "./rename";
 import { createSessionDetail } from "./store";
+import { undoAll } from "./undoAll";
 import "./session.css";
 
 const ST: Record<SessionState, string> = {
@@ -379,6 +380,16 @@ export default function SessionPage() {
                         <button role="menuitem" type="button" onClick={undoTurn}>
                           {t("session.undo")}
                         </button>
+                        <Show when={detail().files.length > 0}>
+                          <button
+                            role="menuitem"
+                            type="button"
+                            title={t("session.undo_all.title")}
+                            onClick={() => void undoAll(detail().head.id, detail().files)}
+                          >
+                            {t("session.undo_all")}
+                          </button>
+                        </Show>
                         <hr />
                         <button
                           role="menuitem"

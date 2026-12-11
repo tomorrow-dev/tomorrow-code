@@ -128,7 +128,7 @@ pub use reminders::{Recalled, ReminderFactory, Reminders, Step, SubagentReminder
 pub use route::{CellTally, RouteCell, RouteDecision, StepEnd, StepKind, StepOutcome};
 pub use router::{Beta, Occupation, Router, RouterMode, Situation};
 pub use signals::{DeferredBrief, FirstStep, MaskCandidate, RouterSignals, Signal};
-pub use snapshots::{DiffScope, HeadMoved, SnapshotError, Undo};
+pub use snapshots::{DiffScope, HeadMoved, SnapshotError, Undo, UndoAll};
 pub use stagnation::{StagnationSignal, StagnationThresholds, Stuck};
 pub use subagent::{
     Child, Inherited, SubagentHost, Subagents, bill_side_call, end_live_subagents,
@@ -424,6 +424,14 @@ pub enum Command {
     /// Takes back the last `/undo` or `/rewind` of the files: they go back as they were before it.
     /// Queued like [`Command::Undo`]; answered with [`Event::Undone`].
     Redo,
+    /// Puts the files back as they were before the first turn of the session that changed them
+    /// (`/undo-all`, "Undo all"), or only names them when `preview`. Refused while a remote has
+    /// commits made since: a published history is never taken back. Queued like
+    /// [`Command::Undo`]; answered with [`Event::SessionUndone`].
+    UndoSession {
+        #[serde(default)]
+        preview: bool,
+    },
     /// Takes the conversation and the files back to before a prompt (`/rewind`): `back` counts the
     /// prompts of the current context from the last one (1 is the last prompt). `conversation`
     /// cuts the conversation before that prompt; `code_since`, the time the prompt was sent in
@@ -1119,6 +1127,11 @@ pub enum Event {
     Undone {
         session_id: SessionId,
         undo: Result<Undo, SnapshotError>,
+    },
+    /// What [`Command::UndoSession`] came to.
+    SessionUndone {
+        session_id: SessionId,
+        undo: Result<UndoAll, SnapshotError>,
     },
     /// What [`Command::Rewind`] came to: the prompt the conversation was cut before, which the
     /// input takes back, when it was cut; what became of the files, when they were asked for.

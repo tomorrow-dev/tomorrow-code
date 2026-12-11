@@ -13,6 +13,16 @@ use crate::review::{TurnReview, UndoneHunk};
 use crate::shadow::{ShadowError, ShadowRepo};
 use crate::{Failure, OutputLimit, ReportedCall, Tool};
 
+/// What undoing a whole session comes to ([`Checkpoints::undo_session`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionUndo {
+    /// A remote already has this many commits made since the session started: nothing is put
+    /// back.
+    Published(usize),
+    /// The files put back, or to be put back; none when no turn of the session changed files.
+    Files(Vec<String>),
+}
+
 /// The snapshots of one session, kept in the shadow git of its project under
 /// `refs/tmrw/<session>/<time>`. The commit message names the session and the turn, so that the
 /// journal of the session says which snapshot belongs to which prompt.
@@ -190,14 +200,45 @@ impl Checkpoints {
     /// back over another commit. `None` when they are the same, or when either cannot be told.
     pub fn head_moved_since(&self, since_ms: u128) -> Option<(String, String)> {
         let first = self.snapshots_since(since_ms).ok()?.into_iter().next()?;
-        let message = self.repo.message(&first).ok()?;
-        let then = message
-            .lines()
-            .find_map(|line| line.strip_prefix("head: "))?
-            .trim()
-            .to_owned();
+        let then = self.head_at(&first)?;
         let now = self.repo.user_head()?;
         (then != now).then_some((then, now))
+    }
+
+    /// Puts the files back as they were before the first turn of the session that changed them
+    /// ("Undo all"), or only tells which files that would be when `preview`. Refused, with
+    /// nothing put back, when a remote already has commits made since that first snapshot: a
+    /// published history is never taken back.
+    ///
+    /// # Errors
+    /// The shadow git cannot read or restore, or no snapshot could be taken.
+    pub fn undo_session(&self, preview: bool) -> Result<SessionUndo, ShadowError> {
+        let Some(first) = self.references()?.into_iter().next() else {
+            return Ok(SessionUndo::Files(Vec::new()));
+        };
+        let published = self
+            .head_at(&first)
+            .and_then(|head| self.repo.published_since(&head))
+            .unwrap_or_default();
+        if published > 0 {
+            return Ok(SessionUndo::Published(published));
+        }
+        match preview {
+            true => self.repo.changed_since(&first).map(SessionUndo::Files),
+            false => self
+                .restore_since(0)
+                .map(|paths| SessionUndo::Files(paths.unwrap_or_default())),
+        }
+    }
+
+    /// The commit the user's repository had checked out when `snapshot` was taken.
+    fn head_at(&self, snapshot: &str) -> Option<String> {
+        let message = self.repo.message(snapshot).ok()?;
+        let head = message
+            .lines()
+            .find_map(|line| line.strip_prefix("head: "))?
+            .trim();
+        Some(head.to_owned())
     }
 
     /// The snapshots of the session taken at `since_ms` or later, oldest first.

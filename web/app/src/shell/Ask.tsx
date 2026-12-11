@@ -8,14 +8,20 @@ function Dialog(props: { req: AskRequest }) {
   let root!: HTMLDivElement;
   const cancel = () => props.req.answer(null);
   const ok = () => props.req.answer(value().trim() || null);
-  const keys = (e: KeyboardEvent) => e.key === "Escape" && cancel();
+  // Escape closes the question only: a panel behind it stays open.
+  const keys = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    cancel();
+  };
   onMount(() => {
-    document.addEventListener("keydown", keys);
+    document.addEventListener("keydown", keys, true);
     const input = root.querySelector("input");
     input?.focus();
     input?.select();
   });
-  onCleanup(() => document.removeEventListener("keydown", keys));
+  onCleanup(() => document.removeEventListener("keydown", keys, true));
   return (
     <div class="scrim" ref={root} onClick={(e) => e.target === e.currentTarget && cancel()}>
       <div class="modal np" role="dialog" aria-label={props.req.title}>
@@ -26,6 +32,11 @@ function Dialog(props: { req: AskRequest }) {
           </button>
         </div>
         <div class="np-b">
+          <Show when={props.req.detail.length > 0}>
+            <ul class="ask-detail">
+              <For each={props.req.detail}>{(line) => <li class="mono">{line}</li>}</For>
+            </ul>
+          </Show>
           <Show
             when={props.req.choices.length > 0}
             fallback={

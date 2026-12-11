@@ -841,6 +841,8 @@ enum Queued {
     },
     Undo,
     Redo,
+    /// Undoes the whole session, or only names its files (`true`).
+    UndoSession(bool),
     /// Goes on with the turn an interrupt cut.
     Resume,
     /// Runs the call a hook deferred, then goes on with the turn.
@@ -881,6 +883,7 @@ impl Queued {
             Command::Full => Some(Queued::Full { cut: false }),
             Command::Undo => Some(Queued::Undo),
             Command::Redo => Some(Queued::Redo),
+            Command::UndoSession { preview } => Some(Queued::UndoSession(preview)),
             Command::Rewind {
                 back,
                 conversation,
@@ -1689,6 +1692,7 @@ async fn drive_session(
             Queued::Context => Some(Ok(session.context_event())),
             Queued::Undo => Some(Ok(routes.snapshots.undo().await)),
             Queued::Redo => Some(Ok(routes.snapshots.redo().await)),
+            Queued::UndoSession(preview) => Some(Ok(routes.snapshots.undo_session(preview).await)),
             Queued::Rewind {
                 back,
                 conversation,

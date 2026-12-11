@@ -822,6 +822,26 @@ impl SessionProjection {
                 conversation: Ok(Some(prompt)),
                 ..
             } => self.rewind_cut(prompt, out),
+            Event::SessionUndone {
+                undo: Ok(tmrw_core::UndoAll::Restored { paths }),
+                ..
+            } if !paths.is_empty() => self.notice(
+                "info",
+                Phrase::new("daemon.undone_all")
+                    .with(paths.len().to_string())
+                    .into(),
+                out,
+            ),
+            Event::SessionUndone {
+                undo: Ok(tmrw_core::UndoAll::Published { commits }),
+                ..
+            } => self.notice(
+                "warn",
+                Phrase::new("daemon.undo_published")
+                    .with(commits.to_string())
+                    .into(),
+                out,
+            ),
             Event::InboundHeld { id, from, .. } => {
                 self.inbound.push(id.clone());
                 self.wait();
@@ -2014,6 +2034,7 @@ fn event_session(event: &Event) -> Option<&SessionId> {
         Queue,
         Delivered,
         Undone,
+        SessionUndone,
         Rewound,
         Diff,
         Review,

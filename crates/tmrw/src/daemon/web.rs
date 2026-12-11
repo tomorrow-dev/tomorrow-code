@@ -1348,6 +1348,43 @@ impl DaemonBackend {
         self.jobs.list().into_iter().find(|card| card.id == id)
     }
 
+    /// "Undo all" of the session `id`: the session puts its files back itself when it runs, so
+    /// that it tells its model; the daemon does it over the session's snapshots otherwise. A
+    /// published history, or nothing to undo, is refused first.
+    async fn undo_session(&self, id: String) -> Result<Option<Reply>, Rejected> {
+        let card = self
+            .card(&id)
+            .ok_or_else(|| Rejected::new("no such session"))?;
+        let checkpoints = Arc::new(tmrw_tools::Checkpoints::new(
+            tmrw_tools::ShadowRepo::for_project(&self.data.join("shadow"), &card.cwd)
+                .with_user_global_ignore(),
+            id.clone(),
+        ));
+        let undo = |preview: bool| {
+            let checkpoints = checkpoints.clone();
+            async move {
+                match tokio::task::spawn_blocking(move || checkpoints.undo_session(preview)).await {
+                    Ok(Ok(tmrw_tools::SessionUndo::Files(paths))) => Ok(paths),
+                    Ok(Ok(tmrw_tools::SessionUndo::Published(commits))) => Err(Rejected::new(
+                        Phrase::new("daemon.undo_published").with(commits),
+                    )),
+                    Ok(Err(error)) => Err(Rejected::new(error.to_string())),
+                    Err(error) => Err(Rejected::new(error.to_string())),
+                }
+            }
+        };
+        if undo(true).await?.is_empty() {
+            return Err(Rejected::new(Phrase::new("daemon.undo_nothing")));
+        }
+        if self
+            .jobs
+            .command(&id, &tmrw_core::Command::UndoSession { preview: false })
+        {
+            return Ok(None);
+        }
+        undo(false).await.map(|_| None)
+    }
+
     /// The folder of the session `id`, whose settings its sheets read and change.
     fn folder(&self, id: &str) -> Result<super::session_settings::SessionFolder, Rejected> {
         self.card(id)
@@ -1928,6 +1965,7 @@ impl Backend for DaemonBackend {
                 self.jobs.rename(&id, name).map_err(refused)?;
                 Ok(None)
             }
+            Command::UndoSession { id } => self.undo_session(id).await,
             Command::PauseSession { id } => {
                 self.jobs.stop(&id).map_err(refused)?;
                 Ok(None)

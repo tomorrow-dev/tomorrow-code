@@ -1419,6 +1419,7 @@ impl Conversation {
             Event::DecisionParked { .. } | Event::DecisionSettled { .. } => {}
             // The screen tells them, as the answers of `/undo` and `/diff`.
             Event::Undone { .. }
+            | Event::SessionUndone { .. }
             | Event::Rewound { .. }
             | Event::Diff { .. }
             | Event::Review { .. } => {}
