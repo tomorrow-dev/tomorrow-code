@@ -58,6 +58,11 @@ enum Record {
         cost_micro_usd: i64,
         model: String,
     },
+    /// The person moved the item to done: the day of its delivery, outside of the pilot's figures.
+    Done {
+        ticket: String,
+        at: i64,
+    },
 }
 
 /// What a stretch of the journal says, as the evening summary tells it.
@@ -152,6 +157,14 @@ impl Productivity {
         });
     }
 
+    /// The person moved `ticket` to done at `at` (seconds since the epoch).
+    pub(super) fn done(&self, ticket: &str, at: i64) {
+        self.append(&Record::Done {
+            ticket: ticket.to_owned(),
+            at,
+        });
+    }
+
     /// The items delivered since `from`, newest first, as (ticket, seconds since the epoch).
     pub(super) fn delivered_since(&self, from: i64) -> Vec<(String, i64)> {
         let mut found: Vec<(String, i64)> = self
@@ -179,7 +192,7 @@ impl Productivity {
                     since = Some(since.map_or(at, |first| first.min(at)));
                     starts.entry(ticket).or_insert(at);
                 }
-                Record::Delivered { ticket, at, .. } => {
+                Record::Delivered { ticket, at, .. } | Record::Done { ticket, at } => {
                     since = Some(since.map_or(at, |first| first.min(at)));
                     ends.insert(ticket, at);
                 }
@@ -211,6 +224,7 @@ impl Productivity {
             .into_iter()
             .filter(|record| match record {
                 Record::Started { ticket, .. } | Record::Delivered { ticket, .. } => keep(ticket),
+                Record::Done { .. } => false,
             })
             .collect();
         let mut starts: BTreeMap<&str, i64> = BTreeMap::new();
@@ -240,6 +254,7 @@ impl Productivity {
                         summary.saved += HUMAN_MIN_SECS.max(delay.unwrap_or(0) * HUMAN_FACTOR);
                     }
                 }
+                Record::Done { .. } => {}
             }
         }
         delays.sort_unstable();
@@ -411,7 +426,7 @@ impl Productivity {
             .rev()
             .filter_map(|record| match record {
                 Record::Delivered { first_try, .. } => Some(*first_try),
-                Record::Started { .. } => None,
+                Record::Started { .. } | Record::Done { .. } => None,
             })
             .take(TUNING_WINDOW)
             .collect();

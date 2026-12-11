@@ -693,8 +693,11 @@ pub struct BacklogItem {
     pub assignee: BacklogAssignee,
     /// The captures and the sentence the item delivered with; `None` when it left none.
     pub proof: Option<ItemProof>,
-    /// Last change of the item file, in Unix seconds: the day it went to done once it is done.
+    /// Last change of the item file, in Unix seconds.
     pub updated_at: i64,
+    /// When it went to done, in Unix seconds, as the daemon saw it (a delivery of the pilot, a move
+    /// to done); `None` when it is not done, or was done before the daemon followed it.
+    pub done_at: Option<i64>,
     /// The items it waits for.
     pub after: Vec<String>,
     /// The item it is a sub-item of.

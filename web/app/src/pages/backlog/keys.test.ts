@@ -17,6 +17,7 @@ const item = (id: string, title: string, project = "/p/a"): BacklogItem => ({
   assignee: "agent",
   proof: null,
   updated_at: 0,
+  done_at: null,
   after: [],
   parent: null,
   priority: "normal",

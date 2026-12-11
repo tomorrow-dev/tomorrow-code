@@ -80,8 +80,8 @@ export default function Home() {
   const doing = () => items().filter((i) => i.status === "doing");
   const shipped = () =>
     items()
-      .filter((i) => i.status === "done" && i.updated_at >= from)
-      .sort((a, b) => b.updated_at - a.updated_at);
+      .filter((i) => i.status === "done" && (i.done_at ?? 0) >= from)
+      .sort((a, b) => (b.done_at ?? 0) - (a.done_at ?? 0));
   const active = (): BacklogMilestone[] => milestones().filter((m) => m.horizon === "now");
   /** The questions, one line for each project, the most urgent first (the queue is already in that order). */
   const lines = () => {
@@ -255,7 +255,7 @@ export default function Home() {
                 {(i) => (
                   <div class="hm-row">
                     <Who project={i.project} title={i.title} />
-                    <small class="hm-eta">{plainDate(i.updated_at)}</small>
+                    <small class="hm-eta">{plainDate(i.done_at ?? i.updated_at)}</small>
                   </div>
                 )}
               </For>

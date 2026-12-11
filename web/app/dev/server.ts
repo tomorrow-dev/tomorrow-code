@@ -60,9 +60,11 @@ let next = 1000;
 const backlog = JSON.parse(
   readFileSync(new URL("./fixtures/backlog.json", import.meta.url), "utf8"),
 ) as Backlog;
-// In the fixture `updated_at` is an age in seconds, so "done today" stays true whatever the day.
+// In the fixture `updated_at` is an age in seconds, so "done today" stays true whatever the day; a done item went
+// to done at its last change.
 for (const item of backlog.items) {
   item.updated_at = Math.floor(Date.now() / 1000) - item.updated_at;
+  item.done_at = item.status === "done" ? item.updated_at : null;
   item.fields ??= {};
   item.inferred ??= [];
 }
@@ -190,6 +192,7 @@ function answerFirstRun(cmd: Extract<Command, { cmd: "first_run" }>): void {
       assignee: "agent",
       proof: null,
       updated_at: Math.floor(Date.now() / 1000),
+      done_at: null,
       after: [],
       parent: null,
       priority: "normal",
@@ -242,6 +245,7 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       assignee: "agent",
       proof: null,
       updated_at: Math.floor(Date.now() / 1000),
+      done_at: null,
       after: [],
       parent: null,
       priority: "normal",
@@ -271,6 +275,7 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
   if (cmd.cmd === "backlog_set_status") {
     item.status = cmd.status;
     item.updated_at = Math.floor(Date.now() / 1000);
+    item.done_at = cmd.status === "done" ? item.updated_at : null;
   }
   if (cmd.cmd === "backlog_move") {
     const to = cmd.before ?? cmd.after;

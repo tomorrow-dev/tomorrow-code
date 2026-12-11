@@ -2475,6 +2475,12 @@ impl Backend for DaemonBackend {
                 let root = self.backlog_owner(&id)?;
                 super::backlog::set_status(&root, &id, status)
                     .map_err(|e| Rejected::new(e.to_string()))?;
+                if status == tmrw_web_types::BacklogStatus::Done {
+                    super::productivity::Productivity::new(&self.data).done(
+                        &super::backlog::ticket(&root, &id),
+                        jiff::Timestamp::now().as_second(),
+                    );
+                }
                 Ok(None)
             }
             Command::BacklogTriage { id, verdict } => {
@@ -3015,7 +3021,8 @@ impl Backend for DaemonBackend {
         };
         let root = PathBuf::from(&delivery.project);
         let link = format!("/pull/{number}");
-        if let Some(item) = super::backlog::read(std::slice::from_ref(&root), |_| 1)
+        let journal = super::productivity::Productivity::new(&self.data).flow();
+        if let Some(item) = super::backlog::read(std::slice::from_ref(&root), &journal, |_| 1)
             .items
             .into_iter()
             .find(|item| {
@@ -3074,7 +3081,8 @@ impl Backend for DaemonBackend {
             .filter(|key| project.is_none_or(|only| only == key.as_str()))
             .map(PathBuf::from)
             .collect();
-        Some(super::backlog::read(&roots, |root| {
+        let journal = super::productivity::Productivity::new(&self.data).flow();
+        Some(super::backlog::read(&roots, &journal, |root| {
             share_of(&self.data, root).map_or(1, |share| share.places())
         }))
     }

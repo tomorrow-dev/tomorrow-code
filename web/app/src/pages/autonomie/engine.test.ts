@@ -12,6 +12,7 @@ const item = (over: Partial<BacklogItem> = {}): BacklogItem =>
     criteria: [],
     assignee: "agent",
     updated_at: 0,
+    done_at: null,
     ...over,
   }) as BacklogItem;
 

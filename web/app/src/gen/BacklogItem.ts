@@ -19,9 +19,14 @@ rank: string, criteria: Array<BacklogCriterion>, links: Array<BacklogLink>, assi
  */
 proof: ItemProof | null, 
 /**
- * Last change of the item file, in Unix seconds: the day it went to done once it is done.
+ * Last change of the item file, in Unix seconds.
  */
 updated_at: number, 
+/**
+ * When it went to done, in Unix seconds, as the daemon saw it (a delivery of the pilot, a move
+ * to done); `None` when it is not done, or was done before the daemon followed it.
+ */
+done_at: number | null, 
 /**
  * The items it waits for.
  */

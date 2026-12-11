@@ -15,6 +15,7 @@ const row = (title: string, status: BacklogItem["status"], extra: Partial<Row> =
     assignee: "agent",
     proof: null,
     updated_at: 0,
+    done_at: null,
     after: [],
     parent: null,
     priority: "normal",

@@ -43,7 +43,7 @@ const WEEK_MS = 7 * 86_400_000;
 /** Due within a week or late, or delivered within a week: what the "This week" view keeps. */
 export function thisWeek(i: BacklogItem, ms: BacklogMilestone | undefined, now: number): boolean {
   if (i.status === "proposed") return false;
-  if (i.status === "done") return now - i.updated_at * 1000 < WEEK_MS;
+  if (i.status === "done") return i.done_at !== null && now - i.done_at * 1000 < WEEK_MS;
   const due = dueOf(i, ms);
   return due !== null && Date.parse(due) - now < WEEK_MS;
 }
