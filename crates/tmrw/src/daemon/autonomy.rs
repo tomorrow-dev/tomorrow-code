@@ -92,6 +92,9 @@ pub(super) struct Executor {
     log: Option<super::channels::Logger>,
     /// What the last nodes of each project took of the memory at most.
     footprints: Footprints,
+    /// The tickets the person started while the pilot of their project was paused: their nodes
+    /// go on, the pause holds the others.
+    asked: BTreeSet<String>,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -182,6 +185,7 @@ impl Executor {
             judged: Instant::now() - HEALTH_EVERY,
             log: None,
             footprints,
+            asked: BTreeSet::new(),
         }
     }
 
@@ -217,7 +221,16 @@ impl Executor {
                 .filter_map(|node| Some((node.id.0, PathBuf::from(node.worktree.clone()?))))
                 .collect();
             self.federation.bring_back(&trees).await;
-            self.settle();
+            let data = self
+                .journal
+                .parent()
+                .unwrap_or(Path::new("."))
+                .to_path_buf();
+            let file = super::autopilot::ModesFile::new(&data);
+            let modes = file.load();
+            self.pilots
+                .refresh(&super::projects::ProjectList::new(&data).paths());
+            self.settle(&modes);
             self.settle_adhoc();
             let journal = self.journal.clone();
             let _ =
@@ -231,15 +244,6 @@ impl Executor {
             self.settle_merges();
             self.settle_grants();
             self.settle_trust();
-            let data = self
-                .journal
-                .parent()
-                .unwrap_or(Path::new("."))
-                .to_path_buf();
-            let file = super::autopilot::ModesFile::new(&data);
-            let modes = file.load();
-            self.pilots
-                .refresh(&super::projects::ProjectList::new(&data).paths());
             let minute = super::autopilot::minute_now();
             let pending = Journal::open(&self.journal)
                 .and_then(|journal| journal.inbox_pending(0, 500))
@@ -302,6 +306,9 @@ impl Executor {
                 let _ = file.set_note(&key(&root), &note);
             }
             for ticket in self.pilots.take_filed() {
+                if super::pilot::tracked_item(&ticket).is_some_and(|(root, _)| !modes.on(root)) {
+                    self.asked.insert(ticket.clone());
+                }
                 self.productivity().started(&ticket, now_secs());
                 self.transitions
                     .record(&ticket, Change::Status(Status::Doing));
@@ -349,7 +356,7 @@ impl Executor {
                 self.swept = Instant::now();
                 self.free_build_caches(super::build_cache::WHEN_STALE, "idle for a day");
             }
-            self.start_ready(&load).await;
+            self.start_ready(&load, &modes).await;
             for (root, why) in self.transitions.flush() {
                 self.notice_stop(&root, &format!("backlog update: {why}"));
             }
@@ -413,7 +420,7 @@ impl Executor {
     }
 
     /// Settles the nodes a session carries, and wakes the parked ones whose session answers again.
-    fn settle(&mut self) {
+    fn settle(&mut self, modes: &super::autopilot::Modes) {
         let mut cards = self.jobs.list();
         cards.extend(self.federation.cards());
         let carried: Vec<TaskNode> = self
@@ -434,6 +441,7 @@ impl Executor {
                 .as_ref()
                 .and_then(|id| cards.iter().find(|card| card.id == *id));
             let result = match (node.state, card) {
+                (NodeState::Running, None) if self.paused(&node, modes) => Ok(()),
                 (NodeState::Running, None) => self.launch(&node),
                 (NodeState::Running, Some(card)) => self.follow(&node, card),
                 (_, Some(card))
@@ -1541,7 +1549,7 @@ impl Executor {
         Ok(())
     }
 
-    async fn start_ready(&mut self, load: &Load) {
+    async fn start_ready(&mut self, load: &Load, modes: &super::autopilot::Modes) {
         self.release_places().await;
         if let Some(quota) = &self.quota {
             let now = super::quota::now();
@@ -1573,6 +1581,7 @@ impl Executor {
                     NodeKind::Pr | NodeKind::Plan | NodeKind::Review | NodeKind::Supervision
                 )
             })
+            .filter(|node| !self.paused(node, modes))
             .cloned()
             .collect();
         self.waits
@@ -1849,6 +1858,15 @@ impl Executor {
             .as_ref()
             .and_then(|effective| effective.value()?.as_str());
         crate::session::person_lang(forced, root, &vars)
+    }
+
+    /// Whether the pause of its project holds `node`: nothing of a paused project starts but
+    /// what the person asked for.
+    fn paused(&self, node: &TaskNode, modes: &super::autopilot::Modes) -> bool {
+        let Some(root) = node.ticket.as_deref().and_then(|t| self.pilots.root_of(t)) else {
+            return false;
+        };
+        held(modes, &root.display().to_string(), node, &self.asked)
     }
 
     fn root_of(&self, node: &TaskNode) -> PathBuf {
@@ -2160,6 +2178,21 @@ belongs to a fresh session: the journal is the memory, not this conversation.",
     }
 }
 
+/// Whether the pause of `project` holds `node`: the person paused it (or every project) and did
+/// not start the ticket of `node` herself.
+fn held(
+    modes: &super::autopilot::Modes,
+    project: &str,
+    node: &TaskNode,
+    asked: &BTreeSet<String>,
+) -> bool {
+    !modes.on(project)
+        && !node
+            .ticket
+            .as_ref()
+            .is_some_and(|ticket| asked.contains(ticket))
+}
+
 fn now_secs() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -2418,6 +2451,33 @@ mod tests {
                 worktree: None,
             })
             .unwrap()
+    }
+
+    #[test]
+    fn a_ready_pr_of_a_paused_project_starts_only_once_it_resumes_or_the_person_starts_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let pr = node(&mut graph, NodeKind::Pr, ticket);
+        let pr = graph.node(pr).unwrap().clone();
+        assert!(graph.ready().iter().any(|node| node.id == pr.id));
+        let file = super::super::autopilot::ModesFile::new(dir.path());
+        let none = BTreeSet::new();
+        file.set_pilot("/p", tmrw_web_types::Pilot::Off).unwrap();
+        assert!(held(&file.load(), "/p", &pr, &none), "paused");
+        assert!(
+            !held(
+                &file.load(),
+                "/p",
+                &pr,
+                &BTreeSet::from([ticket.to_owned()])
+            ),
+            "started by the person"
+        );
+        file.set_pilot("/p", tmrw_web_types::Pilot::Always).unwrap();
+        assert!(!held(&file.load(), "/p", &pr, &none), "resumed");
+        file.set_global(false).unwrap();
+        assert!(held(&file.load(), "/p", &pr, &none), "every project paused");
     }
 
     #[test]
