@@ -7,6 +7,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use tmrw_config::Lang;
 
 use crate::Stuck;
 
@@ -79,6 +80,8 @@ pub struct SupervisorBrief {
     pub failed_proofs: Vec<String>,
     /// The ledger lines of the mission, the latest last.
     pub ledger: Vec<String>,
+    /// The language of the person, the one `reason` is written in.
+    pub lang: Lang,
 }
 
 impl SupervisorBrief {
@@ -99,19 +102,31 @@ impl SupervisorBrief {
                 text.push_str(&format!("- {line}\n"));
             }
         }
-        text.push_str("\nAnswer with one action.");
+        text.push_str(&format!(
+            "\nAnswer with one action, and in `reason` one short sentence for the person, in {}, \
+             that says what blocks, without jargon.",
+            self.lang.pick("French", "English")
+        ));
         text
     }
 }
 
-/// The closed set of actions.
+/// The closed set of actions. Each says in `reason` what blocks, in a sentence for the person; an
+/// answer from before `reason` reads with it empty.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum SupervisorDecision {
     /// Run the node again with an instruction.
-    Retry { instruction: String },
+    Retry {
+        instruction: String,
+        #[serde(default)]
+        reason: String,
+    },
     /// The next session of the node runs on the model above on the ladder.
-    RaiseModel,
+    RaiseModel {
+        #[serde(default)]
+        reason: String,
+    },
     /// The node is cut: the planner adds a subgraph for `reason`.
     Split { reason: String },
     /// The node is parked and the person decides in the inbox.
@@ -121,6 +136,8 @@ pub enum SupervisorDecision {
         /// The other plausible answers.
         #[serde(default)]
         options: Vec<String>,
+        #[serde(default)]
+        reason: String,
     },
 }
 
@@ -142,10 +159,14 @@ impl SupervisorDecision {
         let text = json!({ "type": "string" });
         json!({
             "type": "object",
-            "required": ["action"],
+            "required": ["action", "reason"],
             "properties": {
                 "action": { "enum": ["retry", "raise_model", "split", "park"] },
-                "instruction": text, "reason": text, "question": text, "recommendation": text,
+                "instruction": text, "question": text, "recommendation": text,
+                "reason": {
+                    "type": "string",
+                    "description": "One short sentence for the person, in their language: what blocks"
+                },
                 "options": { "type": "array", "items": text }
             }
         })
@@ -159,7 +180,7 @@ impl SupervisorDecision {
     pub fn action(&self) -> &'static str {
         match self {
             Self::Retry { .. } => "retry",
-            Self::RaiseModel => "raise_model",
+            Self::RaiseModel { .. } => "raise_model",
             Self::Split { .. } => "split",
             Self::Park { .. } => "park",
         }
@@ -168,12 +189,32 @@ impl SupervisorDecision {
     /// The line of the ledger.
     pub fn ledger_line(&self, event: &SupervisorEvent) -> String {
         let detail = match self {
-            Self::Retry { instruction } => format!(": {instruction}"),
-            Self::RaiseModel => String::new(),
+            Self::Retry { instruction, .. } => format!(": {instruction}"),
+            Self::RaiseModel { .. } => String::new(),
             Self::Split { reason } => format!(": {reason}"),
             Self::Park { question, .. } => format!(": {question}"),
         };
         format!("supervisor, {event}: {}{detail}", self.action())
+    }
+
+    /// What blocks, in a sentence for the person: `reason`, else the first sentence of the
+    /// instruction or of the question of an answer from before it.
+    pub fn reason(&self) -> &str {
+        let (reason, fallback) = match self {
+            Self::Retry {
+                instruction,
+                reason,
+            } => (reason, instruction.as_str()),
+            Self::RaiseModel { reason } => (reason, ""),
+            Self::Split { reason } => (reason, ""),
+            Self::Park {
+                question, reason, ..
+            } => (reason, question.as_str()),
+        };
+        match reason.trim() {
+            "" => first_sentence(fallback),
+            reason => reason,
+        }
     }
 
     /// The model the next session runs on after `RaiseModel`; the top of the ladder stays.
@@ -183,5 +224,58 @@ impl SupervisorDecision {
             .position(|name| model.contains(name))
             .unwrap_or(0);
         LADDER[(rung + 1).min(LADDER.len() - 1)]
+    }
+}
+
+/// The first sentence of `text`, on one line.
+fn first_sentence(text: &str) -> &str {
+    let text = text.trim();
+    let line = text.lines().next().unwrap_or_default();
+    line.find(". ").map_or(line, |end| &line[..=end])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_reason_is_the_sentence_for_the_person_and_an_older_answer_falls_back() {
+        let decision = SupervisorDecision::parse(
+            r#"{"action":"retry","instruction":"Drop the web page. Keep the API.","reason":"Les critères de la page web étaient demandés à la PR de l'API"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            decision.reason(),
+            "Les critères de la page web étaient demandés à la PR de l'API"
+        );
+        let older = SupervisorDecision::parse(
+            r#"{"action":"retry","instruction":"Drop the web page. Keep the API."}"#,
+        )
+        .unwrap();
+        assert_eq!(older.reason(), "Drop the web page.");
+        let raised = SupervisorDecision::parse(r#"{"action":"raise_model"}"#).unwrap();
+        assert_eq!(raised.reason(), "");
+        assert_eq!(
+            SupervisorDecision::schema()["required"],
+            json!(["action", "reason"])
+        );
+    }
+
+    #[test]
+    fn the_brief_asks_the_reason_in_the_language_of_the_person() {
+        let brief = SupervisorBrief {
+            event: SupervisorEvent::AttemptsExhausted { attempts: 3 },
+            node: "PR 4 (running)".to_owned(),
+            model: "sonnet".to_owned(),
+            attempts: vec![],
+            failed_proofs: vec![],
+            ledger: vec![],
+            lang: Lang::Fr,
+        };
+        assert!(
+            brief
+                .render()
+                .contains("in `reason` one short sentence for the person, in French")
+        );
     }
 }

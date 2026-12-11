@@ -864,6 +864,7 @@ impl Executor {
                 .into_iter()
                 .map(|entry| entry.text)
                 .collect(),
+            lang: self.lang_of(&self.root_of(pr)),
         };
         std::fs::write(
             review::side_file(&self.journal, "supervised-event", pr.id.0),
@@ -937,15 +938,10 @@ impl Executor {
             });
             return Ok(());
         };
-        let says = match &decision {
-            SupervisorDecision::Retry { instruction } => first_sentence(instruction),
-            SupervisorDecision::Split { reason } => first_sentence(reason),
-            SupervisorDecision::Park { question, .. } => first_sentence(question),
-            SupervisorDecision::RaiseModel => "",
-        };
+        let says = decision.reason().to_owned();
         std::fs::write(
             review::side_file(&self.journal, "supervisor-says", pr.id.0),
-            says,
+            &says,
         )?;
         let line = decision.ledger_line(&event);
         MissionLedger::open(&self.journal)?.append(
@@ -961,14 +957,14 @@ impl Executor {
             .map_or(0, |elapsed| elapsed.as_millis() as i64);
         let journal = Journal::open(&self.journal)?;
         match decision {
-            SupervisorDecision::Retry { instruction } => {
+            SupervisorDecision::Retry { instruction, .. } => {
                 std::fs::write(
                     review::side_file(&self.journal, "report", pr.id.0),
                     instruction,
                 )?;
                 self.graph.requeue(pr.id)?;
             }
-            SupervisorDecision::RaiseModel => {
+            SupervisorDecision::RaiseModel { .. } => {
                 std::fs::write(
                     review::side_file(&self.journal, "model", pr.id.0),
                     SupervisorDecision::raised("sonnet"),
@@ -999,6 +995,7 @@ impl Executor {
                 question,
                 recommendation,
                 options,
+                ..
             } => {
                 let choices = tmrw_core::answer_choices(&recommendation, &options);
                 let recommendation = choices.first().cloned().unwrap_or(recommendation);
@@ -1035,8 +1032,7 @@ impl Executor {
                     })?;
                 }
                 if let Some(ticket) = pr.ticket.as_deref() {
-                    self.transitions
-                        .record(ticket, Change::Blocked(question.clone()));
+                    self.transitions.record(ticket, Change::Blocked(says));
                 }
                 self.publish(&Event::TaskParked {
                     node: pr.id.0,
@@ -1721,6 +1717,20 @@ impl Executor {
         )
     }
 
+    /// The language of the person for the project at `root`: its `lang`, else Claude Code's
+    /// `language`, then the locale.
+    fn lang_of(&self, root: &Path) -> tmrw_config::Lang {
+        let vars: std::collections::HashMap<String, String> = std::env::vars().collect();
+        let store = tmrw_config::Dirs::from_env().ok().map(|dirs| {
+            tmrw_config::SettingsStore::open(tmrw_config::Schema::builtin(), root, dirs.config())
+        });
+        let forced = store.and_then(|store| store.get("lang", None).ok());
+        let forced = forced
+            .as_ref()
+            .and_then(|effective| effective.value()?.as_str());
+        crate::session::person_lang(forced, root, &vars)
+    }
+
     fn root_of(&self, node: &TaskNode) -> PathBuf {
         self.root_of_ticket(node.ticket.as_deref())
     }
@@ -2126,13 +2136,6 @@ fn unmerged_done(graph: &TaskGraph, is_done: impl Fn(&str) -> bool) -> Vec<(Stri
             Some((ticket.to_owned(), change))
         })
         .collect()
-}
-
-/// The first sentence of `text`, on one line.
-fn first_sentence(text: &str) -> &str {
-    let text = text.trim();
-    let line = text.lines().next().unwrap_or_default();
-    line.find(". ").map_or(line, |end| &line[..=end])
 }
 
 /// A tracked item nothing works on any more, whose last attempt failed.
