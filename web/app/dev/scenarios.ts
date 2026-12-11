@@ -16,7 +16,10 @@ const add = (now: number, t: number | null): number | null => (t === null ? null
 
 function rebase(s: Snapshot, now: number): Snapshot {
   const out = structuredClone(s);
-  for (const d of out.decisions) d.created_at += now;
+  for (const d of out.decisions) {
+    d.created_at += now;
+    if (d.due_at != null) d.due_at += now;
+  }
   for (const x of out.sessions) {
     x.started_at += now;
     x.ended_at = add(now, x.ended_at);

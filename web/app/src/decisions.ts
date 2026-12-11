@@ -233,5 +233,14 @@ export function decisionTitle(d: Decision): string {
   return firstSentence(say(text));
 }
 
+const [minute, setMinute] = createSignal(Date.now());
+setInterval(() => setMinute(Date.now()), 30_000);
+
+/** The minutes left before the recommendation applies by itself, at least 1; `null` when the decision waits. */
+export function dueIn(d: Decision): number | null {
+  if (d.due_at === undefined || d.due_at === null) return null;
+  return Math.max(1, Math.ceil((d.due_at * 1000 - minute()) / 60_000));
+}
+
 /** Kinds settled on the row itself; scoping and drift open the drawer. */
 export const SIMPLE_KINDS = new Set(["delivery", "budget", "trust", "permission", "question"]);

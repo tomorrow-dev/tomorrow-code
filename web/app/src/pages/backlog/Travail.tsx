@@ -10,7 +10,8 @@ import {
   Suspense,
 } from "solid-js";
 import { act } from "../../activity/store";
-import { ask as askDaemon, refusal, refusalAll, send, state } from "../../data";
+import { ask as askDaemon, asksYou, refusal, refusalAll, send, state } from "../../data";
+import { dueIn } from "../../decisions";
 import { nowSecs, projectName } from "../../format";
 import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
@@ -210,6 +211,14 @@ export default function Travail() {
     return d && d !== "error" ? d : board.rest();
   };
   const milestones = createMemo(() => (rest()?.milestones ?? []).filter((m) => inScope(m.project)));
+  /** The minutes before the first of the waiting decisions applies its recommendation by itself. */
+  const nextDue = () => {
+    const left = state.decisions
+      .filter((d) => asksYou(d) && inScope(d.project))
+      .map(dueIn)
+      .filter((n) => n !== null);
+    return left.length > 0 ? Math.min(...left) : null;
+  };
   const milestoneFor = (i: BacklogItem) =>
     milestones().find((m) => m.id === i.milestone && m.project === i.project);
   const milestoneOf = (i: BacklogItem) => milestoneFor(i)?.title;
@@ -676,6 +685,7 @@ export default function Travail() {
           <div class="wk-band">
             <span class="wk-st you" aria-hidden="true" />
             <b>{t("wk.waiting", { n: inScopeCounts.waiting() })}</b>
+            <Show when={nextDue()}>{(n) => <span class="muted">{t("wk.due_in", { n: n() })}</span>}</Show>
             <button class="btn sm" type="button" onClick={() => navigate("/")}>
               {t("wk.look")}
             </button>

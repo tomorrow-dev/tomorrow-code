@@ -106,6 +106,10 @@ pub struct Decision {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub if_no: Option<String>,
+    /// When the recommendation applies by itself if nobody answers, in Unix seconds; absent when it waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub due_at: Option<i64>,
     pub objective: Option<String>,
     pub project: Option<String>,
     pub outside_envelope: bool,

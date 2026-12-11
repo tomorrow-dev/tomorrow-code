@@ -22,4 +22,8 @@ why?: string,
 /**
  * What a refusal changes, in one line; absent when the daemon does not know.
  */
-if_no?: string, objective: string | null, project: string | null, outside_envelope: boolean, detail: Detail, };
+if_no?: string, 
+/**
+ * When the recommendation applies by itself if nobody answers, in Unix seconds; absent when it waits.
+ */
+due_at?: number, objective: string | null, project: string | null, outside_envelope: boolean, detail: Detail, };

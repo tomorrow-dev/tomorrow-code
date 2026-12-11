@@ -575,6 +575,7 @@ mod tests {
                 recommended: None,
                 why: None,
                 if_no: None,
+                due_at: None,
                 objective: None,
                 project: Some("/home/me/tmrw".into()),
                 outside_envelope: false,
