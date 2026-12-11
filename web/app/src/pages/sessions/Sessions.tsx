@@ -408,7 +408,7 @@ export default function Sessions() {
       (entries) => {
         if (entries.some((e) => e.isIntersecting) && shown() < list().length) setShown(shown() + PAGE);
       },
-      { root: scroller, rootMargin: "0px 0px 400px 0px" },
+      { root: scroller, rootMargin: "0px 0px 72px 0px" },
     );
     // Observed again once rows came in: the end may still be in reach, and only a change would say so.
     createEffect(
