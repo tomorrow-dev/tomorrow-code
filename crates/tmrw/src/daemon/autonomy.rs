@@ -86,6 +86,8 @@ pub(super) struct Executor {
     trust: Option<super::trust::Trust>,
     /// When the pilot last wrote the health of the milestones.
     judged: Instant,
+    /// The daemon log; unset in tests.
+    log: Option<super::channels::Logger>,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -170,7 +172,13 @@ impl Executor {
             swept: Instant::now(),
             trust: None,
             judged: Instant::now() - HEALTH_EVERY,
+            log: None,
         }
+    }
+
+    pub(super) fn with_log(mut self, log: super::channels::Logger) -> Self {
+        self.log = Some(log);
+        self
     }
 
     pub(super) fn with_trust(mut self, user_dir: PathBuf) -> Self {
@@ -303,6 +311,19 @@ impl Executor {
             }
             for gone in abandoned(&self.graph, &mut self.reported) {
                 let change = self.give_back(&gone);
+                if let Some(log) = &self.log {
+                    let item = super::pilot::tracked_item(&gone.ticket)
+                        .map_or(gone.ticket.as_str(), |(_, id)| id);
+                    let attempts = self.graph.node(gone.node).map_or(0, |node| node.attempt);
+                    let why = match &change {
+                        Change::Blocked(why) => format!("blocked: {why}"),
+                        _ => format!("back to todo: {}", gone.reason),
+                    };
+                    log(&format!(
+                        "[autonomy] item {item} failed after {attempts} attempts ({}), {why}",
+                        gone.reason
+                    ));
+                }
                 self.transitions.record(&gone.ticket, change);
             }
             if self.judged.elapsed() >= HEALTH_EVERY {

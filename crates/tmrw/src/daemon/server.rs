@@ -273,7 +273,11 @@ impl Supervisor {
         .with_profile(&profile)
         .with_models(models)
         .with_trust(dirs.config().to_path_buf())
-        .with_quota(steward);
+        .with_quota(steward)
+        .with_log({
+            let state = self.state.clone();
+            Arc::new(move |line: &str| state.log.line(line))
+        });
         Some(tokio::spawn(executor.run()))
     }
 
