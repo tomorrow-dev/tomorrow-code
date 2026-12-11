@@ -35,8 +35,8 @@
   },
   "spacing": {
     "src/pages/autonomie/autonomie.css": 9,
-    "src/pages/backlog/backlog.css": 8,
-    "src/pages/backlog/work.css": 38,
+    "src/pages/backlog/backlog.css": 4,
+    "src/pages/backlog/work.css": 19,
     "src/pages/capacite/capacite.css": 10,
     "src/pages/code/code.css": 41,
     "src/pages/delivery/delivery.css": 10,
