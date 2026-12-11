@@ -1,26 +1,76 @@
-import { For, Show } from "solid-js";
-import { asksYou, loadState, send, state } from "../../data";
+import { createSignal, For, Show } from "solid-js";
+import { act } from "../../activity/store";
+import { asksYou, loadState, refusalQuiet, state } from "../../data";
 import { projectName } from "../../format";
+import type { Project } from "../../gen/Project";
 import { t } from "../../i18n";
 import { href } from "../../router";
-import { setNewProjectOpen, toast } from "../../ui";
+import { Icon } from "../../shell/Icon";
+import { dismissable, setNewProjectOpen } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
-import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
+import { Skeleton } from "../../ui/Skeleton";
+import { SetRow } from "./Fields";
 import "./reglages.css";
 
-/** Where the projects live and whether their computers answer. */
+/** A working copy of a session (`.claude/worktrees`, `.tmrw/worktrees`) belongs to its project, never listed apart. */
+const isCopy = (p: Project) => /\/\.(claude|tmrw)\/worktrees\//.test(p.path);
+
+const archive = (id: string) =>
+  void act({
+    label: t("prj.archived", { name: projectName(id) }),
+    target: `project:${id}`,
+    run: () => refusalQuiet({ cmd: "archive_project", project: id, archived: true }),
+    undo: () => refusalQuiet({ cmd: "archive_project", project: id, archived: false }),
+  });
+
+/** The « … » of a project: what is rarely done to it. */
+function Menu(props: { id: string }) {
+  const [open, setOpen] = createSignal(false);
+  let root: HTMLDivElement | undefined;
+  dismissable(
+    () => root,
+    open,
+    () => setOpen(false),
+  );
+  return (
+    <div class="prj-menu" ref={root}>
+      <button
+        class="btn sm ghost"
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open()}
+        aria-label={t("prj.menu", { name: projectName(props.id) })}
+        onClick={() => setOpen(!open())}
+      >
+        <Icon name="more" />
+      </button>
+      <Show when={open()}>
+        <div class="ui-sel-m" role="menu">
+          <button
+            class="ui-sel-o"
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              archive(props.id);
+            }}
+          >
+            <Icon name="archive" />
+            <span>{t("prj.archive")}</span>
+          </button>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+/** The projects, where they live and what waits in them; the computers themselves are in System. */
 export function ProjectsSection() {
   const hostName = (id: string) => state.hosts.find((h) => h.id === id)?.name ?? id;
   const online = (id: string) => state.hosts.find((h) => h.id === id)?.online ?? true;
   const questions = (project: string) =>
     state.decisions.filter((d) => asksYou(d) && d.project === project).length;
-  const archive = (id: string) => {
-    void send({ cmd: "archive_project", project: id, archived: true });
-    toast(t("prj.archived", { name: projectName(id) }), {
-      undo: () => void send({ cmd: "archive_project", project: id, archived: false }),
-      ms: 6000,
-    });
-  };
+  const projects = () => state.projects.filter((p) => !isCopy(p));
   return (
     <div class="pg-prj">
       <Show when={loadState() === "error"}>
@@ -29,79 +79,41 @@ export function ProjectsSection() {
       <Show
         when={loadState() !== "loading"}
         fallback={
-          <div class="box prj-list" aria-busy="true">
-            <SkeletonWord />
+          <div aria-busy="true">
             <For each={[0, 1, 2]}>{() => <Skeleton height="48px" />}</For>
           </div>
         }
       >
-        <Show
-          when={state.projects.length > 0}
-          fallback={
-            <div class="empty-big" role="status">
-              <b>{t("prj.none")}</b>
-              <p>{t("prj.none_h")}</p>
-              <button class="btn primary" type="button" onClick={() => setNewProjectOpen(true)}>
-                {t("prj.new")}
-              </button>
-            </div>
-          }
-        >
-          <div class="box prj-list">
-            <For each={state.projects}>
-              {(p) => (
-                <div class="prj-row">
-                  <a class="prj-main" href={href("/", p.id)}>
-                    <span class={`pdot p${p.color}`} aria-hidden="true" />
-                    <span class="prj-t">
-                      <b>{projectName(p.id)}</b>
-                      <small>
-                        {hostName(p.host)} · {online(p.host) ? t("prj.online") : t("prj.offline")}
-                      </small>
-                    </span>
-                  </a>
-                  <Show when={questions(p.id) > 0}>
-                    <a class="prj-q" href={href("/", p.id)}>
-                      {t("prj.questions", { n: questions(p.id) })}
-                    </a>
-                  </Show>
-                  <details class="prj-menu">
-                    <summary aria-label={t("prj.menu", { name: projectName(p.id) })}>…</summary>
-                    <button type="button" class="btn sm" onClick={() => archive(p.id)}>
-                      {t("prj.archive")}
-                    </button>
-                  </details>
-                </div>
-              )}
-            </For>
-          </div>
-        </Show>
-        <section class="prj-hosts">
-          <h2>{t("prj.computers")}</h2>
-          <div class="box prj-list">
-            <For each={state.hosts}>
-              {(h) => (
-                <div class="prj-row">
-                  <span class="prj-main">
-                    <span class={`h-dot ${h.online ? "" : "off"}`} aria-hidden="true" />
-                    <span class="prj-t">
-                      <b>{h.name}</b>
-                      <small>{h.online ? t("prj.online") : t("prj.offline")}</small>
-                    </span>
-                  </span>
-                  <Show when={!h.online}>
-                    <a class="btn sm" href={href("/settings/system")}>
-                      {t("prj.reconnect")}
-                    </a>
-                  </Show>
-                </div>
-              )}
-            </For>
-          </div>
-          <a class="btn sm ghost" href={href("/settings/system")}>
-            {t("prj.add_computer")}
+        <SetRow title={t("prj.new")} hint={t("prj.none_h")}>
+          <button class="btn sm" type="button" onClick={() => setNewProjectOpen(true)}>
+            {t("prj.new")}
+          </button>
+        </SetRow>
+        <For each={projects()}>
+          {(p) => (
+            <SetRow
+              class="prj-row"
+              title={projectName(p.id)}
+              hint={`${hostName(p.host)} · ${online(p.host) ? t("prj.online") : t("prj.offline")}`}
+              words={p.path}
+            >
+              <Show when={questions(p.id) > 0}>
+                <a class="prj-q" href={href("/", p.id)}>
+                  {t("prj.questions", { n: questions(p.id) })}
+                </a>
+              </Show>
+              <a class="btn sm ghost" href={href("/", p.id)}>
+                {t("set.open")}
+              </a>
+              <Menu id={p.id} />
+            </SetRow>
+          )}
+        </For>
+        <SetRow title={t("prj.computers")} hint={t("prj.computers_h")}>
+          <a class="btn sm" href={href("/settings/system")}>
+            {t("set.open")}
           </a>
-        </section>
+        </SetRow>
       </Show>
     </div>
   );

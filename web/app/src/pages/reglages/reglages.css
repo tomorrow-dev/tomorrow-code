@@ -80,89 +80,33 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* Projects and computers (design v2) */
-.pg-prj .box {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-.pg-prj .prj-list {
-  overflow: hidden;
-}
-.pg-prj .prj-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: 12px var(--sp-4);
-  border-top: 1px solid var(--border);
-}
-.pg-prj .prj-row:first-child {
-  border-top: 0;
-}
-.pg-prj .prj-main {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--sp-3);
-  min-width: 0;
-  color: inherit;
-}
-.pg-prj .prj-t {
-  min-width: 0;
-}
-.pg-prj .prj-t b,
-.pg-prj .prj-t small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.pg-prj .prj-t b {
-  color: var(--strong);
-  font-weight: 500;
-}
-.pg-prj .prj-t small {
-  color: var(--muted);
+/* Projets : des lignes, les liens sans soulignement, « Archiver » dans un menu */
+.pg-prj a {
+  text-decoration: none;
 }
 .pg-prj .prj-q {
-  flex: none;
-  padding: 3px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  color: var(--strong);
-  font-size: var(--fs-sm);
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: var(--lh-sm);
 }
 .pg-prj .prj-menu {
-  flex: none;
   position: relative;
 }
-.pg-prj .prj-menu > summary {
-  padding: 2px 10px;
-  cursor: pointer;
-  list-style: none;
-  color: var(--muted);
+.pg-prj .prj-menu .ui-sel-m {
+  min-width: 160px;
 }
-.pg-prj .prj-menu[open] > button {
-  position: absolute;
-  right: 0;
-  z-index: var(--z-sticky);
-}
-.pg-prj .prj-hosts {
-  display: grid;
-  gap: var(--sp-3);
-  justify-items: start;
-  margin-top: var(--sp-6);
-}
-.pg-prj .prj-hosts h2 {
-  margin: 0;
-  font-size: var(--fs-lg);
-  color: var(--strong);
-}
-.pg-prj .prj-hosts .box {
+.pg-prj .prj-menu .ui-sel-o {
   width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
 }
-@media (max-width: 720px) {
-  .pg-prj .prj-menu {
-    display: none;
-  }
+.pg-prj .prj-menu .ui-sel-o:hover {
+  background: var(--hover);
 }
