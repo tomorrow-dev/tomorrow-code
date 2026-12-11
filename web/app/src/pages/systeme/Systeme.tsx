@@ -1,5 +1,6 @@
 import { createEffect, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
-import { ask, isEmpty, sandboxSeen, send, state } from "../../data";
+import { act } from "../../activity/store";
+import { ask, isEmpty, refusalQuiet, sandboxSeen, send, state } from "../../data";
 import { ago, clock, dayUnit, nowSecs, projectName } from "../../format";
 import type { Access } from "../../gen/Access";
 import type { AuditKind } from "../../gen/AuditKind";
@@ -263,11 +264,24 @@ const MODES: SandboxMode[] = ["auto_allow", "regular", "off"];
 function Sandbox(props: { s: SandboxReport; mutate: () => void }) {
   const s = () => props.s;
   const [pattern, setPattern] = createSignal("");
-  const act = (cmd: Parameters<typeof send>[0]) => {
-    void send(cmd);
-    props.mutate();
-    toast(t("sys.sb.saved"));
-  };
+  /** Saved through the common action line: the reason of a refusal on the row, « Undo » when there is an inverse. */
+  const save = (target: string, cmd: Command, inverse?: Command) =>
+    void act({
+      label: t("sys.sb.saved"),
+      target,
+      key: "sandbox",
+      run: async () => {
+        const why = await refusalQuiet(cmd);
+        props.mutate();
+        return why;
+      },
+      undo: inverse
+        ? async () => {
+            await refusalQuiet(inverse);
+            props.mutate();
+          }
+        : undefined,
+    });
   const ns = () => t(`sys.sb.${s().namespaces}` as Key);
   return (
     <section class="section" id="sandbox">
@@ -285,7 +299,13 @@ function Sandbox(props: { s: SandboxReport; mutate: () => void }) {
                 class="chip"
                 type="button"
                 aria-pressed={s().mode === m}
-                onClick={() => act({ cmd: "set_sandbox_mode", mode: m })}
+                onClick={() =>
+                  save(
+                    "sandbox:mode",
+                    { cmd: "set_sandbox_mode", mode: m },
+                    { cmd: "set_sandbox_mode", mode: s().mode },
+                  )
+                }
               >
                 {t(`sys.sb.${m}` as Key)}
               </button>
@@ -300,7 +320,13 @@ function Sandbox(props: { s: SandboxReport; mutate: () => void }) {
                 class="chip"
                 type="button"
                 aria-pressed={s().strict === strict}
-                onClick={() => act({ cmd: "set_sandbox_strict", strict })}
+                onClick={() =>
+                  save(
+                    "sandbox:strict",
+                    { cmd: "set_sandbox_strict", strict },
+                    { cmd: "set_sandbox_strict", strict: s().strict },
+                  )
+                }
               >
                 {t(strict ? "sys.sb.strict" : "sys.sb.allowed")}
               </button>
@@ -319,7 +345,7 @@ function Sandbox(props: { s: SandboxReport; mutate: () => void }) {
             e.preventDefault();
             const p = pattern().trim();
             if (!p) return;
-            act({ cmd: "exclude_sandbox_command", pattern: p });
+            save("sandbox:excluded", { cmd: "exclude_sandbox_command", pattern: p });
             setPattern("");
           }}
         >
