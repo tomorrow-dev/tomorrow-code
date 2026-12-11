@@ -2,14 +2,14 @@ import { For, lazy, Show, Suspense } from "solid-js";
 import { asksYou, state } from "../../data";
 import { decisionTitle, dueIn, queue, resolve, SIMPLE_KINDS, short } from "../../decisions";
 import { useNow, what } from "../../doing/Agent";
-import { isWorking, live, sessionTitle } from "../../doing/rules";
+import { live, sessionTitle } from "../../doing/rules";
 import { fullDate, projectName, when } from "../../format";
 import type { Decision } from "../../gen/Decision";
 import type { Session } from "../../gen/Session";
 import type { SessionState } from "../../gen/SessionState";
 import { say, t } from "../../i18n";
 import { href } from "../../router";
-import { inScope } from "../../shell/scope";
+import { inScope, underWay } from "../../shell/scope";
 import { Row } from "../../ui/Row";
 import { Composer } from "./Composer";
 import { onScreen, setOpenDecision, setReviewing, setReviewScope } from "./openDecision";
@@ -60,10 +60,10 @@ function Head(props: { title: string; n?: number; right?: string; to?: string })
 export default function Home(props: { week: Week | null }) {
   const now = useNow();
   const mine = () => queue().filter((d) => asksYou(d) && inScope(d.project));
-  const working = () => state.sessions.filter((s) => isWorking(s) && inScope(s.project));
+  const working = () => state.sessions.filter((s) => underWay(s) && inScope(s.project));
   const recent = () =>
     state.sessions
-      .filter((s) => !isWorking(s) && inScope(s.project))
+      .filter((s) => !underWay(s) && inScope(s.project))
       .sort((a, b) => last(b) - last(a))
       .slice(0, RECENT_MAX);
   const title = (s: Session) => sessionTitle(s, [], t("doing.untitled"));
