@@ -714,6 +714,10 @@ pub struct BacklogItem {
     pub fields: BTreeMap<String, String>,
     /// The keys among `priority` and `estimate` whose value is deduced, not set.
     pub inferred: Vec<String>,
+    /// The Markdown under the frontmatter of the item file, cut to 4 KB with « … »; absent when empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub body: Option<String>,
 }
 
 /// A milestone of `.tmrw/roadmap/` of a project, with the progress of its items.

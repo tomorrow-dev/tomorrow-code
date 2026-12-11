@@ -54,4 +54,8 @@ fields: { [key in string]: string },
 /**
  * The keys among `priority` and `estimate` whose value is deduced, not set.
  */
-inferred: Array<string>, };
+inferred: Array<string>, 
+/**
+ * The Markdown under the frontmatter of the item file, cut to 4 KB with « … »; absent when empty.
+ */
+body?: string, };

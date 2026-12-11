@@ -321,6 +321,7 @@ export default function Item(props: {
         </Show>
       </dl>
 
+      <Show when={item().body}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
       <Show when={item().proof?.summary}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
 
       <Show when={decides()}>

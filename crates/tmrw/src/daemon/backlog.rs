@@ -690,7 +690,24 @@ fn web_item(
         proof: proof_of(Path::new(project), &item.id),
         updated_at: updated_at(store, &item.id),
         done_at,
+        body: body_of(&item.body),
     }
+}
+
+/// The most of an item's text a list carries: no route reads one item, and a list of 200 must stay light.
+const BODY_MAX: usize = 4096;
+
+/// The text of an item, cut at `BODY_MAX` bytes on a character with « … »; `None` when blank.
+fn body_of(body: &str) -> Option<String> {
+    let body = body.trim();
+    if body.is_empty() {
+        return None;
+    }
+    if body.len() <= BODY_MAX {
+        return Some(body.to_owned());
+    }
+    let cut = body.floor_char_boundary(BODY_MAX);
+    Some(format!("{}…", body[..cut].trim_end()))
 }
 
 /// The folder of the proof of the item `id` in the project `root`.

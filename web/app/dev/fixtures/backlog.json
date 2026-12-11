@@ -80,7 +80,8 @@
         "after": false,
         "link": "http://localhost:3000",
         "summary": "The export button now shows on the list."
-      }
+      },
+      "body": "Le client paie sa commande par carte sans quitter le site.\n\n## Ce qui compte\n\n- Le formulaire de carte de **Stripe Elements**, dans la page.\n- Un message clair si la carte est refusée.\n- Le bouton reste grisé pendant le paiement.\n\nVoir `src/checkout/pay.ts`."
     },
     {
       "id": "p3q9",
@@ -98,7 +99,8 @@
       ],
       "assignee": "you",
       "updated_at": 7200,
-      "proof": null
+      "proof": null,
+      "body": "Après un paiement réussi, le client reçoit un reçu par e-mail avec le détail de sa commande."
     },
     {
       "id": "r8t4",
@@ -111,7 +113,8 @@
       "links": [],
       "assignee": "you",
       "updated_at": 20000,
-      "proof": null
+      "proof": null,
+      "body": "Rembourser une commande depuis l'administration.\n\nBloqué : il faut savoir si on rembourse **les frais de port**."
     },
     {
       "id": "d2f6",
@@ -150,7 +153,8 @@
       "links": [],
       "assignee": "agent",
       "updated_at": 259200,
-      "proof": null
+      "proof": null,
+      "body": "Le client se connecte avec son e-mail et un lien magique, sans mot de passe."
     },
     {
       "id": "w6x3",
