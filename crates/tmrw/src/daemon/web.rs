@@ -44,6 +44,8 @@ const WEB_CLIENT: &str = "web";
 const DAY: i64 = 86_400;
 /// The most items of each list of the evening summary.
 const EVENING_LISTED: usize = 8;
+/// The settled decisions read for the summary before they are narrowed to a project.
+const EVENING_READ: usize = 200;
 /// How often the Vue reads again the sessions this machine started on hosts.
 const AWAY_BEAT: std::time::Duration = std::time::Duration::from_secs(10);
 /// How often the index of the other tools' sessions may be read again, when their files moved.
@@ -1032,7 +1034,7 @@ impl DaemonBackend {
 
     /// The open pull request `number` of one of the projects.
     async fn open_pr(&self, number: u32) -> Result<tmrw_web_types::PullRequest, Rejected> {
-        self.pull_requests()
+        self.pull_requests(None)
             .await
             .map(|prs| prs.items)
             .unwrap_or_default()
@@ -2762,7 +2764,7 @@ impl Backend for DaemonBackend {
         )
     }
 
-    fn capacity(&self) -> Option<tmrw_web_types::CapacityReport> {
+    fn capacity(&self, project: Option<&str>) -> Option<tmrw_web_types::CapacityReport> {
         let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok()?;
         let (projects, _) = self.journal_scope();
         let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system());
@@ -2770,10 +2772,27 @@ impl Backend for DaemonBackend {
         let midnight = now
             .start_of_day()
             .map_or(to - to % DAY, |day| day.timestamp().as_second());
-        Some(super::capacity::report(&journal, &projects, to, midnight))
+        let scoped: Vec<String> = projects
+            .iter()
+            .filter(|key| project.is_none_or(|only| only == key.as_str()))
+            .cloned()
+            .collect();
+        let mut report = super::capacity::report(&journal, &projects, &scoped, to, midnight);
+        // The week used is the one of the subscription in use, as its quota says.
+        report.week_pct = tmrw_config::Dirs::from_env()
+            .ok()
+            .map(|dirs| super::accounts::listed(&dirs.accounts_registry()))
+            .unwrap_or_default()
+            .iter()
+            .find_map(|account| match account.usage {
+                tmrw_web_types::Usage::Subscription { window_7d, .. } => Some(u32::from(window_7d)),
+                _ => None,
+            })
+            .unwrap_or(0);
+        Some(report)
     }
 
-    fn summary(&self) -> Option<tmrw_web_types::EveningSummary> {
+    fn summary(&self, project: Option<&str>) -> Option<tmrw_web_types::EveningSummary> {
         let now = jiff::Timestamp::now().as_second();
         let notes = crate::release_notes::ReleaseNotes::embedded(env!("TMRW_VERSION"), &self.data);
         let productivity = super::productivity::Productivity::new(&self.data);
@@ -2782,8 +2801,15 @@ impl Backend for DaemonBackend {
             notes
                 .and_then(|notes| notes.unseen(tmrw_config::Lang::Fr))
                 .as_deref(),
+            |ticket| project.is_none_or(|root| ticket_in(ticket, root)),
         );
-        let roots: Vec<PathBuf> = self.vue().projects.keys().map(PathBuf::from).collect();
+        let roots: Vec<PathBuf> = self
+            .vue()
+            .projects
+            .keys()
+            .filter(|key| project.is_none_or(|only| only == key.as_str()))
+            .map(PathBuf::from)
+            .collect();
         summary.conflicts =
             super::backlog::conflicts(&roots, |ticket| productivity.taken_at(ticket), now);
         summary.milestones = super::backlog::health_of(&roots, &productivity.flow(), now);
@@ -2804,10 +2830,12 @@ impl Backend for DaemonBackend {
         }
         if let Ok(journal) = tmrw_store::Journal::open(self.data.join("journal.db")) {
             summary.decided = journal
-                .inbox_settled_by_delay((now - DAY) * 1000, EVENING_LISTED)
+                .inbox_settled_by_delay((now - DAY) * 1000, EVENING_READ)
                 .unwrap_or_default()
                 .iter()
+                .filter(|entry| project.is_none_or(|only| entry.project == only))
                 .filter(|entry| !productivity.undone(&entry.id))
+                .take(EVENING_LISTED)
                 .filter_map(|entry| {
                     let decision = inbox_decision(entry)?;
                     Some(tmrw_web_types::DecidedForYou {
@@ -2873,7 +2901,7 @@ impl Backend for DaemonBackend {
         if !productivity.due(&now.date().to_string(), minutes) {
             return None;
         }
-        let summary = self.summary()?;
+        let summary = self.summary(None)?;
         Some(format!(
             "{} livrés · {} en cours · {} en attente",
             summary.delivered,
@@ -2931,8 +2959,14 @@ impl Backend for DaemonBackend {
             .map(|registry| super::projects::view(&registry))
     }
 
-    async fn pull_requests(&self) -> Option<tmrw_web_types::PullRequests> {
-        let roots: Vec<PathBuf> = self.vue().projects.keys().map(PathBuf::from).collect();
+    async fn pull_requests(&self, project: Option<&str>) -> Option<tmrw_web_types::PullRequests> {
+        let roots: Vec<PathBuf> = self
+            .vue()
+            .projects
+            .keys()
+            .filter(|key| project.is_none_or(|only| only == key.as_str()))
+            .map(PathBuf::from)
+            .collect();
         let lists =
             futures::future::join_all(roots.iter().map(|root| super::prs::list(root))).await;
         let mut items: Vec<tmrw_web_types::PullRequest> = lists.into_iter().flatten().collect();
@@ -4053,6 +4087,15 @@ fn run_inverse(commands: &[String], project: &std::path::Path) -> Result<(), Str
 
 /// An entry the inbox holds, as a decision of the Vue: what channels show of it (title, context,
 /// options), its choices offered as answers, the recommended one first.
+/// Whether the productivity `ticket` (`tracked:<root>#item:…`, `backlog:<file>#…`) is of the
+/// project at `root`.
+fn ticket_in(ticket: &str, root: &str) -> bool {
+    ticket
+        .split_once(':')
+        .and_then(|(_, rest)| rest.strip_prefix(root))
+        .is_some_and(|rest| rest.starts_with(['#', '/']))
+}
+
 fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
     use tmrw_core::InboxKind;
     let question = &entry.question;

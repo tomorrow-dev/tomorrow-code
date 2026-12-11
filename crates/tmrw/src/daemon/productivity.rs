@@ -201,7 +201,18 @@ impl Productivity {
 
     /// The summary of `from..to`: items delivered in it, the machine idle when nothing was in flight.
     pub(super) fn summary(&self, from: i64, to: i64) -> Summary {
-        let records = self.read();
+        self.summary_of(from, to, |_| true)
+    }
+
+    /// The summary of `from..to` over the tickets `keep` holds.
+    fn summary_of(&self, from: i64, to: i64, keep: impl Fn(&str) -> bool) -> Summary {
+        let records: Vec<Record> = self
+            .read()
+            .into_iter()
+            .filter(|record| match record {
+                Record::Started { ticket, .. } | Record::Delivered { ticket, .. } => keep(ticket),
+            })
+            .collect();
         let mut starts: BTreeMap<&str, i64> = BTreeMap::new();
         let mut ends: BTreeMap<&str, i64> = BTreeMap::new();
         let mut summary = Summary::default();
@@ -275,10 +286,15 @@ impl Productivity {
         (done > 0).then(|| f64::from(first) / f64::from(done))
     }
 
-    /// The summary of the last 24 hours up to `now`, as the home card shows it, with the lines
-    /// of the unread notes (`- ` bullets, one per line).
-    pub(super) fn evening(&self, now: i64, notes: Option<&str>) -> tmrw_web_types::EveningSummary {
-        let summary = self.summary(now - 24 * 3600, now);
+    /// The summary of the last 24 hours up to `now` over the tickets `keep` holds, as the home
+    /// card shows it, with the lines of the unread notes (`- ` bullets, one per line).
+    pub(super) fn evening(
+        &self,
+        now: i64,
+        notes: Option<&str>,
+        keep: impl Fn(&str) -> bool,
+    ) -> tmrw_web_types::EveningSummary {
+        let summary = self.summary_of(now - 24 * 3600, now, keep);
         let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
         tmrw_web_types::EveningSummary {
             delivered: count(summary.delivered),

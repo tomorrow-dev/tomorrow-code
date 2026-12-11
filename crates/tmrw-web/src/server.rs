@@ -646,9 +646,22 @@ async fn external(State(app): State<Arc<App>>, Query(query): Query<ExternalQuery
 }
 
 /// The Capacity page.
-async fn capacity(State(app): State<Arc<App>>) -> Response {
+/// The project a read is narrowed to (`?p=`); every project without it.
+#[derive(Deserialize)]
+struct ProjectScope {
+    p: Option<String>,
+}
+
+impl ProjectScope {
+    fn project(self) -> Option<String> {
+        self.p.filter(|p| !p.is_empty())
+    }
+}
+
+async fn capacity(State(app): State<Arc<App>>, Query(query): Query<ProjectScope>) -> Response {
     let backend = Arc::clone(&app.backend);
-    match tokio::task::spawn_blocking(move || backend.capacity()).await {
+    let project = query.project();
+    match tokio::task::spawn_blocking(move || backend.capacity(project.as_deref())).await {
         Ok(Some(report)) => Json(report).into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -656,9 +669,10 @@ async fn capacity(State(app): State<Arc<App>>) -> Response {
 }
 
 /// The evening summary of the home.
-async fn summary(State(app): State<Arc<App>>) -> Response {
+async fn summary(State(app): State<Arc<App>>, Query(query): Query<ProjectScope>) -> Response {
     let backend = Arc::clone(&app.backend);
-    match tokio::task::spawn_blocking(move || backend.summary()).await {
+    let project = query.project();
+    match tokio::task::spawn_blocking(move || backend.summary(project.as_deref())).await {
         Ok(Some(summary)) => Json(summary).into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -746,8 +760,8 @@ async fn registry(State(app): State<Arc<App>>) -> Response {
 }
 
 /// The open pull requests of every project.
-async fn pull_requests(State(app): State<Arc<App>>) -> Response {
-    match app.backend.pull_requests().await {
+async fn pull_requests(State(app): State<Arc<App>>, Query(query): Query<ProjectScope>) -> Response {
+    match app.backend.pull_requests(query.project().as_deref()).await {
         Some(prs) => Json(prs).into_response(),
         None => StatusCode::NOT_IMPLEMENTED.into_response(),
     }

@@ -5,11 +5,14 @@ import type { EveningSummary } from "../../gen/EveningSummary";
 import { t } from "../../i18n";
 import { getJson, http } from "../../net";
 import { createResource } from "../../resource";
+import { project } from "../../router";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Rich } from "../session/Rich";
 
-const load = (): Promise<EveningSummary | "error"> =>
-  getJson<EveningSummary>("/api/summary").catch(() => "error" as const);
+const load = (scope: { p: string }): Promise<EveningSummary | "error"> =>
+  getJson<EveningSummary>(`/api/summary${scope.p ? `?p=${encodeURIComponent(scope.p)}` : ""}`).catch(
+    () => "error" as const,
+  );
 
 /** The card at the top of the home: what the pilot delivered over the day and the notes of the new version. */
 /** The hours of the day in 24 h, plus the time already set when it is not on the hour. */
@@ -22,7 +25,7 @@ const hours = (at: string | null): string[] => {
 const morning = () => new Date().getHours() < 12;
 
 export default function Evening() {
-  const [data, { mutate, refetch }] = createResource(load, { initialValue: null });
+  const [data, { mutate, refetch }] = createResource(() => ({ p: project() }), load, { initialValue: null });
   const shown = () => {
     const s = data();
     return s &&

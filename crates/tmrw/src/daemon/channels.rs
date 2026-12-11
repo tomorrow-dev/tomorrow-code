@@ -400,7 +400,7 @@ impl ChannelHost {
         self.summary_day = Some(day);
         let now = jiff::Timestamp::now().as_second();
         let productivity = super::productivity::Productivity::new(&self.data);
-        let mut summary = productivity.evening(now, None);
+        let mut summary = productivity.evening(now, None, |_| true);
         summary.milestones = super::backlog::health_of(
             &super::projects::ProjectList::new(&self.data)
                 .paths()

@@ -12,10 +12,12 @@ const DAYS: i64 = 30;
 const TOP: usize = 5;
 const READ: usize = 100;
 
-/// The report up to `now`, `midnight` being the start of today (seconds).
+/// The report up to `now`, `midnight` being the start of today (seconds): the shares of all
+/// `projects`, the top sessions of the `scoped` ones.
 pub(super) fn report(
     journal: &Journal,
     projects: &[String],
+    scoped: &[String],
     now: i64,
     midnight: i64,
 ) -> CapacityReport {
@@ -73,7 +75,7 @@ pub(super) fn report(
         accounts: Vec::new(),
         projects: share_projects,
         days,
-        top: top(journal, projects, now - 7 * DAY),
+        top: top(journal, scoped, now - 7 * DAY),
     }
 }
 
@@ -140,7 +142,8 @@ mod tests {
         let journal = Journal::open(dir.path().join("journal.db")).unwrap();
         journal.open_session("s1", "/p").unwrap();
         let now = 100 * DAY + 3600;
-        let report = report(&journal, &["/p".to_owned()], now, 100 * DAY);
+        let projects = ["/p".to_owned()];
+        let report = report(&journal, &projects, &projects, now, 100 * DAY);
         assert_eq!(report.days.len(), 30);
         assert_eq!(report.days[29].day, 100 * DAY);
         assert_eq!(report.days[0].day, 71 * DAY);

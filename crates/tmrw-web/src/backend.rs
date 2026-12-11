@@ -158,13 +158,15 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
-    /// What the projects took of the spending; `None` when the backend keeps no journal.
-    fn capacity(&self) -> Option<tmrw_web_types::CapacityReport> {
+    /// What the projects took of the spending, the top sessions of `project` alone when given;
+    /// `None` when the backend keeps no journal.
+    fn capacity(&self, _project: Option<&str>) -> Option<tmrw_web_types::CapacityReport> {
         None
     }
 
-    /// The evening summary; `None` when the backend keeps no productivity journal.
-    fn summary(&self) -> Option<tmrw_web_types::EveningSummary> {
+    /// The evening summary, of `project` alone when given; `None` when the backend keeps no
+    /// productivity journal.
+    fn summary(&self, _project: Option<&str>) -> Option<tmrw_web_types::EveningSummary> {
         None
     }
 
@@ -216,8 +218,9 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
-    /// The open pull requests of the projects; `None` when the backend follows none.
-    async fn pull_requests(&self) -> Option<tmrw_web_types::PullRequests> {
+    /// The open pull requests of the projects, or of `project` alone when given; `None` when the
+    /// backend follows none.
+    async fn pull_requests(&self, _project: Option<&str>) -> Option<tmrw_web_types::PullRequests> {
         None
     }
 

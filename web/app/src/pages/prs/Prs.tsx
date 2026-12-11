@@ -25,7 +25,8 @@ const CLASS: Record<PrState, string> = { ready: "ready", review: "review", block
 const number = (n: number) => new Intl.NumberFormat(locale()).format(n);
 const CHECK: Record<string, string> = { ok: "ok", bad: "bad", running: "run", todo: "" };
 
-const load = (): Promise<PullRequests> => getJson("/api/prs");
+const load = (scope: { p: string }): Promise<PullRequests> =>
+  getJson(`/api/prs${scope.p ? `?p=${encodeURIComponent(scope.p)}` : ""}`);
 
 function Row(props: { pr: PullRequest }) {
   const pr = () => props.pr;
@@ -105,7 +106,7 @@ function Row(props: { pr: PullRequest }) {
 }
 
 export default function Prs() {
-  const [data, { refetch }] = createResource(load);
+  const [data, { refetch }] = createResource(() => ({ p: project() }), load);
   const items = () => (data()?.items ?? []).filter((p) => inScope(p.project));
   const ready = () => items().filter((p) => p.state === "ready").length;
   const scoped = () => state.projects.find((p) => p.id === project());

@@ -7,7 +7,7 @@ import type { CapacityReport } from "../../gen/CapacityReport";
 import { locale, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { Bold } from "../../rich";
-import { href, navigate } from "../../router";
+import { href, navigate, project } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { hideTip, showTip, tip } from "../../tip";
@@ -25,7 +25,8 @@ const PAD = { l: 34, r: 4, t: 8, b: 20 };
 const HOT = 85;
 const FULL = 95;
 
-const load = (): Promise<CapacityReport> => getJson("/api/capacity");
+const load = (scope: { p: string }): Promise<CapacityReport> =>
+  getJson(`/api/capacity${scope.p ? `?p=${encodeURIComponent(scope.p)}` : ""}`);
 
 const money = (cents: number) =>
   new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
@@ -365,7 +366,7 @@ function Hero(props: { rep: CapacityReport }) {
 }
 
 export default function Capacite() {
-  const [report, { refetch }] = createResource(load);
+  const [report, { refetch }] = createResource(() => ({ p: project() }), load);
   const now = () => Math.floor(Date.now() / 1000);
   const r = () => report();
   const avgLoad = createMemo(() => {
