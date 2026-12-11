@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import type { DiffScope } from "../../gen/DiffScope";
 import type { Sheet } from "./slash";
 
 /** The file whose preview sheet is open on the session page. */
@@ -8,7 +9,7 @@ export const [previewPath, setPreviewPath] = createSignal<string | null>(null);
 export const [panelAsk, setPanelAsk] = createSignal(0);
 
 /** What the diff panel shows: the edits of the session from one file of the feed, or what git says (`/diff`). */
-export type DiffAsk = { from: "steps"; path: string } | { from: "git" };
+export type DiffAsk = { from: "steps"; path: string } | { from: "git"; scope: DiffScope };
 
 /** The diff panel of the session page, open on what it was asked for. */
 export const [diffOpen, setDiffOpen] = createSignal<DiffAsk | null>(null);

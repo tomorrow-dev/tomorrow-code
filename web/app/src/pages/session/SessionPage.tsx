@@ -220,7 +220,7 @@ export default function SessionPage() {
     const id = d()?.head.id;
     if (!id) return;
     void send({ cmd: "session", session: id, command: { type: "diff", scope: "session" } });
-    setDiffOpen({ from: "git" });
+    setDiffOpen({ from: "git", scope: "session" });
   };
   const undoTurn = () => {
     const id = d()?.head.id;

@@ -25,7 +25,7 @@ export type SlashResult =
   | { find: string }
   | { branch: string; turns?: number }
   | { rename: string }
-  | { command: CoreCommand; diff?: boolean; open?: boolean; sheet?: Sheet }
+  | { command: CoreCommand; open?: boolean; sheet?: Sheet }
   | { sheet: Sheet }
   | { panel: true }
   | { config: true }
@@ -211,7 +211,7 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
     case "undo":
       return { command: { type: "undo" } };
     case "diff":
-      return { command: { type: "diff", scope: arg === "session" ? "session" : "last_turn" }, diff: true };
+      return { command: { type: "diff", scope: arg === "turn" || arg === "last" ? "last_turn" : "session" } };
     case "clear":
     case "reset":
     case "new":

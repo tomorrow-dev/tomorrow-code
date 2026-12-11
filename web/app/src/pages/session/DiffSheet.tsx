@@ -115,15 +115,17 @@ function Cell(props: { row: Row | null; side: "old" | "new" }) {
 export function DiffPanel(props: { d: SessionDetail; ask: DiffAsk; onClose: () => void }) {
   const [split, setSplit] = createSignal(false);
   const [picked, setPicked] = createSignal<string | null>(null);
-  const scope = (): DiffScope => props.d.diff?.scope ?? "session";
-  const fromGit = () => props.ask.from === "git" && props.d.diff && !props.d.diff.error;
+  const [scope, setScope] = createSignal<DiffScope>(props.ask.from === "git" ? props.ask.scope : "session");
+  const fromGit = () => props.ask.from === "git" && props.d.diff?.scope === scope() && !props.d.diff.error;
   const files = createMemo(() =>
     fromGit() ? filesOfPatch(props.d.diff?.patch ?? "") : filesOfSteps(props.d),
   );
   const path = () => picked() ?? (props.ask.from === "steps" ? props.ask.path : null);
   const file = () => files().find((f) => f.path === path()) ?? files()[0];
-  const scopeTo = (s: DiffScope) =>
+  const scopeTo = (s: DiffScope) => {
+    setScope(s);
     void send({ cmd: "session", session: props.d.head.id, command: { type: "diff", scope: s } });
+  };
   return (
     <Panel open onClose={props.onClose} title={t("session.diff.title")}>
       <div class="dp-tools">

@@ -8,7 +8,11 @@ const MIN = 360;
 const DEFAULT = 480;
 const STEP = 16;
 
-const clamp = (w: number) => Math.round(Math.max(MIN, Math.min(innerWidth * 0.6, w)));
+/** The window width, which sets the widest the panel can be (60 %, never under the minimum). */
+const [vw, setVw] = createSignal(innerWidth);
+addEventListener("resize", () => setVw(innerWidth));
+const max = () => Math.max(MIN, Math.round(vw() * 0.6));
+const clamp = (w: number) => Math.round(Math.max(MIN, Math.min(max(), w)));
 
 function storedWidth(): number {
   const w = Number(localStorage.getItem(WIDTH_KEY));
@@ -110,13 +114,14 @@ export function Panel(props: {
         role="separator"
         aria-orientation="vertical"
         aria-label={t("panel.resize")}
-        aria-valuenow={width()}
+        aria-valuenow={clamp(width())}
         aria-valuemin={MIN}
+        aria-valuemax={max()}
         tabindex="0"
         onPointerDown={drag}
         onKeyDown={(e) => {
-          if (e.key === "ArrowLeft") keep(width() + STEP);
-          else if (e.key === "ArrowRight") keep(width() - STEP);
+          if (e.key === "ArrowLeft") keep(clamp(width()) + STEP);
+          else if (e.key === "ArrowRight") keep(clamp(width()) - STEP);
         }}
       />
       <header class="ui-panel-head">
