@@ -195,7 +195,7 @@ export function Shell() {
             <PushOffer />
           </Suspense>
         </Show>
-        <Suspense fallback={<main class="page" />}>
+        <Suspense fallback={<main class="page" aria-busy="true" data-wait={`${t("state.loading")}…`} />}>
           <Switch fallback={<Stub />}>
             <Match when={path() === "/"}>
               <View />

@@ -3727,6 +3727,24 @@ body.compact-rail .rail-foot .btn {
   color: var(--faint);
   font-size: var(--fs-sm);
 }
+/* A page whose code or first data takes more than 300 ms: its shape and the word, never an empty zone. */
+main.page[aria-busy="true"]:empty::before {
+  content: attr(data-wait);
+  display: block;
+  height: 256px;
+  color: var(--faint);
+  font-size: var(--fs-sm);
+  background:
+    linear-gradient(var(--surface-2) 0 0) 0 32px / 40% 28px no-repeat,
+    repeating-linear-gradient(var(--surface-2) 0 48px, transparent 0 60px) 0 76px / 100% 180px no-repeat;
+  animation: late 0.3s;
+}
+@keyframes late {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
 .skel {
   display: block;
   height: 1em;

@@ -15,6 +15,7 @@ import { getJson } from "../../net";
 import { createResource } from "../../resource";
 import { href, navigate, project } from "../../router";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import { backlogStamp, loadBacklog } from "../backlog/backlog";
 import { covered, typing } from "../backlog/keys";
 import { EmptyBig } from "../shared/EmptyBig";
@@ -145,6 +146,18 @@ function Track(props: { row: Row }) {
           ? ` · ${t(`au.w.${props.row.status}` as "au.w.wait")}`
           : ""}
       </span>
+    </div>
+  );
+}
+
+/** The shape of the page while the backlog and the settings load. */
+function Skeletons() {
+  return (
+    <div class="au-wait" aria-busy="true">
+      <SkeletonWord />
+      <Skeleton width="40%" height="28px" />
+      <Skeleton height="64px" />
+      <For each={[0, 1, 2, 3]}>{() => <Skeleton height="48px" />}</For>
     </div>
   );
 }
@@ -409,7 +422,14 @@ export default function Autonomie() {
       <Show when={failed()}>
         <ErrorCard what={t("au.what")} retry={() => (void refetchBacklog(), void refetchView())} />
       </Show>
-      <Show when={pid() && !loading() && backlog() !== "error"}>
+      <Show
+        when={pid() && !loading() && backlog() !== "error"}
+        fallback={
+          <Show when={loading() && !failed()}>
+            <Skeletons />
+          </Show>
+        }
+      >
         <p class="crumb">{t("au.crumb", { project: projectName(pid()) })}</p>
         <header class="au-head">
           <span class={`au-orb ${orb(engine())}`} aria-hidden="true" />

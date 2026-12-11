@@ -643,7 +643,11 @@ export default function Travail() {
       <Show when={screen() !== "triage" && screen() !== "milestones"}>
         <header class="wl-head">
           <h1>{t("wl.title")}</h1>
-          <p class="muted">{subtitle()}</p>
+          <p class="muted">
+            <Show when={data() !== null} fallback={<Skeleton width="16em" />}>
+              {subtitle()}
+            </Show>
+          </p>
         </header>
         <div class="wl-bar">
           <div class="seg wl-tabs" role="tablist" aria-label={t("wl.layout")}>
