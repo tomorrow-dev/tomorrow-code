@@ -1601,6 +1601,20 @@ pub enum Command {
         to_project: bool,
         keep: bool,
     },
+    /// `tmrw mcp add` from the web: the server `name` for every project (`user`), or for `project`,
+    /// private to the person (`local`) or shared in its `.mcp.json` (`project`). The reply's text
+    /// says what was written; a refusal gives the cause.
+    AddMcpServer {
+        name: String,
+        project: Option<String>,
+        scope: McpScope,
+        server: McpServer,
+    },
+    /// `tmrw mcp remove`: the server `name` the extensions of `project` list, from where it is.
+    RemoveMcpServer {
+        name: String,
+        project: Option<String>,
+    },
     RevokeDevice {
         name: String,
     },
@@ -3417,6 +3431,43 @@ pub struct Extension {
     /// The tokens it put in the requests of the sessions over the last 7 days.
     pub tokens_7d: Option<u64>,
     pub enabled: bool,
+}
+
+/// Where [`Command::AddMcpServer`] writes a server, as `tmrw mcp add --scope`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum McpScope {
+    Local,
+    Project,
+    User,
+}
+
+/// The server [`Command::AddMcpServer`] adds: a command it starts, an address it calls, or the
+/// JSON of its configuration.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "transport", rename_all = "snake_case")]
+#[ts(export)]
+pub enum McpServer {
+    Stdio {
+        command: String,
+        args: Vec<String>,
+        /// `KEY=value`.
+        env: Vec<String>,
+    },
+    Http {
+        url: String,
+        /// `Name: value`.
+        headers: Vec<String>,
+    },
+    Sse {
+        url: String,
+        /// `Name: value`.
+        headers: Vec<String>,
+    },
+    /// The configuration of one server, or a `{"mcpServers": {…}}` block: each of its servers is
+    /// added under its own name.
+    Json { json: String },
 }
 
 /// A skill as its page edits it (`GET /api/skill?p=&name=`).

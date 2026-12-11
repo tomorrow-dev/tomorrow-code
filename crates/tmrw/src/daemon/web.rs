@@ -2109,6 +2109,35 @@ impl Backend for DaemonBackend {
                 .map_err(Rejected::new)?;
                 Ok(None)
             }
+            Command::AddMcpServer {
+                name,
+                project,
+                scope,
+                server,
+            } => {
+                let page = self.extensions_page()?;
+                let project = self.known_project(project)?;
+                let text = page
+                    .add_mcp(project.as_deref(), name, scope, server)
+                    .await
+                    .map_err(Rejected::new)?;
+                Ok(Some(Reply::Answer {
+                    text,
+                    actions: Vec::new(),
+                }))
+            }
+            Command::RemoveMcpServer { name, project } => {
+                let page = self.extensions_page()?;
+                let project = self.known_project(project)?;
+                let text = page
+                    .remove_mcp(project.as_deref(), name)
+                    .await
+                    .map_err(Rejected::new)?;
+                Ok(Some(Reply::Answer {
+                    text,
+                    actions: Vec::new(),
+                }))
+            }
             Command::SetAutopilot { objective, mode } => {
                 let project = objective.split_once('#').map_or("", |(project, _)| project);
                 if !self.piloted_roots().iter().any(|root| root == project) {

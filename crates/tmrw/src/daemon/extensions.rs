@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use tmrw_tools::{ExtensionRoots, SkillDef, SkillOverrides, Skills, Visibility, load_agents};
-use tmrw_web_types::{Extension, ExtensionKind, Extensions, MarketPlugin, SkillText};
+use tmrw_web_types::{
+    Extension, ExtensionKind, Extensions, MarketPlugin, McpScope, McpServer, SkillText,
+};
 
 use crate::session::{PluginHome, RuleFile};
 
@@ -350,6 +352,113 @@ impl ExtensionsPage {
                 "{name} is turned on and off with `tmrw plugin enable` and `tmrw plugin disable`"
             )),
             _ => Err(format!("{name} cannot be turned off")),
+        }
+    }
+
+    /// `AddMcpServer`: `tmrw mcp add`, or `add-json` for each server of a pasted configuration.
+    pub(super) async fn add_mcp(
+        &self,
+        project: Option<&str>,
+        name: String,
+        scope: McpScope,
+        server: McpServer,
+    ) -> Result<String, String> {
+        use tmrw_mcp::{Command, Kind, Scope};
+        let scope = match (scope, project) {
+            (McpScope::User, _) => Scope::User,
+            (_, None) => return Err("a server of a project needs the project".to_owned()),
+            (McpScope::Local, Some(_)) => Scope::Local,
+            (McpScope::Project, Some(_)) => Scope::Project,
+        };
+        let add = |kind, command_or_url, args, env, headers| Command::Add {
+            name: name.clone(),
+            command_or_url,
+            args,
+            scope,
+            kind,
+            env,
+            headers,
+        };
+        let commands = match server {
+            McpServer::Stdio { command, args, env } => {
+                vec![add(Kind::Stdio, command, args, env, Vec::new())]
+            }
+            McpServer::Http { url, headers } => {
+                vec![add(Kind::Http, url, Vec::new(), Vec::new(), headers)]
+            }
+            McpServer::Sse { url, headers } => {
+                vec![add(Kind::Sse, url, Vec::new(), Vec::new(), headers)]
+            }
+            McpServer::Json { json } => match serde_json::from_str::<Value>(&json) {
+                Ok(Value::Object(mut block)) if block.contains_key("mcpServers") => {
+                    match block.remove("mcpServers") {
+                        Some(Value::Object(servers)) if !servers.is_empty() => servers
+                            .into_iter()
+                            .map(|(name, entry)| Command::AddJson {
+                                name,
+                                json: entry.to_string(),
+                                scope,
+                            })
+                            .collect(),
+                        _ => return Err("mcpServers names no server".to_owned()),
+                    }
+                }
+                _ => vec![Command::AddJson { name, json, scope }],
+            },
+        };
+        let several = commands.len() > 1;
+        let mut said = Vec::new();
+        for command in commands {
+            let named = match &command {
+                Command::AddJson { name, .. } => name.clone(),
+                _ => String::new(),
+            };
+            match self.mcp(project, command).await {
+                Ok(text) => said.push(text),
+                Err(error) if several => return Err(format!("{named}: {error}")),
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(said.join("\n"))
+    }
+
+    /// `RemoveMcpServer`: `tmrw mcp remove` from the scope the server of `project` is listed in.
+    pub(super) async fn remove_mcp(
+        &self,
+        project: Option<&str>,
+        name: String,
+    ) -> Result<String, String> {
+        let paths = tmrw_mcp::Paths::from_env(Self::root(project), &self.env);
+        let scope = tmrw_mcp::listed(&paths)
+            .into_iter()
+            .find(|(listed, _, _)| *listed == name)
+            .map(|(_, scope, _)| scope)
+            .filter(|scope| project.is_some() || *scope == tmrw_mcp::Scope::User)
+            .ok_or_else(|| format!("No MCP server found with name: {name}"))?;
+        self.mcp(
+            project,
+            tmrw_mcp::Command::Remove {
+                name,
+                scope: Some(scope),
+            },
+        )
+        .await
+    }
+
+    /// Runs a command of `tmrw mcp` in the folder of `project`: what it says, or why it refused.
+    async fn mcp(
+        &self,
+        project: Option<&str>,
+        command: tmrw_mcp::Command,
+    ) -> Result<String, String> {
+        let settings = tmrw_mcp::Settings::new(Self::root(project), self.env.clone());
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = tmrw_mcp::run(command, settings, &mut out, &mut err)
+            .await
+            .map_err(|error| error.to_string())?;
+        match code {
+            0 => Ok(String::from_utf8_lossy(&out).trim().to_owned()),
+            _ => Err(String::from_utf8_lossy(&err).trim().to_owned()),
         }
     }
 }
