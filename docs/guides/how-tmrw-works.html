@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tmrw : comment ça marche</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #fafafa; --surface: #fff; --surface-2: #f4f4f5; --border: #e4e4e7;
+    --text: #3f3f46; --strong: #09090b; --muted: #6b6b75;
+    --fill: #18181b; --ink: #fff;
+    --run: #0f766e; --run-bg: rgba(13,148,136,.09);
+    --ok: #15803d; --ok-bg: rgba(21,128,61,.08);
+    --warn: #b45309; --warn-bg: rgba(180,83,9,.09);
+    --bad: #b91c1c; --bad-bg: rgba(185,28,28,.07);
+    --p3: #0369a1;
+    --shadow: 0 12px 32px rgba(0,0,0,.08);
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #09090b; --surface: #111113; --surface-2: #18181b; --border: #27272a;
+      --text: #d4d4d8; --strong: #fafafa; --muted: #9b9ba4;
+      --fill: #fafafa; --ink: #09090b;
+      --run: #2dd4bf; --run-bg: rgba(45,212,191,.1);
+      --ok: #4ade80; --ok-bg: rgba(74,222,128,.09);
+      --warn: #fbbf24; --warn-bg: rgba(251,191,36,.1);
+      --bad: #f87171; --bad-bg: rgba(248,113,113,.09);
+      --p3: #38bdf8;
+      --shadow: 0 12px 32px rgba(0,0,0,.45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/26px var(--sans); -webkit-font-smoothing: antialiased; }
+  main { max-width: 760px; margin: 0 auto; padding: 64px 24px 96px; }
+  h1, h2, h3, b, strong { color: var(--strong); }
+  h1 { font-size: 36px; line-height: 44px; font-weight: 650; letter-spacing: -.02em; margin: 0 0 16px; }
+  h2 { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.01em; margin: 72px 0 8px; }
+  h3 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 0 0 4px; }
+  p { margin: 0 0 16px; }
+  .lead { font-size: 19px; line-height: 30px; color: var(--muted); margin-bottom: 32px; }
+  .eyebrow { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 12px; display: flex; gap: 8px; align-items: center; }
+  .logo { width: 22px; height: 22px; border-radius: 6px; background: var(--fill); display: inline-grid; place-items: center; color: var(--ink); font-size: 12px; font-weight: 700; }
+  code, kbd { font-family: var(--mono); font-size: 14px; }
+  code { background: var(--surface-2); border: 1px solid var(--border); padding: 1px 6px; border-radius: 4px; color: var(--strong); }
+  kbd { display: inline-block; min-width: 24px; text-align: center; padding: 0 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; background: var(--surface); color: var(--strong); font-size: 13px; line-height: 22px; }
+  .muted { color: var(--muted); }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  nav.toc a { font-size: 14px; color: var(--text); text-decoration: none; padding: 4px 12px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); }
+  nav.toc a:hover { color: var(--strong); border-color: var(--muted); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 24px 0; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }
+  @media (max-width: 680px) { .grid2, .grid3 { grid-template-columns: 1fr; } h1 { font-size: 30px; line-height: 38px; } }
+
+  .term { white-space: pre; background: #0c0c0e; color: #e4e4e7; border-radius: 12px; padding: 16px 20px; font: 14px/24px var(--mono); overflow-x: auto; margin: 16px 0 24px; border: 1px solid #27272a; }
+  .term .p { color: #71717a; user-select: none; }
+  .term .c { color: #71717a; }
+
+  .mode .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; margin-bottom: 12px; }
+  .tag.direct { background: var(--surface-2); color: var(--strong); }
+  .tag.auto { background: var(--run-bg); color: var(--run); }
+  .mode ul { margin: 12px 0 0; padding-left: 18px; }
+  .mode li { margin: 4px 0; }
+
+  /* Cycle */
+  .cycle { list-style: none; margin: 24px 0; padding: 0; position: relative; }
+  .cycle li { position: relative; display: grid; grid-template-columns: 40px 1fr; gap: 16px; padding-bottom: 24px; }
+  .cycle li:not(:last-child)::before { content: ""; position: absolute; left: 19px; top: 40px; bottom: 0; width: 2px; background: var(--border); }
+  .cycle .n { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 650; font-size: 15px; background: var(--surface); border: 1px solid var(--border); color: var(--strong); }
+  .cycle .you .n { background: var(--warn-bg); border-color: transparent; color: var(--warn); }
+  .cycle .agent .n { background: var(--run-bg); border-color: transparent; color: var(--run); }
+  .cycle .done .n { background: var(--ok-bg); border-color: transparent; color: var(--ok); }
+  .cycle .who { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 6px; }
+  .cycle p { margin: 2px 0 0; }
+
+  /* Niveaux */
+  .level { display: flex; flex-direction: column; gap: 10px; }
+  .level.rec { border-color: var(--strong); box-shadow: var(--shadow); }
+  .level .badge { align-self: flex-start; font-size: 12px; font-weight: 600; color: var(--ink); background: var(--fill); padding: 2px 8px; border-radius: 99px; }
+  .level h3 { font-size: 18px; }
+  .level .line { font-size: 14px; line-height: 22px; display: grid; grid-template-columns: 18px 1fr; gap: 6px; }
+  .ico { font-weight: 700; }
+  .yes { color: var(--ok); } .ask { color: var(--warn); }
+
+  /* Maquettes d'écran */
+  .shot { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; margin: 24px 0; }
+  .shot .bar { display: flex; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+  .shot .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+  .shot .body { padding: 20px; }
+  .shot .h { font-size: 12px; font-weight: 500; color: var(--muted); margin: 0 0 8px; display: flex; justify-content: space-between; }
+  .row { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; font-size: 14px; background: var(--surface); }
+  .row .t { flex: 1; min-width: 0; color: var(--strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .m { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .dot.you { background: var(--warn); } .dot.run { background: var(--run); box-shadow: 0 0 0 4px var(--run-bg); width: 8px; height: 8px; margin: 2px; } .dot.ok { background: var(--ok); }
+  .btn { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 500; border: 1px solid var(--border); background: var(--surface); color: var(--strong); white-space: nowrap; }
+  .btn.primary { background: var(--fill); color: var(--ink); border-color: var(--fill); }
+  .toast { display: inline-flex; align-items: center; gap: 12px; height: 40px; padding: 0 8px 0 16px; border-radius: 8px; background: var(--fill); color: var(--ink); font-size: 14px; box-shadow: var(--shadow); }
+  .toast .btn { background: transparent; color: var(--ink); border-color: color-mix(in srgb, var(--ink) 30%, transparent); }
+
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .col h4 { margin: 0 0 8px; font-size: 13px; color: var(--strong); display: flex; gap: 6px; }
+  .col h4 span { color: var(--muted); font-weight: 400; }
+  .kcard { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; line-height: 20px; color: var(--strong); background: var(--surface); }
+  .kcard .m { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; margin-left: 4px; }
+  .chip.review { color: var(--p3); background: color-mix(in srgb, var(--p3) 12%, transparent); }
+  .chip.block { color: var(--bad); background: var(--bad-bg); }
+  @media (max-width: 680px) { .board { grid-template-columns: 1fr; } }
+
+  .callout { border-left: 3px solid var(--warn); background: var(--warn-bg); padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 24px 0; }
+  .callout.safe { border-color: var(--ok); background: var(--ok-bg); }
+  .callout p:last-child { margin: 0; }
+
+  table.keys { width: 100%; border-collapse: collapse; font-size: 15px; margin: 16px 0; }
+  table.keys td { padding: 10px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table.keys td:first-child { width: 42%; padding-right: 16px; }
+
+  details { border-bottom: 1px solid var(--border); padding: 14px 0; }
+  details summary { cursor: pointer; font-weight: 600; color: var(--strong); list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "+"; color: var(--muted); font-weight: 400; font-size: 20px; }
+  details[open] summary::after { content: "−"; }
+  details p { margin: 10px 0 0; }
+
+  footer { margin-top: 80px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<div class="eyebrow"><span class="logo">t</span>Tomorrow Code · guide en 5 minutes</div>
+<h1>Tu décris ce que tu veux. tmrw s'en occupe, et ne te dérange que quand c'est vraiment à toi.</h1>
+<p class="lead">tmrw s'utilise exactement comme Claude Code : tu ouvres un dossier, tu tapes. La différence : quand une tâche est grosse, tu peux la confier. tmrw la découpe, la mène seul dans une copie à part, prouve que ça marche et te la livre. Tu gardes la main à chaque instant.</p>
+
+<nav class="toc">
+  <a href="#start">Démarrer</a><a href="#modes">Deux façons de travailler</a><a href="#cycle">Comment avance un travail confié</a><a href="#levels">Les 3 niveaux d'autonomie</a><a href="#you">Ce qui t'attend</a><a href="#safety">Garde-fous</a><a href="#daily">Au quotidien</a><a href="#faq">Questions</a>
+</nav>
+
+<h2 id="start">1. Démarrer</h2>
+<p>Une commande pour installer, puis tu travailles comme d'habitude. Ton compte Claude, tes réglages, tes <code>CLAUDE.md</code>, hooks, MCP et skills sont lus tels quels : rien à reconfigurer.</p>
+<div class="term"><span class="c"># installer (une fois)</span>
+<span class="p">$ </span>curl -fsSL https://raw.githubusercontent.com/tomorrow-dev/tomorrow-code/main/release/install.sh | sh
+
+<span class="c"># travailler dans un projet, comme avec `claude`</span>
+<span class="p">$ </span>cd mon-projet && tmrw
+
+<span class="c"># ouvrir l'interface web (et appairer ton téléphone)</span>
+<span class="p">$ </span>tmrw web
+<span class="p">$ </span>tmrw web pair</div>
+<p class="muted">Le web et le terminal montrent les mêmes sessions. Tu peux commencer au bureau et répondre depuis ton téléphone.</p>
+
+<h2 id="modes">2. Deux façons de travailler</h2>
+<p>Tu n'as rien à choisir au départ : tout commence en <b>direct</b>, comme Claude Code. Si la demande est grosse, tmrw te propose de la <b>confier</b>.</p>
+<div class="grid2">
+  <div class="card mode">
+    <span class="tag direct">Direct · par défaut</span>
+    <h3>Tu travailles avec l'agent</h3>
+    <p class="muted">Pour une question, un bug, une petite modif.</p>
+    <ul>
+      <li>Dans ton dossier, en direct, tu suis chaque étape.</li>
+      <li><kbd>Échap</kbd> interrompt, <kbd>Entrée</kbd> met un message en file.</li>
+      <li>En quittant, si ça travaille encore : <b>continuer en arrière-plan</b>.</li>
+    </ul>
+  </div>
+  <div class="card mode">
+    <span class="tag auto">Confié · autonome</span>
+    <h3>tmrw mène le travail seul</h3>
+    <p class="muted">Pour une fonctionnalité, une refonte, un lot de tâches.</p>
+    <ul>
+      <li>L'agent propose « <b>Confier en autonome</b> » ou « Continuer ici ».</li>
+      <li>Ou tu l'ajoutes toi-même dans <b>Travail</b>.</li>
+      <li>Tu suis l'avancée dans Travail ; tu ne réponds qu'aux vraies décisions.</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="cycle">3. Comment avance un travail confié</h2>
+<p>Cinq étapes. Tu n'interviens qu'aux deux marquées « toi », et seulement si tu le veux.</p>
+<ol class="cycle">
+  <li class="you"><span class="n">1</span><div><h3>Tu décris le résultat voulu <span class="who">TOI</span></h3><p>« Ajoute la connexion par Google, avec les tests. » Une phrase suffit, comme à un collègue.</p></div></li>
+  <li class="agent"><span class="n">2</span><div><h3>tmrw cadre et te pose ses questions <span class="who">TMRW</span></h3><p>Seulement ce que ton code et ta demande ne tranchent pas, chaque fois avec <b>une recommandation</b>. Sans réponse au bout de <b>15 minutes</b>, la recommandation s'applique et le travail continue. Tu peux toujours l'annuler ensuite.</p></div></li>
+  <li class="agent"><span class="n">3</span><div><h3>Le travail est découpé et mené en parallèle <span class="who">TMRW</span></h3><p>Chaque morceau devient un élément de <b>Travail</b> (À faire → En cours → Fini) et avance dans <b>sa propre copie du projet</b> : ton dossier n'est jamais touché pendant ce temps.</p></div></li>
+  <li class="agent"><span class="n">4</span><div><h3>Chaque morceau prouve qu'il marche <span class="who">TMRW</span></h3><p>Tests, vérifications, critères cochés un à un. Pas de preuve, pas de livraison : un élément bloqué te le dit, avec la raison.</p></div></li>
+  <li class="done"><span class="n">5</span><div><h3>Livraison <span class="who">TOI, SELON TON NIVEAU</span></h3><p>Une pull request prête. Selon le niveau d'autonomie, tu valides la fusion d'un clic, ou tmrw fusionne seul quand tout est vert.</p></div></li>
+</ol>
+
+<div class="shot" aria-label="Exemple : le tableau Travail">
+  <div class="bar"><i></i><i></i><i></i></div>
+  <div class="body">
+    <div class="h"><span>Travail · connexion Google</span><span>4 éléments</span></div>
+    <div class="board">
+      <div class="col"><h4>À faire <span>1</span></h4><div class="kcard">Page de réglages du compte<span class="m">après « Bouton Google »</span></div></div>
+      <div class="col"><h4>En cours <span>2</span></h4><div class="kcard">Bouton « Continuer avec Google »<span class="chip review">À relire</span><span class="m">tests verts · 2 critères sur 3</span></div><div class="kcard">Lier un compte existant<span class="m">lance les tests</span></div></div>
+      <div class="col"><h4>Fini <span>1</span></h4><div class="kcard">Clés OAuth en variables d'environnement<span class="m">fusionné il y a 20 min</span></div></div>
+    </div>
+  </div>
+</div>
+
+<h2 id="levels">4. Les 3 niveaux d'autonomie</h2>
+<p>Un seul réglage par projet dit jusqu'où tmrw va seul. Tu le changes quand tu veux, dans Réglages › Agents et autonomie.</p>
+<div class="grid3">
+  <div class="card level">
+    <h3>Prudent</h3>
+    <p class="muted" style="margin:0">Tu valides tout.</p>
+    <div class="line"><span class="ico ask">?</span><span>Demande avant de modifier un fichier</span></div>
+    <div class="line"><span class="ico ask">?</span><span>Demande avant chaque commande</span></div>
+    <div class="line"><span class="ico ask">?</span><span>Te demande de fusionner</span></div>
+    <p class="muted" style="font-size:14px;margin:0">Pour découvrir, ou un projet sensible.</p>
+  </div>
+  <div class="card level rec">
+    <span class="badge">Conseillé</span>
+    <h3>Équilibré</h3>
+    <p class="muted" style="margin:0">Tu valides les livraisons.</p>
+    <div class="line"><span class="ico yes">✓</span><span>Modifie, teste, corrige seul</span></div>
+    <div class="line"><span class="ico ask">?</span><span>Demande avant le risqué : installer, supprimer, publier</span></div>
+    <div class="line"><span class="ico ask">?</span><span>Relecture à froid, puis te demande de fusionner</span></div>
+    <p class="muted" style="font-size:14px;margin:0">Le réglage d'un nouveau projet.</p>
+  </div>
+  <div class="card level">
+    <h3>Autonome</h3>
+    <p class="muted" style="margin:0">Tu laisses faire.</p>
+    <div class="line"><span class="ico yes">✓</span><span>Travaille seul dans sa copie isolée</span></div>
+    <div class="line"><span class="ico yes">✓</span><span>Fusionne seul quand les preuves sont vertes</span></div>
+    <div class="line"><span class="ico ask">?</span><span>Te demande toujours l'irréversible</span></div>
+    <p class="muted" style="font-size:14px;margin:0">Quand tu lui fais confiance sur ce projet.</p>
+  </div>
+</div>
+<div class="callout safe"><p><b>À tous les niveaux</b>, tmrw te demande avant tout ce qui ne se rattrape pas : supprimer des données, toucher la production, dépenser de l'argent, la sécurité, l'interface publique. Les budgets et les limites restent en place.</p></div>
+
+<h2 id="you">5. Ce qui t'attend, et rien d'autre</h2>
+<p>Tout ce qui demande ton avis arrive au même endroit : le bloc <b>« À toi »</b> en haut de l'accueil, sur le web comme sur ton téléphone. Chaque question montre la recommandation et le temps restant avant qu'elle s'applique seule.</p>
+<div class="shot" aria-label="Exemple : le bloc À toi de l'accueil">
+  <div class="bar"><i></i><i></i><i></i></div>
+  <div class="body">
+    <div class="h"><span>À toi · 2</span><span>sinon appliqué seul</span></div>
+    <div class="row"><span class="dot you"></span><span class="t">Fusionner « Bouton Continuer avec Google » ?</span><span class="m">seul dans 9 min</span><span class="btn primary">Fusionner</span></div>
+    <div class="row"><span class="dot you"></span><span class="t">Garder la session après fermeture du navigateur ? <span class="muted">Recommandé : 30 jours</span></span><span class="m">seul dans 14 min</span><span class="btn">30 jours</span></div>
+    <div class="h" style="margin-top:16px"><span>En cours · 2</span><span></span></div>
+    <div class="row"><span class="dot run"></span><span class="t">Lier un compte existant <span class="muted">· lance les tests</span></span><span class="m">12 min</span></div>
+  </div>
+</div>
+<p>Ce que tmrw a décidé pour toi pendant ton absence est rangé sous la <b>cloche</b>, rubrique « Décidé pour toi », avec un bouton <b>Annuler</b> sur chaque ligne. Rien n'est définitif sans toi.</p>
+<p><span class="toast">Décidé pour toi : connexion conservée 30 jours <span class="btn">Annuler</span></span></p>
+<p class="muted">Tu préfères qu'une question attende ta réponse, sans délai ? Choisis le niveau Prudent, ou règle le délai des questions dans Réglages.</p>
+
+<h2 id="safety">6. Garde-fous</h2>
+<div class="grid2">
+  <div class="card"><h3>Tout se rattrape</h3><p class="muted" style="margin:0">« Tout annuler » remet les fichiers d'une session comme avant, en un geste, avec « Rétablir » juste après. Chaque décision prise seule s'annule depuis la cloche.</p></div>
+  <div class="card"><h3>Ton dossier reste à toi</h3><p class="muted" style="margin:0">Le travail confié avance dans des copies à part. Rien n'arrive dans ta branche sans livraison prouvée, et validée selon ton niveau.</p></div>
+  <div class="card"><h3>Claude Code intact</h3><p class="muted" style="margin:0">tmrw lit ta configuration de Claude Code sans jamais la modifier. <code>claude</code> continue de marcher à côté ; tu peux revenir en arrière quand tu veux.</p></div>
+  <div class="card"><h3>Tu peux tout arrêter</h3><p class="muted" style="margin:0">Arrêter une session, couper le pilote d'un projet, baisser son niveau : un clic, effet immédiat. Fermer la page n'arrête rien en cours.</p></div>
+</div>
+
+<h2 id="daily">7. Au quotidien</h2>
+<table class="keys">
+  <tr><td><kbd>Ctrl</kbd> <kbd>K</kbd></td><td>Tout trouver : pages, actions, réglages, et même le contenu de tes conversations.</td></tr>
+  <tr><td><kbd>C</kbd></td><td>Nouvelle session (sur la page Travail : nouvel élément).</td></tr>
+  <tr><td><kbd>Entrée</kbd> pendant que l'agent travaille</td><td>Ton message part en file, pris en compte au prochain arrêt.</td></tr>
+  <tr><td><kbd>Échap</kbd></td><td>Ferme un menu ; sinon interrompt le tour en cours.</td></tr>
+  <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> sur une permission</td><td>Autoriser une fois, toujours, ou refuser, directement dans le fil.</td></tr>
+  <tr><td>Quitter le terminal pendant un travail</td><td><kbd>Entrée</kbd> : continuer en arrière-plan · <kbd>s</kbd> : arrêter · <kbd>Échap</kbd> : rester.</td></tr>
+  <tr><td><code>tmrw</code> dans un dossier</td><td>Reprend où tu en étais.</td></tr>
+</table>
+
+<h2 id="faq">8. Questions fréquentes</h2>
+<details><summary>Est-ce que ça remplace Claude Code ?</summary><p>Pour l'usage quotidien, oui : même compte, mêmes fichiers de configuration, même façon de travailler en direct. tmrw ajoute le travail confié, le suivi sur le web et le téléphone. Claude Code reste installé et intact.</p></details>
+<details><summary>Que se passe-t-il si je ne réponds jamais aux questions ?</summary><p>Au bout de 15 minutes, la recommandation s'applique et le travail continue. Tu retrouves chaque décision dans la cloche, avec Annuler. Seul l'irréversible attend toujours ta réponse.</p></details>
+<details><summary>Quel niveau choisir pour commencer ?</summary><p>Équilibré. tmrw travaille seul sur le code et les tests, et te demande avant le risqué et avant chaque fusion. Après dix livraisons d'affilée sans retour, il te proposera de fusionner seul.</p></details>
+<details><summary>Combien ça consomme ?</summary><p>Sous la saisie de chaque session, une ligne te dit combien d'heures de travail il te reste sur ton abonnement au rythme actuel, ou combien a coûté la session sur un compte API. Le détail est dans Capacité.</p></details>
+<details><summary>Et si tmrw se trompe ?</summary><p>Rien n'arrive dans ta branche sans preuves. Une livraison se refuse d'un clic (« Renvoyer »), une session s'annule entièrement, et chaque décision automatique se défait depuis la cloche.</p></details>
+
+<footer>Tomorrow Code · ce guide décrit la version de décembre 2026. Le détail des réglages : Réglages › Compatibilité Claude Code et <code>tmrw doctor</code>.</footer>
+</main>
+</body>
+</html>
