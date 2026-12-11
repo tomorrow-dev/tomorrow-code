@@ -58,9 +58,11 @@ export default function Welcome() {
                 title={t("onb.s2")}
                 text={t("onb.s2d", { skills: h().skills, agents: h().agents, mcp: h().mcp })}
               >
-                <button class="btn sm ghost" type="button" onClick={() => navigate("/settings")}>
-                  {t("onb.adjust")}
-                </button>
+                <span class="ob-acts">
+                  <button class="btn sm ghost" type="button" onClick={() => navigate("/settings")}>
+                    {t("onb.adjust")}
+                  </button>
+                </span>
               </Step>
             )}
           </Show>

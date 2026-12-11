@@ -24,7 +24,10 @@ const Home = lazy(() =>
 const FirstRunCard = lazy(() =>
   Promise.all([loadStrings("onboarding"), import("../onboarding/FirstRunCard")]).then(([, m]) => m),
 );
-const Welcome = lazy(() => Promise.all([loadStrings("onboarding"), import("./Welcome")]).then(([, m]) => m));
+// The head of the page (greeting, « nothing waits ») reads the strings of the home: loaded here too.
+const Welcome = lazy(() =>
+  Promise.all([loadStrings(["onboarding", "composer"]), import("./Welcome")]).then(([, m]) => m),
+);
 
 const greeting = () => {
   const h = new Date().getHours();
