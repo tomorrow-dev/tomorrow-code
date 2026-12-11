@@ -39,8 +39,10 @@ await bench({ chrome: values.chrome as string, scenario: "first-run" }, async (p
   await evaluate("document.querySelector('.first-card').click()");
   await must("document.querySelector('.first-goal')", "l'écran de la phrase est absent");
   await check(375, 5, "écran 1");
-  // A chip fills the box without submitting.
-  await evaluate("document.querySelector('.first-chips button').click()");
+  // A chip fills the box without submitting; a project with code in it shows none, the sentence is typed.
+  await evaluate(
+    "(() => { const chip = document.querySelector('.first-chips button'); if (chip) return chip.click(); const box = document.querySelector('.first-box textarea'); box.value = 'Une page de réservation'; box.dispatchEvent(new Event('input', { bubbles: true })); })()",
+  );
   await must(
     "document.querySelector('.first-box textarea').value.length > 5",
     "l'exemple ne remplit pas la phrase",

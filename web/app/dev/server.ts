@@ -21,6 +21,7 @@ import type { Pairing } from "../src/gen/Pairing.ts";
 import type { PullRequests } from "../src/gen/PullRequests.ts";
 import type { Reply } from "../src/gen/Reply.ts";
 import type { SessionDetail } from "../src/gen/SessionDetail.ts";
+import type { SetupReport } from "../src/gen/SetupReport.ts";
 import type { Snapshot } from "../src/gen/Snapshot.ts";
 import type { SystemReport } from "../src/gen/SystemReport.ts";
 import { applyDetailChange } from "../src/sessionState.ts";
@@ -555,6 +556,29 @@ const server = createServer(async (req, res) => {
     del.timeline = del.timeline.map((e) => ({ ...e, at: t + e.at }));
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(shown(del)));
+  } else if (url.pathname === "/api/setup") {
+    const p = url.searchParams.get("p") ?? "";
+    const report: SetupReport = {
+      project: p,
+      stack: p === state.projects[0]?.id ? ["rust", "node"] : [],
+      questions: [
+        { id: "autonomy", evidence: [], options: ["validate_deliveries", "validate_all", "autopilot"] },
+        {
+          id: "tracker",
+          evidence: [{ kind: "tickets", value: "178", place: "docs/backlog.md" }],
+          options: ["import", "keep"],
+        },
+        {
+          id: "checks",
+          evidence: [{ kind: "ci", value: "", place: ".github/workflows" }],
+          options: ["require", "free"],
+        },
+      ],
+      git: { identity_missing: false, has_origin: true, can_publish: false },
+      done: false,
+    };
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(report));
   } else if (url.pathname === "/api/extensions") {
     const raw = JSON.parse(
       readFileSync(new URL("./fixtures/extensions.json", import.meta.url), "utf8"),

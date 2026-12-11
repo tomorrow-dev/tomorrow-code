@@ -16,7 +16,7 @@ export const en: Record<CoreKey, string> = {
     "What needs you comes first, with what happens if you say yes or no. The rest waits below.",
   "tour.jump_title": "Jump anywhere",
   "tour.jump_body":
-    "Press ⌘K to search or start a project. On a phone, the same things live in the bar. You can replay this tour from Help.",
+    "Press Ctrl K to search or start a project. On a phone, the same things live in the bar. You can replay this tour from Help.",
   "tour.next": "Next",
   "tour.skip": "Skip",
   "tour.done": "Got it",

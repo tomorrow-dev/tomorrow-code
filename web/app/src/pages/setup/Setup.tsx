@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { refusal, state } from "../../data";
 import { projectName } from "../../format";
+import type { Backlog } from "../../gen/Backlog";
 import type { Command } from "../../gen/Command";
 import type { SetupReport } from "../../gen/SetupReport";
 import { type Key, t } from "../../i18n";
@@ -38,6 +39,27 @@ export default function Setup() {
     setBusy(false);
     if (why === null) await refetch();
     return why === null;
+  };
+  // The tasks as Travail counts them, once the list is tracked; the count the reading found until then.
+  const [board] = createResource(at, (p: string) =>
+    p ? getJson<Backlog>(`/api/backlog?${new URLSearchParams({ p, status: "todo", limit: "1" })}`) : null,
+  );
+  const tickets = () => {
+    const c = board()?.counts;
+    return c ? c.todo + c.doing + c.done : 0;
+  };
+  const move = (e: KeyboardEvent, id: string, options: string[], i: number) => {
+    const d =
+      e.key === "ArrowDown" || e.key === "ArrowRight"
+        ? 1
+        : e.key === "ArrowUp" || e.key === "ArrowLeft"
+          ? -1
+          : 0;
+    if (!d) return;
+    e.preventDefault();
+    const next = (i + d + options.length) % options.length;
+    setChosen((c) => ({ ...c, [id]: options[next] ?? "" }));
+    ((e.currentTarget as HTMLElement).parentElement?.children[next] as HTMLElement | undefined)?.focus();
   };
   const save = async (r: SetupReport) => {
     const answers = Object.fromEntries(r.questions.map((q) => [q.id, picked(q.id, q.options)]));
@@ -89,10 +111,8 @@ export default function Setup() {
                   </Show>
                   <For each={r().questions}>
                     {(q) => (
-                      <fieldset class="first-sec">
-                        <legend>
-                          <h2>{t(`setup.q.${q.id}` as Key)}</h2>
-                        </legend>
+                      <section class="first-sec">
+                        <h2 id={`setup-${q.id}`}>{t(`setup.q.${q.id}` as Key)}</h2>
                         <For
                           each={q.evidence}
                           fallback={
@@ -104,32 +124,42 @@ export default function Setup() {
                           {(e) => (
                             <p class="muted">
                               <small>
-                                {t(`setup.e.${e.kind}` as Key, { value: e.value, place: e.place })}
+                                {t(`setup.e.${e.kind}` as Key, {
+                                  value: e.kind === "tickets" && tickets() ? tickets() : e.value,
+                                  place: e.place,
+                                })}
                               </small>
                             </p>
                           )}
                         </For>
-                        <ul class="first-steps">
+                        <div class="first-opts" role="radiogroup" aria-labelledby={`setup-${q.id}`}>
                           <For each={q.options}>
                             {(o, i) => (
-                              <li>
-                                <label>
-                                  <input
-                                    type="radio"
-                                    name={q.id}
-                                    checked={picked(q.id, q.options) === o}
-                                    onChange={() => setChosen((c) => ({ ...c, [q.id]: o }))}
-                                  />
-                                  <span>
-                                    {t(`setup.o.${q.id}.${o}` as Key)}
-                                    {i() === 0 ? ` (${t("setup.reco")})` : ""}
-                                  </span>
-                                </label>
-                              </li>
+                              <button
+                                type="button"
+                                role="radio"
+                                class="lvl-card"
+                                aria-checked={picked(q.id, q.options) === o}
+                                tabindex={picked(q.id, q.options) === o ? 0 : -1}
+                                onClick={() => setChosen((c) => ({ ...c, [q.id]: o }))}
+                                onKeyDown={(e) => move(e, q.id, q.options, i())}
+                              >
+                                <b>
+                                  {q.id === "autonomy"
+                                    ? t(`lvl.${o}` as Key)
+                                    : t(`setup.o.${q.id}.${o}` as Key)}
+                                  <Show when={i() === 0}>
+                                    <span class="tag">{t("setup.reco")}</span>
+                                  </Show>
+                                </b>
+                                <Show when={q.id === "autonomy"}>
+                                  <span>{t(`lvl.${o}_note` as Key)}</span>
+                                </Show>
+                              </button>
                             )}
                           </For>
-                        </ul>
-                      </fieldset>
+                        </div>
+                      </section>
                     )}
                   </For>
                   <button

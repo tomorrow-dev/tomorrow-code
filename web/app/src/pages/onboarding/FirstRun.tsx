@@ -4,7 +4,9 @@ import { projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { Command } from "../../gen/Command";
 import type { FirstRunAnswer } from "../../gen/FirstRunAnswer";
+import type { SetupReport } from "../../gen/SetupReport";
 import { t } from "../../i18n";
+import { http } from "../../net";
 import { createResource } from "../../resource";
 import { href, navigate, param, project } from "../../router";
 import { Icon } from "../../shell/Icon";
@@ -130,6 +132,19 @@ export default function FirstRun() {
       return next;
     });
 
+  // A folder with something in it is imported first; only an empty one is asked what to create.
+  const [stack] = createResource(
+    () => at()?.project,
+    async (p: string) => {
+      const res = await http(`/api/setup?p=${encodeURIComponent(p)}`, undefined, { background: true });
+      return res.ok ? ((await res.json()) as SetupReport).stack.length : 0;
+    },
+  );
+  const existing = () => {
+    const p = state.projects.find((x) => x.id === at()?.project);
+    return !!p && (!!p.repo || !!p.backlog_file || p.tickets > 0 || (stack() ?? 0) > 0);
+  };
+
   const planning = () => draft().length > 0 && !editing();
   const screen = (): 1 | 2 | 3 => (param("win") ? 3 : planning() ? 2 : 1);
 
@@ -156,13 +171,34 @@ export default function FirstRun() {
                   </div>
                 }
               >
-                <h1>{t("first.q")}</h1>
-                <p class="first-lead">{t("first.lead")}</p>
+                <Show
+                  when={existing()}
+                  fallback={
+                    <>
+                      <h1>{t("first.q")}</h1>
+                      <p class="first-lead">{t("first.lead")}</p>
+                    </>
+                  }
+                >
+                  <h1>{t("first.import_t", { name: projectName(found().project) })}</h1>
+                  <p class="first-lead">{t("first.import_lead")}</p>
+                  <button
+                    class="btn primary first-go"
+                    type="button"
+                    onClick={() => {
+                      setGoal("");
+                      void propose();
+                    }}
+                  >
+                    {t("first.import_go")}
+                  </button>
+                  <h2 class="first-or">{t("first.or")}</h2>
+                </Show>
                 <form
                   class="first-goal"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void propose();
+                    if (goal().trim()) void propose();
                   }}
                 >
                   <div class="first-box">
@@ -171,12 +207,12 @@ export default function FirstRun() {
                       rows="3"
                       value={heard() === null ? goal() : t("first.listening", { n: heard() ?? 0 })}
                       placeholder={t("first.ph")}
-                      aria-label={t("first.q")}
+                      aria-label={existing() ? t("first.or") : t("first.q")}
                       onInput={(e) => setGoal(e.currentTarget.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
                           e.preventDefault();
-                          void propose();
+                          if (goal().trim()) void propose();
                         }
                       }}
                     />
@@ -192,28 +228,37 @@ export default function FirstRun() {
                       </button>
                     </Show>
                   </div>
-                  <div class="first-chips" role="group">
-                    <For each={EXAMPLES}>
-                      {(k) => (
-                        <button class="chip" type="button" onClick={() => setGoal(t(k))}>
-                          {t(k)}
-                        </button>
-                      )}
-                    </For>
-                  </div>
+                  <Show when={!existing()}>
+                    <div class="first-chips" role="group">
+                      <For each={EXAMPLES}>
+                        {(k) => (
+                          <button class="chip" type="button" onClick={() => setGoal(t(k))}>
+                            {t(k)}
+                          </button>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
                   <Show when={failed()}>
                     <div class="first-fail" role="alert">
                       <b>{t("first.fail_t")}</b>
                       <small>{t("first.fail_d")}</small>
                     </div>
                   </Show>
-                  <button class="btn primary first-go" type="submit">
+                  <button
+                    class="btn first-go"
+                    classList={{ primary: !existing() }}
+                    type="submit"
+                    disabled={!goal().trim()}
+                  >
                     {failed() ? t("first.retry") : t("first.start")}
                   </button>
                 </form>
-                <button class="first-link" type="button" onClick={() => setNewProjectOpen(true)}>
-                  {t("first.import")}
-                </button>
+                <Show when={!existing()}>
+                  <button class="first-link" type="button" onClick={() => setNewProjectOpen(true)}>
+                    {t("first.import")}
+                  </button>
+                </Show>
               </Show>
             </Show>
             <Show when={screen() === 2}>

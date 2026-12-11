@@ -16,7 +16,7 @@ export const fr = {
     "Ce qui t'attend passe en premier, avec ce qui se passe si tu dis oui ou non. Le reste attend dessous.",
   "tour.jump_title": "Va n'importe où",
   "tour.jump_body":
-    "Appuie sur ⌘K pour chercher ou démarrer un projet. Sur téléphone, la même chose se trouve dans la barre. Tu peux rejouer la visite depuis l'aide.",
+    "Appuie sur Ctrl K pour chercher ou démarrer un projet. Sur téléphone, la même chose se trouve dans la barre. Tu peux rejouer la visite depuis l'aide.",
   "tour.next": "Suivant",
   "tour.skip": "Passer",
   "tour.done": "Compris",
