@@ -28,6 +28,7 @@ import { ErrorCard } from "../../ui/ErrorCard";
 import { PageHeader } from "../../ui/PageHeader";
 import { Row } from "../../ui/Row";
 import { RoutineList } from "../shared/Routines";
+import { Tasks } from "./Running";
 import { slotState } from "./slots";
 import "./sessions.css";
 
@@ -57,6 +58,9 @@ const PAGE = 30;
 
 /** When the session last moved: its end, its last step, its start. */
 const moved = (s: Session) => s.ended_at ?? s.doing?.at ?? s.started_at;
+/** What waits for the person first, then what works, then the queue; the rest by its last move. */
+const RANK: Partial<Record<SessionState, number>> = { waiting: 0, working: 1, queued: 2 };
+const rank = (s: Session) => RANK[s.state] ?? 3;
 /** The date of its line: none while it waits in the queue. */
 const last = (s: Session) => (s.state === "queued" ? 0 : moved(s));
 
@@ -347,7 +351,7 @@ export default function Sessions() {
           (!account() || s.account === account()) &&
           (!q || `${title(s)} ${projectName(s.project)} ${s.branch}`.toLowerCase().includes(q)),
       )
-      .sort((a, b) => Number(b.state === "waiting") - Number(a.state === "waiting") || moved(b) - moved(a));
+      .sort((a, b) => rank(a) - rank(b) || moved(b) - moved(a));
   });
 
   const [shown, setShown] = createSignal(PAGE);
@@ -446,10 +450,19 @@ export default function Sessions() {
       <div class="ses-list" ref={scroller}>
         <Show when={view() !== "planned"} fallback={<RoutineList />}>
           <For each={list().slice(0, shown())}>
-            {(s) => <Line s={s} title={title(s)} onMenu={(e) => openMenu(s, e)} />}
+            {(s) => (
+              <>
+                <Line s={s} title={title(s)} onMenu={(e) => openMenu(s, e)} />
+                <Show when={view() === "running"}>
+                  <Tasks session={s} />
+                </Show>
+              </>
+            )}
           </For>
           <Show when={list().length === 0}>
-            <p class="ses-none">{t("sessions.no_match")}</p>
+            <p class="ses-none">
+              {view() === "running" && !query() ? t("sessions.run_none") : t("sessions.no_match")}
+            </p>
           </Show>
         </Show>
         <div ref={end} />

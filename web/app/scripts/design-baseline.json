@@ -17,7 +17,6 @@
     "src/pages/session/Panel.tsx": 5,
     "src/pages/session/SessionPage.tsx": 4,
     "src/pages/session/Sheets.tsx": 3,
-    "src/pages/sessions/Running.tsx": 1,
     "src/pages/shared/NoSource.tsx": 2,
     "src/pages/systeme/Systeme.tsx": 9,
     "src/pages/view/Drawer.tsx": 3
@@ -54,7 +53,7 @@
     "src/pages/prs/prs.css": 11,
     "src/pages/reglages/reglages.css": 2,
     "src/pages/session/session.css": 36,
-    "src/pages/sessions/sessions.css": 3,
+    "src/pages/sessions/sessions.css": 2,
     "src/pages/shared/resume.css": 1,
     "src/pages/shared/routines.css": 1,
     "src/pages/systeme/systeme.css": 14,

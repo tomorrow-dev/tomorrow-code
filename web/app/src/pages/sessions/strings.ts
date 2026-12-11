@@ -38,6 +38,7 @@ export const fr = {
   "sessions.run_stopped": "{name} arrêté",
   "sessions.run_interrupted": "{name} interrompue",
   "sessions.run_none": "Rien ne tourne.",
+  "sessions.log_wait": "En cours…",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -80,4 +81,5 @@ export const en: Record<keyof typeof fr, string> = {
   "sessions.run_stopped": "{name} stopped",
   "sessions.run_interrupted": "{name} interrupted",
   "sessions.run_none": "Nothing runs.",
+  "sessions.log_wait": "Running…",
 };

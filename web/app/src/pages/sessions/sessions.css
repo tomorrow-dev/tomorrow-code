@@ -190,45 +190,26 @@
   }
 }
 
-/* En cours : point, titre, durée, puis les actions groupées à droite d'une ligne. */
-.pg-sessions .ses {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto auto;
-  gap: var(--sp-3);
-  align-items: center;
-  padding: 9px 14px;
-  border-top: 1px solid var(--border);
-  text-decoration: none;
-  color: inherit;
-}
-.pg-sessions .ses:first-child {
-  border-top: 0;
-}
-.pg-sessions .ses:hover {
-  background: var(--hover);
-}
-.pg-sessions .ses .tx {
-  min-width: 0;
-}
-.pg-sessions .ses .tx b {
-  display: block;
-  color: var(--strong);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pg-sessions .ses .num {
-  text-align: right;
+/* En cours : les tâches de fond sous leur session, en retrait, et le journal d'une commande déplié. */
+.pg-sessions .ses-task .ui-row {
+  padding-left: calc(var(--sp-5) + var(--sp-5));
   color: var(--muted);
-  font-size: var(--fs-xs);
 }
-.pg-sessions .ses.run-row {
-  grid-template-columns: 16px minmax(0, 1fr) 64px auto;
+.pg-sessions .ses-task .ui-row > .i {
+  flex: none;
+  color: var(--faint);
 }
-.pg-sessions .ses.run-row .acts {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--sp-1);
-  min-width: 176px;
+.pg-sessions .ses-task .ui-row-title {
+  color: var(--text);
+}
+.pg-sessions .ses-log {
+  max-height: 256px;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-5) var(--sp-2) calc(var(--sp-5) + var(--sp-5));
+  overflow: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: var(--fs-xs) / var(--lh-xs) var(--mono);
+  white-space: pre-wrap;
 }
