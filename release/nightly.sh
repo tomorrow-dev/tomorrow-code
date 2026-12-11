@@ -119,6 +119,13 @@ if cargo fmt --all --check >"$state/guard.log" 2>&1 &&
     else
       echo "$started ${commit:0:8} polish guard red, see $state/polish.log" >>"$state/history"
     fi
+    # The screenshot guard: the main pages against the committed base (e2e/shots-baseline); the diffs stay in
+    # /tmp/tmrw-shots-diff. It never blocks the release: a wanted change is taken with `pnpm shots:update`.
+    if (cd "$work/web/app" && flock /tmp/tmrw-bench.lock pnpm shots:check) >"$state/shots.log" 2>&1; then
+      echo "$started ${commit:0:8} shots guard green" >>"$state/history"
+    else
+      echo "$started ${commit:0:8} shots guard red, see $state/shots.log" >>"$state/history"
+    fi
   fi
   "$root/release/release.sh" "$commit"
   # The Proofs page of the README is rewritten from this green run; a failure here never undoes the release.

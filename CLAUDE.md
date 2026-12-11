@@ -18,6 +18,7 @@ pnpm -C web/app check && git diff --exit-code web/app/src/gen  # si web/ ou tmrw
 pnpm -C web/app e2e:all                                          # garde web complète, une pile et un parcours : console, débordement, repos (nightly, clôture de phase)
 pnpm -C web/app e2e                                              # fumée (ports libres, build partagé .e2e-build : bancs en parallèle) ; les bancs ciblés (e2e, e2e:overflow, e2e:errors, e2e:rest) = garde réduite du lot qui touche leur sujet
 pnpm -C web/app e2e:errors                                       # contrat d'erreur : 500, 404, coupure sur chaque route (faux daemon --fail)
+pnpm -C web/app shots:check                                      # captures comparées à e2e/shots-baseline, si une mise en page change (shots:update refait la base)
 tmrw api openapi | diff - sdk/openapi.json                                       # si l'API /api/v1 change
 release/release.sh [--stable]                                                    # release signée, x86_64 et aarch64
 ```

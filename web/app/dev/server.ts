@@ -1,5 +1,5 @@
 // Faux daemon pour le développement du front : même contrat que `tmrw-web`, données factices.
-// Usage : node dev/server.ts [--scenario default|load|empty|extreme|real] [--latency ms] [--tick ms] [--echo ms]
+// Usage : node dev/server.ts [--scenario default|load|empty|extreme|real] [--latency ms] [--tick ms] [--echo ms] [--clock s]
 import { readFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { parseArgs } from "node:util";
@@ -53,8 +53,22 @@ const { values } = parseArgs({
     due: { type: "string", default: "" },
     /** Makes a route fail: `<route>:<500|404|drop>`, repeatable (`--fail /api/prs:500`). */
     fail: { type: "string", multiple: true, default: [] },
+    /** Stops the clock at this Unix time (seconds): every date the daemon gives is the same from one run to the next. */
+    clock: { type: "string", default: "" },
   },
 });
+if (values.clock) {
+  const at = Number(values.clock) * 1000;
+  const Real = Date;
+  globalThis.Date = class extends Real {
+    constructor(...args: [number?]) {
+      super(args.length ? (args[0] as number) : at);
+    }
+    static now() {
+      return at;
+    }
+  } as DateConstructor;
+}
 const latency = Number(values.latency);
 /** The payloads besides the snapshot: as they are, or their texts made extreme. */
 const shown = <T>(v: T): T => (values.scenario === "extreme" ? extremize(v) : v);
