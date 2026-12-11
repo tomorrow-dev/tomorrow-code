@@ -7,6 +7,7 @@ mod access;
 mod api;
 mod assets;
 mod backend;
+mod backlog_page;
 mod code;
 mod devices;
 mod gate;

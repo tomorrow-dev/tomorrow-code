@@ -25,6 +25,7 @@ use crate::access;
 use crate::api;
 use crate::assets::Front;
 use crate::backend::Backend;
+use crate::backlog_page::BacklogQuery;
 use crate::devices::{COOKIE, Devices, Identity};
 use crate::gate::{Gate, Tailnet};
 use crate::push::{PushKind, PushNotice, Pusher};
@@ -835,11 +836,21 @@ async fn tickets(State(app): State<Arc<App>>) -> Response {
     }
 }
 
-/// The tracked backlogs and roadmaps of every project, of the project `p` when given.
-async fn backlog(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>) -> Response {
+/// The tracked backlogs and roadmaps of every project, of the project `p` when given; a column
+/// (`status`) and a page of it (`limit`, `cursor`) when asked.
+async fn backlog(State(app): State<Arc<App>>, Query(query): Query<BacklogQuery>) -> Response {
+    let Some(page) = query.page() else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     let backend = Arc::clone(&app.backend);
-    let project = query.p.filter(|p| !p.is_empty());
-    match tokio::task::spawn_blocking(move || backend.backlog(project.as_deref())).await {
+    let project = query.project();
+    match tokio::task::spawn_blocking(move || {
+        backend
+            .backlog(project.as_deref())
+            .map(|backlog| page.cut(backlog))
+    })
+    .await
+    {
         Ok(Some(backlog)) => Json(backlog).into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),

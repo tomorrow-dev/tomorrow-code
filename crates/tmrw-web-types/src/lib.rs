@@ -785,12 +785,63 @@ pub struct BacklogMetrics {
     pub by_status: Vec<StatusCount>,
 }
 
+/// A column of the work board, which gathers the states as the person reads them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum BacklogColumn {
+    Todo,
+    Doing,
+    Done,
+}
+
+impl BacklogStatus {
+    /// The column it shows in: a proposed item waits with the todo ones, a blocked one or one to
+    /// test stays in progress.
+    pub fn column(self) -> BacklogColumn {
+        match self {
+            Self::Proposed | Self::Todo => BacklogColumn::Todo,
+            Self::Doing | Self::Test | Self::Blocked => BacklogColumn::Doing,
+            Self::Done => BacklogColumn::Done,
+        }
+    }
+}
+
+/// The items of each column of the board.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogCounts {
+    pub todo: u32,
+    pub doing: u32,
+    pub done: u32,
+}
+
+impl BacklogCounts {
+    /// Counts `item` in its column.
+    pub fn add(&mut self, item: &BacklogItem) {
+        let count = match item.status.column() {
+            BacklogColumn::Todo => &mut self.todo,
+            BacklogColumn::Doing => &mut self.doing,
+            BacklogColumn::Done => &mut self.done,
+        };
+        *count += 1;
+    }
+}
+
 /// The tracked backlogs and roadmaps of the projects (`GET /api/backlog`); the items are in the
-/// order of their rank within each project.
+/// order of their rank within each project, or of their last change, newest first, when a column
+/// or a page is asked (`status`, `limit`, `cursor`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Backlog {
+    /// The items the column and the page keep.
     pub items: Vec<BacklogItem>,
+    /// The items the column keeps, all pages together.
+    pub total: u32,
+    /// The items of each column, whatever the column and the page asked.
+    pub counts: BacklogCounts,
+    /// The `cursor` of the next page; `None` on the last.
+    pub next_cursor: Option<String>,
     pub milestones: Vec<BacklogMilestone>,
     /// The skills proposed by the agents that wait for the person.
     pub skills: Vec<ProposedSkill>,
