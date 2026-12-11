@@ -3,7 +3,7 @@ import { online, send, state } from "../../data";
 import { Starting } from "../../doing/Agent";
 import { useItems } from "../../doing/items";
 import { sessionTitle } from "../../doing/rules";
-import { plainTitle } from "../../format";
+import { plainDate, plainTitle } from "../../format";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SessionState } from "../../gen/SessionState";
 import { t } from "../../i18n";
@@ -102,6 +102,8 @@ export default function SessionPage() {
   // Back online, a session that could not be read is read again.
   createEffect(on(online, (on) => on && session.load() === "error" && session.retry(), { defer: true }));
   const d = () => session.detail();
+  /** The line of the session in the list: its ticket and when it started. */
+  const row = () => state.sessions.find((x) => x.id === d()?.head.id);
   createEffect(() =>
     setSessionCommands(d()?.commands.map((c) => ({ name: c.name, summary: c.summary })) ?? []),
   );
@@ -317,11 +319,11 @@ export default function SessionPage() {
                       {sessionTitle(
                         {
                           title: plainTitle(detail().head.title),
-                          ticket: state.sessions.find((x) => x.id === detail().head.id)?.ticket ?? null,
+                          ticket: row()?.ticket ?? null,
                           project: detail().head.project,
                         },
                         items(),
-                        t("doing.untitled"),
+                        t("doing.untitled", { date: plainDate(row()?.started_at || Date.now() / 1000) }),
                       )}
                     </h1>
                     <span class="s-meta">

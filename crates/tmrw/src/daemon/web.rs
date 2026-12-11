@@ -4682,14 +4682,21 @@ fn complete_answers() -> bool {
 /// The page of a session the daemon hears of: what it already said, from the journal, when it
 /// started before the page (a terminal session, or any session after a restart of the daemon).
 fn page(card: &Card, journal: &Path) -> SessionProjection {
+    let mut identity = identity(card);
+    // The title of the list: its name, its item's, the small model's, else its first prompt.
+    if identity.title.is_empty() {
+        identity.title = opening_titles(journal, vec![(card.id.clone(), card.updated)])
+            .pop()
+            .map(|(_, _, title)| title)
+            .unwrap_or_default();
+    }
     let messages = tmrw_store::Journal::open(journal)
         .ok()
         .map(|journal| journaled(&journal, &card.id))
         .unwrap_or_default();
     if messages.is_empty() {
-        return blank_page(card);
+        return SessionProjection::new(identity).on_branch(branch_of(&card.cwd));
     }
-    let mut identity = identity(card);
     let called = last_model(journal, &card.id);
     if !called.is_empty() {
         identity.model = called;
@@ -4757,12 +4764,10 @@ fn archived_page(path: &Path, id: &str) -> Option<SessionProjection> {
         return None;
     }
     let messages = journaled(&journal, id);
-    let title = journal
-        .title(id, tmrw_store::TitleKind::Custom)
-        .ok()
-        .flatten()
-        .or_else(|| journal.title(id, tmrw_store::TitleKind::Ai).ok().flatten())
-        .unwrap_or_else(|| id.to_owned());
+    let title = opening_titles(path, vec![(id.to_owned(), 0)])
+        .pop()
+        .map(|(_, _, title)| title)
+        .unwrap_or_default();
     let identity = SessionIdentity {
         id: SessionId(id.to_owned()),
         title,
@@ -4794,10 +4799,6 @@ fn last_model(journal: &Path, id: &str) -> String {
         .ok()
         .and_then(|journal| journal.last_model(id).ok().flatten())
         .unwrap_or_default()
-}
-
-fn blank_page(card: &Card) -> SessionProjection {
-    SessionProjection::new(identity(card)).on_branch(branch_of(&card.cwd))
 }
 
 fn identity(card: &Card) -> SessionIdentity {

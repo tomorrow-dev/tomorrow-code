@@ -3,7 +3,7 @@ import { asksYou, state } from "../../data";
 import { decisionTitle, dueIn, queue, resolve, SIMPLE_KINDS, short } from "../../decisions";
 import { useNow, what } from "../../doing/Agent";
 import { live, sessionTitle } from "../../doing/rules";
-import { fullDate, projectName, when } from "../../format";
+import { fullDate, plainDate, projectName, when } from "../../format";
 import type { Decision } from "../../gen/Decision";
 import type { Session } from "../../gen/Session";
 import type { SessionState } from "../../gen/SessionState";
@@ -67,7 +67,8 @@ export default function Home(props: { week: Week | null }) {
       .filter((s) => !underWay(s) && inScope(s.project))
       .sort((a, b) => last(b) - last(a))
       .slice(0, RECENT_MAX);
-  const title = (s: Session) => sessionTitle(s, [], t("doing.untitled"));
+  const title = (s: Session) =>
+    sessionTitle(s, [], t("doing.untitled", { date: plainDate(s.started_at || Date.now() / 1000) }));
   const answer = (d: Decision) => {
     if (SIMPLE_KINDS.has(d.kind) && onScreen(d)) resolve([d]);
     else setOpenDecision(d.id);
