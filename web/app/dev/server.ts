@@ -22,6 +22,7 @@ import type { Pairing } from "../src/gen/Pairing.ts";
 import type { PullRequests } from "../src/gen/PullRequests.ts";
 import type { Reply } from "../src/gen/Reply.ts";
 import type { SessionDetail } from "../src/gen/SessionDetail.ts";
+import type { SessionSettings } from "../src/gen/SessionSettings.ts";
 import type { SetupReport } from "../src/gen/SetupReport.ts";
 import type { Snapshot } from "../src/gen/Snapshot.ts";
 import type { SystemReport } from "../src/gen/SystemReport.ts";
@@ -37,7 +38,7 @@ import {
   type Scenario,
   snapshot,
 } from "./scenarios.ts";
-import { detailFor, liveScript } from "./session.ts";
+import { detailFor, diffPatch, liveScript } from "./session.ts";
 import { setSetting, settingsDoc } from "./settings.ts";
 
 const { values } = parseArgs({
@@ -456,19 +457,16 @@ function detailStream(id: string): DetailStream | undefined {
   if (!session) return undefined;
   d = { detail: shown(detailFor(session)), log: [], clients: new Set() };
   details.set(id, d);
-  if (id === "sse") {
-    for (const { at, change } of liveScript()) {
-      setTimeout(() => {
-        const stream = d as DetailStream;
-        const delta: DetailDelta = { seq: stream.detail.seq + 1, change };
-        applyDetailChange(stream.detail, change);
-        stream.detail.seq = delta.seq;
-        stream.log.push(delta);
-        for (const c of stream.clients) c.write(`id: ${delta.seq}\ndata: ${JSON.stringify(delta)}\n\n`);
-      }, at);
-    }
-  }
+  if (id === "sse") for (const { at, change } of liveScript()) setTimeout(() => pushDetail(d, change), at);
   return d;
+}
+
+function pushDetail(stream: DetailStream, change: DetailChange): void {
+  const delta: DetailDelta = { seq: stream.detail.seq + 1, change };
+  applyDetailChange(stream.detail, change);
+  stream.detail.seq = delta.seq;
+  stream.log.push(delta);
+  for (const c of stream.clients) c.write(`id: ${delta.seq}\ndata: ${JSON.stringify(delta)}\n\n`);
 }
 
 const revoked = new Set<string>();
@@ -478,6 +476,65 @@ const sandbox = { mode: "auto_allow", strict: false, excluded: ["docker:*"] } as
   strict: boolean;
   excluded: string[];
 };
+
+/** What the folder of a session sets: the sandbox as `/system` reports it, rules, hooks and memory files. */
+function sessionSettings(): SessionSettings {
+  return {
+    sandbox: {
+      ...sandbox,
+      bwrap: "/usr/bin/bwrap",
+      unix_sockets: false,
+      namespaces: "working",
+      reason: null,
+    },
+    rules: [
+      { behavior: "allow", rule: "Bash(cargo test:*)", origin: "~/.claude/settings.json" },
+      { behavior: "allow", rule: "Read(~/Workspace/**)", origin: "~/.claude/settings.json" },
+      { behavior: "allow", rule: "Bash(git status)", origin: ".claude/settings.json" },
+      { behavior: "ask", rule: "Bash(git push:*)", origin: ".claude/settings.json" },
+      { behavior: "deny", rule: "Read(.env)", origin: ".claude/settings.json" },
+      { behavior: "deny", rule: "Bash(rm -rf:*)", origin: "~/.claude/settings.json" },
+    ],
+    directories: ["~/Workspace/tomorrow-code", "~/Workspace/shared-fixtures"],
+    hooks: [
+      {
+        event: "PreToolUse",
+        matcher: "Bash",
+        handler: "command: ~/.claude/hooks/guard.sh",
+        source: "user",
+        file: "~/.claude/settings.json",
+      },
+      {
+        event: "PostToolUse",
+        matcher: "Edit|Write",
+        handler: "command: biome check --write",
+        source: "project",
+        file: ".claude/settings.json",
+      },
+      {
+        event: "Stop",
+        matcher: "*",
+        handler: "command: ./notify.sh",
+        source: "local",
+        file: ".claude/settings.local.json",
+      },
+    ],
+    memory: [
+      {
+        scope: "User",
+        path: "~/.claude/CLAUDE.md",
+        text: "# Préférences\n\n- Réponses courtes.\n- Pas d'emojis.",
+      },
+      {
+        scope: "Project",
+        path: "CLAUDE.md",
+        text: "# tmrw\n\nHarnais d'agent de code en Rust.\n\n## Commandes\n\n```sh\ncargo check -p <crate>\n```",
+      },
+      { scope: "Local", path: "CLAUDE.local.md", text: null },
+    ],
+    auto_memory: "~/.tmrw/memory/tomorrow-code",
+  };
+}
 
 /** A stand-in for the QR code the daemon draws: deterministic noise with the three corner marks. */
 function fakeQr(): string {
@@ -886,6 +943,23 @@ const server = createServer(async (req, res) => {
     }
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(stream.detail));
+  } else if (url.pathname === "/api/session/settings") {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(sessionSettings()));
+  } else if (url.pathname === "/api/session/task") {
+    // The tail of a background command's output, longer at each read while it runs.
+    const task = detailStream(url.searchParams.get("id") ?? "")?.detail.tasks.find(
+      (x) => x.id === url.searchParams.get("task") && x.output,
+    );
+    if (!task) {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+    const ran = (task.ended_at ?? Math.floor(Date.now() / 1000)) - task.started_at;
+    const lines = Array.from({ length: Math.min(200, ran) }, (_, i) => `test suite::case_${i} ... ok`);
+    res.setHeader("content-type", "text/plain; charset=utf-8");
+    res.end(task.ended_at === null ? lines.join("\n") : `${lines.join("\n")}\n${task.report}`);
   } else if (url.pathname === "/api/session/events") {
     const stream = detailStream(url.searchParams.get("id") ?? "");
     if (!stream) {
@@ -913,17 +987,16 @@ const server = createServer(async (req, res) => {
     if (cmd.cmd === "session" && cmd.command.type === "enqueue") {
       const { text, after_turn } = cmd.command;
       const stream = detailStream(cmd.session);
-      if (stream && after_turn) {
-        const change: DetailChange = {
+      if (stream && after_turn)
+        pushDetail(stream, {
           op: "queued_set",
           queued: [...stream.detail.queued, { id: stream.detail.seq + 1, text, after_turn }],
-        };
-        const delta: DetailDelta = { seq: stream.detail.seq + 1, change };
-        applyDetailChange(stream.detail, change);
-        stream.detail.seq = delta.seq;
-        stream.log.push(delta);
-        for (const c of stream.clients) c.write(`id: ${delta.seq}\ndata: ${JSON.stringify(delta)}\n\n`);
-      }
+        });
+    }
+    if (cmd.cmd === "session" && cmd.command.type === "diff") {
+      const { scope } = cmd.command;
+      const stream = detailStream(cmd.session);
+      if (stream) pushDetail(stream, { op: "diff_set", diff: { scope, patch: diffPatch(scope) } });
     }
     if (
       cmd.cmd === "backlog_create" ||
@@ -979,6 +1052,33 @@ const server = createServer(async (req, res) => {
     }
     res.statusCode = 204;
     res.end();
+  } else if (url.pathname === "/api/v1/account") {
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify([
+        { name: "perso", provider: "anthropic", method: "oauth", source: "~/.tmrw/accounts/perso.json" },
+        { name: "pro", provider: "anthropic", method: "oauth", source: "~/.tmrw/accounts/pro.json" },
+        { name: "openai", provider: "openai", method: "api_key", source: "OPENAI_API_KEY" },
+      ]),
+    );
+  } else if (url.pathname === "/api/artifacts") {
+    const at = Date.now();
+    const page = (id: string, title: string, kind: string, version: number, ago: number) => ({
+      id,
+      link: `https://tmrw.example/a/${id}`,
+      version,
+      title,
+      kind,
+      at_ms: at - ago * 60_000,
+    });
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify([
+        page("a1", "Bilan de la semaine : flux SSE et Router", "report", 3, 12),
+        page("a2", "Comparatif des décodeurs SSE", "html", 1, 190),
+        page("a3", "Plan de la phase 4", "markdown", 2, 2900),
+      ]),
+    );
   } else if (url.pathname === "/api/v1/mcp") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify([{ name: "github", status: "connected" }]));

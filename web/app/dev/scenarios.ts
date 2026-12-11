@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { BackgroundTask } from "../src/gen/BackgroundTask.ts";
 import type { Decision } from "../src/gen/Decision.ts";
 import type { Lever } from "../src/gen/Lever.ts";
 import type { Session } from "../src/gen/Session.ts";
@@ -71,16 +72,74 @@ export function makeSession(i: number): Session {
   return { ...s, id: `s${i}`, title: `${s.title} (${i})`, started_at: now() - (i % 40) * 60 };
 }
 
+/** What a session at work runs in the background: a command with its journal, an agent and one already done. */
+function running(at: number): BackgroundTask[] {
+  return [
+    {
+      id: "bg-test",
+      kind: "command",
+      name: "cargo test --workspace",
+      label: "Suite complète",
+      state: "working",
+      started_at: at - 140,
+      ended_at: null,
+      report: "",
+      output: "/tmp/tmrw-bg-test.log",
+      seen_at: at - 2,
+    },
+    {
+      id: "bg-explore",
+      kind: "agent",
+      name: "explore",
+      label: "Cherche les autres bornes de contexte",
+      state: "working",
+      started_at: at - 75,
+      ended_at: null,
+      report: "",
+      doing: "Lit `crates/tmrw-context/src/budget.rs`",
+      tool: "Read",
+      seen_at: at - 4,
+    },
+    {
+      id: "bg-fmt",
+      kind: "command",
+      name: "cargo fmt --all --check",
+      label: "Formatage",
+      state: "done",
+      started_at: at - 300,
+      ended_at: at - 290,
+      report: "Aucun écart.",
+      output: "/tmp/tmrw-bg-fmt.log",
+    },
+  ];
+}
+
 export function snapshot(scenario: Scenario, seq: number): Snapshot {
   const base = rebase(fixture, now());
   base.seq = seq;
   if (scenario === "empty")
     return { ...base, projects: [], decisions: [], sessions: [], objectives: [], feed: [], delivered: [] };
   if (scenario === "load") {
+    // A long session that waits on a permission and a question, and background tasks on a session at work.
+    const at = now();
+    const sse = base.sessions.find((x) => x.id === "sse") as Session;
+    const long: Session = {
+      ...structuredClone(sse),
+      id: "long",
+      title: "Flux SSE de Gemini : la journée complète",
+      branch: "fix/sse-utf8",
+      state: "waiting",
+      status: "attend ton accord pour pousser",
+      started_at: at - 32 * 600,
+    };
     return {
       ...base,
       decisions: Array.from({ length: 145 }, (_, i) => makeDecision(i)),
-      sessions: [...base.sessions, ...Array.from({ length: 106 }, (_, i) => makeSession(i + 100))],
+      sessions: [
+        long,
+        ...base.sessions.map((x) => (x.id === "ctx" ? { ...x, running: running(at) } : x)),
+        ...Array.from({ length: 106 }, (_, i) => makeSession(i + 100)),
+      ],
     };
   }
   if (scenario === "extreme") return extreme(base);

@@ -1,7 +1,9 @@
+import type { Ask } from "../src/gen/Ask.ts";
 import type { Block } from "../src/gen/Block.ts";
 import type { DetailChange } from "../src/gen/DetailChange.ts";
 import type { DetailDelta } from "../src/gen/DetailDelta.ts";
 import type { Mate } from "../src/gen/Mate.ts";
+import type { Permission } from "../src/gen/Permission.ts";
 import type { Session } from "../src/gen/Session.ts";
 import type { SessionDetail } from "../src/gen/SessionDetail.ts";
 import type { Step } from "../src/gen/Step.ts";
@@ -248,21 +250,273 @@ const turn2 = (t0: number): Turn => ({
   recap: null,
 });
 
+/** The asks of a long day: one subject per turn, each read through a different kind of step. */
+const LONG: [string, Step["kind"], string, string][] = [
+  [
+    "Fais le tour du décodeur SSE de Gemini et dis-moi ce qui te paraît fragile.",
+    "read",
+    "Read `gemini/wire.rs`",
+    "212 lignes",
+  ],
+  [
+    "Où est-ce qu'on coupe les trames `data:` ?",
+    "grep",
+    'Grep `"data:"` dans `crates/tmrw-provider`',
+    "6 résultats",
+  ],
+  [
+    "Lance les tests du provider pour avoir une base.",
+    "bash",
+    "Bash `cargo test -p tmrw-provider`",
+    "41 verts · 38 s",
+  ],
+  ["Pourquoi le test `stream_text_only` est-il si lent ?", "reasoning", "Raisonnement", "9 s"],
+  [
+    "Regarde comment Claude Code gère la même coupure.",
+    "other",
+    "WebFetch `docs.anthropic.com/streaming`",
+    "18 Ko",
+  ],
+  ["Liste les appels à `decode` dans tout le dépôt.", "grep", "Grep `decode(` dans le dépôt", "14 résultats"],
+  ["Lis `gemini/mod.rs` en entier.", "read", "Read `gemini/mod.rs`", "388 lignes"],
+  [
+    "Mesure le temps du décodage sur un gros flux.",
+    "bash",
+    "Bash `cargo bench -p tmrw-provider sse`",
+    "1,8 ms par Mo",
+  ],
+  ["Est-ce que le tampon peut grossir sans limite ?", "reasoning", "Raisonnement", "21 s"],
+  [
+    "Cherche les autres décodeurs qui vident leur tampon.",
+    "grep",
+    "Grep `buf.clear()` dans `crates`",
+    "3 résultats",
+  ],
+  ["Lis le décodeur d'OpenAI pour comparer.", "read", "Read `openai/stream.rs`", "174 lignes"],
+  ["Vérifie la version de `bytes` qu'on utilise.", "bash", "Bash `cargo tree -i bytes`", "bytes v1.9.0"],
+  ["Résume ce qu'on sait jusqu'ici.", "reasoning", "Raisonnement", "6 s"],
+  ["Ouvre l'issue #412 et dis-moi si c'est le même bug.", "other", "GitHub `issue view 412`", "ouverte"],
+  ["Lis les tests existants de Gemini.", "read", "Read `tests/gemini.rs`", "301 lignes"],
+  ["Lance clippy sur le provider.", "bash", "Bash `cargo clippy -p tmrw-provider`", "aucun avertissement"],
+  [
+    "Cherche où on journalise les blocs perdus.",
+    "grep",
+    'Grep `"dropped"` dans `crates/tmrw-provider`',
+    "2 résultats",
+  ],
+  ["Pourquoi le flux d'Anthropic ne perd rien ?", "reasoning", "Raisonnement", "17 s"],
+  ["Lis `anthropic/sse.rs`.", "read", "Read `anthropic/sse.rs`", "256 lignes"],
+  ["Corrige le décodeur pour qu'il garde la fin du tampon.", "edit", "Edit `gemini/wire.rs`", ""],
+  ["Relance les tests.", "bash", "Bash `cargo test -p tmrw-provider`", "41 verts · 37 s"],
+  [
+    "Cherche un flux réel coupé dans les journaux.",
+    "grep",
+    'Grep `"thought"` dans `~/.tmrw/logs`',
+    "1 résultat",
+  ],
+  ["Lis ce journal autour de la coupure.", "read", "Read `~/.tmrw/logs/2026-12-10.jsonl`", "40 lignes"],
+  [
+    "Rejoue ce flux contre le décodeur corrigé.",
+    "bash",
+    "Bash `tmrw replay ~/.tmrw/logs/2026-12-10.jsonl`",
+    "aucun bloc perdu",
+  ],
+  ["Est-ce qu'il reste un cas où on perd du texte ?", "reasoning", "Raisonnement", "12 s"],
+  [
+    "Regarde la doc de Gemini sur les blocs `thought`.",
+    "other",
+    "WebFetch `ai.google.dev/gemini-api/docs/thinking`",
+    "26 Ko",
+  ],
+  [
+    "Cherche les tests qui coupent au milieu d'un caractère.",
+    "grep",
+    "Grep `utf8` dans `crates/tmrw-provider/tests`",
+    "aucun résultat",
+  ],
+  ["Lis `keep_tail` et explique-le-moi.", "read", "Read `gemini/wire.rs:88`", "24 lignes"],
+  ["Lance toute la suite du workspace.", "bash", "Bash `cargo test --workspace`", "1 204 verts · 3 min"],
+  ["Prépare un résumé pour la PR.", "reasoning", "Raisonnement", "8 s"],
+  ["Vérifie l'état de la branche avant de pousser.", "bash", "Bash `git status --short`", "2 fichiers"],
+];
+
+const longStep = (i: number, kind: Step["kind"], title: string, summary: string): Step => {
+  if (kind === "edit") return { ...wireDiff, id: `l${i}` };
+  const body: Step["body"] =
+    kind === "bash"
+      ? [
+          {
+            part: "terminal",
+            lines: [
+              { kind: "plain", text: `$ ${title.replace(/^Bash `|`$/g, "")}` },
+              { kind: "ok", text: summary },
+            ],
+          },
+        ]
+      : kind === "reasoning"
+        ? [
+            {
+              part: "text",
+              text: "Je relis ce que les étapes précédentes ont montré avant d'aller plus loin.",
+            },
+          ]
+        : [{ part: "text", text: `${summary} : rien d'inattendu, la suite tient.` }];
+  return { id: `l${i}`, kind, title, summary, added: null, removed: null, status: "done", body };
+};
+
+/** A day of work in one session: 31 closed turns, then one that waits on a permission and a question. */
+function longTurns(t0: number): Turn[] {
+  const turns: Turn[] = LONG.map(([text, kind, title, summary], i) => ({
+    id: `l${i}`,
+    user: { text, at: t0 - (LONG.length - i) * 600, attachments: [] },
+    blocks: [
+      { block: "step", step: longStep(i, kind, title, summary) },
+      {
+        block: "text",
+        text:
+          kind === "edit"
+            ? "Le décodeur garde maintenant la fin incomplète du tampon jusqu'au chunk suivant."
+            : `C'est fait. ${summary ? `Résultat : ${summary}.` : ""}`,
+      },
+    ],
+    recap: {
+      files: kind === "edit" ? 1 : 0,
+      tests: kind === "bash" ? summary : null,
+      secs: 20 + ((i * 37) % 160),
+      cost: "1 % de 5 h",
+      proofs: [],
+    },
+  }));
+  turns.push({
+    id: "l-now",
+    user: { text: "C'est bon pour moi : pousse la branche et ouvre la PR.", at: t0 - 40, attachments: [] },
+    blocks: [
+      { block: "intent", text: "Pousse la branche, puis ouvre la PR." },
+      {
+        block: "step",
+        step: {
+          id: "l-push",
+          kind: "bash",
+          title: "Bash `git push -u origin fix/sse-utf8`",
+          summary: null,
+          added: null,
+          removed: null,
+          status: "running",
+          body: [],
+        },
+      },
+    ],
+    recap: null,
+  });
+  return turns;
+}
+
+const LONG_PERMISSION: Permission = {
+  id: "perm-push",
+  agent: null,
+  tool: "Bash",
+  kind: "call",
+  summary: "git push -u origin fix/sse-utf8",
+  reason: "Pousser vers le dépôt distant demande ton accord.",
+  rule: "Bash(git push:*)",
+  irreversible: false,
+};
+
+const LONG_ASK: Ask = {
+  id: "ask-pr",
+  agent: "revue",
+  questions: [
+    {
+      question: "La PR part vers quelle branche ?",
+      header: "Branche",
+      multi_select: false,
+      options: [
+        { label: "main", description: "La branche par défaut du dépôt." },
+        { label: "release/0.4", description: "La prochaine version, déjà gelée." },
+      ],
+    },
+  ],
+};
+
+/** What `/diff` answers: three files changed by the session, the last turn only the first. */
+export function diffPatch(scope: "session" | "last_turn"): string {
+  const wire = `diff --git a/crates/tmrw-provider/src/gemini/wire.rs b/crates/tmrw-provider/src/gemini/wire.rs
+--- a/crates/tmrw-provider/src/gemini/wire.rs
++++ b/crates/tmrw-provider/src/gemini/wire.rs
+@@ -131,9 +131,14 @@ impl SseDecoder
+     let end = match self.buf.iter().rposition(|b| *b == b'\\n') {
+-        Some(i) => i,
++        Some(i) => i + 1,
++        // Pas de fin de ligne : le bloc continue au chunk suivant.
+         None => return Vec::new(),
+     };
+-    self.buf.clear();
+-    let ready = self.buf.clone();
++    let rest = self.buf.split_off(end);
++    let ready = std::mem::replace(&mut self.buf, rest);
+@@ -210,4 +215,6 @@ impl SseDecoder
+     fn reset(&mut self) {
+         self.buf.clear();
++        self.dropped = 0;
++        self.seen = 0;
+     }
+`;
+  if (scope === "last_turn") return wire;
+  return `${wire}diff --git a/crates/tmrw-provider/tests/gemini.rs b/crates/tmrw-provider/tests/gemini.rs
+--- a/crates/tmrw-provider/tests/gemini.rs
++++ b/crates/tmrw-provider/tests/gemini.rs
+@@ -298,3 +298,21 @@ fn stream_text_only() {
+     assert_eq!(text, "bonjour");
+ }
++
++#[test]
++fn thought_split_across_chunks() {
++    let raw = fixture("thought.sse");
++    for cut in 1..raw.len() {
++        let (a, b) = raw.split_at(cut);
++        assert_eq!(decode_all(&[a, b]), decode_all(&[&raw]));
++    }
++}
++
++#[test]
++fn utf8_split_across_chunks() {
++    for text in ["é", "日"] {
++        let raw = sse_text(text);
++        for cut in 1..raw.len() {
++            let (a, b) = raw.split_at(cut);
++            assert_eq!(decode_all(&[a, b]), text);
++        }
++    }
++}
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,6 @@
+ # Changelog
+ 
+ ## À venir
+ 
++- Gemini : un bloc \`thought\` coupé entre deux trames n'est plus perdu.
+ - Router : choix du modèle par pas.
+`;
+}
+
 export function detailFor(s: Session): SessionDetail {
   const t0 = now();
   const isMain = s.id === "sse";
+  const isLong = s.id === "long";
   return {
     seq: 1,
     mission: [],
-    tasks: [],
+    tasks: s.running,
     commands: [],
     history: [],
     models: [
       { name: "claude-opus-5-5", efforts: ["low", "medium", "high", "xhigh", "max"] },
       { name: "claude-sonnet-5-5", efforts: ["low", "medium", "high"] },
     ],
-    asks: [],
-    permissions: [],
+    asks: isLong ? [LONG_ASK] : [],
+    permissions: isLong ? [LONG_PERMISSION] : [],
     head: {
       id: s.id,
       budget_pct: null,
@@ -286,13 +540,25 @@ export function detailFor(s: Session): SessionDetail {
       journal: "sess_01JDQ7…4KX",
       host: "atlas",
     },
-    turns: isMain ? [turn1(t0), turn2(t0)] : s.id === "c249432f" ? [] : [{ ...turn1(t0), id: "t1" }],
+    turns: isLong
+      ? longTurns(t0)
+      : isMain
+        ? [turn1(t0), turn2(t0)]
+        : s.id === "c249432f"
+          ? []
+          : [{ ...turn1(t0), id: "t1" }],
     team: mates("waiting", ""),
     todos: todos(0),
-    files: [
-      { path: "crates/tmrw-provider/src/gemini/wire.rs", added: 8, removed: 3 },
-      { path: "crates/tmrw-provider/tests/gemini.rs", added: 34, removed: 0 },
-    ],
+    files: isLong
+      ? [
+          { path: "crates/tmrw-provider/src/gemini/wire.rs", added: 6, removed: 3 },
+          { path: "crates/tmrw-provider/tests/gemini.rs", added: 20, removed: 0 },
+          { path: "CHANGELOG.md", added: 1, removed: 0 },
+        ]
+      : [
+          { path: "crates/tmrw-provider/src/gemini/wire.rs", added: 8, removed: 3 },
+          { path: "crates/tmrw-provider/tests/gemini.rs", added: 34, removed: 0 },
+        ],
     context: {
       total_k: 200,
       free_k: 108,
