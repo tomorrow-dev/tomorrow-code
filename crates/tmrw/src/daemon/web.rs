@@ -2778,17 +2778,7 @@ impl Backend for DaemonBackend {
             .cloned()
             .collect();
         let mut report = super::capacity::report(&journal, &projects, &scoped, to, midnight);
-        // The week used is the one of the subscription in use, as its quota says.
-        report.week_pct = tmrw_config::Dirs::from_env()
-            .ok()
-            .map(|dirs| super::accounts::listed(&dirs.accounts_registry()))
-            .unwrap_or_default()
-            .iter()
-            .find_map(|account| match account.usage {
-                tmrw_web_types::Usage::Subscription { window_7d, .. } => Some(u32::from(window_7d)),
-                _ => None,
-            })
-            .unwrap_or(0);
+        report.week_pct = week_used();
         Some(report)
     }
 
@@ -2922,7 +2912,10 @@ impl Backend for DaemonBackend {
         let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok()?;
         let (projects, rows) = self.journal_scope();
         let now = jiff::Timestamp::now().as_second();
-        Some(super::journal_page::JournalPage::new(&journal, &projects, &rows).bilan(period, now))
+        let mut bilan =
+            super::journal_page::JournalPage::new(&journal, &projects, &rows).bilan(period, now);
+        bilan.capacity_pct = week_used();
+        Some(bilan)
     }
 
     async fn discover(
@@ -4103,6 +4096,20 @@ fn run_inverse(commands: &[String], project: &std::path::Path) -> Result<(), Str
 
 /// An entry the inbox holds, as a decision of the Vue: what channels show of it (title, context,
 /// options), its choices offered as answers, the recommended one first.
+/// The share of the week the subscription in use took, as its quota says; 0 without one.
+fn week_used() -> u32 {
+    tmrw_config::Dirs::from_env()
+        .ok()
+        .map(|dirs| super::accounts::listed(&dirs.accounts_registry()))
+        .unwrap_or_default()
+        .iter()
+        .find_map(|account| match account.usage {
+            tmrw_web_types::Usage::Subscription { window_7d, .. } => Some(u32::from(window_7d)),
+            _ => None,
+        })
+        .unwrap_or(0)
+}
+
 /// Whether the productivity `ticket` (`tracked:<root>#item:…`, `backlog:<file>#…`) is of the
 /// project at `root`.
 fn ticket_in(ticket: &str, root: &str) -> bool {

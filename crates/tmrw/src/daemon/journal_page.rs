@@ -177,11 +177,15 @@ impl<'a> JournalPage<'a> {
                 .count() as u32
         };
         let items = self.items();
+        // The time of each session inside the period only: one that began weeks ago and ended in
+        // it counts its part, never its whole span.
         let agent_secs = |start: i64, end: i64| {
             items
                 .iter()
-                .filter(|item| (start..end).contains(&item.at))
-                .map(|item| u64::from(item.secs))
+                .map(|item| {
+                    let begun = item.at - i64::from(item.secs);
+                    u64::try_from((item.at.min(end) - begun.max(start)).max(0)).unwrap_or(0)
+                })
                 .sum()
         };
         let failed: Vec<&Session> = self
@@ -260,8 +264,11 @@ impl<'a> JournalPage<'a> {
         }
     }
 
-    /// The tickets that became delivered since `since` (seconds), oldest first.
+    /// The tickets that became delivered since `since` (seconds), oldest first, once each: a
+    /// ticket first seen already delivered (a backlog read for the first time, a copy of it in a
+    /// worktree) was not delivered then.
     fn delivered(&self, since: i64) -> Vec<ObservedTicket> {
+        let mut seen = std::collections::BTreeSet::new();
         let mut found = Vec::new();
         let mut after = 0;
         while let Ok(page) = self
@@ -274,7 +281,11 @@ impl<'a> JournalPage<'a> {
             after = end;
             found.extend(page.into_iter().filter(|row| {
                 row.ticket.state == "delivered"
-                    && row.previous_state.as_deref() != Some("delivered")
+                    && row
+                        .previous_state
+                        .as_deref()
+                        .is_some_and(|before| before != "delivered")
+                    && seen.insert((row.ticket.reference.clone(), row.ticket.title.clone()))
             }));
             if found.len() >= TRANSITIONS {
                 break;

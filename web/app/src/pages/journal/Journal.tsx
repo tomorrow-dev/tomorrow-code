@@ -96,6 +96,8 @@ async function loadHistory(p: { q: string; state: string; repo: string; source: 
 }
 
 const delta = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0);
+/** The lines of a list of the review before « Show all ». */
+const LISTED = 10;
 const hours = (secs: number) => (secs >= 36000 ? `${Math.round(secs / 3600)} h` : duration(secs));
 /** The gap of the cost to its estimate, signed, in percent. */
 const gap = (cost: number, estimate: number) => {
@@ -119,6 +121,7 @@ function BilanView() {
   const [period, setPeriod] = createSignal<BilanPeriod>("week");
   const [bilan, { refetch }] = createResource(period, loadBilan);
   const [md, setMd] = createSignal<string | null>(null);
+  const [all, setAll] = createSignal(false);
   const label = (b: Bilan) =>
     b.period === "day"
       ? longDay(b.to)
@@ -127,23 +130,32 @@ function BilanView() {
         : new Intl.DateTimeFormat(locale(), { month: "long" }).format(b.to * 1000);
   const kpis = (b: Bilan) =>
     [
-      { k: t("journal.k.shipped"), v: String(b.shipped), d: delta(b.shipped, b.shipped_prev), upGood: true },
+      {
+        k: t("journal.k.shipped"),
+        v: String(b.shipped),
+        d: delta(b.shipped, b.shipped_prev),
+        prev: b.shipped_prev,
+        upGood: true,
+      },
       {
         k: t("journal.k.agent"),
         v: hours(b.agent_secs),
         d: delta(b.agent_secs, b.agent_secs_prev),
+        prev: b.agent_secs_prev,
         upGood: true,
       },
       {
         k: t("journal.k.human"),
         v: hours(b.human_secs),
         d: -Math.abs(delta(b.human_secs, b.human_secs_prev)),
+        prev: b.human_secs_prev,
         upGood: false,
       },
       {
         k: t("journal.k.capacity"),
         v: `${b.capacity_pct} %`,
         d: delta(b.capacity_pct, b.capacity_pct_prev),
+        prev: b.capacity_pct_prev,
         upGood: null,
       },
     ].map((x) => ({ ...x, cls: x.upGood === null || !x.d ? "flat" : x.d > 0 === x.upGood ? "up" : "down" }));
@@ -156,7 +168,14 @@ function BilanView() {
         <div class="seg sm" role="group" aria-label={t("journal.period")}>
           <For each={PERIODS}>
             {(p) => (
-              <button type="button" aria-pressed={period() === p} onClick={() => setPeriod(p)}>
+              <button
+                type="button"
+                aria-pressed={period() === p}
+                onClick={() => {
+                  setPeriod(p);
+                  setAll(false);
+                }}
+              >
                 {t(`journal.p.${p}` as Key)}
               </button>
             )}
@@ -205,10 +224,13 @@ function BilanView() {
                   <div class="b-kpi">
                     <span class="k">{k.k}</span>
                     <b>{k.v}</b>
-                    <span class={`d ${k.cls}`}>
-                      {k.d > 0 ? "+" : ""}
-                      {k.d} %
-                    </span>
+                    {/* Nothing to compare with: no percentage. */}
+                    <Show when={k.prev > 0}>
+                      <span class={`d ${k.cls}`}>
+                        {k.d > 0 ? "+" : ""}
+                        {k.d} %
+                      </span>
+                    </Show>
                   </div>
                 )}
               </For>
@@ -241,7 +263,7 @@ function BilanView() {
             <div class="b-sec">
               <div class="label">{t("journal.shipped")}</div>
               <div class="list">
-                <For each={b().delivered}>
+                <For each={all() ? b().delivered : b().delivered.slice(0, LISTED)}>
                   {(d) => (
                     <a class="b-row" href={href("/pull-requests")} style="color:inherit;text-decoration:none">
                       <span class="st ok" />
@@ -262,7 +284,7 @@ function BilanView() {
             <div class="b-sec">
               <div class="label">{t("journal.stuck")}</div>
               <div class="list">
-                <For each={b().stuck}>
+                <For each={all() ? b().stuck : b().stuck.slice(0, LISTED)}>
                   {(s) => (
                     <div class="b-row">
                       <span class={`st ${STUCK_ST[s.kind]}`} />
@@ -278,6 +300,11 @@ function BilanView() {
                 </For>
               </div>
             </div>
+            <Show when={!all() && Math.max(b().delivered.length, b().stuck.length) > LISTED}>
+              <button class="btn sm ghost" type="button" onClick={() => setAll(true)}>
+                {t("journal.all", { n: b().delivered.length + b().stuck.length })}
+              </button>
+            </Show>
           </>
         )}
       </Show>
