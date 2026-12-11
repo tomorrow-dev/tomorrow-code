@@ -87,8 +87,8 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
     ["/permissions", ".perm-card", "Permissions"],
     ["/system", ".host", "Système"],
     ["/new", ".starter", "Nouvelle session"],
-    ["/code?p=tomorrow-code", ".pg-code .tn", "Code"],
-    ["/?etat=vide", ".onb .ob-step", "Bienvenue"],
+    ["/code?project=tomorrow-code", ".pg-code .tn", "Code"],
+    ["/?state=empty", ".onb .ob-step", "Bienvenue"],
   ] as const) {
     await navigate(path);
     await until(`document.querySelector('${selector}')`);

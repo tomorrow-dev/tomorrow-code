@@ -85,7 +85,7 @@ export default function Reglages() {
       <span class="sw" />
     </button>
   );
-  const project = () => param("p") || state.projects[0]?.id || "";
+  const project = () => param("project") || state.projects[0]?.id || "";
   const link = (to: string) => (
     <a class="btn sm ghost" href={href(to)}>
       {t("set.open")}

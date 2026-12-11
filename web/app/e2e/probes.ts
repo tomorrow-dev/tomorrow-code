@@ -100,7 +100,7 @@ const SPINNERS = `(() => {
   setInterval(() => {
     const now = performance.now();
     const busy = document.body
-      ? [...document.querySelectorAll('[aria-busy="true"], .skel'), ...(document.body.classList.contains("etat-chargement") ? [document.body] : [])]
+      ? [...document.querySelectorAll('[aria-busy="true"], .skel'), ...(document.body.classList.contains("state-loading") ? [document.body] : [])]
       : [];
     for (const el of busy) {
       if (!since.has(el)) since.set(el, now);

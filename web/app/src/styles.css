@@ -3208,7 +3208,7 @@ body.compact-rail .rail-foot .btn {
 }
 
 /* États simulés */
-.etat-pill {
+.state-pill {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
@@ -3227,12 +3227,12 @@ body.compact-rail .rail-foot .btn {
   text-decoration: none;
   box-shadow: var(--shadow-menu);
 }
-.etat-pill .i {
+.state-pill .i {
   width: 13px;
   height: 13px;
 }
 @media (max-width: 640px) {
-  .etat-pill {
+  .state-pill {
     bottom: calc(76px + env(safe-area-inset-bottom));
   }
 }
@@ -3242,18 +3242,18 @@ body.compact-rail .rail-foot .btn {
 .banner.err .i {
   color: var(--warn);
 }
-.etat-erreur .page {
+.state-error .page {
   opacity: 0.8;
 }
-.etat-chargement main :is(.card, .list, .box, .feed, .kpi, .b-kpi, .host, .acc) {
+.state-loading main :is(.card, .list, .box, .feed, .kpi, .b-kpi, .host, .acc) {
   min-height: 64px;
   position: relative;
   overflow: hidden;
 }
-.etat-chargement main :is(.card, .list, .box, .feed, .kpi, .b-kpi, .host, .acc) > :not(.skel-word) {
+.state-loading main :is(.card, .list, .box, .feed, .kpi, .b-kpi, .host, .acc) > :not(.skel-word) {
   visibility: hidden;
 }
-.etat-chargement main :is(.card, .list, .box, .feed, .kpi, .b-kpi, .host, .acc)::after {
+.state-loading main :is(.card, .list, .box, .feed, .kpi, .b-kpi, .host, .acc)::after {
   content: "";
   position: absolute;
   inset: 14px 16px;
@@ -3262,9 +3262,9 @@ body.compact-rail .rail-foot .btn {
   mask: linear-gradient(90deg, #000 0 70%, transparent 70%);
   animation: shimmer 1.4s ease-in-out infinite;
 }
-.etat-chargement main .page-head p,
-.etat-chargement main .say,
-.etat-chargement main .b-say {
+.state-loading main .page-head p,
+.state-loading main .say,
+.state-loading main .b-say {
   color: transparent;
   background: var(--surface-2);
   border-radius: var(--radius);
@@ -3276,8 +3276,8 @@ body.compact-rail .rail-foot .btn {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .etat-chargement main *::after,
-  .etat-chargement main .page-head p {
+  .state-loading main *::after,
+  .state-loading main .page-head p {
     animation: none;
   }
 }

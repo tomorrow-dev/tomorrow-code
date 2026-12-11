@@ -28,7 +28,7 @@ const lines = (key: string): string[] => t(key as "perm.careful.do").split("|");
 
 /** The permission profile of a project: three cards, then what happens in five concrete cases. */
 export default function Permissions() {
-  const [project, setProject] = createSignal(param("p") || state.projects[0]?.id || "");
+  const [project, setProject] = createSignal(param("project") || state.projects[0]?.id || "");
   return (
     <main class="page pg-perm">
       <header class="page-head">

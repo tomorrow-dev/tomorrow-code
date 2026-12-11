@@ -1,14 +1,14 @@
 import { createSignal, Show } from "solid-js";
-import { etat, loadState, online, send, start, state } from "../data";
+import { loadState, online, send, simulated, start, state } from "../data";
 import { t } from "../i18n";
 import { daemonStarting } from "../net";
 import { toast } from "../ui";
 import { Icon } from "./Icon";
 import { refetchRegistry, registry } from "./scope";
 
-function withoutEtat(): string {
+function withoutSimulated(): string {
   const u = new URL(location.href);
-  u.searchParams.delete("etat");
+  u.searchParams.delete("state");
   return u.pathname + u.search;
 }
 
@@ -79,9 +79,9 @@ export function Banners() {
           </button>
         </div>
       </Show>
-      <Show when={etat()}>
-        <a class="etat-pill" href={withoutEtat()}>
-          {t("state.simulated", { state: etat() ?? "" })} <Icon name="x" />
+      <Show when={simulated()}>
+        <a class="state-pill" href={withoutSimulated()}>
+          {t("state.simulated", { state: simulated() ?? "" })} <Icon name="x" />
         </a>
       </Show>
     </>

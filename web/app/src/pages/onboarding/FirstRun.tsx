@@ -54,7 +54,7 @@ export default function FirstRun() {
   // A project just created reaches the list a moment later: it is read again a few times.
   let tries = 0;
   createEffect(() => {
-    if (!loaded() || at() || !param("p") || param("win") || tries >= 8) return;
+    if (!loaded() || at() || !param("project") || param("win") || tries >= 8) return;
     const timer = setTimeout(() => {
       tries += 1;
       void refetch();

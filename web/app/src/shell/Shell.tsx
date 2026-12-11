@@ -162,8 +162,8 @@ function useIndicators() {
   createEffect(() => setFavicon(working() > 0));
   // Skeleton loading: the real layout stays, its blocks turn into shimmering placeholders until the first snapshot.
   createEffect(() => {
-    document.body.classList.toggle("etat-chargement", loadState() === "loading");
-    document.body.classList.toggle("etat-erreur", loadState() === "error");
+    document.body.classList.toggle("state-loading", loadState() === "loading");
+    document.body.classList.toggle("state-error", loadState() === "error");
     document.body.classList.toggle("offline", loadState() === "ready" && !online());
   });
 }

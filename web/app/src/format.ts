@@ -10,7 +10,7 @@ export const plainTitle = (title: string): string => {
   return plain === "" || plain === "Untitled" ? t("session.untitled") : plain;
 };
 
-/** Whether the `?p=` of a link, a project id or its short name, designates the project `id`. */
+/** Whether the `?project=` of a link, a project id or its short name, designates the project `id`. */
 export const isProject = (id: string, p: string): boolean => !!p && (id === p || projectName(id) === p);
 
 /** "#182" for "backlog:/p/docs/backlog.md #182", nothing for a fingerprint: the short reference of a ticket. */

@@ -401,7 +401,7 @@ const COVERED = new Set([
 /** The technical form, under « Advanced »: every setting of the daemon with its title, one sentence and « Learn more »,
  * for the user or for one project. Rows are updated in place: the page never moves, the focus stays. */
 export default function Avance() {
-  const [scope, setScope] = createSignal(param("s") ?? param("p") ?? "global");
+  const [scope, setScope] = createSignal(param("s") ?? param("project") ?? "global");
   const [doc, { refetch, mutate }] = createResource(scope, load);
   const [query, setQuery] = createSignal("");
   const [showFile, setShowFile] = createSignal(false);

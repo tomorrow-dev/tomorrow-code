@@ -41,23 +41,23 @@ const [load, setLoad] = createSignal<Load>("loading");
 /** False once the stream broke or the daemon did not answer: not before it opened, nor while a hidden tab has it cut. */
 const [connected, setConnected] = createSignal(true);
 
-/** Simulated state (`?etat=`), for design review without a daemon in that state. */
-export const ETATS = ["chargement", "vide", "erreur", "hors-ligne", "charge"] as const;
-export type Etat = (typeof ETATS)[number];
-export const etat = (): Etat | null => {
-  const e = param("etat");
-  return ETATS.includes(e as Etat) ? (e as Etat) : null;
+/** Simulated state (`?state=`, formerly `?etat=`), for design review without a daemon in that state. */
+export const STATES = ["loading", "empty", "error", "offline", "load"] as const;
+export type Simulated = (typeof STATES)[number];
+export const simulated = (): Simulated | null => {
+  const s = param("state");
+  return STATES.includes(s as Simulated) ? (s as Simulated) : null;
 };
 
 const derived = createRoot(() => ({
   loadState: createMemo<Load>(() => {
-    const e = etat();
-    if (e === "chargement") return "loading";
-    if (e === "erreur") return "error";
+    const s = simulated();
+    if (s === "loading") return "loading";
+    if (s === "error") return "error";
     return load();
   }),
-  online: createMemo(() => (etat() === "hors-ligne" ? false : connected())),
-  isEmpty: createMemo(() => etat() === "vide" || (load() === "ready" && state.projects.length === 0)),
+  online: createMemo(() => (simulated() === "offline" ? false : connected())),
+  isEmpty: createMemo(() => simulated() === "empty" || (load() === "ready" && state.projects.length === 0)),
   waiting: createMemo(() => state.decisions.filter(asksYou).length),
   working: createMemo(() => state.sessions.filter((s) => s.state === "working").length),
 }));

@@ -26,7 +26,7 @@ const derived = createRoot(() => {
       .flatMap((p) => p.copies.map((c) => c.path));
     return new Set(group.folder ? [...paths, group.folder] : paths);
   });
-  // `?p=` by short name (`demo-api`): replaced by the id of the project once the registry is read.
+  // `?project=` by short name (`demo-api`): replaced by the id of the project once the registry is read.
   createEffect(() => {
     const p = project();
     const reg = registry();
