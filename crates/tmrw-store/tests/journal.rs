@@ -1375,3 +1375,29 @@ fn step_outcomes_count_in_their_cell_and_a_rewind_takes_a_success_back() {
     assert_eq!((cells[0].successes, cells[0].failures), (1, 2));
     assert_eq!(cells[0].cell, cell);
 }
+
+#[test]
+fn opening_a_current_journal_does_not_wait_for_a_writer() {
+    let dir = tempfile::tempdir().unwrap();
+    let seen = dir.path().join("seen.db");
+    Journal::open(&seen)
+        .unwrap()
+        .open_session("s1", "/work")
+        .unwrap();
+    // A copy this process never opened is told current by its stamp, the first by memory.
+    let copy = dir.path().join("copy.db");
+    tmrw_store::copy_journal(&seen, &copy).unwrap();
+    for path in [&copy, &seen] {
+        let writer = rusqlite::Connection::open(path).unwrap();
+        writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let started = std::time::Instant::now();
+        let journal = Journal::open(path).unwrap();
+        assert!(journal.has_session("s1").unwrap());
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "{} waited for the write lock",
+            path.display()
+        );
+        writer.execute_batch("ROLLBACK").unwrap();
+    }
+}

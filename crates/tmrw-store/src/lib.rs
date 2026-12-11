@@ -1608,6 +1608,10 @@ fn pull_request_number(url: &str) -> Option<i64> {
 
 /// A connection with the schema migrated. WAL with `synchronous = NORMAL`: a commit survives
 /// the process being killed; only a power loss may take the last ones.
+///
+/// The daemon opens the journal on nearly every request, while the sessions write to it. Only a
+/// journal behind the schema of this build is migrated, which takes the write lock; a current
+/// one is told by its stamp, read without a lock, then remembered for the rest of the process.
 fn connect(path: &Path) -> Result<Connection, Error> {
     assert!(
         !TestRun::detect().is_some_and(|run| run.forbids(path)),
@@ -1617,30 +1621,134 @@ fn connect(path: &Path) -> Result<Connection, Error> {
     if let Some(dir) = path.parent() {
         create_private_dir(dir)?;
     }
+    let existed = path.exists();
     let mut conn = Connection::open(path)?;
     restrict_file(path)?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
+    if !(existed && MigratedJournals::knows(path)) {
+        if !SchemaStamp::is_current(&conn)? {
+            create_schema(&mut conn)?;
+        }
+        MigratedJournals::remember(path);
+    }
+    conn.pragma_update(None, "synchronous", "NORMAL")?;
+    Ok(conn)
+}
+
+/// The schemas of every part of the journal, created in this order.
+const SCHEMAS: [&str; 14] = [
+    SCHEMA,
+    work::SCHEMA,
+    inbox::SCHEMA,
+    route::SCHEMA,
+    stagnation::SCHEMA,
+    share::SCHEMA,
+    artifact::SCHEMA,
+    graph::SCHEMA,
+    mission::SCHEMA,
+    workflow::SCHEMA,
+    routine::SCHEMA,
+    retention::SCHEMA,
+    build_cleanup::SCHEMA,
+    tombstone::SCHEMA,
+];
+
+/// The `user_version` that [`migrate`] leaves: a new migration raises it.
+const SCHEMA_VERSION: i64 = 24;
+
+/// Creates and migrates the schema, which takes the write lock.
+fn create_schema(conn: &mut Connection) -> Result<(), Error> {
     // A new journal gives the pages that retention frees back to the file; an older one keeps
     // them for its next rows.
     conn.pragma_update(None, "auto_vacuum", "INCREMENTAL")?;
-    enable_wal(&conn)?;
-    conn.pragma_update(None, "synchronous", "NORMAL")?;
-    conn.execute_batch(SCHEMA)?;
-    conn.execute_batch(work::SCHEMA)?;
-    conn.execute_batch(inbox::SCHEMA)?;
-    conn.execute_batch(route::SCHEMA)?;
-    conn.execute_batch(stagnation::SCHEMA)?;
-    conn.execute_batch(share::SCHEMA)?;
-    conn.execute_batch(artifact::SCHEMA)?;
-    conn.execute_batch(graph::SCHEMA)?;
-    conn.execute_batch(mission::SCHEMA)?;
-    conn.execute_batch(workflow::SCHEMA)?;
-    conn.execute_batch(routine::SCHEMA)?;
-    conn.execute_batch(retention::SCHEMA)?;
-    conn.execute_batch(build_cleanup::SCHEMA)?;
-    conn.execute_batch(tombstone::SCHEMA)?;
-    migrate(&mut conn)?;
-    Ok(conn)
+    enable_wal(conn)?;
+    for schema in SCHEMAS {
+        conn.execute_batch(schema)?;
+    }
+    migrate(conn)
+}
+
+/// What the journal says of the schema it holds: the `user_version` and a hash of the schemas
+/// and version of the build that last migrated it. A table added to a schema without a new
+/// version changes the hash, so the journal is migrated again.
+struct SchemaStamp;
+
+impl SchemaStamp {
+    /// FNV-1a over the schemas and [`SCHEMA_VERSION`]: stable from one build to the next.
+    fn fingerprint() -> i64 {
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        let version = SCHEMA_VERSION.to_le_bytes();
+        for bytes in SCHEMAS
+            .iter()
+            .map(|schema| schema.as_bytes())
+            .chain([&version[..]])
+        {
+            for byte in bytes {
+                hash = (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        i64::from_ne_bytes(hash.to_ne_bytes())
+    }
+
+    /// Whether the journal holds the schema of this build. Reads only: no write lock.
+    fn is_current(conn: &Connection) -> Result<bool, Error> {
+        let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if version < SCHEMA_VERSION {
+            return Ok(false);
+        }
+        let has_stamp = conn
+            .prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'schema_stamp'")?
+            .exists([])?;
+        if !has_stamp {
+            return Ok(false);
+        }
+        let stamp: Option<i64> = conn
+            .query_row(
+                "SELECT fingerprint FROM schema_stamp WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(stamp == Some(Self::fingerprint()))
+    }
+
+    /// Stamps the journal with the schema of this build, in the transaction of the migration.
+    fn write(conn: &Connection) -> Result<(), Error> {
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_stamp (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                fingerprint INTEGER NOT NULL
+            )",
+            [],
+        )?;
+        conn.execute(
+            "INSERT OR REPLACE INTO schema_stamp (id, fingerprint) VALUES (1, ?1)",
+            [Self::fingerprint()],
+        )?;
+        Ok(())
+    }
+}
+
+/// The journals this process has seen current, by path: they are not checked again. A path
+/// whose file is gone is checked again, since the next open creates a new journal there.
+struct MigratedJournals;
+
+impl MigratedJournals {
+    fn set() -> std::sync::MutexGuard<'static, std::collections::HashSet<PathBuf>> {
+        static SET: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<PathBuf>>> =
+            std::sync::LazyLock::new(Default::default);
+        // A panic while the set was held leaves it whole: a path is inserted or not.
+        SET.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn knows(path: &Path) -> bool {
+        Self::set().contains(path)
+    }
+
+    fn remember(path: &Path) {
+        Self::set().insert(path.to_path_buf());
+    }
 }
 
 /// Switches the journal to WAL, which stays in the file. A new or old journal is not in WAL yet:
@@ -1817,6 +1925,12 @@ fn migrate(conn: &mut Connection) -> Result<(), Error> {
         "CREATE INDEX IF NOT EXISTS sessions_by_cwd ON sessions(cwd, parent_id)",
         [],
     )?;
+    debug_assert_eq!(
+        conn.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))?,
+        SCHEMA_VERSION,
+        "a migration raised user_version: raise SCHEMA_VERSION with it"
+    );
+    SchemaStamp::write(conn)?;
     tx.commit()?;
     Ok(())
 }
