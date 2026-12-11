@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { send } from "../../data";
 import type { Ask } from "../../gen/Ask";
 import type { AskQuestion } from "../../gen/AskQuestion";
@@ -13,6 +13,9 @@ interface Slot {
   q: AskQuestion;
   key: string;
 }
+
+/** Whether the question card of the feed is on screen: off it, one line above the input says it waits. */
+const [inView, setInView] = createSignal(true);
 
 /** The questions of every agent that waits, in one form: a tab per question, then the review before sending. */
 export function AskForm(props: { d: SessionDetail }) {
@@ -83,7 +86,20 @@ export function AskForm(props: { d: SessionDetail }) {
   };
   return (
     <Show when={slots().length}>
-      <div class="ask-form" role="group" aria-label={t("session.ask.title")} onKeyDown={keys}>
+      <div
+        class="ask-form ask-card"
+        role="group"
+        aria-label={t("session.ask.title")}
+        onKeyDown={keys}
+        ref={(el) => {
+          const io = new IntersectionObserver(([e]) => setInView(e?.isIntersecting ?? true));
+          io.observe(el);
+          onCleanup(() => {
+            io.disconnect();
+            setInView(true);
+          });
+        }}
+      >
         <div class="seg" role="tablist">
           <For each={slots()}>
             {(s, i) => (
@@ -128,7 +144,7 @@ export function AskForm(props: { d: SessionDetail }) {
                 <p>
                   {s().q.question}
                   <Show when={s().ask.agent}>
-                    {(a) => <small class="mono"> · {t("session.ask.from", { agent: a() })}</small>}
+                    {(a) => <small class="muted"> · {t("session.ask.from", { agent: a() })}</small>}
                   </Show>
                   <Show when={recommended(s()).length}>
                     <br />
@@ -145,12 +161,15 @@ export function AskForm(props: { d: SessionDetail }) {
                           aria-pressed={(picks()[s().key] ?? []).includes(o.label)}
                           onClick={() => pick(s(), o.label)}
                         >
-                          {o.label}
-                          <small>{o.description}</small>
+                          <span>{o.label}</span>
+                          <Show when={o.description}>
+                            <small>{o.description}</small>
+                          </Show>
                         </button>
                       )}
                     </For>
                     <input
+                      class="input"
                       type="text"
                       placeholder={t("session.ask.free")}
                       value={wrote()[s().key] ?? ""}
@@ -161,6 +180,7 @@ export function AskForm(props: { d: SessionDetail }) {
                     />
                     <Show when={noting()}>
                       <input
+                        class="input"
                         type="text"
                         placeholder={t("session.ask.note")}
                         value={notes()[s().key] ?? ""}
@@ -181,6 +201,20 @@ export function AskForm(props: { d: SessionDetail }) {
           </Show>
         </Show>
       </div>
+    </Show>
+  );
+}
+
+/** One line above the input while the question card is off screen: it brings the card back. */
+export function AskLine(props: { d: SessionDetail }) {
+  const n = () => props.d.asks.reduce((k, a) => k + a.questions.length, 0);
+  const show = () =>
+    document.querySelector<HTMLElement>(".pg-session .ask-card")?.scrollIntoView({ block: "center" });
+  return (
+    <Show when={n() > 0 && !inView()}>
+      <button class="btn ghost sm ask-line" type="button" onClick={show}>
+        {t("session.ask.waiting", { n: n() })}
+      </button>
     </Show>
   );
 }

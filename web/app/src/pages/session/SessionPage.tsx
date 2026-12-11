@@ -1,15 +1,4 @@
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  lazy,
-  on,
-  onCleanup,
-  onMount,
-  Show,
-  Suspense,
-} from "solid-js";
+import { createEffect, createSignal, For, lazy, on, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { online, send, state } from "../../data";
 import { Starting } from "../../doing/Agent";
 import { useItems } from "../../doing/items";
@@ -25,7 +14,7 @@ import { Icon } from "../../shell/Icon";
 import { ask, dismissable, setSessionCommands, toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Resume } from "../shared/Resume";
-import { AskForm } from "./AskForm";
+import { AskForm, AskLine } from "./AskForm";
 import { Queued, SessionComposer, Todos } from "./Dock";
 import { exitSession } from "./exit";
 import { exportSession } from "./exportText";
@@ -141,18 +130,26 @@ export default function SessionPage() {
     onCleanup(() => delete document.body.dataset.page);
   });
 
-  // Follow the stream while the reader is at the bottom; leave the scroll alone otherwise.
+  // The page scrolls, not the feed: it opens on the last turn and follows the stream while the reader is at the
+  // bottom; it leaves the scroll alone otherwise.
   let feed: HTMLDivElement | undefined;
   let stick = true;
+  const page = () => document.scrollingElement ?? document.documentElement;
   const onScroll = () => {
-    if (feed) stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 120;
+    const s = page();
+    stick = s.scrollHeight - s.scrollTop - s.clientHeight < 120;
   };
-  const turnsKey = createMemo(() =>
-    d() ? JSON.stringify([d()?.turns.length, d()?.turns.at(-1)?.blocks.length, d()?.waiting?.what]) : "",
-  );
+  const follow = () => {
+    if (stick) page().scrollTop = page().scrollHeight;
+  };
   createEffect(
-    on(turnsKey, () => queueMicrotask(() => stick && feed && (feed.scrollTop = feed.scrollHeight))),
+    on(
+      () => param("s"),
+      () => (stick = true),
+    ),
   );
+  onMount(() => addEventListener("scroll", onScroll, { passive: true }));
+  onCleanup(() => removeEventListener("scroll", onScroll));
 
   const [overlay, setOverlay] = createSignal<Overlay | null>(null);
   const [todosOpen, setTodosOpen] = createSignal(false);
@@ -428,7 +425,16 @@ export default function SessionPage() {
                   </div>
                 </header>
 
-                <div class="feed" ref={feed} onScroll={onScroll} onMouseUp={grabSelection}>
+                <div
+                  class="feed"
+                  ref={(el) => {
+                    feed = el;
+                    const grows = new ResizeObserver(follow);
+                    grows.observe(el);
+                    onCleanup(() => grows.disconnect());
+                  }}
+                  onMouseUp={grabSelection}
+                >
                   <Show when={detail().head.state === "done" || detail().head.state === "failed"}>
                     <ExitCard d={detail()} />
                   </Show>
@@ -470,6 +476,7 @@ export default function SessionPage() {
                     )}
                   </For>
                   <PermissionCard d={detail()} />
+                  <AskForm d={detail()} />
                   <Queued d={detail()} />
                 </div>
 
@@ -483,7 +490,7 @@ export default function SessionPage() {
                     <Show when={todosOpen()}>
                       <Todos todos={detail().todos} />
                     </Show>
-                    <AskForm d={detail()} />
+                    <AskLine d={detail()} />
                     <SessionComposer d={detail()} onInterrupt={interrupt} />
                   </div>
                 </div>

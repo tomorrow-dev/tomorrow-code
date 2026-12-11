@@ -188,7 +188,7 @@ export function PermissionCard(props: { d: SessionDetail }) {
                   onKeyDown={(e) => e.key === "Enter" && always(p().id)}
                 />
                 <select
-                  class="input"
+                  class="select"
                   aria-label={t("session.perm.scope")}
                   value={scope()}
                   onChange={(e) => setScope(e.currentTarget.value as RuleScope)}

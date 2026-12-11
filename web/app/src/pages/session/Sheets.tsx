@@ -173,6 +173,7 @@ export function SkillsSheet(props: { d: SessionDetail; onClose: () => void }) {
                 {s.source ?? ""} · {s.tokens ?? 0} tok · {skillUse(s)}
               </span>
               <select
+                class="select"
                 aria-label={s.name}
                 value={s.shown ?? "on"}
                 disabled={s.kind === "plugin"}
@@ -305,6 +306,7 @@ export function AccountsSheet(props: { onClose: () => void }) {
           when={url()}
           fallback={
             <input
+              class="input"
               aria-label={t("session.accounts.name")}
               placeholder={t("session.accounts.name")}
               value={name()}
@@ -318,6 +320,7 @@ export function AccountsSheet(props: { onClose: () => void }) {
                 {t("session.accounts.open")}
               </a>
               <input
+                class="input"
                 aria-label={t("session.accounts.code")}
                 placeholder={t("session.accounts.code")}
                 value={code()}
@@ -400,6 +403,7 @@ export function SandboxSheet(props: { d: SessionDetail; onClose: () => void }) {
             </For>
             <li>
               <form
+                class="sheet-form"
                 onSubmit={(e) => {
                   e.preventDefault();
                   const pattern = field?.value.trim();
@@ -409,6 +413,7 @@ export function SandboxSheet(props: { d: SessionDetail; onClose: () => void }) {
               >
                 <input
                   ref={field}
+                  class="input"
                   placeholder={t("session.sandbox.exclude")}
                   aria-label={t("session.sandbox.exclude")}
                 />
@@ -495,13 +500,20 @@ export function PermissionsSheet(props: { d: SessionDetail; onClose: () => void 
             }}
           >
             <select
+              class="select"
               aria-label={t("session.permissions.behavior")}
               onChange={(e) => setBehavior(e.currentTarget.value as RuleBehavior)}
             >
               <For each={BEHAVIORS}>{(b) => <option value={b}>{t(`session.permissions.${b}`)}</option>}</For>
             </select>
-            <input ref={field} placeholder="Bash(npm test:*)" aria-label={t("session.permissions.add")} />
+            <input
+              ref={field}
+              class="input"
+              placeholder="Bash(npm test:*)"
+              aria-label={t("session.permissions.add")}
+            />
             <select
+              class="select"
               aria-label={t("session.permissions.place")}
               onChange={(e) => setPlace(e.currentTarget.value as RulePlace)}
             >
@@ -694,7 +706,7 @@ export function MemorySheet(props: { d: SessionDetail; onClose: () => void }) {
               </li>
               <Show when={open() === f.path}>
                 <li>
-                  <textarea ref={area} class="memory-text" rows={12} aria-label={f.path}>
+                  <textarea ref={area} class="textarea memory-text" rows={12} aria-label={f.path}>
                     {f.text ?? ""}
                   </textarea>
                 </li>
