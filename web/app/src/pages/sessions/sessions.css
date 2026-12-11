@@ -93,6 +93,18 @@
   background: var(--hover);
   color: var(--strong);
 }
+.pg-sessions .ses-skel {
+  pointer-events: none;
+}
+.pg-sessions .ses-skel .skel {
+  border-radius: var(--radius-sm);
+}
+.pg-sessions .ses-skel > .skel {
+  border-radius: 50%;
+}
+.pg-sessions .ses-list > .ui-empty {
+  padding-top: 96px;
+}
 .pg-sessions .ses-none {
   margin: 0;
   padding: var(--sp-5);

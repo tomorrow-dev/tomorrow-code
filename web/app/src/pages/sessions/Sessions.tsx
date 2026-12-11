@@ -9,7 +9,7 @@ import {
   onMount,
   Show,
 } from "solid-js";
-import { send, state } from "../../data";
+import { loadState, send, simulated, state } from "../../data";
 import { useItems } from "../../doing/items";
 import { sessionTitle } from "../../doing/rules";
 import { fullDate, plainDate, projectName, when } from "../../format";
@@ -24,10 +24,12 @@ import { href, navigate, param } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
+import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { PageHeader } from "../../ui/PageHeader";
 import { Panel } from "../../ui/Panel";
 import { Row } from "../../ui/Row";
+import { Skeleton } from "../../ui/Skeleton";
 import { RoutineList } from "../shared/Routines";
 import { Preview } from "./Preview";
 import { Tasks } from "./Running";
@@ -272,6 +274,29 @@ function Line(props: { s: Session; title: string; selected: boolean; onMenu: (e:
   );
 }
 
+/** The lines while the first snapshot comes: the shape of the list, never an empty zone. */
+const WIDTHS = ["44%", "62%", "36%", "54%", "48%", "30%", "58%", "40%", "50%", "34%", "56%", "42%"];
+function Placeholders() {
+  return (
+    <For each={WIDTHS}>
+      {(w) => (
+        <div class="ui-row ses-skel" aria-hidden="true">
+          <Skeleton width="14px" height="14px" />
+          <span class="ui-row-title">
+            <Skeleton width={w} />
+          </span>
+          <span class="ui-row-proj">
+            <Skeleton width="96px" />
+          </span>
+          <span class="ui-row-meta">
+            <Skeleton width="64px" />
+          </span>
+        </div>
+      )}
+    </For>
+  );
+}
+
 /** The menu of a line, where the right click was. */
 function Menu(props: { at: { x: number; y: number }; acts: Act[]; close: () => void }) {
   let box: HTMLDivElement | undefined;
@@ -396,87 +421,120 @@ export default function Sessions() {
     onCleanup(() => io.disconnect());
   });
 
+  /** Loading (its rows as placeholders), empty (one sentence, one action), or the list. */
+  const phase = () =>
+    loadState() === "loading"
+      ? "loading"
+      : simulated() === "empty" || (loadState() === "ready" && scoped().length === 0)
+        ? "empty"
+        : "list";
+
   const pick = (v: View | "planned" | null) => setParam("filter", v === view() ? null : v);
 
   return (
     <main class="page pg-sessions">
       <PageHeader
         title={t("nav.sessions")}
-        count={scoped().length}
+        count={phase() === "list" ? scoped().length : undefined}
         action={
           <a class="btn primary sm" href={href("/new")}>
             {t("nav.new_session")}
           </a>
         }
         bar={
-          <>
-            <label class="ses-filter">
-              <Icon name="search" />
-              <input
-                id="sessions-filter"
-                name="q"
-                type="search"
-                placeholder={t("sessions.filter")}
-                aria-label={t("sessions.filter_label")}
-                value={query()}
-                onInput={(e) => setQuery(e.currentTarget.value)}
-                onChange={(e) => setParam("q", e.currentTarget.value.trim() || null)}
-              />
-            </label>
-            <div class="seg" role="group" aria-label={t("sessions.state")}>
-              <button type="button" aria-pressed={view() === null} onClick={() => pick(null)}>
-                {t("sessions.f.all")}
-              </button>
-              <For each={VIEWS}>
-                {(v) => (
-                  <button type="button" aria-pressed={view() === v.id} onClick={() => pick(v.id)}>
-                    {t(v.label)} <span class="n">{count(v.id)}</span>
-                  </button>
-                )}
-              </For>
-              <Show when={state.routines.length > 0}>
-                <button type="button" aria-pressed={view() === "planned"} onClick={() => pick("planned")}>
-                  {t("plan.filter")}
+          phase() !== "empty" && (
+            <>
+              <label class="ses-filter">
+                <Icon name="search" />
+                <input
+                  id="sessions-filter"
+                  name="q"
+                  type="search"
+                  placeholder={t("sessions.filter")}
+                  aria-label={t("sessions.filter_label")}
+                  value={query()}
+                  onInput={(e) => setQuery(e.currentTarget.value)}
+                  onChange={(e) => setParam("q", e.currentTarget.value.trim() || null)}
+                />
+              </label>
+              <div class="seg" role="group" aria-label={t("sessions.state")}>
+                <button type="button" aria-pressed={view() === null} onClick={() => pick(null)}>
+                  {t("sessions.f.all")}
                 </button>
+                <For each={VIEWS}>
+                  {(v) => (
+                    <button type="button" aria-pressed={view() === v.id} onClick={() => pick(v.id)}>
+                      {t(v.label)}
+                      <Show when={phase() === "list"}>
+                        <span class="n">{count(v.id)}</span>
+                      </Show>
+                    </button>
+                  )}
+                </For>
+                <Show when={state.routines.length > 0}>
+                  <button type="button" aria-pressed={view() === "planned"} onClick={() => pick("planned")}>
+                    {t("plan.filter")}
+                  </button>
+                </Show>
+              </div>
+              <span class="grow" />
+              <Show when={state.accounts.length > 1}>
+                <select
+                  id="sessions-account"
+                  name="account"
+                  class="select"
+                  aria-label={t("sessions.account")}
+                  value={account()}
+                  onChange={(e) => setAccount(e.currentTarget.value)}
+                >
+                  <option value="">{t("sessions.all_accounts")}</option>
+                  <For each={state.accounts}>{(a) => <option value={a.id}>{a.name}</option>}</For>
+                </select>
               </Show>
-            </div>
-            <span class="grow" />
-            <Show when={state.accounts.length > 1}>
-              <select
-                id="sessions-account"
-                name="account"
-                class="select"
-                aria-label={t("sessions.account")}
-                value={account()}
-                onChange={(e) => setAccount(e.currentTarget.value)}
-              >
-                <option value="">{t("sessions.all_accounts")}</option>
-                <For each={state.accounts}>{(a) => <option value={a.id}>{a.name}</option>}</For>
-              </select>
-            </Show>
-            <Places />
-          </>
+              <Show when={phase() === "list"}>
+                <Places />
+              </Show>
+            </>
+          )
         }
       />
       <Show when={items.failed()}>
         <ErrorCard what={t("doing.items_what")} retry={items.retry} />
       </Show>
-      <div class="ses-list" ref={scroller}>
-        <Show when={view() !== "planned"} fallback={<RoutineList />}>
-          <For each={list().slice(0, shown())}>
-            {(s) => (
-              <>
-                <Line s={s} title={title(s)} selected={param("s") === s.id} onMenu={(e) => openMenu(s, e)} />
-                <Show when={view() === "running"}>
-                  <Tasks session={s} />
-                </Show>
-              </>
-            )}
-          </For>
-          <Show when={list().length === 0}>
-            <p class="ses-none">
-              {view() === "running" && !query() ? t("sessions.run_none") : t("sessions.no_match")}
-            </p>
+      <div class="ses-list" ref={scroller} aria-busy={phase() === "loading"}>
+        <Show
+          when={phase() !== "empty"}
+          fallback={
+            <Empty
+              icon="chat"
+              text={t("sessions.none")}
+              action={{ label: t("nav.new_session"), run: () => navigate("/new") }}
+            />
+          }
+        >
+          <Show when={phase() === "list"} fallback={<Placeholders />}>
+            <Show when={view() !== "planned"} fallback={<RoutineList />}>
+              <For each={list().slice(0, shown())}>
+                {(s) => (
+                  <>
+                    <Line
+                      s={s}
+                      title={title(s)}
+                      selected={param("s") === s.id}
+                      onMenu={(e) => openMenu(s, e)}
+                    />
+                    <Show when={view() === "running"}>
+                      <Tasks session={s} />
+                    </Show>
+                  </>
+                )}
+              </For>
+              <Show when={list().length === 0 && state.sessions.length > 0}>
+                <p class="ses-none">
+                  {view() === "running" && !query() ? t("sessions.run_none") : t("sessions.no_match")}
+                </p>
+              </Show>
+            </Show>
           </Show>
         </Show>
         <div ref={end} />
