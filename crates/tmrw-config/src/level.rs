@@ -79,9 +79,16 @@ impl Level {
 
     /// The level in force: the one the person chose, whatever an older setting of another file
     /// still says (`autonomy` of the user file, written by the first-run assistant); else the one
-    /// the older settings say.
+    /// the older settings say. A merge held by hand (the pilot « Je valide ») on a level that
+    /// merges by itself wins for its own part: the level reads as the one that holds it.
     pub fn in_force(chosen: Option<Self>, permission: &str, guard: &str, merge_held: bool) -> Self {
-        chosen.unwrap_or_else(|| Self::derive(permission, guard, merge_held))
+        match chosen {
+            Some(level) if merge_held && !level.holds_merge() => {
+                Self::derive(level.permission(), guard, true)
+            }
+            Some(level) => level,
+            None => Self::derive(permission, guard, merge_held),
+        }
     }
 }
 
@@ -115,12 +122,17 @@ mod tests {
     #[test]
     fn the_level_chosen_wins_over_an_older_setting_left_in_another_file() {
         assert_eq!(
-            Level::in_force(Some(Level::Autopilot), "cautious", "safe", true),
+            Level::in_force(Some(Level::Autopilot), "cautious", "safe", false),
             Level::Autopilot
         );
         assert_eq!(
             Level::in_force(None, "cautious", "safe", true),
             Level::ValidateAll
+        );
+        assert_eq!(
+            Level::in_force(Some(Level::Autopilot), "cautious", "fast", true),
+            Level::ValidateDeliveries,
+            "the pilot « Je valide » holds the merges of an Autopilot"
         );
     }
 }
