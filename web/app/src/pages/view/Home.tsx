@@ -199,7 +199,7 @@ export default function Home(props: { week: Week | null }) {
               )}
             </Show>
             {" · "}
-            <a href={href("/work")}>{t("home.to_work")}</a>
+            <a href={href("/journal?view=bilan&period=week")}>{t("home.to_week")}</a>
           </p>
         )}
       </Show>

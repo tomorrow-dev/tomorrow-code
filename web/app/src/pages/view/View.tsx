@@ -6,7 +6,7 @@ import { loadStrings, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { inScope, scopedProject } from "../../shell/scope";
 import { TipOfDay } from "../../ui/TipOfDay";
-import { backlogStamp, loadColumn } from "../backlog/backlog";
+import { backlogStamp, monday, readColumn } from "../backlog/backlog";
 import { onPhone, onScreen, openDecision, reviewing } from "./openDecision";
 import "./view.css";
 
@@ -27,29 +27,21 @@ const Welcome = lazy(() =>
   Promise.all([loadStrings(["onboarding", "composer"]), import("./Welcome")]).then(([, m]) => m),
 );
 
-const WEEK = 7 * 24 * 3600;
-
-/** What the week line says: the items done over the last 7 days and the milestones of the projects in view. */
+/** What the week line says: the items done since Monday and the milestones of the projects in view. */
 export interface Week {
   done: number;
   milestones: BacklogMilestone[];
 }
 
-/** The done column, newest first, read page after page until an item older than a week. */
 async function loadWeek(scope: { p: string; v: number }): Promise<Week | null> {
-  const since = Date.now() / 1000 - WEEK;
+  const since = monday();
   const recent = (i: BacklogItem) => (i.done_at ?? 0) >= since;
-  let done = 0;
-  let cursor: string | null = null;
-  let milestones: BacklogMilestone[] = [];
-  do {
-    const page = await loadColumn(scope.p, "done", cursor);
-    if (!page || page === "error") return null;
-    milestones = page.milestones;
-    done += page.items.filter((i) => recent(i) && inScope(i.project)).length;
-    cursor = page.items.length > 0 && page.items.every(recent) ? page.next_cursor : null;
-  } while (cursor);
-  return { done, milestones: milestones.filter((m) => inScope(m.project)) };
+  const page = await readColumn(scope.p, "done", recent);
+  if (!page) return null;
+  return {
+    done: page.items.filter((i) => recent(i) && inScope(i.project)).length,
+    milestones: page.milestones.filter((m) => inScope(m.project)),
+  };
 }
 
 export default function View() {

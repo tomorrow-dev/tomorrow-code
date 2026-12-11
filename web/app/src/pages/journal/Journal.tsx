@@ -1,27 +1,33 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { saved } from "../../activity/store";
-import { ask, isEmpty, state } from "../../data";
+import { ask, asksYou, isEmpty, state } from "../../data";
+import { decisionTitle, dueIn, firstSentence, queue } from "../../decisions";
 import { clock, dayClock, duration, longDay, plainDate, plainTitle, projectName } from "../../format";
+import type { BacklogItem } from "../../gen/BacklogItem";
+import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { Bilan } from "../../gen/Bilan";
 import type { BilanPeriod } from "../../gen/BilanPeriod";
+import type { Decision } from "../../gen/Decision";
 import type { ExternalThread } from "../../gen/ExternalThread";
 import type { History } from "../../gen/History";
 import type { HistoryItem } from "../../gen/HistoryItem";
 import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
-import { locale, t } from "../../i18n";
+import { locale, say, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { Bold } from "../../rich";
-import { href, navigate, project } from "../../router";
+import { href, navigate, param, project } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { inScope } from "../../shell/scope";
+import { inScope, scopedProject } from "../../shell/scope";
 import { toast } from "../../ui";
 import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Mark } from "../../ui/Mark";
 import { PageHeader } from "../../ui/PageHeader";
 import { Skeleton } from "../../ui/Skeleton";
+import { backlogStamp, monday, readColumn } from "../backlog/backlog";
 import { EmptyBig } from "../shared/EmptyBig";
+import { setOpenDecision } from "../view/openDecision";
 import "./journal.css";
 import { getJson, http } from "../../net";
 
@@ -35,6 +41,10 @@ const ST: Record<SessionState, string> = {
   failed: "bad",
 };
 const PERIODS: BilanPeriod[] = ["day", "week", "month"];
+/** The deliveries of the week under which the pace says nothing yet. */
+const PACE_MIN = 3;
+/** The decisions that wait for you shown at the head of the week. */
+const NEXT_MAX = 3;
 const STUCK_ST = { failed: "bad", drift: "pause", waiting: "att" } as const;
 
 const loadBilan = (period: BilanPeriod): Promise<Bilan> => getJson(`/api/bilan?period=${period}`);
@@ -98,6 +108,101 @@ async function loadHistory(p: { q: string; state: string; repo: string; source: 
   return getJson(`/api/history?${new URLSearchParams(p)}`);
 }
 
+/** The head of « this week »: the items done since Monday (the pace), in progress and to check, the nearest milestone. */
+interface WeekHead {
+  done: BacklogItem[];
+  doing: number;
+  test: number;
+  milestone: BacklogMilestone | undefined;
+}
+
+async function loadWeekHead(scope: { p: string; v: number }): Promise<WeekHead | null> {
+  const since = monday();
+  const recent = (i: BacklogItem) => (i.done_at ?? 0) >= since;
+  const [done, open] = await Promise.all([readColumn(scope.p, "done", recent), readColumn(scope.p, "doing")]);
+  if (!done || !open) return null;
+  const mine = open.items.filter((i) => inScope(i.project));
+  return {
+    done: done.items.filter((i) => recent(i) && inScope(i.project)),
+    doing: mine.filter((i) => i.status === "doing").length,
+    test: mine.filter((i) => i.status === "test").length,
+    milestone: done.milestones
+      .filter((m) => inScope(m.project) && m.total > 0 && m.done < m.total)
+      .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"))[0],
+  };
+}
+
+/** When the nearest milestone ends at the pace of the week, in one honest sentence. */
+function forecast(w: WeekHead): string | null {
+  const m = w.milestone;
+  if (!m) return null;
+  const pace = w.done.filter((i) => i.project === m.project).length;
+  if (pace < PACE_MIN) return t("journal.w.too_few", { title: m.title });
+  const now = Date.now() / 1000;
+  const perDay = pace / Math.max(1, (now - monday()) / 86400);
+  return t("journal.w.forecast", {
+    title: m.title,
+    date: plainDate(now + ((m.total - m.done) / perDay) * 86400),
+  });
+}
+
+/** What follows from a decision: the recommendation that applies alone, a refusal, else why it is asked. */
+const consequence = (d: Decision): string => {
+  const n = dueIn(d);
+  if (n !== null) return t("journal.w.due", { n });
+  if (d.if_no) return t("decide.if_no", { text: say(d.if_no) });
+  return firstSentence(say(d.why ?? d.context));
+};
+
+function WeekHeadView(props: { shipped: number }) {
+  const [head] = createResource(() => ({ p: scopedProject(), v: backlogStamp() }), loadWeekHead);
+  const next = () =>
+    queue()
+      .filter((d) => asksYou(d) && inScope(d.project))
+      .slice(0, NEXT_MAX);
+  return (
+    <div class="b-week">
+      <Show when={head()}>
+        {(w) => (
+          <>
+            <div class="b-wk-n">
+              <span>
+                <b class="ok">{props.shipped}</b> {t("journal.w.done")}
+              </span>
+              <span>
+                <b>{w().doing}</b> {t("journal.w.doing")}
+              </span>
+              <a href={href("/work")}>
+                <b>{w().test}</b> {t("journal.w.test")}
+              </a>
+            </div>
+            <Show when={forecast(w())}>{(f) => <p class="b-say">{f()}</p>}</Show>
+          </>
+        )}
+      </Show>
+      <div class="b-sec">
+        <div class="label">{t("journal.w.next")}</div>
+        <div class="list">
+          <For each={next()} fallback={<div class="b-row muted">{t("journal.w.none")}</div>}>
+            {(d) => (
+              <a class="b-row" href={href("/")} onClick={() => setOpenDecision(d.id)}>
+                <span class="st att" />
+                <span>
+                  <b class="strong" style="font-weight:500">
+                    {decisionTitle(d)}
+                  </b>
+                  <small>{consequence(d)}</small>
+                </span>
+                <span class="num">{d.project ? projectName(d.project) : ""}</span>
+              </a>
+            )}
+          </For>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const delta = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0);
 /** The lines of a list of the review before « Show all ». */
 const LISTED = 10;
@@ -111,7 +216,8 @@ const money = (cents: number) =>
   `${new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)} $`;
 
 function BilanView() {
-  const [period, setPeriod] = createSignal<BilanPeriod>("week");
+  const asked = param("period") as BilanPeriod | null;
+  const [period, setPeriod] = createSignal<BilanPeriod>(asked && PERIODS.includes(asked) ? asked : "week");
   const [bilan, { refetch }] = createResource(period, loadBilan);
   const [md, setMd] = createSignal<string | null>(null);
   const [all, setAll] = createSignal(false);
@@ -204,6 +310,9 @@ function BilanView() {
       <Show when={bilan()}>
         {(b) => (
           <>
+            <Show when={b().period === "week"}>
+              <WeekHeadView shipped={b().shipped} />
+            </Show>
             <p class="b-say">
               <b class="ok">{t("journal.say.shipped", { n: b().shipped })}</b>{" "}
               {t("journal.say.before", { n: b().shipped_prev })}, {t("journal.say.for")}{" "}
@@ -601,7 +710,7 @@ function SessionsView() {
 }
 
 export default function Journal() {
-  const [tab, setTab] = createSignal<"bilan" | "sessions">("sessions");
+  const [tab, setTab] = createSignal<"bilan" | "sessions">(param("view") === "bilan" ? "bilan" : "sessions");
   const sessionsSeen = createMemo(() => tab() === "sessions");
   return (
     <main class="page ui-page pg-journal">

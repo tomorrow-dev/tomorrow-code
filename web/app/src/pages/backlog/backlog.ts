@@ -139,3 +139,32 @@ export async function loadColumn(
     return "error";
   }
 }
+
+/**
+ * The items of a column, newest change first, page after page while a whole page keeps to `more`; `null` when the
+ * daemon did not give them.
+ */
+export async function readColumn(
+  project: string,
+  status: BacklogColumn,
+  more: (i: BacklogItem) => boolean = () => true,
+): Promise<Backlog | null> {
+  const items: BacklogItem[] = [];
+  let cursor: string | null = null;
+  let page: Loaded;
+  do {
+    page = await loadColumn(project, status, cursor, MAX_PAGE);
+    if (!page || page === "error") return null;
+    items.push(...page.items);
+    cursor = page.items.length > 0 && page.items.every(more) ? page.next_cursor : null;
+  } while (cursor);
+  return { ...page, items };
+}
+
+/** The local midnight of the Monday of this week, in Unix seconds: where « this week » starts. */
+export function monday(): number {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getTime() / 1000;
+}

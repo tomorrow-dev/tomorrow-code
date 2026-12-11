@@ -260,3 +260,24 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+.pg-journal .b-week {
+  margin-bottom: var(--sp-5);
+}
+.pg-journal .b-wk-n {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+  margin-bottom: var(--sp-3);
+  font-size: var(--fs-lg);
+}
+.pg-journal .b-wk-n a {
+  color: inherit;
+  text-decoration: none;
+}
+.pg-journal .b-wk-n b {
+  font: 600 var(--fs-xl) / 1.2 var(--mono);
+  color: var(--strong);
+}
+.pg-journal .b-wk-n b.ok {
+  color: var(--ok);
+}

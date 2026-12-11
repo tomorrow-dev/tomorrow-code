@@ -215,11 +215,12 @@ impl<'a> JournalPage<'a> {
             .collect()
     }
 
-    /// The review of `period` up to `now`, compared with the period of the same length before it.
+    /// The review of `period` up to `now` (the day since midnight, the week since Monday), compared
+    /// with the period of the same length before it.
     pub(super) fn bilan(&self, period: BilanPeriod, now: i64) -> Bilan {
         let from = match period {
             BilanPeriod::Day => midnight(now),
-            BilanPeriod::Week => now - 7 * DAY,
+            BilanPeriod::Week => monday(now),
             BilanPeriod::Month => now - 30 * DAY,
         };
         let before = from - (now - from);
@@ -421,6 +422,21 @@ fn midnight(at: i64) -> i64 {
                 .ok()
         })
         .map_or(at - at.rem_euclid(DAY), |day| day.timestamp().as_second())
+}
+
+/// The local midnight of the Monday of the week of `at` (seconds).
+fn monday(at: i64) -> i64 {
+    jiff::Timestamp::from_second(at)
+        .ok()
+        .and_then(|stamp| {
+            let day = stamp.to_zoned_datetime(jiff::tz::TimeZone::system());
+            let back = i64::from(day.weekday().to_monday_zero_offset());
+            day.start_of_day()
+                .ok()?
+                .checked_sub(jiff::Span::new().days(back))
+                .ok()
+        })
+        .map_or(at - 7 * DAY, |day| day.timestamp().as_second())
 }
 
 #[cfg(test)]
