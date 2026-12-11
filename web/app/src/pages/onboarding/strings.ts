@@ -18,12 +18,7 @@ export const fr = {
   "onb.s4": "Lancer une première session",
   "onb.s4d":
     "Décris un travail ; tmrw choisit le modèle et le compte, et te rend la main seulement quand il le faut",
-  "onb.nothing": "Rien pour l'instant",
   "onb.added": "{name} ajouté · skills, agents et objectifs détectés",
-  "empty.goals": "Aucun objectif",
-  "empty.goals_d":
-    "Un objectif, c'est un jalon de ton tracker (GitHub, Linear) ou une section de `docs/backlog.md`. tmrw le suit, il ne le remplace pas.",
-  "empty.goals_act": "Ajouter un projet",
   "empty.capacity": "Aucun compte",
   "empty.capacity_d":
     "Connecte un abonnement (Claude, ChatGPT) ou une clé API. tmrw lit aussi les connexions existantes de Claude Code et Codex.",
@@ -104,11 +99,8 @@ export const fr = {
   "first.steps": "Les {n} premières étapes",
   "first.go": "C'est bon — commencer par l'étape 1",
   "first.change": "Modifier quelque chose",
-  "first.drawing": "Je prépare un plan…",
-  "first.drawing_d": "Ça prend une dizaine de secondes.",
   "first.plan_fail_t": "Je n'ai pas réussi à faire un plan",
   "first.plan_fail_d": "Le souci vient de moi, pas de toi. Ta phrase est gardée.",
-  "first.edit": "Modifier ma phrase",
   "first.win_t": "Ta première étape est faite",
   "first.win_d": "Ça a pris {n} min. Voici l'avant et l'après.",
   "first.win_d_nopic": "Ça a pris {n} min.",
@@ -121,7 +113,6 @@ export const fr = {
   "first.building_d": "Tu peux quitter cette page : je te préviens dès que c'est prêt.",
   "first.to_work": "Voir le travail",
   "first.pick_q": "Quel projet démarrer ?",
-  "first.done": "C'est prêt. Les agents peuvent commencer.",
   "setup.title": "Régler tmrw pour ce projet",
   "setup.lead":
     "Facultatif. J'ai lu le dépôt sans rien modifier. Voici ce que j'ai vu et ce que je te propose : tout est déjà coché, tu peux tout accepter d'un geste.",
@@ -193,12 +184,7 @@ export const en: Record<keyof typeof fr, string> = {
   "onb.adjust": "Adjust",
   "onb.s4": "Start a first session",
   "onb.s4d": "Describe a job; tmrw picks the model and the account, and hands back only when it must",
-  "onb.nothing": "Nothing yet",
   "onb.added": "{name} added · skills, agents and goals detected",
-  "empty.goals": "No goals",
-  "empty.goals_d":
-    "A goal is a milestone of your tracker (GitHub, Linear) or a section of `docs/backlog.md`. tmrw follows it, it does not replace it.",
-  "empty.goals_act": "Add a project",
   "empty.capacity": "No account",
   "empty.capacity_d":
     "Connect a subscription (Claude, ChatGPT) or an API key. tmrw also reads the existing Claude Code and Codex logins.",
@@ -278,11 +264,8 @@ export const en: Record<keyof typeof fr, string> = {
   "first.steps": "The first {n} steps",
   "first.go": "Looks good — start with step 1",
   "first.change": "Change something",
-  "first.drawing": "Drawing up a plan…",
-  "first.drawing_d": "This takes about 10 seconds.",
   "first.plan_fail_t": "I couldn't make a plan",
   "first.plan_fail_d": "Something went wrong on my side, not yours. Your sentence is kept.",
-  "first.edit": "Edit my sentence",
   "first.win_t": "Your first step is done",
   "first.win_d": "It took {n} min. Here's the before and after.",
   "first.win_d_nopic": "It took {n} min.",
@@ -295,7 +278,6 @@ export const en: Record<keyof typeof fr, string> = {
   "first.building_d": "You can leave this page: I'll tell you as soon as it's ready.",
   "first.to_work": "See the work",
   "first.pick_q": "Which project to start?",
-  "first.done": "All set. The agents can start.",
   "setup.title": "Tailor tmrw to this project",
   "setup.lead":
     "Optional. I read the repository without changing anything. Here is what I saw and what I suggest: everything is already ticked, so you can accept it all in one tap.",
