@@ -68,7 +68,22 @@ function Span(props: { x: Inline }): JSX.Element {
   }
 }
 
-/** One line of Markdown: bold, italic, code and links; a `code` span that is a file path opens its preview. */
-export function Rich(props: { text: string }) {
-  return <Spans c={parseInline(props.text)} />;
+/** The same spans without links: what a `summary` holds, itself the control that opens its block. */
+const flat = (c: Inline[]): Inline[] =>
+  c.flatMap((x): Inline[] =>
+    x.t === "link"
+      ? flat(x.c)
+      : x.t === "code"
+        ? [{ ...x, path: null }]
+        : "c" in x
+          ? [{ ...x, c: flat(x.c) }]
+          : [x],
+  );
+
+/**
+ * One line of Markdown: bold, italic, code and links; a `code` span that is a file path opens its preview. `flat`: no
+ * link, for a line inside a `summary`.
+ */
+export function Rich(props: { text: string; flat?: boolean }) {
+  return <Spans c={props.flat ? flat(parseInline(props.text)) : parseInline(props.text)} />;
 }

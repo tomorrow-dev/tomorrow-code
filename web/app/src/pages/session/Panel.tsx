@@ -119,6 +119,7 @@ export function ContextView(props: { c: ContextMap; session: string }) {
         </summary>
         <div style="display:flex;gap:6px;align-items:center;margin:6px 0">
           <input
+            name="autocompact"
             type="number"
             min="1"
             style="width:64px"

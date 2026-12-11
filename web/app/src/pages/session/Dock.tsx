@@ -746,6 +746,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
         </small>
       </Show>
       <textarea
+        name="message"
         ref={field}
         classList={{ "cmp-big": big() }}
         rows="1"
@@ -881,6 +882,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
         </div>
       </Show>
       <input
+        name="attachments"
         type="file"
         accept="image/*"
         multiple

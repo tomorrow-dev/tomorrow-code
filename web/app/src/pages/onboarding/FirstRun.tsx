@@ -203,6 +203,7 @@ export default function FirstRun() {
                 >
                   <div class="first-box">
                     <textarea
+                      name="first-task"
                       class="input"
                       rows="3"
                       value={heard() === null ? goal() : t("first.listening", { n: heard() ?? 0 })}
@@ -284,6 +285,7 @@ export default function FirstRun() {
                       <li>
                         <label title={plainText(item.title)}>
                           <input
+                            name="step"
                             type="checkbox"
                             checked={!dropped().has(item.id)}
                             onChange={() => toggle(item.id)}

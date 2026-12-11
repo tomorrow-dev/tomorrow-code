@@ -53,6 +53,7 @@ export default function QuickOpen(props: {
     <div class="scrim" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
       <div class="palette" role="dialog" aria-label={t("code.qo")}>
         <input
+          name="file"
           ref={input}
           type="text"
           placeholder={t("code.qo_ph")}

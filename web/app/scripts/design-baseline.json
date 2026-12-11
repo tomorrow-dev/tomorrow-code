@@ -1,7 +1,7 @@
 {
   "font-size": {
     "src/pages/onboarding/first-run.css": 1,
-    "src/pages/session/session.css": 4,
+    "src/pages/session/session.css": 2,
     "src/styles.css": 3
   },
   "inline-style": {

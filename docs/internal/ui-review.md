@@ -77,8 +77,10 @@ dans `ui-review/mockups/` (`home`, `work`, `session` et `design-system`, en clai
 
 ## 5. Prévu et livré
 
+- **Lighthouse (bureau, build de production contre le faux daemon) :** Accueil, Travail, Sessions et Session à 99-100 en
+  performance, 100 en accessibilité et 100 en bonnes pratiques. Avant : Session à 97 en accessibilité (titres Markdown
+  qui sautent un niveau, pas de `<main>`). Champs sans id ni name : 0 (43 avant), aucun lien dans un `summary`.
 - **Décidé mais absent :**
-  - Lighthouse ;
   - une base de captures comparée (`shots.ts` ne compare rien) ;
   - Système › Nouveautés ;
   - Niveau de détail ;

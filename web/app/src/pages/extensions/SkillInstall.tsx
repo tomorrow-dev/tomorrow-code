@@ -54,6 +54,7 @@ export default function SkillInstall(props: {
           <span class="sp" />
           <Show when={props.project}>
             <select
+              name="scope"
               class="input"
               value={user() ? "user" : "project"}
               onChange={(e) => setUser(e.currentTarget.value === "user")}
@@ -74,6 +75,7 @@ export default function SkillInstall(props: {
           }}
         >
           <input
+            name="install"
             class="input"
             placeholder={t("ext.install_ph")}
             spellcheck={false}
@@ -91,6 +93,7 @@ export default function SkillInstall(props: {
         </div>
         <Show when={(plugins()?.length ?? 0) > 6}>
           <input
+            name="search"
             class="input"
             type="search"
             placeholder={t("ext.search")}

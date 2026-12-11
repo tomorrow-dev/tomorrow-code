@@ -218,13 +218,13 @@ export function StepView(props: { step: Step }) {
     <details class={`z k-${props.step.kind}`} open={open}>
       <summary>
         <span class="what">
-          <Show when={props.step.heading} fallback={<Rich text={plainStep(props.step.title)} />}>
+          <Show when={props.step.heading} fallback={<Rich text={plainStep(props.step.title)} flat />}>
             {(h) => (
               <>
                 {h()[locale()]}
                 <Show when={props.step.title}>
                   <span class="detail">
-                    <Rich text={props.step.title} />
+                    <Rich text={props.step.title} flat />
                   </span>
                 </Show>
               </>

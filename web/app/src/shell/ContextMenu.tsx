@@ -73,6 +73,7 @@ export function ContextMenu() {
       </button>
       <div class="ctx-menu" role="menu" hidden={!contextOpen()}>
         <input
+          name="filter"
           class="ctx-q"
           type="text"
           placeholder={t("ctx.filter")}

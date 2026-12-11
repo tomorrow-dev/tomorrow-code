@@ -409,6 +409,7 @@ function SessionsView() {
       <div class="searchbar">
         <Icon name="search" />
         <input
+          name="search"
           class="input"
           type="search"
           placeholder={t("journal.search_ph")}
@@ -463,6 +464,7 @@ function SessionsView() {
         <summary>{t("journal.more")}</summary>
         <div class="filters">
           <select
+            name="repo"
             class="select"
             aria-label={t("journal.repo")}
             value={repo()}
@@ -472,6 +474,7 @@ function SessionsView() {
             <For each={state.projects}>{(p) => <option value={p.id}>{p.id}</option>}</For>
           </select>
           <select
+            name="source"
             class="select"
             aria-label={t("journal.source")}
             value={source()}

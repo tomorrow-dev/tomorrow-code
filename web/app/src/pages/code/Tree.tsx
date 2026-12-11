@@ -138,6 +138,7 @@ export function SearchPane(props: { project: string; ws: Workspace; onOpen: () =
   return (
     <>
       <input
+        name="search"
         class="sr-in"
         placeholder={t("code.search_ph")}
         spellcheck={false}
@@ -200,6 +201,7 @@ export function GitPane(props: {
         <>
           <div class="commit">
             <textarea
+              name="commit-message"
               placeholder={t("code.commit_ph")}
               value={msg()}
               onInput={(e) => setMsg(e.currentTarget.value)}

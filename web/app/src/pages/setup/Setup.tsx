@@ -193,6 +193,7 @@ export default function Setup() {
                         }}
                       >
                         <input
+                          name="git-name"
                           class="input"
                           required
                           autocomplete="name"
@@ -202,6 +203,7 @@ export default function Setup() {
                           onInput={(e) => setName(e.currentTarget.value)}
                         />
                         <input
+                          name="git-email"
                           class="input"
                           required
                           type="email"

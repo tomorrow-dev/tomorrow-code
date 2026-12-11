@@ -549,6 +549,7 @@ export default function DecisionScreen() {
                     </For>
                   </div>
                   <textarea
+                    name="note"
                     class="note"
                     rows="2"
                     aria-label={d().kind === "delivery" ? t("drawer.send_back_note") : t("decide.own")}

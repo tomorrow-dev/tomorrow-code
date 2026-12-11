@@ -246,6 +246,7 @@ export default function Drawer() {
                 <Body d={d()} />
                 <Show when={sendingBack()}>
                   <textarea
+                    name="note"
                     class="note"
                     rows="3"
                     placeholder={t("drawer.send_back_note")}

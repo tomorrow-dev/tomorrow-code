@@ -73,6 +73,7 @@ export default function SkillEditor(props: {
             }
           >
             <input
+              name="skill-name"
               class="input"
               placeholder={t("ext.skill_name_ph")}
               spellcheck={false}
@@ -81,6 +82,7 @@ export default function SkillEditor(props: {
             />
             <Show when={props.project}>
               <select
+                name="skill-scope"
                 class="input"
                 value={user() ? "user" : "project"}
                 onChange={(e) => setUser(e.currentTarget.value === "user")}
@@ -102,6 +104,7 @@ export default function SkillEditor(props: {
         </div>
         <div class="sk-panes">
           <textarea
+            name="skill-body"
             class="input mono"
             spellcheck={false}
             readOnly={!editable()}

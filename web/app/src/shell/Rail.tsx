@@ -256,6 +256,7 @@ export function Rail() {
               <label>
                 {t("nav.group_budget")}
                 <input
+                  name="budget"
                   type="number"
                   min="0"
                   step="0.5"
@@ -271,6 +272,7 @@ export function Rail() {
               <label>
                 {t("nav.group_slots")}
                 <input
+                  name="slots"
                   type="number"
                   min="1"
                   step="1"

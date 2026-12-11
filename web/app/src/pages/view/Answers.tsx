@@ -70,6 +70,7 @@ export function Choices(props: { d: Decision; k: number; q: Question }) {
           <span class="qz-x">{t("decide.other_answer")}</span>
           <Show when={p().other}>
             <input
+              name="other"
               class="qz-free"
               type="text"
               placeholder={t("decide.other_hint")}

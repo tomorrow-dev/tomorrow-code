@@ -70,11 +70,18 @@ function Detail(props: { item: BacklogItem; close: () => void }) {
       >
         <label class="field">
           <span>{t("tell.title")}</span>
-          <input class="input" type="text" value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
+          <input
+            name="title"
+            class="input"
+            type="text"
+            value={title()}
+            onInput={(e) => setTitle(e.currentTarget.value)}
+          />
         </label>
         <label class="field">
           <span>{t("tell.status")}</span>
           <select
+            name="status"
             class="input"
             value={status()}
             onChange={(e) => setStatus(e.currentTarget.value as BacklogStatus)}
@@ -236,6 +243,7 @@ export default function Tell() {
         }}
       >
         <input
+          name="tell"
           class="input"
           type="text"
           value={heard() === null ? text() : t("tell.listening", { n: heard() ?? 0 })}

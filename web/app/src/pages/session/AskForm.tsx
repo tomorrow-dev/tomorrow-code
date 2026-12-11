@@ -169,6 +169,7 @@ export function AskForm(props: { d: SessionDetail }) {
                       )}
                     </For>
                     <input
+                      name="answer"
                       class="input"
                       type="text"
                       placeholder={t("session.ask.free")}
@@ -180,6 +181,7 @@ export function AskForm(props: { d: SessionDetail }) {
                     />
                     <Show when={noting()}>
                       <input
+                        name="note"
                         class="input"
                         type="text"
                         placeholder={t("session.ask.note")}

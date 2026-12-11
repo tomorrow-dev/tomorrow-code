@@ -42,6 +42,7 @@ function Dialog(props: { req: AskRequest }) {
                 }}
               >
                 <input
+                  name="answer"
                   class="input"
                   value={value()}
                   spellcheck={false}

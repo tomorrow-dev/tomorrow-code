@@ -1,4 +1,13 @@
-import { createEffect, createMemo, createSignal, For, type JSX, Show } from "solid-js";
+import {
+  createContext,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  Show,
+  useContext,
+} from "solid-js";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
 import { createParser, type Item, type Node } from "./md";
@@ -60,7 +69,7 @@ function ListItem(props: { it: Item }) {
   return (
     <li classList={{ task: props.it.task }}>
       <Show when={props.it.task}>
-        <input type="checkbox" checked={props.it.checked} disabled />
+        <input name="task" type="checkbox" checked={props.it.checked} disabled />
       </Show>
       <Blocks nodes={props.it.c} />
     </li>
@@ -80,20 +89,34 @@ function BlockNode(props: { n: Node }): JSX.Element {
           <Spans c={n.c} />
         </p>
       );
-    case "h":
-      return n.level <= 1 ? (
-        <h2 class="md-h1">
-          <Spans c={n.c} />
-        </h2>
-      ) : n.level === 2 ? (
-        <h3 class="md-h2">
-          <Spans c={n.c} />
-        </h3>
-      ) : (
-        <h4 class="md-h3">
-          <Spans c={n.c} />
-        </h4>
+    case "h": {
+      const top = useContext(Top);
+      const look = n.level <= 1 ? "md-h1" : n.level === 2 ? "md-h2" : "md-h3";
+      const rank = () => n.level - top();
+      return (
+        <Show
+          when={rank() > 0}
+          fallback={
+            <h2 class={look}>
+              <Spans c={n.c} />
+            </h2>
+          }
+        >
+          <Show
+            when={rank() > 1}
+            fallback={
+              <h3 class={look}>
+                <Spans c={n.c} />
+              </h3>
+            }
+          >
+            <h4 class={look}>
+              <Spans c={n.c} />
+            </h4>
+          </Show>
+        </Show>
       );
+    }
     case "list": {
       const items = <For each={n.items}>{(it) => <ListItem it={it} />}</For>;
       return n.ordered ? <ol start={n.start}>{items}</ol> : <ul>{items}</ul>;
@@ -144,13 +167,24 @@ function BlockNode(props: { n: Node }): JSX.Element {
   }
 }
 
+/**
+ * The level of the first-rank headings of a text: they become `h2` under the `h1` of the page, the others follow, so
+ * that a text which starts at `##` never skips a level for a screen reader. The look stays the one of the written level.
+ */
+const Top = createContext<() => number>(() => 1);
+
 /** Markdown (an answer, a plan) rendered from plain data; `code` spans and path links open their file. */
 export function Markdown(props: { text: string; class?: string }) {
   const parse = createParser();
   const nodes = createMemo<Node[]>((prev) => share(prev, parse(props.text)), []);
+  const top = createMemo(() =>
+    nodes().reduce((min, n) => (n.t === "h" && n.level < min ? n.level : min), Number.POSITIVE_INFINITY),
+  );
   return (
     <div class={`md ${props.class ?? ""}`}>
-      <Blocks nodes={nodes()} />
+      <Top.Provider value={top}>
+        <Blocks nodes={nodes()} />
+      </Top.Provider>
     </div>
   );
 }

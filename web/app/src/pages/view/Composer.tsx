@@ -597,6 +597,7 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
         </Show>
         <div class="cmp-bar">
           <input
+            name="attachments"
             type="file"
             multiple
             hidden

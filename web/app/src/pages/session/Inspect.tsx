@@ -317,6 +317,7 @@ function Plan(props: { d: SessionDetail; onClose: () => void }) {
                 </For>
                 <div class="row">
                   <input
+                    name="plan-note"
                     class="input"
                     value={line()}
                     placeholder={t("session.plan.tell")}

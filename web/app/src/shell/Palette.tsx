@@ -323,6 +323,7 @@ export default function Palette() {
     >
       <div class="palette" role="dialog" aria-label={t("palette.aria")}>
         <input
+          name="command"
           ref={input}
           type="text"
           placeholder={

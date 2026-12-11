@@ -180,6 +180,7 @@ export function PermissionCard(props: { d: SessionDetail }) {
             <Show when={p().rule && !p().irreversible}>
               <div class="perm-rule">
                 <input
+                  name="rule"
                   class="input"
                   value={rule()}
                   spellcheck={false}
@@ -188,6 +189,7 @@ export function PermissionCard(props: { d: SessionDetail }) {
                   onKeyDown={(e) => e.key === "Enter" && always(p().id)}
                 />
                 <select
+                  name="scope"
                   class="select"
                   aria-label={t("session.perm.scope")}
                   value={scope()}
@@ -223,6 +225,7 @@ export function PermissionCard(props: { d: SessionDetail }) {
           </div>
           <Show when={noting()}>
             <input
+              name="note"
               class="input"
               value={text()}
               placeholder={p().kind === "exit_plan" ? t("session.perm.comment") : t("session.perm.instead")}

@@ -97,6 +97,7 @@ export function NoSource(props: { project: Project }) {
             }}
           >
             <input
+              name="target"
               aria-label={t(`nosource.target.${tracker()}`)}
               placeholder={t(`nosource.target.${tracker()}`)}
               value={target()}
@@ -104,6 +105,7 @@ export function NoSource(props: { project: Project }) {
             />
             <Show when={tracker() !== "command"}>
               <input
+                name="token"
                 type="password"
                 autocomplete="off"
                 aria-label={t(tracker() === "jira" ? "nosource.token.jira" : "nosource.token")}

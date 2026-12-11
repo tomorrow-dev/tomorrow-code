@@ -283,7 +283,7 @@ export default function SessionPage() {
         >
           {(detail) => (
             <div class="sess" classList={{ "with-panel": panelOpen() }}>
-              <div class="s-col">
+              <main class="s-col">
                 <Show when={session.buffered() && !heldDismissed()}>
                   <div class="banner soft" role="status">
                     <span>{t("session.stream_buffered")}</span>
@@ -512,7 +512,7 @@ export default function SessionPage() {
                     <CostLine d={detail()} />
                   </div>
                 </div>
-              </div>
+              </main>
               <Show when={panelOpen()}>
                 <div class="panel-veil" onClick={() => setPanel(false)} />
               </Show>

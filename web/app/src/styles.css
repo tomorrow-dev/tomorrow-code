@@ -2314,6 +2314,22 @@ body.compact-rail .nav .count {
 }
 
 /* Composer partagé (nouvelle session, session) */
+/* Headings of Markdown (answers, plans, the body of an item): their look follows the written level, not the tag. */
+.md :is(h2, h3, h4) {
+  margin: 1.4em 0 0.5em;
+  color: var(--strong);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.md .md-h1 {
+  font-size: var(--fs-xl);
+}
+.md .md-h2 {
+  font-size: var(--fs-lg);
+}
+.md .md-h3 {
+  font-size: var(--fs);
+}
 .cmp {
   position: relative;
   border: 1px solid var(--border);

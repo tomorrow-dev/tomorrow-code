@@ -497,6 +497,7 @@ export default function Autonomie() {
             <Show when={identity() && view()?.git.identity_missing}>
               <form class="au-id" onSubmit={saveIdentity}>
                 <input
+                  name="name"
                   class="input"
                   required
                   autocomplete="name"
@@ -506,6 +507,7 @@ export default function Autonomie() {
                   onInput={(e) => setName(e.currentTarget.value)}
                 />
                 <input
+                  name="email"
                   class="input"
                   required
                   type="email"

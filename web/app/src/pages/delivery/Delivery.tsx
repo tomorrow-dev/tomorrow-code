@@ -107,6 +107,7 @@ export function DeliveryView(props: { pr: string; page?: boolean }) {
                     </div>
                     <Show when={sendingBack()}>
                       <textarea
+                        name="note"
                         class="note"
                         rows="3"
                         placeholder={t("drawer.send_back_note")}
@@ -235,7 +236,7 @@ export function DeliveryView(props: { pr: string; page?: boolean }) {
                         <details class="z" open={p.open} style={i() === 0 ? "border-top:0" : undefined}>
                           <summary>
                             <span class="what">
-                              <span class="ok">✓</span> <Rich text={p.label} />
+                              <span class="ok">✓</span> <Rich text={p.label} flat />
                             </span>
                             <span class="side num">{p.summary}</span>
                           </summary>

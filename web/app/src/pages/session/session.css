@@ -531,21 +531,6 @@
 .md li.task > p {
   display: inline;
 }
-.md :is(h2, h3, h4) {
-  margin: 1.4em 0 0.5em;
-  color: var(--strong);
-  font-weight: 600;
-  line-height: 1.3;
-}
-.md .md-h1 {
-  font-size: 1.3em;
-}
-.md .md-h2 {
-  font-size: 1.15em;
-}
-.md .md-h3 {
-  font-size: 1em;
-}
 .md strong {
   color: var(--strong);
   font-weight: 600;
