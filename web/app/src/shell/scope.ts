@@ -43,6 +43,9 @@ export const registry = derived.registry;
 export const refetchRegistry = (): void => void derived.refetch();
 export const currentGroup = derived.currentGroup;
 
+/** The project a read of the daemon is narrowed to (`?p=`): none for a group, kept by `inScope` on the page. */
+export const scopedProject = (): string => (currentGroup() ? "" : project());
+
 /** The group of the project `id` of the Vue (its folder), if any. */
 export const groupOf = (id: string): ProjectGroup | undefined => {
   const reg = registry();

@@ -7,9 +7,9 @@ import type { CapacityReport } from "../../gen/CapacityReport";
 import { locale, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { Bold } from "../../rich";
-import { href, navigate, project } from "../../router";
+import { href, navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
-import { inScope } from "../../shell/scope";
+import { inScope, scopedProject } from "../../shell/scope";
 import { hideTip, showTip, tip } from "../../tip";
 import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
@@ -366,7 +366,7 @@ function Hero(props: { rep: CapacityReport }) {
 }
 
 export default function Capacite() {
-  const [report, { refetch }] = createResource(() => ({ p: project() }), load);
+  const [report, { refetch }] = createResource(() => ({ p: scopedProject() }), load);
   const now = () => Math.floor(Date.now() / 1000);
   const r = () => report();
   const avgLoad = createMemo(() => {

@@ -5,7 +5,7 @@ import type { EveningSummary } from "../../gen/EveningSummary";
 import { t } from "../../i18n";
 import { getJson, http } from "../../net";
 import { createResource } from "../../resource";
-import { project } from "../../router";
+import { scopedProject } from "../../shell/scope";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Rich } from "../session/Rich";
 
@@ -25,7 +25,9 @@ const hours = (at: string | null): string[] => {
 const morning = () => new Date().getHours() < 12;
 
 export default function Evening() {
-  const [data, { mutate, refetch }] = createResource(() => ({ p: project() }), load, { initialValue: null });
+  const [data, { mutate, refetch }] = createResource(() => ({ p: scopedProject() }), load, {
+    initialValue: null,
+  });
   const shown = () => {
     const s = data();
     return s &&

@@ -9,7 +9,7 @@ import { locale, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { href, project } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
-import { inScope } from "../../shell/scope";
+import { inScope, scopedProject } from "../../shell/scope";
 import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import "./prs.css";
@@ -106,7 +106,7 @@ function Row(props: { pr: PullRequest }) {
 }
 
 export default function Prs() {
-  const [data, { refetch }] = createResource(() => ({ p: project() }), load);
+  const [data, { refetch }] = createResource(() => ({ p: scopedProject() }), load);
   const items = () => (data()?.items ?? []).filter((p) => inScope(p.project));
   const ready = () => items().filter((p) => p.state === "ready").length;
   const scoped = () => state.projects.find((p) => p.id === project());
