@@ -1,7 +1,7 @@
 ---
 id: irnk
 title: "Page Compatibilité Claude Code (ce qui est lu, équivalent, différent ; rien n'est modifié chez Claude Code)."
-status: todo
+status: done
 milestone: usage-quotidien-premium
 rank: zzzqw
 ---

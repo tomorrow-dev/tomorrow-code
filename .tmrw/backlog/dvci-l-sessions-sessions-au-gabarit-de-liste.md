@@ -1,7 +1,7 @@
 ---
 id: dvci
 title: "L-sessions. Sessions au gabarit de liste, En cours devient un filtre, panneau d'aperçu, recherche."
-status: doing
+status: done
 milestone: usage-quotidien-premium
 rank: zzzqi
 ---

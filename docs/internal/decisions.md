@@ -1967,3 +1967,8 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 - Pour une grosse tâche, l'agent propose dans le fil de la confier en autonome (« Confier » / « Continuer ici »).
   - Livré par l'outil différé `SuggestDelegation` (titre, raison, intention autonome) : offert à la conversation principale d'une session avec une personne et un daemon, ni en `-p`, ni dans un worker, ni à un sous-agent, ni en ACP. Le TUI et le web le montrent comme une question à deux choix ; « Confier » dépose l'intention en travail autonome (`launch_autonomous`, `intent` avec `autonomous: true`), « Continuer ici » est le défaut que prend le délai des questions.
 - Fermer (Ctrl-C deux fois, `/exit`, terminal fermé) ne demande rien si rien ne tourne ; sinon « Continuer en arrière-plan (Entrée) / Arrêter / Annuler ». Une session fermée reste reprenable. Sur le web, quitter la page n'arrête jamais rien.
+
+## Niveau de détail abandonné, Ma semaine fondue (2026-12-11)
+
+- **Niveau de détail** (Simple / Standard / Détaillé, décision du 2026-12-09) : abandonné. La règle « secondaire replié, aucun jargon » de la refonte du 2026-12-11 en tient lieu ; un seul niveau, moins de cas à tester.
+- **Ma semaine** : pas d'écran à part. La ligne de semaine de l'accueil ouvre le Bilan du Journal réglé sur la semaine, qui gagne la phrase de prévision et les trois prochaines décisions.

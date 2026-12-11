@@ -1,7 +1,7 @@
 ---
 id: 4bsi
 title: "L-session. Page session sur un axe de 720 px, outils groupés, diff dans le panneau, dock à 8 contrôles, feuilles sans jargon, permission dans le fil."
-status: doing
+status: done
 milestone: usage-quotidien-premium
 rank: zzzqk
 ---

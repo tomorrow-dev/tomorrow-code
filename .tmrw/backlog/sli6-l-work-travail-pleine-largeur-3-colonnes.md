@@ -1,7 +1,7 @@
 ---
 id: sli6
 title: "L-work. Travail pleine largeur, 3 colonnes défilantes de 30 éléments puis la suite, panneau de détail ?item=."
-status: doing
+status: done
 milestone: usage-quotidien-premium
 rank: zzzqh
 ---

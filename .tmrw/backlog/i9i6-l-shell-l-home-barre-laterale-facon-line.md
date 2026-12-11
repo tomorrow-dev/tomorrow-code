@@ -1,7 +1,7 @@
 ---
 id: i9i6
 title: "L-shell + L-home. Barre latérale façon Linear, palette et aide clavier ; accueil centré sur la saisie (3 blocs), compositeur replié, un seul vocabulaire d'autonomie."
-status: doing
+status: done
 milestone: usage-quotidien-premium
 rank: zzzqg
 ---

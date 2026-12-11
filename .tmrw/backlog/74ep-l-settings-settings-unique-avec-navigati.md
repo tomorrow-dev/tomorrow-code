@@ -1,7 +1,7 @@
 ---
 id: 74ep
 title: "L-settings. /settings unique avec navigation à gauche, Système, Permissions et Projets fusionnés, doublons retirés."
-status: doing
+status: done
 milestone: usage-quotidien-premium
 rank: zzzqj
 ---
