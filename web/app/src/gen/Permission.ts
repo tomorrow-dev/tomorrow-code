@@ -9,7 +9,7 @@ export type Permission = { id: string,
  */
 agent: string | null, tool: string, 
 /**
- * `call`, `enter_plan` or `exit_plan`.
+ * `call`, `enter_plan`, `exit_plan` or `delegation`.
  */
 kind: string, 
 /**
@@ -39,4 +39,8 @@ plan?: string, file?: string,
 /**
  * The text an `Edit` or a `Write` proposes, which the person may rewrite before allowing it.
  */
-proposal?: string, };
+proposal?: string, 
+/**
+ * The task a `delegation` files as autonomous work when the person hands it off.
+ */
+intention?: string, };

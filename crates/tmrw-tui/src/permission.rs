@@ -80,6 +80,7 @@ pub enum Choice {
     Call(CallChoice),
     EnterPlan(EnterChoice),
     ExitPlan(PlanChoice),
+    Delegate(DelegateChoice),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +99,14 @@ pub enum EnterChoice {
     Enter,
     /// Start implementing now.
     Decline,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DelegateChoice {
+    /// File the task as autonomous work.
+    HandOff,
+    /// Go on with it in the conversation.
+    Here,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,6 +140,10 @@ impl Choice {
                 Self::ExitPlan(PlanChoice::Manual),
                 Self::ExitPlan(PlanChoice::KeepPlanning),
             ],
+            Topic::Delegation { .. } => vec![
+                Self::Delegate(DelegateChoice::HandOff),
+                Self::Delegate(DelegateChoice::Here),
+            ],
             // The form takes them.
             Topic::Inquiry(_) => Vec::new(),
         }
@@ -142,6 +155,7 @@ impl Choice {
             Topic::Call { .. } => Some(Self::Call(CallChoice::No)),
             Topic::EnterPlan => Some(Self::EnterPlan(EnterChoice::Decline)),
             Topic::ExitPlan { .. } => Some(Self::ExitPlan(PlanChoice::KeepPlanning)),
+            Topic::Delegation { .. } => Some(Self::Delegate(DelegateChoice::Here)),
             Topic::Inquiry(_) => None,
         }
     }
@@ -167,6 +181,8 @@ pub struct Decision {
     pub scope: RuleScope,
     /// What the user typed for the model, for a choice that says something.
     pub instruction: Option<String>,
+    /// The task to file as autonomous work, for [`DelegateChoice::HandOff`].
+    pub intention: Option<String>,
 }
 
 #[derive(Debug)]
@@ -618,9 +634,10 @@ impl Dialog {
         let draft = self.draft.take().map(|draft| draft.trim().to_owned());
         let scope = std::mem::take(&mut self.scope);
         let Pending { id, question, .. } = self.next()?;
-        let rule = match question.topic {
-            Topic::Call { rule, .. } => draft.or(rule),
-            _ => None,
+        let (rule, intention) = match question.topic {
+            Topic::Call { rule, .. } => (draft.or(rule), None),
+            Topic::Delegation { intention, .. } => (None, Some(intention)),
+            _ => (None, None),
         };
         Some(Decision {
             id,
@@ -628,6 +645,7 @@ impl Dialog {
             rule,
             scope,
             instruction: instruction.filter(|text| !text.trim().is_empty()),
+            intention,
         })
     }
 }

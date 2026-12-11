@@ -439,6 +439,9 @@ impl Harness {
         let tmrw_dir = tmrw_config::Dirs::from_vars(&env.vars)
             .ok()
             .map(|dirs| dirs.config().to_path_buf());
+        let daemon_socket = tmrw_config::Dirs::from_vars(&env.vars)
+            .ok()
+            .map(|dirs| dirs.daemon_socket());
         let user_dirs = tmrw_dir
             .clone()
             .into_iter()
@@ -1232,6 +1235,13 @@ impl Harness {
                         &guard,
                     )),
                 ]);
+                // Handing a big task off needs a daemon to file it.
+                if daemon_runs(daemon_socket.as_deref()).await {
+                    services.deferred().add([Arc::new(Guarded::new(
+                        tmrw_tools::SuggestDelegation::new(),
+                        &guard,
+                    )) as Arc<dyn Tool>]);
+                }
                 Vec::new()
             }
             Audience::Headless if tasks == subagents::TaskTools::Off => vec![
@@ -1987,6 +1997,14 @@ fn router_mode(
             warnings.push(format!("{error}: the Router stays in shadow"));
             tmrw_core::RouterMode::default()
         }
+    }
+}
+
+/// Whether the daemon of this machine answers: autonomous work can be filed.
+async fn daemon_runs(socket: Option<&Path>) -> bool {
+    match socket {
+        Some(socket) => crate::daemon::Client::connect(socket).await.is_ok(),
+        None => false,
     }
 }
 

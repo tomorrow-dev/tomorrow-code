@@ -1893,6 +1893,7 @@ fn permission(id: &str, question: &tmrw_tools::Question) -> tmrw_web_types::Perm
         plan: None,
         file: None,
         proposal: None,
+        intention: None,
     };
     match &question.topic {
         Topic::Call {
@@ -1913,6 +1914,16 @@ fn permission(id: &str, question: &tmrw_tools::Question) -> tmrw_web_types::Perm
             p.kind = "exit_plan".into();
             p.plan = plan.clone();
             p.file = file.clone();
+        }
+        Topic::Delegation {
+            title,
+            reason,
+            intention,
+        } => {
+            p.kind = "delegation".into();
+            p.summary = title.clone();
+            p.reason = reason.clone();
+            p.intention = Some(intention.clone());
         }
         Topic::Inquiry(_) => {}
     }

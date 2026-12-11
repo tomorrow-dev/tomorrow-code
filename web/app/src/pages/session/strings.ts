@@ -396,6 +396,14 @@ export const fr = {
   "session.perm.keep": "Non, continuer à planifier",
   "session.perm.comment": "Ce qu'il faut changer au plan",
   "session.perm.noplan": "Aucun plan écrit.",
+  "session.perm.delegate_title": "Confier en autonome ?",
+  "session.perm.delegate_note":
+    "Cadrée avec tes réponses, puis menée seule à part : cette conversation reste libre.",
+  "session.perm.hand_off": "Confier en autonome",
+  "session.perm.here": "Continuer ici (recommandé)",
+  "session.perm.handed_off":
+    "Confié en autonome : ses questions arrivent dans la boîte de réception, suis-le dans Travail",
+  "session.perm.hand_off_failed": "Impossible de la confier : la tâche continue ici",
   "session.ask.note": "Note (Tab)",
   "session.review.title": "Revue du tour",
   "session.review.btn": "Revue",
@@ -831,6 +839,13 @@ export const en: Record<keyof typeof fr, string> = {
   "session.perm.keep": "No, keep planning",
   "session.perm.comment": "What to change in the plan",
   "session.perm.noplan": "No plan was written.",
+  "session.perm.delegate_title": "Hand off to autonomous work?",
+  "session.perm.delegate_note":
+    "Framed with your answers, then carried out on its own: this conversation stays free.",
+  "session.perm.hand_off": "Hand off to autonomous work",
+  "session.perm.here": "Continue here (recommended)",
+  "session.perm.handed_off": "Handed off: its questions come to the inbox, follow it in Work",
+  "session.perm.hand_off_failed": "Could not hand it off: the task goes on here",
   "session.ask.note": "Note (Tab)",
   "session.review.title": "Turn review",
   "session.review.btn": "Review",

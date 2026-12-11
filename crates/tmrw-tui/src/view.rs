@@ -23,7 +23,7 @@ use crate::conversation::{
 use crate::inquiry::{self, Form, Page};
 use crate::links::Link;
 use crate::narration;
-use crate::permission::{CallChoice, Choice, EnterChoice, PlanChoice};
+use crate::permission::{CallChoice, Choice, DelegateChoice, EnterChoice, PlanChoice};
 use crate::shell::ShellOutput;
 use crate::theme::Theme;
 use crate::words;
@@ -1986,6 +1986,7 @@ fn dialog_rows(
         Topic::Call { .. } => question.tool.clone(),
         Topic::EnterPlan => words::permission::enter_plan_title(lang).to_owned(),
         Topic::ExitPlan { .. } => words::permission::exit_plan_title(lang).to_owned(),
+        Topic::Delegation { .. } => words::permission::delegate_title(lang).to_owned(),
         Topic::Inquiry(_) => question.tool.clone(),
     };
     if total > 1 {
@@ -2035,6 +2036,10 @@ fn dialog_rows(
             Choice::ExitPlan(PlanChoice::KeepPlanning) => {
                 words::permission::keep_planning(lang).to_owned()
             }
+            Choice::Delegate(DelegateChoice::HandOff) => {
+                words::permission::hand_off(lang).to_owned()
+            }
+            Choice::Delegate(DelegateChoice::Here) => words::permission::here(lang).to_owned(),
         };
         let (mark, style) = match at == dialog.selected() {
             true => ("❯", Style::new().fg(theme.accent)),
@@ -2128,6 +2133,21 @@ fn dialog_rows(
                 dialog.scroll(),
             ));
             body.push(lead);
+        }
+        Topic::Delegation { title, reason, .. } => {
+            body.extend(
+                wrap::words(&clean(title), inner)
+                    .into_iter()
+                    .take(2)
+                    .map(|text| Line::styled(format!("  {text}"), bold)),
+            );
+            body.extend(
+                wrap::words(&clean(reason), inner)
+                    .into_iter()
+                    .take(3)
+                    .map(|text| Line::from(format!("  {text}"))),
+            );
+            body.push(dim(line(words::permission::delegate_body(lang)), theme));
         }
         // Shown by `inquiry_rows`.
         Topic::Inquiry(_) => {}
@@ -5093,6 +5113,31 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         assert!(screen.contains("❯ 1. Yes, enter plan mode"), "{screen}");
         assert!(
             screen.contains("  2. No, start implementing now"),
+            "{screen}"
+        );
+    }
+
+    #[test]
+    fn a_big_task_is_offered_to_hand_off_with_continue_here_recommended() {
+        let mut app = app().with_control(Arc::new(Modes));
+        app.send("go".into());
+        app.on_event(&plan_request(Topic::Delegation {
+            title: "Port the store to SQLite".into(),
+            reason: "It spans twelve files and three migrations.".into(),
+            intention: "Port the store to SQLite.".into(),
+        }));
+
+        let screen = screen(&mut app, 100, 20);
+
+        assert!(screen.contains("Hand off to autonomous work?"), "{screen}");
+        assert!(screen.contains("Port the store to SQLite"), "{screen}");
+        assert!(screen.contains("twelve files"), "{screen}");
+        assert!(
+            screen.contains("❯ 1. Hand off to autonomous work"),
+            "{screen}"
+        );
+        assert!(
+            screen.contains("  2. Continue here (recommended)"),
             "{screen}"
         );
     }

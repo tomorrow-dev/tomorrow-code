@@ -117,6 +117,7 @@ impl ToolKind {
             | "GetGoal"
             | "PauseGoal"
             | "AskUserQuestion"
+            | "SuggestDelegation"
             | "ReportFindings"
             | "ListMcpResourcesTool"
             | "ReadMcpResourceTool"

@@ -2304,7 +2304,7 @@ pub struct Permission {
     /// The subagent that asks; `None` for the main conversation.
     pub agent: Option<String>,
     pub tool: String,
-    /// `call`, `enter_plan` or `exit_plan`.
+    /// `call`, `enter_plan`, `exit_plan` or `delegation`.
     pub kind: String,
     /// The input of the call in a line.
     pub summary: String,
@@ -2331,6 +2331,10 @@ pub struct Permission {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub proposal: Option<String>,
+    /// The task a `delegation` files as autonomous work when the person hands it off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub intention: Option<String>,
 }
 
 /// One finding of a code review.

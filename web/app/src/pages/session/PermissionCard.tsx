@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, lazy, onCleanup, onMount, Show, Suspense } from "solid-js";
-import { send } from "../../data";
+import { ask, send } from "../../data";
 import type { Answer } from "../../gen/Answer";
 import type { RuleScope } from "../../gen/RuleScope";
 import type { SessionDetail } from "../../gen/SessionDetail";
@@ -40,6 +40,11 @@ export function PermissionCard(props: { d: SessionDetail }) {
       return [
         { label: t("session.perm.enter"), run: () => answer(p.id, { type: "allow" }) },
         { label: t("session.perm.decline"), run: () => deny(p.id) },
+      ];
+    if (p.kind === "delegation")
+      return [
+        { label: t("session.perm.hand_off"), run: () => void handOff(p.id, p.intention ?? p.summary) },
+        { label: t("session.perm.here"), run: () => deny(p.id) },
       ];
     if (p.kind === "exit_plan")
       return [
@@ -124,6 +129,19 @@ export function PermissionCard(props: { d: SessionDetail }) {
     setChosen(null);
     setEdited(null);
   };
+  /** Files the task as autonomous work, then lets the model know; a refusal keeps it here. */
+  const handOff = async (id: string, intention: string) => {
+    setDone([...done(), id]);
+    const reply = await ask({
+      cmd: "intent",
+      text: intention,
+      project: props.d.head.project || null,
+      autonomous: true,
+    });
+    const filed = reply?.reply === "framing";
+    toast(t(filed ? "session.perm.handed_off" : "session.perm.hand_off_failed"), { error: !filed });
+    answer(id, filed ? { type: "allow" } : { type: "deny", instruction: null });
+  };
   const lines = (text: string) => text.split("\n").length;
   return (
     <Show when={current()}>
@@ -134,7 +152,9 @@ export function PermissionCard(props: { d: SessionDetail }) {
               ? t("session.perm.enter_title")
               : p().kind === "exit_plan"
                 ? t("session.perm.exit_title")
-                : t("session.perm.ask_title", { tool: p().tool })}
+                : p().kind === "delegation"
+                  ? t("session.perm.delegate_title")
+                  : t("session.perm.ask_title", { tool: p().tool })}
             <Show when={open().length > 1}>
               <span class="muted"> · {t("session.perm.of", { n: at() + 1, total: open().length })}</span>
               <button class="btn" type="button" aria-label={t("session.perm.prev")} onClick={() => move(-1)}>
@@ -185,6 +205,11 @@ export function PermissionCard(props: { d: SessionDetail }) {
           </Show>
           <Show when={p().kind === "exit_plan"}>
             <Markdown class="plan" text={p().plan ?? t("session.perm.noplan")} />
+          </Show>
+          <Show when={p().kind === "delegation"}>
+            <strong>{p().summary}</strong>
+            <span>{p().reason}</span>
+            <span class="muted">{t("session.perm.delegate_note")}</span>
           </Show>
           <div class="ask-options">
             <For each={choices()}>

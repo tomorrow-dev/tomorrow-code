@@ -65,7 +65,8 @@ use crate::mentions;
 use crate::pager::Pager;
 use crate::permission::Cycle;
 use crate::permission::{
-    CallChoice, Choice, Decision, Dialog, EnterChoice, PermissionControl, PlanChoice,
+    CallChoice, Choice, Decision, DelegateChoice, Dialog, EnterChoice, PermissionControl,
+    PlanChoice,
 };
 use crate::permissions_panel::{PermissionsOutcome, PermissionsPanel};
 use crate::picker::{Choice as Picked, Item, Picker};
@@ -4869,6 +4870,7 @@ impl App {
             rule,
             scope,
             instruction,
+            intention,
         } = decision;
         if let Some(held) = id.strip_prefix(INBOUND) {
             let answer = match choice {
@@ -4897,8 +4899,31 @@ impl App {
             Choice::ExitPlan(PlanChoice::Manual) => Answer::AllowIn {
                 mode: ApprovedMode::Default,
             },
+            Choice::Delegate(DelegateChoice::HandOff) => self.hand_off(intention),
+            Choice::Delegate(DelegateChoice::Here) => Answer::Deny { instruction: None },
         };
         Some(Self::answer_command(id, answer))
+    }
+
+    /// Files `intention` as autonomous work and says where to follow it; a launch that fails
+    /// keeps the task here.
+    fn hand_off(&mut self, intention: Option<String>) -> Answer {
+        let filed = match (&self.host, intention) {
+            (Some(host), Some(intention)) => host.launch_autonomous(&intention),
+            _ => Err(String::new()),
+        };
+        match filed {
+            Ok(()) => {
+                self.notice(Level::Info, words::permission::handed_off(self.lang));
+                Answer::Allow
+            }
+            Err(message) => {
+                if !message.is_empty() {
+                    self.notice(Level::Error, message);
+                }
+                Answer::Deny { instruction: None }
+            }
+        }
     }
 
     /// A plan to approve is in front.

@@ -17,6 +17,10 @@ pub async fn answer(
     call: Option<&str>,
     question: &Question,
 ) -> Answer {
+    // Nothing files autonomous work for an editor: the task stays in the conversation.
+    if matches!(question.topic, Topic::Delegation { .. }) {
+        return refusal();
+    }
     let (title, rule) = match &question.topic {
         Topic::Call {
             summary,

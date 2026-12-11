@@ -73,6 +73,16 @@ pub enum Topic {
     /// `AskUserQuestion`: questions with choices that the person answers ([`Answer::Replied`])
     /// rather than allowing a call.
     Inquiry(Inquiry),
+    /// `SuggestDelegation`: hand a big task to autonomous work ([`Answer::Allow`], once the
+    /// client filed `intention`) or go on here (a refusal, which the delay takes too).
+    Delegation {
+        /// The task in a few words.
+        title: String,
+        /// Why it would gain from being framed and carried out on its own.
+        reason: String,
+        /// The task as it is filed, readable without the conversation.
+        intention: String,
+    },
 }
 
 /// Claude Code's note on a command that may lose something (`Note: may discard uncommitted

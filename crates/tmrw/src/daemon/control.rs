@@ -226,6 +226,7 @@ impl Control {
                 let what = match &question.topic {
                     Topic::Inquiry(_) => "a question".to_owned(),
                     Topic::ExitPlan { .. } => "a plan to approve".to_owned(),
+                    Topic::Delegation { .. } => "a choice: hand off or continue here".to_owned(),
                     _ => format!("permission for {}", question.tool),
                 };
                 Some((JobState::Waiting, Some(what)))

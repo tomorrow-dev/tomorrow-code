@@ -156,6 +156,8 @@ impl Approver for Desk {
                     notes: Default::default(),
                 })
             }
+            // Going on here: the delay never hands a task off by itself.
+            Topic::Delegation { .. } if !self.delay.is_zero() => Some(refused()),
             _ => None,
         };
         let delay = self.delay;

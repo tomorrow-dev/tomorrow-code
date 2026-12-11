@@ -27,6 +27,18 @@ const MANUAL: Localized = Localized::new(
     "Yes, manually approve edits",
 );
 const KEEP_PLANNING: Localized = Localized::new("Non, continuer à planifier", "No, keep planning");
+const DELEGATE_TITLE: Localized =
+    Localized::new("Confier en autonome ?", "Hand off to autonomous work?");
+const DELEGATE_BODY: Localized = Localized::new(
+    "Cadrée avec tes réponses, puis menée seule à part : cette conversation reste libre.",
+    "Framed with your answers, then carried out on its own: this conversation stays free.",
+);
+const HAND_OFF: Localized = Localized::new("Confier en autonome", "Hand off to autonomous work");
+const HERE: Localized = Localized::new("Continuer ici (recommandé)", "Continue here (recommended)");
+const HANDED_OFF: Localized = Localized::new(
+    "Confié en autonome : ses questions arrivent dans /inbox, et tu le suis dans Travail sur le web.",
+    "Handed off: its questions come to /inbox, and you follow it in Work on the web.",
+);
 const COMMANDS: Localized = Localized::new("les commandes {}", "{} commands");
 const ALWAYS_HERE: Localized = Localized::new(
     "Oui, et ne plus demander pour {} dans {}",
@@ -159,6 +171,28 @@ pub(crate) fn enter_plan(lang: Lang) -> &'static str {
 
 pub(crate) fn decline_plan(lang: Lang) -> &'static str {
     DECLINE_PLAN.get(lang)
+}
+
+pub(crate) fn delegate_title(lang: Lang) -> &'static str {
+    DELEGATE_TITLE.get(lang)
+}
+
+/// What handing off does, under the task and why the model offers it.
+pub(crate) fn delegate_body(lang: Lang) -> &'static str {
+    DELEGATE_BODY.get(lang)
+}
+
+pub(crate) fn hand_off(lang: Lang) -> &'static str {
+    HAND_OFF.get(lang)
+}
+
+pub(crate) fn here(lang: Lang) -> &'static str {
+    HERE.get(lang)
+}
+
+/// Where the work handed off is followed.
+pub(crate) fn handed_off(lang: Lang) -> &'static str {
+    HANDED_OFF.get(lang)
 }
 
 pub(crate) fn accept_edits(lang: Lang) -> &'static str {
