@@ -11,41 +11,32 @@ import {
 } from "solid-js";
 import { act } from "../../activity/store";
 import { ask as askDaemon, refusal, refusalAll, send, state } from "../../data";
-import { projectName } from "../../format";
+import { nowSecs, projectName } from "../../format";
+import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
-import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
 import type { Command } from "../../gen/Command";
 import type { ProposedSkill } from "../../gen/ProposedSkill";
-import { t } from "../../i18n";
+import { type Key, t } from "../../i18n";
 import { createResource } from "../../resource";
-import { navigate, param, project } from "../../router";
+import { navigate, param, project, setProject } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { inScope } from "../../shell/scope";
+import { inScope, inScopeCounts, scopedProject } from "../../shell/scope";
 import { ask as prompt, toast } from "../../ui";
-import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
-import { EmptyBig } from "../shared/EmptyBig";
-import { backlogStamp, bumpBacklog, loadBacklog } from "./backlog";
-import { parseFilter, type Row } from "./filter";
-import { covered, duplicates, handled, type KeyAction, keyAction, STATE_OF, typing, workAsked } from "./keys";
-import List, { Dot, dayLabel } from "./List";
-import { merge } from "./merge";
-import { asChip, CHIPS, type Chip, dueOf, GROUPS, groupOf, inChip, needsYou } from "./rows";
-import {
-  asScreen,
-  asView,
-  COLUMNS,
-  type Column,
-  column,
-  RECENT_S,
-  type Screen,
-  VIEWS,
-  type View,
-} from "./work";
-import "./backlog.css";
-import "./work.css";
+import { PageHeader } from "../../ui/PageHeader";
+import { Skeleton } from "../../ui/Skeleton";
 import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
+import { EmptyBig } from "../shared/EmptyBig";
+import { BOARD, backlogStamp, bumpBacklog, createBoard, loadBacklog } from "./backlog";
+import { parseFilter } from "./filter";
+import { covered, duplicates, handled, type KeyAction, keyAction, STATE_OF, typing, workAsked } from "./keys";
+import List, { ItemBadge, More, ProjectTag, StatusIcon, When } from "./List";
+import { merge } from "./merge";
+import { asChip, type Chip, inChip } from "./rows";
+import { asScreen, asView, type Screen, VIEWS, type View } from "./work";
+import "./backlog.css";
+import "./work.css";
 
 const Timeline = lazy(() => import("./Timeline"));
 const Advanced = lazy(() => import("./Advanced"));
@@ -54,8 +45,15 @@ const Triage = lazy(() => import("./Triage"));
 const Milestones = lazy(() => import("./Milestones"));
 
 const MOVE_PX = 5;
-const EDGE_PX = 40;
 const VIEW_KEY = "tmrw.work.view";
+
+/** The title of each column of the board. */
+export const LABEL: Record<BacklogColumn, Key> = { todo: "kb.todo", doing: "kb.doing", done: "kb.done" };
+/** The column of a state: an idea waits with what is to do, blocked and to review stay in progress. */
+export const columnOf = (s: BacklogStatus): BacklogColumn =>
+  s === "proposed" || s === "todo" ? "todo" : s === "done" ? "done" : "doing";
+const PRIORITY = { urgent: 0, high: 1, normal: 2, low: 3 } as const;
+type Sort = "recent" | "priority";
 
 interface Drag {
   id: string;
@@ -66,72 +64,42 @@ interface Drag {
   dx: number;
   dy: number;
 }
-interface Over {
-  col: string;
-  /** The card the dragged one lands before; none: at the end. */
-  before: string | null;
-}
 
-/** A card of the board: the title, a badge only when it matters, the milestone and the date. */
+/** A card of the board: its state, its title, then the project, what the state does not say, and its last change. */
 function Card(props: {
   item: BacklogItem;
-  milestone?: BacklogMilestone;
+  showProject: boolean;
   dragging?: boolean;
-  marked?: boolean;
   current?: boolean;
   picked?: boolean;
   open?: (item: BacklogItem) => void;
-  onUndo?: (item: BacklogItem) => void;
 }) {
   const item = () => props.item;
-  const group = () => groupOf(item());
-  const due = () => dueOf(item(), props.milestone);
   return (
     <div
-      class="kb-card"
-      classList={{
-        dragging: props.dragging,
-        marked: props.marked,
-        done: item().status === "done",
-        current: props.current,
-        picked: props.picked,
-      }}
+      class="wk-card"
+      classList={{ dragging: props.dragging, current: props.current, picked: props.picked }}
       data-id={item().id}
       aria-current={props.current ? "true" : undefined}
-      data-content
     >
-      <span class="grip" role="img" aria-label={t("kb.grip", { title: plainText(item().title) })} />
-      <button
-        class="kb-title"
-        type="button"
-        aria-label={t("wk.open", { title: plainText(item().title) })}
-        onClick={() => props.open?.(item())}
-      >
-        <Rich text={item().title} />
-      </button>
-      <Show when={group() === "turn" || group() === "blocked" || group() === "doing"}>
-        <span
-          class="kb-badge"
-          classList={{ you: group() === "turn", bad: group() === "blocked", run: group() === "doing" }}
+      <div class="wk-card-top">
+        <StatusIcon item={item()} />
+        <button
+          class="wk-card-title"
+          type="button"
+          aria-label={t("wk.open", { title: plainText(item().title) })}
+          onClick={() => props.open?.(item())}
         >
-          {group() === "turn" ? t("wl.turn") : group() === "blocked" ? t("wl.blocked") : t("wl.working")}
-        </span>
-      </Show>
-      <div class="kb-meta">
-        <Show when={props.milestone}>{(m) => <span class="kb-ms">{m().title}</span>}</Show>
-        <Show when={!project()}>
-          <span class="kb-proj muted">
-            <span class={`pdot p${state.projects.find((p) => p.id === item().project)?.color ?? 0}`} />
-            {projectName(item().project)}
-          </span>
-        </Show>
-        <span class="kb-due">{due() ? dayLabel(due() as string) : "—"}</span>
-      </div>
-      <Show when={item().status === "done" && item().links.some((l) => l.kind === "pr")}>
-        <button class="btn sm ghost" type="button" onClick={() => void props.onUndo?.(item())}>
-          {t("kb.undo_delivery")}
+          <Rich text={item().title} />
         </button>
-      </Show>
+      </div>
+      <div class="wk-card-meta">
+        <Show when={props.showProject}>
+          <ProjectTag id={item().project} />
+        </Show>
+        <ItemBadge item={item()} />
+        <When at={item().updated_at} />
+      </div>
     </div>
   );
 }
@@ -162,7 +130,7 @@ function Propose(props: { target: string; done: () => void }) {
       <p>{t("rm.propose_hint")}</p>
       <label>
         <span class="muted">{t("rm.goal")}</span>
-        <input type="text" value={goal()} onInput={(e) => setGoal(e.currentTarget.value)} />
+        <input type="text" name="goal" value={goal()} onInput={(e) => setGoal(e.currentTarget.value)} />
       </label>
       <button class="btn sm primary" type="submit" disabled={busy()}>
         {t("rm.propose")}
@@ -171,47 +139,26 @@ function Propose(props: { target: string; done: () => void }) {
   );
 }
 
-/** The shape of the list while it loads: no spinner, no jump when the rows arrive. */
+/** The shape of a column while its first page comes: no spinner, no jump when the cards arrive. */
 function Skeletons() {
   return (
-    <div class="wl-list" aria-busy="true">
-      <SkeletonWord />
-      <For each={[0, 1, 2]}>
-        {() => (
-          <section>
-            <div class="wl-group">
-              <Skeleton width="30%" />
-            </div>
-            <For each={[0, 1]}>
-              {() => (
-                <div class="wl-row">
-                  <Skeleton width="100%" height="16px" />
-                </div>
-              )}
-            </For>
-          </section>
-        )}
-      </For>
-    </div>
+    <For each={[0, 1, 2, 3]}>
+      {() => (
+        <div class="wk-card" aria-hidden="true">
+          <Skeleton width="80%" />
+          <Skeleton width="40%" />
+        </div>
+      )}
+    </For>
   );
 }
 
 export default function Travail() {
-  const [data, { refetch }] = createResource(() => ({ p: project(), v: backlogStamp() }), loadBacklog, {
-    initialValue: null,
-  });
-  const [items, setItems] = createSignal<BacklogItem[]>([]);
-  createEffect(() => {
-    const d = data();
-    if (d && d !== "error") setItems(d.items.filter((i) => inScope(i.project)));
-  });
-  const milestones = createMemo(() => {
-    const d = data();
-    return d && d !== "error" ? d.milestones.filter((m) => inScope(m.project)) : [];
-  });
-  const milestoneFor = (i: BacklogItem) =>
-    milestones().find((m) => m.id === i.milestone && m.project === i.project);
-  const milestoneOf = (i: BacklogItem) => milestoneFor(i)?.title;
+  const board = createBoard(scopedProject);
+  /** What the board has loaded, every column. */
+  const loaded = createMemo(() =>
+    BOARD.flatMap((c) => board.cols()[c].items).filter((i) => inScope(i.project)),
+  );
 
   const screen = (): Screen => asScreen(param("v")) ?? asView(localStorage.getItem(VIEW_KEY)) ?? "board";
   /** The layout in use: milestones and ideas are screens of their own, not layouts. */
@@ -219,55 +166,93 @@ export default function Travail() {
     const s = screen();
     return s === "milestones" || s === "triage" ? (asView(localStorage.getItem(VIEW_KEY)) ?? "board") : s;
   };
+  /** Changes the parameters of the address, the others kept. */
+  const at = (changes: Record<string, string | null>) => {
+    const q = new URLSearchParams(location.search);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null) q.delete(k);
+      else q.set(k, v);
+    }
+    const s = q.toString();
+    navigate(`/work${s ? `?${s}` : ""}`, { replace: true });
+  };
   const setScreen = (s: Screen) => {
     if (s === "list" || s === "board" || s === "timeline") localStorage.setItem(VIEW_KEY, s);
-    navigate(`/work?v=${s}`, { replace: true });
+    at({ v: s });
   };
   const chip = (): Chip => asChip(param("c")) ?? "all";
-  const setChip = (c: Chip) =>
-    navigate(`/work?v=${view()}${c === "all" ? "" : `&c=${c}`}`, { replace: true });
+  const setChip = (c: Chip) => at({ c: c === "all" ? null : c });
+
+  /** The whole backlog, only for the screens that need it all, or an item asked by the address and not loaded. */
+  const [all] = createResource(
+    () =>
+      screen() === "timeline" ||
+      screen() === "milestones" ||
+      screen() === "triage" ||
+      (!!param("item") && !loaded().some((i) => i.id === param("item")))
+        ? { p: project(), v: backlogStamp() }
+        : false,
+    loadBacklog,
+    { initialValue: null },
+  );
+  const allItems = createMemo(() => {
+    const d = all();
+    return d && d !== "error" ? d.items.filter((i) => inScope(i.project)) : [];
+  });
+  const opened = createMemo(() => {
+    const id = param("item");
+    return id ? (loaded().find((i) => i.id === id) ?? allItems().find((i) => i.id === id) ?? null) : null;
+  });
+  /** The items known, for what an item says of the others (what it waits for, its twins). */
+  const known = () => (allItems().length > 0 ? allItems() : loaded());
+  const rest = () => {
+    const d = all();
+    return d && d !== "error" ? d : board.rest();
+  };
+  const milestones = createMemo(() => (rest()?.milestones ?? []).filter((m) => inScope(m.project)));
+  const milestoneFor = (i: BacklogItem) =>
+    milestones().find((m) => m.id === i.milestone && m.project === i.project);
+  const milestoneOf = (i: BacklogItem) => milestoneFor(i)?.title;
+
+  const openItem = (i: BacklogItem) => at({ item: i.id });
+  const close = () => at({ item: null });
+
   const [filter, setFilter] = createSignal("");
-  const [filtering, setFiltering] = createSignal(false);
+  const [sort, setSort] = createSignal<Sort>("recent");
   const [advanced, setAdvanced] = createSignal(false);
   const [adding, setAdding] = createSignal(false);
   const [draft, setDraft] = createSignal("");
-  const [allDone, setAllDone] = createSignal(false);
-  const [opened, setOpened] = createSignal<BacklogItem | null>(null);
+  const [showDone, setShowDone] = createSignal(false);
+  /** A filter, a quick view or a sort reads every item: the columns load to the end. */
+  const whole = () => filter().trim() !== "" || chip() !== "all" || sort() !== "recent";
   createEffect(() => {
-    const id = param("item");
-    const found = id ? items().find((i) => i.id === id) : undefined;
-    if (found) setOpened(found);
+    if (whole()) for (const c of BOARD) board.more(c);
   });
-  /** The panel shows the item as the list now knows it, so a change made there is seen there. */
-  const open = createMemo(() => {
-    const o = opened();
-    return o ? (items().find((i) => i.id === o.id) ?? null) : null;
-  });
-  const close = () => {
-    setOpened(null);
-    if (param("item"))
-      navigate(location.pathname + location.search.replace(/[?&]item=[^&]*/, ""), { replace: true });
-  };
 
   const now = Date.now();
-  const shown = createMemo(() => {
+  const shownBy = createMemo(() => {
     const keep = parseFilter(filter());
-    return items().filter(
-      (i) =>
-        inChip(chip(), i, milestoneFor(i), now) &&
-        keep({ item: i, milestone: milestoneOf(i) ?? "" } satisfies Row),
-    );
+    const of = (c: BacklogColumn) => {
+      const list = board
+        .cols()
+        [c].items.filter(
+          (i) =>
+            inScope(i.project) &&
+            inChip(chip(), i, milestoneFor(i), now) &&
+            keep({ item: i, milestone: milestoneOf(i) ?? "" }),
+        );
+      return sort() === "priority" ? list.sort((a, b) => PRIORITY[a.priority] - PRIORITY[b.priority]) : list;
+    };
+    return { todo: of("todo"), doing: of("doing"), done: of("done") };
   });
-  const needing = createMemo(() => items().filter(needsYou).length);
-  const ideas = createMemo(() => items().filter((i) => i.status === "proposed"));
-  const count = (c: Chip) => items().filter((i) => inChip(c, i, milestoneFor(i), now)).length;
-  const recent = (i: BacklogItem) => allDone() || Date.now() / 1000 - i.updated_at < RECENT_S;
-  /** The cards of a column of the board: ideas are not on it. */
-  const cards = (col: Column) =>
-    col.statuses.flatMap((s) => shown().filter((i) => i.status === s && (col.id !== "done" || recent(i))));
-  const hiddenDone = () =>
-    shown().filter((i) => i.status === "done").length - cards(COLUMNS[4] as Column).length;
-  const [showDone, setShowDone] = createSignal(false);
+  const shown = (c: BacklogColumn) => shownBy()[c];
+  /** The exact count of a column: the daemon's, or the items kept once a filter has read them all. */
+  const count = (c: BacklogColumn): number =>
+    whole() && board.cols()[c].next === null ? shown(c).length : (board.counts()?.[c] ?? shown(c).length);
+  const total = () => BOARD.reduce((n, c) => n + count(c), 0);
+  const ready = () => BOARD.every((c) => board.cols()[c].ready);
+  const failed = () => BOARD.every((c) => board.cols()[c].error);
+  const empty = () => ready() && !failed() && total() === 0 && !whole() && milestones().length === 0;
 
   const [current, setCurrent] = createSignal<string | null>(null);
   const [picked, setPicked] = createSignal<Set<string>>(new Set<string>());
@@ -275,79 +260,40 @@ export default function Travail() {
   let filterBox: HTMLInputElement | undefined;
 
   const [drag, setDrag] = createSignal<Drag | null>(null);
-  const [over, setOver] = createSignal<Over | null>(null);
-  let board: HTMLDivElement | undefined;
+  const [over, setOver] = createSignal<BacklogColumn | null>(null);
+  let dragged = false;
 
-  /** Where the pointer is over the work: the column and the card it would land before. */
-  const hit = (x: number, y: number, id: string): Over | null => {
-    const col = document.elementFromPoint(x, y)?.closest<HTMLElement>(".kb-col");
-    if (!col?.dataset.col) return null;
-    const near = [...col.querySelectorAll<HTMLElement>(".kb-card[data-id]")].filter(
-      (c) => c.dataset.id !== id,
-    );
-    const next = near.find((c) => {
-      const r = c.getBoundingClientRect();
-      return y < r.top + r.height / 2;
-    });
-    return { col: col.dataset.col, before: next?.dataset.id ?? null };
+  /** The column under the pointer. */
+  const hit = (x: number, y: number): BacklogColumn | null => {
+    const col = document.elementFromPoint(x, y)?.closest<HTMLElement>(".wk-col")?.dataset.col;
+    return BOARD.find((c) => c === col) ?? null;
   };
 
-  const place = async (item: BacklogItem, to: Over) => {
-    const before = items();
-    const target = COLUMNS.find((c) => c.id === to.col) as Column;
-    const status = column(item.status) === target ? item.status : (target.statuses[0] as BacklogStatus);
-    const list = cards(target).filter((i) => i.id !== item.id);
-    const at = to.before === null ? list.length : list.findIndex((i) => i.id === to.before);
-    if (status === item.status && at === cards(target).findIndex((i) => i.id === item.id)) return;
-    const mine = (i: BacklogItem) => i.project === item.project;
-    /** The neighbour of the same project the move names: the one it goes before, else the one it goes after. */
-    const named = (prev?: BacklogItem, next?: BacklogItem) => ({
-      before: next?.id ?? null,
-      after: next ? null : (prev?.id ?? null),
-    });
-    const next = list.slice(at).find(mine);
-    const prev = list.slice(0, at).reverse().find(mine);
-    const own = before.filter(mine);
-    const was = own.findIndex((i) => i.id === item.id);
-    const back = named(own[was - 1], own[was + 1]);
-    const where = named(prev, next);
-    const out = before.filter((i) => i.id !== item.id);
-    const anchor = out.findIndex((i) => i.id === (next ?? prev)?.id);
-    out.splice(anchor < 0 ? before.indexOf(item) : anchor + (next ? 0 : 1), 0, { ...item, status });
-    setItems(out);
-
-    const sync = async (
-      st: BacklogStatus,
-      changed: boolean,
-      dest: { before: string | null; after: string | null },
-    ) => {
-      const cmds: Command[] = [];
-      if (changed) cmds.push({ cmd: "backlog_set_status", id: item.id, status: st });
-      if (dest.before || dest.after) cmds.push({ cmd: "backlog_move", id: item.id, ...dest });
-      const reason = await refusalAll(cmds);
-      await refetch();
-      return reason;
-    };
+  /** Moves an item to a column at once; « Annuler » puts it back. */
+  const place = (item: BacklogItem, col: BacklogColumn) => {
+    if (columnOf(item.status) === col) return;
+    const status: BacklogStatus = col;
     void act({
-      label:
-        status === item.status
-          ? t("kb.reordered", { title: item.title })
-          : t("kb.moved", { title: item.title, col: t(target.label) }),
+      label: t("kb.moved", { title: plainText(item.title), col: t(LABEL[col]) }),
       target: `item:${item.id}`,
       key: "kanban",
       apply: () => {
-        setItems(out);
-        return () => setItems(before);
+        board.place({ ...item, status, updated_at: nowSecs() }, col);
+        return () => board.place(item, columnOf(item.status));
       },
-      run: () => sync(status, status !== item.status, where),
-      undo: async () => void (await sync(item.status, status !== item.status, back)),
+      run: async () => {
+        const reason = await refusalAll([{ cmd: "backlog_set_status", id: item.id, status }]);
+        bumpBacklog();
+        return reason;
+      },
+      undo: async () => {
+        await refusalAll([{ cmd: "backlog_set_status", id: item.id, status: item.status }]);
+        bumpBacklog();
+      },
     });
   };
 
-  const skills = () => {
-    const d = data();
-    return d && d !== "error" ? d.skills.filter((s) => inScope(s.project)) : [];
-  };
+  const skills = () => (rest()?.skills ?? []).filter((s) => inScope(s.project));
   const decideSkill = async (skill: ProposedSkill, keep: boolean) => {
     await act({
       label: t(keep ? "kb.kept" : "kb.discarded", { name: skill.name }),
@@ -357,12 +303,12 @@ export default function Travail() {
           { cmd: keep ? "keep_skill" : "discard_skill", project: skill.project, name: skill.name },
         ]),
     });
-    await refetch();
+    bumpBacklog();
   };
 
   /** The three answers to an idea; each is one tap and can be undone. */
   const answer = async (item: BacklogItem, verdict: "yes" | "later" | "no") => {
-    const own = items().filter((i) => i.project === item.project && i.id !== item.id);
+    const own = known().filter((i) => i.project === item.project && i.id !== item.id);
     const last = own[own.length - 1];
     const cmds: Command[] =
       verdict === "no"
@@ -396,16 +342,11 @@ export default function Travail() {
     });
   };
 
-  const undoDelivery = async (item: BacklogItem) => {
-    if (await send({ cmd: "backlog_undo", id: item.id })) toast(t("kb.undone"));
-    await refetch();
-  };
-
   const target = () =>
     project() ||
     (state.projects.length === 1
       ? (state.projects[0]?.id ?? "")
-      : (items()[0]?.project ?? state.projects[0]?.id ?? ""));
+      : (loaded()[0]?.project ?? state.projects[0]?.id ?? ""));
   const add = async (e: Event) => {
     e.preventDefault();
     const title = draft().trim();
@@ -415,7 +356,7 @@ export default function Travail() {
     if (await send({ cmd: "backlog_create", project: target(), title, milestone: null })) {
       toast(t("wl.created", { title }), {
         undo: () => {
-          const made = items().find((i) => i.project === target() && i.title === title);
+          const made = loaded().find((i) => i.project === target() && i.title === title);
           if (made) void send({ cmd: "backlog_remove", id: made.id }).then(() => bumpBacklog());
         },
       });
@@ -436,14 +377,13 @@ export default function Travail() {
     toast(reply ? t("wm.add_sent") : t("wi.error"), { error: !reply });
   };
 
+  /** The sections of the list, the one at work first. */
+  const LIST: BacklogColumn[] = ["doing", "todo", "done"];
   /** What the keys walk through, in the order of the screen. */
   const order = (): BacklogItem[] => {
     const v = screen();
-    if (v === "list")
-      return GROUPS.flatMap((g) =>
-        g.id === "done" && !showDone() ? [] : shown().filter((i) => groupOf(i) === g.id),
-      );
-    if (v === "board") return COLUMNS.flatMap((c) => cards(c));
+    if (v === "list") return LIST.flatMap((c) => (c === "done" && !showDone() ? [] : shown(c)));
+    if (v === "board") return BOARD.flatMap(shown);
     return [];
   };
   const currentItem = () => order().find((i) => i.id === current()) ?? null;
@@ -456,14 +396,14 @@ export default function Travail() {
   const select = (item: BacklogItem | undefined) => {
     setCurrent(item?.id ?? null);
     if (!item) return;
-    const g = GROUPS.find((x) => x.id === groupOf(item));
-    const list = order().filter((i) => groupOf(i) === g?.id);
+    const col = columnOf(item.status);
+    const list = shown(col);
     setHeard(
       t("kb.current", {
-        title: item.title,
-        col: t(g?.label ?? "wl.next"),
+        title: plainText(item.title),
+        col: t(LABEL[col]),
         at: list.findIndex((i) => i.id === item.id) + 1,
-        total: list.length,
+        total: count(col),
       }),
     );
     queueMicrotask(() =>
@@ -471,31 +411,22 @@ export default function Travail() {
     );
   };
   const step = (by: number) => {
-    const all = order();
-    if (all.length === 0) return;
-    const at = all.findIndex((i) => i.id === current());
-    select(all[at < 0 ? (by > 0 ? 0 : all.length - 1) : Math.min(Math.max(at + by, 0), all.length - 1)]);
+    const list = order();
+    if (list.length === 0) return;
+    const i = list.findIndex((x) => x.id === current());
+    select(list[i < 0 ? (by > 0 ? 0 : list.length - 1) : Math.min(Math.max(i + by, 0), list.length - 1)]);
   };
   /** Left and right on the board: the item at the same height in the neighbouring column. */
   const sideways = (by: number) => {
     const item = currentItem();
     if (!item || screen() !== "board") return step(by);
-    const from = COLUMNS.findIndex((c) => c === column(item.status));
-    for (let c = from + by; c >= 0 && c < COLUMNS.length; c += by) {
-      const list = cards(COLUMNS[c] as Column);
+    const from = BOARD.indexOf(columnOf(item.status));
+    for (let c = from + by; c >= 0 && c < BOARD.length; c += by) {
+      const list = shown(BOARD[c] as BacklogColumn);
       if (list.length === 0) continue;
-      const own = from < 0 ? 0 : cards(COLUMNS[from] as Column).findIndex((i) => i.id === item.id);
+      const own = shown(BOARD[from] as BacklogColumn).findIndex((i) => i.id === item.id);
       return select(list[Math.min(Math.max(own, 0), list.length - 1)]);
     }
-  };
-  /** Shift J and K: one place down or up in the order of the column. */
-  const rank = (item: BacklogItem, by: 1 | -1) => {
-    const col = column(item.status);
-    if (!col) return;
-    const list = cards(col);
-    const at = list.findIndex((i) => i.id === item.id);
-    if (at + by < 0 || at + by >= list.length) return;
-    void place(item, { col: col.id, before: (by > 0 ? list[at + 2] : list[at - 1])?.id ?? null });
   };
   const run = (action: KeyAction) => {
     const [first] = targets();
@@ -511,15 +442,14 @@ export default function Travail() {
       case "create":
         return setAdding(true);
       case "filter":
-        setFiltering(true);
-        return queueMicrotask(() => filterBox?.focus());
+        return filterBox?.focus();
       case "view": {
-        const at = VIEWS.findIndex((v) => v.id === view());
-        return setScreen((VIEWS[(at + 1) % VIEWS.length] as { id: View }).id);
+        const i = VIEWS.findIndex((v) => v.id === view());
+        return setScreen((VIEWS[(i + 1) % VIEWS.length] as { id: View }).id);
       }
       case "open":
       case "edit":
-        return first ? setOpened(first) : undefined;
+        return first ? openItem(first) : undefined;
       case "mark": {
         const item = currentItem();
         if (!item) return;
@@ -533,7 +463,7 @@ export default function Travail() {
         return setCurrent(null);
       case "down":
       case "up":
-        return first ? rank(first, action === "down" ? 1 : -1) : undefined;
+        return;
       case "accept":
       case "later":
       case "reject":
@@ -543,16 +473,14 @@ export default function Travail() {
         return;
       case "merge": {
         const item = targets().find((i) => i.status === "proposed");
-        const twin = item ? duplicates(item, items())[0] : undefined;
+        const twin = item ? duplicates(item, known())[0] : undefined;
         if (!item || !twin) return void toast(t("triage.no_twin"));
         return void merge(item, twin);
       }
       default: {
         const status = STATE_OF[action];
-        const col = status ? column(status) : undefined;
-        if (!status || !col) return;
-        for (const item of targets())
-          if (item.status !== status) void place(item, { col: col.id, before: null });
+        if (!status) return;
+        for (const item of targets()) place(item, columnOf(status));
       }
     }
   };
@@ -560,7 +488,7 @@ export default function Travail() {
     if (e.defaultPrevented || typing(e.target) || covered() || screen() === "triage") return;
     const action = keyAction(e);
     if (!action) return;
-    // Enter on a button or a link is theirs; Escape with nothing chosen is the shell's.
+    // Enter on a button or a link is theirs; Escape with nothing chosen is the shell's, or the panel's.
     if (action === "open" && (e.target as Element).closest("button, a, summary")) return;
     if (action === "clear" && !current() && picked().size === 0) return;
     e.preventDefault();
@@ -579,11 +507,10 @@ export default function Travail() {
   let stop: (() => void) | undefined;
   onCleanup(() => stop?.());
   const onPointerDown = (e: PointerEvent) => {
-    const el = (e.target as Element).closest<HTMLElement>(".kb-card[data-id]");
-    if (!el || e.button !== 0) return;
-    if (e.pointerType === "touch" && !(e.target as Element).closest(".grip")) return;
-    if ((e.target as Element).closest("button, a")) return;
-    const item = items().find((i) => i.id === el.dataset.id);
+    const el = (e.target as Element).closest<HTMLElement>(".wk-card[data-id]");
+    if (!el || e.button !== 0 || e.pointerType === "touch") return;
+    if ((e.target as Element).closest("a")) return;
+    const item = loaded().find((i) => i.id === el.dataset.id);
     if (!item) return;
     const box = el.getBoundingClientRect();
     const sx = e.clientX;
@@ -603,17 +530,16 @@ export default function Travail() {
         dx: sx - box.left,
         dy: sy - box.top,
       });
-      setOver(hit(m.clientX, m.clientY, item.id));
-      if (board) {
-        const r = board.getBoundingClientRect();
-        if (m.clientX < r.left + EDGE_PX) board.scrollLeft -= 14;
-        else if (m.clientX > r.right - EDGE_PX) board.scrollLeft += 14;
-      }
+      setOver(hit(m.clientX, m.clientY));
     };
     const end = (u: PointerEvent) => {
-      const to = started && u.type === "pointerup" ? hit(u.clientX, u.clientY, item.id) : null;
+      const to = started && u.type === "pointerup" ? hit(u.clientX, u.clientY) : null;
+      dragged = started;
+      setTimeout(() => {
+        dragged = false;
+      });
       stop?.();
-      if (to) void place(item, to);
+      if (to) place(item, to);
     };
     stop = () => {
       window.removeEventListener("pointermove", move);
@@ -628,103 +554,101 @@ export default function Travail() {
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
   };
+  const open = (i: BacklogItem) => {
+    if (!dragged) openItem(i);
+  };
 
-  const subtitle = () =>
-    project()
-      ? t("wl.sub", { project: projectName(project()), n: items().length, m: needing() })
-      : t("wl.sub_all", { n: items().length, m: needing() });
-  const empty = () => items().length === 0 && milestones().length === 0;
+  const sub = () => screen() === "milestones" || screen() === "triage";
 
   return (
-    <main class="page pg-backlog wk">
+    <main class="wk-page pg-backlog">
       <p class="sr" role="status" aria-live="polite">
         {heard()}
       </p>
-      <Show when={screen() !== "triage" && screen() !== "milestones"}>
-        <header class="wl-head">
-          <h1>{t("wl.title")}</h1>
-          <p class="muted">
-            <Show when={data() !== null} fallback={<Skeleton width="16em" />}>
-              {subtitle()}
-            </Show>
-          </p>
-        </header>
-        <div class="wl-bar">
-          <div class="seg wl-tabs" role="tablist" aria-label={t("wl.layout")}>
-            <For each={VIEWS}>
-              {(v) => (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view() === v.id}
-                  onClick={() => setScreen(v.id)}
-                >
-                  {t(v.label)}
-                </button>
-              )}
-            </For>
-          </div>
-          <Show when={view() !== "timeline"}>
+      <Show when={!sub()}>
+        <PageHeader
+          title={t("wl.title")}
+          count={ready() && !failed() ? total() : undefined}
+          action={
             <button
-              class="btn sm ghost wl-filter"
+              class="btn sm primary"
               type="button"
-              aria-expanded={filtering()}
-              onClick={() => setFiltering((f) => !f)}
+              aria-keyshortcuts="c"
+              onClick={() => setAdding(true)}
             >
-              <Icon name="search" /> {t("wl.filter")}
-              {chip() !== "all" && " •"}
+              <Icon name="plus" /> {t("wk.new")}
             </button>
-          </Show>
-        </div>
-        <Show when={filtering() && view() !== "timeline"}>
-          <div class="wl-filtering">
-            <input
-              class="input wk-filter"
-              type="search"
-              placeholder={t("wl.filter_ph")}
-              aria-label={t("wl.filter")}
-              ref={filterBox}
-              aria-keyshortcuts="/"
-              value={filter()}
-              onInput={(e) => setFilter(e.currentTarget.value)}
-              onKeyDown={(e) => e.key === "Escape" && e.currentTarget.blur()}
-            />
-            <button
-              class="btn sm ghost"
-              type="button"
-              aria-expanded={advanced()}
-              onClick={() => setAdvanced((a) => !a)}
-            >
-              {t("wk.advanced")}
-            </button>
-          </div>
-        </Show>
-        <Show when={filtering() && view() !== "timeline"}>
-          <div class="wl-chips" role="group" aria-label={t("wl.views")}>
-            <For each={CHIPS}>
-              {(c) => (
+          }
+          bar={
+            <>
+              <label class="wk-filter">
+                <Icon name="search" />
+                <input
+                  type="search"
+                  name="filter"
+                  ref={filterBox}
+                  placeholder={t("wk.filter")}
+                  title={t("wk.filter_hint")}
+                  aria-label={t("wk.filter")}
+                  aria-keyshortcuts="/"
+                  value={filter()}
+                  onInput={(e) => setFilter(e.currentTarget.value)}
+                  onKeyDown={(e) => e.key === "Escape" && e.currentTarget.blur()}
+                />
+              </label>
+              <Show when={project()}>
+                <span class="wk-chip">
+                  {t("wk.project_chip", { name: projectName(project()) })}
+                  <button
+                    type="button"
+                    class="wk-chip-x"
+                    title={t("wk.all_projects")}
+                    aria-label={t("wk.all_projects")}
+                    onClick={() => setProject("")}
+                  >
+                    <Icon name="x" />
+                  </button>
+                </span>
+              </Show>
+              <span class="grow" />
+              <div class="seg" role="group" aria-label={t("wl.layout")}>
+                <For each={VIEWS}>
+                  {(v) => (
+                    <button type="button" aria-pressed={view() === v.id} onClick={() => setScreen(v.id)}>
+                      {t(v.label)}
+                    </button>
+                  )}
+                </For>
+              </div>
+              <Show when={view() !== "timeline"}>
                 <button
-                  class="wl-chip"
+                  class="btn sm ghost"
                   type="button"
-                  aria-pressed={chip() === c.id}
-                  onClick={() => setChip(c.id)}
+                  onClick={() => setSort((s) => (s === "recent" ? "priority" : "recent"))}
                 >
-                  {t(c.label)} <span class="wl-c">{count(c.id)}</span>
+                  {t(sort() === "recent" ? "wk.sort_recent" : "wk.sort_priority")}
                 </button>
-              )}
-            </For>
-          </div>
-        </Show>
-        <Show when={filtering() && advanced()}>
+              </Show>
+              <button
+                class="btn sm ghost"
+                type="button"
+                aria-expanded={advanced()}
+                onClick={() => setAdvanced((a) => !a)}
+              >
+                {t("wk.views")}
+              </button>
+            </>
+          }
+        />
+        <Show when={advanced()}>
           <Suspense>
             <Advanced
               layout={view()}
               filter={filter()}
               project={target()}
-              views={(() => {
-                const d = data();
-                return d && d !== "error" ? d.views : [];
-              })()}
+              chip={chip()}
+              setChip={setChip}
+              views={rest()?.views ?? []}
               applyView={(v) => {
                 setFilter(v.filter);
                 setScreen(v.layout);
@@ -732,219 +656,214 @@ export default function Travail() {
             />
           </Suspense>
         </Show>
-        <Show when={view() === "list"}>
-          <Show
-            when={adding()}
-            fallback={
-              <button class="wl-quick" type="button" onClick={() => setAdding(true)}>
-                <Icon name="plus" /> <span>{t("wl.quick")}</span>
-                <kbd class="wl-kbd">C</kbd>
-              </button>
-            }
-          >
-            <form class="wl-quick open" onSubmit={(e) => void add(e)}>
-              <input
-                type="text"
-                ref={(el) => queueMicrotask(() => el.focus())}
-                placeholder={t("wl.quick_ph")}
-                aria-label={t("wl.quick")}
-                value={draft()}
-                onInput={(e) => setDraft(e.currentTarget.value)}
-                onKeyDown={(e) => e.key === "Escape" && setAdding(false)}
-              />
-            </form>
-          </Show>
+        <Show when={adding()}>
+          <form class="wk-quick" onSubmit={(e) => void add(e)}>
+            <Icon name="plus" />
+            <input
+              type="text"
+              name="title"
+              ref={(el) => queueMicrotask(() => el.focus())}
+              placeholder={t("wl.quick_ph")}
+              aria-label={t("wl.quick")}
+              value={draft()}
+              onInput={(e) => setDraft(e.currentTarget.value)}
+              onKeyDown={(e) => e.key === "Escape" && setAdding(false)}
+              onBlur={() => draft().trim() === "" && setAdding(false)}
+            />
+          </form>
+        </Show>
+        <Show when={inScopeCounts.waiting() > 0}>
+          <div class="wk-band">
+            <span class="wk-st you" aria-hidden="true" />
+            <b>{t("wk.waiting", { n: inScopeCounts.waiting() })}</b>
+            <button class="btn sm" type="button" onClick={() => navigate("/")}>
+              {t("wk.look")}
+            </button>
+          </div>
         </Show>
       </Show>
-      <div
-        class="wl-split"
-        classList={{ on: open() !== null && screen() !== "triage" && screen() !== "milestones" }}
-      >
-        <div class="wl-left">
-          <Show when={data() !== null} fallback={<Skeletons />}>
-            <Show
-              when={data() !== "error"}
-              fallback={
-                <div class="card empty-big err-card" role="alert">
-                  <b>{t("we.err_t")}</b>
-                  <p>{t("we.err_p")}</p>
-                  <div class="ob-acts">
-                    <button class="btn sm primary" type="button" onClick={() => void refetch()}>
-                      {t("wl.retry")}
-                    </button>
-                  </div>
-                </div>
-              }
-            >
-              <Show
-                when={!empty()}
-                fallback={
-                  <Show
-                    when={target()}
-                    fallback={<EmptyBig title={t("kb.none")} text={t("kb.none_hint")} actions={[]} />}
-                  >
-                    {(p) => <Propose target={p()} done={() => void refetch()} />}
-                  </Show>
-                }
-              >
-                <Show when={screen() === "milestones"}>
-                  <Suspense fallback={<Skeleton height="200px" />}>
-                    <Milestones
-                      milestones={milestones()}
-                      items={items()}
-                      project={target()}
-                      subtitle={project() ? projectName(project()) : ""}
-                      add={() => void addMilestone()}
-                      back={() => setScreen(view())}
-                      open={(i) => setOpened(i)}
-                    />
-                  </Suspense>
+      <div class="wk-body">
+        <Show
+          when={!failed()}
+          fallback={
+            <div class="card empty-big err-card" role="alert">
+              <b>{t("we.err_t")}</b>
+              <p>{t("we.err_p")}</p>
+              <div class="ob-acts">
+                <button class="btn sm primary" type="button" onClick={() => bumpBacklog()}>
+                  {t("wl.retry")}
+                </button>
+              </div>
+            </div>
+          }
+        >
+          <Show
+            when={!empty()}
+            fallback={
+              <div class="wk-scroll">
+                <Show
+                  when={target()}
+                  fallback={<EmptyBig title={t("kb.none")} text={t("kb.none_hint")} actions={[]} />}
+                >
+                  {(p) => <Propose target={p()} done={() => bumpBacklog()} />}
                 </Show>
-                <Show when={screen() === "triage"}>
-                  <Suspense fallback={<Skeleton height="200px" />}>
-                    <Triage
-                      ideas={ideas()}
-                      items={items()}
-                      milestone={milestoneOf}
-                      answer={(i, v) => answer(i, v)}
-                      merge={(a, b) => void merge(a, b)}
-                      back={() => setScreen(view())}
-                    />
-                  </Suspense>
-                </Show>
-                <Show when={screen() === "timeline"}>
+              </div>
+            }
+          >
+            <Show when={screen() === "milestones"}>
+              <div class="wk-scroll">
+                <Suspense fallback={<Skeleton height="200px" />}>
+                  <Milestones
+                    milestones={milestones()}
+                    items={allItems()}
+                    project={target()}
+                    subtitle={project() ? projectName(project()) : ""}
+                    add={() => void addMilestone()}
+                    back={() => setScreen(view())}
+                    open={openItem}
+                  />
+                </Suspense>
+              </div>
+            </Show>
+            <Show when={screen() === "triage"}>
+              <div class="wk-scroll">
+                <Suspense fallback={<Skeleton height="200px" />}>
+                  <Triage
+                    ideas={allItems().filter((i) => i.status === "proposed")}
+                    items={allItems()}
+                    milestone={milestoneOf}
+                    answer={(i, v) => answer(i, v)}
+                    merge={(a, b) => void merge(a, b)}
+                    back={() => setScreen(view())}
+                  />
+                </Suspense>
+              </div>
+            </Show>
+            <Show when={screen() === "timeline"}>
+              <div class="wk-scroll wk-pad">
+                <Show when={all() !== null} fallback={<Skeleton height="200px" />}>
                   <Suspense fallback={<Skeleton height="200px" />}>
                     <Timeline
                       milestones={milestones()}
-                      items={items()}
-                      open={setOpened}
+                      items={allItems()}
+                      open={openItem}
                       openMilestones={() => setScreen("milestones")}
                       add={() => void addMilestone()}
                     />
                   </Suspense>
                 </Show>
-                <Show when={screen() === "list"}>
-                  <Show when={shown().length === 0}>
-                    <p class="muted wk-none">
-                      {chip() === "blocked" && filter().trim() === ""
-                        ? `${t("we.blocked_t")}. ${t("we.blocked_p")}`
-                        : t("wk.nothing")}
-                    </p>
-                  </Show>
-                  <List
-                    items={shown()}
-                    milestone={milestoneFor}
-                    current={current()}
-                    picked={picked()}
-                    open={setOpened}
-                    showDone={showDone()}
-                    toggleDone={() => setShowDone((d) => !d)}
-                    sortIdeas={() => setScreen("triage")}
-                    showProject={!project()}
-                    project={(i) => projectName(i.project)}
-                  />
-                  <Show when={skills().length > 0}>
-                    <section class="wk-decide" aria-label={t("kb.skills")}>
-                      <h2>{t("kb.skills")}</h2>
-                      <For each={skills()}>
-                        {(skill) => (
-                          <div class="wk-ask" data-content>
-                            <span class="wk-ask-t">
-                              <b>{skill.name}</b>
-                              <small class="muted">{skill.description}</small>
-                            </span>
-                            <span class="wk-ask-a">
-                              <button
-                                class="btn sm primary"
-                                type="button"
-                                onClick={() => void decideSkill(skill, true)}
-                              >
-                                {t("kb.keep")}
-                              </button>
-                              <button
-                                class="btn sm ghost"
-                                type="button"
-                                onClick={() => void decideSkill(skill, false)}
-                              >
-                                {t("kb.discard")}
-                              </button>
-                            </span>
-                          </div>
-                        )}
-                      </For>
-                    </section>
-                  </Show>
+              </div>
+            </Show>
+            <Show when={screen() === "list"}>
+              <List
+                sections={LIST}
+                label={LABEL}
+                pages={(c) => board.cols()[c]}
+                shown={shown}
+                count={count}
+                more={(c) => board.more(c)}
+                current={current()}
+                picked={picked()}
+                open={openItem}
+                opened={opened()?.id ?? null}
+                showDone={showDone()}
+                toggleDone={() => setShowDone((d) => !d)}
+                showProject={!project()}
+                filtered={whole()}
+              >
+                <Show when={skills().length > 0}>
+                  <section class="wk-skills" aria-label={t("kb.skills")}>
+                    <For each={skills()}>
+                      {(skill) => (
+                        <div class="wk-skill">
+                          <span class="wk-skill-t">
+                            <b>{skill.name}</b>
+                            <span class="muted">{skill.description}</span>
+                          </span>
+                          <button
+                            class="btn sm primary"
+                            type="button"
+                            onClick={() => void decideSkill(skill, true)}
+                          >
+                            {t("kb.keep")}
+                          </button>
+                          <button
+                            class="btn sm ghost"
+                            type="button"
+                            onClick={() => void decideSkill(skill, false)}
+                          >
+                            {t("kb.discard")}
+                          </button>
+                        </div>
+                      )}
+                    </For>
+                  </section>
                 </Show>
-                <Show when={screen() === "board"}>
-                  <Show when={shown().length === 0}>
-                    <p class="muted wk-none">{t("wk.nothing")}</p>
-                  </Show>
-                  <div class="kb-board" ref={(el) => (board = el)} onPointerDown={onPointerDown}>
-                    <For each={COLUMNS}>
-                      {(col) => (
-                        <section
-                          class="kb-col"
-                          data-col={col.id}
-                          classList={{ target: over()?.col === col.id }}
-                          aria-label={t(col.label)}
-                        >
-                          <div class="kb-head">
-                            <Dot kind={col.dot} />
-                            <b>{t(col.label)}</b>
-                            <span class="muted">{cards(col).length}</span>
-                          </div>
-                          <For each={cards(col)}>
+              </List>
+            </Show>
+            <Show when={screen() === "board"}>
+              <div class="wk-board" onPointerDown={onPointerDown}>
+                <For each={BOARD}>
+                  {(col) => (
+                    <section
+                      class="wk-col"
+                      data-col={col}
+                      classList={{ target: over() === col }}
+                      aria-label={t(LABEL[col])}
+                    >
+                      <header class="wk-col-head">
+                        <b>{t(LABEL[col])}</b>
+                        <Show when={board.cols()[col].ready}>
+                          <span class="muted">{count(col)}</span>
+                        </Show>
+                      </header>
+                      <div class="wk-col-body wk-scroll">
+                        <Show when={board.cols()[col].ready} fallback={<Skeletons />}>
+                          <For each={shown(col)}>
                             {(item) => (
                               <Card
                                 item={item}
-                                milestone={milestoneFor(item)}
+                                showProject={!project()}
                                 dragging={drag()?.id === item.id}
-                                marked={over()?.col === col.id && over()?.before === item.id}
-                                current={current() === item.id}
+                                current={current() === item.id || opened()?.id === item.id}
                                 picked={picked().has(item.id)}
-                                open={setOpened}
-                                onUndo={undoDelivery}
+                                open={open}
                               />
                             )}
                           </For>
-                          <Show when={cards(col).length === 0}>
-                            <div class="kb-empty muted">{t("kb.empty_col")}</div>
+                          <Show when={shown(col).length === 0 && !board.cols()[col].loading}>
+                            <p class="wk-none muted">{whole() ? t("wk.nothing") : t("kb.empty_col")}</p>
                           </Show>
-                          <Show when={col.id === "done" && hiddenDone() > 0 && !allDone()}>
-                            <button class="btn sm ghost" type="button" onClick={() => setAllDone(true)}>
-                              {t("wk.show_done", { n: hiddenDone() })}
-                            </button>
-                          </Show>
-                          <div
-                            class="kb-end"
-                            classList={{ marked: over()?.col === col.id && over()?.before === null }}
+                          <More
+                            pages={board.cols()[col]}
+                            shown={shown(col).length}
+                            total={count(col)}
+                            load={() => board.more(col)}
+                            quiet={whole()}
                           />
-                        </section>
-                      )}
-                    </For>
-                  </div>
-                </Show>
-              </Show>
+                        </Show>
+                      </div>
+                    </section>
+                  )}
+                </For>
+              </div>
             </Show>
           </Show>
-        </div>
-        <Show when={open()}>
-          {(i) => (
-            <Suspense>
-              <Item
-                item={i()}
-                items={items()}
-                milestone={milestoneFor(i())}
-                close={close}
-                changed={() => {
-                  bumpBacklog();
-                  void refetch();
-                }}
-              />
-            </Suspense>
-          )}
         </Show>
       </div>
+      <Show when={opened()}>
+        {(i) => (
+          <Suspense>
+            <Item
+              item={i()}
+              items={known()}
+              milestone={milestoneFor(i())}
+              close={close}
+              changed={bumpBacklog}
+            />
+          </Suspense>
+        )}
+      </Show>
       <Show when={drag()}>
         {(d) => (
           <div
@@ -954,7 +873,7 @@ export default function Travail() {
               transform: `translate(${d().x - d().dx}px, ${d().y - d().dy}px)`,
             }}
           >
-            <Card item={items().find((i) => i.id === d().id) as BacklogItem} />
+            <Card item={loaded().find((i) => i.id === d().id) as BacklogItem} showProject={!project()} />
           </div>
         )}
       </Show>

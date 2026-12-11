@@ -1,8 +1,7 @@
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createResource, For, Show } from "solid-js";
 import { refusal } from "../../data";
 import type { ProjectView } from "../../gen/ProjectView";
 import { t } from "../../i18n";
-import { toast } from "../../ui";
 import { bumpBacklog } from "./backlog";
 import { Charts, loadMetrics } from "./Flow";
 
@@ -26,54 +25,14 @@ function Saved(props: { v: ProjectView }) {
   );
 }
 
-/** The dashboard of a filter: its figures and curves, kept under a name when the person wants. */
-export default function Dash(props: { project: string; views: ProjectView[] }) {
-  const [filter, setFilter] = createSignal("");
-  const [name, setName] = createSignal("");
+/** The curves of the filter in use, and the views the project keeps with theirs. */
+export default function Dash(props: { project: string; filter: string; views: ProjectView[] }) {
   const [metrics] = createResource(
-    () => ({ p: props.project, f: filter().trim() }),
+    () => ({ p: props.project, f: props.filter.trim() }),
     (k) => loadMetrics(k.p, k.f),
   );
-  const save = async () => {
-    const why = await refusal({
-      cmd: "view_save",
-      project: props.project,
-      view: {
-        name: name().trim(),
-        layout: "list",
-        filter: filter().trim(),
-        group: "status",
-        sort: "rank",
-        chart: { kind: "burnup", by: "week" },
-      },
-    });
-    if (why === null) {
-      toast(t("dash.saved", { name: name().trim() }));
-      setName("");
-      bumpBacklog();
-    }
-  };
   return (
     <section class="rm-dash" aria-label={t("rm.follow")}>
-      <div class="rm-dash-form">
-        <input
-          type="text"
-          value={filter()}
-          placeholder={t("dash.filter")}
-          aria-label={t("dash.filter")}
-          onInput={(e) => setFilter(e.currentTarget.value)}
-        />
-        <input
-          type="text"
-          value={name()}
-          placeholder={t("dash.name")}
-          aria-label={t("dash.name")}
-          onInput={(e) => setName(e.currentTarget.value)}
-        />
-        <button class="btn sm" type="button" disabled={!name().trim()} onClick={() => void save()}>
-          {t("dash.keep")}
-        </button>
-      </div>
       <Show when={metrics()}>{(m) => <Charts m={m()} />}</Show>
       <For each={props.views.filter((v) => v.view.chart !== null && v.project === props.project)}>
         {(v) => <Saved v={v} />}

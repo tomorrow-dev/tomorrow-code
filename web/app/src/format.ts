@@ -100,17 +100,27 @@ export function dayClock(ts: number, now = nowSecs()): string {
   return `${rel} ${clock(ts)}`;
 }
 
-/** "il y a 4 min" within 7 days, "11 déc." beyond, the year when it is another one; nothing without a date. */
+/**
+ * When something happened, short: "il y a 5 min", "hier 14:32", "il y a 3 j", then "11 déc." past a week, with the
+ * year when it is another one. Nothing without a date.
+ */
 export function when(ts: number | null | undefined, now = nowSecs()): string {
   if (!ts) return "";
-  if (Math.abs(now - ts) < 7 * DAY) return ago(ts, now);
+  const d = now - ts;
+  const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto", style: "short" });
+  if (d < MIN) return rtf.format(0, "second");
+  if (d < HOUR) return rtf.format(-Math.round(d / MIN), "minute");
+  const days = Math.round((startOfDay(now) - startOfDay(ts)) / DAY);
+  if (days <= 0) return rtf.format(-Math.round(d / HOUR), "hour");
+  if (days === 1) return dayClock(ts, now);
+  if (days < 7) return rtf.format(-days, "day");
   const year = new Date(ts * 1000).getFullYear() !== new Date(now * 1000).getFullYear();
-  return fmt({ day: "numeric", month: "short", year: year ? "numeric" : undefined })(ts);
+  return fmt({ day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) })(ts);
 }
 
-/** "jeudi 11 décembre 2026 à 14:05": the whole date, for the hover of a relative one. */
-export const fullDate = (ts: number): string =>
-  new Intl.DateTimeFormat(locale(), { dateStyle: "full", timeStyle: "short" }).format(ts * 1000);
+/** "jeudi 11 décembre 2026 à 14:32": the whole date, for the hover of a relative one; nothing without a date. */
+export const fullDate = (ts: number | null | undefined): string =>
+  ts ? fmt({ dateStyle: "full", timeStyle: "short" })(ts) : "";
 
 export function startOfDay(ts: number): number {
   const d = new Date(ts * 1000);

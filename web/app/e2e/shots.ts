@@ -22,7 +22,7 @@ const PUBLIC: [string, string, string?][] = [
   ["tableau", "/work?v=board"],
   ["liste", "/work?v=list"],
   ["frise", "/work?v=timeline"],
-  ["triage", "/work?v=list", ".wk-decide"],
+  ["triage", "/work?v=list", ".wk-skills"],
   ["autonomie", "/autonomy"],
   ["usage", "/capacity"],
 ];

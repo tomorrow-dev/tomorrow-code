@@ -1,10 +1,12 @@
-import { For, Show } from "solid-js";
-import { plainDate } from "../../format";
+import { createEffect, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
+import { state } from "../../data";
+import { fullDate, plainDate, projectName, when } from "../../format";
+import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
-import type { BacklogMilestone } from "../../gen/BacklogMilestone";
-import { t } from "../../i18n";
-import { Rich } from "../session/Rich";
-import { dueOf, GROUPS, type Group, groupOf } from "./rows";
+import { type Key, t } from "../../i18n";
+import { Row } from "../../ui/Row";
+import { plainText } from "../session/md";
+import type { Pages } from "./backlog";
 
 /** The date of a `YYYY-MM-DD` day, said short ("Dec 17"). */
 export const dayLabel = (day: string): string => plainDate(Date.parse(`${day}T12:00:00`) / 1000);
@@ -13,89 +15,166 @@ export function Dot(props: { kind: string }) {
   return <i class={`wl-dot ${props.kind}`} aria-hidden="true" />;
 }
 
-/** The items grouped by what the person has to do about them, the one that needs them first. */
+const KIND: Record<BacklogItem["status"], { kind: string; label: Key }> = {
+  proposed: { kind: "idea", label: "wk.idea" },
+  todo: { kind: "todo", label: "kb.todo" },
+  doing: { kind: "doing", label: "kb.doing" },
+  test: { kind: "doing", label: "kb.doing" },
+  blocked: { kind: "doing", label: "kb.doing" },
+  done: { kind: "done", label: "kb.done" },
+};
+
+/** The state of an item as a circle: empty to do, half in progress, full done, dashed for an idea. */
+export function StatusIcon(props: { item: BacklogItem }) {
+  const k = () => KIND[props.item.status];
+  return <i class={`wk-st ${k().kind}`} role="img" aria-label={t(k().label)} />;
+}
+
+/** What the circle does not say: blocked, to review, your turn, an idea. */
+export function ItemBadge(props: { item: BacklogItem }) {
+  const badge = (): { tone: string; label: Key } | null => {
+    const i = props.item;
+    if (i.status === "blocked") return { tone: "block", label: "wl.blocked" };
+    if (i.status === "test") return { tone: "review", label: "wl.review" };
+    if (i.status === "proposed") return { tone: "idea", label: "wk.idea" };
+    if (i.assignee === "you" && i.status !== "done") return { tone: "you", label: "wl.turn" };
+    return null;
+  };
+  return <Show when={badge()}>{(b) => <span class={`wk-badge ${b().tone}`}>{t(b().label)}</span>}</Show>;
+}
+
+/** The project, its colour then its name. */
+export function ProjectTag(props: { id: string }) {
+  const color = () => state.projects.find((p) => p.id === props.id)?.color ?? 0;
+  return (
+    <span class="wk-proj">
+      <span class={`pdot p${color()}`} />
+      <span class="wk-proj-n">{projectName(props.id)}</span>
+    </span>
+  );
+}
+
+/** When it last changed, short, the whole date on hover; nothing without a date. */
+export function When(props: { at: number }) {
+  return (
+    <Show when={props.at > 0}>
+      <time class="wk-when" dateTime={new Date(props.at * 1000).toISOString()} title={fullDate(props.at)}>
+        {when(props.at)}
+      </time>
+    </Show>
+  );
+}
+
+/**
+ * The foot of a column: how many are shown of how many while more remain, and the mark that loads the next page
+ * once it comes within 400 px of the bottom of its scroll.
+ */
+export function More(props: {
+  pages: Pages;
+  shown: number;
+  total: number;
+  load: () => void;
+  quiet?: boolean;
+}) {
+  let el: HTMLDivElement | undefined;
+  let io: IntersectionObserver | undefined;
+  onMount(() => {
+    if (!el) return;
+    io = new IntersectionObserver((seen) => seen.some((s) => s.isIntersecting) && props.load(), {
+      root: el.closest(".wk-scroll"),
+      rootMargin: "0px 0px 400px 0px",
+    });
+    io.observe(el);
+  });
+  onCleanup(() => io?.disconnect());
+  // A page that did not push the mark out of sight asks for the next one: observing again reports it.
+  createEffect(
+    on(
+      () => props.pages.items.length,
+      () => {
+        if (!el || !io) return;
+        io.unobserve(el);
+        io.observe(el);
+      },
+      { defer: true },
+    ),
+  );
+  return (
+    <div class="wk-more muted" ref={el}>
+      {props.pages.next && !props.quiet ? t("wk.more_n", { shown: props.shown, total: props.total }) : ""}
+    </div>
+  );
+}
+
+/** The items in dense lines, in three sections: in progress, to do, done (folded). */
 export default function List(props: {
-  items: BacklogItem[];
-  milestone: (i: BacklogItem) => BacklogMilestone | undefined;
+  sections: BacklogColumn[];
+  label: Record<BacklogColumn, Key>;
+  pages: (c: BacklogColumn) => Pages;
+  shown: (c: BacklogColumn) => BacklogItem[];
+  count: (c: BacklogColumn) => number;
+  more: (c: BacklogColumn) => void;
   current: string | null;
   picked: Set<string>;
+  opened: string | null;
   open: (i: BacklogItem) => void;
   showDone: boolean;
   toggleDone: () => void;
-  sortIdeas: () => void;
   showProject: boolean;
-  project: (i: BacklogItem) => string;
+  filtered: boolean;
+  children?: JSX.Element;
 }) {
-  const of = (g: Group) => props.items.filter((i) => groupOf(i) === g);
   return (
-    <div class="wl-list" data-content>
-      <For each={GROUPS}>
-        {(g) => (
-          <Show when={of(g.id).length > 0}>
-            <section aria-label={t(g.label)}>
-              <div class="wl-group">
-                <Dot kind={g.dot} />
-                <b>{t(g.label)}</b>
-                <span class="wl-n">{of(g.id).length}</span>
-                <Show when={g.id === "ideas"}>
-                  <button class="wl-link" type="button" onClick={props.sortIdeas}>
-                    {t("wl.sort", { n: of(g.id).length })}
-                  </button>
-                </Show>
-                <Show when={g.id === "done"}>
-                  <button
-                    class="wl-link"
-                    type="button"
-                    aria-expanded={props.showDone}
-                    onClick={props.toggleDone}
-                  >
-                    {props.showDone ? t("wl.hide") : t("wl.show")}
-                  </button>
-                </Show>
-              </div>
-              <Show when={g.id !== "done" || props.showDone}>
-                <For each={of(g.id)}>
-                  {(item) => {
-                    const ms = () => props.milestone(item);
-                    const due = () => dueOf(item, ms());
-                    return (
-                      <button
-                        class="wl-row"
-                        classList={{
-                          current: props.current === item.id,
-                          picked: props.picked.has(item.id),
-                          done: g.id === "done",
-                        }}
-                        type="button"
-                        data-id={item.id}
-                        aria-current={props.current === item.id ? "true" : undefined}
-                        onClick={() => props.open(item)}
-                      >
-                        <Dot kind={g.dot} />
-                        <span class="wl-main">
-                          <span class="wl-ti">
-                            <Rich text={item.title} />
-                          </span>
-                          <span class="wl-meta">
-                            <Show when={ms()}>{(m) => <span class="wl-ms">{m().title}</span>}</Show>
-                            <Show when={props.showProject}>
-                              <span class="wl-ms">{props.project(item)}</span>
-                            </Show>
-                            <Show when={g.id !== "ideas"}>
-                              <span>{item.assignee === "agent" ? t("wl.agent") : t("wl.you")}</span>
-                            </Show>
-                          </span>
-                        </span>
-                        <span class="wl-date">
-                          {due() ? dayLabel(due() as string) : g.id === "ideas" ? "" : "—"}
-                        </span>
-                      </button>
-                    );
-                  }}
-                </For>
+    <div class="wk-list wk-scroll">
+      {props.children}
+      <For each={props.sections}>
+        {(c) => (
+          <section aria-label={t(props.label[c])}>
+            <header class="wk-sec">
+              <b>{t(props.label[c])}</b>
+              <span class="muted">{props.count(c)}</span>
+              <Show when={c === "done"}>
+                <button
+                  class="btn sm ghost"
+                  type="button"
+                  aria-expanded={props.showDone}
+                  onClick={props.toggleDone}
+                >
+                  {props.showDone ? t("wl.hide") : t("wl.show")}
+                </button>
               </Show>
-            </section>
-          </Show>
+            </header>
+            <Show when={c !== "done" || props.showDone}>
+              <For each={props.shown(c)}>
+                {(item) => (
+                  <div
+                    data-id={item.id}
+                    class="wk-line"
+                    classList={{ picked: props.picked.has(item.id) }}
+                    aria-current={props.current === item.id ? "true" : undefined}
+                  >
+                    <Row
+                      title={plainText(item.title)}
+                      status={<StatusIcon item={item} />}
+                      project={props.showProject ? <ProjectTag id={item.project} /> : undefined}
+                      meta={<When at={item.updated_at} />}
+                      onOpen={() => props.open(item)}
+                      selected={props.current === item.id || props.opened === item.id}
+                    >
+                      <ItemBadge item={item} />
+                    </Row>
+                  </div>
+                )}
+              </For>
+              <More
+                pages={props.pages(c)}
+                shown={props.shown(c).length}
+                total={props.count(c)}
+                load={() => props.more(c)}
+                quiet={props.filtered}
+              />
+            </Show>
+          </section>
         )}
       </For>
     </div>

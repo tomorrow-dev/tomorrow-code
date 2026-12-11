@@ -24,7 +24,6 @@
   "jsx-text": {
     "src/activity/Activity.tsx": 1,
     "src/pages/artifacts/Artifacts.tsx": 1,
-    "src/pages/backlog/Travail.tsx": 1,
     "src/pages/backlog/Triage.tsx": 3,
     "src/pages/code/Center.tsx": 1,
     "src/pages/code/Code.tsx": 2,

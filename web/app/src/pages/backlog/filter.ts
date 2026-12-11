@@ -1,3 +1,4 @@
+import { projectName } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 
 /** What a filter reads of an item; the optional fields wait for the tracked-field types. */
@@ -23,6 +24,8 @@ const KEYS: Record<string, string> = {
   etiquette: "label",
   who: "who",
   qui: "who",
+  project: "project",
+  projet: "project",
 };
 
 const STATUS: Record<string, string[]> = {
@@ -48,6 +51,7 @@ function matches(row: Row, key: string, value: string): boolean {
   const v = norm(value);
   if (key === "status") return (STATUS[v] ?? [v]).includes(row.item.status);
   if (key === "milestone") return norm(row.milestone).includes(v);
+  if (key === "project") return norm(projectName(row.item.project)).includes(v);
   if (key === "priority") return norm(row.priority ?? "normal") === v;
   if (key === "label") return (row.labels ?? []).some((l) => norm(l) === v);
   if (key === "who") {
