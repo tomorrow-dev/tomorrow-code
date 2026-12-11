@@ -1,5 +1,5 @@
 /* ui/Panel : le détail à droite, par-dessus la page sans la rétrécir. */
-.panel {
+.ui-panel {
   position: fixed;
   inset: 0 0 0 auto;
   z-index: 45;
@@ -15,11 +15,11 @@
   color: var(--text);
   box-shadow: var(--shadow-panel);
 }
-.panel[open] {
+.ui-panel[open] {
   display: flex;
   flex-direction: column;
 }
-.panel-grip {
+.ui-panel-grip {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -28,12 +28,12 @@
   cursor: col-resize;
   touch-action: none;
 }
-.panel-grip:hover,
-.panel-grip:focus-visible {
+.ui-panel-grip:hover,
+.ui-panel-grip:focus-visible {
   outline: none;
   background: var(--border-strong);
 }
-.panel-head {
+.ui-panel-head {
   flex: none;
   display: flex;
   align-items: center;
@@ -42,14 +42,14 @@
   padding: 0 var(--sp-4) 0 var(--sp-5);
   border-bottom: 1px solid var(--border);
 }
-.panel-head .grow {
+.ui-panel-head .grow {
   flex: 1;
 }
-.panel-id {
+.ui-panel-id {
   color: var(--muted);
   font: var(--fs-xs) / var(--lh-xs) var(--mono);
 }
-.panel-body {
+.ui-panel-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -58,7 +58,7 @@
   gap: var(--sp-5);
   padding: var(--sp-5);
 }
-.panel-body > h2 {
+.ui-panel-body > h2 {
   margin: 0;
   color: var(--strong);
   font-size: var(--fs-xl);
@@ -66,10 +66,10 @@
   font-weight: 600;
 }
 @media (max-width: 640px) {
-  .panel {
+  .ui-panel {
     width: 100vw;
   }
-  .panel-grip {
+  .ui-panel-grip {
     display: none;
   }
 }

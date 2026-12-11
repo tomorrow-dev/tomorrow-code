@@ -80,13 +80,13 @@ export function Panel(props: {
   return (
     <dialog
       ref={dialog}
-      class="panel"
+      class="ui-panel"
       aria-labelledby={titleId}
       style={{ "--w": `${width()}px` }}
       onClose={() => props.open && props.onClose()}
     >
       <div
-        class="panel-grip"
+        class="ui-panel-grip"
         role="separator"
         aria-orientation="vertical"
         aria-label={t("panel.resize")}
@@ -99,10 +99,10 @@ export function Panel(props: {
           else if (e.key === "ArrowRight") keep(width() - STEP);
         }}
       />
-      <header class="panel-head">
+      <header class="ui-panel-head">
         {props.status}
         <Show when={props.id}>
-          <span class="panel-id">{props.id}</span>
+          <span class="ui-panel-id">{props.id}</span>
         </Show>
         <span class="grow" />
         <Show when={props.onExpand}>
@@ -126,7 +126,7 @@ export function Panel(props: {
           <Icon name="x" />
         </button>
       </header>
-      <div class="panel-body">
+      <div class="ui-panel-body">
         <h2 id={titleId}>{props.title}</h2>
         {props.children}
       </div>
