@@ -22,7 +22,7 @@ import { Lazy } from "../../lazy";
 import { NEW_SESSION } from "../../nav";
 import { href, param } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { setSessionCommands, toast } from "../../ui";
+import { ask, dismissable, setSessionCommands, toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Resume } from "../shared/Resume";
 import { AskForm } from "./AskForm";
@@ -57,6 +57,8 @@ const ST: Record<SessionState, string> = {
   failed: "bad",
 };
 const PANEL_KEY = "tmrw-panel";
+/** The key that opens the narrative, as `onKey` reads it. */
+const INSPECT_KEY = "o";
 const DiffPanel = lazy(() => import("./DiffSheet").then((m) => ({ default: m.DiffPanel })));
 const Preview = lazy(() => import("./Preview"));
 const ModelSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.ModelSheet })));
@@ -186,7 +188,7 @@ export default function SessionPage() {
       return;
     }
     if (e.key === "p") setPanel(!panelOpen());
-    else if (e.key === "o") setOverlay("inspect");
+    else if (e.key === INSPECT_KEY) setOverlay("inspect");
     else if (e.key === "t") setOverlay("plan");
     else if (e.key === "Escape" && d()?.head.state === "working") interrupt();
     else if (e.key === "Escape") {
@@ -227,18 +229,17 @@ export default function SessionPage() {
   };
 
   const [menu, setMenu] = createSignal(false);
-  const closeMenu = (e: MouseEvent) => {
-    if (!(e.target as Element).closest(".s-more")) setMenu(false);
+  let more: HTMLSpanElement | undefined;
+  // Escape and a press outside close the menu and stop there: the turn behind it goes on.
+  dismissable(
+    () => more,
+    menu,
+    () => setMenu(false),
+  );
+  const endSession = async (detail: SessionDetail) => {
+    const sure = await ask(t("session.exit_confirm"), { choices: [t("session.exit_do")] });
+    if (sure) exitSession(detail);
   };
-  onMount(() => document.addEventListener("click", closeMenu));
-  onCleanup(() => document.removeEventListener("click", closeMenu));
-  /** The header actions without an icon: buttons on a wide screen, the "…" menu on a phone. */
-  const actions = (detail: SessionDetail) => [
-    { label: t("session.insp.btn"), title: t("session.insp.title"), run: () => setOverlay("inspect") },
-    { label: t("session.review.btn"), title: t("session.review.title"), run: () => setOverlay("review") },
-    { label: t("session.export"), title: t("session.export_title"), run: () => exportSession(detail) },
-    { label: t("session.exit"), title: t("session.exit_title"), run: () => exitSession(detail) },
-  ];
 
   return (
     <>
@@ -350,7 +351,7 @@ export default function SessionPage() {
                         <span class="txt-sm">{t("session.stop")}</span>
                       </button>
                     </Show>
-                    <span class="s-more">
+                    <span class="s-more" ref={more}>
                       <button
                         class="btn icon"
                         type="button"
@@ -365,23 +366,45 @@ export default function SessionPage() {
                         <a role="menuitem" href={href(NEW_SESSION.path)}>
                           {t("session.new")}
                         </a>
-                        <Show when={detail().head.project}>
-                          {(p) => (
-                            <a role="menuitem" href={href("/setup", p())}>
-                              {t("session.setup")}
-                            </a>
-                          )}
-                        </Show>
                         <button role="menuitem" type="button" onClick={undoTurn}>
                           {t("session.undo")}
                         </button>
-                        <For each={actions(detail())}>
-                          {(a) => (
-                            <button role="menuitem" type="button" onClick={a.run}>
-                              {a.label}
-                            </button>
-                          )}
-                        </For>
+                        <hr />
+                        <button
+                          role="menuitem"
+                          type="button"
+                          title={t("session.insp.title")}
+                          onClick={() => setOverlay("inspect")}
+                        >
+                          {t("session.insp.btn")}
+                          <kbd>{INSPECT_KEY}</kbd>
+                        </button>
+                        <button
+                          role="menuitem"
+                          type="button"
+                          title={t("session.review.title")}
+                          onClick={() => setOverlay("review")}
+                        >
+                          {t("session.review.btn")}
+                        </button>
+                        <button
+                          role="menuitem"
+                          type="button"
+                          title={t("session.export_title")}
+                          onClick={() => exportSession(detail())}
+                        >
+                          {t("session.export")}
+                        </button>
+                        <hr />
+                        <button
+                          class="danger"
+                          role="menuitem"
+                          type="button"
+                          title={t("session.exit_title")}
+                          onClick={() => void endSession(detail())}
+                        >
+                          {t("session.exit")}
+                        </button>
                       </div>
                     </span>
                     <button

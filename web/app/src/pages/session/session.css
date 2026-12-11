@@ -99,6 +99,20 @@
   background: var(--hover);
   color: var(--strong);
 }
+.pg-session .s-dd button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pg-session .s-dd .danger,
+.pg-session .s-dd .danger:hover {
+  color: var(--bad);
+}
+.pg-session .s-dd hr {
+  margin: var(--sp-1) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
 .pg-session .panel-veil {
   display: none;
 }
