@@ -144,6 +144,13 @@ function actionsOf(s: Session, name: string): Act[] {
   return out;
 }
 
+/** Text as the filter compares it: lower case, without accents. */
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
 /** Changes one parameter of the address, without a new entry in the history. */
 function setParam(name: string, value: string | null): void {
   const u = new URL(location.href);
@@ -347,13 +354,16 @@ export default function Sessions() {
   };
   const list = createMemo(() => {
     const v = VIEWS.find((x) => x.id === view());
-    const q = query().trim().toLowerCase();
+    const q = fold(query().trim());
     return scoped()
       .filter(
         (s) =>
           (!v || v.has(s)) &&
           (!account() || s.account === account()) &&
-          (!q || `${title(s)} ${projectName(s.project)} ${s.branch}`.toLowerCase().includes(q)),
+          (!q ||
+            fold(`${title(s)} ${openings().get(s.id) ?? ""} ${projectName(s.project)} ${s.branch}`).includes(
+              q,
+            )),
       )
       .sort((a, b) => rank(a) - rank(b) || moved(b) - moved(a));
   });
