@@ -1214,6 +1214,12 @@
 .pg-view .hm-what {
   color: var(--muted);
 }
+.pg-view .hm-due {
+  flex: none;
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
 .pg-view .hm-you .ui-row-meta {
   position: relative;
   z-index: var(--z-base);

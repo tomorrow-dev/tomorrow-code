@@ -1,6 +1,6 @@
 import { For, lazy, Show, Suspense } from "solid-js";
 import { state } from "../../data";
-import { decisionTitle, queue, resolve, SIMPLE_KINDS, short } from "../../decisions";
+import { decisionTitle, dueIn, queue, resolve, SIMPLE_KINDS, short } from "../../decisions";
 import { useNow, what } from "../../doing/Agent";
 import { isWorking, live, sessionTitle } from "../../doing/rules";
 import { fullDate, projectName, when } from "../../format";
@@ -92,9 +92,11 @@ export default function Home(props: { week: Week | null }) {
                   title={
                     <>
                       {decisionTitle(d)}
-                      <span class="hm-what" title={fullDate(d.created_at)}>
-                        {` · ${when(d.created_at, now())}`}
-                      </span>
+                      <Show when={dueIn(d) === null}>
+                        <span class="hm-what" title={fullDate(d.created_at)}>
+                          {` · ${when(d.created_at, now())}`}
+                        </span>
+                      </Show>
                     </>
                   }
                   status={<span class="st att" />}
@@ -105,7 +107,15 @@ export default function Home(props: { week: Week | null }) {
                     </button>
                   }
                   onOpen={() => setOpenDecision(d.id)}
-                />
+                >
+                  <Show when={dueIn(d)}>
+                    {(n) => (
+                      <span class="hm-due" title={t("home.due", { n: n() })}>
+                        {t("home.due_short", { n: n() })}
+                      </span>
+                    )}
+                  </Show>
+                </Row>
               )}
             </For>
           </div>
