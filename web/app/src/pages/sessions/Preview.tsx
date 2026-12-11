@@ -6,6 +6,7 @@ import type { Key } from "../../i18n";
 import { t } from "../../i18n";
 import { http } from "../../net";
 import { Skeleton } from "../../ui/Skeleton";
+import { spent, subscribed } from "../session/Foot";
 import { undoAll } from "../session/undoAll";
 
 /** Files listed before « and N more ». */
@@ -27,13 +28,15 @@ function lastMessage(d: SessionDetail): string {
 }
 
 const plain = (text: string) => text.replace(/\*\*|`/g, "").trim();
-/** A cost worth showing: none on a subscription, where it reads « $0.00 ». */
-const spent = (cost: string) => (/^\D*0([.,]0+)?\D*$/.test(cost.trim()) ? "" : cost);
 
 /** The preview of a session in the panel: where it stands, what it said last, what it changed, what it cost. */
 export function Preview(props: { s: Session }) {
   const [detail] = createResource(() => props.s.id, loadDetail);
   const branch = () => props.s.branch || detail()?.head.branch || "";
+  const cost = () => {
+    const d = detail();
+    return d ? spent(d.head.cost, subscribed(d.head, d.quota)) : null;
+  };
   return (
     <>
       <dl class="ses-facts">
@@ -45,7 +48,7 @@ export function Preview(props: { s: Session }) {
           <dt>{t("sessions.p.branch")}</dt>
           <dd class="mono">{branch()}</dd>
         </Show>
-        <Show when={spent(detail()?.head.cost ?? "")}>
+        <Show when={cost()}>
           {(cost) => (
             <>
               <dt>{t("sessions.p.cost")}</dt>

@@ -25,7 +25,7 @@ import { branchSession } from "./branch";
 import { modelChoices, modelName, sameModel, shellCommand, shellOutput } from "./context";
 import { exitSession } from "./exit";
 import { answerText, exportSession } from "./exportText";
-import { Foot, UsageCard } from "./Foot";
+import { Foot, spent, subscribed, UsageCard } from "./Foot";
 import { panelAsk, setDiffOpen, setPanelAsk, setSheet, setShellRuns, shellRuns } from "./previewState";
 import { renameSession } from "./rename";
 import { editPath } from "./Step";
@@ -475,7 +475,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
         a.usage.kind === "subscription"
           ? `${a.usage.window_5h} % ${t("session.of5h")}`
           : a.usage.kind === "api"
-            ? `${(a.usage.spent_cents / 100).toFixed(2)} $`
+            ? (spent(a.usage.spent_cents / 100, false) ?? "")
             : `${a.usage.used}/${a.usage.limit}`,
     }));
   const autoOff = (): string | null => {
@@ -574,7 +574,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
       return;
     }
     const slash = parseSlash(value, {
-      cost: `${t("session.cost")} ${h.cost}`,
+      cost: `${t("session.cost")} ${spent(h.cost, subscribed(h, props.d.quota)) ?? "0"}`,
       help: t("session.slash.help"),
       usage: t("session.slash.usage"),
     });

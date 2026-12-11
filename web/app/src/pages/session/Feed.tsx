@@ -16,8 +16,8 @@ import { groupOf, runsOf } from "../../sessionState";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { branchSession } from "./branch";
-import { spent } from "./context";
 import { answerText } from "./exportText";
+import { spent, subscribed } from "./Foot";
 import { Markdown } from "./Markdown";
 import { setDiffOpen } from "./previewState";
 import { Rich } from "./Rich";
@@ -232,7 +232,7 @@ export function Unverified() {
 }
 
 /** « n fichiers modifiés »; the tests, the proofs, the time and the cost open under it. */
-function RecapView(props: { r: Recap; project: string }) {
+function RecapView(props: { r: Recap; project: string; subscription: boolean }) {
   return (
     <details class="recap">
       <summary>
@@ -250,8 +250,8 @@ function RecapView(props: { r: Recap; project: string }) {
       <Show when={props.r.files > 0}>
         <span class="num">{exact(props.r.secs)}</span>
       </Show>
-      <Show when={spent(props.r.cost)}>
-        <span class="num">{props.r.cost}</span>
+      <Show when={spent(props.r.cost, props.subscription)}>
+        {(cost) => <span class="num">{cost()}</span>}
       </Show>
     </details>
   );
@@ -378,6 +378,8 @@ export function TurnView(props: {
   back: number;
   /** The prompts up to this turn, which a branch from here keeps. */
   turns: number;
+  /** The session runs on a subscription: its costs read « inclus ». */
+  subscription: boolean;
 }) {
   const runs = runsOf();
   const rewind = () => {
@@ -485,7 +487,9 @@ export function TurnView(props: {
               </button>
               {branch()}
             </span>
-            <Show when={props.turn.recap}>{(r) => <RecapView r={r()} project={props.project} />}</Show>
+            <Show when={props.turn.recap}>
+              {(r) => <RecapView r={r()} project={props.project} subscription={props.subscription} />}
+            </Show>
           </div>
         </Show>
       </div>
@@ -506,8 +510,8 @@ export function ExitCard(props: { d: SessionDetail }) {
       <b>{h().title}</b>
       <span class="num">{t("session.exit_turns", { n: props.d.turns.length })}</span>
       <span class="num">{exact(secs())}</span>
-      <Show when={spent(h().cost)}>
-        <span class="num muted">{h().cost}</span>
+      <Show when={spent(h().cost, subscribed(h(), props.d.quota))}>
+        {(cost) => <span class="num muted">{cost()}</span>}
       </Show>
       <Show when={props.d.files.length > 0}>
         <span>{t("session.recap_files", { n: props.d.files.length })}</span>

@@ -111,10 +111,6 @@ export function modelName(id: string): string {
   return [nice, ...rest.map(effortName)].join(" · ");
 }
 
-/** The cost of a session, or nothing when it is zero (« $0.00 » on a subscription says nothing). */
-export const spent = (cost: string): string | null =>
-  /^\$?\s?0+([.,]0+)?\s?\$?$/.test(cost.trim()) ? null : cost;
-
 /** The text of `session.<group>.<value>` when the catalog has one, else the value as it came. */
 const named = (group: string, value: string): string => {
   const key = `session.${group}.${value.toLowerCase().replace(/[^a-z]+/g, "_")}`;

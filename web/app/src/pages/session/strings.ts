@@ -448,6 +448,7 @@ export const fr = {
   "session.v_run": "A lancé",
   "session.quota_left": "Il te reste {n} % de ta semaine",
   "session.cost_eur": "Cette session a coûté {eur}",
+  "session.included": "inclus",
   "session.diff_said": "{a} lignes ajoutées, {d} retirées.",
 } as const;
 
@@ -898,5 +899,6 @@ export const en: Record<keyof typeof fr, string> = {
   "session.v_run": "Ran",
   "session.quota_left": "{n}% of your week is left",
   "session.cost_eur": "This session cost {eur}",
+  "session.included": "included",
   "session.diff_said": "{a} lines added, {d} removed.",
 };

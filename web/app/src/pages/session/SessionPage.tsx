@@ -19,7 +19,7 @@ import { Queued, SessionComposer, Todos } from "./Dock";
 import { exitSession } from "./exit";
 import { exportSession } from "./exportText";
 import { ExitCard, TurnView } from "./Feed";
-import { CostLine } from "./Foot";
+import { CostLine, subscribed } from "./Foot";
 import { type Overlay, Overlays } from "./Inspect";
 import { Panel } from "./Panel";
 import { PermissionCard } from "./PermissionCard";
@@ -473,6 +473,7 @@ export default function SessionPage() {
                           waiting={detail().waiting}
                           back={detail().turns.length - i()}
                           turns={i() + 1}
+                          subscription={subscribed(detail().head, detail().quota)}
                         />
                       );
                       // Older turns are built when scrolled to: a long session opens on its last turns.

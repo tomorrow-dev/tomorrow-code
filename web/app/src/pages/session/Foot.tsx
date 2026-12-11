@@ -3,6 +3,7 @@ import { state } from "../../data";
 import { euros } from "../../format";
 import type { QuotaPace } from "../../gen/QuotaPace";
 import type { SessionDetail } from "../../gen/SessionDetail";
+import type { SessionHead } from "../../gen/SessionHead";
 import { t } from "../../i18n";
 import { http } from "../../net";
 import { FIVE_HOUR, SEVEN_DAY } from "../../quota";
@@ -81,20 +82,29 @@ export function Foot(props: { d: SessionDetail }) {
   );
 }
 
+/** Whether the session runs on a subscription: the daemon gives its standing, or the pace of its windows. */
+export const subscribed = (head: SessionHead, quota?: QuotaPace[] | null): boolean =>
+  head.standing !== null || (quota ?? []).length > 0;
+
+/** A cost as the session shows it, like the line under the input: in euros on an API account, « inclus » on a
+ * subscription, nothing when it is zero. `cost` is dollars, or the « $1.23 » of the daemon. */
+export function spent(cost: string | number, subscription: boolean): string | null {
+  const usd = typeof cost === "number" ? cost : Number(/^\$(\d+(?:\.\d+)?)$/.exec(cost.trim())?.[1] ?? 0);
+  if (!(usd > 0)) return null;
+  if (subscription) return t("session.included");
+  return euros(usd, state.settings.eur_per_100_usd) ?? `$${usd.toFixed(2)}`;
+}
+
 /** Under the input, one quiet line: on a subscription, what its windows leave in hours of work at the pace so far;
  * on an API account, what the session cost, in euros. Nothing when the data is missing. */
 export function CostLine(props: { d: SessionDetail }) {
   const quota = () => props.d.quota ?? [];
-  const subscription = () => quota().length > 0 || props.d.head.standing !== null;
-  const spent = () =>
-    subscription()
-      ? null
-      : euros(Number(/^\$(\d+(?:\.\d+)?)$/.exec(props.d.head.cost)?.[1]), state.settings.eur_per_100_usd);
+  const subscription = () => subscribed(props.d.head, quota());
   return (
     <Show
       when={subscription()}
       fallback={
-        <Show when={spent()}>
+        <Show when={spent(props.d.head.cost, false)}>
           {(eur) => <p class="cost-line">{t("session.cost_eur", { eur: eur() })}</p>}
         </Show>
       }

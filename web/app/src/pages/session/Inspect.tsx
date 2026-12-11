@@ -9,6 +9,7 @@ import { navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { ask, toast } from "../../ui";
 import { Proofs, splitPrompt, Unverified, unverifiedTodo } from "./Feed";
+import { spent, subscribed } from "./Foot";
 import { Markdown } from "./Markdown";
 import { Rich } from "./Rich";
 import { Part, splitSides } from "./Step";
@@ -367,8 +368,13 @@ function Plan(props: { d: SessionDetail; onClose: () => void }) {
             </For>
             <div class="label">{t("session.plan.bilan")}</div>
             <div class="insp-row">
-              {t("session.recap_files", { n: props.d.files.length })} · +{added()} −{removed()} ·{" "}
-              {props.d.head.cost}
+              {[
+                t("session.recap_files", { n: props.d.files.length }),
+                `+${added()} −${removed()}`,
+                spent(props.d.head.cost, subscribed(props.d.head, props.d.quota)),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </div>
           </Show>
         </div>

@@ -4,6 +4,7 @@ import { nowSecs } from "../format";
 import type { Session } from "../gen/Session";
 import type { SessionHead } from "../gen/SessionHead";
 import { t } from "../i18n";
+import { spent, subscribed } from "../pages/session/Foot";
 import { href } from "../router";
 import { isWorking, live, type Phase, phaseOf } from "./rules";
 import "./doing.css";
@@ -56,7 +57,7 @@ const phaseOfHead = (head: SessionHead, now: number): Phase => {
   return phaseOf({ state: head.state, started_at: row?.started_at ?? now, doing: row?.doing }, now);
 };
 
-/** « Je lis le projet… · 2 min · $0.12 »: what a working session does, how long and for how much, live. */
+/** « Je lis le projet… · 2 min · 0,10 € »: what a working session does, how long and for how much, live. */
 export function LiveMeter(props: { head: SessionHead }) {
   const now = useNow();
   return (
@@ -65,7 +66,9 @@ export function LiveMeter(props: { head: SessionHead }) {
         <span class="st run" />
         <span class="s-live-tx">{myself(phaseOfHead(props.head, now()))}</span>
         <span class="num">{live(now() - (rowOf(props.head)?.started_at ?? now()))}</span>
-        <span class="num">{props.head.cost}</span>
+        <Show when={spent(props.head.cost, subscribed(props.head))}>
+          {(cost) => <span class="num">{cost()}</span>}
+        </Show>
       </span>
     </Show>
   );
@@ -79,8 +82,10 @@ export function Starting(props: { head: SessionHead }) {
       <span class="st run" />
       <b>{myself(phaseOfHead(props.head, now()))}</b>
       <span class="muted">
-        {t("doing.duration")} {live(now() - (rowOf(props.head)?.started_at ?? now()))} · {t("doing.cost")}{" "}
-        {props.head.cost}
+        {t("doing.duration")} {live(now() - (rowOf(props.head)?.started_at ?? now()))}
+        <Show when={spent(props.head.cost, subscribed(props.head))}>
+          {(cost) => ` · ${t("doing.cost")} ${cost()}`}
+        </Show>
       </span>
     </div>
   );

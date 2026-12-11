@@ -13,9 +13,9 @@ import type { SessionState } from "../../gen/SessionState";
 import { t } from "../../i18n";
 import { href } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { cacheHit, missLine, modelName, spent } from "./context";
+import { cacheHit, missLine, modelName } from "./context";
 import { Proofs, Unverified, unverifiedTodo } from "./Feed";
-import { StatusLine } from "./Foot";
+import { StatusLine, spent, subscribed } from "./Foot";
 import { setPreviewPath } from "./previewState";
 
 const ST: Record<SessionState, string> = {
@@ -146,7 +146,7 @@ const GROUPS = [
   { key: "session.mission_done", states: ["done"] },
 ] as const;
 
-function Mission(props: { session: string; nodes: MissionNode[] }) {
+function Mission(props: { session: string; nodes: MissionNode[]; subscription: boolean }) {
   const act = (type: "task_pause" | "task_resume" | "task_stop", node: number | null) =>
     void send({
       cmd: "session",
@@ -176,8 +176,8 @@ function Mission(props: { session: string; nodes: MissionNode[] }) {
                       <Show when={n.depends_on.length > 0}>
                         <span class="dim"> ← {n.depends_on.map((id) => `#${id}`).join(" ")}</span>
                       </Show>
-                      <Show when={n.cost_micro_usd > 0}>
-                        <span class="dim"> ${(n.cost_micro_usd / 1_000_000).toFixed(2)}</span>
+                      <Show when={spent(n.cost_micro_usd / 1_000_000, props.subscription)}>
+                        {(cost) => <span class="dim"> {cost()}</span>}
                       </Show>
                       <Show
                         when={n.state === "parked"}
@@ -330,6 +330,8 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
       void send({ cmd: "session", session: props.d.head.id, command: { type: "mission_view" } });
   });
   const todoClass = (s: SessionState) => (s === "done" ? "done" : s === "working" ? "now" : "");
+  const subscription = () => subscribed(props.d.head, props.d.quota);
+  const cost = () => spent(props.d.head.cost, subscription());
   return (
     <aside class="panel" aria-label={t("session.panel")} hidden={!props.open}>
       <div class="ph">
@@ -359,7 +361,7 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
         </section>
       </Show>
       <Show when={(props.d.mission?.length ?? 0) > 0}>
-        <Mission session={props.d.head.id} nodes={props.d.mission ?? []} />
+        <Mission session={props.d.head.id} nodes={props.d.mission ?? []} subscription={subscription()} />
       </Show>
       <Show when={(props.d.tasks?.length ?? 0) > 0}>
         <Tasks session={props.d.head.id} tasks={props.d.tasks ?? []} story={props.d.story} />
@@ -424,11 +426,11 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
             <span>{t("session.kv.model")}</span>
             <span>{modelName(props.d.head.model)}</span>
           </Show>
-          <Show when={spent(props.d.head.cost) || props.d.head.budget_pct !== null}>
+          <Show when={cost() || props.d.head.budget_pct !== null}>
             <span>{t("session.kv.cost")}</span>
             <span>
               {[
-                spent(props.d.head.cost),
+                cost(),
                 props.d.head.budget_pct !== null ? `${props.d.head.budget_pct} % ${t("session.budget")}` : "",
               ]
                 .filter(Boolean)
