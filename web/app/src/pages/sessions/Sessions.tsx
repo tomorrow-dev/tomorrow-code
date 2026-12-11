@@ -1,14 +1,4 @@
-import {
-  createEffect,
-  createMemo,
-  createResource,
-  createSignal,
-  For,
-  on,
-  onCleanup,
-  onMount,
-  Show,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { loadState, send, simulated, state } from "../../data";
 import { useItems } from "../../doing/items";
 import { sessionTitle } from "../../doing/rules";
@@ -75,23 +65,9 @@ const last = (s: Session) => (s.state === "queued" ? 0 : moved(s));
 /** What the pilot glues to the title of a session it starts for a goal. */
 const OBJECTIVE = /\s*\(objective: [^)]*\)\s*$/;
 
-/** The first prompt of each session as the journal keeps it (summed up by the small model, else cut at 80). */
-async function loadOpenings(): Promise<Map<string, string>> {
-  const res = await http("/api/history", undefined, { background: true });
-  if (!res.ok) return new Map();
-  const history: History = await res.json();
-  return new Map(history.days.flatMap((d) => d.items.map((i) => [i.id, i.title] as const)));
-}
-
-/** The title of a line, never « untitled »: its own, its item's, its first prompt, else the day it started. */
-function nameOf(
-  s: Session,
-  items: { id: string; project: string; title: string }[],
-  openings: Map<string, string>,
-) {
-  const own = sessionTitle(s, items, "").replace(OBJECTIVE, "").trim();
-  const first = (openings.get(s.id) ?? "").split("\n")[0]?.trim() ?? "";
-  const name = own || (first !== "Untitled" ? first : "");
+/** The title of a line, never « untitled »: its own (else its first prompt, from the daemon), its item's, else the day it started. */
+function nameOf(s: Session, items: { id: string; project: string; title: string }[]) {
+  const name = sessionTitle(s, items, "").replace(OBJECTIVE, "").trim();
   return (
     name.replace(/`|\*\*/g, "") ||
     t("sessions.untitled_on", { date: plainDate(s.started_at || Date.now() / 1000) })
@@ -371,8 +347,7 @@ export default function Sessions() {
   const [account, setAccount] = createSignal("");
   const scoped = createMemo(() => state.sessions.filter((s) => inScope(s.project)));
   const count = (v: View) => scoped().filter(VIEWS.find((x) => x.id === v)?.has ?? (() => false)).length;
-  const [openings] = createResource(loadOpenings, { initialValue: new Map<string, string>() });
-  const title = (s: Session) => nameOf(s, items(), openings());
+  const title = (s: Session) => nameOf(s, items());
   const opened = () => state.sessions.find((s) => s.id === param("s"));
   const [menu, setMenu] = createSignal<{ s: Session; x: number; y: number } | null>(null);
   const openMenu = (s: Session, e: MouseEvent) => {
@@ -389,10 +364,7 @@ export default function Sessions() {
         (s) =>
           (!v || v.has(s)) &&
           (!account() || s.account === account()) &&
-          (!q ||
-            fold(`${title(s)} ${openings().get(s.id) ?? ""} ${projectName(s.project)} ${s.branch}`).includes(
-              q,
-            )),
+          (!q || fold(`${title(s)} ${projectName(s.project)} ${s.branch}`).includes(q)),
       )
       .sort((a, b) => rank(a) - rank(b) || moved(b) - moved(a));
   });

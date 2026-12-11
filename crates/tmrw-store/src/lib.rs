@@ -1386,6 +1386,24 @@ impl Journal {
             .optional()?)
     }
 
+    /// The first prompt of the person in `session_id`, its first text that is no reminder; `None`
+    /// before it.
+    pub fn first_prompt(&self, session_id: &str) -> Result<Option<String>, Error> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT json_extract(b.value, '$.text') FROM messages m, json_each(m.content) b
+                 WHERE m.session_id = ?1 AND m.role = 'user' AND json_valid(m.content)
+                   AND json_extract(b.value, '$.type') = 'text'
+                   AND trim(json_extract(b.value, '$.text')) != ''
+                   AND ltrim(json_extract(b.value, '$.text')) NOT LIKE '<system-reminder>%'
+                 ORDER BY m.seq LIMIT 1",
+                params![session_id],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
     /// The most recently active session of `cwd` whose name, or else whose title, holds `term`
     /// (case ignored): `-r <part of the name>`, as Claude Code.
     pub fn session_named(&self, cwd: &str, term: &str) -> Result<Option<String>, Error> {

@@ -947,6 +947,9 @@ impl DaemonBackend {
             .iter()
             .map(away_row)
             .collect();
+        let untitled = self.vue().untitled(&cards);
+        let read = opening_titles(&self.data.join("journal.db"), untitled);
+        self.vue().learn_openings(read, &cards);
         let resumes = tmrw_config::Dirs::from_env()
             .map(|dirs| {
                 let (queue, default) = super::quota::waits(
@@ -3251,9 +3254,35 @@ struct Vue {
     skills: Option<(Vec<String>, Vec<String>, std::time::Instant)>,
     /// The last sandbox mode a session told.
     sandbox: Option<String>,
+    /// The title read in the journal of each session without a name, with the `updated` of its
+    /// card then: read again only once the card moved.
+    openings: BTreeMap<String, (u64, String)>,
 }
 
 impl Vue {
+    /// The cards without a name whose title in the journal is to read (again), with their `updated`.
+    fn untitled(&self, cards: &[Card]) -> Vec<(String, u64)> {
+        cards
+            .iter()
+            .filter(|card| card.name.trim().is_empty())
+            .filter(|card| {
+                self.openings
+                    .get(&card.id)
+                    .is_none_or(|(at, _)| *at != card.updated)
+            })
+            .map(|card| (card.id.clone(), card.updated))
+            .collect()
+    }
+
+    /// Keeps the titles read for `read`, and forgets those of the sessions no card shows.
+    fn learn_openings(&mut self, read: Vec<(String, u64, String)>, cards: &[Card]) {
+        for (id, at, title) in read {
+            self.openings.insert(id, (at, title));
+        }
+        self.openings
+            .retain(|id, _| cards.iter().any(|card| &card.id == id));
+    }
+
     /// A session told its sandbox mode: a delta when it is not the one told last.
     fn sandbox_changed(&mut self, mode: &str) -> Vec<Delta> {
         if self.sandbox.as_deref() == Some(mode) {
@@ -3296,7 +3325,15 @@ impl Vue {
     ) -> Vec<Delta> {
         let mut rows: BTreeMap<String, Session> = cards
             .iter()
-            .map(|card| (card.id.clone(), row(card)))
+            .map(|card| {
+                let mut row = row(card);
+                if row.title.is_empty()
+                    && let Some((_, title)) = self.openings.get(&card.id)
+                {
+                    row.title.clone_from(title);
+                }
+                (card.id.clone(), row)
+            })
             .chain(
                 queued
                     .iter()
@@ -3626,6 +3663,42 @@ fn title_of(card: &Card) -> String {
         .and_then(|items| items.into_iter().find(|item| item.id == id))
         .map(|item| item.title)
         .unwrap_or_default()
+}
+
+/// The longest title read from the journal, in characters.
+const OPENING_CHARS: usize = 60;
+
+/// The title of each session of `sessions` in the journal at `journal`: the name it was given, the
+/// small model's, else its first prompt; its first line, cut at 60 characters, empty when none.
+fn opening_titles(journal: &Path, sessions: Vec<(String, u64)>) -> Vec<(String, u64, String)> {
+    if sessions.is_empty() {
+        return Vec::new();
+    }
+    let Ok(journal) = tmrw_store::Journal::open(journal) else {
+        return Vec::new();
+    };
+    sessions
+        .into_iter()
+        .map(|(id, at)| {
+            let named = |kind| journal.title(&id, kind).ok().flatten();
+            let text = named(tmrw_store::TitleKind::Custom)
+                .or_else(|| named(tmrw_store::TitleKind::Ai))
+                .or_else(|| journal.first_prompt(&id).ok().flatten())
+                .unwrap_or_default();
+            let line = text
+                .lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+                .unwrap_or_default();
+            let title = if line.chars().count() > OPENING_CHARS {
+                let cut: String = line.chars().take(OPENING_CHARS - 1).collect();
+                format!("{}…", cut.trim_end())
+            } else {
+                line.to_owned()
+            };
+            (id, at, title)
+        })
+        .collect()
 }
 
 /// The branch checked out in `cwd`, read from its `HEAD` (a worktree holds a `.git` file that
