@@ -2,6 +2,7 @@ import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { act } from "../../activity/store";
 import { refusalQuiet } from "../../data";
 import type { AutonomyChoice } from "../../gen/AutonomyChoice";
+import type { AutonomySetting } from "../../gen/AutonomySetting";
 import { t } from "../../i18n";
 import { Icon } from "../../shell/Icon";
 import { LEVELS } from "../../ui/Autonomy";
@@ -14,14 +15,18 @@ const SETS: Record<AutonomyChoice, [string, string, string]> = {
 };
 const KEYS = ["permissions", "merge", "guard"] as const;
 
-/** The level of a project in a sheet: the three cards in full, what the chosen one changes, then « Apply ». */
+/** The level of a project in a sheet: the three cards in full, what the chosen one changes against the settings in
+ * force, then « Apply ». */
 export function LevelSheet(props: {
   project: string;
   current: AutonomyChoice;
   legacy: boolean;
+  settings: AutonomySetting[];
   onClose: () => void;
   applied: () => void;
 }) {
+  const inForce = (key: (typeof KEYS)[number]) => props.settings.find((s) => s.key === key)?.value;
+  const differs = () => SETS[pick()].some((v, i) => inForce(KEYS[i] as (typeof KEYS)[number]) !== v);
   const [pick, setPick] = createSignal(props.current);
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
   onMount(() => document.addEventListener("keydown", keys));
@@ -29,7 +34,7 @@ export function LevelSheet(props: {
   const apply = () => {
     const level = pick();
     props.onClose();
-    if (level === props.current && !props.legacy) return;
+    if (level === props.current && !props.legacy && !differs()) return;
     void act({
       label: t("au.lv.set", { level: t(`lvl.${level}`) }),
       target: "au-level",
@@ -78,12 +83,21 @@ export function LevelSheet(props: {
           <h3>{t("au.lv.changes")}</h3>
           <ul class="au-lv-sets">
             <For each={SETS[pick()]}>
-              {(v, i) => (
-                <li>
-                  <span class="au-k">{t(`au.k.${KEYS[i()] as "permissions"}`)}</span>
-                  {t(`au.v.${v}` as "au.v.held")}
-                </li>
-              )}
+              {(v, i) => {
+                const now = () => inForce(KEYS[i()] as (typeof KEYS)[number]);
+                return (
+                  <li>
+                    <span class="au-k">{t(`au.k.${KEYS[i()] as "permissions"}`)}</span>
+                    <Show when={now() && now() !== v}>
+                      <s class="muted">{t(`au.v.${now()}` as "au.v.held")}</s> →{" "}
+                    </Show>
+                    {t(`au.v.${v}` as "au.v.held")}
+                    <Show when={now() === v}>
+                      <small class="muted"> · {t("au.lv.same")}</small>
+                    </Show>
+                  </li>
+                );
+              }}
             </For>
           </ul>
           <div class="au-lv-foot">

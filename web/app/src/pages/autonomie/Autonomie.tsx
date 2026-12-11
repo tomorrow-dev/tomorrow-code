@@ -14,6 +14,7 @@ import { t } from "../../i18n";
 import { getJson } from "../../net";
 import { createResource } from "../../resource";
 import { href, navigate, project } from "../../router";
+import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import { backlogStamp, loadBacklog } from "../backlog/backlog";
@@ -58,7 +59,10 @@ function say(e: Engine): { title: string; lead: string } {
     case "blocked":
       return { title: t("au.s.blocked"), lead: t("au.s.blocked_lead") };
     case "paused":
-      return { title: t("au.s.paused"), lead: t("au.s.paused_lead") };
+      return {
+        title: t(state.settings.autopilot ? "au.s.paused" : "au.s.paused_all"),
+        lead: t("au.s.paused_lead"),
+      };
     case "quota":
       return { title: t("au.s.quota"), lead: t("au.s.quota_lead") };
     case "empty":
@@ -199,8 +203,10 @@ export default function Autonomie() {
     ),
   );
   const pilot = (): Pilot => asked() ?? info()?.pilot ?? "always";
+  /** The Autopilot switch of the menu stops every project: this one too, whatever its own pilot. */
+  const allOff = () => !state.settings.autopilot;
   const engine = createMemo(() =>
-    engineOf(rows(), pilot(), view()?.stop ?? null, failed(), projectWork().length),
+    engineOf(rows(), allOff() ? "off" : pilot(), view()?.stop ?? null, failed(), projectWork().length),
   );
   const setPilot = (next: Pilot, label: string) => {
     const was = pilot();
@@ -216,9 +222,15 @@ export default function Autonomie() {
       undo: () => send({ cmd: "set_pilot", project: pid(), pilot: was }),
     });
   };
-  const paused = () => pilot() === "off";
-  const toggle = () =>
-    paused() ? setPilot("always", t("au.resumed_set")) : setPilot("off", t("au.paused_set"));
+  const paused = () => allOff() || pilot() === "off";
+  const toggle = () => {
+    if (!paused()) return setPilot("off", t("au.paused_set"));
+    if (allOff()) {
+      void send({ cmd: "set_autopilot_global", enabled: true });
+      toast(t("view.pilot_on"), { undo: () => void send({ cmd: "set_autopilot_global", enabled: false }) });
+    }
+    if (pilot() === "off") setPilot("always", t("au.resumed_set"));
+  };
 
   const conflicts = () => (view()?.settings ?? []).filter((s) => s.chosen !== null);
   /** Writes a level in the settings of tmrw for this project, then reads the screen again. */
@@ -271,13 +283,13 @@ export default function Autonomie() {
     const out: Diagnostic[] = [];
     const stop = view()?.stop;
     const go = (to: string) => () => navigate(to);
+    // The button of the head resumes: the line only says why nothing runs.
     if (paused())
       out.push({
         id: "paused",
         severity: "waits",
-        title: t("au.d.paused"),
+        title: t(allOff() ? "au.d.paused_all" : "au.d.paused"),
         note: t("au.d.paused_note"),
-        fix: { label: t("au.resume"), run: toggle },
       });
     if (stop?.kind === "question")
       out.push({
@@ -628,6 +640,7 @@ export default function Autonomie() {
             project={pid()}
             current={level()}
             legacy={conflicts().length > 0}
+            settings={view()?.settings ?? []}
             onClose={() => setChanging(false)}
             applied={() => void refetchView()}
           />
