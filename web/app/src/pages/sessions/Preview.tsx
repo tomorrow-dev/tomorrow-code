@@ -1,0 +1,102 @@
+import { createResource, For, Show } from "solid-js";
+import { projectName } from "../../format";
+import type { Session } from "../../gen/Session";
+import type { SessionDetail } from "../../gen/SessionDetail";
+import type { Key } from "../../i18n";
+import { t } from "../../i18n";
+import { http } from "../../net";
+import { Skeleton } from "../../ui/Skeleton";
+
+/** Files listed before « and N more ». */
+const FILES = 12;
+
+async function loadDetail(id: string): Promise<SessionDetail | null> {
+  const res = await http(`/api/session?id=${encodeURIComponent(id)}`, undefined, { expect: [404] });
+  return res.ok ? ((await res.json()) as SessionDetail) : null;
+}
+
+/** What was said last: the agent's last text, else the person's last message, its marks dropped. */
+function lastMessage(d: SessionDetail): string {
+  for (const turn of [...d.turns].reverse()) {
+    const text = [...turn.blocks].reverse().find((b) => b.block === "text");
+    if (text && text.block === "text" && text.text.trim()) return text.text;
+    if (turn.user.text.trim()) return turn.user.text;
+  }
+  return "";
+}
+
+const plain = (text: string) => text.replace(/\*\*|`/g, "").trim();
+/** A cost worth showing: none on a subscription, where it reads « $0.00 ». */
+const spent = (cost: string) => (/^\D*0([.,]0+)?\D*$/.test(cost.trim()) ? "" : cost);
+
+/** The preview of a session in the panel: where it stands, what it said last, what it changed, what it cost. */
+export function Preview(props: { s: Session }) {
+  const [detail] = createResource(() => props.s.id, loadDetail);
+  const branch = () => props.s.branch || detail()?.head.branch || "";
+  return (
+    <>
+      <dl class="ses-facts">
+        <dt>{t("sessions.p.state")}</dt>
+        <dd>{t(`sessions.s.${props.s.state}` as Key)}</dd>
+        <dt>{t("sessions.p.project")}</dt>
+        <dd>{projectName(props.s.project)}</dd>
+        <Show when={branch()}>
+          <dt>{t("sessions.p.branch")}</dt>
+          <dd class="mono">{branch()}</dd>
+        </Show>
+        <Show when={spent(detail()?.head.cost ?? "")}>
+          {(cost) => (
+            <>
+              <dt>{t("sessions.p.cost")}</dt>
+              <dd>{cost()}</dd>
+            </>
+          )}
+        </Show>
+      </dl>
+      <Show
+        when={!detail.loading}
+        fallback={
+          <div class="ses-wait">
+            <Skeleton width="40%" />
+            <Skeleton />
+            <Skeleton width="80%" />
+          </div>
+        }
+      >
+        <Show when={detail()} fallback={<p class="muted">{t("sessions.p.none")}</p>}>
+          {(d) => (
+            <>
+              <Show when={lastMessage(d())}>
+                {(text) => (
+                  <section class="ses-sec">
+                    <h3>{t("sessions.p.last")}</h3>
+                    <p class="ses-last">{plain(text())}</p>
+                  </section>
+                )}
+              </Show>
+              <section class="ses-sec">
+                <h3>{t("sessions.p.files", { n: d().files.length })}</h3>
+                <Show when={d().files.length > 0} fallback={<p class="muted">{t("sessions.p.no_files")}</p>}>
+                  <ul class="ses-files">
+                    <For each={d().files.slice(0, FILES)}>
+                      {(f) => (
+                        <li>
+                          <span class="mono">{f.path}</span>
+                          <span class="plus">+{f.added}</span>
+                          <span class="minus">−{f.removed}</span>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                  <Show when={d().files.length > FILES}>
+                    <p class="muted">{t("sessions.p.more_files", { n: d().files.length - FILES })}</p>
+                  </Show>
+                </Show>
+              </section>
+            </>
+          )}
+        </Show>
+      </Show>
+    </>
+  );
+}

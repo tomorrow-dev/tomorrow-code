@@ -213,3 +213,79 @@
   font: var(--fs-xs) / var(--lh-xs) var(--mono);
   white-space: pre-wrap;
 }
+
+/* Le panneau d'aperçu. */
+.ses-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.ses-facts {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-3);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.ses-facts dt {
+  color: var(--muted);
+}
+.ses-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ses-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.ses-sec h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.ses-sec p {
+  margin: 0;
+}
+.ses-last {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  line-clamp: 8;
+  overflow: hidden;
+  color: var(--text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ses-files {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+}
+.ses-files li {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  height: 24px;
+}
+.ses-files .mono {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ses-wait {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}

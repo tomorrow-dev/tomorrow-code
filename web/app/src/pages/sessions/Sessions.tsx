@@ -26,8 +26,10 @@ import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { PageHeader } from "../../ui/PageHeader";
+import { Panel } from "../../ui/Panel";
 import { Row } from "../../ui/Row";
 import { RoutineList } from "../shared/Routines";
+import { Preview } from "./Preview";
 import { Tasks } from "./Running";
 import { slotState } from "./slots";
 import "./sessions.css";
@@ -225,7 +227,7 @@ function Places() {
   );
 }
 
-function Line(props: { s: Session; title: string; onMenu: (e: MouseEvent) => void }) {
+function Line(props: { s: Session; title: string; selected: boolean; onMenu: (e: MouseEvent) => void }) {
   const s = () => props.s;
   const p = () => state.projects.find((x) => x.id === s().project);
   const label = () => t(`sessions.s.${s().state}` as Key);
@@ -241,7 +243,8 @@ function Line(props: { s: Session; title: string; onMenu: (e: MouseEvent) => voi
           </>
         }
         meta={<span title={last(s()) ? fullDate(last(s())) : undefined}>{when(last(s()))}</span>}
-        href={href(`/session?s=${s().id}`)}
+        onOpen={() => setParam("s", s().id)}
+        selected={props.selected}
         actions={
           <For each={actionsOf(s(), props.title)}>
             {(a) =>
@@ -334,6 +337,7 @@ export default function Sessions() {
   const count = (v: View) => scoped().filter(VIEWS.find((x) => x.id === v)?.has ?? (() => false)).length;
   const [openings] = createResource(loadOpenings, { initialValue: new Map<string, string>() });
   const title = (s: Session) => nameOf(s, items(), openings());
+  const opened = () => state.sessions.find((s) => s.id === param("s"));
   const [menu, setMenu] = createSignal<{ s: Session; x: number; y: number } | null>(null);
   const openMenu = (s: Session, e: MouseEvent) => {
     e.preventDefault();
@@ -452,7 +456,7 @@ export default function Sessions() {
           <For each={list().slice(0, shown())}>
             {(s) => (
               <>
-                <Line s={s} title={title(s)} onMenu={(e) => openMenu(s, e)} />
+                <Line s={s} title={title(s)} selected={param("s") === s.id} onMenu={(e) => openMenu(s, e)} />
                 <Show when={view() === "running"}>
                   <Tasks session={s} />
                 </Show>
@@ -467,6 +471,34 @@ export default function Sessions() {
         </Show>
         <div ref={end} />
       </div>
+      <Panel
+        open={!!opened()}
+        onClose={() => setParam("s", null)}
+        title={opened() ? title(opened() as Session) : ""}
+        status={<Show when={opened()}>{(o) => <span class={`st ${ST[o().state]}`} />}</Show>}
+        onExpand={() => navigate(`/session?s=${param("s")}`)}
+      >
+        <Show when={opened()}>
+          {(o) => (
+            <>
+              <div class="ses-acts">
+                <For each={actionsOf(o(), title(o()))}>
+                  {(a, i) => (
+                    <button
+                      class={i() === 0 ? "btn primary sm" : "btn sm"}
+                      type="button"
+                      onClick={() => a.run()}
+                    >
+                      {a.label}
+                    </button>
+                  )}
+                </For>
+              </div>
+              <Preview s={o()} />
+            </>
+          )}
+        </Show>
+      </Panel>
       <Show when={menu()}>
         {(m) => <Menu at={m()} acts={actionsOf(m().s, title(m().s))} close={() => setMenu(null)} />}
       </Show>
