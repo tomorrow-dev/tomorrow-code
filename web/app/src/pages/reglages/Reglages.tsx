@@ -1,19 +1,32 @@
 import { createSignal, For, type JSX, Match, Switch as Pick, Show } from "solid-js";
-import { state } from "../../data";
+import { act } from "../../activity/store";
+import { refusalQuiet, state } from "../../data";
 import { projectName } from "../../format";
+import type { AutonomyChoice } from "../../gen/AutonomyChoice";
 import { type Locale, locale, setLocale, t } from "../../i18n";
 import { href, navigate, param, path } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { applyTheme, theme } from "../../theme";
 import { setPaletteOpen } from "../../ui";
-import { AutonomyPicker } from "../../ui/Autonomy";
+import { AutonomyPicker, LEVELS } from "../../ui/Autonomy";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { PageHeader } from "../../ui/PageHeader";
 import { Select } from "../../ui/Select";
 import { Skeleton } from "../../ui/Skeleton";
 import { NoSource } from "../shared/NoSource";
 import { SystemSection } from "../systeme/Systeme";
-import { createSettings, Field, fold, More, Query, Rest, SetRow, SettingsCtx, useSettings } from "./Fields";
+import {
+  createSettings,
+  Field,
+  fold,
+  More,
+  Query,
+  Rest,
+  SetRow,
+  SettingsCtx,
+  StatusLine,
+  useSettings,
+} from "./Fields";
 import { PermissionsSection } from "./Permissions";
 import { ProjectsSection } from "./Projets";
 
@@ -115,10 +128,31 @@ function Placed(props: { section: Section; children?: JSX.Element; after?: JSX.E
   );
 }
 
+/** The language, once: this screen at once, and what I write everywhere else from the next start. */
+function pickLanguage(next: Locale): void {
+  const was = locale();
+  void act({
+    label: t("settings.saved", { title: t("set.lang") }),
+    target: "lang",
+    key: "setting:global:lang",
+    apply: () => {
+      void setLocale(next, true);
+      return () => void setLocale(was, true);
+    },
+    run: () =>
+      refusalQuiet({ cmd: "set_setting", scope: "global", key: "lang", value: { t: "text", v: next } }),
+  });
+}
+
 function Appearance() {
   return (
     <Placed section="appearance">
-      <SetRow title={t("set.lang")} hint={t("set.lang_h")} words="language langue">
+      <SetRow
+        title={t("set.lang")}
+        hint={t("set.lang_h")}
+        words="language langue"
+        status={<StatusLine key="lang" />}
+      >
         <div class="seg av-seg" role="radiogroup" aria-label={t("set.lang")}>
           <For each={LANGS}>
             {(l) => (
@@ -126,7 +160,7 @@ function Appearance() {
                 type="button"
                 role="radio"
                 aria-checked={locale() === l}
-                onClick={() => void setLocale(l, true)}
+                onClick={() => locale() !== l && pickLanguage(l)}
               >
                 {t(`opt.${l}`)}
               </button>
@@ -149,8 +183,24 @@ function Appearance() {
   );
 }
 
+/** The words of the user's default level, read in the words of a project's. */
+const GLOBAL_LEVEL: Record<string, AutonomyChoice> = {
+  cautious: "validate_all",
+  balanced: "validate_deliveries",
+  autonomous: "autopilot",
+};
+
 function Agents() {
   const st = useSettings();
+  const globalLevel = (): AutonomyChoice => {
+    const v = st.find("autonomy")?.value;
+    return (v?.t === "text" && GLOBAL_LEVEL[v.v]) || "validate_deliveries";
+  };
+  const pickGlobal = (l: AutonomyChoice) => {
+    const s = st.find("autonomy");
+    const v = Object.keys(GLOBAL_LEVEL).find((k) => GLOBAL_LEVEL[k] === l);
+    if (s && v) void st.commit(s, { t: "text", v });
+  };
   const project = () => (st.scope() === "global" ? null : st.scope());
   const missing = () => {
     const id = st.doc()?.needs_ticket_source;
@@ -169,13 +219,22 @@ function Agents() {
           </SetRow>
         )}
       </Show>
-      <Show when={project()} fallback={<Field k="autonomy" />}>
-        {(p) => (
-          <SetRow title={t("lvl.title")} words="autonomie autonomy" wide>
-            <AutonomyPicker project={p()} note />
-          </SetRow>
-        )}
-      </Show>
+      <SetRow
+        title={t("lvl.title")}
+        hint={
+          project() ? t("set.autonomy_one", { name: projectName(project() ?? "") }) : t("set.autonomy_all")
+        }
+        words={`autonomy autonomie ${LEVELS.map((l) => t(`lvl.${l}`)).join(" ")}`}
+        status={<StatusLine key="autonomy" />}
+        wide
+      >
+        <Show
+          when={project()}
+          fallback={<AutonomyPicker project="" note level={globalLevel()} pick={pickGlobal} />}
+        >
+          {(p) => <AutonomyPicker project={p()} note />}
+        </Show>
+      </SetRow>
     </Placed>
   );
 }

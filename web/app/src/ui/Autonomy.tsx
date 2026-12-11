@@ -33,8 +33,15 @@ export function setLevel(project: string, next: AutonomyChoice): void {
  * the width, each with its word and, when `note` is set, the sentence of what it changes; without `note`, one line of
  * three buttons (the sentence stays in the tooltip). Arrow keys move the choice.
  */
-export function AutonomyPicker(props: { project: string; note?: boolean }) {
-  const at = () => LEVELS.indexOf(levelOf(props.project));
+export function AutonomyPicker(props: {
+  project: string;
+  note?: boolean;
+  /** A level that is not a project's (the default of every project), and how it is changed. */
+  level?: AutonomyChoice;
+  pick?: (level: AutonomyChoice) => void;
+}) {
+  const at = () => LEVELS.indexOf(props.level ?? levelOf(props.project));
+  const choose = (l: AutonomyChoice) => (props.pick ? props.pick(l) : setLevel(props.project, l));
   const move = (e: KeyboardEvent, i: number) => {
     const d =
       e.key === "ArrowRight" || e.key === "ArrowDown"
@@ -45,7 +52,7 @@ export function AutonomyPicker(props: { project: string; note?: boolean }) {
     if (!d) return;
     e.preventDefault();
     const next = (i + d + LEVELS.length) % LEVELS.length;
-    setLevel(props.project, LEVELS[next] as AutonomyChoice);
+    choose(LEVELS[next] as AutonomyChoice);
     ((e.currentTarget as HTMLElement).parentElement?.children[next] as HTMLElement | undefined)?.focus();
   };
   return (
@@ -65,7 +72,7 @@ export function AutonomyPicker(props: { project: string; note?: boolean }) {
               aria-checked={at() === i()}
               tabindex={at() === i() || (at() < 0 && i() === 0) ? 0 : -1}
               title={props.note ? undefined : t(`lvl.${l}_note`)}
-              onClick={() => setLevel(props.project, l)}
+              onClick={() => choose(l)}
               onKeyDown={(e) => move(e, i())}
             >
               <b>{t(`lvl.${l}`)}</b>
