@@ -43,6 +43,7 @@ const GUARDED: [string, string, string?, boolean?][] = [
   ["extensions", "/extensions"],
   ["capacite", "/capacity"],
   ["journal", "/journal"],
+  ["journal-semaine", "/journal?view=bilan&period=week"],
   [
     "palette",
     "/",
