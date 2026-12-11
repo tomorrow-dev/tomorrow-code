@@ -16,6 +16,7 @@ import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import { backlogStamp, loadBacklog } from "../backlog/backlog";
+import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
 import Evening from "./Evening";
@@ -39,7 +40,7 @@ const dot = (id: string | null): JSX.Element => {
 function Who(props: { project: string | null; title: string }) {
   return (
     <span class="tx">
-      <b title={props.title}>
+      <b title={plainText(props.title)}>
         <Rich text={props.title} />
       </b>
       <small>

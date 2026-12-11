@@ -110,7 +110,7 @@ export default function Evening() {
                 <For each={s().decided}>
                   {(d) => (
                     <li>
-                      {d.text}{" "}
+                      <Rich text={d.text} />{" "}
                       <button class="btn sm ghost" type="button" onClick={() => void undo(d.id)}>
                         {t(d.inverse ? "eve.undo_effect" : "eve.undo_asks")}
                       </button>

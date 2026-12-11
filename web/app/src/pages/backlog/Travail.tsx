@@ -44,6 +44,7 @@ import {
 } from "./work";
 import "./backlog.css";
 import "./work.css";
+import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 
 const Timeline = lazy(() => import("./Timeline"));
@@ -99,11 +100,11 @@ function Card(props: {
       aria-current={props.current ? "true" : undefined}
       data-content
     >
-      <span class="grip" role="img" aria-label={t("kb.grip", { title: item().title })} />
+      <span class="grip" role="img" aria-label={t("kb.grip", { title: plainText(item().title) })} />
       <button
         class="kb-title"
         type="button"
-        aria-label={t("wk.open", { title: item().title })}
+        aria-label={t("wk.open", { title: plainText(item().title) })}
         onClick={() => props.open?.(item())}
       >
         <Rich text={item().title} />

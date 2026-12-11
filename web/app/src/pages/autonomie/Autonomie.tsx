@@ -21,6 +21,7 @@ import { EmptyBig } from "../shared/EmptyBig";
 import { type Engine, engineOf, type Row, rowsOf, STAGES, type Stage } from "./engine";
 import { LevelSheet } from "./LevelSheet";
 import "./autonomie.css";
+import { Rich } from "../session/Rich";
 
 const REFRESH_MS = 15_000;
 
@@ -531,7 +532,9 @@ export default function Autonomie() {
                       onClick={() => setOpened(opened() === r.item.id ? null : r.item.id)}
                     >
                       <span class="au-t">
-                        <b>{r.item.title}</b>
+                        <b>
+                          <Rich text={r.item.title} />
+                        </b>
                         <Show when={engine().next === r.item.title && r.stage === "todo"}>
                           <span class="au-chip">{t("au.next")}</span>
                         </Show>
@@ -589,7 +592,9 @@ export default function Autonomie() {
               <For each={history()}>
                 {(r) => (
                   <a href={href(`/work?item=${r.item.id}`, r.item.project)}>
-                    <b>{r.item.title}</b>
+                    <b>
+                      <Rich text={r.item.title} />
+                    </b>
                     <span class="muted">{ago(r.item.updated_at, nowSecs())}</span>
                   </a>
                 )}

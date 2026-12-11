@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-j
 import type { BacklogItem } from "../../gen/BacklogItem";
 import { t } from "../../i18n";
 import { Icon } from "../../shell/Icon";
+import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { covered, duplicates, typing } from "./keys";
 
@@ -86,7 +87,7 @@ export default function Triage(props: {
                   <button
                     class="wl-link"
                     type="button"
-                    title={t("triage.merge_hint", { title: w().title })}
+                    title={t("triage.merge_hint", { title: plainText(w().title) })}
                     onClick={() => props.merge(i(), w())}
                   >
                     {t("triage.merge")}
@@ -112,7 +113,9 @@ export default function Triage(props: {
                   <For each={left().slice(1)}>
                     {(o) => (
                       <li>
-                        <b>{o.title}</b>
+                        <b>
+                          <Rich text={o.title} />
+                        </b>
                         <small class="muted">{props.milestone(o) ?? t("wt.origin")}</small>
                       </li>
                     )}

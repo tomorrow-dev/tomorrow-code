@@ -1,58 +1,8 @@
 import { createEffect, createMemo, createSignal, For, type JSX, Show } from "solid-js";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
-import { createParser, type Inline, type Item, type Node } from "./md";
-import { PathLink } from "./Rich";
-
-function Spans(props: { c: Inline[] }) {
-  return <For each={props.c}>{(x) => <Span x={x} />}</For>;
-}
-
-function Span(props: { x: Inline }): JSX.Element {
-  const x = props.x;
-  switch (x.t) {
-    case "text":
-      return x.v;
-    case "strong":
-      return (
-        <strong>
-          <Spans c={x.c} />
-        </strong>
-      );
-    case "em":
-      return (
-        <em>
-          <Spans c={x.c} />
-        </em>
-      );
-    case "del":
-      return (
-        <del>
-          <Spans c={x.c} />
-        </del>
-      );
-    case "br":
-      return <br />;
-    case "code":
-      return x.path ? (
-        <PathLink path={x.path}>
-          <code>{x.v}</code>
-        </PathLink>
-      ) : (
-        <code>{x.v}</code>
-      );
-    case "link":
-      return x.path ? (
-        <PathLink path={x.path}>
-          <Spans c={x.c} />
-        </PathLink>
-      ) : (
-        <a href={x.href} target="_blank" rel="noopener noreferrer">
-          <Spans c={x.c} />
-        </a>
-      );
-  }
-}
+import { createParser, type Item, type Node } from "./md";
+import { Spans } from "./Rich";
 
 type Lit = { v: string; spans: [string, string][] };
 /** The last highlighting done: a block that streams is built again at each piece and starts from it. */

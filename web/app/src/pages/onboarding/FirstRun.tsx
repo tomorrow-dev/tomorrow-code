@@ -11,6 +11,7 @@ import { Icon } from "../../shell/Icon";
 import { setNewProjectOpen } from "../../ui";
 import { Skeleton } from "../../ui/Skeleton";
 import { bumpBacklog, loadBacklog } from "../backlog/backlog";
+import { plainText } from "../session/md";
 import { listen } from "../view/assist";
 import "./first-run.css";
 
@@ -18,9 +19,12 @@ const SHOWN = 5;
 const EXAMPLES = ["first.ex1", "first.ex2", "first.ex3"] as const;
 const STARTED = "tmrw.first.started";
 
-/** A sentence cut for the screen: a very long step title wraps on two lines, the rest stays in the tooltip. */
-const clip = (text: string, max = 120): string =>
-  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+/** A sentence cut for the screen, without its Markdown marks: a very long step title wraps on two lines, the rest
+ * stays in the tooltip. */
+const clip = (text: string, max = 120): string => {
+  const plain = plainText(text);
+  return plain.length > max ? `${plain.slice(0, max - 1).trimEnd()}…` : plain;
+};
 
 /**
  * First launch of a project, in three screens: the idea in one sentence, the plan to accept, the first win with its
@@ -233,7 +237,7 @@ export default function FirstRun() {
                   <For each={steps()}>
                     {(item: BacklogItem) => (
                       <li>
-                        <label title={item.title}>
+                        <label title={plainText(item.title)}>
                           <input
                             type="checkbox"
                             checked={!dropped().has(item.id)}
@@ -341,7 +345,7 @@ function Win(props: { project: string }) {
             </p>
             <section class="first-sec">
               <h2>{t("first.delivered")}</h2>
-              <p title={item().title}>{clip(item().title)}</p>
+              <p title={plainText(item().title)}>{clip(item().title)}</p>
             </section>
             <Show when={item().proof?.before || item().proof?.after}>
               <div class="first-shots">
@@ -369,7 +373,11 @@ function Win(props: { project: string }) {
             </a>
             <Show when={next()}>
               {(n) => (
-                <a class="btn first-go" href={href(`/work?item=${n().id}`, props.project)} title={n().title}>
+                <a
+                  class="btn first-go"
+                  href={href(`/work?item=${n().id}`, props.project)}
+                  title={plainText(n().title)}
+                >
                   {t("first.next", { title: clip(n().title, 40) })}
                 </a>
               )}

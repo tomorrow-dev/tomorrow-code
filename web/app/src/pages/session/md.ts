@@ -1,4 +1,4 @@
-import { lexer, type Token, type Tokens } from "marked";
+import { Lexer, lexer, type Token, type Tokens } from "marked";
 
 /** A relative or absolute path, with an extension, and an optional `:line`. */
 const PATH = /^((?:\.{0,2}\/)?(?:[\w.@-]+\/)*[\w.@-]+\.[A-Za-z0-9]{1,8})(?::\d+(?::\d+)?)?$/;
@@ -127,6 +127,17 @@ function block(tokens: Token[]): Node[] {
   }
   return out;
 }
+
+/** One line of Markdown (bold, italic, code, links) as plain data. */
+export function parseInline(source: string): Inline[] {
+  return inline(Lexer.lexInline(source, { gfm: true }));
+}
+
+const textOf = (c: Inline[]): string =>
+  c.map((x) => (x.t === "text" || x.t === "code" ? x.v : x.t === "br" ? " " : textOf(x.c))).join("");
+
+/** One line of Markdown without its marks, for an `aria-label` or a `title`. */
+export const plainText = (source: string): string => textOf(parseInline(source));
 
 /** GitHub-flavoured Markdown as a tree of plain data: rendering it never goes through `innerHTML`. */
 export function parse(source: string): Node[] {

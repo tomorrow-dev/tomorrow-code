@@ -4,6 +4,8 @@ import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import { type Key, t } from "../../i18n";
 import { Icon } from "../../shell/Icon";
+import { plainText } from "../session/md";
+import { Rich } from "../session/Rich";
 import { dayLabel } from "./List";
 import { dueOf, groupOf } from "./rows";
 
@@ -119,7 +121,9 @@ export default function Timeline(props: {
                     return (
                       <div class="tl-r">
                         <button class="tl-lab sub" type="button" onClick={() => props.open(item)}>
-                          <span>{item.title}</span>
+                          <span>
+                            <Rich text={item.title} />
+                          </span>
                         </button>
                         <div class="tl-track">
                           <Show when={end()}>
@@ -127,7 +131,7 @@ export default function Timeline(props: {
                               <button
                                 class={`tl-bx ${BAR[groupOf(item)] ?? ""}`}
                                 type="button"
-                                aria-label={item.title}
+                                aria-label={plainText(item.title)}
                                 style={{
                                   left: `${pos(e() - WEEK_MS) * 100}%`,
                                   width: `${Math.max(2, (pos(e()) - pos(e() - WEEK_MS)) * 100)}%`,
@@ -179,7 +183,7 @@ export default function Timeline(props: {
                       {(item) => (
                         <li>
                           <button type="button" onClick={() => props.open(item)}>
-                            {item.title}
+                            <Rich text={item.title} />
                           </button>
                         </li>
                       )}

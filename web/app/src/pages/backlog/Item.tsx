@@ -10,6 +10,7 @@ import { type Key, t } from "../../i18n";
 import { href, navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
+import { plainText } from "../session/md";
 import { Dot, dayLabel } from "./List";
 import { dueOf, GROUPS, groupOf } from "./rows";
 import { story } from "./story";
@@ -179,7 +180,7 @@ export default function Item(props: {
   return (
     <>
       <div class="wi-scrim" onClick={props.close} />
-      <aside class="wi" role="dialog" aria-label={item().title} data-chrome>
+      <aside class="wi" role="dialog" aria-label={plainText(item().title)} data-chrome>
         <div
           class="wi-grab"
           aria-hidden="true"
@@ -196,7 +197,7 @@ export default function Item(props: {
             class="wi-title"
             type="text"
             aria-label={t("tell.title")}
-            value={item().title}
+            value={plainText(item().title)}
             onChange={(e) => rename(e.currentTarget.value)}
           />
           <button
