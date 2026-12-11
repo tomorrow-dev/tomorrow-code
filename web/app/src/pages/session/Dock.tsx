@@ -586,7 +586,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
       } else if ("config" in slash) navigate(href("/settings", h.project));
       else if ("go" in slash) navigate(href(slash.go, h.project));
       else if ("export" in slash) exportSession(props.d);
-      else if ("undoAll" in slash) void undoAll(id(), props.d.files);
+      else if ("undoAll" in slash) void undoAll(id());
       else if ("copy" in slash) void copyAnswer(slash.copy);
       else if ("theme" in slash) {
         cycleTheme();

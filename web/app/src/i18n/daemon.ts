@@ -49,8 +49,12 @@ export const fr = {
   "daemon.starter_failed": "Échec récent",
   "daemon.compacted": "Contexte compacté : {0} k → {1} k",
   "daemon.compaction_failed": "Compaction échouée : {0}",
-  "daemon.undone_all": "Session annulée : {0} fichier(s) remis comme avant elle",
+  "daemon.undone_all": "{0} modification(s) annulée(s)",
   "daemon.undo_nothing": "Rien à annuler : cette session n'a modifié aucun fichier.",
+  "daemon.undo_local_commits":
+    "Tout annuler ? Les fichiers reviennent comme avant la session. Tes commits locaux faits depuis ({0}) restent en place.",
+  "daemon.undo_local_commits_do": "Annuler les {0} modification(s)",
+  "daemon.redo_nothing": "Rien à rétablir.",
   "daemon.undo_published":
     "Rien n'est annulé : {0} commit(s) de cette session sont déjà poussés, et tmrw ne réécrit jamais un historique publié. Annule-les avec git revert.",
   "daemon.skills_added": "Skill ajouté : {0}",
@@ -125,8 +129,12 @@ export const en: typeof fr = {
   "daemon.starter_failed": "Recent failure",
   "daemon.compacted": "Context compacted: {0} k → {1} k",
   "daemon.compaction_failed": "Compaction failed: {0}",
-  "daemon.undone_all": "Session undone: {0} file(s) back as they were before it",
+  "daemon.undone_all": "{0} change(s) undone",
   "daemon.undo_nothing": "Nothing to undo: this session changed no file.",
+  "daemon.undo_local_commits":
+    "Undo all? The files go back as they were before the session. Your local commits made since ({0}) stay in place.",
+  "daemon.undo_local_commits_do": "Undo the {0} change(s)",
+  "daemon.redo_nothing": "Nothing to redo.",
   "daemon.undo_published":
     "Nothing undone: {0} commit(s) of this session are already pushed, and tmrw never rewrites a published history. Undo them with git revert.",
   "daemon.skills_added": "Skill added: {0}",

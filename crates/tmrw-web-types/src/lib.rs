@@ -1931,8 +1931,16 @@ pub enum Command {
         name: String,
     },
     /// "Undo all": puts every file the session changed back as it was before the session, live
-    /// or not. Refused, with nothing put back, when a remote has commits made since.
+    /// or not. Refused, with nothing put back, when a remote has commits made since. Commits made
+    /// since that no remote has stay in place: unless `confirmed`, nothing is put back and the
+    /// answer asks first.
     UndoSession {
+        id: String,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// "Redo" after "Undo all": the files go back as they were before it, live or not.
+    RedoSession {
         id: String,
     },
     PauseSession {

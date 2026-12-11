@@ -3,7 +3,7 @@
 //! new command is a type that implements [`SlashCommand`], listed in [`COMMANDS`]; the list
 //! under the input and `/help` read it from there.
 
-use tmrw_config::Lang;
+use tmrw_config::{Lang, Localized};
 use tmrw_core::{
     Autocompact as Setting, Command, DiffScope, SnapshotError, Undo as Undone, UndoAll,
 };
@@ -1154,6 +1154,36 @@ impl SlashCommand for Redo {
     }
 }
 
+/// The words of `/undo-all`.
+const UNDO_ALL_RUNNING: Localized = Localized::new(
+    "Un tour est en cours : attends-le, ou appuie sur Échap, avant /undo-all.",
+    "A turn is running: wait for it, or press Esc, before /undo-all.",
+);
+const UNDO_ALL_NOTHING: Localized = Localized::new(
+    "Rien à annuler : aucun tour de cette session n'a modifié de fichier.",
+    "Nothing to undo: no turn of this session changed files.",
+);
+const UNDO_ALL_TITLE: Localized = Localized::new(
+    "Tout annuler dans cette session",
+    "Undo all of this session",
+);
+const UNDO_ALL_DO: Localized = Localized::new(
+    "Annuler les modifications de cette session ({})",
+    "Undo the changes of this session ({})",
+);
+const UNDO_ALL_KEEP: Localized = Localized::new("Ne rien changer", "Never mind");
+const UNDO_ALL_MORE: Localized = Localized::new("et {} de plus", "and {} more");
+const UNDO_ALL_DONE: Localized = Localized::new(
+    "Annulé : {} fichier(s) remis comme avant cette session : {}. /redo les rétablit.",
+    "Undone: {} file(s) back as they were before this session: {}. /redo brings them back.",
+);
+const UNDO_ALL_PUBLISHED: Localized = Localized::new(
+    "Rien n'est annulé : {} commit(s) de cette session sont déjà poussés, et tmrw ne réécrit \
+     jamais un historique publié. Annule-les avec `git revert`.",
+    "Nothing undone: {} commit(s) of this session are already pushed, and tmrw never rewrites \
+     a published history. Take them back with `git revert`.",
+);
+
 /// `/undo-all`: every file the session changed back as it was before the session, after a
 /// confirmation that names them.
 struct UndoAllCommand;
@@ -1169,10 +1199,7 @@ impl SlashCommand for UndoAllCommand {
 
     fn run(&self, app: &mut App, _args: &str) {
         if app.is_running() {
-            app.notice(
-                Level::Warning,
-                "A turn is running: wait for it, or press Esc, before /undo-all.",
-            );
+            app.notice(Level::Warning, UNDO_ALL_RUNNING.get(app.lang()));
             return;
         }
         app.ask_files(FilesRequest::UndoAll(true));
@@ -1180,10 +1207,10 @@ impl SlashCommand for UndoAllCommand {
 }
 
 /// `paths`, the first [`LISTED`] of them, then how many more.
-fn listed(paths: &[String]) -> String {
+fn listed(lang: Lang, paths: &[String]) -> String {
     let mut shown = paths.iter().take(LISTED).cloned().collect::<Vec<_>>();
     if paths.len() > LISTED {
-        shown.push(format!("and {} more", paths.len() - LISTED));
+        shown.push(UNDO_ALL_MORE.fill(lang, &[&(paths.len() - LISTED)]));
     }
     shown.join(", ")
 }
@@ -1191,46 +1218,37 @@ fn listed(paths: &[String]) -> String {
 /// Shows what [`Command::UndoSession`] came to: the confirmation after the preview, then the
 /// files put back.
 pub(crate) fn finish_undo_all(app: &mut App, result: Result<UndoAll, SnapshotError>) {
+    let lang = app.lang();
     match result {
         Ok(UndoAll::Preview { paths } | UndoAll::Restored { paths }) if paths.is_empty() => {
-            app.notice(
-                Level::Info,
-                "Nothing to undo: no turn of this session changed files.",
-            );
+            app.notice(Level::Info, UNDO_ALL_NOTHING.get(lang));
         }
         Ok(UndoAll::Preview { paths }) => {
-            let n = paths.len();
             let items = vec![
                 Item::new(
                     Choice::UndoAll,
-                    format!("Undo the {n} change(s) of this session"),
-                    listed(&paths),
+                    UNDO_ALL_DO.fill(lang, &[&paths.len()]),
+                    listed(lang, &paths),
                 ),
-                Item::new(Choice::NeverMind, "Never mind", ""),
+                Item::new(Choice::NeverMind, UNDO_ALL_KEEP.get(lang), ""),
             ];
-            app.pick(Picker::new("Undo all of this session", items).menu());
+            app.pick(Picker::new(UNDO_ALL_TITLE.get(lang), items).menu());
         }
         Ok(UndoAll::Restored { paths }) => {
-            let shown = listed(&paths);
+            let shown = listed(lang, &paths);
             app.notice(
                 Level::Info,
-                format!(
-                    "Undone: {} file(s) back as they were before this session: {shown}.",
-                    paths.len()
-                ),
+                UNDO_ALL_DONE.fill(lang, &[&paths.len(), &shown]),
             );
+            let shown = listed(Lang::En, &paths);
             app.tell_model(format!(
                 "The user ran /undo-all: every file this session changed is back as it was before \
                  the session ({shown}). What the tool results said about them is out of date."
             ));
         }
-        Ok(UndoAll::Published { commits }) => app.notice(
-            Level::Warning,
-            format!(
-                "Nothing undone: {commits} commit(s) of this session are already pushed, and \
-                 tmrw never rewrites a published history. Take them back with `git revert`."
-            ),
-        ),
+        Ok(UndoAll::Published { commits }) => {
+            app.notice(Level::Warning, UNDO_ALL_PUBLISHED.fill(lang, &[&commits]))
+        }
         Err(error) => failed(app, FilesRequest::UndoAll(false), error),
     }
 }

@@ -214,15 +214,23 @@ impl ShadowRepo {
     /// remote already has: a published history, which tmrw never takes back. `None` when git
     /// cannot tell.
     pub fn published_since(&self, commit: &str) -> Option<usize> {
-        let range = format!("{commit}..HEAD");
-        let count = |extra: &[&str]| {
-            let mut args = vec!["rev-list", "--count", range.as_str()];
-            args.extend_from_slice(extra);
-            self.user_git(&args)?.parse::<usize>().ok()
-        };
-        let all = count(&[])?;
-        let local = count(&["--not", "--remotes"])?;
+        let all = self.count_since(commit, &[])?;
+        let local = self.local_since(commit)?;
         Some(all.saturating_sub(local))
+    }
+
+    /// How many of the commits the user's repository made on top of `commit` (`commit..HEAD`) no
+    /// remote has yet. `None` when git cannot tell.
+    pub fn local_since(&self, commit: &str) -> Option<usize> {
+        self.count_since(commit, &["--not", "--remotes"])
+    }
+
+    /// `git rev-list --count commit..HEAD` with `extra` in the user's repository.
+    fn count_since(&self, commit: &str, extra: &[&str]) -> Option<usize> {
+        let range = format!("{commit}..HEAD");
+        let mut args = vec!["rev-list", "--count", range.as_str()];
+        args.extend_from_slice(extra);
+        self.user_git(&args)?.parse::<usize>().ok()
     }
 
     /// What git prints for `args` in the user's own repository, trimmed; `None` when it fails or

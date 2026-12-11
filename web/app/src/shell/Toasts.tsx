@@ -35,7 +35,7 @@ export function Toasts() {
             </Show>
             <Show when={item().undo}>
               <button type="button" onClick={() => item().undo?.()}>
-                {t("toast.undo")}
+                {item().undoLabel ?? t("toast.undo")}
               </button>
             </Show>
             <Show when={item().retry}>

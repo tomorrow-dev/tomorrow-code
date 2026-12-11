@@ -39,7 +39,7 @@ token?: string, } | { "cmd": "sync_tickets", project: string | null, } | { "cmd"
  * Keeps the first `turns` prompts of the conversation, as `/branch --turns N`: the branch
  * starts from an earlier turn. `None` keeps all of it.
  */
-turns?: number, } | { "cmd": "adopt_external", key: string, full: boolean, } | { "cmd": "rename_session", id: string, name: string, } | { "cmd": "undo_session", id: string, } | { "cmd": "pause_session", id: string, } | { "cmd": "resume_session", id: string, } | { "cmd": "move_up", id: string, } | { "cmd": "start_now", id: string, } | { "cmd": "retry", id: string, } | { "cmd": "session", session: string, command: CoreCommand, } | { "cmd": "set_model", id: string, model: string, } | { "cmd": "set_session_account", id: string, account: string, } | { "cmd": "set_permission", id: string, mode: PermissionMode, } | { "cmd": "intent", text: string, project: string | null, 
+turns?: number, } | { "cmd": "adopt_external", key: string, full: boolean, } | { "cmd": "rename_session", id: string, name: string, } | { "cmd": "undo_session", id: string, confirmed: boolean, } | { "cmd": "redo_session", id: string, } | { "cmd": "pause_session", id: string, } | { "cmd": "resume_session", id: string, } | { "cmd": "move_up", id: string, } | { "cmd": "start_now", id: string, } | { "cmd": "retry", id: string, } | { "cmd": "session", session: string, command: CoreCommand, } | { "cmd": "set_model", id: string, model: string, } | { "cmd": "set_session_account", id: string, account: string, } | { "cmd": "set_permission", id: string, mode: PermissionMode, } | { "cmd": "intent", text: string, project: string | null, 
 /**
  * The depth the user picked (Meta+D): `None` lets the core choose from the text.
  */

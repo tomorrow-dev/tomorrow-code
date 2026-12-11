@@ -747,23 +747,6 @@ svg.i {
   background: var(--hover);
   color: var(--strong);
 }
-.ask-detail {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 200px;
-  overflow-y: auto;
-  display: grid;
-  gap: 2px;
-  font-size: var(--fs-xs);
-  color: var(--text);
-}
-.np-b:has(> .ask-detail) {
-  min-height: 0;
-}
-.ask-detail li {
-  overflow-wrap: anywhere;
-}
 .np-det {
   list-style: none;
   margin: 0;

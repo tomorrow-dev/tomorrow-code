@@ -198,6 +198,7 @@ export const en: Record<CoreKey, string> = {
   "panel.expand": "Open as a full page",
   "panel.resize": "Panel width",
   "toast.undo": "Undo",
+  "toast.redo": "Redo",
   "toast.failed": "Refused by the daemon (HTTP {status})",
   "state.starting": "Waking up the engine… Usually under 10 seconds. The page comes back on its own.",
   "toast.unreachable": "The daemon cannot be reached",

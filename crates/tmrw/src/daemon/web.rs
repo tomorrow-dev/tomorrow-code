@@ -1349,17 +1349,12 @@ impl DaemonBackend {
     }
 
     /// "Undo all" of the session `id`: the session puts its files back itself when it runs, so
-    /// that it tells its model; the daemon does it over the session's snapshots otherwise. A
-    /// published history, or nothing to undo, is refused first.
-    async fn undo_session(&self, id: String) -> Result<Option<Reply>, Rejected> {
-        let card = self
-            .card(&id)
-            .ok_or_else(|| Rejected::new("no such session"))?;
-        let checkpoints = Arc::new(tmrw_tools::Checkpoints::new(
-            tmrw_tools::ShadowRepo::for_project(&self.data.join("shadow"), &card.cwd)
-                .with_user_global_ignore(),
-            id.clone(),
-        ));
+    /// that it tells its model; the daemon does it over the session's snapshots otherwise, and
+    /// tells the page. A published history, or nothing to undo, is refused first; local commits
+    /// made since are asked about first, unless `confirmed`. The answer says how many files went
+    /// back.
+    async fn undo_session(&self, id: String, confirmed: bool) -> Result<Option<Reply>, Rejected> {
+        let checkpoints = self.checkpoints(&id)?;
         let undo = |preview: bool| {
             let checkpoints = checkpoints.clone();
             async move {
@@ -1373,16 +1368,92 @@ impl DaemonBackend {
                 }
             }
         };
-        if undo(true).await?.is_empty() {
+        let paths = undo(true).await?;
+        if paths.is_empty() {
             return Err(Rejected::new(Phrase::new("daemon.undo_nothing")));
         }
+        if !confirmed {
+            let local = {
+                let checkpoints = checkpoints.clone();
+                tokio::task::spawn_blocking(move || checkpoints.local_commits())
+                    .await
+                    .unwrap_or_default()
+            };
+            if local > 0 {
+                return Ok(Some(Reply::Answer {
+                    text: Phrase::new("daemon.undo_local_commits").with(local).into(),
+                    actions: vec![tmrw_web_types::ReplyAction {
+                        label: Phrase::new("daemon.undo_local_commits_do")
+                            .with(paths.len())
+                            .into(),
+                        primary: true,
+                        command: Some(Command::UndoSession {
+                            id,
+                            confirmed: true,
+                        }),
+                    }],
+                }));
+            }
+        }
+        let done = answer(Phrase::new("daemon.undone_all").with(paths.len()).into());
         if self
             .jobs
             .command(&id, &tmrw_core::Command::UndoSession { preview: false })
         {
+            return Ok(Some(done));
+        }
+        let paths = undo(false).await?;
+        self.told(
+            &id,
+            tmrw_core::Event::SessionUndone {
+                session_id: SessionId(id.clone()),
+                undo: Ok(tmrw_core::UndoAll::Restored { paths }),
+            },
+        );
+        Ok(Some(done))
+    }
+
+    /// "Redo" after "Undo all" of the session `id`: by the session when it runs, over its
+    /// snapshots otherwise.
+    async fn redo_session(&self, id: String) -> Result<Option<Reply>, Rejected> {
+        if self.jobs.command(&id, &tmrw_core::Command::Redo) {
             return Ok(None);
         }
-        undo(false).await.map(|_| None)
+        let checkpoints = self.checkpoints(&id)?;
+        let paths = match tokio::task::spawn_blocking(move || checkpoints.redo()).await {
+            Ok(Ok(Some(paths))) => paths,
+            Ok(Ok(None)) => return Err(Rejected::new(Phrase::new("daemon.redo_nothing"))),
+            Ok(Err(error)) => return Err(Rejected::new(error.to_string())),
+            Err(error) => return Err(Rejected::new(error.to_string())),
+        };
+        self.told(
+            &id,
+            tmrw_core::Event::Undone {
+                session_id: SessionId(id.clone()),
+                undo: Ok(tmrw_core::Undo::Restored { paths }),
+            },
+        );
+        Ok(None)
+    }
+
+    /// The snapshots of the files of the session `id`.
+    fn checkpoints(&self, id: &str) -> Result<Arc<tmrw_tools::Checkpoints>, Rejected> {
+        let card = self
+            .card(id)
+            .ok_or_else(|| Rejected::new("no such session"))?;
+        Ok(Arc::new(tmrw_tools::Checkpoints::new(
+            tmrw_tools::ShadowRepo::for_project(&self.data.join("shadow"), &card.cwd)
+                .with_user_global_ignore(),
+            id.to_owned(),
+        )))
+    }
+
+    /// Tells the page of the session `id` what the daemon did for it while it does not run, as
+    /// the session would have.
+    fn told(&self, id: &str, event: tmrw_core::Event) {
+        if let Ok(event) = serde_json::to_value(event) {
+            self.hear(&serde_json::json!({ "id": id, "event": event }));
+        }
     }
 
     /// The folder of the session `id`, whose settings its sheets read and change.
@@ -1964,7 +2035,8 @@ impl Backend for DaemonBackend {
                 self.jobs.rename(&id, name).map_err(refused)?;
                 Ok(None)
             }
-            Command::UndoSession { id } => self.undo_session(id).await,
+            Command::UndoSession { id, confirmed } => self.undo_session(id, confirmed).await,
+            Command::RedoSession { id } => self.redo_session(id).await,
             Command::PauseSession { id } => {
                 self.jobs.stop(&id).map_err(refused)?;
                 Ok(None)

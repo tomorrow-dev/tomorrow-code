@@ -77,6 +77,8 @@ pub struct SessionProjection {
     plan: Vec<PlanStep>,
     subagents: BTreeMap<String, u64>,
     files: BTreeMap<String, (u32, u32)>,
+    /// The changed files before "Undo all", back on the redo that follows it.
+    undone_files: BTreeMap<String, (u32, u32)>,
     context: ContextMap,
     context_pct: u8,
     cache_pct: u8,
@@ -144,6 +146,7 @@ impl SessionProjection {
             plan: Vec::new(),
             subagents: BTreeMap::new(),
             files: BTreeMap::new(),
+            undone_files: BTreeMap::new(),
             context: ContextMap {
                 total_k: 0,
                 free_k: 0,
@@ -825,13 +828,26 @@ impl SessionProjection {
             Event::SessionUndone {
                 undo: Ok(tmrw_core::UndoAll::Restored { paths }),
                 ..
-            } if !paths.is_empty() => self.notice(
-                "info",
-                Phrase::new("daemon.undone_all")
-                    .with(paths.len().to_string())
-                    .into(),
-                out,
-            ),
+            } if !paths.is_empty() => {
+                self.notice(
+                    "info",
+                    Phrase::new("daemon.undone_all")
+                        .with(paths.len().to_string())
+                        .into(),
+                    out,
+                );
+                self.undone_files = std::mem::take(&mut self.files);
+                out.push(DetailChange::FilesSet { files: Vec::new() });
+            }
+            Event::Undone {
+                undo: Ok(tmrw_core::Undo::Restored { paths }),
+                ..
+            } if !paths.is_empty() && !self.undone_files.is_empty() => {
+                self.files = std::mem::take(&mut self.undone_files);
+                out.push(DetailChange::FilesSet {
+                    files: self.changed_files(),
+                });
+            }
             Event::SessionUndone {
                 undo: Ok(tmrw_core::UndoAll::Published { commits }),
                 ..

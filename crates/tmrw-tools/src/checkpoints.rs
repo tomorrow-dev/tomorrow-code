@@ -231,6 +231,17 @@ impl Checkpoints {
         }
     }
 
+    /// How many commits the user made since the session started that no remote has: "Undo all"
+    /// puts the files back under them, and leaves them in place.
+    pub fn local_commits(&self) -> usize {
+        self.references()
+            .ok()
+            .and_then(|references| references.into_iter().next())
+            .and_then(|first| self.head_at(&first))
+            .and_then(|head| self.repo.local_since(&head))
+            .unwrap_or_default()
+    }
+
     /// The commit the user's repository had checked out when `snapshot` was taken.
     fn head_at(&self, snapshot: &str) -> Option<String> {
         let message = self.repo.message(snapshot).ok()?;

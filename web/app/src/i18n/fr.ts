@@ -200,6 +200,7 @@ export const fr = {
   "panel.expand": "Ouvrir en pleine page",
   "panel.resize": "Largeur du panneau",
   "toast.undo": "Annuler",
+  "toast.redo": "Rétablir",
   "toast.failed": "Refusé par le daemon (HTTP {status})",
   "state.starting": "Je réveille le moteur… En général moins de 10 secondes. La page revient d'elle-même.",
   "toast.unreachable": "Le daemon est injoignable",

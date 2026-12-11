@@ -4,6 +4,8 @@ export interface ToastItem {
   message: string;
   /** Present only when the action can be undone: the toast then shows "Undo". */
   undo?: () => void;
+  /** The word of the undo button, "Undo" when absent. */
+  undoLabel?: string;
   ms: number;
   /** A failure: shown in the color of errors. */
   error?: boolean;
@@ -16,6 +18,8 @@ export interface ToastItem {
 export interface ToastOptions {
   /** Called when the user clicks "Undo"; the commit is then skipped. */
   undo?: () => void;
+  /** The word of the undo button: "Redo" when the action was itself an undo. */
+  undoLabel?: string;
   /** Called when the delay is over without undo (or when a newer toast replaces this one). */
   commit?: () => void;
   ms?: number;
@@ -43,6 +47,7 @@ export function toast(message: string, opts: ToastOptions = {}): void {
     ms,
     count: prev?.message === message ? prev.count + 1 : 1,
     error: opts.error,
+    undoLabel: opts.undoLabel,
     retry: opts.retry
       ? () => {
           clearTimeout(timer);
@@ -83,8 +88,6 @@ export interface AskRequest {
   title: string;
   value: string;
   choices: string[];
-  /** Lines shown under the title, before the choices: what the answer acts on. */
-  detail: string[];
   answer: (value: string | null) => void;
 }
 export const [asking, setAsking] = createSignal<AskRequest | null>(null);
@@ -92,7 +95,7 @@ export const [asking, setAsking] = createSignal<AskRequest | null>(null);
 /** Asks `title` in the modal of the app; `null` when the person cancels. */
 export function ask(
   title: string,
-  opts: { value?: string; choices?: string[]; detail?: string[] } = {},
+  opts: { value?: string; choices?: string[] } = {},
 ): Promise<string | null> {
   asking()?.answer(null);
   return new Promise((resolve) =>
@@ -100,7 +103,6 @@ export function ask(
       title,
       value: opts.value ?? "",
       choices: opts.choices ?? [],
-      detail: opts.detail ?? [],
       answer: (value) => {
         setAsking(null);
         resolve(value);

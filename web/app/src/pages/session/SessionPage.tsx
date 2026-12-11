@@ -387,7 +387,7 @@ export default function SessionPage() {
                             role="menuitem"
                             type="button"
                             title={t("session.undo_all.title")}
-                            onClick={() => void undoAll(detail().head.id, detail().files)}
+                            onClick={() => void undoAll(detail().head.id)}
                           >
                             {t("session.undo_all")}
                           </button>

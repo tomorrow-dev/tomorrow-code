@@ -32,7 +32,15 @@ const plain = (text: string) => text.replace(/\*\*|`/g, "").trim();
 
 /** The preview of a session in the panel: where it stands, what it said last, what it changed, what it cost. */
 export function Preview(props: { s: Session }) {
-  const [detail] = createResource(() => props.s.id, loadDetail);
+  const [detail, { mutate }] = createResource(() => props.s.id, loadDetail);
+  // "Undo all" empties the list at once, "Redo" puts it back.
+  let undone: SessionDetail["files"] = [];
+  const changed = (back: boolean) =>
+    mutate((d) => {
+      if (!d) return d;
+      if (back) undone = d.files;
+      return { ...d, files: back ? [] : undone };
+    });
   const branch = () => props.s.branch || detail()?.head.branch || "";
   const cost = () => {
     const d = detail();
@@ -104,7 +112,7 @@ export function Preview(props: { s: Session }) {
                       class="btn sm"
                       type="button"
                       title={t("sessions.p.undo_all_title")}
-                      onClick={() => void undoAll(props.s.id, d().files)}
+                      onClick={() => void undoAll(props.s.id, changed)}
                     >
                       {t("sessions.p.undo_all")}
                     </button>
