@@ -32,6 +32,74 @@ const MIN_AVAILABLE_MB: u64 = 4 * 1024;
 /// Free disk a node needs to start, in megabytes.
 const MIN_FREE_DISK_MB: u64 = 30 * 1024;
 
+/// The memory one worker of a test runner or of a build takes, in megabytes.
+const WORKER_MB: u64 = 1536;
+/// The memory the nodes leave to the person and the system, in megabytes.
+const KEPT_MB: u64 = 4 * 1024;
+/// The least memory the commands of a node get, in megabytes.
+const MIN_COMMANDS_MB: u64 = 2 * 1024;
+
+/// What the commands of one node may take of a machine that `nodes` nodes share: how many
+/// workers a test runner or a build starts at once, and the memory all its commands share.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bounds {
+    workers: usize,
+    memory_mb: Option<u64>,
+}
+
+impl Bounds {
+    /// The share of one of `nodes` nodes of a machine of `cores` cores and `total_mb` of RAM
+    /// (`None` when it could not be read: no memory cap then).
+    pub fn of(cores: usize, total_mb: Option<u64>, nodes: usize) -> Self {
+        let nodes = nodes.max(1);
+        let share = total_mb.map(|total| {
+            (total.saturating_sub(KEPT_MB) / nodes as u64)
+                .min(total / 2)
+                .max(MIN_COMMANDS_MB)
+        });
+        let by_memory = share.map_or(usize::MAX, |mb| (mb / WORKER_MB) as usize);
+        Self {
+            workers: (cores.max(1) / nodes).min(by_memory).max(1),
+            memory_mb: share,
+        }
+    }
+
+    pub fn workers(&self) -> usize {
+        self.workers
+    }
+
+    /// The memory all the commands of the node share, in megabytes.
+    pub fn memory_mb(&self) -> Option<u64> {
+        self.memory_mb
+    }
+
+    /// The variables that carry the bounds to the tools the commands run: builds (cargo, make,
+    /// cmake, node-gyp), test runners (pytest-xdist, vitest; jest through `TMRW_JEST_WORKERS`,
+    /// which a preload of node puts into its arguments) and the memory cap of the commands of
+    /// the session.
+    pub fn env(&self) -> Vec<(String, String)> {
+        let workers = self.workers.to_string();
+        let mut env: Vec<(String, String)> = [
+            ("CARGO_BUILD_JOBS", workers.clone()),
+            ("MAKEFLAGS", format!("-j{workers}")),
+            ("CMAKE_BUILD_PARALLEL_LEVEL", workers.clone()),
+            ("npm_config_jobs", workers.clone()),
+            ("UV_THREADPOOL_SIZE", self.workers.clamp(2, 4).to_string()),
+            ("PYTEST_XDIST_AUTO_NUM_WORKERS", workers.clone()),
+            ("VITEST_MAX_THREADS", workers.clone()),
+            ("VITEST_MAX_FORKS", workers.clone()),
+            ("TMRW_JEST_WORKERS", workers),
+        ]
+        .into_iter()
+        .map(|(name, value)| (name.to_owned(), value))
+        .collect();
+        if let Some(mb) = self.memory_mb {
+            env.push(("CLAUDE_CODE_TOOL_MEMORY_LIMIT".to_owned(), format!("{mb}M")));
+        }
+        env
+    }
+}
+
 /// What the machine and the subscription say now. A figure that could not be read is `None` and
 /// never refuses a node.
 #[derive(Debug, Clone, Default)]

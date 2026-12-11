@@ -27,6 +27,9 @@ const JOIN: &str = "{ echo 0 >\"$0\"; } 2>/dev/null; exec \"$@\"";
 pub struct MemoryCap {
     /// `cgroup.procs` of the cgroup of the commands.
     procs: PathBuf,
+    /// The file of the cgroup that counts the processes the kernel killed under the cap.
+    events: PathBuf,
+    bytes: u64,
 }
 
 /// The first setup holds until the process ends, as in Claude Code: a changed value takes effect
@@ -192,6 +195,61 @@ impl MemoryCap {
         confined.kill_on_drop(true);
         confined
     }
+
+    /// The kills of the cap counted now, to tell once a command ends whether the cap stopped one
+    /// of its processes.
+    pub fn watch(self: &Arc<Self>) -> CapWatch {
+        CapWatch {
+            before: self.kills(),
+            cap: self.clone(),
+        }
+    }
+
+    /// How many processes the kernel killed under the cap, `oom_kill` of `memory.events` (or of
+    /// `memory.oom_control` under cgroup v1); `None` when it cannot be read.
+    fn kills(&self) -> Option<u64> {
+        std::fs::read_to_string(&self.events)
+            .ok()?
+            .lines()
+            .find_map(|line| line.strip_prefix("oom_kill "))?
+            .trim()
+            .parse()
+            .ok()
+    }
+}
+
+/// The kills of a cap counted when a command started.
+#[derive(Debug)]
+pub struct CapWatch {
+    cap: Arc<MemoryCap>,
+    before: Option<u64>,
+}
+
+impl CapWatch {
+    /// What the agent reads when the cap stopped a process since the command started.
+    pub fn note(&self) -> Option<String> {
+        let (Some(before), Some(now)) = (self.before, self.cap.kills()) else {
+            return None;
+        };
+        (now > before).then(|| {
+            format!(
+                "The commands of this session went over their memory cap of {}: the system \
+                 stopped the largest process. Run fewer workers at once (jest --maxWorkers=2, \
+                 cargo build -j2, make -j2) or part of the tests at a time.",
+                size(self.cap.bytes)
+            )
+        })
+    }
+}
+
+/// `4 GB`, `1.5 GB`, `512 MB`.
+fn size(bytes: u64) -> String {
+    let mb = bytes >> 20;
+    match mb {
+        0..1024 => format!("{mb} MB"),
+        _ if mb % 1024 == 0 => format!("{} GB", mb / 1024),
+        _ => format!("{:.1} GB", mb as f64 / 1024.0),
+    }
 }
 
 /// The bytes `value` names: digits alone, or with a `K`, `M`, `G` or `T` suffix. `None` for an
@@ -276,6 +334,14 @@ impl Version {
             Version::V2 => "memory.max",
         }
     }
+
+    /// The file that counts the processes killed under the cap.
+    fn events_file(self) -> &'static str {
+        match self {
+            Version::V1 => "memory.oom_control",
+            Version::V2 => "memory.events",
+        }
+    }
 }
 
 /// The cgroup the session runs in, which the cgroups of the cap go under.
@@ -317,6 +383,8 @@ impl Hierarchy {
         )?;
         Ok(MemoryCap {
             procs: commands.join("cgroup.procs"),
+            events: commands.join(self.version.events_file()),
+            bytes,
         })
     }
 
@@ -506,6 +574,8 @@ mod tests {
         let procs = dir.path().join("cgroup.procs");
         let cap = MemoryCap {
             procs: procs.clone(),
+            events: dir.path().join("memory.events"),
+            bytes: 4 << 30,
         };
         let mut command = Command::new("sh");
         command

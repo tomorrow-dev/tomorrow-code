@@ -79,20 +79,22 @@ pub(super) fn reviewer_prompt(scope: &str, criteria: &[Criterion], base: &str) -
     )
 }
 
-/// The proof commands of `criteria`, criteria of `mission`, run in `worktree`; each outcome is
-/// recorded. Returns the criteria whose command failed.
+/// The proof commands of `criteria`, criteria of `mission`, run in `worktree` with the variables
+/// `env` over those of the daemon; each outcome is recorded. Returns the criteria whose command
+/// failed.
 pub(super) fn run_proofs(
     ledger: &MissionLedger,
     mission: &str,
     criteria: Vec<Criterion>,
     worktree: &Path,
+    env: &[(String, String)],
 ) -> Result<Vec<Criterion>, tmrw_store::Error> {
     let mut failed = Vec::new();
     for criterion in criteria {
         let Some(command) = &criterion.proof_command else {
             continue;
         };
-        let outcome = Proof::run(command, worktree);
+        let outcome = Proof::run(command, worktree, env);
         if outcome == Proof::Unrunnable {
             // A proof nobody can run here proves nothing either way: the cold review judges it.
             ledger.record_proof(mission, &criterion.id, true)?;
@@ -203,11 +205,12 @@ enum Proof {
 }
 
 impl Proof {
-    fn run(command: &str, worktree: &Path) -> Self {
+    fn run(command: &str, worktree: &Path, env: &[(String, String)]) -> Self {
         match Command::new("sh")
             .arg("-c")
             .arg(command)
             .current_dir(worktree)
+            .envs(env.iter().map(|(name, value)| (name, value)))
             .output()
         {
             Ok(output) if output.status.success() => Self::Passes,
@@ -217,12 +220,16 @@ impl Proof {
     }
 }
 
-/// The first of `commands` that fails in `worktree`, run by the shell in order. A command the
-/// machine does not have does not fail.
-pub(super) fn first_failing(commands: &[String], worktree: &Path) -> Option<String> {
+/// The first of `commands` that fails in `worktree`, run by the shell in order with the variables
+/// `env` over those of the daemon. A command the machine does not have does not fail.
+pub(super) fn first_failing(
+    commands: &[String],
+    worktree: &Path,
+    env: &[(String, String)],
+) -> Option<String> {
     commands
         .iter()
-        .find(|command| Proof::run(command, worktree) == Proof::Fails)
+        .find(|command| Proof::run(command, worktree, env) == Proof::Fails)
         .cloned()
 }
 
@@ -262,12 +269,13 @@ pub(super) fn merge_hold(
     worktree: &Path,
     mechanics: &tmrw_core::Mechanics,
     fast: bool,
+    env: &[(String, String)],
 ) -> Option<&'static str> {
     if adds_dependency(worktree) {
         return Some(HOLD_DEPENDENCY);
     }
     let base = merge_base(worktree).unwrap_or_else(|| base(worktree));
-    if !fast && first_failing(&mechanics.boundary(&base), worktree).is_some() {
+    if !fast && first_failing(&mechanics.boundary(&base), worktree, env).is_some() {
         return Some(HOLD_BOUNDARY);
     }
     mechanics.decides(size(worktree)).then_some(HOLD_SIZE)
@@ -539,7 +547,7 @@ mod tests {
     #[test]
     fn a_proof_whose_command_does_not_exist_is_skipped_not_red() {
         let dir = tempfile::tempdir().unwrap();
-        let none = |command: &str| first_failing(&[command.to_owned()], dir.path());
+        let none = |command: &str| first_failing(&[command.to_owned()], dir.path(), &[]);
         assert_eq!(none("tmrw-no-such-command check"), None);
         assert_eq!(none("test -f nothing").as_deref(), Some("test -f nothing"));
         assert_eq!(none("true"), None);
@@ -706,13 +714,13 @@ mod tests {
         std::fs::write(dir.path().join("src.rs"), "fn main() {}\n").unwrap();
         run(&["add", "."]);
         run(&["commit", "-qm", "code"]);
-        assert_eq!(merge_hold(dir.path(), &mechanics, true), None);
+        assert_eq!(merge_hold(dir.path(), &mechanics, true, &[]), None);
         std::fs::write(dir.path().join("Cargo.lock"), "version = 4\n").unwrap();
         run(&["add", "."]);
         run(&["commit", "-qm", "dependency"]);
         for fast in [true, false] {
             assert_eq!(
-                merge_hold(dir.path(), &mechanics, fast),
+                merge_hold(dir.path(), &mechanics, fast, &[]),
                 Some("adds a dependency")
             );
         }

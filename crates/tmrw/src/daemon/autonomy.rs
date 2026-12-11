@@ -11,9 +11,9 @@ use serde_json::json;
 use tmrw_config::Probe;
 use tmrw_context::AgentRole;
 use tmrw_core::{
-    Admission, Estimate, Event, GoalPlan, InboxEntry, InboxKind, InboxState, Load, Mechanics,
-    Method, MethodPhase, Router, SessionId, SupervisorBrief, SupervisorDecision, SupervisorEvent,
-    WindowPace,
+    Admission, Bounds, Estimate, Event, GoalPlan, InboxEntry, InboxKind, InboxState, Load,
+    Mechanics, Method, MethodPhase, Router, SessionId, SupervisorBrief, SupervisorDecision,
+    SupervisorEvent, WindowPace,
 };
 use tmrw_provider::AccountRegistry;
 use tmrw_store::{
@@ -616,7 +616,13 @@ impl Executor {
                 ),
             );
         }
-        let failed = review::run_proofs(&ledger, &mission, self.criteria(node), &worktree)?;
+        let failed = review::run_proofs(
+            &ledger,
+            &mission,
+            self.criteria(node),
+            &worktree,
+            &self.proof_env(),
+        )?;
         if !failed.is_empty() {
             let report = failed
                 .iter()
@@ -651,12 +657,13 @@ impl Executor {
         if proofs.is_empty() {
             proofs = super::targeted::commands(&worktree, &review::changed_files(&worktree, &base));
         }
-        if let Some(command) = review::first_failing(&proofs, &worktree) {
+        if let Some(command) = review::first_failing(&proofs, &worktree, &self.proof_env()) {
             return self.retry(node, card, &format!("The proof failed: `{command}`"));
         }
         if let Some(command) = review::first_failing(
             &crate::setup::required_checks(&self.root_of(node)),
             &worktree,
+            &self.proof_env(),
         ) {
             return self.retry(
                 node,
@@ -670,9 +677,10 @@ impl Executor {
                     ledger.record_proof(&mission, &criterion.id, true)?;
                 }
             }
-            if let Some(why) = review::merge_hold(&worktree, &self.mechanics, true)
-                .or_else(|| self.validated_by_hand(node))
-                .or_else(|| self.untrusted(node))
+            if let Some(why) =
+                review::merge_hold(&worktree, &self.mechanics, true, &self.proof_env())
+                    .or_else(|| self.validated_by_hand(node))
+                    .or_else(|| self.untrusted(node))
             {
                 return self.ask_merge(node, &mission, why);
             }
@@ -748,7 +756,13 @@ impl Executor {
             return self.retry(&pr, card, &format!("The cold reviewer blocked:\n{body}"));
         }
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
-        let failed = review::run_proofs(&ledger, &mission, self.criteria(&pr), &worktree)?;
+        let failed = review::run_proofs(
+            &ledger,
+            &mission,
+            self.criteria(&pr),
+            &worktree,
+            &self.proof_env(),
+        )?;
         if !failed.is_empty() {
             let report = failed
                 .iter()
@@ -766,7 +780,7 @@ impl Executor {
                 ledger.record_proof(&mission, &criterion.id, true)?;
             }
         }
-        if let Some(why) = review::merge_hold(&worktree, &self.mechanics, false)
+        if let Some(why) = review::merge_hold(&worktree, &self.mechanics, false, &self.proof_env())
             .or_else(|| self.validated_by_hand(&pr))
             .or_else(|| self.untrusted(&pr))
         {
@@ -1108,7 +1122,7 @@ impl Executor {
         let root = Path::new(root);
         super::delivery::keep(&self.journal, root, id);
         let checks = super::delivery::checks(root, self.mechanics.proofs(&review::base(root)));
-        let Some(command) = super::delivery::broken_by(root, &checks) else {
+        let Some(command) = super::delivery::broken_by(root, &checks, &self.proof_env()) else {
             if let Some(url) = super::delivery::preview_url(root)
                 && let Some(why) =
                     super::delivery::preview_down(&url, 3, std::time::Duration::from_secs(10))
@@ -1682,7 +1696,8 @@ impl Executor {
         let id = crate::session::uuid();
         let place = self.places.remove(node.id);
         let cwd = Self::cwd_of(node, place.as_ref(), &self.root_of(node));
-        let launch = self.spec(node, &id, cwd);
+        let mut launch = self.spec(node, &id, cwd);
+        bound(&mut launch.env, self.bounded_env(self.local_running() + 1));
         if let Err(error) = self.jobs.spawn_pilot(launch) {
             self.publish(&Event::TaskParked {
                 node: node.id.0,
@@ -1702,6 +1717,44 @@ impl Executor {
 }
 
 impl Executor {
+    /// The nodes that run on this machine; those placed on a host run there.
+    fn local_running(&self) -> usize {
+        self.graph
+            .running()
+            .len()
+            .saturating_sub(self.federation.placed())
+    }
+
+    /// The variables that bound the commands of a node, one of `nodes` that share the machine:
+    /// its share of the cores and of the memory, and the preload that brings it to jest.
+    fn bounded_env(&self, nodes: usize) -> Vec<(String, String)> {
+        let machine = Probe::new(&self.root).light();
+        let total = machine.memory().map(|memory| memory.total_mb());
+        let mut env = Bounds::of(machine.cpus(), total, nodes).env();
+        let preload = self.journal.with_file_name("jest-workers.cjs");
+        let written = std::fs::read_to_string(&preload).is_ok_and(|text| text == JEST_PRELOAD)
+            || std::fs::write(&preload, JEST_PRELOAD).is_ok();
+        if written {
+            let path = preload.display().to_string();
+            let require = if path.contains(' ') {
+                format!("--require \"{path}\"")
+            } else {
+                format!("--require {path}")
+            };
+            let options = match std::env::var("NODE_OPTIONS") {
+                Ok(options) if !options.trim().is_empty() => format!("{options} {require}"),
+                _ => require,
+            };
+            env.push(("NODE_OPTIONS".to_owned(), options));
+        }
+        env
+    }
+
+    /// The variables of the proofs the engine runs for a node that runs.
+    fn proof_env(&self) -> Vec<(String, String)> {
+        self.bounded_env(self.local_running().max(1))
+    }
+
     /// The folder of the project `node` works for: the one whose pilot filed its ticket, else
     /// the folder the daemon runs in.
     /// The models of the roles for the project at `root`: its own `executorModel` and
@@ -2219,6 +2272,29 @@ fn hour(at: u64) -> String {
                 .to_string()
         })
         .unwrap_or_default()
+}
+
+/// Puts `--maxWorkers` into the arguments of jest when the command gave none: jest reads no
+/// variable for its workers, and starts one per core but one.
+const JEST_PRELOAD: &str = r#"// Written by tmrw: the commands of its pilot run jest with TMRW_JEST_WORKERS workers at most.
+"use strict";
+const workers = process.env.TMRW_JEST_WORKERS;
+const main = process.argv[1] || "";
+if (
+  workers &&
+  /(^|[\\/])(\.bin[\\/]jest|jest(-cli)?[\\/]bin[\\/]jest(\.js)?)$/.test(main) &&
+  !process.argv
+    .slice(2)
+    .some((arg) => /^(-w|-i|--maxWorkers|--max-workers|--runInBand|--run-in-band)(=|$)/.test(arg))
+) {
+  process.argv.splice(2, 0, `--maxWorkers=${workers}`);
+}
+"#;
+
+/// `vars` in `env`, each in place of the value it had.
+fn bound(env: &mut Vec<(String, String)>, vars: Vec<(String, String)>) {
+    env.retain(|(name, _)| !vars.iter().any(|(bound, _)| bound == name));
+    env.extend(vars);
 }
 
 /// What the machine and the subscription say now.

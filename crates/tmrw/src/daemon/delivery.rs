@@ -34,9 +34,14 @@ pub(super) fn keep(journal: &Path, root: &Path, id: &str) {
     }
 }
 
-/// The first of `commands` that fails on the checkout `root`, which stands on the delivery.
-pub(super) fn broken_by(root: &Path, commands: &[String]) -> Option<String> {
-    first_failing(commands, root)
+/// The first of `commands` that fails on the checkout `root`, which stands on the delivery, run
+/// with the variables `env`.
+pub(super) fn broken_by(
+    root: &Path,
+    commands: &[String],
+    env: &[(String, String)],
+) -> Option<String> {
+    first_failing(commands, root, env)
 }
 
 /// The configuration of the project at `root`.
@@ -241,7 +246,10 @@ mod tests {
     fn the_checks_name_the_command_that_fails() {
         let dir = tempfile::tempdir().unwrap();
         let commands = ["true".to_owned(), "exit 3".to_owned()];
-        assert_eq!(broken_by(dir.path(), &commands).as_deref(), Some("exit 3"));
-        assert_eq!(broken_by(dir.path(), &[]), None);
+        assert_eq!(
+            broken_by(dir.path(), &commands, &[]).as_deref(),
+            Some("exit 3")
+        );
+        assert_eq!(broken_by(dir.path(), &[], &[]), None);
     }
 }

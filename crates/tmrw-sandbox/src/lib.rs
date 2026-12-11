@@ -32,7 +32,7 @@ use tokio::task::JoinHandle;
 pub use config::Config;
 pub use env_policy::EnvPolicy;
 pub use env_scrub::{BWRAP_REQUIRED, EnvScrub};
-pub use memory_cap::{MemoryCap, ProcessClass};
+pub use memory_cap::{CapWatch, MemoryCap, ProcessClass};
 pub use protected::ProtectedPaths;
 pub use scope::{NotAbsolute, Worktree};
 

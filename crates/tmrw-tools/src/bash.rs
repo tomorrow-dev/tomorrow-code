@@ -21,7 +21,7 @@ use crate::task::CALLER;
 use crate::workdir::{CwdMarker, WorkingDirs};
 use crate::{Failure, Reported, ReportedCall, Tool, parse_input};
 use tmrw_sandbox::EnvPolicy;
-use tmrw_sandbox::MemoryCap;
+use tmrw_sandbox::{CapWatch, MemoryCap};
 
 const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 const MAX_TIMEOUT_MS: u64 = 600_000;
@@ -458,6 +458,7 @@ impl Tool for Bash {
             let marker = (!background).then(CwdMarker::new);
             let script = self.script(&input.command, &cwd, marker.as_ref(), true);
             let sandboxed = input.dangerously_disable_sandbox != Some(true);
+            let capped = self.memory.as_ref().map(MemoryCap::watch);
             let (command, run, sandbox) = self
                 .prepare(
                     &script,
@@ -482,7 +483,7 @@ impl Tool for Bash {
                     let _sandbox = sandbox;
                     let _token = token;
                     let blocked = finish(run);
-                    (!blocked.is_empty()).then(|| tmrw_sandbox::blocked_note(&blocked))
+                    ended_note(&blocked, capped.as_ref())
                 })?;
                 let mut text = format!(
                     "Command running in background with ID: {}. Output is being written to: {}\n\
@@ -556,7 +557,7 @@ impl Tool for Bash {
                         let _sandbox = sandbox;
                         let _token = token;
                         let blocked = finish(run);
-                        (!blocked.is_empty()).then(|| tmrw_sandbox::blocked_note(&blocked))
+                        ended_note(&blocked, capped.as_ref())
                     });
                 let mut text = format!(
                     "Command still running after {} s, moved to the background with ID: {}. \
@@ -615,7 +616,8 @@ impl Tool for Bash {
                 text = format!("{text}\n{}", tmrw_sandbox::blocked_note(&blocked));
             }
             let settled = ended.and_then(|ended| self.dirs.settle(&session, &cwd, &ended));
-            for note in [moved, settled, waited].into_iter().flatten() {
+            let over = capped.as_ref().and_then(CapWatch::note);
+            for note in [moved, settled, waited, over].into_iter().flatten() {
                 text = format!("{text}\n{note}");
             }
             match status.code() {
@@ -655,6 +657,19 @@ impl Tool for Bash {
 /// run when it is dropped, finished or not.
 fn finish(run: Option<tmrw_sandbox::Run>) -> Vec<tmrw_sandbox::Blocked> {
     run.map(tmrw_sandbox::Run::finish).unwrap_or_default()
+}
+
+/// What a background command adds to its output once it ends: the connections the proxy refused,
+/// and the memory cap that stopped one of its processes.
+fn ended_note(blocked: &[tmrw_sandbox::Blocked], capped: Option<&CapWatch>) -> Option<String> {
+    let notes: Vec<String> = [
+        (!blocked.is_empty()).then(|| tmrw_sandbox::blocked_note(blocked)),
+        capped.and_then(CapWatch::note),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!notes.is_empty()).then(|| notes.join("\n"))
 }
 
 /// How a foreground command stopped being waited for.
