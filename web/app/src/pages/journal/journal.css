@@ -74,8 +74,13 @@
 .pg-journal .item .act {
   display: inline-flex;
 }
-.pg-journal .jtabs {
-  margin-bottom: 20px;
+.pg-journal .jr-body {
+  max-width: calc(var(--read) + 64px);
+  margin: 0 auto;
+  padding: var(--sp-5) var(--sp-6) 64px;
+}
+.pg-journal .ui-bar .seg button {
+  height: 24px;
 }
 .pg-journal [data-v][hidden] {
   display: none;

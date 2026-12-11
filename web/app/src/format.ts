@@ -10,7 +10,7 @@ export const homePath = (path: string): string =>
 
 /** A session title as a line of text: Markdown marks dropped, a missing title said in the language of the page. */
 export const plainTitle = (title: string): string => {
-  const plain = title.replace(/[*_`#]+/g, "").trim();
+  const plain = title.replace(/^#+\s*|[*_`]+/g, "").trim();
   return plain === "" || plain === "Untitled" ? t("session.untitled") : plain;
 };
 

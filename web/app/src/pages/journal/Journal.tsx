@@ -16,7 +16,9 @@ import { href, navigate, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
+import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { PageHeader } from "../../ui/PageHeader";
 import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
 import "./journal.css";
@@ -482,7 +484,7 @@ function SessionsView() {
           <div class="list">
             <For each={h()?.hits}>
               {(hit) => (
-                <a class="hit" href={href("/sessions")}>
+                <a class="hit" href={href(`/session?s=${hit.session}`)}>
                   <span class="where">
                     <span class="tag">{hit.kind}</span>
                     <span class="strong">{hit.session}</span>
@@ -507,10 +509,28 @@ function SessionsView() {
                 <ErrorCard what={t("journal.what_history")} retry={() => void refetch()} />
               </Show>
               <Show when={!history.loading && !history.error}>
-                <div class="card empty">
-                  <b>{t("journal.none")}</b>
-                  {t("journal.none_hint")}
-                </div>
+                <Show
+                  when={q().trim() || st() || repo() || source()}
+                  fallback={<Empty icon="history" text={t("journal.none_hint")} />}
+                >
+                  <Empty
+                    icon="search"
+                    text={
+                      q().trim()
+                        ? t("journal.no_match", { query: q().trim() })
+                        : t("journal.no_match_filters")
+                    }
+                    action={{
+                      label: t("journal.clear"),
+                      run: () => {
+                        setQ("");
+                        setSt("");
+                        setRepo("");
+                        setSource("");
+                      },
+                    }}
+                  />
+                </Show>
               </Show>
             </>
           }
@@ -525,7 +545,7 @@ function SessionsView() {
                   {(it) => (
                     <a
                       class="item"
-                      href={href(it.state === "done" ? "/pull-requests" : `/session?s=${it.id}`)}
+                      href={href(`/session?s=${it.id}`)}
                       onClick={(e) => {
                         if (!it.source) return;
                         e.preventDefault();
@@ -572,40 +592,45 @@ export default function Journal() {
   const [tab, setTab] = createSignal<"bilan" | "sessions">("sessions");
   const sessionsSeen = createMemo(() => tab() === "sessions");
   return (
-    <main class="page read pg-journal">
-      <header class="page-head">
-        <div>
-          <h1>{t("nav.journal")}</h1>
-          <p>{isEmpty() ? t("onb.nothing") : t("journal.sub")}</p>
-        </div>
-      </header>
-      <Show
-        when={!isEmpty()}
-        fallback={
-          <>
-            <EmptyBig
-              title={t("empty.journal")}
-              text={t("empty.journal_d")}
-              actions={[{ label: t("empty.journal_act"), run: () => navigate("/new") }]}
-            />
-          </>
+    <main class="page ui-page pg-journal">
+      <PageHeader
+        title={t("nav.journal")}
+        bar={
+          <Show when={!isEmpty()}>
+            <div class="seg" role="group" aria-label={t("journal.view")}>
+              <button type="button" aria-pressed={tab() === "sessions"} onClick={() => setTab("sessions")}>
+                {t("journal.tab.sessions")}
+              </button>
+              <button type="button" aria-pressed={tab() === "bilan"} onClick={() => setTab("bilan")}>
+                {t("journal.tab.bilan")}
+              </button>
+            </div>
+          </Show>
         }
-      >
-        <div class="seg jtabs" role="tablist">
-          <button type="button" aria-pressed={tab() === "sessions"} onClick={() => setTab("sessions")}>
-            {t("journal.tab.sessions")}
-          </button>
-          <button type="button" aria-pressed={tab() === "bilan"} onClick={() => setTab("bilan")}>
-            {t("journal.tab.bilan")}
-          </button>
+      />
+      <div class="ui-scroll">
+        <div class="jr-body">
+          <Show
+            when={!isEmpty()}
+            fallback={
+              <>
+                <EmptyBig
+                  title={t("empty.journal")}
+                  text={t("empty.journal_d")}
+                  actions={[{ label: t("empty.journal_act"), run: () => navigate("/new") }]}
+                />
+              </>
+            }
+          >
+            <Show when={tab() === "bilan"}>
+              <BilanView />
+            </Show>
+            <Show when={sessionsSeen()}>
+              <SessionsView />
+            </Show>
+          </Show>
         </div>
-        <Show when={tab() === "bilan"}>
-          <BilanView />
-        </Show>
-        <Show when={sessionsSeen()}>
-          <SessionsView />
-        </Show>
-      </Show>
+      </div>
     </main>
   );
 }
