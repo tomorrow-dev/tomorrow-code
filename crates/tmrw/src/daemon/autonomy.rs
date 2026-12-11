@@ -1579,6 +1579,7 @@ impl Executor {
             .retain(|id, _| ready.iter().any(|node| node.id == *id));
         let mut load = load.clone();
         let mut prepared = false;
+        let mut short = BTreeMap::new();
         let now = now_secs();
         for node in ready {
             let expected = self
@@ -1591,6 +1592,15 @@ impl Executor {
                 if node.kind == NodeKind::Pr && self.place_remote(&node).await {
                     self.waits.remove(&node.id);
                 } else {
+                    if let Some(memory) = wait.memory() {
+                        // A tenth of a GB: the file is not written again at each beat.
+                        short
+                            .entry(self.root_of(&node).display().to_string())
+                            .or_insert(tmrw_web_types::AutonomyMemory {
+                                free_mb: memory.free_mb / 100 * 100,
+                                need_mb: memory.need_mb / 100 * 100,
+                            });
+                    }
                     self.waits.insert(node.id, wait.to_string());
                     // The first PR in line gets its worktree now, so it starts the beat room
                     // opens; the disk short, nothing more is made.
@@ -1615,6 +1625,9 @@ impl Executor {
                     reason: error.to_string(),
                 }),
             }
+        }
+        if let Some(data) = self.journal.parent() {
+            let _ = super::autopilot::ModesFile::new(data).set_memory(short);
         }
     }
 

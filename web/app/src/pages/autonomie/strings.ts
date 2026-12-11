@@ -53,6 +53,9 @@ export const fr = {
   "au.d.review_note": "Elles partent dès que tu les valides.",
   "au.d.idle": "Rien ne tourne alors que {n} élément(s) attendent.",
   "au.d.idle_note": "Je démarre dès qu'une place se libère.",
+  "au.d.memory": "En attente : la machine manque de mémoire ({free} Go libres).",
+  "au.d.memory_note":
+    "Un élément de ce projet prend jusqu'à {need} Go. Je le démarre dès que la mémoire se libère.",
   "au.fixed": "Réglage corrigé",
   "au.fix_failed": "Je n'ai pas pu corriger ce réglage. Rien n'a changé.",
   "au.pipe": "Où en est chaque élément",
@@ -199,6 +202,8 @@ export const en: Record<keyof typeof fr, string> = {
   "au.d.review_note": "They go out as soon as you approve them.",
   "au.d.idle": "Nothing runs while {n} item(s) wait.",
   "au.d.idle_note": "I start as soon as a slot is free.",
+  "au.d.memory": "Waiting: the machine is short of memory ({free} GB free).",
+  "au.d.memory_note": "An item of this project takes up to {need} GB. I start it as soon as memory frees up.",
   "au.fixed": "Setting fixed",
   "au.fix_failed": "I couldn't fix this setting. Nothing changed.",
   "au.pipe": "Where each item stands",

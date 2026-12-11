@@ -920,6 +920,16 @@ pub struct AutonomyStop {
     pub detail: Option<String>,
 }
 
+/// The memory an item of a project waits for: the pilot holds it while the machine lacks it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AutonomyMemory {
+    /// What is free now, in megabytes.
+    pub free_mb: u64,
+    /// What an item of the project takes at most, in megabytes.
+    pub need_mb: u64,
+}
+
 /// Where a setting in force comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -971,6 +981,9 @@ pub struct AutonomyView {
     pub chosen: bool,
     pub pilot: Pilot,
     pub stop: Option<AutonomyStop>,
+    /// Set while the pilot holds an item of the project for want of memory.
+    #[serde(default)]
+    pub memory: Option<AutonomyMemory>,
     pub settings: Vec<AutonomySetting>,
     /// What git still lacks to sign and deliver the work of the project.
     pub git: SetupGit,

@@ -10,7 +10,7 @@ import type { AutonomySetting } from "../../gen/AutonomySetting";
 import type { AutonomyView } from "../../gen/AutonomyView";
 import type { Pilot } from "../../gen/Pilot";
 import type { Session } from "../../gen/Session";
-import { t } from "../../i18n";
+import { locale, t } from "../../i18n";
 import { getJson } from "../../net";
 import { createResource } from "../../resource";
 import { href, navigate, project } from "../../router";
@@ -84,6 +84,10 @@ const orb = (e: Engine): string =>
           : "warn";
 
 /** One value of a setting, in a sentence. */
+/** "2,1" in French, "2.1" in English: megabytes as gigabytes with one decimal. */
+const gigabytes = (mb: number): string =>
+  new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(Math.round(mb / 102.4) / 10);
+
 const valueText = (s: AutonomySetting): string =>
   s.key === "concurrency" ? t("au.v.places", { n: Number(s.value) }) : t(`au.v.${s.value}` as "au.v.held");
 
@@ -381,6 +385,14 @@ export default function Autonomie() {
           fix: { label: t("au.d.publish"), run: publish },
         });
     }
+    const memory = view()?.memory;
+    if (memory)
+      out.push({
+        id: "memory",
+        severity: "waits",
+        title: t("au.d.memory", { free: gigabytes(memory.free_mb) }),
+        note: t("au.d.memory_note", { need: gigabytes(memory.need_mb) }),
+      });
     if (engine().state === "ready" && out.length === 0)
       out.push({
         id: "idle",

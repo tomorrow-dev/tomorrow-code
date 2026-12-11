@@ -41,12 +41,16 @@ impl<'a> AutonomyScreen<'a> {
                     .flatten()
             })
             .is_some();
+        let memory = super::autopilot::ModesFile::new(self.data)
+            .load()
+            .memory(&project);
         AutonomyView {
             project,
             level: super::level::wire(level),
             chosen,
             pilot,
             stop: stop.as_deref().map(super::pilot::Stop::wire),
+            memory,
             settings: self.settings(level, chosen, pilot),
             git: crate::setup::git_state(self.root),
         }

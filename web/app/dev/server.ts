@@ -807,6 +807,7 @@ const server = createServer(async (req, res) => {
         chosen: true,
         pilot: "always",
         stop: null,
+        memory: values.scenario === "load" ? { free_mb: 2150, need_mb: 6600 } : null,
         settings: [
           { key: "permissions", value: "balanced", source: "level", chosen: null },
           { key: "merge", value: "held", source: "level", chosen: null },
