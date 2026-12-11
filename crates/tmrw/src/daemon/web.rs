@@ -3517,7 +3517,7 @@ impl Vue {
     fn untitled(&self, cards: &[Card]) -> Vec<(String, u64)> {
         cards
             .iter()
-            .filter(|card| card.name.trim().is_empty())
+            .filter(|card| !named(card))
             .filter(|card| {
                 self.openings
                     .get(&card.id)
@@ -3915,7 +3915,7 @@ fn ticket_of(args: &[String]) -> Option<String> {
 /// The title of a session: its name, else the title of the item of its ticket (a session of the
 /// background has no name of its own).
 fn title_of(card: &Card) -> String {
-    if !card.name.trim().is_empty() {
+    if named(card) {
         return card.name.clone();
     }
     let ticket = ticket_of(&card.args).unwrap_or_default();
@@ -3928,6 +3928,13 @@ fn title_of(card: &Card) -> String {
         .and_then(|items| items.into_iter().find(|item| item.id == id))
         .map(|item| item.title)
         .unwrap_or_default()
+}
+
+/// Whether the session was given a name: not none, nor its id (`c9bf5cfe`), which a session of
+/// the background carries by default.
+fn named(card: &Card) -> bool {
+    let name = card.name.trim();
+    !name.is_empty() && !card.id.starts_with(name)
 }
 
 /// The longest title read from the journal, in characters.

@@ -1,3 +1,4 @@
+import { dismiss, keep } from "../../activity/store";
 import { refusalQuiet } from "../../data";
 import type { Command } from "../../gen/Command";
 import type { Reply } from "../../gen/Reply";
@@ -40,7 +41,15 @@ export async function undoAll(id: string, changed?: (undone: boolean) => void) {
   }
   if (typeof got === "string") return toast(say(got), { error: true, ms: 8000 });
   changed?.(true);
-  toast(got.text, { ms: 8000, undoLabel: t("toast.redo"), undo: () => void redo(id, changed) });
+  const line = keep(got.text, { label: t("toast.redo"), run: () => void redo(id, changed) });
+  toast(got.text, {
+    ms: 8000,
+    undoLabel: t("toast.redo"),
+    undo: () => {
+      dismiss(line);
+      void redo(id, changed);
+    },
+  });
 }
 
 async function redo(id: string, changed?: (undone: boolean) => void) {

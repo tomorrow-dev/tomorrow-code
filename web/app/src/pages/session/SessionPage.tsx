@@ -79,7 +79,12 @@ const budgetAlert = (pct: number | null) => (pct !== null && pct >= 80 ? pct : n
 const budgetClass = (pct: number) => (pct >= 100 ? "bad" : pct >= 85 ? "warn" : "");
 
 export default function SessionPage() {
-  const session = createSessionDetail(() => param("s") ?? "");
+  // A short id (`2a1ef0d8`, as the terminal and the notifications say it) opens the session it starts.
+  const session = createSessionDetail(() => {
+    const asked = param("s") ?? "";
+    if (!asked || state.sessions.some((x) => x.id === asked)) return asked;
+    return state.sessions.find((x) => x.id.startsWith(asked))?.id ?? asked;
+  });
   const items = useItems();
   const [heldDismissed, setHeldDismissed] = createSignal(false);
   /** The answers come whole from now on (Settings > Advanced): the stream no longer shows them in pieces. */

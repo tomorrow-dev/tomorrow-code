@@ -273,6 +273,17 @@ export function act(spec: ActSpec): Promise<boolean> {
   });
 }
 
+/** An action already taken and told by its own toast, kept in the bell with the button that reverses it (« Redo »)
+ * longer than the toast. Returns the id of its line. */
+export function keep(label: string, fix: { label: string; run: () => void }): number {
+  const id = ++seq;
+  setList((l) =>
+    [{ id, label, state: "done" as const, at: Date.now(), undoable: false, fix }, ...l].slice(0, KEEP_LIVE),
+  );
+  remember(id);
+  return id;
+}
+
 /** "Undo" on a line: cancels a held action, or sends the inverse of a taken one. */
 export function undo(id: number): void {
   cancels.get(id)?.();

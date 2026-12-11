@@ -1,7 +1,9 @@
 import { For, Show } from "solid-js";
 import { state } from "../../data";
-import { ago, plainTitle } from "../../format";
+import { sessionTitle } from "../../doing/rules";
+import { ago, plainDate, plainTitle } from "../../format";
 import type { CheckoutInfo } from "../../gen/CheckoutInfo";
+import type { Session } from "../../gen/Session";
 import { say, t } from "../../i18n";
 import { href } from "../../router";
 import "./resume.css";
@@ -18,6 +20,11 @@ export function Resume(props: { project: string | undefined; checkout?: Checkout
   const branch = () => props.checkout?.branch ?? project()?.branch ?? null;
   const ahead = () => props.checkout?.ahead ?? project()?.ahead ?? 0;
   const link = (id: string) => href(`/session?s=${id}`, props.project);
+  /** Its title, never its raw id. */
+  const title = (s: Session) =>
+    plainTitle(
+      sessionTitle(s, [], t("doing.untitled", { date: plainDate(s.started_at || Date.now() / 1000) })),
+    );
   const onKey = (e: KeyboardEvent) => {
     const first = last()[0];
     if (e.key === "Enter" && first && e.target === e.currentTarget) location.assign(link(first.id));
@@ -40,7 +47,7 @@ export function Resume(props: { project: string | undefined; checkout?: Checkout
             <For each={waiting()}>
               {(s) => (
                 <a href={link(s.id)}>
-                  {plainTitle(s.title)} <span class="muted">{say(s.status)}</span>
+                  {title(s)} <span class="muted">{say(s.status)}</span>
                 </a>
               )}
             </For>
@@ -52,7 +59,7 @@ export function Resume(props: { project: string | undefined; checkout?: Checkout
             <For each={last()}>
               {(s) => (
                 <a href={link(s.id)}>
-                  {plainTitle(s.title)} <span class="muted">{ago(s.ended_at ?? s.started_at)}</span>
+                  {title(s)} <span class="muted">{ago(s.ended_at ?? s.started_at)}</span>
                 </a>
               )}
             </For>
