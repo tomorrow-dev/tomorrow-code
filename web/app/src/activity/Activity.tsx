@@ -1,6 +1,7 @@
 import { createEffect, createSignal, lazy, onCleanup, onMount, Show, Suspense } from "solid-js";
-import { asksYou, state } from "../data";
+import { asksYou, send, state } from "../data";
 import type { DecidedForYou } from "../gen/DecidedForYou";
+import type { Decision } from "../gen/Decision";
 import { say, t } from "../i18n";
 import { Icon } from "../shell/Icon";
 import { toast } from "../ui";
@@ -18,8 +19,24 @@ import {
   unseen,
 } from "./store";
 
+/** The notices the bell showed, kept on its screen once the daemon was told they were read. */
+const [read, setRead] = createSignal<Decision[]>([]);
+
 /** The informations of the daemon: they wait for no answer, the bell keeps them. */
-export const notices = () => state.decisions.filter((d) => !asksYou(d));
+export const notices = () => {
+  const live = state.decisions.filter((d) => !asksYou(d));
+  return [...read().filter((r) => !live.some((d) => d.id === r.id)), ...live];
+};
+
+/** Opening the bell reads the notices: the daemon settles them, so the decision page no longer shows them. One
+ * that offers a retry waits for its answer. */
+function acknowledge(): void {
+  const seen = state.decisions.filter((d) => !asksYou(d) && d.action !== "daemon.retry");
+  if (seen.length === 0) return;
+  setRead((r) => [...r.filter((x) => !seen.some((d) => d.id === x.id)), ...seen]);
+  for (const d of seen)
+    void send({ cmd: "resolve_decision", id: d.id, choice: d.action, note: null, edited: null });
+}
 
 /** « Question : choix » in words, for a line or a toast. */
 export const decidedText = (d: DecidedForYou): string =>
@@ -81,6 +98,7 @@ export function Activity() {
   const [wanted, setWanted] = createSignal(false);
   createEffect(() => activityOpen() && setWanted(true));
   createEffect(() => activityOpen() && void refreshDecided());
+  createEffect(() => activityOpen() && acknowledge());
   onMount(() => void refreshDecided());
   let timed = new Set<string>();
   let reading: ReturnType<typeof setTimeout> | undefined;
