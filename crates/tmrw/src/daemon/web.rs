@@ -3108,6 +3108,13 @@ impl Backend for DaemonBackend {
         Some(crate::setup::Setup::new(root).report(crate::setup::git_state(root)))
     }
 
+    fn compat(&self, project: &str) -> Option<tmrw_web_types::CompatReport> {
+        self.vue().projects.contains_key(project).then_some(())?;
+        let dirs = tmrw_config::Dirs::from_env().ok()?;
+        let vars = tmrw_config::Env::from_process().into_vars();
+        Some(crate::doctor::Checkup::new(Path::new(project), dirs, &vars).compat(project))
+    }
+
     fn autonomy(&self, project: &str) -> Option<tmrw_web_types::AutonomyView> {
         self.vue().projects.contains_key(project).then_some(())?;
         let dirs = tmrw_config::Dirs::from_env().ok();

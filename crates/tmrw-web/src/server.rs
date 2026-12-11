@@ -311,6 +311,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/objective", get(objective))
         .route("/api/capacity", get(capacity))
         .route("/api/setup", get(setup))
+        .route("/api/compat", get(compat))
         .route("/api/summary", get(summary))
         .route("/api/summary/seen", post(summary_seen))
         .route("/api/summary/at", post(summary_at))
@@ -788,6 +789,16 @@ async fn objective(State(app): State<Arc<App>>, Query(query): Query<ObjectiveQue
 async fn setup(State(app): State<Arc<App>>, Query(query): Query<ProofProject>) -> Response {
     let backend = Arc::clone(&app.backend);
     match tokio::task::spawn_blocking(move || backend.setup(&query.p)).await {
+        Ok(Some(report)) => Json(report).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// What tmrw reads of Claude Code for a project, and what it never writes.
+async fn compat(State(app): State<Arc<App>>, Query(query): Query<ProofProject>) -> Response {
+    let backend = Arc::clone(&app.backend);
+    match tokio::task::spawn_blocking(move || backend.compat(&query.p)).await {
         Ok(Some(report)) => Json(report).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),

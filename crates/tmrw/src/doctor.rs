@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use tmrw_config::{Config, Dirs, Lang, Machine, Probe, Report, Schema, SettingsStore, Tuning};
+use tmrw_web_types::{CompatItem, CompatReport, CompatState, CompatThing, CompatWrite};
 
 use crate::{accounts, settings};
 
@@ -183,69 +184,230 @@ impl Checkup {
         (text, !problems.is_empty())
     }
 
-    /// What tmrw reads of Claude Code, what is the same, what differs; nothing of it is written.
-    fn compatibility(&self) -> Vec<String> {
+    /// What tmrw reads of Claude Code for the project (`GET /api/compat`): each thing found, the
+    /// files it comes from and how tmrw takes it, then what is never read; and the only writes
+    /// there can be, each asked for by the person.
+    pub fn compat(&self, project: &str) -> CompatReport {
         let root = tmrw_config::project_root(&self.cwd, self.home.as_deref());
-        let lang = self.lang;
-        let found = |path: Option<PathBuf>| path.is_some_and(|path| path.exists());
         let user = |name: &str| self.claude_dir.as_ref().map(|dir| dir.join(name));
-        let project = |name: &str| Some(root.join(name));
-        let rows = [
+        let settings: Vec<(PathBuf, Value)> = [
+            Some(root.join(".claude").join("settings.local.json")),
+            Some(root.join(".claude").join("settings.json")),
+            user("settings.json"),
+        ]
+        .into_iter()
+        .flatten()
+        .filter_map(|path| {
+            let json = serde_json::from_str(&std::fs::read_to_string(&path).ok()?).ok()?;
+            Some((path, json))
+        })
+        .collect();
+        let with = |key: &str| -> Vec<PathBuf> {
+            settings
+                .iter()
+                .filter(|(_, json)| match json.get(key) {
+                    None | Some(Value::Null) => false,
+                    Some(Value::Object(map)) => !map.is_empty(),
+                    Some(Value::Array(list)) => !list.is_empty(),
+                    Some(_) => true,
+                })
+                .map(|(path, _)| path.clone())
+                .collect()
+        };
+        let existing = |paths: Vec<Option<PathBuf>>| -> Vec<PathBuf> {
+            paths
+                .into_iter()
+                .flatten()
+                .filter(|path| {
+                    std::fs::read_dir(path).map_or(path.is_file(), |mut dir| dir.next().is_some())
+                })
+                .collect()
+        };
+        let folder = |name: &str| existing(vec![Some(root.join(".claude").join(name)), user(name)]);
+        let global: Option<Value> = self
+            .claude_json
+            .as_ref()
+            .and_then(|path| serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok());
+        let mut mcp = existing(vec![Some(root.join(".mcp.json"))]);
+        let servers = |json: &Value| {
+            json.get("mcpServers")
+                .and_then(Value::as_object)
+                .is_some_and(|map| !map.is_empty())
+        };
+        if global.as_ref().is_some_and(|json| {
+            servers(json) || servers(&json["projects"][root.to_string_lossy().as_ref()])
+        }) {
+            mcp.extend(self.claude_json.clone());
+        }
+        let user_dirs: Vec<&Path> = self.claude_dir.iter().map(PathBuf::as_path).collect();
+        let managed = tmrw_context::managed_dir();
+        let instructions = tmrw_context::Instructions::load(&tmrw_context::Sources {
+            managed: managed.is_dir().then_some(managed),
+            user_dirs: &user_dirs,
+            home: self.home.as_deref(),
+            cwd: &self.cwd,
+            additional: &[],
+            excludes: &[],
+            memory: None,
+            group: None,
+        });
+        let memory = self
+            .claude_dir
+            .as_ref()
+            .map(|dir| tmrw_context::AutoMemory::project_dir(dir, &self.cwd));
+        let sessions = memory
+            .as_ref()
+            .and_then(|memory| memory.parent())
+            .and_then(|dir| std::fs::read_dir(dir).ok())
+            .and_then(|mut dir| {
+                dir.find_map(|entry| {
+                    let path = entry.ok()?.path();
+                    path.extension()
+                        .is_some_and(|ext| ext == "jsonl")
+                        .then_some(path)
+                })
+            })
+            .and_then(|path| path.parent().map(Path::to_path_buf));
+        let found = [
             (
-                "CLAUDE.md",
-                found(user("CLAUDE.md")) || found(project("CLAUDE.md")),
-                lang.pick("lu comme instructions", "read as instructions"),
+                CompatThing::Instructions,
+                CompatState::Applied,
+                instructions.paths().map(Path::to_path_buf).collect(),
             ),
             (
-                lang.pick("Réglages (settings.json)", "Settings (settings.json)"),
-                found(user("settings.json")) || found(project(".claude/settings.json")),
-                lang.pick(
-                    "lus, ceux de tmrw passent devant",
-                    "read, tmrw's own come first",
-                ),
+                CompatThing::Settings,
+                CompatState::Applied,
+                settings.iter().map(|(path, _)| path.clone()).collect(),
+            ),
+            (CompatThing::Hooks, CompatState::Applied, with("hooks")),
+            (
+                CompatThing::Permissions,
+                CompatState::Different,
+                with("permissions"),
+            ),
+            (CompatThing::Mcp, CompatState::Applied, mcp),
+            (CompatThing::Skills, CompatState::Applied, folder("skills")),
+            (CompatThing::Agents, CompatState::Applied, folder("agents")),
+            (
+                CompatThing::Commands,
+                CompatState::Applied,
+                folder("commands"),
             ),
             (
-                "Hooks",
-                found(user("settings.json")) || found(project(".claude/settings.json")),
-                lang.pick(
-                    "même protocole, mêmes événements",
-                    "same protocol, same events",
-                ),
+                CompatThing::OutputStyles,
+                CompatState::Applied,
+                folder("output-styles"),
             ),
             (
-                "MCP (.mcp.json)",
-                found(project(".mcp.json")) || found(self.claude_json.clone()),
-                lang.pick("serveurs lus et lancés", "servers read and started"),
+                CompatThing::Plugins,
+                CompatState::Applied,
+                existing(vec![user("plugins/installed_plugins.json")]),
             ),
             (
-                "Skills",
-                found(user("skills")) || found(project(".claude/skills")),
-                lang.pick("lus tels quels", "read as they are"),
+                CompatThing::Login,
+                CompatState::Applied,
+                existing(vec![user(".credentials.json")]),
             ),
             (
-                lang.pick("Permissions", "Permissions"),
-                found(user("settings.json")) || found(project(".claude/settings.json")),
-                lang.pick(
-                    "mêmes règles allow/deny ; le bac à sable de tmrw s'y ajoute (différent)",
-                    "same allow/deny rules; tmrw's sandbox comes on top (different)",
-                ),
+                CompatThing::Global,
+                CompatState::Applied,
+                existing(vec![self.claude_json.clone()]),
+            ),
+            (
+                CompatThing::Language,
+                CompatState::Applied,
+                with("language"),
+            ),
+            (
+                CompatThing::StatusLine,
+                CompatState::Applied,
+                with("statusLine"),
+            ),
+            (
+                CompatThing::Keybindings,
+                CompatState::Applied,
+                existing(vec![user("keybindings.json")]),
+            ),
+            (
+                CompatThing::Memory,
+                CompatState::Equivalent,
+                existing(vec![memory.map(|dir| dir.join(tmrw_context::INDEX))]),
+            ),
+            (
+                CompatThing::Sessions,
+                CompatState::Applied,
+                sessions.into_iter().collect(),
             ),
         ];
-        let mut lines: Vec<String> = rows
+        let mut items: Vec<CompatItem> = found
             .into_iter()
-            .map(|(name, present, how)| {
-                let state = if present {
-                    lang.pick("trouvé", "found")
-                } else {
-                    lang.pick("absent", "not found")
+            .filter(|(_, _, files)| !files.is_empty())
+            .map(|(thing, state, files)| CompatItem {
+                thing,
+                state,
+                files: files.iter().map(|path| self.tilde(path)).collect(),
+            })
+            .collect();
+        items.push(CompatItem {
+            thing: CompatThing::Cloud,
+            state: CompatState::Unsupported,
+            files: Vec::new(),
+        });
+        let mut writes = vec![CompatWrite::Agents, CompatWrite::Keybindings];
+        // The shared settings of the project cannot set it, as in Claude Code.
+        let shared = root.join(".claude").join("settings.json");
+        if settings
+            .iter()
+            .any(|(path, json)| *path != shared && json.get("autoMemoryDirectory").is_some())
+        {
+            writes.push(CompatWrite::MemoryDirectory);
+        }
+        CompatReport {
+            project: project.to_owned(),
+            items,
+            writes,
+        }
+    }
+
+    /// `path` with `~` for the home directory.
+    fn tilde(&self, path: &Path) -> String {
+        match self
+            .home
+            .as_deref()
+            .and_then(|home| path.strip_prefix(home).ok())
+        {
+            Some(rest) => format!("~/{}", rest.display()),
+            None => path.display().to_string(),
+        }
+    }
+
+    /// What tmrw reads of Claude Code, as the report tells it.
+    fn compatibility(&self) -> Vec<String> {
+        let lang = self.lang;
+        let report = self.compat(&self.cwd.display().to_string());
+        let mut lines: Vec<String> = report
+            .items
+            .iter()
+            .map(|item| {
+                let state = match item.state {
+                    CompatState::Applied => lang.pick("lu et appliqué", "read and applied"),
+                    CompatState::Equivalent => lang.pick("équivalent", "equivalent"),
+                    CompatState::Different => lang.pick("différent", "different"),
+                    CompatState::Unsupported => lang.pick("non supporté", "not supported"),
                 };
-                format!("{name}: {state}, {how}")
+                format!(
+                    "{}: {state}, {}",
+                    thing_name(item.thing, lang),
+                    item.files.join(", ")
+                )
+                .trim_end_matches([',', ' '])
+                .to_owned()
             })
             .collect();
         lines.push(
             lang.pick(
-                "aucun fichier de Claude Code n'est modifié",
-                "no Claude Code file is modified",
+                "aucun fichier de Claude Code n'est modifié, sauf à ta demande : /agents (créer ou supprimer un agent), /keybindings (crée keybindings.json s'il manque)",
+                "no Claude Code file is modified, except when you ask: /agents (create or delete an agent), /keybindings (creates keybindings.json when missing)",
             )
             .to_owned(),
         );
@@ -365,6 +527,36 @@ impl Checkup {
             }
         }
         (lines, problems)
+    }
+}
+
+/// The name a checkup gives a thing of Claude Code.
+fn thing_name(thing: CompatThing, lang: Lang) -> &'static str {
+    match thing {
+        CompatThing::Instructions => lang.pick(
+            "Instructions (CLAUDE.md, règles, imports)",
+            "Instructions (CLAUDE.md, rules, imports)",
+        ),
+        CompatThing::Settings => lang.pick("Réglages (settings.json)", "Settings (settings.json)"),
+        CompatThing::Hooks => "Hooks",
+        CompatThing::Permissions => "Permissions",
+        CompatThing::Mcp => "MCP",
+        CompatThing::Skills => "Skills",
+        CompatThing::Agents => "Agents",
+        CompatThing::Commands => lang.pick("Commandes", "Commands"),
+        CompatThing::OutputStyles => lang.pick("Styles de réponse", "Output styles"),
+        CompatThing::Plugins => "Plugins",
+        CompatThing::Login => lang.pick("Connexion (lecture seule)", "Login (read-only)"),
+        CompatThing::Global => "~/.claude.json",
+        CompatThing::Language => lang.pick("Langue", "Language"),
+        CompatThing::StatusLine => lang.pick("Ligne de statut", "Status line"),
+        CompatThing::Keybindings => lang.pick("Raccourcis", "Keybindings"),
+        CompatThing::Memory => lang.pick("Mémoire auto", "Auto memory"),
+        CompatThing::Sessions => lang.pick("Conversations", "Conversations"),
+        CompatThing::Cloud => lang.pick(
+            "Connecteurs et skills de claude.ai",
+            "claude.ai connectors and skills",
+        ),
     }
 }
 

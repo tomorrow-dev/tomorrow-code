@@ -198,6 +198,11 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
+    /// What tmrw reads of Claude Code for `project`; `None` when the backend keeps no project.
+    fn compat(&self, _project: &str) -> Option<tmrw_web_types::CompatReport> {
+        None
+    }
+
     /// The page of the objective `id`: `Some(None)` when there is none of that id.
     fn objective(&self, _id: &str) -> Option<Option<tmrw_web_types::ObjectiveDetail>> {
         None

@@ -1040,6 +1040,85 @@ pub struct SetupReport {
     pub done: bool,
 }
 
+/// A thing of Claude Code that tmrw reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CompatThing {
+    /// `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules` and their `@` imports.
+    Instructions,
+    Settings,
+    Hooks,
+    Permissions,
+    Mcp,
+    Skills,
+    Agents,
+    Commands,
+    OutputStyles,
+    Plugins,
+    /// The subscription login of `.credentials.json`.
+    Login,
+    /// `~/.claude.json`.
+    Global,
+    Language,
+    StatusLine,
+    Keybindings,
+    /// The auto memory of the project.
+    Memory,
+    /// The conversations of the project.
+    Sessions,
+    /// The connectors and skills of the claude.ai account.
+    Cloud,
+}
+
+/// How tmrw takes a thing of Claude Code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CompatState {
+    /// Read and applied as Claude Code does.
+    Applied,
+    /// Read, then kept by tmrw its own way.
+    Equivalent,
+    /// Read, with a difference to know.
+    Different,
+    /// Not read.
+    Unsupported,
+}
+
+/// A thing of Claude Code for a project, and the files it is read from (`~` for the home).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CompatItem {
+    pub thing: CompatThing,
+    pub state: CompatState,
+    pub files: Vec<String>,
+}
+
+/// The only times tmrw writes in the files of Claude Code, each asked for by the person.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CompatWrite {
+    /// `/agents` in the terminal creates an agent in `.claude/agents` or `~/.claude/agents`, or
+    /// deletes the one picked.
+    Agents,
+    /// `/keybindings` creates `~/.claude/keybindings.json` when it does not exist.
+    Keybindings,
+    /// An `autoMemoryDirectory` set in Claude Code's settings: the memory is written there.
+    MemoryDirectory,
+}
+
+/// What tmrw reads of Claude Code for a project (`GET /api/compat?p=`): what was found, in the
+/// order of the page, then what is never read; and the only writes there can be.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CompatReport {
+    pub project: String,
+    pub items: Vec<CompatItem>,
+    pub writes: Vec<CompatWrite>,
+}
+
 /// An error of the web client, as it reports it (`POST /api/client-errors`): the message of the
 /// error, a short stack and the page, never anything the person typed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
