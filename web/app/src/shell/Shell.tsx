@@ -34,6 +34,7 @@ import { KeyHelp } from "./KeyHelp";
 import { MoreSheet } from "./MoreSheet";
 
 import { Rail } from "./Rail";
+import { inScopeCounts } from "./scope";
 import { TabBar } from "./TabBar";
 import { Toasts } from "./Toasts";
 
@@ -148,10 +149,13 @@ function useShortcuts() {
   onCleanup(() => document.removeEventListener("keydown", onKey));
 }
 
-/** Living indicators: tab title, icon badge and favicon follow the waiting decisions and working agents. */
+/** Living indicators: tab title, icon badge and favicon follow the waiting decisions and working agents. The icon
+ * badge counts every project: it is the device's. */
 function useIndicators() {
   createEffect(() => {
-    document.title = waiting() > 0 ? t("doc.title_waiting", { n: waiting() }) : t("app.name");
+    // The count of the tab is the one of the sidebar: the project in view, questions only.
+    const asks = inScopeCounts.waiting();
+    document.title = asks > 0 ? t("doc.title_waiting", { n: asks }) : t("app.name");
     const nav = navigator as Navigator & {
       setAppBadge?: (n?: number) => Promise<void>;
       clearAppBadge?: () => Promise<void>;
