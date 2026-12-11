@@ -237,7 +237,8 @@ impl Pilot {
                     .objective()
                     .filter(|objective| !objective.trim().is_empty())
                 {
-                    Some(objective) => format!("{} (objective: {objective})", next.title()),
+                    // On a line of its own: the first line names the sessions of the item.
+                    Some(objective) => format!("{}\n\nObjective: {objective}", next.title()),
                     None => next.title().to_owned(),
                 },
                 ticket: Some(reference(next)),
@@ -856,7 +857,7 @@ mod tests {
             .nodes()
             .map(|node| node.title.clone())
             .collect::<Vec<_>>();
-        assert_eq!(first, ["Framed (objective: Goal)"]);
+        assert_eq!(first, ["Framed\n\nObjective: Goal"]);
     }
 
     #[test]

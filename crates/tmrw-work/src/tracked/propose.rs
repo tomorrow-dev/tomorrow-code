@@ -34,6 +34,8 @@ pub struct Proposed {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Proposal {
     pub milestones: Vec<Proposed>,
+    /// The titles of the items outside any milestone.
+    pub loose: Vec<String>,
 }
 
 /// What a proposal wrote.
@@ -57,11 +59,15 @@ impl Proposal {
         proposal
     }
 
-    /// The proposal for a goal told by the person: one milestone, one item.
+    /// The proposal for a goal told by the person: one item, in no milestone.
     pub fn goal(goal: &str) -> Self {
-        let mut proposal = Self::default();
-        proposal.push("goal", "Objectif", Horizon::Now, vec![goal_title(goal)]);
-        proposal
+        Self {
+            loose: vec![goal_title(goal)]
+                .into_iter()
+                .filter(|title| !title.is_empty())
+                .collect(),
+            ..Self::default()
+        }
     }
 
     /// The skeleton of a new project, and its first element.
@@ -82,7 +88,7 @@ impl Proposal {
 
     /// Whether the repository gave nothing to propose.
     pub fn is_empty(&self) -> bool {
-        self.milestones.is_empty()
+        self.milestones.is_empty() && self.loose.is_empty()
     }
 
     fn push(&mut self, id: &str, title: &str, horizon: Horizon, items: Vec<String>) {
@@ -124,6 +130,14 @@ impl TrackedStore {
             milestones: 0,
             items: 0,
         };
+        for title in &proposal.loose {
+            self.create_item(NewItem {
+                title: title.clone(),
+                status: Some(Status::Proposed),
+                ..NewItem::default()
+            })?;
+            written.items += 1;
+        }
         for milestone in &proposal.milestones {
             if !known.contains(&milestone.id) {
                 self.create_milestone(&Milestone::new(

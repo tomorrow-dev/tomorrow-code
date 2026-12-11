@@ -233,6 +233,9 @@ fn propose(root: &Path, write: bool, goal: Option<&str>, out: &mut dyn Write) ->
             }
         }
     }
+    for item in &proposal.loose {
+        let _ = writeln!(out, "- {item}");
+    }
     for milestone in &proposal.milestones {
         let _ = writeln!(out, "{} ({})", milestone.title, milestone.horizon.as_str());
         for item in &milestone.items {
