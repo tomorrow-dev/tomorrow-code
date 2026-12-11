@@ -224,29 +224,16 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
   let imageCount = 0;
   const [mentions, setMentions] = createSignal<{ label: string; ins: string }[]>([]);
   let mentionSeq = 0;
-  /** `@` word under the cursor: the files of the project, from the host. */
+  /** `@` word under the cursor: the files the session read or changed, then the project's, then the agents. */
   const mention = () => {
     const f = field;
     const mine = ++mentionSeq;
     if (!f) return;
     if (!/(^|\s)@[^\s]*$/.test(f.value.slice(0, f.selectionStart))) return setMentions([]);
-    const bare = /(^|\s)@$/.test(f.value.slice(0, f.selectionStart));
     void Promise.all([loadStrings("composer"), import("../view/assist")]).then(async ([, a]) => {
-      const found = await a.complete(f, props.d.head.project ?? "");
+      const found = await a.complete(f, props.d.head.project ?? "", recentPaths());
       if (mine !== mentionSeq) return;
-      if (!bare) return setMentions(found.map((x) => ({ label: x.label, ins: x.ins })));
-      // `@` alone: the files the session read or changed, newest first, then the project's, hidden folders last.
-      const seen = recentPaths();
-      const hidden = (x: { label: string }) => /(^|\/)\./.test(x.label);
-      setMentions(
-        [
-          ...seen.map((path) => ({ label: path, ins: `@${path}` })),
-          ...found.filter((x) => !seen.includes(x.label) && !hidden(x)),
-          ...found.filter((x) => !seen.includes(x.label) && hidden(x)),
-        ]
-          .slice(0, 8)
-          .map((x) => ({ label: x.label, ins: x.ins })),
-      );
+      setMentions(found.map((x) => ({ label: x.label, ins: x.ins })));
     });
   };
   /** The files the session read or changed, the last one first. */

@@ -46,9 +46,14 @@ function token(field: HTMLTextAreaElement) {
   return { sigil, q: m[3] ?? "", start };
 }
 
-export async function complete(field: HTMLTextAreaElement, project: string): Promise<Suggestion[]> {
+/** `seen`: the files the session read or changed, offered first after `@`. */
+export async function complete(
+  field: HTMLTextAreaElement,
+  project: string,
+  seen: string[] = [],
+): Promise<Suggestion[]> {
   const tk = token(field);
-  return tk ? suggest(tk.sigil, tk.q, project) : [];
+  return tk ? suggest(tk.sigil, tk.q, project, seen) : [];
 }
 
 /** The text with the suggestion in place of the word under the cursor, and where the cursor goes. */
@@ -61,7 +66,14 @@ export function insert(field: HTMLTextAreaElement, ins: string): { text: string;
   };
 }
 
-async function suggest(sigil: "@" | "/", query: string, project: string): Promise<Suggestion[]> {
+const hidden = (path: string) => /(^|\/)\./.test(path);
+
+async function suggest(
+  sigil: "@" | "/",
+  query: string,
+  project: string,
+  seen: string[],
+): Promise<Suggestion[]> {
   const q = query.toLowerCase();
   const p = encodeURIComponent(project);
   const ext = await once<Extensions>(`/api/extensions?p=${p}`, { items: [], suggestion: null });
@@ -78,12 +90,23 @@ async function suggest(sigil: "@" | "/", query: string, project: string): Promis
         ins: `@${x.name}`,
       }));
     const resources = await once<{ label: string; name: string }[]>(`/api/mcp/resources`, []);
-    const files = project ? await once<string[]>(`/api/files?p=${p}`, []) : [];
+    const listed = project ? await once<string[]>(`/api/files?p=${p}`, []) : [];
+    const files = [...seen, ...listed.filter((f) => !seen.includes(f))].filter((f) =>
+      f.toLowerCase().includes(q),
+    );
+    const file = (f: string) => ({
+      grp: t("ac.files"),
+      label: f,
+      note: "",
+      icon: "file" as const,
+      ins: `@${f}`,
+    });
+    // The session's files, the project's, the agents, then the hidden folders; cut once sorted.
     return [
+      ...files.filter((f) => seen.includes(f) || !hidden(f)).map(file),
       ...agents,
       ...resources
         .filter((r) => r.label.toLowerCase().includes(q))
-        .slice(0, 8)
         .map((r) => ({
           grp: t("ac.resources"),
           label: `@${r.label}`,
@@ -91,11 +114,8 @@ async function suggest(sigil: "@" | "/", query: string, project: string): Promis
           icon: "server" as const,
           ins: `@${r.label}`,
         })),
-      ...files
-        .filter((f) => f.toLowerCase().includes(q))
-        .slice(0, 8)
-        .map((f) => ({ grp: t("ac.files"), label: f, note: "", icon: "file" as const, ins: `@${f}` })),
-    ];
+      ...files.filter((f) => !seen.includes(f) && hidden(f)).map(file),
+    ].slice(0, 8);
   }
   const skills = ext.items
     .filter((x) => x.kind === "skill" && x.name.includes(q))
