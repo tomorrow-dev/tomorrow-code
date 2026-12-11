@@ -18,7 +18,6 @@
     "src/pages/session/SessionPage.tsx": 4,
     "src/pages/session/Sheets.tsx": 3,
     "src/pages/shared/NoSource.tsx": 2,
-    "src/pages/systeme/Systeme.tsx": 9,
     "src/pages/view/Drawer.tsx": 3
   },
   "jsx-text": {
@@ -35,7 +34,7 @@
     "src/pages/session/Panel.tsx": 11,
     "src/pages/session/PermissionCard.tsx": 1,
     "src/pages/session/Sheets.tsx": 10,
-    "src/pages/systeme/Systeme.tsx": 6
+    "src/pages/systeme/Systeme.tsx": 3
   },
   "spacing": {
     "src/pages/autonomie/autonomie.css": 9,
@@ -53,7 +52,6 @@
     "src/pages/sessions/sessions.css": 2,
     "src/pages/shared/resume.css": 1,
     "src/pages/shared/routines.css": 1,
-    "src/pages/systeme/systeme.css": 14,
     "src/pages/view/view.css": 65,
     "src/styles.css": 107,
     "src/ui/ui.css": 1

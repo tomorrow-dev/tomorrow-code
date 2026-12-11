@@ -1,254 +1,121 @@
-.pg-systeme .dev .ico {
-  color: var(--muted);
+/* Système, section de Réglages : des lignes, comme le reste de la page. */
+.pg-systeme .sys-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--sp-5) 0 0;
+  color: var(--strong);
+  font-size: var(--fs-sm);
+  font-weight: 600;
 }
-.pg-systeme .item.dev {
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+.set-search .pg-systeme .sys-h {
+  display: none;
+}
+.pg-systeme .sys-ok .set-t::before,
+.pg-systeme .sys-warn .set-t::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: var(--sp-1);
+  border-radius: 50%;
+  background: var(--ok);
+}
+.pg-systeme .sys-warn .set-t::before {
+  background: var(--warn);
+}
+.pg-systeme .meta {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pg-systeme .sys-dev {
+  min-height: var(--row);
+  padding: var(--sp-1) 0;
+}
+.pg-systeme .sys-dev .set-ct {
+  flex: 1;
+}
+.pg-systeme .sys-dev .meta,
+.pg-systeme .sys-dev-x {
+  margin-left: auto;
+}
+.pg-systeme .sys-dev:not(:hover, :focus-within) .sys-dev-x,
+.pg-systeme .sys-dev:has(.sys-dev-x):is(:hover, :focus-within) .meta {
+  display: none;
+}
+.pg-systeme .sys-form {
+  display: flex;
+  gap: var(--sp-2);
+}
+.pg-systeme .sys-code {
+  width: 112px;
+  font-family: var(--mono);
+}
+.pg-systeme .sys-steps {
+  margin: 0;
+  padding-left: var(--sp-5);
+  line-height: 2;
+}
+.pg-systeme .ssh-add {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+  margin-top: var(--sp-3);
+}
+.pg-systeme .ssh-add .input {
+  width: 100%;
 }
 .pg-systeme .pair {
   display: grid;
-  grid-template-columns: 184px minmax(0, 1fr);
-  gap: 20px;
-  padding: var(--sp-4);
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: var(--sp-4);
   align-items: center;
-  margin-top: 10px;
 }
-.pg-systeme .pair[hidden] {
-  display: none;
+.pg-systeme .pair:not(:has(.qr)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pg-systeme .pair p,
+.pg-systeme .pair ol {
+  margin: 0 0 var(--sp-2);
 }
 .pg-systeme .qr {
-  width: 184px;
-  height: 184px;
-  padding: 10px;
-  background: #fff;
+  width: 160px;
+  height: 160px;
+  padding: var(--sp-2);
   border-radius: var(--radius);
+  background: #fff;
 }
 .pg-systeme .qr svg {
   width: 100%;
   height: 100%;
-  display: block;
 }
-.pg-systeme .pair ol {
-  margin: var(--sp-2) 0 0;
-  padding-left: 18px;
+.pg-systeme .sys-list,
+.pg-systeme .pair {
+  width: 100%;
+}
+.pg-systeme .sys-list {
   display: grid;
-  gap: var(--sp-1);
-  color: var(--text);
 }
-.pg-systeme .pair h3 {
-  margin: 0;
-  font-size: var(--fs-lg);
-  color: var(--strong);
-  font-weight: 600;
-}
-.pg-systeme .ev {
+.pg-systeme .sys-ev {
   display: grid;
-  grid-template-columns: 44px 128px minmax(0, 1fr);
-  gap: 10px;
-  align-items: baseline;
-  padding: var(--sp-2) var(--sp-3);
-  border-top: 1px solid var(--border);
-  font-size: var(--fs-sm);
-}
-.pg-systeme .ev:first-child {
-  border-top: 0;
-}
-.pg-systeme .ev .tag {
-  justify-self: start;
-}
-.pg-systeme .ev .t {
-  font: var(--fs-xs) var(--mono);
-  color: var(--muted);
-}
-.pg-systeme .ev .txt code {
-  color: var(--strong);
-}
-.pg-systeme .ev .s {
-  display: block;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}
-.pg-systeme .hosts {
-  display: grid;
-  gap: 10px;
-}
-.pg-systeme .host {
-  min-width: 0;
-  padding: 14px var(--sp-4);
-  display: grid;
-  gap: var(--sp-3);
-}
-.pg-systeme .host.off {
-  opacity: 0.9;
-}
-.pg-systeme .h-top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.pg-systeme .h-top > * {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.pg-systeme .h-top b {
-  color: var(--strong);
-  font-size: var(--fs-lg);
-  font-weight: 600;
-}
-.pg-systeme .h-top small {
-  color: var(--muted);
-}
-.pg-systeme .h-top .sp {
-  flex: 1;
-}
-.pg-systeme .h-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ok);
-}
-.pg-systeme .h-dot.off {
-  background: var(--bad);
-}
-.pg-systeme .h-dot.warn {
-  background: var(--warn);
-}
-.pg-systeme .h-res {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.pg-systeme .h-res .gauge {
-  margin: 0;
-}
-.pg-systeme .h-res .gauge .top span:first-child {
-  color: var(--muted);
-}
-.pg-systeme .h-off.sig-warn {
-  color: var(--warn);
-}
-.pg-systeme .h-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px var(--sp-4);
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-.pg-systeme .h-meta b {
-  color: var(--text);
-  font-weight: 500;
-}
-.pg-systeme .h-meta .pdot {
-  margin-right: var(--sp-1);
-}
-.pg-systeme .h-off {
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-.pg-systeme .maint .row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
   gap: var(--sp-3);
   align-items: center;
-  padding: 10px 14px;
+  min-height: var(--row);
   border-top: 1px solid var(--border);
-  font-size: var(--fs-sm);
 }
-.pg-systeme .maint .row:first-child {
-  border-top: 0;
-}
-.pg-systeme .maint .row small {
-  display: block;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}
-.pg-systeme .maint .row b {
-  color: var(--strong);
-  font-weight: 500;
-}
-.pg-systeme .add-host {
-  margin-top: 10px;
-  padding: 14px var(--sp-4);
-}
-.pg-systeme .add-host[hidden] {
-  display: none;
-}
-.pg-systeme .add-host ol {
-  margin: var(--sp-2) 0 0;
-  padding-left: 18px;
-  display: grid;
-  gap: var(--sp-2);
-}
-.pg-systeme .ssh-add {
-  margin-top: var(--sp-3);
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-}
-.pg-systeme .ssh-add pre {
-  max-width: 100%;
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.pg-systeme .sys-ev-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 @media (max-width: 640px) {
-  .pg-systeme .h-res {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-2);
-  }
   .pg-systeme .pair {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: left;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .pg-systeme .ev {
-    grid-template-columns: 44px minmax(0, 1fr);
+  .pg-systeme .sys-ev {
+    grid-template-columns: 48px minmax(0, 1fr);
   }
-  .pg-systeme .ev .tag {
-    grid-column: 2;
-    justify-self: start;
-  }
-  .pg-systeme .ev .txt {
-    grid-column: 2;
-  }
-}
-
-/* Health: « Everything is running well » or a card per problem (design v2) */
-.pg-systeme .health {
-  display: grid;
-  gap: var(--sp-2);
-  justify-items: start;
-  margin-bottom: var(--sp-3);
-  padding: var(--sp-5);
-}
-.pg-systeme .health h2 {
-  margin: 0;
-  color: var(--strong);
-  font-size: var(--fs-xl);
-  overflow-wrap: anywhere;
-}
-.pg-systeme .health p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.pg-systeme .health.ok {
-  border-color: var(--ok, var(--border-strong));
-}
-.pg-systeme .health.warn,
-.pg-systeme .health.bad {
-  border-style: dashed;
-  border-color: var(--warn, var(--border-strong));
-}
-.pg-systeme .health-n {
-  margin: 0 0 var(--sp-2);
-  color: var(--strong);
-  font-size: var(--fs-lg);
-}
-.pg-systeme .sys-detail {
-  margin-top: var(--sp-5);
-}
-.pg-systeme .sys-detail > summary {
-  cursor: pointer;
-  color: var(--strong);
-  font-weight: 500;
 }

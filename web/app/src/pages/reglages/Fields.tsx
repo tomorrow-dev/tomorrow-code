@@ -67,13 +67,18 @@ export function SetRow(props: {
   /** More words the search finds it by. */
   words?: string;
   wide?: boolean;
+  class?: string;
   status?: JSX.Element;
   children?: JSX.Element;
 }) {
   const q = useContext(Query);
   const shown = () => !q() || fold(`${props.title} ${props.hint ?? ""} ${props.words ?? ""}`).includes(q());
   return (
-    <div class="set-row" classList={{ wide: props.wide }} hidden={!shown()}>
+    <div
+      class={props.class ? `set-row ${props.class}` : "set-row"}
+      classList={{ wide: props.wide }}
+      hidden={!shown()}
+    >
       <div class="set-lb">
         <span class="set-t">
           <b>{props.title}</b>

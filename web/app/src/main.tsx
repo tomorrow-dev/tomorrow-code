@@ -16,6 +16,37 @@ interceptLinks();
 installTips();
 watchVisibility();
 
+/** The name of this device for the list of Settings, `Brave · Linux`: read as « Brave on Linux » in each language. */
+function deviceName(): string {
+  const ua = navigator.userAgent;
+  const app =
+    "brave" in navigator
+      ? "Brave"
+      : /Edg\//.test(ua)
+        ? "Edge"
+        : /OPR\//.test(ua)
+          ? "Opera"
+          : /Firefox\//.test(ua)
+            ? "Firefox"
+            : /Chrome\//.test(ua)
+              ? "Chrome"
+              : /Safari\//.test(ua)
+                ? "Safari"
+                : "Browser";
+  const os = /Android/.test(ua)
+    ? "Android"
+    : /iPhone|iPad/.test(ua)
+      ? "iOS"
+      : /Mac OS X/.test(ua)
+        ? "macOS"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "";
+  return os ? `${app} · ${os}` : app;
+}
+
 // The pairing link `/pair#<code>`: the code buys the cookie of this device, then the app opens.
 async function pairHere(): Promise<boolean> {
   const code = location.hash.slice(1);
@@ -26,7 +57,7 @@ async function pairHere(): Promise<boolean> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       code,
-      name: shell ? "Desktop" : phone ? "Phone" : "Browser",
+      name: shell ? "Desktop" : deviceName(),
       kind: phone ? "phone" : "laptop",
     }),
   });

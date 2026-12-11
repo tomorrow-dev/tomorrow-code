@@ -79,6 +79,35 @@
       "detail": "Safari · iPadOS · Tailscale 100.84.12.31",
       "seen": -777600,
       "current": false
+    },
+    {
+      "name": "Brave · Linux",
+      "kind": "laptop",
+      "detail": "Added 2026-12-02",
+      "seen": -3600,
+      "current": false,
+      "push": true
+    },
+    {
+      "name": "Browser",
+      "kind": "laptop",
+      "detail": "Added 2026-11-14",
+      "seen": -1209600,
+      "current": false
+    },
+    {
+      "name": "Browser 2",
+      "kind": "laptop",
+      "detail": "Added 2026-11-20",
+      "seen": -604800,
+      "current": false
+    },
+    {
+      "name": "Phone",
+      "kind": "phone",
+      "detail": "Added 2026-11-21",
+      "seen": -86400,
+      "current": false
     }
   ],
   "maintenance": [
@@ -110,6 +139,13 @@
       "label": "Accord humain",
       "text": "`bench/perf.sh baseline` autorisé une fois",
       "session": "Banc de charge 50 sessions"
+    },
+    {
+      "at": -60,
+      "kind": "deny",
+      "label": "Refused by a rule",
+      "text": "`Bash` refused by rule Bash(sudo rm:*) (/home/sam/.claude/settings.json)",
+      "session": "Nettoyage du disque"
     },
     {
       "at": -180,

@@ -14,7 +14,7 @@ import { PageHeader } from "../../ui/PageHeader";
 import { Select } from "../../ui/Select";
 import { Skeleton } from "../../ui/Skeleton";
 import { NoSource } from "../shared/NoSource";
-import { SystemSection } from "../systeme/Systeme";
+import { PushRow, SystemSection } from "../systeme/Systeme";
 import {
   createSettings,
   Field,
@@ -93,6 +93,7 @@ const PLACE: Record<Section, { main: string[]; more: string[] }> = {
     ],
     more: ["notifications.push.progress"],
   },
+  /** Folded with the rest of the system. */
   system: { main: [], more: ["workers", "memory_reserve_mb", "disk_alert_mb"] },
   advanced: { main: [], more: [] },
 };
@@ -298,11 +299,11 @@ function Body(props: { id: Section }) {
         </PermissionsSection>
       </Match>
       <Match when={props.id === "notifications"}>
-        <Placed section="notifications" />
+        <Placed section="notifications" after={<PushRow />} />
       </Match>
       <Match when={props.id === "system"}>
         <SystemSection>
-          <Placed section="system" />
+          <Fields keys={PLACE.system.more} />
         </SystemSection>
       </Match>
       <Match when={props.id === "advanced"}>
