@@ -37,6 +37,7 @@ impl ReadOnly {
         if argv.is_empty() || argv.iter().any(|word| expands(word)) {
             return None;
         }
+        let (argv, dir) = without_git_globals(argv)?;
         let (kind, operands) = match special::recognize(text, &argv) {
             special::Known::Reads(kind, operands) => (kind, operands),
             special::Known::Writes => return None,
@@ -53,18 +54,58 @@ impl ReadOnly {
         }) {
             return None;
         }
-        Some(Self {
-            operands: match kind {
-                Operands::Paths => operands,
-                Operands::Text => Vec::new(),
-            },
-        })
+        let operands = match kind {
+            Operands::Paths => operands,
+            Operands::Text => Vec::new(),
+        };
+        // `git -C dir` reads in `dir`, and takes the paths it is given from there.
+        let operands = match dir {
+            Some(dir) => std::iter::once(dir.clone())
+                .chain(
+                    operands
+                        .into_iter()
+                        .map(|operand| match operand.starts_with('/') {
+                            true => operand,
+                            false => format!("{dir}/{operand}"),
+                        }),
+                )
+                .collect(),
+            None => operands,
+        };
+        Some(Self { operands })
     }
 
     /// What the command may read: each operand, or the directory a pattern lists.
     pub(crate) fn reaches(&self) -> impl Iterator<Item = Reach<'_>> {
         self.operands.iter().map(|operand| Reach::of(operand))
     }
+}
+
+/// `git --no-pager …` and `git -C <dir> …` as the git command they run, and the `dir`; `None`
+/// for a second `-C`, which `git` reads relative to the first.
+fn without_git_globals(argv: Vec<String>) -> Option<(Vec<String>, Option<String>)> {
+    if argv[0] != "git" {
+        return Some((argv, None));
+    }
+    let mut dir = None;
+    let mut words = argv.into_iter().skip(1).peekable();
+    while let Some(word) = words.peek() {
+        match word.as_str() {
+            "--no-pager" => {
+                words.next();
+            }
+            "-C" if dir.is_none() => {
+                words.next();
+                dir = Some(words.next()?);
+            }
+            "-C" => return None,
+            _ => break,
+        }
+    }
+    Some((
+        std::iter::once("git".to_owned()).chain(words).collect(),
+        dir,
+    ))
 }
 
 /// The characters that make an operand a pattern.
@@ -246,6 +287,10 @@ mod tests {
             "date +%Y",
             "gh pr view 12",
             "printf '%s\\n' a",
+            "git --no-pager log -5",
+            "git -C sub status",
+            "npm --version",
+            "cargo --version",
         ] {
             assert!(reads(text), "{text}");
         }
@@ -259,7 +304,8 @@ mod tests {
             "git branch new-feature",
             "git tag v1",
             "git log --output=x",
-            "git -C /tmp status",
+            "git -C a -C b status",
+            "git -C a push",
             "sort -o out.txt in.txt",
             "find . -delete",
             "find . -exec rm {} ;",
@@ -297,6 +343,8 @@ mod tests {
     #[test]
     fn a_pattern_reaches_the_entries_of_its_directory() {
         assert_eq!(paths("cat a/b.txt"), ["a/b.txt"]);
+        assert_eq!(paths("git -C /tmp status"), ["/tmp"]);
+        assert_eq!(paths("git -C sub log -- a.rs"), ["sub", "sub/a.rs"]);
         assert_eq!(paths("ls src/*.rs"), ["src/*"]);
         assert_eq!(paths("cat /etc/pass*"), ["/etc/*"]);
         assert_eq!(paths("ls *.rs"), ["./*"]);

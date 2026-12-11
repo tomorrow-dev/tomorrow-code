@@ -2549,3 +2549,38 @@ fn the_read_wall_asks_for_reads_outside_and_says_when_a_command_cannot_be_analyz
     let said = reason(&bash(&careful, "node test.js 2>&1 | tail"));
     assert_eq!(said, "Bash needs approval to run this command");
 }
+
+#[test]
+fn careful_runs_the_well_known_read_only_commands_and_asks_before_the_rest() {
+    let dir = tempfile::tempdir().unwrap();
+    let work = dir.path().canonicalize().unwrap();
+    std::fs::create_dir_all(work.join("src")).unwrap();
+    let policy = Policy::new(Mode::Default, &work, Some(Path::new(HOME)));
+    for command in [
+        "ls -la",
+        "cat src/main.rs | head -20",
+        "wc -l src/main.rs",
+        "git status",
+        "git log --oneline -10",
+        "git --no-pager diff HEAD~1",
+        "git show HEAD",
+        "git -C src log -5",
+        "rg -n foo src",
+        "grep -rn foo src",
+        "find . -name '*.rs'",
+        "node --version",
+        "cargo --version",
+    ] {
+        let decision = bash(&policy, command);
+        assert!(is_allow(&decision), "{command}: {decision:?}");
+    }
+    for command in [
+        "touch a",
+        "npm install",
+        "find . -delete",
+        "git -C src push",
+        "git commit -m x",
+    ] {
+        assert!(is_ask(&bash(&policy, command)), "{command}");
+    }
+}

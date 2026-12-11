@@ -31,14 +31,29 @@ const PRINT_TEXT: [&str; 19] = [
 const BARE: [&str; 3] = ["pwd", "whoami", "alias"];
 
 /// Exact commands.
-const EXACT: [&[&str]; 7] = [
+const EXACT: [&[&str]; 22] = [
     &["claude", "-h"],
     &["claude", "--help"],
     &["node", "-v"],
     &["node", "--version"],
     &["python", "--version"],
     &["python3", "--version"],
+    &["python", "-V"],
+    &["python3", "-V"],
     &["ip", "addr"],
+    &["git", "--version"],
+    &["npm", "-v"],
+    &["npm", "--version"],
+    &["npx", "--version"],
+    &["pnpm", "--version"],
+    &["yarn", "--version"],
+    &["bun", "--version"],
+    &["deno", "--version"],
+    &["cargo", "--version"],
+    &["rustc", "--version"],
+    &["go", "version"],
+    &["java", "-version"],
+    &["tsc", "--version"],
 ];
 
 /// `find` primaries that delete, run a command or write a file.
