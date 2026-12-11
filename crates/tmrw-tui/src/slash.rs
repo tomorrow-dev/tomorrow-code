@@ -411,7 +411,7 @@ impl SlashCommand for Keybindings {
         let Some(path) = app.keymap().file().map(std::path::Path::to_path_buf) else {
             app.notice(
                 Level::Warning,
-                "/keybindings: no folder of Claude Code to keep the file in.",
+                "/keybindings: no configuration folder of tmrw to keep the file in.",
             );
             return;
         };

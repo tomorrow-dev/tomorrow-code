@@ -164,7 +164,19 @@ impl Interface {
             && !tmrw_tui::syntax_disabled_by_env(
                 vars.get("CLAUDE_CODE_SYNTAX_HIGHLIGHT").map(String::as_str),
             );
-        let keymap = Self::keymap(own("keybindings", &mut warnings), &claude, &mut warnings);
+        let tmrw_dir = settings
+            .and_then(|store| store.file_of(&Scope::User).parent().map(Path::to_path_buf))
+            .or_else(|| {
+                tmrw_config::Dirs::from_vars(vars)
+                    .ok()
+                    .map(|dirs| dirs.config().to_path_buf())
+            });
+        let keymap = Self::keymap(
+            own("keybindings", &mut warnings),
+            tmrw_dir.as_deref(),
+            &claude,
+            &mut warnings,
+        );
         let status_command = Self::status_command(
             own("statusLine", &mut warnings),
             cwd,
@@ -375,12 +387,16 @@ impl Interface {
         }
     }
 
-    /// The keys of the screen, then `keybindings.json` of Claude Code, then the `keybindings`
-    /// setting of tmrw.
-    fn keymap(own: Option<Value>, claude: &ClaudeFiles, warnings: &mut Vec<String>) -> Keymap {
+    /// The keys of the screen, then `keybindings.json` of Claude Code, then the one of `tmrw_dir`
+    /// (the file `/keybindings` edits), then the `keybindings` setting of tmrw.
+    fn keymap(
+        own: Option<Value>,
+        tmrw_dir: Option<&Path>,
+        claude: &ClaudeFiles,
+        warnings: &mut Vec<String>,
+    ) -> Keymap {
         let mut keymap = Keymap::default();
-        if let Some(dir) = &claude.dir {
-            keymap = keymap.with_file(dir.join("keybindings.json"));
+        for dir in [claude.dir.as_deref(), tmrw_dir].into_iter().flatten() {
             match read_json(&dir.join("keybindings.json")) {
                 Ok(Some(file)) => {
                     keymap = keymap.with_claude_file(&file, "keybindings.json", warnings)
@@ -388,6 +404,9 @@ impl Interface {
                 Ok(None) => {}
                 Err(message) => warnings.push(message),
             }
+        }
+        if let Some(dir) = tmrw_dir {
+            keymap = keymap.with_file(dir.join("keybindings.json"));
         }
         match own {
             Some(Value::Object(table)) => keymap.with_table(&table, "tmrw.jsonc", warnings),
@@ -492,7 +511,7 @@ mod tests {
         let interface = setup.load();
 
         assert_eq!(interface.theme, Theme::default());
-        let file = setup.home.path().join(".claude/keybindings.json");
+        let file = setup.user.path().join("keybindings.json");
         assert_eq!(interface.keymap, Keymap::default().with_file(file));
         assert_eq!(interface.status_command, None);
         assert!(interface.warnings.is_empty(), "{:?}", interface.warnings);
@@ -617,12 +636,14 @@ mod tests {
     }
 
     #[test]
-    fn the_keys_come_from_claude_codes_file_then_from_the_setting_of_tmrw() {
+    fn the_keys_come_from_claude_codes_file_then_from_tmrws_then_from_the_setting_of_tmrw() {
         let setup = Setup::new();
         setup.write(
             ".claude/keybindings.json",
-            &json!({ "bindings": [{ "context": "Chat", "bindings": { "ctrl+s": "chat:submit" } }] }),
+            &json!({ "bindings": [{ "context": "Chat", "bindings": { "ctrl+s": "chat:submit", "ctrl+t": "chat:submit" } }] }),
         );
+        let own = json!({ "bindings": [{ "context": "Chat", "bindings": { "ctrl+t": "chat:newline" } }] });
+        std::fs::write(setup.user.path().join("keybindings.json"), own.to_string()).unwrap();
         setup
             .store()
             .set(
@@ -637,12 +658,13 @@ mod tests {
         let mut expected_warnings = Vec::new();
         let table = json!({ "ctrl+s": "chat:newline" });
         let expected = Keymap::default()
-            .with_file(setup.home.path().join(".claude/keybindings.json"))
+            .with_file(setup.user.path().join("keybindings.json"))
             .with_claude_file(
-                &json!({ "bindings": [{ "context": "Chat", "bindings": { "ctrl+s": "chat:submit" } }] }),
+                &json!({ "bindings": [{ "context": "Chat", "bindings": { "ctrl+s": "chat:submit", "ctrl+t": "chat:submit" } }] }),
                 "keybindings.json",
                 &mut expected_warnings,
             )
+            .with_claude_file(&own, "keybindings.json", &mut expected_warnings)
             .with_table(table.as_object().unwrap(), "tmrw.jsonc", &mut expected_warnings);
         assert_eq!(interface.keymap, expected);
         assert_eq!(interface.warnings.len(), 1, "{:?}", interface.warnings);
@@ -658,7 +680,10 @@ mod tests {
 
         let interface = setup.load();
 
-        assert_eq!(interface.keymap, Keymap::default().with_file(path));
+        assert_eq!(
+            interface.keymap,
+            Keymap::default().with_file(setup.user.path().join("keybindings.json"))
+        );
         assert_eq!(interface.warnings.len(), 1);
         assert!(interface.warnings[0].contains("keybindings.json"));
     }

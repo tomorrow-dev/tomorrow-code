@@ -1,6 +1,6 @@
 //! Which key does what. The defaults are the keys the screen always had; the user's bindings come
-//! over them, from the `keybindings.json` of Claude Code and from the `keybindings` setting of
-//! `tmrw.jsonc` (the setting wins). Both write a key as Claude Code does (`ctrl+e`, `shift+tab`,
+//! over them, from the `keybindings.json` of Claude Code, then the one of tmrw, then the
+//! `keybindings` setting of `tmrw.jsonc` (the last wins). All write a key as Claude Code does (`ctrl+e`, `shift+tab`,
 //! `alt+enter`) and an action by its name (`chat:submit`); `null` frees the key.
 //!
 //! The defaults are those of Claude Code 2.1.330 where the screen has the action. Only the
@@ -326,7 +326,7 @@ pub struct Keymap {
     bindings: Vec<(Vec<Chord>, Option<Action>)>,
     /// The first keys of a sequence, while it waits for the next one.
     pending: Vec<Chord>,
-    /// The `keybindings.json` of Claude Code that `/keybindings` opens.
+    /// The `keybindings.json` of tmrw that `/keybindings` opens.
     file: Option<PathBuf>,
 }
 
@@ -442,7 +442,8 @@ impl Keymap {
             .join(" · ")
     }
 
-    /// Where `/keybindings` finds the file of Claude Code.
+    /// The `keybindings.json` of tmrw that `/keybindings` creates and opens; it wins over the one
+    /// of Claude Code, which tmrw never writes.
     #[must_use]
     pub fn with_file(mut self, path: PathBuf) -> Self {
         self.file = Some(path);
