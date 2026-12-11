@@ -1,4 +1,4 @@
-import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { send } from "../../data";
 import { clock, exact, nowSecs } from "../../format";
 import type { Block } from "../../gen/Block";
@@ -290,6 +290,19 @@ function StepGroup(props: { steps: Step[] }) {
   );
 }
 
+const NOTIFICATION = /<task-notification>([\s\S]*?)<\/task-notification>/g;
+
+/** A prompt as the person wrote it, and the background tasks tmrw told the model ended in it. */
+export function splitPrompt(text: string): { typed: string; ended: { what: string; failed: boolean }[] } {
+  const ended = [...text.matchAll(NOTIFICATION)].map((m) => {
+    const tag = (name: string) =>
+      new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(m[1] ?? "")?.[1]?.trim() ?? "";
+    const summary = tag("summary");
+    return { what: /"([^"]*)"/.exec(summary)?.[1] ?? summary, failed: tag("status") !== "completed" };
+  });
+  return { typed: text.replace(NOTIFICATION, "").trim(), ended };
+}
+
 export function TurnView(props: {
   turn: Turn;
   session: string;
@@ -318,12 +331,20 @@ export function TurnView(props: {
       {t("session.branch")}
     </button>
   );
+  const prompt = createMemo(() => splitPrompt(props.turn.user.text));
   return (
     <div class="turn">
-      <Show when={props.turn.user.text.trim() || props.turn.user.attachments.length > 0}>
+      <For each={prompt().ended}>
+        {(task) => (
+          <div class="notice">
+            {t(task.failed ? "session.bg_failed" : "session.bg_done", { what: task.what })}
+          </div>
+        )}
+      </For>
+      <Show when={prompt().typed || props.turn.user.attachments.length > 0}>
         <div class="you-row">
           <div class="you">
-            <Rich text={props.turn.user.text} />
+            <Markdown text={prompt().typed} />
             <Show when={props.turn.user.attachments.length > 0}>
               <div class="files">
                 <For each={props.turn.user.attachments}>
