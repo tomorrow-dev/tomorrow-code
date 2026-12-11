@@ -1,7 +1,8 @@
 //! The settings of Claude Code that decide which instruction files a session reads and where its
 //! auto memory lives: `claudeMdExcludes`, `autoMemoryEnabled`, `autoMemoryDirectory` and
 //! `CLAUDE_CODE_DISABLE_AUTO_MEMORY`. The files and their order are those of
-//! [`tmrw_policy::SettingsFiles`]; this only reads the three keys.
+//! [`tmrw_policy::SettingsFiles`]; this only reads the three keys. An `autoMemoryDirectory` of
+//! Claude Code's settings is a folder of Claude Code: tmrw copies its notes in, never writes there.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -15,13 +16,16 @@ pub(super) struct MemorySettings {
     excludes: Vec<String>,
     enabled: Option<bool>,
     dir: Option<String>,
+    /// The `autoMemoryDirectory` of Claude Code's settings, read only.
+    claude_dir: Option<String>,
 }
 
 impl MemorySettings {
     /// Reads the settings of the project `root` and of the user's `config_dir`.
     /// `claudeMdExcludes` adds up across the files; the two others take the most specific file
     /// that sets them, and `autoMemoryDirectory` is not taken from the project's shared settings,
-    /// which a cloned repository brings, as Claude Code.
+    /// which a cloned repository brings, as Claude Code. Only tmrw's settings choose where the
+    /// memory is written.
     pub(super) fn read(
         root: &Path,
         config_dir: Option<&Path>,
@@ -36,13 +40,16 @@ impl MemorySettings {
         // From the most specific: the first value found wins.
         for file in found.files().iter().rev() {
             if let Ok(json) = serde_json::from_str::<Value>(file.json()) {
-                settings.take(file.source(), &json);
+                let path = file.path();
+                let claude = path.starts_with(config_dir)
+                    || path.parent().and_then(Path::file_name) == Some(".claude".as_ref());
+                settings.take(file.source(), claude, &json);
             }
         }
         settings
     }
 
-    fn take(&mut self, source: Source, json: &Value) {
+    fn take(&mut self, source: Source, claude: bool, json: &Value) {
         if let Some(patterns) = json.get("claudeMdExcludes").and_then(Value::as_array) {
             self.excludes
                 .extend(patterns.iter().filter_map(Value::as_str).map(str::to_owned));
@@ -50,8 +57,12 @@ impl MemorySettings {
         if self.enabled.is_none() {
             self.enabled = json.get("autoMemoryEnabled").and_then(Value::as_bool);
         }
-        if self.dir.is_none() && source != Source::Project {
-            self.dir = json
+        let dir = match claude {
+            true => &mut self.claude_dir,
+            false => &mut self.dir,
+        };
+        if dir.is_none() && source != Source::Project {
+            *dir = json
                 .get("autoMemoryDirectory")
                 .and_then(Value::as_str)
                 .filter(|dir| !dir.is_empty())
@@ -88,9 +99,13 @@ impl MemorySettings {
             Some(dir) => AutoMemory::open(AutoMemory::named_dir(dir, home)).ok(),
             None => {
                 // tmrw keeps the notes in its data folder; the folder Claude Code gave the
-                // project is copied in the first time, and never written.
+                // project, or the one its settings name, is copied in the first time, and never
+                // written.
                 let data = tmrw_config::Dirs::from_vars(vars).ok()?;
-                let legacy = config_dir.map(|dir| AutoMemory::project_dir(dir, cwd));
+                let legacy = match &self.claude_dir {
+                    Some(dir) => Some(AutoMemory::named_dir(dir, home)),
+                    None => config_dir.map(|dir| AutoMemory::project_dir(dir, cwd)),
+                };
                 AutoMemory::open_from(AutoMemory::project_dir(data.data(), cwd), legacy.as_deref())
                     .ok()
             }
@@ -198,14 +213,42 @@ mod tests {
             None,
             "the project turned it off"
         );
-        let on = HashMap::from([("CLAUDE_CODE_DISABLE_AUTO_MEMORY".into(), "0".into())]);
+        let on = HashMap::from([
+            ("CLAUDE_CODE_DISABLE_AUTO_MEMORY".into(), "0".into()),
+            ("HOME".into(), home.display().to_string()),
+            (
+                "XDG_DATA_HOME".into(),
+                tree.path().join("data").display().to_string(),
+            ),
+        ]);
+        write(&home.join("mem/MEMORY.md"), "- [a](a.md)");
+        let memory = settings
+            .auto_memory(&on, Some(&user), Some(&home), &root)
+            .unwrap();
+        assert!(
+            memory
+                .dir()
+                .starts_with(tree.path().join("data/tmrw/projects")),
+            "tmrw's folder, not the one Claude Code's settings name"
+        );
+        assert_eq!(
+            fs::read_to_string(memory.dir().join("MEMORY.md")).unwrap(),
+            "- [a](a.md)",
+            "its notes are copied in"
+        );
+
+        write(
+            &root.join(".tmrw/tmrw.local.jsonc"),
+            r#"{"autoMemoryDirectory": "~/own"}"#,
+        );
+        let settings = MemorySettings::read(&root, Some(&user), None, &Default::default());
         let memory = settings
             .auto_memory(&on, Some(&user), Some(&home), &root)
             .unwrap();
         assert_eq!(
             memory.dir(),
-            home.join("mem"),
-            "the user's folder, not the repository's"
+            home.join("own"),
+            "the folder tmrw's settings name"
         );
         assert!(memory.dir().is_dir(), "created");
     }
