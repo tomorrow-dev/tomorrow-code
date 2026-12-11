@@ -1067,6 +1067,49 @@ impl DaemonBackend {
         super::autopilot::ModesFile::new(&self.data)
     }
 
+    /// `project` as the clients see it: its source, its pilot and its level read now, the settings
+    /// changing under the daemon.
+    fn live_project(
+        &self,
+        mut project: Project,
+        modes: &super::autopilot::Modes,
+        config_dir: Option<&Path>,
+    ) -> Project {
+        (project.ticket_source, project.repo) = self.work.source(Path::new(&project.path));
+        project.mode = Some(if modes.on(&project.path) {
+            tmrw_web_types::Autopilot::Auto
+        } else {
+            tmrw_web_types::Autopilot::Manual
+        });
+        project.pilot = modes.pilot(&project.path);
+        project.autonomy = autonomy(Path::new(&project.path));
+        project.guard = guard_profile(Path::new(&project.path));
+        project.level = super::level::wire(super::level::in_force_with(
+            config_dir,
+            Path::new(&project.path),
+            project.autonomy,
+            project.pilot,
+        ));
+        project
+    }
+
+    /// Sends again the projects whose level, permissions or pilot changed with a setting: every
+    /// screen shows the level in force at once, not at the next snapshot.
+    fn resend_projects(&self) {
+        let modes = self.modes().load();
+        let config_dir = tmrw_config::Dirs::from_env()
+            .ok()
+            .map(|dirs| dirs.config().to_path_buf());
+        let projects: Vec<Project> = self.vue().projects.values().cloned().collect();
+        let fresh = projects
+            .into_iter()
+            .map(|project| self.live_project(project, &modes, config_dir.as_deref()))
+            .collect();
+        for delta in self.vue().renewed(fresh) {
+            let _ = self.live.send(delta);
+        }
+    }
+
     /// The objectives with the mode of the pilot: it follows those of the folder the daemon runs
     /// in only, the others are by hand.
     fn piloted(
@@ -1736,26 +1779,7 @@ impl Backend for DaemonBackend {
                 .projects
                 .values()
                 .cloned()
-                .map(|mut project| {
-                    (project.ticket_source, project.repo) =
-                        self.work.source(Path::new(&project.path));
-                    project.mode = Some(if modes.on(&project.path) {
-                        tmrw_web_types::Autopilot::Auto
-                    } else {
-                        tmrw_web_types::Autopilot::Manual
-                    });
-                    project.pilot = modes.pilot(&project.path);
-                    // The settings change under the daemon: read again, not kept from the first look.
-                    project.autonomy = autonomy(Path::new(&project.path));
-                    project.guard = guard_profile(Path::new(&project.path));
-                    project.level = super::level::wire(super::level::in_force_with(
-                        config_dir.as_deref(),
-                        Path::new(&project.path),
-                        project.autonomy,
-                        project.pilot,
-                    ));
-                    project
-                })
+                .map(|project| self.live_project(project, &modes, config_dir.as_deref()))
                 .collect(),
             decisions: vue
                 .decisions
@@ -2074,6 +2098,7 @@ impl Backend for DaemonBackend {
                     .settings_page()
                     .ok_or_else(|| Rejected::new("there is no folder of tmrw for the settings"))?;
                 page.set(&scope, &key, &value).map_err(Rejected::new)?;
+                self.resend_projects();
                 Ok(None)
             }
             Command::ResetSetting { scope, key } => {
@@ -2081,6 +2106,7 @@ impl Backend for DaemonBackend {
                     .settings_page()
                     .ok_or_else(|| Rejected::new("there is no folder of tmrw for the settings"))?;
                 page.reset(&scope, &key).map_err(Rejected::new)?;
+                self.resend_projects();
                 Ok(None)
             }
             Command::SetSandboxMode { mode } => {
@@ -2286,6 +2312,7 @@ impl Backend for DaemonBackend {
                 self.modes()
                     .set_project(&project, enabled)
                     .map_err(Rejected::new)?;
+                self.resend_projects();
                 Ok(None)
             }
             Command::SetPilot { project, pilot } => {
@@ -2293,6 +2320,7 @@ impl Backend for DaemonBackend {
                 self.modes()
                     .set_pilot(&project, pilot)
                     .map_err(Rejected::new)?;
+                self.resend_projects();
                 Ok(None)
             }
             Command::PilotNext { project } => {
@@ -3818,6 +3846,18 @@ impl Vue {
         self.number(changes)
     }
 
+    /// Keeps the projects `fresh` read again; the deltas of those that changed.
+    fn renewed(&mut self, fresh: Vec<Project>) -> Vec<Delta> {
+        let mut changes = Vec::new();
+        for project in fresh {
+            if self.projects.get(&project.id) != Some(&project) {
+                self.projects.insert(project.id.clone(), project.clone());
+                changes.push(Change::ProjectUpsert { value: project });
+            }
+        }
+        self.number(changes)
+    }
+
     fn number(&mut self, changes: Vec<Change>) -> Vec<Delta> {
         changes
             .into_iter()
@@ -4311,7 +4351,7 @@ fn project(path: &str) -> Project {
         pilot: tmrw_web_types::Pilot::default(),
         autonomy: autonomy(root),
         guard: guard_profile(root),
-        level: tmrw_web_types::AutonomyChoice::ValidateDeliveries,
+        level: super::level::wire(super::level::in_force(root)),
         ticket_source: TicketSource::None,
         repo: None,
         synced_at: None,

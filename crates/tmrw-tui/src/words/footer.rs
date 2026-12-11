@@ -199,13 +199,14 @@ pub(crate) enum Profile {
 }
 
 impl Profile {
-    /// From the autonomy level of the project, else from the permission mode of the session.
+    /// Plan while the session plans, else from the autonomy level of the project, else from the
+    /// permission mode of the session.
     pub(crate) fn of(level: Option<&str>, mode: &str) -> Self {
         match (level, mode) {
+            (_, "plan") => Self::Plan,
             (Some("cautious"), _) => Self::Careful,
             (Some("balanced"), _) => Self::Balanced,
             (Some("autonomous"), _) => Self::HandsOff,
-            (_, "plan") => Self::Plan,
             (_, "acceptEdits") => Self::Balanced,
             (_, "auto" | "dontAsk" | "bypassPermissions") => Self::HandsOff,
             _ => Self::Careful,

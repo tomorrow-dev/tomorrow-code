@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { parseArgs } from "node:util";
 import type { Access } from "../src/gen/Access.ts";
+import type { AutonomyChoice } from "../src/gen/AutonomyChoice.ts";
 import type { Backlog } from "../src/gen/Backlog.ts";
 import type { CapacityReport } from "../src/gen/CapacityReport.ts";
 import type { Change } from "../src/gen/Change.ts";
@@ -1091,7 +1092,12 @@ const server = createServer(async (req, res) => {
     if (cmd.cmd === "set_sandbox_strict") sandbox.strict = cmd.strict;
     if (cmd.cmd === "exclude_sandbox_command" && !sandbox.excluded.includes(cmd.pattern))
       sandbox.excluded.push(cmd.pattern);
-    if (cmd.cmd === "set_setting") setSetting(cmd.scope, cmd.key, cmd.value);
+    if (cmd.cmd === "set_setting") {
+      setSetting(cmd.scope, cmd.key, cmd.value);
+      const p = state.projects.find((x) => x.id === cmd.scope);
+      if (p && cmd.key === "level" && cmd.value.t === "text")
+        emit({ op: "project_upsert", value: { ...p, level: cmd.value.v as AutonomyChoice } });
+    }
     if (cmd.cmd === "reset_setting") setSetting(cmd.scope, cmd.key, null);
     if (cmd.cmd === "connect_source") {
       const p = state.projects.find((x) => x.id === cmd.project);

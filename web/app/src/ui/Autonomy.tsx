@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { refusal, state } from "../data";
+import { refusal, setState, state } from "../data";
 import type { Autonomy } from "../gen/Autonomy";
 import type { AutonomyChoice } from "../gen/AutonomyChoice";
 import { t } from "../i18n";
@@ -23,12 +23,22 @@ export const levelOf = (project: string): AutonomyChoice =>
 /** The level the daemon refused to save, said by the picker with « Retry »: nothing changed. */
 const [failed, setFailed] = createSignal<{ project: string; level: AutonomyChoice } | null>(null);
 
-/** Sets the level of one project, with Undo. */
+/** Sets the level of one project, with Undo. The choice shows at once; the daemon confirms it with the project it sends
+ * again, a refusal puts the level of before back. */
 export function setLevel(project: string, next: AutonomyChoice): void {
   const was = levelOf(project);
   if (next === was) return;
-  const write = (v: AutonomyChoice) =>
-    refusal({ cmd: "set_setting", scope: project, key: "level", value: { t: "text", v } });
+  const shown = (v: AutonomyChoice) => setState("projects", (p) => p.id === project, "level", v);
+  const write = (v: AutonomyChoice) => {
+    const back = levelOf(project);
+    shown(v);
+    return refusal({ cmd: "set_setting", scope: project, key: "level", value: { t: "text", v } }).then(
+      (why) => {
+        if (why !== null && levelOf(project) === v) shown(back);
+        return why;
+      },
+    );
+  };
   setFailed(null);
   void write(next).then((why) => {
     if (why === null)

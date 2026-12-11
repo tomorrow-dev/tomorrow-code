@@ -197,13 +197,15 @@ fn list(
         write_line(out, group.name(lang))?;
         for effective in settings {
             let setting = effective.setting();
+            let (shown, from) = match setting.key() {
+                LEVEL => level_in_force(store, false),
+                _ => (effective.shown(), origin(&effective, None)),
+            };
             write_line(
                 out,
                 &format!(
-                    "  {} = {}  [{}]  {}",
+                    "  {} = {shown}  [{from}]  {}",
                     setting.key(),
-                    effective.shown(),
-                    origin(&effective, None),
                     setting.label(lang),
                 ),
             )?;
@@ -221,14 +223,29 @@ fn get(
     let effective = store
         .get(key, objective)
         .map_err(|error| error.to_string())?;
-    write_line(
-        out,
-        &format!(
-            "{key} = {}  [{}]",
-            effective.shown(),
-            origin(&effective, Some(store))
+    let (shown, from) = match key {
+        LEVEL => level_in_force(store, true),
+        _ => (effective.shown(), origin(&effective, Some(store))),
+    };
+    write_line(out, &format!("{key} = {shown}  [{from}]"))
+}
+
+const LEVEL: &str = "level";
+
+/// `level` as every screen says it: the level in force for the folder of `store`, the one chosen
+/// in the user file (`projects.<path>.level`) else the one the older settings say, never the
+/// default of the schema alone. With `files`, where the choice is written.
+fn level_in_force(store: &SettingsStore, files: bool) -> (String, String) {
+    let level = crate::daemon::level::in_force(store.cwd());
+    let from = match store.project_level(store.cwd()) {
+        Ok(Some(_)) if files => format!(
+            "project: {}",
+            store.file_written(LEVEL, &Scope::Project).display()
         ),
-    )
+        Ok(Some(_)) => Scope::Project.to_string(),
+        _ => "autonomy + guardProfile + merge".to_owned(),
+    };
+    (level.as_str().to_owned(), from)
 }
 
 fn set(
@@ -256,7 +273,7 @@ fn set(
     let effective = store
         .get(key, objective)
         .map_err(|error| error.to_string())?;
-    if effective.decided_by() != Some(scope) {
+    if key != LEVEL && effective.decided_by() != Some(scope) {
         write_line(
             out,
             &format!(

@@ -303,7 +303,8 @@ pub struct App {
     tree_cost: Option<TreeCost>,
     /// The worktree and the branch the session works in, as the core last told them.
     checkout: Option<Checkout>,
-    /// The level of autonomy of the project, as its name, when it has one in force.
+    /// The level of autonomy of the project in force, as the `autonomy` it sets: `cautious`,
+    /// `balanced` or `autonomous`.
     level: Option<String>,
     /// The other sessions that wait for the user, as the core last told them.
     waiting: Vec<WaitingSession>,

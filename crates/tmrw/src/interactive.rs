@@ -720,8 +720,10 @@ fn opening_screen(
         cwd: info.cwd.clone(),
         effort: info.effort,
     });
+    // The footer says the level in force with the words of the web: Careful, Balanced, Hands-off.
     app.set_level(
-        crate::daemon::level::name(crate::daemon::level::in_force(Path::new(&info.cwd)), false)
+        crate::daemon::level::in_force(Path::new(&info.cwd))
+            .permission()
             .to_owned(),
     );
     if !past.is_empty() {

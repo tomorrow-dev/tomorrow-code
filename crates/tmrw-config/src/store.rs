@@ -194,6 +194,11 @@ impl SettingsStore {
         self
     }
 
+    /// The folder the store reads the project's settings for.
+    pub fn cwd(&self) -> &Path {
+        &self.cwd
+    }
+
     pub fn schema(&self) -> &Schema {
         &self.schema
     }
