@@ -24,8 +24,8 @@ import { Row } from "../../ui/Row";
 import { Skeleton } from "../../ui/Skeleton";
 import { RoutineList } from "../shared/Routines";
 import { Preview } from "./Preview";
-import { Tasks } from "./Running";
 import { slotState } from "./slots";
+import { Tasks } from "./Tasks";
 import "./sessions.css";
 
 const ST: Record<SessionState, string> = {
