@@ -15,6 +15,7 @@ import { Select } from "../../ui/Select";
 import { Skeleton } from "../../ui/Skeleton";
 import { NoSource } from "../shared/NoSource";
 import { PushRow, SystemSection } from "../systeme/Systeme";
+import { CompatSection } from "./Compat";
 import {
   createSettings,
   Field,
@@ -39,6 +40,7 @@ export const SECTIONS = [
   "permissions",
   "notifications",
   "system",
+  "compat",
   "advanced",
 ] as const;
 type Section = (typeof SECTIONS)[number];
@@ -95,6 +97,7 @@ const PLACE: Record<Section, { main: string[]; more: string[] }> = {
   },
   /** Folded with the rest of the system. */
   system: { main: [], more: ["workers", "memory_reserve_mb", "disk_alert_mb"] },
+  compat: { main: [], more: [] },
   advanced: { main: [], more: [] },
 };
 /** Rows of their own, never repeated in « Advanced ». */
@@ -295,6 +298,9 @@ function Body(props: { id: Section }) {
         <SystemSection>
           <Fields keys={PLACE.system.more} />
         </SystemSection>
+      </Match>
+      <Match when={props.id === "compat"}>
+        <CompatSection />
       </Match>
       <Match when={props.id === "advanced"}>
         <Advanced />

@@ -127,6 +127,13 @@ export default function Palette() {
       : []),
     { group: t("palette.actions"), label: t("nav.new_session"), hint: "C", run: () => navigate("/new") },
     {
+      group: t("palette.go"),
+      rare: true,
+      label: t("set.s.compat"),
+      hint: "",
+      run: () => navigate("/settings/compat"),
+    },
+    {
       group: t("palette.actions"),
       rare: true,
       label: t("palette.pair"),

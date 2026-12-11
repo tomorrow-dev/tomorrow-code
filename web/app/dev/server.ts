@@ -679,6 +679,44 @@ const server = createServer(async (req, res) => {
         },
       }),
     );
+  } else if (url.pathname === "/api/compat") {
+    const p = url.searchParams.get("p") ?? "";
+    const found = values.scenario !== "empty";
+    res.setHeader("content-type", "application/json");
+    res.end(
+      JSON.stringify({
+        project: p,
+        items: [
+          ...(found
+            ? [
+                { thing: "instructions", state: "applied", files: [`${p}/CLAUDE.md`, "~/.claude/CLAUDE.md"] },
+                {
+                  thing: "settings",
+                  state: "applied",
+                  files: [`${p}/.claude/settings.json`, "~/.claude/settings.json"],
+                },
+                { thing: "hooks", state: "applied", files: ["~/.claude/settings.json"] },
+                { thing: "permissions", state: "different", files: [`${p}/.claude/settings.json`] },
+                { thing: "mcp", state: "applied", files: [`${p}/.mcp.json`] },
+                { thing: "skills", state: "applied", files: ["~/.claude/skills"] },
+                { thing: "agents", state: "applied", files: [`${p}/.claude/agents`] },
+                { thing: "login", state: "applied", files: ["~/.claude/.credentials.json"] },
+                { thing: "global", state: "applied", files: ["~/.claude.json"] },
+                { thing: "language", state: "applied", files: ["~/.claude/settings.json"] },
+                { thing: "status_line", state: "applied", files: ["~/.claude/settings.json"] },
+                {
+                  thing: "memory",
+                  state: "equivalent",
+                  files: ["~/.claude/projects/-demo/memory/MEMORY.md"],
+                },
+                { thing: "sessions", state: "applied", files: ["~/.claude/projects/-demo"] },
+              ]
+            : []),
+          { thing: "cloud", state: "unsupported", files: [] },
+        ],
+        writes: ["agents", "keybindings"],
+      }),
+    );
   } else if (url.pathname === "/api/projects") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ projects: [], groups: [], proposals: [] }));

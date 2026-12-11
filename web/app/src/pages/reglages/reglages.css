@@ -110,3 +110,39 @@
 .pg-prj .prj-menu .ui-sel-o:hover {
   background: var(--hover);
 }
+
+/* Compatibilité Claude Code : des lignes denses, l'état en badge, la phrase en méta */
+.pg-compat .compat-alias {
+  font: var(--fs-sm) / var(--lh-sm) var(--mono);
+}
+.pg-compat .compat-h {
+  margin: var(--sp-6) 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--strong);
+}
+.pg-compat .compat-lead {
+  margin: 0 0 var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.pg-compat .compat-list {
+  border-top: 1px solid var(--border);
+}
+.pg-compat .ui-row {
+  padding: 0;
+}
+.pg-compat .ui-row-title {
+  flex: 0 0 200px;
+}
+.pg-compat .ui-row .sbadge {
+  flex: none;
+}
+.pg-compat .ui-row-meta {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+}
