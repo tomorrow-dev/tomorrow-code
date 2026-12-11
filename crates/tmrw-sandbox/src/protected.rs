@@ -92,7 +92,9 @@ impl ProtectedPaths {
             .then(|| [git.join("hooks"), git.join("config")])
             .into_iter()
             .flatten();
-        let main_state = absolute(cwd).ok().and_then(|cwd| main_state_of_worktree(&cwd));
+        let main_state = absolute(cwd)
+            .ok()
+            .and_then(|cwd| main_state_of_worktree(&cwd));
         // Only the engine changes the status of an item: a session in its worktree cannot write
         // the backlog, the roadmap or the state of the main checkout.
         let main_files = main_state.iter().flat_map(|state| {
