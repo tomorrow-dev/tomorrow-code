@@ -11,7 +11,7 @@ import {
   Suspense,
 } from "solid-js";
 import { send, state } from "../../data";
-import { LiveMeter, Starting } from "../../doing/Agent";
+import { Starting } from "../../doing/Agent";
 import { useItems } from "../../doing/items";
 import { sessionTitle } from "../../doing/rules";
 import { plainTitle } from "../../format";
@@ -68,6 +68,16 @@ const HooksSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.Hooks
 const MemorySheet = lazy(() => import("./Sheets").then((m) => ({ default: m.MemorySheet })));
 const ContextSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.ContextSheet })));
 const PermissionsSheet = lazy(() => import("./Sheets").then((m) => ({ default: m.PermissionsSheet })));
+
+/** « 3 fichiers +42 −12 » of the header: what the session changed, absent while it changed nothing. */
+const changes = (d: SessionDetail) =>
+  d.files.length > 0
+    ? {
+        files: d.files.length,
+        added: d.files.reduce((n, f) => n + f.added, 0),
+        removed: d.files.reduce((n, f) => n + f.removed, 0),
+      }
+    : null;
 
 /** The share of the budget spent, in the header once it changes a decision: from 80 %; the panel always has it. */
 const budgetAlert = (pct: number | null) => (pct !== null && pct >= 80 ? pct : null);
@@ -200,6 +210,12 @@ export default function SessionPage() {
     void send({ cmd: "session", session: id, command: { type: "interrupt" } });
     toast(t("session.t.interrupted"));
   };
+  const openDiff = () => {
+    const id = d()?.head.id;
+    if (!id) return;
+    void send({ cmd: "session", session: id, command: { type: "diff", scope: "session" } });
+    setDiffOpen(true);
+  };
   const undoTurn = () => {
     const id = d()?.head.id;
     if (!id) return;
@@ -278,7 +294,7 @@ export default function SessionPage() {
                 </Show>
                 <header class="s-head">
                   <div class="s-title">
-                    <a class="btn ghost icon" href={href("/")} title={t("nav.view")}>
+                    <a class="btn ghost icon s-back" href={href("/")} title={t("nav.view")}>
                       <Icon name="left" />
                     </a>
                     <span class={`st ${ST[detail().head.state]}`} />
@@ -296,12 +312,22 @@ export default function SessionPage() {
                         t("doing.untitled"),
                       )}
                     </h1>
-                    <LiveMeter head={detail().head} />
-                    <Show when={detail().head.state === "working"}>
-                      <button class="btn" type="button" title={t("session.stop_title")} onClick={interrupt}>
-                        <Icon name="stop" />
-                        <span class="txt-sm">{t("session.stop")}</span>
-                      </button>
+                    <span class="s-meta">
+                      {[detail().head.project, detail().head.branch].filter(Boolean).join(" · ")}
+                    </span>
+                    <Show when={changes(detail())}>
+                      {(c) => (
+                        <button
+                          class="btn ghost sm s-files"
+                          type="button"
+                          title={t("session.diff.title")}
+                          onClick={openDiff}
+                        >
+                          {t("session.files_n", { n: c().files })}
+                          <span class="plus">+{c().added}</span>
+                          <span class="minus">−{c().removed}</span>
+                        </button>
+                      )}
                     </Show>
                     <Show when={budgetAlert(detail().head.budget_pct)}>
                       {(pct) => (
@@ -309,6 +335,17 @@ export default function SessionPage() {
                           {pct()} % {t("session.budget")}
                         </span>
                       )}
+                    </Show>
+                    <Show when={detail().head.state === "working"}>
+                      <button
+                        class="btn sm"
+                        type="button"
+                        title={t("session.stop_title")}
+                        onClick={interrupt}
+                      >
+                        <Icon name="stop" />
+                        <span class="txt-sm">{t("session.stop")}</span>
+                      </button>
                     </Show>
                     <span class="s-more">
                       <button

@@ -20,13 +20,38 @@
   background: color-mix(in srgb, var(--bg) 94%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
-  padding: 10px var(--sp-5);
+  padding: 0 var(--sp-5);
 }
 .pg-session .s-title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-2);
   min-width: 0;
+  max-width: var(--read);
+  height: var(--head);
+  margin: 0 auto;
+}
+.pg-session .s-back {
+  display: none;
+}
+.pg-session .s-meta {
+  flex: 0 1000 auto;
+  min-width: 0;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-session .s-files {
+  font-variant-numeric: tabular-nums;
+}
+.pg-session .s-files .plus {
+  color: var(--ok);
+}
+.pg-session .s-files .minus {
+  color: var(--bad);
 }
 .pg-session .s-more {
   position: relative;
@@ -78,15 +103,16 @@
   display: none;
 }
 .pg-session .s-title h1 {
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0;
   font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
   font-weight: 600;
   color: var(--strong);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex: 1;
-  min-width: 0;
 }
 
 .pg-session .feed {
@@ -713,7 +739,10 @@
     display: none;
   }
   .pg-session .s-head {
-    padding: 10px var(--sp-4);
+    padding: 0 var(--sp-4);
+  }
+  .pg-session .s-back {
+    display: inline-flex;
   }
   .pg-session .feed {
     padding: var(--sp-4);
