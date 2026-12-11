@@ -1910,20 +1910,20 @@ button.item:hover {
 
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: 24px;
+  left: calc(var(--rail) + var(--sp-5));
+  bottom: max(var(--sp-5), var(--toast-lift, 0px));
   z-index: 60;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: var(--sp-2) var(--sp-2) var(--sp-2) 14px;
+  gap: var(--sp-3);
+  min-height: 40px;
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
   background: var(--fill);
   color: var(--ink);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-pop);
   font-size: var(--fs-sm);
-  max-width: calc(100vw - 32px);
+  max-width: min(560px, calc(100vw - var(--rail) - 48px));
 }
 .toast[hidden] {
   display: none;
@@ -1932,29 +1932,26 @@ button.item:hover {
   cursor: progress;
 }
 .toast.error {
-  background: var(--bad-bg);
+  background: color-mix(in srgb, var(--bad) 10%, var(--surface));
   color: var(--bad);
   box-shadow:
     inset 0 0 0 1px var(--bad),
-    0 12px 32px rgba(0, 0, 0, 0.35);
+    var(--shadow-pop);
+}
+.toast-n {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
 }
 .toast button {
-  border: 0;
+  height: 24px;
+  padding: 0 var(--sp-2);
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  font: 500 var(--fs-xs) / 1 var(--sans);
+  white-space: nowrap;
   cursor: pointer;
-  padding: var(--sp-1) 6px;
-}
-.toast .bar {
-  width: 48px;
-  background: color-mix(in srgb, var(--ink) 20%, transparent);
-}
-.toast .bar i {
-  background: var(--ink);
-  transition: width linear;
 }
 
 .empty {
@@ -1980,6 +1977,8 @@ button.item:hover {
     align-items: center;
   }
   .brand {
+    flex-direction: column;
+    gap: var(--sp-2);
     padding: 2px 0 var(--sp-3);
   }
   .logo .word {
@@ -2067,6 +2066,8 @@ body.compact-rail .rail {
   align-items: center;
 }
 body.compact-rail .brand {
+  flex-direction: column;
+  gap: var(--sp-2);
   padding: 2px 0 var(--sp-3);
 }
 body.compact-rail .logo .word {
@@ -2274,11 +2275,9 @@ body.compact-rail .rail-foot .btn {
     color: var(--ink);
   }
   .toast {
-    bottom: 84px;
-  }
-  .act {
-    right: 12px;
-    bottom: 84px;
+    left: var(--sp-3);
+    bottom: max(84px, var(--toast-lift, 0px));
+    max-width: calc(100vw - 24px);
   }
   .scrim {
     padding-top: 8vh;
@@ -3792,165 +3791,40 @@ body.compact-rail .rail-foot .btn {
   gap: var(--sp-2);
 }
 
-/* ---------- Activité : le retour d'action, un seul pour tout le produit ---------- */
-.act {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 55;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--sp-2);
-}
-.act-dot {
+/* ---------- Notifications : la cloche du rail et son historique dans ui/Panel ---------- */
+.bell {
   position: relative;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
   color: var(--muted);
-  box-shadow: var(--shadow-menu);
   cursor: pointer;
 }
-.act-dot:hover {
+.bell:hover,
+.bell[aria-expanded="true"] {
   color: var(--strong);
   background: var(--hover);
 }
-.act-dot.busy {
+.bell.busy {
   color: var(--run);
 }
-.act-n {
+.bell-n {
   position: absolute;
-  top: -6px;
+  top: -4px;
   right: -6px;
   min-width: 18px;
   height: 18px;
-  padding: 0 5px;
+  padding: 0 3px;
+  border: 2px solid var(--bg);
   border-radius: var(--radius-pill);
-  background: var(--fill);
-  color: var(--ink);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 18px;
+  background: var(--bad);
+  color: var(--bg);
+  font: 600 var(--fs-xs) / 14px var(--sans);
   text-align: center;
-}
-.act-panel {
-  order: -1;
-  width: min(360px, calc(100vw - 32px));
-  max-height: min(60vh, 420px);
-  overflow-y: auto;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
-  font-size: var(--fs-sm);
-}
-.act-panel[hidden] {
-  display: none;
-}
-.act-panel:focus-visible {
-  outline: 2px solid var(--run);
-  outline-offset: 2px;
-}
-.act-panel header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
-  border-bottom: 1px solid var(--border);
-  color: var(--strong);
-}
-.act-panel ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.act-line {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-3);
-  border-bottom: 1px solid var(--border);
-}
-.act-line:last-child {
-  border-bottom: 0;
-}
-.act-line.bad {
-  background: var(--bad-bg);
-}
-.act-ico {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  color: var(--muted);
-}
-.act-line[data-state="done"] .act-ico {
-  color: var(--ok);
-}
-.act-line.bad .act-ico {
-  color: var(--bad);
-}
-.act-ico.run .i,
-.act-mark.run .i {
-  animation: spin 1.2s linear infinite;
-}
-.act-txt {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.act-label {
-  color: var(--strong);
-  overflow-wrap: anywhere;
-}
-.act-state {
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  overflow-wrap: anywhere;
-}
-.act-line.bad .act-state {
-  color: var(--bad);
-}
-.act-none {
-  padding: var(--sp-3);
-  color: var(--muted);
-}
-.act-btns {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.act-btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 var(--sp-2);
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--strong);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.act-btn.quiet {
-  color: var(--muted);
-  text-decoration: none;
-}
-.act-btn:hover {
-  background: var(--hover);
 }
 .act-mark {
   display: inline-grid;
@@ -3963,6 +3837,9 @@ body.compact-rail .rail-foot .btn {
 }
 .act-mark.run {
   color: var(--muted);
+}
+.act-mark.run .i {
+  animation: spin 1.2s linear infinite;
 }
 .act-mark.bad {
   color: var(--bad);

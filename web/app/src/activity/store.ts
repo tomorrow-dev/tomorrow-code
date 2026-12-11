@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import { t } from "../i18n";
 import { http } from "../net";
+import { toast } from "../ui";
 
 export type ActState = "running" | "done" | "refused" | "undone";
 
@@ -41,11 +42,12 @@ export interface ActSpec {
   fix?: { label: string; run: () => void };
 }
 
-const UNDO_MS = 6000;
+const UNDO_MS = 4000;
 const TICK_MS = 2500;
 const KEEP_LIVE = 8;
 const KEEP_SAVED = 100;
 const STORAGE = "tmrw.activity";
+const SEEN = "tmrw.activity.seen";
 
 function load(): Act[] {
   try {
@@ -56,15 +58,24 @@ function load(): Act[] {
   }
 }
 
+function lastSeen(): number {
+  try {
+    return Number(localStorage.getItem(SEEN)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 const [list, setList] = createSignal<Act[]>([]);
 const [open, setOpen] = createSignal(false);
 const [ticks, setTicks] = createSignal<Record<string, ActState>>({});
 /** The finished actions, newest last: the history the Journal shows under « Mes actions ». */
 export const [saved, setSaved] = createSignal<Act[]>(load());
+const [seen, setSeen] = createSignal(lastSeen());
+
 export { list as acts, open as activityOpen };
 
 let seq = 0;
-let autoOpened = false;
 const chains = new Map<string, Promise<unknown>>();
 const timers = new Map<number, ReturnType<typeof setTimeout>>();
 const cancels = new Map<number, () => void>();
@@ -113,24 +124,27 @@ function later(id: number, ms: number, fn: () => void): void {
 export const markOf = (target: string): ActState | undefined => ticks()[target];
 /** Number of actions being sent (the badge on the dot). */
 export const runningCount = (): number => list().filter((a) => a.state === "running").length;
-export function openActivity(by: "user" | "auto" = "user"): void {
-  autoOpened = by === "auto";
+/** The refusals the person has not seen yet: the dot on the bell. */
+export const unread = (): number => saved().filter((a) => a.state === "refused" && a.at > seen()).length;
+/** Opens the history under the bell, which marks everything as seen. */
+export function openActivity(): void {
   setOpen(true);
+  setSeen(Date.now());
+  try {
+    localStorage.setItem(SEEN, String(seen()));
+  } catch {
+    // storage denied: the dot comes back on the next load
+  }
 }
 export function closeActivity(): void {
-  autoOpened = false;
   setOpen(false);
 }
 export const toggleActivity = (): void => (open() ? closeActivity() : openActivity());
 
-/** The drawer that opened by itself closes once nothing in it needs the person any more. */
-function settleDrawer(): void {
-  if (autoOpened && !list().some((a) => a.state === "refused" || a.undoable)) closeActivity();
-}
-
 /**
  * The one way an action of the person goes through: a line « Saving… », then « Saved » or « Refused » (the reason,
  * a fix, « Retry »); the new value is on screen at once and the old one comes back on a refusal. Never moves the page.
+ * A refusal or an action that can be undone shows a toast; an expected success stays silent, in the history only.
  * Resolves true when the action was taken.
  */
 export function act(spec: ActSpec): Promise<boolean> {
@@ -169,14 +183,14 @@ export function act(spec: ActSpec): Promise<boolean> {
         patch(id, { state: "refused", reason, fix: spec.fix });
         tick(spec.target, "refused");
         remember(id);
-        openActivity("auto");
+        toast(`${spec.label} : ${reason}`, { error: true, retry: () => retry(id) });
         resolve(false);
         return;
       }
       patch(id, { state: "done", undoable: spec.undo !== undefined });
       tick(spec.target, "done");
       if (spec.undo) {
-        openActivity("auto");
+        toast(spec.label, { undo: () => undo(id), ms: spec.undoMs ?? UNDO_MS });
         cancels.set(id, () => {
           clearTimeout(timers.get(id));
           revert?.();
@@ -191,7 +205,6 @@ export function act(spec: ActSpec): Promise<boolean> {
           cancels.delete(id);
           patch(id, { undoable: false });
           remember(id);
-          settleDrawer();
         });
       } else remember(id);
       resolve(true);
@@ -202,7 +215,7 @@ export function act(spec: ActSpec): Promise<boolean> {
       if (spec.key) chains.set(spec.key, run);
     };
     if (held) {
-      openActivity("auto");
+      toast(spec.label, { undo: () => undo(id), ms: spec.holdMs });
       cancels.set(id, () => {
         clearTimeout(timers.get(id));
         revert?.();
@@ -220,7 +233,6 @@ export function act(spec: ActSpec): Promise<boolean> {
 export function undo(id: number): void {
   cancels.get(id)?.();
   cancels.delete(id);
-  settleDrawer();
 }
 
 /** "Retry" on a refused line: the same action again, as a new line. */
@@ -233,7 +245,6 @@ export function retry(id: number): void {
 export function dismiss(id: number): void {
   specs.delete(id);
   setList((l) => l.filter((a) => a.id !== id));
-  settleDrawer();
 }
 
 /** Sends a request of the daemon without its own toast: the reason of a refusal, or null when taken. */
@@ -258,5 +269,5 @@ export function resetActivity(): void {
   setTicks({});
   setSaved([]);
   setOpen(false);
-  autoOpened = false;
+  setSeen(0);
 }

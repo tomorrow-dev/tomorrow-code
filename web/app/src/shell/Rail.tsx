@@ -1,4 +1,5 @@
 import { createMemo, For, type JSX, Show } from "solid-js";
+import { Bell } from "../activity/Activity";
 import { send, state } from "../data";
 import { projectName } from "../format";
 import type { Discovery } from "../gen/Discovery";
@@ -183,6 +184,7 @@ export function Rail() {
     <nav class="rail" aria-label={t("nav.main_aria")}>
       <div class="brand">
         <Mark />
+        <Bell />
       </div>
       <ContextMenu />
       <div class="nav">

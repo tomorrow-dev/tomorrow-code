@@ -2,13 +2,15 @@ import { createSignal, onCleanup, onMount } from "solid-js";
 
 export interface ToastItem {
   message: string;
-  /** Present only when the action can be undone: the toast then shows a gauge and "Undo". */
+  /** Present only when the action can be undone: the toast then shows "Undo". */
   undo?: () => void;
   ms: number;
   /** A failure: shown in the color of errors. */
   error?: boolean;
   /** Present when the failed action can be tried again: the toast then shows "Retry". */
   retry?: () => void;
+  /** How many times in a row the same message came: shown as ×N past 1. */
+  count: number;
 }
 
 export interface ToastOptions {
@@ -21,20 +23,25 @@ export interface ToastOptions {
   retry?: () => void;
 }
 
-const DEFAULT_MS = 5000;
+const DEFAULT_MS = 4000;
 const [current, setCurrent] = createSignal<ToastItem | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let flush: (() => void) | undefined;
 
-/** One toast at a time, like the mockup. Reversible actions leave at once and are really sent after the delay (spec 6.2). */
+/**
+ * One toast at a time, bottom left; the same message again counts up instead of stacking. Reversible actions leave
+ * at once and are really sent after the delay (spec 6.2).
+ */
 export function toast(message: string, opts: ToastOptions = {}): void {
   clearTimeout(timer);
   flush?.();
   const ms = opts.ms ?? DEFAULT_MS;
+  const prev = current();
   flush = opts.commit;
   setCurrent({
     message,
     ms,
+    count: prev?.message === message ? prev.count + 1 : 1,
     error: opts.error,
     retry: opts.retry
       ? () => {

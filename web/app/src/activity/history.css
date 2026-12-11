@@ -1,0 +1,85 @@
+/* L'historique sous la cloche, dans ui/Panel. */
+.act-list {
+  margin: 0 calc(-1 * var(--sp-5));
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+.act-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-5);
+  border-bottom: 1px solid var(--border);
+}
+.act-line:last-child {
+  border-bottom: 0;
+}
+.act-line.bad {
+  background: var(--bad-bg);
+}
+.act-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+.act-line[data-state="done"] .act-ico {
+  color: var(--ok);
+}
+.act-line.bad .act-ico {
+  color: var(--bad);
+}
+.act-ico.run .i {
+  animation: spin 1.2s linear infinite;
+}
+.act-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.act-label {
+  color: var(--strong);
+  overflow-wrap: anywhere;
+}
+.act-state {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+.act-line.bad .act-state {
+  color: var(--bad);
+}
+.act-btns {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.act-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--strong);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.act-btn.quiet {
+  color: var(--muted);
+  text-decoration: none;
+}
+.act-btn:hover {
+  background: var(--hover);
+}

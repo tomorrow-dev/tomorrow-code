@@ -48,14 +48,16 @@ function setAutonomy(next: string) {
 - `act({ label, run, apply?, undo?, undoMs?, holdMs?, key?, target?, fix? })` : résout `true` si pris.
   - `run` : `null`/`undefined`/`true` = pris ; une `string` (la raison), `false` ou une exception = refusé.
   - `apply` : applique la nouvelle valeur tout de suite, rend la fonction qui remet l'ancienne.
-  - `undo` : l'inverse de `run`, « Annuler » pendant `undoMs` (6 s) après la prise. Le tiroir s'ouvre seul.
+  - `undo` : l'inverse de `run`, « Annuler » pendant `undoMs` (4 s) après la prise, dans le toast.
   - `holdMs` : retient l'envoi ; « Annuler » ne fait alors que rétablir l'ancienne valeur (décisions de l'accueil).
   - `key` : sérialise les actions d'une même clé.
   - `target` : l'élément modifié ; `markOf(target)` et `<ActMark>` montrent chargement, coche ou croix.
 - `post(url, init)` : requête au daemon sans toast propre, rend la raison du refus ou `null`.
 - `acts()`, `runningCount()`, `saved()` (historique borné à 100, `localStorage`, page Journal, « Mes actions »).
+- `unread()` : les refus pas encore vus, pastille de la cloche.
 - `openActivity`, `closeActivity`, `toggleActivity` (raccourci `Alt A`).
 
-Le tiroir (`Activity.tsx`, monté dans `shell/Shell.tsx`) ne s'ouvre seul que pour un refus ou une action annulable,
-sans prendre le focus ; ouvert par la personne (pastille ou `Alt A`), il prend le focus et le rend à la fermeture
-(`Échap`). Une région `role="status"` annonce la dernière action.
+Un refus ou une action annulable passe par le toast (`toast()` de `ui.ts` : un seul à la fois, en bas à gauche, 4 s,
+répétitions fusionnées en « ×N ») ; un succès attendu reste silencieux. L'historique est dans la cloche du rail
+(`Bell`, pastille des refus non vus) qui l'ouvre dans `ui/Panel` (`Activity`, monté dans `shell/Shell.tsx`, `Échap`
+le ferme). Une région `role="status"` annonce la dernière action.
