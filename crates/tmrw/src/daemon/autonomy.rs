@@ -184,6 +184,8 @@ impl Executor {
     }
 
     pub(super) async fn run(mut self) {
+        let journal = self.journal.clone();
+        let _ = Planning::new(&mut self.graph, &journal).catch_up(now_secs().saturating_mul(1000));
         loop {
             // The routines of the scheduler file their nodes through their own connection: read
             // the journal again, as it stands.

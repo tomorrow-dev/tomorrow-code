@@ -143,6 +143,52 @@ impl<'a> Planning<'a> {
         Ok(applied)
     }
 
+    /// Once at start, what waited before the 15-min rule: a reversible framing question with a
+    /// recommendation and no delay gets the delay of its project from `now` (it applies by
+    /// itself afterwards, and can be undone), and a notice older than a week is put away.
+    pub(super) fn catch_up(&self, now: i64) -> Result<usize, tmrw_store::Error> {
+        const WEEK_MS: i64 = 7 * 24 * 3600 * 1000;
+        let journal = Journal::open(self.journal)?;
+        let (mut caught, mut after) = (0, 0);
+        loop {
+            let page = journal.inbox_pending(after, 500)?;
+            for entry in page.entries {
+                let caught_up = match entry.kind {
+                    InboxKind::Framing
+                        if entry.due_at.is_none()
+                            && entry.reversible
+                            && entry.recommendation.is_some() =>
+                    {
+                        framing_delay(Path::new(&entry.project)).map(|delay| InboxEntry {
+                            due_at: Some(now.saturating_add(
+                                i64::try_from(delay.as_millis()).unwrap_or(i64::MAX),
+                            )),
+                            updated_at: now,
+                            ..entry
+                        })
+                    }
+                    InboxKind::Notice if entry.created_at < now.saturating_sub(WEEK_MS) => {
+                        Some(InboxEntry {
+                            state: InboxState::Settled,
+                            settled_by: Some(tmrw_core::SettledBy::Delay),
+                            updated_at: now,
+                            ..entry
+                        })
+                    }
+                    _ => None,
+                };
+                if let Some(entry) = caught_up {
+                    journal.record_inbox(&entry)?;
+                    caught += 1;
+                }
+            }
+            match page.next {
+                Some(next) => after = next,
+                None => return Ok(caught),
+            }
+        }
+    }
+
     /// Finishes the gates whose question has its answer: the nodes that waited for them are ready.
     pub(super) fn open_answered(&mut self) -> Result<(), tmrw_store::Error> {
         let waiting: Vec<(NodeId, String)> = self
