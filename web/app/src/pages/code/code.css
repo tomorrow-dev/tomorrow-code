@@ -33,7 +33,6 @@
 
 .pg-code .itop {
   grid-column: 1 / -1;
-  overflow: hidden;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -46,6 +45,7 @@
 }
 .pg-code .itop .pn {
   min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -53,7 +53,11 @@
   color: var(--strong);
   white-space: nowrap;
 }
+.pg-code .itop .pn .nm {
+  flex: none;
+}
 .pg-code .itop .pn small {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   font: 400 var(--fs-xs) var(--mono);
@@ -85,10 +89,6 @@
 .pg-code .pill-b .ahead {
   font-family: var(--mono);
   color: var(--muted);
-}
-.pg-code .pill-b.wt {
-  color: var(--run);
-  border-color: color-mix(in srgb, var(--run) 40%, var(--border));
 }
 .pg-code .itop .sp {
   flex: 1;
@@ -195,6 +195,9 @@
   height: 1px;
   margin: var(--sp-1);
   background: var(--border);
+}
+.pg-code .dd button[aria-checked="true"] .i {
+  color: var(--run);
 }
 .pg-code .dd .i {
   width: 16px;
@@ -1004,7 +1007,6 @@
   .pg-code .ide.show-panel .pp {
     bottom: calc(64px + env(safe-area-inset-bottom));
   }
-  .pg-code #wt,
   .pg-code .itop .btn.primary,
   .pg-code .itop .pn small {
     display: none;

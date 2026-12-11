@@ -1,6 +1,7 @@
 import { For, lazy, Match, Show, Suspense, Switch } from "solid-js";
 import { state } from "../../data";
-import { duration, nowSecs } from "../../format";
+import { sessionTitle } from "../../doing/rules";
+import { duration, nowSecs, plainTitle } from "../../format";
 import type { DiffLine } from "../../gen/DiffLine";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { SessionState } from "../../gen/SessionState";
@@ -28,7 +29,11 @@ const ST: Record<SessionState, string> = {
 };
 
 const base = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-const sessionTitle = (id: string) => state.sessions.find((s) => s.id === id)?.title ?? id;
+/** The title of a session as its line in Sessions names it, never its id. */
+export const titleOf = (id: string): string => {
+  const s = state.sessions.find((x) => x.id === id);
+  return plainTitle(s ? sessionTitle(s, [], "") : "");
+};
 
 export function ProgramIcon(props: { program: Program }) {
   return (
@@ -63,7 +68,7 @@ function TabIcon(props: { tab: Tab }) {
 function tabName(tab: Tab): string {
   if (tab.kind === "file") return base(tab.path);
   if (tab.kind === "term") return tab.title;
-  const title = sessionTitle(tab.session);
+  const title = titleOf(tab.session);
   return tab.kind === "diff" ? `${title} ↔` : title.split(" ").slice(0, 3).join(" ");
 }
 
@@ -149,8 +154,7 @@ function TermView(props: {
             {(s) => (
               <>
                 {" · "}
-                {t("code.attached")}{" "}
-                <a href={href(`/session?s=${s()}`, props.project)}>{sessionTitle(s())}</a>
+                {t("code.attached")} <a href={href(`/session?s=${s()}`, props.project)}>{titleOf(s())}</a>
               </>
             )}
           </Show>

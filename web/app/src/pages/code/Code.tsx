@@ -1,5 +1,6 @@
 import { createSignal, For, lazy, onCleanup, onMount, Show } from "solid-js";
 import { send, state } from "../../data";
+import { homePath, projectName } from "../../format";
 import type { Extensions } from "../../gen/Extensions";
 import type { GitState } from "../../gen/GitState";
 import { t } from "../../i18n";
@@ -7,8 +8,8 @@ import { createResource } from "../../resource";
 import { href, navigate, param, project } from "../../router";
 import { Icon, Logo } from "../../shell/Icon";
 import { toast } from "../../ui";
-import { ProjectPilot } from "../view/PilotSwitch";
-import { Center, ProgramIcon } from "./Center";
+import { LEVELS, levelOf, setLevel } from "../../ui/Autonomy";
+import { Center, ProgramIcon, titleOf } from "./Center";
 import { Files, GitPane, SearchPane } from "./Tree";
 import { createWorkspace, type Program } from "./workspace";
 import "./code.css";
@@ -58,13 +59,13 @@ export default function Code() {
   const [showTree, setShowTree] = createSignal(false);
   const [panel, setPanel] = createSignal(innerWidth > 1280);
   const [quick, setQuick] = createSignal(false);
-  const [menu, setMenu] = createSignal(false);
+  const [menu, setMenu] = createSignal<"term" | "level" | null>(null);
   let counter = 0;
 
   const openTerminal = (program: Program, session: string | null = null) => {
     const id = session ? `t:${program}:${session}` : `t:${program}:${++counter}`;
     ws.show({ kind: "term", id, program, title: program, session });
-    setMenu(false);
+    setMenu(null);
   };
   const save = async (path: string) => {
     const b = ws.buffers[path];
@@ -83,7 +84,7 @@ export default function Code() {
     const file = param("file");
     if (file) ws.openFile(file);
     const close = (e: MouseEvent) => {
-      if (!(e.target as Element).closest(".menu-w")) setMenu(false);
+      if (!(e.target as Element).closest(".menu-w")) setMenu(null);
     };
     const keys = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -141,10 +142,10 @@ export default function Code() {
               <path d="M3 6h18M3 12h18M3 18h18" />
             </svg>
           </button>
-          <span class="pn">
+          <span class="pn" title={proj()?.path}>
             <span class={`pdot p${proj()?.color ?? 0}`} />
-            {pid()}
-            <small>{proj()?.path}</small>
+            <span class="nm">{projectName(pid())}</span>
+            <small>{homePath(proj()?.path ?? "")}</small>
           </span>
           <span class="pill-b" title={t("code.branch")}>
             <Icon name="branch" />
@@ -153,12 +154,57 @@ export default function Code() {
               <span class="ahead">↑{proj()?.ahead}</span>
             </Show>
           </span>
-          <span class="pill-b" id="wt" title={t("code.worktree")}>
-            <Icon name="folder" />
-            <span class="lbl">{t("code.my_copy")}</span>
-          </span>
           <span class="sp" />
-          <ProjectPilot project={pid()} />
+          <span class="menu-w">
+            <button
+              class="pill-b"
+              type="button"
+              aria-haspopup="menu"
+              title={t("lvl.title")}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenu(menu() === "level" ? null : "level");
+              }}
+            >
+              <span class="lbl">{t(`lvl.${levelOf(pid())}` as const)}</span>
+              <Icon name="down" />
+            </button>
+            <div class="dd" role="menu" hidden={menu() !== "level"}>
+              <For each={LEVELS}>
+                {(l) => (
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={levelOf(pid()) === l}
+                    onClick={() => {
+                      setLevel(pid(), l);
+                      setMenu(null);
+                    }}
+                  >
+                    <Show when={levelOf(pid()) === l} fallback={<span />}>
+                      <Icon name="check" />
+                    </Show>
+                    <b>{t(`lvl.${l}` as const)}</b>
+                    <small>{t(`lvl.${l}_note` as const)}</small>
+                  </button>
+                )}
+              </For>
+              <div class="sep" />
+              <button
+                type="button"
+                title={t("view.next_title")}
+                onClick={() => {
+                  void send({ cmd: "pilot_next", project: pid() });
+                  toast(t("view.next_sent"));
+                  setMenu(null);
+                }}
+              >
+                <Icon name="play" />
+                <b>{t("view.next")}</b>
+                <small>{t("view.next_title")}</small>
+              </button>
+            </div>
+          </span>
           <button class="qo" type="button" onClick={() => setQuick(true)}>
             <Icon name="search" />
             <span>{t("code.open_file")}</span>
@@ -171,19 +217,19 @@ export default function Code() {
               aria-haspopup="menu"
               onClick={(e) => {
                 e.stopPropagation();
-                setMenu(!menu());
+                setMenu(menu() === "term" ? null : "term");
               }}
             >
               <Icon name="terminal" />
               <span class="lbl">{t("code.terminal")}</span>
             </button>
-            <div class="dd" role="menu" hidden={!menu()}>
+            <div class="dd" role="menu" hidden={menu() !== "term"}>
               <For each={PROGRAMS}>
                 {(p) => (
                   <button type="button" onClick={() => openTerminal(p)}>
                     <ProgramIcon program={p} />
                     <b>{t(`code.t.${p}` as const)}</b>
-                    <small>{t(`code.t.${p}_d` as const, { path: proj()?.path ?? "" })}</small>
+                    <small>{t(`code.t.${p}_d` as const, { path: homePath(proj()?.path ?? "") })}</small>
                   </button>
                 )}
               </For>
@@ -194,7 +240,7 @@ export default function Code() {
                 {(s) => (
                   <button type="button" onClick={() => openTerminal("claude", s.id)}>
                     <Icon name="bot" />
-                    <b>{t("code.attach", { title: s.title })}</b>
+                    <b>{t("code.attach", { title: titleOf(s.id) })}</b>
                     <small>{t("code.attach_d")}</small>
                   </button>
                 )}
@@ -205,7 +251,7 @@ export default function Code() {
                     type="button"
                     onClick={() => {
                       ws.show(tab);
-                      setMenu(false);
+                      setMenu(null);
                     }}
                   >
                     <Icon name="terminal" />
@@ -281,7 +327,7 @@ export default function Code() {
             {(s) => (
               <div class="it" onClick={() => ws.show({ kind: "session", id: `s:${s.id}`, session: s.id })}>
                 <span class={`st ${ST[s.state]}`} />
-                <span class="tx">{s.title}</span>
+                <span class="tx">{titleOf(s.id)}</span>
               </div>
             )}
           </For>
@@ -380,8 +426,8 @@ export default function Code() {
           </h4>
           <div class="repo">
             <div class="muted">
-              {t("code.p.rules", {
-                autonomy: t(`cmp.level.${proj()?.autonomy ?? "balanced"}` as const),
+              {t((proj()?.slots ?? 0) > 1 ? "code.p.rules_other" : "code.p.rules_one", {
+                autonomy: t(`lvl.${levelOf(pid())}` as const),
                 slots: proj()?.slots ?? 0,
               })}
             </div>
@@ -394,7 +440,9 @@ export default function Code() {
             <Show when={(proj()?.ahead ?? 0) > 0}> ↑{proj()?.ahead}</Show>
           </span>
           <span>{host()}</span>
-          <span class="run">● {t("code.s.agents", { n: working().length })}</span>
+          <span class="run">
+            ● {t(working().length > 1 ? "code.s.agents_other" : "code.s.agents_one", { n: working().length })}
+          </span>
           <span>{t(terminals() > 1 ? "code.s.terms_other" : "code.s.terms_one", { n: terminals() })}</span>
           <span class="sp" />
           <Show when={buffer()}>

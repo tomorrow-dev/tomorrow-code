@@ -4,6 +4,10 @@ import { locale, t } from "./i18n";
 /** "tomorrow-code" for "/home/me/Workspace/tomorrow-code": a project as people name it. */
 export const projectName = (id: string): string => id.split("/").filter(Boolean).pop() ?? id;
 
+/** "~/Workspace/tmrw" for "/home/me/Workspace/tmrw": a path as people read it. */
+export const homePath = (path: string): string =>
+  path.replace(/^\/(?:home|Users)\/[^/]+(?=\/|$)|^\/root(?=\/|$)/, "~");
+
 /** A session title as a line of text: Markdown marks dropped, a missing title said in the language of the page. */
 export const plainTitle = (title: string): string => {
   const plain = title.replace(/[*_`#]+/g, "").trim();
