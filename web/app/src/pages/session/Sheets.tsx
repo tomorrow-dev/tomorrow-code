@@ -1,5 +1,6 @@
 import { createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import { refusal, send } from "../../data";
+import { homePath } from "../../format";
 import type { Command } from "../../gen/Command";
 import type { Effort } from "../../gen/Effort";
 import type { RuleBehavior } from "../../gen/RuleBehavior";
@@ -12,20 +13,29 @@ import { AUTO_MODEL, modelPick, modelRows } from "../../models";
 import { http, inFlight } from "../../net";
 import { createResource } from "../../resource";
 import { Icon } from "../../shell/Icon";
-import { toast } from "../../ui";
+import { ask as confirm, toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import {
   accountRows,
+  byFile,
   type DaemonAccount,
+  eventName,
   hooksByEvent,
   loadSettings,
   type McpServer,
   mcpAction,
   mcpRows,
-  memoryNote,
+  methodName,
+  modelChoices,
+  modelName,
+  providerName,
+  ruleSentence,
   rulesOf,
+  sameModel,
+  scopeName,
   skillRows,
   skillUse,
+  statusName,
 } from "./context";
 import { ContextView } from "./Panel";
 import { awaitModel } from "./store";
@@ -45,7 +55,14 @@ function ask(request: () => Promise<string | null>) {
   return { failed, done, load };
 }
 
-function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
+/** A sheet of the session: its title in words, the command that opens it beside, and what it is about in a sentence. */
+function Sheet(props: {
+  title: string;
+  command: string;
+  about?: string;
+  onClose: () => void;
+  children: JSX.Element;
+}) {
   const keys = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
   onMount(() => document.addEventListener("keydown", keys));
   onCleanup(() => document.removeEventListener("keydown", keys));
@@ -53,7 +70,9 @@ function Sheet(props: { title: string; onClose: () => void; children: JSX.Elemen
     <div class="sheet-scrim">
       <div class="sheet" role="dialog" aria-label={props.title}>
         <div class="sheet-head">
-          <code>{props.title}</code>
+          <h2 class="sheet-title">{props.title}</h2>
+          <span class="sheet-cmd">/{props.command}</span>
+          <span class="grow" />
           <button
             class="btn ghost icon"
             type="button"
@@ -63,6 +82,9 @@ function Sheet(props: { title: string; onClose: () => void; children: JSX.Elemen
             <Icon name="x" />
           </button>
         </div>
+        <Show when={props.about}>
+          <p class="sheet-about">{props.about}</p>
+        </Show>
         {props.children}
       </div>
     </div>
@@ -78,35 +100,44 @@ export function ModelSheet(props: { d: SessionDetail; onClose: () => void }) {
     if (!same && name !== AUTO_MODEL) awaitModel(props.d.head.id, current());
     for (const command of modelPick(props.d.head.id, current(), name, effort)) await send(command);
     if (same || name === AUTO_MODEL)
-      toast(t("session.t.model", { model: effort ? `${name} · ${effort}` : name }));
+      toast(t("session.t.model", { model: effort ? `${modelName(name)} · ${effort}` : modelName(name) }));
     props.onClose();
   };
   return (
-    <Sheet title={t("session.model.title")} onClose={props.onClose}>
-      <ul class="pick-list">
-        <For each={modelRows(props.d.models, current())}>
+    <Sheet title={t("session.model.title")} command="model" onClose={props.onClose}>
+      <div class="model-grid">
+        <For each={modelChoices(modelRows(props.d.models, current()))}>
           {(m) => (
-            <li aria-current={m.name === current() ? "true" : undefined}>
-              <button class="btn ghost" type="button" onClick={() => void pick(m.name, null)}>
-                {m.name}
+            <>
+              <button
+                class="btn ghost"
+                type="button"
+                aria-current={sameModel(m.name, current()) ? "true" : undefined}
+                onClick={() => void pick(m.name, null)}
+              >
+                {modelName(m.name)}
               </button>
-              <Show when={m.efforts.length}>
+              <Show when={m.efforts.length} fallback={<span />}>
                 <span class="seg sm" role="group" aria-label={t("session.pill.effort")}>
                   <For each={["auto", ...m.efforts] as (Effort | "auto")[]}>
                     {(e) => (
-                      <button type="button" onClick={() => void pick(m.name, e)}>
+                      <button
+                        type="button"
+                        aria-pressed={
+                          sameModel(m.name, current()) &&
+                          e === (props.d.head.effort ?? current().split(" · ")[1] ?? "auto")
+                        }
+                        onClick={() => void pick(m.name, e)}
+                      >
                         {e}
                       </button>
                     )}
                   </For>
                 </span>
               </Show>
-            </li>
+            </>
           )}
         </For>
-      </ul>
-      <div class="muted" style="padding:8px 16px">
-        {props.d.head.account}
       </div>
     </Sheet>
   );
@@ -122,7 +153,7 @@ export function SkillsSheet(props: { d: SessionDetail; onClose: () => void }) {
     refusal({ cmd: "session", session: props.d.head.id, command: { type: "commands" } }),
   );
   return (
-    <Sheet title={t("session.skills.title")} onClose={props.onClose}>
+    <Sheet title={t("session.skills.title")} command="skills" onClose={props.onClose}>
       <Show when={asked.failed()}>
         <ErrorCard what={t("session.skills.what")} retry={asked.load} />
       </Show>
@@ -169,15 +200,19 @@ export function McpSheet(props: { onClose: () => void }) {
     void refetch();
   };
   return (
-    <Sheet title={t("session.mcp.title")} onClose={props.onClose}>
+    <Sheet
+      title={t("session.mcp.title")}
+      command="mcp"
+      about={t("session.mcp.about")}
+      onClose={props.onClose}
+    >
       <ul class="pick-list">
         <For each={mcpRows(servers() ?? [])} fallback={<li class="muted">{t("session.mcp.none")}</li>}>
           {(s) => (
             <li>
-              <code>{s.name}</code>
+              <span class="grow">{s.name}</span>
               <span class="muted" title={s.error}>
-                {s.scope ? `${s.scope} · ` : ""}
-                {s.restarting ? `${s.status} (${s.restarting.attempt})` : s.status}
+                {[s.scope ? scopeName(s.scope) : "", statusName(s.status)].filter(Boolean).join(" · ")}
               </span>
               <button class="btn ghost" type="button" onClick={() => void act(s)}>
                 {t(mcpAction(s) === "connect" ? "session.mcp.restart" : "session.mcp.disable")}
@@ -222,12 +257,21 @@ export function AccountsSheet(props: { onClose: () => void }) {
   };
   const [sending, submit] = inFlight(() => (url() ? finish() : begin()));
   const logout = async (a: DaemonAccount) => {
+    const sure = await confirm(t("session.accounts.logout_confirm", { name: a.name }), {
+      choices: [t("session.accounts.logout_do", { name: a.name })],
+    });
+    if (!sure) return;
     const res = await post(`${encodeURIComponent(a.name)}/logout`);
     if (res?.ok) toast(t("session.accounts.out", { name: a.name }));
     void refetch();
   };
   return (
-    <Sheet title={t("session.accounts.title")} onClose={props.onClose}>
+    <Sheet
+      title={t("session.accounts.title")}
+      command="login"
+      about={t("session.accounts.about")}
+      onClose={props.onClose}
+    >
       <ul class="pick-list">
         <For
           each={accountRows(accounts() ?? [])}
@@ -235,9 +279,9 @@ export function AccountsSheet(props: { onClose: () => void }) {
         >
           {(a) => (
             <li>
-              <code>{a.name}</code>
+              <span class="grow">{a.name}</span>
               <span class="muted">
-                {a.provider} · {a.method} · {a.source}
+                {[providerName(a.provider), methodName(a.method)].filter(Boolean).join(" · ")}
               </span>
               <button class="btn ghost" type="button" onClick={() => void logout(a)}>
                 {t("session.accounts.logout")}
@@ -247,8 +291,7 @@ export function AccountsSheet(props: { onClose: () => void }) {
         </For>
       </ul>
       <form
-        class="pick-list"
-        style="padding:8px 16px;display:flex;gap:8px;flex-wrap:wrap"
+        class="pick-list sheet-form"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -302,7 +345,12 @@ export function SandboxSheet(props: { d: SessionDetail; onClose: () => void }) {
   };
   let field: HTMLInputElement | undefined;
   return (
-    <Sheet title="/sandbox" onClose={props.onClose}>
+    <Sheet
+      title={t("session.sandbox.title")}
+      command="sandbox"
+      about={t("session.sandbox.about")}
+      onClose={props.onClose}
+    >
       <Show when={settings()?.sandbox} fallback={<p class="muted pick-list">{t("session.settings.none")}</p>}>
         {(s) => (
           <ul class="pick-list">
@@ -323,7 +371,7 @@ export function SandboxSheet(props: { d: SessionDetail; onClose: () => void }) {
                         })
                       }
                     >
-                      {m.replace("_", "-")}
+                      {t(`session.sandbox.m_${m}`)}
                     </button>
                   )}
                 </For>
@@ -362,10 +410,9 @@ export function SandboxSheet(props: { d: SessionDetail; onClose: () => void }) {
                 />
               </form>
             </li>
-            <li class="muted">
-              bwrap: {s().bwrap ?? "—"} · {s().namespaces.replace("_", " ")}
-              {s().reason ? ` · ${s().reason}` : ""}
-            </li>
+            <Show when={s().reason}>
+              <li class="muted">{s().reason}</li>
+            </Show>
           </ul>
         )}
       </Show>
@@ -386,37 +433,49 @@ export function PermissionsSheet(props: { d: SessionDetail; onClose: () => void 
   };
   let field: HTMLInputElement | undefined;
   return (
-    <Sheet title="/permissions" onClose={props.onClose}>
+    <Sheet
+      title={t("session.permissions.title")}
+      command="permissions"
+      about={t("session.permissions.about")}
+      onClose={props.onClose}
+    >
       <ul class="pick-list">
         <For each={BEHAVIORS}>
           {(b) => (
             <>
-              <li>
-                <strong>{b}</strong>
-              </li>
-              <For each={rulesOf(settings()?.rules ?? [], b)} fallback={<li class="muted">—</li>}>
-                {(r) => (
-                  <li>
-                    <code>{r.rule}</code>
-                    <span class="muted">{r.origin}</span>
-                    <button
-                      class="btn ghost icon"
-                      type="button"
-                      title={t("session.permissions.remove")}
-                      onClick={() =>
-                        void act({ cmd: "remove_permission_rule", session: session(), rule: r.rule })
-                      }
-                    >
-                      <Icon name="x" />
-                    </button>
-                  </li>
+              <li class="sheet-group">{t(`session.permissions.${b}`)}</li>
+              <For each={byFile(rulesOf(settings()?.rules ?? [], b))} fallback={<li class="muted">—</li>}>
+                {([file, rules]) => (
+                  <>
+                    <li class="sheet-file">{homePath(file)}</li>
+                    <For each={rules}>
+                      {(r) => (
+                        <li class="rule">
+                          <span class="grow">{ruleSentence(r.rule)}</span>
+                          <code class="muted">{r.rule}</code>
+                          <button
+                            class="btn ghost icon"
+                            type="button"
+                            title={t("session.permissions.remove")}
+                            onClick={() =>
+                              void act({ cmd: "remove_permission_rule", session: session(), rule: r.rule })
+                            }
+                          >
+                            <Icon name="x" />
+                          </button>
+                        </li>
+                      )}
+                    </For>
+                  </>
                 )}
               </For>
             </>
           )}
         </For>
+        <li class="sheet-group">{t("session.permissions.add")}</li>
         <li>
           <form
+            class="sheet-form"
             onSubmit={(e) => {
               e.preventDefault();
               const rule = field?.value.trim();
@@ -435,19 +494,22 @@ export function PermissionsSheet(props: { d: SessionDetail; onClose: () => void 
               aria-label={t("session.permissions.behavior")}
               onChange={(e) => setBehavior(e.currentTarget.value as RuleBehavior)}
             >
-              <For each={BEHAVIORS}>{(b) => <option value={b}>{b}</option>}</For>
+              <For each={BEHAVIORS}>{(b) => <option value={b}>{t(`session.permissions.${b}`)}</option>}</For>
             </select>
             <input ref={field} placeholder="Bash(npm test:*)" aria-label={t("session.permissions.add")} />
             <select
               aria-label={t("session.permissions.place")}
               onChange={(e) => setPlace(e.currentTarget.value as RulePlace)}
             >
-              <option value="local">local</option>
-              <option value="user">user</option>
+              <option value="local">{t("session.scope.local")}</option>
+              <option value="user">{t("session.scope.user")}</option>
             </select>
           </form>
         </li>
-        <For each={settings()?.directories ?? []}>{(d) => <li class="muted">{d}</li>}</For>
+        <Show when={settings()?.directories.length}>
+          <li class="sheet-group">{t("session.permissions.dirs")}</li>
+          <For each={settings()?.directories ?? []}>{(d) => <li class="muted">{homePath(d)}</li>}</For>
+        </Show>
       </ul>
     </Sheet>
   );
@@ -457,7 +519,12 @@ export function PermissionsSheet(props: { d: SessionDetail; onClose: () => void 
 export function HooksSheet(props: { d: SessionDetail; onClose: () => void }) {
   const [settings] = createResource(() => props.d.head.id, loadSettings);
   return (
-    <Sheet title="/hooks" onClose={props.onClose}>
+    <Sheet
+      title={t("session.hooks.title")}
+      command="hooks"
+      about={t("session.hooks.about")}
+      onClose={props.onClose}
+    >
       <ul class="pick-list">
         <For
           each={hooksByEvent(settings()?.hooks ?? [])}
@@ -465,15 +532,16 @@ export function HooksSheet(props: { d: SessionDetail; onClose: () => void }) {
         >
           {([event, hooks]) => (
             <>
-              <li>
-                <strong>{event}</strong>
+              <li class="sheet-group">
+                <span class="grow">{eventName(event)}</span>
+                <code class="muted">{event}</code>
               </li>
               <For each={hooks}>
                 {(h) => (
-                  <li title={h.file}>
-                    <code>{h.matcher}</code>
-                    <span>{h.handler}</span>
-                    <span class="muted">{h.source}</span>
+                  <li title={homePath(h.file)}>
+                    <span class="muted">{h.matcher === "*" ? t("session.hooks.any") : h.matcher}</span>
+                    <code class="grow">{h.handler.replace(/^command:\s*/, "")}</code>
+                    <span class="muted">{scopeName(h.source)}</span>
                   </li>
                 )}
               </For>
@@ -495,7 +563,7 @@ export function ContextSheet(props: { d: SessionDetail; onClose: () => void }) {
   const n = (v: number) => v.toLocaleString("fr-FR");
   const cents = (v: number) => `${v < 0 ? "-" : ""}${(Math.abs(v) / 100).toFixed(2)} $`;
   return (
-    <Sheet title="/context" onClose={props.onClose}>
+    <Sheet title={t("session.ctx.title")} command="context" onClose={props.onClose}>
       <Show when={asked.failed()}>
         <ErrorCard what={t("session.ctx.what")} retry={asked.load} />
       </Show>
@@ -593,7 +661,12 @@ export function MemorySheet(props: { d: SessionDetail; onClose: () => void }) {
     }
   };
   return (
-    <Sheet title="/memory" onClose={props.onClose}>
+    <Sheet
+      title={t("session.memory.title")}
+      command="memory"
+      about={t("session.memory.about")}
+      onClose={props.onClose}
+    >
       <ul class="pick-list">
         <For each={settings()?.memory ?? []}>
           {(f) => (
@@ -604,13 +677,20 @@ export function MemorySheet(props: { d: SessionDetail; onClose: () => void }) {
                   type="button"
                   onClick={() => setOpen(open() === f.path ? null : f.path)}
                 >
-                  {f.path}
+                  {homePath(f.path)}
                 </button>
-                <span class="muted">{memoryNote(f)}</span>
+                <span class="muted">
+                  {[
+                    scopeName(f.scope),
+                    f.text == null
+                      ? t("session.memory.missing")
+                      : t("session.memory.lines", { n: f.text.split("\n").length }),
+                  ].join(" · ")}
+                </span>
               </li>
               <Show when={open() === f.path}>
                 <li>
-                  <textarea ref={area} rows={12} style="flex:1;font:12.5px var(--mono)" aria-label={f.path}>
+                  <textarea ref={area} class="memory-text" rows={12} aria-label={f.path}>
                     {f.text ?? ""}
                   </textarea>
                 </li>
@@ -634,7 +714,7 @@ export function MemorySheet(props: { d: SessionDetail; onClose: () => void }) {
                 />{" "}
                 {t("session.memory.auto")}
               </label>
-              <span class="muted">{s().auto_memory ?? ""}</span>
+              <span class="muted">{homePath(s().auto_memory ?? "")}</span>
             </li>
           )}
         </Show>

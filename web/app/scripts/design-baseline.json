@@ -14,7 +14,6 @@
     "src/pages/session/Inspect.tsx": 1,
     "src/pages/session/Panel.tsx": 5,
     "src/pages/session/SessionPage.tsx": 4,
-    "src/pages/session/Sheets.tsx": 3,
     "src/pages/shared/NoSource.tsx": 2,
     "src/pages/view/Drawer.tsx": 3
   },
@@ -29,7 +28,7 @@
     "src/pages/session/Foot.tsx": 1,
     "src/pages/session/Panel.tsx": 11,
     "src/pages/session/PermissionCard.tsx": 1,
-    "src/pages/session/Sheets.tsx": 10,
+    "src/pages/session/Sheets.tsx": 2,
     "src/pages/systeme/Systeme.tsx": 3
   },
   "spacing": {

@@ -1,11 +1,11 @@
 import type { CommandEntry } from "../../gen/CommandEntry";
 import type { ContextCache } from "../../gen/ContextCache";
 import type { HookRow } from "../../gen/HookRow";
-import type { MemoryFile } from "../../gen/MemoryFile";
 import type { PermissionMode } from "../../gen/PermissionMode";
 import type { PermissionRuleRow } from "../../gen/PermissionRuleRow";
 import type { RuleBehavior } from "../../gen/RuleBehavior";
 import type { SessionSettings } from "../../gen/SessionSettings";
+import { t } from "../../i18n";
 import { http } from "../../net";
 
 /** The footer line of each permission mode, as Claude Code words it. */
@@ -102,10 +102,6 @@ export function hooksByEvent(hooks: HookRow[]): [string, HookRow[]][] {
   return [...by];
 }
 
-/** What `/memory` says of a file beside its path: its scope, and its size or that it is missing. */
-export const memoryNote = (f: MemoryFile): string =>
-  `${f.scope} · ${f.text == null ? "—" : `${f.text.split("\n").length} l.`}`;
-
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
 /** A model as a person says it: `claude-sonnet-5-5` is « Sonnet 5.5 », `gpt-5.2-codex` « GPT-5.2 Codex ». What
@@ -127,3 +123,73 @@ export function modelName(id: string): string {
 /** The cost of a session, or nothing when it is zero (« $0.00 » on a subscription says nothing). */
 export const spent = (cost: string): string | null =>
   /^\$?\s?0+([.,]0+)?\s?\$?$/.test(cost.trim()) ? null : cost;
+
+/** The text of `session.<group>.<value>` when the catalog has one, else the value as it came. */
+const named = (group: string, value: string): string => {
+  const key = `session.${group}.${value.toLowerCase().replace(/[^a-z]+/g, "_")}`;
+  const text = t(key as never);
+  return text === key ? value : text;
+};
+
+/** Where a setting comes from (`user`, `project`, `local`…), in words. */
+export const scopeName = (scope: string) => named("scope", scope);
+/** The state of an MCP server (`connected`, `failed`…), in words. */
+export const statusName = (status: string) => named("mcp_state", status);
+/** How an account signs in (`oauth`, `api_key`…), in words. */
+export const methodName = (method: string) => named("accounts.method", method);
+/** A provider as its brand writes it. */
+export const providerName = (provider: string) =>
+  ({ anthropic: "Anthropic", openai: "OpenAI", gemini: "Gemini", google: "Google" })[provider] ?? provider;
+/** A hook event (`PreToolUse`…) as the moment it fires. */
+export const eventName = (event: string) => named("hooks.on", event);
+
+/** The rules of a behavior by the file they come from, each file once, in the order first met. */
+export function byFile(rules: PermissionRuleRow[]): [string, PermissionRuleRow[]][] {
+  const by = new Map<string, PermissionRuleRow[]>();
+  for (const r of rules) by.set(r.origin, [...(by.get(r.origin) ?? []), r]);
+  return [...by];
+}
+
+/** A permission rule said as a sentence: `Bash(npm test:*)` is « Lancer « npm test … » ». */
+export function ruleSentence(rule: string): string {
+  const m = /^([\w-]+)(?:\((.*)\))?$/.exec(rule.trim());
+  if (!m) return rule;
+  const tool = m[1] ?? "";
+  const arg = m[2]?.replace(/:\*$|\s\*$/, " …");
+  if (tool.startsWith("mcp__")) {
+    const [, server = "", name = ""] = tool.split("__");
+    return name
+      ? t("session.rule.mcp_tool", { tool: name.replaceAll("_", " "), server })
+      : t("session.rule.mcp", { server });
+  }
+  const say = (key: string, vars: Record<string, string> = {}) => t(key as never, vars);
+  switch (tool) {
+    case "Bash":
+      return arg ? say("session.rule.bash", { cmd: arg }) : say("session.rule.bash_all");
+    case "Read":
+    case "Glob":
+    case "Grep":
+      return arg ? say("session.rule.read", { path: arg }) : say("session.rule.read_all");
+    case "Edit":
+    case "Write":
+    case "MultiEdit":
+    case "NotebookEdit":
+      return arg ? say("session.rule.edit", { path: arg }) : say("session.rule.edit_all");
+    case "WebFetch":
+      return arg
+        ? say("session.rule.fetch", { site: arg.replace(/^domain:/, "") })
+        : say("session.rule.fetch_all");
+    case "WebSearch":
+      return say("session.rule.search");
+    default:
+      return arg ? say("session.rule.tool_arg", { tool, arg }) : say("session.rule.tool", { tool });
+  }
+}
+
+/** Two names of one model: `claude-opus-5-5` and `opus-5.5 · high` are the same choice. */
+export const sameModel = (a: string, b: string) =>
+  modelName(a.split(" · ")[0] ?? "") === modelName(b.split(" · ")[0] ?? "");
+
+/** The rows of `/model` and of the model pill: the session's own model once, under the name the host lists. */
+export const modelChoices = <M extends { name: string }>(rows: M[]): M[] =>
+  rows.filter((m, i) => !rows.some((o, j) => j > i && sameModel(o.name, m.name)));

@@ -22,7 +22,7 @@ import { cycleTheme, theme } from "../../theme";
 import { composerInsert, dismissable, setComposerInsert, setKeysOpen, toast } from "../../ui";
 import { levelOf } from "../../ui/Autonomy";
 import { branchSession } from "./branch";
-import { modelName, shellCommand, shellOutput } from "./context";
+import { modelChoices, modelName, sameModel, shellCommand, shellOutput } from "./context";
 import { exitSession } from "./exit";
 import { answerText, exportSession } from "./exportText";
 import { Foot, UsageCard } from "./Foot";
@@ -393,7 +393,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
 
   /** The models, then the efforts, then the accounts when there are several: one list behind the model pill. */
   const modelOptions = (): Option[] => [
-    ...modelRows(props.d.models, props.d.head.model).map((m, i) => ({
+    ...modelChoices(modelRows(props.d.models, props.d.head.model)).map((m, i) => ({
       label: modelName(m.name),
       value: `model:${m.name}`,
       group: i === 0 ? t("session.pill.model") : undefined,
@@ -852,7 +852,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
           value=""
           shown={modelLabel()}
           chosen={(o) =>
-            o.value === `model:${props.d.head.model}` ||
+            (o.value.startsWith("model:") && sameModel(o.value.slice(6), props.d.head.model)) ||
             o.value === `effort:${effort()}` ||
             o.value === `account:${props.d.head.account}`
           }

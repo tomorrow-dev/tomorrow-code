@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cacheHit, FOOTMODE, hooksByEvent, memoryNote, missLine, rulesOf, skillRows } from "./context";
+import { cacheHit, FOOTMODE, hooksByEvent, missLine, rulesOf, skillRows } from "./context";
 import { parseSlash } from "./slash";
 import { fr } from "./strings";
 
@@ -87,11 +87,6 @@ describe("/hooks", () => {
 });
 
 describe("/memory", () => {
-  it("tells the scope of each file, and its lines or that it is missing", () => {
-    expect(memoryNote({ scope: "Project", path: "/p/CLAUDE.md", text: "a\nb" })).toBe("Project · 2 l.");
-    expect(memoryNote({ scope: "User", path: "/h/CLAUDE.md", text: null })).toBe("User · —");
-  });
-
   it("opens its sheet bare, and goes to the host as text with arguments", () => {
     const say = { cost: "", help: "", usage: "" };
     expect(parseSlash("/memory", say)).toEqual({ sheet: "memory" });

@@ -1237,3 +1237,70 @@ textarea.cmp-big {
 .pg-session .mates {
   width: 360px;
 }
+
+/* Feuilles des commandes : titre en mots, commande à côté, une phrase d'explication */
+.sheet-head .sheet-title {
+  margin: 0;
+  color: var(--strong);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-weight: 600;
+}
+.sheet-head .sheet-cmd {
+  color: var(--faint);
+  font: var(--fs-xs) / var(--lh-xs) var(--mono);
+}
+.sheet-head .grow,
+.pick-list .grow {
+  flex: 1;
+  min-width: 0;
+}
+.sheet-about {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4) 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.pick-list .sheet-group {
+  margin-top: var(--sp-3);
+  color: var(--strong);
+  font-weight: 600;
+}
+.pick-list .sheet-file {
+  color: var(--faint);
+  font: var(--fs-xs) / var(--lh-xs) var(--mono);
+}
+.pick-list .rule code,
+.pick-list .sheet-group code {
+  font-size: var(--fs-xs);
+}
+.pick-list .rule .btn {
+  opacity: 0;
+}
+.pick-list .rule:hover .btn,
+.pick-list .rule .btn:focus-visible {
+  opacity: 1;
+}
+.sheet-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.model-grid {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+}
+.model-grid > .btn {
+  justify-content: flex-start;
+}
+.model-grid > .btn[aria-current] {
+  color: var(--strong);
+  font-weight: 600;
+}
+.memory-text {
+  flex: 1;
+  font: var(--fs-xs) / var(--lh-xs) var(--mono);
+}
