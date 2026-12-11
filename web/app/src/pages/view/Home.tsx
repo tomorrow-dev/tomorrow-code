@@ -137,9 +137,6 @@ export default function Home() {
             <AgentCount sessions={state.sessions.filter((s) => inScope(s.project))} />
             <UpToYou />
             <FirstWin items={items()} />
-            <Show when={waiting() === 0}>
-              <p class="hm-calm">{t("home.calm")}</p>
-            </Show>
             <Show when={lines().length > 0 || clear().length > 0 || mine().length > 0}>
               <section class="hm-sec" aria-label={t("home.projects")}>
                 <h2>
