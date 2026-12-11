@@ -130,6 +130,7 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS messages_by_session ON messages(session_id, seq);
+CREATE INDEX IF NOT EXISTS messages_by_time ON messages(session_id, seq, role, created_at);
 CREATE TABLE IF NOT EXISTS account_switches (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id TEXT NOT NULL REFERENCES sessions(id),
@@ -1184,6 +1185,15 @@ pub struct SessionSummary {
     pub pr: Option<i64>,
 }
 
+/// When a session ran, in milliseconds since the epoch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionSpan {
+    /// Its first user message.
+    pub first_ms: i64,
+    /// Its last message.
+    pub last_ms: i64,
+}
+
 impl SessionSummary {
     /// Its title: the name it was given, the small model's, or its first prompt, cut at 80
     /// characters.
@@ -1322,6 +1332,31 @@ impl Journal {
             });
         }
         Ok(found)
+    }
+
+    /// When the sessions of `cwd` whose last message is at or after `since_ms` ran: from their
+    /// first user message to their last message. Subagent sessions are left out, as for
+    /// [`Journal::recent_sessions`]. Only `messages_by_time` is read, never a message: the time
+    /// of the agent of a review costs no scan of the journal.
+    pub fn session_spans(&self, cwd: &str, since_ms: i64) -> Result<Vec<SessionSpan>, Error> {
+        let mut statement = self.conn.prepare_cached(&format!(
+            "SELECT COALESCE(first_ms, last_ms), last_ms FROM (
+                 SELECT (SELECT m.created_at FROM messages m WHERE m.session_id = s.id
+                         AND m.role = 'user' ORDER BY m.seq LIMIT 1) AS first_ms,
+                        (SELECT m.created_at FROM messages m WHERE m.session_id = s.id
+                         ORDER BY m.seq DESC LIMIT 1) AS last_ms
+                 FROM sessions s WHERE s.cwd = ?1 AND s.parent_id IS NULL
+                      AND s.archived_at IS NULL AND {}
+             ) WHERE last_ms >= ?2",
+            tombstone::SESSION_VISIBLE
+        ))?;
+        let rows = statement.query_map(params![cwd, since_ms], |row| {
+            Ok(SessionSpan {
+                first_ms: row.get(0)?,
+                last_ms: row.get(1)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Keeps a prompt the person typed in `cwd`, for ↑ and Ctrl+R.

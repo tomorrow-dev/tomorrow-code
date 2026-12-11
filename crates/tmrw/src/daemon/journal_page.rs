@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use tmrw_store::{Journal, ObservedTicket};
+use tmrw_store::{Journal, ObservedTicket, SessionSpan};
 use tmrw_web_types::{
     Bilan, BilanItem, BilanPeriod, BilanProject, Delivered, History, HistoryDay, HistoryItem,
     JournalHit, Session, SessionState, Stuck, StuckKind,
@@ -37,9 +37,8 @@ pub(super) struct Filter {
     pub(super) hits_from: usize,
 }
 
-/// The reviews computed lately, by period and scope: reading the time of the agent scans the
-/// journal (up to seconds on a large one), and the page asks again on each visit. A review is
-/// kept `REVIEW_KEPT` at most, and until a session ends.
+/// The reviews computed lately, by period and scope: the page asks again on each visit. A review
+/// is kept `REVIEW_KEPT` at most, and until a session ends.
 #[derive(Default)]
 pub(super) struct Reviews(Mutex<Vec<Kept>>);
 
@@ -113,8 +112,8 @@ pub(super) struct JournalPage<'a> {
     pilot: Vec<Delivered>,
     /// The projects a review is narrowed to; every project when `None`.
     within: Option<Vec<String>>,
-    /// Whether a review reads the time of the sessions, the costly part: up to `PER_PROJECT`
-    /// sessions of each project.
+    /// Whether a review reads the time of the sessions: when each session of the period began and
+    /// ended.
     agent_time: bool,
 }
 
@@ -354,19 +353,19 @@ impl<'a> JournalPage<'a> {
                     .filter(|item| (start..end).contains(&item.at))
                     .count()) as u32
         };
-        let items = if self.agent_time {
-            self.items()
+        let spans = if self.agent_time {
+            self.spans(before)
         } else {
             Vec::new()
         };
         // The time of each session inside the period only: one that began weeks ago and ended in
         // it counts its part, never its whole span.
         let agent_secs = |start: i64, end: i64| {
-            items
+            spans
                 .iter()
-                .map(|item| {
-                    let begun = item.at - i64::from(item.secs);
-                    u64::try_from((item.at.min(end) - begun.max(start)).max(0)).unwrap_or(0)
+                .map(|span| {
+                    let (begun, at) = (span.first_ms / 1000, span.last_ms / 1000);
+                    u64::try_from((at.min(end) - begun.max(start)).max(0)).unwrap_or(0)
                 })
                 .sum()
         };
@@ -469,6 +468,17 @@ impl<'a> JournalPage<'a> {
             stuck,
             drift: None,
         }
+    }
+
+    /// When the sessions of the projects counted ran, those still running at `since` (seconds) or
+    /// after.
+    fn spans(&self, since: i64) -> Vec<SessionSpan> {
+        self.projects
+            .iter()
+            .filter(|project| self.counts(project))
+            .filter_map(|project| self.journal.session_spans(project, since * 1000).ok())
+            .flatten()
+            .collect()
     }
 
     /// The tickets that became delivered since `since` (seconds), oldest first, once each: a
