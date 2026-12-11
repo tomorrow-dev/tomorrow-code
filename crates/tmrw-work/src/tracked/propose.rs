@@ -191,19 +191,19 @@ impl TrackedStore {
     }
 }
 
-/// A clean title for a sentence told by the person: no end punctuation, a verb up front when it
-/// names a thing, a capital first letter.
+/// The title of a sentence told by the person, in its own words: its first sentence without the
+/// end punctuation, a capital first letter and nothing else changed.
 fn goal_title(goal: &str) -> String {
-    let text = goal.trim().trim_end_matches(['.', '!', ' ']);
-    let low = text.to_lowercase();
-    let thing = ["un ", "une ", "des ", "le ", "la ", "les ", "l'"]
-        .iter()
-        .any(|article| low.starts_with(article));
-    let text = if thing {
-        format!("Créer {text}")
-    } else {
-        text.to_owned()
-    };
+    let text = goal.trim();
+    let end = text
+        .char_indices()
+        .find(|&(at, c)| {
+            c == '\n'
+                || (matches!(c, '.' | '!' | '?')
+                    && text[at + c.len_utf8()..].starts_with(char::is_whitespace))
+        })
+        .map_or(text.len(), |(at, _)| at);
+    let text = text[..end].trim().trim_end_matches(['.', '!', '?', ' ']);
     let mut chars = text.chars();
     chars.next().map_or_else(String::new, |first| {
         first.to_uppercase().chain(chars).collect()
