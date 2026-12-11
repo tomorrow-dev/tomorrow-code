@@ -3,7 +3,7 @@
 //! follows their cards; a session page projects the events its worker sends over the control
 //! channel, from the moment the daemon hears them.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -3350,9 +3350,25 @@ impl Vue {
         );
         self.routines = routines;
         let mut projects = BTreeMap::new();
-        let paths = cards
+        let worked: BTreeSet<String> = cards
             .iter()
             .map(|card| super::backlog::project_of(&card.cwd).display().to_string())
+            .collect();
+        let home = std::env::var("HOME").ok();
+        // The home folder, or a folder out of git that holds other projects, is where a session
+        // started, never a project; one added by hand stays.
+        let holder = |path: &str| {
+            home.as_deref() == Some(path)
+                || (worked.iter().chain(added).any(|other| {
+                    other
+                        .strip_prefix(path)
+                        .is_some_and(|rest| rest.starts_with('/'))
+                }) && !Path::new(path).join(".git").exists())
+        };
+        let paths = worked
+            .iter()
+            .filter(|path| !holder(path))
+            .cloned()
             .chain(added.iter().cloned());
         for path in paths {
             if projects.contains_key(&path) {

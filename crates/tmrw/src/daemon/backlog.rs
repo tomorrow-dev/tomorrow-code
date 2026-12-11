@@ -23,17 +23,27 @@ fn linked_worktree(root: &Path) -> bool {
     root.join(".git").is_file()
 }
 
-/// The project a session working in `cwd` belongs to: the folder holding `.tmrw/worktrees/` when
-/// `cwd` is the worktree of an item, `cwd` itself otherwise.
+/// The project a session working in `cwd` belongs to: the folder holding `.tmrw/worktrees/` or
+/// `.claude/worktrees/` when `cwd` is a worktree under it, the main checkout when `cwd` is a linked
+/// git worktree elsewhere, `cwd` itself otherwise. A worktree is never a project.
 pub(super) fn project_of(cwd: &Path) -> PathBuf {
     let parts: Vec<_> = cwd.components().collect();
-    parts
-        .windows(2)
-        .position(|pair| pair[0].as_os_str() == ".tmrw" && pair[1].as_os_str() == "worktrees")
-        .map_or_else(
-            || cwd.to_path_buf(),
-            |at| parts[..at].iter().collect::<PathBuf>(),
-        )
+    if let Some(at) = parts.windows(2).position(|pair| {
+        matches!(pair[0].as_os_str().to_str(), Some(".tmrw" | ".claude"))
+            && pair[1].as_os_str() == "worktrees"
+    }) {
+        return parts[..at].iter().collect();
+    }
+    main_checkout(cwd).unwrap_or_else(|| cwd.to_path_buf())
+}
+
+/// The main checkout of the linked worktree `root` (its `.git` is a file naming its git folder).
+fn main_checkout(root: &Path) -> Option<PathBuf> {
+    let pointer = std::fs::read_to_string(root.join(".git")).ok()?;
+    let gitdir = root.join(pointer.strip_prefix("gitdir:")?.trim());
+    let common = std::fs::read_to_string(gitdir.join("commondir")).ok()?;
+    let common = gitdir.join(common.trim()).canonicalize().ok()?;
+    Some(common.parent()?.to_path_buf())
 }
 
 /// The items the pilot delivered since `from` (seconds), newest first, read from its journal of
@@ -973,7 +983,24 @@ mod tests {
     fn a_session_in_the_worktree_of_an_item_belongs_to_the_project() {
         let tree = Path::new("/w/p/.tmrw/worktrees/aaa1-x");
         assert_eq!(project_of(tree), Path::new("/w/p"));
+        assert_eq!(
+            project_of(Path::new("/w/p/.claude/worktrees/pr-62")),
+            Path::new("/w/p")
+        );
         assert_eq!(project_of(Path::new("/w/p")), Path::new("/w/p"));
+    }
+
+    #[test]
+    fn a_linked_worktree_elsewhere_belongs_to_its_main_checkout() {
+        let dir = tempfile::tempdir().unwrap();
+        let main = dir.path().join("p");
+        let gitdir = main.join(".git/worktrees/slot-1");
+        let tree = dir.path().join("slot-1");
+        std::fs::create_dir_all(&gitdir).unwrap();
+        std::fs::create_dir_all(&tree).unwrap();
+        std::fs::write(gitdir.join("commondir"), "../..\n").unwrap();
+        std::fs::write(tree.join(".git"), format!("gitdir: {}\n", gitdir.display())).unwrap();
+        assert_eq!(project_of(&tree), main.canonicalize().unwrap());
     }
 
     #[test]
