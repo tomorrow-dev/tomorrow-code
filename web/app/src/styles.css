@@ -1952,8 +1952,9 @@ button.item:hover {
     padding: 0;
   }
   .ctx .name,
-  .ctx > .i,
+  .ctx > .i:last-child,
   .nav .txt,
+  .rail-foot .txt,
   .nav kbd,
   .nav .meta,
   .nav-gap,
@@ -2000,8 +2001,9 @@ body.compact-rail .rail-foot a {
   padding: 0;
 }
 body.compact-rail .ctx .name,
-body.compact-rail .ctx > .i,
+body.compact-rail .ctx > .i:last-child,
 body.compact-rail .nav .txt,
+body.compact-rail .rail-foot .txt,
 body.compact-rail .nav kbd,
 body.compact-rail .nav .meta,
 body.compact-rail .nav-gap,
