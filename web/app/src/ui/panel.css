@@ -1,0 +1,75 @@
+/* ui/Panel : le détail à droite, par-dessus la page sans la rétrécir. */
+.panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 45;
+  width: clamp(360px, var(--w, var(--panel)), 60vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-panel);
+}
+.panel[open] {
+  display: flex;
+  flex-direction: column;
+}
+.panel-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.panel-grip:hover,
+.panel-grip:focus-visible {
+  outline: none;
+  background: var(--border-strong);
+}
+.panel-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--head);
+  padding: 0 var(--sp-4) 0 var(--sp-5);
+  border-bottom: 1px solid var(--border);
+}
+.panel-head .grow {
+  flex: 1;
+}
+.panel-id {
+  color: var(--muted);
+  font: var(--fs-xs) / var(--lh-xs) var(--mono);
+}
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding: var(--sp-5);
+}
+.panel-body > h2 {
+  margin: 0;
+  color: var(--strong);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-xl);
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .panel {
+    width: 100vw;
+  }
+  .panel-grip {
+    display: none;
+  }
+}
