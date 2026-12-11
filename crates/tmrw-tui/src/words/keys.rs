@@ -47,14 +47,6 @@ const LIST_KEYS: Localized = Localized::new(
     "{} · ↑↓ déplace · Entrée choisit · Échap ferme",
     "{} · ↑↓ move · Enter chooses · Esc closes",
 );
-const DIRECT: Localized = Localized::new(
-    "Mode direct : ce dossier, sans ticket ni worktree. /depth passe en autonome.",
-    "Direct mode: this directory, no ticket or worktree. /depth switches to autonomous.",
-);
-const AUTONOMOUS: Localized = Localized::new(
-    "Mode autonome : cadrage, puis travail en autonomie. /depth passe en direct.",
-    "Autonomous mode: framing, then work on its own. /depth switches to direct.",
-);
 const UNKNOWN: Localized = Localized::new(
     "Commande inconnue /{}. Commandes : {}",
     "Unknown command /{}. Commands: {}",
@@ -78,14 +70,6 @@ const BUILT_IN: Localized = Localized::new("intégrée", "built-in");
 /// The title of a list over the conversation, with its keys.
 pub(crate) fn list_title(lang: Lang, title: &str) -> String {
     LIST_KEYS.fill(lang, &[&title])
-}
-
-/// The line that announces the depth an intention starts at.
-pub(crate) fn depth(lang: Lang, depth: tmrw_core::Depth) -> &'static str {
-    match depth {
-        tmrw_core::Depth::Direct => DIRECT.get(lang),
-        tmrw_core::Depth::Autonomous => AUTONOMOUS.get(lang),
-    }
 }
 
 /// A line that names no command, with the commands there are.

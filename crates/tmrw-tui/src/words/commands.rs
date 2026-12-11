@@ -75,7 +75,6 @@ const FRENCH: &[(&str, &str)] = &[
         "les fichiers de réglages et les valeurs que chacun décide",
     ),
     ("delete", "efface cette session du journal et la quitte"),
-    ("depth", "bascule entre mode direct et mode autonome"),
     (
         "desktop",
         "Continue la session dans l'application de bureau",

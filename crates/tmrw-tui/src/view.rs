@@ -3441,7 +3441,6 @@ mod tests {
             cwd: "/work".into(),
             effort: None,
         })
-        .with_depth(tmrw_core::Depth::Direct)
     }
 
     fn screen(app: &mut App, width: u16, height: u16) -> String {
@@ -6328,8 +6327,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
                     permission_mode: "plan".into(),
                     cwd: text.clone(),
                     effort: None,
-                })
-                .with_depth(tmrw_core::Depth::Direct);
+                });
                 footer.send(text.clone());
                 let shown = whole_screen(&mut footer, width, 20);
                 assert!(shown.contains("working"), "{width}: {shown}");

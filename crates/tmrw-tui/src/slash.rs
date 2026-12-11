@@ -94,7 +94,6 @@ const COMMANDS: &[&dyn SlashCommand] = &[
     &ListAgentsCommand,
     &ThemeCommand,
     &Recap,
-    &Depth,
     &Full,
     &Team,
     &Tasks,
@@ -812,23 +811,6 @@ impl SlashCommand for VimToggle {
             false => "Editor mode set to normal. Using standard (readline) keyboard bindings.",
         };
         app.notice(Level::Info, message);
-    }
-}
-
-/// `/depth`: switches the session between direct and autonomous.
-struct Depth;
-
-impl SlashCommand for Depth {
-    fn name(&self) -> &'static str {
-        "depth"
-    }
-
-    fn summary(&self) -> &'static str {
-        "switch between direct and autonomous mode"
-    }
-
-    fn run(&self, app: &mut App, _args: &str) {
-        app.toggle_depth();
     }
 }
 
@@ -3329,7 +3311,6 @@ mod tests {
             cwd: "/".into(),
             effort: None,
         })
-        .with_depth(tmrw_core::Depth::Direct)
     }
 
     /// The undo of the last turn that changed files, as the interruption dialog asks it.

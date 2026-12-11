@@ -1744,12 +1744,12 @@ impl Backend for DaemonBackend {
                     },
                 }
             }
+            // Direct by default, as in Claude Code: only an intention marked autonomous is framed.
             Command::Intent {
-                text, autonomous, ..
-            } if autonomous.unwrap_or_else(|| {
-                tmrw_core::Depth::choose(&text) == tmrw_core::Depth::Autonomous
-            }) =>
-            {
+                text,
+                autonomous: Some(true),
+                ..
+            } => {
                 let journal = self.data.join("journal.db");
                 let launched = super::intent::launch(
                     Some(&journal),

@@ -176,8 +176,6 @@ pub enum Action {
     Interrupt,
     /// Shift+Tab: the next permission mode.
     CycleMode,
-    /// Meta+D: switches between direct and autonomous mode.
-    ToggleDepth,
     /// Meta+A: cuts or restarts the backlog pilot of the project.
     TogglePilot,
     /// Meta+S: goes on with the account the status line offers, its own being nearly full.
@@ -439,8 +437,6 @@ pub struct App {
     switch: Option<Switch>,
     /// The session whose first prompt of this run went to the host, which titles it.
     titled: Option<String>,
-    /// The depth chosen for the intention of this session, once it is known.
-    depth: Option<tmrw_core::Depth>,
     /// The name or title of the session, as the journal has it; read again at each turn's end.
     session_name: Option<String>,
     /// What the person added to `/rewind` (`add context`), told to the model once it ran.
@@ -687,7 +683,6 @@ impl App {
             dismissed: None,
             switch: None,
             titled: None,
-            depth: None,
             session_name: None,
             rewind_context: None,
             rewind_mode: None,
@@ -1342,15 +1337,6 @@ impl App {
         self.lines = LineCache::default();
     }
 
-    /// Tests that count the entries of a first prompt start with the depth already chosen, so its
-    /// announcement does not join the conversation.
-    #[cfg(test)]
-    pub(crate) fn with_depth(mut self, depth: tmrw_core::Depth) -> Self {
-        self.depth = Some(depth);
-        self
-    }
-
-    /// `/depth`: switches between direct and autonomous, and says which one stands.
     /// Meta+A: cuts the backlog pilot of the project, or restarts it.
     fn toggle_pilot(&mut self) {
         let Some(host) = self.host() else {
@@ -1378,12 +1364,6 @@ impl App {
             ),
             Err(message) => self.notice(Level::Warning, format!("Go: {message}")),
         }
-    }
-
-    pub(crate) fn toggle_depth(&mut self) {
-        let depth = self.depth.unwrap_or(tmrw_core::Depth::Direct).toggled();
-        self.depth = Some(depth);
-        self.notice(Level::Info, crate::words::keys::depth(self.lang, depth));
     }
 
     /// `/recap`: asks the core for the recap of the session now.
@@ -3234,33 +3214,6 @@ impl App {
         if asks_deeper(&text) {
             self.notice(Level::Info, "Deeper reasoning requested for this turn");
         }
-        let first = self.titled.as_deref() != Some(self.header.session_id.as_str());
-        if self.depth.is_none() {
-            let depth = tmrw_core::Depth::choose(&text);
-            self.depth = Some(depth);
-            self.notice(Level::Info, crate::words::keys::depth(self.lang, depth));
-        }
-        if first && self.depth == Some(tmrw_core::Depth::Autonomous) {
-            let filed = match &self.host {
-                Some(host) => host.launch_autonomous(&text),
-                None => Err(String::new()),
-            };
-            match filed {
-                Ok(()) => {
-                    self.notice(
-                        Level::Info,
-                        "Filed as autonomous work: the planner frames it with questions in the inbox.",
-                    );
-                    return None;
-                }
-                Err(message) => {
-                    if !message.is_empty() {
-                        self.notice(Level::Error, &message);
-                    }
-                    self.frame_here();
-                }
-            }
-        }
         if self.titled.as_deref() != Some(self.header.session_id.as_str()) {
             self.titled = Some(self.header.session_id.clone());
             if let Some(host) = &self.host {
@@ -3273,23 +3226,6 @@ impl App {
             Ok(()) => None,
             Err((text, images)) => Some(self.prompt(text, images)),
         }
-    }
-
-    /// A big intention that no daemon takes is framed in this session: plan mode, the open
-    /// questions in one form (a tab each), then a short plan to approve before anything changes.
-    fn frame_here(&mut self) {
-        if let Some(control) = &self.control {
-            let mode = control.restore_mode("plan");
-            if mode != self.header.permission_mode {
-                self.header.permission_mode = mode;
-                self.status_line.invalidate();
-            }
-        }
-        self.tell_model(FRAMING.to_owned());
-        self.notice(
-            Level::Info,
-            "Framing here: the questions come in one form, then a plan to approve.",
-        );
     }
 
     /// Whether `text` needs preparing before it goes: a skill or command, or mentioned files.
@@ -4369,7 +4305,6 @@ impl App {
             }
             Action::Interrupt | Action::Complete => {}
             Action::CycleMode => self.cycle_mode(),
-            Action::ToggleDepth => self.toggle_depth(),
             Action::TogglePilot => self.toggle_pilot(),
             Action::SwitchAccount => self.switch_account(),
             Action::FullHistory => return self.full_history(),
@@ -5675,12 +5610,6 @@ impl App {
     }
 }
 
-/// What the model is told of a big intention framed in the session (the built-in method).
-const FRAMING: &str = "This is a big intention: frame it before any change. Ask every open \
-     question the code and the request do not settle in one AskUserQuestion call (up to four, \
-     the recommended option first), then present a short plan with ExitPlanMode and wait for its \
-     approval.";
-
 /// The word of `/add-dir` that also saves the directory in the local settings.
 const REMEMBER: &str = "--remember";
 
@@ -5766,7 +5695,6 @@ mod tests {
             cwd: "/work".into(),
             effort: None,
         })
-        .with_depth(tmrw_core::Depth::Direct)
     }
 
     #[derive(Debug)]
@@ -6916,7 +6844,7 @@ mod tests {
     }
 
     #[test]
-    fn a_big_intention_without_a_daemon_is_framed_in_plan_mode_before_any_change() {
+    fn a_big_intention_goes_direct_as_in_claude_code() {
         let mut app = App::new(Header {
             model: "m".into(),
             session_id: "0123456789abcdef".into(),
@@ -6929,14 +6857,8 @@ mod tests {
         let Some(Command::Prompt { text, .. }) = app.send(intention.into()) else {
             panic!("the intention goes to the session");
         };
-        assert_eq!(app.header.permission_mode, "plan");
-        assert!(text.starts_with(&format!("[tmrw] {FRAMING}")), "{text}");
-        assert!(text.ends_with(intention));
-        app.on_event(&turn_end());
-        let Some(Command::Prompt { text, .. }) = app.send("a small fix".into()) else {
-            panic!("a prompt goes out");
-        };
-        assert_eq!(text, "a small fix", "framed once, at the first prompt");
+        assert_eq!(app.header.permission_mode, "default");
+        assert_eq!(text, intention);
     }
 
     #[test]

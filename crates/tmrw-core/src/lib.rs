@@ -15,7 +15,6 @@ mod clock;
 mod context;
 mod cost;
 mod delivery;
-mod depth;
 mod desk;
 mod edit;
 mod effort;
@@ -90,7 +89,6 @@ pub use catalog::{CommandCatalog, CommandEntry, CommandKind, SkillShown};
 pub use chapter::chapter_text;
 pub use checkout::{Checkout, Repository};
 pub use cost::{BudgetStage, TicketBudget, TreeCost};
-pub use depth::Depth;
 pub use edit::{CompactTrigger, ContextEdit, JournaledEdit};
 pub use escalation::Rung;
 pub use executor::{
