@@ -1,8 +1,9 @@
 //! What is new after an update (decision « Nouveautés après une mise à jour », 2026-12-08): the
 //! short « Nouveautés » / « What's new » sections of `CHANGELOG.md`, compiled into the binary, so
-//! they read offline. [`Changelog`] extracts them, [`SeenVersion`] remembers the last version the
-//! person was told about, and [`ReleaseNotes`] puts the two together for the screen and the CLI.
+//! they read offline. [`Changelog`] extracts them, [`SeenNotes`] remembers the lines the person was
+//! told about, and [`ReleaseNotes`] puts the two together for the screen and the CLI.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -118,20 +119,6 @@ impl Changelog {
             .unwrap_or_default()
     }
 
-    /// The notes of the versions after `seen` up to `current`, the newest first, five lines at
-    /// most.
-    pub fn since(&self, seen: Version, current: Version, lang: Lang) -> Vec<String> {
-        self.entries
-            .iter()
-            .filter(|entry| {
-                self.stands_for(entry, current)
-                    .is_some_and(|version| version > seen && version <= current)
-            })
-            .flat_map(|entry| entry.notes(lang).iter().cloned())
-            .take(CUMULATIVE_LINES)
-            .collect()
-    }
-
     /// Every version that has notes, newest first, each under its number.
     pub fn all(&self, current: Version, lang: Lang) -> Vec<(Version, Vec<String>)> {
         self.entries
@@ -145,32 +132,59 @@ impl Changelog {
     }
 }
 
-/// The last version whose news the person has been told, a marker in the data directory.
+/// The lines of news the person has been told, by their content: each nightly stands for a new
+/// version, and the work in progress would come back with each one if the version were the key. A
+/// marker in the data directory, one hash per line.
 #[derive(Debug, Clone)]
-pub struct SeenVersion {
+pub struct SeenNotes {
     marker: PathBuf,
+    /// The marker of the versions before the hashes: the version whose news was told.
+    version: PathBuf,
 }
 
-impl SeenVersion {
+impl SeenNotes {
     pub fn new(data_dir: &Path) -> Self {
         Self {
-            marker: data_dir.join("last-seen-version"),
+            marker: data_dir.join("seen-notes"),
+            version: data_dir.join("last-seen-version"),
         }
     }
 
-    /// `None` before the first launch.
-    pub fn read(&self) -> Option<Version> {
-        Version::parse(fs::read_to_string(&self.marker).ok()?.trim())
+    /// The hashes of the lines seen; those of the versions up to the one an older marker names,
+    /// read in `changelog` as `current` runs; `None` before the first launch.
+    fn read(&self, changelog: &Changelog, current: Version) -> Option<BTreeSet<String>> {
+        if let Ok(text) = fs::read_to_string(&self.marker) {
+            return Some(text.lines().map(str::to_owned).collect());
+        }
+        let seen = Version::parse(fs::read_to_string(&self.version).ok()?.trim())?;
+        Some(
+            [Lang::Fr, Lang::En]
+                .into_iter()
+                .flat_map(|lang| changelog.all(current, lang))
+                .filter(|(version, _)| *version <= seen)
+                .flat_map(|(_, lines)| lines)
+                .map(|line| line_hash(&line))
+                .collect(),
+        )
     }
 
     /// # Errors
     /// The marker cannot be written.
-    pub fn write(&self, version: Version) -> std::io::Result<()> {
+    fn write(&self, hashes: &BTreeSet<String>) -> std::io::Result<()> {
         if let Some(dir) = self.marker.parent() {
             fs::create_dir_all(dir)?;
         }
-        fs::write(&self.marker, version.to_string())
+        let text: String = hashes.iter().map(|hash| format!("{hash}\n")).collect();
+        fs::write(&self.marker, text)
     }
+}
+
+/// The key of a line of news: FNV-1a of its text, 64 bits in hexadecimal, the same in every build.
+fn line_hash(line: &str) -> String {
+    let hash = line.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("{hash:016x}")
 }
 
 /// The news of the running version, for the screen and `tmrw release-notes`.
@@ -178,7 +192,7 @@ impl SeenVersion {
 pub struct ReleaseNotes {
     changelog: Changelog,
     current: Version,
-    seen: SeenVersion,
+    seen: SeenNotes,
 }
 
 impl ReleaseNotes {
@@ -187,11 +201,11 @@ impl ReleaseNotes {
         Some(Self::new(
             Changelog::embedded(),
             Version::parse(current)?,
-            SeenVersion::new(data_dir),
+            SeenNotes::new(data_dir),
         ))
     }
 
-    pub fn new(changelog: Changelog, current: Version, seen: SeenVersion) -> Self {
+    pub fn new(changelog: Changelog, current: Version, seen: SeenNotes) -> Self {
         Self {
             changelog,
             current,
@@ -199,11 +213,18 @@ impl ReleaseNotes {
         }
     }
 
-    /// The block « New in X.Y.Z » with what changed since the last version seen; `None` on the
-    /// first launch, or when nothing is new for the person.
+    /// The block « New in X.Y.Z » with the lines not seen yet, the newest first, five at most;
+    /// `None` on the first launch, or when nothing is new for the person.
     pub fn unseen(&self, lang: Lang) -> Option<String> {
-        let seen = self.seen.read().filter(|seen| *seen < self.current)?;
-        let lines = self.changelog.since(seen, self.current, lang);
+        let seen = self.seen.read(&self.changelog, self.current)?;
+        let lines: Vec<String> = self
+            .changelog
+            .all(self.current, lang)
+            .into_iter()
+            .flat_map(|(_, lines)| lines)
+            .filter(|line| !seen.contains(&line_hash(line)))
+            .take(CUMULATIVE_LINES)
+            .collect();
         if lines.is_empty() {
             return None;
         }
@@ -214,10 +235,16 @@ impl ReleaseNotes {
         Some(format!("{title} {}\n{}", self.current, bullets(&lines)))
     }
 
-    /// Notes that the news of this version has been shown, or that there was none to show.
+    /// Notes that every line of news, in both languages, has been shown or had nothing to show.
     pub fn mark_seen(&self) {
+        let hashes = [Lang::Fr, Lang::En]
+            .into_iter()
+            .flat_map(|lang| self.changelog.all(self.current, lang))
+            .flat_map(|(_, lines)| lines)
+            .map(|line| line_hash(&line))
+            .collect();
         // A marker that cannot be written only shows the same news once more.
-        let _ = self.seen.write(self.current);
+        let _ = self.seen.write(&hashes);
     }
 
     /// The version that runs.
@@ -349,20 +376,6 @@ mod tests {
     }
 
     #[test]
-    fn the_cumulative_notes_are_newest_first_and_cut_at_five() {
-        let changelog = Changelog::parse(SAMPLE);
-        let lines = changelog.since(version("0.1.0"), version("0.1.2"), Lang::Fr);
-        assert_eq!(lines, ["Deux a", "Deux b", "Deux c", "Un a", "Un b"]);
-        let lines = changelog.since(version("0.1.1"), version("0.1.3"), Lang::En);
-        assert_eq!(lines, ["New one", "New two", "Two a", "Two b", "Two c"]);
-        assert!(
-            changelog
-                .since(version("0.1.2"), version("0.1.2"), Lang::En)
-                .is_empty()
-        );
-    }
-
-    #[test]
     fn the_embedded_changelog_has_notes_in_both_languages() {
         let ahead = Version(999, 0, 0);
         let changelog = Changelog::embedded();
@@ -376,18 +389,45 @@ mod tests {
     }
 
     #[test]
-    fn the_news_shows_once_after_an_update() {
+    fn the_news_shows_once_by_its_lines_whatever_the_nightly() {
         let dir = tempfile::tempdir().unwrap();
-        let seen = SeenVersion::new(dir.path());
-        let notes = ReleaseNotes::new(Changelog::parse(SAMPLE), version("0.1.2"), seen.clone());
-        assert_eq!(notes.unseen(Lang::En), None, "first launch");
-        notes.mark_seen();
-        assert_eq!(seen.read(), Some(version("0.1.2")));
-        assert_eq!(notes.unseen(Lang::En), None, "already seen");
-        seen.write(version("0.1.0")).unwrap();
+        let at = |current: &str| {
+            ReleaseNotes::new(
+                Changelog::parse(SAMPLE),
+                version(current),
+                SeenNotes::new(dir.path()),
+            )
+        };
+        assert_eq!(at("0.1.2").unseen(Lang::En), None, "first launch");
+        at("0.1.2").mark_seen();
+        assert_eq!(at("0.1.2").unseen(Lang::En), None, "already seen");
+        let text = at("0.1.3").unseen(Lang::En).unwrap();
+        assert_eq!(text, "New in 0.1.3\n- New one\n- New two");
+        at("0.1.3").mark_seen();
+        assert_eq!(
+            at("0.1.4").unseen(Lang::Fr),
+            None,
+            "the next nightly, same lines"
+        );
+    }
+
+    #[test]
+    fn a_marker_of_a_version_counts_its_lines_and_the_older_ones_as_seen() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("last-seen-version"), "0.1.0").unwrap();
+        let notes = ReleaseNotes::new(
+            Changelog::parse(SAMPLE),
+            version("0.1.2"),
+            SeenNotes::new(dir.path()),
+        );
         let text = notes.unseen(Lang::En).unwrap();
         assert!(text.starts_with("New in 0.1.2\n- Two a"), "{text}");
         let text = notes.unseen(Lang::Fr).unwrap();
-        assert!(text.starts_with("Nouveau dans 0.1.2\n- Deux a"), "{text}");
+        assert_eq!(
+            text,
+            "Nouveau dans 0.1.2\n- Deux a\n- Deux b\n- Deux c\n- Un a\n- Un b"
+        );
+        fs::write(dir.path().join("last-seen-version"), "0.1.1").unwrap();
+        assert!(notes.unseen(Lang::Fr).unwrap().ends_with("- Deux c"));
     }
 }
