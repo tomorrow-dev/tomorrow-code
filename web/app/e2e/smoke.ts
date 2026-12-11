@@ -4,108 +4,142 @@ import { parseArgs } from "node:util";
 import { bench } from "./cdp.ts";
 
 const { values } = parseArgs({
-  options: {
-    scenario: { type: "string", default: "default" },
-    chrome: { type: "string", default: "google-chrome" },
-  },
+	options: {
+		scenario: { type: "string", default: "default" },
+		chrome: { type: "string", default: "google-chrome" },
+	},
 });
 
-await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "default" }, async (page) => {
-  const evaluate = (expression: string) => page.eval<unknown>(expression);
-  const until = (condition: string) =>
-    evaluate(
-      `new Promise((done) => { const t0 = Date.now(); const t = setInterval(() => { if (${condition} || Date.now() - t0 > 15000) { clearInterval(t); done(true); } }, 100); })`,
-    );
-  const navigate = async (path: string) => {
-    await page.open(path);
-    await page.settle();
-  };
-  await page.view(1440);
-  await navigate("/");
-  await until("document.querySelector('.rail .count')?.textContent");
-  const rail = String(await evaluate("document.querySelector('.rail')?.innerText ?? ''"));
-  console.log(rail.replaceAll("\n", " | "));
-  if (!/home|overview/i.test(rail)) throw new Error("menu absent");
-  if (await evaluate("!!document.querySelector('.banner')")) throw new Error("bandeau hors ligne affiché");
-  const count = Number(await evaluate("document.querySelector('.nav .count')?.textContent ?? 0"));
-  if (count < 1) throw new Error("aucune décision comptée dans le menu");
-  await evaluate(
-    "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))",
-  );
-  await until("!document.querySelector('#palette')?.hidden");
-  if (!(await evaluate("!document.querySelector('#palette')?.hidden")))
-    throw new Error("la palette ne s'ouvre pas");
-  await evaluate(
-    "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))",
-  );
-  const rows = Number(await evaluate("document.querySelectorAll('.hm-q').length"));
-  if (rows < 1) throw new Error("la file T'attend est vide");
-  const first = await evaluate("document.querySelector('.hm-q')?.dataset.id");
-  await evaluate("document.querySelector('.hm-q [data-act]')?.click()");
-  await until(`document.querySelector('.hm-q')?.dataset.id !== ${JSON.stringify(first)}`);
-  // Under load the next decision takes the freed place, so the count may stay at 7: the first row changes.
-  if ((await evaluate("document.querySelector('.hm-q')?.dataset.id")) === first)
-    throw new Error("décision non retirée");
-  if (!(await evaluate("!!document.querySelector('#toast button')")))
-    throw new Error("pas de toast d'annulation");
-  await evaluate("document.querySelector('#toast button')?.click()");
-  await until(`document.querySelector('.hm-q')?.dataset.id === ${JSON.stringify(first)}`);
-  if ((await evaluate("document.querySelector('.hm-q')?.dataset.id")) !== first)
-    throw new Error("annulation sans effet");
-  await evaluate("document.querySelector('.hm-q')?.click()");
-  await until("!document.querySelector('.drawer-scrim')?.hidden");
-  if (!(await evaluate("!document.querySelector('.drawer-scrim')?.hidden")))
-    throw new Error("le tiroir ne s'ouvre pas");
-  if (values.scenario === "load") {
-    // Heavy load (145 decisions, 120 sessions): the Vue stays bounded whatever the volume.
-    await until("document.querySelector('.hm-q') && document.querySelector('.ob-s')");
-    const stats = JSON.parse(
-      String(
-        await evaluate(
-          "JSON.stringify({ qr: document.querySelectorAll('.hm-q').length, obs: document.querySelectorAll('.ob-s').length, ob: document.querySelectorAll('.ob').length, nodes: document.getElementsByTagName('*').length })",
-        ),
-      ),
-    ) as { qr: number; obs: number; ob: number; nodes: number };
-    console.log("charge", stats);
-    if (stats.qr > 7) throw new Error(`T'attend affiche ${stats.qr} lignes (max 7)`);
-    if (stats.obs > 6) throw new Error(`Travail affiche ${stats.obs} sessions (max 6)`);
-    if (stats.ob > 4) throw new Error(`Travail affiche ${stats.ob} objectifs (max 4)`);
-    if (stats.nodes > 1200) throw new Error(`${stats.nodes} nœuds DOM sur la Vue (max 1200)`);
-  }
-  // Sessions page and the live session page.
-  await navigate("/sessions");
-  if (Number(await evaluate("document.querySelectorAll('.ses').length")) < 5)
-    throw new Error("la liste des sessions est vide");
-  for (const [path, selector, label] of [
-    ["/autonomy", ".pg-au .au-head", "Autonomie"],
-    ["/capacity", ".acc .gauge", "Capacité"],
-    ["/journal", ".filters", "Journal"],
-    ["/pull-requests", ".pr", "Pull requests"],
-    ["/delivery?pr=93", ".decide", "Livraison"],
-    ["/extensions", ".xr", "Extensions"],
-    ["/settings", ".set-row", "Réglages"],
-    ["/permissions", ".perm-card", "Permissions"],
-    ["/system", ".host", "Système"],
-    ["/new", ".starter", "Nouvelle session"],
-    ["/code?project=tomorrow-code", ".pg-code .tn", "Code"],
-    ["/?state=empty", ".onb .ob-step", "Bienvenue"],
-  ] as const) {
-    await navigate(path);
-    await until(`document.querySelector('${selector}')`);
-    if (Number(await evaluate(`document.querySelectorAll('${selector}').length`)) < 1)
-      throw new Error(
-        `${label} est vide : ${await evaluate('location.href + \' \' + document.querySelector("main")?.outerHTML.slice(0, 300) + document.title + performance.getEntriesByType("resource").slice(-8).map((r) => r.name.slice(-50) + " " + r.responseStatus + " " + Math.round(r.duration)).join(" ; ")')}`,
-      );
-  }
-  await navigate("/session?s=sse");
-  if (Number(await evaluate("document.querySelectorAll('.turn').length")) < 2)
-    throw new Error("la session n'affiche pas ses tours");
-  if (!(await evaluate("!!document.querySelector('details.z')")))
-    throw new Error("aucune étape dans le récit");
-  // The live turn (deltas over SSE) is checked here too: Chrome delivers the EventSource messages.
-  if (!(await evaluate("document.querySelectorAll('.recap').length >= 1")))
-    throw new Error("le premier tour n'a pas de bilan");
-  const manifest = await fetch(`${page.origin}/manifest.webmanifest`);
-  if (!manifest.ok) throw new Error("manifest absent");
-  console.log("ok");
-});
+await bench(
+	{ chrome: values.chrome as string, scenario: values.scenario ?? "default" },
+	async (page) => {
+		const evaluate = (expression: string) => page.eval<unknown>(expression);
+		const until = (condition: string) =>
+			evaluate(
+				`new Promise((done) => { const t0 = Date.now(); const t = setInterval(() => { if (${condition} || Date.now() - t0 > 15000) { clearInterval(t); done(true); } }, 100); })`,
+			);
+		const navigate = async (path: string) => {
+			await page.open(path);
+			await page.settle();
+		};
+		await page.view(1440);
+		await navigate("/");
+		await until("document.querySelector('.rail .count')?.textContent");
+		const rail = String(
+			await evaluate("document.querySelector('.rail')?.innerText ?? ''"),
+		);
+		console.log(rail.replaceAll("\n", " | "));
+		// The link of the home (`/`, with or without `?project=`) says the menu is there, whatever the language.
+		if (
+			!(await evaluate(
+				'!!document.querySelector(\'.rail .nav a[href="/"], .rail .nav a[href^="/?"]\')',
+			))
+		)
+			throw new Error("menu absent");
+		if (await evaluate("!!document.querySelector('.banner')"))
+			throw new Error("bandeau hors ligne affiché");
+		const count = Number(
+			await evaluate("document.querySelector('.nav .count')?.textContent ?? 0"),
+		);
+		if (count < 1) throw new Error("aucune décision comptée dans le menu");
+		await evaluate(
+			"document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))",
+		);
+		await until("!document.querySelector('#palette')?.hidden");
+		if (!(await evaluate("!document.querySelector('#palette')?.hidden")))
+			throw new Error("la palette ne s'ouvre pas");
+		await evaluate(
+			"document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))",
+		);
+		const rows = Number(
+			await evaluate("document.querySelectorAll('.hm-q').length"),
+		);
+		if (rows < 1) throw new Error("la file T'attend est vide");
+		const first = await evaluate("document.querySelector('.hm-q')?.dataset.id");
+		await evaluate("document.querySelector('.hm-q [data-act]')?.click()");
+		await until(
+			`document.querySelector('.hm-q')?.dataset.id !== ${JSON.stringify(first)}`,
+		);
+		// Under load the next decision takes the freed place, so the count may stay at 7: the first row changes.
+		if (
+			(await evaluate("document.querySelector('.hm-q')?.dataset.id")) === first
+		)
+			throw new Error("décision non retirée");
+		if (!(await evaluate("!!document.querySelector('#toast button')")))
+			throw new Error("pas de toast d'annulation");
+		await evaluate("document.querySelector('#toast button')?.click()");
+		await until(
+			`document.querySelector('.hm-q')?.dataset.id === ${JSON.stringify(first)}`,
+		);
+		if (
+			(await evaluate("document.querySelector('.hm-q')?.dataset.id")) !== first
+		)
+			throw new Error("annulation sans effet");
+		await evaluate("document.querySelector('.hm-q')?.click()");
+		await until("!document.querySelector('.drawer-scrim')?.hidden");
+		if (!(await evaluate("!document.querySelector('.drawer-scrim')?.hidden")))
+			throw new Error("le tiroir ne s'ouvre pas");
+		if (values.scenario === "load") {
+			// Heavy load (145 decisions, 120 sessions): the Vue stays bounded whatever the volume.
+			await until(
+				"document.querySelector('.hm-q') && document.querySelector('.ob-s')",
+			);
+			const stats = JSON.parse(
+				String(
+					await evaluate(
+						"JSON.stringify({ qr: document.querySelectorAll('.hm-q').length, obs: document.querySelectorAll('.ob-s').length, ob: document.querySelectorAll('.ob').length, nodes: document.getElementsByTagName('*').length })",
+					),
+				),
+			) as { qr: number; obs: number; ob: number; nodes: number };
+			console.log("charge", stats);
+			if (stats.qr > 7)
+				throw new Error(`T'attend affiche ${stats.qr} lignes (max 7)`);
+			if (stats.obs > 6)
+				throw new Error(`Travail affiche ${stats.obs} sessions (max 6)`);
+			if (stats.ob > 4)
+				throw new Error(`Travail affiche ${stats.ob} objectifs (max 4)`);
+			if (stats.nodes > 1200)
+				throw new Error(`${stats.nodes} nœuds DOM sur la Vue (max 1200)`);
+		}
+		// Sessions page and the live session page.
+		await navigate("/sessions");
+		if (Number(await evaluate("document.querySelectorAll('.ses').length")) < 5)
+			throw new Error("la liste des sessions est vide");
+		for (const [path, selector, label] of [
+			["/autonomy", ".pg-au .au-head", "Autonomie"],
+			["/capacity", ".acc .gauge", "Capacité"],
+			["/journal", ".filters", "Journal"],
+			["/pull-requests", ".pr", "Pull requests"],
+			["/delivery?pr=93", ".decide", "Livraison"],
+			["/extensions", ".xr", "Extensions"],
+			["/settings", ".set-row", "Réglages"],
+			["/permissions", ".perm-card", "Permissions"],
+			["/system", ".host", "Système"],
+			["/new", ".starter", "Nouvelle session"],
+			["/code?project=tomorrow-code", ".pg-code .tn", "Code"],
+			["/?state=empty", ".onb .ob-step", "Bienvenue"],
+		] as const) {
+			await navigate(path);
+			await until(`document.querySelector('${selector}')`);
+			if (
+				Number(
+					await evaluate(`document.querySelectorAll('${selector}').length`),
+				) < 1
+			)
+				throw new Error(
+					`${label} est vide : ${await evaluate('location.href + \' \' + document.querySelector("main")?.outerHTML.slice(0, 300) + document.title + performance.getEntriesByType("resource").slice(-8).map((r) => r.name.slice(-50) + " " + r.responseStatus + " " + Math.round(r.duration)).join(" ; ")')}`,
+				);
+		}
+		await navigate("/session?s=sse");
+		if (Number(await evaluate("document.querySelectorAll('.turn').length")) < 2)
+			throw new Error("la session n'affiche pas ses tours");
+		if (!(await evaluate("!!document.querySelector('details.z')")))
+			throw new Error("aucune étape dans le récit");
+		// The live turn (deltas over SSE) is checked here too: Chrome delivers the EventSource messages.
+		if (!(await evaluate("document.querySelectorAll('.recap').length >= 1")))
+			throw new Error("le premier tour n'a pas de bilan");
+		const manifest = await fetch(`${page.origin}/manifest.webmanifest`);
+		if (!manifest.ok) throw new Error("manifest absent");
+		console.log("ok");
+	},
+);
