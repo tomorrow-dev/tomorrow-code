@@ -78,7 +78,12 @@ export function DeliveryView(props: { pr: string; page?: boolean }) {
                   </Show>
                   <span class="tag">{d().objective}</span>
                   <span class="tag">
-                    {t(`lvl.${CHOICE[d().autonomy]}`).toLowerCase()} · {duration(d().secs)}
+                    {[
+                      CHOICE[d().autonomy] && t(`lvl.${CHOICE[d().autonomy]}`).toLowerCase(),
+                      duration(d().secs),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 </div>
               </div>
