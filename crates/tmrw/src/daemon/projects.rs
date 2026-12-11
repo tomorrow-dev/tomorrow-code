@@ -222,7 +222,12 @@ pub(super) async fn org_repos(list: &ProjectList, group: &str) -> Vec<String> {
 /// `AddProject`: registers a folder, creates one in the workspace or the folder of its group, or
 /// clones a repository there, through the registry; the folder of the project.
 pub(super) async fn add(list: &ProjectList, source: NewProject) -> Result<PathBuf, String> {
-    add_with(list, source, std::sync::Arc::new(crate::projects::System)).await
+    let created = matches!(source, NewProject::Create { .. });
+    let folder = add_with(list, source, std::sync::Arc::new(crate::projects::System)).await?;
+    if created {
+        crate::trust::Folder::new(&folder, &std::env::vars().collect()).trust_created();
+    }
+    Ok(folder)
 }
 
 async fn add_with(

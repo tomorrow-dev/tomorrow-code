@@ -309,3 +309,10 @@ fn a_worktree_of_an_untrusted_project_asks() {
     assert!(!Folder::new(&pr, &setup.vars()).known());
     assert!(!ask(Folder::new(&pr, &setup.vars()).open()).prompt().changed);
 }
+
+#[test]
+fn a_project_tmrw_created_opens_without_asking() {
+    let setup = Setup::new();
+    setup.folder().trust_created();
+    assert!(matches!(setup.folder().open(), Opening::Trusted(_)));
+}

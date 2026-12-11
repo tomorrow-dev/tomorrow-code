@@ -82,7 +82,7 @@ impl ProjectArgs {
     pub fn run(self, dirs: &Dirs, out: &mut impl Write, err: &mut impl Write) -> i32 {
         let file = RegistryFile::of_machine(dirs.data());
         let cwd = std::env::current_dir().unwrap_or_default();
-        match self.command.run(&file, &System, &cwd, out) {
+        match self.command.run(&file, &System, &cwd, &trust_created, out) {
             Ok(()) => 0,
             Err(error) => {
                 let _ = writeln!(err, "Error: {error}");
@@ -98,6 +98,7 @@ impl ProjectCommand {
         file: &RegistryFile,
         runner: &dyn Runner,
         cwd: &Path,
+        trust: &dyn Fn(&Path),
         out: &mut impl Write,
     ) -> Result<(), String> {
         let creator = Creator::new(file, runner);
@@ -121,6 +122,7 @@ impl ProjectCommand {
                 };
                 let made = creator.create(&name, group.as_deref(), true, github, true)?;
                 let folder = &made.1;
+                trust(folder);
                 if ready::identity_missing(runner, folder) {
                     let given = ask_identity(out);
                     match given {
@@ -420,6 +422,11 @@ impl GroupCommand {
     }
 }
 
+/// A project tmrw creates is trusted: its first session asks nothing.
+fn trust_created(folder: &Path) {
+    crate::trust::Folder::new(folder, &std::env::vars().collect()).trust_created();
+}
+
 /// `/project <args>` of the TUI: the same commands, from a line; what they print.
 pub fn run_line(
     file: &RegistryFile,
@@ -445,7 +452,9 @@ pub fn run_line(
             .to_owned()
     })?;
     let mut out = Vec::new();
-    parsed.command.run(file, runner, cwd, &mut out)?;
+    parsed
+        .command
+        .run(file, runner, cwd, &trust_created, &mut out)?;
     Ok(String::from_utf8_lossy(&out).trim_end().to_owned())
 }
 
@@ -510,7 +519,7 @@ mod tests {
         let cli = Cli::try_parse_from(std::iter::once("project").chain(args.iter().copied()))
             .map_err(|error| error.to_string())?;
         let mut out = Vec::new();
-        cli.command.run(file, fake, cwd, &mut out)?;
+        cli.command.run(file, fake, cwd, &|_| {}, &mut out)?;
         Ok(String::from_utf8(out).unwrap())
     }
 

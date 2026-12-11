@@ -274,6 +274,13 @@ impl Folder {
         }
     }
 
+    /// A project tmrw just created: trusted with what it runs, its first session asks nothing.
+    pub fn trust_created(&self) {
+        if !self.is_home() {
+            self.note(&Inventory::read(&self.root, &self.cwd));
+        }
+    }
+
     /// Whether trusting the folder lasts for one session only: the home folder.
     pub fn home(&self) -> bool {
         self.is_home()
