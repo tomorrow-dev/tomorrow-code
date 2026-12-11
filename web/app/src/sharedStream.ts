@@ -62,10 +62,11 @@ export function createSharedStream(name: string, on: StreamEvents) {
   };
 
   return {
-    /** Opens the stream, again from the current `seq` when this tab leads; else waits for the lock. */
+    /** Opens the stream, again from the current `seq` when this tab leads; else follows it and waits for the lock. */
     open(): void {
       if (resign || !sharable()) return connect();
-      if (channel) return;
+      // Already following: the tab that leads says again whether its stream is open.
+      if (channel) return channel.postMessage({ ask: true } satisfies Relay);
       channel = new BroadcastChannel(name);
       channel.onmessage = (e: MessageEvent<Relay>) => relayed(e.data);
       channel.postMessage({ ask: true } satisfies Relay);
