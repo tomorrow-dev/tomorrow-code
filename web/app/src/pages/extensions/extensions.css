@@ -1,189 +1,189 @@
 .pg-extensions .sugg {
-	display: flex;
-	align-items: center;
-	gap: var(--sp-3);
-	min-height: var(--row);
-	padding: var(--sp-2) var(--sp-5);
-	background: var(--run-bg);
-	font-size: var(--fs-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--row);
+  padding: var(--sp-2) var(--sp-5);
+  background: var(--run-bg);
+  font-size: var(--fs-sm);
 }
 .pg-extensions .sugg .i {
-	color: var(--run);
+  color: var(--run);
 }
 .pg-extensions .sugg > span {
-	flex: 1;
+  flex: 1;
 }
 .pg-extensions .sugg small {
-	display: block;
-	color: var(--muted);
-	font-size: var(--fs-xs);
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-xs);
 }
 .pg-extensions .ext-filter {
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: var(--sp-2);
-	width: 320px;
-	height: 28px;
-	padding: 0 var(--sp-2);
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-	background: var(--surface);
-	color: var(--faint);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 320px;
+  height: 28px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--faint);
 }
 .pg-extensions .ext-filter:focus-within {
-	border-color: var(--border-strong);
+  border-color: var(--border-strong);
 }
 .pg-extensions .ext-filter input {
-	flex: 1;
-	min-width: 0;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--strong);
-	font-size: var(--fs-sm);
-	outline: none;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--strong);
+  font-size: var(--fs-sm);
+  outline: none;
 }
 .pg-extensions .ext-where {
-	margin-left: auto;
-	overflow: hidden;
-	color: var(--muted);
-	font-size: var(--fs-xs);
-	white-space: nowrap;
-	text-overflow: ellipsis;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .pg-extensions .xr.off > :not(.sw-btn) {
-	opacity: 0.55;
+  opacity: 0.55;
 }
 .pg-extensions .xr .nm {
-	flex: 0 1 auto;
-	max-width: 280px;
-	font: 500 var(--fs-sm) var(--mono);
+  flex: 0 1 auto;
+  max-width: 280px;
+  font: 500 var(--fs-sm) var(--mono);
 }
 .pg-extensions .xr .desc {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	color: var(--muted);
-	font-size: var(--fs-xs);
-	white-space: nowrap;
-	text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .pg-extensions .xr .src {
-	font-family: var(--mono);
+  font-family: var(--mono);
 }
 .pg-extensions .xr .src a {
-	position: relative;
-	z-index: var(--z-base);
-	color: inherit;
+  position: relative;
+  z-index: var(--z-base);
+  color: inherit;
 }
 .pg-extensions .xr .tg {
-	flex: none;
-	height: 20px;
-	padding: 0 6px;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-sm);
-	color: var(--muted);
-	font: var(--fs-xs) / 18px var(--sans);
+  flex: none;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font: var(--fs-xs) / 18px var(--sans);
 }
 .pg-extensions .xr .tg.repo {
-	color: var(--run);
-	border-color: color-mix(in srgb, var(--run) 40%, var(--border));
+  color: var(--run);
+  border-color: color-mix(in srgb, var(--run) 40%, var(--border));
 }
 .pg-extensions .xr .tg.bad {
-	color: var(--bad);
-	border-color: color-mix(in srgb, var(--bad) 40%, var(--border));
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--border));
 }
 .pg-extensions .xr .sw-btn {
-	position: relative;
-	z-index: var(--z-base);
-	flex: none;
-	height: 24px;
-	padding: 0;
-	border: 0;
+  position: relative;
+  z-index: var(--z-base);
+  flex: none;
+  height: 24px;
+  padding: 0;
+  border: 0;
 }
 @media (max-width: 760px) {
-	.pg-extensions .xr .desc,
-	.pg-extensions .xr .ui-row-meta,
-	.pg-extensions .xr .src,
-	.pg-extensions .ext-where {
-		display: none;
-	}
+  .pg-extensions .xr .desc,
+  .pg-extensions .xr .ui-row-meta,
+  .pg-extensions .xr .src,
+  .pg-extensions .ext-where {
+    display: none;
+  }
 }
 .sk-ed,
 .sk-in {
-	gap: 10px;
+  gap: 10px;
 }
 .sk-ed {
-	width: min(1100px, 100vw);
+  width: min(1100px, 100vw);
 }
 .sk-ed .sheet-head .input {
-	width: auto;
-	min-width: 0;
+  width: auto;
+  min-width: 0;
 }
 .sk-panes {
-	flex: 1;
-	min-height: 0;
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 .sk-panes textarea {
-	height: 100%;
-	resize: none;
-	border: 0;
-	border-right: 1px solid var(--border);
-	border-radius: 0;
-	font: var(--fs-sm) / 1.5 var(--mono);
+  height: 100%;
+  resize: none;
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  font: var(--fs-sm) / 1.5 var(--mono);
 }
 .sk-prev {
-	overflow: auto;
-	padding: var(--sp-3) var(--sp-4);
+  overflow: auto;
+  padding: var(--sp-3) var(--sp-4);
 }
 .sk-in {
-	padding-bottom: var(--sp-4);
+  padding-bottom: var(--sp-4);
 }
 .sk-in > :not(.sheet-head) {
-	margin: 0 var(--sp-4);
+  margin: 0 var(--sp-4);
 }
 .sk-in .list {
-	overflow: auto;
+  overflow: auto;
 }
 .sk-src {
-	display: flex;
-	gap: var(--sp-2);
+  display: flex;
+  gap: var(--sp-2);
 }
 @media (max-width: 760px) {
-	.sk-panes {
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-	}
-	.sk-panes textarea {
-		border-right: 0;
-		border-bottom: 1px solid var(--border);
-	}
+  .sk-panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .sk-panes textarea {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
 }
 .pg-extensions .mcp-add {
-	display: flex;
-	flex-direction: column;
-	gap: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
 }
 .pg-extensions .mcp-add .field + .field {
-	margin-top: 0;
+  margin-top: 0;
 }
 .pg-extensions .mcp-add .seg {
-	align-self: flex-start;
-	justify-self: start;
+  align-self: flex-start;
+  justify-self: start;
 }
 .pg-extensions .mcp-add .field.bad .input,
 .pg-extensions .mcp-add .field.bad .textarea {
-	border-color: var(--bad);
+  border-color: var(--bad);
 }
 .pg-extensions .mcp-add .mcp-err {
-	color: var(--bad);
-	white-space: pre-wrap;
+  color: var(--bad);
+  white-space: pre-wrap;
 }
 .pg-extensions .mcp-acts {
-	display: flex;
-	justify-content: flex-end;
-	gap: var(--sp-2);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
 }
