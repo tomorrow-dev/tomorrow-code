@@ -9,6 +9,7 @@ import { getJson } from "../../net";
 import { createResource } from "../../resource";
 import { href, navigate, project } from "../../router";
 import { Skeleton } from "../../ui/Skeleton";
+import "../../ui/autonomy.css";
 import "../onboarding/first-run.css";
 
 /**

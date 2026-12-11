@@ -28,6 +28,7 @@ import { toast } from "../../ui";
 import { LEVELS } from "../../ui/Autonomy";
 import { launch } from "./launch";
 import type { Attached } from "./tray";
+import "./composer.css";
 
 const Tray = {
   Files: lazy(() => import("./tray").then((m) => ({ default: m.Files }))),

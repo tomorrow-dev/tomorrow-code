@@ -1,3 +1,51 @@
+.onb {
+  max-width: 640px;
+  margin: var(--sp-2) auto 0;
+  padding: var(--sp-5) var(--sp-5) 10px;
+}
+.onb h2 {
+  margin: 0 0 6px;
+  font-size: var(--fs-xl);
+  color: var(--strong);
+}
+.onb > p {
+  margin: 0 0 18px;
+}
+.ob-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-3);
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.ob-step b {
+  display: block;
+  color: var(--strong);
+  font-weight: 500;
+}
+.ob-step small {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.ob-n {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  font: 500 var(--fs-xs) var(--mono);
+  color: var(--text);
+}
+.ob-step.done .ob-n {
+  background: var(--ok-bg);
+  border-color: transparent;
+  color: var(--ok);
+}
+.ob-step.done b {
+  color: var(--text);
+}
+
 .pg-view .head-sub {
   display: flex;
   flex-wrap: wrap;

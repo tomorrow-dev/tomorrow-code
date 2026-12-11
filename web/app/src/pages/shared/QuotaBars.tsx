@@ -3,6 +3,7 @@ import { clock, DAY, duration, remaining, weekday } from "../../format";
 import type { Usage } from "../../gen/Usage";
 import { t } from "../../i18n";
 import { FIVE_HOUR, quotaPace, quotaRemaining, SEVEN_DAY, workLeft } from "../../quota";
+import "./quotaBars.css";
 
 /** A window of a subscription: its use in percent, its reset (Unix seconds) and its length (ms). */
 export type QuotaLine = { label: string; used: number; reset: number; length: number };

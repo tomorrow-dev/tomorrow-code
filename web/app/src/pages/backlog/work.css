@@ -1,3 +1,60 @@
+/* Frise des sessions */
+.tl-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-top: 20px;
+}
+.tl-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--border);
+}
+.tl-bar .label {
+  margin: 0;
+}
+.tl-bar .sp {
+  flex: 1;
+}
+.tl-bar .seg button {
+  height: 22px;
+  font-size: var(--fs-xs);
+  padding: 0 var(--sp-2);
+}
+.tl-card.collapsed .tl-body,
+.tl-card.collapsed .tl-legend {
+  display: none;
+}
+.tl-card.collapsed .tl-bar {
+  border-bottom: 0;
+}
+.tl-body {
+  position: relative;
+  padding: 6px var(--sp-3) var(--sp-1);
+}
+.tl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  padding: 6px var(--sp-3) var(--sp-2);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.tl-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tl-legend .sw {
+  width: 16px;
+  height: 7px;
+  border-radius: var(--radius-sm);
+  display: inline-block;
+}
+
 /* Travail v2 (maquettes travail-demarrer/) : en-tête, pastilles, liste, ajout rapide, fiche, idées, jalons. */
 .wl-head {
   display: flex;

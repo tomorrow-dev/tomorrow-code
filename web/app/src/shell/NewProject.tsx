@@ -11,6 +11,7 @@ import { navigate } from "../router";
 import { setNewProjectOpen, toast } from "../ui";
 import { Icon, Logo } from "./Icon";
 import { currentGroup } from "./scope";
+import "./newProject.css";
 
 type Tab = "new" | "open" | "clone";
 

@@ -1,0 +1,96 @@
+.pill-more {
+  padding: 0 7px;
+}
+.cmp-att {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 2px var(--sp-2);
+}
+.cmp-att[hidden] {
+  display: none;
+}
+.cmp-drop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--strong);
+  font-weight: 500;
+  pointer-events: none;
+}
+.cmp-drop[hidden] {
+  display: none;
+}
+.cmp-rec {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 6px var(--sp-2);
+  font-size: var(--fs-xs);
+}
+.cmp-rec[hidden] {
+  display: none;
+}
+.cmp-rec .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bad);
+  animation: blink 1s steps(1) infinite;
+}
+.cmp-rec .wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+}
+.cmp-rec .wave i {
+  width: 2px;
+  border-radius: 2px;
+  background: var(--strong);
+  height: 30%;
+  animation: wave 0.9s ease-in-out infinite;
+}
+.cmp-rec .wave i:nth-child(3n) {
+  animation-delay: -0.3s;
+}
+.cmp-rec .wave i:nth-child(3n + 1) {
+  animation-delay: -0.6s;
+}
+/* Réponse du daemon sous la saisie (accueil, nouvelle session) : sur quel projet, ou ce qu'il a compris. */
+.cmp-wrap {
+  position: relative;
+}
+.cmp-wrap .answer {
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  display: grid;
+  gap: var(--sp-3);
+}
+.cmp-wrap .answer[hidden] {
+  display: none;
+}
+.cmp-wrap .answer .top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.cmp-wrap .answer .top .x {
+  margin-left: auto;
+}
+.cmp-wrap .answer p {
+  margin: 0;
+}
+.cmp-wrap .answer .acts {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}

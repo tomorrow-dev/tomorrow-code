@@ -1,3 +1,100 @@
+/* Carte du contexte (treemap en tranches) */
+.tmap {
+  display: flex;
+  gap: 2px;
+  height: 132px;
+  margin: var(--sp-2) 0;
+}
+.tmap .col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tmap .cell {
+  min-height: 0;
+  min-width: 0;
+  border-radius: 3px;
+  padding: 3px 5px;
+  overflow: hidden;
+  font: var(--fs-xs) / var(--lh-xs) var(--mono);
+  color: var(--ink);
+  cursor: default;
+}
+.tmap .cell:hover {
+  outline: 1px solid var(--strong);
+  outline-offset: 1px;
+}
+.tmap .c0 {
+  background: var(--strong);
+}
+.tmap .c1 {
+  background: color-mix(in srgb, var(--strong) 70%, var(--bg));
+}
+.tmap .c2 {
+  background: color-mix(in srgb, var(--strong) 45%, var(--bg));
+  color: var(--strong);
+}
+.tmap .c3 {
+  background: color-mix(in srgb, var(--strong) 22%, var(--bg));
+  color: var(--strong);
+}
+.tmap .free {
+  background: var(--hatch);
+  border: 1px solid var(--border);
+}
+.pick-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-4);
+  overflow: auto;
+}
+.pick-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0;
+}
+.pick-list li[aria-current] > .btn {
+  color: var(--strong);
+  font-weight: 600;
+}
+.code-view {
+  flex: 1;
+  overflow: auto;
+  font: var(--fs-sm) / var(--lh-sm) var(--mono);
+  padding: var(--sp-2) 0;
+}
+.code-view .l {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  white-space: pre;
+}
+.code-view .l i {
+  font-style: normal;
+  color: var(--faint);
+  text-align: right;
+  padding-right: 14px;
+  user-select: none;
+}
+.code-view .l.chg {
+  background: var(--ok-bg);
+  box-shadow: inset 2px 0 var(--ok);
+}
+.code-view .k {
+  color: var(--strong);
+  font-weight: 500;
+}
+.code-view .c {
+  color: var(--faint);
+}
+.code-view .s {
+  color: var(--muted);
+}
+.code-view .l span {
+  color: var(--text);
+}
+
 .pg-session .sess {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

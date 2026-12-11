@@ -33,7 +33,7 @@
   "spacing": {
     "src/pages/autonomie/autonomie.css": 9,
     "src/pages/backlog/backlog.css": 4,
-    "src/pages/backlog/work.css": 19,
+    "src/pages/backlog/work.css": 23,
     "src/pages/capacite/capacite.css": 10,
     "src/pages/code/code.css": 41,
     "src/pages/delivery/delivery.css": 10,
@@ -41,12 +41,15 @@
     "src/pages/journal/journal.css": 12,
     "src/pages/nouvelle/nouvelle.css": 4,
     "src/pages/onboarding/first-run.css": 4,
-    "src/pages/session/session.css": 32,
+    "src/pages/session/session.css": 34,
     "src/pages/sessions/sessions.css": 2,
+    "src/pages/shared/quotaBars.css": 1,
     "src/pages/shared/resume.css": 1,
     "src/pages/shared/routines.css": 1,
-    "src/pages/view/view.css": 49,
-    "src/styles.css": 102,
+    "src/pages/view/composer.css": 4,
+    "src/pages/view/view.css": 53,
+    "src/shell/newProject.css": 1,
+    "src/styles.css": 83,
     "src/ui/ui.css": 1
   }
 }

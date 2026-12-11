@@ -1,0 +1,97 @@
+/* Niveau d'autonomie : trois cartes qui se partagent la largeur, une phrase chacune */
+.lvl-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  width: 100%;
+}
+.lvl-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  min-height: 80px;
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+  transition:
+    border-color var(--t),
+    background var(--t);
+}
+.lvl-card b {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--strong);
+  font-size: var(--fs);
+  font-weight: 600;
+}
+.lvl-card b::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+.lvl-card:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--hover);
+}
+.lvl-card:focus-visible {
+  outline: 2px solid var(--run);
+  outline-offset: 2px;
+}
+.lvl-card[aria-checked="true"] {
+  border-color: var(--run);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--run);
+  color: var(--text);
+}
+.lvl-card[aria-checked="true"] b::before {
+  border-color: var(--run);
+  background: radial-gradient(circle, var(--run) 0 3px, transparent 4px);
+}
+.lvl-card:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+@media (max-width: 720px) {
+  .lvl-pick {
+    grid-template-columns: 1fr;
+  }
+  .lvl-card {
+    min-height: 0;
+  }
+}
+.lvl-pick.compact {
+  display: inline-flex;
+  width: auto;
+  gap: var(--sp-1);
+}
+.lvl-pick.compact .lvl-card {
+  min-height: 0;
+  height: 28px;
+  padding: 0 var(--sp-3);
+  flex-direction: row;
+  align-items: center;
+  white-space: nowrap;
+}
+.lvl-pick.compact .lvl-card b {
+  font-size: var(--fs-sm);
+}
+@media (max-width: 720px) {
+  .lvl-pick:not(.compact) .lvl-card[aria-checked="false"] span {
+    display: none;
+  }
+}

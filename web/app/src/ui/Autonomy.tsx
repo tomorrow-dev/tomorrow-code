@@ -4,6 +4,7 @@ import type { Autonomy } from "../gen/Autonomy";
 import type { AutonomyChoice } from "../gen/AutonomyChoice";
 import { t } from "../i18n";
 import { toast } from "../ui";
+import "./autonomy.css";
 
 /** From the least to the most on its own: Careful, Balanced, Hands-off. */
 export const LEVELS: AutonomyChoice[] = ["validate_all", "validate_deliveries", "autopilot"];

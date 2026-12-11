@@ -1,0 +1,71 @@
+.np-tabs {
+  margin: 0 var(--sp-4);
+  align-self: flex-start;
+}
+.np-path {
+  margin: -4px 0 var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.np-opt {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.np-opt input {
+  accent-color: var(--strong);
+}
+.np-opt .muted {
+  font-size: var(--fs-xs);
+}
+.np-err {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--bad);
+  background: var(--bad-bg);
+  overflow-wrap: anywhere;
+}
+.np-hint {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+.np-det {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+}
+.np-det li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.np-det li.ok .i {
+  color: var(--ok);
+}
+.np-det li.muted {
+  color: var(--muted);
+}
+.np-host {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.np-host select {
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+}

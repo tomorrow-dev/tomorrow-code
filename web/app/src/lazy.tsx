@@ -1,4 +1,5 @@
 import { createSignal, type JSX, onCleanup, onMount, Show } from "solid-js";
+import "./lazy.css";
 
 /**
  * Renders its children only once it nears the viewport, then keeps them. Until then a placeholder of the expected
