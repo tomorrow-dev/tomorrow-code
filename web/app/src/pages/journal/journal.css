@@ -37,14 +37,6 @@
 .pg-journal .filters .sp {
   flex: 1;
 }
-.pg-journal mark {
-  background: none;
-  color: var(--strong);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--muted);
-  text-underline-offset: 3px;
-}
 .pg-journal .hit {
   display: grid;
   gap: 2px;

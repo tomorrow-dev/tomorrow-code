@@ -1859,6 +1859,19 @@ button.item:hover {
   margin-left: auto;
   color: var(--muted);
 }
+.palette li.opt.hit {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.palette li.opt .snip {
+  flex-basis: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .palette li.opt[aria-selected="true"] {
   background: var(--surface-2);
   color: var(--strong);

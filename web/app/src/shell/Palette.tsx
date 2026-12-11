@@ -1,11 +1,14 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { act } from "../activity/store";
 import { refusalAll, state } from "../data";
 import { queue } from "../decisions";
-import { projectName } from "../format";
+import { plainDate, projectName, when } from "../format";
+import type { History } from "../gen/History";
+import type { JournalHit } from "../gen/JournalHit";
 import { type Key, locale, say, setLocale, t } from "../i18n";
 import { effortName, modelPick, PRESETS } from "../models";
 import { ALL_PAGES } from "../nav";
+import { http } from "../net";
 import { askWork, type KeyAction, setTellAsked } from "../pages/backlog/keys";
 import { navigate, param, path, project } from "../router";
 import { applyTheme, THEMES } from "../theme";
@@ -17,6 +20,7 @@ import {
   setPaletteOpen,
   toast,
 } from "../ui";
+import { Mark } from "../ui/Mark";
 
 /** The bar "Dis-moi" lives on the work page: it opens first. */
 const withTell = (run: () => void) => () => {
@@ -43,7 +47,12 @@ interface Entry {
   run: () => void;
   /** Rare commands only show once something is typed. */
   rare?: boolean;
+  /** The extract of a conversation that holds what was typed. */
+  snippet?: string;
 }
+
+/** The conversations the palette shows at most. */
+const HITS = 5;
 
 export default function Palette() {
   const [query, setQuery] = createSignal("");
@@ -54,6 +63,28 @@ export default function Palette() {
   };
   const [target, setTarget] = createSignal<{ id: string; title: string } | null>(null);
   let input: HTMLInputElement | undefined;
+  // Past two characters, the journal looks for the words in the prompts and replies too.
+  const [hits, setHits] = createSignal<JournalHit[]>([]);
+  createEffect(
+    on(query, (q) => {
+      const term = q.trim();
+      setHits([]);
+      if (term.length <= 2 || target()) return;
+      let live = true;
+      const timer = setTimeout(async () => {
+        const res = await http(`/api/history?${new URLSearchParams({ q: term })}`, undefined, {
+          background: true,
+        }).catch(() => null);
+        if (!live || !res?.ok) return;
+        const found: History = await res.json();
+        if (live) setHits(found.hits.slice(0, HITS));
+      }, 250);
+      onCleanup(() => {
+        live = false;
+        clearTimeout(timer);
+      });
+    }),
+  );
 
   const entries = createMemo<Entry[]>(() => [
     ...(queue().length > 0
@@ -229,6 +260,13 @@ export default function Palette() {
     const said = query().trim();
     return [
       ...found,
+      ...hits().map((h) => ({
+        group: t("palette.conversations"),
+        label: h.title || state.sessions.find((s) => s.id === h.session)?.title || plainDate(h.at),
+        hint: `${t("hit.turn", { n: h.turn })} · ${when(h.at)}`,
+        snippet: h.text,
+        run: () => navigate(`/session?s=${h.session}`),
+      })),
       {
         group: t("palette.ask"),
         label: t("palette.work_ask", { text: said }),
@@ -305,6 +343,7 @@ export default function Palette() {
                   </Show>
                   <li
                     class="opt"
+                    classList={{ hit: !!e.snippet }}
                     role="option"
                     aria-selected={index() === i()}
                     onMouseMove={() => setIndex(i())}
@@ -312,6 +351,13 @@ export default function Palette() {
                   >
                     {e.label}
                     <small>{e.hint}</small>
+                    <Show when={e.snippet}>
+                      {(snip) => (
+                        <span class="snip">
+                          <Mark text={snip()} needle={query()} />
+                        </span>
+                      )}
+                    </Show>
                   </li>
                 </>
               )}

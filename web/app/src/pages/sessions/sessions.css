@@ -301,3 +301,52 @@
   flex-direction: column;
   gap: var(--sp-2);
 }
+
+.pg-sessions .ses-hits {
+  margin: var(--sp-5) var(--sp-5) var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.pg-sessions .ses-hit {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-5);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.pg-sessions .ses-hit:hover {
+  background: var(--hover);
+}
+.pg-sessions .ses-hit-head {
+  display: flex;
+  gap: var(--sp-3);
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.pg-sessions .ses-hit-head b {
+  overflow: hidden;
+  color: var(--strong);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-sessions .ses-hit-head span {
+  flex: none;
+  align-self: center;
+}
+.pg-sessions .ses-hit-snip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-sessions .ses-more {
+  margin: var(--sp-3) var(--sp-5);
+}

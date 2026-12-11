@@ -524,13 +524,12 @@ const server = createServer(async (req, res) => {
             .map((i) => ({ ...i, at: t + (i.at as number) })),
         }))
         .filter((d: { items: unknown[] }) => d.items.length > 0);
-      const hits = q
-        ? j.journal
-            .filter((h: { text: string; session: string }) =>
-              `${h.text} ${h.session}`.toLowerCase().includes(q),
-            )
-            .map((h: { at: number }) => ({ ...h, at: t + h.at }))
-        : [];
+      const hits =
+        q.trim().length > 2
+          ? j.journal
+              .filter((h: { text: string }) => h.text.toLowerCase().includes(q.trim()))
+              .map((h: { at: number }) => ({ ...h, at: t + h.at }))
+          : [];
       res.end(JSON.stringify({ days, hits }));
     }
   } else if (url.pathname === "/api/prs") {

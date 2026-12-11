@@ -611,6 +611,9 @@ struct HistoryQuery {
     state: Option<String>,
     repo: Option<String>,
     source: Option<String>,
+    /// The sessions found in the conversations already shown.
+    #[serde(default)]
+    hits_from: usize,
 }
 
 /// The history of the sessions by day.
@@ -622,7 +625,15 @@ async fn history(State(app): State<Arc<App>>, Query(query): Query<HistoryQuery>)
     let repo = query.repo.filter(|repo| !repo.is_empty());
     let source = query.source.filter(|source| !source.is_empty());
     let backend = Arc::clone(&app.backend);
-    let read = move || backend.history(&query.q, state, repo.as_deref(), source.as_deref());
+    let read = move || {
+        backend.history(
+            &query.q,
+            state,
+            repo.as_deref(),
+            source.as_deref(),
+            query.hits_from,
+        )
+    };
     match tokio::task::spawn_blocking(read).await {
         Ok(Some(history)) => Json(history).into_response(),
         Ok(None) => StatusCode::NOT_IMPLEMENTED.into_response(),

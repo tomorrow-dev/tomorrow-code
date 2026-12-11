@@ -15,6 +15,7 @@ import { sessionTitle } from "../../doing/rules";
 import { fullDate, plainDate, projectName, when } from "../../format";
 import type { Command } from "../../gen/Command";
 import type { History } from "../../gen/History";
+import type { JournalHit } from "../../gen/JournalHit";
 import type { Session } from "../../gen/Session";
 import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
@@ -26,6 +27,7 @@ import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
 import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { Mark } from "../../ui/Mark";
 import { PageHeader } from "../../ui/PageHeader";
 import { Panel } from "../../ui/Panel";
 import { Row } from "../../ui/Row";
@@ -59,6 +61,8 @@ const VIEWS: { id: View; label: Key; has: (s: Session) => boolean }[] = [
 ];
 /** Rows built at first, then as many more each time the end of the list nears. */
 const PAGE = 30;
+/** The sessions the journal finds in the conversations per page. */
+const HITS = 20;
 
 /** When the session last moved: its end, its last step, its start. */
 const moved = (s: Session) => s.ended_at ?? s.doing?.at ?? s.started_at;
@@ -393,6 +397,51 @@ export default function Sessions() {
       .sort((a, b) => rank(a) - rank(b) || moved(b) - moved(a));
   });
 
+  // Past two characters, the prompts and replies of the journal too, under the titles that match.
+  const [hits, setHits] = createSignal<JournalHit[]>([]);
+  const [moreHits, setMoreHits] = createSignal(false);
+  let asked = 0;
+  const search = async (q: string, from: number) => {
+    const n = ++asked;
+    const res = await http(`/api/history?${new URLSearchParams({ q, hits_from: String(from) })}`, undefined, {
+      background: true,
+    }).catch(() => null);
+    if (n !== asked || !res?.ok) return;
+    const found: History = await res.json();
+    setHits(from ? [...hits(), ...found.hits] : found.hits);
+    setMoreHits(found.hits.length === HITS);
+  };
+  createEffect(
+    on(query, (q) => {
+      const term = q.trim();
+      asked++;
+      if (term.length <= 2) {
+        setHits([]);
+        setMoreHits(false);
+        return;
+      }
+      const timer = setTimeout(() => void search(term, 0), 250);
+      onCleanup(() => clearTimeout(timer));
+    }),
+  );
+  /** The sessions found in the conversations, those the titles already list aside. */
+  const inConversations = createMemo(() => {
+    const listed = new Set(list().map((s) => s.id));
+    const v = VIEWS.find((x) => x.id === view());
+    return hits().filter((h) => {
+      const s = state.sessions.find((x) => x.id === h.session);
+      return !listed.has(h.session) && (!s || ((!v || v.has(s)) && inScope(s.project)));
+    });
+  });
+  const hitTitle = (h: JournalHit) => {
+    const s = state.sessions.find((x) => x.id === h.session);
+    return s ? title(s) : h.title || t("sessions.untitled_on", { date: plainDate(h.at) });
+  };
+  const openHit = (h: JournalHit) =>
+    state.sessions.some((s) => s.id === h.session)
+      ? setParam("s", h.session)
+      : navigate(`/session?s=${h.session}`);
+
   const [shown, setShown] = createSignal(PAGE);
   let scroller: HTMLDivElement | undefined;
   let end: HTMLDivElement | undefined;
@@ -529,10 +578,40 @@ export default function Sessions() {
                   </>
                 )}
               </For>
-              <Show when={list().length === 0 && state.sessions.length > 0}>
+              <Show when={list().length === 0 && inConversations().length === 0 && state.sessions.length > 0}>
                 <p class="ses-none">
                   {view() === "running" && !query() ? t("sessions.run_none") : t("sessions.no_match")}
                 </p>
+              </Show>
+              <Show when={inConversations().length > 0}>
+                <div class="label ses-hits">
+                  {t("sessions.in_conversations")} <span class="n">{inConversations().length}</span>
+                </div>
+                <For each={inConversations()}>
+                  {(h) => (
+                    <button type="button" class="ses-hit" onClick={() => openHit(h)}>
+                      <span class="ses-hit-head">
+                        <b>{hitTitle(h)}</b>
+                        <span>
+                          {t(h.kind === "reply" ? "hit.reply" : "hit.prompt")} ·{" "}
+                          {t("hit.turn", { n: h.turn })} · {when(h.at)}
+                        </span>
+                      </span>
+                      <span class="ses-hit-snip">
+                        <Mark text={h.text} needle={query()} />
+                      </span>
+                    </button>
+                  )}
+                </For>
+                <Show when={moreHits()}>
+                  <button
+                    type="button"
+                    class="btn sm ghost ses-more"
+                    onClick={() => void search(query().trim(), hits().length)}
+                  >
+                    {t("sessions.more_hits")}
+                  </button>
+                </Show>
               </Show>
             </Show>
           </Show>

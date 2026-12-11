@@ -18,6 +18,7 @@ import { inScope } from "../../shell/scope";
 import { toast } from "../../ui";
 import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { Mark } from "../../ui/Mark";
 import { PageHeader } from "../../ui/PageHeader";
 import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
@@ -108,16 +109,6 @@ const gap = (cost: number, estimate: number) => {
 };
 const money = (cents: number) =>
   `${new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)} $`;
-
-function Mark(props: { text: string; needle: string }) {
-  const parts = () => {
-    const n = props.needle.trim();
-    if (!n) return [props.text];
-    const re = new RegExp(`(${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi");
-    return props.text.split(re);
-  };
-  return <For each={parts()}>{(p, i) => (i() % 2 === 1 ? <mark>{p}</mark> : p)}</For>;
-}
 
 function BilanView() {
   const [period, setPeriod] = createSignal<BilanPeriod>("week");
@@ -486,8 +477,9 @@ function SessionsView() {
               {(hit) => (
                 <a class="hit" href={href(`/session?s=${hit.session}`)}>
                   <span class="where">
-                    <span class="tag">{hit.kind}</span>
-                    <span class="strong">{hit.session}</span>
+                    <span class="tag">{t(hit.kind === "reply" ? "hit.reply" : "hit.prompt")}</span>
+                    <span class="strong">{hit.title || hit.session}</span>
+                    <span>{t("hit.turn", { n: hit.turn })}</span>
                     <span>{dayClock(hit.at)}</span>
                   </span>
                   <span class="snip">

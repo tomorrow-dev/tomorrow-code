@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use tmrw_store::{Journal, ObservedTicket};
 use tmrw_web_types::{
-    Bilan, BilanItem, BilanPeriod, BilanProject, History, HistoryDay, HistoryItem, Session,
-    SessionState, Stuck, StuckKind,
+    Bilan, BilanItem, BilanPeriod, BilanProject, History, HistoryDay, HistoryItem, JournalHit,
+    Session, SessionState, Stuck, StuckKind,
 };
 
 /// The most sessions read per project.
@@ -15,6 +15,11 @@ const PER_PROJECT: usize = 200;
 /// The most transitions of tickets read for a review.
 const TRANSITIONS: usize = 1000;
 const DAY: i64 = 24 * 3600;
+/// The sessions found in the conversations per page of a search.
+const HITS: usize = 20;
+/// The characters an extract keeps before the words found, and after.
+const BEFORE: usize = 50;
+const AFTER: usize = 150;
 
 /// What the history keeps: the words searched, a state, a project.
 #[derive(Default)]
@@ -24,6 +29,8 @@ pub(super) struct Filter {
     pub(super) repo: Option<String>,
     /// `tmrw`, or the key of another tool (`claude-code`, `opencode`).
     pub(super) source: Option<String>,
+    /// The sessions found in the conversations already shown, skipped.
+    pub(super) hits_from: usize,
 }
 
 /// The journal of the daemon and the sessions of its page.
@@ -127,6 +134,7 @@ impl<'a> JournalPage<'a> {
         let needle = filter.q.to_lowercase();
         let mut days: BTreeMap<i64, Vec<HistoryItem>> = BTreeMap::new();
         let mut items = self.items();
+        let hits = self.hits(filter, &items);
         items.extend(self.external.iter().cloned());
         items.sort_by_key(|item| std::cmp::Reverse(item.at));
         for item in items {
@@ -152,13 +160,50 @@ impl<'a> JournalPage<'a> {
             }
         }
         History {
+            hits,
             days: days
                 .into_iter()
                 .rev()
                 .map(|(day, items)| HistoryDay { day, items })
                 .collect(),
-            hits: Vec::new(),
         }
+    }
+
+    /// The sessions whose prompts or replies hold the words of `filter`, past two characters, with
+    /// an extract around them; `items` gives them their titles.
+    fn hits(&self, filter: &Filter, items: &[HistoryItem]) -> Vec<JournalHit> {
+        let term = filter.q.trim();
+        if term.chars().count() <= 2 || filter.source.as_deref().is_some_and(|s| s != "tmrw") {
+            return Vec::new();
+        }
+        let cwds: Vec<String> = self
+            .projects
+            .iter()
+            .filter(|project| filter.repo.as_ref().is_none_or(|repo| *project == repo))
+            .cloned()
+            .collect();
+        let titles: BTreeMap<&str, &str> = items
+            .iter()
+            .map(|item| (item.id.as_str(), item.title.as_str()))
+            .collect();
+        let found = self
+            .journal
+            .search_messages(&cwds, term, filter.hits_from, HITS)
+            .unwrap_or_default();
+        found
+            .into_iter()
+            .map(|hit| JournalHit {
+                kind: if hit.reply { "reply" } else { "prompt" }.to_owned(),
+                title: titles
+                    .get(hit.session_id.as_str())
+                    .map(|title| (*title).to_owned())
+                    .unwrap_or_default(),
+                session: hit.session_id,
+                turn: hit.turn,
+                at: hit.at_ms / 1000,
+                text: excerpt(&hit.text, term),
+            })
+            .collect()
     }
 
     /// The review of `period` up to `now`, compared with the period of the same length before it.
@@ -293,6 +338,40 @@ impl<'a> JournalPage<'a> {
         }
         found
     }
+}
+
+/// The part of `text` around the first place it holds `term` (case ignored), on one line.
+fn excerpt(text: &str, term: &str) -> String {
+    let needle: Vec<char> = term.chars().flat_map(char::to_lowercase).collect();
+    let (mut folded, mut origin) = (Vec::new(), Vec::new());
+    for (at, c) in text.char_indices() {
+        for lower in c.to_lowercase() {
+            folded.push(lower);
+            origin.push(at);
+        }
+    }
+    let found = folded
+        .windows(needle.len().max(1))
+        .position(|window| window == needle.as_slice())
+        .map_or(0, |at| origin[at]);
+    let start = text[..found]
+        .char_indices()
+        .rev()
+        .nth(BEFORE - 1)
+        .map_or(0, |(at, _)| at);
+    let end = text[found..]
+        .char_indices()
+        .nth(AFTER)
+        .map_or(text.len(), |(at, _)| found + at);
+    let line = text[start..end]
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    format!(
+        "{}{line}{}",
+        if start > 0 { "…" } else { "" },
+        if end < text.len() { "…" } else { "" }
+    )
 }
 
 /// The local midnight of the day of `at` (seconds).

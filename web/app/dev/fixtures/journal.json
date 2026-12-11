@@ -180,28 +180,36 @@
   ],
   "journal": [
     {
-      "kind": "Bash",
-      "session": "Journal SQLite en service",
+      "kind": "prompt",
+      "session": "isolation",
+      "title": "Isolation des sessions et journal en service",
+      "turn": 1,
       "at": -14000,
-      "text": "cargo test -p tmrw-store -- journal::writer_survives_crash"
+      "text": "Lance cargo test -p tmrw-store -- journal::writer_survives_crash et dis-moi si le journal tient après un arrêt brutal."
     },
     {
-      "kind": "Edit",
-      "session": "Gemini et endpoints compatibles OpenAI",
+      "kind": "reply",
+      "session": "sse",
+      "title": "Corrige le parseur SSE Gemini",
+      "turn": 2,
       "at": -94000,
-      "text": "gemini/wire.rs : SseDecoder garde le reste du tampon entre deux chunks"
+      "text": "…dans gemini/wire.rs, SseDecoder garde maintenant le reste du tampon entre deux chunks : un événement coupé en deux n'est plus perdu."
     },
     {
-      "kind": "Erreur",
-      "session": "Router natif : mesure du taux de hit",
+      "kind": "reply",
+      "session": "router",
+      "title": "Router natif : choix du modèle par pas",
+      "turn": 3,
       "at": -15500,
-      "text": "clippy: this `if` has identical blocks in router.rs:214"
+      "text": "…clippy signale que ce `if` a deux branches identiques dans router.rs:214, je les fusionne."
     },
     {
-      "kind": "Bilan",
-      "session": "Garde de performance par instructions",
+      "kind": "prompt",
+      "session": "bench",
+      "title": "Banc de charge 50 sessions",
+      "turn": 1,
       "at": -20000,
-      "text": "instructions −2,1 %, allocations −0,4 %, base de perf refaite"
+      "text": "Refais la base de perf : instructions −2,1 %, allocations −0,4 % depuis le dernier banc."
     }
   ]
 }

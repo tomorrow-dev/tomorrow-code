@@ -1405,6 +1405,106 @@ impl Journal {
             .or_else(|| sessions.iter().find(|session| holds(&session.ai_title)))
             .map(|session| session.id.clone()))
     }
+
+    /// The sessions of `cwds` whose prompts or replies hold `term` (case ignored for ASCII), the
+    /// last such text of each, the most recent first: `limit` sessions after the first `skip`.
+    /// Subagents, archived and buried sessions are left out; tool results and reminders are not
+    /// searched.
+    pub fn search_messages(
+        &self,
+        cwds: &[String],
+        term: &str,
+        skip: usize,
+        limit: usize,
+    ) -> Result<Vec<MessageHit>, Error> {
+        let term = term.trim();
+        if term.is_empty() || cwds.is_empty() {
+            return Ok(Vec::new());
+        }
+        let like = format!(
+            "%{}%",
+            term.replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_")
+        );
+        // The raw row is filtered first, without parsing it, unless JSON escapes the term there.
+        let raw = if term
+            .chars()
+            .any(|c| c == '"' || c == '\\' || c.is_control())
+        {
+            "%".to_owned()
+        } else {
+            like.clone()
+        };
+        let cwds = serde_json::to_string(cwds).unwrap_or_default();
+        let mut statement = self.conn.prepare_cached(&format!(
+            "SELECT MAX(m.seq), m.session_id, m.role, m.created_at, json_extract(b.value, '$.text')
+             FROM messages m JOIN sessions s ON s.id = m.session_id, json_each(m.content) b
+             WHERE m.role IN ('user', 'assistant') AND m.content LIKE ?2 ESCAPE '\\'
+               AND s.parent_id IS NULL AND s.archived_at IS NULL
+               AND s.cwd IN (SELECT value FROM json_each(?3)) AND {}
+               AND json_valid(m.content)
+               AND json_extract(b.value, '$.type') = 'text'
+               AND json_extract(b.value, '$.text') LIKE ?1 ESCAPE '\\'
+               AND json_extract(b.value, '$.text') NOT LIKE '<system-reminder>%'
+             GROUP BY m.session_id ORDER BY 1 DESC LIMIT ?4 OFFSET ?5",
+            tombstone::SESSION_VISIBLE
+        ))?;
+        let mut turn = self.conn.prepare_cached(
+            "SELECT COUNT(*) FROM messages m
+             WHERE m.session_id = ?1 AND m.seq <= ?2 AND m.role = 'user' AND json_valid(m.content)
+               AND EXISTS (SELECT 1 FROM json_each(m.content) b
+                           WHERE json_extract(b.value, '$.type') = 'text'
+                             AND json_extract(b.value, '$.text') NOT LIKE '<system-reminder>%')
+               AND NOT EXISTS (SELECT 1 FROM json_each(m.content) b
+                               WHERE json_extract(b.value, '$.type') = 'tool_result')",
+        )?;
+        let rows = statement.query_map(
+            params![
+                like,
+                raw,
+                cwds,
+                i64::try_from(limit).unwrap_or(i64::MAX),
+                i64::try_from(skip).unwrap_or(i64::MAX)
+            ],
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, String>(4)?,
+                ))
+            },
+        )?;
+        let mut hits = Vec::new();
+        for row in rows {
+            let (seq, session_id, role, at_ms, text) = row?;
+            let turn = turn.query_row(params![session_id, seq], |row| row.get::<_, i64>(0))?;
+            hits.push(MessageHit {
+                session_id,
+                reply: role == "assistant",
+                turn: u32::try_from(turn.max(1)).unwrap_or(u32::MAX),
+                at_ms,
+                text,
+            });
+        }
+        Ok(hits)
+    }
+}
+
+/// A prompt or a reply that holds the words searched ([`Journal::search_messages`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MessageHit {
+    pub session_id: String,
+    /// A reply of the model, else a prompt of the person.
+    pub reply: bool,
+    /// The prompt of the person it belongs to, from 1.
+    pub turn: u32,
+    /// When it was written, in milliseconds since the epoch.
+    pub at_ms: i64,
+    /// Its whole text.
+    pub text: String,
 }
 
 /// How long a connection waits for another one to release the journal. Writes are short, but

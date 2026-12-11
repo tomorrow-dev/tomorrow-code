@@ -3228,13 +3228,20 @@ pub struct HistoryDay {
     pub items: Vec<HistoryItem>,
 }
 
-/// An event of the full journal that matches a search.
+/// A prompt or a reply of a session that holds the words searched: the last one of its session.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct JournalHit {
+    /// `prompt`, written by the person, or `reply`, by the model.
     pub kind: String,
+    /// The id of the session.
     pub session: String,
+    /// The title of the session, empty when the history does not list it.
+    pub title: String,
+    /// The prompt of the person it belongs to, from 1.
+    pub turn: u32,
     pub at: Timestamp,
+    /// An extract on one line around the words found, `…` where it is cut.
     pub text: String,
 }
 

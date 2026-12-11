@@ -253,3 +253,13 @@ button.ui-row-title {
   color: var(--strong);
   font-weight: 600;
 }
+
+/* ui/Mark : les mots cherchés dans un extrait. */
+mark {
+  background: none;
+  color: var(--strong);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+}
