@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
 import { loadState, send, simulated, state } from "../../data";
 import { useItems } from "../../doing/items";
 import { sessionTitle } from "../../doing/rules";
@@ -339,10 +339,11 @@ function Menu(props: { at: { x: number; y: number }; acts: Act[]; close: () => v
 
 export default function Sessions() {
   const items = useItems();
-  const view = (): View | "planned" | null => {
+  // A memo: opening a session (`?s=`) changes the address, not the list, whose lines keep their place and focus.
+  const view = createMemo((): View | "planned" | null => {
     const f = param("filter") ?? param("f");
     return f === "planned" || VIEWS.some((v) => v.id === f) ? (f as View | "planned") : null;
-  };
+  });
   const [query, setQuery] = createSignal(param("q") ?? "");
   const [account, setAccount] = createSignal("");
   const scoped = createMemo(() => state.sessions.filter((s) => inScope(s.project)));
@@ -601,17 +602,18 @@ export default function Sessions() {
           {(o) => (
             <>
               <div class="ses-acts">
-                <For each={actionsOf(o(), title(o()))}>
+                {/* By place: a session that moves keeps its buttons, and the focus on them. */}
+                <Index each={actionsOf(o(), title(o()))}>
                   {(a, i) => (
                     <button
-                      class={i() === 0 ? "btn primary sm" : "btn sm"}
+                      class={i === 0 ? "btn primary sm" : "btn sm"}
                       type="button"
-                      onClick={() => a.run()}
+                      onClick={() => a().run()}
                     >
-                      {a.label}
+                      {a().label}
                     </button>
                   )}
-                </For>
+                </Index>
               </div>
               <Preview s={o()} />
             </>

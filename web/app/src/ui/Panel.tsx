@@ -15,12 +15,21 @@ function storedWidth(): number {
   return w >= MIN ? w : DEFAULT;
 }
 
+/** What can take the focus in the body of the panel. */
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** The last element that took the focus: what opened a panel, even when the page took it out and back in since. */
+let lastFocus: Element | null = null;
+document.addEventListener("focusin", (e) => (lastFocus = e.target as Element), true);
+
 const editable = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
 /**
  * The detail panel on the right: a non-modal `<dialog>` over the page, which stays usable behind it. Escape closes
- * it, its left edge resizes it (360 px to 60 % of the window), and its width is kept on this device.
+ * it, its left edge resizes it (360 px to 60 % of the window), and its width is kept on this device. Opened, it
+ * puts the focus on its content (else on Close); closed, it gives it back to what opened it.
  * The address (`?item=`) is the caller's business.
  */
 export function Panel(props: {
@@ -35,6 +44,8 @@ export function Panel(props: {
   id?: string;
 }) {
   let dialog: HTMLDialogElement | undefined;
+  let body: HTMLDivElement | undefined;
+  let closer: HTMLButtonElement | undefined;
   let before: Element | null = null;
   const titleId = createUniqueId();
   const [width, setWidth] = createSignal(storedWidth());
@@ -46,12 +57,21 @@ export function Panel(props: {
   createEffect(() => {
     if (!dialog) return;
     if (props.open && !dialog.open) {
-      before = document.activeElement;
+      const active = document.activeElement;
+      before =
+        active && active !== document.body
+          ? active
+          : lastFocus && !dialog.contains(lastFocus)
+            ? lastFocus
+            : null;
       dialog.show();
+      (body?.querySelector<HTMLElement>(FOCUSABLE) ?? closer)?.focus();
     } else if (!props.open && dialog.open) {
-      const inside = dialog.contains(document.activeElement);
+      // Its content may already be gone, and the focus with it, back on the body.
+      const active = document.activeElement;
+      const inside = !active || active === document.body || dialog.contains(active);
       dialog.close();
-      if (inside && before instanceof HTMLElement) before.focus();
+      if (inside && before instanceof HTMLElement && before.isConnected) before.focus();
     }
   });
 
@@ -117,6 +137,7 @@ export function Panel(props: {
           </button>
         </Show>
         <button
+          ref={closer}
           type="button"
           class="btn ghost icon"
           title={t("panel.close")}
@@ -126,7 +147,7 @@ export function Panel(props: {
           <Icon name="x" />
         </button>
       </header>
-      <div class="ui-panel-body">
+      <div class="ui-panel-body" ref={body}>
         <h2 id={titleId}>{props.title}</h2>
         {props.children}
       </div>
