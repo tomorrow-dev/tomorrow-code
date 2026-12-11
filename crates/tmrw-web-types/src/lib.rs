@@ -3330,6 +3330,8 @@ pub struct JournalHit {
 pub struct History {
     pub days: Vec<HistoryDay>,
     pub hits: Vec<JournalHit>,
+    /// Where the next page begins (`after=`); `None` on the last page.
+    pub next: Option<String>,
 }
 
 // ---------------------------------------------------------------------------

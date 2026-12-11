@@ -6,14 +6,14 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use tmrw_store::{Journal, ObservedTicket, SessionSpan};
+use tmrw_store::{HistorySession, Journal, ObservedTicket, SessionSpan};
 use tmrw_web_types::{
     Bilan, BilanItem, BilanPeriod, BilanProject, Delivered, History, HistoryDay, HistoryItem,
     JournalHit, Session, SessionState, Stuck, StuckKind,
 };
 
-/// The most sessions read per project.
-const PER_PROJECT: usize = 200;
+/// The entries of a page of the history.
+const PAGE: usize = 20;
 /// The most transitions of tickets read for a review.
 const TRANSITIONS: usize = 1000;
 const DAY: i64 = 24 * 3600;
@@ -35,6 +35,37 @@ pub(super) struct Filter {
     pub(super) source: Option<String>,
     /// The sessions found in the conversations already shown, skipped.
     pub(super) hits_from: usize,
+    /// The last entry of the page shown: the page asked for comes after it.
+    pub(super) after: Option<Cursor>,
+}
+
+/// An entry of the history, where it stands in its order: the newest last message first, then
+/// the greatest id. Written `<ms>:<id>` in the URL.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Cursor {
+    ms: i64,
+    id: String,
+}
+
+impl Cursor {
+    pub(super) fn parse(text: &str) -> Option<Self> {
+        let (ms, id) = text.split_once(':')?;
+        Some(Self {
+            ms: ms.parse().ok()?,
+            id: id.to_owned(),
+        })
+    }
+
+    fn of(session: &HistorySession) -> Self {
+        Self {
+            ms: session.summary.last_message_ms,
+            id: session.summary.id.clone(),
+        }
+    }
+
+    fn text(&self) -> String {
+        format!("{}:{}", self.ms, self.id)
+    }
 }
 
 /// The reviews computed lately, by period and scope: the page asks again on each visit. A review
@@ -105,8 +136,8 @@ pub(super) struct JournalPage<'a> {
     journal: &'a Journal,
     projects: &'a [String],
     rows: &'a [Session],
-    /// The sessions of other tools, read-only, listed beside those of the journal.
-    external: Vec<HistoryItem>,
+    /// The sessions of other tools, read-only, listed beside those of the journal, newest first.
+    external: Vec<(Cursor, HistoryItem)>,
     /// The items of the tracked backlogs moved to done, by the pilot or by hand, which the tickets
     /// do not hold.
     pilot: Vec<Delivered>,
@@ -159,64 +190,89 @@ impl<'a> JournalPage<'a> {
     pub(super) fn with_external(mut self, sessions: Vec<crate::external::ExternalSession>) -> Self {
         self.external = sessions
             .into_iter()
-            .map(|session| HistoryItem {
-                id: session.key(),
-                title: session.title,
-                state: SessionState::Done,
-                result: session.last_prompt,
-                project: session.project.unwrap_or(session.cwd),
-                cost_cents: 0,
-                estimate_cents: None,
-                secs: 0,
-                at: session.updated_ms / 1000,
-                source: Some(session.tool.label().to_owned()),
+            .map(|session| {
+                let cursor = Cursor {
+                    ms: session.updated_ms,
+                    id: session.key(),
+                };
+                let item = HistoryItem {
+                    id: cursor.id.clone(),
+                    title: session.title,
+                    state: SessionState::Done,
+                    result: session.last_prompt,
+                    project: session.project.unwrap_or(session.cwd),
+                    cost_cents: 0,
+                    estimate_cents: None,
+                    secs: 0,
+                    at: session.updated_ms / 1000,
+                    source: Some(session.tool.label().to_owned()),
+                };
+                (cursor, item)
             })
             .collect();
+        self.external.sort_by(|(a, _), (b, _)| b.cmp(a));
         self
     }
 
-    /// The sessions of the projects that ended in the journal, newest first.
-    fn items(&self) -> Vec<HistoryItem> {
-        let mut items = Vec::new();
-        for project in self.projects.iter().filter(|p| self.counts(p)) {
-            let Ok(sessions) = self.journal.recent_sessions(project, PER_PROJECT) else {
-                continue;
-            };
-            for summary in sessions {
-                let ids = [summary.id.clone()];
-                let cost = self
+    /// The sessions of the journal that `filter` may keep, newest first, after its cursor: read
+    /// from the journal a page at a time, as the history asks for them.
+    fn sessions<'f>(&'f self, filter: &'f Filter) -> impl Iterator<Item = HistorySession> + 'f {
+        let cwds: Vec<String> = if filter.source.as_deref().is_none_or(|s| s == "tmrw") {
+            self.projects
+                .iter()
+                .filter(|p| self.counts(p))
+                .filter(|p| filter.repo.as_ref().is_none_or(|repo| *p == repo))
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut after = filter.after.clone();
+        let mut read: std::collections::VecDeque<HistorySession> = Default::default();
+        let mut done = cwds.is_empty();
+        std::iter::from_fn(move || {
+            if read.is_empty() && !done {
+                let page = self
                     .journal
-                    .sessions_cost(&ids)
-                    .map_or(0, |cost| cost.cost_micro_usd / 10_000);
-                let first = self
-                    .journal
-                    .prompt_times(&summary.id)
-                    .ok()
-                    .and_then(|times| times.first().copied())
-                    .unwrap_or(summary.last_message_ms);
-                let state = self
-                    .rows
-                    .iter()
-                    .find(|row| row.id == summary.id)
-                    .map_or(SessionState::Done, |row| row.state);
-                let estimate = self.estimate_cents(&summary.id);
-                items.push(HistoryItem {
-                    title: summary.title(),
-                    id: summary.id,
-                    state,
-                    result: summary.pr.map(|pr| format!("PR #{pr}")).unwrap_or_default(),
-                    project: project.clone(),
-                    cost_cents: cost,
-                    estimate_cents: estimate,
-                    secs: u32::try_from((summary.last_message_ms - first).max(0) / 1000)
-                        .unwrap_or(u32::MAX),
-                    at: summary.last_message_ms / 1000,
-                    source: None,
-                });
+                    .history_sessions(
+                        &cwds,
+                        after.as_ref().map(|after| (after.ms, after.id.as_str())),
+                        PAGE,
+                    )
+                    .unwrap_or_default();
+                done = page.len() < PAGE;
+                after = page.last().map(Cursor::of);
+                read.extend(page);
             }
+            read.pop_front()
+        })
+    }
+
+    /// The entry of `session` in the history.
+    fn item(&self, session: HistorySession) -> HistoryItem {
+        let HistorySession {
+            summary,
+            cwd,
+            first_ms,
+        } = session;
+        let state = self
+            .rows
+            .iter()
+            .find(|row| row.id == summary.id)
+            .map_or(SessionState::Done, |row| row.state);
+        HistoryItem {
+            title: summary.title(),
+            state,
+            result: summary.pr.map(|pr| format!("PR #{pr}")).unwrap_or_default(),
+            project: cwd,
+            cost_cents: 0,
+            estimate_cents: None,
+            secs: u32::try_from((summary.last_message_ms - first_ms).max(0) / 1000)
+                .unwrap_or(u32::MAX),
+            at: summary.last_message_ms / 1000,
+            source: None,
+            id: summary.id,
         }
-        items.sort_by_key(|item| std::cmp::Reverse(item.at));
-        items
     }
 
     /// The estimate journaled before the launch of the plan of `session`, the last one, in cents.
@@ -232,20 +288,16 @@ impl<'a> JournalPage<'a> {
         Some((total * 100.0).round().max(0.0) as u64)
     }
 
-    /// The sessions that match `filter`, by day, the newest first.
+    /// A page of the sessions that match `filter`, by day, the newest first, from its cursor on.
+    /// Only the sessions of the page are read in full.
     pub(super) fn history(&self, filter: &Filter) -> History {
         let needle = filter.q.to_lowercase();
-        let mut days: BTreeMap<i64, Vec<HistoryItem>> = BTreeMap::new();
-        let mut items = self.items();
-        let hits = self.hits(filter, &items);
-        items.extend(self.external.iter().cloned());
-        items.sort_by_key(|item| std::cmp::Reverse(item.at));
-        for item in items {
+        let kept = |item: &HistoryItem| {
             let source = match &item.source {
                 None => "tmrw",
                 Some(_) => item.id.split(':').next().unwrap_or_default(),
             };
-            let kept = filter.state.is_none_or(|state| item.state == state)
+            filter.state.is_none_or(|state| item.state == state)
                 && filter
                     .source
                     .as_deref()
@@ -257,24 +309,66 @@ impl<'a> JournalPage<'a> {
                 && (needle.is_empty()
                     || format!("{} {}", item.title, item.result)
                         .to_lowercase()
-                        .contains(&needle));
-            if kept {
-                days.entry(midnight(item.at)).or_default().push(item);
+                        .contains(&needle))
+        };
+        let mut journal = self.sessions(filter).peekable();
+        let mut external = self
+            .external
+            .iter()
+            .filter(|(cursor, _)| filter.after.as_ref().is_none_or(|after| cursor < after))
+            .peekable();
+        let mut page: Vec<(Cursor, HistoryItem)> = Vec::new();
+        while page.len() < PAGE {
+            let from_journal = match (journal.peek(), external.peek()) {
+                (None, None) => break,
+                (Some(session), Some((cursor, _))) => Cursor::of(session) > *cursor,
+                (Some(_), None) => true,
+                (None, Some(_)) => false,
+            };
+            if from_journal {
+                let Some(session) = journal.next() else { break };
+                let cursor = Cursor::of(&session);
+                let mut item = self.item(session);
+                if kept(&item) {
+                    let ids = [item.id.clone()];
+                    item.cost_cents = self
+                        .journal
+                        .sessions_cost(&ids)
+                        .map_or(0, |cost| cost.cost_micro_usd / 10_000);
+                    item.estimate_cents = self.estimate_cents(&item.id);
+                    page.push((cursor, item));
+                }
+            } else if let Some((cursor, item)) = external.next()
+                && kept(item)
+            {
+                page.push((cursor.clone(), item.clone()));
             }
         }
+        let next = (page.len() == PAGE)
+            .then(|| page.last().map(|(cursor, _)| cursor.text()))
+            .flatten();
+        let mut days: BTreeMap<i64, Vec<HistoryItem>> = BTreeMap::new();
+        for (_, item) in page {
+            days.entry(midnight(item.at)).or_default().push(item);
+        }
         History {
-            hits,
+            hits: if filter.after.is_none() {
+                self.hits(filter)
+            } else {
+                Vec::new()
+            },
             days: days
                 .into_iter()
                 .rev()
                 .map(|(day, items)| HistoryDay { day, items })
                 .collect(),
+            next,
         }
     }
 
     /// The sessions whose prompts or replies hold the words of `filter`, past two characters, with
-    /// an extract around them; `items` gives them their titles.
-    fn hits(&self, filter: &Filter, items: &[HistoryItem]) -> Vec<JournalHit> {
+    /// an extract around them.
+    fn hits(&self, filter: &Filter) -> Vec<JournalHit> {
         let term = filter.q.trim();
         if term.chars().count() <= 2 || filter.source.as_deref().is_some_and(|s| s != "tmrw") {
             return Vec::new();
@@ -285,10 +379,6 @@ impl<'a> JournalPage<'a> {
             .filter(|project| filter.repo.as_ref().is_none_or(|repo| *project == repo))
             .cloned()
             .collect();
-        let titles: BTreeMap<&str, &str> = items
-            .iter()
-            .map(|item| (item.id.as_str(), item.title.as_str()))
-            .collect();
         let found = self
             .journal
             .search_messages(&cwds, term, filter.hits_from, HITS)
@@ -297,9 +387,12 @@ impl<'a> JournalPage<'a> {
             .into_iter()
             .map(|hit| JournalHit {
                 kind: if hit.reply { "reply" } else { "prompt" }.to_owned(),
-                title: titles
-                    .get(hit.session_id.as_str())
-                    .map(|title| (*title).to_owned())
+                title: self
+                    .journal
+                    .session_summary(&hit.session_id)
+                    .ok()
+                    .flatten()
+                    .map(|summary| summary.title())
                     .unwrap_or_default(),
                 session: hit.session_id,
                 turn: hit.turn,

@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import { saved } from "../../activity/store";
 import { ask, asksYou, isEmpty, state } from "../../data";
 import { decisionTitle, dueIn, firstSentence, queue } from "../../decisions";
@@ -9,6 +9,7 @@ import type { BilanPeriod } from "../../gen/BilanPeriod";
 import type { Decision } from "../../gen/Decision";
 import type { ExternalThread } from "../../gen/ExternalThread";
 import type { History } from "../../gen/History";
+import type { HistoryDay } from "../../gen/HistoryDay";
 import type { HistoryItem } from "../../gen/HistoryItem";
 import type { SessionState } from "../../gen/SessionState";
 import type { Key } from "../../i18n";
@@ -105,7 +106,13 @@ function ExternalView(props: { id: string; onClose: () => void }) {
   );
 }
 
-async function loadHistory(p: { q: string; state: string; repo: string; source: string }): Promise<History> {
+async function loadHistory(p: {
+  q: string;
+  state: string;
+  repo: string;
+  source: string;
+  after?: string;
+}): Promise<History> {
   return getJson(`/api/history?${new URLSearchParams(p)}`);
 }
 
@@ -469,9 +476,41 @@ function SessionsView() {
   const [repo, setRepo] = createSignal(project());
   const [source, setSource] = createSignal("");
   const [open, setOpen] = createSignal("");
-  const [history, { refetch }] = createResource(
-    () => ({ q: q().trim(), state: st(), repo: repo(), source: source() }),
-    loadHistory,
+  const filters = () => ({ q: q().trim(), state: st(), repo: repo(), source: source() });
+  const [history, { refetch }] = createResource(filters, loadHistory);
+  /** The pages read after the first one, by « Show more ». */
+  const [pages, setPages] = createSignal<History[]>([]);
+  const [paging, setPaging] = createSignal(false);
+  let asked = 0;
+  createEffect(
+    on(history, () => {
+      asked++;
+      setPages([]);
+      setPaging(false);
+    }),
+  );
+  const next = () => (pages().at(-1) ?? history())?.next ?? null;
+  const showMore = async () => {
+    const after = next();
+    if (!after || paging()) return;
+    const n = ++asked;
+    setPaging(true);
+    const page = await loadHistory({ ...filters(), after }).catch(() => null);
+    if (n !== asked) return;
+    setPaging(false);
+    if (page) setPages([...pages(), page]);
+    else toast(t("journal.more_failed"), { error: true });
+  };
+  /** The days of every page read, a day cut by a page joined back. */
+  const days = createMemo(() =>
+    [history(), ...pages()]
+      .flatMap((page) => page?.days ?? [])
+      .reduce<HistoryDay[]>((all, d) => {
+        const last = all.at(-1);
+        if (last?.day === d.day) all[all.length - 1] = { day: d.day, items: [...last.items, ...d.items] };
+        else all.push(d);
+        return all;
+      }, []),
   );
   const label = (ts: number) => {
     const d = new Date(ts * 1000);
@@ -619,7 +658,7 @@ function SessionsView() {
       </Show>
       <div hidden={mine()}>
         <For
-          each={h()?.days}
+          each={days()}
           fallback={
             <>
               <Show when={history.error}>
@@ -700,6 +739,16 @@ function SessionsView() {
             </>
           )}
         </For>
+        <Show when={next()}>
+          <button
+            type="button"
+            class="btn sm ghost jr-show-more"
+            disabled={paging()}
+            onClick={() => void showMore()}
+          >
+            {t("journal.show_more")}
+          </button>
+        </Show>
       </div>
     </section>
   );

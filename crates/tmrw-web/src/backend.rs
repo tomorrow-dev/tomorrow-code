@@ -134,9 +134,10 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
 
-    /// The sessions of the history by day, those that match `q`, `state`, `repo` and `source`
-    /// (`tmrw`, `claude-code`, `opencode`), with the sessions found in their conversations after
-    /// the first `hits_from`; `None` when the backend keeps no journal.
+    /// A page of the sessions of the history by day, those that match `q`, `state`, `repo` and
+    /// `source` (`tmrw`, `claude-code`, `opencode`), after the cursor `after`, with the sessions
+    /// found in their conversations after the first `hits_from`; `None` when the backend keeps no
+    /// journal.
     fn history(
         &self,
         _q: &str,
@@ -144,6 +145,7 @@ pub trait Backend: Send + Sync + 'static {
         _repo: Option<&str>,
         _source: Option<&str>,
         _hits_from: usize,
+        _after: Option<&str>,
     ) -> Option<tmrw_web_types::History> {
         None
     }

@@ -260,6 +260,9 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+.pg-journal .jr-show-more {
+  margin-top: var(--sp-4);
+}
 .pg-journal .b-week {
   margin-bottom: var(--sp-5);
 }

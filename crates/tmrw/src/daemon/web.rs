@@ -2926,6 +2926,7 @@ impl Backend for DaemonBackend {
         repo: Option<&str>,
         source: Option<&str>,
         hits_from: usize,
+        after: Option<&str>,
     ) -> Option<tmrw_web_types::History> {
         let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok()?;
         let (projects, rows) = self.journal_scope();
@@ -2935,6 +2936,7 @@ impl Backend for DaemonBackend {
             repo: repo.map(str::to_owned),
             source: source.map(str::to_owned),
             hits_from,
+            after: after.and_then(super::journal_page::Cursor::parse),
         };
         let external = self.external_index().sessions();
         Some(

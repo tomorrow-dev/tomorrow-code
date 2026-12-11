@@ -619,6 +619,8 @@ struct HistoryQuery {
     /// The sessions found in the conversations already shown.
     #[serde(default)]
     hits_from: usize,
+    /// The `next` of the page shown: the page asked for comes after it.
+    after: Option<String>,
 }
 
 /// The history of the sessions by day.
@@ -637,6 +639,7 @@ async fn history(State(app): State<Arc<App>>, Query(query): Query<HistoryQuery>)
             repo.as_deref(),
             source.as_deref(),
             query.hits_from,
+            query.after.as_deref(),
         )
     };
     match tokio::task::spawn_blocking(read).await {

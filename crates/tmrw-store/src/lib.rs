@@ -1185,6 +1185,17 @@ pub struct SessionSummary {
     pub pr: Option<i64>,
 }
 
+/// A session of a page of the history.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistorySession {
+    pub summary: SessionSummary,
+    /// The directory it ran in.
+    pub cwd: String,
+    /// When its first user message came, in milliseconds since the epoch; its last message when
+    /// it has none.
+    pub first_ms: i64,
+}
+
 /// When a session ran, in milliseconds since the epoch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SessionSpan {
@@ -1281,14 +1292,7 @@ impl Journal {
     /// Subagent sessions are left out, as for [`Journal::latest_session`].
     pub fn recent_sessions(&self, cwd: &str, limit: usize) -> Result<Vec<SessionSummary>, Error> {
         let mut sessions = self.conn.prepare(&format!(
-            "SELECT id, last, last_ms,
-                    (SELECT t.title FROM session_titles t WHERE t.session_id = id
-                     AND t.kind = 'custom' ORDER BY t.seq DESC LIMIT 1),
-                    (SELECT t.title FROM session_titles t WHERE t.session_id = id
-                     AND t.kind = 'ai' ORDER BY t.seq DESC LIMIT 1),
-                    (SELECT p.number FROM session_prs p WHERE p.session_id = id
-                     ORDER BY p.seq DESC LIMIT 1)
-             FROM (
+            "SELECT id, last_ms FROM (
                  SELECT s.id AS id,
                         (SELECT MAX(m.seq) FROM messages m WHERE m.session_id = s.id) AS last,
                         (SELECT m.created_at FROM messages m WHERE m.session_id = s.id
@@ -1298,40 +1302,120 @@ impl Journal {
              ) WHERE last IS NOT NULL ORDER BY last DESC LIMIT ?2",
             tombstone::SESSION_VISIBLE
         ))?;
-        // Only the `text` blocks leave SQLite: the base64 of an image, or a large tool result, is
-        // never copied into the process for a title. A row that is not JSON is left out.
-        let mut opening = self.conn.prepare(
-            "SELECT (SELECT json_group_array(json(b.value)) FROM json_each(m.content) b
-                     WHERE json_extract(b.value, '$.type') = 'text')
-             FROM messages m
-             WHERE m.session_id = ?1 AND m.role = 'user' AND json_valid(m.content)
-             ORDER BY m.seq LIMIT ?2",
-        )?;
         let rows = sessions.query_map(params![cwd, limit as i64], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, i64>(2)?,
-                row.get::<_, Option<String>>(3)?,
-                row.get::<_, Option<String>>(4)?,
-                row.get::<_, Option<i64>>(5)?,
-            ))
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
         })?;
         let mut found = Vec::new();
         for row in rows {
-            let (id, last_message_ms, custom_title, ai_title, pr) = row?;
-            let opening = opening
-                .query_map(params![id, OPENING], |row| row.get::<_, String>(0))?
-                .collect::<Result<_, _>>()?;
-            found.push(SessionSummary {
-                id,
-                last_message_ms,
-                opening,
-                custom_title,
-                ai_title,
-                pr,
+            let (id, last_message_ms) = row?;
+            found.push(self.summary(id, last_message_ms)?);
+        }
+        Ok(found)
+    }
+
+    /// A page of the history: the root sessions of `cwds` that hold messages, most recently
+    /// active first (the time of their last message, then their id), the `limit` that come after
+    /// `after` in that order. `messages_by_time` orders them, without reading a message; only the
+    /// sessions of the page have their first messages read, for a title.
+    pub fn history_sessions(
+        &self,
+        cwds: &[String],
+        after: Option<(i64, &str)>,
+        limit: usize,
+    ) -> Result<Vec<HistorySession>, Error> {
+        let mut statement = self.conn.prepare_cached(&format!(
+            "SELECT page.id, page.cwd, page.last_ms,
+                    COALESCE((SELECT m.created_at FROM messages m WHERE m.session_id = page.id
+                              AND m.role = 'user' ORDER BY m.seq LIMIT 1), page.last_ms)
+             FROM (
+                 SELECT id, cwd, last_ms FROM (
+                     SELECT s.id AS id, s.cwd AS cwd,
+                            (SELECT m.created_at FROM messages m WHERE m.session_id = s.id
+                             ORDER BY m.seq DESC LIMIT 1) AS last_ms
+                     FROM sessions s
+                     WHERE s.cwd IN (SELECT value FROM json_each(?1)) AND s.parent_id IS NULL
+                           AND s.archived_at IS NULL AND {}
+                 ) WHERE last_ms IS NOT NULL
+                     AND (?2 IS NULL OR last_ms < ?2 OR (last_ms = ?2 AND id < ?3))
+                 ORDER BY last_ms DESC, id DESC LIMIT ?4
+             ) page ORDER BY page.last_ms DESC, page.id DESC",
+            tombstone::SESSION_VISIBLE
+        ))?;
+        let rows = statement.query_map(
+            params![
+                serde_json::json!(cwds).to_string(),
+                after.map(|(ms, _)| ms),
+                after.map(|(_, id)| id),
+                limit as i64
+            ],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, i64>(3)?,
+                ))
+            },
+        )?;
+        let mut found = Vec::new();
+        for row in rows {
+            let (id, cwd, last_message_ms, first_ms) = row?;
+            found.push(HistorySession {
+                summary: self.summary(id, last_message_ms)?,
+                cwd,
+                first_ms,
             });
         }
         Ok(found)
+    }
+
+    /// What a picker shows of the session `id`; `None` when it holds no message.
+    pub fn session_summary(&self, id: &str) -> Result<Option<SessionSummary>, Error> {
+        let last: Option<i64> = self
+            .conn
+            .prepare_cached(
+                "SELECT created_at FROM messages WHERE session_id = ?1 ORDER BY seq DESC LIMIT 1",
+            )?
+            .query_row([id], |row| row.get(0))
+            .optional()?;
+        last.map(|last| self.summary(id.to_owned(), last))
+            .transpose()
+    }
+
+    /// The titles, the pull request and the first user messages of the session `id`.
+    fn summary(&self, id: String, last_message_ms: i64) -> Result<SessionSummary, Error> {
+        let (custom_title, ai_title, pr) = self
+            .conn
+            .prepare_cached(
+                "SELECT (SELECT t.title FROM session_titles t WHERE t.session_id = ?1
+                         AND t.kind = 'custom' ORDER BY t.seq DESC LIMIT 1),
+                        (SELECT t.title FROM session_titles t WHERE t.session_id = ?1
+                         AND t.kind = 'ai' ORDER BY t.seq DESC LIMIT 1),
+                        (SELECT p.number FROM session_prs p WHERE p.session_id = ?1
+                         ORDER BY p.seq DESC LIMIT 1)",
+            )?
+            .query_row([&id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        // Only the `text` blocks leave SQLite: the base64 of an image, or a large tool result, is
+        // never copied into the process for a title. A row that is not JSON is left out.
+        let opening = self
+            .conn
+            .prepare_cached(
+                "SELECT (SELECT json_group_array(json(b.value)) FROM json_each(m.content) b
+                         WHERE json_extract(b.value, '$.type') = 'text')
+                 FROM messages m
+                 WHERE m.session_id = ?1 AND m.role = 'user' AND json_valid(m.content)
+                 ORDER BY m.seq LIMIT ?2",
+            )?
+            .query_map(params![id, OPENING], |row| row.get::<_, String>(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(SessionSummary {
+            id,
+            last_message_ms,
+            opening,
+            custom_title,
+            ai_title,
+            pr,
+        })
     }
 
     /// When the sessions of `cwd` whose last message is at or after `since_ms` ran: from their

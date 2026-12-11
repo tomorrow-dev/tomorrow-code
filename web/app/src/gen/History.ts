@@ -2,4 +2,8 @@
 import type { HistoryDay } from "./HistoryDay";
 import type { JournalHit } from "./JournalHit";
 
-export type History = { days: Array<HistoryDay>, hits: Array<JournalHit>, };
+export type History = { days: Array<HistoryDay>, hits: Array<JournalHit>, 
+/**
+ * Where the next page begins (`after=`); `None` on the last page.
+ */
+next: string | null, };
