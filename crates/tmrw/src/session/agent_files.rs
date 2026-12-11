@@ -1,5 +1,6 @@
 //! The agents of the `/agents` dialog: those of the session by source, and the files it writes
-//! and deletes in `.claude/agents` of the project or of the user, as Claude Code does.
+//! and deletes in `.tmrw/agents` of the project or in tmrw's `agents` folder of the user, as
+//! `tmrw agents create` does. The agents of Claude Code are read, never written nor deleted.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -15,17 +16,13 @@ pub(crate) struct AgentFiles {
 }
 
 impl AgentFiles {
-    /// The agents of the session; new ones go to `.claude/agents` of `project_root`, or to
-    /// `agents` of `config_dir` (`~/.claude`).
-    pub(crate) fn new(
-        agents: Vec<AgentDef>,
-        project_root: &Path,
-        config_dir: Option<&Path>,
-    ) -> Self {
+    /// The agents of the session; new ones go to `.tmrw/agents` of `project_root`, or to
+    /// `agents` of `tmrw_dir`, tmrw's configuration folder.
+    pub(crate) fn new(agents: Vec<AgentDef>, project_root: &Path, tmrw_dir: Option<&Path>) -> Self {
         Self {
             agents: Arc::new(Mutex::new(agents)),
-            project_dir: project_root.join(".claude").join("agents"),
-            user_dir: config_dir.map(|dir| dir.join("agents")),
+            project_dir: project_root.join(".tmrw").join("agents"),
+            user_dir: tmrw_dir.map(|dir| dir.join("agents")),
         }
     }
 
@@ -71,7 +68,8 @@ impl AgentFiles {
             {
                 AgentSource::User
             }
-            Some(_) => AgentSource::Project,
+            Some(file) if file.starts_with(&self.project_dir) => AgentSource::Project,
+            Some(_) => AgentSource::Shared,
         }
     }
 
@@ -103,13 +101,23 @@ impl AgentFiles {
         Ok(file)
     }
 
-    /// Deletes the file of the agent `name`.
+    /// Deletes the file of the agent `name`, one of tmrw's only.
     pub(crate) fn delete(&self, name: &str) -> Result<(), String> {
+        let builtin: Vec<String> = builtin_agents()
+            .into_iter()
+            .map(|agent| agent.name)
+            .collect();
         let mut agents = self.agents.lock().unwrap_or_else(PoisonError::into_inner);
         let at = agents
             .iter()
             .position(|agent| agent.name == name)
             .ok_or_else(|| format!("no agent {name}"))?;
+        if !matches!(
+            self.source(&agents[at], &builtin),
+            AgentSource::Project | AgentSource::User
+        ) {
+            return Err(format!("{name} is not one of tmrw's agents"));
+        }
         let file = agents[at].file.clone().ok_or("the agent has no file")?;
         std::fs::remove_file(&file).map_err(|error| error.to_string())?;
         agents.remove(at);

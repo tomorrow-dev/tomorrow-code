@@ -1144,7 +1144,7 @@ impl Harness {
             .with_agents(agent_files::AgentFiles::new(
                 extensions.agents.clone(),
                 &project_root,
-                config_dir.as_deref(),
+                tmrw_dir.as_deref(),
             ))
             .with_memory(
                 commands::MemoryFiles::new(

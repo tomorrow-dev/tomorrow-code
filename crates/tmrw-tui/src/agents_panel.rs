@@ -7,10 +7,12 @@ use std::path::PathBuf;
 /// Where an agent of the dialog comes from, in the order of the dialog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AgentSource {
-    /// `.claude/agents` of the project.
+    /// `.tmrw/agents` of the project.
     Project,
-    /// `~/.claude/agents`.
+    /// `agents` of tmrw's configuration folder.
     User,
+    /// A file of Claude Code or of another tool (`.claude/agents`, `.agents`): read, never written.
+    Shared,
     /// A plugin's.
     Plugin,
     /// `--agents`.
@@ -23,15 +25,16 @@ impl AgentSource {
     /// The heading of its agents in the dialog.
     fn heading(self) -> &'static str {
         match self {
-            Self::Project => "Project agents (.claude/agents)",
-            Self::User => "User agents (~/.claude/agents)",
+            Self::Project => "Project agents (.tmrw/agents)",
+            Self::User => "User agents (tmrw)",
+            Self::Shared => "Claude Code and shared agents (read only)",
             Self::Plugin => "Plugin agents",
             Self::Cli => "CLI arg agents (--agents)",
             Self::BuiltIn => "Built-in agents (always available)",
         }
     }
 
-    /// Whether the dialog edits and deletes its agents: those of a file of the person's.
+    /// Whether the dialog edits and deletes its agents: those of a file of tmrw's.
     fn editable(self) -> bool {
         matches!(self, Self::Project | Self::User)
     }
@@ -81,7 +84,7 @@ impl AgentRow {
 /// An agent the dialog asks the host to write.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentDraft {
-    /// `~/.claude/agents` rather than the project's `.claude/agents`.
+    /// tmrw's `agents` folder of the user rather than the project's `.tmrw/agents`.
     pub personal: bool,
     pub name: String,
     pub description: String,
@@ -404,7 +407,7 @@ impl AgentsPanel {
                 out.push(Drawn::Title(
                     "Create new agent · Choose location".to_owned(),
                 ));
-                for (index, text) in ["Project (.claude/agents/)", "Personal (~/.claude/agents/)"]
+                for (index, text) in ["Project (.tmrw/agents/)", "Personal (tmrw's agents folder)"]
                     .iter()
                     .enumerate()
                 {
