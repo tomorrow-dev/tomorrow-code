@@ -27,7 +27,6 @@
     "src/pages/session/Feed.tsx": 1,
     "src/pages/session/Foot.tsx": 1,
     "src/pages/session/Panel.tsx": 11,
-    "src/pages/session/PermissionCard.tsx": 1,
     "src/pages/session/Sheets.tsx": 2,
     "src/pages/systeme/Systeme.tsx": 3
   },

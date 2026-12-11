@@ -1304,3 +1304,10 @@ textarea.cmp-big {
   flex: 1;
   font: var(--fs-xs) / var(--lh-xs) var(--mono);
 }
+.pg-session .feed > .perm {
+  margin-top: var(--sp-4);
+  background: var(--surface);
+}
+.pg-session .perm .ask-options .btn {
+  justify-content: flex-start;
+}

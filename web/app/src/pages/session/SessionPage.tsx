@@ -459,6 +459,7 @@ export default function SessionPage() {
                       </div>
                     )}
                   </For>
+                  <PermissionCard d={detail()} />
                   <Queued d={detail()} />
                 </div>
 
@@ -472,7 +473,6 @@ export default function SessionPage() {
                     <Show when={todosOpen()}>
                       <Todos todos={detail().todos} />
                     </Show>
-                    <PermissionCard d={detail()} />
                     <AskForm d={detail()} />
                     <SessionComposer d={detail()} onInterrupt={interrupt} />
                   </div>

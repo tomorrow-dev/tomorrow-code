@@ -32,9 +32,53 @@ export function PermissionCard(props: { d: SessionDetail }) {
     setRule(current()?.rule ?? "");
     setEdited(null);
   });
+  /** The answers of the request in front, in order: the keys 1, 2, 3… pick them, as in Claude Code. */
+  const choices = (): { label: string; run: () => void }[] => {
+    const p = current();
+    if (!p) return [];
+    if (p.kind === "enter_plan")
+      return [
+        { label: t("session.perm.enter"), run: () => answer(p.id, { type: "allow" }) },
+        { label: t("session.perm.decline"), run: () => deny(p.id) },
+      ];
+    if (p.kind === "exit_plan")
+      return [
+        {
+          label: t("session.perm.edits"),
+          run: () => answer(p.id, { type: "allow_in", mode: "acceptEdits" }),
+        },
+        { label: t("session.perm.manual"), run: () => answer(p.id, { type: "allow_in", mode: "default" }) },
+        { label: t("session.perm.keep"), run: () => (noting() ? deny(p.id) : setNoting(true)) },
+      ];
+    if (edited() !== null) return [{ label: t("session.perm.edit_save"), run: () => saveEdit(p.id) }];
+    return [
+      { label: t("session.perm.yes"), run: () => answer(p.id, { type: "allow" }) },
+      ...(p.rule && !p.irreversible ? [{ label: t("session.perm.always"), run: () => always(p.id) }] : []),
+      ...(p.proposal != null
+        ? [
+            {
+              label: t("session.perm.edit", { n: lines(p.proposal) }),
+              run: () => setEdited(p.proposal ?? ""),
+            },
+          ]
+        : []),
+      { label: t("session.perm.no"), run: () => deny(p.id) },
+    ];
+  };
+  /** A field being typed in keeps its keys, save the input of the session while it is empty. */
+  const typing = (el: HTMLElement) =>
+    el.isContentEditable ||
+    ["INPUT", "SELECT"].includes(el.tagName) ||
+    (el.tagName === "TEXTAREA" && ((el as HTMLTextAreaElement).value !== "" || !el.closest(".cmp")));
   const onKey = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
-    if (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable) return;
+    if (typing(el) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const pick = /^[1-9]$/.test(e.key) ? choices()[Number(e.key) - 1] : undefined;
+    if (pick) {
+      e.preventDefault();
+      return pick.run();
+    }
+    if (el.tagName === "TEXTAREA") return;
     const p = current();
     if (e.key === "e" && p?.proposal != null && edited() === null && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
@@ -84,13 +128,13 @@ export function PermissionCard(props: { d: SessionDetail }) {
   return (
     <Show when={current()}>
       {(p) => (
-        <div class="ask-form perm" classList={{ irreversible: p().irreversible }}>
+        <div class="ask-form perm" classList={{ irreversible: p().irreversible }} role="group">
           <b>
             {p().kind === "enter_plan"
               ? t("session.perm.enter_title")
               : p().kind === "exit_plan"
                 ? t("session.perm.exit_title")
-                : p().tool}
+                : t("session.perm.ask_title", { tool: p().tool })}
             <Show when={open().length > 1}>
               <span class="muted"> · {t("session.perm.of", { n: at() + 1, total: open().length })}</span>
               <button class="btn" type="button" aria-label={t("session.perm.prev")} onClick={() => move(-1)}>
@@ -143,58 +187,14 @@ export function PermissionCard(props: { d: SessionDetail }) {
             <Markdown class="plan" text={p().plan ?? t("session.perm.noplan")} />
           </Show>
           <div class="ask-options">
-            <Show when={p().kind === "call" && edited() === null}>
-              <button class="btn" type="button" onClick={() => answer(p().id, { type: "allow" })}>
-                {t("session.perm.yes")}
-              </button>
-              <Show when={p().rule && !p().irreversible}>
-                <button class="btn" type="button" onClick={() => always(p().id)}>
-                  {t("session.perm.always")}
+            <For each={choices()}>
+              {(c, i) => (
+                <button class="btn" type="button" onClick={c.run}>
+                  <kbd>{i() + 1}</kbd>
+                  {c.label}
                 </button>
-              </Show>
-              <Show when={p().proposal != null}>
-                <button class="btn" type="button" onClick={() => setEdited(p().proposal ?? "")}>
-                  {t("session.perm.edit", { n: lines(p().proposal ?? "") })} <kbd>e</kbd>
-                </button>
-              </Show>
-            </Show>
-            <Show when={edited() !== null}>
-              <button class="btn primary" type="button" onClick={() => saveEdit(p().id)}>
-                {t("session.perm.edit_save")}
-              </button>
-            </Show>
-            <Show when={p().kind === "enter_plan"}>
-              <button class="btn" type="button" onClick={() => answer(p().id, { type: "allow" })}>
-                {t("session.perm.enter")}
-              </button>
-            </Show>
-            <Show when={p().kind === "exit_plan"}>
-              <button
-                class="btn"
-                type="button"
-                onClick={() => answer(p().id, { type: "allow_in", mode: "acceptEdits" })}
-              >
-                {t("session.perm.edits")}
-              </button>
-              <button
-                class="btn"
-                type="button"
-                onClick={() => answer(p().id, { type: "allow_in", mode: "default" })}
-              >
-                {t("session.perm.manual")}
-              </button>
-            </Show>
-            <button
-              class="btn"
-              type="button"
-              onClick={() => (p().kind === "enter_plan" || noting() ? deny(p().id) : setNoting(true))}
-            >
-              {p().kind === "enter_plan"
-                ? t("session.perm.decline")
-                : p().kind === "exit_plan"
-                  ? t("session.perm.keep")
-                  : t("session.perm.no")}
-            </button>
+              )}
+            </For>
           </div>
           <Show when={noting()}>
             <input
