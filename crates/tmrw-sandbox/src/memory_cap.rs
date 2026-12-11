@@ -247,7 +247,7 @@ fn size(bytes: u64) -> String {
     let mb = bytes >> 20;
     match mb {
         0..1024 => format!("{mb} MB"),
-        _ if mb % 1024 == 0 => format!("{} GB", mb / 1024),
+        _ if mb.is_multiple_of(1024) => format!("{} GB", mb / 1024),
         _ => format!("{:.1} GB", mb as f64 / 1024.0),
     }
 }
