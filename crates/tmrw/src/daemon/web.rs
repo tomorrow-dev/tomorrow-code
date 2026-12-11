@@ -175,6 +175,8 @@ struct DaemonBackend {
     workspace: Option<DaemonWorkspace>,
     /// The home folders the person trusted from the web for their next session only.
     trusted_once: Mutex<std::collections::BTreeSet<PathBuf>>,
+    /// The reviews of the Journal computed lately.
+    reviews: super::journal_page::Reviews,
 }
 
 /// The workspace of the daemon with the MCP servers it keeps, which live as long as it.
@@ -295,6 +297,7 @@ impl DaemonBackend {
             )),
             workspace,
             trusted_once: Mutex::default(),
+            reviews: super::journal_page::Reviews::default(),
         }
     }
 
@@ -3119,21 +3122,24 @@ impl Backend for DaemonBackend {
         project: Option<&str>,
         agent_time: bool,
     ) -> Option<tmrw_web_types::Bilan> {
-        let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok()?;
-        let (projects, rows) = self.journal_scope();
-        let now = jiff::Timestamp::now().as_second();
-        let mut page = super::journal_page::JournalPage::new(&journal, &projects, &rows)
-            .with_deliveries(super::backlog::done_since(
-                &super::productivity::Productivity::new(&self.data).flow(),
-                now - 60 * DAY,
-            ));
-        if let Some(project) = project {
-            page = page.within(self.folders_of(project));
-        }
-        if !agent_time {
-            page = page.without_agent_time();
-        }
-        let mut bilan = page.bilan(period, now);
+        let ends = super::journal_page::Ends::of(self.vue().rows.values());
+        let mut bilan = self.reviews.get((period, project, agent_time), ends, || {
+            let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok()?;
+            let (projects, rows) = self.journal_scope();
+            let now = jiff::Timestamp::now().as_second();
+            let mut page = super::journal_page::JournalPage::new(&journal, &projects, &rows)
+                .with_deliveries(super::backlog::done_since(
+                    &super::productivity::Productivity::new(&self.data).flow(),
+                    now - 60 * DAY,
+                ));
+            if let Some(project) = project {
+                page = page.within(self.folders_of(project));
+            }
+            if !agent_time {
+                page = page.without_agent_time();
+            }
+            Some(page.bilan(period, now))
+        })?;
         bilan.capacity_pct = week_used();
         Some(bilan)
     }

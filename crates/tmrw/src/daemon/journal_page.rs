@@ -3,6 +3,8 @@
 //! from the state of the page.
 
 use std::collections::BTreeMap;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use tmrw_store::{Journal, ObservedTicket};
 use tmrw_web_types::{
@@ -20,6 +22,8 @@ const HITS: usize = 20;
 /// The characters an extract keeps before the words found, and after.
 const BEFORE: usize = 50;
 const AFTER: usize = 150;
+/// How long a review computed stays good while no session ends.
+const REVIEW_KEPT: Duration = Duration::from_secs(30);
 
 /// What the history keeps: the words searched, a state, a project.
 #[derive(Default)]
@@ -31,6 +35,70 @@ pub(super) struct Filter {
     pub(super) source: Option<String>,
     /// The sessions found in the conversations already shown, skipped.
     pub(super) hits_from: usize,
+}
+
+/// The reviews computed lately, by period and scope: reading the time of the agent scans the
+/// journal (up to seconds on a large one), and the page asks again on each visit. A review is
+/// kept `REVIEW_KEPT` at most, and until a session ends.
+#[derive(Default)]
+pub(super) struct Reviews(Mutex<Vec<Kept>>);
+
+struct Kept {
+    period: BilanPeriod,
+    project: Option<String>,
+    agent_time: bool,
+    ends: Ends,
+    at: Instant,
+    bilan: Bilan,
+}
+
+/// What tells that a session ended: how many rows ended, and the last end.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct Ends(usize, i64);
+
+impl Ends {
+    pub(super) fn of<'a>(rows: impl Iterator<Item = &'a Session>) -> Self {
+        rows.filter_map(|row| row.ended_at)
+            .fold(Self(0, 0), |Self(count, last), at| {
+                Self(count + 1, last.max(at))
+            })
+    }
+}
+
+impl Reviews {
+    /// The review of `period` over `project` kept since no session ended, else the one `compute`
+    /// gives, kept.
+    pub(super) fn get(
+        &self,
+        (period, project, agent_time): (BilanPeriod, Option<&str>, bool),
+        ends: Ends,
+        compute: impl FnOnce() -> Option<Bilan>,
+    ) -> Option<Bilan> {
+        let same = |kept: &Kept| {
+            kept.period == period
+                && kept.project.as_deref() == project
+                && kept.agent_time == agent_time
+        };
+        {
+            let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            kept.retain(|kept| kept.ends == ends && kept.at.elapsed() < REVIEW_KEPT);
+            if let Some(kept) = kept.iter().find(|kept| same(kept)) {
+                return Some(kept.bilan.clone());
+            }
+        }
+        let bilan = compute()?;
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.retain(|kept| !same(kept));
+        kept.push(Kept {
+            period,
+            project: project.map(str::to_owned),
+            agent_time,
+            ends,
+            at: Instant::now(),
+            bilan: bilan.clone(),
+        });
+        Some(bilan)
+    }
 }
 
 /// The journal of the daemon and the sessions of its page.
