@@ -61,10 +61,10 @@ const Artifacts = page([], () => import("../pages/artifacts/Artifacts"));
 const Prs = page("prs", () => import("../pages/prs/Prs"));
 const DeliveryPage = page(["prs", "session"], () => import("../pages/delivery/Delivery"));
 const ExtensionsPage = page("extensions", () => import("../pages/extensions/Extensions"));
-const Reglages = page(["settings", "extensions", "goals"], () => import("../pages/reglages/Reglages"));
-const Permissions = page("settings", () => import("../pages/reglages/Permissions"));
-const Projets = page("settings", () => import("../pages/reglages/Projets"));
-const Systeme = page(["system", "goals", "onboarding"], () => import("../pages/systeme/Systeme"));
+const Reglages = page(
+  ["settings", "system", "extensions", "goals", "onboarding"],
+  () => import("../pages/reglages/Reglages"),
+);
 const Nouvelle = page("newSession", () => import("../pages/nouvelle/Nouvelle"));
 const Code = page("code", () => import("../pages/code/Code"));
 const SetupPage = page("onboarding", () => import("../pages/setup/Setup"));
@@ -84,8 +84,11 @@ const MOVED: Record<string, string> = {
   "/capacite": "/capacity",
   "/livraison": "/delivery",
   "/reglages": "/settings",
-  "/projets": "/projects",
-  "/systeme": "/system",
+  "/projets": "/settings/projects",
+  "/projects": "/settings/projects",
+  "/systeme": "/settings/system",
+  "/system": "/settings/system",
+  "/permissions": "/settings/permissions",
   "/nouvelle": "/new",
   "/mise-en-place": "/setup",
   "/demarrer": "/start",
@@ -230,17 +233,8 @@ export function Shell() {
             <Match when={path() === "/extensions"}>
               <ExtensionsPage />
             </Match>
-            <Match when={path() === "/settings"}>
+            <Match when={path() === "/settings" || path().startsWith("/settings/")}>
               <Reglages />
-            </Match>
-            <Match when={path() === "/projects"}>
-              <Projets />
-            </Match>
-            <Match when={path() === "/permissions"}>
-              <Permissions />
-            </Match>
-            <Match when={path() === "/system"}>
-              <Systeme />
             </Match>
             <Match when={path() === "/new"}>
               <Nouvelle />

@@ -130,3 +130,92 @@ button.ui-row-title {
 .ui-empty p {
   margin: 0;
 }
+
+/* ui/Select : liste déroulante stylée, à la place du <select> natif. */
+.ui-sel {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+}
+.ui-sel-b {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--strong);
+  cursor: pointer;
+  font: 500 var(--fs-sm) / var(--lh-sm) var(--sans);
+}
+.ui-sel-b > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-sel-b:hover,
+.ui-sel-b[aria-expanded="true"] {
+  border-color: var(--border-strong);
+  background: var(--hover);
+}
+.ui-sel-b > .i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
+}
+.ui-sel-m {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: var(--z-menu);
+  min-width: 100%;
+  max-width: min(360px, calc(100vw - 32px));
+  max-height: 320px;
+  overflow-y: auto;
+  padding: var(--sp-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.ui-sel-m.start {
+  right: auto;
+  left: 0;
+}
+.ui-sel-o {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.ui-sel-o > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-sel-o.hi {
+  background: var(--hover);
+  color: var(--strong);
+}
+.ui-sel-o[aria-selected="true"] {
+  color: var(--strong);
+  font-weight: 500;
+}
+.ui-sel-o > .i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}

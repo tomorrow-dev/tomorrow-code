@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
 import { ask, isEmpty, sandboxSeen, send, state } from "../../data";
 import { ago, clock, dayUnit, nowSecs, projectName } from "../../format";
 import type { Access } from "../../gen/Access";
@@ -351,7 +351,8 @@ function Sandbox(props: { s: SandboxReport; mutate: () => void }) {
   );
 }
 
-export default function Systeme() {
+/** The computers, the devices, the sandbox, the maintenance and the security log, as a section of Settings. */
+export function SystemSection(props: { children?: JSX.Element }) {
   const [report, { refetch }] = createResource(load);
   const [problems, { refetch: refetchProblems }] = createResource(loadProblems);
   // A session told another sandbox mode (`/sandbox` in a terminal): the switches follow it.
@@ -386,13 +387,7 @@ export default function Systeme() {
     (report()?.audit ?? []).filter((a) => filter() === "all" || KIND[a.kind][1] === filter());
 
   return (
-    <main class="page read pg-systeme">
-      <header class="page-head">
-        <div>
-          <h1>{t("nav.system")}</h1>
-          <p>{empty() ? t("onb.nothing") : t("sys.sub")}</p>
-        </div>
-      </header>
+    <div class="pg-systeme">
       <Show
         when={!empty()}
         fallback={
@@ -760,8 +755,9 @@ export default function Systeme() {
               </>
             )}
           </Show>
+          {props.children}
         </Health>
       </Show>
-    </main>
+    </div>
   );
 }

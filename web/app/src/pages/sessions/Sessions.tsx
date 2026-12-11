@@ -212,7 +212,7 @@ function Places() {
                   {(_, i) => <i classList={{ on: i() < runs() }} />}
                 </For>
               </span>
-              <a href={href("/system")}>{t("sessions.cpu", { n: h().cpu_pct })}</a>
+              <a href={href("/settings/system")}>{t("sessions.cpu", { n: h().cpu_pct })}</a>
             </div>
           )}
         </Show>

@@ -780,7 +780,7 @@ export function SessionComposer(props: { d: SessionDetail; onInterrupt: () => vo
           </Show>
           <a
             class="pill-b prof-chip"
-            href={href("/permissions", props.d.head.project ?? "")}
+            href={href("/settings/permissions", props.d.head.project ?? "")}
             title={t("lvl.title")}
           >
             {t(`lvl.${levelOf(props.d.head.project ?? "")}`)}

@@ -131,7 +131,7 @@ export default function Palette() {
       rare: true,
       label: t("palette.pair"),
       hint: t("palette.pair_hint"),
-      run: () => navigate("/system"),
+      run: () => navigate("/settings/system"),
     },
     ...THEMES.map((th) => ({
       group: t("palette.actions"),

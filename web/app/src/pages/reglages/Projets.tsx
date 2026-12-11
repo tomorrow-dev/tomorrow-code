@@ -9,7 +9,7 @@ import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import "./reglages.css";
 
 /** Where the projects live and whether their computers answer. */
-export default function Projets() {
+export function ProjectsSection() {
   const hostName = (id: string) => state.hosts.find((h) => h.id === id)?.name ?? id;
   const online = (id: string) => state.hosts.find((h) => h.id === id)?.online ?? true;
   const questions = (project: string) =>
@@ -22,18 +22,7 @@ export default function Projets() {
     });
   };
   return (
-    <main class="page pg-prj">
-      <header class="page-head">
-        <div>
-          <h1>{t("prj.title")}</h1>
-          <p>{t("prj.sub")}</p>
-        </div>
-        <div class="actions">
-          <button class="btn primary" type="button" onClick={() => setNewProjectOpen(true)}>
-            {t("prj.new")}
-          </button>
-        </div>
-      </header>
+    <div class="pg-prj">
       <Show when={loadState() === "error"}>
         <ErrorCard what={t("prj.what")} retry={() => location.reload()} />
       </Show>
@@ -101,7 +90,7 @@ export default function Projets() {
                     </span>
                   </span>
                   <Show when={!h.online}>
-                    <a class="btn sm" href={href("/system")}>
+                    <a class="btn sm" href={href("/settings/system")}>
                       {t("prj.reconnect")}
                     </a>
                   </Show>
@@ -109,11 +98,11 @@ export default function Projets() {
               )}
             </For>
           </div>
-          <a class="btn sm ghost" href={href("/system#hotes")}>
+          <a class="btn sm ghost" href={href("/settings/system")}>
             {t("prj.add_computer")}
           </a>
         </section>
       </Show>
-    </main>
+    </div>
   );
 }

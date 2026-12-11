@@ -1,9 +1,9 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, type JSX, Show } from "solid-js";
 import { loadState, state } from "../../data";
 import { projectName } from "../../format";
 import type { AutonomyChoice } from "../../gen/AutonomyChoice";
 import { t } from "../../i18n";
-import { href, param } from "../../router";
+import { param } from "../../router";
 import { LEVELS, levelOf, setLevel } from "../../ui/Autonomy";
 import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import "./reglages.css";
@@ -27,16 +27,10 @@ const DOES: Record<(typeof CASES)[number], [number, number, number]> = {
 const lines = (key: string): string[] => t(key as "perm.careful.do").split("|");
 
 /** The permission profile of a project: three cards, then what happens in five concrete cases. */
-export default function Permissions() {
+export function PermissionsSection(props: { children?: JSX.Element }) {
   const [project, setProject] = createSignal(param("project") || state.projects[0]?.id || "");
   return (
-    <main class="page pg-perm">
-      <header class="page-head">
-        <div>
-          <h1>{t("perm.title")}</h1>
-          <p>{t("perm.sub")}</p>
-        </div>
-      </header>
+    <div class="pg-perm">
       <Show when={state.projects.length > 1}>
         <label class="perm-scope">
           <span class="muted">{t("perm.applies")}</span>
@@ -124,13 +118,8 @@ export default function Permissions() {
             </table>
           </div>
         </section>
-        <details class="perm-adv">
-          <summary>{t("perm.adv")}</summary>
-          <p class="muted">
-            {t("perm.adv_note")} <a href={href("/settings?adv=1", project())}>{t("perm.adv_open")}</a>
-          </p>
-        </details>
+        {props.children}
       </Show>
-    </main>
+    </div>
   );
 }

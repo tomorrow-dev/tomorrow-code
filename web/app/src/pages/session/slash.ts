@@ -244,7 +244,7 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
     case "update":
     case "release-notes":
     case "restart":
-      return { go: "/system" };
+      return { go: "/settings/system" };
     case "export":
       return { export: true };
     case "copy": {

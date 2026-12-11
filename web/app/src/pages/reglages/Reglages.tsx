@@ -1,295 +1,370 @@
-import { createSignal, For, type JSX, lazy, Show } from "solid-js";
-import { act } from "../../activity/store";
-import { refusal, state } from "../../data";
-import type { SettingsDoc } from "../../gen/SettingsDoc";
-import type { SettingValue } from "../../gen/SettingValue";
+import { createSignal, For, type JSX, Match, Switch as Pick, Show } from "solid-js";
+import { state } from "../../data";
+import { projectName } from "../../format";
 import { type Locale, locale, setLocale, t } from "../../i18n";
-import { getJson } from "../../net";
-import { createResource } from "../../resource";
-import { href, param } from "../../router";
+import { href, navigate, param, path } from "../../router";
+import { Icon } from "../../shell/Icon";
 import { applyTheme, theme } from "../../theme";
 import { setPaletteOpen } from "../../ui";
 import { AutonomyPicker } from "../../ui/Autonomy";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { PageHeader } from "../../ui/PageHeader";
+import { Select } from "../../ui/Select";
 import { Skeleton } from "../../ui/Skeleton";
-import "./reglages.css";
+import { NoSource } from "../shared/NoSource";
+import { SystemSection } from "../systeme/Systeme";
+import { createSettings, Field, fold, More, Query, Rest, SetRow, SettingsCtx, useSettings } from "./Fields";
+import { PermissionsSection } from "./Permissions";
+import { ProjectsSection } from "./Projets";
 
-/** The technical form, loaded only when « Advanced » is opened. */
-const Avance = lazy(() => import("./Avance"));
+export const SECTIONS = [
+  "general",
+  "appearance",
+  "agents",
+  "accounts",
+  "projects",
+  "permissions",
+  "notifications",
+  "system",
+  "advanced",
+] as const;
+type Section = (typeof SECTIONS)[number];
 
-const load = (): Promise<SettingsDoc> => getJson("/api/settings?scope=global");
+/** Where each setting of the daemon goes: shown at rest, or folded under « More settings ». The others are in
+ * « Advanced »; the level of autonomy and the language have their own rows. */
+const PLACE: Record<Section, { main: string[]; more: string[] }> = {
+  general: { main: ["workspace", "cleanupPeriodDays", "autoUpdates"], more: ["autoUpdatesChannel"] },
+  appearance: {
+    main: ["prefersReducedMotion", "axScreenReader"],
+    more: [
+      "theme",
+      "editorMode",
+      "hideVimModeIndicator",
+      "syntaxHighlightingDisabled",
+      "scrollSpeed",
+      "spinnerTipsEnabled",
+      "teammateMode",
+      "voiceEnabled",
+      "discordPresence",
+    ],
+  },
+  agents: {
+    main: ["budget", "askTimeoutMinutes", "autopilot.default", "maxConcurrent"],
+    more: [
+      "outputStyle",
+      "alwaysThinkingEnabled",
+      "fastMode",
+      "router.mode",
+      "local_model",
+      "executorModel",
+      "strongModel",
+      "subagents",
+      "progress.interval",
+      "completeAnswers",
+      "showThinkingSummaries",
+      "promptSuggestionEnabled",
+      "autoDreamEnabled",
+      "guardProfile",
+    ],
+  },
+  accounts: { main: ["account"], more: [] },
+  projects: { main: [], more: [] },
+  permissions: { main: ["boundary"], more: ["default_permissions", "autoMode.accepted"] },
+  notifications: {
+    main: [
+      "notifications.push.question",
+      "notifications.push.permission",
+      "notifications.push.failure",
+      "notifications.push.batch",
+      "channels.quietHours",
+    ],
+    more: ["notifications.push.progress"],
+  },
+  system: { main: [], more: ["workers", "memory_reserve_mb", "disk_alert_mb"] },
+  advanced: { main: [], more: [] },
+};
+/** Rows of their own, never repeated in « Advanced ». */
+const OWN = ["level", "autonomy", "lang"];
+const PLACED = new Set([...OWN, ...Object.values(PLACE).flatMap((p) => [...p.main, ...p.more])]);
 
 const THEME_CHOICES = ["system", "dark", "light"] as const;
-const GROUPS = ["autonomy", "look", "notif", "account", "privacy"] as const;
-type Group = (typeof GROUPS)[number];
-type Row = { group: Group; title: string; hint: string; node: () => JSX.Element };
-const groupName = (g: Group) => t(`set.g.${g}`);
+const LANGS: Locale[] = ["fr", "en"];
 
-/** Settings in five groups with a search; everything technical is under « Advanced ». */
-export default function Reglages() {
-  const [doc, { refetch, mutate }] = createResource("global", load);
-  const [query, setQuery] = createSignal("");
-  const [current, setCurrent] = createSignal<Group | null>("autonomy");
-  const [open, setOpen] = createSignal(!!param("s") || !!param("adv"));
-  const q = () => query().trim().toLowerCase();
-  const item = (key: string) =>
-    doc()
-      ?.sections.flatMap((x) => x.items)
-      .find((s) => s.key === key);
-  const flag = (key: string) => {
-    const v = item(key)?.value;
-    return v?.t === "bool" && v.v;
-  };
-  const patch = (key: string, value: SettingValue) =>
-    mutate((d) =>
-      d
-        ? {
-            ...d,
-            sections: d.sections.map((sec) => ({
-              ...sec,
-              items: sec.items.map((it) => (it.key === key ? { ...it, value } : it)),
-            })),
-          }
-        : d,
-    );
-  /** The common action line: the new value is on screen at once and nothing is remounted; it comes back if refused. */
-  const save = (key: string, value: SettingValue, label: string) => {
-    const was = item(key)?.value;
-    return act({
-      label: t("settings.saved", { title: label }),
-      target: key,
-      key: `setting:${key}`,
-      apply: () => {
-        patch(key, value);
-        return () => was && patch(key, was);
-      },
-      run: () => refusal({ cmd: "set_setting", scope: "global", key, value }),
-      undo: async () => {
-        if (was) await refusal({ cmd: "set_setting", scope: "global", key, value: was });
-        void refetch();
-      },
-    }).then((ok) => {
-      if (ok) void refetch();
-      return ok;
-    });
-  };
-  const switchOf = (key: string, label: string) => (
-    <button
-      class="sw-btn"
-      type="button"
-      role="switch"
-      aria-checked={flag(key)}
-      aria-label={label}
-      onClick={() => void save(key, { t: "bool", v: !flag(key) }, label)}
-    >
-      <span class="sw" />
-    </button>
+/** The section in the address: `/settings/<id>`, `?adv=1` of the old links for « Advanced ». */
+const sectionOf = (): Section => {
+  const id = path().split("/")[2];
+  if (SECTIONS.includes(id as Section)) return id as Section;
+  return param("adv") ? "advanced" : "general";
+};
+
+const Fields = (props: { keys: string[] }) => <For each={props.keys}>{(k) => <Field k={k} />}</For>;
+
+/** The rows of a section placed by `PLACE`, the rare ones folded. */
+function Placed(props: { section: Section; children?: JSX.Element; after?: JSX.Element }) {
+  return (
+    <>
+      {props.children}
+      <Fields keys={PLACE[props.section].main} />
+      {props.after}
+      <Show when={PLACE[props.section].more.length > 0}>
+        <More>
+          <Fields keys={PLACE[props.section].more} />
+        </More>
+      </Show>
+    </>
   );
-  const project = () => param("project") || state.projects[0]?.id || "";
-  const link = (to: string) => (
-    <a class="btn sm ghost" href={href(to)}>
-      {t("set.open")}
-    </a>
-  );
-  const days = () => {
-    const v = item("cleanupPeriodDays")?.value;
-    return v?.t === "number" ? v.v : 30;
-  };
-  const rows = (): Row[] => [
-    {
-      group: "look",
-      title: t("set.lang"),
-      hint: t("set.lang_h"),
-      node: () => (
-        <select
-          class="select"
-          aria-label={t("set.lang")}
-          value={locale()}
-          onChange={(e) => void setLocale(e.currentTarget.value as Locale, true)}
-        >
-          <option value="fr" selected={locale() === "fr"}>
-            Français
-          </option>
-          <option value="en" selected={locale() === "en"}>
-            English
-          </option>
-        </select>
-      ),
-    },
-    {
-      group: "look",
-      title: t("set.theme"),
-      hint: t("set.theme_h"),
-      node: () => (
-        <div class="seg" role="group" aria-label={t("set.theme")}>
+}
+
+function Appearance() {
+  return (
+    <Placed section="appearance">
+      <SetRow title={t("set.lang")} hint={t("set.lang_h")} words="language langue">
+        <div class="seg av-seg" role="radiogroup" aria-label={t("set.lang")}>
+          <For each={LANGS}>
+            {(l) => (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={locale() === l}
+                onClick={() => void setLocale(l, true)}
+              >
+                {t(`opt.${l}`)}
+              </button>
+            )}
+          </For>
+        </div>
+      </SetRow>
+      <SetRow title={t("set.theme")} hint={t("set.theme_h")} words="theme dark light sombre clair">
+        <div class="seg av-seg" role="radiogroup" aria-label={t("set.theme")}>
           <For each={THEME_CHOICES}>
             {(c) => (
-              <button type="button" aria-pressed={theme() === c} onClick={() => applyTheme(c)}>
+              <button type="button" role="radio" aria-checked={theme() === c} onClick={() => applyTheme(c)}>
                 {t(`set.theme.${c}`)}
               </button>
             )}
           </For>
         </div>
-      ),
-    },
-    {
-      group: "look",
-      title: t("set.motion"),
-      hint: "",
-      node: () => switchOf("prefersReducedMotion", t("set.motion")),
-    },
-    {
-      group: "autonomy",
-      title: t("set.autonomy"),
-      hint: "",
-      node: () => (
-        <div class="rg-auto">
-          <AutonomyPicker project={project()} note />
-          <a href={href("/permissions", project())}>{t("set.autonomy_more")}</a>
-        </div>
-      ),
-    },
-    {
-      group: "notif",
-      title: t("set.n_need"),
-      hint: t("set.n_need_h"),
-      node: () => switchOf("notifications.push.question", t("set.n_need")),
-    },
-    {
-      group: "notif",
-      title: t("set.n_done"),
-      hint: "",
-      node: () => switchOf("notifications.push.batch", t("set.n_done")),
-    },
-    {
-      group: "notif",
-      title: t("set.n_fail"),
-      hint: "",
-      node: () => switchOf("notifications.push.failure", t("set.n_fail")),
-    },
-    {
-      group: "notif",
-      title: t("set.n_night"),
-      hint: t("set.n_night_h"),
-      node: () => switchOf("channels.quietHours", t("set.n_night")),
-    },
-    { group: "account", title: t("set.usage"), hint: t("set.usage_h"), node: () => link("/capacity") },
-    { group: "account", title: t("set.journal"), hint: t("set.journal_h"), node: () => link("/journal") },
-    { group: "account", title: t("set.projects"), hint: t("set.projects_h"), node: () => link("/projects") },
-    {
-      group: "privacy",
-      title: t("set.keep"),
-      hint: t("set.keep_h"),
-      node: () => (
-        <span class="num-in">
-          <button
-            type="button"
-            aria-label={t("settings.less")}
-            onClick={() =>
-              save("cleanupPeriodDays", { t: "number", v: Math.max(1, days() - 10) }, t("set.keep"))
-            }
-          >
-            −
-          </button>
-          <output>{days()}</output>
-          <button
-            type="button"
-            aria-label={t("settings.more")}
-            onClick={() => save("cleanupPeriodDays", { t: "number", v: days() + 10 }, t("set.keep"))}
-          >
-            +
-          </button>
-        </span>
-      ),
-    },
-  ];
-  const shown = (g: Group) =>
-    rows().filter(
-      (r) => r.group === g && (!q() || `${r.title} ${r.hint} ${groupName(g)}`.toLowerCase().includes(q())),
-    );
-  const none = () => !!q() && GROUPS.every((g) => shown(g).length === 0);
+      </SetRow>
+    </Placed>
+  );
+}
+
+function Agents() {
+  const st = useSettings();
+  const project = () => (st.scope() === "global" ? null : st.scope());
+  const missing = () => {
+    const id = st.doc()?.needs_ticket_source;
+    return id ? state.projects.find((p) => p.id === id) : undefined;
+  };
   return (
-    <main class="page pg-set">
-      <header class="page-head">
-        <div>
-          <h1>{t("set.title")}</h1>
-        </div>
-      </header>
-      <label class="rg-q">
-        <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
-        <input
-          type="search"
-          placeholder={t("set.search")}
-          aria-label={t("set.search")}
-          value={query()}
-          onInput={(e) => setQuery(e.currentTarget.value)}
-        />
-      </label>
-      <Show when={doc.error}>
-        <ErrorCard what={t("set.what")} retry={() => void refetch()} />
+    <Placed section="agents">
+      <Show when={missing()}>
+        {(p) => (
+          <SetRow
+            title={t("settings.pilot_needs")}
+            hint={t("settings.pilot_needs_text", { project: projectName(p().id) })}
+            wide
+          >
+            <NoSource project={p()} />
+          </SetRow>
+        )}
       </Show>
-      <Show
-        when={!none()}
-        fallback={
-          <div class="empty-big" role="status">
-            <b>{t("set.none", { q: query() })}</b>
-            <p>{t("set.none_h")}</p>
-            <button class="btn" type="button" onClick={() => setPaletteOpen(true)}>
-              {t("set.ask_me")}
+      <Show when={project()} fallback={<Field k="autonomy" />}>
+        {(p) => (
+          <SetRow title={t("lvl.title")} words="autonomie autonomy" wide>
+            <AutonomyPicker project={p()} note />
+          </SetRow>
+        )}
+      </Show>
+    </Placed>
+  );
+}
+
+function Link(props: { title: string; hint: string; to: string }) {
+  return (
+    <SetRow title={props.title} hint={props.hint}>
+      <a class="btn sm" href={href(props.to)}>
+        {t("set.open")}
+      </a>
+    </SetRow>
+  );
+}
+
+function Advanced() {
+  const st = useSettings();
+  const [file, setFile] = createSignal(false);
+  return (
+    <>
+      <Rest placed={PLACED} />
+      <Show when={st.doc()?.toml}>
+        {(toml) => (
+          <SetRow title={t("settings.file")} hint={t("settings.file_hint")} wide={file()}>
+            <button class="btn sm" type="button" aria-expanded={file()} onClick={() => setFile(!file())}>
+              {file() ? t("set.hide") : t("set.show")}
             </button>
-          </div>
+            <Show when={file()}>
+              <pre class="code file set-file">{toml()}</pre>
+            </Show>
+          </SetRow>
+        )}
+      </Show>
+    </>
+  );
+}
+
+function Body(props: { id: Section }) {
+  return (
+    <Pick>
+      <Match when={props.id === "general"}>
+        <Placed section="general" />
+      </Match>
+      <Match when={props.id === "appearance"}>
+        <Appearance />
+      </Match>
+      <Match when={props.id === "agents"}>
+        <Agents />
+      </Match>
+      <Match when={props.id === "accounts"}>
+        <Placed section="accounts">
+          <Link title={t("set.usage")} hint={t("set.usage_h")} to="/capacity" />
+          <Link title={t("set.journal")} hint={t("set.journal_h")} to="/journal" />
+        </Placed>
+      </Match>
+      <Match when={props.id === "projects"}>
+        <ProjectsSection />
+      </Match>
+      <Match when={props.id === "permissions"}>
+        <PermissionsSection>
+          <Placed section="permissions" />
+        </PermissionsSection>
+      </Match>
+      <Match when={props.id === "notifications"}>
+        <Placed section="notifications" />
+      </Match>
+      <Match when={props.id === "system"}>
+        <SystemSection>
+          <Placed section="system" />
+        </SystemSection>
+      </Match>
+      <Match when={props.id === "advanced"}>
+        <Advanced />
+      </Match>
+    </Pick>
+  );
+}
+
+/**
+ * The settings, on one route: the sections on the left, one page of 720 px, one search at the top that runs through
+ * every section. Every change is saved at once, on its row.
+ */
+export default function Reglages() {
+  const [query, setQuery] = createSignal("");
+  const [scope, setScope] = createSignal(param("scope") ?? param("s") ?? "global");
+  const st = createSettings(scope);
+  const q = () => fold(query().trim());
+  const name = (s: Section) => t(`set.s.${s}`);
+  const scopes = () =>
+    (st.doc()?.scopes ?? []).map((s) => ({
+      value: s.id,
+      label: s.id === "global" ? t("settings.scope_all") : projectName(s.label.trim() || s.id),
+    }));
+  const pickScope = (v: string) => {
+    setScope(v);
+    navigate(`${path()}${v === "global" ? "" : `?scope=${encodeURIComponent(v)}`}`, { replace: true });
+  };
+  const go = (s: Section) => {
+    setQuery("");
+    navigate(`/settings/${s}${scope() === "global" ? "" : `?scope=${encodeURIComponent(scope())}`}`, {
+      replace: true,
+    });
+  };
+  return (
+    <main class="pg-set">
+      <PageHeader
+        title={t("set.title")}
+        action={
+          <>
+            <Show when={scopes().length > 1}>
+              <Select label={t("settings.scope")} value={scope()} choices={scopes()} onPick={pickScope} />
+            </Show>
+            <label class="set-q">
+              <Icon name="search" />
+              <input
+                type="search"
+                name="q"
+                placeholder={t("set.search")}
+                aria-label={t("set.search")}
+                value={query()}
+                onInput={(e) => setQuery(e.currentTarget.value)}
+              />
+            </label>
+          </>
         }
-      >
-        <Show
-          when={doc() || doc.error}
-          fallback={
-            <div class="box set-skel" aria-busy="true">
-              <For each={["40%", "100%", "70%", "90%"]}>{(w) => <Skeleton width={w} height="18px" />}</For>
-            </div>
-          }
-        >
-          <For each={GROUPS}>
-            {(g) => (
-              <Show when={shown(g).length > 0}>
-                <details
-                  class="set-grp"
-                  open={current() === g || !!q()}
-                  onToggle={(e) =>
-                    e.currentTarget.open ? setCurrent(g) : setCurrent((c) => (c === g ? null : c))
-                  }
-                >
-                  <summary>{groupName(g)}</summary>
-                  <div class="box">
-                    <For each={shown(g)}>
-                      {(r) => (
-                        <div class="set-row">
-                          <div class="lb">
-                            <b>{r.title}</b>
-                            <Show when={r.hint}>
-                              <small>{r.hint}</small>
-                            </Show>
-                          </div>
-                          <div class="ct">{r.node()}</div>
-                        </div>
-                      )}
-                    </For>
-                  </div>
-                </details>
-              </Show>
+      />
+      <div class="set-wrap">
+        <nav class="set-nav" aria-label={t("settings.sections")}>
+          <For each={SECTIONS}>
+            {(s) => (
+              <a
+                href={href(`/settings/${s}`)}
+                aria-current={!q() && sectionOf() === s ? "page" : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  go(s);
+                }}
+              >
+                {name(s)}
+              </a>
             )}
           </For>
-        </Show>
-        <details class="perm-adv set-adv" open={open()} onToggle={(e) => setOpen(e.currentTarget.open)}>
-          <summary>{t("set.adv")}</summary>
-          <p class="muted">{t("set.adv_note")}</p>
-          <Show when={open()}>
-            <Avance />
+        </nav>
+        <div class="set-page">
+          <Show when={st.failed()}>
+            <ErrorCard what={t("set.what")} retry={st.refetch} />
           </Show>
-        </details>
-      </Show>
+          <SettingsCtx.Provider value={st}>
+            <Query.Provider value={q}>
+              <Show
+                when={st.doc() || st.failed()}
+                fallback={
+                  <div aria-busy="true">
+                    <For each={["40%", "100%", "70%", "90%"]}>
+                      {(w) => <Skeleton width={w} height="18px" />}
+                    </For>
+                  </div>
+                }
+              >
+                <Show
+                  when={q()}
+                  fallback={
+                    <section class="set-sec">
+                      <h2>{name(sectionOf())}</h2>
+                      <Body id={sectionOf()} />
+                    </section>
+                  }
+                >
+                  <div class="set-search">
+                    <For each={SECTIONS}>
+                      {(s) => (
+                        <section class="set-sec">
+                          <h2>{name(s)}</h2>
+                          <Body id={s} />
+                        </section>
+                      )}
+                    </For>
+                    <div class="set-none ui-empty" role="status">
+                      <p>{t("set.none", { q: query().trim() })}</p>
+                      <button class="btn" type="button" onClick={() => setPaletteOpen(true)}>
+                        {t("set.ask_me")}
+                      </button>
+                    </div>
+                  </div>
+                </Show>
+              </Show>
+            </Query.Provider>
+          </SettingsCtx.Provider>
+        </div>
+      </div>
     </main>
   );
 }

@@ -1,0 +1,500 @@
+/* Réglages : une route, une navigation à gauche, une page de 720 px, une ligne par réglage. */
+.pg-set {
+  width: 100%;
+}
+.pg-set .set-q {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 280px;
+  height: 28px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--faint);
+}
+.pg-set .set-q:focus-within {
+  border-color: var(--border-strong);
+}
+.pg-set .set-q .i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.pg-set .set-q input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--strong);
+  font: var(--fs-sm) / var(--lh-sm) var(--sans);
+  outline: none;
+}
+.pg-set .set-wrap {
+  display: grid;
+  grid-template-columns: 200px minmax(0, var(--read));
+  justify-content: center;
+  gap: var(--sp-6);
+  padding: var(--sp-5) var(--sp-5) 64px;
+}
+.pg-set .set-nav {
+  position: sticky;
+  top: var(--sp-5);
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pg-set .set-nav a {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.pg-set .set-nav a:hover {
+  background: var(--hover);
+}
+.pg-set .set-nav a[aria-current="page"] {
+  background: var(--surface-2);
+  color: var(--strong);
+  font-weight: 500;
+}
+.pg-set .set-page {
+  min-width: 0;
+}
+.pg-set .set-page h2 {
+  margin: 0 0 var(--sp-2);
+  color: var(--strong);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-weight: 600;
+}
+.pg-set .set-sec + .set-sec {
+  margin-top: var(--sp-6);
+}
+.pg-set .set-search .set-sec:not(:has(.set-row:not([hidden]))) {
+  display: none;
+}
+.pg-set .set-none {
+  display: none;
+}
+.pg-set .set-search:not(:has(.set-row:not([hidden]))) .set-none {
+  display: block;
+}
+.pg-set .set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  min-height: 56px;
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+.pg-set .set-row[hidden] {
+  display: none;
+}
+.pg-set .set-row.wide {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-3);
+}
+.pg-set .set-lb {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pg-set .set-t {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.pg-set .set-t b {
+  color: var(--strong);
+  font-weight: 500;
+}
+.pg-set .set-lb small {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+.pg-set .set-help {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--faint);
+  cursor: help;
+}
+.pg-set .set-help .i {
+  width: 14px;
+  height: 14px;
+}
+.pg-set .set-mod {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.pg-set .set-mod button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--strong);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+}
+.pg-set .set-ct {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.pg-set .set-row.wide .set-ct {
+  justify-content: flex-start;
+}
+.pg-set .set-more:not(:has(.set-row)) {
+  display: none;
+}
+.pg-set .set-more-b {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 32px;
+  margin-top: var(--sp-2);
+  padding: 0 var(--sp-2) 0 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font: 500 var(--fs-sm) / var(--lh-sm) var(--sans);
+}
+.pg-set .set-more-b:hover {
+  color: var(--strong);
+}
+.pg-set .set-more-b .i {
+  width: 14px;
+  height: 14px;
+}
+.pg-set .set-link {
+  color: var(--strong);
+  font-weight: 500;
+  text-decoration: none;
+}
+.pg-set .set-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pg-set .set-file {
+  max-height: 320px;
+  margin: 0;
+  overflow: auto;
+}
+@media (max-width: 900px) {
+  .pg-set .set-q {
+    width: auto;
+    flex: 1;
+  }
+  .pg-set .set-wrap {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+    padding: var(--sp-3) var(--sp-4) 64px;
+  }
+  .pg-set .set-nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .pg-set .set-row {
+    flex-wrap: wrap;
+  }
+}
+/* Interrupteur : 40 × 24 */
+.pg-set .av-sw {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: background var(--t);
+}
+.pg-set .av-sw::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--strong);
+  transition: left var(--t);
+}
+.pg-set .av-sw:hover {
+  filter: brightness(1.15);
+}
+.pg-set .av-sw:focus-visible {
+  outline: 2px solid var(--run);
+  outline-offset: 2px;
+}
+.pg-set .av-sw[aria-checked="true"] {
+  background: var(--run);
+}
+.pg-set .av-sw[aria-checked="true"]::after {
+  left: 20px;
+  background: #fff;
+}
+/* Choix à 2 ou 3 mots : 32 px, libellés entiers */
+.pg-set .av-seg {
+  max-width: 100%;
+}
+.pg-set .av-seg button {
+  height: 26px;
+  padding: 0 var(--sp-3);
+  white-space: nowrap;
+}
+.pg-set .av-seg button:hover:not([aria-checked="true"]) {
+  color: var(--strong);
+}
+.pg-set .av-seg button:focus-visible {
+  outline: 2px solid var(--run);
+  outline-offset: 1px;
+}
+.pg-set .av-seg button[aria-checked="true"] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--strong);
+}
+/* Champs : texte et nombre, 32 px */
+.pg-set .av-txt,
+.pg-set .av-num-w {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.pg-set .av-in,
+.pg-set .av-num {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    border-color var(--t),
+    box-shadow var(--t);
+}
+.pg-set .av-in:hover,
+.pg-set .av-num:hover {
+  border-color: var(--muted);
+}
+.pg-set .av-in:focus-within,
+.pg-set .av-num:focus-within {
+  border-color: var(--strong);
+  box-shadow: 0 0 0 3px var(--lift);
+}
+.pg-set .av-in.bad,
+.pg-set .av-num.bad {
+  border-color: var(--bad);
+}
+.pg-set .av-in {
+  width: 260px;
+  max-width: 100%;
+  padding: 0 var(--sp-3);
+  gap: var(--sp-2);
+}
+.pg-set .av-in input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--strong);
+  font: inherit;
+  outline: none;
+}
+.pg-set input::placeholder {
+  color: var(--faint);
+}
+.pg-set .av-unit {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.pg-set .av-num {
+  overflow: hidden;
+}
+.pg-set .av-num button {
+  width: 32px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-lg);
+  line-height: 1;
+}
+.pg-set .av-num button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--strong);
+}
+.pg-set .av-num button:focus-visible {
+  outline: 2px solid var(--run);
+  outline-offset: -2px;
+}
+.pg-set .av-num input {
+  width: 72px;
+  height: 100%;
+  border: 0;
+  border-inline: 1px solid var(--border);
+  background: none;
+  color: var(--strong);
+  font: inherit;
+  text-align: center;
+  outline: none;
+}
+.pg-set .av-num.off {
+  border-color: var(--border);
+  opacity: 0.6;
+}
+.pg-set .av-num :disabled {
+  cursor: default;
+}
+.pg-set .av-chip {
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pg-set .av-chip:hover {
+  color: var(--strong);
+  border-color: var(--muted);
+}
+.pg-set .av-chip:focus-visible {
+  outline: 2px solid var(--run);
+  outline-offset: 2px;
+}
+.pg-set .av-chip[aria-pressed="true"] {
+  border-color: var(--run);
+  background: var(--run-bg);
+  color: var(--run);
+}
+.pg-set .av-bad {
+  flex-basis: 100%;
+  color: var(--bad);
+  font-size: var(--fs-xs);
+  text-align: right;
+}
+/* Liste de mots */
+.pg-set .av-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+}
+.pg-set .av-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 32px;
+  padding: 0 var(--sp-1) 0 var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+.pg-set .av-tag button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+}
+.pg-set .av-tag button:hover {
+  background: var(--hover);
+  color: var(--strong);
+}
+.pg-set .av-tag button:focus-visible {
+  outline: 2px solid var(--run);
+}
+.pg-set .av-add {
+  flex: 1 1 200px;
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--strong);
+  font: inherit;
+  font-size: var(--fs-sm);
+  outline: none;
+}
+.pg-set .av-add:focus {
+  border-style: solid;
+  border-color: var(--strong);
+}
+/* Retour sur la ligne : enregistrement, refus, question */
+.pg-set .av-st {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+.pg-set .av-st[data-k="ok"],
+.pg-set .av-st[data-k="next"] {
+  color: var(--ok);
+}
+.pg-set .av-st[data-k="err"] {
+  color: var(--bad);
+}
+.pg-set .av-st[data-k="ask"] {
+  color: var(--strong);
+}
+.pg-set .av-st button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pg-set .av-st button:focus-visible {
+  outline: 2px solid var(--run);
+  outline-offset: 2px;
+}
+.pg-set .av-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
