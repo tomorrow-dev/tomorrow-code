@@ -70,6 +70,8 @@ pub struct Target {
     /// The tool the main conversation gives its answer through (`--json-schema`); subagents
     /// answer in text.
     pub output: Option<Arc<dyn Tool>>,
+    /// `SuggestDelegation`, in the main conversation of a session with a person and a daemon.
+    pub delegation: Option<Arc<dyn Tool>>,
     /// Tools this client does not offer, which a call names as disabled rather than unknown
     /// (`claude -p` has no plan tools), in the main conversation and the subagents alike.
     pub disabled: Vec<&'static str>,
@@ -441,6 +443,7 @@ pub fn registry(
     // `ToolSearch`), not only their names, which are all `adopt_specs` checks.
     let specs: Mutex<HashMap<String, ToolSpecs>> = Mutex::default();
     let output = target.output;
+    let delegation = target.delegation;
     let main_agent = target.main_agent;
     let code_mode = target.code_mode;
     let factory: ToolFactory = Arc::new(move || {
@@ -450,6 +453,9 @@ pub fn registry(
         let mut tools = host.registry(&active);
         if let Some(output) = &output {
             tools.register_shared(output.clone());
+        }
+        if let Some(delegation) = &delegation {
+            tools.register_shared(delegation.clone());
         }
         if active.profile.tools() == ToolSet::Full {
             tools.register_shared(task.clone());

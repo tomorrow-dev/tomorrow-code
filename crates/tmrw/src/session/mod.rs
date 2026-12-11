@@ -1205,6 +1205,17 @@ impl Harness {
                 &guard,
             )),
         ]);
+        // Handing a big task off needs a person to accept and a daemon to file it. Listed up front,
+        // not deferred: the model offers it before it starts, without searching for it first.
+        let delegation = match matches!(audience, Audience::Terminal)
+            && daemon_runs(daemon_socket.as_deref()).await
+        {
+            true => Some(
+                Arc::new(Guarded::new(tmrw_tools::SuggestDelegation::new(), &guard))
+                    as Arc<dyn Tool>,
+            ),
+            false => None,
+        };
         // `claude -p` disables the plan tools: nobody is there to approve.
         services.background().searches().configure(&search_vars);
         let disabled = match audience {
@@ -1235,13 +1246,6 @@ impl Harness {
                         &guard,
                     )),
                 ]);
-                // Handing a big task off needs a daemon to file it.
-                if daemon_runs(daemon_socket.as_deref()).await {
-                    services.deferred().add([Arc::new(Guarded::new(
-                        tmrw_tools::SuggestDelegation::new(),
-                        &guard,
-                    )) as Arc<dyn Tool>]);
-                }
                 Vec::new()
             }
             Audience::Headless if tasks == subagents::TaskTools::Off => vec![
@@ -1392,6 +1396,7 @@ impl Harness {
                 router,
                 judge: judge.clone(),
                 output,
+                delegation,
                 disabled,
                 tasks,
                 boards: boards.clone(),

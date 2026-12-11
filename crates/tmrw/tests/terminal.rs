@@ -824,6 +824,59 @@ async fn the_tool_specs_do_not_follow_the_subagent_limit_of_the_machine() {
 }
 
 #[tokio::test]
+async fn a_session_with_a_person_and_a_daemon_lists_the_delegation_and_p_does_not() {
+    let runtime = tempfile::tempdir().unwrap();
+    let socket = runtime.path().join("tmrw/daemon.sock");
+    let supervisor = tmrw::daemon::Supervisor::start(
+        tmrw::daemon::DaemonPaths::new(
+            socket.clone(),
+            runtime.path().join("daemon.lock"),
+            runtime.path().join("daemon.log"),
+        ),
+        tmrw::daemon::Origin::Foreground,
+    )
+    .unwrap();
+    let served = tokio::spawn(supervisor.serve());
+    let runtime_dir = runtime.path().display().to_string();
+    for (audience, listed) in [(Audience::Terminal, true), (Audience::Headless, false)] {
+        let sandbox = Sandbox::new();
+        let provider = Scripted::new(vec![answer("Ok.")]);
+        let Live {
+            harness,
+            mut connection,
+            ..
+        } = sandbox
+            .launch(
+                &[],
+                audience,
+                Startup::Settled,
+                &[("XDG_RUNTIME_DIR", &runtime_dir)],
+                &provider,
+            )
+            .await
+            .unwrap();
+        say(&mut connection, "hi").await;
+        let request = provider.requests().remove(0);
+        let delegation = request
+            .tools
+            .iter()
+            .find(|tool| tool.name == "SuggestDelegation");
+        assert_eq!(delegation.is_some(), listed, "{audience:?}");
+        assert!(delegation.is_none_or(|tool| !tool.defer_loading));
+        drop(connection);
+        harness
+            .shutdown(tmrw::session::Ending::PromptInputExit)
+            .await;
+    }
+    let client = tmrw::daemon::Client::connect(&socket).await.unwrap();
+    client.stop(false, Duration::from_secs(5)).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), served)
+        .await
+        .unwrap()
+        .unwrap();
+}
+
+#[tokio::test]
 async fn a_resume_sends_the_context_it_started_with_even_when_the_files_changed() {
     let sandbox = Sandbox::new();
     std::fs::write(sandbox.work().join("CLAUDE.md"), "Use tabs.").unwrap();
