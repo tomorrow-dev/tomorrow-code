@@ -71,6 +71,8 @@ pub struct SessionProjection {
     whole_answers: bool,
     recap: TurnRecap,
     edits: BTreeMap<String, EditDiff>,
+    /// The heading of a running call once it is done, in the past.
+    done: BTreeMap<String, Heading>,
     calls: BTreeMap<String, usize>,
     plan: Vec<PlanStep>,
     subagents: BTreeMap<String, u64>,
@@ -137,6 +139,7 @@ impl SessionProjection {
             whole_answers: false,
             recap: TurnRecap::default(),
             edits: BTreeMap::new(),
+            done: BTreeMap::new(),
             calls: BTreeMap::new(),
             plan: Vec::new(),
             subagents: BTreeMap::new(),
@@ -1358,6 +1361,13 @@ impl SessionProjection {
             fr: words.title(Lang::Fr),
             en: words.title(Lang::En),
         });
+        self.done.insert(
+            id.to_owned(),
+            Heading {
+                fr: words.done_title(Lang::Fr),
+                en: words.done_title(Lang::En),
+            },
+        );
         let mut body = Vec::new();
         let diff = EditDiff::of(name, input);
         let (mut added, mut removed) = (None, None);
@@ -1466,6 +1476,7 @@ impl SessionProjection {
     ) {
         let text = content_text(content);
         let edit = self.edits.remove(id);
+        let done = self.done.remove(id);
         let report = (!is_error).then(|| TestReport::read(&text)).flatten();
         if !is_error {
             if let Some(diff) = &edit {
@@ -1484,7 +1495,11 @@ impl SessionProjection {
         let summary = report
             .as_ref()
             .map(|r| format!("{} passed, {} failed", r.passed(), r.failed()))
-            .or_else(|| (!text.is_empty()).then(|| format!("{} lines", text.lines().count())));
+            .or_else(|| match text.lines().count() {
+                0 => None,
+                1 => Some("1 line".to_owned()),
+                n => Some(format!("{n} lines")),
+            });
         self.update_step(id, out, |step| {
             step.status = if is_error {
                 StepStatus::Failed
@@ -1492,6 +1507,9 @@ impl SessionProjection {
                 StepStatus::Done
             };
             step.summary = summary;
+            if done.is_some() {
+                step.heading = done;
+            }
             if let Some(refusal) = refusal {
                 step.body.push(BodyPart::Refused {
                     by: refusal_source(refusal).into(),

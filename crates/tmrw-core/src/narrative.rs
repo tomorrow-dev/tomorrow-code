@@ -108,12 +108,14 @@ pub struct ToolTitle {
     command: Option<String>,
 }
 
-/// What a tool is called on screen: its label, and how a title names its target.
+/// What a tool is called on screen: its label while it runs and once it is done, and how a title
+/// names its target, in both tenses.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum ToolWords {
     Known {
         label: Localized,
-        target: Option<(&'static str, Localized)>,
+        done: Localized,
+        target: Option<(&'static str, Localized, Localized)>,
     },
     /// A tool of the MCP server it names.
     Server(String),
@@ -124,121 +126,231 @@ enum ToolWords {
 const TARGET_CHARS: usize = 40;
 const USING_SERVER: Localized = Localized::new("Utilise {}", "Using {}");
 const USING_TOOL: Localized = Localized::new("Utilise un outil", "Using a tool");
+const USED_SERVER: Localized = Localized::new("A utilisé {}", "Used {}");
+const USED_TOOL: Localized = Localized::new("A utilisé un outil", "Used a tool");
 const RUNNING: Localized = Localized::new("Lance {}", "Running {}");
 
 impl ToolWords {
     fn of(name: &str) -> Self {
-        let words = |fr, en| Self::Known {
-            label: Localized::new(fr, en),
+        let words = |now: [&'static str; 2], done: [&'static str; 2]| Self::Known {
+            label: Localized::new(now[0], now[1]),
+            done: Localized::new(done[0], done[1]),
             target: None,
         };
-        let aimed = |fr, en, key, fr_target, en_target| Self::Known {
-            label: Localized::new(fr, en),
-            target: Some((key, Localized::new(fr_target, en_target))),
+        let aimed = |now: [&'static str; 2],
+                     done: [&'static str; 2],
+                     key,
+                     target: [&'static str; 2],
+                     target_done: [&'static str; 2]| Self::Known {
+            label: Localized::new(now[0], now[1]),
+            done: Localized::new(done[0], done[1]),
+            target: Some((
+                key,
+                Localized::new(target[0], target[1]),
+                Localized::new(target_done[0], target_done[1]),
+            )),
         };
         match name {
-            "AskUserQuestion" => words("Pose des questions", "Asking you questions"),
-            "Bash" | "PowerShell" | "BashOutput" => {
-                words("Lance une commande", "Running a command")
-            }
+            "AskUserQuestion" => words(
+                ["Pose des questions", "Asking you questions"],
+                ["T'a posé des questions", "Asked you questions"],
+            ),
+            "Bash" | "PowerShell" | "BashOutput" => words(
+                ["Lance une commande", "Running a command"],
+                ["A lancé une commande", "Ran a command"],
+            ),
             "Read" => aimed(
-                "Lit un fichier",
-                "Reading a file",
+                ["Lit un fichier", "Reading a file"],
+                ["A lu un fichier", "Read a file"],
                 "file_path",
-                "Lit {}",
-                "Reading {}",
+                ["Lit {}", "Reading {}"],
+                ["A lu {}", "Read {}"],
             ),
             "Write" => aimed(
-                "Écrit un fichier",
-                "Writing a file",
+                ["Écrit un fichier", "Writing a file"],
+                ["A écrit un fichier", "Wrote a file"],
                 "file_path",
-                "Écrit {}",
-                "Writing {}",
+                ["Écrit {}", "Writing {}"],
+                ["A écrit {}", "Wrote {}"],
             ),
             "Edit" | "MultiEdit" => aimed(
-                "Modifie un fichier",
-                "Editing a file",
+                ["Modifie un fichier", "Editing a file"],
+                ["A modifié un fichier", "Edited a file"],
                 "file_path",
-                "Modifie {}",
-                "Editing {}",
+                ["Modifie {}", "Editing {}"],
+                ["A modifié {}", "Edited {}"],
             ),
             "NotebookEdit" => aimed(
-                "Modifie un notebook",
-                "Editing a notebook",
+                ["Modifie un notebook", "Editing a notebook"],
+                ["A modifié un notebook", "Edited a notebook"],
                 "notebook_path",
-                "Modifie {}",
-                "Editing {}",
+                ["Modifie {}", "Editing {}"],
+                ["A modifié {}", "Edited {}"],
             ),
             "Grep" => aimed(
-                "Cherche dans le code",
-                "Searching the code",
+                ["Cherche dans le code", "Searching the code"],
+                ["A cherché dans le code", "Searched the code"],
                 "pattern",
-                "Cherche {}",
-                "Searching {}",
+                ["Cherche {}", "Searching {}"],
+                ["A cherché {}", "Searched {}"],
             ),
             "Glob" => aimed(
-                "Cherche des fichiers",
-                "Finding files",
+                ["Cherche des fichiers", "Finding files"],
+                ["A cherché des fichiers", "Looked for files"],
                 "pattern",
-                "Cherche {}",
-                "Finding {}",
+                ["Cherche {}", "Finding {}"],
+                ["A cherché {}", "Looked for {}"],
             ),
             "WebFetch" => aimed(
-                "Lit une page web",
-                "Reading a web page",
+                ["Lit une page web", "Reading a web page"],
+                ["A lu une page web", "Read a web page"],
                 "url",
-                "Lit {}",
-                "Reading {}",
+                ["Lit {}", "Reading {}"],
+                ["A lu {}", "Read {}"],
             ),
             "WebSearch" => aimed(
-                "Cherche sur le web",
-                "Searching the web",
+                ["Cherche sur le web", "Searching the web"],
+                ["A cherché sur le web", "Searched the web"],
                 "query",
-                "Cherche sur le web : {}",
-                "Searching the web: {}",
+                ["Cherche sur le web : {}", "Searching the web: {}"],
+                ["A cherché sur le web : {}", "Searched the web: {}"],
             ),
-            "Task" | "Agent" => words("Délègue une tâche", "Delegating a task"),
+            "Task" | "Agent" => words(
+                ["Délègue une tâche", "Delegating a task"],
+                ["A délégué une tâche", "Delegated a task"],
+            ),
             "Skill" => aimed(
-                "Utilise un skill",
-                "Using a skill",
+                ["Utilise un skill", "Using a skill"],
+                ["A utilisé un skill", "Used a skill"],
                 "skill",
-                "Utilise le skill {}",
-                "Using the {} skill",
+                ["Utilise le skill {}", "Using the {} skill"],
+                ["A utilisé le skill {}", "Used the {} skill"],
             ),
-            "TodoWrite" => words("Met à jour le plan", "Updating the plan"),
-            "TaskCreate" => words("Ajoute une tâche", "Adding a task"),
-            "TaskUpdate" => words("Met à jour une tâche", "Updating a task"),
-            "TaskGet" | "TaskList" | "TaskOutput" | "Poll" => {
-                words("Regarde où en sont les tâches", "Checking on the tasks")
-            }
-            "TaskStop" | "KillShell" => words("Arrête une tâche", "Stopping a task"),
-            "SendMessage" => words("Envoie un message", "Sending a message"),
-            "ListAgents" => words("Liste les agents", "Listing the agents"),
-            "TeamCreate" => words("Forme une équipe", "Forming a team"),
-            "TeamDelete" => words("Dissout l'équipe", "Disbanding the team"),
-            "CronCreate" => words("Planifie une tâche", "Scheduling a task"),
-            "CronDelete" => words("Annule une tâche planifiée", "Cancelling a scheduled task"),
-            "CronList" => words("Liste les tâches planifiées", "Listing the scheduled tasks"),
-            "ScheduleWakeup" => words("Programme un réveil", "Scheduling a wake-up"),
-            "PushNotification" => words("T'envoie une notification", "Sending you a notification"),
-            "SendUserFile" => words("T'envoie un fichier", "Sending you a file"),
-            "Monitor" => words("Surveille une commande", "Watching a command"),
-            "Workflow" => words("Lance un workflow", "Running a workflow"),
-            "Artifact" => words("Publie une page", "Publishing a page"),
+            "TodoWrite" => words(
+                ["Met à jour le plan", "Updating the plan"],
+                ["A mis à jour le plan", "Updated the plan"],
+            ),
+            "TaskCreate" => words(
+                ["Ajoute une tâche", "Adding a task"],
+                ["A ajouté une tâche", "Added a task"],
+            ),
+            "TaskUpdate" => words(
+                ["Met à jour une tâche", "Updating a task"],
+                ["A mis à jour une tâche", "Updated a task"],
+            ),
+            "TaskGet" | "TaskList" | "TaskOutput" | "Poll" => words(
+                ["Regarde où en sont les tâches", "Checking on the tasks"],
+                ["A regardé où en sont les tâches", "Checked on the tasks"],
+            ),
+            "TaskStop" | "KillShell" => words(
+                ["Arrête une tâche", "Stopping a task"],
+                ["A arrêté une tâche", "Stopped a task"],
+            ),
+            "SendMessage" => words(
+                ["Envoie un message", "Sending a message"],
+                ["A envoyé un message", "Sent a message"],
+            ),
+            "ListAgents" => words(
+                ["Liste les agents", "Listing the agents"],
+                ["A listé les agents", "Listed the agents"],
+            ),
+            "TeamCreate" => words(
+                ["Forme une équipe", "Forming a team"],
+                ["A formé une équipe", "Formed a team"],
+            ),
+            "TeamDelete" => words(
+                ["Dissout l'équipe", "Disbanding the team"],
+                ["A dissous l'équipe", "Disbanded the team"],
+            ),
+            "CronCreate" => words(
+                ["Planifie une tâche", "Scheduling a task"],
+                ["A planifié une tâche", "Scheduled a task"],
+            ),
+            "CronDelete" => words(
+                ["Annule une tâche planifiée", "Cancelling a scheduled task"],
+                ["A annulé une tâche planifiée", "Cancelled a scheduled task"],
+            ),
+            "CronList" => words(
+                ["Liste les tâches planifiées", "Listing the scheduled tasks"],
+                [
+                    "A listé les tâches planifiées",
+                    "Listed the scheduled tasks",
+                ],
+            ),
+            "ScheduleWakeup" => words(
+                ["Programme un réveil", "Scheduling a wake-up"],
+                ["A programmé un réveil", "Scheduled a wake-up"],
+            ),
+            "PushNotification" => words(
+                ["T'envoie une notification", "Sending you a notification"],
+                ["T'a envoyé une notification", "Sent you a notification"],
+            ),
+            "SendUserFile" => words(
+                ["T'envoie un fichier", "Sending you a file"],
+                ["T'a envoyé un fichier", "Sent you a file"],
+            ),
+            "Monitor" => words(
+                ["Surveille une commande", "Watching a command"],
+                ["A surveillé une commande", "Watched a command"],
+            ),
+            "Workflow" => words(
+                ["Lance un workflow", "Running a workflow"],
+                ["A lancé un workflow", "Ran a workflow"],
+            ),
+            "Artifact" => words(
+                ["Publie une page", "Publishing a page"],
+                ["A publié une page", "Published a page"],
+            ),
             "LSP" => words(
-                "Interroge le serveur de langage",
-                "Asking the language server",
+                [
+                    "Interroge le serveur de langage",
+                    "Asking the language server",
+                ],
+                [
+                    "A interrogé le serveur de langage",
+                    "Asked the language server",
+                ],
             ),
-            "REPL" => words("Exécute du code", "Running code"),
-            "ReportFindings" => words("Rapporte ses constats", "Reporting findings"),
-            "RequestEffort" => words("Demande plus d'effort", "Asking for more effort"),
-            "StructuredOutput" => words("Rend le résultat", "Giving the result"),
-            "ToolSearch" => words("Cherche des outils", "Looking for tools"),
-            "EnterPlanMode" => words("Prépare un plan", "Planning"),
-            "ExitPlanMode" => words("Présente le plan", "Presenting the plan"),
-            "EnterWorktree" => words("Ouvre un worktree", "Opening a worktree"),
-            "ExitWorktree" => words("Quitte le worktree", "Leaving the worktree"),
-            "Touch" => words("Touche un fichier", "Touching a file"),
+            "REPL" => words(
+                ["Exécute du code", "Running code"],
+                ["A exécuté du code", "Ran code"],
+            ),
+            "ReportFindings" => words(
+                ["Rapporte ses constats", "Reporting findings"],
+                ["A rapporté ses constats", "Reported findings"],
+            ),
+            "RequestEffort" => words(
+                ["Demande plus d'effort", "Asking for more effort"],
+                ["A demandé plus d'effort", "Asked for more effort"],
+            ),
+            "StructuredOutput" => words(
+                ["Rend le résultat", "Giving the result"],
+                ["A rendu le résultat", "Gave the result"],
+            ),
+            "ToolSearch" => words(
+                ["Cherche des outils", "Looking for tools"],
+                ["A cherché des outils", "Looked for tools"],
+            ),
+            "EnterPlanMode" => words(
+                ["Prépare un plan", "Planning"],
+                ["A préparé un plan", "Planned"],
+            ),
+            "ExitPlanMode" => words(
+                ["Présente le plan", "Presenting the plan"],
+                ["A présenté le plan", "Presented the plan"],
+            ),
+            "EnterWorktree" => words(
+                ["Ouvre un worktree", "Opening a worktree"],
+                ["A ouvert un worktree", "Opened a worktree"],
+            ),
+            "ExitWorktree" => words(
+                ["Quitte le worktree", "Leaving the worktree"],
+                ["A quitté le worktree", "Left the worktree"],
+            ),
+            "Touch" => words(
+                ["Touche un fichier", "Touching a file"],
+                ["A touché un fichier", "Touched a file"],
+            ),
             _ => match name
                 .strip_prefix("mcp__")
                 .and_then(|rest| rest.split("__").next())
@@ -256,6 +368,14 @@ impl ToolWords {
             Self::Unknown => USING_TOOL.get(lang).to_owned(),
         }
     }
+
+    fn done(&self, lang: Lang) -> String {
+        match self {
+            Self::Known { done, .. } => done.get(lang).to_owned(),
+            Self::Server(server) => USED_SERVER.fill(lang, &[server]),
+            Self::Unknown => USED_TOOL.get(lang).to_owned(),
+        }
+    }
 }
 
 impl ToolTitle {
@@ -271,7 +391,7 @@ impl ToolTitle {
         };
         let target = match &words {
             ToolWords::Known {
-                target: Some((key, _)),
+                target: Some((key, ..)),
                 ..
             } => text(key).map(|target| short_target(key, &target)),
             _ => None,
@@ -301,12 +421,30 @@ impl ToolTitle {
         match (&self.words, &self.target) {
             (
                 ToolWords::Known {
-                    target: Some((_, template)),
+                    target: Some((_, template, _)),
                     ..
                 },
                 Some(target),
             ) => template.fill(lang, &[target]),
             _ => self.label(lang),
+        }
+    }
+
+    /// The title of the call once it is done: the description the model wrote, else the label
+    /// in the past (`Read config.rs`).
+    pub fn done_title(&self, lang: Lang) -> String {
+        if let Some(description) = &self.description {
+            return description.clone();
+        }
+        match (&self.words, &self.target) {
+            (
+                ToolWords::Known {
+                    target: Some((_, _, template)),
+                    ..
+                },
+                Some(target),
+            ) => template.fill(lang, &[target]),
+            _ => self.words.done(lang),
         }
     }
 
