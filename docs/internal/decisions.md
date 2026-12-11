@@ -112,7 +112,7 @@ cas de conflit, ce journal fait foi, et une décision plus bas remplace une déc
 
 - **Accueil :** une ligne d'intention au-dessus du cockpit (À décider, En cours, Livré, avec le coût et
   l'avancée par objectif).
-- **Profondeur :**
+- **Profondeur (remplacée le 2026-12-11 par « Direct par défaut ») :**
   - une même entrée, profondeur choisie automatiquement ;
   - une petite tâche part en mode direct, comme Claude Code (dossier courant, sans ticket, sans
     worktree ni cadrage) ;
@@ -1947,3 +1947,22 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 - **Constat :** l'accueil affichait « 340 décisions t'attendent » : ça décourage et ça bloque l'autonomie.
 - **Règle :** par défaut, une question restée sans réponse prend l'option recommandée au bout de 15 min (`askTimeoutMinutes`, 30 auparavant), qu'elle vienne d'une session, d'un cadrage ou d'une écriture d'issue. Seuls « Je valide tout » et `askTimeoutMinutes: 0` gardent la question ouverte ; l'irréversible (fusion, suppression, prod) attend toujours une personne.
 - **Compteurs :** une notice informe et ne compte jamais parmi ce qui t'attend.
+## Interfaces dignes d'une app grand public (2026-12-11)
+
+- **Commandes et URL en anglais :** routes, paramètres d'URL, chemins d'API, commandes slash et CLI sont en anglais ; seul le texte affiché suit la langue (français par défaut). Les anciennes routes françaises redirigent (signets, PWA, notifications déjà envoyées). `?p=` devient `?project=`, `?etat=` devient `?state=`.
+- **Gabarit des listes, d'abord `/work` :** pleine largeur (marge 24 px), la page ne défile jamais, seules les colonnes défilent ; 30 éléments récents par colonne puis chargement infini (`/api/backlog?status=…&limit=30&cursor=…`, tri par mise à jour, compteurs exacts). Un clic ouvre `ui/Panel` à droite : `<dialog>` natif non modal, hors flux, la liste reste cliquable, `?item=<id>` l'ouvre, Échap le ferme, 480 px par défaut, redimensionnable de 360 px à 60 %, largeur mémorisée, bouton pleine page. Même gabarit pour sessions, PR, livraisons, extensions ; `ui/Panel` remplace les tiroirs et feuilles.
+- **Mise en page :** listes et tableaux de bord pleine largeur ; fil, documents et réglages centrés à 720 px ; un seul axe par écran. Échelle 12/13/14/16/20/24 px (corps 14, méta 12), pixels entiers, grille de 4 px. Ligne dense de 36 px ; cartes réservées au tableau, jamais imbriquées. Un `PageHeader` unique (titre, compteur, une action principale ; barre « Filtrer… » avec syntaxe `status:todo`, vues, tri).
+- **Notifications (remplace le tiroir « Activité » de la décision précédente) :** un toast à la fois en bas à gauche, 4 s, « Annuler » si réversible, répétitions fusionnées, succès attendu silencieux ; historique dans une cloche avec compteur de non-lus. L'action part tout de suite avec « Annuler » ; une confirmation seulement pour l'irréversible, bouton nommé par l'objet.
+- **Tableau de travail :** 3 colonnes (À faire, En cours, Fini) ; « Bloqué » et « À relire » deviennent des badges ; « Ce qui attend ta décision » en tête.
+- **Dates :** relatives pour le récent, « 11 déc. » au-delà de 7 jours, année si différente, date complète au survol ; une date absente n'affiche rien.
+- **Navigation :** barre latérale façon Linear (projet, Rechercher, Nouvelle session ; Accueil, Travail, Sessions ; groupe repliable « Plus » ; Réglages en bas). La saisie n'existe que sur l'accueil et dans les sessions ; ailleurs Ctrl-K, point d'entrée universel (navigation, actions, contenu, réglages, commandes slash).
+- **Accueil :** la saisie d'abord, puis 3 blocs au plus : « À toi » (masqué s'il est vide), « En cours », « Sessions récentes » (5). Livré et jalons passent dans Travail.
+- **Fil de session :** appels d'outils groupés en une ligne grise dépliable ; erreurs et modifications visibles ; le diff est résumé dans le fil et s'ouvre dans le panneau de droite.
+- **Réglages :** une seule route `/settings` (Système fusionné), navigation à gauche, page de 720 px, recherche en haut, enregistrement immédiat avec « Annuler ».
+- **Portée, thème, ton :** tous les projets par défaut, le projet est un filtre mémorisé par vue ; thème du système, clair et sombre de même finition ; tutoiement, verbes d'action, aucun jargon ; état vide = icône, une phrase, une action, sinon masqué.
+
+## Direct par défaut, arrière-plan à la fermeture (2026-12-11, remplace « Profondeur »)
+
+- Une session démarre toujours en mode direct, comme Claude Code. Le choix automatique par mots-clés (`Depth::choose`) et `/depth` sont retirés.
+- Pour une grosse tâche, l'agent propose dans le fil de la confier en autonome (« Confier » / « Continuer ici »).
+- Fermer (Ctrl-C deux fois, `/exit`, terminal fermé) ne demande rien si rien ne tourne ; sinon « Continuer en arrière-plan (Entrée) / Arrêter / Annuler ». Une session fermée reste reprenable. Sur le web, quitter la page n'arrête jamais rien.
