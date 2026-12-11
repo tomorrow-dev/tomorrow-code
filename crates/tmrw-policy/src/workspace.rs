@@ -119,7 +119,12 @@ impl Workspace {
 
     /// Makes a tool input absolute without touching the disk, from where the shell is.
     pub(crate) fn absolute(&self, raw: &str) -> PathBuf {
-        path::absolute(raw, self.current.as_ref().unwrap_or(&self.cwd), self.home())
+        path::absolute(raw, self.current(), self.home())
+    }
+
+    /// Where the session's shell is.
+    pub(crate) fn current(&self) -> &Path {
+        self.current.as_deref().unwrap_or(&self.cwd)
     }
 
     /// This workspace with the session's shell in `current`.

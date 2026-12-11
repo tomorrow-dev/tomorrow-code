@@ -48,6 +48,17 @@ pub(crate) struct Call {
     pub(crate) parsed: Option<bash::Parsed>,
 }
 
+impl Call {
+    /// The folders a relative path of the call may be relative to: where the shell is, and where
+    /// each `cd` of the command may lead. `None` when a `cd` goes where the text does not say.
+    pub(crate) fn places(&self, workspace: &Workspace) -> Option<Vec<PathBuf>> {
+        match &self.parsed {
+            Some(parsed) => parsed.places(workspace.current(), workspace.home()),
+            None => Some(vec![workspace.current().to_path_buf()]),
+        }
+    }
+}
+
 /// Cuts the calls made in one workspace.
 pub(crate) struct Cutter<'a> {
     workspace: &'a Workspace,
@@ -113,7 +124,10 @@ impl<'a> Cutter<'a> {
         let Some(raw) = raw else {
             return Subject::Missing;
         };
-        let requested = self.workspace.absolute(raw);
+        Self::path_at(access, self.workspace.absolute(raw))
+    }
+
+    fn path_at(access: Access, requested: PathBuf) -> Subject {
         Subject::Path {
             access,
             resolved: path::resolve(&requested),
@@ -139,7 +153,7 @@ impl<'a> Cutter<'a> {
                 .map(|piece| unit(tool, Subject::Command(piece)))
                 .chain([unit(
                     tool,
-                    Subject::Unanalyzable("the command cannot be fully parsed"),
+                    Subject::Unanalyzable("its syntax cannot be read"),
                 )])
                 .collect();
             return Call {
@@ -147,22 +161,40 @@ impl<'a> Cutter<'a> {
                 parsed: None,
             };
         };
-        let redirects = parsed.redirects().iter().map(|redirect| {
+        let places = parsed.places(self.workspace.current(), self.workspace.home());
+        let redirects = parsed.redirects().iter().flat_map(|redirect| {
             let target = redirect.target();
-            let unresolvable = target.starts_with('~')
-                || target.contains(['$', '`', '*', '?', '['])
-                || (parsed.changes_dir() && !target.starts_with('/'));
+            // `~` and `~/…` are the home folder; `~user` is someone else's.
+            let unresolvable =
+                (target.starts_with('~') && target != "~" && !target.starts_with("~/"))
+                    || target.contains(['$', '`', '*', '?', '[']);
             if unresolvable {
-                return unit(
+                return vec![unit(
                     tool,
-                    Subject::Unanalyzable("a redirect target cannot be resolved"),
-                );
+                    Subject::Unanalyzable("the shell expands where it writes or reads"),
+                )];
             }
             let (name, access) = match redirect.writes() {
                 true => ("Edit", Access::Edit),
                 false => ("Read", Access::Read),
             };
-            unit(name, self.path_subject(access, Some(target)))
+            // A relative target is checked in each folder a `cd` may have led to.
+            match &places {
+                _ if target.starts_with(['/', '~']) => {
+                    vec![unit(name, self.path_subject(access, Some(target)))]
+                }
+                Some(places) => places
+                    .iter()
+                    .map(|place| {
+                        let requested = path::absolute(target, place, self.workspace.home());
+                        unit(name, Self::path_at(access, requested))
+                    })
+                    .collect(),
+                None => vec![unit(
+                    tool,
+                    Subject::Unanalyzable("a cd leads where the text does not say"),
+                )],
+            }
         });
         let units = parsed
             .commands()

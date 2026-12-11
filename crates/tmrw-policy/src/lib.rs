@@ -780,7 +780,7 @@ impl Policy {
 
     /// Whether `unit` is a command Claude Code runs with no question because it only reads,
     /// and what it reads lies in the working directories with no deny or ask rule on it. Once a
-    /// `cd` has run, a relative operand may lead anywhere: only absolute ones are trusted.
+    /// `cd` has run, a relative operand must be readable from each folder it may have led to.
     fn reads_only(
         &self,
         unit: &units::Unit,
@@ -794,32 +794,45 @@ impl Policy {
         let Some(read_only) = command.read_only() else {
             return false;
         };
-        let moved = call.parsed.as_ref().is_some_and(bash::Parsed::changes_dir);
+        let places = call.places(workspace);
         read_only.reaches().all(|reach| {
             let (Reach::Path(raw) | Reach::Entries(raw, _)) = reach;
-            if moved && !raw.starts_with('/') {
-                return false;
+            if raw.starts_with(['/', '~']) {
+                return self.reaches_readable(reach, workspace.absolute(raw), input, workspace);
             }
-            let requested = workspace.absolute(raw);
-            if !self.readable(requested.clone(), input, workspace) {
-                return false;
-            }
-            match reach {
-                Reach::Path(_) => true,
-                // What the shell expands the pattern to is some entry of the directory: each it
-                // may name must be readable, links followed.
-                Reach::Entries(_, pattern) => path::entries(&requested, MAX_PATTERN_ENTRIES)
-                    .is_some_and(|entries| {
-                        let pattern = pattern.compile();
-                        entries
-                            .into_iter()
-                            .filter(|entry| {
-                                entry.file_name().is_none_or(|name| pattern.may_name(name))
-                            })
-                            .all(|entry| self.readable(entry, input, workspace))
-                    }),
-            }
+            places.as_ref().is_some_and(|places| {
+                places.iter().all(|place| {
+                    let requested = path::absolute(raw, place, workspace.home());
+                    self.reaches_readable(reach, requested, input, workspace)
+                })
+            })
         })
+    }
+
+    /// Whether what `reach` names from `requested` is readable with no question.
+    fn reaches_readable(
+        &self,
+        reach: Reach<'_>,
+        requested: PathBuf,
+        input: &Value,
+        workspace: &Workspace,
+    ) -> bool {
+        if !self.readable(requested.clone(), input, workspace) {
+            return false;
+        }
+        match reach {
+            Reach::Path(_) => true,
+            // What the shell expands the pattern to is some entry of the directory: each it
+            // may name must be readable, links followed.
+            Reach::Entries(_, pattern) => path::entries(&requested, MAX_PATTERN_ENTRIES)
+                .is_some_and(|entries| {
+                    let pattern = pattern.compile();
+                    entries
+                        .into_iter()
+                        .filter(|entry| entry.file_name().is_none_or(|name| pattern.may_name(name)))
+                        .all(|entry| self.readable(entry, input, workspace))
+                }),
+        }
     }
 
     /// Whether a command may read `requested` with no question: it lies in the working
@@ -921,17 +934,26 @@ impl Policy {
                                 !self.reads_only(unit, call, input, workspace)
                             }
                             // Any other command may read what it is given: an absolute operand
-                            // outside the directories asks, unless a `Read` allow rule covers it.
-                            Subject::Command(command) => command
-                                .absolute_operands()
-                                .into_iter()
-                                .any(|raw| !self.read_allowed(&raw, input, workspace)),
+                            // outside the directories asks, unless a `Read` allow rule covers it
+                            // or it lies in the temporary folders of the sandbox.
+                            Subject::Command(command) => {
+                                command.absolute_operands().into_iter().any(|raw| {
+                                    let requested = workspace.absolute(&raw);
+                                    let temporary = boundary::is_temporary(&requested)
+                                        && boundary::is_temporary(&path::resolve(&requested));
+                                    !temporary && !self.read_allowed(&raw, input, workspace)
+                                })
+                            }
                             _ => false,
                         }
                 }
             };
             if asked {
-                return Some(mode.resolve_ask(Boundary::reads_message().to_owned(), AskKind::Mode));
+                let reason = match &unit.subject {
+                    Subject::Unanalyzable(why) => mode::unanalyzable(tool, why),
+                    _ => Boundary::reads_message().to_owned(),
+                };
+                return Some(mode.resolve_ask(reason, AskKind::Mode));
             }
         }
         None

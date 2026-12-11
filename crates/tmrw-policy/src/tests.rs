@@ -349,7 +349,7 @@ fn redirect_targets_are_checked_as_file_edits_and_reads() {
     assert!(is_ask(&bash(&policy, "echo hi > $OUT")));
     assert!(is_ask(&bash(&policy, "echo hi > *.txt")));
 
-    let edits = policy_with_rules(&["Bash(echo:*)", "Edit(out.txt)"], &[]);
+    let edits = policy_with_rules(&["Bash(echo:*)", "Edit(./out.txt)"], &[]);
     assert!(is_allow(&bash(&edits, "echo hi > out.txt")));
     assert!(is_ask(&bash(&edits, "echo hi > other.txt")));
     assert!(
@@ -2086,7 +2086,7 @@ fn a_read_only_command_still_asks_outside_the_working_directories_or_past_a_rule
         "git log -n 1",
         "cat secrets/key",
         "cat private/a",
-        "cd sub && cat a",
+        "cd .. && cat a",
         "git status && npm test",
         "git status; rm -rf x",
         "cat a > out.txt",
@@ -2466,4 +2466,86 @@ fn the_settings_of_the_group_come_between_the_user_and_the_project() {
     );
     let at_group = layers.apply(crate::SettingsFiles::read(&group, &user));
     assert_eq!(at_group.files().len(), 3, "the folder of the group once");
+}
+
+/// A project in a real folder, with `blockReadsOutsideWorkingDirectories` in the user's file.
+fn read_walled(mode: Mode) -> (tempfile::TempDir, std::path::PathBuf, Policy) {
+    let dir = tempfile::tempdir().unwrap();
+    let work = dir.path().canonicalize().unwrap();
+    std::fs::create_dir_all(work.join("src")).unwrap();
+    std::fs::write(work.join("package.json"), "{}").unwrap();
+    let mut policy = Policy::new(mode, &work, Some(Path::new(HOME)));
+    let wall = json!({ "permissions": { "blockReadsOutsideWorkingDirectories": true }});
+    policy
+        .add_settings(Source::User, Path::new(HOME), &wall.to_string())
+        .unwrap();
+    (dir, work, policy)
+}
+
+fn reason(decision: &Decision) -> String {
+    match decision {
+        Decision::Ask(ask) => ask.reason().to_owned(),
+        Decision::Deny(deny) => deny.reason().to_owned(),
+        Decision::Allow => String::new(),
+    }
+}
+
+#[test]
+fn the_read_wall_lets_pipes_redirects_and_cds_inside_the_project_through() {
+    for mode in [Mode::Default, Mode::BypassPermissions] {
+        let (_dir, work, policy) = read_walled(mode);
+        let work = work.display();
+        for command in [
+            "ls src | head".to_owned(),
+            "cat package.json > /dev/null".to_owned(),
+            "ls 2>/dev/null".to_owned(),
+            "git log --oneline | head -5".to_owned(),
+            "cat < package.json".to_owned(),
+            format!("cd {work} && ls src | head"),
+            "cd src && cat main.rs".to_owned(),
+            format!("cd {work} && git status && git diff | wc -l"),
+        ] {
+            let decision = bash(&policy, &command);
+            assert!(is_allow(&decision), "{mode:?} {command}: {decision:?}");
+        }
+    }
+    let (_dir, work, bypass) = read_walled(Mode::BypassPermissions);
+    let work = work.display();
+    for command in [
+        "node test.js 2>&1 | tail".to_owned(),
+        "npm test 2>&1 | tail -20 > out.log".to_owned(),
+        format!("cd {work} && node test.js > /tmp/out.log 2>&1"),
+        "touch /tmp/mark".to_owned(),
+        "echo done > ~/note.txt".to_owned(),
+    ] {
+        let decision = bash(&bypass, &command);
+        assert!(is_allow(&decision), "{command}: {decision:?}");
+    }
+}
+
+#[test]
+fn the_read_wall_asks_for_reads_outside_and_says_when_a_command_cannot_be_analyzed() {
+    let (_dir, _work, bypass) = read_walled(Mode::BypassPermissions);
+    for command in [
+        "cat /etc/passwd",
+        "node /tmp/../etc/passwd",
+        "cd /etc && cat passwd",
+        "cat < ~/.bashrc",
+        "cd src && cd .. && cd .. && cat x",
+    ] {
+        let decision = bash(&bypass, command);
+        assert!(is_ask(&decision), "{command}: {decision:?}");
+        assert!(reason(&decision).starts_with("Reads outside"), "{command}");
+    }
+    for command in ["echo hi > $OUT", "cd $DIR && cat < a", "cat <(ls"] {
+        let decision = bash(&bypass, command);
+        assert!(is_ask(&decision), "{command}: {decision:?}");
+        let said = reason(&decision);
+        assert!(said.contains("cannot analyze"), "{command}: {said}");
+        assert!(!said.contains("outside"), "{command}: {said}");
+    }
+    // Under Prudent a command that is not read-only asks, for what it is.
+    let (_dir, _work, careful) = read_walled(Mode::Default);
+    let said = reason(&bash(&careful, "node test.js 2>&1 | tail"));
+    assert_eq!(said, "Bash needs approval to run this command");
 }

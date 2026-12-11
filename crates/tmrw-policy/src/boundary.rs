@@ -38,10 +38,7 @@ impl Outside {
     /// The first path operand of a command of `call` that changes files and lies outside the
     /// working directories of `workspace`, or that the shell expands.
     pub(crate) fn find(workspace: &Workspace, call: &Call) -> Option<Self> {
-        let changes_dir = call
-            .parsed
-            .as_ref()
-            .is_some_and(|parsed| parsed.changes_dir());
+        let places = call.places(workspace);
         for unit in &call.units {
             let Subject::Command(command) = &unit.subject else {
                 continue;
@@ -51,20 +48,32 @@ impl Outside {
             };
             for raw in operands {
                 let expanded = raw.contains(['*', '?', '[', '$', '`'])
-                    || (raw.starts_with('~') && raw != "~" && !raw.starts_with("~/"))
-                    || (changes_dir && !raw.starts_with('/'));
-                if expanded {
+                    || (raw.starts_with('~') && raw != "~" && !raw.starts_with("~/"));
+                let requested = match &places {
+                    _ if expanded => None,
+                    _ if raw.starts_with(['/', '~']) => Some(vec![workspace.absolute(&raw)]),
+                    // A relative path is checked in each folder a `cd` may have led to.
+                    Some(places) => Some(
+                        places
+                            .iter()
+                            .map(|place| crate::path::absolute(&raw, place, workspace.home()))
+                            .collect(),
+                    ),
+                    None => None,
+                };
+                let Some(requested) = requested else {
                     return Some(Self::Expanded { program, raw });
-                }
-                let requested = workspace.absolute(&raw);
-                let resolved = crate::path::resolve(&requested);
-                if !(workspace.in_working_directories(&requested)
-                    && workspace.in_working_directories(&resolved))
-                {
-                    return Some(Self::Path {
-                        program,
-                        path: requested,
-                    });
+                };
+                for requested in requested {
+                    let resolved = crate::path::resolve(&requested);
+                    if !(workspace.in_working_directories(&requested)
+                        && workspace.in_working_directories(&resolved))
+                    {
+                        return Some(Self::Path {
+                            program,
+                            path: requested,
+                        });
+                    }
                 }
             }
         }
@@ -190,8 +199,12 @@ impl Boundary {
                 (!(inside(requested) && inside(resolved))).then_some(Held::Refused(WRITES_BLOCKED))
             }
             (Access::Read, ToolKind::Read(_) | ToolKind::Bash) if self.reads() => {
+                // A shell command reads the temporary folders of its sandbox freely.
+                let shell = kind == ToolKind::Bash;
                 let inside = |path: &Path| {
-                    workspace.in_working_directories(path) || workspace.in_read_directories(path)
+                    workspace.in_working_directories(path)
+                        || workspace.in_read_directories(path)
+                        || (shell && is_temporary(path))
                 };
                 if inside(requested) && inside(resolved) {
                     return None;
@@ -254,6 +267,11 @@ impl Boundary {
         );
         Some(match outside {
             Outside::Expanded { .. } => (Held::Refused(READS_BLOCKED), text),
+            Outside::Path { path, .. }
+                if is_temporary(path) && is_temporary(&crate::path::resolve(path)) =>
+            {
+                return None;
+            }
             Outside::Path { .. } => (Held::Asked, text),
         })
     }
@@ -268,6 +286,11 @@ impl Boundary {
     pub(crate) fn reads_message() -> &'static str {
         READS_BLOCKED
     }
+}
+
+/// A path in `/tmp` or the temporary folder of the process, which the sandbox leaves writable.
+pub(crate) fn is_temporary(path: &Path) -> bool {
+    path.starts_with("/tmp") || path.starts_with(std::env::temp_dir())
 }
 
 /// A settings file of Claude Code or of tmrw, which could lift the wall: `settings.json` and

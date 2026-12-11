@@ -160,7 +160,7 @@ impl Mode {
             Subject::Opaque if ToolKind::of(tool).needs_no_approval() => return None,
             Subject::Opaque => format!("{tool} needs approval"),
             Subject::Missing => format!("{tool} needs approval: its input cannot be read"),
-            Subject::Unanalyzable(why) => format!("{tool} needs approval: {why}"),
+            Subject::Unanalyzable(why) => unanalyzable(tool, why),
         };
         Some(reason)
     }
@@ -179,4 +179,9 @@ impl Mode {
     pub(crate) fn blocks_auto_allow(self) -> bool {
         self == Self::Plan
     }
+}
+
+/// Why a command no rule can vouch for asks: what cannot be analyzed, not where it goes.
+pub(crate) fn unanalyzable(tool: &str, why: &str) -> String {
+    format!("{tool} needs approval: a command I cannot analyze ({why})")
 }

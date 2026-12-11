@@ -1,6 +1,8 @@
 //! Splits a Bash command into the commands it runs (tree-sitter-bash), so that a rule is checked
 //! against each of them and not against the whole text.
 
+use std::path::{Path, PathBuf};
+
 use tree_sitter::{Node, Parser};
 
 use crate::readonly::ReadOnly;
@@ -33,6 +35,9 @@ const SAFE_VARIABLES: [&str; 17] = [
 /// Programs that never leave the sandbox, whatever `excludedCommands` says.
 pub(crate) const ALWAYS_SANDBOXED: [&str; 6] = ["sudo", "eval", "xargs", "cd", "pushd", "popd"];
 
+/// More `cd`s than this and nobody tells where a relative path leads.
+const MAX_CDS: usize = 4;
+
 /// Words that open a compound command.
 const FLOW_KEYWORDS: [&str; 9] = [
     "if", "for", "while", "until", "case", "select", "{", "(", "function",
@@ -44,6 +49,9 @@ pub(crate) struct Parsed {
     redirects: Vec<Redirect>,
     /// A `cd` runs somewhere in the command, so a relative path no longer means what it says.
     changes_dir: bool,
+    /// Where each `cd` goes, as written, in order; `None` once one goes where the text does not
+    /// say (`cd -`, `cd $DIR`, `pushd`).
+    cd_targets: Option<Vec<String>>,
     /// The text holds `$(`, a backtick, `<(` or `>(`.
     has_substitution: bool,
     /// A piece of the text, cut at `;`, `&`, `|` and newlines, starts with a flow keyword or a
@@ -62,6 +70,29 @@ impl Parsed {
 
     pub(crate) fn changes_dir(&self) -> bool {
         self.changes_dir
+    }
+
+    /// The folders a relative path of the command may be relative to: `start`, where the shell
+    /// is, and each folder a `cd` may lead to, whether the ones before it ran or not. `None` when
+    /// a `cd` goes where the text does not say.
+    pub(crate) fn places(&self, start: &Path, home: Option<&Path>) -> Option<Vec<PathBuf>> {
+        let targets = self.cd_targets.as_ref()?;
+        if targets.len() > MAX_CDS {
+            return None;
+        }
+        let mut places = vec![start.to_path_buf()];
+        for target in targets {
+            let moved = places
+                .iter()
+                .map(|place| crate::path::absolute(target, place, home))
+                .collect::<Vec<_>>();
+            for place in moved {
+                if !places.contains(&place) {
+                    places.push(place);
+                }
+            }
+        }
+        Some(places)
     }
 
     /// A substitution or process substitution, judged on the text as written, quotes included.
@@ -235,6 +266,7 @@ pub(crate) fn parse(source: &str) -> Option<Parsed> {
         return None;
     }
     let mut parsed = Parsed {
+        cd_targets: Some(Vec::new()),
         has_substitution: ["$(", "`", "<(", ">("]
             .iter()
             .any(|mark| source.contains(mark)),
@@ -271,7 +303,14 @@ fn collect(node: Node, source: &str, parsed: &mut Parsed) {
             let text = without_redirects(node, source);
             let command = Command::new(&text);
             // A wrapper (`command cd`, `builtin cd`) changes the directory just the same.
-            parsed.changes_dir |= command.runs_any(&["cd", "pushd", "popd"]);
+            if command.runs_any(&["cd", "pushd", "popd"]) {
+                parsed.changes_dir = true;
+                let target = cd_target(&command.words());
+                parsed.cd_targets = parsed.cd_targets.take().and_then(|mut targets| {
+                    targets.push(target?);
+                    Some(targets)
+                });
+            }
             parsed.commands.push(command);
         }
         "file_redirect" => {
@@ -284,6 +323,20 @@ fn collect(node: Node, source: &str, parsed: &mut Parsed) {
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
         collect(child, source, parsed);
+    }
+}
+
+/// Where `cd` goes, when the text says it: a literal folder, or the home folder.
+fn cd_target(words: &[String]) -> Option<String> {
+    match words {
+        [cd] if cd == "cd" => Some("~".to_owned()),
+        [cd, target] if cd == "cd" => {
+            let literal = !target.starts_with('-')
+                && !target.contains(['$', '`', '*', '?', '[', '{'])
+                && (!target.starts_with('~') || target == "~" || target.starts_with("~/"));
+            literal.then(|| target.clone())
+        }
+        _ => None,
     }
 }
 
@@ -309,9 +362,16 @@ fn redirect(node: Node, source: &str) -> Option<Redirect> {
     let target = source[destination.byte_range()].trim();
     let operator = source[node.start_byte()..destination.start_byte()].trim();
     let operator = operator.trim_start_matches(|c: char| c.is_ascii_digit());
-    // `2>&1` and `<&3` duplicate a descriptor, `/dev/null` has no file behind it.
+    // `2>&1` and `<&3` duplicate a descriptor; `/dev/null`, the terminal and the standard
+    // streams have no file behind them.
     let duplicates = operator.ends_with('&') && (target == "-" || target.parse::<u32>().is_ok());
-    if duplicates || target == "/dev/null" {
+    let device = matches!(
+        target,
+        "/dev/null" | "/dev/stdout" | "/dev/stderr" | "/dev/stdin" | "/dev/tty"
+    ) || target
+        .strip_prefix("/dev/fd/")
+        .is_some_and(|fd| fd.parse::<u32>().is_ok());
+    if duplicates || device {
         return None;
     }
     Some(Redirect {
