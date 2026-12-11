@@ -3118,6 +3118,7 @@ impl Backend for DaemonBackend {
         &self,
         period: tmrw_web_types::BilanPeriod,
         project: Option<&str>,
+        agent_time: bool,
     ) -> Option<tmrw_web_types::Bilan> {
         let journal = tmrw_store::Journal::open(self.data.join("journal.db")).ok()?;
         let (projects, rows) = self.journal_scope();
@@ -3129,6 +3130,9 @@ impl Backend for DaemonBackend {
             ));
         if let Some(project) = project {
             page = page.within(self.folders_of(project));
+        }
+        if !agent_time {
+            page = page.without_agent_time();
         }
         let mut bilan = page.bilan(period, now);
         bilan.capacity_pct = week_used();

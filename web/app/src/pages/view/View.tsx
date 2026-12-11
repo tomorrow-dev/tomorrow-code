@@ -39,7 +39,7 @@ export interface Week {
 async function loadWeek(scope: { p: string; within: string; v: number }): Promise<Week | null> {
   const within = scope.within ? `&p=${encodeURIComponent(scope.within)}` : "";
   const [bilan, page] = await Promise.all([
-    getJson<Bilan>(`/api/bilan?period=week${within}`).catch(() => null),
+    getJson<Bilan>(`/api/bilan?period=week&fields=shipped${within}`).catch(() => null),
     readColumn(scope.p, "done", () => false),
   ]);
   if (!bilan || !page) return null;

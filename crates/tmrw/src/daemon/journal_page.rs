@@ -45,6 +45,9 @@ pub(super) struct JournalPage<'a> {
     pilot: Vec<Delivered>,
     /// The projects a review is narrowed to; every project when `None`.
     within: Option<Vec<String>>,
+    /// Whether a review reads the time of the sessions, the costly part: up to `PER_PROJECT`
+    /// sessions of each project.
+    agent_time: bool,
 }
 
 impl<'a> JournalPage<'a> {
@@ -56,7 +59,14 @@ impl<'a> JournalPage<'a> {
             external: Vec::new(),
             pilot: Vec::new(),
             within: None,
+            agent_time: true,
         }
+    }
+
+    /// The page whose review leaves the time of the agent at zero, for a count that must come fast.
+    pub(super) fn without_agent_time(mut self) -> Self {
+        self.agent_time = false;
+        self
     }
 
     /// The page whose review counts only the projects at `folders`.
@@ -276,7 +286,11 @@ impl<'a> JournalPage<'a> {
                     .filter(|item| (start..end).contains(&item.at))
                     .count()) as u32
         };
-        let items = self.items();
+        let items = if self.agent_time {
+            self.items()
+        } else {
+            Vec::new()
+        };
         // The time of each session inside the period only: one that began weeks ago and ended in
         // it counts its part, never its whole span.
         let agent_secs = |start: i64, end: i64| {
