@@ -40,6 +40,7 @@ const BALANCED: Localized = Localized::new("Équilibré", "Balanced");
 const HANDS_OFF: Localized = Localized::new("Autonome", "Hands-off");
 const PLAN_PROFILE: Localized = Localized::new("Plan", "Plan");
 const LEFT_OF_QUOTA: Localized = Localized::new("{} % restants", "{}% left");
+const WORK_LEFT: Localized = Localized::new("≈ {} de travail", "≈ {} of work");
 const KEYS_WIDE: Localized = Localized::new("Ctrl+A agents · ? aide", "Ctrl+A agents · ? help");
 const KEYS_NARROW: Localized = Localized::new("? aide", "? help");
 const TRANSCRIPT_KEYS: Localized =
@@ -207,6 +208,21 @@ impl Profile {
 /// `68% left`: what the tightest window of the account leaves.
 pub(crate) fn quota_left(lang: Lang, percent: u8) -> String {
     LEFT_OF_QUOTA.fill(lang, &[&percent])
+}
+
+/// `≈ 1 h 40 of work`: how long the work goes on at its pace before the limit of a window.
+pub(crate) fn work_left(lang: Lang, secs: u64) -> String {
+    let minutes = secs / 60;
+    let (day, hours) = (minutes / 1_440, minutes % 1_440 / 60);
+    let span = match (day, hours, minutes % 60) {
+        (0, 0, rest) => format!("{rest} min"),
+        (0, hours, rest) => format!("{hours} h {rest:02}"),
+        (day, hours, _) => match lang {
+            Lang::Fr => format!("{day} j {hours} h"),
+            Lang::En => format!("{day} d {hours} h"),
+        },
+    };
+    WORK_LEFT.fill(lang, &[&span])
 }
 
 /// The two keys that matter, at the right of the footer; one on a narrow terminal.

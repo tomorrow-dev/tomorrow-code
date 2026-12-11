@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { isEmpty, send, state } from "../../data";
 import {
   duration,
+  euros,
   plainTitle,
   planName,
   projectName,
@@ -25,7 +26,7 @@ import { ErrorCard } from "../../ui/ErrorCard";
 import { PageHeader } from "../../ui/PageHeader";
 import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
-import { QuotaBars, subscriptionLines } from "../shared/QuotaBars";
+import { QuotaBars, subscriptionLines, WorkLeft } from "../shared/QuotaBars";
 import "./capacite.css";
 import { getJson } from "../../net";
 
@@ -38,8 +39,10 @@ const FULL = 95;
 const load = (scope: { p: string }): Promise<CapacityReport> =>
   getJson(`/api/capacity${scope.p ? `?p=${encodeURIComponent(scope.p)}` : ""}`);
 
+/** Cents of dollars in euros at the rate of the settings, in dollars without it. */
 const money = (cents: number) =>
-  new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
+  euros(cents / 100, state.settings.eur_per_100_usd) ??
+  `${new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100)} $`;
 
 function Gauge(props: { label: string; pct: number; right: string }) {
   const cls = () => (props.pct >= FULL ? "full" : props.pct >= HOT ? "hot" : "");
@@ -67,7 +70,7 @@ function AccountCard(props: { a: Account; r: AccountReport | undefined; now: num
     return u.kind === "subscription"
       ? t("cap.week_pct", { n: u.window_7d })
       : u.kind === "api"
-        ? `${money(sum)} $`
+        ? money(sum)
         : t("cap.requests", { n: sum });
   };
   const unit = () =>
@@ -80,7 +83,7 @@ function AccountCard(props: { a: Account; r: AccountReport | undefined; now: num
     a().usage.kind === "subscription"
       ? `${Math.round(v / 6)} %`
       : a().usage.kind === "api"
-        ? `${money(v)} $`
+        ? money(v)
         : String(v);
   return (
     <div class="card acc">
@@ -117,12 +120,12 @@ function AccountCard(props: { a: Account; r: AccountReport | undefined; now: num
               <Gauge
                 label={t("cap.month_spend")}
                 pct={Math.round((u.spent_cents / Math.max(u.budget_cents, 1)) * 100)}
-                right={`${money(u.spent_cents)} / ${u.budget_cents / 100} $`}
+                right={`${money(u.spent_cents)} / ${money(u.budget_cents)}`}
               />
               <p class="muted" style="font-size:var(--fs-xs);margin:8px 0 0">
                 {t("cap.today_stop", {
-                  today: `${money(r()?.today_cents ?? 0)} $`,
-                  stop: `${(r()?.stop_cents ?? 0) / 100} $`,
+                  today: money(r()?.today_cents ?? 0),
+                  stop: money(r()?.stop_cents ?? 0),
                 })}
               </p>
             </>
@@ -324,6 +327,10 @@ function HitChart(props: { report: CapacityReport }) {
 function Hero(props: { rep: CapacityReport }) {
   const left = () => Math.max(0, 100 - props.rep.week_pct);
   const sub = () => state.accounts.find((a) => a.usage.kind === "subscription")?.usage;
+  const windows = () => {
+    const u = sub();
+    return u?.kind === "subscription" ? subscriptionLines(u, "5h", "7d") : [];
+  };
   const renews = () => {
     const u = sub();
     return u?.kind === "subscription" ? u.window_7d_resets_at : 0;
@@ -353,6 +360,7 @@ function Hero(props: { rep: CapacityReport }) {
         <div class={`bar ${level()}`} role="img" aria-label={t("cap.left_aria", { n: left() })}>
           <i style={{ width: `${left()}%` }} />
         </div>
+        <WorkLeft lines={windows()} class="use-pace muted" />
         <Show when={props.rep.full_at}>
           <p class="use-alert">{t("cap.short", { day: weekdayLong(props.rep.full_at ?? 0) })}</p>
           <Show when={al()}>
@@ -558,7 +566,15 @@ export default function Capacite() {
                                   {s.share.kind === "percent" ? (
                                     `${s.share.pct} %`
                                   ) : (
-                                    <span title={t("cap.billed")}>{money(s.share.cents)} $</span>
+                                    <Show
+                                      when={
+                                        state.accounts.find((a) => a.id === s.account)?.usage.kind !==
+                                        "subscription"
+                                      }
+                                      fallback={<span class="muted">{t("cap.included")}</span>}
+                                    >
+                                      <span title={t("cap.billed")}>{money(s.share.cents)}</span>
+                                    </Show>
                                   )}
                                 </td>
                                 <td class="n col-hide">{duration(s.secs)}</td>

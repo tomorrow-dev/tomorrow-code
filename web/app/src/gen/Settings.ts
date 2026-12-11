@@ -9,4 +9,9 @@ export type Settings = { autopilot: boolean, auto_switch: boolean,
  * `channels.quietHours`: no system notification from the page inside them. `None` when the
  * user turned them off.
  */
-quiet_hours: QuietHours | null, };
+quiet_hours: QuietHours | null, 
+/**
+ * `eurPer100Usd`: the euros of 100 dollars, which the cost of an API account shows in;
+ * `None` when the daemon does not say.
+ */
+eur_per_100_usd?: number, };

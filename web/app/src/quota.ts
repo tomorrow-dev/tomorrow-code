@@ -35,3 +35,21 @@ export function quotaRemaining(reset: number, now: number) {
     hours: Math.floor((minutes % 1440) / 60),
   };
 }
+
+/**
+ * How long the work goes on at the pace so far before a window reaches its limit: `limit` when it comes before the
+ * reset, else `reopens` (the window reopens first). Nothing before any use (no pace yet) nor once full. `used` is a
+ * share of 1; times in ms.
+ */
+export function workLeft(
+  used: number,
+  reset: number,
+  length: number,
+  now: number,
+): { limit: number } | { reopens: number } | null {
+  const opened = reset - length;
+  const gone = Math.min(length, now - opened);
+  if (used <= 0 || used >= 1 || gone <= 0 || reset <= now) return null;
+  const limit = opened + gone / used;
+  return limit < reset ? { limit } : { reopens: reset };
+}

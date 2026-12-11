@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
 import { state } from "../../data";
+import { euros } from "../../format";
 import type { QuotaPace } from "../../gen/QuotaPace";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import { t } from "../../i18n";
@@ -7,7 +8,7 @@ import { http } from "../../net";
 import { FIVE_HOUR, SEVEN_DAY } from "../../quota";
 import { createResource } from "../../resource";
 import { href } from "../../router";
-import { QuotaBars, type QuotaLine } from "../shared/QuotaBars";
+import { QuotaBars, type QuotaLine, WorkLeft } from "../shared/QuotaBars";
 import { statusKey } from "./context";
 
 /** Amber from 70 %, orange from 85 %, red from 95 %, as the footer of the TUI. */
@@ -77,6 +78,29 @@ export function Foot(props: { d: SessionDetail }) {
         </a>
       </Show>
     </div>
+  );
+}
+
+/** Under the input, one quiet line: on a subscription, what its windows leave in hours of work at the pace so far;
+ * on an API account, what the session cost, in euros. Nothing when the data is missing. */
+export function CostLine(props: { d: SessionDetail }) {
+  const quota = () => props.d.quota ?? [];
+  const subscription = () => quota().length > 0 || props.d.head.standing !== null;
+  const spent = () =>
+    subscription()
+      ? null
+      : euros(Number(/^\$(\d+(?:\.\d+)?)$/.exec(props.d.head.cost)?.[1]), state.settings.eur_per_100_usd);
+  return (
+    <Show
+      when={subscription()}
+      fallback={
+        <Show when={spent()}>
+          {(eur) => <p class="cost-line">{t("session.cost_eur", { eur: eur() })}</p>}
+        </Show>
+      }
+    >
+      <WorkLeft lines={lines(quota())} class="cost-line" />
+    </Show>
   );
 }
 

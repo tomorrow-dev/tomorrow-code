@@ -19,6 +19,7 @@ import { Queued, SessionComposer, Todos } from "./Dock";
 import { exitSession } from "./exit";
 import { exportSession } from "./exportText";
 import { ExitCard, TurnView } from "./Feed";
+import { CostLine } from "./Foot";
 import { type Overlay, Overlays } from "./Inspect";
 import { Panel } from "./Panel";
 import { PermissionCard } from "./PermissionCard";
@@ -492,6 +493,7 @@ export default function SessionPage() {
                     </Show>
                     <AskLine d={detail()} />
                     <SessionComposer d={detail()} onInterrupt={interrupt} />
+                    <CostLine d={detail()} />
                   </div>
                 </div>
               </div>

@@ -82,7 +82,7 @@ const PLACE: Record<Section, { main: string[]; more: string[] }> = {
       "guardProfile",
     ],
   },
-  accounts: { main: ["account"], more: [] },
+  accounts: { main: ["account"], more: ["eurPer100Usd"] },
   projects: { main: [], more: [] },
   permissions: { main: ["boundary"], more: ["default_permissions", "autoMode.accepted"] },
   notifications: {

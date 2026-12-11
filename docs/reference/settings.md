@@ -30,6 +30,16 @@ Default account
 
 Named account used first (see `tmrw auth list`). `--account` overrides it; with no value, the provider's default account applies.
 
+### `eurPer100Usd`
+
+Euro-dollar rate
+
+- Type: a whole number from 1 to 1000
+- Default: `86`
+- Scopes: user
+
+Euros for 100 dollars: the cost of an API account shows in euros at this rate, with no network call.
+
 ## Models and endpoints
 
 ### `endpoints`

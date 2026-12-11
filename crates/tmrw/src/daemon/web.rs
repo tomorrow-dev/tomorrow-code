@@ -1646,6 +1646,7 @@ impl Backend for DaemonBackend {
                 auto_switch,
                 autopilot: modes.global,
                 quiet_hours: quiet_hours(),
+                eur_per_100_usd: eur_per_100_usd(),
             },
             language: language(config_dir.as_deref()),
             offer: tmrw_config::Dirs::from_env()
@@ -4815,6 +4816,16 @@ fn language(config_dir: Option<&Path>) -> String {
         tmrw_config::Lang::En => "en",
     }
     .to_owned()
+}
+
+/// `eurPer100Usd`, its default when the user did not set it.
+fn eur_per_100_usd() -> Option<u32> {
+    let dirs = tmrw_config::Dirs::from_env().ok()?;
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let store =
+        tmrw_config::SettingsStore::open(tmrw_config::Schema::builtin(), &cwd, dirs.config());
+    let rate = store.get("eurPer100Usd", None).ok()?;
+    u32::try_from(rate.value()?.as_u64()?).ok()
 }
 
 fn quiet_hours() -> Option<QuietHours> {

@@ -106,6 +106,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "eurPer100Usd",
+        l("Euros pour 100 $", "Euros for $100"),
+        l(
+            "Le taux qui affiche en euros le coût d'un compte API.",
+            "The rate that shows the cost of an API account in euros.",
+        ),
+        NONE,
+        l("€", "€"),
+    ),
+    entry(
         "router.mode",
         l("Choix du modèle selon le coût", "Model choice by cost"),
         l(

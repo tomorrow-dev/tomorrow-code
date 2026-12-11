@@ -487,7 +487,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 66] = [
+static SETTINGS: [Setting; 67] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -531,6 +531,23 @@ static SETTINGS: [Setting; 66] = [
              sans valeur, le compte par défaut du fournisseur s'applique.",
             "Named account used first (see `tmrw auth list`). `--account` overrides it; with no \
              value, the provider's default account applies.",
+        ),
+    ),
+    Setting::new(
+        "eurPer100Usd",
+        Group::Accounts,
+        Kind::Integer {
+            min: 1,
+            max: 1_000,
+            default: 86,
+        },
+        USER,
+        Localized::new("Taux euro-dollar", "Euro-dollar rate"),
+        Localized::new(
+            "Euros pour 100 dollars : le coût d'un compte API s'affiche en euros à ce taux, \
+             sans appel réseau.",
+            "Euros for 100 dollars: the cost of an API account shows in euros at this rate, with \
+             no network call.",
         ),
     ),
     Setting::new(

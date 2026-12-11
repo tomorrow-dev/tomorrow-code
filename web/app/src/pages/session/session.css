@@ -715,6 +715,15 @@
   min-width: 0;
   padding: 0 var(--sp-1);
 }
+.pg-session .dock .cost-line {
+  margin: var(--sp-1) 0 0;
+  padding: 0 var(--sp-4);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .pg-session .dock .foot > * {
   min-width: 0;
   overflow: hidden;

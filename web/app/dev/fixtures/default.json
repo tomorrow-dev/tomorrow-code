@@ -905,7 +905,8 @@
   ],
   "settings": {
     "autopilot": true,
-    "auto_switch": true
+    "auto_switch": true,
+    "eur_per_100_usd": 86
   },
   "language": "fr",
   "offer": false,

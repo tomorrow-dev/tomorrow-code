@@ -1,7 +1,8 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
+import { clock, DAY, duration, remaining, weekday } from "../../format";
 import type { Usage } from "../../gen/Usage";
 import { t } from "../../i18n";
-import { FIVE_HOUR, quotaPace, quotaRemaining, SEVEN_DAY } from "../../quota";
+import { FIVE_HOUR, quotaPace, quotaRemaining, SEVEN_DAY, workLeft } from "../../quota";
 
 /** A window of a subscription: its use in percent, its reset (Unix seconds) and its length (ms). */
 export type QuotaLine = { label: string; used: number; reset: number; length: number };
@@ -67,6 +68,34 @@ export function QuotaBars(props: { lines: QuotaLine[]; alerts?: boolean }) {
           )}
         </For>
       </span>
+    </Show>
+  );
+}
+
+/** « At this pace: 1 h 40 of work on the 5-hour window · the week lasts until Thu 09:00 »: each window in hours of
+ * work at the pace so far. Nothing for a window not used yet, nothing at all without one. */
+export function WorkLeft(props: { lines: QuotaLine[]; class?: string }) {
+  const [now, setNow] = createSignal(Date.now());
+  const clock30 = setInterval(() => setNow(Date.now()), 30_000);
+  onCleanup(() => clearInterval(clock30));
+  const parts = () =>
+    props.lines.flatMap((q) => {
+      const w = workLeft(q.used / 100, q.reset * 1000, q.length, now());
+      if (!w) return [];
+      const week = q.length === SEVEN_DAY;
+      const window = t(week ? "quota.window_week" : "quota.window_5h");
+      if ("limit" in w) {
+        const secs = Math.floor((w.limit - now()) / 1000);
+        return [t("quota.work_for", { d: secs >= DAY ? remaining(secs, 0) : duration(secs), window })];
+      }
+      const at = Math.floor(w.reopens / 1000);
+      return [t("quota.lasts_until", { window, at: week ? `${weekday(at)} ${clock(at)}` : clock(at) })];
+    });
+  return (
+    <Show when={parts().length > 0}>
+      <p class={props.class}>
+        {t("quota.at_pace")} {parts().join(" · ")}
+      </p>
     </Show>
   );
 }

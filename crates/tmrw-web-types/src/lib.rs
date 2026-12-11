@@ -1319,6 +1319,11 @@ pub struct Settings {
     /// user turned them off.
     #[serde(default)]
     pub quiet_hours: Option<QuietHours>,
+    /// `eurPer100Usd`: the euros of 100 dollars, which the cost of an API account shows in;
+    /// `None` when the daemon does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub eur_per_100_usd: Option<u32>,
 }
 
 /// Quiet hours, in minutes since midnight; `from` after `to` spans midnight.

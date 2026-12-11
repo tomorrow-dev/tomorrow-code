@@ -96,6 +96,13 @@ export function remaining(ts: number, now = nowSecs()): string {
   return days ? `${days} ${dayUnit()} ${hours} h` : `${hours} h ${mins}`;
 }
 
+/** "1,23 €": dollars at list prices in euros, at the rate of the settings (euros for 100 dollars); nothing without
+ * the rate or for nothing spent. */
+export function euros(usd: number, per100: number | undefined): string | null {
+  if (!per100 || !(usd > 0)) return null;
+  return new Intl.NumberFormat(locale(), { style: "currency", currency: "EUR" }).format((usd * per100) / 100);
+}
+
 export const weekdayLong = (ts: number): string => fmt({ weekday: "long" })(ts);
 export const weekday = (ts: number): string => fmt({ weekday: "short" })(ts);
 

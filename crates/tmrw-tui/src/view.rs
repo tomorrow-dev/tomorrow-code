@@ -10,6 +10,7 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use tmrw_config::Lang;
 use tmrw_core::{
     Activity, Change, Question, QueuedPrompt, Refusal, RuleScope, Severity, StepState, Topic,
+    WindowPace,
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -3210,6 +3211,9 @@ fn status_line(app: &App, width: usize) -> Line<'static> {
             };
             facts.push((words::footer::quota_left(lang, left_percent), style));
         }
+        if let Some(secs) = work_left(app) {
+            facts.push((words::footer::work_left(lang, secs), dim));
+        }
         for (text, style) in facts {
             if spans_width(&left) + 3 + text.width() > budget {
                 break;
@@ -3258,6 +3262,17 @@ fn quota_left(app: &App) -> Option<u8> {
         .into_iter()
         .flat_map(|standing| [standing.five_hour_left, standing.seven_day_left]);
     windows.chain(standing).min()
+}
+
+/// How long the work goes on at its pace before the tightest window reaches its limit, in
+/// seconds; `None` when no window reaches it before its reset.
+fn work_left(app: &App) -> Option<u64> {
+    let now = u64::try_from(narration::now_ms() / 1_000).unwrap_or_default();
+    app.quota()
+        .iter()
+        .filter_map(WindowPace::limit_before_reset)
+        .map(|at| at.saturating_sub(now))
+        .min()
 }
 
 /// `sonnet 4.5` for `claude-sonnet-4-5-20250929`: the family and the version; any other name as

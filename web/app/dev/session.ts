@@ -532,7 +532,7 @@ export function detailFor(s: Session): SessionDetail {
       ticket: s.ticket,
       context_pct: 46,
       cache_pct: 91,
-      cost: "3 % de 5 h",
+      cost: isMain ? "$0.00" : "$1.84",
       model: "opus-5.5 · high",
       account: s.account,
       permission: "ask",
@@ -603,6 +603,27 @@ export function detailFor(s: Session): SessionDetail {
     },
     queued: [],
     waiting: isMain ? { what: "lit ta demande", since: t0 } : null,
+    // The main session runs on the subscription, the others on an API account.
+    quota: isMain
+      ? [
+          {
+            window: "5h",
+            used_pct: 62,
+            expected_pct: 40,
+            reset: t0 + 3 * 3600,
+            limit_at: t0 + 1600,
+            level: "warning",
+          },
+          {
+            window: "7d",
+            used_pct: 18,
+            expected_pct: 40,
+            reset: t0 + 4 * 86400,
+            limit_at: null,
+            level: "ok",
+          },
+        ]
+      : undefined,
   };
 }
 
