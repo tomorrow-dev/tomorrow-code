@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import { http } from "../../net";
 import { Skeleton } from "../../ui/Skeleton";
 import { spent, subscribed } from "../session/Foot";
+import { ShowMe } from "../session/ShowMe";
 import { undoAll } from "../session/undoAll";
 
 /** Files listed before « and N more ». */
@@ -70,6 +71,9 @@ export function Preview(props: { s: Session }) {
         <Show when={detail()} fallback={<p class="muted">{t("sessions.p.none")}</p>}>
           {(d) => (
             <>
+              <div>
+                <ShowMe id={props.s.id} tasks={d().tasks} />
+              </div>
               <Show when={lastMessage(d())}>
                 {(text) => (
                   <section class="ses-sec">

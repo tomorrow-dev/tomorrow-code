@@ -14,6 +14,7 @@ mod gate;
 mod outbox;
 mod projection;
 mod push;
+mod running_app;
 mod server;
 mod sse;
 mod starters;

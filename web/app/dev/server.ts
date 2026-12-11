@@ -989,6 +989,18 @@ const server = createServer(async (req, res) => {
   } else if (url.pathname === "/api/session/settings") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(sessionSettings()));
+  } else if (url.pathname === "/api/session/app") {
+    // "Show me": a session that runs a command serves its app.
+    const runs = detailStream(url.searchParams.get("id") ?? "")?.detail.tasks.some(
+      (x) => x.kind === "command" && x.ended_at === null,
+    );
+    if (!runs) {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ url: "http://localhost:5173/" }));
   } else if (url.pathname === "/api/session/task") {
     // The tail of a background command's output, longer at each read while it runs.
     const task = detailStream(url.searchParams.get("id") ?? "")?.detail.tasks.find(

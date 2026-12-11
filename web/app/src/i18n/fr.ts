@@ -207,6 +207,8 @@ export const fr = {
   "toast.retry": "Réessayer",
   "ask.ok": "Valider",
   "ask.cancel": "Annuler",
+  "showme.btn": "Montre-moi",
+  "showme.title": "Ouvre l'appli qui tourne : {url}",
   "state.error":
     "Quelque chose s'est mal passé de mon côté. Ton travail est en sécurité. Je montre ce que je savais.",
   "service.title": "Continuer à travailler quand tu fermes cette fenêtre ?",

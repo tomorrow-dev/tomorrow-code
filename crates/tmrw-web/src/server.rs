@@ -29,6 +29,7 @@ use crate::backlog_page::BacklogQuery;
 use crate::devices::{COOKIE, Devices, Identity};
 use crate::gate::{Gate, Tailnet};
 use crate::push::{PushKind, PushNotice, Pusher};
+use crate::running_app::RunningApp;
 use crate::sse;
 use crate::terminal::{self, Binding, PROGRAMS, ProjectQuery, TerminalQuery};
 
@@ -274,6 +275,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/session", get(session))
         .route("/api/session/events", get(session_events))
         .route("/api/session/task", get(task_output))
+        .route("/api/session/app", get(session_app))
         .route("/api/statusline", get(status_line))
         .route("/api/session/settings", get(session_settings))
         .route("/api/commands", post(command))
@@ -1363,6 +1365,18 @@ async fn task_output(State(app): State<Arc<App>>, Query(query): Query<TaskQuery>
     match read {
         Ok(Ok(text)) => text.into_response(),
         _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// "Show me": the local URL of the app the session runs, as `{ "url": … }`; 204 when none answers.
+async fn session_app(State(app): State<Arc<App>>, Query(query): Query<SessionQuery>) -> Response {
+    let Some(detail) = app.backend.session(&query.id) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let url = tokio::task::spawn_blocking(move || RunningApp::of(&detail).url()).await;
+    match url {
+        Ok(Some(url)) => Json(serde_json::json!({ "url": url })).into_response(),
+        _ => StatusCode::NO_CONTENT.into_response(),
     }
 }
 

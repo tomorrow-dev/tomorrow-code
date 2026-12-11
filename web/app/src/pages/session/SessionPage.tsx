@@ -34,6 +34,7 @@ import {
   shellRuns,
 } from "./previewState";
 import { askRename } from "./rename";
+import { ShowMe } from "./ShowMe";
 import { createSessionDetail } from "./store";
 import { undoAll } from "./undoAll";
 import "./session.css";
@@ -344,6 +345,7 @@ export default function SessionPage() {
                         </button>
                       )}
                     </Show>
+                    <ShowMe id={detail().head.id} tasks={detail().tasks} />
                     <Show when={budgetAlert(detail().head.budget_pct)}>
                       {(pct) => (
                         <span class={`s-budget ${budgetClass(pct())}`}>

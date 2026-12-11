@@ -205,6 +205,8 @@ export const en: Record<CoreKey, string> = {
   "toast.retry": "Retry",
   "ask.ok": "OK",
   "ask.cancel": "Cancel",
+  "showme.btn": "Show me",
+  "showme.title": "Opens the running app: {url}",
   "state.error": "Something went wrong on my side. Your work is safe. I show the last thing I knew.",
   "service.title": "Keep working when you close this window?",
   "service.detail":
