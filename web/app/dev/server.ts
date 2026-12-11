@@ -67,6 +67,8 @@ for (const item of backlog.items) {
   item.done_at = item.status === "done" ? item.updated_at : null;
   item.fields ??= {};
   item.inferred ??= [];
+  item.after ??= [];
+  item.labels ??= [];
 }
 // The milestones are dated from today (offset in days: start, due) and chained, so the timeline is never empty or stale.
 const PLAN: Record<string, [number, number, string[]]> = {

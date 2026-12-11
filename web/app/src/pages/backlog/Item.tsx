@@ -1,4 +1,14 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+} from "solid-js";
 import { ask, send, state } from "../../data";
 import { AgentLine } from "../../doing/Agent";
 import { itemOfTicket, workingOn } from "../../doing/rules";
@@ -9,9 +19,12 @@ import type { BacklogStatus } from "../../gen/BacklogStatus";
 import { type Key, t } from "../../i18n";
 import { href, navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { toast } from "../../ui";
+import { ask as prompt, toast } from "../../ui";
+import { Panel } from "../../ui/Panel";
+import { Markdown } from "../session/Markdown";
 import { plainText } from "../session/md";
-import { Dot, dayLabel } from "./List";
+import { Rich } from "../session/Rich";
+import { dayLabel, ProjectTag, StatusIcon } from "./List";
 import { dueOf, GROUPS, groupOf } from "./rows";
 import { story } from "./story";
 
@@ -20,17 +33,92 @@ const SHOTS = [
   { id: "after", label: "kb.after" },
 ] as const;
 
-/** The statuses the person sets by hand: what they say, not what is stored. */
+/** The states the person sets by hand, in the words of the board. */
 const SETTABLE: { id: BacklogStatus; label: Key }[] = [
-  { id: "todo", label: "wl.next" },
-  { id: "doing", label: "wl.doing" },
+  { id: "todo", label: "kb.todo" },
+  { id: "doing", label: "kb.doing" },
+  { id: "test", label: "wl.review" },
   { id: "blocked", label: "wl.blocked" },
-  { id: "done", label: "wl.done" },
+  { id: "done", label: "kb.done" },
 ];
 
-const SWIPE_PX = 80;
+const DAY_MS = 86_400_000;
+const isoIn = (days: number) => {
+  const d = new Date(Date.now() + days * DAY_MS);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+/** The dates the person picks in one tap, and taking the date away. */
+const DUE: { id: string; label: Key; days: number | null }[] = [
+  { id: "today", label: "wk.due_today", days: 0 },
+  { id: "tomorrow", label: "wk.due_tomorrow", days: 1 },
+  { id: "week", label: "wk.due_week", days: 7 },
+  { id: "month", label: "wk.due_month", days: 30 },
+  { id: "none", label: "wk.due_none", days: null },
+];
 
-/** One item without leaving the list: where it stands, what happened in sentences, the decision it waits for. */
+/** A value of the panel that opens a short list of choices, in the style of the app. */
+function Choice(props: {
+  label: string;
+  value: JSX.Element;
+  options: { id: string; label: string }[];
+  current?: string;
+  pick: (id: string) => void;
+}) {
+  const [open, setOpen] = createSignal(false);
+  let root: HTMLDivElement | undefined;
+  const onDown = (e: MouseEvent) => {
+    if (!root?.contains(e.target as Node)) setOpen(false);
+  };
+  onMount(() => document.addEventListener("mousedown", onDown));
+  onCleanup(() => document.removeEventListener("mousedown", onDown));
+  return (
+    <div
+      class="wk-choice"
+      ref={root}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open()) return;
+        e.preventDefault();
+        setOpen(false);
+      }}
+    >
+      <button
+        type="button"
+        class="wk-choice-b"
+        aria-haspopup="listbox"
+        aria-expanded={open()}
+        aria-label={props.label}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {props.value}
+        <Icon name="down" />
+      </button>
+      <Show when={open()}>
+        <div class="wk-choice-m" role="listbox" aria-label={props.label}>
+          <For each={props.options}>
+            {(o) => (
+              <button
+                type="button"
+                role="option"
+                aria-selected={o.id === props.current}
+                onClick={() => {
+                  setOpen(false);
+                  props.pick(o.id);
+                }}
+              >
+                <span>{o.label}</span>
+                <Show when={o.id === props.current}>
+                  <Icon name="check" />
+                </Show>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+/** One item in the panel on the right, as an issue reads: its properties, what it is, its criteria, how it went. */
 export default function Item(props: {
   item: BacklogItem;
   items: BacklogItem[];
@@ -42,15 +130,24 @@ export default function Item(props: {
   const group = () => GROUPS.find((g) => g.id === groupOf(item())) as (typeof GROUPS)[number];
   const due = () => dueOf(item(), props.milestone);
   const lines = createMemo(() => story(item(), props.items));
+  const sessions = createMemo(() =>
+    state.sessions
+      .filter((x) => x.project === item().project && itemOfTicket(x.ticket) === item().id)
+      .sort((a, b) => b.started_at - a.started_at),
+  );
+  const agents = () => workingOn(state.sessions, item().project, item().id);
+  const branch = () => sessions().find((s) => s.branch)?.branch ?? "";
+  const proved = () => item().criteria.filter((c) => c.proof !== null).length;
   const [pick, setPick] = createSignal(0);
   const [comment, setComment] = createSignal("");
   const [busy, setBusy] = createSignal(false);
-
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && !e.defaultPrevented) props.close();
-  };
-  onMount(() => document.addEventListener("keydown", onKey));
-  onCleanup(() => document.removeEventListener("keydown", onKey));
+  createEffect(
+    on(
+      () => item().id,
+      () => setPick(0),
+      { defer: true },
+    ),
+  );
 
   /** Runs a change, then offers to take it back. */
   const edit = async (what: string, run: () => Promise<boolean>, back: () => Promise<unknown>) => {
@@ -65,22 +162,20 @@ export default function Item(props: {
       },
     });
   };
+  const label = (s: BacklogStatus) =>
+    t(SETTABLE.find((x) => x.id === s)?.label ?? (s === "proposed" ? "wk.idea" : "kb.todo"));
   const setStatus = (to: BacklogStatus) => {
     const was = item().status;
     if (to === was) return Promise.resolve();
     return edit(
-      t("wi.moved", {
-        title: item().title,
-        to: t(GROUPS.find((g) => g.id === statusGroup(to))?.label ?? "wl.next"),
-      }),
+      t("wi.moved", { title: plainText(item().title), to: label(to) }),
       () => send({ cmd: "backlog_set_status", id: item().id, status: to }),
       () => send({ cmd: "backlog_set_status", id: item().id, status: was }),
     );
   };
-  const statusGroup = (s: BacklogStatus) => groupOf({ ...item(), status: s });
-  const rename = (title: string) => {
+  const rename = async () => {
     const was = item().title;
-    const next = title.trim();
+    const next = (await prompt(t("wk.rename"), { value: was }))?.trim();
     if (!next || next === was) return;
     void edit(
       t("tell.saved"),
@@ -88,7 +183,9 @@ export default function Item(props: {
       () => send({ cmd: "backlog_rename", id: item().id, title: was }),
     );
   };
-  const setDue = (day: string) => {
+  const setDue = (choice: string) => {
+    const days = DUE.find((d) => d.id === choice)?.days;
+    const day = days === null || days === undefined ? "" : isoIn(days);
     const was = item().fields.due ?? "";
     if (day === was) return;
     const apply = (v: string) =>
@@ -105,31 +202,16 @@ export default function Item(props: {
       () => apply(was),
     );
   };
-  /** One place up or down among the items of its project. */
-  const move = (by: -1 | 1) => {
-    const own = props.items.filter((i) => i.project === item().project);
-    const at = own.findIndex((i) => i.id === item().id);
-    const next = own[at + by];
-    const prev = own[at - by];
-    if (!next) return;
-    const to = by < 0 ? { before: next.id, after: null } : { before: null, after: next.id };
-    const back = prev
-      ? by < 0
-        ? { before: prev.id, after: null }
-        : { before: null, after: prev.id }
-      : { before: own[at + by]?.id ?? null, after: null };
-    void edit(
-      t("kb.reordered", { title: item().title }),
-      () => send({ cmd: "backlog_move", id: item().id, ...to }),
-      () => send({ cmd: "backlog_move", id: item().id, ...back }),
-    );
-  };
   const remove = () =>
     edit(
-      t("tell.removed", { what: item().title }),
+      t("tell.removed", { what: plainText(item().title) }),
       () => send({ cmd: "backlog_remove", id: item().id }),
       () => send({ cmd: "backlog_restore", project: item().project, id: item().id }),
     ).then(props.close);
+  const undoDelivery = async () => {
+    if (await send({ cmd: "backlog_undo", id: item().id })) toast(t("kb.undone"));
+    props.changed();
+  };
 
   /** The two answers of a decision: what each one does is said under it. */
   const options = (): { title: Key; says: Key; run: () => Promise<unknown> }[] => {
@@ -137,11 +219,7 @@ export default function Item(props: {
     if (group().id === "ideas")
       return [
         { title: "wi.idea_yes", says: "wi.idea_yes_says", run: () => setStatus("todo") },
-        {
-          title: "wi.idea_no",
-          says: "wi.idea_no_says",
-          run: () => remove(),
-        },
+        { title: "wi.idea_no", says: "wi.idea_no_says", run: () => remove() },
       ];
     return [
       { title: "wi.review_yes", says: "wi.review_yes_says", run: () => setStatus("done") },
@@ -157,7 +235,6 @@ export default function Item(props: {
     setBusy(true);
     await options()[pick()]?.run();
     setBusy(false);
-    props.close();
   };
 
   const say = async (e: Event) => {
@@ -176,215 +253,204 @@ export default function Item(props: {
     if (reply.reply === "started") navigate(`/session?s=${reply.session}`);
   };
 
-  let swipe = 0;
   return (
-    <>
-      <div class="wi-scrim" onClick={props.close} />
-      <aside class="wi" role="dialog" aria-label={plainText(item().title)} data-chrome>
-        <div
-          class="wi-grab"
-          aria-hidden="true"
-          onTouchStart={(e) => {
-            swipe = e.touches[0]?.clientY ?? 0;
-          }}
-          onTouchEnd={(e) => {
-            if ((e.changedTouches[0]?.clientY ?? 0) - swipe > SWIPE_PX) props.close();
-          }}
-        />
-        <header class="wi-head">
-          <Dot kind={group().dot} />
-          <input
-            class="wi-title"
-            type="text"
-            aria-label={t("tell.title")}
-            value={plainText(item().title)}
-            onChange={(e) => rename(e.currentTarget.value)}
+    <Panel
+      open
+      onClose={props.close}
+      title={<Rich text={item().title} />}
+      status={<StatusIcon item={item()} />}
+      id={item().id}
+    >
+      <dl class="wk-props">
+        <dt>{t("wk.state")}</dt>
+        <dd>
+          <Choice
+            label={t("wk.state")}
+            value={label(item().status)}
+            options={SETTABLE.map((s) => ({ id: s.id, label: t(s.label) }))}
+            current={item().status}
+            pick={(id) => void setStatus(id as BacklogStatus)}
           />
-          <button
-            class="btn ghost icon sm"
-            type="button"
-            title={t("wk.close")}
-            aria-label={t("wk.close")}
-            onClick={props.close}
-          >
-            <Icon name="x" />
-          </button>
-        </header>
-        <div class="wi-body">
-          <dl class="wi-props">
-            <dt>{t("wi.status")}</dt>
-            <dd>
-              <select
-                class="wi-select"
-                aria-label={t("wi.status")}
-                value={item().status}
-                onChange={(e) => void setStatus(e.currentTarget.value as BacklogStatus)}
-              >
-                <Show when={!SETTABLE.some((s) => s.id === item().status)}>
-                  <option value={item().status}>{t(group().label)}</option>
-                </Show>
-                <For each={SETTABLE}>{(s) => <option value={s.id}>{t(s.label)}</option>}</For>
-              </select>
-            </dd>
-            <dt>{t("wi.who")}</dt>
-            <dd>{item().assignee === "agent" ? t("wl.agent") : t("wl.you")}</dd>
-            <Show when={props.milestone}>
-              {(m) => (
-                <>
-                  <dt>{t("wi.milestone")}</dt>
-                  <dd class="wi-clip">{m().title}</dd>
-                </>
-              )}
-            </Show>
-            <dt>{t("wi.expected")}</dt>
-            <dd>
-              <input
-                class="wi-date"
-                type="date"
-                aria-label={t("wi.expected")}
-                value={due() ?? ""}
-                onChange={(e) => setDue(e.currentTarget.value)}
-              />
-              <Show when={due() && !item().fields.due}>
-                <small class="muted">{t("wi.from_milestone", { date: dayLabel(due() as string) })}</small>
-              </Show>
-            </dd>
-          </dl>
-
-          <Show when={decides()}>
-            <section class="wi-decision" aria-label={t("wi.decision")}>
-              <span class="wi-pill">{t(group().label)}</span>
-              <h3>{t(group().id === "ideas" ? "wi.idea_q" : "wi.review_q")}</h3>
-              <div class="wi-opts" role="radiogroup">
-                <For each={options()}>
-                  {(o, i) => (
-                    <button
-                      class="wi-opt"
-                      classList={{ rec: pick() === i() }}
-                      type="button"
-                      role="radio"
-                      aria-checked={pick() === i()}
-                      onClick={() => setPick(i())}
-                    >
-                      <b>{t(o.title)}</b>
-                      <small>{t(o.says)}</small>
-                    </button>
-                  )}
-                </For>
-              </div>
-              <div class="wi-acts">
-                <button class="btn primary" type="button" disabled={busy()} onClick={() => void sayOk()}>
-                  {t("wi.ok")}
-                </button>
-                <button class="btn ghost" type="button" onClick={props.close}>
-                  {t("wl.later")}
-                </button>
-              </div>
-            </section>
+        </dd>
+        <dt>{t("wk.project")}</dt>
+        <dd>
+          <ProjectTag id={item().project} />
+        </dd>
+        <Show when={props.milestone}>
+          {(m) => (
+            <>
+              <dt>{t("wi.milestone")}</dt>
+              <dd>
+                <span class="wk-clip">
+                  {m().title}
+                  {m().due ? ` · ${dayLabel(m().due as string)}` : ""}
+                </span>
+              </dd>
+            </>
+          )}
+        </Show>
+        <dt>{t("wi.expected")}</dt>
+        <dd>
+          <Choice
+            label={t("wi.expected")}
+            value={due() ? dayLabel(due() as string) : t("wk.no_due")}
+            options={DUE.filter((d) => d.days !== null || item().fields.due).map((d) => ({
+              id: d.id,
+              label: t(d.label),
+            }))}
+            pick={setDue}
+          />
+          <Show when={due() && !item().fields.due}>
+            <span class="muted">{t("wi.from_milestone", { date: dayLabel(due() as string) })}</span>
           </Show>
+        </dd>
+        <dt>{t("wi.who")}</dt>
+        <dd>{item().assignee === "agent" ? t("wl.agent") : t("wl.you")}</dd>
+        <Show when={agents().length > 0}>
+          <dt>{t("wk.agent")}</dt>
+          <dd class="wk-agents">
+            <For each={agents()}>{(a) => <AgentLine s={a} />}</For>
+          </dd>
+        </Show>
+        <Show when={branch()}>
+          <dt>{t("wk.branch")}</dt>
+          <dd class="mono">
+            <Icon name="branch" />
+            <span class="wk-clip">{branch()}</span>
+          </dd>
+        </Show>
+      </dl>
 
-          <section>
-            <h3>{t("wi.happened")}</h3>
-            <ul class="wi-feed">
-              <For each={lines()}>
-                {(l, i) => (
-                  <li>
-                    <span class="wi-tm">{i() === 0 && l.at ? ago(l.at) : ""}</span>
-                    <span class="wi-say">{t(l.key, l.vars)}</span>
-                  </li>
-                )}
-              </For>
-            </ul>
-            <Show when={groupOf(item()) === "ideas" || groupOf(item()) === "next"}>
-              <button class="btn sm" type="button" onClick={() => void setStatus("doing")}>
-                {t("wi.start")}
-              </button>
-            </Show>
-          </section>
+      <Show when={item().proof?.summary}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
 
-          <Show
-            when={
-              state.sessions
-                .filter((x) => x.project === item().project && itemOfTicket(x.ticket) === item().id)
-                .sort((a, b) => b.started_at - a.started_at)[0]
-            }
-          >
-            {(last) => (
-              <section class="wk-agents">
-                <For each={workingOn(state.sessions, item().project, item().id)}>
-                  {(a) => <AgentLine s={a} />}
-                </For>
-                <a class="btn sm" href={href(`/session?s=${last().id}`)}>
-                  {t("doing.open")}
-                </a>
-              </section>
-            )}
-          </Show>
-
-          <details class="wi-more">
-            <summary>{t("wi.details")}</summary>
-            <Show when={item().criteria.length > 0}>
-              <ul class="wi-crit">
-                <For each={item().criteria}>
-                  {(c) => (
-                    <li classList={{ ok: c.proof !== null }}>
-                      <span class="wi-tick" aria-hidden="true">
-                        {c.proof !== null ? <Icon name="check" /> : null}
-                      </span>{" "}
-                      <span>{c.text}</span>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </Show>
-            <Show when={item().proof}>
-              {(proof) => (
-                <div class="kb-shots">
-                  <For each={SHOTS.filter((s) => proof()[s.id])}>
-                    {(shot) => (
-                      <figure>
-                        <img
-                          loading="lazy"
-                          alt={t(shot.label)}
-                          src={`/api/backlog/proof?p=${encodeURIComponent(item().project)}&id=${encodeURIComponent(item().id)}&shot=${shot.id}`}
-                        />
-                        <figcaption class="muted">{t(shot.label)}</figcaption>
-                      </figure>
-                    )}
-                  </For>
-                </div>
-              )}
-            </Show>
-            <For each={item().links.filter((l) => l.kind === "preview")}>
-              {(l) => (
-                <a class="kb-link" href={l.url} target="_blank" rel="noreferrer">
-                  {t("kb.preview")}
-                </a>
+      <Show when={decides()}>
+        <section class="wi-decision" aria-label={t("wi.decision")}>
+          <h3>{t(group().id === "ideas" ? "wi.idea_q" : "wi.review_q")}</h3>
+          <div class="wi-opts" role="radiogroup">
+            <For each={options()}>
+              {(o, i) => (
+                <button
+                  class="wi-opt"
+                  classList={{ rec: pick() === i() }}
+                  type="button"
+                  role="radio"
+                  aria-checked={pick() === i()}
+                  onClick={() => setPick(i())}
+                >
+                  <b>{t(o.title)}</b>
+                  <small>{t(o.says)}</small>
+                </button>
               )}
             </For>
-            <div class="wi-tools">
-              <button class="btn sm" type="button" onClick={() => move(-1)}>
-                {t("wi.up")}
-              </button>
-              <button class="btn sm" type="button" onClick={() => move(1)}>
-                {t("wi.down")}
-              </button>
-              <button class="btn sm ghost" type="button" onClick={() => void remove()}>
-                {t("wi.remove")}
-              </button>
+          </div>
+          <div class="wi-acts">
+            <button class="btn primary" type="button" disabled={busy()} onClick={() => void sayOk()}>
+              {t("wi.ok")}
+            </button>
+          </div>
+        </section>
+      </Show>
+
+      <Show when={item().criteria.length > 0}>
+        <section class="wk-sect">
+          <h3>{t("wk.criteria", { n: proved(), total: item().criteria.length })}</h3>
+          <ul class="wk-crit">
+            <For each={item().criteria}>
+              {(c) => (
+                <li classList={{ ok: c.proof !== null }}>
+                  <Show when={c.proof !== null} fallback={<i class="wk-st" aria-hidden="true" />}>
+                    <Icon name="check" />
+                  </Show>
+                  <span>
+                    <Rich text={c.text} />
+                    <Show when={c.proof}>{(p) => <small class="muted">{p()}</small>}</Show>
+                  </span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </section>
+      </Show>
+
+      <Show when={item().proof}>
+        {(proof) => (
+          <Show when={proof().before || proof().after}>
+            <div class="kb-shots">
+              <For each={SHOTS.filter((s) => proof()[s.id])}>
+                {(shot) => (
+                  <figure>
+                    <img
+                      loading="lazy"
+                      alt={t(shot.label)}
+                      src={`/api/backlog/proof?p=${encodeURIComponent(item().project)}&id=${encodeURIComponent(item().id)}&shot=${shot.id}`}
+                    />
+                    <figcaption class="muted">{t(shot.label)}</figcaption>
+                  </figure>
+                )}
+              </For>
             </div>
-          </details>
-        </div>
-        <form class="wi-comment" onSubmit={(e) => void say(e)}>
-          <input
-            type="text"
-            aria-label={t("wi.comment")}
-            placeholder={t("wi.comment")}
-            value={comment()}
-            onInput={(e) => setComment(e.currentTarget.value)}
-          />
-        </form>
-      </aside>
-    </>
+          </Show>
+        )}
+      </Show>
+
+      <section class="wk-sect">
+        <h3>{t("wk.run")}</h3>
+        <ol class="wk-steps">
+          <For each={lines()}>
+            {(l, i) => (
+              <li>
+                <span>{t(l.key, l.vars)}</span>
+                <span class="muted">{i() === 0 && l.at ? ago(l.at) : ""}</span>
+              </li>
+            )}
+          </For>
+        </ol>
+      </section>
+
+      <div class="wk-acts">
+        <Show when={item().status === "todo" || item().status === "proposed"}>
+          <button class="btn sm primary" type="button" onClick={() => void setStatus("doing")}>
+            {t("wi.start")}
+          </button>
+        </Show>
+        <Show when={sessions()[0]}>
+          {(last) => (
+            <a class="btn sm" href={href(`/session?s=${last().id}`)}>
+              {t("doing.open")}
+            </a>
+          )}
+        </Show>
+        <For each={item().links.filter((l) => l.kind === "preview")}>
+          {(l) => (
+            <a class="btn sm" href={l.url} target="_blank" rel="noreferrer">
+              {t("kb.preview")}
+            </a>
+          )}
+        </For>
+        <Show when={item().status === "done" && item().links.some((l) => l.kind === "pr")}>
+          <button class="btn sm" type="button" onClick={() => void undoDelivery()}>
+            {t("kb.undo_delivery")}
+          </button>
+        </Show>
+        <button class="btn sm ghost" type="button" onClick={() => void rename()}>
+          {t("wk.rename")}
+        </button>
+        <button class="btn sm ghost" type="button" onClick={() => void remove()}>
+          {t("wi.remove")}
+        </button>
+      </div>
+
+      <form class="wk-comment" onSubmit={(e) => void say(e)}>
+        <input
+          class="input"
+          type="text"
+          name="comment"
+          aria-label={t("wi.comment")}
+          placeholder={t("wi.comment")}
+          value={comment()}
+          onInput={(e) => setComment(e.currentTarget.value)}
+        />
+      </form>
+    </Panel>
   );
 }
