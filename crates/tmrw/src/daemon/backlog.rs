@@ -844,6 +844,8 @@ pub(super) fn create(
     TrackedStore::open(project)
         .create_item(NewItem {
             title: title.to_owned(),
+            // The person made it: it is to do, only what an agent proposes waits to be sorted.
+            status: Some(Status::Todo),
             milestone: milestone.filter(|id| !id.trim().is_empty()),
             ..NewItem::default()
         })
@@ -1175,7 +1177,7 @@ mod tests {
         assert_eq!(backlog.items.len(), 2);
         assert_eq!(backlog.items[0].title, "one");
         assert_eq!(backlog.items[0].project, root.display().to_string());
-        assert_eq!(backlog.items[0].status, BacklogStatus::Proposed);
+        assert_eq!(backlog.items[0].status, BacklogStatus::Todo);
         assert_eq!(backlog.milestones.len(), 1);
         assert_eq!(
             (backlog.milestones[0].done, backlog.milestones[0].total),

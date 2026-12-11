@@ -258,7 +258,7 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       id: `n${next++}`,
       project: cmd.project,
       title: cmd.title,
-      status: "proposed",
+      status: "todo",
       milestone: cmd.milestone,
       rank: `z${next}`,
       criteria: [],
