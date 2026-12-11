@@ -1,143 +1,82 @@
 /* Permissions et projets, sections de Réglages */
-.perm-adv summary {
-  cursor: pointer;
-  color: var(--strong);
-  font-weight: 500;
-}
-.autonomy-note {
-  margin: var(--sp-2) 0 0;
-  font-size: var(--fs-sm);
-}
 .autonomy-err {
   margin: var(--sp-2) 0;
-  color: var(--bad, var(--strong));
+  color: var(--bad);
   font-size: var(--fs-sm);
 }
-.pg-perm .perm-scope {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  margin-bottom: var(--sp-4);
+.pg-perm .perm-body {
+  display: grid;
+  gap: var(--sp-4);
+  justify-items: start;
+  width: 100%;
 }
-.pg-perm .perm-scope select {
-  max-width: 100%;
-  min-width: 0;
-  text-overflow: ellipsis;
-}
-.pg-perm .perm-choices {
+.pg-perm .perm-can {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--sp-4);
+  width: 100%;
+  font-size: var(--fs-sm);
 }
-.pg-perm .perm-card {
-  display: block;
-  padding: var(--sp-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.pg-perm .perm-card[aria-pressed="true"] {
-  border-color: var(--strong);
-  box-shadow: inset 0 0 0 1px var(--strong);
-}
-.pg-perm .perm-card h3 {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  margin: 0 0 var(--sp-1);
+.pg-perm .perm-can b {
   color: var(--strong);
-  font-size: var(--fs-lg);
-}
-.pg-perm .perm-card[aria-pressed="true"] h3::before {
-  content: "✓";
-}
-.pg-perm .reco {
-  padding: 1px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  color: var(--muted);
-  font-size: var(--fs-xs);
   font-weight: 500;
-}
-.pg-perm .can-h {
-  margin-top: var(--sp-3);
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  text-transform: uppercase;
 }
 .pg-perm .can {
   margin: var(--sp-1) 0 0;
   padding: 0;
   list-style: none;
-  font-size: var(--fs-sm);
+  color: var(--text);
 }
 .pg-perm .can li {
-  padding: 2px 0 2px 20px;
   position: relative;
+  padding-left: var(--sp-4);
+  line-height: var(--lh-sm);
 }
 .pg-perm .can li::before {
+  content: "";
   position: absolute;
+  top: 7px;
   left: 0;
-}
-.pg-perm .can.do li::before {
-  content: "●";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
 }
 .pg-perm .can.ask li::before {
-  content: "◐";
+  background: var(--warn);
 }
 .pg-perm .can.never li::before {
-  content: "✕";
-}
-.pg-perm .perm-when {
-  margin-top: var(--sp-6);
-}
-.pg-perm .perm-when h2 {
-  font-size: var(--fs-lg);
-  color: var(--strong);
+  background: var(--bad);
 }
 .pg-perm .perm-tab {
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-.pg-perm .perm-tab table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-sm);
 }
+.pg-perm .perm-tab caption {
+  padding-bottom: var(--sp-2);
+  color: var(--strong);
+  font-weight: 500;
+  text-align: left;
+}
 .pg-perm .perm-tab th,
 .pg-perm .perm-tab td {
-  padding: 8px 12px;
-  overflow-wrap: normal;
-  text-align: left;
+  height: var(--row);
+  padding: 0 var(--sp-3) 0 0;
   border-top: 1px solid var(--border);
-}
-.pg-perm .perm-tab thead th {
-  border-top: 0;
   color: var(--muted);
+  font-weight: 400;
+  text-align: left;
 }
-.pg-perm .perm-adv {
-  margin-top: var(--sp-5);
+.pg-perm .perm-tab td:first-child {
+  color: var(--text);
+}
+.pg-perm .perm-tab .on {
+  color: var(--strong);
+  font-weight: 500;
 }
 @media (max-width: 720px) {
-  .pg-set .set-row {
-    flex-wrap: wrap;
-  }
-  .pg-set .set-row .ct {
-    width: 100%;
-  }
-  .pg-set .set-row .ct .seg {
-    display: flex;
-  }
-  .pg-set .set-row .ct .seg button {
-    flex: 1;
-  }
-  .pg-perm .perm-choices {
+  .pg-perm .perm-can {
     grid-template-columns: minmax(0, 1fr);
   }
 }

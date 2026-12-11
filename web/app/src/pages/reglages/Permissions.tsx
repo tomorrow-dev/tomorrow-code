@@ -1,12 +1,25 @@
-import { createSignal, For, type JSX, Show } from "solid-js";
-import { loadState, state } from "../../data";
+import { For, type JSX, Show } from "solid-js";
 import { projectName } from "../../format";
 import type { AutonomyChoice } from "../../gen/AutonomyChoice";
 import { t } from "../../i18n";
-import { param } from "../../router";
-import { LEVELS, levelOf, setLevel } from "../../ui/Autonomy";
-import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
+import { href } from "../../router";
+import { LEVELS, levelOf } from "../../ui/Autonomy";
+import { SetRow, type Settings, useSettings } from "./Fields";
 import "./reglages.css";
+
+/** The words of the user's default level, read in the words of a project's. */
+export const GLOBAL_LEVEL: Record<string, AutonomyChoice> = {
+  cautious: "validate_all",
+  balanced: "validate_deliveries",
+  autonomous: "autopilot",
+};
+
+/** The level in force at the scope of the page: the project's, or the default of every project. */
+export function levelAt(st: Settings): AutonomyChoice {
+  if (st.scope() !== "global") return levelOf(st.scope());
+  const v = st.find("autonomy")?.value;
+  return (v?.t === "text" && GLOBAL_LEVEL[v.v]) || "validate_deliveries";
+}
 
 type Profile = "careful" | "balanced" | "hands";
 const PROFILE: Record<AutonomyChoice, Profile> = {
@@ -15,7 +28,7 @@ const PROFILE: Record<AutonomyChoice, Profile> = {
   autopilot: "hands",
 };
 const CASES = ["edit", "tests", "install", "delete", "publish"] as const;
-/** What each profile does in each case: 0 asks, 1 does it. */
+/** What each level does in each case: 0 asks, 1 does it. */
 const DOES: Record<(typeof CASES)[number], [number, number, number]> = {
   edit: [0, 1, 1],
   tests: [0, 1, 1],
@@ -26,100 +39,70 @@ const DOES: Record<(typeof CASES)[number], [number, number, number]> = {
 
 const lines = (key: string): string[] => t(key as "perm.careful.do").split("|");
 
-/** The permission profile of a project: three cards, then what happens in five concrete cases. */
+/** What the level in force lets me do, in five concrete cases, then the rules and the extensions. The level itself
+ * is chosen in one place only, « Agents and autonomy »: here it is read, never offered a second time. */
 export function PermissionsSection(props: { children?: JSX.Element }) {
-  const [project, setProject] = createSignal(param("project") || state.projects[0]?.id || "");
+  const st = useSettings();
+  const level = () => levelAt(st);
+  const at = () => LEVELS.indexOf(level());
+  const scope = () => (st.scope() === "global" ? "" : `?scope=${encodeURIComponent(st.scope())}`);
+  const who = () =>
+    st.scope() === "global" ? t("perm.for_all") : t("perm.for_one", { name: projectName(st.scope()) });
   return (
     <div class="pg-perm">
-      <Show when={state.projects.length > 1}>
-        <label class="perm-scope">
-          <span class="muted">{t("perm.applies")}</span>
-          <select value={project()} onChange={(e) => setProject(e.currentTarget.value)}>
-            <For each={state.projects}>
-              {(p) => (
-                <option value={p.id} selected={p.id === project()}>
-                  {projectName(p.id)}
-                </option>
-              )}
-            </For>
-          </select>
-        </label>
-      </Show>
-      <Show
-        when={loadState() !== "loading"}
-        fallback={
-          <div class="perm-choices" aria-busy="true">
-            <SkeletonWord />
-            <For each={[0, 1, 2]}>
-              {() => (
-                <div class="perm-card">
-                  <Skeleton width="50%" />
-                  <Skeleton />
-                  <Skeleton width="80%" />
+      <SetRow
+        title={t("perm.at", { level: t(`lvl.${level()}`) })}
+        hint={who()}
+        words={`${t("perm.when")} ${CASES.map((c) => t(`perm.case.${c}`)).join(" ")}`}
+        wide
+      >
+        <div class="perm-body">
+          <div class="perm-can">
+            <For each={["do", "ask", "never"] as const}>
+              {(k) => (
+                <div>
+                  <b>{t(`perm.h.${k}`)}</b>
+                  <ul class={`can ${k}`}>
+                    <For each={lines(`perm.${PROFILE[level()]}.${k}`)}>{(x) => <li>{x}</li>}</For>
+                  </ul>
                 </div>
               )}
             </For>
           </div>
-        }
-      >
-        <div class="perm-choices">
-          <For each={LEVELS}>
-            {(l) => {
-              const p = PROFILE[l];
-              return (
-                <button
-                  type="button"
-                  class="perm-card"
-                  aria-pressed={levelOf(project()) === l}
-                  onClick={() => setLevel(project(), l)}
-                >
-                  <h3>
-                    {t(`lvl.${l}`)}
-                    <Show when={p === "balanced"}>
-                      <span class="reco">{t("perm.recommended")}</span>
-                    </Show>
-                  </h3>
-                  <p class="muted">{t(`lvl.${l}_note`)}</p>
-                  <For each={["do", "ask", "never"] as const}>
-                    {(k) => (
-                      <>
-                        <div class="can-h">{t(`perm.h.${k}`)}</div>
-                        <ul class={`can ${k}`}>
-                          <For each={lines(`perm.${p}.${k}`)}>{(x) => <li>{x}</li>}</For>
-                        </ul>
-                      </>
-                    )}
-                  </For>
-                </button>
-              );
-            }}
-          </For>
+          <table class="perm-tab">
+            <caption>{t("perm.when")}</caption>
+            <thead>
+              <tr>
+                <th />
+                <For each={LEVELS}>{(l, i) => <th classList={{ on: i() === at() }}>{t(`lvl.${l}`)}</th>}</For>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={CASES}>
+                {(c) => (
+                  <tr>
+                    <td>{t(`perm.case.${c}`)}</td>
+                    <For each={DOES[c]}>
+                      {(d, i) => (
+                        <td classList={{ on: i() === at() }}>{d ? t("perm.does") : t("perm.asks")}</td>
+                      )}
+                    </For>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+          <a class="btn sm" href={href(`/settings/agents${scope()}`)}>
+            {t("perm.change")}
+          </a>
         </div>
-        <section class="perm-when">
-          <h2>{t("perm.when")}</h2>
-          <div class="perm-tab">
-            <table>
-              <thead>
-                <tr>
-                  <th />
-                  <For each={LEVELS}>{(l) => <th>{t(`lvl.${l}`)}</th>}</For>
-                </tr>
-              </thead>
-              <tbody>
-                <For each={CASES}>
-                  {(c) => (
-                    <tr>
-                      <td>{t(`perm.case.${c}`)}</td>
-                      <For each={DOES[c]}>{(d) => <td>{d ? t("perm.does") : t("perm.asks")}</td>}</For>
-                    </tr>
-                  )}
-                </For>
-              </tbody>
-            </table>
-          </div>
-        </section>
-        {props.children}
-      </Show>
+      </SetRow>
+      <SetRow title={t("perm.ext")} hint={t("perm.ext_h")}>
+        <a class="btn sm" href={href("/extensions")}>
+          {t("set.open")}
+        </a>
+      </SetRow>
+      <Show when={props.children}>{props.children}</Show>
     </div>
   );
 }

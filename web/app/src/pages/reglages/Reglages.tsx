@@ -27,7 +27,7 @@ import {
   StatusLine,
   useSettings,
 } from "./Fields";
-import { PermissionsSection } from "./Permissions";
+import { GLOBAL_LEVEL, levelAt, PermissionsSection } from "./Permissions";
 import { ProjectsSection } from "./Projets";
 
 export const SECTIONS = [
@@ -184,19 +184,9 @@ function Appearance() {
   );
 }
 
-/** The words of the user's default level, read in the words of a project's. */
-const GLOBAL_LEVEL: Record<string, AutonomyChoice> = {
-  cautious: "validate_all",
-  balanced: "validate_deliveries",
-  autonomous: "autopilot",
-};
-
 function Agents() {
   const st = useSettings();
-  const globalLevel = (): AutonomyChoice => {
-    const v = st.find("autonomy")?.value;
-    return (v?.t === "text" && GLOBAL_LEVEL[v.v]) || "validate_deliveries";
-  };
+  const globalLevel = () => levelAt(st);
   const pickGlobal = (l: AutonomyChoice) => {
     const s = st.find("autonomy");
     const v = Object.keys(GLOBAL_LEVEL).find((k) => GLOBAL_LEVEL[k] === l);

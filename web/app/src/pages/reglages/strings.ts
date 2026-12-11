@@ -12,10 +12,6 @@ export const fr = {
   "settings.pilot_needs": "Le travail automatique demande une liste de tâches",
   "settings.pilot_needs_text":
     "{project} n'en a pas : l'autonomie reste réglable ici, mais l'enchaînement automatique n'apparaît qu'avec une liste.",
-  "perm.title": "Combien dois-je demander avant d'agir ?",
-  "perm.sub": "Choisis-en un. Tu peux changer à tout moment, même en pleine session.",
-  "perm.applies": "S'applique à",
-  "perm.recommended": "Recommandé",
   "perm.h.do": "Je fais",
   "perm.h.ask": "Je demande d'abord",
   "perm.h.never": "Jamais",
@@ -36,10 +32,6 @@ export const fr = {
   "perm.case.install": "Installer un paquet",
   "perm.case.delete": "Supprimer un fichier",
   "perm.case.publish": "Publier en production",
-  "perm.adv": "Avancé : écrire tes propres règles",
-  "perm.adv_note":
-    "Autoriser ou bloquer une commande ou un dossier précis. La plupart des gens n'en ont jamais besoin.",
-  "perm.adv_open": "Ouvrir les règles",
   "set.title": "Réglages",
   "set.search": "Chercher un réglage",
   "set.lang": "Langue",
@@ -127,6 +119,12 @@ export const fr = {
   "settings.refused_why": "Refusé : {why}",
   "set.autonomy_all": "Pour tous tes projets, sauf ceux qui ont leur propre niveau.",
   "set.autonomy_one": "Pour {name} seulement.",
+  "perm.at": "Au niveau {level}",
+  "perm.for_all": "Le niveau de tous tes projets, sauf ceux qui ont le leur.",
+  "perm.for_one": "Le niveau de {name}.",
+  "perm.change": "Changer le niveau",
+  "perm.ext": "Extensions",
+  "perm.ext_h": "Les outils, commandes et serveurs ajoutés à tes sessions.",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -143,10 +141,6 @@ export const en: Record<keyof typeof fr, string> = {
   "settings.pilot_needs": "Working on its own needs a to-do list",
   "settings.pilot_needs_text":
     "{project} has none: autonomy can still be set here, but chaining work automatically only appears with a list.",
-  "perm.title": "How much should I ask first?",
-  "perm.sub": "Pick one. You can change it any time, even in the middle of a session.",
-  "perm.applies": "Applies to",
-  "perm.recommended": "Recommended",
   "perm.h.do": "I do it",
   "perm.h.ask": "I ask first",
   "perm.h.never": "I never",
@@ -167,9 +161,6 @@ export const en: Record<keyof typeof fr, string> = {
   "perm.case.install": "Install a package",
   "perm.case.delete": "Delete a file",
   "perm.case.publish": "Publish to production",
-  "perm.adv": "Advanced: write your own rules",
-  "perm.adv_note": "Allow or block a specific command or folder. Most people never need this.",
-  "perm.adv_open": "Open the rules",
   "set.title": "Settings",
   "set.search": "Search settings",
   "set.lang": "Language",
@@ -256,4 +247,10 @@ export const en: Record<keyof typeof fr, string> = {
   "settings.refused_why": "Refused: {why}",
   "set.autonomy_all": "For all your projects, except those with their own level.",
   "set.autonomy_one": "For {name} only.",
+  "perm.at": "At the {level} level",
+  "perm.for_all": "The level of all your projects, except those with their own.",
+  "perm.for_one": "The level of {name}.",
+  "perm.change": "Change the level",
+  "perm.ext": "Extensions",
+  "perm.ext_h": "The tools, commands and servers added to your sessions.",
 };
