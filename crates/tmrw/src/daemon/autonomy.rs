@@ -574,7 +574,7 @@ impl Executor {
                 ),
             );
         }
-        let failed = review::run_proofs(&ledger, &mission, &worktree)?;
+        let failed = review::run_proofs(&ledger, &mission, self.criteria(node), &worktree)?;
         if !failed.is_empty() {
             let report = failed
                 .iter()
@@ -623,7 +623,7 @@ impl Executor {
             );
         }
         if self.fast_for(node) {
-            for criterion in ledger.criteria(&mission)? {
+            for criterion in self.criteria(node) {
                 if criterion.proof_command.is_none() {
                     ledger.record_proof(&mission, &criterion.id, true)?;
                 }
@@ -706,7 +706,7 @@ impl Executor {
             return self.retry(&pr, card, &format!("The cold reviewer blocked:\n{body}"));
         }
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
-        let failed = review::run_proofs(&ledger, &mission, &worktree)?;
+        let failed = review::run_proofs(&ledger, &mission, self.criteria(&pr), &worktree)?;
         if !failed.is_empty() {
             let report = failed
                 .iter()
@@ -719,7 +719,7 @@ impl Executor {
                 &format!("Delivery refused, a proof is red:\n{report}"),
             );
         }
-        for criterion in ledger.criteria(&mission)? {
+        for criterion in self.criteria(&pr) {
             if criterion.proof_command.is_none() {
                 ledger.record_proof(&mission, &criterion.id, true)?;
             }
@@ -738,8 +738,8 @@ impl Executor {
 
     /// Sends the report to a new executor, within the attempts a PR gets.
     fn retry(&mut self, pr: &TaskNode, card: &Card, report: &str) -> Result<(), tmrw_store::Error> {
-        let met = MissionLedger::open(&self.journal)?
-            .criteria(&Self::mission_of(pr))?
+        let met = self
+            .criteria(pr)
             .iter()
             .filter(|criterion| criterion.passes)
             .count();
@@ -799,8 +799,8 @@ impl Executor {
             ),
             model: "sonnet".to_owned(),
             attempts,
-            failed_proofs: ledger
-                .criteria(&mission)?
+            failed_proofs: self
+                .criteria(pr)
                 .into_iter()
                 .filter(|criterion| !criterion.passes)
                 .map(|criterion| format!("{}: {}", criterion.id, criterion.text))
@@ -1892,17 +1892,25 @@ impl Executor {
         self.method.directive(phase).unwrap_or_default()
     }
 
+    /// The criteria `node` is judged on: those of its PR, the PR it reviews for a reviewer.
     fn criteria(&self, node: &TaskNode) -> Vec<Criterion> {
-        MissionLedger::open(&self.journal)
-            .and_then(|ledger| ledger.criteria(&Self::mission_of(node)))
-            .unwrap_or_default()
+        let pr = match node.kind {
+            NodeKind::Review => review::reviewed(&node.title)
+                .and_then(|id| self.graph.node(NodeId(id)))
+                .unwrap_or(node),
+            _ => node,
+        };
+        let all = MissionLedger::open(&self.journal)
+            .and_then(|ledger| ledger.criteria(&Self::mission_of(pr)))
+            .unwrap_or_default();
+        super::planning::PrCriteria::new(&self.journal, &self.graph).of(pr, all)
     }
 
     /// The task of a fresh executor: its role with scope, criteria and ledger, then the report
     /// of the attempt before it when there was one.
     fn executor_prompt(&self, node: &TaskNode, cwd: &std::path::Path) -> String {
-        let criteria = self
-            .criteria(node)
+        let judged = self.criteria(node);
+        let criteria = judged
             .iter()
             .map(|criterion| match &criterion.proof_command {
                 Some(command) => format!("- {} (proof: `{command}`)", criterion.text),
@@ -1911,7 +1919,7 @@ impl Executor {
             .collect::<Vec<_>>()
             .join("\n");
         let ledger = MissionLedger::open(&self.journal)
-            .and_then(|ledger| ledger.markdown(&Self::mission_of(node)))
+            .and_then(|ledger| ledger.markdown(&Self::mission_of(node), &judged))
             .unwrap_or_default();
         let mut prompt = format!(
             "{}{}{}{}",

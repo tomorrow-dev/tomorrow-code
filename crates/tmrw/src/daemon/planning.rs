@@ -4,13 +4,14 @@
 //! gate, which makes the dependents ready. A question the delay decided and the person put back
 //! is asked again with a gate of its own; its answer goes to the ledger of the mission.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tmrw_core::{GoalPlan, InboxEntry, InboxKind, InboxState, SessionId};
 use tmrw_store::{
     Criterion, Journal, LedgerEntry, LedgerKind, MissionLedger, NewNode, NodeId, NodeKind,
-    NodeState, TaskGraph, TaskRun,
+    NodeState, TaskGraph, TaskNode, TaskRun,
 };
 
 /// The ticket of a gate node: `question:<inbox id>`.
@@ -109,17 +110,18 @@ impl<'a> Planning<'a> {
                 worktree: None,
             })?;
             nodes.insert(pr.key.as_str(), id);
+            let mut own = Vec::with_capacity(pr.criteria.len());
             for (n, criterion) in pr.criteria.iter().enumerate() {
-                ledger.set_criterion(
-                    mission,
-                    &Criterion {
-                        id: format!("{}-{}", pr.key, n + 1),
-                        text: criterion.text.clone(),
-                        proof_command: criterion.proof_command.clone(),
-                        passes: false,
-                    },
-                )?;
+                let criterion = Criterion {
+                    id: format!("{}-{}", pr.key, n + 1),
+                    text: criterion.text.clone(),
+                    proof_command: criterion.proof_command.clone(),
+                    passes: false,
+                };
+                ledger.set_criterion(mission, &criterion)?;
+                own.push(criterion.id);
             }
+            PrCriteria::keep(self.journal, id, &own)?;
         }
         Ok(())
     }
@@ -339,6 +341,63 @@ fn said(answer: Option<&serde_json::Value>, entry: &InboxEntry) -> String {
         .unwrap_or_default()
 }
 
+/// The criteria a PR node is judged on. A plan cut in several PRs gives each its own, kept next
+/// to the journal when the plan becomes nodes; the last PR of the ticket left to deliver also
+/// takes those no other live PR of the ticket holds (those of a PR that failed, those set outside
+/// the plan). A node with none kept, made before or outside a plan, is judged on them all.
+pub(super) struct PrCriteria<'a> {
+    journal: &'a Path,
+    graph: &'a TaskGraph,
+}
+
+impl<'a> PrCriteria<'a> {
+    pub(super) fn new(journal: &'a Path, graph: &'a TaskGraph) -> Self {
+        Self { journal, graph }
+    }
+
+    fn file(journal: &Path, node: NodeId) -> PathBuf {
+        super::review::side_file(journal, "criteria", node.0)
+    }
+
+    fn keep(journal: &Path, node: NodeId, ids: &[String]) -> std::io::Result<()> {
+        std::fs::write(Self::file(journal, node), ids.join("\n"))
+    }
+
+    fn kept(&self, node: NodeId) -> Option<BTreeSet<String>> {
+        let text = std::fs::read_to_string(Self::file(self.journal, node)).ok()?;
+        Some(text.lines().map(str::to_owned).collect())
+    }
+
+    /// Among `criteria`, those of the mission of `pr` that `pr` is judged on.
+    pub(super) fn of(&self, pr: &TaskNode, criteria: Vec<Criterion>) -> Vec<Criterion> {
+        let Some(own) = self.kept(pr.id) else {
+            return criteria;
+        };
+        let siblings: Vec<&TaskNode> = self
+            .graph
+            .nodes()
+            .filter(|other| {
+                other.id != pr.id
+                    && other.kind == NodeKind::Pr
+                    && other.ticket == pr.ticket
+                    && other.state != NodeState::Failed
+            })
+            .collect();
+        let last = siblings.iter().all(|other| other.state == NodeState::Done);
+        let held: BTreeSet<String> = siblings
+            .iter()
+            .filter_map(|other| self.kept(other.id))
+            .flatten()
+            .collect();
+        criteria
+            .into_iter()
+            .filter(|criterion| {
+                own.contains(&criterion.id) || (last && !held.contains(&criterion.id))
+            })
+            .collect()
+    }
+}
+
 /// How long the recommendations of the framing of the project at `root` wait before they apply:
 /// never at « Je valide tout » nor when `askTimeoutMinutes` is 0, else `askTimeoutMinutes`.
 pub(super) fn framing_delay(root: &Path) -> Option<Duration> {
@@ -427,6 +486,91 @@ mod tests {
         assert_eq!(
             without.due_at, None,
             "« Je valide tout » waits for the person"
+        );
+    }
+
+    fn ids(criteria: &[Criterion]) -> Vec<&str> {
+        criteria
+            .iter()
+            .map(|criterion| criterion.id.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn each_pr_of_a_cut_item_is_judged_on_its_own_criteria_and_the_last_takes_the_rest() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = dir.path().join("journal.db");
+        let mut graph = TaskGraph::open(&journal).unwrap();
+        let criterion = |text: &str| serde_json::json!({ "text": text, "proof_command": "true" });
+        let plan = GoalPlan::parse(
+            &serde_json::json!({ "prs": [
+                { "key": "api", "title": "api", "scope": "no web page",
+                  "criteria": [criterion("API tests pass")] },
+                { "key": "web", "title": "web", "scope": "the page", "depends_on": ["api"],
+                  "criteria": [criterion("GET / serves the page"), criterion("no innerHTML")] },
+            ] })
+            .to_string(),
+        )
+        .unwrap();
+        let mission = "tracked:/p#item:psew";
+        Planning::new(&mut graph, &journal)
+            .materialize(&plan, mission, "s", "/p", None)
+            .unwrap();
+        let ledger = MissionLedger::open(&journal).unwrap();
+        ledger
+            .set_criterion(
+                mission,
+                &Criterion {
+                    id: "item-1".into(),
+                    text: "the README says how to start".into(),
+                    proof_command: None,
+                    passes: false,
+                },
+            )
+            .unwrap();
+        let prs: Vec<TaskNode> = graph
+            .nodes()
+            .filter(|node| node.kind == NodeKind::Pr)
+            .cloned()
+            .collect();
+        let (api, web) = (&prs[0], &prs[1]);
+        let judged = |graph: &TaskGraph, pr: &TaskNode| {
+            PrCriteria::new(&journal, graph).of(pr, ledger.criteria(mission).unwrap())
+        };
+        assert_eq!(
+            ids(&judged(&graph, api)),
+            ["api-1"],
+            "the API PR is never judged on the page"
+        );
+        assert_eq!(ids(&judged(&graph, web)), ["web-1", "web-2"]);
+        let run = TaskRun {
+            node: api.id,
+            session_id: "s".into(),
+            issue: "merged".into(),
+            cost_micro_usd: None,
+            proofs: vec![],
+        };
+        graph.finish(api.id, true, run).unwrap();
+        assert_eq!(
+            ids(&judged(&graph, web)),
+            ["web-1", "web-2", "item-1"],
+            "the last PR takes the criteria no PR holds"
+        );
+        let unplanned = graph
+            .add(NewNode {
+                kind: NodeKind::Pr,
+                title: "by hand".into(),
+                ticket: Some(mission.into()),
+                depends_on: vec![],
+                branch: None,
+                worktree: None,
+            })
+            .unwrap();
+        let unplanned = graph.node(unplanned).unwrap().clone();
+        assert_eq!(
+            judged(&graph, &unplanned).len(),
+            4,
+            "a node outside a plan is judged on all"
         );
     }
 }

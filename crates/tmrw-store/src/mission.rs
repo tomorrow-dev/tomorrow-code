@@ -260,11 +260,11 @@ impl MissionLedger {
         Ok(entries)
     }
 
-    /// The Markdown of the registry and the ledger: the message a fresh session receives after
-    /// the prefix, and what an export writes.
-    pub fn markdown(&self, mission: &str) -> Result<String, Error> {
+    /// The Markdown of `criteria` and the ledger of `mission`: the message a fresh session
+    /// receives after the prefix, and what an export writes.
+    pub fn markdown(&self, mission: &str, criteria: &[Criterion]) -> Result<String, Error> {
         let mut out = format!("# Mission {mission}\n\n## Criteria\n");
-        for criterion in self.criteria(mission)? {
+        for criterion in criteria {
             let mark = if criterion.passes { 'x' } else { ' ' };
             let _ = write!(out, "- [{mark}] {} ({})", criterion.text, criterion.id);
             if let Some(command) = &criterion.proof_command {

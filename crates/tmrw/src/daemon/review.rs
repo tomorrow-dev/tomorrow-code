@@ -76,15 +76,16 @@ pub(super) fn reviewer_prompt(scope: &str, criteria: &[Criterion], base: &str) -
     )
 }
 
-/// The proof commands of the criteria of `mission`, run in `worktree`; each outcome is recorded.
-/// Returns the criteria whose command failed.
+/// The proof commands of `criteria`, criteria of `mission`, run in `worktree`; each outcome is
+/// recorded. Returns the criteria whose command failed.
 pub(super) fn run_proofs(
     ledger: &MissionLedger,
     mission: &str,
+    criteria: Vec<Criterion>,
     worktree: &Path,
 ) -> Result<Vec<Criterion>, tmrw_store::Error> {
     let mut failed = Vec::new();
-    for criterion in ledger.criteria(mission)? {
+    for criterion in criteria {
         let Some(command) = &criterion.proof_command else {
             continue;
         };
