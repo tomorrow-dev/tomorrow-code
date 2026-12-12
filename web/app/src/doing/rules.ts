@@ -105,3 +105,117 @@ export function sessionTitle(
   const id = itemOfTicket(s.ticket);
   return items.find((i) => i.id === id && i.project === s.project)?.title || untitled;
 }
+
+/** Claude Code's verbs, for the wait of a turn. */
+const VERBS_EN = [
+  "Accomplishing",
+  "Actioning",
+  "Actualizing",
+  "Baking",
+  "Brewing",
+  "Calculating",
+  "Cerebrating",
+  "Churning",
+  "Clauding",
+  "Coalescing",
+  "Cogitating",
+  "Computing",
+  "Conjuring",
+  "Considering",
+  "Cooking",
+  "Crafting",
+  "Creating",
+  "Crunching",
+  "Deliberating",
+  "Determining",
+  "Doing",
+  "Effecting",
+  "Finagling",
+  "Forging",
+  "Forming",
+  "Mulling",
+  "Mustering",
+  "Musing",
+  "Noodling",
+  "Percolating",
+  "Pondering",
+  "Processing",
+  "Puttering",
+  "Reticulating",
+  "Ruminating",
+  "Schlepping",
+  "Shucking",
+  "Simmering",
+  "Smooshing",
+  "Spinning",
+  "Stewing",
+  "Synthesizing",
+  "Thinking",
+  "Transmuting",
+  "Vibing",
+  "Working",
+];
+
+/** The same playful wait in French, as the terminal says it. */
+const VERBS_FR = [
+  "Bidouillage",
+  "Bricolage",
+  "Brassage",
+  "Cogitation",
+  "Concoction",
+  "Cuisson",
+  "Décorticage",
+  "Délibération",
+  "Distillation",
+  "Échafaudage",
+  "Élucubration",
+  "Fermentation",
+  "Fignolage",
+  "Forgeage",
+  "Gambergeage",
+  "Infusion",
+  "Macération",
+  "Maturation",
+  "Méditation",
+  "Mijotage",
+  "Mitonnage",
+  "Moulinage",
+  "Ourdissage",
+  "Pétrissage",
+  "Peaufinage",
+  "Percolation",
+  "Pianotage",
+  "Raffinage",
+  "Remue-méninges",
+  "Rêvasserie",
+  "Rumination",
+  "Ruminage",
+  "Sculptage",
+  "Tambouillage",
+  "Tergiversation",
+  "Tissage",
+  "Torréfaction",
+  "Touillage",
+  "Tricotage",
+  "Turbinage",
+];
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/** The verb of step `step` of the turn begun at `seed`: another at each step, never the one before. */
+export function verbOf(seed: number, step: number, fr: boolean): string {
+  const verbs = fr ? VERBS_FR : VERBS_EN;
+  const len = verbs.length;
+  let stride = Math.floor(len / 2) + 1;
+  while (gcd(stride, len) !== 1) stride++;
+  return verbs[(Math.abs(seed) + step * stride) % len] ?? "";
+}
+
+/** `950`, `2.1k`, `12k`, `1.2M`. */
+export function compact(count: number): string {
+  const short = (value: number, unit: string) =>
+    `${(value < 10 ? value.toFixed(1) : value.toFixed(0)).replace(/\.0$/, "")}${unit}`;
+  if (count < 1000) return String(count);
+  if (count < 1_000_000) return short(count / 1000, "k");
+  return short(count / 1_000_000, "M");
+}

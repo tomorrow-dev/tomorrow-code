@@ -1,8 +1,9 @@
 import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { send } from "../../data";
-import { live } from "../../doing/rules";
+import { compact, live, verbOf } from "../../doing/rules";
 import { clock, exact, nowSecs } from "../../format";
 import type { Block } from "../../gen/Block";
+import type { Pulse } from "../../gen/Pulse";
 import type { Recap } from "../../gen/Recap";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import type { Step } from "../../gen/Step";
@@ -10,7 +11,7 @@ import type { Todo } from "../../gen/Todo";
 import type { Turn } from "../../gen/Turn";
 import type { Waiting } from "../../gen/Waiting";
 import type { WorkProof } from "../../gen/WorkProof";
-import { say, t } from "../../i18n";
+import { locale, say, t } from "../../i18n";
 import { http } from "../../net";
 import { groupOf, runsOf } from "../../sessionState";
 import { Icon } from "../../shell/Icon";
@@ -273,6 +274,36 @@ function WaitingView(props: { w: Waiting }) {
   );
 }
 
+/** `✻ Mijotage… (22 s · ↓ 2.1k tokens · réfléchi 1 s)`: a verb for the whole wait of the turn, another at each step. */
+function PulseView(props: { p: Pulse; first: boolean }) {
+  const [now, setNow] = createSignal(nowSecs());
+  onMount(() => {
+    const timer = setInterval(() => setNow(nowSecs()), 1000);
+    onCleanup(() => clearInterval(timer));
+  });
+  const thought = () =>
+    props.p.thought + (props.p.thinking_since === null ? 0 : now() - props.p.thinking_since);
+  const tally = () =>
+    [
+      now() - props.p.since > 0 ? live(now() - props.p.since) : "",
+      props.p.tokens > 0 ? t("session.pulse.tokens", { n: compact(props.p.tokens) }) : "",
+      thought() > 0 ? t("session.pulse.thought", { n: live(thought()) }) : "",
+      props.first ? t("session.pulse.esc") : "",
+    ].filter(Boolean);
+  return (
+    <div class="waiting pulse">
+      <span class="st run" />
+      <span>
+        <b>{props.p.hook ?? `${verbOf(props.p.since, props.p.step, locale() === "fr")}…`}</b>
+        <Show when={tally().length > 0}>
+          {" "}
+          <span class="num">({tally().join(" · ")})</span>
+        </Show>
+      </span>
+    </div>
+  );
+}
+
 /** The seconds a step took, read from the end of its summary (« 41 verts · 38 s », « 1 min 4 s »); 0 if it does not say. */
 function secsOf(step: Step): number {
   const m = /(?:^|· )(?:(\d+) min ?)?(?:(\d+) s)?$/.exec(step.summary ?? "");
@@ -398,6 +429,8 @@ export function TurnView(props: {
   project: string;
   last: boolean;
   waiting: Waiting | null;
+  /** The turn that runs, while no dialog waits for an answer. */
+  pulse: Pulse | null;
   back: number;
   /** The prompts up to this turn, which a branch from here keeps. */
   turns: number;
@@ -522,7 +555,12 @@ export function TurnView(props: {
           </div>
         </Show>
       </div>
-      <Show when={props.last && props.waiting}>{(w) => <WaitingView w={w()} />}</Show>
+      <Show
+        when={props.last && props.pulse}
+        fallback={<Show when={props.last && props.waiting}>{(w) => <WaitingView w={w()} />}</Show>}
+      >
+        {(p) => <PulseView p={p()} first={props.turns <= 1} />}
+      </Show>
     </div>
   );
 }

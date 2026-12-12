@@ -12,6 +12,7 @@ import type { MissionNode } from "./MissionNode";
 import type { ModelChoice } from "./ModelChoice";
 import type { Permission } from "./Permission";
 import type { ProgressLine } from "./ProgressLine";
+import type { Pulse } from "./Pulse";
 import type { QueuedItem } from "./QueuedItem";
 import type { QuotaPace } from "./QuotaPace";
 import type { ReviewSummary } from "./ReviewSummary";
@@ -23,7 +24,7 @@ import type { Waiting } from "./Waiting";
 /**
  * Full state of one session at `seq`; its deltas continue from `seq + 1`.
  */
-export type SessionDetail = { seq: number, head: SessionHead, turns: Array<Turn>, team: Array<Mate>, todos: Array<Todo>, files: Array<ChangedFile>, context: ContextMap, queued: Array<QueuedItem>, waiting: Waiting | null, quota?: Array<QuotaPace>, checkout?: CheckoutInfo, review?: ReviewSummary, diff?: DiffSheet, 
+export type SessionDetail = { seq: number, head: SessionHead, turns: Array<Turn>, team: Array<Mate>, todos: Array<Todo>, files: Array<ChangedFile>, context: ContextMap, queued: Array<QueuedItem>, waiting: Waiting | null, pulse?: Pulse, quota?: Array<QuotaPace>, checkout?: CheckoutInfo, review?: ReviewSummary, diff?: DiffSheet, 
 /**
  * Questions of the agents that wait for an answer, oldest first.
  */

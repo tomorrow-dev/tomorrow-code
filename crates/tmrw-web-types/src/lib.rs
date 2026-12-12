@@ -2678,6 +2678,22 @@ pub struct Waiting {
     pub since: Timestamp,
 }
 
+/// What the turn that runs did so far, for the line over the input: the step it is at (each call
+/// of the model and each tool is one), the tokens it received, how long it thought.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Pulse {
+    pub since: Timestamp,
+    pub step: u32,
+    pub tokens: u64,
+    /// The seconds spent thinking before `thinking_since`.
+    pub thought: u32,
+    /// The model thinks since then.
+    pub thinking_since: Option<Timestamp>,
+    /// The `statusMessage` of the hook that runs, said in place of the verb.
+    pub hook: Option<String>,
+}
+
 /// The header and the settings of a session.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -2830,6 +2846,9 @@ pub struct SessionDetail {
     pub waiting: Option<Waiting>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
+    pub pulse: Option<Pulse>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub quota: Option<Vec<QuotaPace>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -2920,6 +2939,9 @@ pub enum DetailChange {
     },
     WaitingSet {
         waiting: Option<Waiting>,
+    },
+    PulseSet {
+        pulse: Option<Pulse>,
     },
     QuotaSet {
         quota: Vec<QuotaPace>,

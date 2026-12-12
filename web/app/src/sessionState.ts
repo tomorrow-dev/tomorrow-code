@@ -57,6 +57,9 @@ export function applyDetailChange(d: SessionDetail, c: DetailChange): void {
     case "waiting_set":
       put(d, "waiting", c.waiting);
       break;
+    case "pulse_set":
+      put(d, "pulse", c.pulse ?? undefined);
+      break;
     case "asks_set":
       put(d, "asks", c.asks);
       break;

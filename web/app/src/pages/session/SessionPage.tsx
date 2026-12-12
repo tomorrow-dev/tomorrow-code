@@ -478,6 +478,7 @@ export default function SessionPage() {
                           project={detail().head.project}
                           last={i() === detail().turns.length - 1}
                           waiting={detail().waiting}
+                          pulse={detail().head.state === "waiting" ? null : (detail().pulse ?? null)}
                           back={detail().turns.length - i()}
                           turns={i() + 1}
                           subscription={subscribed(detail().head, detail().quota)}

@@ -88,6 +88,8 @@ pub struct SessionProjection {
     models: Vec<tmrw_web_types::ModelChoice>,
     queued: Vec<QueuedItem>,
     waiting: Option<Waiting>,
+    /// What the turn that runs did so far, while it runs.
+    pulse: Option<TurnPulse>,
     /// What the line that waits said before a hook put its `statusMessage` there, and that message.
     hook_wait: Option<(String, String)>,
     quota: Option<Vec<QuotaPace>>,
@@ -164,6 +166,7 @@ impl SessionProjection {
             models: Vec::new(),
             queued: Vec::new(),
             waiting: None,
+            pulse: None,
             hook_wait: None,
             quota: None,
             checkout: None,
@@ -393,6 +396,7 @@ impl SessionProjection {
         {
             self.state = state;
             self.waiting = None;
+            self.pulse = None;
         }
     }
 
@@ -412,6 +416,7 @@ impl SessionProjection {
             context: self.context.clone(),
             queued: self.queued.clone(),
             waiting: self.waiting.clone(),
+            pulse: self.pulse.as_ref().map(TurnPulse::wire),
             quota: self.quota.clone(),
             checkout: self.checkout.clone(),
             review: self.review.clone(),
@@ -513,15 +518,24 @@ impl SessionProjection {
                     head: Box::new(self.head()),
                 });
             }
-            Event::TextDelta { .. } if self.whole_answers => {}
-            Event::TextDelta { text, .. } => self.text_delta(text, out),
-            Event::ThinkingDelta { text, .. } => self.thinking_delta(text, out),
+            Event::TextDelta { text, .. } => {
+                self.pulse_with(out, |pulse| pulse.stream(text, false, now));
+                if !self.whole_answers {
+                    self.text_delta(text, out);
+                }
+            }
+            Event::ThinkingDelta { text, .. } => {
+                self.pulse_with(out, |pulse| pulse.stream(text, true, now));
+                self.thinking_delta(text, out);
+            }
             Event::AssistantMessage { message, usage, .. } => {
+                self.pulse_with(out, |pulse| pulse.message(usage.output_tokens, now));
                 self.assistant_message(message.content.iter(), usage, out)
             }
             Event::ToolCall {
                 id, name, input, ..
             } => {
+                self.pulse_with(out, |pulse| pulse.tool(now));
                 if let Some(task) = launched_task(name, input, now) {
                     self.launching.insert(id.clone(), task);
                 }
@@ -743,6 +757,7 @@ impl SessionProjection {
             }
             // The hook that runs says what it does on the line that waits, until it ends.
             Event::HookStatus { message, .. } => {
+                self.pulse_with(out, |pulse| pulse.hook(message.clone()));
                 let held = self.hook_wait.take();
                 if let Some(waiting) = &mut self.waiting {
                     match (message, held) {
@@ -1241,6 +1256,10 @@ impl SessionProjection {
             what: "reads your request".into(),
             since: at as i64,
         });
+        self.pulse = Some(TurnPulse::new(at));
+        out.push(DetailChange::PulseSet {
+            pulse: self.pulse.as_ref().map(TurnPulse::wire),
+        });
         let turn = Turn {
             id: format!("t{}", self.dropped + self.turns.len() as u64 + 1),
             user: UserMessage {
@@ -1263,6 +1282,19 @@ impl SessionProjection {
         out.push(DetailChange::HeadSet {
             head: Box::new(self.head()),
         });
+    }
+
+    /// Changes the pulse of the turn that runs, and sends it when what the page shows changed.
+    fn pulse_with(&mut self, out: &mut Vec<DetailChange>, change: impl FnOnce(&mut TurnPulse)) {
+        let Some(pulse) = &mut self.pulse else {
+            return;
+        };
+        let before = pulse.wire();
+        change(pulse);
+        let after = pulse.wire();
+        if after != before {
+            out.push(DetailChange::PulseSet { pulse: Some(after) });
+        }
     }
 
     fn text_delta(&mut self, text: &str, out: &mut Vec<DetailChange>) {
@@ -1605,8 +1637,10 @@ impl SessionProjection {
         self.state = SessionState::Done;
         self.status = "done".into();
         self.waiting = None;
+        self.pulse = None;
         self.clear_asks(out);
         out.push(DetailChange::WaitingSet { waiting: None });
+        out.push(DetailChange::PulseSet { pulse: None });
         out.push(DetailChange::HeadSet {
             head: Box::new(self.head()),
         });
@@ -2229,6 +2263,90 @@ fn head_moved_notice(moved: &tmrw_core::HeadMoved) -> String {
 
 fn short(commit: &str) -> &str {
     commit.get(..8).unwrap_or(commit)
+}
+
+
+/// What the turn that runs did so far: the tokens are estimated from what streams, then set from
+/// the usage of each complete message.
+#[derive(Debug, Clone)]
+struct TurnPulse {
+    since: u64,
+    step: u32,
+    counted: u64,
+    streamed: usize,
+    thought: u64,
+    thinking_since: Option<u64>,
+    hook: Option<String>,
+}
+
+impl TurnPulse {
+    /// About four characters to a token; the page sees the estimate move by this many tokens.
+    const CHARS_PER_TOKEN: usize = 4;
+    const TOKENS_PER_SEND: u64 = 20;
+
+    fn new(since: u64) -> Self {
+        Self {
+            since,
+            step: 0,
+            counted: 0,
+            streamed: 0,
+            thought: 0,
+            thinking_since: None,
+            hook: None,
+        }
+    }
+
+    /// A piece of the message, a thought when `thinking`.
+    fn stream(&mut self, text: &str, thinking: bool, now: u64) {
+        self.streamed += text.chars().count();
+        match (thinking, self.thinking_since) {
+            (true, None) => self.thinking_since = Some(now),
+            (false, Some(_)) => self.settle(now),
+            _ => {}
+        }
+    }
+
+    fn message(&mut self, output_tokens: u64, now: u64) {
+        self.settle(now);
+        self.counted += match output_tokens {
+            0 => self.estimate(),
+            tokens => tokens,
+        };
+        self.streamed = 0;
+        self.step += 1;
+    }
+
+    fn tool(&mut self, now: u64) {
+        self.settle(now);
+        self.step += 1;
+    }
+
+    fn hook(&mut self, message: Option<String>) {
+        self.hook = message;
+    }
+
+    fn settle(&mut self, now: u64) {
+        if let Some(since) = self.thinking_since.take() {
+            self.thought += now.saturating_sub(since);
+        }
+    }
+
+    fn estimate(&self) -> u64 {
+        (self.streamed / Self::CHARS_PER_TOKEN) as u64
+    }
+
+    /// The tokens rounded down to the step the page sees, so a delta does not send each time.
+    fn wire(&self) -> tmrw_web_types::Pulse {
+        let estimate = self.estimate() / Self::TOKENS_PER_SEND * Self::TOKENS_PER_SEND;
+        tmrw_web_types::Pulse {
+            since: self.since as i64,
+            step: self.step,
+            tokens: self.counted + estimate,
+            thought: self.thought as u32,
+            thinking_since: self.thinking_since.map(|since| since as i64),
+            hook: self.hook.clone(),
+        }
+    }
 }
 
 #[cfg(test)]
