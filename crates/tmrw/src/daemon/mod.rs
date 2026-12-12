@@ -30,6 +30,7 @@ mod journal_page;
 pub(crate) mod level;
 mod log;
 mod node_budget;
+mod day_budget;
 mod off_hours;
 mod objectives;
 mod pilot;

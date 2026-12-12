@@ -731,6 +731,7 @@ struct Settings {
     delivery_preview: Result<Option<String>, ConfigError>,
     autopilot_default: Result<Option<bool>, ConfigError>,
     off_hours_budget: Result<Option<u64>, ConfigError>,
+    day_budget: Result<Option<u64>, ConfigError>,
     fleet_external: Result<Option<String>, ConfigError>,
 }
 
@@ -927,6 +928,18 @@ impl Settings {
                     .ok_or_else(|| ConfigError::Context {
                         file: file.into(),
                         field: "autopilot.offHoursBudget".into(),
+                        expected: "a whole number of dollars from 0 (no budget) to 10000",
+                    }),
+            },
+            day_budget: match &value["autopilot"]["dayBudget"] {
+                Value::Null => Ok(None),
+                other => other
+                    .as_u64()
+                    .filter(|dollars| *dollars <= 10_000)
+                    .map(Some)
+                    .ok_or_else(|| ConfigError::Context {
+                        file: file.into(),
+                        field: "autopilot.dayBudget".into(),
                         expected: "a whole number of dollars from 0 (no budget) to 10000",
                     }),
             },
@@ -1308,6 +1321,17 @@ impl Config {
     pub fn off_hours_budget(&self) -> Result<u64, &ConfigError> {
         for layer in &self.layers {
             if let Some(dollars) = layer.settings()?.off_hours_budget.as_ref()? {
+                return Ok(*dollars);
+            }
+        }
+        Ok(0)
+    }
+
+    /// `autopilot.dayBudget` of the nearest file that sets it: the dollars the pilot of the
+    /// project may spend over one day, from midnight; 0 or unset, no budget.
+    pub fn day_budget(&self) -> Result<u64, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(dollars) = layer.settings()?.day_budget.as_ref()? {
                 return Ok(*dollars);
             }
         }
@@ -1814,9 +1838,17 @@ mod tests {
         assert_eq!(load().merges_dependencies().ok(), Some(false));
         write(user.path(), r#"{ "merge": { "dependencies": "auto" } }"#);
         assert_eq!(load().merges_dependencies().ok(), Some(true));
-        write_in_tmrw(project.path(), FILE, r#"{ "merge": { "dependencies": "ask" } }"#);
+        write_in_tmrw(
+            project.path(),
+            FILE,
+            r#"{ "merge": { "dependencies": "ask" } }"#,
+        );
         assert_eq!(load().merges_dependencies().ok(), Some(false));
-        write_in_tmrw(project.path(), FILE, r#"{ "merge": { "dependencies": "yes" } }"#);
+        write_in_tmrw(
+            project.path(),
+            FILE,
+            r#"{ "merge": { "dependencies": "yes" } }"#,
+        );
         assert!(load().merges_dependencies().is_err());
     }
 

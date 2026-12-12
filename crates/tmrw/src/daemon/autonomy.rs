@@ -498,7 +498,8 @@ impl Executor {
 
     /// Keeps the nights of the pilots (ADR 0023): within off hours, the projects whose
     /// `autopilot.offHoursBudget` is spent, which start nothing more; back in the day, the
-    /// report of the night each project worked, left as its note.
+    /// report of the night each project worked, left as its note. In the day, the projects
+    /// whose `autopilot.dayBudget` is spent pause, warned by a note from 80 %.
     fn settle_nights(
         &self,
         file: &super::autopilot::ModesFile,
@@ -526,7 +527,7 @@ impl Executor {
                 (Some(start), _) => {
                     let _ = file.set_night(&key, Some(start));
                     if super::off_hours::OffHours::spent_out(spent(start), budget) {
-                        spent_out.insert(root);
+                        spent_out.insert(root.clone());
                     }
                 }
                 (None, Some(start)) => {
@@ -538,6 +539,23 @@ impl Executor {
                     let _ = file.set_night(&key, None);
                 }
                 (None, None) => {}
+            }
+            if off.start().is_none() {
+                let dollars = dirs.as_ref().map_or(0, |dirs| {
+                    tmrw_config::Config::load(&root, dirs.config())
+                        .day_budget()
+                        .unwrap_or(0)
+                });
+                let day = super::day_budget::DayBudget::new(
+                    spent(super::day_budget::DayBudget::day_start()),
+                    dollars,
+                );
+                if let Some(note) = day.note().filter(|note| modes.note(&key) != Some(note)) {
+                    let _ = file.set_note(&key, &note);
+                }
+                if day.spent_out() {
+                    spent_out.insert(root);
+                }
             }
         }
         spent_out
@@ -589,7 +607,8 @@ impl Executor {
             .filter(|node| matches!(node.state, NodeState::Running | NodeState::Parked))
             .cloned()
             .collect();
-        self.live.keep(&carried.iter().map(|node| node.id.0).collect());
+        self.live
+            .keep(&carried.iter().map(|node| node.id.0).collect());
         for node in carried {
             let card = node
                 .session_id
@@ -742,10 +761,7 @@ impl Executor {
                 }
                 // A session that dies once (the network, the provider) is no crash loop: the
                 // step starts again in its worktree, the merged steps before it stay.
-                let cause = card
-                    .cause
-                    .clone()
-                    .unwrap_or_default();
+                let cause = card.cause.clone().unwrap_or_default();
                 if !success && node.kind == NodeKind::Pr && node.attempt < ATTEMPTS {
                     if let Some(log) = &self.log {
                         log(&format!(
@@ -3010,7 +3026,10 @@ fn neighbours_section(items: &[tmrw_work::Item], id: &str, merged: &[&str]) -> S
         .collect();
     let mut out = String::new();
     if !doing.is_empty() {
-        out.push_str(&format!("\n\n## Tickets in progress next to this one\n{}", doing.join("\n")));
+        out.push_str(&format!(
+            "\n\n## Tickets in progress next to this one\n{}",
+            doing.join("\n")
+        ));
     }
     if !fresh.is_empty() {
         out.push_str(&format!("\n\n## Tickets merged last\n{}", fresh.join("\n")));
@@ -4062,7 +4081,9 @@ mod tests {
         let merged = new("Merged");
         let _idle = new("Idle");
         store.set_status(&own.id, tmrw_work::Status::Doing).unwrap();
-        store.set_status(&doing.id, tmrw_work::Status::Doing).unwrap();
+        store
+            .set_status(&doing.id, tmrw_work::Status::Doing)
+            .unwrap();
         let items = store.items().unwrap();
         let section = neighbours_section(&items, &own.id, &[&merged.id, &own.id, &merged.id]);
         assert_eq!(
