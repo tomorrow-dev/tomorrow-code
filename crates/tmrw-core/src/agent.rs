@@ -3787,12 +3787,29 @@ impl Session {
             long_ttl: self.cache.long_ttl(),
             quota: self.occupation,
         };
-        let tallies = journal.route_cells().await;
+        // The classifier's call and the journal's read do not wait on each other.
+        let asked = self.first_step_question();
+        let (tallies, answered) = tokio::join!(journal.route_cells(), async {
+            match &asked {
+                Some((signals, prompt, deferred)) => {
+                    let started = std::time::Instant::now();
+                    let answer = signals.first_step(prompt, deferred).await;
+                    Some((answer, started.elapsed()))
+                }
+                None => None,
+            }
+        });
         let cooling = self.cooldown.cooling();
         if let Some(mut decision) =
             Router::default().decide(&situation, &candidates, &tallies, &cooling)
         {
-            if let Some(signal) = self.first_step_signal().await {
+            let signal = match (asked, answered) {
+                (Some((_, _, deferred)), Some((Ok(signal), latency))) => {
+                    Some(self.first_step_signal(signal, &deferred, latency).await)
+                }
+                _ => None,
+            };
+            if let Some(signal) = signal {
                 decision.calculation["signals"] = signal;
             }
             let frontier = !situation.cache_warm;
@@ -3814,7 +3831,7 @@ impl Session {
     /// The first step of a request is a frontier: the classifier says whether the request is
     /// ambiguous and which deferred tools it will need. In `on` the model is told once that the
     /// plan is worth it and the tools go up front; in `shadow` the answer is only journaled.
-    async fn first_step_signal(&mut self) -> Option<Value> {
+    fn first_step_question(&self) -> Option<(Arc<dyn RouterSignals>, String, Vec<DeferredBrief>)> {
         let signals = self.signals.clone()?;
         if self.prompt_text.is_empty() {
             return None;
@@ -3829,13 +3846,16 @@ impl Session {
                 description: spec.description.chars().take(160).collect(),
             })
             .collect();
-        let started = std::time::Instant::now();
-        let answered = signals.first_step(&self.prompt_text, &deferred).await;
-        let latency = started.elapsed();
-        let signal = match answered {
-            Ok(signal) => signal,
-            Err(_) => return None,
-        };
+        Some((signals, self.prompt_text.clone(), deferred))
+    }
+
+    /// Applies the classifier's answer to the first step, and returns what the journal keeps of it.
+    async fn first_step_signal(
+        &mut self,
+        signal: signals::Signal<signals::FirstStep>,
+        deferred: &[DeferredBrief],
+        latency: std::time::Duration,
+    ) -> Value {
         let mut first = signal.value;
         first
             .preload
@@ -3857,13 +3877,13 @@ impl Session {
                 .await;
             }
         }
-        Some(signals::journaled(
+        signals::journaled(
             "first_step",
             json!({ "ambiguous": first.ambiguous, "preload": first.preload }),
             signal.cost_usd,
             latency,
             applied,
-        ))
+        )
     }
 
     /// The step in progress ended as `end`: the journal counts it in its cell.
