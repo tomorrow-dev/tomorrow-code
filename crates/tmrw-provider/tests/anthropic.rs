@@ -592,6 +592,94 @@ async fn prefix_is_identical_byte_for_byte_between_two_turns() {
     assert_ne!(bodies[0], bodies[1]);
 }
 
+/// `conversation(turns)` with the harness tools deferred (`Ticket`, `Review`, `Verify`) behind
+/// `ToolSearch`, as a session lists them.
+fn with_harness_tools(turns: usize) -> Request {
+    let mut req = conversation(turns);
+    let mut tools = req.tools.to_vec();
+    tools.push(tool("ToolSearch", json!({"type": "object"})));
+    tools.extend(["Review", "Ticket", "Verify"].map(|name| ToolSpec {
+        defer_loading: true,
+        ..tool(name, json!({"type": "object"}))
+    }));
+    req.tools = tools.into();
+    req
+}
+
+/// The body without its `cache_control` markers, which move to the last message at each turn.
+fn unmarked(body: &str) -> Value {
+    fn strip(value: &mut Value) {
+        match value {
+            Value::Object(map) => {
+                map.remove("cache_control");
+                map.values_mut().for_each(strip);
+            }
+            Value::Array(items) => items.iter_mut().for_each(strip),
+            _ => {}
+        }
+    }
+    let mut body: Value = serde_json::from_str(body).unwrap();
+    strip(&mut body);
+    body
+}
+
+#[tokio::test]
+async fn deferred_harness_tools_keep_the_prefix_and_a_search_only_appends() {
+    let (server, _dir, provider) =
+        with_fork_login((0..3).map(|_| Reply::sse(TOOLS_SSE)).collect()).await;
+    // The third turn loads `Ticket`: a `ToolSearch` call and its `tool_reference`, at the end.
+    let mut loaded = with_harness_tools(4);
+    loaded.messages.push(
+        Message {
+            role: Role::Assistant,
+            content: vec![ContentBlock::ToolUse {
+                id: "toolu_search".into(),
+                name: "ToolSearch".into(),
+                input: json!({"query": "select:Ticket"}),
+            }],
+        }
+        .into(),
+    );
+    loaded.messages.push(
+        Message {
+            role: Role::User,
+            content: vec![ContentBlock::ToolResult {
+                tool_use_id: "toolu_search".into(),
+                content: ToolContent::Blocks(vec![ResultBlock::ToolReference {
+                    tool_name: "Ticket".into(),
+                }]),
+                is_error: false,
+            }],
+        }
+        .into(),
+    );
+    let bodies = sent_bodies(
+        &provider,
+        &server,
+        vec![with_harness_tools(3), with_harness_tools(4), loaded],
+    )
+    .await;
+
+    // System and tools, the deferred ones included, are the same bytes at every turn.
+    let prefix = |body: &String| body[body.find(r#""system":"#).unwrap()..].to_owned();
+    assert_eq!(prefix(&bodies[0]), prefix(&bodies[1]));
+    assert_eq!(prefix(&bodies[1]), prefix(&bodies[2]));
+    // The deferred tools carry no breakpoint: the cached prefix ends before them.
+    assert!(breakpoints_of(&bodies[0]).iter().all(|(path, _)| {
+        !["/tools/3", "/tools/4", "/tools/5"].contains(&path.as_str())
+    }));
+    // Each turn only appends: the messages of the turn before come back unchanged.
+    for (before, after) in [(&bodies[0], &bodies[1]), (&bodies[1], &bodies[2])] {
+        let (before, after) = (unmarked(before), unmarked(after));
+        let (before, after) = (
+            before["messages"].as_array().unwrap(),
+            after["messages"].as_array().unwrap(),
+        );
+        assert!(after.len() > before.len());
+        assert_eq!(before[..], after[..before.len()]);
+    }
+}
+
 #[tokio::test]
 async fn a_model_that_preserves_its_reasoning_drops_a_block_instead_of_failing_on_a_mismatch() {
     let models = [
