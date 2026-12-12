@@ -25,6 +25,9 @@ pub struct WorktreeSettings {
     pub pool: Option<usize>,
     /// `worktree.poolDiskGb`: ignored files of the free places are purged above it.
     pub pool_disk_gb: u64,
+    /// `worktree.tomorrowSource`: isolated subagents get a Tomorrow Source workspace where the
+    /// machine supports it (ADR 0021). Off by default until its sandbox and integration land.
+    pub tomorrow_source: bool,
 }
 
 impl Default for WorktreeSettings {
@@ -35,6 +38,7 @@ impl Default for WorktreeSettings {
             symlink_directories: Vec::new(),
             pool: None,
             pool_disk_gb: 20,
+            tomorrow_source: false,
         }
     }
 }
@@ -64,7 +68,7 @@ impl WorktreeSettings {
     fn from_sections(sections: impl Iterator<Item = Value>) -> Self {
         let mut settings = Self::default();
         let (mut base, mut sparse, mut pool, mut disk) = (false, false, false, false);
-        let mut links = false;
+        let (mut links, mut tsrc) = (false, false);
         for section in sections {
             if !base && let Some(name) = section["baseRef"].as_str() {
                 base = true;
@@ -96,6 +100,10 @@ impl WorktreeSettings {
                 disk = true;
                 settings.pool_disk_gb = gb;
             }
+            if !tsrc && let Some(on) = section["tomorrowSource"].as_bool() {
+                tsrc = true;
+                settings.tomorrow_source = on;
+            }
         }
         settings
     }
@@ -120,6 +128,7 @@ mod tests {
         assert_eq!(settings.sparse_paths, ["src"]);
         assert_eq!(settings.pool, Some(3));
         assert_eq!(settings.pool_disk_gb, 20);
+        assert!(!settings.tomorrow_source);
     }
 
     #[test]

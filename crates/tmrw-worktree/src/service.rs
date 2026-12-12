@@ -66,6 +66,11 @@ impl Worktrees {
         }))
     }
 
+    /// `worktree.tomorrowSource`: isolated subagents may get a Tomorrow Source workspace.
+    pub fn tomorrow_source(&self) -> bool {
+        self.0.settings.tomorrow_source
+    }
+
     /// The size of the warm pool when `worktree.pool` says `auto`: the engine's concurrency cap.
     pub fn auto_pool(&self, size: usize) {
         if self.0.settings.pool.is_none() {

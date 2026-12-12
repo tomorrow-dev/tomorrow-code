@@ -41,3 +41,8 @@ l'hôte. Décision : un helper tenu dans l'espace exécute tous les outils du so
 Glob, Grep) ; les chemins y sont réels, la politique et le bac à sable gardent leur résolution, sans exception de
 sécurité. Pas de chemins `/proc` acceptés par tmrw. En attendant, le repli sur worktree est silencieux quand la
 machine supporte Tomorrow Source ; la ligne grisée ne paraît que si la machine ne le permet pas.
+
+Activation (décision du 2026-12-12) : ce chemin est **désactivé par défaut**, derrière le réglage
+`worktree.tomorrowSource: true` (`.tmrw/tmrw.jsonc`, section `worktree`). Sans lui, les sous-agents isolés prennent
+le worktree Git exactement comme avant. Il passera actif par défaut quand le bac à sable dans l'espace et
+l'intégration par `tsrc integrate` seront livrés.

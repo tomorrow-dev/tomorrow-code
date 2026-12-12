@@ -11,8 +11,9 @@
 //! launched in. Nothing is read from the worktree: the settings, hooks and instructions stay
 //! those of the launch.
 //!
-//! The workspace is chosen by [`Choice`] (ADR 0021). Where the machine supports Tomorrow Source,
-//! the agent gets a workspace instead: an overlay mounted in a namespace of its own, at the same
+//! The workspace is chosen by [`Choice`] (ADR 0021), only when `worktree.tomorrowSource: true` is
+//! set (off by default; without it, every isolated agent gets a git worktree as above). Where the
+//! machine supports Tomorrow Source, the agent then gets a workspace instead: an overlay mounted in a namespace of its own, at the same
 //! path for every agent, where a server started inside it runs the agent's Bash, Read, Edit,
 //! Write, Glob and Grep ([`super::workspace_tools`]). The permissions take its path as it is; the
 //! sandbox does not apply inside it yet. At the end of the task, the server stops and the
@@ -146,8 +147,8 @@ pub(crate) struct AgentWorktrees {
     workspaces: Arc<Mutex<HashMap<String, AgentWorkspace>>>,
     /// The servers of their tools, which the tools read.
     servers: WorkspaceServers,
-    /// Tomorrow Source workspaces are made where the machine supports them: off for the tests of
-    /// the worktrees.
+    /// Tomorrow Source workspaces are made where the machine supports them: `worktree.tomorrowSource`,
+    /// off by default.
     workspaces_allowed: bool,
     /// The session was told why its agents work in worktrees.
     told: Arc<AtomicBool>,
@@ -164,12 +165,13 @@ impl Default for AgentWorktrees {
 
 impl AgentWorktrees {
     pub(crate) fn new(service: Worktrees) -> Self {
+        let workspaces_allowed = service.tomorrow_source();
         Self {
             service,
             open: Arc::default(),
             workspaces: Arc::default(),
             servers: WorkspaceServers::default(),
-            workspaces_allowed: true,
+            workspaces_allowed,
             told: Arc::default(),
         }
     }
@@ -406,6 +408,18 @@ mod tests {
     #[tokio::test]
     async fn the_greyed_line_is_the_machine_s_reason_only() {
         assert_eq!(fallback_reason().await, Choice::detect().fallback());
+    }
+
+    #[tokio::test]
+    async fn without_the_setting_an_isolated_agent_gets_a_git_worktree() {
+        let (_dir, root, permissions) = repository();
+        let worktrees = AgentWorktrees::default();
+        assert!(!worktrees.workspaces_allowed);
+        worktrees.open(CHILD, "s", &permissions).await.unwrap();
+        let path = worktrees.path_of(CHILD).unwrap();
+        assert_eq!(path, root.join(".tmrw/worktrees/agent-a0123abcd456789ef"));
+        assert!(worktrees.servers().remove(CHILD).is_none());
+        assert_eq!(worktrees.finish(CHILD).await, None);
     }
 
     #[tokio::test]
