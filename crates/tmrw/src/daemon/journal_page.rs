@@ -739,6 +739,7 @@ mod tests {
             resumes_at: None,
             running: Vec::new(),
             doing: None,
+            model: None,
         };
         let now = jiff::Timestamp::now().as_second();
         failed.ended_at = Some(now - 60);

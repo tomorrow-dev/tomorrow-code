@@ -262,6 +262,10 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub doing: Option<Doing>,
+    /// The model it runs, for its line on the card (« sonnet »).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub model: Option<String>,
 }
 
 /// The last thing a session did: the kind of the tool it called and what it aimed at.

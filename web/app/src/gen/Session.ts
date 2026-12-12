@@ -33,4 +33,8 @@ running: Array<BackgroundTask>,
 /**
  * What the session did last, for the line « reads the project » of the Vue.
  */
-doing?: Doing, };
+doing?: Doing, 
+/**
+ * The model it runs, for its line on the card (« sonnet »).
+ */
+model?: string, };

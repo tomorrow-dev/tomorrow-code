@@ -392,6 +392,7 @@ impl SessionProjection {
             resumes_at: None,
             running: Vec::new(),
             doing: None,
+            model: None,
         }
     }
 

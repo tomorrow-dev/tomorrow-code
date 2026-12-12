@@ -2344,6 +2344,9 @@ impl Executor {
             return false;
         }
         self.places.remove(node.id);
+        if let Some(label) = self.step_label(node) {
+            let _ = self.jobs.rename(&id, &label);
+        }
         let (path, branch) = place.unzip();
         let started = self
             .graph
@@ -2355,6 +2358,48 @@ impl Executor {
             });
         }
         true
+    }
+
+    /// What the line of the session of `node` says: the framing, the review, or the title of its
+    /// step with its rank among the steps of its ticket (« Tests de composants · étape 2/2 »).
+    fn step_label(&self, node: &TaskNode) -> Option<String> {
+        let french = self.lang_of(&self.root_of(node)) == tmrw_config::Lang::Fr;
+        let word = |fr: &'static str, en: &'static str| if french { fr } else { en };
+        match node.kind {
+            NodeKind::Plan
+                if node
+                    .ticket
+                    .as_deref()
+                    .is_some_and(|t| !t.starts_with("question:")) =>
+            {
+                Some(format!(
+                    "{} · {}",
+                    word("Cadrage", "Framing"),
+                    Self::subject_of(node)
+                ))
+            }
+            NodeKind::Review => Some(format!(
+                "{} · {}",
+                word("Relecture", "Review"),
+                Self::subject_of(node)
+            )),
+            NodeKind::Pr => {
+                let steps: Vec<NodeId> = self
+                    .graph
+                    .nodes()
+                    .filter(|other| other.kind == NodeKind::Pr && other.ticket == node.ticket)
+                    .map(|other| other.id)
+                    .collect();
+                let n = steps.iter().position(|id| *id == node.id)? + 1;
+                Some(format!(
+                    "{} · {} {n}/{}",
+                    node_subject(&node.title),
+                    word("étape", "step"),
+                    steps.len()
+                ))
+            }
+            _ => None,
+        }
     }
 
     /// How a session for `node` starts in `cwd`.

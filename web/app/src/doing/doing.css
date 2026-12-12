@@ -84,3 +84,8 @@
   padding: var(--sp-3) 0;
   color: var(--strong);
 }
+
+.agent-branch {
+  display: block;
+  color: var(--muted);
+}

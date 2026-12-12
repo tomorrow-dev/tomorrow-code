@@ -32,17 +32,28 @@ export const what = (s: Session, now: number): string => t(`doing.he.${phaseOf(s
 /** What the session says of itself (« Je lis le projet… »). */
 export const myself = (phase: Phase): string => t(`doing.me.${phase}` as const);
 
-/** « Agent au travail depuis 2 min — il lit le projet », a line that opens the session of the agent. */
+/** « Tests de composants · étape 2/2 — il lit le projet · sonnet · 2 min » and its branch, a line that opens the session of the agent. */
 export function AgentLine(props: { s: Session }) {
   const now = useNow();
   return (
     <a class="agent-line" href={href(`/session?s=${props.s.id}`)} data-session={props.s.id}>
       <span class="st run" />
       <span class="agent-tx">
-        {t("doing.line", {
-          since: t("doing.since", { d: live(now() - props.s.started_at) }),
-          what: what(props.s, now()),
-        })}
+        <Show
+          when={props.s.title.trim()}
+          fallback={t("doing.line", {
+            since: t("doing.since", { d: live(now() - props.s.started_at) }),
+            what: what(props.s, now()),
+          })}
+        >
+          {(title) => (
+            <>
+              <b>{title()}</b>
+              {` — ${[what(props.s, now()), props.s.model, live(now() - props.s.started_at)].filter(Boolean).join(" · ")}`}
+            </>
+          )}
+        </Show>
+        <Show when={props.s.branch}>{(b) => <small class="mono agent-branch">{b()}</small>}</Show>
       </span>
     </a>
   );

@@ -332,7 +332,7 @@ export default function Item(props: {
             <For each={agents()}>{(a) => <AgentLine s={a} />}</For>
           </dd>
         </Show>
-        <Show when={branch()}>
+        <Show when={branch() && agents().length === 0}>
           <dt>{t("wk.branch")}</dt>
           <dd class="mono">
             <Icon name="branch" />

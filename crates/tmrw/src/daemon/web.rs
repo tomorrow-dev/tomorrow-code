@@ -3977,6 +3977,20 @@ fn ticket_of(args: &[String]) -> Option<String> {
         })
 }
 
+/// The model a session was started with: `--model`, else the `model` of the arguments of its
+/// workflow (`--args {"model": …}`).
+fn model_of(args: &[String]) -> Option<String> {
+    let after = |flag: &str| {
+        args.iter()
+            .position(|arg| arg == flag)
+            .and_then(|at| args.get(at + 1))
+    };
+    after("--model").cloned().or_else(|| {
+        let json: serde_json::Value = serde_json::from_str(after("--args")?).ok()?;
+        json["model"].as_str().map(str::to_owned)
+    })
+}
+
 /// The title of a session: its name, else the title of the item of its ticket (a session of the
 /// background has no name of its own).
 fn title_of(card: &Card) -> String {
@@ -4096,6 +4110,7 @@ fn row(card: &Card) -> Session {
         resumes_at: None,
         running: Vec::new(),
         doing: None,
+        model: model_of(&card.args),
     }
 }
 
@@ -4199,6 +4214,7 @@ fn queued_row(queued: &super::queue::Queued) -> Session {
         resumes_at: None,
         running: Vec::new(),
         doing: None,
+        model: None,
     }
 }
 
