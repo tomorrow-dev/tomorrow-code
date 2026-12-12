@@ -455,7 +455,11 @@ impl Executor {
         ))
         .ok()
         .filter(|says| !says.is_empty());
-        if gone.reason.starts_with(review::SAME_TWICE) {
+        let waits = undelivered_after(&gone.ticket);
+        if !waits.is_empty() {
+            // Nothing to do before its dependencies land: no failure, it waits for them.
+            Change::Abandoned(format!("{}{}", super::relaunch::WAITS_FOR, waits.join(", ")))
+        } else if gone.reason.starts_with(review::SAME_TWICE) {
             Change::Blocked(gone.reason.clone())
         } else if gone.streak.blocks() {
             let reason = says.as_deref().unwrap_or(&gone.reason);
@@ -618,6 +622,20 @@ impl Executor {
             }
             JobState::Exited => {
                 let mut success = card.crashes == 0;
+                if success
+                    && node.kind == NodeKind::Plan
+                    && let Some(waits) = self.plan_waits(node)
+                {
+                    // Its code needs items not delivered yet: the item waits for them, no failure.
+                    let issue = format!("{}{waits}", super::relaunch::WAITS_FOR);
+                    self.graph
+                        .finish(node.id, false, Self::run_of(node, &card.id, &issue))?;
+                    self.publish(&Event::TaskFinished {
+                        node: node.id.0,
+                        success: false,
+                    });
+                    return Ok(());
+                }
                 if success && node.kind == NodeKind::Plan {
                     success = self.take_plan(node);
                 }
@@ -1704,19 +1722,29 @@ impl Executor {
                     .or_else(|| answer.as_str())
                     .map_or_else(|| answer.to_string(), str::to_owned)
             });
+            let mut waits = None;
             if let (Some(answer), Some((root, id))) = (
                 answer,
                 node.ticket.as_deref().and_then(super::pilot::tracked_item),
             ) {
                 let store = tmrw_work::TrackedStore::open(Path::new(root));
                 let mut decisions = Self::decisions_of(&node);
-                if let (Some(decision), Ok(items)) = (decisions.get_mut(index), store.items())
-                    && let Some(item) = items.into_iter().find(|item| item.id == id)
-                {
-                    decision.answer = Some(answer);
-                    let mut sheet = item.sheet;
-                    sheet.decisions = decisions;
-                    let _ = store.set_sheet(id, sheet);
+                if let (Some(decision), Ok(items)) = (decisions.get_mut(index), store.items()) {
+                    waits = waited_item(&answer, &items, id);
+                    if let Some(item) = items.into_iter().find(|item| item.id == id) {
+                        decision.answer = Some(answer);
+                        let mut sheet = item.sheet;
+                        sheet.decisions = decisions;
+                        let _ = store.set_sheet(id, sheet);
+                    }
+                }
+                // « Wait for that item »: it becomes a dependency, and the item waits for it.
+                if let Some(dependency) = &waits {
+                    let _ = store.update_item(id, |item| {
+                        if !item.after.contains(dependency) {
+                            item.after.push(dependency.clone());
+                        }
+                    });
                 }
             }
             let _ = std::fs::remove_file(review::side_file(&self.journal, "decision", node.id.0));
@@ -1725,7 +1753,19 @@ impl Executor {
                 updated_at: now_secs() * 1000,
                 ..entry.clone()
             });
-            let _ = self.graph.requeue(node.id);
+            match waits {
+                Some(dependency) => {
+                    let run = Self::run_of(
+                        &node,
+                        node.session_id.as_deref().unwrap_or_default(),
+                        &format!("{}{dependency}", super::relaunch::WAITS_FOR),
+                    );
+                    let _ = self.graph.finish(node.id, false, run);
+                }
+                None => {
+                    let _ = self.graph.requeue(node.id);
+                }
+            }
         }
     }
 
@@ -1774,6 +1814,41 @@ impl Executor {
     /// Where the answer of the planner session of `node` is written.
     fn plan_file(&self, node: NodeId) -> PathBuf {
         self.journal.with_file_name(format!("plan-{}.json", node.0))
+    }
+
+    /// The items not delivered yet whose code the plan of `node` says its goal needs, now
+    /// dependencies of its item; `None` when it needs none.
+    fn plan_waits(&self, node: &TaskNode) -> Option<String> {
+        let plan = std::fs::read_to_string(self.plan_file(node.id))
+            .ok()
+            .and_then(|text| GoalPlan::parse(&text).ok())?;
+        let (root, id) = node.ticket.as_deref().and_then(super::pilot::tracked_item)?;
+        let store = tmrw_work::TrackedStore::open(Path::new(root));
+        let items = store.items().ok()?;
+        let waits: Vec<String> = plan
+            .after_items
+            .iter()
+            .filter(|after| {
+                *after != id
+                    && items
+                        .iter()
+                        .any(|item| &item.id == *after && item.status != Status::Done)
+            })
+            .cloned()
+            .collect();
+        if waits.is_empty() {
+            return None;
+        }
+        store
+            .update_item(id, |item| {
+                for after in &waits {
+                    if !item.after.contains(after) {
+                        item.after.push(after.clone());
+                    }
+                }
+            })
+            .ok()?;
+        Some(waits.join(", "))
     }
 
     /// Reads the plan the finished planner session wrote and makes its nodes; false when it does
@@ -2865,6 +2940,50 @@ fn item_is(ticket: &str, status: Status) -> bool {
     })
 }
 
+/// The item the answer `answer` to a decision of the item `own` says to wait for: an answer that
+/// waits, naming another item not done yet by its title or its id.
+fn waited_item(answer: &str, items: &[tmrw_work::Item], own: &str) -> Option<String> {
+    let lower = answer.to_lowercase();
+    if !["attend", "wait"].iter().any(|word| lower.contains(word)) {
+        return None;
+    }
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    items
+        .iter()
+        .filter(|item| item.id != own && item.status != Status::Done)
+        .find(|item| {
+            let title = item.title.to_lowercase();
+            (title.len() >= 8 && lower.contains(&title))
+                || words.contains(&item.id.to_lowercase().as_str())
+        })
+        .map(|item| item.id.clone())
+}
+
+/// The dependencies of the tracked item `ticket` that are not done yet.
+fn undelivered_after(ticket: &str) -> Vec<String> {
+    let Some((root, id)) = super::pilot::tracked_item(ticket) else {
+        return Vec::new();
+    };
+    let Ok(items) = tmrw_work::TrackedStore::open(Path::new(root)).items() else {
+        return Vec::new();
+    };
+    let Some(item) = items.iter().find(|item| item.id == id) else {
+        return Vec::new();
+    };
+    item.after
+        .iter()
+        .filter(|after| {
+            items
+                .iter()
+                .any(|other| &other.id == *after && other.status != Status::Done)
+        })
+        .cloned()
+        .collect()
+}
+
 /// A tracked item nothing works on any more, whose last attempt failed.
 #[derive(Debug, PartialEq, Eq)]
 struct Abandoned {
@@ -3117,6 +3236,26 @@ fn close_merge_question(journal: &Path, pr: NodeId) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_answer_that_waits_names_the_item_it_waits_for() {
+        let item = |id: &str, title: &str, status: &str| {
+            tmrw_work::Item::parse(&format!(
+                "---\nid: {id}\ntitle: \"{title}\"\nstatus: {status}\nrank: n\n---\n"
+            ))
+            .unwrap()
+        };
+        let items = [
+            item("qrov", "Valider la saisie", "doing"),
+            item("sjwu", "Créer l'API des tâches", "test"),
+            item("ukyw", "Monter le dépôt", "done"),
+        ];
+        let answer = "Attendre que « Créer l'API des tâches » soit fusionnée, puis relancer";
+        assert_eq!(waited_item(answer, &items, "qrov").as_deref(), Some("sjwu"));
+        assert_eq!(waited_item("wait for sjwu", &items, "qrov").as_deref(), Some("sjwu"));
+        assert_eq!(waited_item("Fusionner Créer l'API des tâches ici", &items, "qrov"), None);
+        assert_eq!(waited_item("attendre ukyw", &items, "qrov"), None, "done already");
+    }
 
     #[test]
     fn a_merge_question_left_by_a_node_that_no_longer_waits_is_settled() {

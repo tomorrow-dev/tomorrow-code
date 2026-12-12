@@ -17,6 +17,14 @@ export function blockedWhy(item: BacklogItem): string {
   return "";
 }
 
+/** The titles of the items `item` comes after that are not delivered yet, among those `all` holds. */
+export function waitsFor(item: BacklogItem, all: BacklogItem[]): string[] {
+  return item.after
+    .map((id) => all.find((i) => i.id === id))
+    .filter((i): i is BacklogItem => !!i && i.status !== "done")
+    .map((i) => i.title);
+}
+
 /**
  * What happened to an item, in plain sentences, newest first: what the assistant proved, what it shipped, what holds it
  * back, then where it stands. Never a tool name.
@@ -24,10 +32,7 @@ export function blockedWhy(item: BacklogItem): string {
 export function story(item: BacklogItem, all: BacklogItem[]): Line[] {
   const out: Line[] = [];
   const at = item.updated_at;
-  const waits = item.after
-    .map((id) => all.find((i) => i.id === id))
-    .filter((i): i is BacklogItem => !!i && i.status !== "done")
-    .map((i) => i.title);
+  const waits = waitsFor(item, all);
   if (item.status === "blocked" && waits.length > 0)
     out.push({ key: "wi.waits", vars: { what: waits.join(", ") }, at });
   if (item.proof?.summary) out.push({ key: "wi.said", vars: { text: item.proof.summary }, at });

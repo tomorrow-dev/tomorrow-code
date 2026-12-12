@@ -7,6 +7,7 @@ import { type Key, t } from "../../i18n";
 import { Row } from "../../ui/Row";
 import { plainText } from "../session/md";
 import type { Pages } from "./backlog";
+import { waitsFor } from "./story";
 
 /** The date of a `YYYY-MM-DD` day, said short ("Dec 17"). */
 export const dayLabel = (day: string): string => plainDate(Date.parse(`${day}T12:00:00`) / 1000);
@@ -33,16 +34,21 @@ export function StatusIcon(props: { item: BacklogItem }) {
 }
 
 /** What the circle does not say: blocked, to review, your turn, an idea. */
-export function ItemBadge(props: { item: BacklogItem }) {
-  const badge = (): { tone: string; label: Key } | null => {
+export function ItemBadge(props: { item: BacklogItem; all?: BacklogItem[] }) {
+  const badge = (): { tone: string; label: Key; vars?: Record<string, string> } | null => {
     const i = props.item;
     if (i.status === "blocked") return { tone: "block", label: "wl.blocked" };
+    const waits = i.status === "todo" ? waitsFor(i, props.all ?? []) : [];
+    if (waits.length > 0)
+      return { tone: "idea", label: "wl.waits", vars: { what: waits.map(plainText).join(", ") } };
     if (i.status === "test") return { tone: "review", label: "wl.review" };
     if (i.status === "proposed") return { tone: "idea", label: "wk.idea" };
     if (i.assignee === "you" && i.status !== "done") return { tone: "you", label: "wl.turn" };
     return null;
   };
-  return <Show when={badge()}>{(b) => <span class={`wk-badge ${b().tone}`}>{t(b().label)}</span>}</Show>;
+  return (
+    <Show when={badge()}>{(b) => <span class={`wk-badge ${b().tone}`}>{t(b().label, b().vars)}</span>}</Show>
+  );
 }
 
 /** The project, its colour then its name. */

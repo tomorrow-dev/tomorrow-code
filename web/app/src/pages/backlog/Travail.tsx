@@ -75,6 +75,8 @@ function Card(props: {
   current?: boolean;
   picked?: boolean;
   open?: (item: BacklogItem) => void;
+  /** The items loaded, to say which undelivered one it waits for. */
+  all?: BacklogItem[];
 }) {
   const item = () => props.item;
   return (
@@ -99,7 +101,7 @@ function Card(props: {
         <Show when={props.showProject}>
           <ProjectTag id={item().project} />
         </Show>
-        <ItemBadge item={item()} />
+        <ItemBadge item={item()} all={props.all} />
         <When at={item().updated_at} />
       </div>
     </div>
@@ -839,6 +841,7 @@ export default function Travail() {
                                 current={current() === item.id || opened()?.id === item.id}
                                 picked={picked().has(item.id)}
                                 open={open}
+                                all={loaded()}
                               />
                             )}
                           </For>

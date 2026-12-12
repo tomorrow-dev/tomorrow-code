@@ -36,6 +36,9 @@ impl Interruption {
     }
 }
 
+/// How the run of a node that gave way to an undelivered dependency begins: no failure.
+pub(super) const WAITS_FOR: &str = "waits for ";
+
 /// The endings of an item since its last delivered PR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(super) struct Streak {
@@ -64,7 +67,7 @@ impl Streak {
                         .and_then(|runs| runs.last().map(|run| run.issue.clone()))
                         .unwrap_or_default();
                     streak.end(
-                        Interruption::of(&issue).is_none(),
+                        Interruption::of(&issue).is_none() && !issue.starts_with(WAITS_FOR),
                         graph.ended_at(node.id).ok().flatten(),
                     );
                 }

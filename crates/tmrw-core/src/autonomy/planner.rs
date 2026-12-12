@@ -179,6 +179,9 @@ pub struct GoalPlan {
     pub prs: Vec<PlannedPr>,
     #[serde(default)]
     pub questions: Vec<PlannedQuestion>,
+    /// The ids of the other backlog items, not done yet, whose code the goal needs.
+    #[serde(default)]
+    pub after_items: Vec<String>,
 }
 
 /// Why a plan cannot become a graph.
@@ -230,6 +233,7 @@ impl GoalPlan {
                         }}
                     }
                 }},
+                "after_items": keys,
                 "questions": { "type": "array", "items": {
                     "type": "object",
                     "required": ["key", "question", "recommendation", "options"],
