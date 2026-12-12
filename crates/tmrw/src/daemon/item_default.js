@@ -51,17 +51,30 @@ if (!verdict.ok) {
 // The capture only for an item that changes a screen.
 if (args.light || !args.visual) return verdict.ok ? 'reviewed' : 'fixed'
 const proof = args.proof || '.tmrw/proofs/item'
-await phase('Show', () =>
-  agent({
-    prompt:
-      'Use the `run` skill to launch the app of this worktree and show what this item changed. ' +
-      'If the change is on a screen, take a screenshot of the screen as it was on main (before) ' +
-      'and as it is now (after), save them as ' + proof + '/before.png and ' + proof + '/after.png, ' +
-      'and write in ' + proof + '/result.md the link to test (the local address, or the preview ' +
-      'if there is one) then one plain sentence of what the person will see, without technical ' +
-      'words. If nothing can be seen, write only the sentence of result. Do not commit these files: the engine commits them once the proofs are green. Stop.\n\n' +
-      args.task,
-    model,
-  }),
-)
+// A machine without a browser cannot take the captures: the step says so and does not fail.
+const shots =
+  args.browser === false
+    ? 'This machine has no browser: take no screenshot and do not try to install one; create ' +
+      'the empty file ' + proof + '/no-capture so the ticket says the capture is not available ' +
+      'on this machine. '
+    : 'If the change is on a screen, take a screenshot of the screen as it was on main (before) ' +
+      'and as it is now (after), save them as ' + proof + '/before.png and ' + proof + '/after.png. ' +
+      'If no browser can take them, create the empty file ' + proof + '/no-capture instead and go on: ' +
+      'a missing capture never fails this step. '
+try {
+  await phase('Show', () =>
+    agent({
+      prompt:
+        'Use the `run` skill to launch the app of this worktree and show what this item changed. ' +
+        shots +
+        'Write in ' + proof + '/result.md the link to test (the local address, or the preview ' +
+        'if there is one) then one plain sentence of what the person will see, without technical ' +
+        'words. If nothing can be seen, write only the sentence of result. Do not commit these files: the engine commits them once the proofs are green. Stop.\n\n' +
+        args.task,
+      model,
+    }),
+  )
+} catch (e) {
+  // The proof of the result is a bonus: its failure never fails the item.
+}
 return verdict.ok ? 'reviewed' : 'fixed'

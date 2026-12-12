@@ -444,7 +444,14 @@ export default function Item(props: {
 
       <Show when={item().proof}>
         {(proof) => (
-          <Show when={proof().before || proof().after}>
+          <Show
+            when={proof().before || proof().after}
+            fallback={
+              <Show when={proof().no_capture}>
+                <p class="muted">{t("kb.no_capture")}</p>
+              </Show>
+            }
+          >
             <div class="kb-shots">
               <For each={SHOTS.filter((s) => proof()[s.id])}>
                 {(shot) => (

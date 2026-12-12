@@ -851,11 +851,13 @@ fn proof_of(root: &Path, id: &str) -> Option<ItemProof> {
         .map(|line| line.trim_start_matches(['-', '*', ' ']))
         .find(|line| !line.contains("://"))
         .map(str::to_owned);
-    (before || after || link.is_some() || summary.is_some()).then_some(ItemProof {
+    let no_capture = folder.join(super::item_script::NO_CAPTURE).is_file();
+    (before || after || no_capture || link.is_some() || summary.is_some()).then_some(ItemProof {
         before,
         after,
         link,
         summary,
+        no_capture,
     })
 }
 

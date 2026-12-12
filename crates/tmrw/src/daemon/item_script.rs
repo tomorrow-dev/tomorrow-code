@@ -48,6 +48,24 @@ pub fn proof_name(item: Option<&str>) -> String {
         .collect()
 }
 
+/// The file of the proof folder that says the captures could not be taken on this machine.
+pub const NO_CAPTURE: &str = "no-capture";
+
+/// Whether this machine has a browser the agent can take captures with.
+fn has_browser() -> bool {
+    const BROWSERS: [&str; 6] = [
+        "chromium",
+        "chromium-browser",
+        "google-chrome",
+        "google-chrome-stable",
+        "firefox",
+        "microsoft-edge",
+    ];
+    let paths = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&paths)
+        .any(|dir| BROWSERS.iter().any(|name| dir.join(name).is_file()))
+}
+
 /// The extensions of the files that make a screen.
 const SCREENS: [&str; 9] = [
     "tsx", "jsx", "html", "css", "scss", "vue", "svelte", "swift", "kt",
@@ -85,7 +103,7 @@ pub fn argv(script: &str, task: &str, model: &str, item: Option<&str>) -> Vec<St
         "workflow".to_owned(),
         script.to_owned(),
         "--args".to_owned(),
-        json!({ "task": task, "model": model, "proof": proof_dir(item), "light": is_light(task), "visual": is_visual(task) })
+        json!({ "task": task, "model": model, "proof": proof_dir(item), "light": is_light(task), "visual": is_visual(task), "browser": has_browser() })
             .to_string(),
     ]
 }

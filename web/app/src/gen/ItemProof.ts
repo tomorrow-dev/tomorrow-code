@@ -16,4 +16,8 @@ link: string | null,
 /**
  * The sentence of what changes, from `result.md`.
  */
-summary: string | null, };
+summary: string | null, 
+/**
+ * The machine has no browser: the captures could not be taken (`no-capture` in the folder).
+ */
+no_capture: boolean, };

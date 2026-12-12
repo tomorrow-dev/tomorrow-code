@@ -750,6 +750,9 @@ pub struct ItemProof {
     pub link: Option<String>,
     /// The sentence of what changes, from `result.md`.
     pub summary: Option<String>,
+    /// The machine has no browser: the captures could not be taken (`no-capture` in the folder).
+    #[serde(default)]
+    pub no_capture: bool,
 }
 
 /// A skill the agent proposed at the end of an item, waiting for « Garder » or « Écarter ».
