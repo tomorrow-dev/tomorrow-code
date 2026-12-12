@@ -30,13 +30,13 @@ impl FallbackProvider {
     }
 
     /// Whether the model of a request that failed so should give way to the next one: busy,
-    /// failing, or out of quota on every account, rather than waited for.
+    /// failing, or out of quota on every account, rather than waited for. A transient 429 is
+    /// waited for: another model starts without the prompt cache.
     fn gives_way(error: &ProviderError) -> bool {
         matches!(
             error.kind,
             ErrorKind::Overloaded
                 | ErrorKind::Server
-                | ErrorKind::RateLimited
                 | ErrorKind::QuotaExhausted
         )
     }
@@ -71,7 +71,7 @@ impl Provider for FallbackProvider {
                         Ok(StreamEvent::ModelFallback(ModelFallback {
                             from: request.model.clone(),
                             to: model.clone(),
-                            reason: "the models before it were busy, rate limited or out of quota"
+                            reason: "the models before it were busy or out of quota"
                                 .into(),
                         }))
                     });
@@ -221,14 +221,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_rate_limited_or_spent_model_gives_way_instead_of_waiting() {
-        let (asked, events) = run(vec![
-            ("main", ErrorKind::RateLimited),
-            ("second", ErrorKind::QuotaExhausted),
-        ])
-        .await;
-        assert_eq!(asked, ["main", "second", "third"]);
-        assert_eq!(events.last().unwrap(), "third");
+    async fn a_spent_model_gives_way_and_a_rate_limited_one_waits() {
+        let (asked, events) = run(vec![("main", ErrorKind::QuotaExhausted)]).await;
+        assert_eq!(asked, ["main", "second"]);
+        assert_eq!(events.last().unwrap(), "second");
+        let (asked, _) = run(vec![("main", ErrorKind::RateLimited)]).await;
+        assert_eq!(asked, ["main"]);
     }
 
     #[tokio::test]
