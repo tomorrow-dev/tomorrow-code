@@ -2068,6 +2068,8 @@ impl Session {
         let mut usage = Usage::default();
         // The model called tools since a `Stop` hook last sent it back.
         let mut tools_since_stop = false;
+        // Whether a refused request was compacted in this turn, and is to be sent again.
+        let (mut refused_compacted, mut retry_compacted) = (false, false);
         // The budget of the tree is spent: this turn concludes, without tools.
         let mut concluding = false;
         loop {
@@ -2239,6 +2241,23 @@ impl Session {
                         }
                         stream = self.provider.stream(request);
                     }
+                    // A request the API refuses, repaired and sent again, still refused: the
+                    // conversation is compacted and sent once more before the session gives up.
+                    Err(err)
+                        if err.kind == ErrorKind::InvalidRequest
+                            && !refused_compacted
+                            && self.history.len() >= 2 =>
+                    {
+                        refused_compacted = true;
+                        let compacted = self.compact(CompactTrigger::Auto, None, None).await?;
+                        let ok = matches!(compacted, Event::Compacted { .. });
+                        self.emit(compacted).await?;
+                        if !ok {
+                            return Ok(self.error(err.kind, err.message));
+                        }
+                        retry_compacted = true;
+                        break;
+                    }
                     Err(err) => {
                         self.lose_fast(err.kind).await?;
                         let history = &self.history;
@@ -2248,6 +2267,9 @@ impl Session {
                         return Ok(self.error(err.kind, err.message));
                     }
                 }
+            }
+            if std::mem::take(&mut retry_compacted) {
+                continue;
             }
             let Some((message, call_usage, stop_reason)) = done else {
                 let incomplete = "the provider stream ended before the message was complete";
