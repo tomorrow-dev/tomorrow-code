@@ -1,7 +1,8 @@
 ---
 id: zimk
-title: "tmrw source de vérité : import des issues et PR externes"
+title: "Tickets et outil externe : un propriétaire par information (approche hybride)"
 status: todo
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzu
 ---
-ADR 0023 : import initial + nouveautés en continu depuis GitHub Issues/board, Linear, Jira (tickets, étiquettes, assignés, commentaires résumés) ; un ticket importé vit dans tmrw ; côté outil seulement « Suivi dans tmrw » + fermeture à la livraison ; une PR par ticket si le projet travaille en PR, décrite depuis la fiche ; PR des autres importées comme tickets à relire ; assignés importés = responsables.
+
+ADR 0023 : sans outil externe, .tmrw/backlog fait foi ; avec GitHub/Linear/Jira, l'outil fait foi sur le « quoi » (existence, titre, description, assigné, étiquettes, ouvert/fermé) et tmrw sur le « comment » (fiche, critères et preuves, décisions, étapes, coût) ; commentaire résumé tenu à jour sur l'issue et fermeture à la livraison ; réponses dans tmrw ; migration « tmrw référence » explicite par projet ; une PR par ticket si le projet travaille en PR, décrite depuis la fiche.

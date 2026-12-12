@@ -64,12 +64,15 @@ attendait des réponses invisibles.
   invérifiable avec une reformulation, et peut en suggérer d'autres marqués « proposé ». Les tickets que
   l'agent propose en session directe arrivent dans Idées après l'accord de la personne, avec un lien vers
   la session.
-- **tmrw est la source de vérité des tickets** (décision du 2026-12-12, remplace la réponse depuis l'outil
-  externe) : à l'ajout d'une source (GitHub Issues, board, Linear, Jira), tout est importé dans tmrw
-  (tickets, étiquettes, assignés, commentaires résumés) ; ensuite, une nouvelle issue créée là-bas arrive
-  dans Idées. Un ticket importé vit dans tmrw : ses changements côté outil ne l'écrasent pas. Côté outil,
-  seulement un commentaire « Suivi dans tmrw » avec le lien, et l'issue fermée à la livraison. On répond et
-  on pilote dans tmrw.
+- **Source de vérité des tickets : un propriétaire par information** (décision du 2026-12-12, remplace
+  « tmrw source de vérité + import ») :
+  - Sans outil externe : `.tmrw/backlog` fait foi (versionné, lisible par tout harnais).
+  - Avec GitHub Issues, board, Linear ou Jira branché : l'outil fait foi sur le « quoi » (existence, titre,
+    description, assigné, étiquettes, ouvert/fermé) ; tmrw fait foi sur le « comment » (fiche de cadrage,
+    critères et preuves, décisions, étapes, coût), dans `.tmrw/`. Retour vers l'outil : un commentaire
+    résumé tenu à jour sur l'issue (état, critères x/y, question en attente, lien tmrw) et la fermeture à
+    la livraison. On répond aux questions dans tmrw (ou depuis la notification).
+  - Migration explicite, par projet : « Importer et faire de tmrw la référence » ; jamais par défaut.
 - **Pull requests** : si le projet travaille en PR, l'Autopilot en ouvre une par ticket, décrite depuis la
   fiche (critères, preuves) ; la PR est un moyen de livraison, le ticket tmrw reste la référence. Les PR
   ouvertes par d'autres sont importées comme tickets à relire. Sans PR (push direct), fusion locale sous
