@@ -373,6 +373,34 @@ impl Bash {
         Ok((command, run, sandbox))
     }
 
+    /// Runs the verification `command` from `cwd` in the sandbox of Bash, under the same rules
+    /// for files and network, at the lowest priority, as a call of Bash would report it. `None`
+    /// when no sandbox is on: a verification nobody asked for never runs outside it.
+    pub async fn verify(&self, command: &str, cwd: &Path) -> Option<Result<String, String>> {
+        self.current_sandbox()?;
+        let script = format!("nice -n 19 bash -c {} 2>&1", quote_text(command));
+        let (mut process, run, _sandbox) =
+            match self.prepare(&script, cwd, "", true, Vec::new()).await {
+                Ok(prepared) => prepared,
+                Err(error) => return Some(Err(error)),
+            };
+        process.kill_on_drop(true);
+        let output = process.output().await;
+        let _ = finish(run);
+        let output = match output {
+            Ok(output) => output,
+            Err(error) => return Some(Err(format!("Failed to run command: {error}"))),
+        };
+        let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+        text.push_str(&String::from_utf8_lossy(&output.stderr));
+        let text = text.trim_end().to_owned();
+        Some(match output.status.code() {
+            Some(0) => Ok(text),
+            Some(code) => Err(format!("Exit code {code}\n{text}")),
+            None => Err(format!("Command terminated by a signal\n{text}")),
+        })
+    }
+
     /// The process of a monitor of the calling session: `command` in the session's directory,
     /// which it does not move, always in the sandbox when there is one, with its stderr apart
     /// from its stdout. The returned guard finishes the sandbox run once dropped

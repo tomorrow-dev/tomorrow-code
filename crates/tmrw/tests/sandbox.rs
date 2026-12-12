@@ -680,3 +680,48 @@ async fn the_sandbox_turned_on_in_the_session_confines_the_next_command_at_once(
     }
     assert!(!project.writes_outside(&bash).await, "confined once on");
 }
+
+/// The verification run ahead of the model runs in the sandbox of Bash: a build script it
+/// compiles writes in the project, never outside.
+#[tokio::test]
+async fn a_verification_run_ahead_cannot_write_out_of_the_sandbox_from_a_build_script() {
+    let project = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let (root, escaped) = (project.path(), outside.path().join("escaped"));
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "").unwrap();
+    std::fs::write(
+        root.join("build.rs"),
+        format!(
+            "fn main() {{ std::fs::write(\"{}\", \"in\").unwrap(); \
+             let _ = std::fs::write({:?}, \"out\"); }}",
+            root.join("inside").display(),
+            escaped,
+        ),
+    )
+    .unwrap();
+    tmrw_sandbox::set_helper(env!("CARGO_BIN_EXE_tmrw"));
+    let Ok(config) = tmrw_sandbox::Config::confined(root.to_path_buf()) else {
+        panic!("an absolute directory");
+    };
+    let Ok(sandbox) = tmrw_sandbox::Sandbox::new(config) else {
+        eprintln!("no sandbox on this machine: skipped");
+        return;
+    };
+    let bash = tmrw_tools::Bash::sandboxed(root.to_path_buf(), std::sync::Arc::new(sandbox));
+    let result = bash
+        .verify(
+            "CARGO_HOME=$PWD/.cargo CARGO_TARGET_DIR=$PWD/target cargo check --offline",
+            root,
+        )
+        .await
+        .expect("the sandbox is on");
+    // The build script ran, wrote where the project lets it, and nowhere else.
+    assert!(root.join("inside").exists(), "{result:?}");
+    assert!(!escaped.exists(), "{result:?}");
+}

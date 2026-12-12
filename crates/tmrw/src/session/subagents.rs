@@ -472,6 +472,7 @@ pub fn registry(
         tools.enable_tool_search(capabilities.deferred_tools);
         host.selection.apply(&mut tools);
         tools.set_background(background.clone());
+        tools.set_verifier(Arc::new(host.bash.clone()));
         if code_mode {
             return host.code_mode(tools, background.clone());
         }

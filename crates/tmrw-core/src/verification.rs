@@ -1,6 +1,6 @@
 //! The verification of the current state of the files. The last one the model ran (a command
-//! that only verifies) is kept with the state it ran on. With `TMRW_PRECHECK=1`, it also runs
-//! ahead: after each change of the main conversation, the project's declared
+//! that only verifies) is kept with the state it ran on. In the sandbox of Bash, unless
+//! `TMRW_PRECHECK=0`, it also runs ahead: after each change of the main conversation, the project's declared
 //! verification (`delivery.check`), else `cargo check` of the crates touched in a Rust project,
 //! starts in the background under `nice`, one at a time, stopped by the next change. Its result
 //! is kept with the state of the files it ran on, and only ever given for that exact state: to
@@ -81,11 +81,12 @@ impl Verification {
     }
 
     /// A file may have changed: what ran is stale, and the verification starts again.
-    pub(crate) fn changed(&mut self) {
+    /// `bash` runs it, in its sandbox; without one, nothing runs ahead.
+    pub(crate) fn changed(&mut self, bash: Option<Arc<tmrw_tools::Bash>>) {
         self.running = None;
         self.finished = None;
         *self.done.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        let Some(root) = self.repository.root().filter(|_| ahead()) else {
+        let (Some(root), Some(bash)) = (self.repository.root().filter(|_| ahead()), bash) else {
             return;
         };
         let done = self.done.clone();
@@ -99,7 +100,9 @@ impl Verification {
             let Some(before) = state(&root).await else {
                 return;
             };
-            let result = run(&command, &root).await;
+            let Some(result) = bash.verify(&command, &root).await else {
+                return;
+            };
             // A file that changed while it ran makes it say nothing of either state.
             if state(&root).await != Some(before) {
                 return;
@@ -153,9 +156,10 @@ impl Verification {
     }
 }
 
-/// Whether the verification runs ahead of the model: opt-in, `TMRW_PRECHECK=1`.
+/// Whether the verification runs ahead of the model: on unless `TMRW_PRECHECK=0`. It runs only
+/// in the sandbox of Bash, so never where that sandbox is off.
 fn ahead() -> bool {
-    std::env::var("TMRW_PRECHECK").is_ok_and(|on| on == "1")
+    std::env::var("TMRW_PRECHECK").map_or(true, |on| on != "0")
 }
 
 /// Tells that the run ended, however it did.
@@ -263,25 +267,6 @@ async fn git(root: &Path, args: &[&str]) -> Option<Vec<u8>> {
         .await
         .ok()?;
     output.status.success().then_some(output.stdout)
-}
-
-/// Runs `command` from `root` at the lowest priority, as Bash would report it.
-async fn run(command: &str, root: &Path) -> Result<String, String> {
-    let output = Command::new("nice")
-        .args(["-n", "19", "sh", "-c", command])
-        .current_dir(root)
-        .kill_on_drop(true)
-        .output()
-        .await
-        .map_err(|error| format!("Failed to run command: {error}"))?;
-    let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
-    text.push_str(&String::from_utf8_lossy(&output.stderr));
-    let text = text.trim_end().to_owned();
-    match output.status.code() {
-        Some(0) => Ok(text),
-        Some(code) => Err(format!("Exit code {code}\n{text}")),
-        None => Err(format!("Command terminated by a signal\n{text}")),
-    }
 }
 
 #[cfg(test)]

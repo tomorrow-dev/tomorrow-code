@@ -296,7 +296,7 @@ impl Session {
     /// the cold review with it, beside the model's next answer; a review of an older diff stops.
     pub(crate) fn changed(&mut self) {
         if let Some(verification) = self.verification.as_mut() {
-            verification.changed();
+            verification.changed(self.tools.verifier().cloned());
         }
         self.ahead = None;
         if self.depth > 0 || self.reviews >= ROUNDS {

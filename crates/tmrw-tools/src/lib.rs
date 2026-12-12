@@ -506,6 +506,7 @@ pub struct ToolRegistry {
     /// [`Self::retain`] makes the search again from it, over the narrower view.
     search: Option<bool>,
     background: Option<Arc<Background>>,
+    verifier: Option<Arc<Bash>>,
     /// `shared_specs()`, built once; a change to the tools, or a deferred tool that joins, makes
     /// the next call build it again.
     shared_specs: Mutex<Option<SharedSpecs>>,
@@ -610,6 +611,15 @@ impl ToolRegistry {
     /// waits for them and hands their results to the model.
     pub fn set_background(&mut self, background: Arc<Background>) {
         self.background = Some(background);
+    }
+
+    /// Bash, which runs the verifications ahead of the model in its sandbox.
+    pub fn set_verifier(&mut self, bash: Arc<Bash>) {
+        self.verifier = Some(bash);
+    }
+
+    pub fn verifier(&self) -> Option<&Arc<Bash>> {
+        self.verifier.as_ref()
     }
 
     pub fn background(&self) -> Option<&Arc<Background>> {
