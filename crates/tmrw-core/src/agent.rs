@@ -1574,6 +1574,17 @@ async fn drive_session(
             queued.push_front(Queued::Prompt(Prompt::Sent(text, Vec::new())));
         }
     }
+    if queued.is_empty() && commands_open && session.depth == 0 {
+        match session.prewarm(&mut commands).await {
+            None | Some(Waited::Woken) => {}
+            Some(Waited::Command(None)) => return,
+            Some(Waited::Command(Some(command))) => match Queued::taking(command, &routes).await {
+                Ok(Some(next)) => queued.push_back(next),
+                Ok(None) => {}
+                Err(Closed) => return,
+            },
+        }
+    }
     loop {
         let next = match queued.pop_front() {
             Some(next) => next,

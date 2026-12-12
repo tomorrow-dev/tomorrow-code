@@ -574,6 +574,11 @@ impl ContextBudget {
     /// Whether the session does something of the waits for its person (ADR 0018): someone waits
     /// for the answers, the cost model acts, and the model has a cache that expires. What it
     /// may do, a summary or pings, is the business of the relay.
+    /// Whether a new session warms its cache before its first prompt.
+    pub(crate) fn prewarms(&self) -> bool {
+        self.policy.prewarm && self.waits()
+    }
+
     pub(crate) fn waits(&self) -> bool {
         self.policy.interactive && self.policy.autocompact.enabled() && self.cache_expires()
     }

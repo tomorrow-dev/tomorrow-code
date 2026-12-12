@@ -1996,6 +1996,7 @@ fn context_policy(
 ) -> (ContextPolicy, StagnationThresholds) {
     let defaults = ContextPolicy {
         interactive,
+        prewarm: interactive,
         ..ContextPolicy::default()
     };
     let Some(user_dir) = user_dir else {
@@ -2018,6 +2019,7 @@ fn context_policy(
                 cold_cleanup: settings.cold_cleanup.unwrap_or(defaults.cold_cleanup),
                 compact_prompt: settings.compact_prompt.clone(),
                 interactive,
+                prewarm: interactive,
                 prices: PriceOverride {
                     read: settings.prices.read,
                     write: settings.prices.write,

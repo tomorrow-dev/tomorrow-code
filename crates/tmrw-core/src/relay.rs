@@ -317,6 +317,25 @@ impl Session {
         .await
     }
 
+    /// A new session reads its system prompt and tools into the cache before the first prompt
+    /// comes, so that the first turn starts warm. A prompt cuts it short and is returned; the
+    /// other commands wait for the idle that follows.
+    pub(crate) async fn prewarm(&mut self, commands: &mut mpsc::Receiver<Command>) -> Option<Waited> {
+        if !self.budget.prewarms() || !self.history.is_empty() || !self.relay.held.is_empty() {
+            return None;
+        }
+        let mut held = VecDeque::new();
+        let never = std::future::pending::<()>();
+        tokio::pin!(never);
+        let cut = match unless_prompted(self.ping(), commands, &mut held, never).await {
+            Ok(Ok(_)) => None,
+            Ok(Err(Closed)) => Some(Waited::Command(None)),
+            Err(cut) => Some(cut),
+        };
+        self.relay.held.extend(held);
+        cut
+    }
+
     /// A turn ended, whichever way: the wait for the next prompt starts, with the cache warm.
     pub(crate) fn turn_ended(&mut self) {
         self.relay.planner.turn_ended();

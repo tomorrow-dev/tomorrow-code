@@ -121,6 +121,8 @@ pub struct ContextPolicy {
     pub compact_prompt: Option<String>,
     /// Whether a person waits for the answer.
     pub interactive: bool,
+    /// Whether a new session reads its prefix into the cache before its first prompt.
+    pub prewarm: bool,
     pub prices: PriceOverride,
     pub relay: RelayPolicy,
     /// How long at most the subagents of a fan-out wait for the request that warms the prefix
@@ -143,6 +145,7 @@ impl Default for ContextPolicy {
             cold_cleanup: true,
             compact_prompt: None,
             interactive: true,
+            prewarm: false,
             prices: PriceOverride::default(),
             relay: RelayPolicy::default(),
             stagger: Duration::from_millis(2_000),
