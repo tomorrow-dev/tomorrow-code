@@ -117,6 +117,20 @@ Fichiers : package.json (+2) · pnpm-lock.yaml · src/list.test.ts (+84)
 alternative. Les preuves affichées sont celles de la carte (jamais « tout est vert » face à « 0 sur 2 »).
 Plus de valeur brute (« My suggestion merge ») ni de bouton « OK » seul.
 
+## 5 ter. Notifications (cadré le 2026-12-12)
+
+- Rôle : ce qui s'est passé sans la personne, à relire. Ce qui attend une action reste dans « À toi », jamais
+  ici. Fil chronologique groupé par ticket : livré, décidé pour toi, bloqué, redémarré.
+- Décision prise pour la personne : « Modifier le texte d'une tâche · J'ai choisi : double-clic et bouton
+  Modifier », la question en petit, bouton « Changer » (ouvre les options, l'agent s'adapte) à la place de
+  « Ask again » ; groupées par ticket, repliées au-delà de 3.
+- Erreurs et événements techniques : une phrase humaine (« L'agent d'Initialiser le projet n'a pas pu
+  démarrer »), le détail technique replié ; un événement dépassé (ticket livré depuis) disparaît ; les
+  doublons sont fusionnés.
+- Plus de section « Mes actions » : les actions de la personne s'annulent sur le moment et restent dans le
+  Journal. Le libellé trompeur « Decision taken back » disparaît.
+- Le badge de la cloche ne compte que les nouveautés non lues de ce fil.
+
 ## 6. Ticket, carte, création
 
 - **Création** : un titre suffit (barre du Tableau, `tmrw t "…"`, Cmd-K, mobile avec dictée, capture collée) ;

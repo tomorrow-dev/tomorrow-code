@@ -22,3 +22,4 @@ Vus en direct le 2026-12-12 vers 20 h 30 :
 14. Un clic ouvre l'aide des raccourcis en plein écran (texte compact illisible) ; une requête 422 en console au même moment.
 15. Interface en anglais alors que les tickets sont en français (vérifier la langue choisie et l'appliquer partout).
 16. Bandeau d'astuce persistant en tête de l'Accueil.
+17. Onglet Notifications (spec 5 § 5 ter) : « Decided for you » sans le ticket et avec « Ask again » ; « Updates » avec des échecs périmés de 3 h et une erreur CLI brute (« Input must be provided … --print ») en double ; « My actions » plein de « Decision taken back … · Saved » trompeurs. À refaire selon § 5 ter.
