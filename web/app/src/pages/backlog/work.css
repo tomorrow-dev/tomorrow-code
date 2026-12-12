@@ -916,6 +916,15 @@
   color: var(--muted);
   font-size: var(--fs-xs);
 }
+.wk-cost {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wk-cost.over {
+  color: var(--bad);
+}
 .wk-when {
   flex: none;
   margin-left: auto;

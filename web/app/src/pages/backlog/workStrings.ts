@@ -1,6 +1,9 @@
 /** The words of the Work screens (design v2, `travail-demarrer/`): list, board, item, ideas, milestones, empty states. */
 export const wfr = {
   "wl.title": "Travail",
+  "wk.cost": "{n} tokens",
+  "wk.cost_of": "{n} / {b} tokens",
+  "wk.cost_hint": "Coût du ticket contre l'estimation du cadrage",
   "wk.beat": "{f} en cadrage · {d} en cours · {y} pour toi",
   "wk.pace": "Pilote auto : {n} ticket(s) livré(s) dans l'heure · {d} sur 24 h",
   "wk.pace_none": "Aucun ticket livré depuis 24 h.",
@@ -176,6 +179,9 @@ export const wfr = {
 } as const;
 
 export const wen: Record<keyof typeof wfr, string> = {
+  "wk.cost": "{n} tokens",
+  "wk.cost_of": "{n} / {b} tokens",
+  "wk.cost_hint": "Ticket cost against the framing estimate",
   "wk.beat": "{f} in framing · {d} in progress · {y} for you",
   "wk.pace": "Autopilot: {n} ticket(s) delivered this hour · {d} in 24 h",
   "wk.pace_none": "No ticket delivered in 24 h.",

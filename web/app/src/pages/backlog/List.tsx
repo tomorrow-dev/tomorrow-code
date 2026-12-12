@@ -54,6 +54,38 @@ export function ItemBadge(props: { item: BacklogItem; all?: BacklogItem[] }) {
   );
 }
 
+/** Thousands of tokens, short: `12k`, `1.2M`. */
+function kTokens(n: number): string {
+  return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}k`;
+}
+
+/**
+ * What the item cost against its framing estimate (spec 5 § 7): the tokens its agents reported, over
+ * `budget_tokens`; red past the estimate. Nothing while neither is known.
+ */
+export function ItemCost(props: { item: BacklogItem }) {
+  const spent = () => props.item.sheet.skills_used.reduce((sum, s) => sum + (s.tokens ?? 0), 0);
+  const budget = () => props.item.sheet.budget_tokens;
+  const label = () => {
+    const b = budget();
+    if (b == null) return spent() > 0 ? t("wk.cost", { n: kTokens(spent()) }) : null;
+    return t("wk.cost_of", { n: kTokens(spent()), b: kTokens(b) });
+  };
+  return (
+    <Show when={label()}>
+      {(l) => (
+        <span
+          class="wk-cost"
+          classList={{ over: budget() != null && spent() > (budget() ?? 0) }}
+          title={t("wk.cost_hint")}
+        >
+          {l()}
+        </span>
+      )}
+    </Show>
+  );
+}
+
 /** The project, its colour then its name. */
 export function ProjectTag(props: { id: string }) {
   const color = () => state.projects.find((p) => p.id === props.id)?.color ?? 0;

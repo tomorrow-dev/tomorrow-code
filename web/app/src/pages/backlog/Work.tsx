@@ -33,7 +33,7 @@ import { EmptyBig } from "../shared/EmptyBig";
 import { BOARD, backlogStamp, bumpBacklog, createBoard, loadBacklog } from "./backlog";
 import { parseFilter } from "./filter";
 import { covered, duplicates, handled, type KeyAction, keyAction, STATE_OF, typing, workAsked } from "./keys";
-import List, { ItemBadge, More, ProjectTag, StatusIcon, When } from "./List";
+import List, { ItemBadge, ItemCost, More, ProjectTag, StatusIcon, When } from "./List";
 import { merge } from "./merge";
 import { PaceLine } from "./Pace";
 import { paceOf, setLastPace } from "./pace";
@@ -112,6 +112,7 @@ function Card(props: {
           <ProjectTag id={item().project} />
         </Show>
         <ItemBadge item={item()} all={props.all} />
+        <ItemCost item={item()} />
         <When at={item().updated_at} />
       </div>
     </div>
