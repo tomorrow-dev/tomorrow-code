@@ -2,7 +2,9 @@
 //! master side of its pty, so that the worker outlives the daemon (a restart, `stop
 //! --keep-workers`, a crash) and a new daemon adopts it again.
 //!
-//! The daemon starts `tmrw __pty-guard <socket> <cols> <rows> <cwd> <program> <args>...`. The
+//! The daemon starts `tmrw __pty-guard <socket> <cols> <rows> <cwd> <program>`; the arguments of
+//! the program go in `<id>.args`, named by [`ARGS_FILE_VAR`], never on a command line: a
+//! `pkill -f <word>` of an agent would kill every session whose ticket holds the word. The
 //! guardian listens on the Unix socket first, then starts the program on a new terminal. Each
 //! daemon that connects gets one header line, `{"pid":…,"replay":…}`, with the master descriptor
 //! attached (`SCM_RIGHTS`), then the output the guardian kept while no daemon was there. When the
@@ -11,12 +13,14 @@
 //! so the program never blocks on its output.
 
 use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::io::{self, IoSlice, IoSliceMut, Read, Write};
 use std::os::fd::{AsFd, AsRawFd, OwnedFd};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
@@ -27,6 +31,40 @@ use super::pty;
 
 /// The first argument that makes the binary a guardian.
 pub const GUARD_ARG: &str = "__pty-guard";
+
+/// The variable that names the file of the arguments of a worker, which the worker reads once
+/// and removes, so that the programs it starts in turn keep their own.
+pub const ARGS_FILE_VAR: &str = "TMRW_ARGS_FILE";
+
+/// The arguments of this process, the program first: those of [`ARGS_FILE_VAR`] when the
+/// guardian handed them, else the command line.
+pub fn args_os() -> Vec<OsString> {
+    static HANDED: OnceLock<Option<Vec<String>>> = OnceLock::new();
+    let handed = HANDED.get_or_init(|| {
+        let path = std::env::var_os(ARGS_FILE_VAR)?;
+        let text = std::fs::read_to_string(&path).ok()?;
+        let _ = std::fs::remove_file(&path);
+        serde_json::from_str(&text).ok()
+    });
+    let mut line = std::env::args_os();
+    match handed {
+        Some(args) => line
+            .next()
+            .into_iter()
+            .chain(args.iter().map(OsString::from))
+            .collect(),
+        None => line.collect(),
+    }
+}
+
+/// [`args_os`] after the program, as text.
+pub fn args() -> Vec<String> {
+    args_os()
+        .into_iter()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect()
+}
 
 /// What the guardian keeps of the output while no daemon reads it.
 const KEPT: usize = 256 * 1024;
@@ -91,6 +129,10 @@ impl Guardian {
         self.socket.with_extension("exit")
     }
 
+    fn args_file(&self) -> PathBuf {
+        self.socket.with_extension("args")
+    }
+
     /// Starts the guardian of `program`, in a process group of its own so that what stops the
     /// daemon does not reach it, and takes the worker over. The guardian process is returned to
     /// be waited for.
@@ -112,6 +154,7 @@ impl Guardian {
         }
         let _ = std::fs::remove_file(&self.socket);
         let _ = std::fs::remove_file(self.exit_file());
+        std::fs::write(self.args_file(), json!(args).to_string())?;
         let mut command = std::process::Command::new(program);
         command
             .arg(GUARD_ARG)
@@ -120,10 +163,10 @@ impl Guardian {
             .arg(rows.to_string())
             .arg(cwd)
             .arg(program)
-            .args(args)
             .current_dir(cwd)
             .env_clear()
             .envs(env.iter().map(|(name, value)| (name, value)))
+            .env(ARGS_FILE_VAR, self.args_file())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -196,8 +239,12 @@ impl Guardian {
 
     /// Whether the program of a guardian that is gone succeeded, when it left its end.
     pub fn ended(&self) -> Option<bool> {
-        let text = std::fs::read_to_string(self.exit_file()).ok()?;
-        Some(exit_success(&text))
+        Some(exit_success(&self.end_line()?))
+    }
+
+    /// The end line the guardian left in its file.
+    pub fn end_line(&self) -> Option<String> {
+        std::fs::read_to_string(self.exit_file()).ok()
     }
 
     /// Whether the program of a guardian that is gone was killed by a signal: the service that
@@ -210,6 +257,7 @@ impl Guardian {
     pub fn clean(&self) {
         let _ = std::fs::remove_file(&self.socket);
         let _ = std::fs::remove_file(self.exit_file());
+        let _ = std::fs::remove_file(self.args_file());
     }
 
     fn run(&self, program: &Path, args: &[String], cwd: &Path, size: (u16, u16)) -> io::Result<()> {
@@ -225,7 +273,11 @@ impl Guardian {
         let mut buf = vec![0u8; 8192];
         loop {
             if let Some(status) = child.try_wait()? {
-                let end = format!("{}\n", json!({ "exit": status.code().unwrap_or(-1) }));
+                use std::os::unix::process::ExitStatusExt;
+                let end = format!(
+                    "{}\n",
+                    json!({ "exit": status.code().unwrap_or(-1), "signal": status.signal() })
+                );
                 let _ = std::fs::write(self.exit_file(), &end);
                 if let Some(daemon) = &mut daemon {
                     let _ = daemon.write_all(end.as_bytes());
@@ -304,6 +356,23 @@ fn exit_killed(text: &str) -> bool {
         .is_some_and(|end| end["exit"] == -1)
 }
 
+/// What the end line `{"exit":…,"signal":…}` says of a failure: the exit code, or the signal
+/// that killed the program.
+pub fn exit_cause(text: &str) -> String {
+    let end = text
+        .lines()
+        .find_map(|line| serde_json::from_str::<Value>(line).ok());
+    match end {
+        Some(end) => match (end["signal"].as_i64(), end["exit"].as_i64()) {
+            (Some(signal), _) => format!("killed by signal {signal}"),
+            (None, Some(-1)) => "killed by a signal".to_owned(),
+            (None, Some(code)) => format!("exit code {code}"),
+            (None, None) => "no exit code".to_owned(),
+        },
+        None => "its guardian went without telling its end".to_owned(),
+    }
+}
+
 /// Whether the end line `{"exit":…}` says the program succeeded.
 pub fn exit_success(text: &str) -> bool {
     text.lines()
@@ -311,9 +380,9 @@ pub fn exit_success(text: &str) -> bool {
         .is_some_and(|end| end["exit"] == 0)
 }
 
-/// Waits for the end the guardian tells on `link`: whether the program succeeded. A guardian
-/// that goes without a word (killed) is a failure, unless it left its end in the file.
-pub async fn wait_end(link: UnixStream, guardian: Guardian) -> bool {
+/// Waits for the end line the guardian tells on `link`, else the one it left in the file; empty
+/// when it went without a word (killed), which is a failure.
+pub async fn wait_end(link: UnixStream, guardian: Guardian) -> String {
     use tokio::io::AsyncBufReadExt;
     let mut line = String::new();
     if link.set_nonblocking(true).is_ok()
@@ -322,9 +391,9 @@ pub async fn wait_end(link: UnixStream, guardian: Guardian) -> bool {
         let _ = tokio::io::BufReader::new(link).read_line(&mut line).await;
     }
     if line.trim().is_empty() {
-        return guardian.ended().unwrap_or(false);
+        return guardian.end_line().unwrap_or_default();
     }
-    exit_success(&line)
+    line
 }
 
 #[cfg(test)]
@@ -337,5 +406,14 @@ mod tests {
         assert!(!exit_killed("{\"exit\":1}\n"));
         assert!(!exit_killed("{\"exit\":0}\n"));
         assert!(exit_success("{\"exit\":0}\n"));
+    }
+
+    #[test]
+    fn a_failure_tells_its_signal_or_its_code() {
+        assert_eq!(
+            exit_cause("{\"exit\":-1,\"signal\":15}\n"),
+            "killed by signal 15"
+        );
+        assert_eq!(exit_cause("{\"exit\":2,\"signal\":null}\n"), "exit code 2");
     }
 }

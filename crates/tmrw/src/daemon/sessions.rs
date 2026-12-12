@@ -370,7 +370,7 @@ async fn start(
         name: cli.name.clone(),
         cwd: std::env::current_dir().unwrap_or_default(),
         exe: std::env::current_exe().unwrap_or_default(),
-        args: worker_args(std::env::args().skip(1), cli.prompt.as_deref()),
+        args: worker_args(super::guard::args().into_iter(), cli.prompt.as_deref()),
         prompt,
         env,
         resume_from,
@@ -520,7 +520,7 @@ pub async fn hand_off(
         name: None,
         cwd: std::env::current_dir().unwrap_or_default(),
         exe: std::env::current_exe().unwrap_or_default(),
-        args: worker_args(std::env::args().skip(1), prompt),
+        args: worker_args(super::guard::args().into_iter(), prompt),
         // The turn the screen left goes on in the worker.
         prompt: turn.then(|| super::jobs::CONTINUE.to_owned()),
         env,
@@ -551,7 +551,7 @@ pub async fn fork_off(
         name: None,
         cwd: std::env::current_dir().unwrap_or_default(),
         exe: std::env::current_exe().unwrap_or_default(),
-        args: worker_args(std::env::args().skip(1), None),
+        args: worker_args(super::guard::args().into_iter(), None),
         prompt: prompt
             .map(str::trim)
             .filter(|text| !text.is_empty())

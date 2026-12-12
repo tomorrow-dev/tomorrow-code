@@ -104,7 +104,7 @@ async fn end_subagents_on_signal() {
 }
 
 async fn run() -> ExitCode {
-    let mut cli = match Cli::read(tmrw::wrapper::argv_without_claude_path(std::env::args_os())) {
+    let mut cli = match Cli::read(tmrw::wrapper::argv_without_claude_path(tmrw::daemon::guard::args_os())) {
         Ok(cli) => cli,
         Err(error) => {
             // Claude Code exits 1 on a usage error where clap exits 2; help and version stay 0.
@@ -216,7 +216,7 @@ async fn run() -> ExitCode {
             debug,
             verbose,
         })) => {
-            let args: Vec<String> = std::env::args().skip(1).collect();
+            let args: Vec<String> = tmrw::daemon::guard::args();
             if transport == tmrw::cli::ServeTransport::Http
                 && !tmrw::mcp_serve::transport_placed(&args)
             {
@@ -1065,7 +1065,7 @@ fn in_tmux(
     mode: Option<&str>,
 ) -> ExitCode {
     let mut args = Vec::new();
-    let mut words = std::env::args().skip(1).peekable();
+    let mut words = tmrw::daemon::guard::args().into_iter().peekable();
     while let Some(word) = words.next() {
         let value = match word.as_str() {
             "--tmux" => mode,

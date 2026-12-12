@@ -675,7 +675,7 @@ fn switch_account(session: &str, account: &str, prompt: Option<&str>) -> std::io
         .args(switch_args(
             session,
             account,
-            std::env::args().skip(1),
+            crate::daemon::guard::args().into_iter(),
             prompt,
         ))
         .exec()

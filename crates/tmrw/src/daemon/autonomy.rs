@@ -657,15 +657,29 @@ impl Executor {
                 }
                 // A session that dies once (the network, the provider) is no crash loop: the
                 // step starts again in its worktree, the merged steps before it stay.
+                let cause = card
+                    .cause
+                    .clone()
+                    .unwrap_or_else(|| "no cause recorded".to_owned());
                 if !success && node.kind == NodeKind::Pr && node.attempt < ATTEMPTS {
                     if let Some(log) = &self.log {
                         log(&format!(
-                            "[autonomy] the session of node {} ended in error, the step starts again (attempt {} of {ATTEMPTS})",
+                            "[autonomy] the session of node {} ended in error ({cause}), the step starts again (attempt {} of {ATTEMPTS})",
                             node.id.0,
                             node.attempt + 1
                         ));
                     }
+                    let _ = std::fs::write(
+                        review::side_file(&self.journal, "report", node.id.0),
+                        format!("The previous session ended in error: {cause}."),
+                    );
                     return self.graph.requeue(node.id);
+                }
+                if !success && let Some(log) = &self.log {
+                    log(&format!(
+                        "[autonomy] the session of node {} ended in error ({cause})",
+                        node.id.0
+                    ));
                 }
                 self.graph.finish(
                     node.id,
@@ -676,7 +690,7 @@ impl Executor {
                         issue: if success {
                             "exited".to_owned()
                         } else {
-                            "crash loop".to_owned()
+                            format!("crash loop: {cause}")
                         },
                         cost_micro_usd: None,
                         proofs: vec![],

@@ -311,6 +311,7 @@ impl Federation {
                     args: Vec::new(),
                     pilot: false,
                     stopped: false,
+                    cause: None,
                 },
             })
             .collect()

@@ -519,6 +519,7 @@ mod tests {
             args: args.iter().map(|arg| (*arg).to_owned()).collect(),
             pilot: false,
             stopped: false,
+            cause: None,
         };
         let queue = [
             Waiting {

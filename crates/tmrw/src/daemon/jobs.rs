@@ -82,6 +82,7 @@ impl Card {
     fn lost(&mut self) {
         if !self.pilot {
             self.crashes += 1;
+            self.cause = Some("the daemon lost it as it stopped".to_owned());
         }
     }
 
@@ -128,6 +129,10 @@ pub struct Card {
     /// The person stopped the session last time it ended; kept in the file only.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped: bool,
+    /// Why the session ended in error last time: how the program ended, then the last line of
+    /// its output that names the failure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<String>,
 }
 
 impl Card {
@@ -528,9 +533,10 @@ impl Jobs {
         let adopted = match guardian.adopt() {
             Ok(adopted) => adopted,
             Err(_) => {
-                let Some(success) = guardian.ended() else {
+                let Some(end) = guardian.end_line() else {
                     return false;
                 };
+                let success = guard::exit_success(&end);
                 let pilot = self.lock().jobs.get(id).is_some_and(|job| job.card.pilot);
                 if pilot && guardian.killed() {
                     // The service took the worker down with it: the pilot's session goes on.
@@ -543,8 +549,10 @@ impl Jobs {
                     job.card.updated = now();
                     if success {
                         job.card.crashes = 0;
+                        job.card.cause = None;
                     } else {
                         job.card.crashes += 1;
+                        job.card.cause = Some(guard::exit_cause(&end));
                     }
                     if !job.card.pilot {
                         self.notice_end(job, success, &[]);
@@ -719,6 +727,7 @@ impl Jobs {
             args: launch.args.clone(),
             pilot,
             stopped: false,
+            cause: None,
         };
         self.write_card(&card);
         inner.jobs.insert(
@@ -792,9 +801,9 @@ impl Jobs {
         let jobs = self.clone();
         let id = id.to_owned();
         tokio::spawn(async move {
-            let success = guard::wait_end(link, guardian.clone()).await;
+            let end = guard::wait_end(link, guardian.clone()).await;
             guardian.clean();
-            jobs.exited(&id, pid, success);
+            jobs.exited(&id, pid, &end);
         });
         Ok(Worker {
             pty,
@@ -855,7 +864,8 @@ impl Jobs {
         });
     }
 
-    fn exited(&self, id: &str, pid: u32, success: bool) {
+    fn exited(&self, id: &str, pid: u32, end: &str) {
+        let success = guard::exit_success(end);
         let mut inner = self.lock();
         if let Some(job) = inner.jobs.get_mut(id)
             && job.worker.as_ref().is_some_and(|worker| worker.pid == pid)
@@ -878,8 +888,14 @@ impl Jobs {
             job.card.updated = now();
             if success {
                 job.card.crashes = 0;
+                job.card.cause = None;
             } else if !job.stopping {
                 job.card.crashes += 1;
+                job.card.cause = Some(format!(
+                    "{}: {}",
+                    guard::exit_cause(end),
+                    failure_cause(&tail)
+                ));
             }
             job.card.stopped = job.stopping;
             if job.card.kind == Kind::Background && !job.stopping && !job.card.pilot {
@@ -1178,6 +1194,7 @@ impl Jobs {
                 args: Vec::new(),
                 pilot: false,
                 stopped: false,
+                cause: None,
             };
             Job {
                 launch: Launch {
@@ -1479,6 +1496,7 @@ mod tests {
             args: Vec::new(),
             pilot: false,
             stopped: false,
+            cause: None,
         }
     }
 
