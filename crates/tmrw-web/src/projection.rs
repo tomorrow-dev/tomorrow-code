@@ -42,6 +42,18 @@ pub struct SessionIdentity {
 }
 
 /// The text block a page holds at its index of a turn.
+/// The text of a block that streams: an answer, or the reasoning still running.
+fn streamed_text(block: &Block) -> Option<&str> {
+    match block {
+        Block::Text { text } => Some(text),
+        Block::Step { step } if step.id == "thinking" => match step.body.as_slice() {
+            [BodyPart::Text { text }] => Some(text),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 struct SentText {
     turn: String,
     index: u32,
@@ -466,18 +478,16 @@ impl SessionProjection {
     /// The held change as the pages get it: a text block that grew since the last delta goes out as
     /// what it added (the whole block each time would make the stream grow with the square of the answer).
     fn release(&mut self, change: DetailChange) -> DetailChange {
-        let DetailChange::BlockSet {
-            turn,
-            index,
-            block: Block::Text { text },
-        } = &change
-        else {
+        let DetailChange::BlockSet { turn, index, block } = &change else {
+            return change;
+        };
+        let Some(text) = streamed_text(block) else {
             return change;
         };
         let known = self.sent.replace(SentText {
             turn: turn.clone(),
             index: *index,
-            text: text.clone(),
+            text: text.to_owned(),
         });
         match known {
             Some(known)
@@ -1352,16 +1362,13 @@ impl SessionProjection {
         if streaming {
             self.held = Some(change);
         } else {
-            if let DetailChange::BlockSet {
-                turn,
-                index,
-                block: Block::Text { text },
-            } = &change
+            if let DetailChange::BlockSet { turn, index, block } = &change
+                && let Some(text) = streamed_text(block)
             {
                 self.sent = Some(SentText {
                     turn: turn.clone(),
                     index: *index,
-                    text: text.clone(),
+                    text: text.to_owned(),
                 });
             }
             out.push(change);
@@ -2741,6 +2748,42 @@ mod tests {
         let turns = page.detail().turns;
         assert_eq!(turns.len(), 1);
         assert_eq!(turns[0].user.text, "then the docs\nread @a.rs");
+    }
+
+    #[test]
+    fn the_reasoning_that_streams_goes_out_as_what_it_added() {
+        let mut page = SessionProjection::new(identity("s"));
+        let session_id = SessionId("s".into());
+        let piece = |text: &str| Event::ThinkingDelta {
+            session_id: session_id.clone(),
+            text: text.into(),
+        };
+        page.apply(
+            &Event::TurnStarted {
+                session_id: session_id.clone(),
+                at: 1,
+            },
+            1,
+        );
+        assert!(!page.apply(&piece("a"), 1).is_empty());
+        assert!(page.apply(&piece("b"), 1).is_empty());
+        let flushed = page.flush();
+        assert!(
+            matches!(
+                flushed.as_slice(),
+                [DetailDelta { change: DetailChange::BlockAppend { index: 0, from: 1, text, .. }, .. }]
+                    if text == "b"
+            ),
+            "{flushed:?}"
+        );
+        page.apply(&piece("c"), 1);
+        assert!(
+            matches!(
+                page.flush().as_slice(),
+                [DetailDelta { change: DetailChange::BlockAppend { from: 2, text, .. }, .. }]
+                    if text == "c"
+            )
+        );
     }
 
     #[test]

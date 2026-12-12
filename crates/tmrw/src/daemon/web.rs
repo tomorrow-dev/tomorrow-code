@@ -33,8 +33,9 @@ const KEPT: usize = 512;
 const SNOOZE: std::time::Duration = std::time::Duration::from_secs(3600);
 /// Room of the live feeds; a client further behind starts over from a snapshot.
 const LIVE: usize = 1024;
-/// How long the pieces of a streaming block gather before they go to the pages.
-const HOLD: std::time::Duration = std::time::Duration::from_millis(50);
+/// How long the pieces of a streaming block gather before they go to the pages: the beat of the
+/// terminal (about 30 frames a second), now that a beat sends only what was added.
+const HOLD: std::time::Duration = std::time::Duration::from_millis(33);
 /// A client with more than this waiting on its connection cannot keep up: the pieces go out one
 /// beat in [`SLOW_STRIDE`] until the backlogs are gone.
 const SLOW_BACKLOG: usize = 8 * 1024;

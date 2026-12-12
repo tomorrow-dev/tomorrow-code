@@ -2,6 +2,7 @@ import { createRoot, mapArray } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { describe, expect, it } from "vitest";
 import type { SessionDetail } from "./gen/SessionDetail";
+import type { Step } from "./gen/Step";
 import { applyDetailDelta, runsOf } from "./sessionState";
 
 const empty = (): SessionDetail => ({
@@ -76,6 +77,27 @@ describe("applyDetailDelta", () => {
       change: { op: "block_append", turn: "t", index: 0, from: 2, text: "é😀" },
     });
     expect(d.turns[0]?.blocks[0]).toEqual({ block: "text", text: "abé😀" });
+  });
+
+  it("goes on with the reasoning that streams", () => {
+    const d = empty();
+    const step: Step = {
+      id: "thinking",
+      kind: "reasoning",
+      title: "Thinking",
+      summary: null,
+      added: null,
+      removed: null,
+      status: "running",
+      body: [{ part: "text", text: "ab" }],
+    };
+    applyDetailDelta(d, {
+      seq: 2,
+      change: { op: "block_set", turn: "t", index: 0, block: { block: "step", step: structuredClone(step) } },
+    });
+    applyDetailDelta(d, { seq: 3, change: { op: "block_append", turn: "t", index: 0, from: 2, text: "c" } });
+    const block = d.turns[0]?.blocks[0];
+    expect(block?.block === "step" && block.step.body[0]).toEqual({ part: "text", text: "abc" });
   });
 
   it("keeps the identity of a block that streams, and of the head", () => {
