@@ -2510,6 +2510,23 @@ fn proofs_of(journal: &Path, mission: &str) -> Vec<(String, String)> {
 /// the local merge made). An item found `done` while a PR node of it is unfinished, or failed
 /// with no merge, was marked by something else than the merge (an agent editing the file): it is
 /// put back, `test` when its merge waits for a person, `blocked` when nothing is left to merge.
+/// Whether a pending node depends, directly or not, on a node that failed.
+fn stranded(graph: &TaskGraph, id: tmrw_store::NodeId) -> bool {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut todo: Vec<_> = graph.depends_on(id).collect();
+    while let Some(dep) = todo.pop() {
+        if !seen.insert(dep) {
+            continue;
+        }
+        match graph.node(dep).map(|node| node.state) {
+            Some(NodeState::Failed) => return true,
+            Some(_) => todo.extend(graph.depends_on(dep)),
+            None => {}
+        }
+    }
+    false
+}
+
 fn unmerged_done(graph: &TaskGraph, is_done: impl Fn(&str) -> bool) -> Vec<(String, Change)> {
     // (live node, waiting for a person, failed node, merged node)
     let mut by_ticket: BTreeMap<&str, (bool, bool, bool, bool)> = BTreeMap::new();
@@ -2521,6 +2538,11 @@ fn unmerged_done(graph: &TaskGraph, is_done: impl Fn(&str) -> bool) -> Vec<(Stri
         else {
             continue;
         };
+        // A step that waits on a step that failed never runs: what is left of an attempt the pilot
+        // gave up is not work in progress, and must not pull a finished item back.
+        if node.state == NodeState::Pending && stranded(graph, node.id) {
+            continue;
+        }
         let entry = by_ticket.entry(ticket).or_default();
         match node.state {
             NodeState::Done => entry.3 = true,
