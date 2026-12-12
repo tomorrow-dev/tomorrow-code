@@ -57,6 +57,19 @@ attendait des réponses invisibles.
   « À toi » (tests humains, décisions en attente, hypothèses prises), coût et temps (total, par ticket,
   écart à l'estimation). Pas de lien « Essayer » dans ce lot.
 
+- **Tickets créés à la main** (cadré le 2026-12-12) : un titre suffit (« Plus » déplie description,
+  critères, priorité, jalon, parent, dépendances ; capture ou lien collés). Autopilot éteint, rien n'est
+  cadré seul : bouton « Cadrer » (lecture seule, remplit la fiche) puis « Démarrer ». Les critères écrits par
+  la personne ne sont jamais supprimés : le cadrage ajoute leur commande de preuve, signale un critère
+  invérifiable avec une reformulation, et peut en suggérer d'autres marqués « proposé ». Les tickets que
+  l'agent propose en session directe arrivent dans Idées après l'accord de la personne, avec un lien vers
+  la session.
+- **Outil externe** : une question « À toi » sur un ticket venu de GitHub/Linear/Jira est postée en
+  commentaire avec ses options ; y répondre là-bas (« ok » = recommandation) ou dans tmrw règle les deux.
+  Source de vérité et synchronisation des issues et PR : à cadrer.
+- **Équipe** : chaque ticket a un responsable (créateur ou assigné) qui reçoit ses questions ; à défaut, le
+  responsable du projet. Allumer l'Autopilot et changer son budget sont réservés aux responsables du projet.
+
 ## Consequences
 
 Renommage dans le TUI, le web, la CLI (`tmrw pilot` garde son nom en alias de `tmrw autopilot`), la config
