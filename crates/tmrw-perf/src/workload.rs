@@ -235,7 +235,85 @@ pub fn sse_stream() -> Vec<u8> {
     out.into_bytes()
 }
 
+/// A complete Anthropic SSE stream of one assistant message: `text` in deltas of `delta` bytes,
+/// then a `tool_use` of `tool` (name, input) when there is one. The stop reason follows.
+pub fn sse_message(text: &str, delta: usize, tool: Option<(&str, serde_json::Value)>) -> Vec<u8> {
+    let mut out = String::new();
+    let mut event = |name: &str, data: serde_json::Value| {
+        out.push_str(&format!("event: {name}\ndata: {data}\n\n"));
+    };
+    event(
+        "message_start",
+        json!({ "type": "message_start", "message": { "id": "msg_load", "type": "message", "role": "assistant", "model": "claude-sonnet-4-5", "content": [], "stop_reason": null, "usage": { "input_tokens": 25, "output_tokens": 1 } } }),
+    );
+    event(
+        "content_block_start",
+        json!({ "type": "content_block_start", "index": 0, "content_block": { "type": "text", "text": "" } }),
+    );
+    for piece in text.as_bytes().chunks(delta) {
+        event(
+            "content_block_delta",
+            json!({ "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": String::from_utf8_lossy(piece) } }),
+        );
+    }
+    event(
+        "content_block_stop",
+        json!({ "type": "content_block_stop", "index": 0 }),
+    );
+    let stop = match tool {
+        Some((name, input)) => {
+            event(
+                "content_block_start",
+                json!({ "type": "content_block_start", "index": 1, "content_block": { "type": "tool_use", "id": "toolu_live", "name": name, "input": {} } }),
+            );
+            event(
+                "content_block_delta",
+                json!({ "type": "content_block_delta", "index": 1, "delta": { "type": "input_json_delta", "partial_json": input.to_string() } }),
+            );
+            event(
+                "content_block_stop",
+                json!({ "type": "content_block_stop", "index": 1 }),
+            );
+            "tool_use"
+        }
+        None => "end_turn",
+    };
+    event(
+        "message_delta",
+        json!({ "type": "message_delta", "delta": { "stop_reason": stop }, "usage": { "output_tokens": 120 } }),
+    );
+    event("message_stop", json!({ "type": "message_stop" }));
+    out.into_bytes()
+}
+
 /// The size of a message as the API would receive it, to report how much a history weighs.
 pub fn wire_len(messages: &[Message]) -> usize {
     serde_json::to_string(messages).map_or(0, |json| json.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use tmrw_provider::{ContentBlock, StopReason, StreamEvent, bench};
+
+    use super::sse_message;
+
+    #[test]
+    fn sse_message_decodes_to_the_message_it_describes() {
+        let sse = sse_message(
+            "I will read it.",
+            4,
+            Some(("Read", serde_json::json!({ "file_path": "/a" }))),
+        );
+        let events = bench::decode_events(&sse, 7).expect("decodes");
+        let Some(StreamEvent::MessageDone {
+            message,
+            stop_reason,
+            ..
+        }) = events.last()
+        else {
+            panic!("no MessageDone: {events:?}");
+        };
+        assert_eq!(*stop_reason, StopReason::ToolUse);
+        assert!(matches!(&message.content[1], ContentBlock::ToolUse { name, .. } if name == "Read"));
+    }
 }

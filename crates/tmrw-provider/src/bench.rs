@@ -4,7 +4,7 @@
 use crate::anthropic::prepare;
 use crate::shared::{self, Body};
 use crate::sse::{Decoder, SseParser};
-use crate::{Endpoint, OpenAiProvider, Request, compat, gemini};
+use crate::{Endpoint, OpenAiProvider, ProviderError, Request, StreamEvent, compat, gemini};
 
 /// The adapters whose request bodies the benches build.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,4 +97,25 @@ pub fn decode_stream(sse: &[u8], chunk_size: usize) -> usize {
         }
     }
     events
+}
+
+/// Frames and decodes an SSE stream delivered in `chunk_size` pieces and returns its events, the
+/// way the Anthropic adapter turns a response into [`StreamEvent`]s: for a provider that replays
+/// a recorded stream through the real decoder.
+///
+/// # Errors
+/// When a payload does not decode.
+pub fn decode_events(sse: &[u8], chunk_size: usize) -> Result<Vec<StreamEvent>, ProviderError> {
+    let mut parser = SseParser::default();
+    let mut decoder = Decoder::default();
+    let mut events = Vec::new();
+    for chunk in sse.chunks(chunk_size) {
+        for payload in parser.push(chunk) {
+            events.extend(decoder.feed(&payload)?);
+        }
+    }
+    for payload in parser.finish() {
+        events.extend(decoder.feed(&payload)?);
+    }
+    Ok(events)
 }

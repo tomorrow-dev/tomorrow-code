@@ -2,7 +2,7 @@
 //! one live turn on every session at once.
 //!
 //! It drives `tmrw_core::Core` in-process on a multi-thread runtime of 2 to 4 workers, like `tmrw`
-//! itself, with a scripted provider, the real tool registry and the journal writer: every message
+//! itself, with a scripted provider replaying Anthropic SSE streams through the real decoder, the real tool registry and the journal writer: every message
 //! of the live turns is committed. One *point* is one `(sessions, turns)`
 //! pair measured in a process of its own, so that the heap of a previous point does not blur
 //! `RssAnon`; `run_points` launches them and takes the median of several runs.
@@ -50,10 +50,8 @@ use futures::StreamExt;
 use futures::stream::{BoxStream, SelectAll};
 use serde::{Deserialize, Serialize};
 use tmrw_core::{AgentConfig, Command, Core, Event, JournaledMessage, ResumedHistory, SessionId};
-use tmrw_provider::{
-    Capabilities, ContentBlock, Message, Provider, ProviderError, Request, Role, SharedMessage,
-    StopReason, StreamEvent, Usage,
-};
+use tmrw_provider::bench;
+use tmrw_provider::{Capabilities, Provider, ProviderError, Request, SharedMessage, StreamEvent};
 use tmrw_store::{Journal, Writer};
 use tmrw_tools::ToolRegistry;
 
@@ -77,10 +75,38 @@ pub struct Point {
     pub values: BTreeMap<String, f64>,
 }
 
-/// Replays what a model does for the turn: reads a file, then answers in a few deltas. It keeps
-/// nothing of the requests it receives.
+/// Replays what a model does for the turn: reads a file, then answers in a few deltas. Each
+/// answer is a recorded Anthropic SSE stream, decoded by the adapter's own parser and decoder
+/// for every request, network excluded. It keeps nothing of the requests it receives.
 struct Scripted {
-    file: String,
+    read: Vec<u8>,
+    answer: Vec<u8>,
+    summary: Vec<u8>,
+}
+
+impl Scripted {
+    /// The size of the pieces the streams arrive in, about one TLS record.
+    const CHUNK: usize = 1_400;
+
+    fn new(file: &str) -> Self {
+        Self {
+            read: workload::sse_message(
+                "I will read the file first.",
+                40,
+                Some(("Read", serde_json::json!({ "file_path": file }))),
+            ),
+            answer: workload::sse_message(
+                &"The file is read and the change is in place. ".repeat(6),
+                40,
+                None,
+            ),
+            summary: workload::sse_message(
+                "<summary>The files were read and the changes made.</summary>",
+                40,
+                None,
+            ),
+        }
+    }
 }
 
 impl Provider for Scripted {
@@ -96,54 +122,14 @@ impl Provider for Scripted {
             .messages
             .last()
             .is_some_and(|last| last.content_json().contains("Primary Request and Intent"));
-        let usage = Usage {
-            input_tokens: 25,
-            output_tokens: 120,
-            ..Usage::default()
+        let sse = match (summary, after_tool) {
+            (true, _) => &self.summary,
+            (false, true) => &self.answer,
+            (false, false) => &self.read,
         };
-        let events = if after_tool || summary {
-            let reply = match summary {
-                true => "<summary>The files were read and the changes made.</summary>".to_owned(),
-                false => "The file is read and the change is in place. ".repeat(6),
-            };
-            let mut events: Vec<_> = reply
-                .as_bytes()
-                .chunks(40)
-                .map(|chunk| {
-                    Ok(StreamEvent::TextDelta {
-                        text: String::from_utf8_lossy(chunk).into_owned(),
-                    })
-                })
-                .collect();
-            events.push(Ok(StreamEvent::MessageDone {
-                message: Message {
-                    role: Role::Assistant,
-                    content: vec![ContentBlock::text(reply)],
-                },
-                usage,
-                stop_reason: StopReason::EndTurn,
-            }));
-            events
-        } else {
-            let say = "I will read the file first.";
-            vec![
-                Ok(StreamEvent::TextDelta { text: say.into() }),
-                Ok(StreamEvent::MessageDone {
-                    message: Message {
-                        role: Role::Assistant,
-                        content: vec![
-                            ContentBlock::text(say),
-                            ContentBlock::ToolUse {
-                                id: "toolu_live".into(),
-                                name: "Read".into(),
-                                input: serde_json::json!({ "file_path": self.file }),
-                            },
-                        ],
-                    },
-                    usage,
-                    stop_reason: StopReason::ToolUse,
-                }),
-            ]
+        let events = match bench::decode_events(sse, Self::CHUNK) {
+            Ok(events) => events.into_iter().map(Ok).collect(),
+            Err(error) => vec![Err(error)],
         };
         futures::stream::iter(events).boxed()
     }
@@ -192,9 +178,7 @@ pub async fn run_point(
     let writer = Writer::start(&journal_path).map_err(|error| error.to_string())?;
     let root = dir.path().to_path_buf();
     let core = Core::new(AgentConfig {
-        provider: Arc::new(Scripted {
-            file: file.to_string_lossy().into_owned(),
-        }),
+        provider: Arc::new(Scripted::new(&file.to_string_lossy())),
         tools: Arc::new(move || ToolRegistry::core(&root)),
         model: "claude-sonnet-4-5".into(),
         system: workload::text(&mut workload::Rng::new(7), 8_000).into(),
