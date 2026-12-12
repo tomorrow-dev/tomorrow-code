@@ -28,11 +28,16 @@ export const notices = () => {
   return [...read().filter((r) => !live.some((d) => d.id === r.id)), ...live];
 };
 
+/** The notices already told to the daemon as read. */
+const told = new Set<string>();
+
 /** Opening the bell reads the notices: the daemon settles them, so the decision page no longer shows them. One
  * that offers a retry waits for its answer. */
 function acknowledge(): void {
-  const seen = state.decisions.filter((d) => !asksYou(d) && d.action !== "daemon.retry");
+  // Each notice is read once: opening the bell again before the daemon took it out asks nothing twice.
+  const seen = state.decisions.filter((d) => !asksYou(d) && d.action !== "daemon.retry" && !told.has(d.id));
   if (seen.length === 0) return;
+  for (const d of seen) told.add(d.id);
   setRead((r) => [...r.filter((x) => !seen.some((d) => d.id === x.id)), ...seen]);
   for (const d of seen)
     void send({ cmd: "resolve_decision", id: d.id, choice: d.action, note: null, edited: null });

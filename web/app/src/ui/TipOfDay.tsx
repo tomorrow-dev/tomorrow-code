@@ -26,15 +26,33 @@ async function load(place: string): Promise<Key | null> {
   }
 }
 
+const today = () => new Date().toDateString();
+
+/** Whether the person closed the tip of `place` today: it does not come back before tomorrow. */
+function closedToday(place: string): boolean {
+  try {
+    return localStorage.getItem(`tipday.closed.${place}`) === today();
+  } catch {
+    return false;
+  }
+}
+
 /** The tip of the day of a page: one discreet line, closed with ×, or turned off for good. The daemon keeps
  * the day and the tips shown, for the terminal too. */
-export function TipOfDay(props: { place: "home" | "work" | "sessions" }) {
+export function TipOfDay(props: { place: "work" | "sessions" }) {
   // Read after the page, never in its Suspense: the line comes when it comes.
   const [text, setText] = createSignal<Key | null>(null);
-  onMount(() => void load(props.place).then(setText));
+  onMount(() => {
+    if (!closedToday(props.place)) void load(props.place).then(setText);
+  });
   const [gone, setGone] = createSignal(false);
   const close = () => {
     setGone(true);
+    try {
+      localStorage.setItem(`tipday.closed.${props.place}`, today());
+    } catch {
+      // Without storage, the daemon still keeps the tip closed for the day.
+    }
     void http("/api/tip/close", { method: "POST" }, { background: true }).catch(() => undefined);
   };
   const off = () => {

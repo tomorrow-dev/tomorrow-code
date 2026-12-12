@@ -139,7 +139,11 @@ function useShortcuts() {
       }
       return;
     }
+    // Only a real « ? » typed on the page opens the help: not a repeat, not a key an extension or a
+    // dictation sends, not one aimed at a button or a link the person just clicked.
     if (e.key === "?") {
+      if (!e.isTrusted || e.repeat || (e.target instanceof Element && e.target.closest("button, a, [role]")))
+        return;
       e.preventDefault();
       setKeysOpen(!keysOpen());
     } else if (e.key === "g") chord = Date.now();
