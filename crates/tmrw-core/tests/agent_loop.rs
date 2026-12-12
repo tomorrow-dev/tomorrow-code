@@ -2615,3 +2615,102 @@ impl Provider for GatedProvider {
             .boxed()
     }
 }
+
+/// A command that changes the worktree, counted.
+struct Change(Arc<std::sync::atomic::AtomicUsize>);
+
+impl Tool for Change {
+    fn spec(&self) -> ToolSpec {
+        ToolSpec {
+            defer_loading: false,
+            name: "Bash".into(),
+            description: String::new(),
+            input_schema: json!({ "type": "object" }),
+        }
+    }
+
+    fn call(&self, _input: Value) -> BoxFuture<'_, Result<String, String>> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Box::pin(async { Ok("done".into()) })
+    }
+}
+
+/// A reviewer: a review of the first change never ends, the others give the verdicts in order.
+struct Reviewer {
+    changes: Arc<std::sync::atomic::AtomicUsize>,
+    verdicts: Mutex<VecDeque<&'static str>>,
+}
+
+impl tmrw_tools::Forker for Reviewer {
+    fn judges(&self) -> Vec<String> {
+        vec!["reviewer".into()]
+    }
+
+    fn fork(
+        &self,
+        _agent: &str,
+        _description: &str,
+        _prompt: String,
+        _steering: tmrw_tools::Steering,
+    ) -> BoxFuture<'_, Result<String, String>> {
+        let stale = self.changes.load(std::sync::atomic::Ordering::SeqCst) < 2;
+        Box::pin(async move {
+            if stale {
+                futures::future::pending::<()>().await;
+            }
+            Ok(self.verdicts.lock().unwrap().pop_front().unwrap().into())
+        })
+    }
+
+    fn subtask(&self, _task: String) -> BoxFuture<'_, Result<String, String>> {
+        Box::pin(async { Err("no subtask here".into()) })
+    }
+}
+
+#[tokio::test]
+async fn the_review_starts_after_each_change_and_only_the_last_one_judges() {
+    let dir = tempfile::tempdir().unwrap();
+    let provider = ScriptedProvider::new(vec![
+        tool_reply("t1", "Bash", json!({}), usage(1, 1)),
+        tool_reply("t2", "Bash", json!({}), usage(1, 1)),
+        text_reply("done", 1, 1),
+        tool_reply("t3", "Bash", json!({}), usage(1, 1)),
+        text_reply("fixed", 1, 1),
+    ]);
+    let changes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let reviewer = Arc::new(Reviewer {
+        changes: changes.clone(),
+        verdicts: Mutex::new(["VERDICT: block\nthe name is wrong", "VERDICT: ok"].into()),
+    });
+    let forker: Arc<dyn tmrw_tools::Forker> = reviewer.clone();
+    let core = Core::new(AgentConfig {
+        tools: Arc::new(move || {
+            let mut tools = ToolRegistry::new();
+            tools.register(Change(changes.clone()));
+            tools
+        }),
+        ..config(provider.clone(), dir.path())
+    })
+    .with_forker(Arc::downgrade(&forker));
+    let mut session = Harness::resume(&core, sid(), Vec::new());
+
+    session.prompt("rename it").await;
+    let events = session.turn().await;
+
+    // The review of the first change was stopped by the second; the second's verdict sent the
+    // model back, the review of the fix let it deliver.
+    assert!(
+        matches!(events.last(), Some(Event::TurnEnd { .. })),
+        "{events:?}"
+    );
+    assert!(reviewer.verdicts.lock().unwrap().is_empty());
+    let requests = provider.requests();
+    assert_eq!(requests.len(), 5);
+    assert!(
+        texts_of(&requests[3])
+            .iter()
+            .any(|text| text.contains("the name is wrong")),
+        "{:?}",
+        texts_of(&requests[3])
+    );
+}

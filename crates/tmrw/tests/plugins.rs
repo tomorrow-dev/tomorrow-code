@@ -48,9 +48,9 @@ impl Scripted {
     /// The text of the first tool result the model got back.
     fn tool_result(&self) -> String {
         let requests = self.requests.lock().unwrap();
-        requests[1]
-            .messages
+        requests
             .iter()
+            .flat_map(|request| request.messages.iter())
             .map(SharedMessage::message)
             .flat_map(|message| message.content)
             .find_map(|block| match block {
@@ -63,7 +63,21 @@ impl Scripted {
 
 impl Provider for Scripted {
     fn stream(&self, request: Request) -> BoxStream<'static, Result<StreamEvent, ProviderError>> {
+        // The cold reviewers run beside the conversation: they get their verdict whatever the
+        // order of the calls.
+        let reviews = request
+            .messages
+            .iter()
+            .flat_map(|message| message.message().content)
+            .any(|block| matches!(block, ContentBlock::Text { text, .. } if text.contains("Review the change made")));
         self.requests.lock().unwrap().push(request);
+        if reviews {
+            return futures::stream::iter(reply(
+                ContentBlock::text("VERDICT: ok"),
+                StopReason::EndTurn,
+            ))
+            .boxed();
+        }
         let script = self.scripts.lock().unwrap().pop_front().unwrap_or_else(|| {
             vec![Err(ProviderError {
                 kind: ErrorKind::Server,
@@ -231,8 +245,6 @@ async fn bash_finds_the_bin_of_a_plugin_and_its_hook_runs() {
             StopReason::ToolUse,
         ),
         done(),
-        // The plugin's `reviewer` (role `reviewer`) judges the turn that ran a command.
-        reply(ContentBlock::text("VERDICT: ok"), StopReason::EndTurn),
     ]);
 
     let (code, _, err) = home

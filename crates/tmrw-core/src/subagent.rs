@@ -46,6 +46,17 @@ tokio::task_local! {
     static SPENDING: Spending;
 }
 
+/// `task`, carrying the session that counts what its subagents cost into another task.
+pub(crate) fn carried<F: Future>(task: F) -> impl Future<Output = F::Output> {
+    let spending = Spending::current();
+    async move {
+        match spending {
+            Some(spending) => spending.around(task).await,
+            None => task.await,
+        }
+    }
+}
+
 /// The session that counts what the subagents started in its task cost: the main conversation,
 /// told through its events, whatever the depth of the subagent.
 #[derive(Clone)]
@@ -708,6 +719,7 @@ impl Subagents {
             forker: None,
             reviews: 0,
             wrote: false,
+            ahead: None,
             todo_required: false,
             history: History::default(),
             depth,

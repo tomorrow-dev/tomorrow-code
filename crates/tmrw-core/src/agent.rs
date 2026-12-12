@@ -577,6 +577,7 @@ impl Core {
                 forker: self.forker.clone(),
                 reviews: 0,
                 wrote: false,
+                ahead: None,
                 todo_required: self.unattended.is_some(),
                 frozen_head: history.opens_with_context(),
                 cache: CacheLedger::resumed(
@@ -709,6 +710,8 @@ pub(crate) struct Session {
     /// A tool that may change the worktree ran since the cold reviewers last passed: a turn that
     /// only read has nothing for them to judge.
     pub(crate) wrote: bool,
+    /// The cold review started on the diff of the last change, while the model answers.
+    pub(crate) ahead: Option<crate::delivery::ReviewAhead>,
     /// An unattended session must keep a todo list: told once when a turn that did work ends without one.
     pub(crate) todo_required: bool,
     /// The conversation the requests send; the journal keeps the messages as they were produced.
@@ -2062,6 +2065,7 @@ impl Session {
         })
         .await?;
         self.turn_results = 0;
+        self.ahead = None;
         self.steps.begin(self.calls);
         self.route().await;
         if self.delegation.takes(&self.model) {
@@ -2394,9 +2398,8 @@ impl Session {
             }
 
             tools_since_stop = true;
-            self.wrote |= tool_uses
-                .iter()
-                .any(|(_, name, _)| !self.reads_only(name));
+            let writes = tool_uses.iter().any(|(_, name, _)| !self.reads_only(name));
+            self.wrote |= writes;
             let batch = self.hooks.lists_batches().then(|| tool_uses.clone());
             // A call that answers in place of the model (`StructuredOutput`) ends the turn once
             // it succeeds, if every other call of the message succeeded too.
@@ -2468,6 +2471,9 @@ impl Session {
                 _ => Vec::new(),
             };
             let (mut results, tool_stop, deferred) = self.run_tools(tool_uses, room).await?;
+            if writes {
+                self.review_ahead();
+            }
             self.collect_proofs(&provers, &results).await?;
             for (id, request) in effort_requests {
                 let answer = self.answer_effort(&request).await;
