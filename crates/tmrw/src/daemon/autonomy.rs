@@ -319,6 +319,15 @@ impl Executor {
             {
                 self.transitions.record(&ticket, change);
             }
+            // An item its workflow works on is in progress all along, even when a checkout brought
+            // back an older state of its file.
+            for (ticket, change) in
+                unmerged_done(&self.graph, |ticket| item_is(ticket, Status::Todo))
+            {
+                if matches!(change, Change::Status(_)) {
+                    self.transitions.record(&ticket, change);
+                }
+            }
             let delivered = merged_through(&self.graph, |ticket| {
                 item_is(ticket, Status::Doing) || item_is(ticket, Status::Test)
             });
