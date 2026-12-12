@@ -224,11 +224,16 @@ impl Pilot {
             self.idle = "the limit of items in progress is reached: it waits for one to finish before starting another";
             return Ok(false);
         }
+        // On autopilot an item in framing whose dependencies are delivered starts: its planner
+        // frames it as the session begins.
+        let autopilot = super::level::in_force(&self.root) == tmrw_config::Level::Autopilot;
         let mut open: Vec<&Ticket> = snapshot
             .tickets()
             .iter()
             .filter(|ticket| !ticket.is_delivered())
-            .filter(|ticket| !tracked || (ticket.state() == TicketState::Todo && startable(ticket)))
+            .filter(|ticket| {
+                !tracked || (ticket.state() == TicketState::Todo && startable(ticket, autopilot))
+            })
             .filter(|ticket| {
                 ticket
                     .after()
@@ -532,8 +537,8 @@ fn labelled(ticket: &Ticket, status: &str) -> bool {
 
 /// Whether the pilot may start a tracked item: framed (`ready`) or to do, never an idea
 /// (`proposed`) nor one being framed.
-fn startable(ticket: &Ticket) -> bool {
-    !labelled(ticket, "proposed") && !labelled(ticket, "framing")
+fn startable(ticket: &Ticket, autopilot: bool) -> bool {
+    !labelled(ticket, "proposed") && (autopilot || !labelled(ticket, "framing"))
 }
 
 /// What the pilot knows of an item to tell whether it is independent of the others: its key
