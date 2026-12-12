@@ -64,11 +64,18 @@ attendait des réponses invisibles.
   invérifiable avec une reformulation, et peut en suggérer d'autres marqués « proposé ». Les tickets que
   l'agent propose en session directe arrivent dans Idées après l'accord de la personne, avec un lien vers
   la session.
-- **Outil externe** : une question « À toi » sur un ticket venu de GitHub/Linear/Jira est postée en
-  commentaire avec ses options ; y répondre là-bas (« ok » = recommandation) ou dans tmrw règle les deux.
-  Source de vérité et synchronisation des issues et PR : à cadrer.
+- **tmrw est la source de vérité des tickets** (décision du 2026-12-12, remplace la réponse depuis l'outil
+  externe) : à l'ajout d'une source (GitHub Issues, board, Linear, Jira), tout est importé dans tmrw
+  (tickets, étiquettes, assignés, commentaires résumés) ; ensuite, une nouvelle issue créée là-bas arrive
+  dans Idées. Un ticket importé vit dans tmrw : ses changements côté outil ne l'écrasent pas. Côté outil,
+  seulement un commentaire « Suivi dans tmrw » avec le lien, et l'issue fermée à la livraison. On répond et
+  on pilote dans tmrw.
+- **Pull requests** : si le projet travaille en PR, l'Autopilot en ouvre une par ticket, décrite depuis la
+  fiche (critères, preuves) ; la PR est un moyen de livraison, le ticket tmrw reste la référence. Les PR
+  ouvertes par d'autres sont importées comme tickets à relire. Sans PR (push direct), fusion locale sous
+  verrou.
 - **Équipe** : chaque ticket a un responsable (créateur ou assigné) qui reçoit ses questions ; à défaut, le
-  responsable du projet. Allumer l'Autopilot et changer son budget sont réservés aux responsables du projet.
+  responsable du projet ; les assignés importés deviennent responsables. Allumer l'Autopilot et changer son budget sont réservés aux responsables du projet.
 
 ## Consequences
 
