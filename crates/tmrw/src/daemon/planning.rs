@@ -151,8 +151,8 @@ impl<'a> Planning<'a> {
     }
 
     /// Settles the decisions that no longer wait for anybody: their ticket is delivered or gone,
-    /// their project is gone, or a newer decision of the same kind asks the same thing (a new
-    /// attempt replaces it).
+    /// their project is gone, a newer decision of the same kind asks the same thing (a new
+    /// attempt replaces it), or a later attempt of the step a notice tells about succeeded.
     pub(super) fn settle_moot(&self, now: i64) -> Result<usize, tmrw_store::Error> {
         let journal = Journal::open(self.journal)?;
         let mut waiting = Vec::new();
@@ -177,7 +177,8 @@ impl<'a> Planning<'a> {
                 || latest
                     .get(&Moot::key(&entry))
                     .is_some_and(|at| *at > entry.created_at)
-                || Moot::delivered(&entry, &mut items);
+                || Moot::delivered(&entry, &mut items)
+                || Moot::retried(&entry, self.graph);
             if !moot {
                 continue;
             }
@@ -346,6 +347,19 @@ impl Moot {
             .collect::<Vec<_>>()
             .join("\u{1f}");
         format!("{}\u{1f}{}\u{1f}{text}", entry.kind.as_str(), entry.project)
+    }
+
+    /// Whether `entry` is a notice about an attempt of a step that a later attempt delivered.
+    fn retried(entry: &InboxEntry, graph: &TaskGraph) -> bool {
+        let question = &entry.question;
+        let (Some(node), Some(attempt)) = (question["node"].as_i64(), question["attempt"].as_u64())
+        else {
+            return false;
+        };
+        entry.kind == InboxKind::Notice
+            && graph.node(NodeId(node)).is_some_and(|node| {
+                node.state == NodeState::Done && u64::from(node.attempt) > attempt
+            })
     }
 
     /// Whether the ticket of `entry` is done or gone from its backlog; `items` keeps each backlog
@@ -582,6 +596,60 @@ mod tests {
         assert_eq!(
             without.due_at, None,
             "« Je valide tout » waits for the person"
+        );
+    }
+
+    #[test]
+    fn a_notice_about_an_attempt_goes_once_a_later_attempt_of_the_step_succeeds() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let journal = Journal::open(&path).unwrap();
+        let mut graph = TaskGraph::open(&path).unwrap();
+        let node = graph
+            .add(NewNode {
+                kind: NodeKind::Pr,
+                title: "Step".to_owned(),
+                ticket: None,
+                depends_on: Vec::new(),
+                worktree: None,
+                branch: None,
+            })
+            .unwrap();
+        graph.start(node, "s1", None, None).unwrap();
+        let notice = |id: &str, attempt: u32| InboxEntry {
+            id: id.to_owned(),
+            session: SessionId("s1".to_owned()),
+            project: dir.path().to_string_lossy().into_owned(),
+            kind: InboxKind::Notice,
+            question: json!({ "notice": id, "node": node.0, "attempt": attempt }),
+            recommendation: None,
+            reversible: true,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: 0,
+            updated_at: 0,
+        };
+        journal.record_inbox(&notice("failed", 1)).unwrap();
+        assert_eq!(Planning::new(&mut graph, &path).settle_moot(1).unwrap(), 0);
+        graph.start(node, "s2", None, None).unwrap();
+        let run = |session: &str| TaskRun {
+            node,
+            session_id: session.to_owned(),
+            issue: String::new(),
+            cost_micro_usd: None,
+            proofs: Vec::new(),
+        };
+        graph.finish(node, true, run("s2")).unwrap();
+        journal.record_inbox(&notice("after merge", 2)).unwrap();
+        assert_eq!(Planning::new(&mut graph, &path).settle_moot(2).unwrap(), 1);
+        let state = |id: &str| journal.inbox_entry(id).unwrap().unwrap().state;
+        assert_eq!(state("failed"), InboxState::Cancelled);
+        assert_eq!(
+            state("after merge"),
+            InboxState::Pending,
+            "a notice of the attempt that succeeded stays"
         );
     }
 

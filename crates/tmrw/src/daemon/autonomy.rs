@@ -1356,6 +1356,8 @@ impl Executor {
                     "notice": format!("« {} » : {text}", Self::subject_of(pr)),
                     "subject": Self::subject_of(pr),
                     "mission": Self::mission_of(pr),
+                    "node": pr.id.0,
+                    "attempt": pr.attempt,
                 }),
                 recommendation: None,
                 reversible: true,
