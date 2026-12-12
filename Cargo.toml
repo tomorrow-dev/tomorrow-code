@@ -100,9 +100,9 @@ tmrw-web-types = { path = "crates/tmrw-web-types" }
 tmrw-work = { path = "crates/tmrw-work" }
 tokio = "1.54.1"
 # Tomorrow Source workspaces (ADR 0021): pinned, raised by hand. Linux only.
-tsrc-config = { git = "https://github.com/tomorrow-dev/tomorrow-source", rev = "609ea4b1576316cc9807d6047bb057412ec2c934" }
-tsrc-integrate = { git = "https://github.com/tomorrow-dev/tomorrow-source", rev = "609ea4b1576316cc9807d6047bb057412ec2c934" }
-tsrc-ws = { git = "https://github.com/tomorrow-dev/tomorrow-source", rev = "609ea4b1576316cc9807d6047bb057412ec2c934" }
+tsrc-config = { git = "https://github.com/tomorrow-dev/tomorrow-source", rev = "5c02df5291f1f5c43f7e5b42b184a0b0678b69d0" }
+tsrc-integrate = { git = "https://github.com/tomorrow-dev/tomorrow-source", rev = "5c02df5291f1f5c43f7e5b42b184a0b0678b69d0" }
+tsrc-ws = { git = "https://github.com/tomorrow-dev/tomorrow-source", rev = "5c02df5291f1f5c43f7e5b42b184a0b0678b69d0" }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 utoipa = { version = "5.5.0", default-features = false, features = ["macros"] }
 # `Targets` filters without the regex engine that `env-filter` pulls in.

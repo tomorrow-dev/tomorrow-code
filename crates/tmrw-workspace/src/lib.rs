@@ -7,6 +7,9 @@
 //! - [`Workspace`]: one place of work: its path, commands run in it, its removal. Made by
 //!   [`Choice::create`].
 //!
+//! - [`run_helper`]: the namespace helper a Tomorrow Source workspace re-executes the binary as; the
+//!   binary calls it first in `main`, before any thread starts.
+//!
 //! Nothing calls this crate yet; the subagents move onto it in a later lot.
 
 mod choice;
@@ -21,6 +24,17 @@ use std::process::Command;
 use futures::future::BoxFuture;
 
 pub use choice::{Choice, Spec};
+
+/// Serves the commands of a Tomorrow Source workspace, which re-execute the current binary to enter
+/// their namespaces in a single-threaded process. Call first in `main`, before any thread starts:
+/// `Some(code)` means this process was the helper and must exit with `code`.
+#[must_use]
+pub fn run_helper() -> Option<i32> {
+    #[cfg(target_os = "linux")]
+    return tsrc_ws::run_helper();
+    #[cfg(not(target_os = "linux"))]
+    None
+}
 
 /// One place of work, owned by one agent.
 pub trait Workspace: Send + Sync {

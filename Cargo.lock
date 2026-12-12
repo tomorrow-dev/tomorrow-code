@@ -5257,7 +5257,6 @@ name = "tmrw-workspace"
 version = "0.1.0"
 dependencies = [
  "futures",
- "nix 0.31.4",
  "tempfile",
  "tmrw-hooks",
  "tmrw-worktree",
@@ -5643,7 +5642,7 @@ dependencies = [
 [[package]]
 name = "tsrc-config"
 version = "0.1.0"
-source = "git+https://github.com/tomorrow-dev/tomorrow-source?rev=609ea4b1576316cc9807d6047bb057412ec2c934#609ea4b1576316cc9807d6047bb057412ec2c934"
+source = "git+https://github.com/tomorrow-dev/tomorrow-source?rev=5c02df5291f1f5c43f7e5b42b184a0b0678b69d0#5c02df5291f1f5c43f7e5b42b184a0b0678b69d0"
 dependencies = [
  "anyhow",
  "serde",
@@ -5653,7 +5652,7 @@ dependencies = [
 [[package]]
 name = "tsrc-integrate"
 version = "0.1.0"
-source = "git+https://github.com/tomorrow-dev/tomorrow-source?rev=609ea4b1576316cc9807d6047bb057412ec2c934#609ea4b1576316cc9807d6047bb057412ec2c934"
+source = "git+https://github.com/tomorrow-dev/tomorrow-source?rev=5c02df5291f1f5c43f7e5b42b184a0b0678b69d0#5c02df5291f1f5c43f7e5b42b184a0b0678b69d0"
 dependencies = [
  "anyhow",
  "nix 0.30.1",
@@ -5663,7 +5662,7 @@ dependencies = [
 [[package]]
 name = "tsrc-ws"
 version = "0.1.0"
-source = "git+https://github.com/tomorrow-dev/tomorrow-source?rev=609ea4b1576316cc9807d6047bb057412ec2c934#609ea4b1576316cc9807d6047bb057412ec2c934"
+source = "git+https://github.com/tomorrow-dev/tomorrow-source?rev=5c02df5291f1f5c43f7e5b42b184a0b0678b69d0#5c02df5291f1f5c43f7e5b42b184a0b0678b69d0"
 dependencies = [
  "anyhow",
  "nix 0.30.1",

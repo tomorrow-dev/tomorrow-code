@@ -1,5 +1,6 @@
 //! A Tomorrow Source workspace made, used and removed for real: no privilege, under a second. It
-//! returns early on a machine that falls back to git worktrees.
+//! returns early on a machine that falls back to git worktrees. Without the test harness: the
+//! workspace re-executes this binary as its helper, which `main` serves first.
 
 use std::ffi::OsString;
 use std::process::Command;
@@ -17,7 +18,15 @@ fn git(dir: &std::path::Path, args: &[&str]) {
     assert!(status.success(), "git {args:?}");
 }
 
-#[tokio::test(flavor = "multi_thread")]
+fn main() {
+    if let Some(code) = tmrw_workspace::run_helper() {
+        std::process::exit(code);
+    }
+    tokio::runtime::Runtime::new()
+        .unwrap()
+        .block_on(a_workspace_sees_the_commit_keeps_its_changes_apart_and_is_removed());
+}
+
 async fn a_workspace_sees_the_commit_keeps_its_changes_apart_and_is_removed() {
     let choice = <dyn Workspace>::choose();
     if let Some(reason) = choice.fallback() {

@@ -103,24 +103,12 @@ impl Host {
     }
 }
 
-/// Makes a user and mount namespace in a child that runs `true`.
+/// Makes a user and mount namespace in a child that runs `true`, with `unshare` from util-linux:
+/// without it, the probe fails and the worktree is chosen.
 #[cfg(target_os = "linux")]
 fn probe_user_namespace() -> Result<(), String> {
-    use nix::sched::{CloneFlags, unshare};
-    use std::os::unix::process::CommandExt;
-
-    let mut command = std::process::Command::new("true");
-    #[expect(
-        unsafe_code,
-        reason = "pre_exec: the child unshares itself, single-threaded after fork (ADR 0021)"
-    )]
-    // SAFETY: `unshare` is a plain system call, async-signal-safe.
-    unsafe {
-        command.pre_exec(|| {
-            unshare(CloneFlags::CLONE_NEWUSER | CloneFlags::CLONE_NEWNS)
-                .map_err(std::io::Error::from)
-        });
-    }
+    let mut command = std::process::Command::new("unshare");
+    command.args(["--user", "--mount", "true"]);
     match command.status() {
         Ok(status) if status.success() => Ok(()),
         Ok(status) => Err(format!("probe exited with {status}")),

@@ -17,7 +17,6 @@ tmrw-worktree.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nix = { workspace = true, features = ["sched"] }
 tsrc-config.workspace = true
 tsrc-integrate.workspace = true
 tsrc-ws.workspace = true
@@ -26,3 +25,7 @@ tsrc-ws.workspace = true
 tempfile.workspace = true
 tmrw-hooks.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[[test]]
+name = "tsrc"
+harness = false
