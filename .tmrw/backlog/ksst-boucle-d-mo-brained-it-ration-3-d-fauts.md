@@ -1,0 +1,16 @@
+---
+id: ksst
+title: "Boucle démo brained, itération 3 : défauts vus sur 0.1.16-dev (0367b001)"
+status: todo
+rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
+priority: urgent
+---
+Vus en direct le 2026-12-12 vers 20 h 30 :
+1. Bloc de fusion sur la carte : « My suggestion merge » (valeur brute), un seul bouton OK, la dépendance ajoutée n'est pas nommée, « Everything is green » face à « Criteria 0 of 2 proved », l'étape concernée n'est pas dite. Attendu : « Fusionner « tests de composants » ? Ajoute @testing-library/dom, user-event », boutons Fusionner / Ne pas fusionner / Voir le diff.
+2. Fusion qui ajoute une dépendance validée au cadrage : ne doit plus demander (blv6, pas encore codé).
+3. Plusieurs agents sur un ticket : deux lignes identiques « Agent working… thinking it over » ; attendu une ligne par agent avec le titre de son étape (n/N) et sa branche ; une seule branche affichée.
+4. 46 décisions pending au journal qui n'ont plus d'objet (39 framing, 3 merge, 4 notices dont « daemon.task_failed… » non traduit) : clore toute décision dont le ticket est livré ou que remplace une nouvelle tentative, nettoyer l'existant.
+5. Session de « Ajouter les tests » morte au démarrage (crash loop à 19:20 UTC, aucun message) juste après relance.
+6. pilot of /home/sycatle/Workspace/tomorrow-dev/tomorrow-code: on, day and night (stopped: pilot stopped: "#182 (worktrees) : tenu par une autre session." failed twice in a row) affiche encore l'ancien motif d'arrêt (« …keeps failing ») alors que l'Autopilot tourne.
+7. Commits « chore(backlog): update » toujours sur main (A6).
+8. Redémarrage compté comme plantage, y compris pour les autres projets (E1).
