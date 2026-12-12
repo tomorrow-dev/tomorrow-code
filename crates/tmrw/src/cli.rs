@@ -611,7 +611,8 @@ pub enum Command {
     Goal(crate::goal_cli::GoalArgs),
     /// The tickets of the project: list, add, move
     Ticket(crate::goal_cli::TicketArgs),
-    /// The backlog pilot of the project: status, on, off, next
+    /// The Autopilot of the project: status, on, off, next (`tmrw pilot` is an alias)
+    #[command(name = "autopilot", alias = "pilot")]
     Pilot(crate::goal_cli::PilotArgs),
     /// The skills the agent proposes at the end of an item: list, accept or reject them
     Skills(crate::skills_proposed::SkillsArgs),

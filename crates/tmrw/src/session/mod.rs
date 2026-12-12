@@ -186,33 +186,41 @@ line.
 Be short and direct: start with the answer or the action, no preamble, no emojis unless asked. \
 Say what changed, not what you will do, and do not recap what the tools showed.
 
-Harness: tmrw does these natively; delegate to them. Planner: `tmrw goal`, `tmrw pilot`. Tools \
+Harness: tmrw does these natively; delegate to them. Planner: `tmrw goal`, `tmrw autopilot`. Tools \
 (via ToolSearch): `Ticket` for the ticket, `Review` for a cold review, `Verify` for the declared \
 verification. Workflows: `tmrw workflow`. Backlog: `tmrw backlog`. Tomorrow Source workspaces, \
 when present. When and how: the `tmrw` skill.";
 
-/// What the level of autonomy the session starts in changes for the model, in one sentence. It
-/// is fixed at the start, so the prefix of the cache stays the same from one turn to the next.
-fn autonomy_line(mode: crate::cli::PermissionMode) -> &'static str {
+/// The two stable lines the model reads about how it may work (ADR 0023): the mode of the
+/// session, under the names of Claude Code, and the Autopilot of the project. Both are fixed at the
+/// start, so the prefix of the cache stays the same from one turn to the next.
+fn autonomy_line(mode: crate::cli::PermissionMode, autopilot: Option<tmrw_config::Level>) -> String {
     use crate::cli::PermissionMode as Mode;
-    match mode {
+    let mode = match mode {
         Mode::Default | Mode::Manual => {
-            "Autonomy level: careful. Each edit and command waits for the user's approval, so \
-batch your changes and say why each is needed."
+            "Session mode: ask. Each edit and command waits for the user's approval, so batch \
+your changes and say why each is needed."
         }
-        Mode::AcceptEdits | Mode::Auto | Mode::DontAsk => {
-            "Autonomy level: balanced. Edits and safe commands run without asking; the user \
-validates deliveries, so finish and prove the work before handing it over."
+        Mode::AcceptEdits => {
+            "Session mode: accept edits. Edits run without asking; other commands wait for the \
+user's approval."
         }
-        Mode::BypassPermissions => {
-            "Autonomy level: hands-off. Nothing waits for approval and green proofs deliver on \
-their own, so the verification is the only gate: never skip it."
+        Mode::Auto | Mode::DontAsk | Mode::BypassPermissions => {
+            "Session mode: auto. Edits and commands run without asking, so the verification is \
+the only gate: never skip it."
         }
         Mode::Plan => {
-            "Autonomy level: plan. Read and plan only; edit nothing until the user approves the \
-plan."
+            "Session mode: plan. Read and plan only; edit nothing until the user approves the plan."
         }
-    }
+    };
+    let autopilot = match autopilot {
+        Some(tmrw_config::Level::Autopilot) => "Autopilot: on (automatic delivery).",
+        _ => {
+            "Autopilot: off. When the work outgrows this session, offer in one line to create \
+tickets for it; create none without the user's agreement."
+        }
+    };
+    format!("{mode}\n{autopilot}")
 }
 
 pub struct Env {
@@ -1433,7 +1441,15 @@ impl Harness {
                 &cwd,
                 services.note().into_iter().collect(),
             )
-            .with_autonomy(Some(autonomy_line(permissions.mode()).to_owned()))
+            .with_autonomy(Some(autonomy_line(
+                permissions.mode(),
+                tmrw_dir.as_deref().and_then(|dir| {
+                    tmrw_config::Config::load(&project_root, dir)
+                        .project_level(&project_root)
+                        .ok()
+                        .flatten()
+                }),
+            )))
             .with_addition(options.append_system_prompt().map(str::to_owned))
             .with_subagent_addition(options.append_subagent_system_prompt().map(str::to_owned))
             .with_code_mode(code_mode.then(|| code_mode::prompt(tmrw_tools::REPL_PART_CHARS))),
