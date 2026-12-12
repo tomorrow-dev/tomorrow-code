@@ -140,6 +140,19 @@ Quatrième vue de Travail, à côté de Liste, Tableau et Frise ; mêmes filtres
   une question (continuer ou recadrer).
 - Dérive de périmètre : la carte montre « périmètre modifié » et le diff de la fiche.
 
+## 7 bis. Avancement en pourcentage (cadré le 2026-12-12)
+
+- **Unité** : les critères prouvés. Avancement d'un ticket = critères prouvés / critères de sa fiche ; un
+  critère compte quand sa commande de preuve est verte, jamais sur déclaration.
+- **Poids** : un ticket pèse son estimation du cadrage (`budget_tokens`, à défaut le nombre d'étapes du
+  plan) ; le poids se recale sur le coût réel une fois le ticket livré. Avancement d'un jalon ou d'un projet
+  = moyenne des avancements pondérée par ces poids.
+- **Inconnu** : un ticket pas encore cadré n'a pas de taille connue ; l'avancement s'affiche en fourchette
+  avec la part cadrée, ex. « 42 % (35 à 50 %) · 60 % cadré ». Borne basse : les tickets non cadrés au poids
+  du plus gros ticket cadré ; borne haute : au poids du plus petit. Jamais de chiffre précis faux.
+- **Affichage** : une barre et un % au niveau du projet, du jalon et du ticket, poussés en direct sans
+  rechargement (§ 7). Pas d'estimation de fin, de courbe ni d'alerte de dérive dans ce lot.
+
 ## 8. Chantiers
 
 1. Modèle : statuts `framing`, `ready`, champs de fiche, sous-tickets liés ; CLI et API.
