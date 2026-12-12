@@ -78,6 +78,7 @@ target/\n\
 .venv/\n\
 dist/\n\
 build/\n\
+.cache/\n\
 .next/\n\
 __pycache__/\n";
 
@@ -589,11 +590,25 @@ impl ShadowRepo {
 
     /// The tree of the files now: the shadow index follows the work tree, then is written out.
     fn current_tree(&self) -> Result<String, ShadowError> {
+        self.ensure_project()?;
         self.ensure_init()?;
         self.leave_out_large_files()?;
         self.run(&["add", "--all"], None)?;
         let out = self.run(&["write-tree"], None)?;
         Ok(text(&out).trim().to_owned())
+    }
+
+    /// Refuses a work tree that holds the home directory (the home itself, `/home`, the root):
+    /// snapshotting it would copy tens of gigabytes before the agent can work.
+    fn ensure_project(&self) -> Result<(), ShadowError> {
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        if !holds_home(&self.work_tree, home.as_deref()) {
+            return Ok(());
+        }
+        Err(ShadowError::new(format!(
+            "{} holds the home directory, not a project: no snapshot, /rewind cannot restore files",
+            self.work_tree.display()
+        )))
     }
 
     fn changes(&self, from: &str, to: &str) -> Result<Vec<Change>, ShadowError> {
@@ -831,6 +846,11 @@ fn user_global_ignore() -> Option<PathBuf> {
     Some(config.join("git").join("ignore"))
 }
 
+/// Whether `tree` is the root, `home`, or one of its parents.
+fn holds_home(tree: &Path, home: Option<&Path>) -> bool {
+    tree.parent().is_none() || home.is_some_and(|home| home.starts_with(tree))
+}
+
 fn text(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
     String::from_utf8_lossy(bytes)
 }
@@ -861,4 +881,29 @@ enum Kind {
 struct Change {
     kind: Kind,
     path: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::holds_home;
+
+    #[test]
+    fn the_home_its_parents_and_the_root_are_not_projects() {
+        let home = Some(Path::new("/home/sam"));
+        assert!(holds_home(Path::new("/home/sam"), home));
+        assert!(holds_home(Path::new("/home"), home));
+        assert!(holds_home(Path::new("/"), None));
+        assert!(!holds_home(Path::new("/home/sam/work/brained"), home));
+    }
+
+    #[test]
+    fn a_snapshot_of_the_home_is_refused() {
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let shadow = tempfile::tempdir().unwrap();
+        let repo = super::ShadowRepo::new(shadow.path().join("git"), home.into());
+        let error = repo.snapshot("refs/tmrw/s/1", "turn").unwrap_err();
+        assert!(error.to_string().contains("not a project"));
+    }
 }
