@@ -1,0 +1,7 @@
+# id|kind|verify (run in the copy after the agent; empty = none)|prompt
+r1|read||Où est géré le réessai d'une requête au modèle quand l'API Anthropic renvoie une surcharge (529 / overloaded) ? Explique en 5 lignes au plus, avec fichier:ligne.
+r2|read||Où et à quelles conditions tmrw lance-t-il la relecture froide après un tour ? Explique en 5 lignes au plus, avec fichier:ligne.
+f1|fix|cargo test -q -p tmrw-schedule cron|Dans crates/tmrw-schedule/src/cron.rs, ajoute à `Cron` une méthode publique `is_hourly(&self) -> bool`, vraie quand l'expression tire exactement une fois par heure (une minute fixe, les quatre autres champs à `*`), avec un test unitaire. Vérifie avec `cargo test -p tmrw-schedule`.
+f2|fix|cargo test -q -p tmrw-schedule loops|Dans crates/tmrw-schedule/src/loops.rs, la fonction `label` renvoie un prompt ordinaire tel quel. Fais qu'elle coupe un prompt de plus de 40 caractères à 39 caractères suivis de `…` (sans couper un caractère UTF-8 ; adapte la signature si besoin) et ajoute un test. Vérifie avec `cargo test -p tmrw-schedule`.
+w1|write|set -- crates/*/; test -x scripts/count-crates.sh && test "$(scripts/count-crates.sh)" = "$#"|Écris un script `scripts/count-crates.sh` qui affiche seulement le nombre de crates du dossier `crates/`, rends-le exécutable, lance-le et donne le résultat.
+a1|vague|cargo check -q -p tmrw-schedule|Le message quand une expression cron est refusée n'aide pas l'utilisateur, améliore-le.
