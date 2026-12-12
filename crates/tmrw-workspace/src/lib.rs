@@ -23,6 +23,8 @@ mod scope;
 mod tools;
 #[cfg(target_os = "linux")]
 mod tsrc;
+#[cfg(target_os = "linux")]
+mod warm;
 mod worktree;
 
 use std::ffi::OsString;

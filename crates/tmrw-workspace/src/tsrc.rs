@@ -19,6 +19,7 @@ const FUSE: &str = "tsrc-fuse";
 
 pub(crate) struct TsrcWorkspace {
     inner: tsrc_ws::Workspace,
+    layers: Vec<tsrc_ws::Layer>,
 }
 
 impl TsrcWorkspace {
@@ -47,7 +48,8 @@ impl TsrcWorkspace {
             Path::new(tsrc_ws::DEFAULT_WORK),
         )
         .map_err(|error| format!("{error:#}"))?;
-        Ok(Box::new(Self { inner }))
+        let layers = crate::warm::WarmCache::new(root, &git_dir, &home, &sha, Path::new(FUSE)).layers();
+        Ok(Box::new(Self { inner, layers }))
     }
 }
 
@@ -60,7 +62,7 @@ impl Workspace for TsrcWorkspace {
         if argv.is_empty() {
             return Err("no command to run".to_owned());
         }
-        Ok(self.inner.command(&[], argv, Path::new(FUSE)))
+        Ok(self.inner.command(&self.layers, argv, Path::new(FUSE)))
     }
 
     fn location(&self) -> &Path {
@@ -94,7 +96,7 @@ impl Workspace for TsrcWorkspace {
     }
 }
 
-fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
     let output = Command::new("git")
         .arg("-C")
         .arg(dir)

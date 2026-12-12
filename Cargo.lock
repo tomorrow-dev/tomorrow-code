@@ -5264,6 +5264,7 @@ dependencies = [
  "tmrw-hooks",
  "tmrw-worktree",
  "tokio",
+ "tracing",
  "tsrc-config",
  "tsrc-integrate",
  "tsrc-ws",
