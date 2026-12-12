@@ -15,8 +15,10 @@
 //! Tomorrow Source workspace is mounted in a mount namespace, which the host reaches only through
 //! `/proc/<pid>/root`, and the file tools, the permissions and the sandbox canonicalize every
 //! path, which turns that magic link back into the host's `/`. Until they can work in it, Bash
-//! alone in the workspace would see other files than Read and Edit. The first isolated agent of a
-//! session says why, once, in a greyed line ([`tmrw_core::report_workspace_fallback`]).
+//! alone in the workspace would see other files than Read and Edit. On a machine without Tomorrow
+//! Source, the first isolated agent of a session says why, once, in a greyed line
+//! ([`tmrw_core::report_workspace_fallback`]); where it is supported, the worktree is the expected
+//! place for now and nothing is said.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -32,9 +34,9 @@ pub(super) use tmrw_worktree::{WORKTREES, git};
 
 use super::permissions::Permissions;
 
-/// Why the isolated agents work in git worktrees on this machine. Probing it forks once, so the
-/// answer is kept for the process.
-async fn fallback_reason() -> String {
+/// Why this machine cannot have Tomorrow Source workspaces, if it cannot. Probing it forks once,
+/// so the answer is kept for the process.
+async fn fallback_reason() -> Option<&'static str> {
     static CHOICE: tokio::sync::OnceCell<Choice> = tokio::sync::OnceCell::const_new();
     let choice = CHOICE
         .get_or_init(|| async {
@@ -43,14 +45,7 @@ async fn fallback_reason() -> String {
                 .unwrap_or_else(|_| Choice::detect())
         })
         .await;
-    reason_of(choice)
-}
-
-fn reason_of(choice: &Choice) -> String {
-    choice.fallback().map_or_else(
-        || "the file tools cannot reach a Tomorrow Source workspace yet".to_owned(),
-        str::to_owned,
-    )
+    choice.fallback()
 }
 
 /// Claude Code's id of an agent, `a` and 16 hexadecimal digits, taken from the id of its session.
@@ -177,7 +172,9 @@ impl AgentWorktrees {
         }
         self.lock().insert(child.to_owned(), worktree);
         if !self.told.swap(true, Ordering::Relaxed) {
-            tmrw_core::report_workspace_fallback(&fallback_reason().await).await;
+            if let Some(reason) = fallback_reason().await {
+                tmrw_core::report_workspace_fallback(reason).await;
+            }
         }
         Ok(())
     }
@@ -274,14 +271,9 @@ mod tests {
         assert_eq!(agent_id("ab"), "aab00000000000000");
     }
 
-    #[test]
-    fn the_greyed_line_gives_the_machine_s_reason_or_the_file_tools() {
-        let choice = Choice::detect();
-        let reason = reason_of(&choice);
-        match choice.fallback() {
-            Some(why) => assert_eq!(reason, why),
-            None => assert!(reason.contains("file tools"), "{reason}"),
-        }
+    #[tokio::test]
+    async fn the_greyed_line_is_the_machine_s_reason_only() {
+        assert_eq!(fallback_reason().await, Choice::detect().fallback());
     }
 
     #[tokio::test]
