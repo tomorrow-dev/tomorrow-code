@@ -146,13 +146,15 @@ fusion, sans aucun accès SSH**, prouvée par le banc d'autonomie (lot F) en nig
 Après la vague 1, une release intermédiaire peut partir si le banc F n'est pas prêt : rejouer la démo
 brained à la main **uniquement depuis le web**.
 
-## 4. Décisions à prendre
+## 4. Décisions (prises le 2026-12-12)
 
-- **Q1.** État du backlog du pilote : dans le commit de livraison de l'item, ou hors de `main` ?
-- **Q2.** Fusion qui ajoute une dépendance en autopilot : toujours demander (défaut proposé) ou auto ?
-- **Q3.** Délais de relance A3 (1/5/15 min proposé) et seuil de blocage (3 vrais plantages sans progrès).
-- **Q4.** Les trois slots arrêtés (suites de la relecture, Tickets C2, bac à sable tsrc) : reprendre leur
-  travail ou repartir de `main` ?
+- **Q1.** L'état des tickets du pilote est commité avec le travail fusionné (commit de livraison) ; entre
+  deux, il reste local. Plus de « chore(backlog): update » sur `main`.
+- **Q2.** En autopilot, une fusion qui ajoute une dépendance demande toujours (« À toi », un clic).
+- **Q3.** Relance après échec transitoire à 1, 5 puis 15 min ; blocage après 3 vrais plantages sans aucun
+  progrès ; un progrès remet le compteur à zéro.
+- **Q4.** Le travail des trois slots arrêtés (suites de la relecture, Tickets C2, bac à sable tsrc) est relu
+  et repris dans le plan (lots B6, C, D1).
 
 ## 5. État de `brained` au moment du plan
 
