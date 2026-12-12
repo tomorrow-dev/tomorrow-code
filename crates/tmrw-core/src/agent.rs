@@ -576,6 +576,7 @@ impl Core {
                 approver: Some(Arc::new(desk.clone())),
                 forker: self.forker.clone(),
                 reviews: 0,
+                wrote: false,
                 todo_required: self.unattended.is_some(),
                 frozen_head: history.opens_with_context(),
                 cache: CacheLedger::resumed(
@@ -705,6 +706,9 @@ pub(crate) struct Session {
     pub(crate) forker: Option<Weak<dyn Forker>>,
     /// How many times in a row the cold reviewers sent the model back to work.
     pub(crate) reviews: u32,
+    /// A tool that may change the worktree ran since the cold reviewers last passed: a turn that
+    /// only read has nothing for them to judge.
+    pub(crate) wrote: bool,
     /// An unattended session must keep a todo list: told once when a turn that did work ends without one.
     pub(crate) todo_required: bool,
     /// The conversation the requests send; the journal keeps the messages as they were produced.
@@ -2390,6 +2394,9 @@ impl Session {
             }
 
             tools_since_stop = true;
+            self.wrote |= tool_uses
+                .iter()
+                .any(|(_, name, _)| !self.reads_only(name));
             let batch = self.hooks.lists_batches().then(|| tool_uses.clone());
             // A call that answers in place of the model (`StructuredOutput`) ends the turn once
             // it succeeds, if every other call of the message succeeded too.
@@ -3437,6 +3444,14 @@ impl Session {
         })
         .await;
         self.run_turn().await
+    }
+
+    /// A tool that changes nothing (`concurrent`) and runs no subagent nor waits for a person
+    /// (bounded): a call of it gives the cold reviewers nothing to judge.
+    fn reads_only(&self, name: &str) -> bool {
+        self.tools
+            .get(name)
+            .is_some_and(|tool| tool.concurrent() && tool.deadline().is_some())
     }
 
     fn concurrent(&self, name: &str) -> bool {

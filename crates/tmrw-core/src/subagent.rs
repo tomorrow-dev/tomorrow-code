@@ -680,6 +680,7 @@ impl Subagents {
             approver,
             forker: None,
             reviews: 0,
+            wrote: false,
             todo_required: false,
             history: History::default(),
             depth,

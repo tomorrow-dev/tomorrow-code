@@ -22,14 +22,18 @@ fn approves(report: &str) -> bool {
     report
         .lines()
         .find(|line| !line.trim().is_empty())
-        .and_then(|line| line.trim().strip_prefix("VERDICT:"))
-        .is_some_and(|word| word.trim().eq_ignore_ascii_case("ok"))
+        .map(|line| line.trim_matches(|c: char| c.is_whitespace() || "*`#>_".contains(c)))
+        .and_then(|line| line.strip_prefix("VERDICT:"))
+        .is_some_and(|word| {
+            word.trim_matches(|c: char| c.is_whitespace() || "*`_.".contains(c))
+                .eq_ignore_ascii_case("ok")
+        })
 }
 
 impl Session {
     /// The reports that block delivery, `None` when every judge approves or none applies.
     pub(crate) async fn cold_review(&mut self, worked: bool) -> Option<String> {
-        if self.depth > 0 || !worked {
+        if self.depth > 0 || !worked || !self.wrote {
             self.reviews = 0;
             return None;
         }
@@ -77,6 +81,7 @@ impl Session {
         }
         if blocking.is_empty() {
             self.reviews = 0;
+            self.wrote = false;
             return None;
         }
         self.reviews += 1;
@@ -84,5 +89,20 @@ impl Session {
             "Before delivery, cold reviewers blocked the change. Fix what they found, then finish.\n\n{}",
             blocking.join("\n\n")
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::approves;
+
+    #[test]
+    fn a_verdict_in_markdown_still_approves() {
+        assert!(approves("VERDICT: ok\nnothing"));
+        assert!(approves("\n**VERDICT: ok**\n"));
+        assert!(approves("`VERDICT: OK.`"));
+        assert!(approves("## VERDICT: ok"));
+        assert!(!approves("**VERDICT: block**"));
+        assert!(!approves("Looks fine.\nVERDICT: ok"));
     }
 }
