@@ -18,3 +18,9 @@ Vus en direct sur le VPS de sam le 2026-12-12 (après la vague 1). À corriger d
 10. Un projet supprimé (acceptance-*) laisse ses entrées dans tmrw.jsonc.
 11. Mettre à jour le binaire coupe les sessions ; respawn manuel nécessaire.
 12. Les skills proposés en fin de ticket (`.tmrw/skills-proposed/`, `tmrw skills`) s'affichent en haut de Travail, sans titre, sous leur identifiant kebab-case, avec Keep/Discard, comme s'ils étaient des tickets. Décision : ils vont dans « À toi » sous « Ce que l'agent a appris », en phrase lisible avec le ticket d'origine, Garder/Ignorer ; en Autopilot, un skill propre au projet et réversible est gardé automatiquement avec une ligne « Appris et gardé : … » et Annuler.
+13. « Ajouter les tests » bloqué : sa preuve « pnpm test passe… » a échoué deux fois parce que les commandes de preuve tournent sans les outils du projet (pnpm absent du PATH) ; le ticket est compté en échec au lieu d'un outil introuvable. Correctif : preuves avec l'environnement du projet (mise/pnpm), outil introuvable signalé comme tel.
+14. Un ticket qui échoue arrête tout l'Autopilot du projet (« pilot stopped: … keeps failing ») ; il doit seulement bloquer ce ticket.
+15. Faux « crash loop » sur « Afficher et gérer la liste des tâches » (18:35 UTC, sans redémarrage, 2 étapes déjà fusionnées).
+16. En autopilot, deux questions de cadrage réversibles attendaient depuis 18:31 UTC au lieu de prendre leur recommandation.
+17. « À toi » n'affiche plus aucune décision en attente (4 pending au journal) ; « 0 shipped · Démarrage 0 % » faux.
+18. Titre brut dans une notification : « Ajouter les tests\n\nObjective: Démarrage ».
