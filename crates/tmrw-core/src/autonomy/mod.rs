@@ -30,6 +30,8 @@ pub use supervisor::{
 
 /// Load of one core above which no node starts (share of the cores busy over one minute).
 const MAX_LOAD_PER_CORE: f64 = 0.8;
+/// The places `maxConcurrent: auto` keeps on a machine that is not saturated.
+const AUTO_FLOOR: usize = 3;
 /// Memory the first node needs free to start, and what a node of a project never seen running is
 /// expected to take, in megabytes.
 const NODE_MB: u64 = 4 * 1024;
@@ -332,8 +334,18 @@ impl Admission {
     /// person set one, else those running and as many more as the machine holds; never more than
     /// the RAM holds, never 0.
     pub fn capacity(&self, running: usize, load: &Load) -> usize {
+        // Without a ceiling, a machine whose load stays under its cores keeps at least
+        // `AUTO_FLOOR` places: three agents in parallel is what autopilot is for.
+        let idle = load
+            .load
+            .is_none_or(|current| current < load.cores.max(1) as f64)
+            && !load.disk_short()
+            && !load.windows.iter().any(|pace| pace.runs_out());
         self.ceiling()
-            .unwrap_or_else(|| running.saturating_add(load.room(self.cut)))
+            .unwrap_or_else(|| {
+                let room = running.saturating_add(load.room(self.cut));
+                if idle { room.max(AUTO_FLOOR) } else { room }
+            })
             .min(load.node_ceiling().unwrap_or(usize::MAX))
             .max(1)
     }
