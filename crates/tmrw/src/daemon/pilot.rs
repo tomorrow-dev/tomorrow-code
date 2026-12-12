@@ -168,6 +168,9 @@ impl Pilot {
     ) -> Result<bool, tmrw_store::Error> {
         self.idle = "";
         let mut busy: BTreeSet<String> = BTreeSet::new();
+        // No dead time: an item whose work waits only on its review or its merge gives its place
+        // to the next one, while staying in flight so it is not filed again.
+        let mut holding: BTreeSet<String> = BTreeSet::new();
         let mut filed: BTreeMap<String, NodeState> = BTreeMap::new();
         for node in graph.nodes().filter(|node| self.files(node)) {
             let Some(ticket) = node.ticket.clone() else {
@@ -180,6 +183,9 @@ impl Pilot {
             }
             if !matches!(node.state, NodeState::Done | NodeState::Failed) {
                 busy.insert(ticket.clone());
+                if !releases_place(node) {
+                    holding.insert(ticket.clone());
+                }
             }
             // A round starts with its plan; one of its PRs that failed fails the round, even when
             // a later sibling merged: the item was given back and must be filed again.
@@ -195,7 +201,7 @@ impl Pilot {
         let free = if go {
             1
         } else {
-            places.saturating_sub(busy.len())
+            places.saturating_sub(holding.len())
         };
         if free == 0 {
             self.idle = "every place of the project is taken";
@@ -223,7 +229,7 @@ impl Pilot {
             free
         };
         // The limit of items in progress holds back the pilot, not the person who asked for one.
-        let free = match TrackedStore::open(&self.root).wip_room(places, busy.len()) {
+        let free = match TrackedStore::open(&self.root).wip_room(places, holding.len()) {
             Ok(room) if tracked && !go => free.min(room),
             _ => free,
         };
@@ -556,6 +562,13 @@ impl Stop {
 }
 
 /// Whether the tracked item is only proposed: the person has not accepted it yet.
+/// A node that keeps its item in flight without holding a place: a review, or a step that waits
+/// for its merge.
+fn releases_place(node: &TaskNode) -> bool {
+    node.kind == NodeKind::Review
+        || (node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision)
+}
+
 fn labelled(ticket: &Ticket, status: &str) -> bool {
     ticket.labels().iter().any(|label| label == status)
 }
@@ -1115,6 +1128,59 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(titles(&graph), ["Gamma", "Alpha"]);
+    }
+
+    #[tokio::test]
+    async fn an_item_waiting_for_its_merge_gives_its_place_to_the_next() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        put_item(&root, "dddd", "a", "done", "", "Delivered");
+        put_item(&root, "aaaa", "b", "todo", "", "Alpha");
+        put_item(&root, "bbbb", "c", "todo", "", "Beta");
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilot = Pilot::new(root.clone());
+        pilot
+            .advance(&mut graph, |_| true, 1, false, &[])
+            .await
+            .unwrap();
+        let titles = |graph: &TaskGraph| graph.nodes().map(|n| n.title.clone()).collect::<Vec<_>>();
+        assert_eq!(titles(&graph), ["Alpha"]);
+        let plan = graph.nodes().next().unwrap().clone();
+        let run = |issue: &str| TaskRun {
+            node: plan.id,
+            session_id: "s".into(),
+            issue: issue.into(),
+            cost_micro_usd: None,
+            proofs: vec![],
+        };
+        graph.finish(plan.id, true, run("exited")).unwrap();
+        let pr = graph
+            .add(NewNode {
+                kind: NodeKind::Pr,
+                title: "Alpha step".into(),
+                ticket: plan.ticket.clone(),
+                depends_on: vec![],
+                branch: None,
+                worktree: None,
+            })
+            .unwrap();
+        assert!(
+            !pilot
+                .advance(&mut graph, |_| true, 1, false, &[])
+                .await
+                .unwrap(),
+            "a step at work holds the place"
+        );
+        graph.wait_for_decision(pr).unwrap();
+        pilot
+            .advance(&mut graph, |_| true, 1, false, &[])
+            .await
+            .unwrap();
+        assert_eq!(
+            titles(&graph),
+            ["Alpha", "Alpha step", "Beta"],
+            "the next item starts while Alpha waits for its merge, and Alpha is not filed again"
+        );
     }
 
     #[tokio::test]
