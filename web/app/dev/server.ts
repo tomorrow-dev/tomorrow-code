@@ -87,6 +87,7 @@ for (const item of backlog.items) {
   item.done_at = item.status === "done" ? item.updated_at : null;
   item.fields ??= {};
   item.inferred ??= [];
+  item.steps ??= [];
   item.after ??= [];
   item.labels ??= [];
 }
@@ -224,6 +225,7 @@ function answerFirstRun(cmd: Extract<Command, { cmd: "first_run" }>): void {
       lane: null,
       fields: {},
       inferred: [],
+      steps: [],
       sheet: {
         goal: null,
         out_of_scope: [],
@@ -289,6 +291,7 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       lane: null,
       fields: {},
       inferred: [],
+      steps: [],
       sheet: {
         goal: null,
         out_of_scope: [],

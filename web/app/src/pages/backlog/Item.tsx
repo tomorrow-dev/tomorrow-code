@@ -235,8 +235,14 @@ export default function Item(props: {
       .filter((x) => x.project === item().project && itemOfTicket(x.ticket) === item().id)
       .sort((a, b) => b.started_at - a.started_at),
   );
-  /** Its sessions in the order they ran: one line per step, its agent, its state, how long. */
-  const timeline = () => [...sessions()].reverse();
+  /** Its steps as the pilot planned them, each with its session's agent, its state and how long. */
+  const timeline = () =>
+    item().steps.map((s) => ({
+      title: s.title,
+      model: state.sessions.find((x) => x.id === s.session)?.model ?? "",
+      state: t(`ip.ns_${s.state}` as Key),
+      secs: s.started_at === null ? null : (s.ended_at ?? nowSecs()) - s.started_at,
+    }));
   const agents = () => workingOn(state.sessions, item().project, item().id);
   /** The branch of its work; the trunk says nothing. */
   const branch = () => {
@@ -346,16 +352,22 @@ export default function Item(props: {
   const green = () => item().criteria.length > 0 && proved() === item().criteria.length;
   /** A merge of one of its steps still waits for the person. */
   const merging = () => waits().some((d) => mergeOf(d) ?? legacyMergeOf(d));
+  /** Its steps merged so far. */
+  const merged = () => item().steps.filter((s) => s.state === "done").length;
   /** The final question: every step merged, every proof green. */
-  const validates = () => group().id === "review" && !merging() && (item().criteria.length === 0 || green());
+  const validates = () =>
+    group().id === "review" &&
+    !merging() &&
+    merged() === item().steps.length &&
+    (item().criteria.length === 0 || green());
   /** Something waits for the person on this ticket: the block « À toi » shows. */
   const turn = () =>
     waits().length > 0 || group().id === "ideas" || validates() || item().status === "blocked";
-  /** The merge that waits, with its step. */
-  const merge = () =>
-    waits()
-      .map((d) => mergeOf(d))
-      .find((m) => m && m.steps > 0) ?? null;
+  /** The step it is at, of how many: the first not merged; `null` before the pilot plans any. */
+  const merge = () => {
+    const of = item().steps.length;
+    return of > 0 ? { step: Math.min(merged() + 1, of), steps: of } : null;
+  };
   /** What the badge says: the state, the step, and what it waits for — never more than the data says. */
   const badge = () => {
     const parts = [t(group().label)];
@@ -372,7 +384,7 @@ export default function Item(props: {
   const progress = (): number | null => {
     if (item().status === "done") return 100;
     const m = merge();
-    if (m) return ((m.step - 1) / m.steps) * 100;
+    if (m) return (merged() / m.steps) * 100;
     const total = item().criteria.length;
     return total > 0 ? (proved() / total) * 100 : null;
   };
@@ -706,13 +718,7 @@ export default function Item(props: {
                     {t("ip.step_n", { n: i() + 1 })} · {plainText(s.title)}
                   </span>
                   <span class="muted">
-                    {[
-                      s.model,
-                      t(`ip.ss_${s.state}` as Key),
-                      duration((s.ended_at ?? nowSecs()) - s.started_at),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {[s.model, s.state, s.secs === null ? "" : duration(s.secs)].filter(Boolean).join(" · ")}
                   </span>
                 </li>
               )}
