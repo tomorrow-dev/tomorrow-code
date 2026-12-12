@@ -90,6 +90,23 @@ attendait des réponses invisibles.
   - Les dépendances annoncées et validées au cadrage sont fusionnées sans redemander ; seule une dépendance
     imprévue demande encore.
 
+- **Productivité, suite** (décidé le 2026-12-12) :
+  - Environnement préparé une fois et partagé : à l'allumage et à chaque changement du lockfile, tmrw
+    installe les outils déclarés (mise, pnpm…) et les dépendances une seule fois ; agents et preuves
+    l'utilisent (couche chaude Tomorrow Source si active, cache partagé sinon). Un outil manquant est dit
+    une fois, au début.
+  - Preuves en continu : à chaque modification, en arrière-plan, seulement ce que le diff touche ; preuve
+    complète une seule fois avant la fusion ; la carte montre les critères passer au vert en direct.
+  - Pas de temps mort : un agent libre démarre le ticket suivant pendant la relecture ou la fusion du
+    précédent ; un conflit de fusion est réglé par l'agent du ticket, dans sa session.
+  - Contexte d'office à chaque agent : fiche du ticket et décisions du projet, carte du dépôt tenue à jour à
+    chaque fusion (stable pour le cache), skills gardés du projet, résumé des tickets voisins (en cours et
+    fraîchement fusionnés).
+  - Nuit et week-end sur un budget dédié, distinct du budget du jour ; il ralentit si les sessions de la
+    personne ont besoin du quota ; bilan au matin.
+  - Mesure : tickets livrés par heure, en une ligne discrète en tête de Travail (et dans le statut de
+    l'Autopilot), détail au clic.
+
 ## Consequences
 
 Renommage dans le TUI, le web, la CLI (`tmrw pilot` garde son nom en alias de `tmrw autopilot`), la config
