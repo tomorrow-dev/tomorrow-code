@@ -214,7 +214,7 @@ impl Pilot {
             .tickets()
             .iter()
             .filter(|ticket| !ticket.is_delivered())
-            .filter(|ticket| !tracked || (ticket.state() == TicketState::Todo && !proposed(ticket)))
+            .filter(|ticket| !tracked || (ticket.state() == TicketState::Todo && startable(ticket)))
             .filter(|ticket| {
                 ticket
                     .after()
@@ -223,12 +223,14 @@ impl Pilot {
             })
             .filter(|ticket| go || runs(ticket.objective().unwrap_or_default()))
             .collect();
+        // A framed item (`ready`) goes before one only to do.
         open.sort_by_key(|ticket| {
             let ranked = format!("{id} {}", ticket.reference());
-            order
+            let place = order
                 .iter()
                 .position(|other| *other == ranked)
-                .unwrap_or(usize::MAX)
+                .unwrap_or(usize::MAX);
+            (!labelled(ticket, "ready"), place)
         });
         let in_flight: Vec<Item> = open
             .iter()
@@ -500,8 +502,14 @@ impl Stop {
 }
 
 /// Whether the tracked item is only proposed: the person has not accepted it yet.
-fn proposed(ticket: &Ticket) -> bool {
-    ticket.labels().iter().any(|label| label == "proposed")
+fn labelled(ticket: &Ticket, status: &str) -> bool {
+    ticket.labels().iter().any(|label| label == status)
+}
+
+/// Whether the pilot may start a tracked item: framed (`ready`) or to do, never an idea
+/// (`proposed`) nor one being framed.
+fn startable(ticket: &Ticket) -> bool {
+    !labelled(ticket, "proposed") && !labelled(ticket, "framing")
 }
 
 /// What the pilot knows of an item to tell whether it is independent of the others: its key
@@ -975,6 +983,29 @@ mod tests {
             .map(|node| node.title.clone())
             .collect::<Vec<_>>();
         assert_eq!(titles, ["Alpha", "Gamma", "Beta"]);
+    }
+
+    #[tokio::test]
+    async fn the_pilot_takes_a_ready_item_first_and_never_one_being_framed() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        put_item(&root, "aaaa", "a", "todo", "", "Alpha");
+        put_item(&root, "bbbb", "b", "framing", "", "Beta");
+        put_item(&root, "cccc", "c", "ready", "", "Gamma");
+        put_item(&root, "ffff", "f", "done", "", "Zeta");
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilot = Pilot::new(root.clone());
+        let titles = |graph: &TaskGraph| graph.nodes().map(|n| n.title.clone()).collect::<Vec<_>>();
+        pilot
+            .advance(&mut graph, |_| true, 1, false, &[])
+            .await
+            .unwrap();
+        assert_eq!(titles(&graph), ["Gamma"]);
+        pilot
+            .advance(&mut graph, |_| true, 4, false, &[])
+            .await
+            .unwrap();
+        assert_eq!(titles(&graph), ["Gamma", "Alpha"]);
     }
 
     #[tokio::test]

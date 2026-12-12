@@ -31,10 +31,10 @@ pub use source::{Keyring, NewTicket, SourceSetting, TicketEdit, TicketSource};
 pub use sync::{Changes, Conflict, Sync};
 pub use tracked::flow;
 pub use tracked::{
-    AppetiteConflict, BoardSettings, Chart, ChartBy, ChartKind, Criterion, Effective, Estimate,
+    AppetiteConflict, BoardSettings, Chart, ChartBy, ChartKind, Criterion, Decision, Effective, Estimate,
     FirstRun, Health, Horizon, Imported, Item, Layout, Link, LinkKind, Milestone, MilestonePatch,
     NewItem, PilotMode, Placement, Priority, PriorityConflict, Problem, ProblemKind, Proposal,
-    Proposed, Provenance, SavedView, Stage, Status, TrackedStore, Verdict, ViewGroup, ViewLayout,
+    Proposed, Provenance, SavedView, Sheet, SkillUse, Stage, Status, Subtask, TrackedStore, Verdict, ViewGroup, ViewLayout,
     ViewSort, WipLimit, Written, between, check, duplicates, is_iteration, open_issues,
 };
 

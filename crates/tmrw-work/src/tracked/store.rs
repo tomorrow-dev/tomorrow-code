@@ -21,6 +21,8 @@ pub struct NewItem {
     pub after: Vec<String>,
     pub criteria: Vec<Criterion>,
     pub body: String,
+    /// The item it is a sub-item of.
+    pub parent: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -128,13 +130,14 @@ impl TrackedStore {
             criteria: new.criteria,
             links: Vec::new(),
             body: new.body,
-            parent: None,
+            parent: new.parent,
             priority: None,
             estimate: None,
             labels: Vec::new(),
             iteration: None,
             lane: None,
             fields: Default::default(),
+            sheet: Default::default(),
             layout: Default::default(),
         };
         write_atomic(&self.backlog_dir().join(item.file_name()), &item.render())?;
@@ -164,8 +167,15 @@ impl TrackedStore {
         Ok(false)
     }
 
+    /// Moves the item `id` to `status`; a move `Status::can_become` forbids is refused.
     pub fn set_status(&self, id: &str, status: Status) -> Result<Item, Error> {
         let (path, mut item) = self.find(id)?;
+        if !item.status.can_become(status) {
+            return Err(Error::Invalid(format!(
+                "`{id}` cannot go from {} to {status}",
+                item.status
+            )));
+        }
         item.status = status;
         write_atomic(&path, &item.render())?;
         Ok(item)

@@ -2681,6 +2681,17 @@ impl Backend for DaemonBackend {
                 self.modes().set_go(&project, true).map_err(Rejected::new)?;
                 Ok(None)
             }
+            Command::BacklogSetSheet { id, sheet } => {
+                let root = self.backlog_owner(&id)?;
+                super::backlog::set_sheet(&root, &id, sheet)
+                    .map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
+            Command::BacklogSplit { id } => {
+                let root = self.backlog_owner(&id)?;
+                super::backlog::split(&root, &id).map_err(|e| Rejected::new(e.to_string()))?;
+                Ok(None)
+            }
             Command::BacklogTriage { id, verdict } => {
                 let root = self.backlog_owner(&id)?;
                 super::backlog::triage(&root, &id, verdict)

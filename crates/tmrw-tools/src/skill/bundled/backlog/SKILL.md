@@ -49,14 +49,24 @@ after:
 ---
 ```
 
-- `status`: `proposed` (suggested, the person has not accepted it), `todo`, `doing`, `test` (waits
-  for the person to try it), `done`, `blocked`.
+- `status`: `proposed` (suggested, the person has not accepted it), `framing` (its sheet is being
+  written, or waits for an answer), `ready` (framed: the pilot takes it before a `todo` one), `todo`,
+  `doing`, `test` (waits for the person to try it), `done`, `blocked`. `framing` and `ready` are
+  written `status: todo` with `stage: framing` or `stage: ready`, so an older tmrw reads them as
+  `todo`. An item goes to `ready` only through `framing` (or from `todo`); set them with
+  `tmrw backlog status`.
 - `milestone`: the id of a milestone; omit it for an item outside any.
 - `after`: the ids of the items that must be `done` before this one starts. The pilot takes an item
   only then, and starts independent items together. An unknown id or a cycle is a problem.
 - `criteria`: what proves the item is done, one JSON object per line: `text`, and `proof` (a test
   or a command that was run and passed) once it holds. Write criteria a person can check.
 - `links`: `kind` is `pr`, `issue` or `preview`.
+- The sheet, all optional: `goal`, `verify` (the command that proves it is done), `review`
+  (`true` when the framing asks a person to validate), `review_reason`, `budget_tokens`; the lists
+  `out_of_scope` and `assumptions` (one JSON string per line), `subtasks` (`{"title", "after"}`,
+  `after` naming earlier sub-tasks by title or items by id), `decisions` (`{"question", "options",
+  "recommended", "reversible", "why", "answer"}`, `answer` once decided) and `skills_used`
+  (`{"name", "tokens"}`).
 
 ## A milestone
 
@@ -93,6 +103,10 @@ daemon). A new item takes the last place by itself. Two items with the same rank
 - `tmrw backlog add "<title>" [--body "..."] [--milestone <id>]`: files what you found while
   working (a bug, a sub-task, a risk) as a `proposed` item at the end of the backlog. Nothing is
   notified or reordered; the person decides. Use it instead of widening the item you work on.
+- `tmrw backlog status <id> <status>`: moves an item; a move out of order is refused.
+- `tmrw backlog sheet <id> [--from <file.json|->]`: prints the sheet as JSON, or replaces it.
+- `tmrw backlog split <id>`: files the `subtasks` of the sheet as sub-items (`parent`), each one
+  waiting for what its `after` names; those already filed are kept.
 - `tmrw backlog propose [--write] [--goal "..."]`: proposes a roadmap from the repository (README
   and TODO boxes, `TODO`/`FIXME` comments, open issues). Without `--write` it only shows it; with
   `--write` it keeps it as `proposed` items, which the pilot does not take until they are moved to

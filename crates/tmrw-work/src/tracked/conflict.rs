@@ -123,6 +123,7 @@ mod tests {
             iteration: None,
             lane: None,
             fields: Default::default(),
+            sheet: Default::default(),
             layout: Default::default(),
         }
     }

@@ -11,7 +11,7 @@ use super::store::{NewItem, TrackedStore};
 
 fn state_of(status: Status) -> TicketState {
     match status {
-        Status::Proposed | Status::Todo => TicketState::Todo,
+        Status::Proposed | Status::Framing | Status::Ready | Status::Todo => TicketState::Todo,
         Status::Doing => TicketState::Working,
         Status::Test => TicketState::Waiting,
         Status::Done => TicketState::Delivered,

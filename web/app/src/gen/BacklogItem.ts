@@ -3,6 +3,7 @@ import type { BacklogAssignee } from "./BacklogAssignee";
 import type { BacklogCriterion } from "./BacklogCriterion";
 import type { BacklogLink } from "./BacklogLink";
 import type { BacklogPriority } from "./BacklogPriority";
+import type { BacklogSheet } from "./BacklogSheet";
 import type { BacklogStatus } from "./BacklogStatus";
 import type { ItemProof } from "./ItemProof";
 
@@ -55,6 +56,10 @@ fields: { [key in string]: string },
  * The keys among `priority` and `estimate` whose value is deduced, not set.
  */
 inferred: Array<string>, 
+/**
+ * What the framing wrote.
+ */
+sheet: BacklogSheet, 
 /**
  * The Markdown under the frontmatter of the item file, cut to 4 KB with « … »; absent when empty.
  */

@@ -4,15 +4,16 @@
 use std::path::{Path, PathBuf};
 
 use tmrw_web_types::{
-    Backlog, BacklogAssignee, BacklogCriterion, BacklogHealth, BacklogHorizon, BacklogItem,
-    BacklogLink, BacklogMilestone, BacklogPriority, BacklogStatus, BacklogVerdict, BacklogWip,
+    Backlog, BacklogAssignee, BacklogCriterion, BacklogDecision, BacklogHealth, BacklogHorizon, BacklogItem,
+    BacklogLink, BacklogMilestone, BacklogPriority, BacklogSheet, BacklogSkillUse, BacklogStatus,
+    BacklogSubtask, BacklogVerdict, BacklogWip,
     ChartBy, ChartKind, FirstRunAt, ItemProof, ProjectView, ProposedSkill, SavedView, ViewChart,
     ViewGroup, ViewLayout, ViewSort,
 };
 use tmrw_work::flow::{self, DAY, WEEK};
 use tmrw_work::{
-    Effective, Health, Horizon, Item, LinkKind, Milestone, MilestonePatch, NewItem, Placement,
-    Priority, Status, TrackedStore, Verdict,
+    Decision, Effective, Health, Horizon, Item, LinkKind, Milestone, MilestonePatch, NewItem, Placement,
+    Priority, Sheet, SkillUse, Status, Subtask, TrackedStore, Verdict,
 };
 
 use super::productivity::Flow;
@@ -636,6 +637,8 @@ fn view(view: SavedView) -> tmrw_work::SavedView {
 fn web_status(status: Status) -> BacklogStatus {
     match status {
         Status::Proposed => BacklogStatus::Proposed,
+        Status::Framing => BacklogStatus::Framing,
+        Status::Ready => BacklogStatus::Ready,
         Status::Todo => BacklogStatus::Todo,
         Status::Doing => BacklogStatus::Doing,
         Status::Test => BacklogStatus::Test,
@@ -647,11 +650,93 @@ fn web_status(status: Status) -> BacklogStatus {
 fn status(status: BacklogStatus) -> Status {
     match status {
         BacklogStatus::Proposed => Status::Proposed,
+        BacklogStatus::Framing => Status::Framing,
+        BacklogStatus::Ready => Status::Ready,
         BacklogStatus::Todo => Status::Todo,
         BacklogStatus::Doing => Status::Doing,
         BacklogStatus::Test => Status::Test,
         BacklogStatus::Done => Status::Done,
         BacklogStatus::Blocked => Status::Blocked,
+    }
+}
+
+fn web_sheet(sheet: &Sheet) -> BacklogSheet {
+    BacklogSheet {
+        goal: sheet.goal.clone(),
+        out_of_scope: sheet.out_of_scope.clone(),
+        assumptions: sheet.assumptions.clone(),
+        verify: sheet.verify.clone(),
+        subtasks: sheet
+            .subtasks
+            .iter()
+            .map(|subtask| BacklogSubtask {
+                title: subtask.title.clone(),
+                after: subtask.after.clone(),
+            })
+            .collect(),
+        decisions: sheet
+            .decisions
+            .iter()
+            .map(|decision| BacklogDecision {
+                question: decision.question.clone(),
+                options: decision.options.clone(),
+                recommended: decision.recommended.clone(),
+                reversible: decision.reversible,
+                why: decision.why.clone(),
+                answer: decision.answer.clone(),
+            })
+            .collect(),
+        review: sheet.review,
+        review_reason: sheet.review_reason.clone(),
+        budget_tokens: sheet.budget_tokens,
+        skills_used: sheet
+            .skills_used
+            .iter()
+            .map(|skill| BacklogSkillUse {
+                name: skill.name.clone(),
+                tokens: skill.tokens,
+            })
+            .collect(),
+    }
+}
+
+fn sheet(sheet: BacklogSheet) -> Sheet {
+    Sheet {
+        goal: sheet.goal,
+        out_of_scope: sheet.out_of_scope,
+        assumptions: sheet.assumptions,
+        verify: sheet.verify,
+        subtasks: sheet
+            .subtasks
+            .into_iter()
+            .map(|subtask| Subtask {
+                title: subtask.title,
+                after: subtask.after,
+            })
+            .collect(),
+        decisions: sheet
+            .decisions
+            .into_iter()
+            .map(|decision| Decision {
+                question: decision.question,
+                options: decision.options,
+                recommended: decision.recommended,
+                reversible: decision.reversible,
+                why: decision.why,
+                answer: decision.answer,
+            })
+            .collect(),
+        review: sheet.review,
+        review_reason: sheet.review_reason,
+        budget_tokens: sheet.budget_tokens,
+        skills_used: sheet
+            .skills_used
+            .into_iter()
+            .map(|skill| SkillUse {
+                name: skill.name,
+                tokens: skill.tokens,
+            })
+            .collect(),
     }
 }
 
@@ -678,6 +763,7 @@ fn web_item(
             .into_iter()
             .map(str::to_owned)
             .collect(),
+        sheet: web_sheet(&item.sheet),
         id: item.id.clone(),
         project: project.to_owned(),
         title: item.title.clone(),
@@ -865,7 +951,7 @@ pub(super) fn start(root: &Path, id: &str) -> Result<(), String> {
         .find(|item| item.id == id)
         .ok_or_else(|| format!("no item {id}"))?;
     match item.status {
-        Status::Proposed | Status::Todo => {}
+        Status::Proposed | Status::Framing | Status::Ready | Status::Todo => {}
         Status::Doing | Status::Test => return Err("this item is already in progress".to_owned()),
         Status::Done => return Err("this item is already done".to_owned()),
         Status::Blocked => return Err("this item is blocked: unblock it first".to_owned()),
@@ -889,10 +975,13 @@ pub(super) fn start(root: &Path, id: &str) -> Result<(), String> {
             .move_item(id, Placement::Before(&first.id))
             .map_err(|e| e.to_string())?;
     }
-    if item.status == Status::Proposed {
-        store
-            .set_status(id, Status::Todo)
-            .map_err(|e| e.to_string())?;
+    let to = match item.status {
+        Status::Proposed => Some(Status::Todo),
+        Status::Framing => Some(Status::Ready),
+        _ => None,
+    };
+    if let Some(to) = to {
+        store.set_status(id, to).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -941,6 +1030,18 @@ pub(super) fn set_fields(
     TrackedStore::open(root)
         .set_fields(id, set, unset)
         .map(drop)
+}
+
+pub(super) fn set_sheet(
+    root: &Path,
+    id: &str,
+    to: BacklogSheet,
+) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root).set_sheet(id, sheet(to)).map(drop)
+}
+
+pub(super) fn split(root: &Path, id: &str) -> Result<(), tmrw_work::Error> {
+    TrackedStore::open(root).split(id).map(drop)
 }
 
 pub(super) fn set_after(root: &Path, id: &str, after: &[String]) -> Result<(), tmrw_work::Error> {

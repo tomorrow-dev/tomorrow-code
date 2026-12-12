@@ -224,6 +224,18 @@ function answerFirstRun(cmd: Extract<Command, { cmd: "first_run" }>): void {
       lane: null,
       fields: {},
       inferred: [],
+      sheet: {
+        goal: null,
+        out_of_scope: [],
+        assumptions: [],
+        verify: null,
+        subtasks: [],
+        decisions: [],
+        review: null,
+        review_reason: null,
+        budget_tokens: null,
+        skills_used: [],
+      },
     });
   const mine = () => backlog.items.filter((i) => i.project === cmd.project);
   if (a.step === "draft") {
@@ -277,6 +289,18 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       lane: null,
       fields: {},
       inferred: [],
+      sheet: {
+        goal: null,
+        out_of_scope: [],
+        assumptions: [],
+        verify: null,
+        subtasks: [],
+        decisions: [],
+        review: null,
+        review_reason: null,
+        budget_tokens: null,
+        skills_used: [],
+      },
     });
   if (cmd.cmd === "backlog_restore") {
     const back = removed.find((x) => x.id === cmd.id);

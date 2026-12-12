@@ -493,6 +493,10 @@ pub struct ObjectiveDetail {
 #[ts(export)]
 pub enum BacklogStatus {
     Proposed,
+    /// Being framed: the sheet is written, or waits for an answer.
+    Framing,
+    /// Framed, starts as soon as an agent is free.
+    Ready,
     Todo,
     Doing,
     Test,
@@ -650,6 +654,52 @@ pub struct BacklogCriterion {
     pub proof: Option<String>,
 }
 
+/// A sub-task of a sheet; `after` names earlier sub-tasks by title, or items by id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogSubtask {
+    pub title: String,
+    pub after: Vec<String>,
+}
+
+/// A question of the framing, with its recommendation; `answer` once decided.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogDecision {
+    pub question: String,
+    pub options: Vec<String>,
+    pub recommended: Option<String>,
+    pub reversible: bool,
+    pub why: Option<String>,
+    pub answer: Option<String>,
+}
+
+/// A skill an agent invoked for the item, and its cost in tokens when known.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogSkillUse {
+    pub name: String,
+    pub tokens: Option<u64>,
+}
+
+/// The sheet of an item (spec 5 § 4); every field may be empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogSheet {
+    pub goal: Option<String>,
+    pub out_of_scope: Vec<String>,
+    pub assumptions: Vec<String>,
+    /// The command that proves the item is done.
+    pub verify: Option<String>,
+    pub subtasks: Vec<BacklogSubtask>,
+    pub decisions: Vec<BacklogDecision>,
+    /// Whether the framing asks a person to validate the sheet.
+    pub review: Option<bool>,
+    pub review_reason: Option<String>,
+    pub budget_tokens: Option<u64>,
+    pub skills_used: Vec<BacklogSkillUse>,
+}
+
 /// A link of an item: `kind` is `pr`, `issue` or `preview`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -718,6 +768,8 @@ pub struct BacklogItem {
     pub fields: BTreeMap<String, String>,
     /// The keys among `priority` and `estimate` whose value is deduced, not set.
     pub inferred: Vec<String>,
+    /// What the framing wrote.
+    pub sheet: BacklogSheet,
     /// The Markdown under the frontmatter of the item file, cut to 4 KB with « … »; absent when empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -811,7 +863,7 @@ impl BacklogStatus {
     /// test stays in progress.
     pub fn column(self) -> BacklogColumn {
         match self {
-            Self::Proposed | Self::Todo => BacklogColumn::Todo,
+            Self::Proposed | Self::Framing | Self::Ready | Self::Todo => BacklogColumn::Todo,
             Self::Doing | Self::Test | Self::Blocked => BacklogColumn::Doing,
             Self::Done => BacklogColumn::Done,
         }
@@ -1856,6 +1908,16 @@ pub enum Command {
         id: String,
         set: BTreeMap<String, String>,
         unset: Vec<String>,
+    },
+    /// Replaces the sheet of the tracked item `id`.
+    BacklogSetSheet {
+        id: String,
+        sheet: BacklogSheet,
+    },
+    /// Files the sub-tasks of the sheet of the tracked item `id` as its sub-items (those already
+    /// filed are kept).
+    BacklogSplit {
+        id: String,
     },
     /// Sets the items the tracked item `id` waits for; a cycle is refused.
     BacklogSetAfter {

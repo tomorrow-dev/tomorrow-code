@@ -10,10 +10,15 @@ use crate::Error;
 
 use super::frontmatter::Frontmatter;
 use super::layout::Layout;
+use super::sheet::Sheet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Proposed,
+    /// Being framed: its sheet is written, or waits for an answer. The pilot does not take it.
+    Framing,
+    /// Framed, to start as soon as an agent is free: the pilot takes it before a `todo` one.
+    Ready,
     Todo,
     Doing,
     Test,
@@ -22,8 +27,10 @@ pub enum Status {
 }
 
 impl Status {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Proposed,
+        Self::Framing,
+        Self::Ready,
         Self::Todo,
         Self::Doing,
         Self::Test,
@@ -34,12 +41,33 @@ impl Status {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Proposed => "proposed",
+            Self::Framing => "framing",
+            Self::Ready => "ready",
             Self::Todo => "todo",
             Self::Doing => "doing",
             Self::Test => "test",
             Self::Done => "done",
             Self::Blocked => "blocked",
         }
+    }
+
+    /// Whether an item may go from this status to `to`. Framing is entered from an idea (or back
+    /// from a later step) and left for `ready`, or back to an idea; the moves between the other
+    /// statuses are free.
+    pub fn can_become(self, to: Self) -> bool {
+        use Status::*;
+        match (self, to) {
+            (from, to) if from == to => true,
+            (Proposed, Ready) => false,
+            (Framing, Doing | Test | Done) => false,
+            (Doing | Test | Done, Framing | Ready) => false,
+            _ => true,
+        }
+    }
+
+    /// The step a `todo` file carries in `stage`, for a reader that knows only `todo` to read it so.
+    fn stage(self) -> Option<&'static str> {
+        matches!(self, Self::Framing | Self::Ready).then(|| self.as_str())
     }
 }
 
@@ -144,10 +172,32 @@ pub fn is_iteration(text: &str) -> bool {
 pub const FIELD_PREFIX: &str = "field.";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "CriterionEntry")]
 pub struct Criterion {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proof: Option<String>,
+}
+
+/// A criterion as written: an object, or its bare text.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CriterionEntry {
+    Text(String),
+    Full {
+        text: String,
+        #[serde(default)]
+        proof: Option<String>,
+    },
+}
+
+impl From<CriterionEntry> for Criterion {
+    fn from(entry: CriterionEntry) -> Self {
+        match entry {
+            CriterionEntry::Text(text) => Self { text, proof: None },
+            CriterionEntry::Full { text, proof } => Self { text, proof },
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -186,6 +236,8 @@ pub struct Item {
     pub lane: Option<String>,
     /// The custom fields, `field.<name>` in the file.
     pub fields: BTreeMap<String, String>,
+    /// What the framing wrote: goal, criteria apart, decisions, sub-tasks, budget.
+    pub sheet: Sheet,
     /// The file as it was read: the keys tmrw does not know are written back.
     pub layout: Layout,
 }
@@ -200,7 +252,10 @@ impl Item {
                 .map(str::to_owned)
                 .ok_or_else(|| Error::Invalid(format!("no `{key}`")))
         };
-        for key in ["after", "criteria", "links", "labels"] {
+        for key in ["after", "criteria", "links", "labels"]
+            .into_iter()
+            .chain(Sheet::LISTS)
+        {
             if front.scalar(key).is_some() {
                 return Err(Error::Invalid(format!(
                     "`{key}` is a list: one `  - ` line per entry, not `{key}: [..]`"
@@ -208,9 +263,18 @@ impl Item {
             }
         }
         let status = need("status")?;
-        let status = status
+        let status: Status = status
             .parse()
             .map_err(|()| Error::Invalid(format!("invalid status `{status}`")))?;
+        // `todo` with a `stage` is a step a reader that knows only `todo` reads as `todo`.
+        let status = match (status, front.scalar("stage")) {
+            (Status::Todo, Some("framing")) => Status::Framing,
+            (Status::Todo, Some("ready")) => Status::Ready,
+            (Status::Todo, Some(stage)) => {
+                return Err(Error::Invalid(format!("invalid stage `{stage}`")));
+            }
+            (status, _) => status,
+        };
         let priority = front
             .scalar("priority")
             .map(|text| {
@@ -266,6 +330,7 @@ impl Item {
                 .collect::<Result<_, _>>()?,
             criteria: json_list(&front, "criteria")?,
             links: json_list(&front, "links")?,
+            sheet: Sheet::read(&front)?,
             body: body.to_owned(),
             layout: Layout::of(front, String::new()),
         })
@@ -275,7 +340,16 @@ impl Item {
         let mut front = self.layout.front().clone();
         front.set("id", &self.id);
         front.set("title", &self.title);
-        front.set("status", self.status.as_str());
+        match self.status.stage() {
+            Some(stage) => {
+                front.set("status", Status::Todo.as_str());
+                front.set("stage", stage);
+            }
+            None => {
+                front.set("status", self.status.as_str());
+                front.remove("stage");
+            }
+        }
         front.set_opt("milestone", self.milestone.as_deref());
         front.set("rank", &self.rank);
         front.set_list("after", self.after.iter().map(|id| id_text(id)).collect());
@@ -287,6 +361,7 @@ impl Item {
         front.set_list_opt("labels", self.labels.iter().map(|l| id_text(l)).collect());
         front.set_opt("iteration", self.iteration.as_deref());
         front.set_opt("lane", self.lane.as_deref());
+        self.sheet.write(&mut front);
         let stale: Vec<String> = front
             .keys()
             .filter(|key| {
@@ -346,7 +421,7 @@ fn id_text(id: &str) -> String {
     }
 }
 
-fn json_list<T: for<'de> Deserialize<'de>>(
+pub(super) fn json_list<T: for<'de> Deserialize<'de>>(
     front: &Frontmatter,
     key: &str,
 ) -> Result<Vec<T>, Error> {
@@ -360,7 +435,7 @@ fn json_list<T: for<'de> Deserialize<'de>>(
         .collect()
 }
 
-fn json_items<T: Serialize>(items: &[T]) -> Vec<String> {
+pub(super) fn json_items<T: Serialize>(items: &[T]) -> Vec<String> {
     items
         .iter()
         .map(|item| serde_json::to_string(item).expect("an entry serializes"))
@@ -409,6 +484,7 @@ mod tests {
             iteration: Some("2026-W50".into()),
             lane: Some("web".into()),
             fields: BTreeMap::from([("client".into(), "Acme".into())]),
+            sheet: full_sheet(),
             layout: Layout::default(),
         };
         assert_eq!(Item::parse(&item.render()).unwrap(), item);
@@ -445,6 +521,80 @@ mod tests {
             let text = format!("---\nid: a\ntitle: t\nstatus: todo\nrank: n\n{bad}\n---\n");
             assert!(Item::parse(&text).is_err(), "{bad}");
         }
+    }
+
+    fn full_sheet() -> Sheet {
+        use super::super::sheet::{Decision, SkillUse, Subtask};
+        Sheet {
+            goal: Some("Sign in with a \"magic\" link".into()),
+            out_of_scope: vec!["passwords".into(), "SSO, for now".into()],
+            assumptions: vec!["mail is sent".into()],
+            verify: Some("cargo test -p auth".into()),
+            subtasks: vec![
+                Subtask { title: "Send the mail".into(), after: vec![] },
+                Subtask { title: "Check the link".into(), after: vec!["Send the mail".into()] },
+            ],
+            decisions: vec![Decision {
+                question: "How long is a link valid?".into(),
+                options: vec!["15 min".into(), "1 h".into()],
+                recommended: Some("15 min".into()),
+                reversible: true,
+                why: Some("safer".into()),
+                answer: Some("1 h".into()),
+            }],
+            review: Some(false),
+            review_reason: Some("small".into()),
+            budget_tokens: Some(40000),
+            skills_used: vec![SkillUse { name: "verify".into(), tokens: Some(1200) }],
+        }
+    }
+
+    #[test]
+    fn framing_and_ready_are_todo_with_a_stage_for_an_old_reader() {
+        let old = "---\nid: a\ntitle: t\nstatus: todo\nrank: n\n---\n";
+        let mut item = Item::parse(old).unwrap();
+        assert_eq!(item.status, Status::Todo);
+        assert_eq!(item.sheet, Sheet::default());
+        for status in [Status::Framing, Status::Ready] {
+            item.status = status;
+            let text = item.render();
+            assert!(text.contains(&format!("status: todo\nrank: n\nstage: {status}\n")), "{text}");
+            assert_eq!(Item::parse(&text).unwrap().status, status);
+        }
+        // Written straight, the new statuses read too; a stage is ignored past `todo`.
+        let direct = old.replace("todo", "ready");
+        assert_eq!(Item::parse(&direct).unwrap().status, Status::Ready);
+        let moved = old.replace("todo", "doing").replace("rank: n\n", "rank: n\nstage: framing\n");
+        let mut item = Item::parse(&moved).unwrap();
+        assert_eq!(item.status, Status::Doing);
+        item.status = Status::Todo;
+        assert_eq!(item.render(), old);
+        assert!(Item::parse(&old.replace("rank: n\n", "rank: n\nstage: soon\n")).is_err());
+    }
+
+    #[test]
+    fn a_sheet_survives_a_rewrite_and_criteria_may_be_bare_text() {
+        let text = "---\nid: a\ntitle: t\nstatus: todo\nrank: n\ncriteria:\n  - \"it works\"\ngoal: \"Do it\"\nsubtasks:\n  - {\"title\":\"One\"}\nreview: true\n---\n";
+        let mut item = Item::parse(text).unwrap();
+        assert_eq!(item.criteria[0].text, "it works");
+        assert_eq!(item.sheet.goal.as_deref(), Some("Do it"));
+        assert_eq!(item.sheet.review, Some(true));
+        item.title = "u".into();
+        let again = Item::parse(&item.render()).unwrap();
+        assert_eq!(again.sheet, item.sheet);
+        assert!(Item::parse(&text.replace("review: true\n", "decisions: [x]\n")).is_err());
+    }
+
+    #[test]
+    fn transitions_go_through_framing_then_ready() {
+        use Status::*;
+        assert!(Proposed.can_become(Framing) && Framing.can_become(Ready));
+        assert!(Ready.can_become(Doing) && Framing.can_become(Proposed));
+        assert!(Doing.can_become(Proposed) && Todo.can_become(Ready));
+        assert!(!Proposed.can_become(Ready));
+        assert!(!Framing.can_become(Doing) && !Framing.can_become(Done));
+        assert!(!Done.can_become(Ready) && !Doing.can_become(Framing));
+        assert!(Todo.can_become(Doing) && Done.can_become(Todo));
     }
 
     #[test]

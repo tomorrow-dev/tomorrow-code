@@ -74,7 +74,7 @@ impl<'a> AutonomyScreen<'a> {
                 Status::Done => 5,
                 Status::Test => 4,
                 Status::Blocked => 1,
-                Status::Todo | Status::Proposed => 0,
+                Status::Todo | Status::Proposed | Status::Framing | Status::Ready => 0,
                 Status::Doing if proven => 3,
                 Status::Doing => 2,
             };

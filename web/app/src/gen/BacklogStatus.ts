@@ -3,4 +3,4 @@
 /**
  * Where an item of the tracked backlog stands, as the Kanban columns.
  */
-export type BacklogStatus = "proposed" | "todo" | "doing" | "test" | "done" | "blocked";
+export type BacklogStatus = "proposed" | "framing" | "ready" | "todo" | "doing" | "test" | "done" | "blocked";

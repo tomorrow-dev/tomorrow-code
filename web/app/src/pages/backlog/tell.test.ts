@@ -30,6 +30,18 @@ const item = (
   lane: null,
   fields: {},
   inferred: [],
+  sheet: {
+    goal: null,
+    out_of_scope: [],
+    assumptions: [],
+    verify: null,
+    subtasks: [],
+    decisions: [],
+    review: null,
+    review_reason: null,
+    budget_tokens: null,
+    skills_used: [],
+  },
 });
 
 const items = [

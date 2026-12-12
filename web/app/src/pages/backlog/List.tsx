@@ -17,6 +17,8 @@ export function Dot(props: { kind: string }) {
 
 const KIND: Record<BacklogItem["status"], { kind: string; label: Key }> = {
   proposed: { kind: "idea", label: "wk.idea" },
+  framing: { kind: "idea", label: "wk.idea" },
+  ready: { kind: "todo", label: "kb.todo" },
   todo: { kind: "todo", label: "kb.todo" },
   doing: { kind: "doing", label: "kb.doing" },
   test: { kind: "doing", label: "kb.doing" },

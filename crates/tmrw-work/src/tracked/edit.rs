@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 
 use crate::Error;
 
-use super::item::{FIELD_PREFIX, Item, Priority, is_iteration};
+use super::item::{FIELD_PREFIX, Item, Priority, Status, is_iteration};
 use super::milestone::{Health, Milestone};
-use super::store::TrackedStore;
+use super::sheet::Sheet;
+use super::store::{NewItem, TrackedStore};
 
 /// A change of the dates and links of a milestone; an empty text clears a field.
 #[derive(Debug, Clone, Default)]
@@ -115,6 +116,68 @@ impl TrackedStore {
         }
         waits.insert(id.to_owned(), list.clone());
         self.update_item(id, |item| item.after = list)
+    }
+
+    /// Replaces the sheet of the item `id`.
+    pub fn set_sheet(&self, id: &str, sheet: Sheet) -> Result<Item, Error> {
+        self.update_item(id, |item| item.sheet = sheet)
+    }
+
+    /// Files the sub-tasks of the sheet of `id` as its sub-items, in order, each one waiting for
+    /// the sub-tasks (by title) and the items (by id) its `after` names. A sub-task already filed
+    /// under `id` with its title is kept, so a second run files only the new ones. A sub-item
+    /// starts at the step of its parent while the parent is not started yet, `todo` otherwise.
+    pub fn split(&self, id: &str) -> Result<Vec<Item>, Error> {
+        let items = self.items()?;
+        let parent = items
+            .iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| Error::UnknownTicket(id.to_owned()))?;
+        if parent.parent.is_some() {
+            return Err(invalid(format!("`{id}` is a sub-item: it cannot have its own")));
+        }
+        let status = match parent.status {
+            Status::Proposed | Status::Framing | Status::Ready => parent.status,
+            _ => Status::Todo,
+        };
+        let mut filed: BTreeMap<String, String> = items
+            .iter()
+            .filter(|item| item.parent.as_deref() == Some(id))
+            .map(|item| (item.title.clone(), item.id.clone()))
+            .collect();
+        let mut made = Vec::new();
+        for subtask in &parent.sheet.subtasks {
+            if filed.contains_key(&subtask.title) {
+                continue;
+            }
+            let after = subtask
+                .after
+                .iter()
+                .map(|before| {
+                    filed
+                        .get(before)
+                        .cloned()
+                        .or_else(|| items.iter().any(|i| i.id == *before).then(|| before.clone()))
+                        .ok_or_else(|| {
+                            invalid(format!(
+                                "sub-task « {} » waits for « {before} », neither an earlier sub-task nor an item",
+                                subtask.title
+                            ))
+                        })
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let item = self.create_item(NewItem {
+                title: subtask.title.clone(),
+                status: Some(status),
+                milestone: parent.milestone.clone(),
+                after,
+                parent: Some(id.to_owned()),
+                ..NewItem::default()
+            })?;
+            filed.insert(item.title.clone(), item.id.clone());
+            made.push(item);
+        }
+        Ok(made)
     }
 
     /// Changes the milestone `id`; its file is rewritten with what it held.
@@ -452,5 +515,49 @@ mod tests {
         let read = store.milestones().unwrap();
         assert_eq!(read[1].health, Some(Health::Red));
         assert_eq!(read[1].goal.as_deref(), Some("g1"));
+    }
+
+    #[test]
+    fn a_framed_item_files_its_subtasks_once_as_sub_items() {
+        use crate::tracked::Subtask;
+        let (_dir, store) = store();
+        let other = item(&store, "Other", Status::Todo);
+        let parent = item(&store, "Parent", Status::Proposed);
+        store.set_status(&parent.id, Status::Framing).unwrap();
+        let sub = |title: &str, after: &[&str]| Subtask {
+            title: title.into(),
+            after: after.iter().map(|a| (*a).to_owned()).collect(),
+        };
+        let mut sheet = Sheet {
+            subtasks: vec![sub("One", &[&other.id]), sub("Two", &["One"])],
+            ..Sheet::default()
+        };
+        store.set_sheet(&parent.id, sheet.clone()).unwrap();
+        let made = store.split(&parent.id).unwrap();
+        assert_eq!(made.len(), 2);
+        assert!(made.iter().all(|m| m.parent.as_deref() == Some(parent.id.as_str())));
+        assert!(made.iter().all(|m| m.status == Status::Framing));
+        assert_eq!(made[0].after, [other.id.clone()]);
+        assert_eq!(made[1].after, [made[0].id.clone()]);
+        sheet.subtasks.push(sub("Three", &["Two"]));
+        store.set_sheet(&parent.id, sheet.clone()).unwrap();
+        let again = store.split(&parent.id).unwrap();
+        assert_eq!(again.len(), 1);
+        assert_eq!(again[0].after, [made[1].id.clone()]);
+        sheet.subtasks.push(sub("Four", &["nowhere"]));
+        store.set_sheet(&parent.id, sheet).unwrap();
+        assert!(store.split(&parent.id).is_err());
+        assert!(store.split(&made[0].id).is_err());
+    }
+
+    #[test]
+    fn a_status_move_out_of_order_is_refused() {
+        let (_dir, store) = store();
+        let a = item(&store, "A", Status::Proposed);
+        assert!(store.set_status(&a.id, Status::Ready).is_err());
+        store.set_status(&a.id, Status::Framing).unwrap();
+        assert!(store.set_status(&a.id, Status::Doing).is_err());
+        store.set_status(&a.id, Status::Ready).unwrap();
+        assert_eq!(store.set_status(&a.id, Status::Doing).unwrap().status, Status::Doing);
     }
 }
