@@ -539,8 +539,14 @@ pub enum Command {
     Doctor {
         /// `prompt [<path>]` audits the instruction files with the model, as `/doctor prompt-audit`;
         /// `stream <file|url> [seconds]` reads the timestamps of a streamed answer
-        /// (`TMRW_STREAM_PROBE`) or the stream a daemon serves at a URL
-        #[arg(value_name = "prompt [PATH] | stream <FILE|URL> [SECONDS]", num_args = 0..=3)]
+        /// (`TMRW_STREAM_PROBE`) or the stream a daemon serves at a URL;
+        /// `--session <id>` lists the repairs, restarts, fallbacks, account switches and
+        /// stagnations of a session
+        #[arg(
+            value_name = "prompt [PATH] | stream <FILE|URL> [SECONDS] | --session <ID>",
+            num_args = 0..=3,
+            allow_hyphen_values = true
+        )]
         args: Vec<String>,
     },
     /// Explain how to type `claude` for tmrw, with the line to copy; nothing is changed

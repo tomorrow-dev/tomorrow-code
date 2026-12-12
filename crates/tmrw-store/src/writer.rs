@@ -102,6 +102,10 @@ enum Op {
         session: String,
         stuck: Stuck,
     },
+    Incident {
+        session: String,
+        incident: tmrw_core::Incident,
+    },
     ColdReview {
         session: String,
         review: tmrw_core::ColdReview,
@@ -344,6 +348,9 @@ fn commit(conn: &mut Connection, batch: &[Pending]) -> Result<(), Error> {
             }
             Op::Security { session, event } => insert_security(&tx, session, event)?,
             Op::Stagnation { session, stuck } => insert_stagnation(&tx, session, stuck)?,
+            Op::Incident { session, incident } => {
+                crate::stagnation::insert_incident(&tx, session, incident)?
+            }
             Op::ColdReview { session, review } => insert_cold_review(&tx, session, review)?,
             Op::SubagentEnd { session, end } => insert_subagent_end(&tx, session, end)?,
             // Counted at commit, as an edit is.
@@ -636,6 +643,17 @@ impl tmrw_core::Journal for Writer {
         self.send(Op::Stagnation {
             session: session.0.clone(),
             stuck: stuck.clone(),
+        })
+    }
+
+    fn incident(
+        &self,
+        session: &SessionId,
+        incident: &tmrw_core::Incident,
+    ) -> BoxFuture<'static, ()> {
+        self.send(Op::Incident {
+            session: session.0.clone(),
+            incident: incident.clone(),
         })
     }
 

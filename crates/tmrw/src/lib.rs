@@ -19,6 +19,7 @@ pub mod debug;
 pub mod debug_log;
 pub mod desktop;
 pub mod doctor;
+pub mod incident_report;
 pub mod external;
 pub mod first_run;
 pub mod github;

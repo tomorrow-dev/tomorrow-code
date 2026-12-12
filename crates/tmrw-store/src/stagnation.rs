@@ -2,9 +2,10 @@
 //! replan (decision « stagnation » of the P3-6 framing). `signal` names it, `stuck` holds it whole.
 //! `cold_reviews` (version 25): each decision of the cold review before delivery, run or skipped,
 //! what triggered it, its verdict, and whether it judged the fix of a change it had blocked.
+//! `incidents` (version 26): what was mended without the person (repairs, restarts, fallbacks).
 
 use rusqlite::{Connection, params};
-use tmrw_core::{ColdReview, Stuck};
+use tmrw_core::{ColdReview, Incident, Stuck};
 
 use crate::{Error, Journal, now_ms};
 
@@ -22,6 +23,17 @@ CREATE INDEX IF NOT EXISTS stagnations_by_session ON stagnations(session_id, seq
 CREATE TRIGGER IF NOT EXISTS stagnations_no_update BEFORE UPDATE ON stagnations
     BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS stagnations_no_delete BEFORE DELETE ON stagnations
+    BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
+CREATE TABLE IF NOT EXISTS incidents (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    incident TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS incidents_by_session ON incidents(session_id, seq);
+CREATE TRIGGER IF NOT EXISTS incidents_no_update BEFORE UPDATE ON incidents
+    BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS incidents_no_delete BEFORE DELETE ON incidents
     BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
 CREATE TABLE IF NOT EXISTS cold_reviews (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -63,6 +75,30 @@ impl Journal {
 }
 
 impl Journal {
+    /// Records an incident of `session_id`.
+    pub fn record_incident(&self, session_id: &str, incident: &Incident) -> Result<(), Error> {
+        insert_incident(&self.conn, session_id, incident)
+    }
+
+    /// The incidents of a session with the time of each (ms), oldest first. A row this version
+    /// does not read is left out.
+    pub fn incidents(&self, session_id: &str) -> Result<Vec<(i64, Incident)>, Error> {
+        let mut statement = self.conn.prepare_cached(
+            "SELECT created_at, incident FROM incidents WHERE session_id = ?1 ORDER BY seq",
+        )?;
+        let rows = statement.query_map([session_id], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+        })?;
+        let mut found = Vec::new();
+        for row in rows {
+            let (at, text) = row?;
+            if let Ok(incident) = serde_json::from_str(&text) {
+                found.push((at, incident));
+            }
+        }
+        Ok(found)
+    }
+
     /// The decisions of the cold review of a session, oldest first.
     pub fn cold_reviews(&self, session_id: &str) -> Result<Vec<ColdReview>, Error> {
         let mut statement = self.conn.prepare_cached(
@@ -157,4 +193,18 @@ mod tests {
         insert_cold_review(&journal.conn, "s", &review).unwrap();
         assert_eq!(journal.cold_reviews("s").unwrap(), vec![review]);
     }
+}
+
+/// Inserts an incident: what [`Journal::record_incident`] and the writer thread both do.
+pub(crate) fn insert_incident(
+    conn: &Connection,
+    session_id: &str,
+    incident: &Incident,
+) -> Result<(), Error> {
+    let text = serde_json::to_string(incident).unwrap_or_default();
+    conn.execute(
+        "INSERT INTO incidents (session_id, incident, created_at) VALUES (?1, ?2, ?3)",
+        params![session_id, text, now_ms()],
+    )?;
+    Ok(())
 }

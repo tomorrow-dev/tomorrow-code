@@ -51,7 +51,7 @@ use crate::stagnation::{Stagnation, StagnationThresholds, Stuck};
 use crate::steering::TurnSteering;
 use crate::subagent::Spending;
 use crate::telemetry::CacheLedger;
-use crate::{AgentLine, FastLoss};
+use crate::{AgentLine, FastLoss, Incident};
 use crate::{
     Autocompact, Command, CommandCatalog, CompactTrigger, ContextChange, Event, Gesture, Inbox,
     InsightsReport, Interruption, Journal, MissionBoard, Recall, ResumedHistory, SessionId,
@@ -3708,11 +3708,23 @@ impl Session {
         let Some(repairs) = self.repairs.fresh(repairs) else {
             return Ok(());
         };
+        let what = repairs
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("; ");
+        self.incident(Incident::Repair { what }).await;
         self.emit(Event::RequestRepaired {
             session_id: self.id.clone(),
             repairs,
         })
         .await
+    }
+
+    async fn incident(&self, incident: Incident) {
+        if let Some(journal) = &self.journal {
+            journal.incident(&self.id, &incident).await;
+        }
     }
 
     pub(crate) async fn switched(&mut self, switch: AccountSwitch) -> Result<(), Closed> {
@@ -3734,6 +3746,10 @@ impl Session {
         );
         self.notice(SystemNotice::text(line, ClearAt::NextUserMessage))
             .await;
+        self.incident(Incident::Restart {
+            reason: reason.clone(),
+        })
+        .await;
         self.emit(Event::StreamRestarted {
             session_id: self.id.clone(),
             reason,
@@ -3764,6 +3780,12 @@ impl Session {
     /// usage go to that model.
     pub(crate) async fn fell_back(&mut self, fallback: ModelFallback) -> Result<(), Closed> {
         self.cooldown.fail(&fallback.from);
+        self.incident(Incident::Fallback {
+            from: fallback.from.clone(),
+            to: fallback.to.clone(),
+            reason: fallback.reason.clone(),
+        })
+        .await;
         self.emit(Event::ModelFallback {
             session_id: self.id.clone(),
             fallback,

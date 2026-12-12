@@ -119,6 +119,7 @@ pub fn copy_journal(from: &Path, to: &Path) -> Result<(), Error> {
 /// by day, project, model and account, kept for good, and `retention_runs`, each pass. The rows
 /// of the other tables are deleted there only, a whole session at a time, triggers lifted.
 /// Version 25 adds `cold_reviews` (`stagnation.rs`), the decisions of the cold review.
+/// Version 26 adds `incidents` (`stagnation.rs`), what was mended without the person.
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -1741,7 +1742,7 @@ const SCHEMAS: [&str; 14] = [
 ];
 
 /// The `user_version` that [`migrate`] leaves: a new migration raises it.
-const SCHEMA_VERSION: i64 = 25;
+const SCHEMA_VERSION: i64 = 26;
 
 /// Creates and migrates the schema, which takes the write lock.
 fn create_schema(conn: &mut Connection) -> Result<(), Error> {
@@ -2009,6 +2010,10 @@ fn migrate(conn: &mut Connection) -> Result<(), Error> {
     if version < 25 {
         // `cold_reviews` is created with the schema.
         conn.pragma_update(None, "user_version", 25)?;
+    }
+    if version < 26 {
+        // `incidents` is created with the schema.
+        conn.pragma_update(None, "user_version", 26)?;
     }
     // `session_prs` is created with the schema.
     // `--continue` looks the sessions of a directory up, without the subagents.

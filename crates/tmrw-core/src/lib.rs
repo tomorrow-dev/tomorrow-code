@@ -47,6 +47,7 @@ mod queue;
 mod recall;
 mod relay;
 mod reminders;
+mod incident;
 mod repairs;
 mod route;
 mod router;
@@ -93,6 +94,7 @@ pub use chapter::chapter_text;
 pub use checkout::{Checkout, Repository};
 pub use cost::{BudgetStage, TicketBudget, TreeCost};
 pub use delivery::{ColdReview, ReviewTrigger};
+pub use incident::Incident;
 pub use delivery::{TASK as COLD_REVIEW_TASK, approves as review_approves};
 pub use edit::{CompactTrigger, ContextEdit, JournaledEdit};
 pub use escalation::Rung;
@@ -600,6 +602,11 @@ pub trait Journal: Send + Sync {
     /// Records that `session` reached a threshold of stagnation, and was told to replan. A
     /// journal that keeps none is the default.
     fn stagnation(&self, _session: &SessionId, _stuck: &Stuck) -> BoxFuture<'static, ()> {
+        Box::pin(async {})
+    }
+    /// Records an incident of `session` mended without the person. A journal that keeps none is
+    /// the default.
+    fn incident(&self, _session: &SessionId, _incident: &Incident) -> BoxFuture<'static, ()> {
         Box::pin(async {})
     }
     /// Records a decision of the cold review before delivery: run or skipped, why, its verdict.

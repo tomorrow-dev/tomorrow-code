@@ -441,6 +441,31 @@ async fn run() -> ExitCode {
                 }
             }
         }
+        Some(Command::Doctor { args })
+            if args
+                .first()
+                .is_some_and(|word| word == "--session" || word == "session") =>
+        {
+            let Some(session) = args.get(1) else {
+                eprintln!("usage: tmrw doctor --session <id>");
+                return ExitCode::FAILURE;
+            };
+            let Some(dirs) = dirs() else {
+                return ExitCode::FAILURE;
+            };
+            match tmrw_store::Journal::open(dirs.journal()).and_then(|journal| {
+                tmrw::incident_report::IncidentReport::read(&journal, session)
+            }) {
+                Ok(report) => {
+                    print!("{}", report.render());
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("tmrw: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some(Command::Doctor { .. }) => {
             let Some(dirs) = dirs() else {
                 return ExitCode::FAILURE;
