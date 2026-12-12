@@ -16,6 +16,21 @@ const CACHES: [&str; 9] = [
     "~/.rustup/tmp",
 ];
 
+/// What the toolchains read in the home besides their caches. The rest of the home (keys,
+/// tokens, other projects) is hidden; the working directories are bound back over it.
+const TOOLCHAINS: [&str; 10] = [
+    "~/.cargo/bin",
+    "~/.cargo/config.toml",
+    "~/.rustup",
+    "~/.local/bin",
+    "~/.config/mise",
+    "~/.gitconfig",
+    "~/.config/git",
+    "~/.nvm",
+    "~/.volta",
+    "~/.bun/bin",
+];
+
 /// The package registries, the only hosts reached unless the user lists more.
 const REGISTRIES: [&str; 11] = [
     "registry.npmjs.org",
@@ -32,7 +47,7 @@ const REGISTRIES: [&str; 11] = [
 ];
 
 /// The `sandbox` block it stands for, as `--settings` would give it: on, Bash allowed in it,
-/// the caches writable and the network closed but to the registries.
+/// the caches writable, the rest of the home unreadable but the toolchains, and the network closed but to the registries.
 pub(crate) struct LightSandbox;
 
 impl LightSandbox {
@@ -40,7 +55,11 @@ impl LightSandbox {
         json!({ "sandbox": {
             "enabled": true,
             "autoAllowBashIfSandboxed": true,
-            "filesystem": { "allowWrite": CACHES },
+            "filesystem": {
+                "allowWrite": CACHES,
+                "denyRead": ["~"],
+                "allowRead": CACHES.iter().chain(&TOOLCHAINS).collect::<Vec<_>>(),
+            },
             "network": { "allowedDomains": REGISTRIES, "strictAllowlist": true },
         }})
     }
@@ -81,6 +100,23 @@ mod tests {
                 .filesystem()
                 .allow_write()
                 .contains(&Path::new("/home/me/.cargo/registry").to_path_buf())
+        );
+    }
+
+    #[test]
+    fn a_pilot_session_reads_the_toolchains_but_not_the_rest_of_the_home() {
+        let policy = unattended("{}");
+        let filesystem = policy.sandbox().filesystem();
+        assert!(filesystem.deny_read().contains(&Path::new("/home/me").to_path_buf()));
+        assert!(
+            filesystem
+                .allow_read()
+                .contains(&Path::new("/home/me/.rustup").to_path_buf())
+        );
+        assert!(
+            !filesystem
+                .allow_read()
+                .contains(&Path::new("/home/me/.ssh").to_path_buf())
         );
     }
 
