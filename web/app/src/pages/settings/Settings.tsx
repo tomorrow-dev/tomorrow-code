@@ -14,7 +14,7 @@ import { PageHeader } from "../../ui/PageHeader";
 import { Select } from "../../ui/Select";
 import { Skeleton } from "../../ui/Skeleton";
 import { NoSource } from "../shared/NoSource";
-import { PushRow, SystemSection } from "../systeme/Systeme";
+import { PushRow, SystemSection } from "../system/System";
 import { CompatSection } from "./Compat";
 import {
   createSettings,
@@ -29,7 +29,7 @@ import {
   useSettings,
 } from "./Fields";
 import { GLOBAL_LEVEL, levelAt, PermissionsSection } from "./Permissions";
-import { ProjectsSection } from "./Projets";
+import { ProjectsSection } from "./Projects";
 
 export const SECTIONS = [
   "general",
@@ -313,7 +313,7 @@ function Body(props: { id: Section }) {
  * The settings, on one route: the sections on the left, one page of 720 px, one search at the top that runs through
  * every section. Every change is saved at once, on its row.
  */
-export default function Reglages() {
+export default function Settings() {
   const [query, setQuery] = createSignal("");
   const [scope, setScope] = createSignal(param("scope") ?? param("s") ?? "global");
   const st = createSettings(scope);

@@ -11,7 +11,7 @@ import { ErrorCard } from "../../ui/ErrorCard";
 import { Row } from "../../ui/Row";
 import { Skeleton } from "../../ui/Skeleton";
 import { Query, SetRow, useSettings } from "./Fields";
-import "./reglages.css";
+import "./settings.css";
 
 /** The line of `tmrw alias`: a command, the same in every language. */
 const ALIAS = "alias claude=tmrw";

@@ -5,7 +5,7 @@ import { t } from "../../i18n";
 import { href } from "../../router";
 import { LEVELS, levelOf } from "../../ui/Autonomy";
 import { SetRow, type Settings, useSettings } from "./Fields";
-import "./reglages.css";
+import "./settings.css";
 
 /** The words of the user's default level, read in the words of a project's. */
 export const GLOBAL_LEVEL: Record<string, AutonomyChoice> = {

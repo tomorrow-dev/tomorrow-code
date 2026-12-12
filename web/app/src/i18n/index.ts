@@ -5,22 +5,22 @@ import type { CoreKey } from "./fr";
 
 export type Locale = "en" | "fr";
 
-type GoalsKey = keyof typeof import("../pages/objectifs/strings").fr;
+type GoalsKey = keyof typeof import("../pages/goals/strings").fr;
 type SessionsKey = keyof typeof import("../pages/sessions/strings").fr;
 type SessionKey = keyof typeof import("../pages/session/strings").fr;
-type CapKey = keyof typeof import("../pages/capacite/strings").fr;
+type CapKey = keyof typeof import("../pages/capacity/strings").fr;
 type JournalKey = keyof typeof import("../pages/journal/strings").fr;
 type PrsKey = keyof typeof import("../pages/prs/strings").fr;
 type ExtKey = keyof typeof import("../pages/extensions/strings").fr;
-type SettingsKey = keyof typeof import("../pages/reglages/strings").fr;
-type SysKey = keyof typeof import("../pages/systeme/strings").fr;
-type NewKey = keyof typeof import("../pages/nouvelle/strings").fr;
+type SettingsKey = keyof typeof import("../pages/settings/strings").fr;
+type SysKey = keyof typeof import("../pages/system/strings").fr;
+type NewKey = keyof typeof import("../pages/new/strings").fr;
 type CodeKey = keyof typeof import("../pages/code/strings").fr;
 type OnboardingKey = keyof typeof import("../pages/onboarding/strings").fr;
 type ComposerKey = keyof typeof import("../pages/view/strings").fr;
 type BacklogKey = keyof typeof import("../pages/backlog/strings").fr;
 type DoingKey = keyof typeof import("../doing/strings").fr;
-type AutonomyKey = keyof typeof import("../pages/autonomie/strings").fr;
+type AutonomyKey = keyof typeof import("../pages/autonomy/strings").fr;
 /** Every key of the interface: the core ones and those of the pages, which load with their page. */
 export type Key =
   | CoreKey
@@ -49,18 +49,18 @@ interface Strings {
 
 /** Page strings, split from the core so the first screen does not carry the other pages' text. */
 const NAMESPACES: Record<string, () => Promise<Strings>> = {
-  goals: () => import("../pages/objectifs/strings"),
+  goals: () => import("../pages/goals/strings"),
   sessions: () => import("../pages/sessions/strings"),
   session: () => import("../pages/session/strings"),
-  autonomy: () => import("../pages/autonomie/strings"),
+  autonomy: () => import("../pages/autonomy/strings"),
   backlog: () => import("../pages/backlog/strings"),
   journal: () => import("../pages/journal/strings"),
   prs: () => import("../pages/prs/strings"),
   extensions: () => import("../pages/extensions/strings"),
-  settings: () => import("../pages/reglages/strings"),
-  system: () => import("../pages/systeme/strings"),
-  newSession: () => import("../pages/nouvelle/strings"),
-  capacity: () => import("../pages/capacite/strings"),
+  settings: () => import("../pages/settings/strings"),
+  system: () => import("../pages/system/strings"),
+  newSession: () => import("../pages/new/strings"),
+  capacity: () => import("../pages/capacity/strings"),
   code: () => import("../pages/code/strings"),
   onboarding: () => import("../pages/onboarding/strings"),
   composer: () => import("../pages/view/strings"),

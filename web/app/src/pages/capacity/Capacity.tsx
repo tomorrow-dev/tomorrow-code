@@ -27,7 +27,7 @@ import { PageHeader } from "../../ui/PageHeader";
 import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
 import { QuotaBars, subscriptionLines, WorkLeft } from "../shared/QuotaBars";
-import "./capacite.css";
+import "./capacity.css";
 import { getJson } from "../../net";
 
 const W = 520;
@@ -401,7 +401,7 @@ function Hero(props: { rep: CapacityReport }) {
   );
 }
 
-export default function Capacite() {
+export default function Capacity() {
   const [report, { refetch }] = createResource(() => ({ p: scopedProject() }), load);
   const now = () => Math.floor(Date.now() / 1000);
   const r = () => report();

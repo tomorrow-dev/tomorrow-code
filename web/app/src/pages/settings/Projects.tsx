@@ -10,7 +10,7 @@ import { dismissable, setNewProjectOpen } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Skeleton } from "../../ui/Skeleton";
 import { SetRow } from "./Fields";
-import "./reglages.css";
+import "./settings.css";
 
 /** A working copy of a session (`.claude/worktrees`, `.tmrw/worktrees`) belongs to its project, never listed apart. */
 const isCopy = (p: Project) => /\/\.(claude|tmrw)\/worktrees\//.test(p.path);

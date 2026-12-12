@@ -22,7 +22,7 @@ import { covered, typing } from "../backlog/keys";
 import { EmptyBig } from "../shared/EmptyBig";
 import { type Engine, engineOf, type Row, rowsOf, STAGES, type Stage } from "./engine";
 import { LevelSheet } from "./LevelSheet";
-import "./autonomie.css";
+import "./autonomy.css";
 import { Rich } from "../session/Rich";
 
 const REFRESH_MS = 15_000;
@@ -170,7 +170,7 @@ function Skeletons() {
   );
 }
 
-export default function Autonomie() {
+export default function Autonomy() {
   const pid = useProject();
   const info = () => state.projects.find((p) => p.id === pid());
   const [backlog, { refetch: refetchBacklog }] = createResource(

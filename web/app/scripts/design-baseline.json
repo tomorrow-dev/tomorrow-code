@@ -6,7 +6,7 @@
   },
   "inline-style": {
     "src/pages/backlog/Milestones.tsx": 1,
-    "src/pages/capacite/Capacite.tsx": 2,
+    "src/pages/capacity/Capacity.tsx": 2,
     "src/pages/code/Center.tsx": 2,
     "src/pages/code/Tree.tsx": 3,
     "src/pages/delivery/Delivery.tsx": 4,
@@ -28,18 +28,18 @@
     "src/pages/session/Foot.tsx": 1,
     "src/pages/session/Panel.tsx": 11,
     "src/pages/session/Sheets.tsx": 2,
-    "src/pages/systeme/Systeme.tsx": 3
+    "src/pages/system/System.tsx": 3
   },
   "spacing": {
-    "src/pages/autonomie/autonomie.css": 9,
+    "src/pages/autonomy/autonomy.css": 9,
     "src/pages/backlog/backlog.css": 4,
     "src/pages/backlog/work.css": 22,
-    "src/pages/capacite/capacite.css": 10,
+    "src/pages/capacity/capacity.css": 10,
     "src/pages/code/code.css": 41,
     "src/pages/delivery/delivery.css": 10,
     "src/pages/extensions/extensions.css": 2,
     "src/pages/journal/journal.css": 12,
-    "src/pages/nouvelle/nouvelle.css": 4,
+    "src/pages/new/new.css": 4,
     "src/pages/onboarding/first-run.css": 4,
     "src/pages/session/session.css": 34,
     "src/pages/sessions/sessions.css": 2,

@@ -5,7 +5,7 @@ import type { SystemReport } from "../../gen/SystemReport";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { toast } from "../../ui";
-import { SetRow } from "../reglages/Fields";
+import { SetRow } from "../settings/Fields";
 
 interface Problem {
   id: string;

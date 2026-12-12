@@ -159,7 +159,7 @@ function Skeletons() {
   );
 }
 
-export default function Travail() {
+export default function Work() {
   const board = createBoard(scopedProject);
   /** What the board has loaded, every column. */
   const loaded = createMemo(() =>

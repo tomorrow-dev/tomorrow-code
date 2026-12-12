@@ -14,7 +14,7 @@ import { ErrorCard } from "../../ui/ErrorCard";
 import { reached } from "../sessions/slots";
 import { Resume } from "../shared/Resume";
 import { Composer, host, pick, route } from "../view/Composer";
-import "./nouvelle.css";
+import "./new.css";
 import { getJson } from "../../net";
 
 const AUTONOMY = ["cautious", "balanced", "autonomous"] as const;
@@ -22,7 +22,7 @@ const STARTER_ICON: Record<Starter["kind"], IconName> = { paused: "pause", ticke
 
 const load = (p: string): Promise<Starter[]> => getJson(`/api/starters?p=${encodeURIComponent(p)}`);
 
-export default function Nouvelle() {
+export default function NewSession() {
   const scoped = () => state.projects.find((p) => isProject(p.id, project()));
   const [starters, { refetch: refetchStarters }] = createResource(() => scoped()?.id ?? project(), load);
   const hour = new Date().getHours();

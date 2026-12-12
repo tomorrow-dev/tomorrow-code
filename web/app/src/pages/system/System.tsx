@@ -21,11 +21,11 @@ import { href } from "../../router";
 import { ask as question, toast } from "../../ui";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Select } from "../../ui/Select";
-import { More, SetRow, StatusLine } from "../reglages/Fields";
 import { Rich } from "../session/Rich";
+import { More, SetRow, StatusLine } from "../settings/Fields";
 import { EmptyBig } from "../shared/EmptyBig";
 import { Health } from "./Health";
-import "./systeme.css";
+import "./system.css";
 import { getJson, http } from "../../net";
 import { NewsHistory } from "../shared/WhatsNew";
 

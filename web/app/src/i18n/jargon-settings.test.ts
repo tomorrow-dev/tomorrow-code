@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import * as capacity from "../pages/capacite/strings";
+import * as capacity from "../pages/capacity/strings";
 import * as journal from "../pages/journal/strings";
-import * as settings from "../pages/reglages/strings";
-import * as systeme from "../pages/systeme/strings";
+import * as settings from "../pages/settings/strings";
+import * as systeme from "../pages/system/strings";
 import { en } from "./en";
 import { fr } from "./fr";
 

@@ -53,19 +53,19 @@ const page = (ns: Namespace | Namespace[], load: () => Promise<{ default: Compon
   lazy(() => Promise.all([loadStrings(ns), load()]).then(([, m]) => m));
 const Sessions = page(["sessions", "doing"], () => import("../pages/sessions/Sessions"));
 const SessionPage = page(["session", "doing"], () => import("../pages/session/SessionPage"));
-const Autonomie = page(["autonomy", "doing"], () => import("../pages/autonomie/Autonomie"));
-const Travail = page(["backlog", "doing"], () => import("../pages/backlog/Travail"));
-const Capacite = page(["capacity", "onboarding"], () => import("../pages/capacite/Capacite"));
+const Autonomy = page(["autonomy", "doing"], () => import("../pages/autonomy/Autonomy"));
+const Work = page(["backlog", "doing"], () => import("../pages/backlog/Work"));
+const Capacity = page(["capacity", "onboarding"], () => import("../pages/capacity/Capacity"));
 const Journal = page(["journal", "onboarding"], () => import("../pages/journal/Journal"));
 const Artifacts = page([], () => import("../pages/artifacts/Artifacts"));
 const Prs = page(["prs", "session"], () => import("../pages/prs/Prs"));
 const DeliveryPage = page(["prs", "session"], () => import("../pages/delivery/Delivery"));
 const ExtensionsPage = page("extensions", () => import("../pages/extensions/Extensions"));
-const Reglages = page(
+const Settings = page(
   ["settings", "system", "extensions", "goals", "onboarding"],
-  () => import("../pages/reglages/Reglages"),
+  () => import("../pages/settings/Settings"),
 );
-const Nouvelle = page("newSession", () => import("../pages/nouvelle/Nouvelle"));
+const NewSession = page("newSession", () => import("../pages/new/NewSession"));
 const Code = page("code", () => import("../pages/code/Code"));
 const SetupPage = page("onboarding", () => import("../pages/setup/Setup"));
 const FirstRun = page("onboarding", () => import("../pages/onboarding/FirstRun"));
@@ -214,13 +214,13 @@ export function Shell() {
               <SessionPage />
             </Match>
             <Match when={path() === "/autonomy"}>
-              <Autonomie />
+              <Autonomy />
             </Match>
             <Match when={path() === "/work"}>
-              <Travail />
+              <Work />
             </Match>
             <Match when={path() === "/capacity"}>
-              <Capacite />
+              <Capacity />
             </Match>
             <Match when={path() === "/journal"}>
               <Journal />
@@ -241,10 +241,10 @@ export function Shell() {
               <ExtensionsPage />
             </Match>
             <Match when={path() === "/settings" || path().startsWith("/settings/")}>
-              <Reglages />
+              <Settings />
             </Match>
             <Match when={path() === "/new"}>
-              <Nouvelle />
+              <NewSession />
             </Match>
             <Match when={path() === "/code"}>
               <Code />
