@@ -19,12 +19,10 @@ import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Mark } from "../../ui/Mark";
 import { PageHeader } from "../../ui/PageHeader";
-import { Panel } from "../../ui/Panel";
 import { Row } from "../../ui/Row";
 import { Skeleton } from "../../ui/Skeleton";
 import { TipOfDay } from "../../ui/TipOfDay";
 import { RoutineList } from "../shared/Routines";
-import { Preview } from "./Preview";
 import { slotState } from "./slots";
 import { Tasks } from "./Tasks";
 import "./sessions.css";
@@ -247,7 +245,7 @@ function Line(props: { s: Session; title: string; selected: boolean; onMenu: (e:
           </>
         }
         meta={<span title={last(s()) ? fullDate(last(s())) : undefined}>{when(last(s()))}</span>}
-        onOpen={() => setParam("s", s().id)}
+        onOpen={() => navigate(`/session?s=${s().id}`)}
         selected={props.selected}
         actions={
           <For each={actionsOf(s(), props.title)}>
@@ -364,7 +362,6 @@ export default function Sessions() {
   const scoped = createMemo(() => state.sessions.filter((s) => inScope(s.project)));
   const count = (v: View) => scoped().filter(VIEWS.find((x) => x.id === v)?.has ?? (() => false)).length;
   const title = (s: Session) => nameOf(s, items());
-  const opened = () => state.sessions.find((s) => s.id === param("s"));
   const [menu, setMenu] = createSignal<{ s: Session; x: number; y: number } | null>(null);
   const openMenu = (s: Session, e: MouseEvent) => {
     e.preventDefault();
@@ -608,35 +605,6 @@ export default function Sessions() {
         </Show>
         <div ref={end} />
       </div>
-      <Panel
-        open={!!opened()}
-        onClose={() => setParam("s", null)}
-        title={opened() ? title(opened() as Session) : ""}
-        status={<Show when={opened()}>{(o) => <span class={`st ${ST[o().state]}`} />}</Show>}
-        onExpand={() => navigate(`/session?s=${param("s")}`)}
-      >
-        <Show when={opened()}>
-          {(o) => (
-            <>
-              <div class="ses-acts">
-                {/* By place: a session that moves keeps its buttons, and the focus on them. */}
-                <Index each={actionsOf(o(), title(o()))}>
-                  {(a, i) => (
-                    <button
-                      class={i === 0 ? "btn primary sm" : "btn sm"}
-                      type="button"
-                      onClick={() => a().run()}
-                    >
-                      {a().label}
-                    </button>
-                  )}
-                </Index>
-              </div>
-              <Preview s={o()} />
-            </>
-          )}
-        </Show>
-      </Panel>
       <Show when={menu()}>
         {(m) => <Menu at={m()} acts={actionsOf(m().s, title(m().s))} close={() => setMenu(null)} />}
       </Show>
