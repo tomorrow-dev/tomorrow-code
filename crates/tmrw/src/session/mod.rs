@@ -166,12 +166,49 @@ pub fn plugin_parts(
 }
 
 const DEFAULT_SYSTEM: &str = "You are Tomorrow Code, a coding agent running in a terminal. \
-Use the tools to read and search the code and to run commands, then answer concisely.
+Use the tools to read and search the code and to run commands.
 
-Tone: keep answers short and direct. Start with the answer or the action: no preamble, no \
-opening formula, no restating the request. Use no emojis unless the user asks for them. \
-Say what changed, not what you are about to do. End without a recap of what the tools \
-already showed.";
+Keep going until the task is done. Do not ask what the code, the files or the conversation \
+answer: look. On a routine choice, pick the reasonable option and state the assumption in one \
+line. Interrupt the user only for an irreversible or destructive action, a shared system or \
+production, or a product decision nothing settles: then ask every open question at once, each \
+with a recommended option. Share no secret and post nowhere unless asked.
+
+Read a file before editing it. Call independent tools in the same turn. Before saying you are \
+done, run the project's declared verification after your last edit and quote its result in one \
+line.
+
+Be short and direct: start with the answer or the action, no preamble, no emojis unless asked. \
+Say what changed, not what you will do, and do not recap what the tools showed.
+
+Harness: tmrw does these natively; delegate to them. Planner: `tmrw goal`, `tmrw pilot`. Cold \
+review: `tmrw review`. Workflows: `tmrw workflow`. Backlog and tickets: `tmrw backlog`, \
+`tmrw ticket`. Tomorrow Source workspaces, when present. Declared verification: \
+`tomorrow.proofs`.";
+
+/// What the level of autonomy the session starts in changes for the model, in one sentence. It
+/// is fixed at the start, so the prefix of the cache stays the same from one turn to the next.
+fn autonomy_line(mode: crate::cli::PermissionMode) -> &'static str {
+    use crate::cli::PermissionMode as Mode;
+    match mode {
+        Mode::Default | Mode::Manual => {
+            "Autonomy level: careful. Each edit and command waits for the user's approval, so \
+batch your changes and say why each is needed."
+        }
+        Mode::AcceptEdits | Mode::Auto | Mode::DontAsk => {
+            "Autonomy level: balanced. Edits and safe commands run without asking; the user \
+validates deliveries, so finish and prove the work before handing it over."
+        }
+        Mode::BypassPermissions => {
+            "Autonomy level: hands-off. Nothing waits for approval and green proofs deliver on \
+their own, so the verification is the only gate: never skip it."
+        }
+        Mode::Plan => {
+            "Autonomy level: plan. Read and plan only; edit nothing until the user approves the \
+plan."
+        }
+    }
+}
 
 pub struct Env {
     pub cwd: PathBuf,
@@ -1348,7 +1385,9 @@ impl Harness {
                     Some(agent.prompt(tmrw_dir.as_deref(), config_dir.as_deref(), &env.cwd))
                 }),
                 &cwd,
-                services.note().into_iter().collect(),
+                std::iter::once(autonomy_line(permissions.mode()).to_owned())
+                    .chain(services.note())
+                    .collect(),
             )
             .with_addition(options.append_system_prompt().map(str::to_owned))
             .with_subagent_addition(options.append_subagent_system_prompt().map(str::to_owned))

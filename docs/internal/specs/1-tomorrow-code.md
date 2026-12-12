@@ -356,7 +356,15 @@ L'ordre de la requête, figé, est le cœur de l'économie (ADR 0007) :
 1. Outils du noyau dans un ordre fixe. Les outils différés sont marqués `defer_loading` et restent
    hors du préfixe.
 2. Noyau système, identique pour tous les rôles et tous les agents, puis la couche de la famille de
-   modèle (ADR 0015). Point d'arrêt 1 h.
+   modèle (ADR 0015). Point d'arrêt 1 h. Le noyau (`DEFAULT_SYSTEM`, `crates/tmrw/src/session/mod.rs`)
+   porte la conduite proactive commune à toutes les familles (finir la tâche, ne pas demander ce que
+   le code tranche, n'interrompre que pour l'irréversible, le partagé, la production ou une décision
+   produit, preuve déclarée avant « fini ») ; les couches ne gardent que le propre à la famille. Il se
+   termine par la déclaration de capacités du harnais, format stable : une ligne `Harness:` puis une
+   phrase par capacité, `<Capacité>: <commande tmrw>.` (planificateur, relecture à froid, workflows,
+   backlog et tickets, espaces Tomorrow Source, vérification déclarée `tomorrow.proofs`). Les skills
+   délèguent à ces capacités au lieu de les refaire. Suit une phrase du niveau d'autonomie du mode
+   de départ (prudent, équilibré, mains libres, plan), figée pour la session.
 3. Contexte projet en message (CLAUDE.md, AGENTS.md, index de la mémoire, liste des skills), figé par
    session. Les rules à `paths:` se chargent à la demande. Point d'arrêt 1 h.
 4. Message d'environnement (cwd, shell, OS, date, branche), figé par session.

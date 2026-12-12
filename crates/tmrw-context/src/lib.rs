@@ -253,11 +253,9 @@ impl Profile {
     }
 }
 
-const GPT_LAYER: &str = "Keep going until the task is done: do not stop at a plan, and do not ask \
-before acting when you can find the answer in the code. Read before you edit. Edit files with the \
-apply_patch tool, not with shell commands that rewrite them. Search with the Grep and Glob tools \
-and read only what you need. Do not repeat a command that already gave you the answer. When you \
-are done, say what changed in a few lines.";
+const GPT_LAYER: &str = "Edit files with the apply_patch tool, not with shell commands that \
+rewrite them. Search with the Grep and Glob tools and read only what you need. Do not repeat a \
+command that already gave you the answer.";
 
 /// The layers of single models, over their family's: the first line whose part the name holds
 /// wins. A line is a whole layer, so that its fingerprint in the journal changes with it.
@@ -265,26 +263,20 @@ const MODEL_LAYERS: &[(Family, &str, &str)] = &[
     (
         Family::Gpt,
         "codex",
-        "Keep going until the task is done: do not stop at a plan, and do not ask before acting \
-when you can find the answer in the code. Read before you edit. Edit files with the apply_patch \
-tool, not with shell commands that rewrite them. Search with the Grep and Glob tools and read \
-only what you need. Do not repeat a command that already gave you the answer. Do not narrate \
-each step: report once, in a few lines, when you are done.",
+        "Edit files with the apply_patch tool, not with shell commands that rewrite them. Search \
+with the Grep and Glob tools and read only what you need. Do not repeat a command that already \
+gave you the answer. Do not narrate each step: report once, in a few lines, when you are done.",
     ),
     (
         Family::Gemini,
         "flash",
-        "Read a file before you edit it, and edit it with the Edit tool. Call independent tools \
-in the same turn instead of one after the other. Search with the Grep and Glob tools and read \
-only what you need. Keep going until the task is done, then say what changed in a few lines. \
-Answer briefly: no preamble, no recap of what the tools showed.",
+        "Edit files with the Edit tool. Search with the Grep and Glob tools and read only what \
+you need. Answer briefly: no preamble, no recap of what the tools showed.",
     ),
 ];
 
-const GEMINI_LAYER: &str = "Read a file before you edit it, and edit it with the Edit tool. Call \
-independent tools in the same turn instead of one after the other. Search with the Grep and Glob \
-tools and read only what you need. Keep going until the task is done, then say what changed in a \
-few lines.";
+const GEMINI_LAYER: &str = "Edit files with the Edit tool. Search with the Grep and Glob tools \
+and read only what you need.";
 
 /// Short on purpose: a small model follows a few plain rules better than a long manual, and its
 /// context is small.
@@ -292,9 +284,7 @@ const LOCAL_LAYER: &str = "Work in small steps. Call one tool at a time, and giv
 valid JSON that matches the tool's schema. Read a file before you edit it. Search with Grep and \
 Glob, read only what you need. Answer in a few short lines.";
 
-const GENERIC_LAYER: &str = "Read a file before you edit it. Give tool arguments as valid JSON \
-that matches the tool's schema. Keep going until the task is done, then say what changed in a \
-few lines.";
+const GENERIC_LAYER: &str = "Give tool arguments as valid JSON that matches the tool's schema.";
 
 #[cfg(test)]
 mod tests {
@@ -407,11 +397,9 @@ mod tests {
         assert_eq!(gpt.family(), Family::Gpt);
         assert_eq!(
             gpt.system_layer(),
-            "Keep going until the task is done: do not stop at a plan, and do not ask \
-before acting when you can find the answer in the code. Read before you edit. Edit files with the \
-apply_patch tool, not with shell commands that rewrite them. Search with the Grep and Glob tools \
-and read only what you need. Do not repeat a command that already gave you the answer. When you \
-are done, say what changed in a few lines."
+            "Edit files with the apply_patch tool, not with shell commands that \
+rewrite them. Search with the Grep and Glob tools and read only what you need. Do not repeat a \
+command that already gave you the answer."
         );
         assert_eq!(gpt.edit_format(), EditFormat::ApplyPatch);
         assert_eq!(gpt.effort(), Some(Effort::Medium));
@@ -422,10 +410,8 @@ are done, say what changed in a few lines."
         assert_eq!(gemini.family(), Family::Gemini);
         assert_eq!(
             gemini.system_layer(),
-            "Read a file before you edit it, and edit it with the Edit tool. Call \
-independent tools in the same turn instead of one after the other. Search with the Grep and Glob \
-tools and read only what you need. Keep going until the task is done, then say what changed in a \
-few lines."
+            "Edit files with the Edit tool. Search with the Grep and Glob tools \
+and read only what you need."
         );
         assert_eq!(gemini.edit_format(), EditFormat::EditWrite);
         assert_eq!(gemini.effort(), None);
@@ -449,9 +435,7 @@ Glob, read only what you need. Answer in a few short lines."
         assert_eq!(generic.family(), Family::Generic);
         assert_eq!(
             generic.system_layer(),
-            "Read a file before you edit it. Give tool arguments as valid JSON \
-that matches the tool's schema. Keep going until the task is done, then say what changed in a \
-few lines."
+            "Give tool arguments as valid JSON that matches the tool's schema."
         );
         assert_eq!(generic.edit_format(), EditFormat::EditWrite);
         assert_eq!(generic.effort(), None);

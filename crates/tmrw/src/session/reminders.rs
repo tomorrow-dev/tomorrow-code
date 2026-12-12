@@ -318,7 +318,8 @@ consider cleaning up the task list if it has become stale. Only use these if rel
 current work. This is just a gentle reminder - ignore if not applicable.";
 
 /// The reminder of Claude Code 2.1.330 when the task tools have not been called for ten
-/// messages of the model, with the tasks of the board.
+/// messages of the model, with the tasks of the board. Only a board in use that changed since the
+/// last reminder is told again: the same text every ten turns costs tokens and tells nothing.
 pub struct TaskReminders {
     boards: TaskBoards,
     session: String,
@@ -329,6 +330,8 @@ pub struct TaskReminders {
     used: bool,
     /// Whether the model has answered yet: the first prompt follows no message of it.
     started: bool,
+    /// The tasks the last reminder showed.
+    told: Vec<String>,
 }
 
 impl TaskReminders {
@@ -341,6 +344,7 @@ impl TaskReminders {
             since_reminder: 0,
             used: false,
             started: !past.is_empty(),
+            told: Vec::new(),
         }
     }
 }
@@ -358,15 +362,17 @@ impl Reminders for TaskReminders {
         if self.since_use < TASK_TURNS || self.since_reminder < TASK_TURNS {
             return None;
         }
-        self.since_reminder = 0;
         let tasks = self.boards.lines(&self.session);
-        Some(match tasks.is_empty() {
-            true => TASK_REMINDER.to_owned(),
-            false => format!(
-                "{TASK_REMINDER}\n\nHere are the existing tasks:\n{}",
-                tasks.join("\n")
-            ),
-        })
+        if tasks.is_empty() || tasks == self.told {
+            return None;
+        }
+        self.since_reminder = 0;
+        let told = format!(
+            "{TASK_REMINDER}\n\nHere are the existing tasks:\n{}",
+            tasks.join("\n")
+        );
+        self.told = tasks;
+        Some(told)
     }
 
     fn called(&mut self, _id: &str, tool: &str, _input: &Value) {
