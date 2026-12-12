@@ -53,6 +53,8 @@ Since the first release, `v0.1.0-nightly.202612051353`:
 - **`su - user`** finds the user's daemon; `tmrw doctor` reports an inherited environment.
 - **`tmrw release-notes`** (and `/release-notes`, `/changelog`) show the short notes of each version, compiled into the binary.
 
+## 0.1.15 (2026-12-12)
+
 #### Nouveautés
 
 - Le web a une nouvelle interface : une barre latérale, un accueil plus simple, un panneau à droite pour le détail.
@@ -78,6 +80,546 @@ Since the first release, `v0.1.0-nightly.202612051353`:
 - A long Bash command moves to the background after 10 s and stays listed among the tasks.
 - The web "In progress" page shows the sessions and tasks that are running.
 - After an update, tmrw tells you what changed; `/release-notes` shows it again.
+
+### Features
+
+- feat(ticket): decisions answered outside and the budget left are told at the end of the context
+- feat(skills): bundled tmrw skill, when to use each harness capability
+- feat(prompt): the Harness line names Ticket, Review and Verify and points to the tmrw skill
+- feat(tools): Ticket, Review and Verify, deferred harness tools
+- feat(workspace): a changed workspace is integrated by tsrc integrate when its agent ends its turn
+- feat(workspace): Read of an image or a PDF works inside the workspace
+- feat(workspace): Tomorrow Source workspaces only behind worktree.tomorrowSource
+- feat(workspace): an isolated subagent's tools run inside its Tomorrow Source workspace
+- feat(pilot): the session of a tracked ticket starts with its brief
+- feat(provider): under OAuth the moved system prompt opens on the tmrw harness line
+- feat(work): tickets get framing and ready, a sheet in the frontmatter and sub-tickets from its subtasks
+- feat(workspace): the binary serves the tsrc helper, isolated agents say once why they stay in worktrees
+- feat(prompt): a proactive core for every family, the autonomy level and the harness capabilities told once
+- feat(workspace): Tomorrow Source workspaces with a git worktree fallback, chosen by probing user namespaces
+- feat(probe): stages of a turn (start, request ready, sent, thinking, render, tool) under TMRW_STREAM_PROBE
+- feat(core): a request the API still refuses after its repair is compacted and sent again before the session stops
+- feat(provider): check each request before it leaves, repair what the API would refuse and tell each repair
+- feat(core): the summary is prepared in the background past 75 % of the ceiling, the compaction the ceiling forces takes it
+- feat(mcp): tools their server marks readOnlyHint run beside the other reads of the message
+- feat(web): the session page shows the same wait line, a verb per step with the elapsed time, the tokens received and the time spent thinking
+- feat(tui): the wait line reads like Claude Code's, a verb per step (French verbs on a French screen) and (22s · ↓ 2.1k tokens · thought for 1s)
+- feat(provider): a 429 moves to the next Anthropic account, then a 429, 529 or spent quota to the fallback model instead of a wait
+- feat(core): nothing hangs a session: a stream silent 90 s is cut and sent again once, a tool call is bounded (15 min) and stopped with its processes
+- feat(web): when the pilot holds an item for want of memory, Autonomy says it: Waiting, the machine is short of memory (2.1 GB free), with what an item of the project takes
+- feat(daemon): the pilot admits a node from the memory its sessions really take: the resident memory of each running node's process tree, a node of a project expected to take the most its last nodes took (4 GB before any is seen), a next node waits while the free memory less a margin and what those running may still grow by is short, and never more nodes than the RAM holds of 4 GB less one
+- feat(daemon): the commands of the pilot's sessions and proofs stay in their share of the machine: workers of cargo, make, cmake, pytest-xdist, vitest and jest (a node preload adds --maxWorkers) from the cores and RAM over the nodes running, and a memory cap on the session's commands whose kill the agent reads as such
+- feat(policy): more well-known read-only commands pass without asking at every level: git --no-pager and git -C dir (dir checked as read), and the version checks of git, npm, pnpm, yarn, bun, deno, cargo, rustc, go, java, tsc, python -V
+- feat(autonomy): the supervisor says in reason, in the person's language, what blocks, and the Blocked item shows it
+- feat(web): My week lives in the Journal review: This week runs from Monday, its head gives delivered, in progress and to check, when the nearest milestone ends at the pace of the week and the next three decisions with what follows; the week line of the home opens it
+- feat: Undo all leaves at once with Redo in the toast (12 changes undone), asked first only when local commits made since stay in place; the changed files of the session head and the Sessions preview empty and come back on Redo; /undo-all speaks French or English
+- feat(web): Show me opens the app a session runs in a new tab: the local URL a running background command printed and still listens on, else the dev script of package.json on its port, in the session header and the Sessions panel
+- feat(web,tui): a tip of the day on what tmrw does beyond Claude Code, one line a day at most after three sessions: under the input at the start of a TUI session (x + Enter: no more tips), under the home title or at the foot of Work and Sessions on the web with No more tips and ×; the daemon keeps the day and the tips shown in tips.json so the two never repeat one, the phone tip waits for a first move to the background, tips: false in Settings turns them off
+- feat(web): every cost of a session reads like the line under the input: in euros at eurPer100Usd on an API account, « inclus » on a subscription, nothing when zero
+- feat(web): an API account in Capacity shows what it spent this month, from the journal, and a gauge only when a budget is set
+- feat: Undo all puts every file a session changed back as before it, after a confirmation that names the changes and lists the files, refused when its commits are pushed: /undo-all in the TUI, the session menu, /undo-all and the Sessions panel on the web
+- feat(web): after an update the home says once « tmrw was updated: 3 new things », which opens them in the panel; Settings › System › What's new keeps every version; the daemon serves the news of the changelog at /api/whats-new, the device keeps the version it showed
+- feat(web,tui): the quota reads in hours of work at the pace so far, under the input of a session and in Capacity, and the cost of an API account in euros (eurPer100Usd, 86 by default, no network); the TUI footer says the same
+- feat(web): an entry of the Journal review opens its item (/work?item= with its project): the review lists the items the pilot delivered with their id, and a failed or waiting session names the item it works on
+- feat(web): the compatibility page and tmrw doctor say nothing is ever changed in Claude Code's files, the sandbox stub of a missing .claude as a technical detail
+- feat(web): the fake daemon answers /diff with three files and their hunks, serves /api/session/settings, /api/v1/account, /api/artifacts and /api/session/task, and the load scenario has a session of 32 turns waiting on a permission and a question, and background tasks on a session at work
+- feat(web): Extensions adds an MCP server as tmrw mcp add does (a command with its environment, a web address over HTTP or SSE with headers, or a pasted mcpServers block), for you in this project, the repository or every project, the refusal of the daemon under its field; a listed server is removed from where it is
+- feat(tui,web): for a big task the agent offers in the thread to hand it off to autonomous work, Continue here recommended and taken by the delay
+- feat(web): a session without a name takes its title from the journal (its name, the small model's, else the first line of its first prompt, 60 characters), read again only when its card moves; Sessions drops its own fallback on /api/history
+- feat(web): a recommendation that applies by itself while the page is open says so in the toast (Décidé pour toi : …) with Undo; the fake daemon settles due questions (--due N)
+- feat(web): the bell shows what the delay decided for you, with Undo (or Ask again without an inverse), and the daemon notices; its dot counts them until opened
+- feat(web): search the conversations: /api/history?q= finds the prompts and replies of the journal past two characters, one hit per session with its turn and an extract, shown under the title matches on Sessions and as Conversations in Ctrl-K
+- feat(web): a Claude Code compatibility section in Settings (/settings/compat): go back to Claude Code, the claude alias, each thing read with its state, what tmrw writes only when asked; Ctrl-K entry, fixture in the fake daemon
+- feat(daemon): /api/compat?p= lists what tmrw reads of Claude Code for a project, its state, and the only writes there can be (/agents, /keybindings, autoMemoryDirectory); tmrw doctor tells the same
+- feat(web): the session / menu lists every command with what it does, the first one selected (↑ ↓ move, Enter runs, Tab completes, Escape closes), aliases once typed; @ alone offers the files the session read or changed first, hidden folders last
+- feat(web): a permission the agent asks for is decided in the feed itself, as in Claude Code: Allow once, Always allow, Deny, numbered and picked with 1, 2, 3 (from the page or an empty input)
+- feat(web): a line of À toi says when its recommendation applies by itself (seul dans N min, from due_at)
+- feat(web): a decision says when its recommendation applies by itself, and the Work banner says it of the next one
+- feat(web): the panel of a work item shows its description, the Markdown under the frontmatter of its file
+- feat(web): the session dock holds the input, a model pill that also picks the effort (and the account when there are several) with readable names, the permission mode, the team, the alerts, a « … » menu for the rest and Send; 114 px at 1280×800, no raw model id, no $0.00, the statusLine moves to the panel's details
+- feat(web): the home puts the input first (Bonjour. Qu'est-ce qu'on fait ?), then three blocks of dense lines on one 720 px axis (À toi, En cours, Sessions récentes) and a week line toward Work; the composer of the home and of New session is folded to the project and the text, every other choice in one menu
+- feat(web): the session feed groups tool calls in one grey line that opens, shows edits as a card with +/− and View diff, and opens the diff in the right panel (files, unified or side by side, numbered, wrapped); 14 px body, a bordered prompt bubble, inline code without padding, no lone 0 s
+- feat(web): System is a section of Settings in rows: everything is fine only when it is, readable devices, rules in words
+- feat(web): Sessions has its states: rows of placeholders while it loads, one sentence and New session when empty, the last list greyed when offline
+- feat(web): an item opens in the side panel as an issue reads, ?item= opens it, styled choices replace the native select and date
+- feat(web): Travail fills the window with three columns of 30 items that load the rest as they scroll, one header with filter, views and sort
+- feat(web): pull requests are 36 px lines grouped by state, a delivery opens in the panel (?pr=), and /delivery without a pr goes to the list
+- feat(web): the filter of Sessions reads the title, the first prompt the journal keeps, the project and the branch, accents aside
+- feat(web): a click on a session opens its preview in the panel (state, project, branch, last message, changed files, cost) with Open full page, ?s= on /sessions opens it
+- feat(web): settings say each thing once: autonomy in one place with the Careful, Balanced, Hands-off words, the language once, no Advanced inside Advanced
+- feat(web): Running is the En cours view of Sessions, the background tasks under their session with their logs and Stop
+- feat(web): one /settings route with its sections on the left, a 720 px page and one search across every section
+- feat(web): a session line is 36 px, its title never untitled (item, first prompt, else its day) and without the objective suffix, a relative date, actions on hover and a menu on right click
+- feat(web): a sidebar like Linear (project and bell, Search, New session; Home, Work, Sessions with what runs; More folded and remembered; Settings at the foot), the palette lists every page and each project once by name, the keys help is grouped with a close button
+- feat(web): Sessions is a full-width list under one header, filter and views with counts, 30 rows then the rest on scroll
+- feat(web): the fake daemon pages /api/backlog by column with total, counts and next_cursor, and the load scenario has hundreds of items
+- feat(web): a design lint in pnpm check stops the drift
+- feat(web): one toast bottom left and the history under a bell
+- feat(web): ui/PageHeader, ui/Row and ui/Empty
+- feat(web): ui/Panel, the detail panel on the right
+- feat(web): design tokens on the 12-24 px scale and the 4 px grid
+- feat(web): page the backlog by board column, newest change first
+- feat(tui): leaving while something works asks: go on in the background (Enter), stop (s) or stay (Esc)
+- feat(web): the parameters of an address are in English, ?state= and ?project=, the old ?etat= and ?p= are read and rewritten
+- feat(tui): every session starts direct, as in Claude Code: no depth guessed from keywords, no /depth
+- feat(web): every address of the client is in English, the old French ones redirect with their parameters
+- feat(autonomy): at start, a framing question left without delay gets 15 min and a notice older than a week is put away
+- feat(autonomy): a question waits 15 min by default, an issue approval too, and a notice no longer counts among what waits for you
+- feat(tui): /autonomy screen, state, steps, reasons it does not move and settings with their source; p pauses or resumes
+- feat(web): Autonomy screen, git diagnostics with their fix, level sheet, J K P keys
+- feat(setup): the required tests join the delivery guard and the chosen zones become protected for writing; the kept tickets tool stays untouched
+- feat(daemon): once the parity matrix is complete, one inbox decision asks to switch to tmrw every day, with Yes, Not now (30 days) and Don't ask again
+- feat(web): Autonomy screen replaces the Goals and Tickets pages; daemon says the level, pause, stop and settings of a project with their source
+- feat(web): optional tailored setup page, read-only repository analysis, answers kept in .tmrw/setup.json, git identity and private GitHub repository from the web, first-win card on the home
+- feat(cli): tmrw alias explains the optional claude alias and prints the line to copy, changes nothing
+- feat(tui): Esc on the welcome list starts a new session instead of resuming
+- feat(tui): /inbox walks the questionnaire of the project one question at a time, recommendation preselected, a takes the rest
+- feat(web): morning briefing on the home (what waits for you); notification settings: failures and quiet at night
+- feat(questions): readable non-blocking questions, every answer shown, the recommended one selected, one at a time
+- feat(daemon): a failed task says why in one sentence and offers Retry
+- feat(daemon): a project without a remote delivers on the machine, squashed into its branch; the pilot waits for an identity and a first commit and starts with the first item
+- feat(projects): a new project starts with a first commit, git's identity is checked and set for the project only, publish on GitHub only on request
+- feat(web): the item sheet shows its agents at work and opens their session
+- feat(web): agents at work on the home, readable start of a session, right panel fixed, sessions always a list, running link in the menu
+- feat(web): Settings go through the common action line (act), optimistic and without remount
+- feat(web): Advanced settings in plain words (title, one sentence, Learn more, placeholder and unit, validation), in-place updates through the common action line, autonomy cards
+- feat(settings): each setting says itself in plain words in French and English (title, one sentence, placeholder, unit), five groups with autonomy first, realistic fixture of the fake daemon
+- feat(web): Work opens on the board by default, the dev fixture fills fields and inferred
+- feat(web): session foot says what is left of the week, the diff says how many lines changed
+- feat(web): Settings in five groups with search and Advanced, Permissions in three profiles, Projects and computers, one autonomy component, anti-jargon test
+- feat(web): session steps read as sentences (Read, Changed, Searched, Ran), profile chip opens Permissions, autonomy picker shared with the project page
+- feat(web): activity log in sentences with Everything, Needs you, Done, Problems filters, two lines max, extra filters folded
+- feat(web): Usage opens on one big number (what is left of the week), renewal, gauge and one sentence with its button, detail behind Detail by model
+- feat(web): System says Everything is running well or the problem in one sentence with its button, detail behind See the detail, hosts become computers
+- feat(web): first launch in three screens (one sentence with examples, plan of 5 checkable steps, first win with before and after and a small celebration), autonomy in glossary words
+- feat(web): project questionnaire in the mockup's steps (progress and time left, other choice with free answer, summary in three groups with Change, Apply N answers, done screen), plus a glossary test
+- feat(web): Work screen per the v2 mockups: grouped list with views and quick add, five-column board, item panel with plain activity, one-at-a-time ideas, milestones with ring and forecast, timeline
+- feat(web): palette actions (model, message to a session) go through the activity line
+- feat(web): Travail and the Dis-moi bar go through the activity line (save, move, answer, merge, skills), with undo and the daemon's reason
+- feat(web): decisions settle through the activity line, undo before sending, refusal restores the row
+- feat(web): Journal, « Mes actions » filter fed by the activity history (localStorage until the daemon keeps it)
+- feat(web): activity, one action feedback for the whole product (act(), optimistic with rollback, undo, drawer, Alt A)
+- feat(web): polish guard, --only restricts a run to some pages
+- feat(acceptance): real end-to-end recipe on a host, optional in the nightly
+- feat(store): project tombstones hide the sessions and decisions of a deleted project, append-only
+- feat(web): polish guard, e2e:polish finds cut words, truncation, overlaps, row heights, token gaps, contrast, unlabelled fields and dev text at 1280/1440/1920/390
+- feat(doctor): a Claude Code compatibility section, what is read, the same, different, and that no file of Claude Code is modified
+- feat(first-run): a folder that already holds code opens the session at once, only an empty one is asked what to do
+- feat(web): home v2 with one decision card and its consequence, folded others, project questions, plain summary; plain states, 404 with a way out, palette at rest, three-bubble tour, plain Tell bar texts
+- feat(tui): many questions show a bar of progress and « 3 of 16 » instead of one tab each
+- feat(tui): the theme follows the terminal background when none is chosen
+- feat(web): three tiles on the mobile home, width 390 in the probes
+- feat(web): review and merge a PR from the phone on /livraison
+- feat(web-types): summary, proof, item and decision on Delivery
+- feat(notifications): quiet hours and one grouped notification per hour
+- feat(tui): sober footer, shortcuts help, agents list on Ctrl+A, calm /status, start screen with what waits, placeholder input
+- feat(work): one sentence on an empty project creates its first item and four generic starters with criteria
+- feat(web): after New project the person lands on the first-launch assistant of that project
+- feat(web): identical questions merged with a counter, tour bubble out of the content, period button labelled, task notices in plain words
+- feat(web): home shows one line per project with an Answer walk, plain words, consequence of each question
+- feat(web): new project window in plain words, one host shown only when several, starter instructions for the agent
+- feat(web): the interface follows the language set in tmrw, then the daemon's, then the browser's; the evening hour in 24 h
+- feat(web): milestone health dot and note on the timeline, dashboards and charts behind Advanced (lazy SVG)
+- feat(work): health judged by the pilot at each beat, burn-up, velocity, cycle time and forecast from the journal
+- feat(release): the musl builds can run on a build host over ssh, TMRW_COMMIT overrides git in build.rs, targets narrowed by TMRW_RELEASE_TARGETS
+- feat(autonomy): three levels of autonomy as one choice per project, the older settings behind Advanced
+- feat(daemon): backlog fields, views, board and milestone commands; pilot respects the WIP limit
+- feat(work): custom fields, sub-items, WIP and lanes, saved views, milestone health and start/after
+- feat(session): tone guidance in the default system prompt
+- feat(bench): tone metrics (answer length, emojis, openers, recap) per harness
+- feat(web): keyboard on the work screen (C, J/K, arrows, Enter, X, E, /, V, 1-3, Shift J/K, A/L/R/M), merge a duplicate, Cmd-K work entries, key help, announcements
+- feat(work): triage of proposed items (accept, later, reject, merge a duplicate), web commands, tmrw backlog triage/merge, /inbox in the TUI
+- feat: D4a, a new project asks before each merge and is offered to merge alone after ten
+- feat(web): écran de premier lancement (/demarrer), carte sur la Vue, e2e du parcours
+- feat(first-run): assistant de premier lancement en 3 étapes (daemon, terminal, types partagés)
+- feat(session): autoCompactEnabled, DISABLE_AUTO_COMPACT and DISABLE_COMPACT turn the automatic compaction off
+- feat(release): green-guard counter, B1 proposal in the inbox at 3 days, usage week and SDK publication steps
+- feat(delivery): delivery.check and delivery.preview project settings, after-merge check and preview
+- feat(web): "whole answer" mode, offered when the page sees the stream held back
+- feat(stream): timestamp each stage of a streamed answer, `tmrw doctor stream`, bench with a simulated VPS proxy
+- feat(sdk): tmrw-sdk 0.1.0a1 packaged with its readme and licence
+- feat(sdk): @tomorrow-dev/sdk 0.1.0-alpha.1, built to dist with types, published on the next tag
+- feat(daemon): the place of the pool made ahead is freed when its node is cancelled before it starts
+- feat(daemon): the worktrees made ahead survive a restart of the daemon, kept beside the journal and found again by their nodes
+- feat(daemon): without plugin proofs, the guard runs the tests of the packages the change touches, not the workspace
+- feat(daemon): the update is put in place without waiting for the turns, the new daemon adopts the sessions again
+- feat(engine): idle build caches removed by age rule with journal trace, next worktree prepared ahead, node over twice its estimate wakes the supervisor
+- feat(daemon): workflows started with --bg are adhoc nodes of the task graph
+- feat(tools): token of heavy builds, two at once across sessions (delivery.heavyCommands)
+- feat(core,web): Event::HookStatus carries a hook's statusMessage, the web shows it on the waiting line until the hook ends
+- feat(web): /skills shows each skill's uses and last use from the journal
+- feat(web): /context opens a full page: map, cache rate, cost avoided, bounded outputs and the decisions of the cost model
+- feat(daemon,web): the daemon lists and reads MCP resources (/api/mcp/resources, /api/mcp/resource), @server:resource completes in the composer and travels with the prompt
+- feat(tui,web): /model auto hands the model back to the Router, in the picker, the web pills and the daemon's model check
+- feat(perf): time the TUI screen in bench/perf.sh (first frame, session open, streaming), baseline refreshed
+- feat(web): spacing, radius and shadow tokens used across the stylesheets
+- feat(web): bench for placeholders that stand 300 ms without a word, skeletons carry the word Loading
+- feat(web,tui): before/after captures and preview link on the item card, keep or discard proposed skills, deployed preview checked after a merge
+- feat(tui,web,cli): guard profile in force in Avancé, /objective switches, tmrw goal|ticket|pilot, for-you list in /status, quiet service banner, $ of a recap from 1 dollar, Ctrl+O keys behind ?, perceived-speed tests
+- feat(pilot): a milestone that will exceed its appetite is a conflict told on the day card, from the date its first item was taken
+- feat(update): tmrw update restarts the installed daemon on the new binary
+- feat(web): /reload-skills and /skill-doctor in the composer menu
+- feat(media,release): script of the VPS trial and recording of the autonomy GIF
+- feat(web,tui): evening summary with a settable hour and Web Push, in progress, waiting and undoable decided-for-you blocks, estimated time saved, TUI block
+- feat(pilot): the checks run on main after a merge and a delivery that breaks it is reverted, one gesture undoes a delivery from the Kanban
+- feat(pilot): an agent files what it finds as a proposed item, and inverted dependencies are told on the day card with a proposal
+- feat(tui): tokens per agent (SubagentUsage names the agent), à toi : N in the footer and /inbox, fix the empty subagent story (A1-003)
+- feat(web): push only on what blocks and on an objective that finishes
+- feat(web): the running page follows the output of a background command live, read again every two seconds
+- feat(web): a single project hides its filter chips and its by-project blocks
+- feat(web): the account and effort pills merge in one, the account named only when there are several
+- feat(web): the autocompaction settings fold under one line with the threshold
+- feat(web): a ticket dropped among those of another objective takes that objective
+- feat(daemon): Telegram gateway with decision cards (OK, Autre choix, Plus tard) and the evening summary
+- feat(pilot): the item script shows its delivery with the run skill and proposes 0 to 2 skills, tmrw skills accepts or rejects them, the import keeps section and parent
+- feat(web): the Dis-moi bar creates, reorders, pauses, deletes, renames and answers by text or voice, with Undo and a preview before deletions and bulk actions
+- feat(work,daemon): backlog_remove (to .tmrw/trash), backlog_restore and backlog_rename commands for the Dis-moi bar
+- feat(web): navigation reduced to Home, Roadmap and Settings with the technical pages under a Workshop menu, guided tour of 3 bubbles at first launch
+- feat(web): the day summary card on the home, from the productivity journal, with the unread notes of the version
+- feat(pilot): adaptive concurrency counts disk and quota, and the productivity journal cuts a node or promotes the executor model
+- feat(pilot): a PR node of the graph, and so each unit of /batch, is a workflow script, the default replaceable per project
+- feat(pilot): productivity journal, start and delivery of each item with first try, cost and model, throughput, median delay and idle time
+- feat(pilot): a supervisor that parks an item puts it in Blocked with its reason
+- feat(web,tui): first opening of a project proposes a roadmap from the repository, /roadmap skill, tmrw backlog propose, propose_roadmap command and Roadmap page action
+- feat(work): a roadmap proposed from the repository (README boxes, TODO files, comments, issues), written as proposed items
+- feat(web): phone decision screen with OK, Other choice and Later, batch review with Accept all
+- feat(web): Decision carries why and if_no, the daemon fills them for deliveries and stuck sessions
+- feat(pilot): the default backlog file is ignored beside .tmrw/backlog, said once
+- feat(pilot): merge alone only when every criterion has an executed proof
+- feat(pilot): the engine writes the transitions of a backlog item
+- feat(pilot): branch, worktree and PR title of a backlog item carry its id
+- feat(pilot): the pilot mode of an item comes from its milestone
+- feat(web): parity work in progress (unfinished, see backlog)
+- feat(daemon,web): /memory turns the auto memory on or off
+- feat(web): the composer carries the TUI's commands it lacked: /btw, /subtask, /goal, /recap, /redo, /copy, /export, /t, /stop, /theme and the page ones
+- feat(core,web): the permission card keeps the proposed rule, edited, in the scope chosen; e rewrites an edit
+- feat(web): shared ErrorCard with Retry on every page whose request fails
+- feat(daemon): connect every tracker from the web and pilot them
+- feat(work): tracker sources for cmd:, GitHub Projects, Linear and Jira
+- feat(tui): lean screen, no left margin, input between rules, status and agents under it
+- feat(web): decisions of the home box resolve on the row, bounded to seven
+- feat(web): the home shows the state of the day, what waits for you, work in progress and deliveries
+- feat(web-types): backlog items carry updated_at, the mtime of their file
+- feat(web): the client reports its errors, the System page lists them with a Report button
+- feat(web): the daemon journals the errors of the web client and serves them on /api/client-errors
+- feat(skills): embedded backlog skill, with a test that parses its examples
+- feat(backlog): tmrw backlog import turns a backlog file into tracked items
+- feat(pilot): the tracked backlog is a ticket source, items wait for their predecessors
+- feat(work): item after field, milestone pilot mode, check of unknown after and cycles
+- feat(web): Kanban and Roadmap pages on the tracked backlog
+- feat(work): the daemon serves GET /api/backlog and writes the tracked backlog
+- feat(work): web types of the tracked backlog and its commands
+- feat(tui): what is new after an update, once, and /release-notes offline
+- feat(work): tracked backlog files with fractional ranks, store and check
+- feat(web): design system base, one color per work state, badge, progress, skeleton, line, reference shots bench
+- feat(web): En cours view of running sessions and background tasks
+- feat(core): AgentStop also stops a background command by its id
+- feat(worktree): reserve a warm pool place with an flock
+- feat(autonomy): scale admitted nodes with free cores and memory, maxConcurrent optional
+- feat(tui,web): list a Bash command moved to the background among the tasks
+- feat(tools): move a foreground Bash command to the background after 10 s
+- feat(web): one Pilote selector per project
+- feat(projects): a project opened for the first time gets its backlog
+- feat(tui): capture a ticket with /t and drive the pilot in plain words
+- feat(work): create, edit and order tickets from the web
+- feat(tui): no filler in the transcript
+- feat(tui): dialogs keep their title and drop the key lists
+- feat(tui): every tool call is one line, the turn that runs too
+- feat(tui): the welcome and the session start say nothing ambient
+- feat(tui): prompt area and side panel quiet at rest
+- feat(tui): status bar says nothing at rest
+- feat(web): expose the pace level of a quota window
+- feat(tui): /usage shows one line per window with the pace marker
+- feat(web): minimalism and syacode-style usage bars (#17)
+- feat(policy): auto checks as bypassPermissions: the irreversible, boundary rules and outside content still ask; --restricted keeps default
+- feat(judge): the auto mode's judge follows Claude Code: the model in use, 15 s, what was asked or trusted is allowed, only an unasked high-impact irreversible action asks
+- feat(web): a model the daemon does not know is said beside the picker
+- feat(daemon): T'attend keeps only what waits for a person: no delivery, no question whose recommendation applies by itself
+- feat(core,tui,web): a question nobody answers takes its recommended option after askTimeoutMinutes (30 by default), attended or not
+- feat(tui,core): the pushed state never prints an empty row nor "nothing waits"
+- feat(config): autonomy per project, in the user's file
+- feat(web): the session menu offers bypass, confirmed once per session
+- feat(judge): the auto mode's judge reads the person's recent requests
+- feat(tools): every question carries a recommended option
+
+### Fixes
+
+- fix(policy): Ticket is checked against the backlog it writes, under the root of TMRW_TICKET
+- fix(prompt): the autonomy line belongs to the default prompt, before the working directory
+- fix(bash): unattended sessions move a command to the background after 60 s, not 10 s
+- fix(workspace): no greyed fallback line where the machine supports Tomorrow Source
+- fix(core): cold reviewers run only after a tool that can write, and read a verdict wrapped in Markdown
+- fix(core): a summary prepared in the background and dropped is counted in the session's spend
+- fix(web): the reasoning that streams goes out as what it added, at the beat of the terminal
+- fix(provider): a transient 429 is waited for, not a switch of account or model
+- fix(provider): the thinking summary is asked only where a thinking object is sent
+- fix(provider): adaptive thinking asks for its summary, so the reasoning streams instead of a long silence
+- fix(core): a prompt after a system notice goes before it, so the notice still precedes the assistant turn
+- fix(daemon): a paused project starts nothing: its ready nodes and its relaunches wait for it to resume, what the person starts herself goes on
+- fix(trust): a project tmrw creates (web New project, tmrw project new, /project new) is trusted at once, its first session asks no trust question
+- fix(policy): the read wall reads a pipe, a redirect and a cd inside the project as inside: each relative path is checked where each cd may lead, ~ resolves to the home folder, /dev/null and the sandbox temporary folders pass, and what cannot be analyzed says so instead of outside the folder
+- fix(autonomy): the test of a question asked again reads the ledger with the criteria the markdown now takes
+- fix(autonomy): a PR that fails twice in a row on the same cause stops and the person decides
+- fix(autonomy): the daemon log says in one line when an item fails, with its id, its attempts and why
+- fix(autonomy): an item whose work failed for good is blocked with the supervisor's reason, the web says Blocked with Relaunch and Open the last session
+- fix(autonomy): a PR of an item cut in several is judged on its own criteria, the last one takes the rest
+- fix(web): the recent sessions and /new say the title of a session, never its id (the daemon reads the title of a session named by its id), the counts agree in number (1 fichier modifié, 1 tour), the tour shows once and leaving the home closes it, Undo all keeps Redo in the bell, a short id in /session?s= opens its session
+- fix(web): the thread of a session folds what tmrw itself tells the model (system reminders, the sentence of method of a phase, the demand of a structured answer) into one gray line « tmrw instruction », never a message of the person
+- fix: one fact, one number: every session of Sessions falls in a filter (at rest is Finished) and All carries the count, the Questions step counts the questions of the inbox the pilot stops for, the summary costs every turn of the 24 hours from the journal, not only the delivered tickets
+- fix: one level of autonomy everywhere: the web shows a choice at once and the daemon sends the projects again with the level in force (a project upsert no longer resets it to Balanced), `tmrw config get level` reads the level in force of the project, the TUI footer says it with the words of the web
+- fix(web): Start this item asks the pilot for it now instead of only marking it In progress, which the pilot never takes: the item becomes To do and first of its project, the go passes a question of another item, and when it cannot start (already started, waits for another item, a project without git identity, two sources) the refusal says why
+- fix(web): an item added by hand in Work is To do, not an idea to sort: only what an agent or Propose a roadmap brings waits as proposed
+- fix(daemon): Hand off files the task as a To do item in the backlog of its project, the intention as its body, for the pilot: the web passes the project of the session and the TUI its folder, instead of a planner node without a project that ran in the home folder and died on a permission no one could answer
+- fix(session): SuggestDelegation is listed up front in a session with a person and a daemon, so the model offers to hand off a big task without searching for the tool first; absent in -p
+- fix(daemon): a question the delay decided and the person asks again (Redemander) keeps its options and recommendation, gets the delay of the project, shows in À toi and its answer reaches the mission
+- fix(pilot): the session of an item is named by the item alone, its objective on a line of its own for the planner; a goal told by the person files one item in no milestone, never a milestone named Objectif
+- fix(work): the item a goal files keeps the words of the person: its first sentence, a capital first letter, no verb added and no capital left after an apostrophe
+- fix(daemon): the sessions the pilot starts for its nodes (planner, executors, review, supervision) park no notice when they end, the item tells; a background session of the person ends with its title, never its id
+- fix(web): the delivered of the week follows the project or group in view: /api/bilan takes ?p=, a group counts the folders of its projects, the home and the Journal review pass it
+- fix(web): one count of delivered this week: the review counts the backlog items moved to done since Monday, by the pilot or by hand, and the tickets of the other sources once each; the home, the head of This week and the Delivered figure all read it
+- fix(level): the pilot Je valide set by hand on an Autopilot project wins for the merge: the level in force reads Je valide les livraisons
+- fix: tests follow the day: 15-min delay, the euro rate setting, undo_session bound on the web, and /undo typed in full runs instead of /undo-all
+- fix(web): Lighthouse desktop at 99-100 / 100 / 100 on Home, Work, Sessions and Session (before: performance 99/99/100/99, accessibility 100/100/100/97, best practices 100): Markdown headings start at h2 under the page title whatever level the text starts at, the session column is the main landmark, every form field has a name (43 without before), a step or proof line in a summary holds no link; Markdown heading styles move to the global sheet on the type scale, so an item body looks the same before and after a session was opened
+- fix(web): no text under 4.5:1 left on the main pages in light or dark: muted, faint, warn and the third project color darker in light (the meta of rows, the turn actions, the review badge, the week of the timeline), the home composer borders like the mockup and lightens only a step on focus; screenshot base remade
+- fix(tui): the tip of the day is asked only for a new conversation, and a narrow terminal cuts the tip with … rather than x + enter
+- fix(web): Sessions counts as taken only the places of working sessions, never over the total: 8 / 8 used, 36 queued, on the line and the host card
+- fix(web): a delivery whose autonomy has no known level shows no lvl.undefined, only its duration
+- fix(web): the keys help waits for the words of Work before it shows, never their raw keys; the design lint checks every key a t(`…${…}`) template can produce against the catalogs, undefined included
+- fix(web): Show me is an icon in the session head, its words in the tooltip, so project and branch keep their room
+- fix(daemon): cut an item body on a char boundary without floor_char_boundary, above the MSRV
+- fix(web,tui): What's new remembers the lines it told, by a hash of their text, so a nightly no longer shows the same news again
+- fix(web): opening the bell settles its notices with the daemon (Got it), so they leave the decision page; the bell keeps them on screen, a notice that offers a retry waits for its answer
+- fix(web): the session page is titled as its line in the list (its name, its item's, the small model's, else the first line of its first prompt), else « Session du 11 déc. »
+- fix(web): Home lists as running what the rail and Sessions count as running
+- fix(web): the project picker shows no autonomy word for a project the daemon gives no level, instead of « lvl.undefined »
+- fix(web): « en cours » has one definition (the session works or a task of it runs in the background) for the rail and the Sessions view, the command column ends in an ellipsis, and the background tasks of the session panel count their lines, hold on one line each with Stop in their heading, while the session title gives way after its project and branch
+- fix(web): the diff panel opens on the whole session (/diff turn for the last turn) or on the file clicked, and the grip of every panel says its real bounds: 360 to 60 % of the window, never a maximum under the minimum
+- fix(web): a session opens on its last turn (the page scrolls, not the feed), the question card lives in the thread with one line above the input while it is off screen, its header in the text font, the fields of the question card and of the /permissions, /sandbox, /login sheets in the design system
+- fix(web): the daemon sends the kind of an account as a neutral word (subscription, api) and the web names it in its language wherever it shows: Capacity, the account picker of the composer, the palette
+- fix(memory): an autoMemoryDirectory of Claude Code's settings is only copied in; the memory is written where tmrw's settings say, else in tmrw's data folder
+- fix(init): the personal instructions of a sibling worktree go to .tmrw/AGENTS.local.md and ~/.config/tmrw, never CLAUDE.local.md nor ~/.claude
+- fix(tui): /keybindings creates and opens tmrw's keybindings.json, read after Claude Code's which it overrides, never ~/.claude/keybindings.json
+- fix(tui): /agents creates in .tmrw/agents or tmrw's own agents folder, as tmrw agents create; the agents of Claude Code are read only, never edited nor deleted
+- fix(web): /session offline shows the last version it knew of the session, greyed under the offline banner, or « Je n'arrive pas à joindre tmrw » with Retry when it knew none, never a lasting loading; the app counts a device without network as offline, and the session reads again once back
+- fix(web): the panel puts the focus on its content (else Close), never on its resize grip, which only shows a bar on hover or keyboard focus; Escape gives the focus back to what opened it, found even when the page moved it out and back in; Sessions keeps its lines and the panel buttons in place when ?s= changes
+- fix(web): @ offers the files the session read or changed, then the project's, then the agents, hidden folders last, and cuts to eight once sorted
+- fix(web): the effort reads in words of the interface (Faible, Moyen, Élevé, Très élevé, Max) on the model pill, in /model, the palette and the home menu; the value sent stays low…max
+- fix(web): the session sheets read as pages: titles in words with their command beside, a sentence on what each is; /model with readable names, the current effort marked and aligned columns; /permissions by behavior then file (~/…) once, rules as sentences with the raw rule aside; /login without jargon and a confirmed sign-out; sandbox, hooks, memory and MCP in plain words
+- fix(web): Setup asks its questions with option cards instead of native radios, suggests what it marks, counts tasks as Work does; the first launch of an existing repository imports it first, C'est parti waits for a sentence, and the tour says Ctrl K
+- fix(web): the session « … » menu in three sections (new session and undo; narrative with its key, review, export; End in red behind a confirmation), without Tailor tmrw; Escape closes it and stops there
+- fix(web): the narrow sidebar keeps the icon of the project in view and hides the word Settings
+- fix(web): Artifacts is a <main> with its page header, 36 px lines and an empty state that says what to do
+- fix(web): Journal takes the page header with History and Review as views, each entry opens its session, a search without result says so, and titles keep their #182
+- fix(web): Capacity takes the page header and the full width, names projects in its legend, colours its bars by state only, gives the share in %, cuts long titles with …, styles its details and translates Subscription
+- fix(web): Projects in rows without underlined links, no working copies of sessions, Archive in a menu with Undo
+- fix(web): Sessions builds 30 rows first, the next 30 only once the end of the list nears
+- fix(web): Permissions read the level in force at the scope of the page, never offer it a second time, no grey capitals, no native select
+- fix(web): Extensions are 36 px lines whose columns line up across sections, the count is the lines shown, the search sits in the bar, and the sentence agrees (1 comes from the repository)
+- fix(web): the timeline shows an empty state when nothing is dated and never says on track before anything is delivered
+- fix(web): the session header sits on the feed's 720 px column: state dot, 16 px title, project · branch, files changed with +/− and Stop on the right
+- fix(web): Code's head holds 7 controls, the path once as ~/…, the level of autonomy in its words, sessions by title and agents counted in the singular
+- fix(web): the sandbox settings save through the common action line, Undo only where there is an inverse, the old value back on a refusal
+- fix(web): /sessions?filter=running is the view of Sessions, no longer the old Running page
+- fix(work): an item says when it went to done (done_at, from the pilot's deliveries and moves to done), and Delivered today and This week read it instead of the file's last change
+- fix(journal): the review counts a ticket delivered once and only when it changed, agent time inside the period, capacity from the quota, no percentage without a base, lists cut at 10
+- fix(work): a milestone without a date is never « On track » unless finished, and an absent date shows nothing
+- fix(web): phone sizes on whole pixels, 16/14/13, the body at 16 so a field never zooms
+- fix(web): Autonomy is paused when the Autopilot switch is off and says which pause, one Resume, the level sheet shows what changes against the settings in force
+- fix(web): the smoke test finds the menu by the link of the home, whatever the language
+- fix(web): a page that loads shows its shape, never an empty zone or a false count
+- fix(web): the tab title counts the questions of the project in view, as the sidebar badge
+- fix(web): the empty home loads its own strings and the Adjust button keeps its column
+- fix(daemon): a worktree (.claude/worktrees, linked git worktree) belongs to its project, the home folder and folders that hold projects are not projects
+- fix(web): a group in view asks the daemon for every project and keeps its own on the page
+- fix(daemon): the service keeps the PATH of its install, so gh and claude in ~/.local/bin are found
+- fix(web): the summary, the pull requests and Capacity read the project in view (?p=), the week used comes from the subscription quota
+- fix(web): a done step reads in the past (« A lancé une commande »), and 1 line is singular
+- fix(web): /skills and /context say when the session could not answer instead of showing nothing
+- fix(web): a background task that ended before the page was built shows done, named once, its time in minutes
+- fix(web): Enter queues a message as in Claude Code, Queue shows once, and the pills of the input keep their whole label at one height
+- fix(web): the inspect sheet renders Markdown and says Toi, and the plan counts the files a command edited
+- fix(web): a prompt reads as Markdown, and a background task that ended is a quiet line, not raw XML
+- fix(web): one stream per session for the tabs open on it
+- fix(web): one event stream for every tab of the client, opened by a leader tab
+- fix(web): ui/Panel classes under ui- so the session panel rules leave it alone
+- fix(web): item and decision titles render inline Markdown (bold, italic, code, links), labels and tooltips without marks
+- fix(web): the prompt of an item shows at the head of its thread, and a turn with no prompt shows no empty bubble
+- fix(web): a session whose worker is gone no longer says it thinks, nor counts its time up
+- fix(web): Escape closes an open menu or list instead of interrupting the turn, and the palette says session states and Esc in the interface language
+- fix(web): Home says it is all clear once, in the header
+- fix(web): the interface speaks Claude Code's language, as the terminal does, before the locale of the daemon
+- fix(web): En cours keeps Journal and Stop on the row instead of wrapping Stop under the dot
+- fix(sandbox): a session in an item worktree cannot write the backlog, roadmap or json state of the main checkout
+- fix(autonomy): an item is never done before its work is merged; an item marked done while its PR is unfinished or failed goes back to doing, test or blocked
+- fix(web): Autonomy shows the error card when the backlog cannot be read
+- fix(web): titles and sentences of items with backticks show the fragment as discreet code on the home, Work lists and triage
+- fix(pilot): at the Autopilot level an item whose criteria no command proved merges by itself instead of waiting in test
+- fix(web): settings open one group at a time, autonomy first; the group pills are gone
+- fix(web): work filters and views fold behind one Filter button, milestones scroll sideways on a phone
+- fix(policy): the level and autonomy a person chose for a project hold in its worktrees; tmrw's own project memory is readable by its sessions
+- fix(config): the level of a project set at project scope (tmrw config set level, web) is written in the user's own file, never in the repository's
+- fix(web): the language and the service offer come in the snapshot, the home page no longer reads /api/settings and /api/system on its own
+- fix(web): answers of a question use the whole row; loading lists of Permissions and Projets carry a word
+- fix(web): errors bench without probe exclusions; sessions pages say when task titles did not load, language and service offer read once per tab
+- fix(autonomy): the capture of an item is committed once the proofs are green, a proof whose command does not exist is skipped, a project's own models drive its planner and executors, light items skip the capture
+- fix(policy): a project the person put on autopilot in tmrw's own file lifts the read wall of a Claude file
+- fix(pilot): a workflow's agent takes the session its node opened, and an item that failed three times is blocked, not filed again
+- fix(test): the push notice test builds a question with its id
+- fix(web): no « Cadrage », « Framing » or « Scoping » on screen: starting questions, questions about a project
+- fix(autonomy): a window barely used early on no longer pauses the pilot, only a pace that is a worry does
+- fix(web): no sideways scroll on /demarrer, no broken words or mismatched row heights on mobile (permissions, extensions, new session)
+- fix(web): Settings touch targets of 44 px on mobile
+- fix(web): the live meter of a session gives way on a phone, imports sorted
+- fix(web): Settings polish, Autonomy first, pills without underline, 32 px fields, dead CSS of the old page removed
+- fix(test): titles start with a capital, the reference regenerated
+- fix(tui): clippy, a useless cast and the tests of the question words last
+- fix(web): an unreachable host stays readable, 4.5:1 contrast instead of 3.5:1
+- fix(web): questionnaire answers settle through refusalQuiet, as the activity line expects
+- fix(web): closing brace of the home media query after the merge of the questionnaire styles
+- fix(pilot): a session that wrote nothing is no success, a prudent project is asked once (inbox decision)
+- fix(pilot): the sessions of a workflow node start in the mode of the level, their proofs are no protected path, the node page tells its sessions
+- fix(level): the level chosen for a project wins over an older autonomy left in another file
+- fix(daemon): the quota pause is a status line, not a decision in the inbox; plain text in FR and EN
+- fix(web): the decision window hides « Other choice » when there is no alternative and names the project, not its path
+- fix(web): delivery page loads the session strings (raw key shown), resume list and settings text without backticks
+- fix(web): segmented control never breaks a word, buttons take the height of the field of their row, fainter text reaches 4.5:1, the code top bar shrinks instead of cutting
+- fix(release): one release at a time on a machine, the nightly timer and a manual run no longer share the build directory
+- fix(pilot): a new project goes one item at a time; the sentence gives clean starters, not a raw title
+- fix(web): the first-launch assistant aims at the project in scope or ?p, picks explicitly among several, reads the repository only on Propose, autonomy preselected, ends on Work
+- fix(web): daemon.* keys of a decision resolved in the palette, the drawer lead and the decision screen context
+- fix(daemon): the snapshot shows only the decisions of projects of the registry that are not archived
+- fix(pilot): a framing question is titled by its text, one decision Cadrage de <project> gathers the open ones, a repeated question is not asked twice
+- fix(work): the Work page reads the project's backlog file like the home, into .tmrw/backlog, never writing the file
+- fix(web): the empty Work page is one centered card, with the goal question inside
+- fix(web): clean 404 page, /settings leads to the settings
+- fix(web): the guided tour shows on the home only and survives a failing storage
+- fix(web): project name instead of its path in the filter chip, no repeated Today
+- fix(web): the waiting block of the summary shows three short lines and a count
+- fix(web): a decision card shows its real title (first sentence of the question or recommendation), not its kind
+- fix(web): the timeline keeps room for the last date, home titles wrap on a phone; demo milestones dated from today and chained
+- fix(e2e): the real bench takes the offline banner by its first words, not the service offer that says "offline"
+- fix(daemon): clippy single_match on the web server's stop log
+- fix(stream): `doctor stream` reads a device token and names a held-back or compressed stream; the bench trusts its folder
+- fix(sdk): license of tmrw-sdk as text, PyPI refuses the FSL identifier as an SPDX expression
+- fix(stream): a streaming text block goes out as what it added, no-transform, pings, TCP_NODELAY, slower beat for slow clients
+- fix(web): the Offline banner no longer shows while the stream of events is still opening, nor when a hidden tab cut it (A1-017)
+- fix(web): the pairing page no longer reads the registry of projects before it has its cookie (401 in the console of every first pairing)
+- fix(web): /api/system no longer probes the daemon's own socket on a runtime thread (2 s stall of every request, the first render of the pages waited for it)
+- fix(web): a session without a worker no longer refuses what its page asks as it opens (menu, title, history): 422 and an error toast on every finished session
+- fix(web): the snapshot lists the folders of the registry only, carries the item of each session and the deliveries of the pilot with their pull request
+- fix(web): the periods of the snapshot count the items the pilot delivered from the tracked backlog
+- fix(web): the worktree of an item is not a project of the backlog map (items were listed once per worktree, with stale statuses)
+- fix(pilot): the notice of a background session that ended no longer stops the pilot as an irreversible action
+- fix(work): an item whose after, criteria or links is written on one line is refused, not read as empty
+- fix(daemon): useless into_iter flagged by clippy
+- fix(session): agent memory resolves tmrw's folder from the run's variables, not the process
+- fix(web): the home's day summary shows an error card when /api/summary fails
+- fix(core,web): interruption counts only the edits of the cut turn, pilot title without an empty objective, shorter Tell placeholder (A1-011, A1-020, A1-038)
+- fix(web): session panel hides empty context, finished session offers no redirect (A1-038, A1-040)
+- fix(tui): no line in the story when /permissions closes (A1-031)
+- fix(web): no 422, 501 or 404 on launch, Extensions and Code without a project (A1-022)
+- fix(daemon): status and doctor say when the web did not start (A1-024)
+- fix(daemon): stop stops a foreground daemon without --any (A1-034)
+- fix(cli): session list shows the title, not the context blocks (A1-027)
+- fix(doctor): a settings file is listed once (A1-035)
+- fix(cli): project add says why a folder is left out (A1-033)
+- fix(cli): project list, group list and agents say when there is nothing (A1-032)
+- fix(web): project names instead of paths, plain session titles, skeleton while Système and Journal load, Session panel closed at 1280 px, cache chart kept in its frame (A1-014, A1-015, A1-016, A1-018, A1-019)
+- fix(tui): one line per subagent with its assignment and what it does, ended agents stay in Ctrl+T, the stop of background tasks stays offered after an agent notification (A1-008, A1-011)
+- fix(web): the dev server answers /api/summary so the e2e console stays clean
+- fix(web): (s) plurals resolved by count, space before the push types note (A1-037, A1-039)
+- fix: clippy warnings on main (complex type, div_ceil, empty comparison, items after tests, needless clones)
+- fix(web): ?p= short name typecheck
+- fix(web): ?p= by short name of the project is resolved to its id
+- fix(web): regenerated EveningSummary type
+- fix(pilot): the evening text test names the conflicts of the summary
+- fix(pilot): Go with nothing to take says why in the pilot note instead of staying silent (A1-002)
+- fix(web): the home grid no longer widens past the page with long titles
+- fix(external): of_machine takes the Claude Code config folder, the environment is read in from_env only
+- fix(web): the body of a step is one shrinking column, a long edit line no longer widens the page
+- fix(work): external trackers count as a second source next to .tmrw/backlog, P13 done
+- fix(auth): the logins of Claude Code, Codex and Gemini CLI are read, never renewed or written
+- fix: clippy lints in the journal query, the context page and the answer fan-out
+- fix(daemon): with maxConcurrent auto the session queue follows the machine
+- fix(tools): a Bash command moved to the background drops its working-directory line
+- fix(cli): tmrw purge leaves -i to the global --image flag
+- fix: settings, memory, init, import, plugins and teams write in tmrw paths, never in another tool's files
+- fix(worktree): worktrees live in .tmrw/worktrees, .claude/worktrees stays recognised
+- fix(mcp): servers and choices are written in .tmrw/mcp.json and ~/.config/tmrw/mcp.json
+- fix(schedule): durable tasks and their lock go to .tmrw, .claude/scheduled_tasks.json stays read-only
+- fix(tests): app-server command snapshot lags set_goal and clear_goal
+- fix(web): the state badge no longer takes the class of the status dot, 58 overflows gone
+- fix(web): a refetched page keeps its content instead of blinking to an empty page
+- fix(daemon,web): an idle session is Idle, not Done
+- fix(daemon): give each project the places its sessions share
+- fix(daemon): the inbox decisions stay in the queue across a refresh, which emptied and refilled it every few seconds
+- fix(daemon): an answer from the web reaches every process that holds the session, a prompt still one
+- fix: restore outputStyle read again at each step, lost in 95544dec
+- fix: restore the shared HTTP client for hooks, WebFetch and MCP lost in 95544dec
+- fix: restore journal retention, tmrw purge, tmrw db check and cleanupPeriodDays lost in 95544dec
+- fix: restore reminders after compaction, changed-on-disk note and inline tool changes lost in 95544dec
+- fix(core): an answer given elsewhere reaches a client slow to read
+- fix(tui): /goal has its French words
+- fix(web): regenerate CoreCommand with set_goal and clear_goal
+- fix(tui): a copy goes to the clipboard and the primary selection, and a helper that fails says so
+- fix: restore /goal lost in 95544dec
+- fix(web): objective links encode the id, whose #name was lost as a fragment
+- fix(web): the composer menus close on Escape and on a press outside
+- fix(web): a streaming answer keeps its node, the runs of a turn keep their arrays
+- fix(daemon,web): new project errors in French, a removed project leaves the menu live
+- fix(daemon,web): the Maintenance lines are worded by the page, in French too
+- fix(update): a start forgets the release said ready
+- fix(web): acceptEdits and bypass keep their own mode on the web
+- fix(daemon,web): the System sandbox switches follow /sandbox of a terminal live
+- fix(web): the model picker sends the model id, a preset's effort apart
+- fix(code-mode): a worker's Code Mode screen ignores Ctrl+D
+- fix(trust): Ctrl+D reaches attached sessions again; a worker's trust screen ignores it
+- fix(attach): the end of the client's input detaches, never reaches the session
+- fix(update): a session stuck before it starts no longer holds an update
+- fix(trust): worktrees inherit their project's trust; a worker that asks at start waits visibly
+
+### Other
+
+- perf(delivery): the verification ahead runs in the sandbox of Bash, on by default
+- perf(delivery): the verification run ahead is opt-in (TMRW_PRECHECK=1); reviewers read the model's last verification of this state
+- perf(delivery): the verification runs ahead after each change, and the cold review is proportionate
+- perf(core): calls that change nothing start as soon as their block is complete
+- perf(delivery): the cold review starts on the diff after each change, beside the model's answer
+- bench(session): one session, tmrw against Claude Code on six repo tasks
+- build(workspace): the tsrc crates pinned on the main of Tomorrow Source
+- refactor(workspace): a tsrc workspace runs through the tsrc-ws helper, without unsafe
+- perf(daemon): the history of the Journal reads one page of 20 sessions, ordered in SQL by the time of their last message with a cursor, and Show more reads the next
+- perf(store): opening a current journal takes no write lock: its schema stamp is read first, the migration runs only when it is behind, and the process remembers the journals it saw current
+- perf(daemon): the time of the agent of the Journal review reads when each session of the period began and ended from a covering index, never its conversation
+- perf(daemon): the Journal review is kept by period and scope for 30 s, until a session ends: the time of the agent, 1 to 8 s cold on a large journal, answers in microseconds warm
+- perf(web): the home asks the review for the delivered count alone (fields=shipped): the time of the agent, 250 to 600 ms on a real journal, stays on the Journal review, the count answers in 11 ms
+- perf(web): the CSS of the first load drops to 12.4 KB brotli: rules only lazy pages and dialogs use move next to them (new project, quota bars, timeline, session sheets, composer tray, welcome, autonomy picker, lazy placeholder), dead rules go
+- backlog and decisions: the redesign lots are done, Detail level dropped, My week folded into Home and the Bilan
+- refactor(web): pages/sessions/Running.tsx becomes Tasks.tsx, the background tasks under a session in Sessions, its only use
+- refactor(web): drop FOOTMODE and its test, its footer strings and the unused rule note of the session
+- backlog: the lots of the UI review, the planned items still missing, and statuses set right
+- refactor(web): z-index comes from six plane tokens, font sizes drop their fallbacks
+- design(autonomie): README, what the screen replaces, the data the daemon exposes, success criteria; captures refreshed
+- design(autonomie): the /autonomy text screen at 100 and 60 columns
+- design(autonomie): the level picker, three readable cards with what each one changes
+- design(autonomie): the item screen, where it stands, its work and linked tasks one click away
+- design(autonomie): the Autonomie screen, one sentence on the engine, the item pipeline, settings with their source, why it isn't moving
+- design(v2): index page, product glossary and README (principles, inventory, coding order)
+- design(accueil): notifications, morning briefing and guided tour mockups
+- design(accueil): Tell me bar and command palette mockups
+- design(accueil): per-project questionnaire, web sheet and terminal version, five steps and states
+- design(accueil): home and decision card mockups, shared css and js, EN and FR, 1440 and 390 captures
+- types: web types and ts-rs bindings for work views, fixtures follow
+- A1-025/026: open the web port first, answer 503 starting, PWA retries without error
+- A1-023: offer the service to any daemon without one, once per device, refusable
+- Pilot Je valide: a merge that waits holds its item and its followers, the independent items go on
+- P9: Annuler runs the undo of the options the delay picked, else puts the decision back and says the effect stays
+- perf(web): the Markdown of a streaming answer parses only its last block
+- web: session en colonne de 720 px, rail replié par défaut, saisie sans bord dur ; durée de quota sur une ligne
+- web: one work screen (list, board, timeline) with the decision block, simple by default, Advanced behind a button, controls budget e2e
+- web: timeline with dependency arrows, today line, zoom and longest path (lazy)
+- web: filter syntax and the three states of the work views
+- web: échelle de texte unique, usage avec un chiffre en grand, défauts de finition corrigés
 
 ## 0.1.0 (2026-12-07)
 
