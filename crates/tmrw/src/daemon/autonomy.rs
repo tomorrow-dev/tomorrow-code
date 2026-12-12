@@ -46,11 +46,11 @@ const SUPERVISION_OF: &str = "supervision of node ";
 const PACED_PROVIDER: &str = "anthropic";
 /// The answer « Ne pas fusionner » gives a merge: the agent works again with the reason.
 const REWORK: &str = "rework";
-/// The task list is required in autonomous work: the node goes back to its executor while a task
-/// of it is open.
 /// How the executor names its work to the person.
 const NAMING: &str = "\n\nWhen you name a ticket or a step to the person (a commit, a message, a question), cite its title, never its id alone nor the heading `# Task`.";
-const TASK_LIST: &str = "\n\nKeep a task list: before you edit, add the steps with TaskCreate, and mark each one with TaskUpdate as you go. Before you stop, every task is completed.";
+/// ADR 0023, organisation: a task list only for work of three actions or more, and subagents only
+/// where they pay. A task left open still sends the node back to its executor.
+const ORGANISATION: &str = "\n\nOrganise the work to its size. Keep a task list only when it takes three actions or more: then add the steps with TaskCreate before you edit and mark each one with TaskUpdate as you go; before you stop, every task is completed. Below three actions, no list.\n\nUse subagents (Agent) where they pay: a read-only search across the code, independent pieces in separate places, a cold second opinion on your change, running the tests. At most three at a time, each with a precise brief; they spend the budget of this ticket and start no subagent of their own. Do the rest yourself.";
 
 pub(super) struct Executor {
     journal: PathBuf,
@@ -874,7 +874,7 @@ impl Executor {
                 return self.call_supervisor(node, &card.id, event, &reason);
             }
         }
-        // The task list is required in autonomous work: a task left open sends the node back.
+        // A task list, when the executor keeps one, is finished before the node moves on.
         let open = tmrw_store::Journal::open(&self.journal)
             .map(|journal| crate::session::open_tasks(&journal, &card.id))
             .unwrap_or_default();
@@ -2848,7 +2848,7 @@ impl Executor {
         );
         prompt.push_str(&self.pilots.checking(node, &self.graph).unwrap_or_default());
         prompt.push_str(&Self::ticket_brief(node));
-        prompt.push_str(TASK_LIST);
+        prompt.push_str(ORGANISATION);
         prompt.push_str(NAMING);
         prompt.push_str(&format!(
             "\n\nThe working directory of every command is the worktree `{}`: no `cd` needed.",
