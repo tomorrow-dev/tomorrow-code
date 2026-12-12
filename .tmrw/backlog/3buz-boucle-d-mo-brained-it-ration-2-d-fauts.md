@@ -17,3 +17,4 @@ Vus en direct sur le VPS de sam le 2026-12-12 (après la vague 1). À corriger d
 9. Le test d'acceptation a créé 11 dépôts privés sur le compte GitHub de sam (corrigé : plus de distant sans compte de test) ; suppression en attente de sam (delete_repo).
 10. Un projet supprimé (acceptance-*) laisse ses entrées dans tmrw.jsonc.
 11. Mettre à jour le binaire coupe les sessions ; respawn manuel nécessaire.
+12. Les skills proposés en fin de ticket (`.tmrw/skills-proposed/`, `tmrw skills`) s'affichent en haut de Travail, sans titre, sous leur identifiant kebab-case, avec Keep/Discard, comme s'ils étaient des tickets. Décision : ils vont dans « À toi » sous « Ce que l'agent a appris », en phrase lisible avec le ticket d'origine, Garder/Ignorer ; en Autopilot, un skill propre au projet et réversible est gardé automatiquement avec une ligne « Appris et gardé : … » et Annuler.
