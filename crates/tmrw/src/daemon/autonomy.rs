@@ -2641,7 +2641,8 @@ impl Executor {
         }
         Launch {
             id: id.to_owned(),
-            name: (!workflow).then(|| Self::subject_of(node)),
+            name: (!workflow)
+                .then(|| self.step_label(node).unwrap_or_else(|| Self::subject_of(node))),
             cwd,
             exe: std::env::current_exe().unwrap_or_default(),
             args,
