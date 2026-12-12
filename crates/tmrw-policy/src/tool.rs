@@ -119,6 +119,7 @@ impl ToolKind {
             | "AskUserQuestion"
             | "SuggestDelegation"
             | "ReportFindings"
+            | "Review"
             | "ListMcpResourcesTool"
             | "ReadMcpResourceTool"
             | "WaitForMcpServers"

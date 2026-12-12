@@ -423,6 +423,26 @@ fn default_mode_reads_the_working_directories_and_asks_for_the_rest() {
 }
 
 #[test]
+fn ticket_reads_freely_and_writes_as_an_edit_of_the_backlog() {
+    let read = json!({ "action": "read" });
+    let answer = json!({ "action": "answer", "index": 0, "answer": "a" });
+    let default = make(Mode::Default, Rules::default());
+    assert!(is_allow(&default.check("Ticket", &read)));
+    assert!(is_ask(&default.check("Ticket", &answer)));
+    let edits = make(Mode::AcceptEdits, Rules::default());
+    assert!(is_allow(&edits.check("Ticket", &answer)));
+    let denied = make(
+        Mode::AcceptEdits,
+        Rules {
+            deny: &["Edit(.tmrw/backlog/**)"],
+            ..Rules::default()
+        },
+    );
+    assert!(is_deny(&denied.check("Ticket", &answer)));
+    assert!(is_allow(&default.check("Review", &json!({}))));
+}
+
+#[test]
 fn accept_edits_allows_edits_in_the_working_directories_and_not_bash() {
     let policy = make(Mode::AcceptEdits, Rules::default());
     for tool in ["Edit", "Write", "MultiEdit"] {

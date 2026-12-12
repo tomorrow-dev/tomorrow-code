@@ -411,6 +411,10 @@ pub fn registry(
     ));
     let weak_forker = Arc::downgrade(&forker);
     let _ = host.forker.set(weak_forker.clone());
+    services.deferred().add([Arc::new(Guarded::new(
+        super::harness_tools::Review::new(weak_forker.clone()),
+        guard,
+    )) as Arc<dyn Tool>]);
     let teams = tmrw_tools::Teams::open().map(Arc::new);
     services.deferred().add([Arc::new(Guarded::new(
         tmrw_tools::Workflow::new(background.clone(), runner.clone(), agents.clone()),

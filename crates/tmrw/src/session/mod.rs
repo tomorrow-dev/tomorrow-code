@@ -25,6 +25,7 @@ mod fewer_prompts;
 mod file_watch;
 mod goal;
 mod gray_zone;
+mod harness_tools;
 mod hook_mcp;
 mod hooks;
 mod hosts;
@@ -1253,6 +1254,17 @@ impl Harness {
             Arc::new(Guarded::new(session_worktrees.exit_tool(), &guard)),
             Arc::new(Guarded::new(
                 goal::GetGoal::new(session_goal.clone()),
+                &guard,
+            )),
+            Arc::new(Guarded::new(
+                harness_tools::Ticket::new(
+                    env.cwd.clone(),
+                    std::env::var(harness_tools::TICKET_VAR).ok().as_deref(),
+                ),
+                &guard,
+            )),
+            Arc::new(Guarded::new(
+                harness_tools::Verify::new(env.cwd.clone(), plugins.mechanics(&mut Vec::new())),
                 &guard,
             )),
         ]);

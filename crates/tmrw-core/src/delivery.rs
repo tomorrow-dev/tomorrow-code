@@ -12,13 +12,13 @@ use crate::agent::Session;
 /// How many times in a row reviewers may send the model back before the turn ends anyway.
 const ROUNDS: u32 = 3;
 
-const TASK: &str = "Review the change made in this repository since its base: the diff from the \
+pub const TASK: &str = "Review the change made in this repository since its base: the diff from the \
 merge-base with the target branch (`git diff $(git merge-base HEAD origin/main)`, plus untracked \
 files). You know nothing of how it was made. Your final report starts with one line, \
 `VERDICT: ok` or `VERDICT: block`, followed by the findings.";
 
 /// Whether a report opens on `VERDICT: ok`.
-fn approves(report: &str) -> bool {
+pub fn approves(report: &str) -> bool {
     report
         .lines()
         .find(|line| !line.trim().is_empty())

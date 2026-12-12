@@ -2093,8 +2093,15 @@ impl Executor {
             exe: std::env::current_exe().unwrap_or_default(),
             args,
             prompt: (!workflow).then_some(prompt),
+            // The session of a tracked item knows it: its `Ticket` tool reads and writes it.
             env: std::env::vars()
-                .filter(|(name, _)| name != "TMRW_JOB_ID")
+                .filter(|(name, _)| name != "TMRW_JOB_ID" && name != "TMRW_TICKET")
+                .chain(
+                    node.ticket
+                        .as_deref()
+                        .and_then(super::pilot::tracked_item)
+                        .map(|(root, id)| ("TMRW_TICKET".to_owned(), format!("{root}#{id}"))),
+                )
                 .collect(),
             resume_from: None,
         }

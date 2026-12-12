@@ -122,6 +122,7 @@ pub use peers::{CrossSessionMessage, Directory, PeerCard, PeerState, peer_name};
 pub use planb::{Choices, PlanB, ProviderChoice, notice as plan_b_notice};
 pub use postmortem::{Failure, Motif, Postmortem};
 pub use progress::{DoneItem, PROGRESS_INTERVAL, Progress, ProgressListener, ProgressTrigger};
+pub use delivery::{TASK as COLD_REVIEW_TASK, approves as review_approves};
 pub use proof::Proof;
 pub use proposal::Proposal;
 pub use queue::{Delivery, QueuedPrompt};

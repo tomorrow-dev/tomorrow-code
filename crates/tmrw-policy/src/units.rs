@@ -81,6 +81,17 @@ impl<'a> Cutter<'a> {
             units,
             parsed: None,
         };
+        // `Ticket` reads and writes the backlog: checked as a read or an edit of it.
+        if tool == "Ticket" {
+            let (name, access) = match field("action") {
+                Some("read") => ("Read", Access::Read),
+                _ => ("Edit", Access::Edit),
+            };
+            return units(vec![Unit {
+                tool: name.to_owned(),
+                subject: self.path_subject(access, Some(".tmrw/backlog")),
+            }]);
+        }
         match ToolKind::of(tool) {
             ToolKind::Bash => self.bash_call(tool, field("command")),
             ToolKind::Read(ReadTool::Read) => {
