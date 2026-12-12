@@ -2,13 +2,14 @@
 //! instruction files, the skills that join the session, the names of the deferred tools that
 //! have joined, then the new diagnostics of the language servers.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use tmrw_context::{Changes, Nested};
-use tmrw_core::{Recalled, Reminders, Step};
+use tmrw_core::{Recalled, Reminders, Step, TreeCost};
 use tmrw_provider::ContentBlock;
 use tmrw_tools::{DeferredAnnouncer, LspDiagnostics, Skills, TaskBoards};
+use tmrw_work::{Decision, TrackedStore};
 
 use super::hooks::InstructionsHeard;
 use super::permissions::Permissions;
@@ -382,6 +383,128 @@ impl Reminders for TaskReminders {
     }
 }
 
+/// The shares of a ticket's budget past which the model hears what is left, once each.
+const BUDGET_TIERS: [u16; 3] = [25, 50, 75];
+
+const BUDGET_NOTE: &str = "Ticket budget: ";
+
+/// What changes in the ticket of the session while it runs, told at the end of the context: a
+/// decision answered from outside the session, and the budget left at each quarter spent.
+pub struct TicketReminders {
+    store: TrackedStore,
+    id: String,
+    /// The decisions known answered, by index: those answered when the session opened and those
+    /// told since.
+    answered: Vec<bool>,
+    /// The highest tier of the budget told.
+    tier: u16,
+    /// The tier the last cost reached.
+    reached: u16,
+    remaining_usd: f64,
+}
+
+impl TicketReminders {
+    /// The reminders of the ticket `id` of the backlog under `root`, for a conversation whose
+    /// past is `past`: the decisions answered now and a tier it was told are not told again.
+    pub fn new(root: &Path, id: String, past: &[Recalled]) -> Self {
+        let store = TrackedStore::open(root);
+        let tier = past
+            .iter()
+            .filter_map(|recalled| match recalled {
+                Recalled::Notice(text) => text
+                    .split("\n\n")
+                    .find_map(|part| part.strip_prefix(BUDGET_NOTE))
+                    .and_then(|rest| rest.split('%').next()?.parse().ok()),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
+        let mut reminders = Self {
+            store,
+            id,
+            answered: Vec::new(),
+            tier,
+            reached: tier,
+            remaining_usd: 0.0,
+        };
+        reminders.answered = reminders
+            .decisions()
+            .iter()
+            .map(|decision| decision.answer.is_some())
+            .collect();
+        reminders
+    }
+
+    fn decisions(&self) -> Vec<Decision> {
+        self.store
+            .items()
+            .ok()
+            .and_then(|items| items.into_iter().find(|item| item.id == self.id))
+            .map(|item| item.sheet.decisions)
+            .unwrap_or_default()
+    }
+
+    fn news(&mut self) -> Vec<String> {
+        let decisions = self.decisions();
+        if self.answered.len() < decisions.len() {
+            self.answered.resize(decisions.len(), false);
+        }
+        decisions
+            .into_iter()
+            .enumerate()
+            .filter_map(|(at, decision)| {
+                let answer = decision.answer?;
+                (!std::mem::replace(&mut self.answered[at], true))
+                    .then(|| format!("Decision {at} answered: {} -> {answer}", decision.question))
+            })
+            .collect()
+    }
+}
+
+impl Reminders for TicketReminders {
+    fn after(&mut self, _step: Step<'_>) -> Option<String> {
+        let mut parts = self.news();
+        if self.reached > self.tier {
+            self.tier = self.reached;
+            parts.push(format!(
+                "{BUDGET_NOTE}{}% spent, ${:.2} left.",
+                self.tier, self.remaining_usd
+            ));
+        }
+        (!parts.is_empty()).then(|| parts.join("\n\n"))
+    }
+
+    /// What the session answers itself is not told back.
+    fn called(&mut self, _id: &str, tool: &str, input: &Value) {
+        let field = |name: &str| input.get(name);
+        if tool != "Ticket" || field("action").and_then(Value::as_str) != Some("answer") {
+            return;
+        }
+        if field("id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| id != self.id)
+        {
+            return;
+        }
+        if let Some(at) = field("index").and_then(Value::as_u64).map(|at| at as usize) {
+            if self.answered.len() <= at {
+                self.answered.resize(at + 1, false);
+            }
+            self.answered[at] = true;
+        }
+    }
+
+    fn costed(&mut self, cost: &TreeCost) {
+        let (Some(percent), Some(limit)) = (cost.percent(), cost.limit_usd()) else {
+            return;
+        };
+        if let Some(tier) = BUDGET_TIERS.into_iter().rev().find(|tier| percent >= *tier) {
+            self.reached = self.reached.max(tier);
+        }
+        self.remaining_usd = (limit - cost.spent_usd()).max(0.0);
+    }
+}
+
 /// Reminders one after the other, in one system message.
 pub struct Chained(pub Vec<Box<dyn Reminders>>);
 
@@ -411,5 +534,44 @@ impl Reminders for Chained {
         for reminders in &mut self.0 {
             reminders.summarized();
         }
+    }
+
+    fn costed(&mut self, cost: &TreeCost) {
+        for reminders in &mut self.0 {
+            reminders.costed(cost);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_budget_left_is_told_once_per_quarter_spent() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut reminders = TicketReminders::new(dir.path(), "none".into(), &[]);
+        let mut at = |spent: f64| {
+            reminders.costed(&TreeCost::new(spent, Some(4.0)));
+            reminders.after(Step::Results)
+        };
+        assert_eq!(at(0.5), None);
+        assert_eq!(
+            at(1.2).as_deref(),
+            Some("Ticket budget: 25% spent, $2.80 left.")
+        );
+        assert_eq!(at(1.5), None);
+        assert_eq!(
+            at(3.5).as_deref(),
+            Some("Ticket budget: 75% spent, $0.50 left.")
+        );
+        assert_eq!(at(3.9), None);
+
+        let past = [Recalled::Notice(
+            "Ticket budget: 75% spent, $0.50 left.".into(),
+        )];
+        let mut resumed = TicketReminders::new(dir.path(), "none".into(), &past);
+        resumed.costed(&TreeCost::new(3.6, Some(4.0)));
+        assert_eq!(resumed.after(Step::Results), None);
     }
 }

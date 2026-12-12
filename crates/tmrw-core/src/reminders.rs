@@ -35,6 +35,9 @@ pub trait Reminders: Send + Sync {
     /// The past of the conversation was summarized (a compaction, a chapter of the relay, or
     /// the way back from one): what was told before it is no longer in the history.
     fn summarized(&mut self) {}
+
+    /// What the tree of the session has spent so far, told before each step.
+    fn costed(&mut self, _cost: &crate::TreeCost) {}
 }
 
 /// The `criticalSystemReminder_EXPERIMENTAL` of an agent: told again after each step.
@@ -80,5 +83,10 @@ impl Reminders for Joined {
     fn summarized(&mut self) {
         self.0.summarized();
         self.1.summarized();
+    }
+
+    fn costed(&mut self, cost: &crate::TreeCost) {
+        self.0.costed(cost);
+        self.1.costed(cost);
     }
 }

@@ -5152,3 +5152,106 @@ async fn an_agent_with_memory_reads_its_index_and_gets_the_tools_to_tend_it() {
             .exists()
     );
 }
+
+/// A decision of the session's ticket answered from outside the session is told at the end of
+/// the context, after the next step: the requests before it stay the prefix of the next one.
+#[tokio::test]
+async fn a_decision_answered_outside_a_ticket_session_is_appended_after_the_prefix() {
+    let sandbox = Sandbox::new();
+    let root = sandbox.dir.path().join("main");
+    let store = tmrw_work::TrackedStore::open(&root);
+    let item = store
+        .create_item(tmrw_work::NewItem {
+            title: "Ship it".into(),
+            ..tmrw_work::NewItem::default()
+        })
+        .unwrap();
+    let decide = |answer: Option<&str>| {
+        let mut sheet = item.sheet.clone();
+        sheet.decisions = vec![tmrw_work::Decision {
+            question: "which?".into(),
+            options: vec!["a".into(), "b".into()],
+            recommended: Some("a".into()),
+            reversible: true,
+            why: None,
+            answer: answer.map(str::to_owned),
+        }];
+        store.set_sheet(&item.id, sheet).unwrap();
+    };
+    let files = || {
+        walk(&root.join(".tmrw/backlog"))
+            .into_iter()
+            .map(|path| (std::fs::read_to_string(&path).unwrap(), path))
+            .collect::<Vec<_>>()
+    };
+    decide(Some("b"));
+    let answered = files();
+    decide(None);
+    let (content, file) = answered
+        .into_iter()
+        .find(|(content, path)| std::fs::read_to_string(path).unwrap() != *content)
+        .expect("the answer changes the ticket's file");
+    let copy = sandbox.dir.path().join("answered.md");
+    std::fs::write(&copy, content).unwrap();
+    let provider = Scripted::declaring(
+        vec![
+            tool_reply(
+                "toolu_1",
+                "Bash",
+                json!({ "command": format!("cp {} {}", copy.display(), file.display()) }),
+            ),
+            text_reply("done"),
+        ],
+        Capabilities {
+            cache: CacheMode::Breakpoints,
+            system_messages: true,
+            ..Capabilities::default()
+        },
+    );
+
+    let ticket = format!("{}#{}", root.display(), item.id);
+    let outcome = sandbox
+        .run_vars(
+            &["go", "--permission-mode", "bypassPermissions"],
+            None,
+            &[("TMRW_TICKET", &ticket)],
+            &provider,
+        )
+        .await;
+
+    assert_eq!(outcome.code, 0, "{}", outcome.err);
+    let requests = provider.requests();
+    let (first, second) = (&requests[0], &requests[1]);
+    assert_eq!(first.system, second.system);
+    for (before, after) in first.messages.iter().zip(second.messages.iter()) {
+        assert_eq!(before.content_json(), after.content_json());
+    }
+    let added = second
+        .messages
+        .iter()
+        .skip(first.messages.len())
+        .map(|message| message.content_json().to_owned())
+        .collect::<String>();
+    assert!(
+        added.contains("Decision 0 answered: which? -> b"),
+        "{added}"
+    );
+    let before = first
+        .messages
+        .iter()
+        .map(|message| message.content_json().to_owned())
+        .collect::<String>();
+    assert!(!before.contains("Decision 0 answered"), "{before}");
+}
+
+fn walk(dir: &Path) -> Vec<std::path::PathBuf> {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .flat_map(|entry| match entry.path() {
+            path if path.is_dir() => walk(&path),
+            path => vec![path],
+        })
+        .collect()
+}

@@ -2890,10 +2890,11 @@ impl Session {
                 .frozen(self.context.as_ref().map_or(0, |text| text.len() as u64));
         }
         self.prompt_text.clone_from(&text);
-        let reminder = self
-            .reminders
-            .as_mut()
-            .and_then(|reminders| reminders.after(Step::Prompt(&text)));
+        let cost = self.cost.now();
+        let reminder = self.reminders.as_mut().and_then(|reminders| {
+            reminders.costed(&cost);
+            reminders.after(Step::Prompt(&text))
+        });
         let content = images
             .into_iter()
             .map(|source| ContentBlock::Image { source })
@@ -3000,10 +3001,11 @@ impl Session {
     /// Tells the model what the host has to say after `step`, if anything, after the message
     /// the step recorded.
     async fn remind(&mut self, step: Step<'_>) {
-        let reminder = self
-            .reminders
-            .as_mut()
-            .and_then(|reminders| reminders.after(step));
+        let cost = self.cost.now();
+        let reminder = self.reminders.as_mut().and_then(|reminders| {
+            reminders.costed(&cost);
+            reminders.after(step)
+        });
         if let Some(text) = reminder {
             self.notice(SystemNotice::text(text, ClearAt::Never)).await;
         }

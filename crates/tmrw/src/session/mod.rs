@@ -1344,6 +1344,7 @@ impl Harness {
         let reminded_boards = boards.clone();
         let reminded_channels = channels.clone();
         let reminded_background = services.background();
+        let reminded_ticket = harness_tools::served_ticket(ticket_var.as_deref());
         let reminders: ReminderFactory = Arc::new(move |id: &SessionId, past: &[Recalled]| {
             if !attachments {
                 return Box::new(reminders::Chained(Vec::new())) as Box<dyn tmrw_core::Reminders>;
@@ -1393,6 +1394,13 @@ impl Harness {
                 chain.push(Box::new(reminders::TaskReminders::new(
                     reminded_boards.clone(),
                     id.0.clone(),
+                    past,
+                )));
+            }
+            if let Some((root, ticket)) = &reminded_ticket {
+                chain.push(Box::new(reminders::TicketReminders::new(
+                    root,
+                    ticket.clone(),
                     past,
                 )));
             }
