@@ -318,9 +318,14 @@ impl Pilot {
         } else {
             ""
         };
-        for index in chosen {
+        let batches = Batches::of(&items, &in_flight, &chosen);
+        for index in batches.order() {
             filed_any = true;
             let next = waiting[index];
+            let with: Vec<String> = batches
+                .neighbours(index)
+                .map(|other| reference(waiting[other]))
+                .collect();
             self.taken.push(reference(next));
             graph.add(NewNode {
                 kind: NodeKind::Plan,
@@ -331,7 +336,7 @@ impl Pilot {
                     // On a line of its own: the first line names the sessions of the item.
                     Some(objective) => format!("{}\n\nObjective: {objective}", next.title()),
                     None => next.title().to_owned(),
-                },
+                } + &batched(&with),
                 ticket: Some(reference(next)),
                 depends_on: vec![],
                 branch: None,
@@ -584,11 +589,14 @@ fn startable(ticket: &Ticket, autopilot: bool) -> bool {
 struct Item {
     key: Option<String>,
     text: String,
+    small: bool,
 }
 
 impl Item {
     fn of(ticket: &Ticket) -> Self {
-        Self::new(ticket.title(), ticket.untrusted_body().unwrap_or_default())
+        let mut item = Self::new(ticket.title(), ticket.untrusted_body().unwrap_or_default());
+        item.small = labelled(ticket, "small");
+        item
     }
 
     fn new(title: &str, body: &str) -> Self {
@@ -607,7 +615,11 @@ impl Item {
             Some(key) => text.replacen(&format!("{key}."), "", 1),
             None => text,
         };
-        Self { key, text }
+        Self {
+            key,
+            text,
+            small: false,
+        }
     }
 
     /// Whether the item names `key` as a word.
@@ -652,6 +664,77 @@ fn independent(items: &[Item], in_flight: &[Item], free: usize) -> Vec<usize> {
         chosen.push(index);
     }
     chosen
+}
+
+/// The mention a batched item carries on its card (ADR 0023, lots de tickets voisins).
+fn batched(with: &[String]) -> String {
+    if with.is_empty() {
+        String::new()
+    } else {
+        format!("\n\nTraité avec {}", with.join(", "))
+    }
+}
+
+/// The batches of neighbour items (ADR 0023): a small item started with at most two other small
+/// items that name a file it names, none in flight nor naming the key of another open item.
+/// Each item keeps its own node, so each is delivered and fails on its own.
+struct Batches {
+    groups: Vec<Vec<usize>>,
+}
+
+impl Batches {
+    const SIZE: usize = 3;
+
+    fn of(items: &[Item], in_flight: &[Item], chosen: &[usize]) -> Self {
+        let flying: BTreeSet<&str> = in_flight.iter().flat_map(Item::files).collect();
+        let mut used: BTreeSet<usize> = chosen.iter().copied().collect();
+        let mut groups = Vec::new();
+        for &lead in chosen {
+            let mut group = vec![lead];
+            let head = &items[lead];
+            if head.small {
+                let files = head.files();
+                for (index, item) in items.iter().enumerate() {
+                    if group.len() >= Self::SIZE {
+                        break;
+                    }
+                    let mine = item.files();
+                    let free = !used.contains(&index)
+                        && item.small
+                        && !mine.is_empty()
+                        && mine.iter().any(|file| files.contains(file))
+                        && !mine.iter().any(|file| flying.contains(file))
+                        && !items[..index]
+                            .iter()
+                            .chain(in_flight)
+                            .filter_map(|other| other.key.as_deref())
+                            .any(|key| item.names(key));
+                    if free {
+                        used.insert(index);
+                        group.push(index);
+                    }
+                }
+            }
+            groups.push(group);
+        }
+        Self { groups }
+    }
+
+    /// Every item to file, lead first then its neighbours.
+    fn order(&self) -> Vec<usize> {
+        self.groups.iter().flatten().copied().collect()
+    }
+
+    /// The other items of the batch of `index`.
+    fn neighbours(&self, index: usize) -> impl Iterator<Item = usize> + '_ {
+        self.groups
+            .iter()
+            .find(|group| group.contains(&index))
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(move |other| *other != index)
+    }
 }
 
 impl Pilots {
@@ -1013,6 +1096,35 @@ mod tests {
         );
         let flight = [Item::new("A1. Router", "")];
         assert_eq!(independent(&items[1..2], &flight, 2), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn small_neighbours_go_in_one_batch_of_three_at_most() {
+        let small = |title: &str, body: &str| {
+            let mut item = Item::new(title, body);
+            item.small = true;
+            item
+        };
+        let items = [
+            small("A1. Fix `web/a.ts`", ""),
+            small("A2. Label in `web/a.ts`", ""),
+            Item::new("A3. Big rework of `web/a.ts`", ""),
+            small("A4. Colour of `web/a.ts`", ""),
+            small("A5. Typo in `web/a.ts`", ""),
+            small("A6. Then A1", "`web/a.ts`"),
+        ];
+        let chosen = independent(&items, &[], 3);
+        assert_eq!(chosen, vec![0]);
+        let batches = Batches::of(&items, &[], &chosen);
+        assert_eq!(
+            batches.order(),
+            vec![0, 1, 3],
+            "small, same file, three at most"
+        );
+        assert_eq!(batches.neighbours(1).collect::<Vec<_>>(), vec![0, 3]);
+        assert_eq!(batched(&["x#item:b".into()]), "\n\nTraité avec x#item:b");
+        let flight = [Item::new("B1. Elsewhere", "`web/a.ts`")];
+        assert_eq!(Batches::of(&items, &flight, &[0]).order(), vec![0]);
     }
 
     fn put_item(root: &Path, id: &str, rank: &str, status: &str, after: &str, title: &str) {

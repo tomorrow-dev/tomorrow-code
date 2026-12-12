@@ -5,7 +5,7 @@ use crate::{
     Error, NewTicket, Objective, Snapshot, Ticket, TicketEdit, TicketRef, TicketSource, TicketState,
 };
 
-use super::item::{Item, Status};
+use super::item::{Estimate, Item, Status};
 use super::milestone::Milestone;
 use super::store::{NewItem, TrackedStore};
 
@@ -35,8 +35,15 @@ fn ticket(item: Item, milestones: &[Milestone]) -> Ticket {
         .as_deref()
         .and_then(|id| milestones.iter().find(|milestone| milestone.id == id))
         .map(|milestone| milestone.title.clone());
+    let mut labels = vec![item.status.as_str().to_owned()];
+    // Small (half a day at most) with no question open: the pilot may batch it with neighbours.
+    if item.estimate.is_some_and(|e| e <= Estimate::from_halves(1))
+        && item.sheet.review != Some(true)
+    {
+        labels.push("small".to_owned());
+    }
     let mut ticket = Ticket::new(TicketRef::item(&item.id), item.title, state_of(item.status))
-        .labelled(vec![item.status.as_str().to_owned()])
+        .labelled(labels)
         .waiting_for(item.after.iter().map(|id| TicketRef::item(id)).collect())
         .with_untrusted_body(item.body);
     if let Some(objective) = objective {
