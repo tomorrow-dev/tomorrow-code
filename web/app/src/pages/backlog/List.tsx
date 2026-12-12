@@ -1,12 +1,15 @@
 import { createEffect, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
-import { state } from "../../data";
+import { send, state } from "../../data";
 import { fullDate, plainDate, projectName, when } from "../../format";
 import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import { type Key, t } from "../../i18n";
+import { toast } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { Row } from "../../ui/Row";
 import { plainText } from "../session/md";
 import type { Pages } from "./backlog";
+import { bumpBacklog } from "./backlog";
 import { waitsFor } from "./story";
 
 /** The date of a `YYYY-MM-DD` day, said short ("Dec 17"). */
@@ -115,6 +118,46 @@ export function More(props: {
 }
 
 /** The items in dense lines, in three sections: in progress, to do, done (folded). */
+const STARTED = new Set(["doing", "test", "done"]);
+
+/** What can be done on an item from its menu: open it, start it while it is not under way, copy its link, delete it. */
+function actionsOf(item: BacklogItem, open: () => void): Act[] {
+  const title = plainText(item.title);
+  const after = (ok: boolean, message: string, undo?: () => void) => {
+    if (!ok) return;
+    bumpBacklog();
+    toast(message, { undo });
+  };
+  const out: Act[] = [{ id: "open", label: t("wl.m.open"), run: open, keys: "Enter" }];
+  if (!STARTED.has(item.status))
+    out.push({
+      id: "start",
+      label: t("wl.m.start"),
+      run: async () => after(await send({ cmd: "backlog_start", id: item.id }), t("wi.starting", { title })),
+    });
+  out.push({
+    id: "copy",
+    label: t("wl.m.copy"),
+    run: () => {
+      const url = new URL(location.href);
+      url.searchParams.set("item", item.id);
+      void navigator.clipboard?.writeText(url.toString()).then(() => toast(t("wl.m.copied")));
+    },
+  });
+  out.push({
+    id: "delete",
+    label: t("ip.delete"),
+    danger: true,
+    run: async () =>
+      after(
+        await send({ cmd: "backlog_remove", id: item.id }),
+        t("tell.removed", { what: title }),
+        () => void send({ cmd: "backlog_restore", project: item.project, id: item.id }).then(bumpBacklog),
+      ),
+  });
+  return out;
+}
+
 export default function List(props: {
   sections: BacklogColumn[];
   label: Record<BacklogColumn, Key>;
@@ -132,6 +175,7 @@ export default function List(props: {
   filtered: boolean;
   children?: JSX.Element;
 }) {
+  const menu = useActionMenu<BacklogItem>();
   return (
     <div class="wk-list wk-scroll">
       {props.children}
@@ -160,6 +204,7 @@ export default function List(props: {
                     class="wk-line"
                     classList={{ picked: props.picked.has(item.id) }}
                     aria-current={props.current === item.id ? "true" : undefined}
+                    {...menu.on(item)}
                   >
                     <Row
                       title={plainText(item.title)}
@@ -185,6 +230,9 @@ export default function List(props: {
           </section>
         )}
       </For>
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={actionsOf(m().of, () => props.open(m().of))} close={menu.close} />}
+      </Show>
     </div>
   );
 }

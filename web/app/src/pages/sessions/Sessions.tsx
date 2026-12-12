@@ -15,6 +15,7 @@ import { href, navigate, param } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { inScope, underWay } from "../../shell/scope";
 import { toast } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Mark } from "../../ui/Mark";
@@ -74,8 +75,6 @@ function nameOf(s: Session, items: { id: string; project: string; title: string 
     t("sessions.untitled_on", { date: plainDate(s.started_at || Date.now() / 1000) })
   );
 }
-
-type Act = { id: string; label: string; run: () => void; href?: string };
 
 /** What can be done on a session: open it, resume or retry it, stop it while it works. */
 function actionsOf(s: Session, name: string): Act[] {
@@ -235,13 +234,13 @@ function Line(props: {
   title: string;
   retried?: number;
   selected: boolean;
-  onMenu: (e: MouseEvent) => void;
+  menu: ReturnType<ReturnType<typeof useActionMenu<Session>>["on"]>;
 }) {
   const s = () => props.s;
   const p = () => state.projects.find((x) => x.id === s().project);
   const label = () => t(`sessions.s.${s().state}` as Key);
   return (
-    <div class="ses-row" data-id={s().id} onContextMenu={(e) => props.onMenu(e)}>
+    <div class="ses-row" data-id={s().id} {...props.menu}>
       <Row
         title={props.title}
         status={<span class={`st ${ST[s().state]}`} role="img" aria-label={label()} title={label()} />}
@@ -302,66 +301,6 @@ function Placeholders() {
   );
 }
 
-/** The menu of a line, where the right click was. */
-function Menu(props: { at: { x: number; y: number }; acts: Act[]; close: () => void }) {
-  let box: HTMLDivElement | undefined;
-  const away = (e: Event) => {
-    if (!box?.contains(e.target as Node)) props.close();
-  };
-  const key = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      props.close();
-    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const items = [...(box?.querySelectorAll("button") ?? [])];
-      const i = items.indexOf(document.activeElement as HTMLButtonElement);
-      items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
-    }
-  };
-  onMount(() => {
-    box?.querySelector("button")?.focus();
-    document.addEventListener("pointerdown", away, true);
-    document.addEventListener("keydown", key, true);
-    window.addEventListener("blur", props.close);
-    window.addEventListener("resize", props.close);
-    document.addEventListener("scroll", props.close, true);
-  });
-  onCleanup(() => {
-    document.removeEventListener("pointerdown", away, true);
-    document.removeEventListener("keydown", key, true);
-    window.removeEventListener("blur", props.close);
-    window.removeEventListener("resize", props.close);
-    document.removeEventListener("scroll", props.close, true);
-  });
-  return (
-    <div
-      ref={box}
-      class="ses-menu"
-      role="menu"
-      style={{
-        left: `${Math.min(props.at.x, innerWidth - 216)}px`,
-        top: `${Math.min(props.at.y, innerHeight - 8 - props.acts.length * 32)}px`,
-      }}
-    >
-      <For each={props.acts}>
-        {(a) => (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              props.close();
-              a.run();
-            }}
-          >
-            {a.label}
-          </button>
-        )}
-      </For>
-    </div>
-  );
-}
-
 export default function Sessions() {
   const items = useItems();
   // A memo: opening a session (`?s=`) changes the address, not the list, whose lines keep their place and focus.
@@ -374,13 +313,7 @@ export default function Sessions() {
   const scoped = createMemo(() => state.sessions.filter((s) => inScope(s.project)));
   const count = (v: View) => scoped().filter(VIEWS.find((x) => x.id === v)?.has ?? (() => false)).length;
   const title = (s: Session) => nameOf(s, items());
-  const [menu, setMenu] = createSignal<{ s: Session; x: number; y: number } | null>(null);
-  const openMenu = (s: Session, e: MouseEvent) => {
-    e.preventDefault();
-    // From the keyboard (menu key, Shift+F10) the event has no place: the menu opens under the line.
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    setMenu({ s, x: e.clientX || r.left + 48, y: e.clientY || r.bottom });
-  };
+  const menu = useActionMenu<Session>();
   const folded = createMemo(() => retries(scoped()));
   const list = createMemo(() => {
     const v = VIEWS.find((x) => x.id === view());
@@ -573,7 +506,7 @@ export default function Sessions() {
                       title={title(s)}
                       retried={folded().count.get(s.id)}
                       selected={param("s") === s.id}
-                      onMenu={(e) => openMenu(s, e)}
+                      menu={menu.on(s)}
                     />
                     <Show when={view() === "running"}>
                       <Tasks session={s} />
@@ -621,8 +554,8 @@ export default function Sessions() {
         </Show>
         <div ref={end} />
       </div>
-      <Show when={menu()}>
-        {(m) => <Menu at={m()} acts={actionsOf(m().s, title(m().s))} close={() => setMenu(null)} />}
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={actionsOf(m().of, title(m().of))} close={menu.close} />}
       </Show>
       <TipOfDay place="sessions" />
     </main>

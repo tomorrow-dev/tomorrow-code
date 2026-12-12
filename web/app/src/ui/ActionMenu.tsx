@@ -1,0 +1,107 @@
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import "./ui.css";
+
+/** One action of an object's menu (ADR 0024): the main one first, the destructive ones last. */
+export type Act = {
+  id: string;
+  label: string;
+  run: () => void;
+  href?: string;
+  danger?: boolean;
+  keys?: string;
+};
+
+/** The menu of an object, where the right click or the long press was; Escape and the arrows drive it. */
+export function ActionMenu(props: { at: { x: number; y: number }; acts: Act[]; close: () => void }) {
+  let box: HTMLDivElement | undefined;
+  const away = (e: Event) => {
+    if (!box?.contains(e.target as Node)) props.close();
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      props.close();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const items = [...(box?.querySelectorAll("button") ?? [])];
+      const i = items.indexOf(document.activeElement as HTMLButtonElement);
+      items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+    }
+  };
+  onMount(() => {
+    box?.querySelector("button")?.focus();
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", key, true);
+    window.addEventListener("blur", props.close);
+    window.addEventListener("resize", props.close);
+    document.addEventListener("scroll", props.close, true);
+  });
+  onCleanup(() => {
+    document.removeEventListener("pointerdown", away, true);
+    document.removeEventListener("keydown", key, true);
+    window.removeEventListener("blur", props.close);
+    window.removeEventListener("resize", props.close);
+    document.removeEventListener("scroll", props.close, true);
+  });
+  const ordered = () => [...props.acts.filter((a) => !a.danger), ...props.acts.filter((a) => a.danger)];
+  return (
+    <div
+      ref={box}
+      class="act-menu"
+      role="menu"
+      style={{
+        left: `${Math.min(props.at.x, innerWidth - 216)}px`,
+        top: `${Math.min(props.at.y, innerHeight - 8 - props.acts.length * 32)}px`,
+      }}
+    >
+      <For each={ordered()}>
+        {(a) => (
+          <button
+            type="button"
+            role="menuitem"
+            classList={{ danger: !!a.danger }}
+            onClick={() => {
+              props.close();
+              a.run();
+            }}
+          >
+            <span>{a.label}</span>
+            <Show when={a.keys}>
+              <kbd>{a.keys}</kbd>
+            </Show>
+          </button>
+        )}
+      </For>
+    </div>
+  );
+}
+
+/**
+ * The state of a list's menu and the handlers that open it on a line: right click, the menu key or Shift+F10 (the
+ * event then has no place, the menu opens under the line), and a long press on touch.
+ */
+export function useActionMenu<T>() {
+  const [menu, setMenu] = createSignal<{ of: T; x: number; y: number } | null>(null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => clearTimeout(timer);
+  const on = (of: T) => ({
+    onContextMenu: (e: MouseEvent) => {
+      e.preventDefault();
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      setMenu({ of, x: e.clientX || r.left + 48, y: e.clientY || r.bottom });
+    },
+    onPointerDown: (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      const { clientX: x, clientY: y } = e;
+      cancel();
+      timer = setTimeout(() => {
+        navigator.vibrate?.(10);
+        setMenu({ of, x, y });
+      }, 500);
+    },
+    onPointerUp: cancel,
+    onPointerMove: cancel,
+    onPointerCancel: cancel,
+  });
+  return { menu, close: () => setMenu(null), on };
+}
