@@ -1701,6 +1701,8 @@ struct Decoding {
     turn: Turn,
     /// Taken at the first event of the response.
     pending: Option<Pending>,
+    /// The session whose thread head the response recorded.
+    thread: Option<String>,
     inner: Arc<Inner>,
 }
 
@@ -1713,6 +1715,7 @@ fn decode(
     let state = Decoding {
         turn,
         pending: Some(pending),
+        thread: None,
         inner,
         body: response
             .bytes_stream()
@@ -1778,7 +1781,13 @@ impl Decoding {
                         if let (StreamEvent::Started { .. }, Some(pending)) =
                             (&event, self.pending.take())
                         {
-                            pending.started(&self.inner.threads, self.decoder.message_id());
+                            self.thread =
+                                pending.started(&self.inner.threads, self.decoder.message_id());
+                        }
+                        if let (StreamEvent::MessageDone { stop_reason, .. }, Some(key)) =
+                            (&event, &self.thread)
+                        {
+                            self.inner.threads.ended(key, stop_reason);
                         }
                         // The miss comes before the message it belongs to.
                         if let StreamEvent::MessageDone { usage, .. } = &event {

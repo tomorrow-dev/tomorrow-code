@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use serde_json::{Value, json};
 
-use crate::{Compaction, Request, SharedMessage, Transcript};
+use crate::{Compaction, Request, SharedMessage, StopReason, Transcript};
 
 use super::{Feature, Prepared, prepare_with};
 
@@ -98,7 +98,8 @@ pub(crate) struct Pending {
 
 impl Pending {
     /// Records the response as the head of the thread, and logs the time to its first event.
-    pub(crate) fn started(self, threads: &Threads, id: Option<&str>) {
+    /// Returns the session whose head it recorded.
+    pub(crate) fn started(self, threads: &Threads, id: Option<&str>) -> Option<String> {
         tracing::info!(
             target: "tmrw_provider::threads",
             mode = self.step.unwrap_or("plain"),
@@ -108,13 +109,14 @@ impl Pending {
         let (Some(key), Some(id), Some(last_sent), Some(_)) =
             (self.key, id, self.last_sent, self.step)
         else {
-            return;
+            return None;
         };
-        threads.lock().entry(key).or_default().head = Some(Head {
+        threads.lock().entry(key.clone()).or_default().head = Some(Head {
             previous_id: id.to_owned(),
             held: self.held,
             last_sent,
         });
+        Some(key)
     }
 }
 
@@ -166,6 +168,16 @@ impl Threads {
             last_sent: request.messages.last().cloned(),
             step: step.map(Step::name),
             sent_at: Instant::now(),
+        }
+    }
+
+    /// A response that ended on `stop_reason` leaves no head to continue from when the API does
+    /// not keep it whole: a refusal, or a pause whose turn the next request resumes.
+    pub(crate) fn ended(&self, key: &str, stop_reason: &StopReason) {
+        if matches!(stop_reason, StopReason::Refusal | StopReason::PauseTurn)
+            && let Some(session) = self.lock().get_mut(key)
+        {
+            session.head = None;
         }
     }
 
@@ -304,6 +316,32 @@ mod tests {
                 .is_none()
         );
         assert!(threads.step(&compacted).is_none());
+    }
+
+    #[test]
+    fn a_refusal_or_a_pause_leaves_nothing_to_continue() {
+        let threads = Threads::new(true);
+        let first = request(vec![message(Role::User, "hi")]);
+        let next = request(vec![
+            message(Role::User, "hi"),
+            message(Role::Assistant, "hello"),
+            message(Role::User, "go on"),
+        ]);
+        for (stop_reason, continues) in [
+            (StopReason::EndTurn, true),
+            (StopReason::Refusal, false),
+            (StopReason::PauseTurn, false),
+        ] {
+            let key = threads
+                .pending(&first, Some(&Step::Create))
+                .started(&threads, Some("msg_1"))
+                .unwrap();
+            threads.ended(&key, &stop_reason);
+            assert_eq!(
+                matches!(threads.step(&next), Some(Step::Continue { .. })),
+                continues
+            );
+        }
     }
 
     #[test]
