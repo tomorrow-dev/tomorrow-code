@@ -80,7 +80,7 @@ enum ProjectCommand {
 impl ProjectArgs {
     /// Returns the exit code.
     pub fn run(self, dirs: &Dirs, out: &mut impl Write, err: &mut impl Write) -> i32 {
-        let file = RegistryFile::of_machine(dirs.data());
+        let file = RegistryFile::of_machine(dirs.data()).with_settings(dirs.config());
         let cwd = std::env::current_dir().unwrap_or_default();
         match self.command.run(&file, &System, &cwd, &trust_created, out) {
             Ok(()) => 0,
@@ -274,6 +274,11 @@ fn delete(
         crate::daemon::autopilot::forget_project(file.data(), &root.to_string_lossy())?;
     }
     crate::daemon::autopilot::forget_project(file.data(), &id)?;
+    if let (Some(user_dir), Some(root)) = (file.settings(), &root) {
+        tmrw_config::SettingsStore::open(tmrw_config::Schema::builtin(), root, user_dir)
+            .forget_project(root)
+            .map_err(|error| error.to_string())?;
+    }
     file.update(|registry, _| registry.forget(&id))?;
     if files && let Some(root) = &root {
         for path in &worktrees {
@@ -580,7 +585,8 @@ mod tests {
         let file = RegistryFile::new(
             &data,
             Folders::new(workspace.clone(), Some(home.path().to_path_buf()), vec![]),
-        );
+        )
+        .with_settings(&home.path().join(".config/tmrw"));
         let fake = Fake::default();
         run(&file, &fake, &workspace, &["new", "acceptance-a"]).unwrap();
         let root = workspace.join("acceptance-a");
@@ -608,8 +614,18 @@ mod tests {
         )
         .unwrap();
 
+        let user_file = home.path().join(".config/tmrw/tmrw.jsonc");
+        std::fs::create_dir_all(user_file.parent().unwrap()).unwrap();
+        std::fs::write(
+            &user_file,
+            format!(r#"{{ "projects": {{ "{path}": {{ "level": "autopilot" }}, "/other": {{ "level": "autopilot" }} }} }}"#),
+        )
+        .unwrap();
+
         run(&file, &fake, &workspace, &["delete", "acceptance-a", "-y"]).unwrap();
         assert!(root.is_dir(), "the folder stays without --files");
+        let settings = std::fs::read_to_string(&user_file).unwrap();
+        assert!(!settings.contains(path.as_str()) && settings.contains("/other"), "{settings}");
         assert!(journal.inbox_pending(0, 10).unwrap().entries.is_empty());
         let modes = std::fs::read_to_string(data.join("autopilot.json")).unwrap();
         assert!(!modes.contains("old stop"), "{modes}");

@@ -554,6 +554,31 @@ impl SettingsStore {
         self.set_project_key(project, "level", level)
     }
 
+    /// Takes `projects.<path>` out of the user file: a deleted project leaves no settings.
+    ///
+    /// # Errors
+    /// The user file cannot be read, understood or written.
+    pub fn forget_project(&self, project: &Path) -> Result<(), SettingsError> {
+        let key = project.display().to_string();
+        let file = self.user_file.clone();
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(source) => return Err(SettingsError::Unreadable { file, source }),
+        };
+        let mut document = Document::new(text);
+        let removed = document
+            .remove(&["projects", key.as_str()])
+            .map_err(|error: EditError| SettingsError::Invalid {
+                file: file.clone(),
+                message: error.to_string(),
+            })?;
+        if removed {
+            write(&file, document.text())?;
+        }
+        Ok(())
+    }
+
     fn set_project_key(
         &self,
         project: &Path,

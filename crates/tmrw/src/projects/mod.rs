@@ -29,6 +29,7 @@ const LOCK_TIMEOUT: Duration = Duration::from_secs(5);
 pub struct RegistryFile {
     data: PathBuf,
     folders: Folders,
+    settings: Option<PathBuf>,
 }
 
 impl RegistryFile {
@@ -36,7 +37,20 @@ impl RegistryFile {
         Self {
             data: data.to_path_buf(),
             folders,
+            settings: None,
         }
+    }
+
+    /// The same file, with the folder of the user's `tmrw.jsonc`: a deleted project leaves it.
+    #[must_use]
+    pub fn with_settings(mut self, user_dir: &Path) -> Self {
+        self.settings = Some(user_dir.to_path_buf());
+        self
+    }
+
+    /// The folder of the user's `tmrw.jsonc`, when known.
+    pub fn settings(&self) -> Option<&Path> {
+        self.settings.as_deref()
     }
 
     /// The registry of this machine's data folder.
