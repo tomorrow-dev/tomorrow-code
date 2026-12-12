@@ -2894,6 +2894,7 @@ impl Executor {
         prompt.push_str(&self.pilots.checking(node, &self.graph).unwrap_or_default());
         prompt.push_str(&Self::ticket_brief(node));
         prompt.push_str(&self.neighbours(node));
+        prompt.push_str(&OfficeContext::of(cwd).render());
         prompt.push_str(ORGANISATION);
         prompt.push_str(NAMING);
         prompt.push_str(&format!(
@@ -3003,6 +3004,60 @@ failure: the journal then carries the memory to the fresh session.",
             git(&["log", "--oneline", "-5"]),
             git(&["status", "--short"])
         )
+    }
+}
+
+/// The context every agent gets from its worktree (ADR 0023): the map of the committed tree,
+/// which only moves when a merge lands so the cached prefix holds, and the project's skills.
+struct OfficeContext {
+    dirs: Vec<String>,
+    skills: Vec<String>,
+}
+
+impl OfficeContext {
+    /// The directories at most two levels deep that `HEAD` of `cwd` tracks, and the skills
+    /// of its `.tmrw/skills` and `.claude/skills`.
+    fn of(cwd: &std::path::Path) -> Self {
+        let dirs = std::process::Command::new("git")
+            .arg("-C")
+            .arg(cwd)
+            .args(["ls-tree", "-r", "-d", "--name-only", "HEAD"])
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+            .unwrap_or_default();
+        let dirs = dirs
+            .lines()
+            .filter(|dir| dir.matches('/').count() < 2 && !dir.starts_with('.'))
+            .take(120)
+            .map(str::to_owned)
+            .collect();
+        let mut skills: Vec<String> = [".tmrw/skills", ".claude/skills"]
+            .iter()
+            .filter_map(|root| std::fs::read_dir(cwd.join(root)).ok())
+            .flatten()
+            .flatten()
+            .filter(|entry| entry.path().join("SKILL.md").is_file())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        skills.sort();
+        skills.dedup();
+        Self { dirs, skills }
+    }
+
+    fn render(&self) -> String {
+        let mut out = String::new();
+        if !self.dirs.is_empty() {
+            out.push_str(&format!("\n\n## Repository map\n{}", self.dirs.join("\n")));
+        }
+        if !self.skills.is_empty() {
+            out.push_str(&format!(
+                "\n\n## Project skills\nLoad with the Skill tool the one that fits a step: {}.",
+                self.skills.join(", ")
+            ));
+        }
+        out
     }
 }
 
@@ -4061,6 +4116,18 @@ mod tests {
         assert_eq!(
             names_of(None, NodeId(5), &[]),
             ("pr-5".to_owned(), "pr/5".to_owned())
+        );
+    }
+
+    #[test]
+    fn the_office_context_renders_the_map_and_the_skills() {
+        let context = OfficeContext {
+            dirs: vec!["crates".into(), "crates/tmrw".into()],
+            skills: vec!["commit".into()],
+        };
+        assert_eq!(
+            context.render(),
+            "\n\n## Repository map\ncrates\ncrates/tmrw\n\n## Project skills\nLoad with the Skill tool the one that fits a step: commit."
         );
     }
 
