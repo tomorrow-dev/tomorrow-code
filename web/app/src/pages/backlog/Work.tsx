@@ -30,6 +30,7 @@ import { TipOfDay } from "../../ui/TipOfDay";
 import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
+import { PilotSwitch } from "../view/PilotSwitch";
 import { BOARD, backlogStamp, bumpBacklog, createBoard, loadBacklog } from "./backlog";
 import { parseFilter } from "./filter";
 import { covered, duplicates, handled, type KeyAction, keyAction, STATE_OF, typing, workAsked } from "./keys";
@@ -599,14 +600,17 @@ export default function Work() {
           title={t("wl.title")}
           count={ready() && !failed() ? total() : undefined}
           action={
-            <button
-              class="btn sm primary"
-              type="button"
-              aria-keyshortcuts="c"
-              onClick={() => setAdding(true)}
-            >
-              <Icon name="plus" /> {t("wk.new")}
-            </button>
+            <>
+              <PilotSwitch />
+              <button
+                class="btn sm primary"
+                type="button"
+                aria-keyshortcuts="c"
+                onClick={() => setAdding(true)}
+              >
+                <Icon name="plus" /> {t("wk.new")}
+              </button>
+            </>
           }
           bar={
             <>
