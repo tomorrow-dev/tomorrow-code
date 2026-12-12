@@ -1,0 +1,28 @@
+[package]
+name = "tmrw-workspace"
+description = "Where a subagent works: a Tomorrow Source workspace (overlayfs in a user namespace) or, failing that, a git worktree (ADR 0021)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+futures.workspace = true
+tmrw-worktree.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nix = { workspace = true, features = ["sched"] }
+tsrc-config.workspace = true
+tsrc-integrate.workspace = true
+tsrc-ws.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tmrw-hooks.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

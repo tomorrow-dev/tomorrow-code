@@ -85,6 +85,7 @@ tmrw-context = { path = "crates/tmrw-context" }
 tmrw-core = { path = "crates/tmrw-core" }
 tmrw-hooks = { path = "crates/tmrw-hooks" }
 tmrw-worktree = { path = "crates/tmrw-worktree" }
+tmrw-workspace = { path = "crates/tmrw-workspace" }
 tmrw-mcp = { path = "crates/tmrw-mcp" }
 tmrw-policy = { path = "crates/tmrw-policy" }
 tmrw-provider = { path = "crates/tmrw-provider" }
@@ -98,6 +99,10 @@ tmrw-web = { path = "crates/tmrw-web" }
 tmrw-web-types = { path = "crates/tmrw-web-types" }
 tmrw-work = { path = "crates/tmrw-work" }
 tokio = "1.54.1"
+# Tomorrow Source workspaces (ADR 0021): pinned, raised by hand. Linux only.
+tsrc-config = { git = "https://github.com/tomorrow-dev/tomorrow-source", rev = "609ea4b1576316cc9807d6047bb057412ec2c934" }
+tsrc-integrate = { git = "https://github.com/tomorrow-dev/tomorrow-source", rev = "609ea4b1576316cc9807d6047bb057412ec2c934" }
+tsrc-ws = { git = "https://github.com/tomorrow-dev/tomorrow-source", rev = "609ea4b1576316cc9807d6047bb057412ec2c934" }
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 utoipa = { version = "5.5.0", default-features = false, features = ["macros"] }
 # `Targets` filters without the regex engine that `env-filter` pulls in.
