@@ -114,7 +114,21 @@ impl Service {
 
     pub fn restart(&self) -> Result<(), String> {
         self.require()?;
+        self.spare_workers();
         systemctl(&["restart", UNIT])
+    }
+
+    /// Rewrites a unit written before the guardians with `KillMode=process`: under `mixed`, the
+    /// stop of the service kills its whole cgroup, the guardians and their sessions with it, so
+    /// an update cut the turns in progress. `true` when the unit changed.
+    pub fn spare_workers(&self) -> bool {
+        let Ok(text) = std::fs::read_to_string(&self.unit) else {
+            return false;
+        };
+        let Some(spared) = spared_unit(&text) else {
+            return false;
+        };
+        std::fs::write(&self.unit, spared).is_ok() && systemctl(&["daemon-reload"]).is_ok()
     }
 
     fn require(&self) -> Result<(), String> {
@@ -274,10 +288,16 @@ fn unit_text(exe: &Path, log: &Path, path: Option<&str>) -> String {
     format!(
         "[Unit]\nDescription=Tomorrow Code background sessions\n\n[Service]\n{env}\
          ExecStart={} daemon --log-file {} run --origin service\n\
-         Restart=on-failure\nKillMode=mixed\nTimeoutStopSec=30\n\n[Install]\nWantedBy=default.target\n",
+         Restart=on-failure\nKillMode=process\nTimeoutStopSec=30\n\n[Install]\nWantedBy=default.target\n",
         exe.display(),
         log.display()
     )
+}
+
+/// `text` with `KillMode=process` in place of another kill mode, `None` when it has it already.
+fn spared_unit(text: &str) -> Option<String> {
+    let mode = text.lines().find(|line| line.starts_with("KillMode="))?;
+    (mode != "KillMode=process").then(|| text.replacen(mode, "KillMode=process", 1))
 }
 
 /// The text of `tmrw.socket`: systemd listens on the web port of 127.0.0.1 and starts
@@ -435,6 +455,17 @@ mod tests {
             "ExecStart=/home/u/.local/bin/tmrw daemon --log-file /home/u/.local/state/tmrw/daemon.log run --origin service\n"
         ));
         assert!(text.contains("Restart=on-failure\n"));
+        assert!(text.contains("KillMode=process\n"));
+    }
+
+    #[test]
+    fn an_old_unit_stops_without_killing_the_guardians() {
+        let old = "[Service]\nRestart=on-failure\nKillMode=mixed\nTimeoutStopSec=30\n";
+        assert_eq!(
+            spared_unit(old).as_deref(),
+            Some("[Service]\nRestart=on-failure\nKillMode=process\nTimeoutStopSec=30\n")
+        );
+        assert_eq!(spared_unit(&spared_unit(old).unwrap()), None);
     }
 
     #[test]

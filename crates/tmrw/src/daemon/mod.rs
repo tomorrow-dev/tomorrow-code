@@ -467,6 +467,12 @@ pub(crate) fn source_id(root: &Path) -> Option<String> {
 async fn run_supervisor(paths: DaemonPaths, origin: Origin, err: &mut impl Write) -> i32 {
     if origin == Origin::Service
         && let Ok(dirs) = tmrw_config::Dirs::from_env()
+        && Service::new(&dirs).spare_workers()
+    {
+        let _ = writeln!(err, "[daemon] unit set to KillMode=process: restarts keep the sessions");
+    }
+    if origin == Origin::Service
+        && let Ok(dirs) = tmrw_config::Dirs::from_env()
         && updater::Switch::new(dirs.data()).on_start(&mut |line| {
             let _ = writeln!(err, "{line}");
         })
