@@ -176,7 +176,8 @@ mod tests {
 
     #[test]
     fn each_sysctl_that_forbids_says_so() {
-        let cases: [(fn(&str) -> Option<String>, &str); 3] = [
+        type Sysctl = fn(&str) -> Option<String>;
+        let cases: [(Sysctl, &str); 3] = [
             (
                 |n| (n == "user/max_user_namespaces").then(|| "0\n".to_owned()),
                 "max_user_namespaces",

@@ -223,7 +223,7 @@ impl Provider for AnthropicProvider {
                         .into_iter()
                         .map(|feature| Ok(StreamEvent::Declined { feature }))
                         .chain(
-                            (!repairs.is_empty()).then(|| Ok(StreamEvent::Repaired { repairs })),
+                            (!repairs.is_empty()).then_some(Ok(StreamEvent::Repaired { repairs })),
                         )
                         .chain(quota.map(|quota| Ok(StreamEvent::Quota(Box::new(quota))))),
                 )
