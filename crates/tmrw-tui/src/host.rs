@@ -49,6 +49,30 @@ pub enum Exit {
     /// The session starts again on the account that has room, the one the status line offered
     /// (Meta+S).
     SwitchAccount,
+    /// The screen opens again in the project the start line offered, from the home folder.
+    OpenProject,
+}
+
+/// The project a launch from the home folder offers to open instead (Enter on an empty input).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectOffer {
+    path: String,
+    shown: String,
+}
+
+impl ProjectOffer {
+    /// `shown` is `path` as the line writes it, the home folder as `~`.
+    pub fn new(path: String, shown: String) -> Self {
+        Self { path, shown }
+    }
+
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn shown(&self) -> &str {
+        &self.shown
+    }
 }
 
 /// What `run` hands back when the screen closes.
@@ -64,6 +88,8 @@ pub struct Leaving {
     pub teleport: Option<String>,
     /// The account the session goes on with, when the exit is `Exit::SwitchAccount`.
     pub account: Option<String>,
+    /// The folder the screen opens again in, when the exit is `Exit::OpenProject`.
+    pub project: Option<String>,
     lang: tmrw_config::Lang,
     recapped: bool,
 }
@@ -84,6 +110,7 @@ impl Leaving {
             session,
             teleport,
             account: None,
+            project: None,
             lang,
             recapped,
         }
@@ -94,10 +121,14 @@ impl Leaving {
         Self { account, ..self }
     }
 
+    pub(crate) fn with_project(self, project: Option<String>) -> Self {
+        Self { project, ..self }
+    }
+
     /// The last line on the terminal: how to come back, `attached` when a worker has the session.
     pub fn closing(&self, attached: bool) -> Option<String> {
         match (self.exit, attached) {
-            (Exit::Stop | Exit::Teleport | Exit::SwitchAccount, _) => None,
+            (Exit::Stop | Exit::Teleport | Exit::SwitchAccount | Exit::OpenProject, _) => None,
             (_, true) => Some(crate::narration::attach_with(self.lang, &self.session)),
             (Exit::Background, false) => {
                 Some(crate::narration::resume_with(self.lang, &self.session))

@@ -326,6 +326,7 @@ pub async fn run(
     // profile: `/config` says it is not available.
     let dirs = tmrw_config::Dirs::from_env().ok();
     let cwd = env.cwd.clone();
+    let home = env.vars.get("HOME").map(PathBuf::from);
     // The machine is read while the session starts, so that the screen does not wait for it.
     let machine = dirs.as_ref().map(|dirs| {
         let probe = Probe::new(dirs.data());
@@ -537,6 +538,9 @@ pub async fn run(
             dirs.data(),
             dirs.config(),
         )));
+        if let Some(offer) = project_offer(&cwd, dirs.data(), home.as_deref()) {
+            app = app.with_project_offer(offer);
+        }
         if let Some(machine) = &machine {
             let tuning = settings::tuning_for(&cwd, dirs.config(), machine);
             let first = FirstRun::new(dirs.data());
@@ -641,6 +645,12 @@ async fn hand_over(leaving: &tmrw_tui::Leaving, prompt: Option<&str>) {
                 eprintln!("Error: the session could not go on with {account}: {error}");
             }
         }
+        (Exit::OpenProject, _) => {
+            if let Some(project) = &leaving.project {
+                let error = open_project(project, prompt);
+                eprintln!("Error: tmrw could not start in {project}: {error}");
+            }
+        }
         (Exit::Closed, Some(paths)) if leaving.working && !in_worker => {
             attached = crate::daemon::sessions::hand_off(
                 paths,
@@ -661,6 +671,52 @@ async fn hand_over(leaving: &tmrw_tui::Leaving, prompt: Option<&str>) {
     if let Some(line) = leaving.closing(attached) {
         println!("\n{line}");
     }
+}
+
+/// The project to offer when tmrw starts in the home folder: the one of the registry whose
+/// session was active last, its folder still there.
+fn project_offer(
+    cwd: &Path,
+    data: &Path,
+    home: Option<&Path>,
+) -> Option<tmrw_tui::ProjectOffer> {
+    let home = home?;
+    if cwd != home {
+        return None;
+    }
+    let projects = crate::projects::RegistryFile::of_machine(data)
+        .load()
+        .ok()?
+        .local_paths();
+    let journal = tmrw_store::Journal::open(data.join("journal.db")).ok()?;
+    let last = journal
+        .history_sessions(&projects, None, 16)
+        .ok()?
+        .into_iter()
+        .map(|session| session.cwd)
+        .find(|path| Path::new(path) != home && Path::new(path).is_dir())?;
+    let shown = match Path::new(&last).strip_prefix(home) {
+        Ok(rest) => format!("~/{}", rest.display()),
+        Err(_) => last.clone(),
+    };
+    Some(tmrw_tui::ProjectOffer::new(last, shown))
+}
+
+/// Starts tmrw again in this terminal in `project`, with the options it was launched with;
+/// returns only when the new process cannot start.
+fn open_project(project: &str, prompt: Option<&str>) -> std::io::Error {
+    use std::os::unix::process::CommandExt;
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(error) => return error,
+    };
+    std::process::Command::new(exe)
+        .args(crate::daemon::sessions::worker_args(
+            crate::daemon::guard::args().into_iter(),
+            prompt,
+        ))
+        .current_dir(project)
+        .exec()
 }
 
 /// Starts the session `session` again in this terminal on `account` (Meta+S on the offer of the

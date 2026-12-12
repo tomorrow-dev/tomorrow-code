@@ -83,7 +83,7 @@ pub use files::FileIndex;
 pub use first_run::{AUTONOMY, FirstAnswer, FirstRunHost, FirstStep, ask_first_run};
 pub use host::{
     AUTO_MODEL, Accounting, Discovery, Exit, ExternalEntry, ExternalTurn, FramingQuestion, Goal,
-    Leaving, Opened, PastPrompt, Pilot, PilotWatch, ServiceOffer, SessionEntry, SessionHost,
+    Leaving, Opened, PastPrompt, Pilot, PilotWatch, ProjectOffer, ServiceOffer, SessionEntry, SessionHost,
     Standing, Switch, Wakeups,
 };
 pub use inquiry::{Form, Input, Page, Reviewed, Sent, TabLabel};

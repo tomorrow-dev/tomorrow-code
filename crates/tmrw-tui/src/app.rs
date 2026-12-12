@@ -317,6 +317,8 @@ pub struct App {
     interrupted: Option<(Choices, String)>,
     /// The offer of the service, over the input until it is answered.
     service_offer: Option<Arc<dyn crate::host::ServiceOffer>>,
+    project_offer: Option<crate::host::ProjectOffer>,
+    project_to_open: Option<String>,
     /// The tip of the day under the input until the first turn, and who keeps the tips.
     tip_of_day: Option<(String, Arc<dyn crate::host::Discovery>)>,
     /// The steps of the plan, as the core last told them.
@@ -625,6 +627,8 @@ impl App {
             resume_point: None,
             interrupted: None,
             service_offer: None,
+            project_offer: None,
+            project_to_open: None,
             tip_of_day: None,
             steps: Vec::new(),
             progress: None,
@@ -1416,6 +1420,28 @@ impl App {
     pub fn with_service_offer(mut self, offer: Arc<dyn crate::host::ServiceOffer>) -> Self {
         self.service_offer = Some(offer);
         self
+    }
+
+    /// A line over the input offers to open `offer` instead of the home folder, until the first
+    /// turn; Enter on an empty input opens it, anything else goes on here.
+    #[must_use]
+    pub fn with_project_offer(mut self, offer: crate::host::ProjectOffer) -> Self {
+        if self.conversation.turn_count() == 0 {
+            self.project_offer = Some(offer);
+        }
+        self
+    }
+
+    /// The project offered over the input, while nothing was asked yet.
+    pub(crate) fn project_offer(&self) -> Option<&crate::host::ProjectOffer> {
+        self.project_offer
+            .as_ref()
+            .filter(|_| self.conversation.turn_count() == 0 && !self.is_running())
+    }
+
+    /// The folder the screen opens again in, once Enter took the offered project.
+    pub fn project_to_open(&self) -> Option<&str> {
+        self.project_to_open.as_deref()
     }
 
     /// The tip of the day shows under the input until the first turn; `x` then Enter turns tips
@@ -4043,7 +4069,7 @@ impl App {
         if let Read::Taken(command) = self.after_interrupt(&action) {
             return command;
         }
-        if self.answer_service_offer(&action) {
+        if self.answer_service_offer(&action) || self.open_offered_project(&action) {
             return None;
         }
         if self.turn_tips_off(&action) {
@@ -5429,6 +5455,20 @@ impl App {
         true
     }
 
+    /// Enter on an empty input while a project is offered: the screen opens again in it.
+    fn open_offered_project(&mut self, action: &Action) -> bool {
+        if !matches!(action, Action::Submit) || !self.composer.is_empty() {
+            return false;
+        }
+        let Some(path) = self.project_offer().map(|offer| offer.path().to_owned()) else {
+            return false;
+        };
+        self.project_offer = None;
+        self.project_to_open = Some(path);
+        self.leave_with(Exit::OpenProject);
+        true
+    }
+
     /// Enter on an input that holds only `x` while the tip of the day shows: tips are turned off.
     fn turn_tips_off(&mut self, action: &Action) -> bool {
         if !matches!(action, Action::Submit)
@@ -5849,6 +5889,16 @@ mod tests {
             *self.0.lock().unwrap() = true;
             Ok(())
         }
+    }
+
+    #[test]
+    fn enter_on_an_empty_input_opens_the_offered_project() {
+        let offer = crate::host::ProjectOffer::new("/h/work/p".into(), "~/work/p".into());
+        let mut app = app().with_project_offer(offer);
+        assert!(app.project_offer().is_some());
+        app.apply(Action::Submit);
+        assert_eq!(app.project_to_open(), Some("/h/work/p"));
+        assert_eq!(app.exit(), Exit::OpenProject);
     }
 
     #[test]

@@ -17,6 +17,10 @@ const SERVICE_OFFER: Localized = Localized::new(
     "Le démon tourne sans service : un redémarrage l'arrête. i + entrée l'installe · n + entrée refuse",
     "The daemon runs without the service: a reboot stops it. i + enter installs it · n + enter declines",
 );
+const PROJECT_OFFER: Localized = Localized::new(
+    "Tu es dans ~. Ouvrir {} ? (entrée)",
+    "You are in ~. Open {}? (enter)",
+);
 const TIP_OF_DAY: Localized = Localized::new(
     "Astuce : {} · x + entrée : plus d'astuces",
     "Tip: {} · x + enter: no more tips",
@@ -157,6 +161,11 @@ pub(crate) fn shell_running(lang: Lang) -> &'static str {
 /// The offer of the service, over the input, with its keys.
 pub(crate) fn service_offer(lang: Lang) -> &'static str {
     SERVICE_OFFER.get(lang)
+}
+
+/// The project a launch from the home folder offers, over the input.
+pub(crate) fn project_offer(lang: Lang, shown: &str) -> String {
+    PROJECT_OFFER.fill(lang, &[&shown])
 }
 
 /// The tip of the day, under the input, with the key that turns tips off.

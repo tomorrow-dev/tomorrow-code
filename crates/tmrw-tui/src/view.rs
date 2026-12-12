@@ -2811,6 +2811,15 @@ fn stack_rows(app: &App, width: usize, tall: bool) -> Vec<Line<'static>> {
         })
         .into_iter()
         .collect();
+    rows.extend(app.project_offer().map(|offer| {
+        Line::styled(
+            wrap::truncate(
+                &words::footer::project_offer(lang, offer.shown()),
+                width.max(1),
+            ),
+            dim,
+        )
+    }));
     rows.extend(app.tip_of_day().map(|tip| {
         // The tip gives way before « x + enter »: the key stays whole on a narrow terminal.
         let width = width.max(1);

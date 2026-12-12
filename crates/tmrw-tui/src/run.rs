@@ -75,7 +75,8 @@ pub async fn run(
         app.lang(),
         !farewell.is_empty(),
     )
-    .with_account(app.account_switch().map(str::to_owned)))
+    .with_account(app.account_switch().map(str::to_owned))
+    .with_project(app.project_to_open().map(str::to_owned)))
 }
 
 /// Prints `lines` on the terminal given back, one after the other, in their colours and bold:
