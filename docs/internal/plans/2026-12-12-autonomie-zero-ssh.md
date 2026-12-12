@@ -93,6 +93,19 @@ fusion, sans aucun accès SSH**, prouvée par le banc d'autonomie (lot F) en nig
 - **B6. Tickets C3, C4, C5** (spec 5) livrés dans ce lot : question unique multi-surfaces, Tableau à 4
   colonnes et ligne « À toi », gestes de décision, temps réel.
 
+- **B7. Progression continue, sans jamais recharger.** Demande de l'utilisateur (2026-12-12) : on sait
+  précisément où on en est, partout, en temps réel.
+  - Chaque ticket porte un indicateur de progression : étape n/N du plan, critères prouvés x/y, étape et
+    action courantes (« vérifications · Verify · 42 s »), temps écoulé, coût, prochaine étape attendue.
+  - Projet et jalon : barre d'avancement (tickets livrés, en cours, en attente), estimation de fin.
+  - Tout est poussé par le daemon dès que l'état change (graphe, nœuds, journal, fichiers du backlog,
+    décisions, sous-sessions du workflow) ; aucun écran ne demande de recharger. Constat de la démo : la
+    carte d'« Initialiser le projet » n'a changé qu'après un rechargement.
+  - Une perte de connexion se rattrape sans trou ; un indicateur discret dit si l'affichage est en direct.
+  - Test e2e : un changement d'état côté daemon (nouveau nœud, critère prouvé, décision, fusion, statut)
+    apparaît dans la page ouverte en moins d'une seconde, sans rechargement ; même chose pour le Tableau,
+    la carte, l'Accueil et la ligne « À toi ».
+
 ### C. Sessions fiables
 
 - **C1. Blocage après « verdict ok ».** Reproduire par un test (relecture parallèle annulée puis relancée,
@@ -137,8 +150,8 @@ fusion, sans aucun accès SSH**, prouvée par le banc d'autonomie (lot F) en nig
 
 | Vague | Slot 1 | Slot 2 | Slot 3 |
 |---|---|---|---|
-| 1 (bloquant démo) | A1 + A2 + A3 | B1 (file « À toi » + contrat) | A4 + A7 + B4 (titres) |
-| 2 | B2 + B3 | B5 + B6 (C3) | C1 |
+| 1 (bloquant démo) | A1 + A2 + A3 | B1 (file « À toi » + contrat) + B7 (poussée en direct) | A4 + A7 + B4 (titres) |
+| 2 | B2 + B3 + B7 (indicateurs) | B5 + B6 (C3) | C1 |
 | 3 | E1 + E2 | B6 (C4, C5) | F1 + F2 |
 | 4 | A5 + A6 | C2 + C3 | D1 → D2 → D3 |
 | 5 | G1 + G2, puis release 0.1.16 et mise à jour du VPS sans couper (E1) | | |
