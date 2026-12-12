@@ -32,6 +32,7 @@ impl TsrcWorkspace {
     }
 
     fn create_blocking(root: &Path, name: &str) -> Result<Box<dyn Workspace>, String> {
+        crate::Proposal::write_if_absent(root).map_err(|error| format!("tsrc.toml: {error}"))?;
         let git_dir = PathBuf::from(git(
             root,
             &["rev-parse", "--path-format=absolute", "--git-common-dir"],

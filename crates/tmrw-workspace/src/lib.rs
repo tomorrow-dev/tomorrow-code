@@ -17,6 +17,8 @@
 //! Source workspace where [`Choice`] allows it (see `crates/tmrw/src/session/agent_worktree.rs`).
 
 mod choice;
+#[cfg(target_os = "linux")]
+mod proposal;
 mod tools;
 #[cfg(target_os = "linux")]
 mod tsrc;
@@ -29,6 +31,8 @@ use std::process::Command;
 use futures::future::BoxFuture;
 
 pub use choice::{Choice, Spec};
+#[cfg(target_os = "linux")]
+pub use proposal::Proposal;
 pub use tools::{INTEGRATE, ToolServer, integrate, serve, server_dir};
 
 /// Serves the commands of a Tomorrow Source workspace, which re-execute the current binary to enter
