@@ -258,6 +258,23 @@ export default function DecisionScreen() {
     ) {
       e.preventDefault();
       setMode("other");
+    } else if (asking && !framing(d) && /^[1-9]$/.test(e.key)) {
+      // `1` takes the recommendation, `2`… the other answers in the order shown.
+      const n = Number(e.key) - 1;
+      if (n === 0) {
+        e.preventDefault();
+        accept(d);
+      } else if (others(d)[n - 1] !== undefined) {
+        e.preventDefault();
+        choose(d, others(d)[n - 1] as string);
+      }
+    } else if (reviewing() && asking && e.key.toLowerCase() === "j" && index() < total() - 1) {
+      e.preventDefault();
+      setIndex(index() + 1);
+      reset();
+    } else if (reviewing() && asking && e.key.toLowerCase() === "k" && (index() > 0 || qi() > 0)) {
+      e.preventDefault();
+      back();
     } else if (asking && e.key.toLowerCase() === "l") {
       e.preventDefault();
       later(d);
