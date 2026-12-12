@@ -181,6 +181,36 @@ impl TrackedStore {
         Ok(item)
     }
 
+    /// Passes the gate (spec 5 § 3) of every item in framing at `now` (seconds since the epoch),
+    /// recommendations of reversible decisions applying after `silence` seconds: a sheet the gate
+    /// changed is written, an item that passes becomes `ready`. The ids of the items now ready.
+    pub fn pass_gates(&self, now: u64, silence: u64) -> Result<Vec<String>, Error> {
+        let mut ready = Vec::new();
+        for item in self.items()? {
+            if item.status != Status::Framing {
+                continue;
+            }
+            let mut sheet = item.sheet.clone();
+            let gate = sheet.gate(now, silence);
+            if gate == super::Gate::Unframed {
+                continue;
+            }
+            let passed = gate == super::Gate::Pass;
+            if sheet != item.sheet || passed {
+                self.update_item(&item.id, |item| {
+                    item.sheet = sheet;
+                    if passed {
+                        item.status = Status::Ready;
+                    }
+                })?;
+            }
+            if passed {
+                ready.push(item.id);
+            }
+        }
+        Ok(ready)
+    }
+
     /// Moves `id` next to another item: only the file of `id` is rewritten.
     pub fn move_item(&self, id: &str, placement: Placement<'_>) -> Result<Item, Error> {
         let (path, mut item) = self.find(id)?;

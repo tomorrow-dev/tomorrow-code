@@ -29,12 +29,44 @@ pub struct Decision {
     pub why: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer: Option<String>,
+    /// When the recommendation of a reversible decision applies by itself, in seconds since the
+    /// epoch: set by the gate the first time it sees the decision open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due_at: Option<u64>,
 }
 
 impl Decision {
     pub fn is_open(&self) -> bool {
         self.answer.is_none()
     }
+
+    /// Silence (spec 5 § 3): an open reversible decision with a recommendation takes it once
+    /// `silence` seconds have passed since the gate first saw it; when it still waits, until when.
+    /// An irreversible one, or one with nothing recommended, waits for a person (`None`).
+    fn keep_silence(&mut self, now: u64, silence: u64) -> Option<u64> {
+        if !self.is_open() || !self.reversible || silence == 0 {
+            return None;
+        }
+        let recommended = self.recommended.clone()?;
+        let due = *self.due_at.get_or_insert(now.saturating_add(silence));
+        if now >= due {
+            self.answer = Some(recommended);
+            return None;
+        }
+        Some(due)
+    }
+}
+
+/// What the gate of a framed item says (spec 5 § 3), applied by the harness without judging size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gate {
+    /// No sheet written yet: the framing is still to do.
+    Unframed,
+    /// No open decision and no review asked: the item becomes `ready`.
+    Pass,
+    /// It stays in framing for the person; `until` is when the next silent recommendation
+    /// applies, if one does.
+    Waits { until: Option<u64> },
 }
 
 /// A skill an agent invoked for the item, and what it cost.
@@ -85,6 +117,23 @@ impl Sheet {
     /// Whether a decision still waits for its answer.
     pub fn has_open_decision(&self) -> bool {
         self.decisions.iter().any(Decision::is_open)
+    }
+
+    /// Passes the gate at `now` (seconds since the epoch), the recommendations of reversible
+    /// decisions applying after `silence` seconds (0: never).
+    pub fn gate(&mut self, now: u64, silence: u64) -> Gate {
+        if self.goal.is_none() {
+            return Gate::Unframed;
+        }
+        let until = self
+            .decisions
+            .iter_mut()
+            .filter_map(|decision| decision.keep_silence(now, silence))
+            .min();
+        if !self.has_open_decision() && self.review != Some(true) {
+            return Gate::Pass;
+        }
+        Gate::Waits { until }
     }
 
     /// What a session that serves the item reads once, at its start (5 lines at most): the goal,
@@ -228,6 +277,7 @@ mod tests {
             reversible: true,
             why: None,
             answer: answer.map(Into::into),
+            due_at: None,
         };
         let sheet = Sheet {
             goal: Some("ship it".into()),
@@ -241,5 +291,48 @@ mod tests {
         assert!(brief.contains("Open decisions: which? (recommended: a)"));
         assert!(brief.contains("Decided: done? → yes"));
         assert_eq!(brief, sheet.clone().brief());
+    }
+
+    fn decision(reversible: bool) -> Decision {
+        Decision {
+            question: "which?".into(),
+            options: vec!["a".into(), "b".into()],
+            recommended: Some("a".into()),
+            reversible,
+            why: None,
+            answer: None,
+            due_at: None,
+        }
+    }
+
+    #[test]
+    fn the_gate_passes_a_framed_sheet_with_nothing_open_and_no_review() {
+        assert_eq!(Sheet::default().gate(0, 60), Gate::Unframed);
+        let framed = Sheet {
+            goal: Some("ship it".into()),
+            ..Sheet::default()
+        };
+        assert_eq!(framed.clone().gate(0, 60), Gate::Pass);
+        let reviewed = Sheet {
+            review: Some(true),
+            ..framed
+        };
+        assert_eq!(reviewed.clone().gate(0, 60), Gate::Waits { until: None });
+    }
+
+    #[test]
+    fn a_reversible_decision_takes_its_recommendation_after_the_silence_only() {
+        let mut sheet = Sheet {
+            goal: Some("ship it".into()),
+            decisions: vec![decision(true), decision(false)],
+            ..Sheet::default()
+        };
+        assert_eq!(sheet.gate(100, 60), Gate::Waits { until: Some(160) });
+        assert_eq!(sheet.gate(130, 60), Gate::Waits { until: Some(160) });
+        assert_eq!(sheet.gate(160, 60), Gate::Waits { until: None });
+        assert_eq!(sheet.decisions[0].answer.as_deref(), Some("a"));
+        assert!(sheet.decisions[1].is_open());
+        sheet.decisions[1].answer = Some("b".into());
+        assert_eq!(sheet.gate(161, 60), Gate::Pass);
     }
 }

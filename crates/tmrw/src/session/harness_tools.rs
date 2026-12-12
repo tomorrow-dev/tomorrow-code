@@ -175,6 +175,7 @@ impl Ticket {
                     reversible: input.reversible,
                     why: input.why,
                     answer: None,
+                    due_at: None,
                 });
                 let index = sheet.decisions.len() - 1;
                 let reversible = input.reversible;

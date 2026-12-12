@@ -237,6 +237,17 @@ impl Pilot {
             self.idle = "the limit of items in progress is reached: it waits for one to finish before starting another";
             return Ok(false);
         }
+        // The gate of a framed item: nothing open and no review asked makes it ready, and the
+        // recommendation of a reversible decision applies after the silence of the project.
+        if tracked {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |since| since.as_secs());
+            let silence = crate::session::ask_delay(&self.root).as_secs();
+            if let Err(e) = TrackedStore::open(&self.root).pass_gates(now, silence) {
+                tracing::warn!(root = %self.root.display(), "gate of framed items: {e}");
+            }
+        }
         // On autopilot an item in framing whose dependencies are delivered starts: its planner
         // frames it as the session begins.
         let autopilot = super::level::in_force(&self.root) == tmrw_config::Level::Autopilot;

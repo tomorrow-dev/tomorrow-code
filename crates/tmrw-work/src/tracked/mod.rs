@@ -32,7 +32,7 @@ pub use layout::Layout;
 pub use milestone::{Health, Horizon, Milestone, PilotMode};
 pub use propose::{Proposal, Proposed, Written, open_issues};
 pub use rank::between;
-pub use sheet::{Decision, Sheet, SkillUse, Subtask};
+pub use sheet::{Decision, Gate, Sheet, SkillUse, Subtask};
 pub use store::{NewItem, Placement, TrackedStore};
 pub use triage::{Verdict, duplicates};
 pub use views::{

@@ -730,6 +730,7 @@ fn sheet(sheet: BacklogSheet) -> Sheet {
                 reversible: decision.reversible,
                 why: decision.why,
                 answer: decision.answer,
+                due_at: None,
             })
             .collect(),
         review: sheet.review,
