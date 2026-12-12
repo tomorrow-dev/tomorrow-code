@@ -1326,6 +1326,8 @@ impl Executor {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_millis() as i64);
+        // A merge asked again replaces the question asked before, which would stay in « À toi ».
+        close_merge_question(&self.journal, pr.id);
         Journal::open(&self.journal)?.record_inbox(&InboxEntry {
             id: id.clone(),
             session: SessionId(pr.session_id.clone().unwrap_or_default()),
@@ -1374,8 +1376,19 @@ impl Executor {
         self.ask_merge(pr, mission, why)
     }
 
-    /// The PR nodes whose merge a person decided: merged now.
+    /// The PR nodes whose merge a person decided: merged now. A node that no longer waits (merged
+    /// another way, finished, abandoned) settles the question it left in the inbox.
     fn settle_merges(&mut self) {
+        let over: Vec<TaskNode> = self
+            .graph
+            .nodes()
+            .filter(|node| node.kind == NodeKind::Pr && node.state != NodeState::WaitingDecision)
+            .filter(|node| review::side_file(&self.journal, "merge", node.id.0).exists())
+            .cloned()
+            .collect();
+        for node in &over {
+            close_merge_question(&self.journal, node.id);
+        }
         let waiting: Vec<(TaskNode, String)> = self
             .graph
             .nodes()
@@ -2874,9 +2887,60 @@ fn executor_of(
         .or_else(|| settings.default_model().map(str::to_owned))
 }
 
+/// Settles the merge question still pending for the PR node `pr`, if any, and forgets it: the
+/// merge it asked for happened, or a new question replaces it (3buz: « Deliver …? » came back).
+fn close_merge_question(journal: &Path, pr: NodeId) {
+    let side = review::side_file(journal, "merge", pr.0);
+    let Ok(question) = std::fs::read_to_string(&side) else {
+        return;
+    };
+    let _ = std::fs::remove_file(&side);
+    let Ok(journal) = Journal::open(journal) else {
+        return;
+    };
+    if let Ok(Some(mut entry)) = journal.inbox_entry(&question)
+        && entry.state == InboxState::Pending
+    {
+        entry.state = InboxState::Settled;
+        entry.updated_at = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_millis() as i64);
+        let _ = journal.record_inbox(&entry);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_merge_question_left_by_a_node_that_no_longer_waits_is_settled() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let journal = Journal::open(&path).unwrap();
+        let entry = InboxEntry {
+            id: "m1".into(),
+            session: SessionId("s".into()),
+            project: "/p".into(),
+            kind: InboxKind::Merge,
+            question: json!({ "subject": "Task" }),
+            recommendation: Some(json!("merge")),
+            reversible: false,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: 1,
+            updated_at: 1,
+        };
+        journal.record_inbox(&entry).unwrap();
+        std::fs::write(review::side_file(&path, "merge", 7), "m1").unwrap();
+        close_merge_question(&path, NodeId(7));
+        let settled = journal.inbox_entry("m1").unwrap().unwrap();
+        assert_eq!(settled.state, InboxState::Settled);
+        assert!(!review::side_file(&path, "merge", 7).exists());
+        assert!(journal.inbox_pending(0, 10).unwrap().entries.is_empty());
+    }
 
     #[test]
     fn a_node_is_named_by_its_words_never_by_the_heading_of_its_card() {
