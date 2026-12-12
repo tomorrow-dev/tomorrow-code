@@ -32,3 +32,12 @@ Source mesure sur ce dépôt 1,8× plus rapide et −84 % de disque à deux agen
 
 Les versions de tmrw et de Tomorrow Source sont couplées. Le renommage d'un dossier de la base passe
 par la bascule FUSE de `tsrc-ws`, à faire par l'outil sans que l'agent le demande.
+
+## Amendement du 2026-12-12 : les outils s'exécutent dans l'espace
+
+L'overlay n'existe que dans l'espace de noms de montage de `tsrc-ws` ; vu de l'hôte, il n'est atteignable que par
+`/proc/<pid>/root/…`, que la résolution des chemins (`WorkingDirs`, politique, bac à sable) ramène à la racine de
+l'hôte. Décision : un helper tenu dans l'espace exécute tous les outils du sous-agent (Bash, Read, Edit, Write,
+Glob, Grep) ; les chemins y sont réels, la politique et le bac à sable gardent leur résolution, sans exception de
+sécurité. Pas de chemins `/proc` acceptés par tmrw. En attendant, le repli sur worktree est silencieux quand la
+machine supporte Tomorrow Source ; la ligne grisée ne paraît que si la machine ne le permet pas.
