@@ -113,6 +113,21 @@ natif dans tmrw, ou fournie par un skill. Le harnais ne lit que ces champs.
 - **Livraison** : dernière ligne du fil, une phrase, la preuve, un lien « essayer », avant/après si un œil humain
   est utile. Répondre à la livraison (« le bouton est trop petit ») rouvre le ticket ou crée un sous-ticket.
 
+## 6 bis. Vue Graphe (cadré le 2026-12-12)
+
+Quatrième vue de Travail, à côté de Liste, Tableau et Frise ; mêmes filtres et même ligne « À toi ».
+
+- **Contenu** : niveau 1, les tickets et sous-tickets, flèches de dépendance (`after`, parent), jalons en
+  bandes. Un clic sur un ticket déplie son graphe interne : cadrage, questions, étapes de code, relecture,
+  fusion (nœuds du pilote).
+- **Lecture** : état en direct par nœud (à faire, en cours avec étape n/N et action courante, à toi,
+  bloqué, fini), mis à jour sans rechargement ; chemin critique surligné avec l'estimation de fin ; un nœud
+  « À toi » ou bloqué grise tout ce qui en dépend ; les tickets prêts sans dépendance ouverte (ce que le
+  pilote peut lancer en parallèle) sont signalés.
+- **Actions** : clic ouvre la fiche à côté ; répondre à une question ou valider une fusion sur le nœud ;
+  tirer une flèche d'un ticket à un autre ajoute une dépendance (30 s pour annuler).
+- **Mobile** : liste indentée par dépendances au lieu du dessin.
+
 ## 7. Suivi en temps réel, partout
 
 - Chaque ticket, sous-ticket, question et agent publie un état vivant (phase, durée, tokens), poussé par le
