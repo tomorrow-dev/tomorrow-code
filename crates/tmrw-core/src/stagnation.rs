@@ -1,10 +1,11 @@
 //! The detector of stagnation of a session (decision « stagnation » of the P3-6 framing): a
 //! deterministic watch over the steps of the model, a step being one of its messages that calls
 //! tools. Two signals: the same call (tool, normalized arguments, same result) made again and
-//! again, and steps in a row that change nothing useful (no file edited, no proof turned green).
+//! again, and steps in a row that change nothing useful (no file edited, no proof turned green)
+//! while they repeat a call or fail: a step that only reads something new is exploration.
 //! At a threshold the session tells the model to replan, once, and the count starts over.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde::{Deserialize, Serialize};
@@ -98,6 +99,8 @@ pub(crate) struct Stagnation {
     repeats: HashMap<u64, u32>,
     /// Steps in a row without a useful change.
     idle: u32,
+    /// The calls (tool, arguments) made since the count started over, whatever their result.
+    seen: HashSet<u64>,
     /// The Bash commands whose last run failed: one that passes again is a proof turned green.
     failing: HashMap<String, u32>,
     /// Edits in a row that failed.
@@ -111,6 +114,7 @@ impl Stagnation {
             pending: HashMap::new(),
             repeats: HashMap::new(),
             idle: 0,
+            seen: HashSet::new(),
             failing: HashMap::new(),
             undone: 0,
         }
@@ -120,6 +124,7 @@ impl Stagnation {
     pub(crate) fn prompted(&mut self) {
         self.pending.clear();
         self.repeats.clear();
+        self.seen.clear();
         self.idle = 0;
         self.undone = 0;
     }
@@ -142,6 +147,7 @@ impl Stagnation {
         let mut looped: Option<(String, u32)> = None;
         let mut red: Option<u32> = None;
         let mut refused = false;
+        let mut stale = false;
         for block in results {
             let ContentBlock::ToolResult {
                 tool_use_id,
@@ -176,6 +182,7 @@ impl Stagnation {
             let mut hasher = DefaultHasher::new();
             call.tool.hash(&mut hasher);
             call.arguments.hash(&mut hasher);
+            stale |= *is_error || !self.seen.insert(hasher.finish());
             serde_json::to_string(content)
                 .unwrap_or_default()
                 .hash(&mut hasher);
@@ -194,10 +201,13 @@ impl Stagnation {
         }
         if progress {
             self.repeats.clear();
+            self.seen.clear();
             self.idle = 0;
             return None;
         }
-        self.idle += 1;
+        if stale {
+            self.idle += 1;
+        }
         let stuck = match looped {
             Some((tool, steps)) => Stuck {
                 signal: StagnationSignal::RepeatedCalls { tool },
@@ -218,6 +228,7 @@ impl Stagnation {
             None => return None,
         };
         self.repeats.clear();
+        self.seen.clear();
         self.idle = 0;
         self.undone = 0;
         self.failing.clear();
@@ -300,10 +311,15 @@ mod tests {
     #[test]
     fn steps_without_a_change_reach_the_threshold_and_an_edit_starts_over() {
         let mut watch = Stagnation::new(StagnationThresholds::default());
+        for n in 0..20 {
+            let id = format!("n{n}");
+            watch.called(&id, "Read", &json!({ "file_path": format!("/new{n}") }));
+            assert_eq!(watch.answered(&[result(&id, "text", false)]), None);
+        }
         let read = |watch: &mut Stagnation, n: u32| {
             let id = format!("r{n}");
             watch.called(&id, "Read", &json!({ "file_path": format!("/f{n}") }));
-            watch.answered(&[result(&id, &format!("text {n}"), false)])
+            watch.answered(&[result(&id, &format!("missing {n}"), true)])
         };
         for n in 0..7 {
             assert_eq!(read(&mut watch, n), None);
