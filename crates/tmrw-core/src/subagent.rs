@@ -529,25 +529,30 @@ fn role_effort(name: &str) -> Option<Effort> {
 }
 
 impl Subagents {
-    /// With the Router `On`, the role's effort without inheriting the parent's, and for an agent
-    /// without a model the small model when it explores, else the pair the Router picks between
+    /// Unless the Router is `Off`, a read-only explorer runs on the small model at low effort
+    /// (the parent's model stays for code and decisions). With the Router `On`, the role's effort
+    /// without inheriting the parent's, and for an agent without a model the pair the Router picks between
     /// the parent's model and the small one.
     async fn routed(&self, run: &SubagentRun) -> Routed {
-        if self.router != RouterMode::On {
+        if self.router == RouterMode::Off {
             return Routed::default();
         }
         let role = role_effort(&run.agent.name);
         let effort = run.agent.effort.or_else(|| self.host.effort()).or(role);
-        if run.agent.model.is_some() || self.host.model().is_some() {
-            return Routed {
-                model: None,
-                effort: role,
-            };
-        }
+        let pinned = run.agent.model.is_some() || self.host.model().is_some();
         let small = resolve_model(Some("haiku"), &run.parent.model);
         if run.agent.name.eq_ignore_ascii_case("explore") {
             return Routed {
-                model: Some(small),
+                model: (!pinned).then_some(small),
+                effort: role,
+            };
+        }
+        if self.router != RouterMode::On {
+            return Routed::default();
+        }
+        if pinned {
+            return Routed {
+                model: None,
                 effort: role,
             };
         }
