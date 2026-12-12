@@ -97,6 +97,8 @@ pub(super) struct Executor {
     /// The tickets the person started while the pilot of their project was paused: their nodes
     /// go on, the pause holds the others.
     asked: BTreeSet<String>,
+    /// What was already told about the shared environment of each project, so it is told once.
+    env_told: BTreeSet<String>,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -195,6 +197,7 @@ impl Executor {
             log: None,
             footprints,
             asked: BTreeSet::new(),
+            env_told: BTreeSet::new(),
         }
     }
 
@@ -465,7 +468,11 @@ impl Executor {
         let waits = undelivered_after(&gone.ticket);
         if !waits.is_empty() {
             // Nothing to do before its dependencies land: no failure, it waits for them.
-            Change::Abandoned(format!("{}{}", super::relaunch::WAITS_FOR, waits.join(", ")))
+            Change::Abandoned(format!(
+                "{}{}",
+                super::relaunch::WAITS_FOR,
+                waits.join(", ")
+            ))
         } else if gone.reason.starts_with(review::SAME_TWICE) {
             Change::Blocked(gone.reason.clone())
         } else if gone.streak.blocks() {
@@ -1845,7 +1852,10 @@ impl Executor {
         let plan = std::fs::read_to_string(self.plan_file(node.id))
             .ok()
             .and_then(|text| GoalPlan::parse(&text).ok())?;
-        let (root, id) = node.ticket.as_deref().and_then(super::pilot::tracked_item)?;
+        let (root, id) = node
+            .ticket
+            .as_deref()
+            .and_then(super::pilot::tracked_item)?;
         let store = tmrw_work::TrackedStore::open(Path::new(root));
         let items = store.items().ok()?;
         let waits: Vec<String> = plan
@@ -2131,6 +2141,8 @@ impl Executor {
             tmrw_hooks::Hooks::default(),
             WorktreeSettings::load(&repository, home.as_deref()),
         );
+        let env = tmrw_worktree::SharedEnv::of(&repository);
+        self.prepare_env(&repository, &env).await;
         let (name, branch) = self.names(node);
         let began = std::time::Instant::now();
         let made = service
@@ -2150,6 +2162,7 @@ impl Executor {
             began.elapsed().as_millis()
         );
         if let Ok(made) = made {
+            env.link(&made.path);
             self.places.insert(
                 node.id,
                 (
@@ -2157,6 +2170,31 @@ impl Executor {
                     made.branch.unwrap_or(branch),
                 ),
             );
+        }
+    }
+
+    /// Prepares the shared environment of `repository` when its lockfiles changed; a missing tool
+    /// or a failed install is told once, at the start.
+    async fn prepare_env(&mut self, repository: &Path, env: &tmrw_worktree::SharedEnv) {
+        if env.is_empty() || env.fresh() {
+            return;
+        }
+        let prepared = env.prepare().await;
+        let mut told = Vec::new();
+        if !prepared.missing.is_empty() {
+            told.push(format!(
+                "outils manquants : {}",
+                prepared.missing.join(", ")
+            ));
+        }
+        if let Some(failed) = &prepared.failed {
+            told.push(format!(
+                "préparation de l'environnement en échec : {failed}"
+            ));
+        }
+        let key = format!("env:{}:{}", repository.display(), told.join(" ; "));
+        if !told.is_empty() && self.env_told.insert(key) {
+            self.notice_stop(repository, &told.join(" ; "));
         }
     }
 
@@ -2353,10 +2391,10 @@ impl Executor {
         let chosen: String = Self::decisions_of(node)
             .iter()
             .filter_map(|decision| {
-                decision
-                    .answer
+                decision.answer.as_deref().or(decision
+                    .recommended
                     .as_deref()
-                    .or(decision.recommended.as_deref().filter(|_| decision.reversible))
+                    .filter(|_| decision.reversible))
             })
             .collect::<Vec<_>>()
             .join(" ")
@@ -2661,8 +2699,10 @@ impl Executor {
         }
         Launch {
             id: id.to_owned(),
-            name: (!workflow)
-                .then(|| self.step_label(node).unwrap_or_else(|| Self::subject_of(node))),
+            name: (!workflow).then(|| {
+                self.step_label(node)
+                    .unwrap_or_else(|| Self::subject_of(node))
+            }),
             cwd,
             exe: std::env::current_exe().unwrap_or_default(),
             args,
@@ -3353,9 +3393,19 @@ mod tests {
         ];
         let answer = "Attendre que « Créer l'API des tâches » soit fusionnée, puis relancer";
         assert_eq!(waited_item(answer, &items, "qrov").as_deref(), Some("sjwu"));
-        assert_eq!(waited_item("wait for sjwu", &items, "qrov").as_deref(), Some("sjwu"));
-        assert_eq!(waited_item("Fusionner Créer l'API des tâches ici", &items, "qrov"), None);
-        assert_eq!(waited_item("attendre ukyw", &items, "qrov"), None, "done already");
+        assert_eq!(
+            waited_item("wait for sjwu", &items, "qrov").as_deref(),
+            Some("sjwu")
+        );
+        assert_eq!(
+            waited_item("Fusionner Créer l'API des tâches ici", &items, "qrov"),
+            None
+        );
+        assert_eq!(
+            waited_item("attendre ukyw", &items, "qrov"),
+            None,
+            "done already"
+        );
     }
 
     #[test]
@@ -3624,7 +3674,10 @@ mod tests {
         let pr = node(&mut graph, NodeKind::Pr, ticket);
         node(&mut graph, NodeKind::Pr, ticket);
         graph.finish(plan, true, run(plan, "exited")).unwrap();
-        assert!(waiting_person(&graph, doing).is_empty(), "nothing waits yet");
+        assert!(
+            waiting_person(&graph, doing).is_empty(),
+            "nothing waits yet"
+        );
         graph.wait_for_decision(pr).unwrap();
         assert_eq!(waiting_person(&graph, doing), [ticket.to_owned()]);
         assert!(orphans(&graph, doing).is_empty(), "never given back");

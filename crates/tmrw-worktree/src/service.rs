@@ -57,7 +57,10 @@ pub async fn migrate_to(root: &Path, home: &Path) -> Vec<(PathBuf, PathBuf)> {
         return Vec::new();
     };
     let mut moved = Vec::new();
-    for path in list.lines().filter_map(|line| line.strip_prefix("worktree ")) {
+    for path in list
+        .lines()
+        .filter_map(|line| line.strip_prefix("worktree "))
+    {
         let path = PathBuf::from(path);
         let Ok(name) = path.strip_prefix(&old) else {
             continue;
@@ -84,9 +87,9 @@ pub async fn migrate_to(root: &Path, home: &Path) -> Vec<(PathBuf, PathBuf)> {
 /// in [`home`]; `None` when `path` is not under such a worktree.
 pub fn relocated(path: &Path) -> Option<PathBuf> {
     let parts: Vec<_> = path.components().collect();
-    let at = parts.windows(2).position(|pair| {
-        pair[0].as_os_str() == ".tmrw" && pair[1].as_os_str() == "worktrees"
-    })?;
+    let at = parts
+        .windows(2)
+        .position(|pair| pair[0].as_os_str() == ".tmrw" && pair[1].as_os_str() == "worktrees")?;
     let root: PathBuf = parts[..at].iter().collect();
     let rest: PathBuf = parts.get(at + 2..)?.iter().collect();
     (!rest.as_os_str().is_empty()).then(|| home(&root).join(rest))
@@ -460,7 +463,11 @@ mod tests {
             .args(args)
             .output()
             .unwrap();
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         String::from_utf8_lossy(&out.stdout).trim().to_owned()
     }
 
@@ -479,7 +486,13 @@ mod tests {
         let home = home_in(&dir.path().join("data"), &root);
         assert!(!home.starts_with(&root));
         assert!(home.starts_with(dir.path().join("data/worktrees")));
-        assert!(home.file_name().unwrap().to_str().unwrap().starts_with("p-"));
+        assert!(
+            home.file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("p-")
+        );
         assert_eq!(home, home_in(&dir.path().join("data"), &root));
     }
 
@@ -487,7 +500,10 @@ mod tests {
     async fn a_worktree_with_a_local_commit_moves_out_of_the_project() {
         let (dir, root) = project();
         let old = root.join(WORKTREES).join("ab12-x");
-        run(&root, &["worktree", "add", "-q", "-b", "item", old.to_str().unwrap()]);
+        run(
+            &root,
+            &["worktree", "add", "-q", "-b", "item", old.to_str().unwrap()],
+        );
         std::fs::write(old.join("f"), "work").unwrap();
         run(&old, &["add", "f"]);
         run(&old, &["commit", "-q", "-m", "local"]);

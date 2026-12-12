@@ -7,12 +7,14 @@
 //!   branches, whose ignored files (`target`, `node_modules`) stay warm.
 //! - [`Overlap`]: files that two active worktrees of one repository both changed.
 
+mod env;
 mod git;
 mod overlap;
 mod pool;
 mod service;
 mod settings;
 
+pub use env::{Prepared, SharedEnv};
 pub use git::{git, repository};
 pub use overlap::Overlap;
 pub use pool::Slot;
