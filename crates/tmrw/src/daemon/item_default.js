@@ -1,16 +1,26 @@
 export const meta = {
   name: 'item',
   description: 'Implement an item, verify it, review it cold, fix what the review finds',
-  phases: ['Implement', 'Verify', 'Review', 'Fix', 'Show', 'Learn'],
+  phases: ['Implement', 'Verify', 'Review', 'Fix', 'Show'],
 }
 
 const model = args.model
+// The lessons are proposed by the agent that verifies, in its own session: no session of its own.
+const learn = args.light
+  ? ''
+  : '\n\nThen, did this item teach a procedure worth keeping for the next ones (a command ' +
+    'sequence, a trap, a convention that took several tries)? Propose 0 to 2 skills, no more, ' +
+    'only if they would save real work. Write each as .tmrw/skills-proposed/<name>/SKILL.md ' +
+    '(name in lowercase and dashes, frontmatter with `name` and a one-line `description`, then ' +
+    'short steps). Never edit a skill that already exists in .tmrw/skills or elsewhere. If ' +
+    'nothing is worth keeping, write nothing. Do not commit these: the engine commits them once ' +
+    'the proofs are green.'
 await phase('Implement', () => agent({ prompt: args.task, model }))
 await phase('Verify', () =>
   agent({
     prompt:
       "Run the project's checks on the work just done in this worktree. Fix what they show, " +
-      'commit, and stop when they are green.',
+      'commit, and stop when they are green.' + learn,
     model,
   }),
 )
@@ -38,7 +48,8 @@ if (!verdict.ok) {
     }),
   )
 }
-if (args.light) return verdict.ok ? 'reviewed' : 'fixed'
+// The capture only for an item that changes a screen.
+if (args.light || !args.visual) return verdict.ok ? 'reviewed' : 'fixed'
 const proof = args.proof || '.tmrw/proofs/item'
 await phase('Show', () =>
   agent({
@@ -49,20 +60,6 @@ await phase('Show', () =>
       'and write in ' + proof + '/result.md the link to test (the local address, or the preview ' +
       'if there is one) then one plain sentence of what the person will see, without technical ' +
       'words. If nothing can be seen, write only the sentence of result. Do not commit these files: the engine commits them once the proofs are green. Stop.\n\n' +
-      args.task,
-    model,
-  }),
-)
-await phase('Learn', () =>
-  agent({
-    prompt:
-      'Did this item teach a procedure worth keeping for the next ones (a command sequence, a ' +
-      'trap, a convention that took several tries)? Propose 0 to 2 skills, no more, only if ' +
-      'they would save real work. Write each as .tmrw/skills-proposed/<name>/SKILL.md (name in ' +
-      'lowercase and dashes, frontmatter with `name` and a one-line `description`, then short ' +
-      'steps). Never edit a skill that already exists in .tmrw/skills or elsewhere: the person ' +
-      'accepts or rejects each proposal. If nothing is worth keeping, write nothing. Do not commit: ' +
-      'the engine commits these files once the proofs are green. Stop.\n\n' +
       args.task,
     model,
   }),

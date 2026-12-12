@@ -48,25 +48,35 @@ pub fn proof_name(item: Option<&str>) -> String {
         .collect()
 }
 
-/// Whether the item is small enough to skip the capture of its result and the lessons: its card
-/// lists at most two files under `## Files`, none of them a screen.
-pub fn is_light(task: &str) -> bool {
-    const SCREENS: [&str; 9] = [
-        "tsx", "jsx", "html", "css", "scss", "vue", "svelte", "swift", "kt",
-    ];
-    let mut files = task
-        .lines()
+/// The extensions of the files that make a screen.
+const SCREENS: [&str; 9] = [
+    "tsx", "jsx", "html", "css", "scss", "vue", "svelte", "swift", "kt",
+];
+
+/// The files the card of `task` lists under `## Files`.
+fn card_files(task: &str) -> impl Iterator<Item = &str> + Clone {
+    task.lines()
         .skip_while(|line| line.trim() != "## Files")
         .skip(1)
         .take_while(|line| !line.starts_with("## "))
         .filter_map(|line| line.trim().strip_prefix("- "))
-        .peekable();
-    files.peek().is_some()
-        && files.clone().count() <= 2
-        && files.all(|file| {
-            let extension = file.rsplit('.').next().unwrap_or_default();
-            !SCREENS.contains(&extension.trim_matches('`'))
-        })
+}
+
+fn is_screen(file: &str) -> bool {
+    let extension = file.rsplit('.').next().unwrap_or_default();
+    SCREENS.contains(&extension.trim_matches('`'))
+}
+
+/// Whether the item changes a screen: its card lists a file of one.
+pub fn is_visual(task: &str) -> bool {
+    card_files(task).any(is_screen)
+}
+
+/// Whether the item is small enough to skip the capture of its result and the lessons: its card
+/// lists at most two files under `## Files`, none of them a screen.
+pub fn is_light(task: &str) -> bool {
+    let files = card_files(task);
+    files.clone().next().is_some() && files.clone().count() <= 2 && !files.clone().any(is_screen)
 }
 
 /// The command line, after the options of the client, that runs `script` on `task` with `model`.
@@ -75,7 +85,7 @@ pub fn argv(script: &str, task: &str, model: &str, item: Option<&str>) -> Vec<St
         "workflow".to_owned(),
         script.to_owned(),
         "--args".to_owned(),
-        json!({ "task": task, "model": model, "proof": proof_dir(item), "light": is_light(task) })
+        json!({ "task": task, "model": model, "proof": proof_dir(item), "light": is_light(task), "visual": is_visual(task) })
             .to_string(),
     ]
 }
@@ -113,6 +123,8 @@ mod tests {
         assert!(!is_light(&card("- a.rs\n- b.rs\n- c.rs\n")));
         assert!(!is_light(&card("")));
         assert!(!is_light("no card"));
+        assert!(is_visual(&card("- web/page.tsx\n")));
+        assert!(!is_visual(&card("- a.rs\n")));
     }
 
     #[test]
