@@ -188,7 +188,7 @@ mod tests {
             .unwrap()
             .remove(0);
         assert_eq!(item.status, tmrw_work::Status::Todo);
-        assert!(item.body.contains("main broke after it"));
+        assert!(item.fields.get("why").is_some_and(|why| why.contains("main broke after it")));
         let origin = dir.path().join("origin.git");
         assert!(
             git(&origin, &["log", "--oneline", "main"])
