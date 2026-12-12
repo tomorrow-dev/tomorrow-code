@@ -77,14 +77,19 @@ impl WorkingDirs {
     }
 
     /// `session` works in `worktree` from now on: its commands start there, and a `cd` holds
-    /// only inside it. The worktree must lie inside the project.
+    /// only inside it. The worktree must lie inside the project, or be a linked worktree of it,
+    /// which tmrw keeps in its data, out of the project.
     ///
     /// # Errors
     /// The worktree is not a directory inside the project.
     pub fn enter(&self, session: &str, worktree: Worktree) -> Result<(), String> {
         let canonical = std::fs::canonicalize(worktree.path())
             .ok()
-            .filter(|path| path.starts_with(&self.canonical_root) && path.is_dir())
+            .filter(|path| {
+                path.is_dir()
+                    && (path.starts_with(&self.canonical_root)
+                        || main_checkout(path).is_some_and(|main| main.starts_with(&self.canonical_root)))
+            })
             .ok_or_else(|| {
                 format!(
                     "{} is not a directory inside {}",
@@ -498,4 +503,14 @@ mod tests {
             "a failed command does not move"
         );
     }
+}
+
+/// The main checkout of the linked worktree `root`: its `.git` is a file naming its git folder,
+/// whose `commondir` is the project's.
+fn main_checkout(root: &Path) -> Option<PathBuf> {
+    let pointer = std::fs::read_to_string(root.join(".git")).ok()?;
+    let gitdir = root.join(pointer.strip_prefix("gitdir:")?.trim());
+    let common = std::fs::read_to_string(gitdir.join("commondir")).ok()?;
+    let common = gitdir.join(common.trim()).canonicalize().ok()?;
+    Some(common.parent()?.to_path_buf())
 }

@@ -16,7 +16,7 @@ use tmrw_tools::{CALLER, Tool};
 
 use tmrw_worktree::{Request, WorktreeSettings, Worktrees, repository};
 
-use super::agent_worktree::{WORKTREES, git};
+use super::agent_worktree::git;
 use super::permissions::Permissions;
 
 const ENTER: &str = "EnterWorktree";
@@ -155,7 +155,7 @@ impl SessionWorktrees {
                 let branch = format!("worktree-{}", name.replace('/', "+"));
                 let existing = repo
                     .as_ref()
-                    .map(|(root, git_dir)| (root, git_dir, root.join(WORKTREES).join(&name)))
+                    .map(|(root, git_dir)| (root, git_dir, tmrw_worktree::home(root).join(&name)))
                     .filter(|(_, _, path)| path.is_dir());
                 match existing {
                     Some((root, git_dir, path)) => {
@@ -497,7 +497,7 @@ impl LaunchWorktree {
             tmrw_hooks::Hooks::default(),
             WorktreeSettings::load(&root, home.as_deref()),
         );
-        let path = root.join(WORKTREES).join(&name);
+        let path = tmrw_worktree::home(&root).join(&name);
         let branch = format!("worktree-{}", name.replace('/', "+"));
         let base = match path.is_dir() {
             true => None,

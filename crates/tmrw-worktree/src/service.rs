@@ -9,8 +9,88 @@ use crate::overlap::{Overlap, Overlaps};
 use crate::pool::{self, Slot};
 use crate::settings::{BaseRef, WorktreeSettings};
 
-/// Where the worktrees are made, under the root of the repository.
+/// Where the worktrees were made before they left the project, under the root of the repository:
+/// only read now, to recognise and move them.
 pub const WORKTREES: &str = ".tmrw/worktrees";
+
+/// Where the worktrees of the repository at `root` live, out of it so that the tools of the
+/// project never walk into them: `<data of tmrw>/worktrees/<name>-<hash of the path>`. In the
+/// project only when tmrw has no data folder.
+pub fn home(root: &Path) -> PathBuf {
+    match tmrw_config::Dirs::from_env() {
+        Ok(dirs) => home_in(dirs.data(), root),
+        Err(_) => root.join(WORKTREES),
+    }
+}
+
+/// [`home`] under the data folder `data`.
+pub fn home_in(data: &Path, root: &Path) -> PathBuf {
+    let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let hash = root
+        .as_os_str()
+        .as_encoded_bytes()
+        .iter()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+        });
+    let name = root
+        .file_name()
+        .map_or_else(|| "root".into(), |name| name.to_string_lossy());
+    data.join("worktrees")
+        .join(format!("{name}-{:08x}", hash & 0xffff_ffff))
+}
+
+/// Moves the worktrees still under `<root>/.tmrw/worktrees/` to [`home`], with `git worktree
+/// move`, which keeps their branch and every commit. Returns each move, old path then new; one git
+/// refuses stays where it is.
+pub async fn migrate(root: &Path) -> Vec<(PathBuf, PathBuf)> {
+    migrate_to(root, &home(root)).await
+}
+
+/// [`migrate`] into the folder `home`.
+pub async fn migrate_to(root: &Path, home: &Path) -> Vec<(PathBuf, PathBuf)> {
+    let old = root.join(WORKTREES);
+    if !old.is_dir() {
+        return Vec::new();
+    }
+    let Ok(list) = git(root, &["worktree", "list", "--porcelain"]).await else {
+        return Vec::new();
+    };
+    let mut moved = Vec::new();
+    for path in list.lines().filter_map(|line| line.strip_prefix("worktree ")) {
+        let path = PathBuf::from(path);
+        let Ok(name) = path.strip_prefix(&old) else {
+            continue;
+        };
+        let target = home.join(name);
+        if target.exists() {
+            tracing::warn!("{} stays: {} exists", path.display(), target.display());
+            continue;
+        }
+        if let Some(parent) = target.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let (from, to) = (path.to_string_lossy(), target.to_string_lossy());
+        match git(root, &["worktree", "move", &from, &to]).await {
+            Ok(_) => moved.push((path, target)),
+            Err(error) => tracing::warn!("{} stays: {error}", path.display()),
+        }
+    }
+    let _ = std::fs::remove_dir(&old);
+    moved
+}
+
+/// Where `path`, under a worktree that was in `<project>/.tmrw/worktrees/`, is now: the same place
+/// in [`home`]; `None` when `path` is not under such a worktree.
+pub fn relocated(path: &Path) -> Option<PathBuf> {
+    let parts: Vec<_> = path.components().collect();
+    let at = parts.windows(2).position(|pair| {
+        pair[0].as_os_str() == ".tmrw" && pair[1].as_os_str() == "worktrees"
+    })?;
+    let root: PathBuf = parts[..at].iter().collect();
+    let rest: PathBuf = parts.get(at + 2..)?.iter().collect();
+    (!rest.as_os_str().is_empty()).then(|| home(&root).join(rest))
+}
 
 /// What a worktree is asked for.
 pub struct Request<'a> {
@@ -20,7 +100,7 @@ pub struct Request<'a> {
     pub session: &'a str,
     /// The directory the session was launched in: the repository root must lie in it.
     pub launch: &'a Path,
-    /// The name under `.tmrw/worktrees/`, and what a `WorktreeCreate` hook receives.
+    /// The name under [`home`], and what a `WorktreeCreate` hook receives.
     pub name: &'a str,
     pub branch: &'a str,
     /// What the error messages call it: `worktree`, `agent worktree`.
@@ -87,7 +167,7 @@ impl Worktrees {
     }
 
     /// Makes a worktree: by the `WorktreeCreate` hooks when the settings have some, else by git
-    /// in `.tmrw/worktrees/<name>`, on a new branch from `worktree.baseRef`.
+    /// in [`home`]`/<name>`, on a new branch from `worktree.baseRef`.
     ///
     /// # Errors
     /// Why it cannot be made, as Claude Code words it.
@@ -150,14 +230,14 @@ impl Worktrees {
         let taken = match request.pooled {
             true => {
                 let size = self.pool_size();
-                pool::take(&root, &git_dir, size, request.branch, &base).await?
+                pool::take(&root, &home(&root), &git_dir, size, request.branch, &base).await?
             }
             false => None,
         };
         let path = match taken {
             Some(path) => path,
             None => {
-                let path = root.join(WORKTREES).join(request.name);
+                let path = home(&root).join(request.name);
                 let target = path.to_string_lossy().into_owned();
                 let sparse = !self.0.settings.sparse_paths.is_empty();
                 let mut add = vec!["worktree", "add", "-b", request.branch];
@@ -255,7 +335,7 @@ impl Worktrees {
         }
         let git_dir = repository(root).await.map(|(_, git_dir)| git_dir);
         let pooled = match &git_dir {
-            Some(git_dir) => pool::give_back(root, git_dir, path).await,
+            Some(git_dir) => pool::give_back(&home(root), git_dir, path).await,
             None => false,
         };
         if !pooled {
@@ -278,7 +358,8 @@ impl Worktrees {
     pub async fn slots(&self, root: &Path) -> Vec<Slot> {
         match repository(root).await {
             Some((root, git_dir)) => {
-                pool::slots(&root, &git_dir, self.0.pool.load(Ordering::Relaxed)).await
+                let size = self.0.pool.load(Ordering::Relaxed);
+                pool::slots(&home(&root), &git_dir, size).await
             }
             None => Vec::new(),
         }
@@ -292,7 +373,7 @@ impl Worktrees {
         };
         let limit = self.0.settings.pool_disk_gb.saturating_mul(1 << 30);
         let size = self.0.pool.load(Ordering::Relaxed);
-        pool::purge(&root, &git_dir, size, limit).await
+        pool::purge(&home(&root), &git_dir, size, limit).await
     }
 }
 
@@ -369,5 +450,58 @@ mod tests {
         exclude_places(dir.path());
         let text = std::fs::read_to_string(dir.path().join("info/exclude")).unwrap();
         assert_eq!(text, "# git ls-files\n*.log\n/.tmrw/worktrees/\n");
+    }
+
+    fn run(dir: &Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    fn project() -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        std::fs::create_dir_all(&root).unwrap();
+        run(&root, &["init", "-q"]);
+        run(&root, &["commit", "-q", "--allow-empty", "-m", "a"]);
+        (dir, root.canonicalize().unwrap())
+    }
+
+    #[test]
+    fn the_worktrees_live_out_of_the_project() {
+        let (dir, root) = project();
+        let home = home_in(&dir.path().join("data"), &root);
+        assert!(!home.starts_with(&root));
+        assert!(home.starts_with(dir.path().join("data/worktrees")));
+        assert!(home.file_name().unwrap().to_str().unwrap().starts_with("p-"));
+        assert_eq!(home, home_in(&dir.path().join("data"), &root));
+    }
+
+    #[tokio::test]
+    async fn a_worktree_with_a_local_commit_moves_out_of_the_project() {
+        let (dir, root) = project();
+        let old = root.join(WORKTREES).join("ab12-x");
+        run(&root, &["worktree", "add", "-q", "-b", "item", old.to_str().unwrap()]);
+        std::fs::write(old.join("f"), "work").unwrap();
+        run(&old, &["add", "f"]);
+        run(&old, &["commit", "-q", "-m", "local"]);
+        let head = run(&old, &["rev-parse", "HEAD"]);
+
+        let home = home_in(&dir.path().join("data"), &root);
+        let moved = migrate_to(&root, &home).await;
+
+        let new = home.join("ab12-x");
+        assert_eq!(moved, vec![(old.clone(), new.clone())]);
+        assert!(!old.exists() && !root.join(WORKTREES).exists());
+        assert_eq!(run(&new, &["rev-parse", "HEAD"]), head);
+        assert_eq!(std::fs::read_to_string(new.join("f")).unwrap(), "work");
+        assert_eq!(run(&new, &["branch", "--show-current"]), "item");
+        assert!(migrate_to(&root, &home).await.is_empty());
     }
 }

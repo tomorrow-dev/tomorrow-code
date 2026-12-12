@@ -3,7 +3,7 @@
 //!
 //! - [`Worktrees`]: creation and removal, through the `WorktreeCreate` and `WorktreeRemove` hooks
 //!   when the settings have some, with `worktree.baseRef` and `worktree.sparsePaths`.
-//! - the warm pool: permanent `pool-<n>` places under `.tmrw/worktrees/`, cleaned between two
+//! - the warm pool: permanent `pool-<n>` places in [`home`], out of the project, cleaned between two
 //!   branches, whose ignored files (`target`, `node_modules`) stay warm.
 //! - [`Overlap`]: files that two active worktrees of one repository both changed.
 
@@ -16,5 +16,7 @@ mod settings;
 pub use git::{git, repository};
 pub use overlap::Overlap;
 pub use pool::Slot;
-pub use service::{Made, Request, WORKTREES, Worktrees};
+pub use service::{
+    Made, Request, WORKTREES, Worktrees, home, home_in, migrate, migrate_to, relocated,
+};
 pub use settings::{BaseRef, WorktreeSettings};

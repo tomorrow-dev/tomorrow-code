@@ -206,8 +206,41 @@ impl Executor {
         self
     }
 
+    /// Moves the worktrees still in `<project>/.tmrw/worktrees/` to the data of tmrw, and points
+    /// the nodes and the places made ahead at their new place: the tools of a project never walk
+    /// into the copies of its agents.
+    async fn move_worktrees(&mut self, projects: &[String]) {
+        for project in projects {
+            for (from, to) in tmrw_worktree::migrate(Path::new(project)).await {
+                if let Some(log) = &self.log {
+                    log(&format!(
+                        "[autonomy] worktree {} moved to {}",
+                        from.display(),
+                        to.display()
+                    ));
+                }
+            }
+        }
+        let moved: Vec<(NodeId, String)> = self
+            .graph
+            .nodes()
+            .filter_map(|node| {
+                let new = tmrw_worktree::relocated(Path::new(node.worktree.as_deref()?))?;
+                new.exists()
+                    .then(|| (node.id, new.to_string_lossy().into_owned()))
+            })
+            .collect();
+        for (id, worktree) in moved {
+            let _ = self.graph.relocate(id, &worktree);
+        }
+        self.places.relocate();
+    }
+
     pub(super) async fn run(mut self) {
         let journal = self.journal.clone();
+        let data = journal.parent().unwrap_or(Path::new(".")).to_path_buf();
+        let projects = super::projects::ProjectList::new(&data).paths();
+        self.move_worktrees(&projects).await;
         let _ = Planning::new(&mut self.graph, &journal).catch_up(now_secs().saturating_mul(1000));
         let _ =
             Planning::new(&mut self.graph, &journal).settle_moot(now_secs().saturating_mul(1000));

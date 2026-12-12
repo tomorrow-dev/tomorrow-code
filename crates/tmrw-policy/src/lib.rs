@@ -457,10 +457,25 @@ impl Policy {
         if path == root || root.starts_with(&worktrees) {
             return true;
         }
+        if let (Some(main), Ok(project)) = (Self::main_checkout(root), path.canonicalize())
+            && main == project
+        {
+            return true;
+        }
         let (Some(real), Ok(path)) = (real, path.canonicalize()) else {
             return false;
         };
         path == real || real.starts_with(path.join(".tmrw").join("worktrees"))
+    }
+
+    /// The main checkout of the linked worktree `root`, which lives out of its project in the data
+    /// of tmrw: its `.git` is a file naming its git folder, whose `commondir` is the project's.
+    fn main_checkout(root: &Path) -> Option<PathBuf> {
+        let pointer = std::fs::read_to_string(root.join(".git")).ok()?;
+        let gitdir = root.join(pointer.strip_prefix("gitdir:")?.trim());
+        let common = std::fs::read_to_string(gitdir.join("commondir")).ok()?;
+        let common = gitdir.join(common.trim()).canonicalize().ok()?;
+        Some(common.parent()?.to_path_buf())
     }
 
     /// [`Self::add_settings`] for the content of `file`, which its deny rules name in a refusal.

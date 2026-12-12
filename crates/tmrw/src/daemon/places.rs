@@ -56,6 +56,22 @@ impl Places {
         self.held.values().map(|(path, _)| path)
     }
 
+    /// Points the places whose worktree left the project at its new place.
+    pub(super) fn relocate(&mut self) {
+        let mut changed = false;
+        for (path, _) in self.held.values_mut() {
+            if let Some(new) = tmrw_worktree::relocated(Path::new(path.as_str()))
+                .filter(|new| new.exists())
+            {
+                *path = new.to_string_lossy().into_owned();
+                changed = true;
+            }
+        }
+        if changed {
+            self.save();
+        }
+    }
+
     /// Takes the places of the nodes that are not in `waiting`.
     pub(super) fn take_unwanted(&mut self, waiting: &BTreeSet<NodeId>) -> Vec<(NodeId, Place)> {
         let gone: Vec<NodeId> = self

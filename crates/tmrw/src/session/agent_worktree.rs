@@ -33,7 +33,7 @@ use tmrw_tools::KeptWorktree;
 use tmrw_workspace::{Choice, Spec, ToolServer, Workspace};
 use tmrw_worktree::{Made, Request, WorktreeSettings, Worktrees};
 
-pub(super) use tmrw_worktree::{WORKTREES, git};
+pub(super) use tmrw_worktree::git;
 
 use super::permissions::Permissions;
 use super::workspace_tools::WorkspaceServers;
@@ -454,7 +454,7 @@ mod tests {
         assert!(!worktrees.workspaces_allowed);
         worktrees.open(CHILD, "s", &permissions).await.unwrap();
         let path = worktrees.path_of(CHILD).unwrap();
-        assert_eq!(path, root.join(".tmrw/worktrees/agent-a0123abcd456789ef"));
+        assert_eq!(path, tmrw_worktree::home(&root).join("agent-a0123abcd456789ef"));
         assert!(worktrees.servers().remove(CHILD).is_none());
         assert_eq!(worktrees.finish(CHILD).await, None);
     }
@@ -478,7 +478,7 @@ mod tests {
 
         worktrees.open(CHILD, "s", &permissions).await.unwrap();
         let path = worktrees.path_of(CHILD).unwrap();
-        assert_eq!(path, root.join(".tmrw/worktrees/agent-a0123abcd456789ef"));
+        assert_eq!(path, tmrw_worktree::home(&root).join("agent-a0123abcd456789ef"));
         assert!(path.join("a.txt").is_file());
         assert_eq!(
             run_git(&path, &["branch", "--show-current"]),

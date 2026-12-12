@@ -60,12 +60,19 @@ fn chosen_zones(cwd: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The `.tmrw` directory of the main checkout when `cwd` is `<project>/.tmrw/worktrees/<id>`.
+/// The `.tmrw` directory of the main checkout when `cwd` is a linked worktree of it: in the data
+/// of tmrw, or `<project>/.tmrw/worktrees/<id>` before they left the project.
 fn main_state_of_worktree(cwd: &Path) -> Option<PathBuf> {
     let worktrees = cwd.parent()?;
     let state = worktrees.parent()?;
-    (worktrees.file_name()? == "worktrees" && state.file_name()? == ".tmrw")
-        .then(|| state.to_path_buf())
+    if worktrees.file_name()? == "worktrees" && state.file_name()? == ".tmrw" {
+        return Some(state.to_path_buf());
+    }
+    let pointer = std::fs::read_to_string(cwd.join(".git")).ok()?;
+    let gitdir = cwd.join(pointer.strip_prefix("gitdir:")?.trim());
+    let common = std::fs::read_to_string(gitdir.join("commondir")).ok()?;
+    let common = gitdir.join(common.trim()).canonicalize().ok()?;
+    Some(common.parent()?.join(".tmrw"))
 }
 
 impl ProtectedPaths {

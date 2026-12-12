@@ -1,4 +1,4 @@
-//! The warm pool: `pool-<n>` places under `.tmrw/worktrees/`, which stay between two branches.
+//! The warm pool: `pool-<n>` places in the worktrees folder of the repository (`service::home`), which stay between two branches.
 //! A place is taken with `git switch -f -C <branch> <base>` and `git clean -fd`, so tracked and
 //! untracked files are gone but the ignored ones (`target`, `node_modules`) stay warm.
 
@@ -10,7 +10,6 @@ use std::sync::{LazyLock, Mutex};
 use fs4::{FileExt, TryLockError};
 
 use crate::git::git;
-use crate::service::WORKTREES;
 
 /// One place of the pool, for the Système page and `tmrw doctor`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,13 +20,13 @@ pub struct Slot {
     pub bytes: u64,
 }
 
-fn place(root: &Path, number: usize) -> PathBuf {
-    root.join(WORKTREES).join(format!("pool-{number}"))
+fn place(home: &Path, number: usize) -> PathBuf {
+    home.join(format!("pool-{number}"))
 }
 
 /// The number of a place from its path, if it is one of the pool's.
-fn number(root: &Path, path: &Path) -> Option<usize> {
-    let name = path.strip_prefix(root.join(WORKTREES)).ok()?;
+fn number(home: &Path, path: &Path) -> Option<usize> {
+    let name = path.strip_prefix(home).ok()?;
     name.to_str()?.strip_prefix("pool-")?.parse().ok()
 }
 
@@ -91,6 +90,7 @@ fn release(marker: &Path) {
 /// Takes a free place of `size` on `branch`, from `base`; `None` when all are taken.
 pub(crate) async fn take(
     root: &Path,
+    home: &Path,
     git_dir: &Path,
     size: usize,
     branch: &str,
@@ -101,7 +101,7 @@ pub(crate) async fn take(
         if !claim(&marker) {
             continue;
         }
-        let path = place(root, number);
+        let path = place(home, number);
         return match prepare(root, &path, branch, base).await {
             Ok(()) => Ok(Some(path)),
             Err(error) => {
@@ -123,8 +123,8 @@ async fn prepare(root: &Path, path: &Path, branch: &str, base: &str) -> Result<(
 }
 
 /// Gives the place at `path` back, off its branch and clean; false when it is not the pool's.
-pub(crate) async fn give_back(root: &Path, git_dir: &Path, path: &Path) -> bool {
-    let Some(number) = number(root, path) else {
+pub(crate) async fn give_back(home: &Path, git_dir: &Path, path: &Path) -> bool {
+    let Some(number) = number(home, path) else {
         return false;
     };
     let left = git(path, &["switch", "-f", "--detach", "HEAD"]).await;
@@ -138,10 +138,10 @@ pub(crate) async fn give_back(root: &Path, git_dir: &Path, path: &Path) -> bool 
 }
 
 /// What each of the `size` places is.
-pub(crate) async fn slots(root: &Path, git_dir: &Path, size: usize) -> Vec<Slot> {
+pub(crate) async fn slots(home: &Path, git_dir: &Path, size: usize) -> Vec<Slot> {
     let mut found = Vec::new();
     for number in 1..=size {
-        let path = place(root, number);
+        let path = place(home, number);
         if !path.join(".git").exists() {
             continue;
         }
@@ -162,8 +162,8 @@ pub(crate) async fn slots(root: &Path, git_dir: &Path, size: usize) -> Vec<Slot>
 
 /// Deletes the ignored files of the free places when the pool weighs more than `limit` bytes.
 /// Returns how many places were purged.
-pub(crate) async fn purge(root: &Path, git_dir: &Path, size: usize, limit: u64) -> usize {
-    let all = slots(root, git_dir, size).await;
+pub(crate) async fn purge(home: &Path, git_dir: &Path, size: usize, limit: u64) -> usize {
+    let all = slots(home, git_dir, size).await;
     if all.iter().map(|slot| slot.bytes).sum::<u64>() <= limit {
         return 0;
     }

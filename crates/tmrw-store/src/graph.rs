@@ -380,6 +380,11 @@ impl TaskGraph {
         })
     }
 
+    /// Points a node at its worktree's new place, after the worktree moved.
+    pub fn relocate(&mut self, id: NodeId, worktree: &str) -> Result<(), Error> {
+        self.change(id, |node| node.worktree = Some(worktree.to_string()))
+    }
+
     /// Ends a node: done, or failed, and files the run.
     pub fn finish(&mut self, id: NodeId, success: bool, run: TaskRun) -> Result<(), Error> {
         self.conn.execute(

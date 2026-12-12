@@ -37,8 +37,10 @@ pub(super) fn project_of(cwd: &Path) -> PathBuf {
     main_checkout(cwd).unwrap_or_else(|| cwd.to_path_buf())
 }
 
-/// The main checkout of the linked worktree `root` (its `.git` is a file naming its git folder).
-fn main_checkout(root: &Path) -> Option<PathBuf> {
+/// The main checkout of the linked worktree that holds `cwd` (its `.git` is a file naming its git
+/// folder): the worktrees live in the data of tmrw, out of their project.
+fn main_checkout(cwd: &Path) -> Option<PathBuf> {
+    let root = cwd.ancestors().find(|dir| dir.join(".git").exists())?;
     let pointer = std::fs::read_to_string(root.join(".git")).ok()?;
     let gitdir = root.join(pointer.strip_prefix("gitdir:")?.trim());
     let common = std::fs::read_to_string(gitdir.join("commondir")).ok()?;
@@ -1198,6 +1200,30 @@ mod tests {
             Path::new("/w/p")
         );
         assert_eq!(project_of(Path::new("/w/p")), Path::new("/w/p"));
+    }
+
+    #[tokio::test]
+    async fn a_session_in_a_worktree_out_of_the_project_belongs_to_the_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let main = dir.path().join("p");
+        std::fs::create_dir_all(&main).unwrap();
+        let git = |args: &[&str]| {
+            let status = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&main)
+                .args(args)
+                .status()
+                .unwrap();
+            assert!(status.success());
+        };
+        git(&["init", "-q"]);
+        git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "a"]);
+        let tree = tmrw_worktree::home_in(&dir.path().join("data"), &main).join("ab12-x");
+        git(&["worktree", "add", "-q", "--detach", tree.to_str().unwrap()]);
+        assert!(!tree.starts_with(&main));
+        std::fs::create_dir_all(tree.join("src")).unwrap();
+        assert_eq!(project_of(&tree), main.canonicalize().unwrap());
+        assert_eq!(project_of(&tree.join("src")), main.canonicalize().unwrap());
     }
 
     #[test]
