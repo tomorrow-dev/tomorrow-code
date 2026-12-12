@@ -15,3 +15,10 @@ Vus en direct le 2026-12-12 vers 20 h 30 :
 7. Commits « chore(backlog): update » toujours sur main (A6).
 8. Redémarrage compté comme plantage, y compris pour les autres projets (E1).
 9. Point 1 cadré : spec 5 § 5 bis (contenu, boutons Fusionner / Ne pas fusionner / Voir le diff, seulement pour une dépendance non annoncée, rattaché à l'étape).
+10. Accueil, sessions récentes : titres identiques répétés (« Ajouter les tests » ×2…), simple coche ; afficher l'étape (cadrage, étape n/N, relecture) et le résultat.
+11. « This week : 2 shipped » alors que 3 tickets sont « Fini ».
+12. Activité vague (« thinking it over », « starting up ») : étape n/N et action courante.
+13. Cloche avec badge 10 alimenté par des décisions/notices sans objet.
+14. Un clic ouvre l'aide des raccourcis en plein écran (texte compact illisible) ; une requête 422 en console au même moment.
+15. Interface en anglais alors que les tickets sont en français (vérifier la langue choisie et l'appliquer partout).
+16. Bandeau d'astuce persistant en tête de l'Accueil.
