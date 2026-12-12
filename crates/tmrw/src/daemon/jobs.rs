@@ -1042,6 +1042,19 @@ impl Jobs {
     /// # Errors
     /// No such session, or the worker cannot start.
     pub async fn respawn(self: &Arc<Self>, id: &str, exe: PathBuf) -> Result<Card, RpcError> {
+        self.resume(id, exe, None).await
+    }
+
+    /// Like [`Self::respawn`], with `prompt` as the first message of the new worker.
+    ///
+    /// # Errors
+    /// No such session, or the worker cannot start.
+    pub async fn resume(
+        self: &Arc<Self>,
+        id: &str,
+        exe: PathBuf,
+        prompt: Option<String>,
+    ) -> Result<Card, RpcError> {
         self.stop(id)?;
         for _ in 0..100 {
             if self
@@ -1062,7 +1075,7 @@ impl Jobs {
             .launch
             .clone();
         launch.exe = exe;
-        launch.prompt = None;
+        launch.prompt = prompt;
         launch.name = None;
         launch.resume_from = Some(id.to_owned());
         self.spawn(launch)

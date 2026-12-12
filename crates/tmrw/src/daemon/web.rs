@@ -902,8 +902,21 @@ impl DaemonBackend {
         if self.jobs.command(session, &command) {
             Ok(())
         } else {
-            Err(Rejected::new("the session is not connected"))
+            Err(self.unattached(session))
         }
+    }
+
+    /// Why an action cannot reach the session `id`, which no worker runs: what to do instead.
+    fn unattached(&self, id: &str) -> Rejected {
+        Rejected::new(match self.card(id) {
+            Some(_) => {
+                "this session is not running: send it a message to start it again, then retry"
+            }
+            None => {
+                "this session runs in a terminal the daemon does not reach: act on it from that \
+                 terminal"
+            }
+        })
     }
 
     fn vue(&self) -> MutexGuard<'_, Vue> {
@@ -1983,10 +1996,21 @@ impl Backend for DaemonBackend {
                     _ => false,
                 };
                 if typed || self.jobs.command(&session, &command) {
-                    Ok(None)
-                } else {
-                    Err(Rejected::new("the session is not connected"))
+                    return Ok(None);
                 }
+                // A session the daemon knows but no worker runs starts again from its journal
+                // and gets the text there.
+                let tmrw_core::Command::Prompt { text, .. } = &command else {
+                    return Err(self.unattached(&session));
+                };
+                if self.card(&session).is_none() {
+                    return Err(self.unattached(&session));
+                }
+                self.jobs
+                    .resume(&session, exe(), Some(text.clone()))
+                    .await
+                    .map_err(refused)?;
+                Ok(None)
             }
             Command::ResolveDecision {
                 id,
@@ -2003,10 +2027,19 @@ impl Backend for DaemonBackend {
                 if let Some(card) = self.card(&id) {
                     known_model(&card.cwd, &model)?;
                 }
-                if self.jobs.command(&id, &tmrw_core::Command::Model { model }) {
+                if self.jobs.command(&id, &tmrw_core::Command::Model {
+                    model: model.clone(),
+                }) {
+                    Ok(None)
+                } else if self.card(&id).is_some() {
+                    // Not running: it starts again from its journal with the model.
+                    self.jobs
+                        .relaunch_with(&id, exe(), "model", &model)
+                        .await
+                        .map_err(refused)?;
                     Ok(None)
                 } else {
-                    Err(Rejected::new("the session is not connected"))
+                    Err(self.unattached(&id))
                 }
             }
             Command::SetPermission { id, mode } => {
@@ -2016,8 +2049,15 @@ impl Backend for DaemonBackend {
                 let command = tmrw_core::Command::Mode { mode: mode.into() };
                 if self.jobs.command(&id, &command) {
                     Ok(None)
+                } else if self.card(&id).is_some() {
+                    // Not running: it starts again from its journal in the mode.
+                    self.jobs
+                        .relaunch_with(&id, exe(), "permission-mode", mode)
+                        .await
+                        .map_err(refused)?;
+                    Ok(None)
                 } else {
-                    Err(Rejected::new("the session is not connected"))
+                    Err(self.unattached(&id))
                 }
             }
             Command::SetSessionAccount { id, account } => {
@@ -2044,7 +2084,7 @@ impl Backend for DaemonBackend {
                 if self.jobs.command(&session, &command) || asks_to_view(&command) {
                     Ok(None)
                 } else {
-                    Err(Rejected::new("the session is not connected"))
+                    Err(self.unattached(&session))
                 }
             }
             Command::BranchSession { id, name, turns } => {
