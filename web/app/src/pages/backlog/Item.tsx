@@ -473,6 +473,9 @@ export default function Item(props: {
             )}
           </Show>
         </p>
+        <Show when={item().status === "todo" && blockedWhy(item())}>
+          {(why) => <p class="muted">{t("wi.stopped_why", { why: why() })}</p>}
+        </Show>
       </div>
 
       <Show when={turn()}>
