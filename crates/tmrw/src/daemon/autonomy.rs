@@ -745,6 +745,7 @@ impl Executor {
             JobState::Exited if card.interrupted() => self.take_back(node)?,
             JobState::Exited => {
                 let mut success = !card.failed();
+                let mut rejected = None;
                 if success
                     && node.kind == NodeKind::Plan
                     && let Some(waits) = self.plan_waits(node)
@@ -760,7 +761,10 @@ impl Executor {
                     return Ok(());
                 }
                 if success && node.kind == NodeKind::Plan {
-                    success = self.take_plan(node);
+                    if let Err(why) = self.take_plan(node) {
+                        success = false;
+                        rejected = Some(format!("the plan was rejected: {why}"));
+                    }
                 }
                 if node.kind == NodeKind::Review {
                     return self.judge(node, card, success);
@@ -773,7 +777,7 @@ impl Executor {
                 }
                 // A session that dies once (the network, the provider) is no crash loop: the
                 // step starts again in its worktree, the merged steps before it stay.
-                let cause = card.cause.clone().unwrap_or_default();
+                let cause = Self::end_cause(rejected, card.cause.as_deref());
                 if !success && node.kind == NodeKind::Pr && node.attempt < ATTEMPTS {
                     if let Some(log) = &self.log {
                         log(&format!(
@@ -2019,14 +2023,11 @@ impl Executor {
 
     /// Reads the plan the finished planner session wrote and makes its nodes; false when it does
     /// not read, which fails the node.
-    fn take_plan(&mut self, node: &TaskNode) -> bool {
+    fn take_plan(&mut self, node: &TaskNode) -> Result<(), String> {
         let file = self.plan_file(node.id);
-        let Some(plan) = std::fs::read_to_string(&file)
-            .ok()
-            .and_then(|text| GoalPlan::parse(&text).ok())
-        else {
-            return false;
-        };
+        let text = std::fs::read_to_string(&file)
+            .map_err(|error| format!("{} does not read: {error}", file.display()))?;
+        let plan = GoalPlan::parse(&text).map_err(|error| error.to_string())?;
         let mission = node
             .ticket
             .clone()
@@ -2038,20 +2039,26 @@ impl Executor {
         let root = self.root_of(node);
         let project = root.to_string_lossy().into_owned();
         let delay = super::planning::framing_delay(&root);
-        let made = Planning::new(&mut self.graph, &journal)
+        Planning::new(&mut self.graph, &journal)
             .materialize(&plan, &mission, &session, &project, delay)
-            .is_ok();
-        if made {
-            self.journal_estimate(&plan, &session, node.ticket.as_deref(), &mission);
-            if let Some(ticket) = node.ticket.as_deref() {
-                let texts = MissionLedger::open(&self.journal)
-                    .and_then(|ledger| ledger.criteria(&mission))
-                    .map(|criteria| criteria.into_iter().map(|c| c.text).collect())
-                    .unwrap_or_default();
-                self.transitions.record(ticket, Change::Criteria(texts));
-            }
+            .map_err(|error| format!("its graph was not written: {error}"))?;
+        self.journal_estimate(&plan, &session, node.ticket.as_deref(), &mission);
+        if let Some(ticket) = node.ticket.as_deref() {
+            let texts = MissionLedger::open(&self.journal)
+                .and_then(|ledger| ledger.criteria(&mission))
+                .map(|criteria| criteria.into_iter().map(|c| c.text).collect())
+                .unwrap_or_default();
+            self.transitions.record(ticket, Change::Criteria(texts));
         }
-        made
+        Ok(())
+    }
+
+    /// Why a session counts as failed: the plan it gave was rejected, else the cause of its card,
+    /// never an empty text.
+    fn end_cause(rejected: Option<String>, card: Option<&str>) -> String {
+        rejected
+            .or_else(|| card.map(str::trim).filter(|cause| !cause.is_empty()).map(str::to_owned))
+            .unwrap_or_else(|| "the session exited without saying why".to_owned())
     }
 
     /// Estimates the plan from what the journal counted, journals the calculation, announces it;
@@ -3618,6 +3625,19 @@ fn close_merge_question(journal: &Path, pr: NodeId) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_cause_of_a_failed_session_is_never_empty() {
+        let rejected = Some("the plan was rejected: the key a is used twice".to_owned());
+        assert_eq!(
+            Executor::end_cause(rejected.clone(), Some("boom")),
+            rejected.unwrap()
+        );
+        assert_eq!(Executor::end_cause(None, Some("boom")), "boom");
+        for card in [None, Some(""), Some("  ")] {
+            assert!(!Executor::end_cause(None, card).is_empty());
+        }
+    }
 
     #[test]
     fn an_answer_that_waits_names_the_item_it_waits_for() {
