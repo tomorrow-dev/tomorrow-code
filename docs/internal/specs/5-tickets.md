@@ -69,6 +69,18 @@ budget_tokens: 40000     # estimation, affichée et suivie
 La méthode (comment estimer, quand demander une validation, quelles questions poser) appartient au cadrage :
 natif dans tmrw, ou fournie par un skill. Le harnais ne lit que ces champs.
 
+## 4 bis. Skills à chaque étape
+
+- À chaque étape (cadrage, exécution, relecture, vérification), l'agent voit les skills activés sur le projet et
+  pour l'utilisateur (Superpowers, tomorrow-skills ou autre) et invoque ceux qu'il juge utiles. Le projet peut en
+  exclure par une ligne de config.
+- Seuls les noms et descriptions sont présents d'office ; un skill n'est chargé que s'il est invoqué. La fiche
+  note les skills utilisés et leur coût, compté dans le budget du ticket.
+- Une question posée par un skill devient une question du ticket (§ 5), avec recommandation et règle du silence ;
+  un skill ne bloque jamais la session en attendant une réponse.
+- Une règle de processus d'un skill (demander, ouvrir une PR, faire valider un plan) cède aux décisions du ticket
+  et du projet : la porte est celle de la fiche.
+
 ## 5. Questions : une seule, visible partout
 
 Une question vit dans le fil du ticket, apparaît dans la session concernée et dans « Ce qui attend ta décision ».

@@ -24,6 +24,8 @@ et prouvé, l'humain ne venant que pour décider.
 - Silence : une décision réversible prend sa recommandation après le délai du projet (2 h) ; irréversible,
   produit, production ou données attendent toujours.
 - Une question existe une fois, visible dans le ticket, la session et la file de décision.
+- À chaque étape, l'agent peut invoquer tout skill activé sur le projet, chargé à la demande et tracé dans la
+  fiche ; les questions d'un skill passent par le ticket, ses règles de processus cèdent à la fiche (spec 5 § 4 bis).
 - Idées ne consomme aucun token, sauf la détection de doublons.
 - Tout état est poussé en temps réel (spec 5 § 7).
 
