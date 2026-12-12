@@ -9,6 +9,9 @@ use jiff::tz::TimeZone;
 /// The evening the off hours start and the morning they end, in hours.
 const EVENING: i8 = 22;
 const MORNING: i8 = 7;
+/// The share of the person's usage window past which the pilot starts nothing more at night:
+/// the rest stays for the sessions of the person.
+const PERSON_SHARE: f64 = 0.5;
 
 /// Where `now` falls: within off hours that started at `start` (seconds), or in the day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +53,12 @@ impl OffHours {
     /// Whether `spent` (millionths of a dollar) reaches a budget of `dollars`; 0 is no budget.
     pub(super) fn spent_out(spent: u64, dollars: u64) -> bool {
         dollars > 0 && spent >= dollars.saturating_mul(1_000_000)
+    }
+
+    /// Whether the person's account, its fullest window at `fullest`, needs what is left of
+    /// its quota: the pilot then slows down until the morning.
+    pub(super) fn person_needs(fullest: f64) -> bool {
+        fullest >= PERSON_SHARE
     }
 
     /// The report left in the morning for off hours that cost `spent` (millionths of a dollar)
@@ -94,6 +103,8 @@ mod tests {
         assert!(!OffHours::spent_out(u64::MAX, 0));
         assert!(!OffHours::spent_out(4_999_999, 5));
         assert!(OffHours::spent_out(5_000_000, 5));
+        assert!(!OffHours::person_needs(0.49));
+        assert!(OffHours::person_needs(0.5));
         assert_eq!(OffHours::report(1_500_000, 5), "night report: $1.50 spent of the $5 night budget");
     }
 }

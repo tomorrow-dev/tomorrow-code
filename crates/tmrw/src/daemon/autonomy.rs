@@ -500,7 +500,8 @@ impl Executor {
     }
 
     /// Keeps the nights of the pilots (ADR 0023): within off hours, the projects whose
-    /// `autopilot.offHoursBudget` is spent, which start nothing more; back in the day, the
+    /// `autopilot.offHoursBudget` is spent, which start nothing more, nor any project once the
+    /// person's default account has used half its window (the rest is theirs); back in the day, the
     /// report of the night each project worked, left as its note. In the day, the projects
     /// whose `autopilot.dayBudget` is spent pause, warned by a note from 80 %.
     fn settle_nights(
@@ -514,6 +515,12 @@ impl Executor {
         };
         let dirs = tmrw_config::Dirs::from_env().ok();
         let mut spent_out = BTreeSet::new();
+        let person_needs = off.start().is_some() && {
+            let now = super::quota::now();
+            super::quota::rooms(self.registry.path(), now)
+                .iter()
+                .any(|room| room.default && super::off_hours::OffHours::person_needs(room.fullest))
+        };
         for root in self.pilots.roots() {
             let key = root.display().to_string();
             let budget = dirs.as_ref().map_or(0, |dirs| {
@@ -529,7 +536,9 @@ impl Executor {
             match (off.start(), modes.night(&key)) {
                 (Some(start), _) => {
                     let _ = file.set_night(&key, Some(start));
-                    if super::off_hours::OffHours::spent_out(spent(start), budget) {
+                    if person_needs
+                        || super::off_hours::OffHours::spent_out(spent(start), budget)
+                    {
                         spent_out.insert(root.clone());
                     }
                 }
