@@ -3,4 +3,9 @@
 /**
  * A question of the framing, with its recommendation; `answer` once decided.
  */
-export type BacklogDecision = { question: string, options: Array<string>, recommended: string | null, reversible: boolean, why: string | null, answer: string | null, };
+export type BacklogDecision = { question: string, options: Array<string>, recommended: string | null, reversible: boolean, why: string | null, answer: string | null, 
+/**
+ * When the recommendation of an open reversible decision applies by itself (silence), in
+ * seconds since the epoch.
+ */
+due_at: number | null, };

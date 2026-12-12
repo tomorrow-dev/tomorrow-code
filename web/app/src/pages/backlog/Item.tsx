@@ -13,7 +13,7 @@ import { ask, send, state } from "../../data";
 import { resolve } from "../../decisions";
 import { AgentLine } from "../../doing/Agent";
 import { itemOfTicket, workingOn } from "../../doing/rules";
-import { duration, nowSecs } from "../../format";
+import { clock, duration, nowSecs } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
@@ -476,6 +476,13 @@ export default function Item(props: {
         <Show when={item().status === "todo" && blockedWhy(item())}>
           {(why) => <p class="muted">{t("wi.stopped_why", { why: why() })}</p>}
         </Show>
+        <For each={item().sheet.decisions.filter((d) => d.answer === null && d.due_at !== null)}>
+          {(d) => (
+            <p class="muted">
+              {t("wi.silence", { q: d.question, r: d.recommended ?? "", at: clock(d.due_at ?? 0) })}
+            </p>
+          )}
+        </For>
       </div>
 
       <Show when={turn()}>

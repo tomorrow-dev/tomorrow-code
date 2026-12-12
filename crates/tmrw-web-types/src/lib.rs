@@ -703,6 +703,10 @@ pub struct BacklogDecision {
     pub reversible: bool,
     pub why: Option<String>,
     pub answer: Option<String>,
+    /// When the recommendation of an open reversible decision applies by itself (silence), in
+    /// seconds since the epoch.
+    #[serde(default)]
+    pub due_at: Option<u64>,
 }
 
 /// A skill an agent invoked for the item, and its cost in tokens when known.

@@ -718,6 +718,7 @@ fn web_sheet(sheet: &Sheet) -> BacklogSheet {
                 reversible: decision.reversible,
                 why: decision.why.clone(),
                 answer: decision.answer.clone(),
+                due_at: decision.due_at,
             })
             .collect(),
         review: sheet.review,
@@ -758,7 +759,7 @@ fn sheet(sheet: BacklogSheet) -> Sheet {
                 reversible: decision.reversible,
                 why: decision.why,
                 answer: decision.answer,
-                due_at: None,
+                due_at: decision.due_at,
             })
             .collect(),
         review: sheet.review,
