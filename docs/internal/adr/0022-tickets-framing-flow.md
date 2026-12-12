@@ -21,7 +21,7 @@ et prouvé, l'humain ne venant que pour décider.
 - Le ticket reste l'unité visible ; les sous-tâches sont de vrais sous-tickets.
 - Cadrage natif dans tmrw ; un skill peut remplacer la méthode, pas le contrat de fiche (spec 5 § 4). Le harnais
   ne raisonne pas en taille : il lit `decisions` et `review`.
-- Porte : sans décision ouverte ni validation demandée, `ready` automatiquement (haut d'En cours').
+- Porte : sans décision ouverte ni validation demandée, `ready` automatiquement (haut d'En cours).
 - Silence : une décision réversible prend sa recommandation après le délai du projet (2 h) ; irréversible,
   produit, production ou données attendent toujours.
 - Une question existe une fois, visible dans le ticket, la session et la ligne « À toi » ; on y répond aussi depuis une notification ou un mail.
