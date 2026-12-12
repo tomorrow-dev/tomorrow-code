@@ -319,7 +319,19 @@ impl Executor {
             {
                 self.transitions.record(&ticket, change);
             }
-            for ticket in orphans(&self.graph, |ticket| item_is(ticket, Status::Doing)) {
+            let delivered = merged_through(&self.graph, |ticket| {
+                item_is(ticket, Status::Doing) || item_is(ticket, Status::Test)
+            });
+            for ticket in &delivered {
+                let proofs = proofs_of(&self.journal, ticket);
+                self.transitions.record(ticket, Change::Proofs(proofs));
+                self.transitions
+                    .record(ticket, Change::Status(Status::Done));
+            }
+            for ticket in orphans(&self.graph, |ticket| item_is(ticket, Status::Doing))
+                .into_iter()
+                .filter(|ticket| !delivered.contains(ticket))
+            {
                 if let Some(log) = &self.log {
                     log(&format!(
                         "[autonomy] {ticket} was doing with nothing working on it, back to todo"
@@ -330,7 +342,10 @@ impl Executor {
                     Change::Abandoned("nothing worked on it any more; it starts again".to_owned()),
                 );
             }
-            for gone in abandoned(&self.graph, &mut self.reported) {
+            for gone in abandoned(&self.graph, &mut self.reported)
+                .into_iter()
+                .filter(|gone| !delivered.contains(&gone.ticket))
+            {
                 let change = self.give_back(&gone);
                 if let Some(log) = &self.log {
                     let item = super::pilot::tracked_item(&gone.ticket)
@@ -1148,12 +1163,18 @@ impl Executor {
                     Ok(()) => self.verify_delivery(pr),
                     Err(_) => None,
                 };
+                // The criteria proven so far show on the item at each merged step, not only
+                // at its delivery.
                 if let Some(ticket) = pr.ticket.as_deref()
-                    && last_pr(&self.graph, pr)
                     && broke.is_none()
                 {
                     let proofs = proofs_of(&self.journal, &Self::mission_of(pr));
                     self.transitions.record(ticket, Change::Proofs(proofs));
+                }
+                if let Some(ticket) = pr.ticket.as_deref()
+                    && last_pr(&self.graph, pr)
+                    && broke.is_none()
+                {
                     self.log_delivery(pr, ticket);
                     self.transitions
                         .record(ticket, Change::Status(Status::Done));
@@ -2460,12 +2481,50 @@ fn now_secs() -> i64 {
 
 /// Whether no other PR of the ticket of `pr` is left to merge.
 fn last_pr(graph: &TaskGraph, pr: &TaskNode) -> bool {
+    // A step an earlier attempt left failed, or one stranded behind it, no longer counts.
     !graph.nodes().any(|other| {
         other.id != pr.id
             && other.kind == NodeKind::Pr
             && other.ticket == pr.ticket
             && other.state != NodeState::Done
+            && !(other.state == NodeState::Failed && other.id.0 < pr.id.0)
+            && !(other.state == NodeState::Pending && stranded(graph, other.id))
     })
+}
+
+/// The tracked tickets in progress (as `in_progress` reads the backlog) whose code steps are all
+/// merged: nothing works on them any more and their latest step is a merged PR. They are delivered.
+fn merged_through(graph: &TaskGraph, in_progress: impl Fn(&str) -> bool) -> Vec<String> {
+    let mut by_ticket: BTreeMap<&str, (bool, Option<&TaskNode>)> = BTreeMap::new();
+    for node in graph.nodes() {
+        let Some(ticket) = node
+            .ticket
+            .as_deref()
+            .filter(|ticket| super::pilot::tracked_item(ticket).is_some())
+        else {
+            continue;
+        };
+        let entry = by_ticket.entry(ticket).or_default();
+        entry.0 |=
+            !matches!(node.state, NodeState::Done | NodeState::Failed) && !graph.stranded(node.id);
+        if matches!(node.kind, NodeKind::Plan | NodeKind::Pr)
+            && entry.1.is_none_or(|latest| latest.id.0 < node.id.0)
+        {
+            entry.1 = Some(node);
+        }
+    }
+    by_ticket
+        .into_iter()
+        .filter_map(|(ticket, (live, latest))| {
+            let latest = latest.filter(|_| !live)?;
+            (latest.kind == NodeKind::Pr
+                && latest.state == NodeState::Done
+                && last_pr(graph, latest))
+            .then_some(ticket)
+        })
+        .filter(|ticket| in_progress(ticket))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Why the last PR of a tracked item may not merge by itself: a criterion has no proof command
@@ -2914,6 +2973,24 @@ mod tests {
         assert!(!held(&file.load(), "/p", &pr, &none), "resumed");
         file.set_global(false).unwrap();
         assert!(held(&file.load(), "/p", &pr, &none), "every project paused");
+    }
+
+    #[test]
+    fn an_item_whose_steps_are_all_merged_is_delivered_even_after_a_failed_attempt() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let failed = node(&mut graph, NodeKind::Pr, ticket);
+        graph.finish(failed, false, run(failed, "crash loop")).unwrap();
+        assert!(merged_through(&graph, |_| true).is_empty(), "last attempt failed");
+        let first = node(&mut graph, NodeKind::Pr, ticket);
+        let second = node(&mut graph, NodeKind::Pr, ticket);
+        graph.finish(first, true, run(first, "merged")).unwrap();
+        assert!(merged_through(&graph, |_| true).is_empty(), "a step still runs");
+        graph.finish(second, true, run(second, "merged")).unwrap();
+        assert!(last_pr(&graph, graph.node(second).unwrap()));
+        assert_eq!(merged_through(&graph, |_| true), [ticket.to_owned()]);
+        assert!(merged_through(&graph, |_| false).is_empty(), "already done");
     }
 
     #[test]
