@@ -40,6 +40,8 @@ pub struct McpTool {
     jobs: Jobs,
     /// Marked `openWorldHint` and not `readOnlyHint` by its server.
     sends_out: bool,
+    /// Marked `readOnlyHint` by its server: its calls run beside the other reads of the message.
+    read_only: bool,
 }
 
 impl McpTool {
@@ -68,6 +70,10 @@ impl McpTool {
             sends_out: tool.annotations.as_ref().is_some_and(|hints| {
                 hints.open_world_hint == Some(true) && hints.read_only_hint != Some(true)
             }),
+            read_only: tool
+                .annotations
+                .as_ref()
+                .is_some_and(|hints| hints.read_only_hint == Some(true)),
         }
     }
 
@@ -110,6 +116,10 @@ impl Tool for McpTool {
 
     fn sends_out(&self) -> bool {
         self.sends_out
+    }
+
+    fn concurrent(&self) -> bool {
+        self.read_only
     }
 
     fn call(&self, input: Value) -> BoxFuture<'_, Result<String, String>> {
