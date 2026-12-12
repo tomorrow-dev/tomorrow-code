@@ -252,6 +252,7 @@ export const en: Record<CoreKey, string> = {
   "page.settings.q": "Tune tmrw, at the scope you choose.",
   "page.new.q": "What are we tackling?",
   "view.pilot": "Autopilot",
+  "view.pilot_pace": "{n}/h",
   "view.pilot_title": "Autopilot of all goals",
   "view.pilot_on": "Autopilot resumed on all goals",
   "view.pilot_off": "Autopilot paused everywhere · sessions finish their step",

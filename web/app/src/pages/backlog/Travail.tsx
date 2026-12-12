@@ -35,6 +35,8 @@ import { parseFilter } from "./filter";
 import { covered, duplicates, handled, type KeyAction, keyAction, STATE_OF, typing, workAsked } from "./keys";
 import List, { ItemBadge, More, ProjectTag, StatusIcon, When } from "./List";
 import { merge } from "./merge";
+import { PaceLine } from "./Pace";
+import { paceOf, setLastPace } from "./pace";
 import { asChip, type Chip, inChip } from "./rows";
 import { asScreen, asView, type Screen, VIEWS, type View } from "./work";
 import "./backlog.css";
@@ -572,6 +574,9 @@ export default function Travail() {
 
   const sub = () => screen() === "milestones" || screen() === "triage";
 
+  const pace = createMemo(() => paceOf(loaded(), nowSecs()));
+  createEffect(() => setLastPace(pace()));
+
   return (
     <main class="wk-page pg-backlog">
       <p class="sr" role="status" aria-live="polite">
@@ -652,6 +657,9 @@ export default function Travail() {
             </>
           }
         />
+        <Show when={state.settings.autopilot}>
+          <PaceLine pace={pace()} />
+        </Show>
         <Show when={advanced()}>
           <Suspense>
             <Advanced

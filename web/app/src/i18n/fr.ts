@@ -256,6 +256,7 @@ export const fr = {
   "page.settings.q": "Régler tmrw, à la portée de ton choix.",
   "page.new.q": "On attaque quoi ?",
   "view.pilot": "Pilote auto",
+  "view.pilot_pace": "{n}/h",
   "view.pilot_title": "Pilote automatique de tous les objectifs",
   "view.pilot_on": "Pilote auto relancé sur tous les objectifs",
   "view.pilot_off": "Pilote auto en pause partout · les sessions finissent leur pas",
