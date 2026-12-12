@@ -29,9 +29,16 @@ impl FallbackProvider {
         }
     }
 
-    /// Whether the model of a request that failed so should give way to the next one.
+    /// Whether the model of a request that failed so should give way to the next one: busy,
+    /// failing, or out of quota on every account, rather than waited for.
     fn gives_way(error: &ProviderError) -> bool {
-        matches!(error.kind, ErrorKind::Overloaded | ErrorKind::Server)
+        matches!(
+            error.kind,
+            ErrorKind::Overloaded
+                | ErrorKind::Server
+                | ErrorKind::RateLimited
+                | ErrorKind::QuotaExhausted
+        )
     }
 }
 
@@ -64,7 +71,8 @@ impl Provider for FallbackProvider {
                         Ok(StreamEvent::ModelFallback(ModelFallback {
                             from: request.model.clone(),
                             to: model.clone(),
-                            reason: "the models before it were busy or unavailable".into(),
+                            reason: "the models before it were busy, rate limited or out of quota"
+                                .into(),
                         }))
                     });
                     return stream::iter(before)
@@ -210,6 +218,17 @@ mod tests {
         let (asked, events) = run(vec![("main", ErrorKind::Auth)]).await;
         assert_eq!(asked, ["main"]);
         assert_eq!(events, ["switch main", "error Auth"]);
+    }
+
+    #[tokio::test]
+    async fn a_rate_limited_or_spent_model_gives_way_instead_of_waiting() {
+        let (asked, events) = run(vec![
+            ("main", ErrorKind::RateLimited),
+            ("second", ErrorKind::QuotaExhausted),
+        ])
+        .await;
+        assert_eq!(asked, ["main", "second", "third"]);
+        assert_eq!(events.last().unwrap(), "third");
     }
 
     #[tokio::test]

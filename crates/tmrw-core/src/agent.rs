@@ -2163,8 +2163,24 @@ impl Session {
                         })
                         .await?
                     }
-                    Ok(StreamEvent::AccountSwitch(switch)) => self.switched(switch).await?,
-                    Ok(StreamEvent::ModelFallback(fallback)) => self.fell_back(fallback).await?,
+                    Ok(StreamEvent::AccountSwitch(switch)) => {
+                        let line = format!(
+                            "This request moved from account '{}' to '{}' ({}).",
+                            switch.from, switch.to, switch.reason
+                        );
+                        self.notice(SystemNotice::text(line, ClearAt::NextUserMessage))
+                            .await;
+                        self.switched(switch).await?
+                    }
+                    Ok(StreamEvent::ModelFallback(fallback)) => {
+                        let line = format!(
+                            "{} is unavailable ({}): {} answers this request.",
+                            fallback.from, fallback.reason, fallback.to
+                        );
+                        self.notice(SystemNotice::text(line, ClearAt::NextUserMessage))
+                            .await;
+                        self.fell_back(fallback).await?
+                    }
                     Ok(StreamEvent::CacheMiss(miss)) => self.cache.diagnosed(miss),
                     Ok(StreamEvent::Declined { feature }) => self.declined(feature),
                     Ok(StreamEvent::Quota(quota)) => {
