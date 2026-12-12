@@ -23,3 +23,4 @@ Vus en direct le 2026-12-12 vers 20 h 30 :
 15. Interface en anglais alors que les tickets sont en français (vérifier la langue choisie et l'appliquer partout).
 16. Bandeau d'astuce persistant en tête de l'Accueil.
 17. Onglet Notifications (spec 5 § 5 ter) : « Decided for you » sans le ticket et avec « Ask again » ; « Updates » avec des échecs périmés de 3 h et une erreur CLI brute (« Input must be provided … --print ») en double ; « My actions » plein de « Decision taken back … · Saved » trompeurs. À refaire selon § 5 ter.
+18. URGENT : les worktrees des agents vivent sous le projet (`.tmrw/worktrees/`, plus `.tmrw/tmp/main` dans un worktree) ; vitest lance les tests de toutes les copies, la preuve de « Ajouter les tests » (« le rapport ne mentionne aucun fichier de .tmrw/ ») ne peut pas passer, et chaque test/typecheck tourne N fois (sessions très longues). Décision : worktrees hors du projet, dans les données de tmrw, migration des existants.
