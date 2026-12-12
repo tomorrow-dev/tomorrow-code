@@ -11,8 +11,15 @@ export type Act = {
   keys?: string;
 };
 
-/** The menu of an object, where the right click or the long press was; Escape and the arrows drive it. */
-export function ActionMenu(props: { at: { x: number; y: number }; acts: Act[]; close: () => void }) {
+/**
+ * The menu of an object, where the right click was, or a sheet from the bottom of the screen after a long press;
+ * Escape and the arrows drive it.
+ */
+export function ActionMenu(props: {
+  at: { x: number; y: number; sheet?: boolean };
+  acts: Act[];
+  close: () => void;
+}) {
   let box: HTMLDivElement | undefined;
   const away = (e: Event) => {
     if (!box?.contains(e.target as Node)) props.close();
@@ -33,7 +40,7 @@ export function ActionMenu(props: { at: { x: number; y: number }; acts: Act[]; c
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", key, true);
     window.addEventListener("blur", props.close);
-    window.addEventListener("resize", props.close);
+    if (!props.at.sheet) window.addEventListener("resize", props.close);
     document.addEventListener("scroll", props.close, true);
   });
   onCleanup(() => {
@@ -48,11 +55,16 @@ export function ActionMenu(props: { at: { x: number; y: number }; acts: Act[]; c
     <div
       ref={box}
       class="act-menu"
+      classList={{ sheet: !!props.at.sheet }}
       role="menu"
-      style={{
-        left: `${Math.min(props.at.x, innerWidth - 216)}px`,
-        top: `${Math.min(props.at.y, innerHeight - 8 - props.acts.length * 32)}px`,
-      }}
+      style={
+        props.at.sheet
+          ? undefined
+          : {
+              left: `${Math.min(props.at.x, innerWidth - 216)}px`,
+              top: `${Math.min(props.at.y, innerHeight - 8 - props.acts.length * 32)}px`,
+            }
+      }
     >
       <For each={ordered()}>
         {(a) => (
@@ -78,10 +90,10 @@ export function ActionMenu(props: { at: { x: number; y: number }; acts: Act[]; c
 
 /**
  * The state of a list's menu and the handlers that open it on a line: right click, the menu key or Shift+F10 (the
- * event then has no place, the menu opens under the line), and a long press on touch.
+ * event then has no place, the menu opens under the line), and a long press on touch, which opens a bottom sheet.
  */
 export function useActionMenu<T>() {
-  const [menu, setMenu] = createSignal<{ of: T; x: number; y: number } | null>(null);
+  const [menu, setMenu] = createSignal<{ of: T; x: number; y: number; sheet?: boolean } | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const cancel = () => clearTimeout(timer);
   const on = (of: T) => ({
@@ -96,7 +108,7 @@ export function useActionMenu<T>() {
       cancel();
       timer = setTimeout(() => {
         navigator.vibrate?.(10);
-        setMenu({ of, x, y });
+        setMenu({ of, x, y, sheet: true });
       }, 500);
     },
     onPointerUp: cancel,

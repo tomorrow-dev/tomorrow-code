@@ -348,6 +348,20 @@ mark {
 .act-menu button.danger {
   color: var(--bad);
 }
+.act-menu.sheet {
+  inset: auto 0 0 0;
+  width: auto;
+  padding: var(--sp-2) var(--sp-2) calc(var(--sp-2) + env(safe-area-inset-bottom));
+  border-width: 1px 0 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.act-menu.sheet button {
+  height: 48px;
+  font-size: var(--fs-lg);
+}
+.act-menu.sheet kbd {
+  display: none;
+}
 .act-menu kbd {
   color: var(--muted);
   font-size: var(--fs-xs);
