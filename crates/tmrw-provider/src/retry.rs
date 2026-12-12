@@ -118,7 +118,11 @@ impl RetryPolicy {
         }
         let retried = matches!(
             error.kind,
-            ErrorKind::RateLimited | ErrorKind::Overloaded | ErrorKind::Server | ErrorKind::Network
+            ErrorKind::RateLimited
+                | ErrorKind::Overloaded
+                | ErrorKind::Server
+                | ErrorKind::Network
+                | ErrorKind::Stalled
         );
         if !retried || retries >= self.max_retries {
             return None;

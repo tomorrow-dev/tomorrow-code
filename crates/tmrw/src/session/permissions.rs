@@ -2287,6 +2287,26 @@ impl Guarded {
     }
 }
 
+/// The call, cut with an error for the model when it outlives `deadline`: dropping it ends the
+/// processes it started.
+async fn bounded(
+    name: &str,
+    deadline: Option<std::time::Duration>,
+    call: impl std::future::Future<Output = Reported>,
+) -> Reported {
+    let Some(limit) = deadline else {
+        return call.await;
+    };
+    match tokio::time::timeout(limit, call).await {
+        Ok(reported) => reported,
+        Err(_) => Reported::new(Err(Failure::error(format!(
+            "{name} ran past its limit of {} s and was stopped, with the processes it started. \
+             Split the work, run it in the background, or narrow it.",
+            limit.as_secs()
+        )))),
+    }
+}
+
 impl Tool for Guarded {
     fn spec(&self) -> ToolSpec {
         self.inner.spec()
@@ -2302,6 +2322,10 @@ impl Tool for Guarded {
 
     fn output_limit(&self, input: &Value) -> OutputLimit {
         self.inner.output_limit(input)
+    }
+
+    fn deadline(&self) -> Option<std::time::Duration> {
+        self.inner.deadline()
     }
 
     fn call(&self, input: Value) -> BoxFuture<'_, Result<String, String>> {
@@ -2394,7 +2418,12 @@ impl Tool for Guarded {
             let started = Instant::now();
             let outside = untrusted::source(&name, &input);
             let hosts = untrusted::reached_hosts(&name, &input);
-            let mut reported = self.inner.call_reported(input).await;
+            let mut reported = bounded(
+                &name,
+                self.inner.deadline(),
+                self.inner.call_reported(input),
+            )
+            .await;
             decided.extend(reported.take_security());
             if reported.result().is_ok() {
                 decided.extend(permissions.exposed_to(&name, outside, hosts));

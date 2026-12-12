@@ -118,6 +118,11 @@ struct Input {
 }
 
 impl Tool for AskUserQuestion {
+    /// It waits for the person: no bound.
+    fn deadline(&self) -> Option<std::time::Duration> {
+        None
+    }
+
     fn spec(&self) -> ToolSpec {
         static PARSED: OnceLock<Value> = OnceLock::new();
         let spec = PARSED.get_or_init(|| {
@@ -224,6 +229,11 @@ struct RequestOption {
 }
 
 impl Tool for RequestUserInput {
+    /// It waits for the person: no bound.
+    fn deadline(&self) -> Option<std::time::Duration> {
+        None
+    }
+
     fn spec(&self) -> ToolSpec {
         let option = serde_json::json!({
             "type": "object",

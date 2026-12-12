@@ -344,6 +344,11 @@
     }
   },
   {
+    "type": "stream_restarted",
+    "session_id": "s1",
+    "reason": "the API sent nothing for 90 s"
+  },
+  {
     "type": "model_fallback",
     "session_id": "s1",
     "fallback": {

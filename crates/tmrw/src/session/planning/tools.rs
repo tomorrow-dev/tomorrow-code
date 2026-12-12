@@ -135,6 +135,11 @@ impl ExitPlanMode {
 }
 
 impl Tool for ExitPlanMode {
+    /// It waits for the person: no bound.
+    fn deadline(&self) -> Option<std::time::Duration> {
+        None
+    }
+
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             defer_loading: false,

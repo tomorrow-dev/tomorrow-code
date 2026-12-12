@@ -2142,6 +2142,7 @@ impl Session {
             };
             let mut stream = self.provider.stream(request);
             let mut done = None;
+            let mut restarted = false;
             while let Some(item) = stream.next().await {
                 if item.as_ref().is_ok_and(StreamEvent::answers) {
                     self.began();
@@ -2203,6 +2204,15 @@ impl Session {
                         usage,
                         stop_reason,
                     }) => done = Some((message, usage, stop_reason)),
+                    Err(err) if err.kind == ErrorKind::Stalled && !restarted => {
+                        restarted = true;
+                        self.restarted(err.message).await?;
+                        let mut request = self.request(self.history.request(), compaction);
+                        if let Some(model) = self.steering.model() {
+                            model.clone_into(&mut request.model);
+                        }
+                        stream = self.provider.stream(request);
+                    }
                     Err(err) => {
                         self.lose_fast(err.kind).await?;
                         let history = &self.history;
@@ -3494,8 +3504,20 @@ impl Session {
         .await
     }
 
-    /// Tells the host that a fallback model answers the request, so that the answer and its
-    /// usage go to that model.
+    /// The stream went silent and is sent again: the model is told in one line, the host too.
+    async fn restarted(&mut self, reason: String) -> Result<(), Closed> {
+        let line = format!(
+            "The previous answer was cut ({reason}) and the request was sent again: answer anew."
+        );
+        self.notice(SystemNotice::text(line, ClearAt::NextUserMessage))
+            .await;
+        self.emit(Event::StreamRestarted {
+            session_id: self.id.clone(),
+            reason,
+        })
+        .await
+    }
+
     /// A busy or spent fast tier: the next call goes at standard speed, and the host is told why.
     async fn lose_fast(&mut self, kind: ErrorKind) -> Result<(), Closed> {
         let loss = match kind {
@@ -3515,6 +3537,8 @@ impl Session {
         .await
     }
 
+    /// Tells the host that a fallback model answers the request, so that the answer and its
+    /// usage go to that model.
     pub(crate) async fn fell_back(&mut self, fallback: ModelFallback) -> Result<(), Closed> {
         self.cooldown.fail(&fallback.from);
         self.emit(Event::ModelFallback {

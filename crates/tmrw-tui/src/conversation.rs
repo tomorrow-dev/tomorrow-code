@@ -1308,15 +1308,18 @@ impl Conversation {
                 let report = first_line(&content.text());
                 self.notice(level, format!("A background agent finished: {report}"));
             }
+            Event::StreamRestarted { reason, .. } => {
+                self.notice(Level::Info, format!("{reason}; sent again"))
+            }
             Event::ModelFallback { fallback, .. } => self.notice(
-                Level::Warning,
+                Level::Info,
                 format!(
                     "{} is busy or unavailable: {} answers this request",
                     fallback.from, fallback.to
                 ),
             ),
             Event::AccountSwitch { switch, .. } => self.notice(
-                Level::Warning,
+                Level::Info,
                 format!(
                     "account '{}' of {}: {}; switching to '{}'",
                     switch.from, switch.provider, switch.reason, switch.to

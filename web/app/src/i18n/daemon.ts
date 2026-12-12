@@ -51,6 +51,7 @@ export const fr = {
   "daemon.starter_failed": "Échec récent",
   "daemon.compacted": "Contexte compacté : {0} k → {1} k",
   "daemon.compaction_failed": "Compaction échouée : {0}",
+  "daemon.stream_restarted": "{0} : requête relancée",
   "daemon.undone_all": "{0} modification(s) annulée(s)",
   "daemon.undo_nothing": "Rien à annuler : cette session n'a modifié aucun fichier.",
   "daemon.undo_local_commits":
@@ -133,6 +134,7 @@ export const en: typeof fr = {
   "daemon.starter_failed": "Recent failure",
   "daemon.compacted": "Context compacted: {0} k → {1} k",
   "daemon.compaction_failed": "Compaction failed: {0}",
+  "daemon.stream_restarted": "{0}: request sent again",
   "daemon.undone_all": "{0} change(s) undone",
   "daemon.undo_nothing": "Nothing to undo: this session changed no file.",
   "daemon.undo_local_commits":

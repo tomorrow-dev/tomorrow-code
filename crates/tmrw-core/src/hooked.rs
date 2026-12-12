@@ -635,7 +635,7 @@ impl SessionHooks {
             ErrorKind::Auth | ErrorKind::UnauthorizedClient => "authentication_failed",
             ErrorKind::InvalidRequest => "invalid_request",
             ErrorKind::Overloaded | ErrorKind::Server => "server_error",
-            ErrorKind::Network => "unknown",
+            ErrorKind::Network | ErrorKind::Stalled => "unknown",
         };
         let fire = self
             .fire(HookEvent::StopFailure)

@@ -1034,8 +1034,12 @@ impl SessionProjection {
                 ),
                 out,
             ),
+            Event::StreamRestarted { reason, .. } => {
+                let text = Phrase::new("daemon.stream_restarted").with(reason);
+                self.notice("info", text.into(), out);
+            }
             Event::ModelFallback { fallback, .. } => self.notice(
-                "warn",
+                "info",
                 format!(
                     "Model fallback: {} → {} ({})",
                     fallback.from, fallback.to, fallback.reason
@@ -2023,6 +2027,7 @@ fn event_session(event: &Event) -> Option<&SessionId> {
         DecisionParked,
         DecisionSettled,
         AccountSwitch,
+        StreamRestarted,
         ModelFallback,
         Compacted,
         Chapter,

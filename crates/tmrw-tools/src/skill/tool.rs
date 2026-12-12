@@ -158,6 +158,11 @@ struct Input {
 }
 
 impl Tool for Skill {
+    /// A forked skill runs a subagent, whose own calls are bounded: no bound of its own.
+    fn deadline(&self) -> Option<std::time::Duration> {
+        None
+    }
+
     fn spec(&self) -> ToolSpec {
         let listing = self.skills.listing();
         // Without a skill at the start there is nothing to list; those that join later come in

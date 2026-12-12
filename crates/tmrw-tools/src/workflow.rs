@@ -100,6 +100,11 @@ impl AgentRunner for Launcher<'_> {
 }
 
 impl Tool for Workflow {
+    /// It runs a subagent, whose own calls are bounded: no bound of its own.
+    fn deadline(&self) -> Option<std::time::Duration> {
+        None
+    }
+
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             defer_loading: true,

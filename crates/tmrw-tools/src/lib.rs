@@ -438,6 +438,32 @@ pub trait Tool: Send + Sync {
     fn sends_out(&self) -> bool {
         false
     }
+
+    /// The longest a call may run once it is admitted: past it the call is dropped, its processes
+    /// with it, and the model gets an error. `None` for a tool that waits for a person or runs a
+    /// subagent, whose own calls are bounded. A wrapper passes the question to the tool it wraps.
+    fn deadline(&self) -> Option<std::time::Duration> {
+        Some(CallDeadline::get())
+    }
+}
+
+/// The default bound of a tool call: `TMRW_TOOL_TIMEOUT_MS`, 15 min by default, above the
+/// longest wait Bash and Monitor allow themselves (10 min).
+pub struct CallDeadline;
+
+impl CallDeadline {
+    const DEFAULT: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
+    pub fn get() -> std::time::Duration {
+        static LIMIT: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
+        *LIMIT.get_or_init(|| {
+            std::env::var("TMRW_TOOL_TIMEOUT_MS")
+                .ok()
+                .and_then(|ms| ms.trim().parse::<u64>().ok())
+                .filter(|ms| *ms > 0)
+                .map_or(Self::DEFAULT, std::time::Duration::from_millis)
+        })
+    }
 }
 
 /// A tool and the name its spec gave it when it was registered: a lookup by name builds no spec.

@@ -4,10 +4,54 @@
 
 use crate::anthropic::network_error;
 use crate::sse::SseParser;
-use crate::{ProviderError, StreamEvent};
+use crate::{ErrorKind, ProviderError, StreamEvent};
 use futures::StreamExt;
 use futures::stream::{self, BoxStream};
 use std::collections::VecDeque;
+use std::sync::OnceLock;
+use std::time::Duration;
+
+/// How long a response may go without a byte, pings included, before it is cut:
+/// `CLAUDE_STREAM_IDLE_TIMEOUT_MS`, 90 s by default.
+pub(crate) struct IdleLimit;
+
+impl IdleLimit {
+    const DEFAULT: Duration = Duration::from_secs(90);
+
+    fn get() -> Duration {
+        static LIMIT: OnceLock<Duration> = OnceLock::new();
+        *LIMIT.get_or_init(|| {
+            std::env::var("CLAUDE_STREAM_IDLE_TIMEOUT_MS")
+                .ok()
+                .and_then(|ms| ms.trim().parse::<u64>().ok())
+                .filter(|ms| *ms > 0)
+                .map_or(Self::DEFAULT, Duration::from_millis)
+        })
+    }
+
+    /// The next chunk of `body`, or an [`ErrorKind::Stalled`] error when none comes in time.
+    pub(crate) async fn next(
+        body: &mut BoxStream<'static, Result<Vec<u8>, reqwest::Error>>,
+    ) -> Option<Result<Vec<u8>, ProviderError>> {
+        Self::next_within(body, Self::get()).await
+    }
+
+    async fn next_within(
+        body: &mut BoxStream<'static, Result<Vec<u8>, reqwest::Error>>,
+        limit: Duration,
+    ) -> Option<Result<Vec<u8>, ProviderError>> {
+        match tokio::time::timeout(limit, body.next()).await {
+            Ok(chunk) => chunk.map(|chunk| chunk.map_err(network_error)),
+            Err(_) => Some(Err(ProviderError {
+                kind: ErrorKind::Stalled,
+                message: format!(
+                    "the API sent nothing for {} s: the stream was cut",
+                    limit.as_secs()
+                ),
+            })),
+        }
+    }
+}
 
 pub(crate) trait Decode: Send + 'static {
     /// Decodes one SSE payload.
@@ -56,13 +100,13 @@ pub(crate) fn decode<D: Decode>(
             if state.finished {
                 return None;
             }
-            match state.body.next().await {
+            match IdleLimit::next(&mut state.body).await {
                 Some(Ok(chunk)) => {
                     let payloads = state.parser.push(&chunk);
                     state.feed(payloads);
                 }
                 Some(Err(error)) => {
-                    state.queue.push_back(Err(network_error(error)));
+                    state.queue.push_back(Err(error));
                     state.finished = true;
                 }
                 None => {
@@ -98,5 +142,26 @@ impl<D: Decode> Decoding<D> {
                 return;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_body_silent_past_the_idle_limit_is_cut_as_stalled() {
+        let mut silent = stream::pending().boxed();
+        let cut = IdleLimit::next_within(&mut silent, Duration::from_millis(20)).await;
+        assert!(matches!(
+            cut,
+            Some(Err(ProviderError {
+                kind: ErrorKind::Stalled,
+                ..
+            }))
+        ));
+        let mut talking = stream::iter([Ok(b"ping".to_vec())]).boxed();
+        let chunk = IdleLimit::next_within(&mut talking, Duration::from_millis(20)).await;
+        assert_eq!(chunk, Some(Ok(b"ping".to_vec())));
     }
 }

@@ -2374,6 +2374,11 @@ struct Input {
 }
 
 impl Tool for Task {
+    /// It runs a subagent, whose own calls are bounded: no bound of its own.
+    fn deadline(&self) -> Option<std::time::Duration> {
+        None
+    }
+
     fn concurrent(&self) -> bool {
         true
     }

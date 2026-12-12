@@ -405,6 +405,10 @@ fn heavy() -> Vec<Event> {
             session_id: session(),
             switch: de(json!({"provider": "anthropic", "from": "a", "to": "b", "reason": "quota"})),
         },
+        Event::StreamRestarted {
+            session_id: session(),
+            reason: "the API sent nothing for 90 s".into(),
+        },
         Event::ModelFallback {
             session_id: session(),
             fallback: de(json!({"from": "opus", "to": "sonnet", "reason": "overloaded"})),

@@ -1637,14 +1637,14 @@ fn decode(
             if state.finished {
                 return None;
             }
-            let body_ended = match state.body.next().await {
+            let body_ended = match crate::stream::IdleLimit::next(&mut state.body).await {
                 Some(Ok(chunk)) => {
                     let payloads = state.parser.push(&chunk);
                     state.feed(payloads);
                     false
                 }
                 Some(Err(error)) => {
-                    state.queue.push_back(Err(network_error(error)));
+                    state.queue.push_back(Err(error));
                     state.finished = true;
                     continue;
                 }

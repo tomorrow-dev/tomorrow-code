@@ -621,7 +621,7 @@ pub fn api_error_status(kind: ErrorKind) -> Option<u16> {
         ErrorKind::Overloaded => Some(529),
         ErrorKind::InvalidRequest => Some(400),
         ErrorKind::Server => Some(500),
-        ErrorKind::Network => None,
+        ErrorKind::Network | ErrorKind::Stalled => None,
     }
 }
 

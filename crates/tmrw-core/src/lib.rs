@@ -936,6 +936,12 @@ pub enum Event {
         session_id: SessionId,
         switch: AccountSwitch,
     },
+    /// The answer of the model went silent past the idle limit of the stream and was cut: the
+    /// same request is sent again, once. What was streamed of the cut answer is dropped.
+    StreamRestarted {
+        session_id: SessionId,
+        reason: String,
+    },
     /// A fallback model (`--fallback-model`) answered the request in place of the session's
     /// model: the `AssistantMessage` that follows, and its usage, are that model's.
     ModelFallback {

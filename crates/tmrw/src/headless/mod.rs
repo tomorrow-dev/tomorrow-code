@@ -998,6 +998,9 @@ impl Turns {
                         "Warning: the conversation could not be compacted, going on with it as it is: {message}"
                     )?;
                 }
+                Event::StreamRestarted { reason, .. } => {
+                    writeln!(err, "Warning: {reason}; the request is sent again.")?
+                }
                 Event::ModelFallback { fallback, .. } => writeln!(
                     err,
                     "Warning: {} is busy or unavailable: {} answers this request.",

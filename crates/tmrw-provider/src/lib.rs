@@ -1342,7 +1342,8 @@ impl ProviderError {
 
 /// `UnauthorizedClient` is the subscription block that triggers the API-key fallback (ADR 0004).
 /// `QuotaExhausted` is a subscription window (5 h or 7 d) that rejected the request, with no
-/// account left to move to; `RateLimited` is any other 429, which is transient.
+/// account left to move to; `RateLimited` is any other 429, which is transient. `Stalled` is a
+/// response that sent no byte, pings included, for the idle limit of the stream and was cut.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorKind {
@@ -1354,6 +1355,7 @@ pub enum ErrorKind {
     InvalidRequest,
     Network,
     Server,
+    Stalled,
 }
 
 #[cfg(test)]

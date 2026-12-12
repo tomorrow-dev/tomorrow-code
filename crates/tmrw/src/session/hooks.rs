@@ -1019,6 +1019,10 @@ impl ScopedSkill {
 }
 
 impl Tool for ScopedSkill {
+    fn deadline(&self) -> Option<std::time::Duration> {
+        self.inner.deadline()
+    }
+
     fn spec(&self) -> ToolSpec {
         self.inner.spec()
     }

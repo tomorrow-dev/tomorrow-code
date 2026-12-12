@@ -76,7 +76,14 @@ impl PromptTool {
         let answer = match &self.asker {
             Asker::Mcp(mcp) => {
                 let question = json!({ "tool_name": tool, "input": input, "tool_use_id": call });
-                let text = mcp.call(question).await.map_err(|error| {
+                let call = mcp.call(question);
+                let answered = match mcp.deadline() {
+                    Some(limit) => tokio::time::timeout(limit, call)
+                        .await
+                        .unwrap_or_else(|_| Err(format!("no answer within {} s", limit.as_secs()))),
+                    None => call.await,
+                };
+                let text = answered.map_err(|error| {
                     format!("Permission prompt tool {} failed: {error}", self.name)
                 })?;
                 serde_json::from_str::<Value>(&text).map_err(|error| {
