@@ -578,6 +578,7 @@ mod tests {
                 due_at: None,
                 objective: None,
                 project: Some("/home/me/tmrw".into()),
+                ticket: None,
                 outside_envelope: false,
                 detail,
             },

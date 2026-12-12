@@ -10,13 +10,14 @@ import {
   Show,
 } from "solid-js";
 import { ask, send, state } from "../../data";
+import { resolve } from "../../decisions";
 import { AgentLine } from "../../doing/Agent";
 import { itemOfTicket, workingOn } from "../../doing/rules";
 import { ago } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
-import { type Key, t } from "../../i18n";
+import { type Key, say as sayText, t } from "../../i18n";
 import { href, navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { ask as prompt, toast } from "../../ui";
@@ -137,6 +138,9 @@ export default function Item(props: {
   );
   const agents = () => workingOn(state.sessions, item().project, item().id);
   const branch = () => sessions().find((s) => s.branch)?.branch ?? "";
+  /** What waits for the person on this ticket: a framing question, a merge, a block, a budget. */
+  const waits = () =>
+    state.decisions.filter((d) => d.project === item().project && itemOfTicket(d.ticket) === item().id);
   const proved = () => item().criteria.filter((c) => c.proof !== null).length;
   const [pick, setPick] = createSignal(0);
   const [comment, setComment] = createSignal("");
@@ -338,6 +342,27 @@ export default function Item(props: {
 
       <Show when={item().body}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
       <Show when={item().proof?.summary}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
+
+      <For each={waits()}>
+        {(d) => (
+          <section class="wi-decision" aria-label={t("wi.decision")}>
+            <h3>{sayText(d.title)}</h3>
+            <Show when={d.recommended}>
+              {(rec) => (
+                <p>
+                  <span class="rec">{t("decide.recommended")}</span> {sayText(rec())}
+                </p>
+              )}
+            </Show>
+            <Show when={d.why}>{(why) => <p>{sayText(why())}</p>}</Show>
+            <div class="wi-acts">
+              <button class="btn primary" type="button" onClick={() => resolve([d])}>
+                {sayText(d.action)}
+              </button>
+            </div>
+          </section>
+        )}
+      </For>
 
       <Show when={decides()}>
         <section class="wi-decision" aria-label={t("wi.decision")}>

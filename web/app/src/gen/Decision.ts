@@ -26,4 +26,8 @@ if_no?: string,
 /**
  * When the recommendation applies by itself if nobody answers, in Unix seconds; absent when it waits.
  */
-due_at?: number, objective: string | null, project: string | null, outside_envelope: boolean, detail: Detail, };
+due_at?: number, objective: string | null, project: string | null, 
+/**
+ * The ticket it waits for (`tracked:<root>#item:<id>`…): its card shows it with a one-click answer.
+ */
+ticket?: string, outside_envelope: boolean, detail: Detail, };

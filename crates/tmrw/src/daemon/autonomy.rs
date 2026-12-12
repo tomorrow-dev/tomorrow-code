@@ -1246,6 +1246,7 @@ impl Executor {
                 question: json!({
                     "notice": format!("« {} » : {text}", Self::subject_of(pr)),
                     "subject": Self::subject_of(pr),
+                    "mission": Self::mission_of(pr),
                 }),
                 recommendation: None,
                 reversible: true,
@@ -1415,6 +1416,7 @@ impl Executor {
             question: json!({
                 "text": format!("L'agent a besoin de ton accord pour écrire et lancer des commandes dans le projet (« {subject} »)."),
                 "options": [GRANT, LATER],
+                "mission": Self::mission_of(pr),
             }),
             recommendation: Some(json!(GRANT)),
             reversible: true,
@@ -1696,6 +1698,7 @@ impl Executor {
                         estimate.announcement(),
                         remaining.unwrap_or_default()
                     ),
+                    "mission": ticket,
                 }),
                 recommendation: Some(json!("hold")),
                 reversible: true,

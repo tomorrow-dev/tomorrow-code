@@ -112,6 +112,10 @@ pub struct Decision {
     pub due_at: Option<i64>,
     pub objective: Option<String>,
     pub project: Option<String>,
+    /// The ticket it waits for (`tracked:<root>#item:<id>`…): its card shows it with a one-click answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ticket: Option<String>,
     pub outside_envelope: bool,
     pub detail: Detail,
 }

@@ -283,11 +283,6 @@ impl<'a> Planning<'a> {
     }
 }
 
-/// Whether `entry` is a question the person asked again after the delay had decided it.
-pub(super) fn reasked(entry: &InboxEntry) -> bool {
-    entry.question[REASKED].is_string()
-}
-
 /// The decision of the person, for the ledger of its mission, when `entry` is a question asked
 /// again and the person answered it (the delay takes the same recommendation as the first time):
 /// it takes the place of what the delay had chosen.

@@ -547,7 +547,7 @@ impl DaemonBackend {
             id: id.to_owned(),
             answer: answer.clone(),
         };
-        if self.jobs.command(&entry.session.0, &decide) {
+        if session_settles(&entry) && self.jobs.command(&entry.session.0, &decide) {
             let deltas = self.vue().decide_one_less(&format!("{INBOX}/{id}"));
             for delta in deltas {
                 let _ = self.live.send(delta);
@@ -1949,7 +1949,7 @@ impl Backend for DaemonBackend {
                 choice,
                 note,
                 edited,
-            } => match id.strip_prefix(&format!("{INBOX}/")) {
+            } => match inbox_id(&id) {
                 Some(entry) => self.settle(entry, choice, note).await.map(|()| None),
                 None => self.resolve(&id, choice, note, edited).map(|()| None),
             },
@@ -4404,23 +4404,43 @@ const ATTACHMENT_MAX: u64 = 100 * 1024 * 1024;
 
 /// The prefix of the decisions of the inbox in the Vue.
 const INBOX: &str = "inbox";
+
+/// The entry of the inbox a decision id names: `inbox/<id>` as the Vue gives it, or the bare id
+/// the cards, the notifications and `tmrw inbox` show. A request of a session is `<session>/<id>`.
+fn inbox_id(id: &str) -> Option<&str> {
+    match id.strip_prefix(&format!("{INBOX}/")) {
+        Some(entry) => Some(entry),
+        None => (!id.contains('/')).then_some(id),
+    }
+}
 /// The entries of the inbox read in one page, and how often the Vue reads them again.
 const INBOX_SHOWN: usize = 50;
 const INBOX_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Whether an entry of the inbox waits for a person, the only ones « T'attend » shows: a budget
-/// reached, a notice, a decision whose recommendation never applies by itself, and a question
-/// the person asked again (Redemander), delay or not. A delivery waits on its page of PRs, not
-/// in the queue.
+/// Whether an entry of the inbox shows in « À toi »: every one that waits (plan § 1, B1), a
+/// framing question or a question whose recommendation applies after a delay as much as a merge,
+/// a budget, a plan B or a notice. Only a call to approve does not: it waits for a person in its
+/// session, whose page shows it.
 fn blocks(entry: &tmrw_core::InboxEntry) -> bool {
+    entry.kind != tmrw_core::InboxKind::Permission
+}
+
+/// Whether the session of `entry` settles it itself, to take its answer back (a question it
+/// parked, a hand-off it climbed to): every other entry is the daemon's own (merge, framing,
+/// trust, budget, notice), settled in the journal at once, whatever session it names.
+fn session_settles(entry: &tmrw_core::InboxEntry) -> bool {
     use tmrw_core::InboxKind;
-    match entry.kind {
-        InboxKind::Budget | InboxKind::Notice | InboxKind::Trust => true,
-        InboxKind::Merge | InboxKind::Permission => false,
-        InboxKind::Question | InboxKind::Framing | InboxKind::Escalation | InboxKind::PlanB => {
-            entry.due_at.is_none() || super::planning::reasked(entry)
-        }
-    }
+    matches!(entry.kind, InboxKind::Question | InboxKind::Escalation)
+        && entry.question["options"].is_null()
+}
+
+/// The ticket an entry waits for, from what the pilot filed it with: its card shows it.
+fn entry_ticket(entry: &tmrw_core::InboxEntry) -> Option<String> {
+    ["mission", "ticket"]
+        .iter()
+        .filter_map(|key| entry.question[*key].as_str())
+        .find(|ticket| !ticket.is_empty() && !ticket.starts_with("node-"))
+        .map(str::to_owned)
 }
 
 /// Every entry of the inbox that waits, oldest first: the first page alone holds the leftovers
@@ -4677,6 +4697,7 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
         due_at: entry.due_at.map(|ms| ms / 1000),
         objective: None,
         project: Some(entry.project.clone()),
+        ticket: entry_ticket(entry),
         outside_envelope: !entry.reversible && entry.kind != InboxKind::Notice,
         detail,
     })
@@ -4846,6 +4867,7 @@ fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Dec
         due_at: None,
         objective: None,
         project: Some(head.project.clone()),
+        ticket: None,
         outside_envelope: false,
         detail,
     };
@@ -5320,6 +5342,7 @@ mod tests {
             due_at: None,
             objective: None,
             project: None,
+            ticket: None,
             outside_envelope: false,
             detail: Detail::Permission {
                 command: "rm -rf target".to_owned(),
@@ -5508,18 +5531,115 @@ mod inbox_tests {
         }
     }
 
+    /// Every kind of the inbox, listed by a match without a catch-all: a new kind fails to build
+    /// here until the contract below says where the web shows it.
+    fn every_kind() -> Vec<InboxKind> {
+        let all = [
+            InboxKind::Question,
+            InboxKind::Permission,
+            InboxKind::Framing,
+            InboxKind::Budget,
+            InboxKind::PlanB,
+            InboxKind::Escalation,
+            InboxKind::Notice,
+            InboxKind::Merge,
+            InboxKind::Trust,
+        ];
+        for kind in all {
+            match kind {
+                InboxKind::Question
+                | InboxKind::Permission
+                | InboxKind::Framing
+                | InboxKind::Budget
+                | InboxKind::PlanB
+                | InboxKind::Escalation
+                | InboxKind::Notice
+                | InboxKind::Merge
+                | InboxKind::Trust => {}
+            }
+        }
+        all.to_vec()
+    }
+
+    /// Contract of plan § 1 (B1): every wait of the daemon has its form in the web. Each kind of
+    /// the inbox is a decision of « À toi », with an answer in one click, a delay or not; a call to
+    /// approve is the one exception, shown by the page of its session. Each waiting state of a
+    /// node of the graph is one of these kinds: a gate is a framing question, a held PR a merge
+    /// or the permission its sessions lacked (a question).
     #[test]
-    fn only_what_waits_for_a_person_is_in_the_queue() {
-        let due = |kind, recommendation: Option<serde_json::Value>| InboxEntry {
-            due_at: recommendation.as_ref().map(|_| 9_000),
-            ..entry(kind, json!({}), recommendation)
-        };
-        assert!(!blocks(&due(InboxKind::Question, Some(json!("a")))));
-        assert!(blocks(&due(InboxKind::Question, None)));
-        assert!(!blocks(&due(InboxKind::Framing, Some(json!("a")))));
-        assert!(blocks(&due(InboxKind::Framing, None)));
-        assert!(!blocks(&due(InboxKind::Merge, None)));
-        assert!(blocks(&due(InboxKind::Budget, Some(json!("hold")))));
+    fn every_wait_of_the_daemon_has_a_web_form() {
+        use tmrw_store::NodeState;
+        for kind in every_kind() {
+            for due_at in [None, Some(9_000)] {
+                let waiting = InboxEntry {
+                    due_at,
+                    ..entry(
+                        kind,
+                        json!({ "text": "Q ?", "options": ["a", "b"], "notice": "n" }),
+                        Some(json!("a")),
+                    )
+                };
+                if kind == InboxKind::Permission {
+                    assert!(!blocks(&waiting), "a call to approve waits in its session");
+                    continue;
+                }
+                assert!(blocks(&waiting), "{kind:?} (due {due_at:?}) is not in « À toi »");
+                let decision = inbox_decision(&waiting)
+                    .unwrap_or_else(|| panic!("{kind:?} has no form in the web"));
+                assert!(!decision.title.is_empty(), "{kind:?} has no title");
+                assert!(!decision.action.is_empty(), "{kind:?} has no button");
+            }
+        }
+        for state in [
+            NodeState::Pending,
+            NodeState::Ready,
+            NodeState::Running,
+            NodeState::WaitingDecision,
+            NodeState::Done,
+            NodeState::Failed,
+            NodeState::Parked,
+        ] {
+            let kinds: &[InboxKind] = match state {
+                NodeState::WaitingDecision => {
+                    &[InboxKind::Framing, InboxKind::Merge, InboxKind::Question]
+                }
+                NodeState::Pending
+                | NodeState::Ready
+                | NodeState::Running
+                | NodeState::Done
+                | NodeState::Failed
+                | NodeState::Parked => &[],
+            };
+            for kind in kinds {
+                assert!(every_kind().contains(kind) && *kind != InboxKind::Permission);
+            }
+        }
+    }
+
+    #[test]
+    fn a_decision_is_resolved_by_the_id_shown_or_the_bare_one() {
+        assert_eq!(inbox_id("inbox/e1"), Some("e1"));
+        assert_eq!(inbox_id("e1"), Some("e1"));
+        assert_eq!(inbox_id("s1/req"), None);
+    }
+
+    #[test]
+    fn a_decision_of_the_pilot_names_its_ticket_and_settles_in_the_journal() {
+        let merge = entry(
+            InboxKind::Merge,
+            json!({ "subject": "Init", "mission": "tracked:/p#item:ab12", "hold": "adds a dependency" }),
+            Some(json!("merge")),
+        );
+        let decision = inbox_decision(&merge).unwrap();
+        assert_eq!(decision.ticket.as_deref(), Some("tracked:/p#item:ab12"));
+        assert_eq!(decision.recommended.as_deref(), Some("merge"));
+        assert!(!session_settles(&merge), "the merge is the daemon's, not the session's");
+        let parked = entry(InboxKind::Question, json!({ "questions": [] }), None);
+        assert!(session_settles(&parked));
+        let filed = entry(InboxKind::Question, json!({ "options": ["a"] }), None);
+        assert!(!session_settles(&filed));
+        let orphan = entry(InboxKind::Notice, json!({ "notice": "n", "mission": "node-3" }), None);
+        assert_eq!(entry_ticket(&orphan), None);
     }
 
     #[test]
