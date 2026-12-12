@@ -117,6 +117,15 @@ attendait des réponses invisibles.
   - Réglage explicite « bac à sable off » par projet, pour un projet de confiance sur une machine dédiée ;
     jamais par défaut.
 
+- **Organisation d'un agent autonome** (décidé le 2026-12-12) :
+  - Liste de tâches seulement quand l'étape compte au moins 3 actions distinctes (fin de l'obligation
+    systématique « Keep a task list » du workflow) ; la carte du ticket l'affiche en direct (x/y).
+  - Sous-agents autorisés pour : lecture et recherche en parallèle (lecture seule, résumé rendu) ; morceaux
+    indépendants d'une étape (chacun dans son espace, l'agent principal assemble) ; avis à froid sur une
+    erreur qui résiste ; écriture ou lancement des tests pendant que l'agent code.
+  - Bornes : au plus 3 sous-agents à la fois par agent, décomptés du budget du ticket, visibles sous le
+    ticket ; pas de sous-agent de sous-agent.
+
 ## Consequences
 
 Renommage dans le TUI, le web, la CLI (`tmrw pilot` garde son nom en alias de `tmrw autopilot`), la config
