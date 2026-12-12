@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use tmrw_web_types::{
     Backlog, BacklogAssignee, BacklogCriterion, BacklogDecision, BacklogHealth, BacklogHorizon,
     BacklogItem, BacklogLink, BacklogMilestone, BacklogPriority, BacklogSheet, BacklogSkillUse,
-    BacklogStatus, BacklogSubtask, BacklogVerdict, BacklogWip, ChartBy, ChartKind, FirstRunAt,
-    ItemProof, ProjectView, ProposedSkill, SavedView, ViewChart, ViewGroup, ViewLayout, ViewSort,
+    BacklogStatus, BacklogStep, BacklogSubtask, BacklogVerdict, BacklogWip, ChartBy, ChartKind,
+    FirstRunAt, ItemProof, ProjectView, ProposedSkill, SavedView, ViewChart, ViewGroup, ViewLayout,
+    ViewSort,
 };
 use tmrw_work::flow::{self, DAY, WEEK};
 use tmrw_work::{
@@ -101,12 +102,15 @@ fn items_of(
 /// The backlogs of `roots`; a project with no tracked files, or unreadable ones, adds nothing, and a
 /// worktree of a project is not a project. `parallel` gives the agents a project runs at once,
 /// from which its limit of items in progress is deduced.
-/// The tracked backlogs of `roots`, each item done with the day `journal` saw it delivered.
+/// The tracked backlogs of `roots`, each item done with the day `journal` saw it delivered, and
+/// with its steps from the task graph of the journal at `graph`.
 pub(super) fn read(
     roots: &[PathBuf],
     journal: &Flow,
+    graph: &Path,
     parallel: impl Fn(&Path) -> usize,
 ) -> Backlog {
+    let mut steps = tmrw_store::ticket_steps(graph).unwrap_or_default();
     let done_at: std::collections::BTreeMap<&str, i64> = journal
         .deliveries
         .iter()
@@ -171,7 +175,8 @@ pub(super) fn read(
             let done = (item.status == Status::Done)
                 .then(|| done_at.get(ticket(root, &item.id).as_str()).copied())
                 .flatten();
-            web_item(&store, item, &items, &project, done)
+            let steps = steps.remove(&ticket(root, &item.id)).unwrap_or_default();
+            web_item(&store, item, &items, &project, done, steps)
         }));
         if let (Ok(wip), Ok(board)) = (store.wip_limit(parallel(root)), store.board()) {
             backlog.wip.insert(
@@ -748,6 +753,7 @@ fn web_item(
     items: &[Item],
     project: &str,
     done_at: Option<i64>,
+    steps: Vec<tmrw_store::TicketStep>,
 ) -> BacklogItem {
     let effective = Effective::of(item, items, None);
     BacklogItem {
@@ -800,6 +806,16 @@ fn web_item(
         updated_at: updated_at(store, &item.id),
         done_at,
         body: body_of(&item.body),
+        steps: steps
+            .into_iter()
+            .map(|step| BacklogStep {
+                title: step.title,
+                state: step.state.name().to_owned(),
+                session: step.session_id,
+                started_at: step.started_at.map(|ms| ms / 1000),
+                ended_at: step.ended_at.map(|ms| ms / 1000),
+            })
+            .collect(),
     }
 }
 
@@ -1167,7 +1183,7 @@ mod tests {
         let roots = [root.to_path_buf()];
         assert_eq!(write_health(&roots, &journal, now), ["m1"]);
         assert!(write_health(&roots, &journal, now).is_empty());
-        let read = read(&roots, &Flow::default(), |_| 1);
+        let read = read(&roots, &Flow::default(), Path::new(""), |_| 1);
         assert_eq!(read.milestones[0].health, Some(BacklogHealth::Amber));
         assert_eq!(health_of(&roots, &journal, now)[0].title, "Beta");
         let figures = metrics(root, "milestone:m1", &journal, now).unwrap();
@@ -1296,7 +1312,12 @@ mod tests {
         }
         std::fs::write(tree.join(".git"), "gitdir: ../../../.git/worktrees/x\n").unwrap();
         let roots = [tree.clone(), root.clone()];
-        assert_eq!(read(&roots, &Flow::default(), |_| 1).items.len(), 1);
+        assert_eq!(
+            read(&roots, &Flow::default(), Path::new(""), |_| 1)
+                .items
+                .len(),
+            1
+        );
         let id = TrackedStore::open(&root).items().unwrap().remove(0).id;
         assert_eq!(owner(&roots, &id), Some(root));
     }
@@ -1335,15 +1356,27 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            read(&[root.to_path_buf()], &Flow::default(), |_| 1).skills[0].name,
+            read(
+                &[root.to_path_buf()],
+                &Flow::default(),
+                Path::new(""),
+                |_| 1
+            )
+            .skills[0]
+                .name,
             "steps"
         );
         keep_skill(root, "steps").unwrap();
         assert!(root.join(".tmrw/skills/steps/SKILL.md").is_file());
         assert!(
-            read(&[root.to_path_buf()], &Flow::default(), |_| 1)
-                .skills
-                .is_empty()
+            read(
+                &[root.to_path_buf()],
+                &Flow::default(),
+                Path::new(""),
+                |_| 1
+            )
+            .skills
+            .is_empty()
         );
     }
 
@@ -1367,11 +1400,18 @@ mod tests {
         );
         propose(other.path(), Some("ship it")).unwrap();
         assert_eq!(
-            read(&[other.path().to_path_buf()], &Flow::default(), |_| 1).items[0].title,
+            read(
+                &[other.path().to_path_buf()],
+                &Flow::default(),
+                Path::new(""),
+                |_| 1
+            )
+            .items[0]
+                .title,
             "Ship it"
         );
 
-        let backlog = read(&roots, &Flow::default(), |_| 1);
+        let backlog = read(&roots, &Flow::default(), Path::new(""), |_| 1);
         assert_eq!(backlog.items.len(), 2);
         assert_eq!(backlog.items[0].title, "one");
         assert_eq!(backlog.items[0].project, root.display().to_string());
@@ -1389,11 +1429,21 @@ mod tests {
         place(&root, &two, Some(&one), None).unwrap();
         rename(&root, &one, "uno").unwrap();
         remove(&root, &one).unwrap();
-        assert_eq!(read(&roots, &Flow::default(), |_| 1).items.len(), 1);
+        assert_eq!(
+            read(&roots, &Flow::default(), Path::new(""), |_| 1)
+                .items
+                .len(),
+            1
+        );
         restore(&root, &one).unwrap();
-        assert_eq!(read(&roots, &Flow::default(), |_| 1).items.len(), 2);
+        assert_eq!(
+            read(&roots, &Flow::default(), Path::new(""), |_| 1)
+                .items
+                .len(),
+            2
+        );
 
-        let backlog = read(&roots, &Flow::default(), |_| 1);
+        let backlog = read(&roots, &Flow::default(), Path::new(""), |_| 1);
         assert_eq!(backlog.items[0].id, two);
         assert_eq!(backlog.items[0].assignee, BacklogAssignee::You);
         let now = std::time::SystemTime::now()

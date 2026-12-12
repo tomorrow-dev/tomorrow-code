@@ -25,6 +25,7 @@ const row = (title: string, status: BacklogItem["status"], extra: Partial<Row> =
     lane: null,
     fields: {},
     inferred: [],
+    steps: [],
     sheet: {
       goal: null,
       out_of_scope: [],

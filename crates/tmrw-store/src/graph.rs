@@ -196,6 +196,59 @@ pub struct TaskGraph {
     deps: BTreeMap<NodeId, BTreeSet<NodeId>>,
 }
 
+/// A PR node of a ticket as a page shows it: where it stands and when it ran, in Unix milliseconds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TicketStep {
+    pub title: String,
+    pub state: NodeState,
+    pub session_id: Option<String>,
+    pub started_at: Option<i64>,
+    pub ended_at: Option<i64>,
+}
+
+/// The PR nodes of every ticket of the journal at `path`, in the order they were planned, read in
+/// one query without rebuilding the graph; none when there is no journal yet.
+pub fn ticket_steps(path: impl AsRef<Path>) -> Result<BTreeMap<String, Vec<TicketStep>>, Error> {
+    if !path.as_ref().is_file() {
+        return Ok(BTreeMap::new());
+    }
+    let conn = connect(path.as_ref())?;
+    let mut statement = conn.prepare(
+        "WITH last AS (SELECT node_id, MAX(seq) AS seq FROM task_node_events
+                       WHERE node_id > 0 GROUP BY node_id)
+         SELECT e.ticket, e.title, e.state, e.session_id,
+                (SELECT MIN(s.created_at) FROM task_node_events s
+                 WHERE s.node_id = e.node_id AND s.state = 'running'),
+                (SELECT MAX(r.created_at) FROM task_runs r WHERE r.node_id = e.node_id)
+         FROM last JOIN task_node_events e ON e.seq = last.seq
+         WHERE e.kind = 'pr' AND e.ticket IS NOT NULL
+         ORDER BY e.node_id",
+    )?;
+    let rows = statement.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(2)?,
+            TicketStep {
+                title: row.get(1)?,
+                state: NodeState::Pending,
+                session_id: row.get(3)?,
+                started_at: row.get(4)?,
+                ended_at: row.get(5)?,
+            },
+        ))
+    })?;
+    let mut steps: BTreeMap<String, Vec<TicketStep>> = BTreeMap::new();
+    for row in rows {
+        let (ticket, state, mut step) = row?;
+        let Some(state) = NodeState::parse(&state) else {
+            continue;
+        };
+        step.state = state;
+        steps.entry(ticket).or_default().push(step);
+    }
+    Ok(steps)
+}
+
 impl TaskGraph {
     /// Opens the journal at `path` and rebuilds the graph from it.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {
@@ -519,6 +572,38 @@ mod tests {
             worktree: None,
             branch: None,
         }
+    }
+
+    #[test]
+    fn the_steps_of_a_ticket_are_its_pr_nodes_in_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let mut graph = TaskGraph::open(&path).unwrap();
+        let pr = |title: &str| NewNode {
+            kind: NodeKind::Pr,
+            ticket: Some("t#1".into()),
+            ..node(title, vec![])
+        };
+        let first = graph.add(pr("a")).unwrap();
+        graph.add(pr("b")).unwrap();
+        graph.add(node("plan", vec![])).unwrap();
+        graph.start(first, "s1", None, None).unwrap();
+        let run = TaskRun {
+            node: first,
+            session_id: "s1".into(),
+            issue: "merged".into(),
+            cost_micro_usd: None,
+            proofs: vec![],
+        };
+        graph.finish(first, true, run).unwrap();
+        let steps = ticket_steps(&path).unwrap().remove("t#1").unwrap();
+        assert_eq!(steps.len(), 2);
+        assert_eq!(steps[0].title, "a");
+        assert_eq!(steps[0].state, NodeState::Done);
+        assert_eq!(steps[0].session_id.as_deref(), Some("s1"));
+        assert!(steps[0].started_at.is_some() && steps[0].ended_at.is_some());
+        assert_eq!(steps[1].state, NodeState::Pending);
+        assert_eq!(steps[1].started_at, None);
     }
 
     #[test]

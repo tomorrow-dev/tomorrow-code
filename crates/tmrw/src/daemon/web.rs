@@ -3388,15 +3388,19 @@ impl Backend for DaemonBackend {
         let root = PathBuf::from(&delivery.project);
         let link = format!("/pull/{number}");
         let journal = super::productivity::Productivity::new(&self.data).flow();
-        if let Some(item) = super::backlog::read(std::slice::from_ref(&root), &journal, |_| 1)
-            .items
-            .into_iter()
-            .find(|item| {
-                item.links
-                    .iter()
-                    .any(|l| l.kind == "pr" && l.url.ends_with(&link))
-            })
-        {
+        if let Some(item) = super::backlog::read(
+            std::slice::from_ref(&root),
+            &journal,
+            &self.data.join("journal.db"),
+            |_| 1,
+        )
+        .items
+        .into_iter()
+        .find(|item| {
+            item.links
+                .iter()
+                .any(|l| l.kind == "pr" && l.url.ends_with(&link))
+        }) {
             delivery.proof = item.proof;
             delivery.item = Some(item.id);
         }
@@ -3448,9 +3452,12 @@ impl Backend for DaemonBackend {
             .map(PathBuf::from)
             .collect();
         let journal = super::productivity::Productivity::new(&self.data).flow();
-        Some(super::backlog::read(&roots, &journal, |root| {
-            share_of(&self.data, root).map_or(1, |share| share.places())
-        }))
+        Some(super::backlog::read(
+            &roots,
+            &journal,
+            &self.data.join("journal.db"),
+            |root| share_of(&self.data, root).map_or(1, |share| share.places()),
+        ))
     }
 
     fn backlog_metrics(

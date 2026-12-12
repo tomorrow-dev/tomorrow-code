@@ -27,6 +27,7 @@ const item = (id: string, title: string, project = "/p/a"): BacklogItem => ({
   lane: null,
   fields: {},
   inferred: [],
+  steps: [],
   sheet: {
     goal: null,
     out_of_scope: [],

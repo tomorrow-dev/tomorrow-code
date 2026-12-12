@@ -5,6 +5,7 @@ import type { BacklogLink } from "./BacklogLink";
 import type { BacklogPriority } from "./BacklogPriority";
 import type { BacklogSheet } from "./BacklogSheet";
 import type { BacklogStatus } from "./BacklogStatus";
+import type { BacklogStep } from "./BacklogStep";
 import type { ItemProof } from "./ItemProof";
 
 /**
@@ -60,6 +61,10 @@ inferred: Array<string>,
  * What the framing wrote.
  */
 sheet: BacklogSheet, 
+/**
+ * Its steps, the PR nodes of its ticket in the order planned; empty before the pilot plans it.
+ */
+steps: Array<BacklogStep>, 
 /**
  * The Markdown under the frontmatter of the item file, cut to 4 KB with « … »; absent when empty.
  */

@@ -27,6 +27,7 @@ const item = (over: Partial<BacklogItem>): BacklogItem => ({
   lane: null,
   fields: {},
   inferred: [],
+  steps: [],
   sheet: {
     goal: null,
     out_of_scope: [],

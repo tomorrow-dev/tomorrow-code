@@ -764,6 +764,21 @@ pub struct ProposedSkill {
     pub description: String,
 }
 
+/// One step of an item: a PR node the pilot planned for it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogStep {
+    pub title: String,
+    /// The state of the node: `pending`, `ready`, `running`, `waiting_decision`, `done`, `failed`, `parked`.
+    pub state: String,
+    /// The session that runs it now, or ran it last.
+    pub session: Option<String>,
+    /// When it first ran, in Unix seconds.
+    pub started_at: Option<i64>,
+    /// When its last run ended, in Unix seconds.
+    pub ended_at: Option<i64>,
+}
+
 /// An item of `.tmrw/backlog/` of a project.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -803,6 +818,9 @@ pub struct BacklogItem {
     pub inferred: Vec<String>,
     /// What the framing wrote.
     pub sheet: BacklogSheet,
+    /// Its steps, the PR nodes of its ticket in the order planned; empty before the pilot plans it.
+    #[serde(default)]
+    pub steps: Vec<BacklogStep>,
     /// The Markdown under the frontmatter of the item file, cut to 4 KB with « … »; absent when empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
