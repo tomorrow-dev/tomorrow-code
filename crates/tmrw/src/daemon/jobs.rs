@@ -77,6 +77,14 @@ impl JobState {
 }
 
 impl Card {
+    /// Counts the end of a session the daemon lost when it stopped: a crash, except for a session
+    /// of the pilot, which the service took down with it and which goes on.
+    fn lost(&mut self) {
+        if !self.pilot {
+            self.crashes += 1;
+        }
+    }
+
     /// Whether the session is in a turn at `now` (seconds): working, or starting for less than
     /// [`START_GRACE`]. A session that waits for the person is not.
     fn in_turn(&self, now: u64) -> bool {
@@ -117,6 +125,9 @@ pub struct Card {
     /// in the file only.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pilot: bool,
+    /// The person stopped the session last time it ended; kept in the file only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stopped: bool,
 }
 
 impl Card {
@@ -491,7 +502,7 @@ impl Jobs {
                 let Some(job) = inner.jobs.get_mut(&id) else {
                     continue;
                 };
-                job.card.crashes += 1;
+                job.card.lost();
                 if job.card.crashes >= MAX_CRASHES {
                     job.card.waiting_for = Some(CRASH_LOOP.to_owned());
                     job.card.updated = now();
@@ -520,6 +531,12 @@ impl Jobs {
                 let Some(success) = guardian.ended() else {
                     return false;
                 };
+                let pilot = self.lock().jobs.get(id).is_some_and(|job| job.card.pilot);
+                if pilot && guardian.killed() {
+                    // The service took the worker down with it: the pilot's session goes on.
+                    guardian.clean();
+                    return false;
+                }
                 guardian.clean();
                 let mut inner = self.lock();
                 if let Some(job) = inner.jobs.get_mut(id) {
@@ -701,6 +718,7 @@ impl Jobs {
             updated: now(),
             args: launch.args.clone(),
             pilot,
+            stopped: false,
         };
         self.write_card(&card);
         inner.jobs.insert(
@@ -861,6 +879,7 @@ impl Jobs {
             } else if !job.stopping {
                 job.card.crashes += 1;
             }
+            job.card.stopped = job.stopping;
             if job.card.kind == Kind::Background && !job.stopping && !job.card.pilot {
                 self.notice_end(job, success, &tail);
             }
@@ -1143,6 +1162,7 @@ impl Jobs {
                 updated: now(),
                 args: Vec::new(),
                 pilot: false,
+                stopped: false,
             };
             Job {
                 launch: Launch {
@@ -1443,6 +1463,7 @@ mod tests {
             updated: 1,
             args: Vec::new(),
             pilot: false,
+            stopped: false,
         }
     }
 
@@ -1467,6 +1488,23 @@ mod tests {
         assert_eq!(after[0].state, JobState::Exited);
         assert_eq!(after[0].crashes, MAX_CRASHES);
         assert_eq!(after[0].waiting_for.as_deref(), Some(CRASH_LOOP));
+    }
+
+    #[test]
+    fn a_session_of_the_pilot_lost_with_the_daemon_is_no_crash() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut person = card("p", dir.path(), JobState::Working, 0);
+        person.lost();
+        assert_eq!(person.crashes, 1);
+        let mut pilot = card("q", dir.path(), JobState::Working, 0);
+        pilot.pilot = true;
+        for _ in 0..MAX_CRASHES {
+            pilot.lost();
+        }
+        assert_eq!(
+            pilot.crashes, 0,
+            "a restart of the service never blocks the pilot"
+        );
     }
 
     #[test]

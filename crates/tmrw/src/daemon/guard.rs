@@ -200,6 +200,12 @@ impl Guardian {
         Some(exit_success(&text))
     }
 
+    /// Whether the program of a guardian that is gone was killed by a signal: the service that
+    /// stopped took it down, it did not fail on its own.
+    pub fn killed(&self) -> bool {
+        std::fs::read_to_string(self.exit_file()).is_ok_and(|text| exit_killed(&text))
+    }
+
     /// Removes what the guardian left.
     pub fn clean(&self) {
         let _ = std::fs::remove_file(&self.socket);
@@ -291,6 +297,13 @@ fn hand_over(stream: &UnixStream, master: &OwnedFd, pid: u32, replay: &[u8]) -> 
     stream.write_all(replay)
 }
 
+/// Whether the end line `{"exit":…}` says a signal ended the program: it has no exit code.
+fn exit_killed(text: &str) -> bool {
+    text.lines()
+        .find_map(|line| serde_json::from_str::<Value>(line).ok())
+        .is_some_and(|end| end["exit"] == -1)
+}
+
 /// Whether the end line `{"exit":…}` says the program succeeded.
 pub fn exit_success(text: &str) -> bool {
     text.lines()
@@ -312,4 +325,17 @@ pub async fn wait_end(link: UnixStream, guardian: Guardian) -> bool {
         return guardian.ended().unwrap_or(false);
     }
     exit_success(&line)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_end_without_exit_code_was_a_signal() {
+        assert!(exit_killed("{\"exit\":-1}\n"));
+        assert!(!exit_killed("{\"exit\":1}\n"));
+        assert!(!exit_killed("{\"exit\":0}\n"));
+        assert!(exit_success("{\"exit\":0}\n"));
+    }
 }

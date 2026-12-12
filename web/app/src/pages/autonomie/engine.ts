@@ -70,7 +70,7 @@ export interface Engine {
   queued: number;
   /** The title of the next item of the queue. */
   next: string | null;
-  /** The title the stop speaks of (an item that failed twice). */
+  /** The title the stop speaks of (an item that keeps failing). */
   detail: string | null;
 }
 

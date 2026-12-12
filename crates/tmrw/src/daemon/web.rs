@@ -4075,6 +4075,7 @@ fn away_row(away: &super::routing::Away) -> Session {
         updated: 0,
         args: Vec::new(),
         pilot: false,
+        stopped: false,
     });
     Session {
         project: away.project.clone(),
@@ -5414,6 +5415,7 @@ mod tests {
             updated: 0,
             args: Vec::new(),
             pilot: false,
+            stopped: false,
         };
         assert_eq!(row(&card(JobState::Idle, None)).state, SessionState::Idle);
         let asking = row(&card(JobState::Waiting, Some("permission")));
@@ -5442,6 +5444,7 @@ mod tests {
             updated: 0,
             args: Vec::new(),
             pilot: false,
+            stopped: false,
         };
         let mut vue = Vue::default();
         vue.refresh(

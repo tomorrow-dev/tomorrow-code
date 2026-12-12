@@ -413,9 +413,12 @@ impl Failures {
         }
     }
 
-    /// Notes that an attempt failed on `cause`; true when the attempt before failed on the same.
-    pub(super) fn again(&self, cause: &str) -> bool {
-        let same = std::fs::read_to_string(&self.cause).is_ok_and(|before| before == cause);
+    /// Notes that an attempt with `met` criteria met failed on `cause`; true when the attempt
+    /// before failed on the same and this one met no new criterion.
+    pub(super) fn again(&self, cause: &str, met: usize) -> bool {
+        let progressed = met > self.read().1;
+        let same =
+            !progressed && std::fs::read_to_string(&self.cause).is_ok_and(|before| before == cause);
         let _ = std::fs::write(&self.cause, cause);
         same
     }
@@ -435,11 +438,11 @@ impl Failures {
     }
 
     /// Settles an attempt that ended unfinished with `met` criteria met: it failed only when it
-    /// met no new criterion, since an executor meets one criterion per session. Returns the
-    /// failed attempts.
+    /// met no new criterion, since an executor meets one criterion per session; a new criterion
+    /// is progress and starts the count again. Returns the failed attempts.
     pub(super) fn settle(&self, met: usize) -> u32 {
         let (count, best) = self.read();
-        let count = if met > best { count } else { count + 1 };
+        let count = if met > best { 0 } else { count + 1 };
         let _ = std::fs::write(&self.file, format!("{count} {}", met.max(best)));
         count
     }
@@ -654,6 +657,11 @@ mod tests {
         assert_eq!(failures.settle(4), 2);
         assert_eq!(Failures::of(&journal, 4).count(), 2);
         assert_eq!(Failures::of(&journal, 5).count(), 0);
+        assert_eq!(
+            failures.settle(6),
+            0,
+            "a proven criterion starts the count again"
+        );
     }
 
     #[test]
@@ -662,16 +670,22 @@ mod tests {
         let journal = dir.path().join("journal.db");
         let failures = Failures::of(&journal, 4);
         let red = "The proof commands failed:\n- web-2: the page calls the API (proof failed)";
-        assert!(!failures.again(red), "a first failure is tried again");
+        assert!(!failures.again(red, 0), "a first failure is tried again");
         assert!(
-            Failures::of(&journal, 4).again(red),
+            Failures::of(&journal, 4).again(red, 0),
             "the same cause twice stops"
         );
         assert!(
-            !failures.again("The proof failed: `npm test`"),
+            !failures.again("The proof failed: `npm test`", 0),
             "another cause"
         );
-        assert!(!Failures::of(&journal, 5).again(red), "another node");
+        assert!(!Failures::of(&journal, 5).again(red, 0), "another node");
+        failures.again(red, 0);
+        failures.settle(0);
+        assert!(
+            !failures.again(red, 1),
+            "a session that delivered a criterion then stopped is no repeat"
+        );
     }
 
     #[test]

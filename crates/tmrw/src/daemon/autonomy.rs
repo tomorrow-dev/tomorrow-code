@@ -313,18 +313,21 @@ impl Executor {
                 self.transitions
                     .record(&ticket, Change::Status(Status::Doing));
             }
-            for (ticket, change) in unmerged_done(&self.graph, |ticket| {
-                super::pilot::tracked_item(ticket).is_some_and(|(root, id)| {
-                    tmrw_work::TrackedStore::open(Path::new(root))
-                        .items()
-                        .is_ok_and(|items| {
-                            items
-                                .iter()
-                                .any(|item| item.id == id && item.status == Status::Done)
-                        })
-                })
-            }) {
+            for (ticket, change) in
+                unmerged_done(&self.graph, |ticket| item_is(ticket, Status::Done))
+            {
                 self.transitions.record(&ticket, change);
+            }
+            for ticket in orphans(&self.graph, |ticket| item_is(ticket, Status::Doing)) {
+                if let Some(log) = &self.log {
+                    log(&format!(
+                        "[autonomy] {ticket} was doing with nothing working on it, back to todo"
+                    ));
+                }
+                self.transitions.record(
+                    &ticket,
+                    Change::Abandoned("nothing worked on it any more; it starts again".to_owned()),
+                );
             }
             for gone in abandoned(&self.graph, &mut self.reported) {
                 let change = self.give_back(&gone);
@@ -376,16 +379,17 @@ impl Executor {
         .filter(|says| !says.is_empty());
         if gone.reason.starts_with(review::SAME_TWICE) {
             Change::Blocked(gone.reason.clone())
-        } else if gone.failed >= ATTEMPTS {
+        } else if gone.streak.blocks() {
             let reason = says.as_deref().unwrap_or(&gone.reason);
             Change::Blocked(format!(
-                "stopped after {} failed attempts: {reason}",
-                gone.failed
+                "stopped after {} failures in a row without progress: {reason}",
+                gone.streak.failures()
             ))
         } else if let Some(says) = says.filter(|_| self.supervised(gone.node)) {
             Change::Blocked(says)
         } else {
-            Change::Abandoned(gone.reason.clone())
+            let pause = gone.streak.pause().unwrap_or_default().as_secs() / 60;
+            Change::Abandoned(format!("{}; it starts again in {pause} min", gone.reason))
         }
     }
 
@@ -449,6 +453,13 @@ impl Executor {
                 {
                     self.resume(&node)
                 }
+                // Parked for a lost heartbeat, and its session will not answer again: the node
+                // starts again instead of holding its place with nothing working on it.
+                (NodeState::Parked, card)
+                    if card.is_none_or(|card| card.state == JobState::Exited) =>
+                {
+                    self.take_back(&node)
+                }
                 _ => Ok(()),
             };
             if let Err(error) = result {
@@ -458,6 +469,17 @@ impl Executor {
                 });
             }
         }
+    }
+
+    /// Starts again a node nothing works on any more.
+    fn take_back(&mut self, node: &TaskNode) -> Result<(), tmrw_store::Error> {
+        if let Some(log) = &self.log {
+            log(&format!(
+                "[autonomy] node {} lost its session, it starts again",
+                node.id.0
+            ));
+        }
+        self.graph.requeue(node.id)
     }
 
     /// The workflows started by hand end with their session: done when it exited clean, failed
@@ -505,6 +527,17 @@ impl Executor {
     /// A running node whose session ended or went quiet.
     fn follow(&mut self, node: &TaskNode, card: &Card) -> Result<(), tmrw_store::Error> {
         match card.state {
+            JobState::Exited
+                if card.stopped && matches!(node.kind, NodeKind::Plan | NodeKind::Pr) =>
+            {
+                let issue = super::relaunch::Interruption::Person.issue();
+                self.graph
+                    .finish(node.id, false, Self::run_of(node, &card.id, issue))?;
+                self.publish(&Event::TaskFinished {
+                    node: node.id.0,
+                    success: false,
+                });
+            }
             JobState::Exited => {
                 let mut success = card.crashes == 0;
                 if success && node.kind == NodeKind::Plan {
@@ -814,7 +847,12 @@ impl Executor {
     /// in a row stops the PR: another attempt would spend the quota on it again, the person
     /// decides (the pilot of the project stops, the item is blocked with the cause).
     fn retry(&mut self, pr: &TaskNode, card: &Card, report: &str) -> Result<(), tmrw_store::Error> {
-        if review::Failures::of(&self.journal, pr.id.0).again(report) {
+        let met = self
+            .criteria(pr)
+            .iter()
+            .filter(|criterion| criterion.passes)
+            .count();
+        if review::Failures::of(&self.journal, pr.id.0).again(report, met) {
             let issue = format!("{}: {}", review::SAME_TWICE, report.replace('\n', " "));
             self.graph
                 .finish(pr.id, false, Self::run_of(pr, &card.id, &issue))?;
@@ -824,11 +862,6 @@ impl Executor {
             });
             return Ok(());
         }
-        let met = self
-            .criteria(pr)
-            .iter()
-            .filter(|criterion| criterion.passes)
-            .count();
         let failures = review::Failures::of(&self.journal, pr.id.0).settle(met);
         if failures >= ATTEMPTS && !self.supervised(pr.id) {
             let event = SupervisorEvent::AttemptsExhausted { attempts: failures };
@@ -2317,6 +2350,19 @@ fn unmerged_done(graph: &TaskGraph, is_done: impl Fn(&str) -> bool) -> Vec<(Stri
         .collect()
 }
 
+/// Whether the tracked item `ticket` names has `status` in its backlog.
+fn item_is(ticket: &str, status: Status) -> bool {
+    super::pilot::tracked_item(ticket).is_some_and(|(root, id)| {
+        tmrw_work::TrackedStore::open(Path::new(root))
+            .items()
+            .is_ok_and(|items| {
+                items
+                    .iter()
+                    .any(|item| item.id == id && item.status == status)
+            })
+    })
+}
+
 /// A tracked item nothing works on any more, whose last attempt failed.
 #[derive(Debug, PartialEq, Eq)]
 struct Abandoned {
@@ -2324,14 +2370,14 @@ struct Abandoned {
     /// The node whose failure ended it.
     node: NodeId,
     reason: String,
-    /// How many of its plan and PR nodes failed.
-    failed: u32,
+    /// Its endings since its last delivered PR.
+    streak: super::relaunch::Streak,
 }
 
 /// The tickets of the tracked backlog that nothing works on any more and whose last attempt
 /// failed, each with why, once per failed node. A node behind a failed one works on nothing.
 fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<Abandoned> {
-    let mut by_ticket: BTreeMap<&str, (bool, Option<&TaskNode>, u32)> = BTreeMap::new();
+    let mut by_ticket: BTreeMap<&str, (bool, Option<&TaskNode>)> = BTreeMap::new();
     for node in graph.nodes() {
         let Some(ticket) = node
             .ticket
@@ -2345,11 +2391,10 @@ fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<Abandone
             !matches!(node.state, NodeState::Done | NodeState::Failed) && !graph.stranded(node.id);
         if node.state == NodeState::Failed && matches!(node.kind, NodeKind::Plan | NodeKind::Pr) {
             entry.1 = Some(node);
-            entry.2 += 1;
         }
     }
     let mut out = Vec::new();
-    for (ticket, (active, failed, count)) in by_ticket {
+    for (ticket, (active, failed)) in by_ticket {
         let Some(failed) = failed.filter(|_| !active) else {
             continue;
         };
@@ -2365,10 +2410,41 @@ fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<Abandone
             ticket: ticket.to_owned(),
             node: failed.id,
             reason,
-            failed: count,
+            streak: super::relaunch::Streak::of(graph, ticket),
         });
     }
     out
+}
+
+/// The tracked tickets `doing` (as `is_doing` reads the backlog) the graph worked on and on which
+/// no node works any more, whose last plan or PR neither failed nor delivered: the daemon stopped in the middle, or the node was
+/// lost. They go back to `todo` and no longer hold a place under the limit of items in progress.
+fn orphans(graph: &TaskGraph, is_doing: impl Fn(&str) -> bool) -> Vec<String> {
+    let mut by_ticket: BTreeMap<&str, (bool, bool)> = BTreeMap::new();
+    for node in graph.nodes() {
+        let Some(ticket) = node
+            .ticket
+            .as_deref()
+            .filter(|ticket| super::pilot::tracked_item(ticket).is_some())
+        else {
+            continue;
+        };
+        let entry = by_ticket.entry(ticket).or_default();
+        entry.0 |=
+            !matches!(node.state, NodeState::Done | NodeState::Failed) && !graph.stranded(node.id);
+        if matches!(node.kind, NodeKind::Plan | NodeKind::Pr) {
+            // A failure is given back by `abandoned`, a delivered PR by the merge.
+            entry.1 = node.state == NodeState::Failed
+                || (node.state == NodeState::Done && node.kind == NodeKind::Pr);
+        }
+    }
+    by_ticket
+        .into_iter()
+        .filter(|(_, (live, settled))| !live && !settled)
+        .map(|(ticket, _)| ticket)
+        .filter(|ticket| is_doing(ticket))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The worktree and the branch of a PR node: the handle of its item, with the node when another
@@ -2552,7 +2628,7 @@ mod tests {
                 ticket: ticket.to_owned(),
                 node: pr,
                 reason: "attempts exhausted".to_owned(),
-                failed: 1
+                streak: super::super::relaunch::Streak::of(&graph, ticket),
             }]
         );
         assert!(abandoned(&graph, &mut reported).is_empty(), "told once");
@@ -2578,11 +2654,84 @@ mod tests {
             counts.extend(
                 abandoned(&graph, &mut reported)
                     .iter()
-                    .map(|out| out.failed),
+                    .map(|out| out.streak.failures()),
             );
         }
         assert_eq!(counts, [1, 2, 3]);
         assert!(counts.last().is_some_and(|count| *count >= ATTEMPTS));
+    }
+
+    #[test]
+    fn a_doing_item_nothing_works_on_goes_back_to_todo() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let doing = |_: &str| true;
+        assert!(
+            orphans(&graph, doing).is_empty(),
+            "never worked on by the pilot"
+        );
+        let plan = node(&mut graph, NodeKind::Plan, ticket);
+        let pr = node(&mut graph, NodeKind::Pr, ticket);
+        graph.finish(plan, true, run(plan, "exited")).unwrap();
+        assert!(orphans(&graph, doing).is_empty(), "its PR is ready");
+        graph.park(pr).unwrap();
+        assert!(
+            orphans(&graph, doing).is_empty(),
+            "parked, it is taken back first"
+        );
+        graph.finish(pr, false, run(pr, "crash loop")).unwrap();
+        assert!(orphans(&graph, doing).is_empty(), "a failure is given back");
+        let lone = "tracked:/p#item:a1b2";
+        let plan = node(&mut graph, NodeKind::Plan, lone);
+        graph.finish(plan, true, run(plan, "exited")).unwrap();
+        assert_eq!(
+            orphans(&graph, doing),
+            [lone.to_owned()],
+            "the daemon stopped in between"
+        );
+        assert!(orphans(&graph, |_| false).is_empty(), "not doing any more");
+        let merged = node(&mut graph, NodeKind::Pr, lone);
+        graph.finish(merged, true, run(merged, "merged")).unwrap();
+        assert!(orphans(&graph, doing).is_empty(), "delivered");
+    }
+
+    #[test]
+    fn only_real_failures_without_progress_block_an_item() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let mut reported = BTreeSet::new();
+        let mut last = None;
+        let stopped = super::super::relaunch::Interruption::Person.issue();
+        for issue in [stopped, "crash loop", stopped, "crash loop", stopped] {
+            let pr = node(&mut graph, NodeKind::Pr, ticket);
+            graph.finish(pr, false, run(pr, issue)).unwrap();
+            last = abandoned(&graph, &mut reported).pop();
+        }
+        let gone = last.take().unwrap();
+        assert_eq!(gone.streak.failures(), 2);
+        assert!(!gone.streak.blocks(), "the stops of the person never count");
+        let merged = node(&mut graph, NodeKind::Pr, ticket);
+        graph.finish(merged, true, run(merged, "merged")).unwrap();
+        for _ in 0..2 {
+            let pr = node(&mut graph, NodeKind::Pr, ticket);
+            graph.finish(pr, false, run(pr, "crash loop")).unwrap();
+            last = abandoned(&graph, &mut reported).pop();
+        }
+        assert!(
+            !last.unwrap().streak.blocks(),
+            "a delivery starts the count again"
+        );
+        let pr = node(&mut graph, NodeKind::Pr, ticket);
+        graph.finish(pr, false, run(pr, "crash loop")).unwrap();
+        assert!(
+            abandoned(&graph, &mut reported)
+                .pop()
+                .unwrap()
+                .streak
+                .blocks()
+        );
     }
 
     fn run(node: NodeId, issue: &str) -> TaskRun {

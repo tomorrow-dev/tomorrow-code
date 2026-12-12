@@ -61,7 +61,7 @@ impl Pilot {
     }
 
     /// Why this pilot stops: a question or an irreversible action of its project that waits
-    /// (`pending`), an item that failed twice in a row, the quota (`quota`).
+    /// (`pending`), an item that keeps failing, the quota (`quota`).
     fn stop(&self, graph: &TaskGraph, pending: &[InboxEntry], quota: Option<&str>) -> Option<Stop> {
         if let Some(why) = super::source_conflict(&self.root) {
             return Some(Stop::Sources(why));
@@ -82,18 +82,26 @@ impl Pilot {
         if let Some(title) = self.failed_twice(graph) {
             return Some(Stop::Failures(title));
         }
-        let mut tails: BTreeMap<&str, (u32, &str)> = BTreeMap::new();
-        for node in graph.nodes().filter(|node| self.files(node)) {
-            let Some(ticket) = node.ticket.as_deref() else {
-                continue;
-            };
-            let tail = tails.entry(ticket).or_insert((0, ""));
-            *tail = match node.state {
-                NodeState::Failed => (tail.0 + 1, node.title.as_str()),
-                _ => (0, ""),
-            };
+        // A tracked item that keeps failing is blocked alone; an item of another source stops
+        // the pilot, which has no other way to set it aside.
+        let mut titles: BTreeMap<&str, &str> = BTreeMap::new();
+        for node in graph.nodes().filter(|node| {
+            self.files(node)
+                && node.kind == NodeKind::Plan
+                && !node
+                    .ticket
+                    .as_deref()
+                    .is_some_and(|t| t.starts_with(TRACKED))
+        }) {
+            if let Some(ticket) = node.ticket.as_deref() {
+                titles.insert(ticket, node.title.as_str());
+            }
         }
-        if let Some((_, title)) = tails.values().find(|(failed, _)| *failed >= FAILURES) {
+        if let Some(title) = titles
+            .iter()
+            .find(|(ticket, _)| super::relaunch::Streak::of(graph, ticket).blocks())
+            .map(|(_, title)| *title)
+        {
             return Some(Stop::Failures(
                 title
                     .split(" (objective:")
@@ -238,14 +246,25 @@ impl Pilot {
             .map(|ticket| Item::of(ticket))
             .collect();
         // An item merged whose box this checkout does not show checked yet waits; one that failed
-        // once is filed again.
+        // is filed again after its pause, until it fails too often.
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| {
+                i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+            });
+        let mut pausing = false;
         let waiting: Vec<&Ticket> = open
             .iter()
             .copied()
-            .filter(|ticket| {
-                filed
-                    .get(&reference(ticket))
-                    .is_none_or(|state| *state == NodeState::Failed)
+            .filter(|ticket| match filed.get(&reference(ticket)) {
+                None => true,
+                Some(NodeState::Failed) => {
+                    let streak = super::relaunch::Streak::of(graph, &reference(ticket));
+                    let waits = streak.blocks() || streak.waits(now_ms);
+                    pausing |= waits;
+                    !waits
+                }
+                Some(_) => false,
             })
             .collect();
         // A project with nothing delivered yet starts with its first item, never a later one
@@ -265,6 +284,8 @@ impl Pilot {
         let chosen = independent(&items, &in_flight, free);
         self.idle = if open.is_empty() {
             "no open item: each one is delivered, proposed or waits for its predecessors"
+        } else if waiting.is_empty() && pausing {
+            "an item that failed starts again after a pause (1, 5, then 15 min)"
         } else if waiting.is_empty() {
             "its open items are already in flight"
         } else if chosen.is_empty() {
@@ -446,9 +467,6 @@ pub(super) struct Pilots {
     notes: Vec<(PathBuf, String)>,
 }
 
-/// How many failures in a row of the same item stop the pilot.
-const FAILURES: u32 = 2;
-
 /// Why the pilot of a project stopped filing items. The person reads it in the status line and the
 /// inbox; it goes on by itself once the cause is gone.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -465,7 +483,7 @@ impl Stop {
     pub(super) fn reason(&self) -> String {
         match self {
             Self::Question => "pilot stopped: a question waits for you".to_owned(),
-            Self::Failures(title) => format!("pilot stopped: \"{title}\" failed twice in a row"),
+            Self::Failures(title) => format!("pilot stopped: \"{title}\" keeps failing"),
             Self::Irreversible => {
                 "pilot stopped: an irreversible action waits for your decision".to_owned()
             }
@@ -493,7 +511,7 @@ impl Stop {
         }
         match rest
             .strip_prefix('"')
-            .and_then(|title| title.strip_suffix("\" failed twice in a row"))
+            .and_then(|title| title.strip_suffix("\" keeps failing"))
         {
             Some(title) => stop(Kind::Failures, Some(title)),
             None => stop(Kind::Sources, Some(rest)),
@@ -1191,7 +1209,7 @@ mod tests {
             Some(Stop::Failures("Todo app".into())),
             "the web PR behind it never starts: the API PR is the last attempt"
         );
-        assert!(stop.unwrap().reason().contains("failed twice"));
+        assert!(stop.unwrap().reason().contains("keeps failing"));
     }
 
     #[test]
@@ -1273,26 +1291,39 @@ mod tests {
             );
         }
         let mut graph = graph;
-        let id = graph
-            .add(NewNode {
-                kind: NodeKind::Plan,
-                title: "A1. Router (objective: Lot)".into(),
-                ticket: Some("backlog:/p/docs/backlog.md#fp:1".into()),
-                depends_on: vec![],
-                branch: None,
-                worktree: None,
-            })
-            .unwrap();
-        let run = TaskRun {
-            node: id,
-            session_id: "s".into(),
-            issue: "crash loop".into(),
-            cost_micro_usd: None,
-            proofs: vec![],
+        let fail = |graph: &mut TaskGraph, issue: &str| {
+            let id = graph
+                .add(NewNode {
+                    kind: NodeKind::Plan,
+                    title: "A1. Router (objective: Lot)".into(),
+                    ticket: Some("backlog:/p/docs/backlog.md#fp:1".into()),
+                    depends_on: vec![],
+                    branch: None,
+                    worktree: None,
+                })
+                .unwrap();
+            let run = TaskRun {
+                node: id,
+                session_id: "s".into(),
+                issue: issue.into(),
+                cost_micro_usd: None,
+                proofs: vec![],
+            };
+            graph.finish(id, false, run).unwrap();
         };
-        graph.finish(id, false, run).unwrap();
+        fail(&mut graph, "crash loop");
+        fail(
+            &mut graph,
+            super::super::relaunch::Interruption::Person.issue(),
+        );
+        assert_eq!(
+            pilot.stop(&graph, &[], None),
+            None,
+            "two failures and a stop by the person start it again"
+        );
+        fail(&mut graph, "crash loop");
         let stop = pilot.stop(&graph, &[], None).unwrap();
         assert_eq!(stop, Stop::Failures("A1. Router".into()));
-        assert!(stop.reason().contains("failed twice"), "{}", stop.reason());
+        assert!(stop.reason().contains("keeps failing"), "{}", stop.reason());
     }
 }

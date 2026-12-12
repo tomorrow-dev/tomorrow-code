@@ -552,6 +552,7 @@ pub(super) mod tests {
             updated: 0,
             args: Vec::new(),
             pilot: false,
+            stopped: false,
         }
     }
 

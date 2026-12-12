@@ -436,6 +436,15 @@ impl TaskGraph {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// When the last run of a node ended, in Unix milliseconds; `None` before its first run.
+    pub fn ended_at(&self, id: NodeId) -> Result<Option<i64>, Error> {
+        Ok(self.conn.query_row(
+            "SELECT MAX(created_at) FROM task_runs WHERE node_id = ?1",
+            [id.0],
+            |row| row.get(0),
+        )?)
+    }
+
     /// Stores the card of a node: its only task instruction. A later card replaces the earlier.
     pub fn set_card(&mut self, id: NodeId, card: &str) -> Result<(), Error> {
         self.conn.execute(
