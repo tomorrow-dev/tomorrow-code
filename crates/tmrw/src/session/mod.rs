@@ -578,7 +578,12 @@ impl Harness {
                 .parent()
                 .map(|dir| tmrw_tools::bundled::materialize(&dir.join("bundled-skills")))
             {
-                Some(Ok(dir)) => roots.with_bundled(dir),
+                Some(Ok(dir)) => {
+                    // The skills of tmrw are read where they are, outside the project.
+                    let rule = format!("Read(/{}/**)", dir.display());
+                    let _ = permissions.remember(&rule, tmrw_tools::RuleScope::Session);
+                    roots.with_bundled(dir)
+                }
                 Some(Err(error)) => {
                     warnings.push(format!("The bundled skills could not be written: {error}"));
                     roots
@@ -1268,10 +1273,6 @@ impl Harness {
             Arc::new(Guarded::new(session_worktrees.exit_tool(), &guard)),
             Arc::new(Guarded::new(
                 goal::GetGoal::new(session_goal.clone()),
-                &guard,
-            )),
-            Arc::new(Guarded::new(
-                harness_tools::Ticket::new(env.cwd.clone(), ticket_var.as_deref()),
                 &guard,
             )),
             Arc::new(Guarded::new(

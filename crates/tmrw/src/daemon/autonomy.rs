@@ -2448,9 +2448,13 @@ impl Executor {
         prompt.push_str(&Self::ticket_brief(node));
         prompt.push_str(TASK_LIST);
         prompt.push_str(NAMING);
+        prompt.push_str(&format!(
+            "\n\nThe working directory of every command is the worktree `{}`: no `cd` needed.",
+            cwd.display()
+        ));
         prompt.push_str(&Self::milestone(cwd));
         prompt.push_str(&format!(
-            "\n\nBefore you stop, write your report as JSON {{\"facts\": [], \"decisions\": [], \"dead_ends\": []}} to `{}`.",
+            "\n\nBefore you stop, write your report as JSON {{\"facts\": [], \"decisions\": [], \"dead_ends\": []}} to `{}`, whole, with Bash (`cat > file <<'EOF'`): no need to read it first.",
             review::side_file(&self.journal, "mission-report", node.id.0).display()
         ));
         let report = review::side_file(&self.journal, "report", node.id.0);
