@@ -42,7 +42,7 @@ const SETTABLE: { id: BacklogStatus; label: Key }[] = [
   { id: "doing", label: "kb.doing" },
   { id: "test", label: "wl.review" },
   { id: "blocked", label: "wl.blocked" },
-  { id: "done", label: "kb.done" },
+  { id: "done", label: "wl.done" },
 ];
 
 /** The color of the badge, by group of the board. */
@@ -474,7 +474,7 @@ export default function Item(props: {
                 fallback={
                   <section class="wi-decision" aria-label={t("wi.decision")}>
                     <h3>{sayText(d.title)}</h3>
-                    <Show when={d.why ?? d.context}>{(why) => <p>{sayText(why())}</p>}</Show>
+                    <Show when={d.why}>{(why) => <p>{sayText(why())}</p>}</Show>
                     <div class="wi-acts">
                       <button
                         class="btn primary"
