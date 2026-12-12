@@ -131,6 +131,13 @@ attendait des réponses invisibles.
   sous-agents. Le coût est mesuré et affiché ; une limite ne s'applique que si la personne en règle une
   (par projet, jour, nuit ou ticket). Sans réglage : pas de pause, pas d'alerte de dépassement.
 
+- **Lots de tickets voisins** (décidé le 2026-12-12) : par défaut un agent par ticket. Le pilote confie à un
+  même agent un lot de 3 tickets au plus quand ils sont estimés petits, que leur cadrage annonce les mêmes
+  fichiers ou modules, et qu'aucun n'a de question en attente ni de dépendance non livrée. Livraison ticket
+  par ticket : un commit et ses preuves chacun, fusion et passage à « Fini » dès qu'il est prêt (une PR par
+  ticket si le projet travaille en PR) ; un échec ne bloque que son ticket. Chaque carte dit « Traité avec
+  … » ; la vue Graphe relie les tickets du lot ; on sort un ticket du lot en un clic.
+
 ## Consequences
 
 Renommage dans le TUI, le web, la CLI (`tmrw pilot` garde son nom en alias de `tmrw autopilot`), la config
