@@ -16,9 +16,11 @@
 //! machine supports Tomorrow Source, the agent then gets a workspace instead: an overlay mounted in a namespace of its own, at the same
 //! path for every agent, where a server started inside it runs the agent's Bash, Read, Edit,
 //! Write, Glob and Grep ([`super::workspace_tools`]). The permissions take its path as it is; the
-//! sandbox does not apply inside it yet. At the end of the task, the server stops and the
-//! workspace goes when the agent changed nothing in it; one it changed stays, and its report names
-//! where. On a machine without Tomorrow Source, the first isolated agent of a session says why,
+//! sandbox does not apply inside it yet. When the agent ends its turn, a workspace it changed is
+//! integrated by `tsrc integrate` ([`AgentWorktrees::integrate`]); what stops it (uncommitted
+//! files, a conflict, a red verification) goes back to the same agent for another turn. At the
+//! end of the task, the server stops and the workspace goes when it is integrated or unchanged;
+//! one that could not be integrated stays, and its report names where. On a machine without Tomorrow Source, the first isolated agent of a session says why,
 //! once, in a greyed line ([`tmrw_core::report_workspace_fallback`]).
 
 use std::collections::HashMap;
@@ -58,14 +60,16 @@ async fn fallback_reason() -> Option<&'static str> {
 struct AgentWorkspace {
     workspace: Box<dyn Workspace>,
     server: Arc<ToolServer>,
+    /// Its work is in the target branch: nothing is lost when it goes.
+    integrated: bool,
 }
 
 impl AgentWorkspace {
-    /// Stops the server, then removes the workspace when the agent changed nothing; else keeps it
-    /// and says where it is.
+    /// Stops the server, then removes the workspace when its work is integrated or the agent
+    /// changed nothing; else keeps it and says where it is.
     async fn finish(self) -> Option<KeptWorktree> {
         self.server.stop().await;
-        if self.workspace.changed() {
+        if !self.integrated && self.workspace.changed() {
             return Some(KeptWorktree::new(self.workspace.location(), ""));
         }
         let location = self.workspace.location().to_path_buf();
@@ -237,8 +241,14 @@ impl AgentWorktrees {
             }
         };
         self.servers.insert(child, server.clone());
-        self.lock_workspaces()
-            .insert(child.to_owned(), AgentWorkspace { workspace, server });
+        self.lock_workspaces().insert(
+            child.to_owned(),
+            AgentWorkspace {
+                workspace,
+                server,
+                integrated: false,
+            },
+        );
         Ok(())
     }
 
@@ -299,6 +309,33 @@ impl AgentWorktrees {
         self.lock()
             .get(child)
             .map(|worktree| worktree.made.path.clone())
+    }
+
+    /// The subagent `child` ended its turn: the work of its Tomorrow Source workspace is
+    /// integrated. `Some` is what it must do first, for another turn; an integration that cannot
+    /// run leaves the workspace to [`Self::finish`], which keeps it.
+    pub(crate) async fn integrate(&self, child: &str) -> Option<String> {
+        let server = {
+            let workspaces = self.lock_workspaces();
+            let open = workspaces.get(child)?;
+            if open.integrated || !open.workspace.changed() {
+                return None;
+            }
+            open.server.clone()
+        };
+        match server.integrate().await {
+            Ok(None) => {
+                if let Some(open) = self.lock_workspaces().get_mut(child) {
+                    open.integrated = true;
+                }
+                None
+            }
+            Ok(Some(again)) => Some(again),
+            Err(error) => {
+                tracing::warn!("the work of an agent workspace is not integrated: {error}");
+                None
+            }
+        }
     }
 
     /// The subagent `child` finished its task: its worktree goes, or stays when it changed it.

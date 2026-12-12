@@ -1,8 +1,9 @@
 //! The tools of a subagent run inside its Tomorrow Source workspace: Write, Bash and Read see the
 //! same file there, which the repository on the host never sees, and the workspace goes without a
-//! process left. It returns early on a machine that falls back to git worktrees. Without the test
-//! harness: the workspace re-executes this binary as its helper and as the server of the tools,
-//! which `main` serves first.
+//! process left. The work committed in a workspace is integrated into `main` by `tsrc integrate`;
+//! uncommitted work goes back to the agent. It returns early on a machine that falls back to git
+//! worktrees. Without the test harness: the workspace re-executes this binary as its helper and as
+//! the server of the tools, which `main` serves first.
 
 use std::process::Command;
 
@@ -36,9 +37,9 @@ fn main() {
         let _ = tmrw::session::serve_workspace_tools(work);
         return;
     }
-    tokio::runtime::Runtime::new()
-        .unwrap()
-        .block_on(the_tools_share_the_workspace_and_leave_the_host_alone());
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(the_tools_share_the_workspace_and_leave_the_host_alone());
+    runtime.block_on(committed_work_is_integrated_into_main());
 }
 
 async fn the_tools_share_the_workspace_and_leave_the_host_alone() {
@@ -105,4 +106,56 @@ async fn the_tools_share_the_workspace_and_leave_the_host_alone() {
     let stat = std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).unwrap_or_default();
     assert!(!stat.contains("(sleep)"), "left running: {stat}");
     eprintln!("ok: the tools share the workspace");
+}
+
+async fn committed_work_is_integrated_into_main() {
+    let choice = <dyn Workspace>::choose();
+    if choice.fallback().is_some() {
+        return;
+    }
+    let repo = tempfile::tempdir().unwrap();
+    let root = repo.path();
+    git(root, &["init", "-q", "-b", "main"]);
+    std::fs::write(root.join("README"), "base\n").unwrap();
+    git(root, &["add", "README"]);
+    git(root, &["commit", "-qm", "base"]);
+
+    let worktrees = Worktrees::new(tmrw_hooks::Hooks::default(), WorktreeSettings::default());
+    let workspace = choice
+        .create(
+            Spec {
+                root,
+                name: "agent-integrate",
+            },
+            &worktrees,
+        )
+        .await
+        .unwrap();
+    let server = ToolServer::start(&*workspace).unwrap();
+    let file = workspace.path().join("done.txt");
+    server
+        .call(
+            "Write",
+            json!({"file_path": file.to_str().unwrap(), "content": "done\n"}),
+        )
+        .await
+        .unwrap();
+    let again = server.integrate().await.unwrap();
+    assert!(again.is_some_and(|again| again.contains("uncommitted")));
+
+    let commit = "git add done.txt && git -c user.name=t -c user.email=t@t \
+                  -c commit.gpgsign=false commit -qm done";
+    server.call("Bash", json!({"command": commit})).await.unwrap();
+    assert_eq!(server.integrate().await.unwrap(), None);
+    server.stop().await;
+    workspace.destroy().await.unwrap();
+
+    let show = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["show", "main:done.txt"])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&show.stdout), "done\n");
+    eprintln!("ok: committed work is integrated");
 }

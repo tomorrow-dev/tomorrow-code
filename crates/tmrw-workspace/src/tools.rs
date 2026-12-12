@@ -7,13 +7,15 @@
 //! - answer: `{"id": 1, "ok": ...}` or `{"id": 1, "err": "..."}`, where `ok` is the text of the
 //!   result or, for a result with blocks (the image or the PDF pages of Read), their JSON array
 //!
+//! The reserved tool [`INTEGRATE`] integrates the work committed in the workspace ([`integrate`]).
+//!
 //! The binary serves it ([`serve`]) when [`server_dir`] says it was started as the server. The
 //! server ends when its stdin closes, and its commands with it: it adopts every process its
 //! commands leave behind, and kills them all before it exits.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -29,6 +31,8 @@ use crate::Workspace;
 
 /// First argument of the binary started as the tool server; the second is the workspace path.
 const SERVER: &str = "__tmrw-workspace-tools";
+/// The tool of the server that integrates the workspace's work, at the end of the agent's task.
+pub const INTEGRATE: &str = "__integrate";
 /// How long the server has to end its commands once its stdin closes.
 const GRACE: Duration = Duration::from_secs(5);
 
@@ -105,6 +109,16 @@ impl ToolServer {
             return Err(gone());
         }
         answer.await.unwrap_or_else(|_| Err(gone()))
+    }
+
+    /// Integrates the work committed in the workspace ([`integrate`]): `None` once it is in the
+    /// target branch, else what the agent must do first.
+    ///
+    /// # Errors
+    /// The integration cannot run (no target branch, git failing), or the server is gone.
+    pub async fn integrate(&self) -> Result<Option<String>, String> {
+        let answer = self.call_content(INTEGRATE, Value::Null).await?;
+        Ok(answer["message"].as_str().map(str::to_owned))
     }
 
     /// Ends the server: its stdin closes, and it is killed if it has not ended within a few
@@ -191,6 +205,57 @@ pub async fn serve(call: impl Fn(String, Value) -> BoxFuture<'static, Answer>) {
     let _ = writer.await;
     #[cfg(target_os = "linux")]
     kill_descendants();
+}
+
+/// Integrates the work committed in the git checkout `dir` by `tsrc integrate` (ADR 0021): rebase
+/// on the target branch of `tsrc.toml` (`main` without it), its verification, then the target moves
+/// forward. Answers `{}` once integrated, else `{"message": ...}`: what the agent must do first,
+/// left in place in its workspace (uncommitted files, a conflict, a red verification).
+///
+/// # Errors
+/// The integration cannot run: no target branch, `tsrc.toml` invalid, git failing.
+pub fn integrate(dir: &Path) -> Result<Value, String> {
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["status", "--porcelain"])
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !status.stdout.is_empty() {
+        return Ok(json!({"message": "Your workspace has uncommitted changes. Commit your work \
+            (or remove what must not be kept), then end your turn: it is integrated then."}));
+    }
+    integrate_committed(dir)
+}
+
+#[cfg(target_os = "linux")]
+fn integrate_committed(dir: &Path) -> Result<Value, String> {
+    use tsrc_integrate::Outcome;
+    let outcome = tsrc_integrate::integrate(dir).map_err(|error| format!("{error:#}"))?;
+    let message = match outcome {
+        Outcome::Integrated { .. } | Outcome::UpToDate => return Ok(json!({})),
+        Outcome::RebaseInProgress => {
+            "A rebase is in progress in your workspace: finish it (`git rebase --continue`), then \
+             end your turn: your work is integrated then."
+                .to_owned()
+        }
+        Outcome::Conflict { files } => format!(
+            "Your work could not be integrated: the rebase on the target branch stopped on \
+             conflicts in {}. Resolve each file (keep both sides' intent), `git add` it, \
+             `git rebase --continue`, then end your turn: your work is integrated then.",
+            files.join(", ")
+        ),
+        Outcome::VerifyFailed { command, output } => format!(
+            "Your work could not be integrated: after the rebase, the verification `{command}` \
+             failed:\n{output}\nFix it, commit, then end your turn: your work is integrated then."
+        ),
+    };
+    Ok(json!({"message": message}))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn integrate_committed(_dir: &Path) -> Result<Value, String> {
+    Err("Tomorrow Source integrates on Linux only".to_owned())
 }
 
 /// Kills the processes the commands left, which this server adopted, until none is left.

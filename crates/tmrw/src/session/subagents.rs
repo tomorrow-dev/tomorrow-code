@@ -818,6 +818,10 @@ impl SubagentHost for Host {
         })
     }
 
+    fn integrate<'a>(&'a self, child: &'a str) -> BoxFuture<'a, Option<String>> {
+        Box::pin(self.worktrees.integrate(child))
+    }
+
     fn finish<'a>(&'a self, child: &'a str) -> BoxFuture<'a, Option<KeptWorktree>> {
         Box::pin(async move {
             // The turn of a subagent ends with its task: files that another agent of the

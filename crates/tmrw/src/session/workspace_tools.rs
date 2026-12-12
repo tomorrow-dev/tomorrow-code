@@ -5,7 +5,7 @@
 //! the [`Guarded`](super::permissions::Guarded) around it, on the same paths.
 //!
 //! [`serve`] is that server: the binary started inside the workspace, which runs the same tools at
-//! the workspace path.
+//! the workspace path, and integrates the agent's work there at the end of its task.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -124,13 +124,21 @@ pub fn serve(work: PathBuf) -> std::process::ExitCode {
             Arc::new(Write::new(files.clone())),
             Arc::new(Edit::new(files)),
             Arc::new(Glob::new(work.clone())),
-            Arc::new(Grep::new(work)),
+            Arc::new(Grep::new(work.clone())),
         ]
         .into_iter()
         .map(|tool| (tool.spec().name, tool))
         .collect(),
     );
     runtime.block_on(tmrw_workspace::serve(move |name, input| {
+        if name == tmrw_workspace::INTEGRATE {
+            let work = work.clone();
+            return Box::pin(async move {
+                tokio::task::spawn_blocking(move || tmrw_workspace::integrate(&work))
+                    .await
+                    .map_err(|error| error.to_string())?
+            });
+        }
         let tool = tools.get(&name).cloned();
         Box::pin(async move {
             let tool = tool.ok_or_else(|| format!("no tool {name} in the workspace"))?;

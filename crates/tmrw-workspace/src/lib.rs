@@ -29,7 +29,7 @@ use std::process::Command;
 use futures::future::BoxFuture;
 
 pub use choice::{Choice, Spec};
-pub use tools::{ToolServer, serve, server_dir};
+pub use tools::{INTEGRATE, ToolServer, integrate, serve, server_dir};
 
 /// Serves the commands of a Tomorrow Source workspace, which re-execute the current binary to enter
 /// their namespaces in a single-threaded process. Call first in `main`, before any thread starts:

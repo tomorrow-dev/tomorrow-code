@@ -296,6 +296,13 @@ pub trait SubagentHost: Send + Sync {
         })
     }
 
+    /// The subagent `child` ended its turn: the work of its workspace, if any, is integrated.
+    /// `Some` is what stops it (a conflict, a red verification), given back to the same agent for
+    /// another turn. Nothing by default.
+    fn integrate<'a>(&'a self, _child: &'a str) -> BoxFuture<'a, Option<String>> {
+        Box::pin(async { None })
+    }
+
     /// The subagent `child` finished its task: the worktree it works in, if any, is removed when
     /// it changed nothing, else kept and returned. Nothing by default.
     fn finish<'a>(&'a self, _child: &'a str) -> BoxFuture<'a, Option<KeptWorktree>> {
@@ -307,6 +314,9 @@ pub trait SubagentHost: Send + Sync {
     /// Nothing by default.
     fn close(&self, _child: &str) {}
 }
+
+/// The turns a subagent gets to make its work integrable before its workspace is kept as it is.
+const INTEGRATION_TURNS: usize = 3;
 
 pub struct Child {
     pub id: String,
@@ -803,7 +813,18 @@ impl Subagents {
                     })
                     .await;
             }
-            let outcome = session.run_turn().await;
+            let mut outcome = session.run_turn().await;
+            // Its work is integrated; what stops it goes back to it, a few times at most.
+            for _ in 0..INTEGRATION_TURNS {
+                if !matches!(outcome, Ok(Event::TurnEnd { .. })) {
+                    break;
+                }
+                let Some(again) = closing.host.integrate(&session.id.0).await else {
+                    break;
+                };
+                session.record_prompt(again, Vec::new()).await;
+                outcome = session.run_turn().await;
+            }
             let step = match &outcome {
                 Ok(Event::TurnEnd { .. }) => StepEnd::Done,
                 Ok(_) => StepEnd::Error,
