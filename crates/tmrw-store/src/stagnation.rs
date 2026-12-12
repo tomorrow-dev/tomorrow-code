@@ -1,8 +1,10 @@
 //! `stagnations`: the thresholds of stagnation a session reached, each followed by a reminder to
 //! replan (decision « stagnation » of the P3-6 framing). `signal` names it, `stuck` holds it whole.
+//! `cold_reviews` (version 25): each decision of the cold review before delivery, run or skipped,
+//! what triggered it, its verdict, and whether it judged the fix of a change it had blocked.
 
 use rusqlite::{Connection, params};
-use tmrw_core::Stuck;
+use tmrw_core::{ColdReview, Stuck};
 
 use crate::{Error, Journal, now_ms};
 
@@ -20,6 +22,20 @@ CREATE INDEX IF NOT EXISTS stagnations_by_session ON stagnations(session_id, seq
 CREATE TRIGGER IF NOT EXISTS stagnations_no_update BEFORE UPDATE ON stagnations
     BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS stagnations_no_delete BEFORE DELETE ON stagnations
+    BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
+CREATE TABLE IF NOT EXISTS cold_reviews (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    trigger TEXT,
+    verdict TEXT NOT NULL,
+    after_block INTEGER NOT NULL,
+    ms INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS cold_reviews_by_session ON cold_reviews(session_id, seq);
+CREATE TRIGGER IF NOT EXISTS cold_reviews_no_update BEFORE UPDATE ON cold_reviews
+    BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS cold_reviews_no_delete BEFORE DELETE ON cold_reviews
     BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
 ";
 
@@ -44,6 +60,52 @@ impl Journal {
         }
         Ok(found)
     }
+}
+
+impl Journal {
+    /// The decisions of the cold review of a session, oldest first.
+    pub fn cold_reviews(&self, session_id: &str) -> Result<Vec<ColdReview>, Error> {
+        let mut statement = self.conn.prepare_cached(
+            "SELECT trigger, verdict, after_block, ms FROM cold_reviews
+             WHERE session_id = ?1 ORDER BY seq",
+        )?;
+        let rows = statement.query_map([session_id], |row| {
+            Ok(ColdReview {
+                trigger: row
+                    .get::<_, Option<String>>(0)?
+                    .and_then(|trigger| serde_json::from_value(trigger.into()).ok()),
+                verdict: row.get(1)?,
+                after_block: row.get(2)?,
+                ms: u64::try_from(row.get::<_, i64>(3)?).unwrap_or(0),
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+}
+
+/// Inserts a decision of the cold review: what the writer thread does.
+pub(crate) fn insert_cold_review(
+    conn: &Connection,
+    session_id: &str,
+    review: &ColdReview,
+) -> Result<(), Error> {
+    let trigger = review
+        .trigger
+        .and_then(|trigger| serde_json::to_value(trigger).ok())
+        .and_then(|trigger| trigger.as_str().map(str::to_owned));
+    conn.prepare_cached(
+        "INSERT INTO cold_reviews (session_id, trigger, verdict, after_block, ms, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    )?
+    .execute(params![
+        session_id,
+        trigger,
+        review.verdict,
+        review.after_block,
+        i64::try_from(review.ms).unwrap_or(i64::MAX),
+        now_ms()
+    ])?;
+    Ok(())
 }
 
 /// Inserts a stagnation: what [`Journal::record_stagnation`] and the writer thread both do.
@@ -86,5 +148,13 @@ mod tests {
         journal.record_stagnation("s", &stuck).unwrap();
         assert_eq!(journal.stagnations("s").unwrap(), vec![stuck]);
         assert!(journal.stagnations("other").unwrap().is_empty());
+        let review = ColdReview {
+            trigger: Some(tmrw_core::ReviewTrigger::Untested),
+            verdict: "block".into(),
+            after_block: false,
+            ms: 12,
+        };
+        insert_cold_review(&journal.conn, "s", &review).unwrap();
+        assert_eq!(journal.cold_reviews("s").unwrap(), vec![review]);
     }
 }

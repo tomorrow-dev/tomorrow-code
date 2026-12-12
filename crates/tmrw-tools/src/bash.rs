@@ -19,6 +19,37 @@ use crate::shadow::ShadowRepo;
 use crate::shell::{DEFAULT_LIMIT, MAX_LIMIT, Shells, kill_group};
 use crate::task::CALLER;
 use crate::workdir::{CwdMarker, WorkingDirs};
+
+tokio::task_local! {
+    /// A verification the session ran ahead on the current state of the files, for the call
+    /// that asks for the same command from the same place.
+    pub static PRECHECKED: Prechecked;
+}
+
+/// The result of a command run ahead, as a call of Bash would have given it.
+#[derive(Debug, Clone)]
+pub struct Prechecked {
+    command: String,
+    root: std::path::PathBuf,
+    result: Result<String, String>,
+}
+
+impl Prechecked {
+    pub fn new(command: String, root: std::path::PathBuf, result: Result<String, String>) -> Self {
+        Self {
+            command,
+            root,
+            result,
+        }
+    }
+
+    /// The result, for `command` run from `cwd`, if it is the one that ran.
+    fn answers(&self, command: &str, cwd: &std::path::Path) -> Option<Result<String, String>> {
+        let same = |path: &std::path::Path| std::fs::canonicalize(path).unwrap_or(path.to_owned());
+        (self.command.trim() == command.trim() && same(&self.root) == same(cwd))
+            .then(|| self.result.clone())
+    }
+}
 use crate::{Failure, Reported, ReportedCall, Tool, parse_input};
 use tmrw_sandbox::EnvPolicy;
 use tmrw_sandbox::{CapWatch, MemoryCap};
@@ -463,6 +494,13 @@ impl Tool for Bash {
             // the background does not move the session.
             // Without shells (background tasks off), a call that asks for it runs in the foreground.
             let background = input.run_in_background && self.shells.is_some();
+            // The same verification already ran on this exact state of the files, from here.
+            if !background
+                && let Ok(Some(result)) =
+                    PRECHECKED.try_with(|ahead| ahead.answers(&input.command, &cwd))
+            {
+                return result;
+            }
             // A heavy build waits for its slot, kept until the command ends (a background one,
             // until the task does).
             let token = match &self.heavy {
@@ -814,5 +852,29 @@ mod tests {
         assert!(changes_dir("cd sub && make"));
         assert!(changes_dir("(cd sub; make)"));
         assert!(!changes_dir("make cdrom"));
+    }
+}
+
+#[cfg(test)]
+mod prechecked {
+    use super::Prechecked;
+
+    #[test]
+    fn a_result_run_ahead_answers_only_the_same_command_from_the_same_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let ahead = Prechecked::new(
+            "cargo check -p a".into(),
+            dir.path().into(),
+            Ok("ok".into()),
+        );
+        assert_eq!(
+            ahead.answers(" cargo check -p a ", dir.path()),
+            Some(Ok("ok".into()))
+        );
+        assert_eq!(ahead.answers("cargo check -p b", dir.path()), None);
+        assert_eq!(
+            ahead.answers("cargo check -p a", &dir.path().join("sub")),
+            None
+        );
     }
 }

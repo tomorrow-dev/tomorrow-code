@@ -28,7 +28,7 @@ tmrw-provider.workspace = true
 tmrw-repl.workspace = true
 futures.workspace = true
 tmrw-tools.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["fs", "macros", "process", "rt", "sync", "time"] }
 ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]

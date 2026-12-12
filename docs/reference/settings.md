@@ -709,3 +709,20 @@ Web client
 - Scopes: user
 
 Web server of the daemon, on 127.0.0.1 only. `port` (7420 by default) stays fixed to keep the origin of the PWA and of its cookies; `allowedHosts` admits host names besides `localhost` and `127.0.0.1`, such as the Tailscale name of the machine. User only: a repository never opens it.
+
+## Cold review and verification before delivery
+
+After each change of the main conversation, the project's declared verification (`delivery.check`), or in a Rust project with none `cargo check -p <crates touched>`, runs in the background under `nice`, one at a time; a new change stops it. When the model runs the same command from the same directory and the files are still in the state it ran on, it gets that result at once; otherwise the command runs as usual. A result is never given for another state of the files.
+
+The cold reviewers (agents of role `reviewer`, then `security`) start on the diff beside the model's answer, once that verification settled, and read its result instead of building again. The answer waits for their verdict. They run only when the change calls for it:
+
+| Trigger | When |
+| --- | --- |
+| `security` | a changed path names auth, security, secret, crypt, token, password, credential, permission, sandbox, policy, oauth or login |
+| `data` | a changed path names a migration, a schema or a `.sql` file |
+| `large` | more changed lines than `TMRW_REVIEW_LINES` (300 by default) |
+| `untested` | source files changed and no test file nor test function came with them |
+| `unverified`, `red` | no verification ran on the current state, or it failed |
+| `asked` | `TMRW_REVIEW=always` |
+
+Otherwise the review is skipped; the `Review` tool stays available. Each decision, run or skipped, is kept in the `cold_reviews` table of the journal with its trigger, verdict, duration and whether it judged the fix of a change it had blocked.

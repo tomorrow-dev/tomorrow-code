@@ -60,6 +60,7 @@ mod subagent;
 mod subtask;
 mod switchover;
 mod telemetry;
+mod verification;
 mod waiting;
 mod work;
 mod workflow_run;
@@ -91,6 +92,7 @@ pub use catalog::{CommandCatalog, CommandEntry, CommandKind, SkillShown};
 pub use chapter::chapter_text;
 pub use checkout::{Checkout, Repository};
 pub use cost::{BudgetStage, TicketBudget, TreeCost};
+pub use delivery::{ColdReview, ReviewTrigger};
 pub use edit::{CompactTrigger, ContextEdit, JournaledEdit};
 pub use escalation::Rung;
 pub use executor::{
@@ -598,6 +600,11 @@ pub trait Journal: Send + Sync {
     /// Records that `session` reached a threshold of stagnation, and was told to replan. A
     /// journal that keeps none is the default.
     fn stagnation(&self, _session: &SessionId, _stuck: &Stuck) -> BoxFuture<'static, ()> {
+        Box::pin(async {})
+    }
+    /// Records a decision of the cold review before delivery: run or skipped, why, its verdict.
+    /// A journal that keeps none is the default.
+    fn cold_review(&self, _session: &SessionId, _review: &ColdReview) -> BoxFuture<'static, ()> {
         Box::pin(async {})
     }
     /// Records the tokens and the list-price cost of one call to the model, with how its request

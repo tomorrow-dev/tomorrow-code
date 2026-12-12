@@ -56,6 +56,11 @@ impl Checkout {
 pub trait Repository: Send + Sync {
     /// Where the working copy stands now; `None` out of a repository.
     fn checkout(&self) -> BoxFuture<'static, Option<Checkout>>;
+
+    /// The directory of the working copy the session works in now; `None` when it cannot tell.
+    fn root(&self) -> Option<std::path::PathBuf> {
+        None
+    }
 }
 
 /// Tells the host of one session where its working copy stands, away from the loop of the

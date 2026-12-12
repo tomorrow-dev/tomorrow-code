@@ -46,6 +46,15 @@ impl GitCheckout {
 }
 
 impl Repository for GitCheckout {
+    fn root(&self) -> Option<PathBuf> {
+        let entered = self
+            .entered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        Some(entered.unwrap_or_else(|| self.cwd.clone()))
+    }
+
     fn checkout(&self) -> BoxFuture<'static, Option<Checkout>> {
         let cwd = self
             .entered

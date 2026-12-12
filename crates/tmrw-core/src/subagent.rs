@@ -720,6 +720,7 @@ impl Subagents {
             reviews: 0,
             wrote: false,
             ahead: None,
+            verification: None,
             todo_required: false,
             history: History::default(),
             depth,

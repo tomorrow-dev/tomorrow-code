@@ -19,7 +19,7 @@ use tokio::sync::{mpsc, oneshot};
 use crate::inbox::insert_inbox;
 use crate::retention::{Prune, Pruned};
 use crate::route::{insert_memory_write, insert_route_decision, insert_step_outcome};
-use crate::stagnation::insert_stagnation;
+use crate::stagnation::{insert_cold_review, insert_stagnation};
 use crate::work::{insert_plugin_usage, insert_turn_usage};
 use crate::{
     Error, Journal, connect, edit_json, insert_cache_turn, insert_decision, insert_permission_mode,
@@ -101,6 +101,10 @@ enum Op {
     Stagnation {
         session: String,
         stuck: Stuck,
+    },
+    ColdReview {
+        session: String,
+        review: tmrw_core::ColdReview,
     },
     SubagentEnd {
         session: String,
@@ -340,6 +344,7 @@ fn commit(conn: &mut Connection, batch: &[Pending]) -> Result<(), Error> {
             }
             Op::Security { session, event } => insert_security(&tx, session, event)?,
             Op::Stagnation { session, stuck } => insert_stagnation(&tx, session, stuck)?,
+            Op::ColdReview { session, review } => insert_cold_review(&tx, session, review)?,
             Op::SubagentEnd { session, end } => insert_subagent_end(&tx, session, end)?,
             // Counted at commit, as an edit is.
             Op::PermissionMode { session, mode } => insert_permission_mode(&tx, session, mode)?,
@@ -631,6 +636,17 @@ impl tmrw_core::Journal for Writer {
         self.send(Op::Stagnation {
             session: session.0.clone(),
             stuck: stuck.clone(),
+        })
+    }
+
+    fn cold_review(
+        &self,
+        session: &SessionId,
+        review: &tmrw_core::ColdReview,
+    ) -> BoxFuture<'static, ()> {
+        self.send(Op::ColdReview {
+            session: session.0.clone(),
+            review: review.clone(),
         })
     }
 

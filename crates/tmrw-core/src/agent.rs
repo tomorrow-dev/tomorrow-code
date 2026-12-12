@@ -579,6 +579,10 @@ impl Core {
                 reviews: 0,
                 wrote: false,
                 ahead: None,
+                verification: self
+                    .repository
+                    .clone()
+                    .map(crate::verification::Verification::new),
                 todo_required: self.unattended.is_some(),
                 frozen_head: history.opens_with_context(),
                 cache: CacheLedger::resumed(
@@ -713,6 +717,9 @@ pub(crate) struct Session {
     pub(crate) wrote: bool,
     /// The cold review started on the diff of the last change, while the model answers.
     pub(crate) ahead: Option<crate::delivery::ReviewAhead>,
+    /// The verification run ahead after each change; `None` for a subagent, or without a
+    /// working copy to read.
+    pub(crate) verification: Option<crate::verification::Verification>,
     /// An unattended session must keep a todo list: told once when a turn that did work ends without one.
     pub(crate) todo_required: bool,
     /// The conversation the requests send; the journal keeps the messages as they were produced.
@@ -2414,6 +2421,15 @@ impl Session {
             tools_since_stop = true;
             let writes = tool_uses.iter().any(|(_, name, _)| !self.reads_only(name));
             self.wrote |= writes;
+            // A command that only verifies leaves the verification and the review run ahead as
+            // they are; whatever they give is checked against the files anyway.
+            let changes = tool_uses.iter().any(|(_, name, input)| {
+                !self.reads_only(name)
+                    && !(name == "Bash"
+                        && input["command"]
+                            .as_str()
+                            .is_some_and(crate::proof::only_verifies))
+            });
             let batch = self.hooks.lists_batches().then(|| tool_uses.clone());
             // A call that answers in place of the model (`StructuredOutput`) ends the turn once
             // it succeeds, if every other call of the message succeeded too.
@@ -2485,8 +2501,8 @@ impl Session {
                 _ => Vec::new(),
             };
             let (mut results, tool_stop, deferred) = self.run_tools(tool_uses, room, early).await?;
-            if writes {
-                self.review_ahead();
+            if changes {
+                self.changed();
             }
             self.collect_proofs(&provers, &results).await?;
             for (id, request) in effort_requests {
@@ -3588,7 +3604,16 @@ impl Session {
             self.approver.clone(),
             self.outputs.shelf().cloned(),
         );
+        // A verification run ahead answers the same command, if the files did not change since.
+        let ahead = match (name, &self.verification) {
+            ("Bash", Some(verification)) => Some(verification.current()),
+            _ => None,
+        };
         Box::pin(async move {
+            let prechecked = match ahead {
+                Some(current) => current.await.map(|checked| checked.prechecked()),
+                None => None,
+            };
             let call = PROGRESS.scope(
                 progress,
                 REQUESTS.scope(requests, CALLER.scope(caller, tool.call_reported(input))),
@@ -3605,8 +3630,14 @@ impl Session {
                     None => call.await,
                 }
             };
-            match shelf {
-                Some(shelf) => SHELF.scope(shelf, call).await,
+            let call = async {
+                match shelf {
+                    Some(shelf) => SHELF.scope(shelf, call).await,
+                    None => call.await,
+                }
+            };
+            match prechecked {
+                Some(prechecked) => tmrw_tools::PRECHECKED.scope(prechecked, call).await,
                 None => call.await,
             }
         })

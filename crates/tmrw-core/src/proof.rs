@@ -110,6 +110,18 @@ fn commit_of(words: &[&str], output: &str) -> Option<Proof> {
     Some(Proof::Commit { sha, repo })
 }
 
+/// Whether the shell `command` only verifies (tests, a check, a build, a linter): it changes no
+/// source, so the verification and the review run ahead stay valid after it.
+pub(crate) fn only_verifies(command: &str) -> bool {
+    let forbidden = ['>', ';', '|', '&', '`', '$'];
+    let rewrites = ["fix", "fmt", "format", "--write", "-u", "snapshot", "bless"];
+    !command.contains(forbidden)
+        && !command
+            .split_whitespace()
+            .any(|word| rewrites.iter().any(|w| word.contains(w)))
+        && verifies(&command.split_whitespace().collect::<Vec<_>>())
+}
+
 /// Whether the command runs tests, a check, a build or a linter.
 fn verifies(words: &[&str]) -> bool {
     const ALONE: &[&str] = &[
@@ -200,6 +212,15 @@ mod tests {
         assert_eq!(bash("cargo test", "Exit code 101\nfailed", true), None);
         assert_eq!(bash("ls -la", "total 0", false), None);
         assert!(bash("pnpm -C web/app check", "ok", false).is_some());
+    }
+
+    #[test]
+    fn a_plain_check_only_verifies_and_a_fix_does_not() {
+        assert!(only_verifies("cargo test -p tmrw-schedule cron"));
+        assert!(only_verifies("cargo check -p a"));
+        assert!(!only_verifies("cargo clippy --fix"));
+        assert!(!only_verifies("cargo test && rm x"));
+        assert!(!only_verifies("sed -i s/a/b/ f"));
     }
 
     #[test]
