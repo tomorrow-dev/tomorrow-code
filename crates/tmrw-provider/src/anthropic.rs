@@ -3,6 +3,7 @@
 use crate::accounts::{Account, AccountPlan, Method};
 use crate::auth::{self, AuthStore, OAuthEndpoints, OAuthTokens, StoredCredential, TokenFile};
 use crate::cache::{CacheMiss, CacheTracker, MissCause, PREFIX_TTL, Segments, TURN_TTL, Turn};
+use crate::check::{Repair, RepairKind};
 use crate::claude::ClaudeModel;
 use crate::context_management::{self, AppliedEdit, SystemPolicy};
 use crate::delegation::{self, TokenHolder};
@@ -206,17 +207,20 @@ impl Provider for AnthropicProvider {
             let opened = inner.open(&request, &mut switches).await;
             (
                 switches,
-                opened.map(|(response, turn, declined, quota)| {
-                    (response, turn, declined, quota, inner)
+                opened.map(|(response, turn, declined, quota, repairs)| {
+                    (response, turn, declined, quota, repairs, inner)
                 }),
             )
         })
         .flat_map(|(switches, opened)| {
             let rest = match opened {
-                Ok((response, turn, declined, quota, inner)) => stream::iter(
+                Ok((response, turn, declined, quota, repairs, inner)) => stream::iter(
                     declined
                         .into_iter()
                         .map(|feature| Ok(StreamEvent::Declined { feature }))
+                        .chain(
+                            (!repairs.is_empty()).then(|| Ok(StreamEvent::Repaired { repairs })),
+                        )
                         .chain(quota.map(|quota| Ok(StreamEvent::Quota(Box::new(quota))))),
                 )
                 .chain(decode(response, turn, inner))
@@ -231,7 +235,8 @@ impl Provider for AnthropicProvider {
 
 /// A request that was served: the response, what the cache diagnostics need of the request, and
 /// the betas the account was refused, so that the request went without them.
-type Opened = (reqwest::Response, Turn, Vec<Feature>, Option<Quota>);
+/// The repairs are those of the body ([`Breakpoints`]).
+type Opened = (reqwest::Response, Turn, Vec<Feature>, Option<Quota>, Vec<Repair>);
 
 /// Why one account of the chain did not serve the request.
 enum Attempt {
@@ -539,7 +544,9 @@ impl Inner {
                 .send_once(&request, credential, account, &refused)
                 .await
             {
-                Ok((response, turn, quota)) => return Ok((response, turn, declined, quota)),
+                Ok((response, turn, quota, repairs)) => {
+                    return Ok((response, turn, declined, quota, repairs));
+                }
                 Err(Failure { error, .. })
                     if undecryptable_search(&error.message)
                         && let Some(stripped) = without_web_searches(&request) =>
@@ -593,7 +600,7 @@ impl Inner {
         credential: &Credential,
         account: Option<(&AccountPlan, &Account)>,
         refused: &[Feature],
-    ) -> Result<(reqwest::Response, Turn, Option<Quota>), Failure> {
+    ) -> Result<(reqwest::Response, Turn, Option<Quota>, Vec<Repair>), Failure> {
         let oauth = matches!(credential, Credential::OAuth(_));
         // Assembling the body walks the history, and parses the messages that carry a breakpoint:
         // off the async workers.
@@ -611,6 +618,7 @@ impl Inner {
         };
         let betas = prepared.betas();
         let features = prepared.features;
+        let repairs = prepared.repairs;
         let response = prepared
             .body
             .attach(
@@ -633,7 +641,7 @@ impl Inner {
             tracing::warn!(account = %account.name, "cannot store the quota: {}", error.message);
         }
         if status.is_success() {
-            return Ok((response, prepared.turn, quota));
+            return Ok((response, prepared.turn, quota, repairs));
         }
         let text = response
             .text()
@@ -854,6 +862,8 @@ pub(crate) struct Prepared {
     fast: bool,
     /// The betas of the context management the body carries.
     features: Vec<Feature>,
+    /// What the body had to drop to be one the API takes.
+    repairs: Vec<Repair>,
 }
 
 impl Prepared {
@@ -994,7 +1004,8 @@ pub(crate) fn prepare(request: &Request, oauth: bool, refused: &[Feature]) -> Pr
         true => PREFIX_TTL,
         false => TURN_TTL,
     };
-    let tail = Tail::choose(messages, head_at, turn_ttl);
+    let mut tail = Tail::choose(messages, head_at, turn_ttl);
+    let repairs = Breakpoints::count(&body, tools.long, &rebuilt, &tail).limit(&mut tail);
     tail.mark(&mut rebuilt);
     let turn = Turn {
         key: turn_key(&request.model, first_user.map(|(_, message)| message)),
@@ -1015,6 +1026,63 @@ pub(crate) fn prepare(request: &Request, oauth: bool, refused: &[Feature]) -> Pr
         binds_thinking,
         fast,
         features,
+        repairs,
+    }
+}
+
+/// The cache breakpoints of a body: the API takes [`Breakpoints::MAX`] of them.
+struct Breakpoints(usize);
+
+impl Breakpoints {
+    const MAX: usize = 4;
+
+    /// The breakpoints of the system prompt, of the tools (`tool_marked`), of the rebuilt
+    /// messages, and those the tail is to write.
+    fn count(body: &Value, tool_marked: bool, rebuilt: &Rebuilt, tail: &Tail) -> Self {
+        fn marks(value: &Value) -> usize {
+            match value {
+                Value::Object(map) => {
+                    usize::from(map.contains_key("cache_control"))
+                        + map.values().map(marks).sum::<usize>()
+                }
+                Value::Array(items) => items.iter().map(marks).sum(),
+                _ => 0,
+            }
+        }
+        let tail_points = tail
+            .points()
+            .filter(|index| {
+                rebuilt.get(*index).is_none_or(|value| {
+                    // A rebuilt message that already holds a point keeps it and takes no other.
+                    marks(value) == 0
+                })
+            })
+            .count();
+        Self(
+            marks(&body["system"])
+                + usize::from(tool_marked)
+                + rebuilt.0.iter().map(|(_, value)| marks(value)).sum::<usize>()
+                + tail_points,
+        )
+    }
+
+    /// Drops the breakpoint of the previous turn when the body has too many: the repair made.
+    fn limit(self, tail: &mut Tail) -> Vec<Repair> {
+        if self.0 <= Self::MAX {
+            return Vec::new();
+        }
+        let Some(index) = tail.drop_previous() else {
+            return Vec::new();
+        };
+        tracing::warn!(
+            target: "tmrw_provider::context",
+            breakpoints = self.0,
+            "too many cache breakpoints: the one of the previous turn is dropped"
+        );
+        vec![Repair {
+            kind: RepairKind::BreakpointDropped,
+            index,
+        }]
     }
 }
 
@@ -1278,6 +1346,16 @@ impl Tail {
                 .unwrap_or(messages.len()),
             ttl,
         }
+    }
+
+    /// The messages a breakpoint is written in.
+    fn points(&self) -> impl Iterator<Item = usize> {
+        self.previous.map(|(at, _)| at).into_iter().chain(self.last)
+    }
+
+    /// No breakpoint on the previous turn: the index it was on, if it had one.
+    fn drop_previous(&mut self) -> Option<usize> {
+        self.previous.take().map(|(at, _)| at)
     }
 
     /// Where a breakpoint is written in the message at `index`, when it carries one.

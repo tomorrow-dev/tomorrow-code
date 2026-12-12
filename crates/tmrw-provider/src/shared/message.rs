@@ -84,6 +84,9 @@ struct Index {
     system_blocks: bool,
     /// Whether a `MessageOptions` block is anywhere but first, or there are two.
     options_misplaced: bool,
+    /// Whether a block is one the API refuses whatever surrounds it: a blank text, or an image
+    /// over the size limit.
+    malformed: bool,
 }
 
 /// A PDF sent whole counts as this many images: Read sends one whole only up to ten pages.
@@ -152,7 +155,14 @@ impl Index {
                 _ => None,
             })
             .collect();
+        let malformed = blocks.iter().any(|block| match block {
+            ContentBlock::Text { text, .. } => text.trim().is_empty(),
+            _ => false,
+        }) || blocks.iter().flat_map(media).any(|(weight, data)| {
+            weight == 1 && data > crate::ImageSource::MAX_BASE64_BYTES as u64
+        });
         Self {
+            malformed,
             calls,
             references,
             cacheable,
@@ -191,6 +201,7 @@ impl Index {
             says_something: self.says_something || next.says_something,
             system_blocks: self.system_blocks || next.system_blocks,
             options_misplaced: self.options_misplaced || next.options_misplaced,
+            malformed: self.malformed || next.malformed,
             calls: self.calls.iter().chain(&next.calls).cloned().collect(),
             references: self
                 .references
@@ -375,6 +386,12 @@ impl SharedMessage {
     /// not one the API takes.
     pub fn options_misplaced(&self) -> bool {
         self.0.index.options_misplaced
+    }
+
+    /// Whether a block of the message is one the API refuses wherever it is: a blank text, or an
+    /// image over the size limit.
+    pub(crate) fn is_malformed(&self) -> bool {
+        self.0.index.malformed
     }
 
     /// What the message uses of the betas of the system messages.

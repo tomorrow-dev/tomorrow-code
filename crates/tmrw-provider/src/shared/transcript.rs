@@ -55,6 +55,9 @@ pub(super) struct Cell {
     /// Added by one request for itself (the results that close an interrupted call): no
     /// assembled prefix is kept at it, since the session never holds it.
     provisional: bool,
+    /// Whether this message or one before it may be refused by the API (see [`Cell::clash`]): a
+    /// request checks the conversation in full only then, and costs nothing otherwise.
+    suspect: bool,
 }
 
 impl Cell {
@@ -73,7 +76,14 @@ impl Cell {
         let notices = prev.map_or(NoticeUse::default(), |prev| prev.notices);
         let notices = notices.or(message.notices());
         let effort = message.effort().or(prev.and_then(|prev| prev.effort));
+        let suspect = message.is_malformed()
+            || message.block_count() == 0
+            || match prev {
+                Some(prev) => prev.suspect || Self::clash(&prev.message, &message),
+                None => message.has_tool_results(),
+            };
         Arc::new(Cell {
+            suspect,
             prev: prev.cloned(),
             index,
             message,
@@ -85,6 +95,21 @@ impl Cell {
             effort,
             provisional,
         })
+    }
+
+    /// Whether `next` cannot follow `prev` in a request: two messages of one role, a system
+    /// message that says something and is not followed by the assistant, a call not answered by
+    /// the next message, or results that answer no call. What it reads is known of each message
+    /// when it is made, so the check costs nothing; a pair it lets through is valid, and one it
+    /// flags is looked at in full ([`crate::check`]).
+    fn clash(prev: &SharedMessage, next: &SharedMessage) -> bool {
+        let (before, after) = (prev.role(), next.role());
+        (before == after && before != Role::System)
+            || (before == Role::System
+                && prev.says_something()
+                && !matches!(after, Role::Assistant | Role::System))
+            || (prev.calls_tools() && !(after == Role::User && next.has_tool_results()))
+            || (next.has_tool_results() && !prev.calls_tools())
     }
 
     pub(super) fn index(&self) -> usize {
@@ -179,6 +204,35 @@ impl Transcript {
             .collect();
         messages.reverse();
         messages
+    }
+
+    /// Whether the API may refuse the conversation as it is, which only a full check tells: a
+    /// message clashes with the one before it, or the last one calls tools nothing answers.
+    pub(crate) fn is_suspect(&self) -> bool {
+        self.head
+            .as_ref()
+            .is_some_and(|head| head.suspect || head.message.calls_tools())
+    }
+
+    /// `messages` as a transcript that keeps the cells, and what the adapters assembled of them,
+    /// of the messages they start with that this one holds with the same bytes.
+    pub(crate) fn rewritten(&self, messages: Vec<SharedMessage>) -> Transcript {
+        let old = self.messages();
+        let kept = old
+            .iter()
+            .zip(&messages)
+            .take_while(|(old, new)| {
+                old.role() == new.role() && old.content_json() == new.content_json()
+            })
+            .count();
+        let mut transcript = self.clone();
+        while transcript.len() > kept {
+            transcript.pop();
+        }
+        for message in messages.into_iter().skip(kept) {
+            transcript.push(message);
+        }
+        transcript
     }
 
     /// Whether an image is anywhere in the conversation.

@@ -566,6 +566,7 @@ impl Core {
                 preloaded: Vec::new(),
                 plan_hinted: false,
                 occupation: None,
+                repairs: Default::default(),
                 cooldown: Cooldown::default(),
                 wrap: Wrap::Open,
                 wrap_told: Wrap::Open,
@@ -804,6 +805,8 @@ pub(crate) struct Session {
     pub(crate) plan_hinted: bool,
     /// How full the windows of the subscription were at the last quota the provider sent.
     pub(crate) occupation: Option<Occupation>,
+    /// What the provider repaired in the requests: each repair is told once.
+    pub(crate) repairs: crate::repairs::Repairs,
     /// The models that gave way, left out of the Router's candidates for a while.
     pub(crate) cooldown: Cooldown,
     /// The wrap-up the usage windows call for.
@@ -2126,6 +2129,9 @@ impl Session {
                 self.notice(SystemNotice::text(refusal, ClearAt::Never))
                     .await;
             }
+            if let Some(line) = self.repairs.take_notice() {
+                self.notice(SystemNotice::text(line, ClearAt::Never)).await;
+            }
             let started = Instant::now();
             // The provider's own compaction would skip `PreCompact` hooks: they keep the session's.
             let compaction = match self.hooks.hears_compaction() {
@@ -2186,6 +2192,7 @@ impl Session {
                     }
                     Ok(StreamEvent::CacheMiss(miss)) => self.cache.diagnosed(miss),
                     Ok(StreamEvent::Declined { feature }) => self.declined(feature),
+                    Ok(StreamEvent::Repaired { repairs }) => self.repaired(repairs).await?,
                     Ok(StreamEvent::Quota(quota)) => {
                         let occupation = Occupation {
                             five_hour: quota.five_hour.as_ref().map_or(0.0, |w| w.utilization),
@@ -3511,6 +3518,22 @@ impl Session {
     }
 
     /// The request moved to another account: the journal and the host are told.
+    /// Tells the host, the journal and, at the next request, the model what the provider
+    /// repaired in the request; a repair already told is not told again.
+    pub(crate) async fn repaired(
+        &mut self,
+        repairs: Vec<tmrw_provider::Repair>,
+    ) -> Result<(), Closed> {
+        let Some(repairs) = self.repairs.fresh(repairs) else {
+            return Ok(());
+        };
+        self.emit(Event::RequestRepaired {
+            session_id: self.id.clone(),
+            repairs,
+        })
+        .await
+    }
+
     pub(crate) async fn switched(&mut self, switch: AccountSwitch) -> Result<(), Closed> {
         self.cache.switched();
         if let Some(journal) = &self.journal {

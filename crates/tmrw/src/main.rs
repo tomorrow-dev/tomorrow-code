@@ -17,7 +17,7 @@ use tmrw_config::{Probe, Schema, SettingsStore};
 use tmrw_provider::{
     ANTHROPIC, AccountRegistry, AnthropicConfig, AnthropicProvider, COMPAT, CompatConfig,
     CompatProvider, FallbackProvider, GEMINI, GeminiConfig, GeminiProvider, OPENAI, OpenAiConfig,
-    OpenAiProvider, Provider, RetryPolicy, RetryProvider,
+    OpenAiProvider, Provider, RetryPolicy, RetryProvider, CheckedProvider,
 };
 use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::layer::{Layer, SubscriberExt};
@@ -1313,6 +1313,8 @@ fn wire(
         true => provider,
         false => Arc::new(RetryProvider::new(provider, retry)),
     };
+    // The check is the last thing a request goes through before the provider sends it.
+    let provider: Arc<dyn Provider> = Arc::new(CheckedProvider::new(provider));
     let provider = model_settings::ModelSettings::read(&cwd, dirs.config()).wrap(provider);
     let env = Env {
         cwd,

@@ -47,6 +47,7 @@ mod queue;
 mod recall;
 mod relay;
 mod reminders;
+mod repairs;
 mod route;
 mod router;
 pub mod rpc;
@@ -930,6 +931,12 @@ pub enum Event {
     DecisionSettled {
         session_id: SessionId,
         decision: InboxEntry,
+    },
+    /// The provider repaired the conversation of a request the API would have refused, or did:
+    /// each repair, told once. The model is told at its next request.
+    RequestRepaired {
+        session_id: SessionId,
+        repairs: Vec<tmrw_provider::Repair>,
     },
     /// The request moved to another account of the provider; the journal has it too.
     AccountSwitch {

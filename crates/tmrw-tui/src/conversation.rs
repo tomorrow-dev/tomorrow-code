@@ -1336,6 +1336,11 @@ impl Conversation {
                     fallback.from, fallback.to
                 ),
             ),
+            Event::RequestRepaired { repairs, .. } => {
+                for repair in repairs {
+                    self.notice(Level::Info, format!("request repaired: {repair}"));
+                }
+            }
             Event::AccountSwitch { switch, .. } => self.notice(
                 Level::Info,
                 format!(

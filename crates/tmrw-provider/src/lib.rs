@@ -12,6 +12,7 @@ mod auth;
 #[doc(hidden)]
 pub mod bench;
 mod cache;
+pub mod check;
 mod claude;
 mod compat;
 mod context_management;
@@ -81,6 +82,7 @@ pub use auth::{
     login_api_key, login_with,
 };
 pub use cache::{CacheMiss, CacheTurn, MissCause};
+pub use check::{CheckedProvider, Repair, RepairKind};
 pub use claude::ClaudeModel;
 pub use compat::{CompatConfig, CompatProvider, Endpoint, Probed, endpoints, is_local_endpoint};
 pub use context_management::{
@@ -1285,6 +1287,12 @@ pub enum StreamEvent {
     /// (`--fallback-model`) serves the request: the answer, its usage and its cost are that
     /// model's. Comes before anything else of the answer.
     ModelFallback(ModelFallback),
+    /// The conversation of the request broke a rule of the API and was repaired before it was
+    /// sent, or after the API refused it, in which case it was sent again: what follows answers
+    /// the repaired request.
+    Repaired {
+        repairs: Vec<check::Repair>,
+    },
     /// What the response said of the windows of the subscription that served it. Comes before
     /// the answer; an adapter whose responses say nothing never sends it. Boxed: inline, it would
     /// make every event of the stream half as large again.

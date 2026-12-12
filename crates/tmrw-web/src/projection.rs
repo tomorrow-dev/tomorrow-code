@@ -1041,6 +1041,11 @@ impl SessionProjection {
                 out.push(DetailChange::DiffSet { diff });
             }
             Event::Interrupted { interruption, .. } => self.interrupted(interruption, out),
+            Event::RequestRepaired { repairs, .. } => {
+                for repair in repairs {
+                    self.notice("info", format!("Request repaired: {repair}"), out);
+                }
+            }
             Event::AccountSwitch { switch, .. } => self.notice(
                 "info",
                 format!(
@@ -2060,6 +2065,7 @@ fn event_session(event: &Event) -> Option<&SessionId> {
         InboundHeld,
         DecisionParked,
         DecisionSettled,
+        RequestRepaired,
         AccountSwitch,
         StreamRestarted,
         ModelFallback,

@@ -1006,6 +1006,11 @@ impl Turns {
                     "Warning: {} is busy or unavailable: {} answers this request.",
                     fallback.from, fallback.to
                 )?,
+                Event::RequestRepaired { repairs, .. } => {
+                    for repair in repairs {
+                        writeln!(err, "Request repaired: {repair}.")?;
+                    }
+                }
                 Event::AccountSwitch { switch, .. } => writeln!(
                     err,
                     "Warning: account '{}' of {}: {}; switching to '{}'. The prompt cache of this conversation is read again on the new account.",

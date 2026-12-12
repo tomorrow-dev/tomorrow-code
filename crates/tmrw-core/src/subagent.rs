@@ -669,6 +669,7 @@ impl Subagents {
             preloaded: Vec::new(),
             plan_hinted: false,
             occupation: None,
+            repairs: Default::default(),
             cooldown: Default::default(),
             wrap: crate::pace::Wrap::Open,
             wrap_told: crate::pace::Wrap::Open,
