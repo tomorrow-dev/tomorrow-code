@@ -331,9 +331,46 @@ impl Verify {
         let skill = self.cwd.join(".tomorrow-skills/check");
         match skill.is_file() {
             true => vec![skill.display().to_string()],
-            false => Vec::new(),
+            false => inferred(&self.cwd),
         }
     }
+}
+
+/// The commands the manifests of the project at `cwd` imply when nothing declares any: the
+/// `check` and `test` scripts of `package.json`, `cargo check`, `go test ./...`.
+fn inferred(cwd: &Path) -> Vec<String> {
+    let has = |name: &str| cwd.join(name).is_file();
+    if let Some(manifest) = std::fs::read_to_string(cwd.join("package.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    {
+        let runner = if has("pnpm-lock.yaml") {
+            "pnpm"
+        } else if has("yarn.lock") {
+            "yarn"
+        } else if has("bun.lockb") || has("bun.lock") {
+            "bun run"
+        } else {
+            "npm run"
+        };
+        let scripts: Vec<String> = ["check", "test"]
+            .iter()
+            .filter(|script| manifest["scripts"][**script].is_string())
+            .map(|script| format!("{runner} {script}"))
+            .collect();
+        if !scripts.is_empty() {
+            return scripts;
+        }
+    }
+    [
+        ("Cargo.toml", "cargo check --all-targets"),
+        ("go.mod", "go test ./..."),
+        ("pyproject.toml", "pytest"),
+    ]
+    .iter()
+    .find(|(manifest, _)| has(manifest))
+    .map(|(_, command)| vec![(*command).to_owned()])
+    .unwrap_or_default()
 }
 
 /// Where the branch left the default one: what the proofs compare with.
@@ -378,7 +415,11 @@ impl Tool for Verify {
         Box::pin(async move {
             let commands = self.commands();
             if commands.is_empty() {
-                return Err("The project declares no verification.".to_owned());
+                return Err(
+                    "The project declares no verification and no manifest implies one: run its \
+                     checks with Bash."
+                        .to_owned(),
+                );
             }
             let mut reports = Vec::new();
             for command in commands {
@@ -413,6 +454,21 @@ impl Tool for Verify {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verify_infers_the_command_from_the_manifests() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(inferred(dir.path()).is_empty());
+        std::fs::write(dir.path().join("Cargo.toml"), "").unwrap();
+        assert_eq!(inferred(dir.path()), ["cargo check --all-targets"]);
+        std::fs::write(
+            dir.path().join("package.json"),
+            r#"{"scripts":{"test":"vitest","check":"tsc"}}"#,
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("pnpm-lock.yaml"), "").unwrap();
+        assert_eq!(inferred(dir.path()), ["pnpm check", "pnpm test"]);
+    }
 
     fn store_with_ticket() -> (tempfile::TempDir, String) {
         let dir = tempfile::tempdir().unwrap();
