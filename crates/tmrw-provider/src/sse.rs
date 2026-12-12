@@ -83,6 +83,9 @@ enum Wire {
 
 #[derive(Deserialize)]
 struct WireMessage {
+    /// The id of the response, which a message thread continues from.
+    #[serde(default)]
+    id: Option<String>,
     #[serde(default)]
     usage: WireUsage,
     /// What the API did to the blocks it was sent; present with the `thinking-binding-controls`
@@ -242,6 +245,7 @@ pub(crate) struct Decoder {
     blocks: Vec<ContentBlock>,
     prefix_mismatches: usize,
     applied_edits: Vec<AppliedEdit>,
+    message_id: Option<String>,
     pub(crate) done: bool,
 }
 
@@ -258,6 +262,11 @@ fn prefix_mismatches(entries: &[Value]) -> usize {
 }
 
 impl Decoder {
+    /// The id `message_start` gave the response.
+    pub(crate) fn message_id(&self) -> Option<&str> {
+        self.message_id.as_deref()
+    }
+
     /// The thinking blocks of the request that failed the prefix check, as the response reports
     /// them. Zero without the beta header.
     pub(crate) fn prefix_mismatches(&self) -> usize {
@@ -277,6 +286,7 @@ impl Decoder {
         match wire {
             Wire::MessageStart { message } => {
                 self.prefix_mismatches = prefix_mismatches(&message.input_transformations);
+                self.message_id = message.id;
                 self.merge_usage(message.usage);
                 out.push(StreamEvent::Started { usage: self.usage });
             }

@@ -6,6 +6,8 @@ use crate::cache::{CacheMiss, CacheTracker, MissCause, PREFIX_TTL, Segments, TUR
 use crate::check::{Repair, RepairKind};
 use crate::claude::ClaudeModel;
 use crate::context_management::{self, AppliedEdit, SystemPolicy};
+
+mod threads;
 use crate::delegation::{self, TokenHolder};
 use crate::key_helper::ApiKeyHelper;
 use crate::quota::{self, Exhausted, Quota};
@@ -30,6 +32,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
+use threads::{Pending, Step, Threads};
 
 /// Claude Code version the subscription endpoint expects to see.
 const CLI_VERSION: &str = "2.1.280";
@@ -123,6 +126,8 @@ struct Inner {
     /// The betas each account was refused (ADR 0018): the account is not sent them again. The
     /// key is the name of the account, empty for a login that is not one of the registry.
     refused: Mutex<HashSet<(String, Feature)>>,
+    /// The message threads of the sessions (opt-in).
+    threads: Threads,
 }
 
 enum Credential {
@@ -150,6 +155,7 @@ impl AnthropicProvider {
                 cache: CacheTracker::default(),
                 active: AtomicUsize::new(0),
                 refused: Mutex::new(HashSet::new()),
+                threads: Threads::from_env(),
             }),
         }
     }
@@ -211,14 +217,14 @@ impl Provider for AnthropicProvider {
             let opened = inner.open(&request, &mut switches).await;
             (
                 switches,
-                opened.map(|(response, turn, declined, quota, repairs)| {
-                    (response, turn, declined, quota, repairs, inner)
+                opened.map(|(response, turn, declined, quota, repairs, pending)| {
+                    (response, turn, declined, quota, repairs, pending, inner)
                 }),
             )
         })
         .flat_map(|(switches, opened)| {
             let rest = match opened {
-                Ok((response, turn, declined, quota, repairs, inner)) => stream::iter(
+                Ok((response, turn, declined, quota, repairs, pending, inner)) => stream::iter(
                     declined
                         .into_iter()
                         .map(|feature| Ok(StreamEvent::Declined { feature }))
@@ -227,7 +233,7 @@ impl Provider for AnthropicProvider {
                         )
                         .chain(quota.map(|quota| Ok(StreamEvent::Quota(Box::new(quota))))),
                 )
-                .chain(decode(response, turn, inner))
+                .chain(decode(response, turn, pending, inner))
                 .boxed(),
                 Err(error) => stream::once(async move { Err(error) }).boxed(),
             };
@@ -240,7 +246,15 @@ impl Provider for AnthropicProvider {
 /// A request that was served: the response, what the cache diagnostics need of the request, and
 /// the betas the account was refused, so that the request went without them.
 /// The repairs are those of the body ([`Breakpoints`]).
-type Opened = (reqwest::Response, Turn, Vec<Feature>, Option<Quota>, Vec<Repair>);
+/// The pending record is what the message thread keeps of the request once the response starts.
+type Opened = (
+    reqwest::Response,
+    Turn,
+    Vec<Feature>,
+    Option<Quota>,
+    Vec<Repair>,
+    Pending,
+);
 
 /// Why one account of the chain did not serve the request.
 enum Attempt {
@@ -255,6 +269,8 @@ struct Failure {
     exhausted: Option<Exhausted>,
     /// The beta the response refused, when it is one the request can go without.
     declined: Option<Feature>,
+    /// The `error_code` of a refusal of the message thread.
+    thread_code: Option<String>,
 }
 
 impl Inner {
@@ -526,13 +542,21 @@ impl Inner {
             .into_iter()
             .filter(|feature| refused.contains(feature))
             .collect();
+        let mut step = self.threads.step(&request);
         loop {
+            let pending = self.threads.pending(&request, step.as_ref());
             match self
-                .send_once(&request, credential, account, &refused)
+                .send_once(&request, credential, account, &refused, step.as_ref())
                 .await
             {
                 Ok((response, turn, quota, repairs)) => {
-                    return Ok((response, turn, declined, quota, repairs));
+                    return Ok((response, turn, declined, quota, repairs, pending));
+                }
+                Err(Failure {
+                    thread_code: Some(code),
+                    ..
+                }) if let Some(sent) = &step => {
+                    step = self.threads.refused(&request, sent, &code);
                 }
                 Err(Failure { error, .. })
                     if undecryptable_search(&error.message)
@@ -587,6 +611,7 @@ impl Inner {
         credential: &Credential,
         account: Option<(&AccountPlan, &Account)>,
         refused: &[Feature],
+        step: Option<&Step>,
     ) -> Result<(reqwest::Response, Turn, Option<Quota>, Vec<Repair>), Failure> {
         let oauth = matches!(credential, Credential::OAuth(_));
         // Assembling the body walks the history, and parses the messages that carry a breakpoint:
@@ -594,14 +619,18 @@ impl Inner {
         let prepared = {
             let request = request.clone();
             let refused = refused.to_vec();
-            tokio::task::spawn_blocking(move || prepare(&request, oauth, &refused))
-                .await
-                .map_err(|error| {
-                    failed(ProviderError {
-                        kind: ErrorKind::Network,
-                        message: format!("the request could not be prepared: {error}"),
-                    })
-                })?
+            let step = step.cloned();
+            tokio::task::spawn_blocking(move || match step {
+                Some(step) => step.prepare(&request, oauth, &refused),
+                None => prepare(&request, oauth, &refused),
+            })
+            .await
+            .map_err(|error| {
+                failed(ProviderError {
+                    kind: ErrorKind::Network,
+                    message: format!("the request could not be prepared: {error}"),
+                })
+            })?
         };
         let betas = prepared.betas();
         let features = prepared.features;
@@ -635,8 +664,9 @@ impl Inner {
             .text()
             .await
             .map_err(|error| failed(network_error(error)))?;
-        let error = serde_json::from_str::<Value>(&text)
-            .ok()
+        let parsed = serde_json::from_str::<Value>(&text).ok();
+        let thread_code = parsed.as_ref().and_then(threads::error_code);
+        let error = parsed
             .and_then(|body| serde_json::from_value::<WireError>(body["error"].clone()).ok())
             .unwrap_or_else(|| WireError {
                 kind: String::new(),
@@ -655,6 +685,7 @@ impl Inner {
             error: mapped,
             exhausted,
             declined,
+            thread_code,
         })
     }
 }
@@ -700,6 +731,7 @@ fn failed(error: ProviderError) -> Failure {
         error,
         exhausted: None,
         declined: None,
+        thread_code: None,
     }
 }
 
@@ -852,6 +884,8 @@ pub(crate) struct Prepared {
     features: Vec<Feature>,
     /// What the body had to drop to be one the API takes.
     repairs: Vec<Repair>,
+    /// The body carries `thread`, so the request needs [`threads::BETA`].
+    threaded: bool,
 }
 
 impl Prepared {
@@ -865,6 +899,9 @@ impl Prepared {
             betas.push(FAST_BETA);
         }
         betas.extend(self.features.iter().map(|feature| feature.beta()));
+        if self.threaded {
+            betas.push(threads::BETA);
+        }
         betas
     }
 }
@@ -944,6 +981,16 @@ fn show_thinking(body: &mut Value) {
 /// - when the conversation opens with an assistant message, the messages before the first user
 ///   one.
 pub(crate) fn prepare(request: &Request, oauth: bool, refused: &[Feature]) -> Prepared {
+    prepare_with(request, oauth, refused, None)
+}
+
+/// [`prepare`], with the `thread` field of a message thread.
+fn prepare_with(
+    request: &Request,
+    oauth: bool,
+    refused: &[Feature],
+    thread: Option<Value>,
+) -> Prepared {
     let messages = &request.messages;
     let policy = SystemPolicy::of(&request.model, refused);
     let first_user = messages.first_user();
@@ -983,6 +1030,10 @@ pub(crate) fn prepare(request: &Request, oauth: bool, refused: &[Feature]) -> Pr
     }
     let binds_thinking = bind_thinking(&mut body, &request.model);
     show_thinking(&mut body);
+    let threaded = thread.is_some();
+    if let Some(thread) = thread {
+        body["thread"] = thread;
+    }
     let mut features = write_context_management(&mut body, request, refused);
     features.extend(policy.carried(messages.notices()));
     let mut rebuilt = Rebuilt::default();
@@ -1028,6 +1079,7 @@ pub(crate) fn prepare(request: &Request, oauth: bool, refused: &[Feature]) -> Pr
         fast,
         features,
         repairs,
+        threaded,
     }
 }
 
@@ -1062,7 +1114,11 @@ impl Breakpoints {
         Self(
             marks(&body["system"])
                 + usize::from(tool_marked)
-                + rebuilt.0.iter().map(|(_, value)| marks(value)).sum::<usize>()
+                + rebuilt
+                    .0
+                    .iter()
+                    .map(|(_, value)| marks(value))
+                    .sum::<usize>()
                 + tail_points,
         )
     }
@@ -1287,8 +1343,10 @@ impl ToolFormat for Tools {
 /// with no system has it on its last tool ([`Tools`]).
 fn mark_system_breakpoint(body: &mut Value, system_moved: bool) {
     if !system_moved
-        && let Some(last) = body["system"]
-            .as_array_mut()
+        // `get_mut`: indexing would write `system: null`, which a thread's continue refuses.
+        && let Some(last) = body
+            .get_mut("system")
+            .and_then(Value::as_array_mut)
             .and_then(|system| system.last_mut())
     {
         last["cache_control"] = cache_control(PREFIX_TTL);
@@ -1641,16 +1699,20 @@ struct Decoding {
     queue: VecDeque<Result<StreamEvent, ProviderError>>,
     finished: bool,
     turn: Turn,
+    /// Taken at the first event of the response.
+    pending: Option<Pending>,
     inner: Arc<Inner>,
 }
 
 fn decode(
     response: reqwest::Response,
     turn: Turn,
+    pending: Pending,
     inner: Arc<Inner>,
 ) -> impl futures::Stream<Item = Result<StreamEvent, ProviderError>> {
     let state = Decoding {
         turn,
+        pending: Some(pending),
         inner,
         body: response
             .bytes_stream()
@@ -1713,6 +1775,11 @@ impl Decoding {
             match self.decoder.feed(&payload) {
                 Ok(events) => {
                     for event in events {
+                        if let (StreamEvent::Started { .. }, Some(pending)) =
+                            (&event, self.pending.take())
+                        {
+                            pending.started(&self.inner.threads, self.decoder.message_id());
+                        }
                         // The miss comes before the message it belongs to.
                         if let StreamEvent::MessageDone { usage, .. } = &event {
                             self.log_edits();
@@ -1936,7 +2003,10 @@ mod tests {
         let mut body = json!({ "thinking": { "type": "adaptive", "display": "updates" } });
         show_thinking(&mut body);
         assert_eq!(body["thinking"]["display"], "updates");
-        for thinking in [json!({ "type": "disabled" }), json!({ "type": "between_tools" })] {
+        for thinking in [
+            json!({ "type": "disabled" }),
+            json!({ "type": "between_tools" }),
+        ] {
             let mut body = json!({ "thinking": thinking.clone() });
             show_thinking(&mut body);
             assert_eq!(body["thinking"], thinking);
