@@ -2,7 +2,8 @@
 //! deterministic watch over the steps of the model, a step being one of its messages that calls
 //! tools. Two signals: the same call (tool, normalized arguments, same result) made again and
 //! again, and steps in a row that change nothing useful (no file edited, no proof turned green)
-//! while they repeat a call or fail: a step that only reads something new is exploration.
+//! while they repeat a call or an error already seen: a step that reads something new, or
+//! fails in a new way, is exploration.
 //! At a threshold the session tells the model to replan, once, and the count starts over.
 
 use std::collections::{HashMap, HashSet};
@@ -101,6 +102,8 @@ pub(crate) struct Stagnation {
     idle: u32,
     /// The calls (tool, arguments) made since the count started over, whatever their result.
     seen: HashSet<u64>,
+    /// The errors (tool, result) got since the count started over.
+    errors: HashSet<u64>,
     /// The Bash commands whose last run failed: one that passes again is a proof turned green.
     failing: HashMap<String, u32>,
     /// Edits in a row that failed.
@@ -115,6 +118,7 @@ impl Stagnation {
             repeats: HashMap::new(),
             idle: 0,
             seen: HashSet::new(),
+            errors: HashSet::new(),
             failing: HashMap::new(),
             undone: 0,
         }
@@ -125,6 +129,7 @@ impl Stagnation {
         self.pending.clear();
         self.repeats.clear();
         self.seen.clear();
+        self.errors.clear();
         self.idle = 0;
         self.undone = 0;
     }
@@ -182,10 +187,15 @@ impl Stagnation {
             let mut hasher = DefaultHasher::new();
             call.tool.hash(&mut hasher);
             call.arguments.hash(&mut hasher);
-            stale |= *is_error || !self.seen.insert(hasher.finish());
-            serde_json::to_string(content)
-                .unwrap_or_default()
-                .hash(&mut hasher);
+            stale |= !self.seen.insert(hasher.finish());
+            let text = serde_json::to_string(content).unwrap_or_default();
+            if *is_error {
+                let mut error = DefaultHasher::new();
+                call.tool.hash(&mut error);
+                text.hash(&mut error);
+                stale |= !self.errors.insert(error.finish());
+            }
+            text.hash(&mut hasher);
             is_error.hash(&mut hasher);
             let count = self.repeats.entry(hasher.finish()).or_default();
             *count += 1;
@@ -202,6 +212,7 @@ impl Stagnation {
         if progress {
             self.repeats.clear();
             self.seen.clear();
+            self.errors.clear();
             self.idle = 0;
             return None;
         }
@@ -229,6 +240,7 @@ impl Stagnation {
         };
         self.repeats.clear();
         self.seen.clear();
+        self.errors.clear();
         self.idle = 0;
         self.undone = 0;
         self.failing.clear();
@@ -319,20 +331,30 @@ mod tests {
         let read = |watch: &mut Stagnation, n: u32| {
             let id = format!("r{n}");
             watch.called(&id, "Read", &json!({ "file_path": format!("/f{n}") }));
-            watch.answered(&[result(&id, &format!("missing {n}"), true)])
+            watch.answered(&[result(&id, "missing", true)])
         };
         for n in 0..7 {
             assert_eq!(read(&mut watch, n), None);
         }
         watch.called("w", "Edit", &json!({ "file_path": "/f" }));
         assert_eq!(watch.answered(&[result("w", "ok", false)]), None);
-        for n in 10..17 {
+        for n in 10..18 {
             assert_eq!(read(&mut watch, n), None);
         }
-        let stuck = read(&mut watch, 17).unwrap();
+        let stuck = read(&mut watch, 18).unwrap();
         assert_eq!(stuck.signal, StagnationSignal::NoProgress);
         assert_eq!(stuck.steps, 8);
-        assert_eq!(read(&mut watch, 18), None);
+        assert_eq!(read(&mut watch, 19), None);
+    }
+
+    #[test]
+    fn reads_that_fail_in_new_ways_are_exploration() {
+        let mut watch = Stagnation::new(StagnationThresholds::default());
+        for n in 0..20 {
+            let id = format!("e{n}");
+            watch.called(&id, "Read", &json!({ "file_path": format!("/e{n}") }));
+            assert_eq!(watch.answered(&[result(&id, &format!("missing {n}"), true)]), None);
+        }
     }
 
     #[test]
