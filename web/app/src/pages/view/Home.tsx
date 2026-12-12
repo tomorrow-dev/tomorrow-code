@@ -155,7 +155,7 @@ export default function Home(props: { week: Week | null }) {
                   title={
                     <>
                       {title(s)}
-                      <span class="hm-what">{` · ${what(s, now())}`}</span>
+                      <span class="hm-what">{` · ${[what(s, now()), s.model].filter(Boolean).join(" · ")}`}</span>
                     </>
                   }
                   status={<span class="st run" />}
@@ -178,7 +178,11 @@ export default function Home(props: { week: Week | null }) {
                   title={title(s)}
                   status={<span class={`st ${ST[s.state]}`} />}
                   project={<Project id={s.project} />}
-                  meta={<span title={fullDate(last(s))}>{when(last(s), now())}</span>}
+                  meta={
+                    <span title={fullDate(last(s))}>
+                      {`${t(`home.res_${s.state}` as const)} · ${when(last(s), now())}`}
+                    </span>
+                  }
                   href={href(`/session?s=${s.id}`)}
                 />
               )}

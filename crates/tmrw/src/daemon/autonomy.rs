@@ -371,6 +371,8 @@ impl Executor {
                 item_is(ticket, Status::Doing) || item_is(ticket, Status::Test)
             });
             for ticket in &delivered {
+                // Delivered by its merges: the review counts it as shipped like any other.
+                self.productivity().done(ticket, now_secs());
                 let proofs = proofs_of(&self.journal, ticket);
                 self.transitions.record(ticket, Change::Proofs(proofs));
                 self.transitions
