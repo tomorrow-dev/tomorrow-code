@@ -93,6 +93,7 @@ pub use chapter::chapter_text;
 pub use checkout::{Checkout, Repository};
 pub use cost::{BudgetStage, TicketBudget, TreeCost};
 pub use delivery::{ColdReview, ReviewTrigger};
+pub use delivery::{TASK as COLD_REVIEW_TASK, approves as review_approves};
 pub use edit::{CompactTrigger, ContextEdit, JournaledEdit};
 pub use escalation::Rung;
 pub use executor::{
@@ -124,7 +125,6 @@ pub use peers::{CrossSessionMessage, Directory, PeerCard, PeerState, peer_name};
 pub use planb::{Choices, PlanB, ProviderChoice, notice as plan_b_notice};
 pub use postmortem::{Failure, Motif, Postmortem};
 pub use progress::{DoneItem, PROGRESS_INTERVAL, Progress, ProgressListener, ProgressTrigger};
-pub use delivery::{TASK as COLD_REVIEW_TASK, approves as review_approves};
 pub use proof::Proof;
 pub use proposal::Proposal;
 pub use queue::{Delivery, QueuedPrompt};

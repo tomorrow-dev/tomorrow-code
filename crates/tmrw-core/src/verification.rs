@@ -1,4 +1,6 @@
-//! The verification run ahead: after each change of the main conversation, the project's declared
+//! The verification of the current state of the files. The last one the model ran (a command
+//! that only verifies) is kept with the state it ran on. With `TMRW_PRECHECK=1`, it also runs
+//! ahead: after each change of the main conversation, the project's declared
 //! verification (`delivery.check`), else `cargo check` of the crates touched in a Rust project,
 //! starts in the background under `nice`, one at a time, stopped by the next change. Its result
 //! is kept with the state of the files it ran on, and only ever given for that exact state: to
@@ -83,7 +85,7 @@ impl Verification {
         self.running = None;
         self.finished = None;
         *self.done.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        let Some(root) = self.repository.root() else {
+        let Some(root) = self.repository.root().filter(|_| ahead()) else {
             return;
         };
         let done = self.done.clone();
@@ -111,6 +113,23 @@ impl Verification {
         })));
     }
 
+    /// The model ran `command`, which only verifies, and got `result`: it is kept for the files
+    /// as they are now, for the reviewers and the next identical call.
+    pub(crate) async fn ran(&mut self, command: &str, result: Result<String, String>) {
+        let Some(root) = self.repository.root() else {
+            return;
+        };
+        let Some(state) = state(&root).await else {
+            return;
+        };
+        *self.done.lock().unwrap_or_else(PoisonError::into_inner) = Some(Checked {
+            command: command.to_owned(),
+            root,
+            state,
+            result,
+        });
+    }
+
     /// What ran on the files as they are now, once the run in progress ended; `None` when
     /// nothing did (no verification applies, or a file changed since).
     pub(crate) fn settled(&self) -> impl Future<Output = Option<Checked>> + Send + 'static {
@@ -132,6 +151,11 @@ impl Verification {
     pub(crate) fn root(&self) -> Option<PathBuf> {
         self.repository.root()
     }
+}
+
+/// Whether the verification runs ahead of the model: opt-in, `TMRW_PRECHECK=1`.
+fn ahead() -> bool {
+    std::env::var("TMRW_PRECHECK").is_ok_and(|on| on == "1")
 }
 
 /// Tells that the run ended, however it did.

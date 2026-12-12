@@ -2505,6 +2505,7 @@ impl Session {
                 self.changed();
             }
             self.collect_proofs(&provers, &results).await?;
+            self.verified(&provers, &results).await;
             for (id, request) in effort_requests {
                 let answer = self.answer_effort(&request).await;
                 for block in &mut results {
@@ -3223,6 +3224,33 @@ impl Session {
             }
         }
         Ok(())
+    }
+
+    /// Keeps the result of the last call that only verified, for the state the files are in.
+    async fn verified(&mut self, provers: &[(Arc<str>, String, Value)], results: &[ContentBlock]) {
+        let Some(verification) = self.verification.as_mut() else {
+            return;
+        };
+        for block in results {
+            let ContentBlock::ToolResult {
+                tool_use_id,
+                content,
+                is_error,
+            } = block
+            else {
+                continue;
+            };
+            let command = provers
+                .iter()
+                .find(|(id, name, _)| **id == **tool_use_id && name == "Bash")
+                .and_then(|(_, _, input)| input["command"].as_str())
+                .filter(|command| crate::proof::only_verifies(command));
+            if let Some(command) = command {
+                let text = content.text();
+                let result = if *is_error { Err(text) } else { Ok(text) };
+                verification.ran(command, result).await;
+            }
+        }
     }
 
     async fn run_tools(

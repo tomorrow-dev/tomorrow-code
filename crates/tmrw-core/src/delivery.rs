@@ -250,7 +250,9 @@ impl Session {
                         if checked.passed() { "passed" } else { "failed" },
                         checked.tail()
                     ),
-                    None => format!("{TASK}\n\nNo verification ran on this state."),
+                    None => format!(
+                        "{TASK}\n\nNo verification is available for this state: do not run one, judge the diff."
+                    ),
                 };
                 for judge in judges {
                     let caller = Caller {
