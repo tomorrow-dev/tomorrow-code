@@ -148,7 +148,11 @@ export default function Item(props: {
   createEffect(
     on(
       () => item().id,
-      () => setBusy(false),
+      () => {
+        setBusy(false);
+        setReworking(false);
+        setReworkWhy("");
+      },
       { defer: true },
     ),
   );
@@ -232,24 +236,31 @@ export default function Item(props: {
     props.changed();
   };
 
-  /** The two answers of a decision, the first one the suggestion: each button says what it does. */
-  const options = (): { title: Key; run: () => Promise<unknown> }[] => {
-    const was = item().status;
-    if (group().id === "ideas")
-      return [
-        { title: "wi.idea_yes", run: () => setStatus("todo") },
-        { title: "wi.idea_no", run: () => remove() },
-      ];
-    return [
-      { title: "ip.validate", run: () => setStatus("done") },
-      { title: "ip.rework", run: () => setStatus(was === "test" ? "doing" : was) },
-    ];
-  };
-  const decides = () => group().id === "ideas" || group().id === "review";
   /** The proofs of every criterion hold. */
   const green = () => item().criteria.length > 0 && proved() === item().criteria.length;
+  /** A merge of one of its steps still waits for the person. */
+  const merging = () => waits().some((d) => mergeOf(d) ?? legacyMergeOf(d));
+  /** The final question: every step merged, every proof green. */
+  const validates = () => group().id === "review" && !merging() && (item().criteria.length === 0 || green());
   /** Something waits for the person on this ticket: the block « À toi » shows. */
-  const turn = () => waits().length > 0 || decides() || item().status === "blocked";
+  const turn = () =>
+    waits().length > 0 || group().id === "ideas" || validates() || item().status === "blocked";
+  const [reworking, setReworking] = createSignal(false);
+  const [reworkWhy, setReworkWhy] = createSignal("");
+  /** Not quite: the item goes back to work and the agent gets the reason. */
+  const rework = async () => {
+    const why = reworkWhy().trim();
+    await setStatus("doing");
+    setReworking(false);
+    setReworkWhy("");
+    const reply = await ask({
+      cmd: "intent",
+      text: `${item().title}: ${why}`,
+      project: item().project,
+      autonomous: null,
+    });
+    if (!reply) toast(t("wi.error"), { error: true });
+  };
   /** One answer only: the buttons stay off until it is applied. */
   const act = async (run: () => Promise<unknown>) => {
     if (busy()) return;
@@ -377,23 +388,71 @@ export default function Item(props: {
               </Show>
             )}
           </For>
-          <Show when={decides()}>
+          <Show when={group().id === "ideas"}>
             <section class="wi-decision" aria-label={t("wi.decision")}>
-              <h3>{t(group().id === "ideas" ? "wi.idea_q" : "wi.review_q")}</h3>
+              <h3>{t("wi.idea_q")}</h3>
               <div class="wi-acts">
-                <For each={options()}>
-                  {(o, i) => (
-                    <button
-                      class="btn"
-                      classList={{ primary: i() === 0 }}
-                      type="button"
-                      disabled={busy()}
-                      onClick={() => void act(o.run)}
-                    >
-                      {t(o.title)}
-                    </button>
-                  )}
-                </For>
+                <button
+                  class="btn primary"
+                  type="button"
+                  disabled={busy()}
+                  onClick={() => void act(() => setStatus("todo"))}
+                >
+                  {t("wi.idea_yes")}
+                </button>
+                <button class="btn" type="button" disabled={busy()} onClick={() => void act(remove)}>
+                  {t("wi.idea_no")}
+                </button>
+              </div>
+            </section>
+          </Show>
+          <Show when={validates()}>
+            <section class="wi-decision" aria-label={t("wi.decision")}>
+              <h3>{t("ip.validate_q")}</h3>
+              <p class="muted">
+                {t(item().criteria.length > 0 ? "ip.validate_why" : "ip.validate_why_none")}
+              </p>
+              <Show when={reworking()}>
+                <input
+                  class="note"
+                  type="text"
+                  value={reworkWhy()}
+                  placeholder={t("ip.rework_ph")}
+                  aria-label={t("ip.rework_ph")}
+                  onInput={(e) => setReworkWhy(e.currentTarget.value)}
+                />
+              </Show>
+              <div class="wi-acts">
+                <Show
+                  when={reworking()}
+                  fallback={
+                    <>
+                      <button
+                        class="btn primary"
+                        type="button"
+                        disabled={busy()}
+                        onClick={() => void act(() => setStatus("done"))}
+                      >
+                        {t("ip.validate")}
+                      </button>
+                      <button class="btn" type="button" disabled={busy()} onClick={() => setReworking(true)}>
+                        {t("ip.rework_open")}
+                      </button>
+                    </>
+                  }
+                >
+                  <button
+                    class="btn primary"
+                    type="button"
+                    disabled={busy() || reworkWhy().trim() === ""}
+                    onClick={() => void act(rework)}
+                  >
+                    {t("ip.rework")}
+                  </button>
+                  <button class="btn" type="button" onClick={() => setReworking(false)}>
+                    {t("tell.cancel")}
+                  </button>
+                </Show>
               </div>
             </section>
           </Show>
