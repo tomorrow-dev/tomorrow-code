@@ -4,6 +4,7 @@
 use tmrw_config::{Lang, Localized};
 
 const INTERRUPT: Localized = Localized::new("échap pour interrompre", "esc to interrupt");
+const THOUGHT: Localized = Localized::new("réfléchi", "thought for");
 const QUEUED_KEYS: Localized = Localized::new(
     "↑ pour modifier les messages en file, entrée pour les envoyer maintenant",
     "Press up to edit queued messages, Enter to send them now",
@@ -81,6 +82,11 @@ const SHELL_RUNNING: Localized = Localized::new(
 /// The key that stops the turn, on the line of what the agent does.
 pub(crate) fn interrupt(lang: Lang) -> &'static str {
     INTERRUPT.get(lang)
+}
+
+/// Before how long the turn thought: `thought for 1s`.
+pub(crate) fn thought(lang: Lang) -> &'static str {
+    THOUGHT.get(lang)
 }
 
 /// While prompts wait in the queue of the turn that runs: how to take them back or send them.

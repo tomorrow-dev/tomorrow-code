@@ -3090,25 +3090,33 @@ fn wait_line(app: &App, width: usize) -> Line<'static> {
     let theme = app.theme();
     let lang = app.lang();
     let spinner = app.spinner();
-    let turn = app.conversation().turn_count();
-    let known = app.conversation().doing();
-    // The verbs stand for a wait nothing explains only (decision L11-6).
+    let conversation = app.conversation();
+    let turn = conversation.turn_count();
+    let pulse = conversation.pulse();
+    let known = conversation.doing();
+    // A verb for the whole wait, another at each step; what a tool does stays on its line.
     let verb = match known {
-        Doing::Waiting | Doing::Thinking if !app.dialog().is_open() => {
-            spinner.verb(turn, lang == Lang::En)
-        }
-        _ => None,
+        Doing::Compacting => None,
+        _ if app.dialog().is_open() => None,
+        _ => spinner.verb(turn, pulse.step(), lang == Lang::En),
     };
     let doing = match verb {
         _ if app.hook_status().is_some() => app.hook_status().unwrap_or_default(),
         Some(verb) => format!("{verb}…"),
         None => narration::doing(lang, known, app.dialog().is_open()),
     };
-    let elapsed = app.elapsed().map(narration::precise).unwrap_or_default();
+    let mut parts = pulse.tally(
+        lang,
+        app.elapsed().unwrap_or_default(),
+        std::time::Instant::now(),
+    );
     // How to interrupt, the first turn only.
-    let tail = match turn <= 1 {
-        true => format!(" · {elapsed} · {}", words::footer::interrupt(lang)),
-        false => format!(" · {elapsed}"),
+    if turn <= 1 {
+        parts.push(words::footer::interrupt(lang).to_owned());
+    }
+    let tail = match parts.is_empty() {
+        true => String::new(),
+        false => format!(" ({})", parts.join(" · ")),
     };
     let room = width.saturating_sub(tail.width() + 2).max(1);
     Line::from(vec![
@@ -4124,7 +4132,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     }
 
     #[test]
-    fn the_wait_says_what_the_agent_does_in_the_words_of_the_language() {
+    fn the_wait_line_carries_a_verb_in_the_words_of_the_language() {
         let mut english = app();
         english.send("go".into());
         english.on_event(&tool_call(
@@ -4133,8 +4141,9 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             serde_json::json!({"command": "cargo test -p tmrw-config", "description": "Running the tests of tmrw-config"}),
         ));
         let shown = screen(&mut english, 80, 10);
+        let verb = english.spinner().verb(1, 1, true).unwrap_or_default();
         assert!(
-            shown.contains("Running the tests of tmrw-config · 0s · esc to interrupt"),
+            shown.contains(&format!("{verb}… (esc to interrupt)")),
             "{shown}"
         );
 
@@ -4151,8 +4160,9 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             serde_json::json!({"file_path": "src/date.rs"}),
         ));
         let shown = screen(&mut french, 80, 10);
+        let verb = french.spinner().verb(1, 1, false).unwrap_or_default();
         assert!(
-            shown.contains("Lit date.rs · 0s · échap pour interrompre"),
+            shown.contains(&format!("{verb}… (échap pour interrompre)")),
             "{shown}"
         );
     }
@@ -4222,7 +4232,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             .unwrap();
         let wait = rows
             .iter()
-            .position(|row| row.contains("adding zone cases · 0s"))
+            .position(|row| row.contains("esc to interrupt)"))
             .unwrap();
         let explore = rows
             .iter()
@@ -4747,7 +4757,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
 
         let screen = screen(&mut app, 80, 10);
 
-        assert!(screen.contains("· 0s · esc to interrupt"), "{screen}");
+        assert!(screen.contains("… (esc to interrupt)"), "{screen}");
         assert!(!screen.contains("ctrl+q"), "the help says it: {screen}");
     }
 
@@ -4755,7 +4765,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     fn wait_row(shown: &str) -> String {
         shown
             .lines()
-            .find(|line| line.contains("· 0s"))
+            .find(|line| line.contains("esc to interrupt)"))
             .unwrap_or_else(|| panic!("no wait line: {shown}"))
             .to_owned()
     }
@@ -4766,7 +4776,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let mut app = app();
         app.send("go".into());
         let row = wait_row(&waiting(&mut app));
-        let before = row.split("· 0s").next().unwrap_or_default().trim();
+        let before = row.split(" (").next().unwrap_or_default().trim();
         assert!(
             before.chars().filter(|c| c.is_alphabetic()).count() >= 3,
             "{row}"
@@ -4774,7 +4784,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
 
         app.on_event(&text("Done"));
         let row = wait_row(&waiting(&mut app));
-        let before = row.split("· 0s").next().unwrap_or_default().trim();
+        let before = row.split(" (").next().unwrap_or_default().trim();
         assert!(
             before.chars().filter(|c| c.is_alphabetic()).count() >= 3,
             "{row}"
@@ -4786,7 +4796,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             serde_json::json!({"command": "cargo test"}),
         ));
         let row = wait_row(&waiting(&mut app));
-        let before = row.split("· 0s").next().unwrap_or_default().trim();
+        let before = row.split(" (").next().unwrap_or_default().trim();
         assert!(
             before.chars().filter(|c| c.is_alphabetic()).count() >= 3,
             "{row}"

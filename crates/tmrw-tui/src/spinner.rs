@@ -3,7 +3,12 @@
 //! `spinnerTipsOverride`), and the motion the person can turn off (`prefersReducedMotion`,
 //! `CLAUDE_CODE_ACCESSIBILITY`).
 
+use std::time::{Duration, Instant};
+
 use serde_json::Value;
+use tmrw_config::Lang;
+
+use crate::words;
 
 /// The edges of a framed panel: none for a screen reader (`CLAUDE_CODE_ACCESSIBILITY`), which
 /// reads a border as noise, all of them otherwise.
@@ -80,6 +85,50 @@ const VERBS: &[&str] = &[
     "Working",
 ];
 
+/// The same playful wait in French, for a screen in French.
+const VERBS_FR: &[&str] = &[
+    "Bidouillage",
+    "Bricolage",
+    "Brassage",
+    "Cogitation",
+    "Concoction",
+    "Cuisson",
+    "Décorticage",
+    "Délibération",
+    "Distillation",
+    "Échafaudage",
+    "Élucubration",
+    "Fermentation",
+    "Fignolage",
+    "Forgeage",
+    "Gambergeage",
+    "Infusion",
+    "Macération",
+    "Maturation",
+    "Méditation",
+    "Mijotage",
+    "Mitonnage",
+    "Moulinage",
+    "Ourdissage",
+    "Pétrissage",
+    "Peaufinage",
+    "Percolation",
+    "Pianotage",
+    "Raffinage",
+    "Remue-méninges",
+    "Rêvasserie",
+    "Rumination",
+    "Ruminage",
+    "Sculptage",
+    "Tambouillage",
+    "Tergiversation",
+    "Tissage",
+    "Torréfaction",
+    "Touillage",
+    "Tricotage",
+    "Turbinage",
+];
+
 /// What tmrw has that a person coming from Claude Code may not know.
 const TIPS: &[&str] = &[
     "Ctrl+K on an empty input opens the palette: commands, skills, sessions, models",
@@ -116,6 +165,8 @@ const TIPS_FR: &[&str] = &[
 #[derive(Debug, Clone)]
 pub struct Spinner {
     verbs: Vec<String>,
+    /// The verbs on a screen in French: the person's own verbs are added or replace them too.
+    verbs_fr: Vec<String>,
     tips: Vec<String>,
     /// The tips of tmrw in French; empty once the person chose their own or turned tips off.
     tips_fr: Vec<String>,
@@ -123,19 +174,17 @@ pub struct Spinner {
     still: bool,
     /// `CLAUDE_CODE_ACCESSIBILITY`: plain words for a screen reader, no signs that turn.
     flat: bool,
-    /// The person chose the verbs: they apply in every language.
-    custom_verbs: bool,
 }
 
 impl Default for Spinner {
     fn default() -> Self {
         Self {
             verbs: VERBS.iter().map(|verb| (*verb).to_owned()).collect(),
+            verbs_fr: VERBS_FR.iter().map(|verb| (*verb).to_owned()).collect(),
             tips: TIPS.iter().map(|tip| (*tip).to_owned()).collect(),
             tips_fr: TIPS_FR.iter().map(|tip| (*tip).to_owned()).collect(),
             still: false,
             flat: false,
-            custom_verbs: false,
         }
     }
 }
@@ -161,11 +210,12 @@ impl Spinner {
             return self;
         }
         if setting.get("mode").and_then(Value::as_str) == Some("replace") {
+            self.verbs_fr.clone_from(&verbs);
             self.verbs = verbs;
         } else {
+            self.verbs_fr.extend(verbs.iter().cloned());
             self.verbs.extend(verbs);
         }
-        self.custom_verbs = true;
         self
     }
 
@@ -229,13 +279,17 @@ impl Spinner {
         }
     }
 
-    /// The verb of turn `turn`, one for the whole turn, when the verbs apply in `english`.
-    pub(crate) fn verb(&self, turn: usize, english: bool) -> Option<&str> {
-        if !english && !self.custom_verbs {
-            return None;
-        }
-        let at = turn.wrapping_mul(2_654_435_761) % self.verbs.len().max(1);
-        self.verbs.get(at).map(String::as_str)
+    /// The verb of step `step` of turn `turn`: each call of the model and each tool draws
+    /// another, never the one of the step before.
+    pub(crate) fn verb(&self, turn: usize, step: usize, english: bool) -> Option<&str> {
+        let verbs = if english { &self.verbs } else { &self.verbs_fr };
+        let len = verbs.len().max(1);
+        // A stride prime with the length walks every verb before it comes back to one.
+        let stride = (len / 2 + 1..=len)
+            .find(|stride| gcd(*stride, len) == 1)
+            .unwrap_or(1);
+        let at = turn.wrapping_mul(2_654_435_761).wrapping_add(step.wrapping_mul(stride)) % len;
+        verbs.get(at).map(String::as_str)
     }
 
     /// The tip of turn `turn`, if tips are on.
@@ -246,6 +300,128 @@ impl Spinner {
             &self.tips_fr
         };
         (!tips.is_empty()).then(|| tips[turn % tips.len()].as_str())
+    }
+}
+
+fn gcd(a: usize, b: usize) -> usize {
+    match b {
+        0 => a,
+        _ => gcd(b, a % b),
+    }
+}
+
+/// What the turn that runs did so far, for the line over the input: its steps, the tokens it
+/// received and the time it spent thinking.
+#[derive(Debug, Default, Clone)]
+pub(crate) struct Pulse {
+    step: usize,
+    /// The output tokens the messages of the turn reported once complete.
+    counted: u64,
+    /// The characters of the message being received: an estimate until its usage comes.
+    streamed: usize,
+    thought: Duration,
+    thinking_since: Option<Instant>,
+}
+
+impl Pulse {
+    /// About four characters to a token, until the usage of the message says.
+    const CHARS_PER_TOKEN: usize = 4;
+
+    /// A turn begins: nothing counted yet.
+    pub(crate) fn begin(&mut self) {
+        *self = Self::default();
+    }
+
+    /// A piece of the message arrived, a thought when `thinking`.
+    pub(crate) fn stream(&mut self, text: &str, thinking: bool, now: Instant) {
+        self.streamed += text.chars().count();
+        match (thinking, self.thinking_since) {
+            (true, None) => self.thinking_since = Some(now),
+            (false, Some(_)) => self.settle(now),
+            _ => {}
+        }
+    }
+
+    /// The message is complete: its usage replaces the estimate, and a step ends.
+    pub(crate) fn message(&mut self, output_tokens: u64, now: Instant) {
+        self.settle(now);
+        self.counted += match output_tokens {
+            0 => self.estimate(),
+            tokens => tokens,
+        };
+        self.streamed = 0;
+        self.step += 1;
+    }
+
+    /// A tool is called: a step ends.
+    pub(crate) fn tool(&mut self, now: Instant) {
+        self.settle(now);
+        self.step += 1;
+    }
+
+    fn settle(&mut self, now: Instant) {
+        if let Some(since) = self.thinking_since.take() {
+            self.thought += now.saturating_duration_since(since);
+        }
+    }
+
+    fn estimate(&self) -> u64 {
+        (self.streamed / Self::CHARS_PER_TOKEN) as u64
+    }
+
+    /// The step the turn is at, counted from 0.
+    pub(crate) fn step(&self) -> usize {
+        self.step
+    }
+
+    /// The tokens received so far in the turn.
+    pub(crate) fn tokens(&self) -> u64 {
+        self.counted + self.estimate()
+    }
+
+    /// How long the turn thought so far.
+    pub(crate) fn thought(&self, now: Instant) -> Duration {
+        self.thought
+            + self
+                .thinking_since
+                .map_or(Duration::ZERO, |since| now.saturating_duration_since(since))
+    }
+
+    /// `22s · ↓ 2.1k tokens · thought for 1s`: only what is not zero.
+    pub(crate) fn tally(&self, lang: Lang, elapsed: Duration, now: Instant) -> Vec<String> {
+        let mut parts = Vec::new();
+        if elapsed.as_secs() > 0 {
+            parts.push(crate::narration::precise(elapsed));
+        }
+        let tokens = self.tokens();
+        if tokens > 0 {
+            parts.push(format!("↓ {} tokens", compact(tokens)));
+        }
+        let thought = self.thought(now);
+        if thought.as_secs() > 0 {
+            parts.push(format!(
+                "{} {}",
+                words::footer::thought(lang),
+                crate::narration::precise(thought)
+            ));
+        }
+        parts
+    }
+}
+
+/// `950`, `2.1k`, `12k`, `1.2M`.
+pub(crate) fn compact(count: u64) -> String {
+    let short = |value: f64, unit: &str| {
+        let text = match value < 10.0 {
+            true => format!("{value:.1}"),
+            false => format!("{value:.0}"),
+        };
+        format!("{}{unit}", text.trim_end_matches(".0"))
+    };
+    match count {
+        0..1_000 => count.to_string(),
+        1_000..1_000_000 => short(count as f64 / 1_000.0, "k"),
+        _ => short(count as f64 / 1_000_000.0, "M"),
     }
 }
 
@@ -263,10 +439,54 @@ mod tests {
                 true,
                 Some(&json!({ "tips": ["Mine"], "excludeDefault": true })),
             );
-        assert_eq!(spinner.verb(7, false), Some("Shipping"));
+        assert_eq!(spinner.verb(7, 2, false), Some("Shipping"));
         assert_eq!(spinner.tip(3, true), Some("Mine"));
         assert_eq!(Spinner::default().with_tips(false, None).tip(0, true), None);
-        assert_eq!(Spinner::default().verb(0, false), None);
+        assert!(VERBS_FR.contains(&Spinner::default().verb(0, 0, false).unwrap_or_default()));
+        assert!(VERBS.contains(&Spinner::default().verb(0, 0, true).unwrap_or_default()));
+    }
+
+    #[test]
+    fn the_verb_changes_at_each_step() {
+        let spinner = Spinner::default();
+        for english in [true, false] {
+            for step in 0..60 {
+                assert_ne!(
+                    spinner.verb(3, step, english),
+                    spinner.verb(3, step + 1, english)
+                );
+            }
+        }
+        assert_eq!(spinner.verb(3, 5, true), spinner.verb(3, 5, true));
+    }
+
+    #[test]
+    fn the_tally_says_only_what_is_not_zero() {
+        let now = Instant::now();
+        let mut pulse = Pulse::default();
+        assert!(pulse.tally(Lang::En, Duration::ZERO, now).is_empty());
+        pulse.stream(&"x".repeat(400), false, now);
+        assert_eq!(
+            pulse.tally(Lang::En, Duration::from_secs(22), now),
+            ["22s", "↓ 100 tokens"]
+        );
+        pulse.message(2_100, now);
+        assert_eq!(pulse.tokens(), 2_100);
+        assert_eq!(pulse.step(), 1);
+        pulse.stream("hmm", true, now);
+        pulse.tool(now + Duration::from_secs(1));
+        assert_eq!(pulse.step(), 2);
+        assert_eq!(
+            pulse.tally(Lang::En, Duration::from_secs(22), now),
+            ["22s", "↓ 2.1k tokens", "thought for 1s"]
+        );
+        assert_eq!(
+            pulse.tally(Lang::Fr, Duration::ZERO, now),
+            ["↓ 2.1k tokens", "réfléchi 1s"]
+        );
+        assert_eq!(compact(950), "950");
+        assert_eq!(compact(12_400), "12k");
+        assert_eq!(compact(1_000), "1k");
     }
 
     #[test]

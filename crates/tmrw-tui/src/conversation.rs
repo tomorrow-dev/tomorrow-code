@@ -12,6 +12,7 @@ use tmrw_provider::{ContentBlock, Message, Role, ToolContent, Usage};
 
 use crate::editor::Place as EditorPlace;
 use crate::shell::ShellOutput;
+use crate::spinner::Pulse;
 
 /// What the turn that holds an entry changed in the files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -507,6 +508,8 @@ pub struct Conversation {
     evicting: bool,
     /// The turns before this one were looked at for eviction.
     evicted_to: usize,
+    /// What the turn that runs did so far, for the line over the input.
+    pulse: Pulse,
 }
 
 /// The folded turns kept whole behind the last one, as a margin for the window.
@@ -537,6 +540,7 @@ impl Conversation {
             compacting: false,
             evicting: false,
             evicted_to: 0,
+            pulse: Pulse::default(),
         }
     }
 
@@ -667,6 +671,11 @@ impl Conversation {
             (None, Open::Text) => Doing::Writing,
             (None, Open::Nothing) => Doing::Waiting,
         }
+    }
+
+    /// What the turn that runs did so far: its steps, its tokens, its thoughts.
+    pub(crate) fn pulse(&self) -> &Pulse {
+        &self.pulse
     }
 
     /// The turns from now on are priced for `model`.
@@ -1236,9 +1245,16 @@ impl Conversation {
     /// Takes one event of the core. `elapsed` is how long the turn ran, for the event that ends it.
     pub fn apply(&mut self, event: &Event, elapsed: Option<Duration>) {
         match event {
-            Event::TextDelta { text, .. } => self.stream(Open::Text, text),
-            Event::ThinkingDelta { text, .. } => self.stream(Open::Thinking, text),
-            Event::AssistantMessage { message, .. } => {
+            Event::TextDelta { text, .. } => {
+                self.pulse.stream(text, false, Instant::now());
+                self.stream(Open::Text, text);
+            }
+            Event::ThinkingDelta { text, .. } => {
+                self.pulse.stream(text, true, Instant::now());
+                self.stream(Open::Thinking, text);
+            }
+            Event::AssistantMessage { message, usage, .. } => {
+                self.pulse.message(usage.output_tokens, Instant::now());
                 if !self.streamed {
                     self.add_assistant_blocks(&message.content, false);
                 }
@@ -1248,6 +1264,7 @@ impl Conversation {
             Event::ToolCall {
                 id, name, input, ..
             } => {
+                self.pulse.tool(Instant::now());
                 if let Some(plan) = Plan::of(name, input) {
                     self.plan = plan;
                 }
@@ -1270,6 +1287,7 @@ impl Conversation {
                 Delivery::Turn => self.say(text.clone()),
             },
             Event::TurnStarted { at, .. } => {
+                self.pulse.begin();
                 if self.running().is_none() {
                     // A turn nobody prompted: a report of the background.
                     self.turns.push(Turn::new(None));
