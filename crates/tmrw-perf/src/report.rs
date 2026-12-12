@@ -41,6 +41,10 @@ pub const TARGET_PEAK_RATIO: f64 = 1.5;
 /// solo turns peak at side by side (`sessions` x `solo_turn_peak_heap_kib`).
 pub const TARGET_CONCURRENT_PEAK_RATIO: f64 = 1.5;
 
+/// Target (backlog nif7, local streaming overhead): one prompt alone on a fresh session, sent to
+/// its first event, with a local provider: request preparation and dispatch only, network excluded.
+pub const TARGET_FIRST_EVENT_MS: f64 = 50.0;
+
 /// Spec target (3, memory control): what the terminal screen holds at 10 000 turns, in KiB.
 pub const TARGET_TUI_KIB: f64 = 25.0 * 1024.0;
 /// Spec target (backlog, perceived speed): the first screen of the terminal, in ms.
@@ -225,6 +229,7 @@ impl Report {
             let id = |name: &str| format!("load.{}.{name}", point.turns);
             let idle_target = (point.turns == 0).then_some(TARGET_IDLE_KIB);
             let active_target = (point.turns == TARGET_TURNS).then_some(TARGET_ACTIVE_KIB);
+            let first_event_target = (point.turns == 0).then_some(TARGET_FIRST_EVENT_MS);
             let concurrent_peak_target = point
                 .values
                 .get("solo_turn_peak_heap_kib")
@@ -234,7 +239,7 @@ impl Report {
                 ("active_rss_kib_per_session", Unit::Kib, active_target),
                 ("idle_heap_kib_per_session", Unit::Kib, None),
                 ("active_heap_kib_per_session", Unit::Kib, None),
-                ("solo_first_response_ms", Unit::Ms, None),
+                ("solo_first_response_ms", Unit::Ms, first_event_target),
                 ("solo_turn_ms", Unit::Ms, None),
                 ("solo_turn_instr", Unit::Instr, None),
                 ("first_response_ms_p50", Unit::Ms, None),
