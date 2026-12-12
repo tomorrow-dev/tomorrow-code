@@ -13,6 +13,9 @@ use crate::review::{TurnReview, UndoneHunk};
 use crate::shadow::{ShadowError, ShadowRepo};
 use crate::{Failure, OutputLimit, ReportedCall, Tool};
 
+/// How long a tool that changes files waits for the snapshot of its turn before it runs anyway.
+pub const SNAPSHOT_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// What undoing a whole session comes to ([`Checkpoints::undo_session`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SessionUndo {
@@ -110,8 +113,14 @@ impl Checkpoints {
 
     /// Takes the snapshot of the turn unless it has one, on a thread of its own: git over a big
     /// project does not hold the runtime. The tools of the turn that come meanwhile wait for it
-    /// (the gate), and the snapshot goes on to its end if the one that asked is dropped.
+    /// (the gate), but never longer than [`SNAPSHOT_WAIT`]: past it the tool runs and the
+    /// snapshot goes on to its end in the background, at the cost of an undo that may keep what
+    /// the tool changed meanwhile. The conversation never waits on a big project.
     pub async fn ensure_snapshot(self: &Arc<Self>) {
+        let _ = tokio::time::timeout(SNAPSHOT_WAIT, self.snapshot_in_order()).await;
+    }
+
+    async fn snapshot_in_order(self: &Arc<Self>) {
         let gate = self.gate.clone().lock_owned().await;
         if !self.pending() {
             return;
