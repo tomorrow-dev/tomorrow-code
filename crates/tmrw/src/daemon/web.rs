@@ -5662,7 +5662,10 @@ mod inbox_tests {
                     assert!(!blocks(&waiting), "a call to approve waits in its session");
                     continue;
                 }
-                assert!(blocks(&waiting), "{kind:?} (due {due_at:?}) is not in « À toi »");
+                assert!(
+                    blocks(&waiting),
+                    "{kind:?} (due {due_at:?}) is not in « À toi »"
+                );
                 let decision = inbox_decision(&waiting)
                     .unwrap_or_else(|| panic!("{kind:?} has no form in the web"));
                 assert!(!decision.title.is_empty(), "{kind:?} has no title");
@@ -5712,12 +5715,19 @@ mod inbox_tests {
         let decision = inbox_decision(&merge).unwrap();
         assert_eq!(decision.ticket.as_deref(), Some("tracked:/p#item:ab12"));
         assert_eq!(decision.recommended.as_deref(), Some("merge"));
-        assert!(!session_settles(&merge), "the merge is the daemon's, not the session's");
+        assert!(
+            !session_settles(&merge),
+            "the merge is the daemon's, not the session's"
+        );
         let parked = entry(InboxKind::Question, json!({ "questions": [] }), None);
         assert!(session_settles(&parked));
         let filed = entry(InboxKind::Question, json!({ "options": ["a"] }), None);
         assert!(!session_settles(&filed));
-        let orphan = entry(InboxKind::Notice, json!({ "notice": "n", "mission": "node-3" }), None);
+        let orphan = entry(
+            InboxKind::Notice,
+            json!({ "notice": "n", "mission": "node-3" }),
+            None,
+        );
         assert_eq!(entry_ticket(&orphan), None);
     }
 

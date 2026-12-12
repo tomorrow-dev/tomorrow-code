@@ -150,6 +150,56 @@ impl<'a> Planning<'a> {
         Ok(applied)
     }
 
+    /// Settles the decisions that no longer wait for anybody: their ticket is delivered or gone,
+    /// their project is gone, or a newer decision of the same kind asks the same thing (a new
+    /// attempt replaces it).
+    pub(super) fn settle_moot(&self, now: i64) -> Result<usize, tmrw_store::Error> {
+        let journal = Journal::open(self.journal)?;
+        let mut waiting = Vec::new();
+        let mut after = 0;
+        loop {
+            let page = journal.inbox_pending(after, 500)?;
+            waiting.extend(page.entries);
+            match page.next {
+                Some(next) => after = next,
+                None => break,
+            }
+        }
+        let mut items = std::collections::HashMap::<String, Vec<(String, bool)>>::new();
+        let mut latest = std::collections::HashMap::<String, i64>::new();
+        for entry in &waiting {
+            let at = latest.entry(Moot::key(entry)).or_insert(entry.created_at);
+            *at = (*at).max(entry.created_at);
+        }
+        let mut settled = 0;
+        for entry in waiting {
+            let moot = !Path::new(&entry.project).is_dir()
+                || latest
+                    .get(&Moot::key(&entry))
+                    .is_some_and(|at| *at > entry.created_at)
+                || Moot::delivered(&entry, &mut items);
+            if !moot {
+                continue;
+            }
+            // A framing question takes its recommendation, which opens its gate; anything else
+            // (a merge, a notice) is put away without acting on it.
+            let framing = entry.kind == InboxKind::Framing && entry.recommendation.is_some();
+            journal.record_inbox(&InboxEntry {
+                state: match framing {
+                    true => InboxState::Settled,
+                    false => InboxState::Cancelled,
+                },
+                answer: entry.recommendation.clone().filter(|_| framing),
+                // Nobody decided it: it stays out of what the bell says was decided for you.
+                settled_by: None,
+                updated_at: now,
+                ..entry
+            })?;
+            settled += 1;
+        }
+        Ok(settled)
+    }
+
     /// Once at start, what waited before the 15-min rule: a reversible framing question with a
     /// recommendation and no delay gets the delay of its project from `now` (it applies by
     /// itself afterwards, and can be undone), and a notice older than a week is put away.
@@ -280,6 +330,52 @@ impl<'a> Planning<'a> {
             )?;
         }
         Ok(())
+    }
+}
+
+/// Why a waiting decision has no object any more.
+struct Moot;
+
+impl Moot {
+    /// What a newer attempt asks again: the project, the kind, the mission and the text.
+    fn key(entry: &InboxEntry) -> String {
+        let question = &entry.question;
+        let text = [&question["mission"], &question["text"], &question["notice"]]
+            .into_iter()
+            .filter_map(serde_json::Value::as_str)
+            .collect::<Vec<_>>()
+            .join("\u{1f}");
+        format!("{}\u{1f}{}\u{1f}{text}", entry.kind.as_str(), entry.project)
+    }
+
+    /// Whether the ticket of `entry` is done or gone from its backlog; `items` keeps each backlog
+    /// read once.
+    fn delivered(
+        entry: &InboxEntry,
+        items: &mut std::collections::HashMap<String, Vec<(String, bool)>>,
+    ) -> bool {
+        let Some((root, id)) = entry.question["mission"]
+            .as_str()
+            .and_then(super::pilot::tracked_item)
+        else {
+            return false;
+        };
+        let known = items.entry(root.to_owned()).or_insert_with(|| {
+            tmrw_work::TrackedStore::open(Path::new(root))
+                .items()
+                .map(|items| {
+                    items
+                        .into_iter()
+                        .map(|item| (item.id, item.status == tmrw_work::Status::Done))
+                        .collect()
+                })
+                .unwrap_or_default()
+        });
+        !known.is_empty()
+            && known
+                .iter()
+                .find(|(item, _)| item == id)
+                .is_none_or(|(_, done)| *done)
     }
 }
 

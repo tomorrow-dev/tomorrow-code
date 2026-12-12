@@ -576,7 +576,10 @@ mod tests {
 
     #[test]
     fn a_missing_tool_is_named_and_is_no_red_proof() {
-        assert_eq!(missing_tool("sh: 1: pnpm: not found\n").as_deref(), Some("pnpm"));
+        assert_eq!(
+            missing_tool("sh: 1: pnpm: not found\n").as_deref(),
+            Some("pnpm")
+        );
         assert_eq!(
             missing_tool("bash: line 1: mise: command not found").as_deref(),
             Some("mise")

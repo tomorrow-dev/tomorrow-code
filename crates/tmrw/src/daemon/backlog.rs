@@ -4,16 +4,15 @@
 use std::path::{Path, PathBuf};
 
 use tmrw_web_types::{
-    Backlog, BacklogAssignee, BacklogCriterion, BacklogDecision, BacklogHealth, BacklogHorizon, BacklogItem,
-    BacklogLink, BacklogMilestone, BacklogPriority, BacklogSheet, BacklogSkillUse, BacklogStatus,
-    BacklogSubtask, BacklogVerdict, BacklogWip,
-    ChartBy, ChartKind, FirstRunAt, ItemProof, ProjectView, ProposedSkill, SavedView, ViewChart,
-    ViewGroup, ViewLayout, ViewSort,
+    Backlog, BacklogAssignee, BacklogCriterion, BacklogDecision, BacklogHealth, BacklogHorizon,
+    BacklogItem, BacklogLink, BacklogMilestone, BacklogPriority, BacklogSheet, BacklogSkillUse,
+    BacklogStatus, BacklogSubtask, BacklogVerdict, BacklogWip, ChartBy, ChartKind, FirstRunAt,
+    ItemProof, ProjectView, ProposedSkill, SavedView, ViewChart, ViewGroup, ViewLayout, ViewSort,
 };
 use tmrw_work::flow::{self, DAY, WEEK};
 use tmrw_work::{
-    Decision, Effective, Health, Horizon, Item, LinkKind, Milestone, MilestonePatch, NewItem, Placement,
-    Priority, Sheet, SkillUse, Status, Subtask, TrackedStore, Verdict,
+    Decision, Effective, Health, Horizon, Item, LinkKind, Milestone, MilestonePatch, NewItem,
+    Placement, Priority, Sheet, SkillUse, Status, Subtask, TrackedStore, Verdict,
 };
 
 use super::productivity::Flow;
@@ -1032,11 +1031,7 @@ pub(super) fn set_fields(
         .map(drop)
 }
 
-pub(super) fn set_sheet(
-    root: &Path,
-    id: &str,
-    to: BacklogSheet,
-) -> Result<(), tmrw_work::Error> {
+pub(super) fn set_sheet(root: &Path, id: &str, to: BacklogSheet) -> Result<(), tmrw_work::Error> {
     TrackedStore::open(root).set_sheet(id, sheet(to)).map(drop)
 }
 

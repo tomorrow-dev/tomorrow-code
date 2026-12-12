@@ -145,7 +145,10 @@ async fn committed_work_is_integrated_into_main() {
 
     let commit = "git add done.txt && git -c user.name=t -c user.email=t@t \
                   -c commit.gpgsign=false commit -qm done";
-    server.call("Bash", json!({"command": commit})).await.unwrap();
+    server
+        .call("Bash", json!({"command": commit}))
+        .await
+        .unwrap();
     assert_eq!(server.integrate().await.unwrap(), None);
     server.stop().await;
     workspace.destroy().await.unwrap();

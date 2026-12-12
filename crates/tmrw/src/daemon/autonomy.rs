@@ -207,6 +207,8 @@ impl Executor {
     pub(super) async fn run(mut self) {
         let journal = self.journal.clone();
         let _ = Planning::new(&mut self.graph, &journal).catch_up(now_secs().saturating_mul(1000));
+        let _ =
+            Planning::new(&mut self.graph, &journal).settle_moot(now_secs().saturating_mul(1000));
         loop {
             // The routines of the scheduler file their nodes through their own connection: read
             // the journal again, as it stands.
@@ -236,6 +238,8 @@ impl Executor {
             let _ =
                 Planning::new(&mut self.graph, &journal).apply_due(now_secs().saturating_mul(1000));
             let _ = Planning::new(&mut self.graph, &journal).open_answered();
+            let _ = Planning::new(&mut self.graph, &journal)
+                .settle_moot(now_secs().saturating_mul(1000));
             let (root, registry) = (self.root.clone(), self.registry.clone());
             let mut load = tokio::task::spawn_blocking(move || sample(&root, &registry))
                 .await
@@ -774,16 +778,15 @@ impl Executor {
                     ledger.record_proof(&mission, &criterion.id, true)?;
                 }
             }
-            if let Some(why) =
-                review::merge_hold(
+            if let Some(why) = review::merge_hold(
                 &worktree,
                 &self.mechanics,
                 true,
                 self.merges_dependencies(node),
                 &self.proof_env(),
             )
-                    .or_else(|| self.validated_by_hand(node))
-                    .or_else(|| self.untrusted(node))
+            .or_else(|| self.validated_by_hand(node))
+            .or_else(|| self.untrusted(node))
             {
                 return self.ask_merge(node, &mission, why);
             }
@@ -890,8 +893,8 @@ impl Executor {
             self.merges_dependencies(&pr),
             &self.proof_env(),
         )
-            .or_else(|| self.validated_by_hand(&pr))
-            .or_else(|| self.untrusted(&pr))
+        .or_else(|| self.validated_by_hand(&pr))
+        .or_else(|| self.untrusted(&pr))
         {
             return self.ask_merge(&pr, &mission, why);
         }
@@ -969,11 +972,7 @@ impl Executor {
         attempts.push(report.replace('\n', " "));
         let brief = SupervisorBrief {
             event,
-            node: format!(
-                "{} ({})",
-                Self::subject_of(pr),
-                pr.state.name()
-            ),
+            node: format!("{} ({})", Self::subject_of(pr), pr.state.name()),
             model: self.executor_model(pr),
             attempts,
             failed_proofs: self
@@ -1146,9 +1145,7 @@ impl Executor {
                         recommendation: Some(json!(recommendation)),
                         reversible: true,
                         due_at: super::planning::framing_delay(&self.root_of(&pr)).map(|delay| {
-                            now.saturating_add(
-                                i64::try_from(delay.as_millis()).unwrap_or(i64::MAX),
-                            )
+                            now.saturating_add(i64::try_from(delay.as_millis()).unwrap_or(i64::MAX))
                         }),
                         state: InboxState::Pending,
                         answer: None,
@@ -1497,7 +1494,9 @@ impl Executor {
             .as_deref()
             .and_then(super::pilot::tracked_item)
             .and_then(|(root, id)| {
-                let items = tmrw_work::TrackedStore::open(Path::new(root)).items().ok()?;
+                let items = tmrw_work::TrackedStore::open(Path::new(root))
+                    .items()
+                    .ok()?;
                 items.into_iter().find(|item| item.id == id)
             })
             .map(|item| item.title)
@@ -1510,7 +1509,9 @@ impl Executor {
             .as_deref()
             .and_then(super::pilot::tracked_item)
             .and_then(|(root, id)| {
-                let items = tmrw_work::TrackedStore::open(Path::new(root)).items().ok()?;
+                let items = tmrw_work::TrackedStore::open(Path::new(root))
+                    .items()
+                    .ok()?;
                 items.into_iter().find(|item| item.id == id)
             })
             .map(|item| item.sheet.decisions)
@@ -1520,11 +1521,12 @@ impl Executor {
     /// The first decision the executor of `node` added to its ticket during its run that cannot
     /// be taken back and has no answer yet.
     fn irreversible_asked(&self, node: &TaskNode) -> Option<(usize, tmrw_work::Decision)> {
-        let known = std::fs::read_to_string(review::side_file(&self.journal, "decisions", node.id.0))
-            .ok()?
-            .trim()
-            .parse::<usize>()
-            .ok()?;
+        let known =
+            std::fs::read_to_string(review::side_file(&self.journal, "decisions", node.id.0))
+                .ok()?
+                .trim()
+                .parse::<usize>()
+                .ok()?;
         Self::decisions_of(node)
             .into_iter()
             .enumerate()
@@ -1579,9 +1581,12 @@ impl Executor {
             .nodes()
             .filter(|node| node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision)
             .filter_map(|node| {
-                let file =
-                    std::fs::read_to_string(review::side_file(&self.journal, "decision", node.id.0))
-                        .ok()?;
+                let file = std::fs::read_to_string(review::side_file(
+                    &self.journal,
+                    "decision",
+                    node.id.0,
+                ))
+                .ok()?;
                 let (id, index) = file.split_once('\n')?;
                 Some((node.clone(), id.to_owned(), index.trim().parse().ok()?))
             })
@@ -2375,8 +2380,7 @@ impl Executor {
         }
         Launch {
             id: id.to_owned(),
-            name: (!workflow)
-                .then(|| Self::subject_of(node)),
+            name: (!workflow).then(|| Self::subject_of(node)),
             cwd,
             exe: std::env::current_exe().unwrap_or_default(),
             args,
@@ -2469,12 +2473,14 @@ impl Executor {
 /// `path` with the tools the projects pin in front of it when they are installed and missing: the
 /// shims of mise and the home of pnpm, which a daemon started by systemd does not have.
 pub(super) fn with_project_tools(path: &str) -> String {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
     let mise = std::env::var_os("MISE_DATA_DIR")
         .map_or_else(|| home.join(".local/share/mise"), PathBuf::from)
         .join("shims");
-    let pnpm = std::env::var_os("PNPM_HOME")
-        .map_or_else(|| home.join(".local/share/pnpm"), PathBuf::from);
+    let pnpm =
+        std::env::var_os("PNPM_HOME").map_or_else(|| home.join(".local/share/pnpm"), PathBuf::from);
     let present: Vec<&str> = path.split(':').collect();
     let mut dirs: Vec<String> = [mise, pnpm]
         .into_iter()
@@ -2482,7 +2488,12 @@ pub(super) fn with_project_tools(path: &str) -> String {
         .map(|dir| dir.display().to_string())
         .filter(|dir| !present.contains(&dir.as_str()))
         .collect();
-    dirs.extend(present.into_iter().filter(|dir| !dir.is_empty()).map(str::to_owned));
+    dirs.extend(
+        present
+            .into_iter()
+            .filter(|dir| !dir.is_empty())
+            .map(str::to_owned),
+    );
     dirs.join(":")
 }
 
@@ -2931,7 +2942,11 @@ fn executor_of(
 ) -> Option<String> {
     executor
         .map(str::to_owned)
-        .or_else(|| crate::session::SubagentDefaults::from_vars(vars).model().map(str::to_owned))
+        .or_else(|| {
+            crate::session::SubagentDefaults::from_vars(vars)
+                .model()
+                .map(str::to_owned)
+        })
         .or_else(|| settings.default_model().map(str::to_owned))
 }
 
@@ -2992,7 +3007,10 @@ mod tests {
 
     #[test]
     fn a_node_is_named_by_its_words_never_by_the_heading_of_its_card() {
-        assert_eq!(node_subject("# Task\n\nAdd the login page\n## Files"), "Add the login page");
+        assert_eq!(
+            node_subject("# Task\n\nAdd the login page\n## Files"),
+            "Add the login page"
+        );
         assert_eq!(node_subject("Fix the build"), "Fix the build");
         assert_eq!(node_subject("# Task"), "# Task");
     }
@@ -3020,7 +3038,10 @@ mod tests {
             journal.record_inbox(&pending).unwrap();
         }
         let left = taken_alone(&journal, vec![entry("undo", true), entry("drop", false)]).unwrap();
-        assert_eq!(left.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["drop"]);
+        assert_eq!(
+            left.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            ["drop"]
+        );
         let taken = journal.inbox_entry("undo").unwrap().unwrap();
         assert_eq!(taken.state, InboxState::Settled);
         assert_eq!(taken.answer, Some(json!("a")));
@@ -3049,7 +3070,10 @@ mod tests {
         }
         let mut subagents = vars.clone();
         subagents.insert("CLAUDE_CODE_SUBAGENT_MODEL".into(), "haiku".into());
-        assert_eq!(executor_of(None, &subagents, &settings).as_deref(), Some("haiku"));
+        assert_eq!(
+            executor_of(None, &subagents, &settings).as_deref(),
+            Some("haiku")
+        );
         assert_eq!(
             executor_of(Some("sonnet"), &subagents, &settings).as_deref(),
             Some("sonnet")
@@ -3102,12 +3126,20 @@ mod tests {
         let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
         let ticket = "tracked:/p#item:k7m2";
         let failed = node(&mut graph, NodeKind::Pr, ticket);
-        graph.finish(failed, false, run(failed, "crash loop")).unwrap();
-        assert!(merged_through(&graph, |_| true).is_empty(), "last attempt failed");
+        graph
+            .finish(failed, false, run(failed, "crash loop"))
+            .unwrap();
+        assert!(
+            merged_through(&graph, |_| true).is_empty(),
+            "last attempt failed"
+        );
         let first = node(&mut graph, NodeKind::Pr, ticket);
         let second = node(&mut graph, NodeKind::Pr, ticket);
         graph.finish(first, true, run(first, "merged")).unwrap();
-        assert!(merged_through(&graph, |_| true).is_empty(), "a step still runs");
+        assert!(
+            merged_through(&graph, |_| true).is_empty(),
+            "a step still runs"
+        );
         graph.finish(second, true, run(second, "merged")).unwrap();
         assert!(last_pr(&graph, graph.node(second).unwrap()));
         assert_eq!(merged_through(&graph, |_| true), [ticket.to_owned()]);
@@ -3428,7 +3460,10 @@ mod tests {
         };
         assert_eq!(
             Executor::pr_title(&card),
-            Some(format!("{}-add-the-login-page: Add the login page", item.id))
+            Some(format!(
+                "{}-add-the-login-page: Add the login page",
+                item.id
+            ))
         );
         assert_eq!(Executor::subject_of(&card), "Add the login page");
         assert_eq!(Executor::pr_title(&node("backlog:/x#fp:1".into())), None);

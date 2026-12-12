@@ -47,10 +47,7 @@ pub enum BacklogCommand {
     /// Move an item to a status (`proposed`, `framing`, `ready`, `todo`, `doing`, `test`, `done`,
     /// `blocked`); a move out of order (an idea straight to `ready`, a framing to `doing`) is
     /// refused
-    Status {
-        id: String,
-        status: String,
-    },
+    Status { id: String, status: String },
     /// Print the sheet of an item as JSON, or replace it with `--from`
     Sheet {
         id: String,
@@ -106,20 +103,18 @@ impl BacklogArgs {
             BacklogCommand::Set { id, pairs } => set(root, id, pairs, out),
             BacklogCommand::Status { id, status } => set_status(root, id, status, out),
             BacklogCommand::Sheet { id, from } => sheet(root, id, from.as_deref(), out),
-            BacklogCommand::Split { id } => {
-                match tmrw_work::TrackedStore::open(root).split(id) {
-                    Ok(made) => {
-                        for item in &made {
-                            let _ = writeln!(out, "filed {}: {}", item.id, item.title);
-                        }
-                        0
+            BacklogCommand::Split { id } => match tmrw_work::TrackedStore::open(root).split(id) {
+                Ok(made) => {
+                    for item in &made {
+                        let _ = writeln!(out, "filed {}: {}", item.id, item.title);
                     }
-                    Err(error) => {
-                        let _ = writeln!(out, "{error}");
-                        1
-                    }
+                    0
                 }
-            }
+                Err(error) => {
+                    let _ = writeln!(out, "{error}");
+                    1
+                }
+            },
             BacklogCommand::Triage { id, verdict } => triage(root, id, verdict, out),
             BacklogCommand::Merge { from, into } => {
                 let merged = tmrw_work::TrackedStore::open(root).merge_item(from, into);
@@ -195,7 +190,10 @@ fn set_status(root: &Path, id: &str, status: &str, out: &mut dyn Write) -> i32 {
 fn sheet(root: &Path, id: &str, from: Option<&Path>, out: &mut dyn Write) -> i32 {
     let store = tmrw_work::TrackedStore::open(root);
     let Some(from) = from else {
-        return match store.items().map(|items| items.into_iter().find(|item| item.id == id)) {
+        return match store
+            .items()
+            .map(|items| items.into_iter().find(|item| item.id == id))
+        {
             Ok(Some(item)) => {
                 let json = serde_json::to_string_pretty(&item.sheet).expect("a sheet serializes");
                 let _ = writeln!(out, "{json}");
@@ -538,9 +536,18 @@ mod tests {
             })
             .unwrap();
         let mut out = Vec::new();
-        assert_eq!(super::set_status(project.path(), &item.id, "ready", &mut out), 1);
-        assert_eq!(super::set_status(project.path(), &item.id, "soon", &mut out), 2);
-        assert_eq!(super::set_status(project.path(), &item.id, "framing", &mut out), 0);
+        assert_eq!(
+            super::set_status(project.path(), &item.id, "ready", &mut out),
+            1
+        );
+        assert_eq!(
+            super::set_status(project.path(), &item.id, "soon", &mut out),
+            2
+        );
+        assert_eq!(
+            super::set_status(project.path(), &item.id, "framing", &mut out),
+            0
+        );
         write(
             project.path(),
             "sheet.json",
@@ -548,19 +555,34 @@ mod tests {
                 "decisions":[{"question":"Which?","options":["a","b"],"recommended":"a","reversible":true}]}"#,
         );
         let from = Path::new("sheet.json");
-        assert_eq!(super::sheet(project.path(), &item.id, Some(from), &mut out), 0);
+        assert_eq!(
+            super::sheet(project.path(), &item.id, Some(from), &mut out),
+            0
+        );
         let mut printed = Vec::new();
-        assert_eq!(super::sheet(project.path(), &item.id, None, &mut printed), 0);
+        assert_eq!(
+            super::sheet(project.path(), &item.id, None, &mut printed),
+            0
+        );
         let printed: tmrw_work::Sheet = serde_json::from_slice(&printed).unwrap();
         assert_eq!(printed.goal.as_deref(), Some("Do it"));
         assert!(printed.has_open_decision());
         let backlog = BacklogArgs {
-            command: BacklogCommand::Split { id: item.id.clone() },
+            command: BacklogCommand::Split {
+                id: item.id.clone(),
+            },
         };
         assert_eq!(backlog.run(project.path(), &mut out), 0);
         let items = store.items().unwrap();
         assert_eq!(items.len(), 3);
-        assert!(items[1..].iter().all(|i| i.parent.as_deref() == Some(item.id.as_str())));
-        assert_eq!(super::set_status(project.path(), &item.id, "ready", &mut out), 0);
+        assert!(
+            items[1..]
+                .iter()
+                .all(|i| i.parent.as_deref() == Some(item.id.as_str()))
+        );
+        assert_eq!(
+            super::set_status(project.path(), &item.id, "ready", &mut out),
+            0
+        );
     }
 }
