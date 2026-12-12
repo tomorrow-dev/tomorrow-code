@@ -903,6 +903,16 @@ fn bind_thinking(body: &mut Value, model: &str) -> bool {
     true
 }
 
+/// Adaptive thinking streams empty blocks on the recent models unless the summary is asked: the
+/// screen would wait in silence while the model thinks. `showThinkingSummaries` only decides
+/// whether the host shows the text.
+fn show_thinking(body: &mut Value) {
+    let thinking = &mut body["thinking"];
+    if thinking["type"] == "adaptive" && thinking.get("display").is_none() {
+        thinking["display"] = "summarized".into();
+    }
+}
+
 /// Builds the request body. Every object is serialized with sorted keys, so the same request
 /// always yields the same bytes; array order (tools, messages) is the caller's and is kept.
 ///
@@ -982,6 +992,7 @@ pub(crate) fn prepare(request: &Request, oauth: bool, refused: &[Feature]) -> Pr
         body["speed"] = "fast".into();
     }
     let binds_thinking = bind_thinking(&mut body, &request.model);
+    show_thinking(&mut body);
     let mut features = write_context_management(&mut body, request, refused);
     features.extend(policy.carried(messages.notices()));
     let mut rebuilt = Rebuilt::default();
@@ -1917,6 +1928,21 @@ mod tests {
             longest_ttl(&system, &short, &rebuilt, None, PREFIX_TTL),
             PREFIX_TTL
         );
+    }
+
+    #[test]
+    fn adaptive_thinking_asks_for_its_summary_and_keeps_a_display_already_set() {
+        let mut body = json!({ "thinking": { "type": "adaptive" } });
+        show_thinking(&mut body);
+        assert_eq!(body["thinking"]["display"], "summarized");
+        let mut body = json!({ "thinking": { "type": "adaptive", "display": "updates" } });
+        show_thinking(&mut body);
+        assert_eq!(body["thinking"]["display"], "updates");
+        for thinking in [json!({ "type": "disabled" }), json!({ "type": "between_tools" })] {
+            let mut body = json!({ "thinking": thinking.clone() });
+            show_thinking(&mut body);
+            assert_eq!(body["thinking"], thinking);
+        }
     }
 
     #[test]
