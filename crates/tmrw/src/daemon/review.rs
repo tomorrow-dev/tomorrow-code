@@ -264,14 +264,16 @@ pub(super) fn hold_phrase(hold: &str) -> Option<tmrw_web_types::Phrase> {
 }
 
 /// Why the merge of the green PR of `worktree` goes to a person, `None` when it merges by itself.
-/// A new dependency always does; the boundary commands of a plugin only with `safe`.
+/// A new dependency does unless `merge.dependencies` is `auto` (`dependencies_merge`); the
+/// boundary commands of a plugin only with `safe`.
 pub(super) fn merge_hold(
     worktree: &Path,
     mechanics: &tmrw_core::Mechanics,
     fast: bool,
+    dependencies_merge: bool,
     env: &[(String, String)],
 ) -> Option<&'static str> {
-    if adds_dependency(worktree) {
+    if !dependencies_merge && adds_dependency(worktree) {
         return Some(HOLD_DEPENDENCY);
     }
     let base = merge_base(worktree).unwrap_or_else(|| base(worktree));
@@ -728,15 +730,16 @@ mod tests {
         std::fs::write(dir.path().join("src.rs"), "fn main() {}\n").unwrap();
         run(&["add", "."]);
         run(&["commit", "-qm", "code"]);
-        assert_eq!(merge_hold(dir.path(), &mechanics, true, &[]), None);
+        assert_eq!(merge_hold(dir.path(), &mechanics, true, false, &[]), None);
         std::fs::write(dir.path().join("Cargo.lock"), "version = 4\n").unwrap();
         run(&["add", "."]);
         run(&["commit", "-qm", "dependency"]);
         for fast in [true, false] {
             assert_eq!(
-                merge_hold(dir.path(), &mechanics, fast, &[]),
+                merge_hold(dir.path(), &mechanics, fast, false, &[]),
                 Some("adds a dependency")
             );
         }
+        assert_eq!(merge_hold(dir.path(), &mechanics, true, true, &[]), None);
     }
 }

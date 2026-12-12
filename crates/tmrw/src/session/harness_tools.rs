@@ -175,11 +175,20 @@ impl Ticket {
                     answer: None,
                 });
                 let index = sheet.decisions.len() - 1;
+                let reversible = input.reversible;
                 store.set_sheet(&id, sheet).map_err(|e| e.to_string())?;
-                Ok(format!(
-                    "Decision {index} added to ticket {id}. Do not wait for it: take the \
-                     recommended option and go on."
-                ))
+                let title = item.title;
+                Ok(match reversible {
+                    true => format!(
+                        "Decision {index} added to ticket « {title} ». Do not wait for it: take \
+                         the recommended option and go on."
+                    ),
+                    false => format!(
+                        "Decision {index} added to ticket « {title} ». It cannot be taken back, \
+                         so it goes to the person: do not act on it. Finish and commit what does \
+                         not depend on it, then stop; the work starts again with the answer."
+                    ),
+                })
             }
             Action::Split => {
                 let made = store.split(&id).map_err(|e| e.to_string())?;

@@ -716,6 +716,7 @@ struct Settings {
     executor_model: Result<Option<String>, ConfigError>,
     strong_model: Result<Option<String>, ConfigError>,
     guard_profile: Result<Option<String>, ConfigError>,
+    merge_dependencies: Result<Option<bool>, ConfigError>,
     ssh_command: Result<Option<String>, ConfigError>,
     autonomy: Result<Option<String>, ConfigError>,
     /// `projects.<absolute path>.autonomy`: the user's level for one project, read from the user
@@ -808,6 +809,16 @@ impl Settings {
                     file: file.into(),
                     field: "guardProfile".into(),
                     expected: "\"fast\" or \"safe\"",
+                }),
+            },
+            merge_dependencies: match &value["merge"]["dependencies"] {
+                Value::Null => Ok(None),
+                Value::String(mode) if mode == "ask" => Ok(Some(false)),
+                Value::String(mode) if mode == "auto" => Ok(Some(true)),
+                _ => Err(ConfigError::Context {
+                    file: file.into(),
+                    field: "merge.dependencies".into(),
+                    expected: "\"ask\" or \"auto\"",
                 }),
             },
             ssh_command: match &value["remote"]["ssh_command"] {
@@ -1429,6 +1440,17 @@ impl Config {
             .map(|(_, value)| value)
     }
 
+    /// Whether `merge.dependencies` of the nearest file that sets it is `auto`: a delivery that
+    /// adds a dependency merges by itself; `ask`, the default, hands it to the person.
+    pub fn merges_dependencies(&self) -> Result<bool, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(auto) = layer.settings()?.merge_dependencies.as_ref()? {
+                return Ok(*auto);
+            }
+        }
+        Ok(false)
+    }
+
     /// `guardProfile` of the nearest file that sets it: `fast` (the default) merges a node once
     /// its proofs are green, `safe` also asks the cold reviewer.
     pub fn guard_profile(&self) -> Result<&str, &ConfigError> {
@@ -1758,6 +1780,20 @@ mod tests {
                 "y": { "local": true },
             })
         );
+    }
+
+    #[test]
+    fn a_new_dependency_asks_unless_the_project_says_auto() {
+        let user = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let load = || Config::load(project.path(), user.path());
+        assert_eq!(load().merges_dependencies().ok(), Some(false));
+        write(user.path(), r#"{ "merge": { "dependencies": "auto" } }"#);
+        assert_eq!(load().merges_dependencies().ok(), Some(true));
+        write_in_tmrw(project.path(), FILE, r#"{ "merge": { "dependencies": "ask" } }"#);
+        assert_eq!(load().merges_dependencies().ok(), Some(false));
+        write_in_tmrw(project.path(), FILE, r#"{ "merge": { "dependencies": "yes" } }"#);
+        assert!(load().merges_dependencies().is_err());
     }
 
     #[test]

@@ -116,7 +116,8 @@ impl Sheet {
         }
         format!(
             "{}\nA question goes to the ticket (the `Ticket` tool) and never blocks the session: \
-             take the recommended option and go on.",
+             take the recommended option and go on; only one that cannot be taken back \
+             (`reversible: false`) waits for the person.",
             lines.join("\n")
         )
     }

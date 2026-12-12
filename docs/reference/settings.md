@@ -246,6 +246,16 @@ Engine strong model
 
 Model of the planner, the reviewer, the closings and the executor after two failures. With no value: `opus`.
 
+### `merge.dependencies`
+
+Merge of a dependency
+
+- Type: one of ask, auto
+- Default: `ask`
+- Scopes: user, project
+
+A delivery that adds a dependency: `ask` (the default) hands it to you even on autopilot, `auto` merges it like the others.
+
 ### `delivery.heavyCommands`
 
 Heavy build commands

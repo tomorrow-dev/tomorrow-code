@@ -487,7 +487,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 68] = [
+static SETTINGS: [Setting; 69] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -857,6 +857,22 @@ static SETTINGS: [Setting; 68] = [
              complète par script, agent seulement si rouge), `safe` ajoute le relecteur à froid.",
             "Engine guard per node: `fast` merges once the proofs are green (full guard by \
              script, an agent only when red), `safe` adds the cold reviewer.",
+        ),
+    ),
+    Setting::new(
+        "merge.dependencies",
+        Group::Agents,
+        Kind::Choice {
+            options: &["ask", "auto"],
+            default: "ask",
+        },
+        USER_AND_PROJECT,
+        Localized::new("Fusion d'une dépendance", "Merge of a dependency"),
+        Localized::new(
+            "Une livraison qui ajoute une dépendance : `ask` (défaut) la passe « À toi » même en \
+             autopilot, `auto` la fusionne comme les autres.",
+            "A delivery that adds a dependency: `ask` (the default) hands it to you even on \
+             autopilot, `auto` merges it like the others.",
         ),
     ),
     Setting::new(

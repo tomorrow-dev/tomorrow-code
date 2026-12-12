@@ -240,6 +240,7 @@ impl Executor {
                 .unwrap_or_default();
             load.nodes = self.measure_nodes().await;
             self.settle_merges();
+            self.settle_decisions();
             self.settle_grants();
             self.settle_trust();
             let minute = super::autopilot::minute_now();
@@ -632,6 +633,10 @@ impl Executor {
             ledger.file_report(&mission, &card.id, &report)?;
             let _ = std::fs::remove_file(&file);
         }
+        // A decision the executor could not take back waits for the person: not a failure.
+        if let Some((index, decision)) = self.irreversible_asked(node) {
+            return self.ask_decision(node, index, &decision);
+        }
         if review::nothing_written(&worktree) {
             return self.empty_delivery(node, card);
         }
@@ -644,7 +649,12 @@ impl Executor {
                 let event = SupervisorEvent::Stagnation { stuck };
                 return self.call_supervisor(node, &card.id, event, &reason);
             }
-            let asked = Self::unanswered(&journal.inbox_pending_of(&card.id)?);
+            let pending = journal.inbox_pending_of(&card.id)?;
+            let pending = match super::level::in_force(&self.root_of(node)) {
+                tmrw_config::Level::Autopilot => taken_alone(&journal, pending)?,
+                _ => pending,
+            };
+            let asked = Self::unanswered(&pending);
             if !asked.is_empty() {
                 let reason = format!("the executor asked: {asked}");
                 let event = SupervisorEvent::ExecutorQuestion { question: asked };
@@ -727,7 +737,13 @@ impl Executor {
                 }
             }
             if let Some(why) =
-                review::merge_hold(&worktree, &self.mechanics, true, &self.proof_env())
+                review::merge_hold(
+                &worktree,
+                &self.mechanics,
+                true,
+                self.merges_dependencies(node),
+                &self.proof_env(),
+            )
                     .or_else(|| self.validated_by_hand(node))
                     .or_else(|| self.untrusted(node))
             {
@@ -829,7 +845,13 @@ impl Executor {
                 ledger.record_proof(&mission, &criterion.id, true)?;
             }
         }
-        if let Some(why) = review::merge_hold(&worktree, &self.mechanics, false, &self.proof_env())
+        if let Some(why) = review::merge_hold(
+            &worktree,
+            &self.mechanics,
+            false,
+            self.merges_dependencies(&pr),
+            &self.proof_env(),
+        )
             .or_else(|| self.validated_by_hand(&pr))
             .or_else(|| self.untrusted(&pr))
         {
@@ -1402,6 +1424,143 @@ impl Executor {
         Ok(())
     }
 
+    /// What a person reads to know which work `node` is: the title of its ticket, else the
+    /// first line of the node that is not a heading of the card (`# Task`).
+    fn subject_of(node: &TaskNode) -> String {
+        node.ticket
+            .as_deref()
+            .and_then(super::pilot::tracked_item)
+            .and_then(|(root, id)| {
+                let items = tmrw_work::TrackedStore::open(Path::new(root)).items().ok()?;
+                items.into_iter().find(|item| item.id == id)
+            })
+            .map(|item| item.title)
+            .unwrap_or_else(|| node_subject(&node.title))
+    }
+
+    /// The decisions of the ticket of `node`, in the order of its sheet.
+    fn decisions_of(node: &TaskNode) -> Vec<tmrw_work::Decision> {
+        node.ticket
+            .as_deref()
+            .and_then(super::pilot::tracked_item)
+            .and_then(|(root, id)| {
+                let items = tmrw_work::TrackedStore::open(Path::new(root)).items().ok()?;
+                items.into_iter().find(|item| item.id == id)
+            })
+            .map(|item| item.sheet.decisions)
+            .unwrap_or_default()
+    }
+
+    /// The first decision the executor of `node` added to its ticket during its run that cannot
+    /// be taken back and has no answer yet.
+    fn irreversible_asked(&self, node: &TaskNode) -> Option<(usize, tmrw_work::Decision)> {
+        let known = std::fs::read_to_string(review::side_file(&self.journal, "decisions", node.id.0))
+            .ok()?
+            .trim()
+            .parse::<usize>()
+            .ok()?;
+        Self::decisions_of(node)
+            .into_iter()
+            .enumerate()
+            .skip(known)
+            .find(|(_, decision)| decision.is_open() && !decision.reversible)
+    }
+
+    /// Hands the irreversible `decision` (number `index` of the ticket) to the person: the node
+    /// waits for the answer, which counts as no failure.
+    fn ask_decision(
+        &mut self,
+        node: &TaskNode,
+        index: usize,
+        decision: &tmrw_work::Decision,
+    ) -> Result<(), tmrw_store::Error> {
+        let id = crate::session::uuid();
+        let now = now_secs() * 1000;
+        let subject = Self::subject_of(node);
+        Journal::open(&self.journal)?.record_inbox(&InboxEntry {
+            id: id.clone(),
+            session: SessionId(node.session_id.clone().unwrap_or_default()),
+            project: self.root_of(node).to_string_lossy().into_owned(),
+            kind: InboxKind::Question,
+            question: json!({
+                "text": format!("« {subject} » : {}", decision.question),
+                "subject": subject,
+                "options": decision.options,
+                "why": decision.why,
+            }),
+            recommendation: decision.recommended.as_ref().map(|choice| json!(choice)),
+            reversible: false,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: now,
+            updated_at: now,
+        })?;
+        std::fs::write(
+            review::side_file(&self.journal, "decision", node.id.0),
+            format!("{id}\n{index}"),
+        )?;
+        self.graph.wait_for_decision(node.id)?;
+        Ok(())
+    }
+
+    /// Takes the answers to the irreversible decisions handed to the person: the answer goes on
+    /// the ticket, and the node starts again.
+    fn settle_decisions(&mut self) {
+        let waiting: Vec<(TaskNode, String, usize)> = self
+            .graph
+            .nodes()
+            .filter(|node| node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision)
+            .filter_map(|node| {
+                let file =
+                    std::fs::read_to_string(review::side_file(&self.journal, "decision", node.id.0))
+                        .ok()?;
+                let (id, index) = file.split_once('\n')?;
+                Some((node.clone(), id.to_owned(), index.trim().parse().ok()?))
+            })
+            .collect();
+        let Ok(journal) = Journal::open(&self.journal) else {
+            return;
+        };
+        for (node, question, index) in waiting {
+            let Some(entry) = journal.inbox_entry(&question).ok().flatten() else {
+                continue;
+            };
+            if !matches!(entry.state, InboxState::Settled | InboxState::Applied) {
+                continue;
+            }
+            let answer = entry.answer.as_ref().map(|answer| {
+                answer["choice"]
+                    .as_str()
+                    .or_else(|| answer.as_str())
+                    .map_or_else(|| answer.to_string(), str::to_owned)
+            });
+            if let (Some(answer), Some((root, id))) = (
+                answer,
+                node.ticket.as_deref().and_then(super::pilot::tracked_item),
+            ) {
+                let store = tmrw_work::TrackedStore::open(Path::new(root));
+                let mut decisions = Self::decisions_of(&node);
+                if let (Some(decision), Ok(items)) = (decisions.get_mut(index), store.items())
+                    && let Some(item) = items.into_iter().find(|item| item.id == id)
+                {
+                    decision.answer = Some(answer);
+                    let mut sheet = item.sheet;
+                    sheet.decisions = decisions;
+                    let _ = store.set_sheet(id, sheet);
+                }
+            }
+            let _ = std::fs::remove_file(review::side_file(&self.journal, "decision", node.id.0));
+            let _ = journal.record_inbox(&InboxEntry {
+                state: InboxState::Applied,
+                updated_at: now_secs() * 1000,
+                ..entry.clone()
+            });
+            let _ = self.graph.requeue(node.id);
+        }
+    }
+
     /// Takes the answers to the permissions asked: « OK » starts the node again with sessions that
     /// work alone in their worktree, « Plus tard » leaves it waiting.
     fn settle_grants(&mut self) {
@@ -1772,6 +1931,13 @@ impl Executor {
             });
             return Ok(());
         }
+        if node.kind == NodeKind::Pr {
+            let known = Self::decisions_of(node).len();
+            let _ = std::fs::write(
+                review::side_file(&self.journal, "decisions", node.id.0),
+                known.to_string(),
+            );
+        }
         let (path, branch) = place.unzip();
         self.graph
             .start(node.id, &id, path.as_deref(), branch.as_deref())?;
@@ -1877,6 +2043,16 @@ impl Executor {
             executor_of(config.executor_model().ok().flatten(), &vars, &settings).as_deref(),
             config.strong_model().ok().flatten(),
         )
+    }
+
+    /// Whether a delivery of `node` that adds a dependency merges by itself
+    /// (`merge.dependencies: auto`); by default it goes to the person, even on autopilot.
+    fn merges_dependencies(&self, node: &TaskNode) -> bool {
+        tmrw_config::Dirs::from_env().is_ok_and(|dirs| {
+            tmrw_config::Config::load(&self.root_of(node), dirs.config())
+                .merges_dependencies()
+                .unwrap_or(false)
+        })
     }
 
     /// The model the executor of `node` runs on now: the one a supervisor raised it to, else the
@@ -2540,6 +2716,40 @@ fn ticket_reference(ticket: &str, source: &str) -> Option<tmrw_work::TicketRef> 
     tmrw_work::TicketRef::parse(reference)
 }
 
+/// The first line of `title` that says something: the headings of a card (`# Task`) and the
+/// blank lines are skipped.
+fn node_subject(title: &str) -> String {
+    title
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
+        .unwrap_or_else(|| title.lines().next().unwrap_or_default().trim())
+        .to_owned()
+}
+
+/// In autopilot, the questions of `pending` that can be taken back and carry a recommendation
+/// take it, as a delay would have; the others are returned, still waiting.
+fn taken_alone(
+    journal: &Journal,
+    pending: Vec<InboxEntry>,
+) -> Result<Vec<InboxEntry>, tmrw_store::Error> {
+    let now = now_secs() * 1000;
+    let mut left = Vec::new();
+    for entry in pending {
+        match (&entry.recommendation, entry.reversible, entry.kind) {
+            (Some(answer), true, InboxKind::Question) => journal.record_inbox(&InboxEntry {
+                state: InboxState::Settled,
+                answer: Some(answer.clone()),
+                settled_by: Some(tmrw_core::SettledBy::Delay),
+                updated_at: now,
+                ..entry.clone()
+            })?,
+            _ => left.push(entry),
+        }
+    }
+    Ok(left)
+}
+
 /// The model of the executor of an item: `executorModel`, else the model of the subagents
 /// (`CLAUDE_CODE_SUBAGENT_MODEL`), else the default `model` of the settings; `None` leaves it to
 /// the engine.
@@ -2557,6 +2767,42 @@ fn executor_of(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_node_is_named_by_its_words_never_by_the_heading_of_its_card() {
+        assert_eq!(node_subject("# Task\n\nAdd the login page\n## Files"), "Add the login page");
+        assert_eq!(node_subject("Fix the build"), "Fix the build");
+        assert_eq!(node_subject("# Task"), "# Task");
+    }
+
+    #[test]
+    fn in_autopilot_a_reversible_question_takes_its_recommendation_and_an_irreversible_waits() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = Journal::open(dir.path().join("journal.db")).unwrap();
+        let entry = |id: &str, reversible: bool| InboxEntry {
+            id: id.into(),
+            session: SessionId("s".into()),
+            project: "/p".into(),
+            kind: InboxKind::Question,
+            question: json!({ "questions": [{ "question": id }] }),
+            recommendation: Some(json!("a")),
+            reversible,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: 1,
+            updated_at: 1,
+        };
+        for pending in [entry("undo", true), entry("drop", false)] {
+            journal.record_inbox(&pending).unwrap();
+        }
+        let left = taken_alone(&journal, vec![entry("undo", true), entry("drop", false)]).unwrap();
+        assert_eq!(left.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["drop"]);
+        let taken = journal.inbox_entry("undo").unwrap().unwrap();
+        assert_eq!(taken.state, InboxState::Settled);
+        assert_eq!(taken.answer, Some(json!("a")));
+    }
 
     #[test]
     fn the_model_of_the_settings_runs_every_session_of_an_item() {

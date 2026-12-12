@@ -206,6 +206,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "merge.dependencies",
+        l("Nouvelle dépendance", "New dependency"),
+        l(
+            "Je te demande avant de fusionner un travail qui ajoute une dépendance, ou je fusionne seul.",
+            "I ask you before merging work that adds a dependency, or I merge it alone.",
+        ),
+        NONE,
+        NONE,
+    ),
+    entry(
         "guardProfile",
         l("Niveau de contrôle", "Level of checks"),
         l(
