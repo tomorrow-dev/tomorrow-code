@@ -171,7 +171,7 @@ revues à l'écran, en clair et en sombre.
 - Journal · P2 · « Plus de filtres » garde le triangle du navigateur ; la colonne de 720 px n'est pas sur l'axe de l'en-tête. Lot L-ds.
 - Transversal · P2 · Pas de `scrollbar-gutter`. Lot L-ds.
 - Transversal · P3 · Variables CSS non définies (`--line`, `--accent`, `--sp-8`, `--s3`, `--st-wait`, `--p`), 5 familles de menus sans composant commun ; le lint de design fige encore 367 écarts. Lot L-ds.
-- Thème clair · `--muted`, `--faint`, `--warn` et `--p3` sont plus sombres que dans `mock.css`, pour tenir 4,5:1 : à reporter dans les maquettes.
+- Thème clair · `--muted`, `--faint`, `--warn` et `--p3` reportés dans `mock.css` (et `--faint` sombre), pour tenir 4,5:1 : fait (es7l).
 
 ## 7. Lots
 

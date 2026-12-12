@@ -2,11 +2,11 @@
 :root {
   --bg: #fafafa; --surface: #fff; --surface-2: #f4f4f5; --hover: #f0f0f2;
   --border: #e4e4e7; --border-strong: #d4d4d8;
-  --text: #3f3f46; --strong: #09090b; --muted: #71717a; --faint: #a1a1aa;
+  --text: #3f3f46; --strong: #09090b; --muted: #63636b; --faint: #68686f;
   --fill: #18181b; --ink: #fff;
-  --ok: #15803d; --bad: #b91c1c; --warn: #b45309; --run: #0d9488;
+  --ok: #15803d; --bad: #b91c1c; --warn: #a14a08; --run: #0d9488;
   --ok-bg: rgba(21,128,61,.08); --bad-bg: rgba(185,28,28,.07); --warn-bg: rgba(180,83,9,.08); --run-bg: rgba(13,148,136,.08);
-  --p1: #db2777; --p2: #ea580c; --p3: #0284c7;
+  --p1: #db2777; --p2: #ea580c; --p3: #0369a1;
   --shadow-panel: -12px 0 32px rgba(0,0,0,.08); --shadow-pop: 0 12px 32px rgba(0,0,0,.12);
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
@@ -18,7 +18,7 @@
 [data-theme="dark"] {
   --bg: #09090b; --surface: #111113; --surface-2: #18181b; --hover: #1d1d21;
   --border: #27272a; --border-strong: #3f3f46;
-  --text: #d4d4d8; --strong: #fafafa; --muted: #8b8b94; --faint: #5f5f68;
+  --text: #d4d4d8; --strong: #fafafa; --muted: #8b8b94; --faint: #85858f;
   --fill: #fafafa; --ink: #09090b;
   --ok: #4ade80; --bad: #f87171; --warn: #fbbf24; --run: #2dd4bf;
   --ok-bg: rgba(74,222,128,.09); --bad-bg: rgba(248,113,113,.09); --warn-bg: rgba(251,191,36,.09); --run-bg: rgba(45,212,191,.1);
