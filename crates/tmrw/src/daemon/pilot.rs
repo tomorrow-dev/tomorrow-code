@@ -102,11 +102,12 @@ impl Pilot {
             .find(|(ticket, _)| super::relaunch::Streak::of(graph, ticket).blocks())
             .map(|(_, title)| *title)
         {
+            let title = super::autonomy::node_subject(title);
             return Some(Stop::Failures(
                 title
                     .split(" (objective:")
                     .next()
-                    .unwrap_or(title)
+                    .unwrap_or(&title)
                     .to_owned(),
             ));
         }

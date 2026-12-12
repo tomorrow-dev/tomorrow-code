@@ -8,6 +8,9 @@ description: "Read and write the tracked backlog of a project: one Markdown file
 The backlog lives in the repository, versioned with the code. The daemon, the web client and the
 pilot read these files; they are the truth.
 
+To a person, name an item by its title (« Add the login page »), never by its id alone: the id is
+for the files and the commands.
+
 ## Files
 
 - `.tmrw/backlog/<id>-<slug>.md`: one item. The id is 4 characters of `a-z2-7`, unique; the slug

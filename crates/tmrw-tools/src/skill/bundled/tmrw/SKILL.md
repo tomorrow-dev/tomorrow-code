@@ -12,8 +12,11 @@ Prefer these to the equivalent shell commands. The tools are deferred: load them
 
 - `Ticket`: the tracked ticket of the session, or the one `id` names. `read` its sheet before
   starting; `ask` a decision (options, recommendation, `reversible`) instead of stopping, then
-  take the recommended option and go on; `answer` a decision by index; `split` files the
-  sub-tasks of the sheet as sub-tickets.
+  take the recommended option and go on (a decision with `reversible: false` waits for the
+  person: do not act on it); `answer` a decision by index; `split` files the sub-tasks of the
+  sheet as sub-tickets.
+- Names: in a commit, a message or a question, cite a ticket and a step by their title, never
+  by the id alone nor the heading `# Task` of a card.
 - `Verify`: the project's declared verification (tmrw config or `tomorrow.proofs`, else the
   command CLAUDE.md or AGENTS.md names, else `.tomorrow-skills/check`). Run it after your last
   edit and quote its result before saying you are done.

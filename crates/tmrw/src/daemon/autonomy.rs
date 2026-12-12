@@ -46,6 +46,8 @@ const SUPERVISION_OF: &str = "supervision of node ";
 const PACED_PROVIDER: &str = "anthropic";
 /// The task list is required in autonomous work: the node goes back to its executor while a task
 /// of it is open.
+/// How the executor names its work to the person.
+const NAMING: &str = "\n\nWhen you name a ticket or a step to the person (a commit, a message, a question), cite its title, never its id alone nor the heading `# Task`.";
 const TASK_LIST: &str = "\n\nKeep a task list: before you edit, add the steps with TaskCreate, and mark each one with TaskUpdate as you go. Before you stop, every task is completed.";
 
 pub(super) struct Executor {
@@ -933,7 +935,7 @@ impl Executor {
             event,
             node: format!(
                 "{} ({})",
-                pr.title.lines().next().unwrap_or_default(),
+                Self::subject_of(pr),
                 pr.state.name()
             ),
             model: self.executor_model(pr),
@@ -1062,7 +1064,7 @@ impl Executor {
                     title: format!(
                         "Split node {} ({}): {reason}",
                         pr.id.0,
-                        pr.title.lines().next().unwrap_or_default()
+                        Self::subject_of(&pr)
                     ),
                     ticket: pr.ticket.clone(),
                     depends_on: vec![],
@@ -1241,7 +1243,10 @@ impl Executor {
                 session: SessionId(pr.session_id.clone().unwrap_or_default()),
                 project: self.root_of(pr).to_string_lossy().into_owned(),
                 kind: InboxKind::Notice,
-                question: json!({ "notice": text }),
+                question: json!({
+                    "notice": format!("« {} » : {text}", Self::subject_of(pr)),
+                    "subject": Self::subject_of(pr),
+                }),
                 recommendation: None,
                 reversible: true,
                 due_at: None,
@@ -1286,6 +1291,7 @@ impl Executor {
         why: &str,
     ) -> Result<(), tmrw_store::Error> {
         let id = crate::session::uuid();
+        let subject = Self::subject_of(pr);
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_millis() as i64);
@@ -1295,8 +1301,8 @@ impl Executor {
             project: self.root_of(pr).to_string_lossy().into_owned(),
             kind: InboxKind::Merge,
             question: json!({
-                "text": format!("Merge the PR of \"{}\"? It {why}.", pr.title.lines().next().unwrap_or_default()),
-                "subject": pr.title.lines().next().unwrap_or_default(),
+                "text": format!("Merge the PR of \"{subject}\"? It {why}."),
+                "subject": subject,
                 "hold": why,
                 "mission": mission,
             }),
@@ -1400,7 +1406,7 @@ impl Executor {
     fn ask_permission(&mut self, pr: &TaskNode, root: &Path) -> Result<(), tmrw_store::Error> {
         let id = crate::session::uuid();
         let now = now_secs() * 1000;
-        let subject = pr.title.lines().next().unwrap_or_default();
+        let subject = Self::subject_of(pr);
         Journal::open(&self.journal)?.record_inbox(&InboxEntry {
             id: id.clone(),
             session: SessionId(pr.session_id.clone().unwrap_or_default()),
@@ -1904,11 +1910,22 @@ impl Executor {
         names_of(handle.as_deref(), node.id, &taken)
     }
 
-    /// The title of the pull request of `pr`: its item's handle, then what it does.
+    /// The title of the pull request of `pr`, which the squashed merge keeps: its item's handle,
+    /// then what it does, never the heading of its card (`# Task`).
     fn pr_title(pr: &TaskNode) -> Option<String> {
         let (root, id) = super::pilot::tracked_item(pr.ticket.as_deref()?)?;
-        let handle = tmrw_work::TrackedStore::open(root).handle_of(id).ok()?;
-        let what = pr.title.lines().next().unwrap_or_default().trim();
+        let store = tmrw_work::TrackedStore::open(root);
+        let handle = store.handle_of(id).ok()?;
+        let mut what = node_subject(&pr.title);
+        if what.starts_with('#') || what.is_empty() {
+            what = store
+                .items()
+                .ok()
+                .and_then(|items| items.into_iter().find(|item| item.id == id))
+                .map(|item| item.title)
+                .unwrap_or(what);
+        }
+        let what = what.trim();
         Some(format!(
             "{handle}: {}",
             what.chars().take(72).collect::<String>()
@@ -2298,8 +2315,7 @@ impl Executor {
         Launch {
             id: id.to_owned(),
             name: (!workflow)
-                .then(|| node.title.lines().next().map(str::to_owned))
-                .flatten(),
+                .then(|| Self::subject_of(node)),
             cwd,
             exe: std::env::current_exe().unwrap_or_default(),
             args,
@@ -2361,6 +2377,7 @@ impl Executor {
         prompt.push_str(&self.pilots.checking(node, &self.graph).unwrap_or_default());
         prompt.push_str(&Self::ticket_brief(node));
         prompt.push_str(TASK_LIST);
+        prompt.push_str(NAMING);
         prompt.push_str(&Self::milestone(cwd));
         prompt.push_str(&format!(
             "\n\nBefore you stop, write your report as JSON {{\"facts\": [], \"decisions\": [], \"dead_ends\": []}} to `{}`.",
@@ -2386,11 +2403,11 @@ impl Executor {
             .items()
             .ok()
             .and_then(|items| items.into_iter().find(|item| item.id == id))
-            .map(|item| item.sheet.brief())
+            .map(|item| (item.title, item.sheet.brief()))
             .unwrap_or_default();
-        match brief.is_empty() {
-            true => brief,
-            false => format!("\n\n## Ticket {id}\n{brief}"),
+        match brief {
+            (_, brief) if brief.is_empty() => brief,
+            (title, brief) => format!("\n\n## Ticket « {title} » ({id})\n{brief}"),
         }
     }
 
@@ -2718,7 +2735,7 @@ fn ticket_reference(ticket: &str, source: &str) -> Option<tmrw_work::TicketRef> 
 
 /// The first line of `title` that says something: the headings of a card (`# Task`) and the
 /// blank lines are skipped.
-fn node_subject(title: &str) -> String {
+pub(super) fn node_subject(title: &str) -> String {
     title
         .lines()
         .map(str::trim)
@@ -3182,6 +3199,15 @@ mod tests {
             Executor::pr_title(&node(ticket)),
             Some(format!("{}-add-the-login-page: Login form", item.id))
         );
+        let card = TaskNode {
+            title: "# Task\n".into(),
+            ..node(format!("tracked:{}#item:{}", dir.path().display(), item.id))
+        };
+        assert_eq!(
+            Executor::pr_title(&card),
+            Some(format!("{}-add-the-login-page: Add the login page", item.id))
+        );
+        assert_eq!(Executor::subject_of(&card), "Add the login page");
         assert_eq!(Executor::pr_title(&node("backlog:/x#fp:1".into())), None);
     }
 

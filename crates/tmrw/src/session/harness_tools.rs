@@ -21,7 +21,9 @@ pub const TICKET_VAR: &str = "TMRW_TICKET";
 const TICKET_DESCRIPTION: &str = "Read or update the tracked ticket of this session (or the one \
 `id` names). `read`: its sheet and state. `answer`: set the answer of decision `index`. `ask`: \
 add an open decision with its options and recommendation; it never blocks: take the recommended \
-option and go on. `split`: file the sub-tasks of the sheet as sub-tickets.";
+option and go on, unless `reversible` is false: then it waits for the person and you do not act on \
+it. `split`: file the sub-tasks of the sheet as sub-tickets. Name a ticket to the person by its \
+title, never by its id alone.";
 
 const REVIEW_DESCRIPTION: &str = "Run the cold review of the current diff in a fresh context: \
 returns the verdict (ok or block) and the findings of each reviewer.";
