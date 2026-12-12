@@ -29,6 +29,7 @@ mod secret_text;
 mod settings;
 mod tool;
 mod tracker;
+mod unattended;
 mod units;
 mod web;
 mod wildcard;
@@ -109,6 +110,9 @@ pub struct Policy {
     frontier: RuleSet,
     /// The `.rules` files of Codex's execpolicy.
     exec_rules: ExecRules,
+    /// `projects.<root>.sandbox: "off"` of the user's files: no light sandbox for the
+    /// unattended sessions of this project.
+    sandbox_off: bool,
 }
 
 /// What a person always decides, whatever the level of autonomy (web spec, « Toujours à
@@ -187,6 +191,7 @@ impl Policy {
             ignored_rules: Vec::new(),
             frontier: Self::default_frontier(cwd),
             exec_rules: ExecRules::default(),
+            sandbox_off: false,
         }
     }
 
@@ -519,6 +524,13 @@ impl Policy {
         {
             self.project_mode = Some(mode);
         }
+        if settings
+            .sandbox_off_roots
+            .iter()
+            .any(|path| Self::is_project(path, root, real.as_deref()))
+        {
+            self.sandbox_off = true;
+        }
         // The person chose autopilot for this project in tmrw's own file: that choice wins over the
         // read wall of a Claude file (a repository's file never does).
         if settings
@@ -585,6 +597,20 @@ impl Policy {
     /// Tells the policy whether the sandbox can run here. Until then, Bash is not sandboxed.
     pub fn set_sandbox_available(&mut self, available: bool) {
         self.sandbox.set_available(available);
+    }
+
+    /// Puts an unattended session (one of the pilot) in the light sandbox of ADR 0023: the
+    /// project and its worktree, the caches of the tools and the package registries, nothing
+    /// else on the network. A project the user set to `sandbox: "off"` keeps its settings.
+    pub fn confine_unattended(&mut self) {
+        if self.sandbox_off {
+            return;
+        }
+        let json = unattended::LightSandbox.settings().to_string();
+        let root = self.workspace.root().to_path_buf();
+        if let Err(error) = self.add_settings_of(Source::Cli, &root, None, &json) {
+            self.broken = Some(format!("cannot set the light sandbox: {error}"));
+        }
     }
 
     /// The sandbox is on and works: Bash commands run in it unless they are excluded or escape.
@@ -746,20 +772,47 @@ impl Policy {
     /// sandbox stays the barrier.
     pub fn is_routine_call(tool: &str, input: &Value) -> bool {
         const ROUTINE: [&[&str]; 22] = [
-            &["cargo", "check"], &["cargo", "test"], &["cargo", "build"], &["cargo", "clippy"],
-            &["cargo", "fmt"], &["cargo", "nextest"], &["cargo", "tree"], &["cargo", "metadata"],
-            &["pnpm", "test"], &["pnpm", "check"], &["pnpm", "build"], &["pnpm", "lint"],
-            &["pnpm", "run"], &["npm", "test"], &["npm", "run"], &["go", "test"],
-            &["go", "build"], &["go", "vet"], &["make"], &["pytest"], &["git", "add"],
+            &["cargo", "check"],
+            &["cargo", "test"],
+            &["cargo", "build"],
+            &["cargo", "clippy"],
+            &["cargo", "fmt"],
+            &["cargo", "nextest"],
+            &["cargo", "tree"],
+            &["cargo", "metadata"],
+            &["pnpm", "test"],
+            &["pnpm", "check"],
+            &["pnpm", "build"],
+            &["pnpm", "lint"],
+            &["pnpm", "run"],
+            &["npm", "test"],
+            &["npm", "run"],
+            &["go", "test"],
+            &["go", "build"],
+            &["go", "vet"],
+            &["make"],
+            &["pytest"],
+            &["git", "add"],
             &["git", "commit"],
         ];
         const GIT_READS: [&str; 9] = [
-            "status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "blame", "stash",
+            "status",
+            "diff",
+            "log",
+            "show",
+            "branch",
+            "rev-parse",
+            "ls-files",
+            "blame",
+            "stash",
         ];
         if tool != "Bash" {
             return false;
         }
-        let Some(parsed) = input.get("command").and_then(Value::as_str).and_then(bash::parse)
+        let Some(parsed) = input
+            .get("command")
+            .and_then(Value::as_str)
+            .and_then(bash::parse)
         else {
             return false;
         };

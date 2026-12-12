@@ -27,6 +27,8 @@ pub(crate) struct Settings {
     pub(crate) boundary: Boundary,
     /// `projects.<path>.level` of the user's own files when it is `autopilot`, by project root.
     pub(crate) autopilot_roots: Vec<PathBuf>,
+    /// `projects.<path>.sandbox` of the user's own files when it is `off`, by project root.
+    pub(crate) sandbox_off_roots: Vec<PathBuf>,
     /// The `boundary` rules of tmrw: what only a person lets run, in every mode.
     pub(crate) frontier: Vec<Rule>,
 }
@@ -93,6 +95,7 @@ impl Settings {
             project_modes: Vec::new(),
             boundary: Boundary::default(),
             autopilot_roots: Vec::new(),
+            sandbox_off_roots: Vec::new(),
             frontier: Vec::new(),
         };
         if source == Source::User
@@ -109,6 +112,13 @@ impl Settings {
                 .iter()
                 .filter(|(_, project)| {
                     project.get("level").and_then(Value::as_str) == Some("autopilot")
+                })
+                .map(|(path, _)| PathBuf::from(path))
+                .collect();
+            parsed.sandbox_off_roots = projects
+                .iter()
+                .filter(|(_, project)| {
+                    project.get("sandbox").and_then(Value::as_str) == Some("off")
                 })
                 .map(|(path, _)| PathBuf::from(path))
                 .collect();

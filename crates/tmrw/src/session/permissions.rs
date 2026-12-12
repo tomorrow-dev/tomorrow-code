@@ -325,6 +325,13 @@ impl Permissions {
         {
             policy.load_user_settings(dir);
         }
+        // Nobody judges the calls of the pilot's sessions: the light sandbox holds them.
+        if vars
+            .get(super::AUTOPILOT_VAR)
+            .is_some_and(|value| value == "1")
+        {
+            policy.confine_unattended();
+        }
         if layers.reads_rules() {
             let mut files = home
                 .iter()
