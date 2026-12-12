@@ -267,7 +267,7 @@ impl GoalPlan {
         }
         let mut questions = BTreeSet::new();
         for question in &self.questions {
-            if !questions.insert(question.key.as_str()) || prs.contains(question.key.as_str()) {
+            if !questions.insert(question.key.as_str()) {
                 return Err(PlanError::DuplicateKey(question.key.clone()));
             }
         }
@@ -335,6 +335,16 @@ mod tests {
             GoalPlan::parse(&unknown),
             Err(PlanError::UnknownReference { .. })
         ));
+    }
+
+    #[test]
+    fn a_pr_and_a_question_may_share_a_key() {
+        let mut a = pr("sw", &[]);
+        a["after_questions"] = json!(["sw"]);
+        let plan = json!({ "prs": [a], "questions": [
+            { "key": "sw", "question": "Which?", "recommendation": "A" }] })
+        .to_string();
+        assert!(GoalPlan::parse(&plan).is_ok());
     }
 
     #[test]

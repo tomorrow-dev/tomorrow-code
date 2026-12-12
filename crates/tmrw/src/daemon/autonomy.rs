@@ -764,6 +764,7 @@ impl Executor {
                     if let Err(why) = self.take_plan(node) {
                         success = false;
                         rejected = Some(format!("the plan was rejected: {why}"));
+                        let _ = std::fs::write(self.rejection_file(node), &why);
                     }
                 }
                 if node.kind == NodeKind::Review {
@@ -1979,6 +1980,19 @@ impl Executor {
     }
 
     /// Where the answer of the planner session of `node` is written.
+    /// Why the last plan of the item of `node` was rejected, kept for its next framing.
+    fn rejection_file(&self, node: &TaskNode) -> PathBuf {
+        let item: String = node
+            .ticket
+            .clone()
+            .unwrap_or_else(|| node.title.clone())
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        self.journal
+            .with_file_name(format!("plan-rejected-{item}.txt"))
+    }
+
     fn plan_file(&self, node: NodeId) -> PathBuf {
         self.journal.with_file_name(format!("plan-{}.json", node.0))
     }
@@ -2760,6 +2774,13 @@ impl Executor {
                 self.directive(MethodPhase::Frame),
                 node.title
             );
+            let rejection = self.rejection_file(node);
+            if let Ok(why) = std::fs::read_to_string(&rejection) {
+                prompt.push_str(&format!(
+                    "\n\n## Your previous plan was rejected\n{why}\nFix it in this plan."
+                ));
+                let _ = std::fs::remove_file(rejection);
+            }
         }
         match node.kind {
             NodeKind::Supervision => {
