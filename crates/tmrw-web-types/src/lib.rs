@@ -1483,6 +1483,9 @@ pub enum Change {
     SandboxChanged {
         mode: String,
     },
+    /// The pilot's state changed (graph, journal, decisions, workflow sub-sessions) or a backlog
+    /// file did: the pages that show tickets read them again, without a reload.
+    BacklogChanged {},
 }
 
 /// One server-sent event: numbered, so a client resumes with `since=seq` or `Last-Event-ID`.

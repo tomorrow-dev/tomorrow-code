@@ -31,7 +31,8 @@
     "shots:gif": "node e2e/gif.ts",
     "e2e:polish": "node e2e/polish.ts",
     "e2e:activity": "node e2e/activity.ts",
-    "e2e:reglages": "node e2e/reglages.ts"
+    "e2e:reglages": "node e2e/reglages.ts",
+    "e2e:live": "node e2e/live.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

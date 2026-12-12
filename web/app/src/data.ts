@@ -7,6 +7,7 @@ import type { Reply } from "./gen/Reply";
 import type { Snapshot } from "./gen/Snapshot";
 import { adoptLanguage, say, t } from "./i18n";
 import { http } from "./net";
+import { bumpBacklog } from "./pages/backlog/backlog";
 import { param } from "./router";
 import { createSharedStream } from "./sharedStream";
 import { applyDelta } from "./state";
@@ -104,6 +105,7 @@ function receive(data: string): void {
   if (!ok) void start();
   else if (delta.change.op === "skills_changed") told(delta.change.added, delta.change.removed);
   else if (delta.change.op === "sandbox_changed") setSandboxSeen(sandboxSeen() + 1);
+  else if (delta.change.op === "backlog_changed") bumpBacklog();
 }
 
 /** One stream for every tab of the origin, opened by one of them. */

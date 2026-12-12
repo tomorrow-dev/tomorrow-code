@@ -632,6 +632,19 @@ const server = createServer(async (req, res) => {
     // The bench changes the failing routes without restarting: `?spec=<route>:<mode>`, empty to restore.
     setFailing([url.searchParams.get("spec") ?? ""]);
     res.end("ok");
+  } else if (url.pathname === "/api/__dev/backlog") {
+    // A change made behind the page, as the pilot writes an item: `?id=<item>&title=<new title>`, pushed live.
+    const item = backlog.items.find((i: { id: string }) => i.id === url.searchParams.get("id"));
+    if (item) item.title = url.searchParams.get("title") ?? item.title;
+    emit({ op: "backlog_changed" });
+    res.end(item ? "ok" : "no such item");
+  } else if (url.pathname === "/api/__dev/decision") {
+    // A decision the daemon files behind the page: `?title=<title>`, pushed live.
+    emit({
+      op: "decision_upsert",
+      value: { ...makeDecision(next++), title: url.searchParams.get("title") ?? "" },
+    });
+    res.end("ok");
   } else if (url.pathname === "/api/__dev/hits") {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify([...hit]));

@@ -460,6 +460,7 @@ impl DaemonBackend {
 
     /// Puts the entries the inbox holds in the Vue, until the daemon ends.
     async fn follow_inbox(self: Arc<Self>) {
+        let mut moved = self.clone().watch_pilot();
         loop {
             let journal = self.data.join("journal.db");
             let read = tokio::task::spawn_blocking(move || {
@@ -472,27 +473,70 @@ impl DaemonBackend {
             .and_then(|read| read);
             // A journal busy with the sessions' writes reads as nothing: the queue keeps what it
             // shows until the next read, instead of emptying and filling again (the queue blinked).
-            let entries = match read {
-                Ok(entries) => entries,
-                Err(error) => {
-                    tracing::warn!("inbox not read, kept as it was: {error}");
-                    tokio::time::sleep(INBOX_EVERY).await;
-                    continue;
+            match read {
+                Ok(entries) => {
+                    let decisions = group_framing(
+                        entries
+                            .iter()
+                            .filter(|entry| blocks(entry))
+                            .filter_map(|entry| {
+                                inbox_decision(entry).map(|decision| (entry, decision))
+                            })
+                            .collect(),
+                    );
+                    let deltas = self.vue().decide(INBOX, decisions);
+                    for delta in deltas {
+                        let _ = self.live.send(delta);
+                    }
                 }
-            };
-            let decisions = group_framing(
-                entries
-                    .iter()
-                    .filter(|entry| blocks(entry))
-                    .filter_map(|entry| inbox_decision(entry).map(|decision| (entry, decision)))
-                    .collect(),
-            );
-            let deltas = self.vue().decide(INBOX, decisions);
-            for delta in deltas {
-                let _ = self.live.send(delta);
+                Err(error) => tracing::warn!("inbox not read, kept as it was: {error}"),
             }
-            tokio::time::sleep(INBOX_EVERY).await;
+            // A move of the pilot's state reads it again at once and tells the pages that show
+            // tickets; without one, the read comes back every few seconds all the same.
+            match tokio::time::timeout(INBOX_EVERY, moved.changed()).await {
+                Ok(Ok(())) => {
+                    let deltas = self.vue().backlog_changed();
+                    for delta in deltas {
+                        let _ = self.live.send(delta);
+                    }
+                }
+                Ok(Err(_)) => tokio::time::sleep(INBOX_EVERY).await,
+                Err(_) => {}
+            }
         }
+    }
+
+    /// Looks at the pilot's state in the journal and at the backlog files of the projects every
+    /// [`WATCH_EVERY`], on a thread of its own that keeps the journal open: the receiver changes
+    /// on each move (plan B7: a change shows in the page in less than a second).
+    fn watch_pilot(self: Arc<Self>) -> tokio::sync::watch::Receiver<()> {
+        let (moved, receiver) = tokio::sync::watch::channel(());
+        let path = self.data.join("journal.db");
+        let spawned = std::thread::Builder::new()
+            .name("tmrw-web-watch".into())
+            .spawn(move || {
+                let (mut journal, mut last) = (None, None);
+                while !moved.is_closed() {
+                    if journal.is_none() {
+                        journal = tmrw_store::Journal::open(&path).ok();
+                    }
+                    let pilot = journal.as_ref().and_then(|j| j.pilot_stamp().ok());
+                    if pilot.is_none() {
+                        journal = None;
+                    }
+                    let roots: Vec<String> = self.vue().projects.keys().cloned().collect();
+                    let now = (pilot, backlog_stamp(&roots));
+                    if last.as_ref().is_some_and(|last| *last != now) {
+                        moved.send_replace(());
+                    }
+                    last = Some(now);
+                    std::thread::sleep(WATCH_EVERY);
+                }
+            });
+        if let Err(error) = spawned {
+            tracing::warn!("the pilot's state is not watched, read every few seconds: {error}");
+        }
+        receiver
     }
 
     /// Settles the entry `id` of the inbox with the choice and the note of the person.
@@ -3550,6 +3594,11 @@ impl Vue {
             .retain(|id, _| cards.iter().any(|card| &card.id == id));
     }
 
+    /// The pilot's state or a backlog file moved: the pages that show tickets read them again.
+    fn backlog_changed(&mut self) -> Vec<Delta> {
+        self.number(vec![Change::BacklogChanged {}])
+    }
+
     /// A session told its sandbox mode: a delta when it is not the one told last.
     fn sandbox_changed(&mut self, mode: &str) -> Vec<Delta> {
         if self.sandbox.as_deref() == Some(mode) {
@@ -4416,6 +4465,34 @@ fn inbox_id(id: &str) -> Option<&str> {
 /// The entries of the inbox read in one page, and how often the Vue reads them again.
 const INBOX_SHOWN: usize = 50;
 const INBOX_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
+/// How often the pilot's state and the backlog files are looked at for a move.
+const WATCH_EVERY: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// Where the backlog files of `roots` stand: the latest change and the count of the files of each
+/// `.tmrw/backlog` (an item written, added, removed or renamed moves it).
+fn backlog_stamp(roots: &[String]) -> Vec<(u128, usize)> {
+    roots
+        .iter()
+        .map(|root| {
+            let dir = Path::new(root).join(".tmrw/backlog");
+            let mut stamp = (modified(&dir), 0);
+            for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                stamp.0 = stamp.0.max(modified(&entry.path()));
+                stamp.1 += 1;
+            }
+            stamp
+        })
+        .collect()
+}
+
+/// When `path` last changed, in nanoseconds; 0 when it is not there.
+fn modified(path: &Path) -> u128 {
+    std::fs::metadata(path)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |at| at.as_nanos())
+}
 
 /// Whether an entry of the inbox shows in « À toi »: every one that waits (plan § 1, B1), a
 /// framing question or a question whose recommendation applies after a delay as much as a merge,

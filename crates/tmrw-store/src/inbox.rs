@@ -82,6 +82,31 @@ impl Journal {
         insert_inbox(&self.conn, entry)
     }
 
+    /// Where the pilot's state stands, in one cheap read: the last row of the decisions, the
+    /// graph, its runs and cards, the criteria and the ledger of the missions, the workflow
+    /// runs. Every table is append-only, so any change moves it; the web pushes on a move.
+    pub fn pilot_stamp(&self) -> Result<[i64; 7], Error> {
+        let mut stamp = [0; 7];
+        for (at, table) in [
+            "decisions",
+            "task_node_events",
+            "task_runs",
+            "task_cards",
+            "mission_criteria",
+            "mission_ledger",
+            "workflow_runs",
+        ]
+        .iter()
+        .enumerate()
+        {
+            stamp[at] = self
+                .conn
+                .prepare_cached(&format!("SELECT coalesce(max(rowid), 0) FROM {table}"))?
+                .query_row([], |row| row.get(0))?;
+        }
+        Ok(stamp)
+    }
+
     /// The decision `id` as it stands. One this version does not read (a kind of a later one) is
     /// `None`.
     pub fn inbox_entry(&self, id: &str) -> Result<Option<InboxEntry>, Error> {
