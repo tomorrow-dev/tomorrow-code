@@ -1015,6 +1015,16 @@ pub struct AutonomyMemory {
     pub need_mb: u64,
 }
 
+/// How far the pilot of a project goes at its last beat: the items in flight, the items it may
+/// have in flight at once, and why it starts nothing more when it does not.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PilotPace {
+    pub running: u32,
+    pub places: u32,
+    pub reason: Option<String>,
+}
+
 /// Where a setting in force comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -1069,6 +1079,9 @@ pub struct AutonomyView {
     /// Set while the pilot holds an item of the project for want of memory.
     #[serde(default)]
     pub memory: Option<AutonomyMemory>,
+    /// How far the pilot goes and why it waits, as of its last beat.
+    #[serde(default)]
+    pub pace: Option<PilotPace>,
     pub settings: Vec<AutonomySetting>,
     /// What git still lacks to sign and deliver the work of the project.
     pub git: SetupGit,

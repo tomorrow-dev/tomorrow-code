@@ -335,6 +335,21 @@ impl Pilot {
         Ok(filed_any)
     }
 
+    /// The items of this pilot in flight: a node of theirs neither done nor failed, nor stranded
+    /// behind a failed one.
+    fn in_flight(&self, graph: &TaskGraph) -> usize {
+        graph
+            .nodes()
+            .filter(|node| {
+                self.files(node)
+                    && !matches!(node.state, NodeState::Done | NodeState::Failed)
+                    && !graph.stranded(node.id)
+            })
+            .filter_map(|node| node.ticket.as_deref())
+            .collect::<BTreeSet<_>>()
+            .len()
+    }
+
     fn idle_reason(&self) -> &'static str {
         if self.idle.is_empty() {
             "the pilot found no item to take"
@@ -484,6 +499,8 @@ pub(super) struct Pilots {
     noted: BTreeSet<PathBuf>,
     /// What the pilots say without stopping, told once per project: (project, text).
     notes: Vec<(PathBuf, String)>,
+    /// How far each pilot went at its last beat: items in flight, places, why it waits.
+    paces: Vec<(PathBuf, tmrw_web_types::PilotPace)>,
 }
 
 /// Why the pilot of a project stopped filing items. The person reads it in the status line and the
@@ -664,7 +681,17 @@ impl Pilots {
                 };
                 changed.push((root.clone(), stop.clone()));
             }
+            let places = (lane.places)(&root);
+            let pace = |pilot: &Pilot, graph: &TaskGraph, reason: Option<String>| {
+                tmrw_web_types::PilotPace {
+                    running: u32::try_from(pilot.in_flight(graph)).unwrap_or(u32::MAX),
+                    places: u32::try_from(places).unwrap_or(u32::MAX),
+                    reason,
+                }
+            };
             if matches!(stop, Some(Stop::Sources(_))) || (stop.is_some() && !go) {
+                let reason = stop.as_ref().map(Stop::reason);
+                self.paces.push((root, pace(pilot, graph, reason)));
                 continue;
             }
             if !self.noted.contains(&root)
@@ -675,10 +702,10 @@ impl Pilots {
             }
             let runs = |name: &str| (lane.runs)(&root, name);
             let order = (lane.order)(&root);
-            let filed = pilot
-                .advance(graph, runs, (lane.places)(&root), go, &order)
-                .await?;
+            let filed = pilot.advance(graph, runs, places, go, &order).await?;
             self.filed.append(&mut pilot.taken);
+            let reason = (!filed).then(|| pilot.idle_reason().to_owned());
+            self.paces.push((root.clone(), pace(pilot, graph, reason)));
             if (lane.go)(&root) && !filed {
                 self.notes.push((
                     root.clone(),
@@ -700,6 +727,11 @@ impl Pilots {
     /// What the pilots said without stopping since the last call, once per project.
     pub(super) fn take_notes(&mut self) -> Vec<(PathBuf, String)> {
         std::mem::take(&mut self.notes)
+    }
+
+    /// How far each pilot went at its last beat, since the last call.
+    pub(super) fn take_paces(&mut self) -> Vec<(PathBuf, tmrw_web_types::PilotPace)> {
+        std::mem::take(&mut self.paces)
     }
 
     /// The folders of the projects followed.

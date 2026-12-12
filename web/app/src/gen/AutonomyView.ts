@@ -4,6 +4,7 @@ import type { AutonomyMemory } from "./AutonomyMemory";
 import type { AutonomySetting } from "./AutonomySetting";
 import type { AutonomyStop } from "./AutonomyStop";
 import type { Pilot } from "./Pilot";
+import type { PilotPace } from "./PilotPace";
 import type { SetupGit } from "./SetupGit";
 
 /**
@@ -19,7 +20,11 @@ chosen: boolean, pilot: Pilot, stop: AutonomyStop | null,
 /**
  * Set while the pilot holds an item of the project for want of memory.
  */
-memory: AutonomyMemory | null, settings: Array<AutonomySetting>, 
+memory: AutonomyMemory | null, 
+/**
+ * How far the pilot goes and why it waits, as of its last beat.
+ */
+pace: PilotPace | null, settings: Array<AutonomySetting>, 
 /**
  * What git still lacks to sign and deliver the work of the project.
  */

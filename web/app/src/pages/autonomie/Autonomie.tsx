@@ -470,6 +470,14 @@ export default function Autonomie() {
           <div class="au-say">
             <h1>{say(engine()).title}</h1>
             <p>{say(engine()).lead}</p>
+            <Show when={view()?.pace}>
+              {(pace) => (
+                <small class="muted">
+                  {t("au.pace", { n: pace().running, m: pace().places })}
+                  {pace().reason ? ` · ${pace().reason}` : ""}
+                </small>
+              )}
+            </Show>
           </div>
           <Show when={engine().state !== "empty" && engine().state !== "offline"}>
             <div class="au-pause">

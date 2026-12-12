@@ -349,6 +349,9 @@ impl Executor {
             for group in modes.asked_groups() {
                 let _ = file.set_group_go(group, false);
             }
+            for (root, pace) in self.pilots.take_paces() {
+                let _ = file.set_pace(&key(&root), pace);
+            }
             for (root, note) in self.pilots.take_notes() {
                 let _ = file.set_note(&key(&root), &note);
             }

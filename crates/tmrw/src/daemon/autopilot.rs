@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tmrw_web_types::{AutonomyMemory, Autopilot, Pilot};
+use tmrw_web_types::{AutonomyMemory, Autopilot, Pilot, PilotPace};
 use tmrw_work::{PilotMode, TrackedStore};
 
 /// The night of the `night` mode, in minutes since midnight: 22:00 → 07:00. The day of the
@@ -64,6 +64,9 @@ pub(super) struct Modes {
     /// The projects whose items the pilot holds for want of memory.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     memory: BTreeMap<String, AutonomyMemory>,
+    /// How far the pilot of each project goes and why it waits, as of its last beat.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    paces: BTreeMap<String, PilotPace>,
 }
 
 fn on() -> bool {
@@ -85,6 +88,7 @@ impl Default for Modes {
             notes: BTreeMap::new(),
             pilots: BTreeMap::new(),
             memory: BTreeMap::new(),
+            paces: BTreeMap::new(),
         }
     }
 }
@@ -146,6 +150,11 @@ impl Modes {
     /// The memory an item of `project` waits for, while the pilot holds it for want of it.
     pub(super) fn memory(&self, project: &str) -> Option<AutonomyMemory> {
         self.memory.get(project).copied()
+    }
+
+    /// How far the pilot of `project` goes and why it waits, as of its last beat.
+    pub(super) fn pace(&self, project: &str) -> Option<PilotPace> {
+        self.paces.get(project).cloned()
     }
 
     /// What the pilot of `project` says without stopping, when it does.
@@ -299,6 +308,16 @@ impl ModesFile {
         self.save(&modes)
     }
 
+    /// Files how far the pilot of `project` goes; the file is written only when it changed.
+    pub(super) fn set_pace(&self, project: &str, pace: PilotPace) -> Result<(), String> {
+        let mut modes = self.load();
+        if modes.paces.get(project) == Some(&pace) {
+            return Ok(());
+        }
+        modes.paces.insert(project.to_owned(), pace);
+        self.save(&modes)
+    }
+
     /// Files what the pilot of `project` says without stopping.
     pub(super) fn set_note(&self, project: &str, note: &str) -> Result<(), String> {
         let mut modes = self.load();
@@ -320,6 +339,7 @@ impl ModesFile {
             notes: modes.notes.clone(),
             pilots: modes.pilots.clone(),
             memory: modes.memory.clone(),
+            paces: modes.paces.clone(),
         };
         let text = serde_json::to_string_pretty(&modes).map_err(|error| error.to_string())?;
         std::fs::write(&self.0, text).map_err(|error| format!("{}: {error}", self.0.display()))
@@ -507,6 +527,11 @@ pub(crate) fn pilot_state(data: &Path, project: &str) -> (bool, Pilot, Option<St
         modes.pilot(project),
         modes.stop(project).map(str::to_owned),
     )
+}
+
+/// How far the pilot of `project` goes and why it waits, as of its last beat.
+pub(crate) fn pilot_pace(data: &Path, project: &str) -> Option<PilotPace> {
+    ModesFile::new(data).load().pace(project)
 }
 
 /// Sets how far the pilot of `project` goes, or asks for its next item.

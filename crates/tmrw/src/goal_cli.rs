@@ -221,6 +221,15 @@ impl PilotArgs {
             if let Some(stop) = stop {
                 line.push_str(&format!(" (stopped: {stop})"));
             }
+            if let Some(pace) = autopilot::pilot_pace(dirs.data(), &project) {
+                line.push_str(&format!(
+                    "\n{} agents of {} possible",
+                    pace.running, pace.places
+                ));
+                if let Some(reason) = pace.reason {
+                    line.push_str(&format!(" · {reason}"));
+                }
+            }
             Ok(line)
         })
     }
