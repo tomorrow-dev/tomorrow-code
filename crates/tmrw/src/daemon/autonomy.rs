@@ -596,7 +596,7 @@ impl Executor {
             let (success, issue) = match cards.iter().find(|card| card.id == session) {
                 None => (false, "lost"),
                 Some(card) if card.state == JobState::Exited => {
-                    if card.crashes == 0 {
+                    if !card.failed() {
                         (true, "exited")
                     } else {
                         (false, "crash loop")
@@ -635,7 +635,7 @@ impl Executor {
                 });
             }
             JobState::Exited => {
-                let mut success = card.crashes == 0;
+                let mut success = !card.failed();
                 if success
                     && node.kind == NodeKind::Plan
                     && let Some(waits) = self.plan_waits(node)
@@ -667,7 +667,7 @@ impl Executor {
                 let cause = card
                     .cause
                     .clone()
-                    .unwrap_or_else(|| "no cause recorded".to_owned());
+                    .unwrap_or_default();
                 if !success && node.kind == NodeKind::Pr && node.attempt < ATTEMPTS {
                     if let Some(log) = &self.log {
                         log(&format!(

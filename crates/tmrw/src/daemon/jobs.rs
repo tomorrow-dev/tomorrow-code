@@ -77,6 +77,13 @@ impl JobState {
 }
 
 impl Card {
+    /// Whether its last run ended in error. The crash count spans the runs of the session (a
+    /// crash loop), the cause is reset at each start: a run that ends without one, done or
+    /// stopped, did not fail even after an earlier crash.
+    pub fn failed(&self) -> bool {
+        self.cause.is_some()
+    }
+
     /// Counts the end of a session the daemon lost when it stopped: a crash, except for a session
     /// of the pilot, which the service took down with it and which goes on.
     fn lost(&mut self) {
