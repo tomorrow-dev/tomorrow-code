@@ -99,6 +99,8 @@ pub(super) struct Executor {
     asked: BTreeSet<String>,
     /// What was already told about the shared environment of each project, so it is told once.
     env_told: BTreeSet<String>,
+    /// The proofs that run in the background while the steps work.
+    live: super::live_proofs::LiveProofs,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -198,6 +200,7 @@ impl Executor {
             footprints,
             asked: BTreeSet::new(),
             env_told: BTreeSet::new(),
+            live: super::live_proofs::LiveProofs::default(),
         }
     }
 
@@ -535,6 +538,7 @@ impl Executor {
             .filter(|node| matches!(node.state, NodeState::Running | NodeState::Parked))
             .cloned()
             .collect();
+        self.live.keep(&carried.iter().map(|node| node.id.0).collect());
         for node in carried {
             let card = node
                 .session_id
@@ -543,7 +547,10 @@ impl Executor {
             let result = match (node.state, card) {
                 (NodeState::Running, None) if self.paused(&node, modes) => Ok(()),
                 (NodeState::Running, None) => self.launch(&node),
-                (NodeState::Running, Some(card)) => self.follow(&node, card),
+                (NodeState::Running, Some(card)) => {
+                    self.prove_live(&node, card);
+                    self.follow(&node, card)
+                }
                 (_, Some(card))
                     if !matches!(card.state, JobState::Unresponsive | JobState::Exited) =>
                 {
@@ -618,6 +625,24 @@ impl Executor {
                 });
             }
         }
+    }
+
+    /// Proves a step that works in the background each time its worktree changes.
+    fn prove_live(&mut self, node: &TaskNode, card: &Card) {
+        if node.kind != NodeKind::Pr || matches!(card.state, JobState::Exited) {
+            return;
+        }
+        let Some(worktree) = node.worktree.as_ref().map(PathBuf::from) else {
+            return;
+        };
+        let run = super::live_proofs::ProofRun {
+            journal: self.journal.clone(),
+            mission: Self::mission_of(node),
+            worktree,
+            criteria: self.criteria(node),
+            env: self.proof_env(),
+        };
+        self.live.watch(node.id.0, run);
     }
 
     /// A running node whose session ended or went quiet.

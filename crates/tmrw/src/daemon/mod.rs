@@ -56,6 +56,7 @@ mod switch;
 pub(crate) mod system;
 mod tailnet;
 mod targeted;
+mod live_proofs;
 mod telegram;
 pub mod teleport;
 pub mod terminals;

@@ -202,7 +202,7 @@ pub(super) fn changed_files(worktree: &Path, base: &str) -> Vec<String> {
 
 /// What running a proof command in a worktree says.
 #[derive(Debug, PartialEq, Eq)]
-enum Proof {
+pub(super) enum Proof {
     Passes,
     Fails,
     /// The shell does not know a command (exit 127, or « not found »), named when it says which:
@@ -213,7 +213,7 @@ enum Proof {
 impl Proof {
     /// Runs `command` with the tools of the project: the shims of `mise` before the `PATH` of
     /// the daemon, as the sessions find them.
-    fn run(command: &str, worktree: &Path, env: &[(String, String)]) -> Self {
+    pub(super) fn run(command: &str, worktree: &Path, env: &[(String, String)]) -> Self {
         let mut shell = Command::new("sh");
         shell.arg("-c").arg(command).current_dir(worktree);
         if !env.iter().any(|(name, _)| name == "PATH")
