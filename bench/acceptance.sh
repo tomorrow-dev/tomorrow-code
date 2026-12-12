@@ -12,7 +12,7 @@
 #     --model NAME     cheap model of the throwaway project (default claude-haiku-4-5)
 #     --keep           do not clean up (to look at what is left)
 #
-# The steps: project new (git + remote when `gh` is logged in) -> initial commit and git identity ->
+# The steps: project new (local; a remote only with ACCEPTANCE_GITHUB=1 on a deletable test account) -> initial commit and git identity ->
 # goal sentence -> items -> level of autonomy -> pilot on ONE tiny item (a HELLO.md saying
 # « bonjour ») -> wait -> checks (file, commit, PR or local merge, item done, no refused
 # permission, no raw `daemon.` key or title equal to its type, the session has messages, the level
@@ -129,8 +129,15 @@ finish() {
 trap finish EXIT
 
 # ---- 1. the project ----
+# Never on the GitHub account of whoever is logged in on the host: a remote is made only with
+# ACCEPTANCE_GITHUB=1 and a gh login whose account is ACCEPTANCE_GITHUB_OWNER (a test account), and it
+# must be deletable (delete_repo), else the run stays local.
 github=()
-if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then github=(--github); fi
+if [[ ${ACCEPTANCE_GITHUB:-} == 1 && -n ${ACCEPTANCE_GITHUB_OWNER:-} ]] && command -v gh >/dev/null \
+  && [[ $(gh api user -q .login 2>/dev/null) == "$ACCEPTANCE_GITHUB_OWNER" ]] \
+  && gh auth status 2>&1 | grep -q delete_repo; then
+  github=(--github)
+fi
 created=$(tmrw project new "$name" "${github[@]}" 2>&1)
 path=$(sed -n 's/.*(\(\/[^)]*\)).*/\1/p' <<<"$created" | head -1)
 if [[ -z $path || ! -d $path ]]; then
