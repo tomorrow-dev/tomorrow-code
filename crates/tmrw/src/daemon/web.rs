@@ -3137,7 +3137,9 @@ impl Backend for DaemonBackend {
         }
         // Asked again like a fresh question: its recommendation applies after the delay of the
         // project, and the answer of the person reaches the mission through the ledger.
-        let delay = super::planning::framing_delay(Path::new(&entry.project));
+        // Put back on autopilot, it waits for the person instead of applying again at once.
+        let delay = super::planning::framing_delay(Path::new(&entry.project))
+            .filter(|delay| !delay.is_zero());
         let path = self.data.join("journal.db");
         tmrw_store::TaskGraph::open(&path)
             .and_then(|mut graph| {

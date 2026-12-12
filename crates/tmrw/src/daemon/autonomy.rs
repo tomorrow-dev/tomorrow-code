@@ -1145,8 +1145,11 @@ impl Executor {
                         }),
                         recommendation: Some(json!(recommendation)),
                         reversible: true,
-                        due_at: super::planning::framing_delay(&self.root_of(&pr))
-                            .and_then(|delay| due(now, delay)),
+                        due_at: super::planning::framing_delay(&self.root_of(&pr)).map(|delay| {
+                            now.saturating_add(
+                                i64::try_from(delay.as_millis()).unwrap_or(i64::MAX),
+                            )
+                        }),
                         state: InboxState::Pending,
                         answer: None,
                         settled_by: None,

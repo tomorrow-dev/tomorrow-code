@@ -394,10 +394,15 @@ impl<'a> PrCriteria<'a> {
 }
 
 /// How long the recommendations of the framing of the project at `root` wait before they apply:
-/// never at « Je valide tout » nor when `askTimeoutMinutes` is 0, else `askTimeoutMinutes`.
+/// never at « Je valide tout » nor when `askTimeoutMinutes` is 0, at once on « Autopilote », else
+/// `askTimeoutMinutes`.
 pub(super) fn framing_delay(root: &Path) -> Option<Duration> {
-    if super::level::in_force(root) == tmrw_config::Level::ValidateAll {
-        return None;
+    match super::level::in_force(root) {
+        tmrw_config::Level::ValidateAll => return None,
+        // On autopilot a reversible question takes its recommendation at once: the person can
+        // still undo it.
+        tmrw_config::Level::Autopilot => return Some(Duration::ZERO),
+        tmrw_config::Level::ValidateDeliveries => {}
     }
     Some(crate::session::ask_delay(root)).filter(|delay| !delay.is_zero())
 }
