@@ -188,11 +188,42 @@ impl Titler {
     }
 }
 
-/// The first line of the answer, without quotes, cut to a line of the picker.
+/// The longest title in words: the model is asked for 3 to 7, more is a reply.
+const TITLE_WORDS: usize = 10;
+/// How a reply of the model begins, when it answers the session instead of titling it.
+const REPLY_OPENINGS: [&str; 9] = [
+    "i ", "i'm ", "i’m ", "i'll ", "i’ll ", "sure", "hello", "hi ", "how can",
+];
+
+/// The first line of the answer, without quotes, cut to a line of the picker; none when it reads as
+/// a reply to the session (« I'm ready to help… ») rather than a title.
 fn clean(text: &str) -> Option<String> {
     let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
     let line: String = line.chars().filter(|ch| !matches!(ch, '`' | '*')).collect();
     let line = line.trim_matches(|ch| matches!(ch, '"' | '\'' | '#' | ' '));
     let line = line.trim_end_matches('.');
-    (!line.is_empty()).then(|| line.chars().take(TITLE).collect())
+    let lower = line.to_lowercase();
+    let reply = line.contains('?')
+        || line.split_whitespace().count() > TITLE_WORDS
+        || REPLY_OPENINGS.iter().any(|start| lower.starts_with(start));
+    (!line.is_empty() && !reply).then(|| line.chars().take(TITLE).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean;
+
+    #[test]
+    fn a_reply_of_the_model_is_never_a_title() {
+        assert_eq!(
+            clean("\"Fix the login redirect.\""),
+            Some("Fix the login redirect".to_owned())
+        );
+        assert_eq!(
+            clean("I'm ready to help. What would you like to work on?"),
+            None
+        );
+        assert_eq!(clean("Sure, here is a title"), None);
+        assert_eq!(clean("What should I do?"), None);
+    }
 }
