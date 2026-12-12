@@ -4,7 +4,8 @@
 //! workspace's own.
 //!
 //! - request: `{"id": 1, "tool": "Read", "input": {...}}`
-//! - answer: `{"id": 1, "ok": "..."}` or `{"id": 1, "err": "..."}`
+//! - answer: `{"id": 1, "ok": ...}` or `{"id": 1, "err": "..."}`, where `ok` is the text of the
+//!   result or, for a result with blocks (the image or the PDF pages of Read), their JSON array
 //!
 //! The binary serves it ([`serve`]) when [`server_dir`] says it was started as the server. The
 //! server ends when its stdin closes, and its commands with it: it adopts every process its
@@ -31,7 +32,7 @@ const SERVER: &str = "__tmrw-workspace-tools";
 /// How long the server has to end its commands once its stdin closes.
 const GRACE: Duration = Duration::from_secs(5);
 
-type Answer = Result<String, String>;
+type Answer = Result<Value, String>;
 type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Answer>>>>;
 
 /// The server of one workspace, seen from the host.
@@ -73,11 +74,23 @@ impl ToolServer {
         })
     }
 
-    /// Calls `tool` with `input` in the workspace.
+    /// Calls `tool` with `input` in the workspace, for its text.
     ///
     /// # Errors
     /// The tool's own error, or the server is gone.
-    pub async fn call(&self, tool: &str, input: Value) -> Answer {
+    pub async fn call(&self, tool: &str, input: Value) -> Result<String, String> {
+        self.call_content(tool, input).await.map(|ok| match ok {
+            Value::String(text) => text,
+            blocks => blocks.to_string(),
+        })
+    }
+
+    /// Calls `tool` with `input` in the workspace, for its result as the server sent it: a text,
+    /// or the JSON array of its blocks.
+    ///
+    /// # Errors
+    /// The tool's own error, or the server is gone.
+    pub async fn call_content(&self, tool: &str, input: Value) -> Answer {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (sender, answer) = oneshot::channel();
         lock(&self.pending).insert(id, sender);
@@ -116,14 +129,14 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 async fn read_answers(stdout: tokio::process::ChildStdout, pending: Pending) {
     let mut lines = BufReader::new(stdout).lines();
     while let Ok(Some(line)) = lines.next_line().await {
-        let Ok(answer) = serde_json::from_str::<Value>(&line) else {
+        let Ok(mut answer) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
         let Some(id) = answer["id"].as_u64() else {
             continue;
         };
-        let result = match answer["ok"].as_str() {
-            Some(ok) => Ok(ok.to_owned()),
+        let result = match answer.get_mut("ok") {
+            Some(ok) => Ok(ok.take()),
             None => Err(answer["err"].as_str().unwrap_or_default().to_owned()),
         };
         if let Some(sender) = lock(&pending).remove(&id) {

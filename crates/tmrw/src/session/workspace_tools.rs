@@ -67,11 +67,8 @@ impl<T: Tool> InWorkspace<T> {
         input: Value,
     ) -> BoxFuture<'_, Result<ToolContent, Failure>> {
         Box::pin(async move {
-            server
-                .call(&self.name, input)
-                .await
-                .map(ToolContent::from)
-                .map_err(Failure::from)
+            let ok = server.call_content(&self.name, input).await?;
+            serde_json::from_value(ok).map_err(|error| Failure::from(error.to_string()))
         })
     }
 }
@@ -136,10 +133,12 @@ pub fn serve(work: PathBuf) -> std::process::ExitCode {
     runtime.block_on(tmrw_workspace::serve(move |name, input| {
         let tool = tools.get(&name).cloned();
         Box::pin(async move {
-            match tool {
-                Some(tool) => tool.call(input).await,
-                None => Err(format!("no tool {name} in the workspace")),
-            }
+            let tool = tool.ok_or_else(|| format!("no tool {name} in the workspace"))?;
+            let content = tool
+                .call_content(input)
+                .await
+                .map_err(|failure| failure.into_content().text())?;
+            serde_json::to_value(content).map_err(|error| error.to_string())
         })
     }));
     std::process::ExitCode::SUCCESS
