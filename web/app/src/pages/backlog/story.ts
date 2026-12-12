@@ -10,11 +10,11 @@ export interface Line {
   at: number;
 }
 
-/** Why the engine blocked the item, in its words: the last `Blocked:` line of the body; empty without one. */
+/** Why the engine stopped the item, in its words: its `blocked` field, or `why` once back to do; empty without one. */
 export function blockedWhy(item: BacklogItem): string {
-  if (item.status !== "blocked") return "";
-  const lines = (item.body ?? "").split("\n").filter((l) => l.startsWith("Blocked: "));
-  return lines.at(-1)?.slice("Blocked: ".length).trim() ?? "";
+  if (item.status === "blocked") return item.fields.blocked?.trim() ?? "";
+  if (item.status === "todo") return item.fields.why?.trim() ?? "";
+  return "";
 }
 
 /**
@@ -36,7 +36,8 @@ export function story(item: BacklogItem, all: BacklogItem[]): Line[] {
   if (item.links.some((l) => l.kind === "pr")) out.push({ key: "wi.changes", vars: {}, at });
   if (item.links.some((l) => l.kind === "preview")) out.push({ key: "wi.preview", vars: {}, at });
   const why = blockedWhy(item);
-  if (why) out.push({ key: "wi.blocked_why", vars: { why }, at });
+  if (why)
+    out.push({ key: item.status === "blocked" ? "wi.blocked_why" : "wi.stopped_why", vars: { why }, at });
   else out.push({ key: `wi.at_${groupOf(item)}` as Key, vars: {}, at });
   return out;
 }

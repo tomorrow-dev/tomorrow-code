@@ -14,11 +14,11 @@ use tmrw_work::{Criterion, Item, Link, LinkKind, Status, TrackedStore};
 pub(super) enum Change {
     /// The item moves to this status.
     Status(Status),
-    /// The item goes back to `todo`, with why in its body.
+    /// The item goes back to `todo`, with why in its `why` field.
     Abandoned(String),
-    /// The item is put aside as blocked, with why in its body: the supervisor cannot go on.
+    /// The item is put aside as blocked, with why in its `blocked` field: the supervisor cannot go on.
     Blocked(String),
-    /// Its delivery was reverted: back to `todo`, with why in its body.
+    /// Its delivery was reverted: back to `todo`, with why in its `why` field.
     Undone(String),
     /// The link of its pull request.
     Link(String),
@@ -43,33 +43,30 @@ impl Change {
 
     fn apply(&self, item: &mut Item) {
         match self {
-            Self::Status(status) => item.status = *status,
+            Self::Status(status) => {
+                item.status = *status;
+                if *status != Status::Blocked {
+                    unblock(item);
+                }
+            }
             Self::Abandoned(reason) => {
                 if item.status != Status::Doing {
                     return;
                 }
                 item.status = Status::Todo;
-                if !item.body.is_empty() && !item.body.ends_with('\n') {
-                    item.body.push('\n');
-                }
-                item.body
-                    .push_str(&format!("\nNot delivered: {}\n", reason.trim()));
+                unblock(item);
+                item.fields.insert(WHY.to_owned(), reason.trim().to_owned());
             }
             Self::Undone(reason) => {
                 item.status = Status::Todo;
-                if !item.body.is_empty() && !item.body.ends_with('\n') {
-                    item.body.push('\n');
-                }
-                item.body
-                    .push_str(&format!("\nUndone: {}\n", reason.trim()));
+                unblock(item);
+                item.fields.insert(WHY.to_owned(), reason.trim().to_owned());
             }
             Self::Blocked(reason) => {
+                unblock(item);
                 item.status = Status::Blocked;
-                if !item.body.is_empty() && !item.body.ends_with('\n') {
-                    item.body.push('\n');
-                }
-                item.body
-                    .push_str(&format!("\nBlocked: {}\n", reason.trim()));
+                item.fields
+                    .insert(BLOCKED.to_owned(), reason.trim().to_owned());
             }
             Self::Link(url) => {
                 if !item.links.iter().any(|link| link.url == *url) {
@@ -100,6 +97,30 @@ impl Change {
                 }
             }
         }
+    }
+}
+
+/// The field of an item that says why it is blocked, while it is.
+pub(super) const BLOCKED: &str = "blocked";
+
+/// The field of an item that says why it went back to `todo`, until it moves again.
+pub(super) const WHY: &str = "why";
+
+/// The lines older versions left in the body of an item to say why it stopped.
+const STALE: [&str; 3] = ["Blocked: ", "Not delivered: ", "Undone: "];
+
+/// Takes away why the item stopped: its fields, and the lines older versions left in its body.
+fn unblock(item: &mut Item) {
+    item.fields.remove(BLOCKED);
+    item.fields.remove(WHY);
+    let stale = |line: &str| STALE.iter().any(|prefix| line.starts_with(prefix));
+    if item.body.lines().any(stale) {
+        let kept: Vec<&str> = item.body.lines().filter(|line| !stale(line)).collect();
+        let mut body = kept.join("\n").trim_end().to_owned();
+        if !body.is_empty() {
+            body.push('\n');
+        }
+        item.body = body;
     }
 }
 
@@ -327,7 +348,7 @@ mod tests {
     }
 
     #[test]
-    fn an_abandoned_item_goes_back_to_todo_with_why_in_its_body() {
+    fn an_abandoned_item_goes_back_to_todo_with_why_in_a_field() {
         let dir = tempfile::tempdir().unwrap();
         let (work, id) = project(dir.path());
         let ticket = format!("tracked:{}#item:{id}", work.display());
@@ -337,11 +358,11 @@ mod tests {
         assert!(transitions.flush().is_empty());
         let item = TrackedStore::open(&work).items().unwrap().remove(0);
         assert_eq!(item.status, Status::Todo);
-        assert!(
-            item.body.contains("Not delivered: attempts exhausted"),
-            "{}",
-            item.body
+        assert_eq!(
+            item.fields.get(WHY).map(String::as_str),
+            Some("attempts exhausted")
         );
+        assert!(!item.body.contains("Not delivered"), "{}", item.body);
     }
 
     #[test]
@@ -354,11 +375,23 @@ mod tests {
         assert!(transitions.flush().is_empty());
         let item = TrackedStore::open(&work).items().unwrap().remove(0);
         assert_eq!(item.status, Status::Blocked);
-        assert!(
-            item.body.contains("Blocked: needs a production key"),
-            "{}",
-            item.body
+        assert_eq!(
+            item.fields.get(BLOCKED).map(String::as_str),
+            Some("needs a production key")
         );
+        assert!(!item.body.contains("Blocked:"), "{}", item.body);
+    }
+
+    #[test]
+    fn a_new_status_takes_the_stale_block_away() {
+        let mut item = Item::parse(
+            "---\nid: k7m2\ntitle: T\nstatus: blocked\nrank: a0\nfield.blocked: old\n---\nGoal.\n\nBlocked: old\n",
+        )
+        .unwrap();
+        Change::Status(Status::Doing).apply(&mut item);
+        assert_eq!(item.status, Status::Doing);
+        assert!(item.fields.is_empty());
+        assert_eq!(item.body, "Goal.\n");
     }
 
     #[test]
