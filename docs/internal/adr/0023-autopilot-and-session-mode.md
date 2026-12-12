@@ -80,6 +80,16 @@ attendait des réponses invisibles.
 - **Équipe** : chaque ticket a un responsable (créateur ou assigné) qui reçoit ses questions ; à défaut, le
   responsable du projet ; les assignés importés deviennent responsables. Allumer l'Autopilot et changer son budget sont réservés aux responsables du projet.
 
+- **Productivité de l'Autopilot** (décidé le 2026-12-12, après la démo brained) :
+  - Une session par étape, qui traite tous ses critères, prouve et committe ; elle ne repart à neuf qu'en
+    cas de contexte saturé ou de vrai échec (fin de la règle « un critère par session »).
+  - Après le premier livrable, tous les tickets prêts sans dépendance ouverte partent en parallèle, jusqu'à
+    N agents (3 par défaut, réglable selon le quota et la machine), chacun dans son espace.
+  - Tout le jalon est cadré d'avance, en un lot en lecture seule à l'allumage ; ses questions arrivent en
+    une seule vague « À toi », puis l'exécution enchaîne sans pause.
+  - Les dépendances annoncées et validées au cadrage sont fusionnées sans redemander ; seule une dépendance
+    imprévue demande encore.
+
 ## Consequences
 
 Renommage dans le TUI, le web, la CLI (`tmrw pilot` garde son nom en alias de `tmrw autopilot`), la config
