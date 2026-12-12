@@ -181,8 +181,15 @@ impl Pilot {
             if !matches!(node.state, NodeState::Done | NodeState::Failed) {
                 busy.insert(ticket.clone());
             }
-            if matches!(node.kind, NodeKind::Plan | NodeKind::Pr) {
+            // A round starts with its plan; one of its PRs that failed fails the round, even when
+            // a later sibling merged: the item was given back and must be filed again.
+            if node.kind == NodeKind::Plan {
                 filed.insert(ticket, node.state);
+            } else if node.kind == NodeKind::Pr {
+                let state = filed.entry(ticket).or_insert(node.state);
+                if *state != NodeState::Failed {
+                    *state = node.state;
+                }
             }
         }
         let free = if go {
@@ -269,6 +276,7 @@ impl Pilot {
             .copied()
             .filter(|ticket| match filed.get(&reference(ticket)) {
                 None => true,
+                Some(NodeState::Failed) if busy.contains(&reference(ticket)) => false,
                 Some(NodeState::Failed) => {
                     let streak = super::relaunch::Streak::of(graph, &reference(ticket));
                     let waits = streak.blocks() || streak.waits(now_ms);
@@ -1012,6 +1020,46 @@ mod tests {
             .map(|node| node.title.clone())
             .collect::<Vec<_>>();
         assert_eq!(titles, ["Alpha", "Gamma", "Beta"]);
+    }
+
+    #[tokio::test]
+    async fn an_item_given_back_after_a_failed_pr_is_filed_again_even_when_a_sibling_merged() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        put_item(&root, "aaaa", "a", "done", "", "Alpha");
+        put_item(&root, "bbbb", "b", "todo", "aaaa", "Beta");
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let ticket = format!("tracked:{}#item:bbbb", root.display());
+        let mut end = |kind, success| {
+            let id = graph
+                .add(NewNode {
+                    kind,
+                    title: "Beta".into(),
+                    ticket: Some(ticket.clone()),
+                    depends_on: vec![],
+                    branch: None,
+                    worktree: None,
+                })
+                .unwrap();
+            let run = TaskRun {
+                node: id,
+                session_id: "s".into(),
+                issue: if success { "merged" } else { "crash loop" }.into(),
+                cost_micro_usd: None,
+                proofs: vec![],
+            };
+            graph.finish(id, success, run).unwrap();
+        };
+        end(NodeKind::Plan, true);
+        end(NodeKind::Pr, false);
+        end(NodeKind::Pr, true);
+        let mut pilot = Pilot::new(root.clone());
+        let filed = pilot
+            .advance(&mut graph, |_| true, 4, false, &[])
+            .await
+            .unwrap();
+        assert!(filed, "{}", pilot.idle_reason());
+        assert_eq!(graph.nodes().last().unwrap().kind, NodeKind::Plan);
     }
 
     #[tokio::test]
