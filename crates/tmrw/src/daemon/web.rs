@@ -524,7 +524,11 @@ impl DaemonBackend {
                     if pilot.is_none() {
                         journal = None;
                     }
-                    let roots: Vec<String> = self.vue().projects.keys().cloned().collect();
+                    // The projects of the daemon too: one with no session yet shows tickets.
+                    let mut roots: Vec<String> = self.vue().projects.keys().cloned().collect();
+                    roots.extend(self.piloted_roots());
+                    roots.sort();
+                    roots.dedup();
                     let now = (pilot, backlog_stamp(&roots));
                     if last.as_ref().is_some_and(|last| *last != now) {
                         moved.send_replace(());
