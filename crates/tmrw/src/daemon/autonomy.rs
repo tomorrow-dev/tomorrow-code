@@ -2799,7 +2799,7 @@ impl Executor {
     }
 
     /// The reset at the milestone: the git state the fresh session starts from, and the rule of
-    /// one criterion per session, which commits then stops.
+    /// one session per step, which meets every criterion of the step, proves and commits.
     fn milestone(cwd: &std::path::Path) -> String {
         let git = |args: &[&str]| {
             std::process::Command::new("git")
@@ -2811,8 +2811,9 @@ impl Executor {
         };
         format!(
             "\n\n## Git state\n```\n{}\n```\nUncommitted:\n```\n{}\n```\n\n## Session rule\n\
-Take the first criterion that does not pass, meet it, commit, then stop. The next criterion \
-belongs to a fresh session: the journal is the memory, not this conversation.",
+Meet every criterion of this step that does not pass yet, in this session: prove each one, \
+commit as you go, and stop once they all pass. Start over only on a saturated context or a real \
+failure: the journal then carries the memory to the fresh session.",
             git(&["log", "--oneline", "-5"]),
             git(&["status", "--short"])
         )

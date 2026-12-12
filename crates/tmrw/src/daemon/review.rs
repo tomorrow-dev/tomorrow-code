@@ -530,8 +530,8 @@ impl Failures {
     }
 
     /// Settles an attempt that ended unfinished with `met` criteria met: it failed only when it
-    /// met no new criterion, since an executor meets one criterion per session; a new criterion
-    /// is progress and starts the count again. Returns the failed attempts.
+    /// met no new criterion, since an executor works on every criterion of its step; a new
+    /// criterion is progress and starts the count again. Returns the failed attempts.
     pub(super) fn settle(&self, met: usize) -> u32 {
         let (count, best) = self.read();
         let count = if met > best { 0 } else { count + 1 };
