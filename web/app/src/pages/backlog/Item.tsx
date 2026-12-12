@@ -13,7 +13,7 @@ import { ask, send, state } from "../../data";
 import { resolve } from "../../decisions";
 import { AgentLine } from "../../doing/Agent";
 import { itemOfTicket, workingOn } from "../../doing/rules";
-import { ago } from "../../format";
+import { duration, nowSecs } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
@@ -29,7 +29,7 @@ import { Rich } from "../session/Rich";
 import { dayLabel, ProjectTag, StatusIcon } from "./List";
 import { legacyMergeOf, MergeAsk, mergeOf } from "./MergeAsk";
 import { dueOf, GROUPS, type Group, groupOf } from "./rows";
-import { blockedWhy, story } from "./story";
+import { blockedWhy } from "./story";
 
 const SHOTS = [
   { id: "before", label: "kb.before" },
@@ -146,12 +146,13 @@ export default function Item(props: {
   const item = () => props.item;
   const group = () => GROUPS.find((g) => g.id === groupOf(item())) as (typeof GROUPS)[number];
   const due = () => dueOf(item(), props.milestone);
-  const lines = createMemo(() => story(item(), props.items));
   const sessions = createMemo(() =>
     state.sessions
       .filter((x) => x.project === item().project && itemOfTicket(x.ticket) === item().id)
       .sort((a, b) => b.started_at - a.started_at),
   );
+  /** Its sessions in the order they ran: one line per step, its agent, its state, how long. */
+  const timeline = () => [...sessions()].reverse();
   const agents = () => workingOn(state.sessions, item().project, item().id);
   /** The branch of its work; the trunk says nothing. */
   const branch = () => {
@@ -601,19 +602,31 @@ export default function Item(props: {
         )}
       </Show>
 
-      <section class="wk-sect">
-        <h3>{t("wk.run")}</h3>
-        <ol class="wk-steps">
-          <For each={lines()}>
-            {(l, i) => (
-              <li>
-                <span>{t(l.key, l.vars)}</span>
-                <span class="muted">{i() === 0 && l.at ? ago(l.at) : ""}</span>
-              </li>
-            )}
-          </For>
-        </ol>
-      </section>
+      <Show when={timeline().length > 0}>
+        <section class="wk-sect">
+          <h3>{t("wk.run")}</h3>
+          <ol class="wk-steps">
+            <For each={timeline()}>
+              {(s, i) => (
+                <li>
+                  <span class="wk-clip">
+                    {t("ip.step_n", { n: i() + 1 })} · {plainText(s.title)}
+                  </span>
+                  <span class="muted">
+                    {[
+                      s.model,
+                      t(`ip.ss_${s.state}` as Key),
+                      duration((s.ended_at ?? nowSecs()) - s.started_at),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </li>
+              )}
+            </For>
+          </ol>
+        </section>
+      </Show>
 
       <div class="wk-acts">
         <Show when={item().status === "todo" || item().status === "proposed"}>

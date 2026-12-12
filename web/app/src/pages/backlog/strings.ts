@@ -88,7 +88,7 @@ export const fr = {
   "wk.idea": "Idée",
   "wk.agent": "Agent",
   "wk.criteria": "Critères · {n} sur {total} prouvé(s)",
-  "wk.run": "Exécution",
+  "wk.run": "Progression",
   "wk.no_due": "Aucune",
   "wk.due_today": "Aujourd'hui",
   "wk.due_tomorrow": "Demain",
