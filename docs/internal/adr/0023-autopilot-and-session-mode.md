@@ -107,6 +107,16 @@ attendait des réponses invisibles.
   - Mesure : tickets livrés par heure, en une ligne discrète en tête de Travail (et dans le statut de
     l'Autopilot), détail au clic.
 
+- **Sécurité de l'Autopilot sans friction** (décidé le 2026-12-12) :
+  - Pas de juge LLM des commandes en Autopilot ; il reste possible en session interactive.
+  - Bac à sable allégé par défaut : ouverts d'office le projet et son worktree, les caches d'outils (pnpm,
+    npm, cargo, mise) et les registres de paquets (npm, crates.io, PyPI…) ; pas de quarantaine bloquante
+    sur les paquets validés au cadrage. Toujours fermés : le reste du dossier personnel (clés, tokens,
+    autres projets) et le réseau hors registres, sauf demande.
+  - Les espaces Tomorrow Source assureront l'isolation quand ils seront actifs.
+  - Réglage explicite « bac à sable off » par projet, pour un projet de confiance sur une machine dédiée ;
+    jamais par défaut.
+
 ## Consequences
 
 Renommage dans le TUI, le web, la CLI (`tmrw pilot` garde son nom en alias de `tmrw autopilot`), la config
