@@ -113,6 +113,7 @@ use permissions::{Guard, Guarded};
 pub use plan::SessionPlan;
 pub use prompt_tool::{PromptTool, STDIO};
 pub use rules::rule_for;
+pub use gray_zone::AUTOPILOT_VAR;
 use selection::ToolSelection;
 pub use services::{Progress, Services, Startup};
 use shell::{SkillShell, UserShell};
@@ -868,6 +869,8 @@ impl Harness {
                 })
             });
         let ticket_var = env.vars.get(harness_tools::TICKET_VAR).cloned();
+        // A session of the pilot that serves no tracked item has no ticket to read or write.
+        let ticketless = ticket_var.is_none() && env.vars.contains_key(AUTOPILOT_VAR);
         let mut settings = Settings::new(env.cwd.clone(), env.vars);
         if let Some(json) = options.layers().flag_json() {
             settings.paths = settings.paths.with_flag(json);
@@ -1253,6 +1256,12 @@ impl Harness {
         let plans = Arc::new(planning::Plans::new(plans_dir, permissions.clone()));
         if let Some((root, id)) = harness_tools::served_ticket(ticket_var.as_deref()) {
             permissions.serve_ticket(&root, &id);
+        }
+        if !ticketless {
+            services.deferred().add([Arc::new(Guarded::new(
+                harness_tools::Ticket::new(env.cwd.clone(), ticket_var.as_deref()),
+                &guard,
+            )) as Arc<dyn Tool>]);
         }
         services.deferred().add([
             Arc::new(Guarded::new(session_worktrees.enter_tool(), &guard)) as Arc<dyn Tool>,

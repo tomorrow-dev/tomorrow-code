@@ -2384,6 +2384,15 @@ impl Executor {
             // The session of a tracked item knows it: its `Ticket` tool reads and writes it.
             env: std::env::vars()
                 .filter(|(name, _)| name != "TMRW_JOB_ID" && name != "TMRW_TICKET")
+                .map(|(name, value)| match name.as_str() {
+                    "PATH" => (name, with_project_tools(&value)),
+                    _ => (name, value),
+                })
+                // Nobody waits on the judge of the calls in the sessions of the pilot.
+                .chain(std::iter::once((
+                    crate::session::AUTOPILOT_VAR.to_owned(),
+                    "1".to_owned(),
+                )))
                 .chain(
                     node.ticket
                         .as_deref()
@@ -2451,6 +2460,26 @@ impl Executor {
         }
         prompt
     }
+}
+
+/// `path` with the tools the projects pin in front of it when they are installed and missing: the
+/// shims of mise and the home of pnpm, which a daemon started by systemd does not have.
+pub(super) fn with_project_tools(path: &str) -> String {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let mise = std::env::var_os("MISE_DATA_DIR")
+        .map_or_else(|| home.join(".local/share/mise"), PathBuf::from)
+        .join("shims");
+    let pnpm = std::env::var_os("PNPM_HOME")
+        .map_or_else(|| home.join(".local/share/pnpm"), PathBuf::from);
+    let present: Vec<&str> = path.split(':').collect();
+    let mut dirs: Vec<String> = [mise, pnpm]
+        .into_iter()
+        .filter(|dir| dir.is_dir())
+        .map(|dir| dir.display().to_string())
+        .filter(|dir| !present.contains(&dir.as_str()))
+        .collect();
+    dirs.extend(present.into_iter().filter(|dir| !dir.is_empty()).map(str::to_owned));
+    dirs.join(":")
 }
 
 impl Executor {

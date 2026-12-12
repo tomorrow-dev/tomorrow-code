@@ -423,7 +423,13 @@ pub(super) struct GrayZone {
     /// `autoMode.environment` of the user's settings: what the classifier of the auto mode knows
     /// of the setting (trusted hosts, buckets, the team's conventions).
     environment: Arc<[String]>,
+    /// A session of the pilot or of its workflows (`TMRW_AUTOPILOT`): nobody waits on a judge
+    /// there, the sandbox is the barrier. The auto mode lets what no rule settles go.
+    unattended: bool,
 }
+
+/// What marks a session the pilot launched, and the sessions of its workflows.
+pub const AUTOPILOT_VAR: &str = "TMRW_AUTOPILOT";
 
 impl GrayZone {
     /// The judge the user's `tmrw.jsonc` (`settings`, its `judge` block) and `TMRW_JUDGE` set:
@@ -491,6 +497,7 @@ impl GrayZone {
                 timeout,
                 journal: None,
                 environment: Self::environment(settings),
+                unattended: vars.get(AUTOPILOT_VAR).is_some_and(|value| value == "1"),
             },
             warnings,
         )
@@ -564,6 +571,7 @@ impl GrayZone {
             timeout,
             journal: None,
             environment: Arc::default(),
+            unattended: false,
         }
     }
 
@@ -582,6 +590,12 @@ impl GrayZone {
         person: bool,
         auto: bool,
     ) -> Consulted {
+        if self.unattended {
+            return match auto {
+                true => Consulted::Ruled(Ruling::Allow, None),
+                false => Consulted::Nothing,
+            };
+        }
         call.environment = self.environment.clone();
         let mode = match auto && self.judge.is_some() {
             true => JudgeMode::On,
