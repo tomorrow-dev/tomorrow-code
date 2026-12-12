@@ -135,6 +135,90 @@ function Choice(props: {
   );
 }
 
+/** The rarer gestures of the panel, behind « ⋯ »: open the session, rename, give a date, delete (confirmed inline). */
+function ItemMenu(props: {
+  session?: string;
+  dated: boolean;
+  rename: () => void;
+  date: () => void;
+  remove: () => void;
+}) {
+  const [open, setOpen] = createSignal(false);
+  const [confirming, setConfirming] = createSignal(false);
+  let root: HTMLDivElement | undefined;
+  const shut = () => {
+    setOpen(false);
+    setConfirming(false);
+  };
+  const onDown = (e: MouseEvent) => {
+    if (!root?.contains(e.target as Node)) shut();
+  };
+  onMount(() => document.addEventListener("mousedown", onDown));
+  onCleanup(() => document.removeEventListener("mousedown", onDown));
+  const run = (f: () => void) => () => {
+    shut();
+    f();
+  };
+  return (
+    <div
+      class="wk-choice ip-menu"
+      ref={root}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open()) return;
+        e.preventDefault();
+        shut();
+      }}
+    >
+      <button
+        type="button"
+        class="btn ghost icon"
+        aria-haspopup="menu"
+        aria-expanded={open()}
+        title={t("ip.more")}
+        aria-label={t("ip.more")}
+        onClick={() => (open() ? shut() : setOpen(true))}
+      >
+        <Icon name="more" />
+      </button>
+      <Show when={open()}>
+        <div class="wk-choice-m" role="menu">
+          <Show when={props.session}>
+            {(id) => (
+              <a role="menuitem" href={href(`/session?s=${id()}`)} onClick={shut}>
+                {t("doing.open")}
+              </a>
+            )}
+          </Show>
+          <button type="button" role="menuitem" onClick={run(props.rename)}>
+            {t("wk.rename")}
+          </button>
+          <Show when={!props.dated}>
+            <button type="button" role="menuitem" onClick={run(props.date)}>
+              {t("ip.set_date")}
+            </button>
+          </Show>
+          <Show
+            when={confirming()}
+            fallback={
+              <button type="button" role="menuitem" class="ip-danger" onClick={() => setConfirming(true)}>
+                {t("ip.delete")}
+              </button>
+            }
+          >
+            <p class="ip-confirm">{t("ip.delete_q")}</p>
+            <button type="button" role="menuitem" class="ip-danger" onClick={run(props.remove)}>
+              {t("ip.delete_yes")}
+            </button>
+            <button type="button" role="menuitem" onClick={() => setConfirming(false)}>
+              {t("tell.cancel")}
+            </button>
+          </Show>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
 /** One item in the panel on the right, as an issue reads: its properties, what it is, its criteria, how it went. */
 export default function Item(props: {
   item: BacklogItem;
@@ -343,6 +427,15 @@ export default function Item(props: {
       title={<Rich text={item().title} />}
       status={<StatusIcon item={item()} />}
       id={item().id}
+      menu={
+        <ItemMenu
+          session={sessions()[0]?.id}
+          dated={!!due()}
+          rename={() => void rename()}
+          date={() => setDating(true)}
+          remove={() => void remove()}
+        />
+      }
     >
       <div class="ip-head">
         <span class={`sbadge ${TONE[group().id]}`}>{badge()}</span>
@@ -634,13 +727,6 @@ export default function Item(props: {
             {t("wi.start")}
           </button>
         </Show>
-        <Show when={item().status !== "blocked" && sessions()[0]}>
-          {(last) => (
-            <a class="btn sm" href={href(`/session?s=${last().id}`)}>
-              {t("doing.open")}
-            </a>
-          )}
-        </Show>
         <For each={item().links.filter((l) => l.kind === "preview")}>
           {(l) => (
             <a class="btn sm" href={l.url} target="_blank" rel="noreferrer">
@@ -653,12 +739,6 @@ export default function Item(props: {
             {t("kb.undo_delivery")}
           </button>
         </Show>
-        <button class="btn sm ghost" type="button" onClick={() => void rename()}>
-          {t("wk.rename")}
-        </button>
-        <button class="btn sm ghost" type="button" onClick={() => void remove()}>
-          {t("wi.remove")}
-        </button>
       </div>
 
       <form class="wk-comment" onSubmit={(e) => void say(e)}>

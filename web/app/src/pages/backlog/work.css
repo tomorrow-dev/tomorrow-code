@@ -1042,6 +1042,31 @@
 .ip-head .bar {
   width: 100%;
 }
+.ip-menu .wk-choice-m {
+  right: 0;
+  left: auto;
+}
+.ip-menu .wk-choice-m a {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+.ip-menu .wk-choice-m a:hover {
+  background: var(--hover);
+}
+.ip-menu .ip-danger {
+  color: var(--bad);
+}
+.ip-confirm {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
 .ip-meta {
   display: flex;
   align-items: center;

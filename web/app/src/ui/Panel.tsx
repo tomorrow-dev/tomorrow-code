@@ -46,6 +46,8 @@ export function Panel(props: {
   status?: JSX.Element;
   /** The identifier, after the state. */
   id?: string;
+  /** The menu of the content, left of Expand and Close. */
+  menu?: JSX.Element;
 }) {
   let dialog: HTMLDialogElement | undefined;
   let body: HTMLDivElement | undefined;
@@ -130,6 +132,7 @@ export function Panel(props: {
           <span class="ui-panel-id">{props.id}</span>
         </Show>
         <span class="grow" />
+        {props.menu}
         <Show when={props.onExpand}>
           <button
             type="button"
