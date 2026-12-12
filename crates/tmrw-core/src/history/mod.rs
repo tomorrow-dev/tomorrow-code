@@ -234,6 +234,12 @@ impl History {
         self.transcript.push(message);
     }
 
+    fn pop(&mut self) {
+        let popped = self.transcript.last().map_or(0, size);
+        self.bytes -= popped;
+        self.transcript.pop();
+    }
+
     fn replace_last(&mut self, message: SharedMessage) {
         let replaced = self.transcript.last().map_or(0, size);
         self.bytes = match message.has_summary() {

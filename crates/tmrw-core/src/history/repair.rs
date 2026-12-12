@@ -142,8 +142,21 @@ impl History {
         }
     }
 
-    /// Adds a user message, merged into the last one when it is a user message too.
+    /// Adds a user message, merged into the last one when it is a user message too. A system
+    /// message with something to say must precede an assistant turn or end the conversation:
+    /// the user message goes before it.
     fn append(&mut self, message: SharedMessage) {
+        if let Some(notice) = self
+            .transcript
+            .last()
+            .filter(|last| last.role() == Role::System && last.says_something())
+            .cloned()
+        {
+            self.pop();
+            self.append(message);
+            self.push(notice);
+            return;
+        }
         match self.transcript.last() {
             Some(last) if last.role() == message.role() => {
                 let joined = last.joined(&message);
@@ -267,6 +280,29 @@ mod tests {
 
     fn cut(id: &str) -> ContentBlock {
         interrupted_results(&[id.to_string()]).remove(0)
+    }
+
+    #[test]
+    fn a_prompt_after_a_system_notice_goes_before_it() {
+        let mut history = History::default();
+        history.record(text(Role::User, "go"));
+        history.record(calls(&["a"]));
+        history.record(results(&["a"]));
+        history.record(text(Role::System, "Exited plan mode"));
+        history.record(text(Role::User, "Alors ?"));
+        history.record(text(Role::System, "Deferred tools"));
+        let roles = history
+            .request()
+            .iter()
+            .map(SharedMessage::role)
+            .collect::<Vec<_>>();
+        assert_eq!(roles.last(), Some(&Role::System));
+        assert!(
+            roles
+                .windows(2)
+                .all(|pair| !(pair[0] == Role::System && pair[1] == Role::User)),
+            "{roles:?}"
+        );
     }
 
     #[test]

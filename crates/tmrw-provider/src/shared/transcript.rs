@@ -135,7 +135,7 @@ impl Transcript {
     }
 
     /// Drops the last message: the chain before it, which the clones of this one keep.
-    fn pop(&mut self) {
+    pub fn pop(&mut self) {
         self.head = self.head.take().and_then(|last| last.prev.clone());
     }
 
