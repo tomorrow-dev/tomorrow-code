@@ -39,6 +39,24 @@ attendait des réponses invisibles.
   - Notifications web et mobile groupées par vague, jamais une par événement ; réponse depuis la
     notification.
 
+- **Allumer l'Autopilot** (cadré le 2026-12-12) :
+  - Depuis une session, « Passer en Autopilot » : l'agent résume ce qui reste à faire en un jalon et des
+    tickets posés dans Idées/À cadrer, montrés en liste ; on retire ou renomme, puis « Lancer l'Autopilot ».
+    Rien ne part sans ce clic. Le travail non terminé de la session est commité sur une branche et devient
+    le ticket « Finir : … », repris en premier.
+  - La session reste ouverte comme poste de pilotage : état des tickets, ajout de tickets, pause, réponses
+    aux questions « À toi » ; elle ne modifie plus le code pour ne pas entrer en conflit avec les agents.
+  - Sans session : interrupteur en tête de Travail (On/Off, validation, budget du jour, ce qui partira en
+    premier), commande `/autopilot` dans toute session du projet, et « Lancer ce jalon en Autopilot ».
+- **Démarrer un ticket, Autopilot éteint** : une conversation normale, la fiche épinglée en tête (objectif,
+  fini quand, critères x/y), mêmes étapes que l'Autopilot ; on intervient à tout moment en écrivant ; la
+  livraison s'inscrit sur le ticket.
+- **Plusieurs projets en Autopilot** : chacun son budget du jour ; quand le quota du compte se tend, le
+  projet marqué prioritaire passe d'abord ; les sessions de la personne passent toujours avant l'Autopilot.
+- **Bilan de fin de jalon** : livré et prouvé (critères, preuves, captures avant/après si visuel), ce qui est
+  « À toi » (tests humains, décisions en attente, hypothèses prises), coût et temps (total, par ticket,
+  écart à l'estimation). Pas de lien « Essayer » dans ce lot.
+
 ## Consequences
 
 Renommage dans le TUI, le web, la CLI (`tmrw pilot` garde son nom en alias de `tmrw autopilot`), la config
