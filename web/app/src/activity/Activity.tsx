@@ -15,7 +15,6 @@ import {
   runningCount,
   toggleActivity,
   undoDecided,
-  unread,
   unseen,
 } from "./store";
 
@@ -47,10 +46,9 @@ function acknowledge(): void {
 export const decidedText = (d: DecidedForYou): string =>
   d.chosen ? `${say(d.title)} : ${say(d.chosen)}` : say(d.title);
 
+/** The badge counts the unread news of the feed only: what was decided for you and the informations. */
 const unreadAll = () =>
-  unread() +
-  decided().filter((d) => unseen(d.at)).length +
-  notices().filter((d) => unseen(d.created_at)).length;
+  decided().filter((d) => unseen(d.at)).length + notices().filter((d) => unseen(d.created_at)).length;
 
 /** The tick, the spinner or the cross after the element an action changes: `<ActMark target="autonomy" />`. */
 export function ActMark(props: { target: string }) {

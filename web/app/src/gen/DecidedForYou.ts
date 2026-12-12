@@ -20,4 +20,8 @@ at: number,
  * Whether taking it back also reverses what the choice did; without it, the decision
  * returns to the person and the effect stays.
  */
-inverse: boolean, };
+inverse: boolean, 
+/**
+ * The title of the ticket it was asked for, which the notifications group by.
+ */
+ticket?: string, };

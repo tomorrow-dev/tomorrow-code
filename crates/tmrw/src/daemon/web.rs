@@ -3102,6 +3102,15 @@ impl Backend for DaemonBackend {
                         title: decision.title,
                         chosen: decision.recommended,
                         at: entry.updated_at / 1000,
+                        ticket: entry_ticket(entry).and_then(|ticket| {
+                            let (root, id) = super::pilot::tracked_item(&ticket)?;
+                            tmrw_work::TrackedStore::open(Path::new(root))
+                                .items()
+                                .ok()?
+                                .into_iter()
+                                .find(|item| item.id == id)
+                                .map(|item| item.title)
+                        }),
                     })
                 })
                 .collect();

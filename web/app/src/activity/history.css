@@ -92,3 +92,10 @@
 .act-line[data-state="decided"] .act-ico {
   color: var(--acc);
 }
+.act-detail {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.act-detail summary {
+  cursor: pointer;
+}

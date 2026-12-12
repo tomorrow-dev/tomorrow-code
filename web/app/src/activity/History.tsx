@@ -1,5 +1,7 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { useNow } from "../doing/Agent";
+import { useItems } from "../doing/items";
+import { itemOfTicket } from "../doing/rules";
 import { fullDate, when } from "../format";
 import type { DecidedForYou } from "../gen/DecidedForYou";
 import type { Decision } from "../gen/Decision";
@@ -10,18 +12,29 @@ import { Empty } from "../ui/Empty";
 import { Panel } from "../ui/Panel";
 import { notices } from "./Activity";
 import "./history.css";
-import {
-  type Act,
-  activityOpen,
-  acts,
-  closeActivity,
-  decided,
-  dismiss,
-  retry,
-  saved,
-  undo,
-  undoDecided,
-} from "./store";
+import { activityOpen, closeActivity, decided, undoDecided } from "./store";
+
+/** The decided lines a ticket shows before « N more ». */
+const FOLDED_AFTER = 3;
+
+/** A notice in words: one human sentence, and the technical detail apart (folded). */
+interface Told {
+  d: Decision;
+  text: string;
+  detail: string | null;
+}
+
+/** « daemon.task_failed<US>id<US>error » and other raw phrases become a sentence a person reads, the error folded. */
+function tell(d: Decision): Told {
+  const raw = d.detail.kind === "notice" ? d.detail.text : d.title;
+  const [key, , error] = raw.split("\u001f");
+  if (key === "daemon.task_failed") return { d, text: t("act.task_failed"), detail: error ?? null };
+  const text = say(raw);
+  const cut = text.indexOf(": ");
+  return cut > 0 && text.length > 90
+    ? { d, text: text.slice(0, cut), detail: text.slice(cut + 2) }
+    : { d, text, detail: null };
+}
 
 function Decided(props: { d: DecidedForYou; now: number }) {
   return (
@@ -31,10 +44,17 @@ function Decided(props: { d: DecidedForYou; now: number }) {
       </span>
       <span class="act-txt">
         <span class="act-label">
-          <Rich text={say(props.d.title)} />
+          {props.d.chosen ? (
+            t("act.chose", { what: say(props.d.chosen) })
+          ) : (
+            <Rich text={say(props.d.title)} />
+          )}
         </span>
         <span class="act-state">
-          <Show when={props.d.chosen}>{(c) => `${say(c())} · `}</Show>
+          <Show when={props.d.chosen}>
+            <Rich text={say(props.d.title)} />
+            {" · "}
+          </Show>
           <span title={fullDate(props.d.at)}>{when(props.d.at, props.now)}</span>
         </span>
       </span>
@@ -45,15 +65,14 @@ function Decided(props: { d: DecidedForYou; now: number }) {
           title={t(props.d.inverse ? "act.undo_effect" : "act.undo_asks_hint")}
           onClick={() => void undoDecided(props.d)}
         >
-          {t(props.d.inverse ? "toast.undo" : "act.undo_asks")}
+          {t("act.change")}
         </button>
       </span>
     </li>
   );
 }
 
-function Notice(props: { d: Decision; now: number }) {
-  const text = () => (props.d.detail.kind === "notice" ? props.d.detail.text : props.d.title);
+function Notice(props: { n: Told; now: number }) {
   return (
     <li class="act-line" data-state="notice">
       <span class="act-ico">
@@ -61,124 +80,85 @@ function Notice(props: { d: Decision; now: number }) {
       </span>
       <span class="act-txt">
         <span class="act-label">
-          <Rich text={say(text())} />
+          <Rich text={props.n.text} />
         </span>
-        <span class="act-state" title={fullDate(props.d.created_at)}>
-          {when(props.d.created_at, props.now)}
+        <Show when={props.n.detail}>
+          {(detail) => (
+            <details class="act-detail">
+              <summary>{t("act.detail")}</summary>
+              <span class="mono">{detail()}</span>
+            </details>
+          )}
+        </Show>
+        <span class="act-state" title={fullDate(props.n.d.created_at)}>
+          {when(props.n.d.created_at, props.now)}
         </span>
       </span>
     </li>
   );
 }
 
-function Line(props: { act: Act; live?: boolean }) {
-  const a = () => props.act;
+interface Group {
+  title: string;
+  at: number;
+  decided: DecidedForYou[];
+  told: Told[];
+}
+
+function TicketGroup(props: { g: Group; now: number }) {
+  const [all, setAll] = createSignal(false);
+  const shown = () => (all() ? props.g.decided : props.g.decided.slice(0, FOLDED_AFTER));
   return (
-    <li class="act-line" classList={{ bad: a().state === "refused" }} data-state={a().state}>
-      <span class="act-ico" classList={{ run: a().state === "running" }}>
-        <Icon
-          name={
-            a().state === "done"
-              ? "check"
-              : a().state === "refused"
-                ? "alert"
-                : a().state === "undone"
-                  ? "undo"
-                  : "history"
-          }
-        />
-      </span>
-      <span class="act-txt">
-        <span class="act-label">{a().label}</span>
-        <span class="act-state">
-          {t(`act.${a().state}` as const)}
-          <Show when={a().reason}>{` : ${a().reason}`}</Show>
-        </span>
-      </span>
-      <span class="act-btns">
-        <Show when={a().undoable}>
-          <button type="button" class="act-btn" onClick={() => undo(a().id)}>
-            {t("toast.undo")}
-          </button>
-        </Show>
-        <Show when={a().fix}>
-          {(fix) => (
-            <button
-              type="button"
-              class="act-btn"
-              onClick={() => {
-                dismiss(a().id);
-                fix().run();
-              }}
-            >
-              {fix().label}
-            </button>
-          )}
-        </Show>
-        <Show when={props.live && a().state === "refused"}>
-          <button type="button" class="act-btn" onClick={() => retry(a().id)}>
-            {t("toast.retry")}
-          </button>
-          <button
-            type="button"
-            class="act-btn quiet"
-            aria-label={t("act.dismiss")}
-            onClick={() => dismiss(a().id)}
-          >
-            <Icon name="x" />
-          </button>
-        </Show>
-      </span>
-    </li>
+    <section class="act-group">
+      <h3 class="act-h">{props.g.title}</h3>
+      <ul class="act-list">
+        <For each={shown()}>{(d) => <Decided d={d} now={props.now} />}</For>
+        <For each={props.g.told}>{(n) => <Notice n={n} now={props.now} />}</For>
+      </ul>
+      <Show when={!all() && props.g.decided.length > FOLDED_AFTER}>
+        <button type="button" class="act-btn quiet" onClick={() => setAll(true)}>
+          {t("act.more", { n: props.g.decided.length - FOLDED_AFTER })}
+        </button>
+      </Show>
+    </section>
   );
 }
 
 /**
- * The history under the bell: what the delay decided for you, the informations of the daemon, then the actions
- * under way and the finished ones, newest first.
+ * What happened without you (spec 5 § 5 ter), newest first, grouped by ticket: what was decided for you, with
+ * « Changer », and the informations of the daemon in words, the duplicates merged.
  */
 export default function History() {
   const now = useNow();
-  const live = (a: Act) => acts().some((x) => x.id === a.id && x.at === a.at);
-  const past = () =>
-    saved()
-      .filter((a) => !live(a))
-      .reverse();
-  const told = () => [...notices()].sort((a, b) => b.created_at - a.created_at);
-  const mine = () => acts().length + past().length;
+  const items = useItems();
+  const titleOf = (d: Decision): string => {
+    const id = itemOfTicket(d.ticket);
+    return items().find((i) => i.id === id && i.project === d.project)?.title ?? t("act.other");
+  };
+  const groups = (): Group[] => {
+    const by = new Map<string, Group>();
+    const group = (title: string, at: number): Group => {
+      const g = by.get(title) ?? { title, at, decided: [], told: [] };
+      g.at = Math.max(g.at, at);
+      by.set(title, g);
+      return g;
+    };
+    for (const d of decided()) group(d.ticket ?? t("act.other"), d.at).decided.push(d);
+    const seen = new Set<string>();
+    for (const d of [...notices()].sort((a, b) => b.created_at - a.created_at)) {
+      const n = tell(d);
+      const title = titleOf(d);
+      const key = `${title}\u001f${n.text}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      group(title, d.created_at).told.push(n);
+    }
+    return [...by.values()].sort((a, b) => b.at - a.at);
+  };
   return (
     <Panel open={activityOpen()} onClose={closeActivity} title={t("act.title")}>
-      <Show
-        when={decided().length + told().length + mine() > 0}
-        fallback={<Empty icon="bell" text={t("act.none")} />}
-      >
-        <Show when={decided().length > 0}>
-          <section class="act-group">
-            <h3 class="act-h">{t("act.decided")}</h3>
-            <ul class="act-list">
-              <For each={decided()}>{(d) => <Decided d={d} now={now()} />}</For>
-            </ul>
-          </section>
-        </Show>
-        <Show when={told().length > 0}>
-          <section class="act-group">
-            <h3 class="act-h">{t("act.notices")}</h3>
-            <ul class="act-list">
-              <For each={told()}>{(d) => <Notice d={d} now={now()} />}</For>
-            </ul>
-          </section>
-        </Show>
-        <Show when={mine() > 0}>
-          <section class="act-group">
-            <Show when={decided().length + told().length > 0}>
-              <h3 class="act-h">{t("act.mine")}</h3>
-            </Show>
-            <ul class="act-list">
-              <For each={acts()}>{(a) => <Line act={a} live />}</For>
-              <For each={past()}>{(a) => <Line act={a} />}</For>
-            </ul>
-          </section>
-        </Show>
+      <Show when={groups().length > 0} fallback={<Empty icon="bell" text={t("act.none")} />}>
+        <For each={groups()}>{(g) => <TicketGroup g={g} now={now()} />}</For>
       </Show>
     </Panel>
   );

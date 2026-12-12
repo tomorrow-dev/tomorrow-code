@@ -3273,6 +3273,10 @@ pub struct DecidedForYou {
     /// Whether taking it back also reverses what the choice did; without it, the decision
     /// returns to the person and the effect stays.
     pub inverse: bool,
+    /// The title of the ticket it was asked for, which the notifications group by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ticket: Option<String>,
 }
 
 /// The body of `POST /api/summary/at`: the hour of the evening summary, `None` to turn it off.
