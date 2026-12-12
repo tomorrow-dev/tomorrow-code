@@ -1411,10 +1411,9 @@ impl Harness {
                     Some(agent.prompt(tmrw_dir.as_deref(), config_dir.as_deref(), &env.cwd))
                 }),
                 &cwd,
-                std::iter::once(autonomy_line(permissions.mode()).to_owned())
-                    .chain(services.note())
-                    .collect(),
+                services.note().into_iter().collect(),
             )
+            .with_autonomy(Some(autonomy_line(permissions.mode()).to_owned()))
             .with_addition(options.append_system_prompt().map(str::to_owned))
             .with_subagent_addition(options.append_subagent_system_prompt().map(str::to_owned))
             .with_code_mode(code_mode.then(|| code_mode::prompt(tmrw_tools::REPL_PART_CHARS))),

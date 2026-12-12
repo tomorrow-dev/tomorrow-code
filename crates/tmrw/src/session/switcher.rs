@@ -156,6 +156,9 @@ pub(super) struct SystemPrompt {
     subagent_addition: Option<String>,
     /// What Code Mode adds after the prompt of the main conversation; it marks the version.
     code_mode: Option<String>,
+    /// The autonomy level of the session, part of the default prompt: `--system-prompt`
+    /// replaces it with the rest.
+    autonomy: Option<String>,
 }
 
 impl SystemPrompt {
@@ -169,7 +172,15 @@ impl SystemPrompt {
             appended,
             subagent_addition: None,
             code_mode: None,
+            autonomy: None,
         }
+    }
+
+    /// The autonomy level, after the family's layer of the default prompt and before the
+    /// working directory a session journaled before the environment block keeps at its end.
+    pub fn with_autonomy(mut self, autonomy: Option<String>) -> Self {
+        self.autonomy = autonomy;
+        self
     }
 
     /// The session is in Code Mode: `prompt` follows the prompt, and the version says so.
@@ -193,11 +204,10 @@ impl SystemPrompt {
     /// `layer` is the family's addition to the default prompt.
     pub fn render(&self, layer: &str, opening: Opening) -> String {
         let mut system = self.replacement.clone().unwrap_or_else(|| {
-            let layer = if layer.is_empty() {
-                String::new()
-            } else {
-                format!("\n\n{layer}")
-            };
+            let layer = [layer, self.autonomy.as_deref().unwrap_or_default()]
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .fold(String::new(), |text, part| format!("{text}\n\n{part}"));
             match opening {
                 Opening::Environment => format!("{}{layer}", super::DEFAULT_SYSTEM),
                 Opening::SystemSuffix => format!(
