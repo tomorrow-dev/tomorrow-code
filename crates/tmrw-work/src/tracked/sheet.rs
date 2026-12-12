@@ -102,9 +102,20 @@ impl Sheet {
                 None => decision.question.clone(),
             })
             .collect();
+        let settled: Vec<String> = self
+            .decisions
+            .iter()
+            .filter_map(|decision| {
+                decision
+                    .answer
+                    .as_ref()
+                    .map(|answer| format!("{} → {answer}", decision.question))
+            })
+            .collect();
         let lines: Vec<String> = [
             self.goal.as_ref().map(|goal| format!("Goal: {goal}")),
             self.verify.as_ref().map(|verify| format!("Done when: `{verify}` passes")),
+            (!settled.is_empty()).then(|| format!("Decided: {}", settled.join("; "))),
             (!open.is_empty()).then(|| format!("Open decisions: {}", open.join("; "))),
             self.budget_tokens.map(|budget| format!("Budget: {budget} tokens")),
         ]
@@ -208,7 +219,7 @@ mod tests {
     }
 
     #[test]
-    fn the_brief_holds_in_five_lines_and_skips_answered_decisions() {
+    fn the_brief_holds_settled_and_open_decisions() {
         assert_eq!(Sheet::default().brief(), "");
         let decision = |question: &str, answer: Option<&str>| Decision {
             question: question.into(),
@@ -226,9 +237,9 @@ mod tests {
             ..Sheet::default()
         };
         let brief = sheet.brief();
-        assert_eq!(brief.lines().count(), 5);
+        assert_eq!(brief.lines().count(), 6);
         assert!(brief.contains("Open decisions: which? (recommended: a)"));
-        assert!(!brief.contains("done?"));
+        assert!(brief.contains("Decided: done? → yes"));
         assert_eq!(brief, sheet.clone().brief());
     }
 }

@@ -2875,6 +2875,7 @@ impl Executor {
         );
         prompt.push_str(&self.pilots.checking(node, &self.graph).unwrap_or_default());
         prompt.push_str(&Self::ticket_brief(node));
+        prompt.push_str(&self.neighbours(node));
         prompt.push_str(ORGANISATION);
         prompt.push_str(NAMING);
         prompt.push_str(&format!(
@@ -2941,6 +2942,30 @@ impl Executor {
         }
     }
 
+    /// The tickets next to the one of `node`: those in progress in its backlog and those whose
+    /// step merged last, so the agent does not redo nor break them.
+    fn neighbours(&self, node: &TaskNode) -> String {
+        let Some((root, id)) = node.ticket.as_deref().and_then(super::pilot::tracked_item) else {
+            return String::new();
+        };
+        let Ok(items) = tmrw_work::TrackedStore::open(std::path::Path::new(root)).items() else {
+            return String::new();
+        };
+        let mut merged: Vec<&TaskNode> = self
+            .graph
+            .nodes()
+            .filter(|other| other.kind == NodeKind::Pr && other.state == NodeState::Done)
+            .collect();
+        merged.sort_by_key(|other| std::cmp::Reverse(other.id.0));
+        let merged: Vec<&str> = merged
+            .into_iter()
+            .filter_map(|other| other.ticket.as_deref().and_then(super::pilot::tracked_item))
+            .filter(|(other_root, _)| *other_root == root)
+            .map(|(_, other)| other)
+            .collect();
+        neighbours_section(&items, id, &merged)
+    }
+
     /// The reset at the milestone: the git state the fresh session starts from, and the rule of
     /// one session per step, which meets every criterion of the step, proves and commits.
     fn milestone(cwd: &std::path::Path) -> String {
@@ -2961,6 +2986,34 @@ failure: the journal then carries the memory to the fresh session.",
             git(&["status", "--short"])
         )
     }
+}
+
+/// The section of the neighbours of ticket `id`: the other items in progress, then up to five
+/// distinct tickets of `merged` (most recent first), each by id and title.
+fn neighbours_section(items: &[tmrw_work::Item], id: &str, merged: &[&str]) -> String {
+    use tmrw_work::Status;
+    let line = |item: &tmrw_work::Item| format!("- {} {}", item.id, item.title);
+    let doing: Vec<String> = items
+        .iter()
+        .filter(|item| item.id != id && matches!(item.status, Status::Doing | Status::Test))
+        .map(line)
+        .collect();
+    let mut seen = BTreeSet::new();
+    let fresh: Vec<String> = merged
+        .iter()
+        .filter(|other| **other != id && seen.insert(**other))
+        .filter_map(|other| items.iter().find(|item| item.id == *other))
+        .take(5)
+        .map(line)
+        .collect();
+    let mut out = String::new();
+    if !doing.is_empty() {
+        out.push_str(&format!("\n\n## Tickets in progress next to this one\n{}", doing.join("\n")));
+    }
+    if !fresh.is_empty() {
+        out.push_str(&format!("\n\n## Tickets merged last\n{}", fresh.join("\n")));
+    }
+    out
 }
 
 /// Whether the pause of `project` holds `node`: the person paused it (or every project) and did
@@ -3988,6 +4041,36 @@ mod tests {
             names_of(None, NodeId(5), &[]),
             ("pr-5".to_owned(), "pr/5".to_owned())
         );
+    }
+
+    #[test]
+    fn the_neighbours_are_the_tickets_in_progress_and_the_last_merged() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = tmrw_work::TrackedStore::open(dir.path());
+        let new = |title: &str| {
+            store
+                .create_item(tmrw_work::NewItem {
+                    title: title.into(),
+                    ..tmrw_work::NewItem::default()
+                })
+                .unwrap()
+        };
+        let own = new("Own");
+        let doing = new("Doing");
+        let merged = new("Merged");
+        let _idle = new("Idle");
+        store.set_status(&own.id, tmrw_work::Status::Doing).unwrap();
+        store.set_status(&doing.id, tmrw_work::Status::Doing).unwrap();
+        let items = store.items().unwrap();
+        let section = neighbours_section(&items, &own.id, &[&merged.id, &own.id, &merged.id]);
+        assert_eq!(
+            section,
+            format!(
+                "\n\n## Tickets in progress next to this one\n- {} Doing\n\n## Tickets merged last\n- {} Merged",
+                doing.id, merged.id
+            )
+        );
+        assert_eq!(neighbours_section(&items[..0], &own.id, &[]), "");
     }
 
     #[test]
