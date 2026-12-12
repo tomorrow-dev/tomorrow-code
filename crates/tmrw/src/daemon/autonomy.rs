@@ -101,6 +101,8 @@ pub(super) struct Executor {
     env_told: BTreeSet<String>,
     /// The proofs that run in the background while the steps work.
     live: super::live_proofs::LiveProofs,
+    /// The installs of the shared environments, run off this loop.
+    preparations: tmrw_worktree::Preparations,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -200,6 +202,7 @@ impl Executor {
             footprints,
             asked: BTreeSet::new(),
             env_told: BTreeSet::new(),
+            preparations: tmrw_worktree::Preparations::default(),
             live: super::live_proofs::LiveProofs::default(),
         }
     }
@@ -2263,7 +2266,7 @@ impl Executor {
             WorktreeSettings::load(&repository, home.as_deref()),
         );
         let env = tmrw_worktree::SharedEnv::of(&repository);
-        self.prepare_env(&repository, &env).await;
+        self.prepare_env(&repository, &env);
         let (name, branch) = self.names(node);
         let began = std::time::Instant::now();
         let made = service
@@ -2294,28 +2297,25 @@ impl Executor {
         }
     }
 
-    /// Prepares the shared environment of `repository` when its lockfiles changed; a missing tool
-    /// or a failed install is told once, at the start.
-    async fn prepare_env(&mut self, repository: &Path, env: &tmrw_worktree::SharedEnv) {
-        if env.is_empty() || env.fresh() {
-            return;
+    /// Starts preparing the shared environment of `repository` in the background when its
+    /// lockfiles changed; a missing tool, or an install that failed since the last look, is told
+    /// once.
+    fn prepare_env(&mut self, repository: &Path, env: &tmrw_worktree::SharedEnv) {
+        if !env.is_empty() && !env.fresh() {
+            let missing = env.missing();
+            if !missing.is_empty() {
+                self.tell_env(repository, &format!("outils manquants : {}", missing.join(", ")));
+            }
+            self.preparations.start(env);
         }
-        let prepared = env.prepare().await;
-        let mut told = Vec::new();
-        if !prepared.missing.is_empty() {
-            told.push(format!(
-                "outils manquants : {}",
-                prepared.missing.join(", ")
-            ));
+        for (root, failed) in self.preparations.take_failures() {
+            self.tell_env(&root, &format!("préparation de l'environnement en échec : {failed}"));
         }
-        if let Some(failed) = &prepared.failed {
-            told.push(format!(
-                "préparation de l'environnement en échec : {failed}"
-            ));
-        }
-        let key = format!("env:{}:{}", repository.display(), told.join(" ; "));
-        if !told.is_empty() && self.env_told.insert(key) {
-            self.notice_stop(repository, &told.join(" ; "));
+    }
+
+    fn tell_env(&mut self, repository: &Path, told: &str) {
+        if self.env_told.insert(format!("env:{}:{told}", repository.display())) {
+            self.notice_stop(repository, told);
         }
     }
 

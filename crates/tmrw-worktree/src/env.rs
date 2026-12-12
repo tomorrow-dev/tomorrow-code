@@ -173,6 +173,61 @@ impl SharedEnv {
     }
 }
 
+/// The preparations running in the background, one per main checkout, so that the caller never
+/// waits for an install: it learns of a failure at its next look.
+#[derive(Debug, Clone, Default)]
+pub struct Preparations {
+    state: std::sync::Arc<std::sync::Mutex<Running>>,
+}
+
+#[derive(Debug, Default)]
+struct Running {
+    roots: std::collections::BTreeSet<PathBuf>,
+    failed: Vec<(PathBuf, String)>,
+}
+
+impl Preparations {
+    /// Starts preparing `env` in the background unless it is fresh or already being prepared.
+    pub fn start(&self, env: &SharedEnv) {
+        if env.is_empty() || env.fresh() {
+            return;
+        }
+        let Ok(mut running) = self.state.lock() else {
+            return;
+        };
+        if !running.roots.insert(env.root.clone()) {
+            return;
+        }
+        drop(running);
+        let (env, state) = (env.clone(), self.state.clone());
+        tokio::spawn(async move {
+            let prepared = env.prepare().await;
+            if let Ok(mut running) = state.lock() {
+                running.roots.remove(&env.root);
+                if let Some(failed) = prepared.failed {
+                    running.failed.push((env.root.clone(), failed));
+                }
+            }
+        });
+    }
+
+    /// Whether the preparation of `root` is still running.
+    #[must_use]
+    pub fn running(&self, root: &Path) -> bool {
+        self.state
+            .lock()
+            .is_ok_and(|running| running.roots.contains(root))
+    }
+
+    /// The failures finished since the last call, with their main checkout.
+    pub fn take_failures(&self) -> Vec<(PathBuf, String)> {
+        self.state
+            .lock()
+            .map(|mut running| std::mem::take(&mut running.failed))
+            .unwrap_or_default()
+    }
+}
+
 fn on_path(tool: &str) -> bool {
     std::env::var_os("PATH")
         .is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(tool).is_file()))
@@ -213,6 +268,28 @@ mod tests {
                 .file_type()
                 .is_symlink()
         );
+    }
+
+    #[tokio::test]
+    async fn a_failed_background_preparation_is_reported_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let env = SharedEnv {
+            root: dir.path().to_path_buf(),
+            steps: vec![Step {
+                tool: "false",
+                keys: vec![],
+                install: &["false"],
+                shared: None,
+            }],
+        };
+        let preparations = Preparations::default();
+        preparations.start(&env);
+        while preparations.running(dir.path()) {
+            tokio::task::yield_now().await;
+        }
+        let failures = preparations.take_failures();
+        assert_eq!(failures.len(), 1);
+        assert!(preparations.take_failures().is_empty());
     }
 
     #[test]
