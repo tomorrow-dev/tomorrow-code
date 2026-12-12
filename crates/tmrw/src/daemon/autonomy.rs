@@ -374,6 +374,10 @@ impl Executor {
                     self.transitions.record(&ticket, change);
                 }
             }
+            for ticket in waiting_person(&self.graph, |ticket| item_is(ticket, Status::Doing)) {
+                self.transitions
+                    .record(&ticket, Change::Status(Status::Test));
+            }
             let delivered = merged_through(&self.graph, |ticket| {
                 item_is(ticket, Status::Doing) || item_is(ticket, Status::Test)
             });
@@ -3086,6 +3090,32 @@ fn abandoned(graph: &TaskGraph, reported: &mut BTreeSet<NodeId>) -> Vec<Abandone
 /// The tracked tickets `doing` (as `is_doing` reads the backlog) the graph worked on and on which
 /// no node works any more, whose last plan or PR neither failed nor delivered: the daemon stopped in the middle, or the node was
 /// lost. They go back to `todo` and no longer hold a place under the limit of items in progress.
+/// The tracked items `is_doing` says in progress whose PR waits for the person (a merge to
+/// decide) while no session works on them: they wait in `test`, not in `doing`.
+fn waiting_person(graph: &TaskGraph, is_doing: impl Fn(&str) -> bool) -> Vec<String> {
+    // (a PR waits for the person, a PR runs)
+    let mut by_ticket: BTreeMap<&str, (bool, bool)> = BTreeMap::new();
+    for node in graph.nodes().filter(|node| node.kind == NodeKind::Pr) {
+        let Some(ticket) = node
+            .ticket
+            .as_deref()
+            .filter(|ticket| super::pilot::tracked_item(ticket).is_some())
+        else {
+            continue;
+        };
+        let entry = by_ticket.entry(ticket).or_default();
+        entry.0 |= node.state == NodeState::WaitingDecision;
+        entry.1 |= matches!(node.state, NodeState::Running | NodeState::Parked);
+    }
+    by_ticket
+        .into_iter()
+        .filter(|(_, (waits, runs))| *waits && !runs)
+        .map(|(ticket, _)| ticket)
+        .filter(|ticket| is_doing(ticket))
+        .map(str::to_owned)
+        .collect()
+}
+
 fn orphans(graph: &TaskGraph, is_doing: impl Fn(&str) -> bool) -> Vec<String> {
     let mut by_ticket: BTreeMap<&str, (bool, bool)> = BTreeMap::new();
     for node in graph.nodes() {
@@ -3557,6 +3587,23 @@ mod tests {
         }
         assert_eq!(counts, [1, 2, 3]);
         assert!(counts.last().is_some_and(|count| *count >= ATTEMPTS));
+    }
+
+    #[test]
+    fn a_doing_item_whose_pr_waits_for_a_merge_decision_waits_in_test() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let doing = |_: &str| true;
+        let plan = node(&mut graph, NodeKind::Plan, ticket);
+        let pr = node(&mut graph, NodeKind::Pr, ticket);
+        node(&mut graph, NodeKind::Pr, ticket);
+        graph.finish(plan, true, run(plan, "exited")).unwrap();
+        assert!(waiting_person(&graph, doing).is_empty(), "nothing waits yet");
+        graph.wait_for_decision(pr).unwrap();
+        assert_eq!(waiting_person(&graph, doing), [ticket.to_owned()]);
+        assert!(orphans(&graph, doing).is_empty(), "never given back");
+        assert!(waiting_person(&graph, |_| false).is_empty());
     }
 
     #[test]
