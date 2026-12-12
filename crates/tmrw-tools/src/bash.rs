@@ -28,6 +28,9 @@ const MAX_TIMEOUT_MS: u64 = 600_000;
 /// A foreground command still running after this moves to the background, when the session has
 /// background shells: the agent goes on and is told when it ends.
 const AUTO_BACKGROUND: Duration = Duration::from_secs(10);
+/// The same wait when nobody attends the session: a command that ends within it costs no
+/// notification and no second call to read its output.
+pub const UNATTENDED_AUTO_BACKGROUND: Duration = Duration::from_secs(60);
 /// The characters of an output shown whole, by default: Claude Code's limit.
 const DEFAULT_OUTPUT_CHARS: usize = 30_000;
 /// The most `bashOutputMaxChars` may raise it to.
@@ -77,6 +80,8 @@ pub struct Bash {
     path: Vec<PathBuf>,
     /// The characters of an output shown whole; past them, a preview and the file.
     max_output_chars: usize,
+    /// How long a foreground command runs before it moves to the background.
+    auto_background: Duration,
     /// What an output file may weigh before the command is stopped.
     cap: OutputCap,
     /// Compares the files before and after a command (`bashEditDiffEnabled`).
@@ -99,6 +104,7 @@ impl Bash {
             env_file: None,
             path: Vec::new(),
             max_output_chars: DEFAULT_OUTPUT_CHARS,
+            auto_background: AUTO_BACKGROUND,
             cap: OutputCap::default(),
             edits: None,
             memory: None,
@@ -144,6 +150,14 @@ impl Bash {
 
     /// Shows outputs of up to `chars` characters whole (`bashOutputMaxChars`), at most
     /// [`MAX_OUTPUT_CHARS`].
+    /// Moves a foreground command to the background only after `after`, not 10 s.
+    pub fn with_auto_background(self, after: Duration) -> Self {
+        Self {
+            auto_background: after,
+            ..self
+        }
+    }
+
     pub fn with_max_output_chars(self, chars: usize) -> Self {
         Self {
             max_output_chars: chars.clamp(MIN_OUTPUT_CHARS, MAX_OUTPUT_CHARS),
@@ -412,13 +426,14 @@ impl Tool for Bash {
             }),
         };
         if self.shells.is_some() {
-            spec.description.push_str(
+            spec.description.push_str(&format!(
                 " With run_in_background the command runs detached and the call returns at \
                  once with a task ID and the file its output goes to: Read that file to follow \
                  the command, and stop it with TaskStop. Do not poll in a loop or sleep to wait. A \
-                 command still running after 10 s moves to the background the same way: you get \
+                 command still running after {} s moves to the background the same way: you get \
                  its task ID at once and a notification when it ends.",
-            );
+                self.auto_background.as_secs()
+            ));
             spec.input_schema["properties"]["run_in_background"] = json!({
                 "type": "boolean",
                 "description": "Set to true to run this command in the background. Use Read to \
@@ -532,7 +547,7 @@ impl Tool for Bash {
             let mut group = Group(child.id().unwrap_or_default());
             let slow = async {
                 match &self.shells {
-                    Some(_) => tokio::time::sleep(AUTO_BACKGROUND).await,
+                    Some(_) => tokio::time::sleep(self.auto_background).await,
                     None => std::future::pending().await,
                 }
             };
@@ -565,7 +580,7 @@ impl Tool for Bash {
                      You will be notified when it ends; a last line `[Command exited with code \
                      N]` in that file tells it too. Stop it with TaskStop. Do not poll or sleep \
                      to wait.",
-                    AUTO_BACKGROUND.as_secs(),
+                    self.auto_background.as_secs(),
                     started.id,
                     started.output.display()
                 );
@@ -677,7 +692,7 @@ enum Foreground {
     Exited(std::io::Result<std::process::ExitStatus>),
     /// Its output passed the cap.
     Cut,
-    /// It still ran after [`AUTO_BACKGROUND`].
+    /// It still ran after its auto-background wait.
     Slow,
 }
 

@@ -83,7 +83,9 @@ pub use approval::{
 };
 pub use artifact::{Artifact, ArtifactShelf, Page};
 pub use ask::{AskUserQuestion, RequestUserInput, decision_text};
-pub use bash::{Bash, MAX_OUTPUT_CHARS, MIN_OUTPUT_CHARS, SandboxSource};
+pub use bash::{
+    Bash, MAX_OUTPUT_CHARS, MIN_OUTPUT_CHARS, SandboxSource, UNATTENDED_AUTO_BACKGROUND,
+};
 pub use checkpoints::{Checkpointed, Checkpoints, SessionUndo};
 pub use cron::{CronCreate, CronDelete, CronList, ScheduleWakeup, entry as cron_entry};
 pub use deferred::{DeferredTools, UPFRONT_DESCRIPTION_CHARS};

@@ -813,6 +813,10 @@ impl Harness {
             ..Surroundings::probe(&env.cwd, env.vars.get("SHELL").map(String::as_str))
         });
         let bash_length = env.vars.get("BASH_MAX_OUTPUT_LENGTH").cloned();
+        let background_secs = env
+            .vars
+            .get("TMRW_BASH_BACKGROUND_SECS")
+            .and_then(|secs| secs.parse().ok());
         let edit_diff = env.vars.get("CLAUDE_CODE_BASH_EDIT_DIFF").cloned();
         let memory_limit = env.vars.get("CLAUDE_CODE_TOOL_MEMORY_LIMIT").cloned();
         MemoryCap::exclude(tmrw_tools::ProcessClass::excluded(
@@ -996,6 +1000,14 @@ impl Harness {
         };
         // The `bin` folders of the plugins, as Claude Code adds them to the commands' `PATH`.
         let bash = bash.with_path(plugins.bin_dirs());
+        // Nobody attends: a command under a minute stays in the foreground, which spares a
+        // notification and a call to read it (`TMRW_BASH_BACKGROUND_SECS` sets the wait).
+        let bash = match audience {
+            Audience::Terminal => bash,
+            Audience::Headless | Audience::Inbox => bash.with_auto_background(
+                background_secs.map_or(tmrw_tools::UNATTENDED_AUTO_BACKGROUND, Duration::from_secs),
+            ),
+        };
         // Two heavy builds at once on the machine, whichever session starts them.
         let bash = match env.journal.parent() {
             Some(data) => bash.with_heavy_builds(tmrw_tools::HeavyBuilds::new(
