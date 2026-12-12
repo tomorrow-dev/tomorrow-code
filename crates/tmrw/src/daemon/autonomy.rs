@@ -577,6 +577,18 @@ impl Executor {
                 if success && node.kind == NodeKind::Pr {
                     return self.guard(node, card);
                 }
+                // A session that dies once (the network, the provider) is no crash loop: the
+                // step starts again in its worktree, the merged steps before it stay.
+                if !success && node.kind == NodeKind::Pr && node.attempt < ATTEMPTS {
+                    if let Some(log) = &self.log {
+                        log(&format!(
+                            "[autonomy] the session of node {} ended in error, the step starts again (attempt {} of {ATTEMPTS})",
+                            node.id.0,
+                            node.attempt + 1
+                        ));
+                    }
+                    return self.graph.requeue(node.id);
+                }
                 self.graph.finish(
                     node.id,
                     success,
