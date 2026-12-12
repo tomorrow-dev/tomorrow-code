@@ -2132,7 +2132,8 @@ impl Executor {
             WorktreeSettings::load(&repository, home.as_deref()),
         );
         let (name, branch) = self.names(node);
-        if let Ok(made) = service
+        let began = std::time::Instant::now();
+        let made = service
             .create(Request {
                 owner: &name,
                 session: &name,
@@ -2142,8 +2143,13 @@ impl Executor {
                 what: "worktree",
                 pooled: true,
             })
-            .await
-        {
+            .await;
+        tracing::info!(
+            "worktree of node {} prepared in {} ms",
+            node.id.0,
+            began.elapsed().as_millis()
+        );
+        if let Ok(made) = made {
             self.places.insert(
                 node.id,
                 (

@@ -1217,6 +1217,13 @@ impl Jobs {
         });
         job.last_beat = Some(Instant::now());
         if job.card.state != report.state || job.card.waiting_for != report.waiting_for {
+            if job.card.state == JobState::Starting && job.card.kind == Kind::Background {
+                tracing::info!(
+                    "session {} ready after {} s of preparation",
+                    short(&job.card.id),
+                    now().saturating_sub(job.card.updated)
+                );
+            }
             job.card.state = report.state;
             job.card.waiting_for = report.waiting_for;
             job.card.updated = now();
