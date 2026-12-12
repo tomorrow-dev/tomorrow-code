@@ -42,6 +42,9 @@ pub struct SubagentLimits {
     background: bool,
 }
 
+/// Subagents an autonomous session may run at once.
+const AUTONOMOUS_CONCURRENT: usize = 3;
+
 impl Default for SubagentLimits {
     fn default() -> Self {
         Self::new(MAX_CONCURRENT, MAX_DEPTH)
@@ -80,6 +83,17 @@ impl SubagentLimits {
                     .and_then(|depth: usize| u32::try_from(depth).ok())
                     .unwrap_or(MAX_DEPTH),
             )
+        }
+    }
+
+    /// At most three subagents at once and none of their own: the bounds of autonomous work
+    /// (ADR 0023, organisation), whatever the settings allow.
+    #[must_use]
+    pub fn autonomous(self) -> Self {
+        Self {
+            concurrent: self.concurrent.min(AUTONOMOUS_CONCURRENT),
+            depth: self.depth.min(1),
+            ..self
         }
     }
 
@@ -3072,6 +3086,9 @@ mod tests {
         );
         assert_eq!(set, SubagentLimits::new(30, 1));
         assert!(set.may_launch(0) && !set.may_launch(1));
+        let bounded = SubagentLimits::new(20, 3).autonomous();
+        assert!(bounded.may_launch(0) && !bounded.may_launch(1));
+        assert_eq!(bounded.concurrent, 3);
         let claude_code = SubagentLimits::default();
         assert!(claude_code.may_launch(2) && !claude_code.may_launch(3));
         let junk = vars(&[("CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS", "many")]);

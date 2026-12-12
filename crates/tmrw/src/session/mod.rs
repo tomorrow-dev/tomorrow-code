@@ -796,10 +796,15 @@ impl Harness {
         }
         permissions.gate_skills(extensions.skills.gated());
         let skills = extensions.skills.clone();
-        let subagents = tmrw_tools::SubagentLimits::from_vars(
+        let mut subagents = tmrw_tools::SubagentLimits::from_vars(
             &env.vars,
             crate::settings::subagent_limit(&env.cwd, &env.vars),
         );
+        // A ticket's or the pilot's session: three subagents at most, none of their own.
+        if env.vars.contains_key(harness_tools::TICKET_VAR) || env.vars.contains_key(AUTOPILOT_VAR)
+        {
+            subagents = subagents.autonomous();
+        }
         // The web search budget is read once the background of the tree exists.
         let search_vars = env
             .vars
