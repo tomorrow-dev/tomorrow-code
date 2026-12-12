@@ -82,9 +82,10 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
   } | null>(null);
   const [popSel, setPopSel] = createSignal(0);
   const [answer, setAnswer] = createSignal<Answer>(null);
-  const [trust, setTrust] = createSignal<{ screen: TrustScreen; answer: (yes: boolean) => void } | null>(
-    null,
-  );
+  const [trust, setTrust] = createSignal<{
+    screen: TrustScreen;
+    answer: (yes: boolean, project?: string) => void;
+  } | null>(null);
   const [files, setFiles] = createSignal<Attached[]>([]);
   const [drag, setDrag] = createSignal(false);
   const [rec, setRec] = createSignal<number | null>(null);
@@ -373,12 +374,15 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
     setRec(0);
   };
 
+  /** The project picked on the trust screen of the home folder, to start in instead. */
+  let moved: string | undefined;
   const gate = (screen: TrustScreen) =>
     new Promise<boolean>((done) =>
       setTrust({
         screen,
-        answer: (yes) => {
+        answer: (yes, project) => {
           setTrust(null);
+          moved = project;
           done(yes);
         },
       }),
@@ -391,7 +395,7 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
       { cmd: "intent", text: value, project: p || null, autonomous: deep() },
       gate,
     );
-    if (reply === "declined") return;
+    if (reply === "declined") return moved ? void go(value, moved) : undefined;
     setDeep(null);
     if (!reply) return toast(t("composer.error"));
     if (reply.reply === "filed") return toast(t("composer.filed"));
@@ -474,7 +478,7 @@ export function Composer(props: { variant?: "home" | "new"; seed?: () => string 
       },
       gate,
     );
-    if (reply === "declined") return;
+    if (reply === "declined") return moved ? void start(value, moved) : undefined;
     if (reply?.reply === "started") {
       toast(t("composer.started"));
       navigate(`/session?s=${reply.session}`);

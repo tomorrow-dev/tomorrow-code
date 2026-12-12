@@ -2219,6 +2219,9 @@ pub struct TrustScreen {
     pub folder: String,
     /// The home folder: trusting lasts for the session only.
     pub home: bool,
+    /// For the home folder: the project whose session was active last, to open instead
+    /// (`[path, shown with ~]`).
+    pub offer: Option<(String, String)>,
     /// The groups hold the changes alone.
     pub changed: bool,
     pub groups: Vec<TrustGroup>,

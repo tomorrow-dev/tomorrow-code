@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Reply } from "../../gen/Reply";
 import { launch } from "./launch";
 
-const screen = { folder: "/p", home: false, changed: false, groups: [] };
+const screen = { folder: "/p", home: false, offer: null, changed: false, groups: [] };
 const cmd = { cmd: "intent", text: "go", project: "/p", autonomous: null } as const;
 
 describe("launch", () => {

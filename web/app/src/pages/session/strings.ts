@@ -439,6 +439,7 @@ export const fr = {
   "session.trust.ask":
     "Ce dossier est-il un projet que tu as créé ou en qui tu as confiance ? tmrw pourra y lire, modifier et exécuter des fichiers.",
   "session.trust.home": "C'est ton dossier personnel : « Oui » ne vaut que pour cette session.",
+  "session.trust.offer": "Ouvrir {project} à la place",
   "session.trust.yes": "Oui, je fais confiance",
   "session.trust.no": "Non",
   "session.trust.added": "ajouté",
@@ -892,6 +893,7 @@ export const en: Record<keyof typeof fr, string> = {
   "session.trust.ask":
     "Is this a project you created or one you trust? tmrw will be able to read, edit, and execute files here.",
   "session.trust.home": "This is your home folder, so Yes lasts for this session only.",
+  "session.trust.offer": "Open {project} instead",
   "session.trust.yes": "Yes, I trust it",
   "session.trust.no": "No",
   "session.trust.added": "added",

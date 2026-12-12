@@ -5,6 +5,7 @@
 pub(crate) mod create;
 pub(crate) mod folders;
 mod identity;
+mod last;
 pub mod ready;
 mod registry;
 pub mod route;
@@ -19,6 +20,7 @@ use fs4::{FileExt, TryLockError};
 pub use create::{Creator, Detected, GitHub, Runner, System, detect, github_remote};
 pub use folders::{Folders, Kind};
 pub use identity::{Checkout, ProjectId};
+pub use last::LastProject;
 pub use registry::{Answer, Copy, Group, GroupSettings, LOCAL, Project, Proposal, Registry};
 
 /// How long a change of the registry waits for another process to finish its own.

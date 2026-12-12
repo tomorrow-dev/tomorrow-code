@@ -1630,9 +1630,15 @@ impl DaemonBackend {
         {
             return None;
         }
+        let home = std::env::var_os("HOME").map(PathBuf::from);
         crate::trust::Folder::new(folder, &std::env::vars().collect())
             .screen()
-            .map(|screen| Reply::Trust { screen })
+            .map(|mut screen| {
+                screen.offer =
+                    crate::projects::LastProject::instead_of(folder, &self.data, home.as_deref())
+                        .map(|last| (last.path().to_owned(), last.shown().to_owned()));
+                Reply::Trust { screen }
+            })
     }
 
     /// Starts a session of `project` on `host`, in the copy of the project there.

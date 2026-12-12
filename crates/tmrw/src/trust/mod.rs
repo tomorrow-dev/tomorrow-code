@@ -407,6 +407,7 @@ impl Question {
         TrustScreen {
             folder: prompt.folder,
             home: prompt.home,
+            offer: None,
             changed: prompt.changed,
             groups: prompt
                 .groups

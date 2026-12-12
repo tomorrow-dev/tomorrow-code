@@ -4,7 +4,10 @@ import type { TrustScreen } from "../../gen/TrustScreen";
 import { t } from "../../i18n";
 
 /** The trust screen before the first session of a folder: what it runs, or only what changed. */
-export default function Trust(props: { screen: TrustScreen; onAnswer: (trust: boolean) => void }) {
+export default function Trust(props: {
+  screen: TrustScreen;
+  onAnswer: (trust: boolean, project?: string) => void;
+}) {
   const answer = async (trust: boolean) => {
     const noted = await send({ cmd: "answer_trust", folder: props.screen.folder, trust });
     props.onAnswer(trust && noted);
@@ -22,6 +25,15 @@ export default function Trust(props: { screen: TrustScreen; onAnswer: (trust: bo
       </Show>
       <Show when={props.screen.home}>
         <p>{t("session.trust.home")}</p>
+      </Show>
+      <Show when={props.screen.offer}>
+        {(offer) => (
+          <div class="row">
+            <button type="button" class="btn primary" onClick={() => props.onAnswer(false, offer()[0])}>
+              {t("session.trust.offer", { project: offer()[1] })}
+            </button>
+          </div>
+        )}
       </Show>
       <For each={props.screen.groups}>
         {(group) => (

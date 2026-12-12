@@ -11,6 +11,11 @@ export type TrustScreen = { folder: string,
  */
 home: boolean, 
 /**
+ * For the home folder: the project whose session was active last, to open instead
+ * (`[path, shown with ~]`).
+ */
+offer: [string, string] | null, 
+/**
  * The groups hold the changes alone.
  */
 changed: boolean, groups: Array<TrustGroup>, };

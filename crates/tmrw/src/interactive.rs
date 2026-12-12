@@ -686,33 +686,17 @@ async fn hand_over(leaving: &tmrw_tui::Leaving, prompt: Option<&str>) {
     }
 }
 
-/// The project to offer when tmrw starts in the home folder: the one of the registry whose
-/// session was active last, its folder still there.
+/// The project to offer when tmrw starts in the home folder.
 fn project_offer(
     cwd: &Path,
     data: &Path,
     home: Option<&Path>,
 ) -> Option<tmrw_tui::ProjectOffer> {
-    let home = home?;
-    if cwd != home {
-        return None;
-    }
-    let projects = crate::projects::RegistryFile::of_machine(data)
-        .load()
-        .ok()?
-        .local_paths();
-    let journal = tmrw_store::Journal::open(data.join("journal.db")).ok()?;
-    let last = journal
-        .history_sessions(&projects, None, 16)
-        .ok()?
-        .into_iter()
-        .map(|session| session.cwd)
-        .find(|path| Path::new(path) != home && Path::new(path).is_dir())?;
-    let shown = match Path::new(&last).strip_prefix(home) {
-        Ok(rest) => format!("~/{}", rest.display()),
-        Err(_) => last.clone(),
-    };
-    Some(tmrw_tui::ProjectOffer::new(last, shown))
+    let last = crate::projects::LastProject::instead_of(cwd, data, home)?;
+    Some(tmrw_tui::ProjectOffer::new(
+        last.path().to_owned(),
+        last.shown().to_owned(),
+    ))
 }
 
 /// Starts tmrw again in this terminal in `project`, with the options it was launched with;
