@@ -1,6 +1,7 @@
 /** The words of the Work screens (design v2, `travail-demarrer/`): list, board, item, ideas, milestones, empty states. */
 export const wfr = {
   "wl.title": "Travail",
+  "wk.beat": "{f} en cadrage · {d} en cours · {y} pour toi",
   "wk.pace": "Pilote auto : {n} ticket(s) livré(s) dans l'heure · {d} sur 24 h",
   "wk.pace_none": "Aucun ticket livré depuis 24 h.",
   "wl.sub": "{project} · {n} élément(s), dont {m} pour toi",
@@ -163,6 +164,7 @@ export const wfr = {
 } as const;
 
 export const wen: Record<keyof typeof wfr, string> = {
+  "wk.beat": "{f} in framing · {d} in progress · {y} for you",
   "wk.pace": "Autopilot: {n} ticket(s) delivered this hour · {d} in 24 h",
   "wk.pace_none": "No ticket delivered in 24 h.",
   "wl.title": "Work",
