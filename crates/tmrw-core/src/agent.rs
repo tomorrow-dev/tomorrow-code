@@ -163,7 +163,8 @@ pub struct Core {
     signals: Option<Arc<dyn RouterSignals>>,
     /// What the settings say of the reasoning of the sessions this opens.
     thinking: Thinking,
-    /// The sessions this opens start in the fast tier of the provider (`fastMode`).
+    /// The sessions this opens start in the fast tier of the provider (`fastMode`), except
+    /// unattended ones: nobody waits on them.
     fast: bool,
     /// Opens the executors that models named `claude-code/…` or `codex/…` go to.
     executors: Option<Arc<dyn ExecutorFactory>>,
@@ -641,7 +642,10 @@ impl Core {
                         .map(|t| t.reference().to_owned()),
                 )),
                 thinking: self.thinking,
-                fast: self.fast && config.provider.fast_mode(&config.model),
+                // The fast tier costs more: only where someone waits, never unattended.
+                fast: self.fast
+                    && self.unattended.is_none()
+                    && config.provider.fast_mode(&config.model),
                 goal_seen: self.goal.as_ref().map_or(0, SessionGoal::revision),
                 goal: self.goal.clone(),
             };
