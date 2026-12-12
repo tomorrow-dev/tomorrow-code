@@ -349,6 +349,8 @@ export const fr = {
   "merge.reason": "Pourquoi ne pas fusionner ? (l'agent retravaille)",
   "merge.merge": "Fusionner",
   "merge.refuse": "Ne pas fusionner",
+  "merge.refuse_open": "Ne pas fusionner…",
+  "merge.legacy": "Demande d'avant le suivi par étape : ni fichiers ni preuves détaillées.",
   "merge.diff": "Voir le diff",
   "decide.what": "Ce qui se passe",
   "decide.own": "Écris ta propre réponse",

@@ -345,6 +345,8 @@ export const en: Record<CoreKey, string> = {
   "merge.reason": "Why not merge? (the agent reworks it)",
   "merge.merge": "Merge",
   "merge.refuse": "Don't merge",
+  "merge.refuse_open": "Don't merge…",
+  "merge.legacy": "Asked before steps were tracked: no files or detailed proofs.",
   "merge.diff": "See the diff",
   "decide.what": "What happens",
   "decide.own": "Write your own answer",

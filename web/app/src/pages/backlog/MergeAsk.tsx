@@ -1,7 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import { resolve } from "../../decisions";
 import type { Decision } from "../../gen/Decision";
-import { t } from "../../i18n";
+import { say, t } from "../../i18n";
 import { navigate } from "../../router";
 
 type Merge = Extract<Decision["detail"], { kind: "merge" }>;
@@ -10,13 +10,44 @@ type Merge = Extract<Decision["detail"], { kind: "merge" }>;
 export const mergeOf = (d: Decision): Merge | null => (d.detail.kind === "merge" ? d.detail : null);
 
 /**
+ * A merge asked before the daemon tracked steps: a delivery that comes as a bare question. It reads as a merge
+ * with what it has, nothing on the step, the proofs or the files.
+ */
+export const legacyMergeOf = (d: Decision): Merge | null =>
+  d.kind === "delivery" && d.detail.kind === "question"
+    ? {
+        kind: "merge",
+        session: "",
+        summary: "",
+        ticket: "",
+        step: 0,
+        steps: 0,
+        deps: [],
+        proved: 0,
+        criteria: 0,
+        files: [],
+      }
+    : null;
+
+/**
  * A merge that waits for the person (spec 5 § 5 bis), readable in five seconds: what changes, which step of which
  * ticket, why it asks, the proofs of the card, the files; Fusionner, Ne pas fusionner (a short reason), Voir le diff.
+ * `what` names the change when the request does not; `green` says whether the proofs hold: only then may the reason
+ * of the daemon (« tout est vert… ») show.
  */
-export function MergeAsk(props: { d: Decision; m: Merge }) {
+export function MergeAsk(props: { d: Decision; m: Merge; what?: string; green?: boolean }) {
   const [refusing, setRefusing] = createSignal(false);
   const [reason, setReason] = createSignal("");
+  const [sent, setSent] = createSignal(false);
   const m = () => props.m;
+  const legacy = () => m().step === 0 && m().criteria === 0 && m().files.length === 0 && !m().session;
+  const green = () => props.green ?? (m().criteria > 0 && m().proved === m().criteria);
+  /** One answer only: a second click does nothing. */
+  const answer = (choice: string, note: string | null = null) => {
+    if (sent()) return;
+    setSent(true);
+    resolve([props.d], choice, note);
+  };
   const files = () =>
     m()
       .files.map((f) => (f.added ? `${f.path} (+${f.added})` : f.path))
@@ -24,7 +55,7 @@ export function MergeAsk(props: { d: Decision; m: Merge }) {
   return (
     <section class="wi-decision merge-ask" aria-label={t("merge.aria")}>
       <header class="merge-head">
-        <h3>{t("merge.title", { what: m().summary || m().ticket })}</h3>
+        <h3>{t("merge.title", { what: m().summary || m().ticket || props.what || "" })}</h3>
         <Show when={m().steps > 0}>
           <small class="muted">
             {t("merge.step", {
@@ -35,6 +66,10 @@ export function MergeAsk(props: { d: Decision; m: Merge }) {
           </small>
         </Show>
       </header>
+      <Show when={green() && props.d.why}>{(why) => <p>{say(why())}</p>}</Show>
+      <Show when={legacy()}>
+        <p class="muted">{t("merge.legacy")}</p>
+      </Show>
       <Show when={m().deps.length > 0}>
         <p>
           {t("merge.why_deps", { n: m().deps.length })}
@@ -65,11 +100,11 @@ export function MergeAsk(props: { d: Decision; m: Merge }) {
           when={refusing()}
           fallback={
             <>
-              <button class="btn primary" type="button" onClick={() => resolve([props.d], "merge")}>
+              <button class="btn primary" type="button" disabled={sent()} onClick={() => answer("merge")}>
                 {t("merge.merge")}
               </button>
-              <button class="btn" type="button" onClick={() => setRefusing(true)}>
-                {t("merge.refuse")}
+              <button class="btn" type="button" disabled={sent()} onClick={() => setRefusing(true)}>
+                {t("merge.refuse_open")}
               </button>
             </>
           }
@@ -77,10 +112,13 @@ export function MergeAsk(props: { d: Decision; m: Merge }) {
           <button
             class="btn primary"
             type="button"
-            disabled={reason().trim() === ""}
-            onClick={() => resolve([props.d], "rework", reason().trim())}
+            disabled={sent() || reason().trim() === ""}
+            onClick={() => answer("rework", reason().trim())}
           >
             {t("merge.refuse")}
+          </button>
+          <button class="btn" type="button" onClick={() => setRefusing(false)}>
+            {t("decide.back")}
           </button>
         </Show>
         <Show when={m().session}>

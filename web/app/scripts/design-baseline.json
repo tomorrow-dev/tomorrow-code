@@ -33,7 +33,7 @@
   "spacing": {
     "src/pages/autonomie/autonomie.css": 9,
     "src/pages/backlog/backlog.css": 4,
-    "src/pages/backlog/work.css": 23,
+    "src/pages/backlog/work.css": 22,
     "src/pages/capacite/capacite.css": 10,
     "src/pages/code/code.css": 41,
     "src/pages/delivery/delivery.css": 10,

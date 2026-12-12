@@ -204,34 +204,32 @@
   border: 1px solid var(--strong);
   border-radius: var(--radius-card);
 }
-.wi-opts {
-  display: grid;
-  gap: 8px;
-}
-.wi-opt {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.wi-opt.rec {
-  border-color: var(--strong);
-}
-.wi-opt small {
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}
 .wi-acts {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+.wi-turn {
+  display: grid;
+  gap: var(--sp-3);
+  padding: 16px;
+  border: 1px solid var(--strong);
+  border-radius: var(--radius-card);
+}
+.wi-turn-h {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.wi-turn .wi-decision {
+  padding: 0;
+  border: 0;
+}
+.wi-turn .wi-decision + .wi-decision {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
 }
 /* Les idées, une à la fois. */
 .wt-back {

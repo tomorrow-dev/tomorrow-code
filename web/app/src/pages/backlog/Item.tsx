@@ -26,7 +26,7 @@ import { Markdown } from "../session/Markdown";
 import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { dayLabel, ProjectTag, StatusIcon } from "./List";
-import { MergeAsk, mergeOf } from "./MergeAsk";
+import { legacyMergeOf, MergeAsk, mergeOf } from "./MergeAsk";
 import { dueOf, GROUPS, groupOf } from "./rows";
 import { blockedWhy, story } from "./story";
 
@@ -143,13 +143,12 @@ export default function Item(props: {
   const waits = () =>
     state.decisions.filter((d) => d.project === item().project && itemOfTicket(d.ticket) === item().id);
   const proved = () => item().criteria.filter((c) => c.proof !== null).length;
-  const [pick, setPick] = createSignal(0);
   const [comment, setComment] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   createEffect(
     on(
       () => item().id,
-      () => setPick(0),
+      () => setBusy(false),
       { defer: true },
     ),
   );
@@ -233,27 +232,29 @@ export default function Item(props: {
     props.changed();
   };
 
-  /** The two answers of a decision: what each one does is said under it. */
-  const options = (): { title: Key; says: Key; run: () => Promise<unknown> }[] => {
+  /** The two answers of a decision, the first one the suggestion: each button says what it does. */
+  const options = (): { title: Key; run: () => Promise<unknown> }[] => {
     const was = item().status;
     if (group().id === "ideas")
       return [
-        { title: "wi.idea_yes", says: "wi.idea_yes_says", run: () => setStatus("todo") },
-        { title: "wi.idea_no", says: "wi.idea_no_says", run: () => remove() },
+        { title: "wi.idea_yes", run: () => setStatus("todo") },
+        { title: "wi.idea_no", run: () => remove() },
       ];
     return [
-      { title: "wi.review_yes", says: "wi.review_yes_says", run: () => setStatus("done") },
-      {
-        title: "wi.review_no",
-        says: "wi.review_no_says",
-        run: () => setStatus(was === "test" ? "doing" : was),
-      },
+      { title: "ip.validate", run: () => setStatus("done") },
+      { title: "ip.rework", run: () => setStatus(was === "test" ? "doing" : was) },
     ];
   };
   const decides = () => group().id === "ideas" || group().id === "review";
-  const sayOk = async () => {
+  /** The proofs of every criterion hold. */
+  const green = () => item().criteria.length > 0 && proved() === item().criteria.length;
+  /** Something waits for the person on this ticket: the block « À toi » shows. */
+  const turn = () => waits().length > 0 || decides() || item().status === "blocked";
+  /** One answer only: the buttons stay off until it is applied. */
+  const act = async (run: () => Promise<unknown>) => {
+    if (busy()) return;
     setBusy(true);
-    await options()[pick()]?.run();
+    await run();
     setBusy(false);
   };
 
@@ -344,80 +345,77 @@ export default function Item(props: {
       <Show when={item().body}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
       <Show when={item().proof?.summary}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
 
-      <For each={waits()}>
-        {(d) => (
-          <Show
-            when={mergeOf(d)}
-            keyed
-            fallback={
-              <section class="wi-decision" aria-label={t("wi.decision")}>
-                <h3>{sayText(d.title)}</h3>
-                <Show when={d.recommended}>
-                  {(rec) => (
-                    <p>
-                      <span class="rec">{t("decide.recommended")}</span> {sayText(rec())}
-                    </p>
+      <Show when={turn()}>
+        <section class="wi-turn" aria-label={t("ip.turn")}>
+          <h3 class="wi-turn-h">{t("ip.turn")}</h3>
+          <For each={waits()}>
+            {(d) => (
+              <Show
+                when={mergeOf(d) ?? legacyMergeOf(d)}
+                keyed
+                fallback={
+                  <section class="wi-decision" aria-label={t("wi.decision")}>
+                    <h3>{sayText(d.title)}</h3>
+                    <Show when={d.why ?? d.context}>{(why) => <p>{sayText(why())}</p>}</Show>
+                    <div class="wi-acts">
+                      <button
+                        class="btn primary"
+                        type="button"
+                        disabled={busy()}
+                        onClick={() => {
+                          setBusy(true);
+                          resolve([d]);
+                        }}
+                      >
+                        {sayText(d.recommended ?? d.action)}
+                      </button>
+                    </div>
+                  </section>
+                }
+              >
+                {(m) => <MergeAsk d={d} m={m} what={plainText(item().title)} green={green()} />}
+              </Show>
+            )}
+          </For>
+          <Show when={decides()}>
+            <section class="wi-decision" aria-label={t("wi.decision")}>
+              <h3>{t(group().id === "ideas" ? "wi.idea_q" : "wi.review_q")}</h3>
+              <div class="wi-acts">
+                <For each={options()}>
+                  {(o, i) => (
+                    <button
+                      class="btn"
+                      classList={{ primary: i() === 0 }}
+                      type="button"
+                      disabled={busy()}
+                      onClick={() => void act(o.run)}
+                    >
+                      {t(o.title)}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </section>
+          </Show>
+          <Show when={item().status === "blocked"}>
+            <section class="wi-decision" aria-label={t("wl.blocked")}>
+              <h3>
+                {blockedWhy(item()) ? t("wi.blocked_why", { why: blockedWhy(item()) }) : t("wi.at_blocked")}
+              </h3>
+              <div class="wi-acts">
+                <button class="btn primary" type="button" disabled={busy()} onClick={() => void relaunch()}>
+                  {t("wi.relaunch")}
+                </button>
+                <Show when={sessions()[0]}>
+                  {(last) => (
+                    <a class="btn" href={href(`/session?s=${last().id}`)}>
+                      {t("wi.last_session")}
+                    </a>
                   )}
                 </Show>
-                <Show when={d.why}>{(why) => <p>{sayText(why())}</p>}</Show>
-                <div class="wi-acts">
-                  <button class="btn primary" type="button" onClick={() => resolve([d])}>
-                    {sayText(d.action)}
-                  </button>
-                </div>
-              </section>
-            }
-          >
-            {(m) => <MergeAsk d={d} m={m} />}
+              </div>
+            </section>
           </Show>
-        )}
-      </For>
-
-      <Show when={decides()}>
-        <section class="wi-decision" aria-label={t("wi.decision")}>
-          <h3>{t(group().id === "ideas" ? "wi.idea_q" : "wi.review_q")}</h3>
-          <div class="wi-opts" role="radiogroup">
-            <For each={options()}>
-              {(o, i) => (
-                <button
-                  class="wi-opt"
-                  classList={{ rec: pick() === i() }}
-                  type="button"
-                  role="radio"
-                  aria-checked={pick() === i()}
-                  onClick={() => setPick(i())}
-                >
-                  <b>{t(o.title)}</b>
-                  <small>{t(o.says)}</small>
-                </button>
-              )}
-            </For>
-          </div>
-          <div class="wi-acts">
-            <button class="btn primary" type="button" disabled={busy()} onClick={() => void sayOk()}>
-              {t("wi.ok")}
-            </button>
-          </div>
-        </section>
-      </Show>
-
-      <Show when={item().status === "blocked"}>
-        <section class="wi-decision" aria-label={t("wl.blocked")}>
-          <h3>
-            {blockedWhy(item()) ? t("wi.blocked_why", { why: blockedWhy(item()) }) : t("wi.at_blocked")}
-          </h3>
-          <div class="wk-acts">
-            <button class="btn sm primary" type="button" disabled={busy()} onClick={() => void relaunch()}>
-              {t("wi.relaunch")}
-            </button>
-            <Show when={sessions()[0]}>
-              {(last) => (
-                <a class="btn sm" href={href(`/session?s=${last().id}`)}>
-                  {t("wi.last_session")}
-                </a>
-              )}
-            </Show>
-          </div>
         </section>
       </Show>
 
