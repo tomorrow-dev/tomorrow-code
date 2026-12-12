@@ -274,7 +274,7 @@ fn unit_text(exe: &Path, log: &Path, path: Option<&str>) -> String {
     format!(
         "[Unit]\nDescription=Tomorrow Code background sessions\n\n[Service]\n{env}\
          ExecStart={} daemon --log-file {} run --origin service\n\
-         Restart=on-failure\nKillMode=process\n\n[Install]\nWantedBy=default.target\n",
+         Restart=on-failure\nKillMode=mixed\nTimeoutStopSec=30\n\n[Install]\nWantedBy=default.target\n",
         exe.display(),
         log.display()
     )

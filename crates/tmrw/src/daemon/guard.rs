@@ -349,11 +349,12 @@ fn hand_over(stream: &UnixStream, master: &OwnedFd, pid: u32, replay: &[u8]) -> 
     stream.write_all(replay)
 }
 
-/// Whether the end line `{"exit":…}` says a signal ended the program: it has no exit code.
+/// Whether the end line `{"exit":…}` says a signal ended the program: it has no exit code, or
+/// the code of a program that ends itself on SIGTERM, SIGINT or SIGHUP (tmrw exits 143).
 fn exit_killed(text: &str) -> bool {
     text.lines()
         .find_map(|line| serde_json::from_str::<Value>(line).ok())
-        .is_some_and(|end| end["exit"] == -1)
+        .is_some_and(|end| matches!(end["exit"].as_i64(), Some(-1 | 129 | 130 | 143)))
 }
 
 /// What the end line `{"exit":…,"signal":…}` says of a failure: the exit code, or the signal
@@ -403,6 +404,7 @@ mod tests {
     #[test]
     fn an_end_without_exit_code_was_a_signal() {
         assert!(exit_killed("{\"exit\":-1}\n"));
+        assert!(exit_killed("{\"exit\":143,\"signal\":null}\n"));
         assert!(!exit_killed("{\"exit\":1}\n"));
         assert!(!exit_killed("{\"exit\":0}\n"));
         assert!(exit_success("{\"exit\":0}\n"));

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use futures::future::BoxFuture;
@@ -34,6 +34,20 @@ const REAP_CHECK: Duration = Duration::from_secs(60);
 const CRITICAL_SHARE: u64 = 20;
 /// Why a command reaped under memory pressure ended, as Claude Code says it.
 pub(crate) const MEMORY_PRESSURE: &str = "stopped because the system is running low on memory";
+
+/// The commands of every [`Shells`] of the process, for [`Shells::kill_live`]: a process that
+/// exits at once (a signal) drops none of them.
+static LIVE: Mutex<Vec<Weak<Mutex<HashMap<String, Running>>>>> = Mutex::new(Vec::new());
+
+fn registered() -> Arc<Mutex<HashMap<String, Running>>> {
+    let running = Arc::<Mutex<HashMap<String, Running>>>::default();
+    let mut live = LIVE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    live.retain(|weak| weak.strong_count() > 0);
+    live.push(Arc::downgrade(&running));
+    running
+}
 
 /// The background commands of a session tree. Clones of the `Arc` share them; whatever still runs
 /// when the last one is dropped is killed.
@@ -186,7 +200,7 @@ impl Shells {
         Arc::new(Self {
             dir,
             next: AtomicUsize::new(1),
-            running: Arc::default(),
+            running: registered(),
             background: None,
         })
     }
@@ -196,7 +210,7 @@ impl Shells {
         let shells = Arc::new(Self {
             dir,
             next: AtomicUsize::new(1),
-            running: Arc::default(),
+            running: registered(),
             background: Some(background.clone()),
         });
         background.watch_shells(&shells);
@@ -544,6 +558,24 @@ impl Shells {
     pub fn stop_monitors(&self, session: &str) {
         for task in self.lock().values() {
             if task.session == session && task.streams == Streams::Piped {
+                task.stopped.ask();
+                kill_group(task.pid);
+            }
+        }
+    }
+
+    /// Kills the commands of every [`Shells`] of the process: a worker that ends on SIGTERM
+    /// leaves no dev server behind in the service's cgroup.
+    pub fn kill_live() {
+        let live = LIVE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for running in live.iter().filter_map(Weak::upgrade) {
+            for task in running
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .values()
+            {
                 task.stopped.ask();
                 kill_group(task.pid);
             }

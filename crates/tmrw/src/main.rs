@@ -100,6 +100,7 @@ async fn end_subagents_on_signal() {
     };
     let _ = tokio::task::spawn_blocking(|| tmrw_core::end_live_subagents(EXIT_JOURNAL_WAIT)).await;
     tokio::time::sleep(SIGNAL_GRACE).await;
+    tmrw_tools::Shells::kill_live();
     std::process::exit(code);
 }
 
