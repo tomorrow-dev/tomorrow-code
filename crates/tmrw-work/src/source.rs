@@ -152,4 +152,15 @@ pub trait TicketSource {
         ticket: &TicketRef,
         assignee: Option<&str>,
     ) -> impl Future<Output = Result<(), Error>> + Send;
+
+    /// Writes `summary` as the one comment tmrw keeps on a ticket of an external tool (ADR 0023:
+    /// state, criteria x/y, pending question, tmrw link), replacing the one it wrote before. A
+    /// source that is the reference itself has nowhere to report and does nothing.
+    fn report(
+        &mut self,
+        _ticket: &TicketRef,
+        _summary: &str,
+    ) -> impl Future<Output = Result<(), Error>> + Send {
+        async { Ok(()) }
+    }
 }

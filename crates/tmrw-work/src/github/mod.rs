@@ -21,6 +21,9 @@ use tmrw_policy::{Decision, TrackerWrite, tracker_write};
 pub(crate) use wire::{Client, parse_time};
 use wire::{Issue, WORKING_LABEL};
 
+/// The mark that finds the summary comment tmrw keeps on an issue.
+const SUMMARY_MARK: &str = "<!-- tmrw:summary -->";
+
 /// The issues of one repository.
 pub struct GithubSource {
     id: String,
@@ -280,5 +283,30 @@ impl TicketSource for GithubSource {
         self.fresh(number).await?;
         let assignees: Vec<&str> = assignee.into_iter().collect();
         self.patch(number, json!({ "assignees": assignees })).await
+    }
+
+    async fn report(&mut self, ticket: &TicketRef, summary: &str) -> Result<(), Error> {
+        let number = Self::number(ticket)?;
+        self.permit(TrackerWrite::Take).await?;
+        let comments = self
+            .client
+            .pages(&self.path(&format!("issues/{number}/comments")))
+            .await?;
+        let body = json!({ "body": format!("{SUMMARY_MARK}\n{summary}") });
+        let mine = comments.iter().find_map(|c| {
+            let body = c["body"].as_str()?;
+            body.starts_with(SUMMARY_MARK).then(|| c["id"].as_u64())?
+        });
+        match mine {
+            Some(id) => {
+                let path = self.path(&format!("issues/comments/{id}"));
+                self.client.send(Method::PATCH, &path, Some(body)).await?;
+            }
+            None => {
+                let path = self.path(&format!("issues/{number}/comments"));
+                self.client.send(Method::POST, &path, Some(body)).await?;
+            }
+        }
+        self.remembered(number).await
     }
 }

@@ -84,4 +84,8 @@ impl TicketSource for Remote {
     async fn assign(&mut self, ticket: &TicketRef, assignee: Option<&str>) -> Result<(), Error> {
         each!(self, source => source.assign(ticket, assignee).await)
     }
+
+    async fn report(&mut self, ticket: &TicketRef, summary: &str) -> Result<(), Error> {
+        each!(self, source => source.report(ticket, summary).await)
+    }
 }
