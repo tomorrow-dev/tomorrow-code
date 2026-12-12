@@ -232,6 +232,15 @@ export default function SessionPage() {
     void send({ cmd: "session", session: id, command: { type: "diff", scope: "session" } });
     setDiffOpen({ from: "git", scope: "session" });
   };
+  /** A link with `diff=1` (« Voir le diff » of a merge request) opens the diff once the session is read. */
+  createEffect(
+    on(
+      () => param("diff") === "1" && d()?.head.id,
+      (ready) => {
+        if (ready) openDiff();
+      },
+    ),
+  );
   const undoTurn = () => {
     const id = d()?.head.id;
     if (!id) return;

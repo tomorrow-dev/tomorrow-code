@@ -4715,6 +4715,35 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
                 options: options.clone(),
             }],
         },
+        _ if entry.kind == InboxKind::Merge && question["step"].is_u64() => {
+            let count = |key: &str| u32::try_from(question[key].as_u64().unwrap_or(0)).unwrap_or(0);
+            Detail::Merge {
+                session: entry.session.0.clone(),
+                summary: text(pick("summary")).unwrap_or_default(),
+                ticket: text(pick("subject")).unwrap_or_default(),
+                step: count("step"),
+                steps: count("steps"),
+                deps: question["deps"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|dep| dep.as_str().map(str::to_owned))
+                    .collect(),
+                proved: count("proved"),
+                criteria: count("criteria"),
+                files: question["files"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|file| {
+                        Some(tmrw_web_types::MergeFile {
+                            path: file["path"].as_str()?.to_owned(),
+                            added: file["added"].as_u64().and_then(|n| u32::try_from(n).ok()),
+                        })
+                    })
+                    .collect(),
+            }
+        }
         _ if entry.kind == InboxKind::Notice => {
             let file = question["file"].as_str().map(str::to_owned);
             Detail::Notice {

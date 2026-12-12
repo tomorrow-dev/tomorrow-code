@@ -289,6 +289,50 @@ pub(super) fn adds_dependency(worktree: &Path) -> bool {
     })
 }
 
+/// The files a PR of `worktree` changes since the base, with the lines each adds, and the
+/// dependencies its manifests add (`name version`): what a merge request shows.
+pub(super) fn change(worktree: &Path) -> (Vec<(String, Option<u32>)>, Vec<String>) {
+    let range = format!("{}...HEAD", base(worktree));
+    let files = git(worktree, &["diff", "--numstat", &range])
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| {
+            let mut cols = line.split('\t');
+            let added = cols.next()?.parse().ok();
+            Some((cols.nth(1)?.to_owned(), added))
+        })
+        .collect();
+    let manifests = ["package.json", "Cargo.toml", "pyproject.toml", "go.mod"];
+    let mut args = vec!["diff", "-U0", range.as_str(), "--"];
+    args.extend(manifests);
+    let deps = git(worktree, &args)
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| line.starts_with('+') && !line.starts_with("+++"))
+        .filter_map(|line| dependency(&line[1..]))
+        .collect();
+    (files, deps)
+}
+
+/// `name version` from a line a manifest adds (`"name": "^1.2"`, `name = "1.2"`,
+/// `name = { version = "1.2" … }`); `None` for any other line.
+fn dependency(line: &str) -> Option<String> {
+    let (name, rest) = line.split_once([':', '='])?;
+    let name = name.trim().trim_matches('"');
+    if name.is_empty() || name.contains(' ') || name == "version" || name == "name" {
+        return None;
+    }
+    let rest = rest.trim().trim_end_matches(',');
+    let version = match rest.strip_prefix('{') {
+        Some(table) => table.split_once("version")?.1.split('"').nth(1)?,
+        None => rest.strip_prefix('"')?.split('"').next()?,
+    };
+    let version = version.trim_start_matches(['^', '~', '=']);
+    version
+        .starts_with(|c: char| c.is_ascii_digit())
+        .then(|| format!("{name} {version}"))
+}
+
 pub(super) const HOLD_VALIDATE: &str = "waits for your validation (pilot « Je valide »)";
 pub(super) const HOLD_TRUST: &str =
     "waits for your validation (a project that has not earned it yet)";

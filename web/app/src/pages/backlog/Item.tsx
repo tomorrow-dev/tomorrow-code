@@ -26,6 +26,7 @@ import { Markdown } from "../session/Markdown";
 import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { dayLabel, ProjectTag, StatusIcon } from "./List";
+import { MergeAsk, mergeOf } from "./MergeAsk";
 import { dueOf, GROUPS, groupOf } from "./rows";
 import { blockedWhy, story } from "./story";
 
@@ -345,22 +346,30 @@ export default function Item(props: {
 
       <For each={waits()}>
         {(d) => (
-          <section class="wi-decision" aria-label={t("wi.decision")}>
-            <h3>{sayText(d.title)}</h3>
-            <Show when={d.recommended}>
-              {(rec) => (
-                <p>
-                  <span class="rec">{t("decide.recommended")}</span> {sayText(rec())}
-                </p>
-              )}
-            </Show>
-            <Show when={d.why}>{(why) => <p>{sayText(why())}</p>}</Show>
-            <div class="wi-acts">
-              <button class="btn primary" type="button" onClick={() => resolve([d])}>
-                {sayText(d.action)}
-              </button>
-            </div>
-          </section>
+          <Show
+            when={mergeOf(d)}
+            keyed
+            fallback={
+              <section class="wi-decision" aria-label={t("wi.decision")}>
+                <h3>{sayText(d.title)}</h3>
+                <Show when={d.recommended}>
+                  {(rec) => (
+                    <p>
+                      <span class="rec">{t("decide.recommended")}</span> {sayText(rec())}
+                    </p>
+                  )}
+                </Show>
+                <Show when={d.why}>{(why) => <p>{sayText(why())}</p>}</Show>
+                <div class="wi-acts">
+                  <button class="btn primary" type="button" onClick={() => resolve([d])}>
+                    {sayText(d.action)}
+                  </button>
+                </div>
+              </section>
+            }
+          >
+            {(m) => <MergeAsk d={d} m={m} />}
+          </Show>
         )}
       </For>
 

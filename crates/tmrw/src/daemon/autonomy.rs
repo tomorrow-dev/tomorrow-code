@@ -44,6 +44,8 @@ const GRANT: &str = "OK";
 const LATER: &str = "Plus tard";
 const SUPERVISION_OF: &str = "supervision of node ";
 const PACED_PROVIDER: &str = "anthropic";
+/// The answer « Ne pas fusionner » gives a merge: the agent works again with the reason.
+const REWORK: &str = "rework";
 /// The task list is required in autonomous work: the node goes back to its executor while a task
 /// of it is open.
 /// How the executor names its work to the person.
@@ -1340,6 +1342,23 @@ impl Executor {
             .map_or(0, |elapsed| elapsed.as_millis() as i64);
         // A merge asked again replaces the question asked before, which would stay in « À toi ».
         close_merge_question(&self.journal, pr.id);
+        let steps: Vec<NodeId> = self
+            .graph
+            .nodes()
+            .filter(|node| node.kind == NodeKind::Pr && node.ticket == pr.ticket)
+            .map(|node| node.id)
+            .collect();
+        let step = steps
+            .iter()
+            .position(|id| *id == pr.id)
+            .map_or(1, |n| n + 1);
+        let criteria = self.criteria(pr);
+        let proved = criteria.iter().filter(|criterion| criterion.passes).count();
+        let (files, deps) = pr
+            .worktree
+            .as_deref()
+            .map(|worktree| review::change(Path::new(worktree)))
+            .unwrap_or_default();
         Journal::open(&self.journal)?.record_inbox(&InboxEntry {
             id: id.clone(),
             session: SessionId(pr.session_id.clone().unwrap_or_default()),
@@ -1350,6 +1369,17 @@ impl Executor {
                 "subject": subject,
                 "hold": why,
                 "mission": mission,
+                "summary": node_subject(&pr.title),
+                "step": step,
+                "steps": steps.len().max(step),
+                "proved": proved,
+                "criteria": criteria.len(),
+                "deps": deps,
+                "files": files
+                    .iter()
+                    .map(|(path, added)| json!({ "path": path, "added": added }))
+                    .collect::<Vec<_>>(),
+                "node": pr.id.0,
             }),
             recommendation: Some(json!("merge")),
             reversible: false,
@@ -1416,14 +1446,34 @@ impl Executor {
             return;
         };
         for (node, question) in waiting {
-            let answered = journal
+            let entry = journal
                 .inbox_entry(&question)
                 .ok()
                 .flatten()
-                .is_some_and(|entry| {
-                    matches!(entry.state, InboxState::Settled | InboxState::Applied)
+                .filter(|entry| matches!(entry.state, InboxState::Settled | InboxState::Applied));
+            let answered = entry.is_some();
+            // « Ne pas fusionner » answers `rework` with a short reason: the agent works again.
+            let refused = entry
+                .and_then(|entry| entry.answer)
+                .filter(|answer| answer["choice"] == REWORK)
+                .map(|answer| {
+                    answer["text"]
+                        .as_str()
+                        .unwrap_or("no reason given")
+                        .to_owned()
                 });
-            if answered {
+            if let Some(reason) = refused {
+                let _ = std::fs::remove_file(review::side_file(&self.journal, "merge", node.id.0));
+                let report = format!(
+                    "The person did not merge this work: {reason}. Rework it without what they \
+                     refused, or propose an alternative."
+                );
+                let _ = std::fs::write(
+                    review::side_file(&self.journal, "report", node.id.0),
+                    report,
+                );
+                let _ = self.graph.requeue(node.id);
+            } else if answered {
                 let _ = std::fs::remove_file(review::side_file(&self.journal, "merge", node.id.0));
                 let session = node.session_id.clone().unwrap_or_default();
                 let _ = self.merge(&node, &session);

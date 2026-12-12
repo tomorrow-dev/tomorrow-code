@@ -18,6 +18,7 @@ import { Icon } from "../../shell/Icon";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
+import { MergeAsk, mergeOf } from "../backlog/MergeAsk";
 import { answer, Choices } from "./Answers";
 import { questionsOf } from "./choices";
 import {
@@ -473,7 +474,10 @@ export default function DecisionScreen() {
                 <h2 class="ds-q">
                   <Code text={decisionTitle(d())} />
                 </h2>
-                <Show when={mode() === "ask"}>
+                <Show when={mergeOf(d())} keyed>
+                  {(m) => <MergeAsk d={d()} m={m} />}
+                </Show>
+                <Show when={mode() === "ask" && !mergeOf(d())}>
                   <Show
                     when={framing(d()) ? questionsOf(d())[qi()] : undefined}
                     fallback={

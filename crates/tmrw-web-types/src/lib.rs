@@ -152,6 +152,20 @@ pub enum Detail {
         file: Option<String>,
         download: Option<String>,
     },
+    /// A merge that waits for the person (spec 5 § 5 bis): what changes, which step of which
+    /// ticket, the dependencies it adds, the proofs of the card and the files it touches.
+    Merge {
+        /// The session that did the work: « Voir le diff » opens it.
+        session: String,
+        summary: String,
+        ticket: String,
+        step: u32,
+        steps: u32,
+        deps: Vec<String>,
+        proved: u32,
+        criteria: u32,
+        files: Vec<MergeFile>,
+    },
     Permission {
         command: String,
         note: String,
@@ -159,6 +173,14 @@ pub enum Detail {
         #[serde(default)]
         proposal: Option<String>,
     },
+}
+
+/// A file a merge touches, with the lines it adds when git counts them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MergeFile {
+    pub path: String,
+    pub added: Option<u32>,
 }
 
 /// A verified proof of a delivery; `secs` is how long the check took.
