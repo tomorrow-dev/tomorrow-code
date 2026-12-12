@@ -111,6 +111,7 @@ pub(super) fn read(
     parallel: impl Fn(&Path) -> usize,
 ) -> Backlog {
     let mut steps = tmrw_store::ticket_steps(graph).unwrap_or_default();
+    let ledger = tmrw_store::MissionLedger::open(graph).ok();
     let done_at: std::collections::BTreeMap<&str, i64> = journal
         .deliveries
         .iter()
@@ -176,7 +177,11 @@ pub(super) fn read(
                 .then(|| done_at.get(ticket(root, &item.id).as_str()).copied())
                 .flatten();
             let steps = steps.remove(&ticket(root, &item.id)).unwrap_or_default();
-            web_item(&store, item, &items, &project, done, steps)
+            let mut web = web_item(&store, item, &items, &project, done, steps);
+            if let Some(ledger) = &ledger {
+                prove_live(&mut web.criteria, ledger, &ticket(root, &item.id));
+            }
+            web
         }));
         if let (Ok(wip), Ok(board)) = (store.wip_limit(parallel(root)), store.board()) {
             backlog.wip.insert(
@@ -212,6 +217,27 @@ pub(super) fn read(
         );
     }
     backlog
+}
+
+/// What a criterion proven in the background shows until a proof is written (ADR 0023).
+const LIVE_PROOF: &str = "live";
+
+/// Marks the criteria not proven yet that the background proofs of `mission` see pass, so the
+/// card turns them green as the agent works: the ledger write moves the pilot's stamp, which tells
+/// the pages to read the backlog again.
+fn prove_live(
+    criteria: &mut [BacklogCriterion],
+    ledger: &tmrw_store::MissionLedger,
+    mission: &str,
+) {
+    let Ok(proven) = ledger.criteria(mission) else {
+        return;
+    };
+    for criterion in criteria.iter_mut().filter(|c| c.proof.is_none()) {
+        if proven.iter().any(|p| p.passes && p.text == criterion.text) {
+            criterion.proof = Some(LIVE_PROOF.to_owned());
+        }
+    }
 }
 
 /// The ticket the journal of the pilot keeps for the item `id` of the project `root`.
@@ -1144,6 +1170,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_criterion_the_background_proofs_see_pass_shows_proven() {
+        let dir = tempfile::tempdir().unwrap();
+        let ledger = tmrw_store::MissionLedger::open(&dir.path().join("journal.db")).unwrap();
+        let set = |id: &str, text: &str, passes: bool| {
+            ledger
+                .set_criterion(
+                    "m",
+                    &tmrw_store::Criterion {
+                        id: id.into(),
+                        text: text.into(),
+                        proof_command: Some("true".into()),
+                        passes,
+                    },
+                )
+                .unwrap();
+        };
+        set("1", "a", true);
+        set("2", "b", false);
+        let mut criteria = ["a", "b"].map(|text| BacklogCriterion {
+            text: text.into(),
+            proof: None,
+        });
+        prove_live(&mut criteria, &ledger, "m");
+        assert_eq!(criteria[0].proof.as_deref(), Some(LIVE_PROOF));
+        assert_eq!(criteria[1].proof, None);
+    }
+
+    #[test]
     fn the_health_of_a_milestone_is_judged_from_the_journal_and_written_when_it_changes() {
         let project = tempfile::tempdir().unwrap();
         let data = tempfile::tempdir().unwrap();
@@ -1238,7 +1292,17 @@ mod tests {
             assert!(status.success());
         };
         git(&["init", "-q"]);
-        git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "a"]);
+        git(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "a",
+        ]);
         let tree = tmrw_worktree::home_in(&dir.path().join("data"), &main).join("ab12-x");
         git(&["worktree", "add", "-q", "--detach", tree.to_str().unwrap()]);
         assert!(!tree.starts_with(&main));
