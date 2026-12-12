@@ -9,6 +9,9 @@
 # With TMRW_BUILD_SSH (for example `ssh root@host`) and TMRW_BUILD_USER, the two musl builds run on that host
 # (rsync of the worktree and its web client, `su - $TMRW_BUILD_USER -c cargo zigbuild`, binaries copied back) and the
 # signing and the GitHub release stay here; TMRW_RELEASE_TARGETS (default `x86_64 aarch64`) narrows the targets.
+# The targets build in one cargo run at full parallelism; TMRW_RELEASE_NICE=1 lowers it to nice -n 19 -j 6. The git
+# dependencies (tomorrow-source) are fetched here and copied to the build host, which has no access to them.
+# A stable interrupted after its version commit reached main resumes from that commit when rerun.
 # Needs cargo-zigbuild and zig (cross builds) and minisign. The key is ~/.minisign/tmrw.key (MINISIGN_KEY),
 # its public half crates/tmrw/minisign.pub; create the pair once with
 #   minisign -G -W -p crates/tmrw/minisign.pub -s ~/.minisign/tmrw.key
@@ -34,7 +37,12 @@ work="${TMRW_RELEASE_DIR:-$HOME/.cache/tmrw-release}"
 
 git -C "$root" fetch -q --tags origin
 version="$("$root/release/version.sh" next "$rev")"
-if $stable; then
+resume=false
+if $stable && [ "$(git -C "$root" log -1 --format=%s "$rev")" = "chore(release): v$version" ]; then
+  resume=true
+  notes="$(git -C "$root" show "$rev:CHANGELOG.md" | awk -v h="## $version " 'index($0, h) == 1 { on = 1 } on && /^## / && index($0, h) != 1 { exit } on { print }')"
+  echo "resuming the stable v$version from its version commit $(git -C "$root" rev-parse --short "$rev")" >&2
+elif $stable; then
   # The short « Nouveautés » / « What's new » of `## Unreleased` go to the new section (decision of
   # 2026-12-08); a stable without them does not ship, a nightly never needs them.
   news="$(git -C "$root" show "$rev:CHANGELOG.md" | awk '
@@ -59,8 +67,8 @@ else
   git -C "$root" worktree add -q --detach "$work" "$rev"
 fi
 cd "$work"
-sed -i "0,/^version = \".*\"/s//version = \"$version\"/" Cargo.toml
-if $stable; then
+$resume || sed -i "0,/^version = \".*\"/s//version = \"$version\"/" Cargo.toml
+if $stable && ! $resume; then
   cargo update -q --workspace --offline
   section="$(mktemp)"
   printf '%s\n\n' "$notes" >"$section"
@@ -87,8 +95,18 @@ rm -rf "$out"
 mkdir -p "$out"
 assets=()
 # The released binary embeds the web client: built once, then the `web` feature takes it in.
-nice -n 19 pnpm -C web/app install --frozen-lockfile
-nice -n 19 pnpm -C web/app build
+slow=()
+jobs=()
+if [ "${TMRW_RELEASE_NICE:-0}" = 1 ]; then
+  slow=(nice -n 19)
+  jobs=(-j 6)
+fi
+"${slow[@]}" pnpm -C web/app install --frozen-lockfile
+"${slow[@]}" pnpm -C web/app build
+targets=()
+for arch in ${TMRW_RELEASE_TARGETS:-x86_64 aarch64}; do
+  targets+=(--target "$arch-unknown-linux-musl")
+done
 remote_ssh="${TMRW_BUILD_SSH:-}"
 remote_user="${TMRW_BUILD_USER:-sam}"
 if [ -n "$remote_ssh" ]; then
@@ -96,16 +114,23 @@ if [ -n "$remote_ssh" ]; then
   $remote_ssh "mkdir -p $host_dir && chown -R $remote_user:$remote_user /home/$remote_user/build"
   rsync -a --delete -e "${remote_ssh%% *}" --exclude .git --exclude target --exclude node_modules \
     --exclude web/app/.e2e-build "$work/" "${remote_ssh#* }:$host_dir/"
-  $remote_ssh "chown -R $remote_user:$remote_user /home/$remote_user/build"
+  # The host cannot clone the private git dependencies: fetched here, their git cache goes with the sources.
+  cargo fetch -q --locked
+  cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+  $remote_ssh "mkdir -p /home/$remote_user/.cargo/git"
+  rsync -a -e "${remote_ssh%% *}" "$cargo_home/git/db" "$cargo_home/git/checkouts" \
+    "${remote_ssh#* }:/home/$remote_user/.cargo/git/"
+  $remote_ssh "chown -R $remote_user:$remote_user /home/$remote_user/build /home/$remote_user/.cargo/git"
+  $remote_ssh "su - $remote_user -c '. ~/.cargo/env; export PATH=\$HOME/.local/bin:\$PATH RUSTC_WRAPPER= TMRW_VERSION=$version TMRW_COMMIT=${commit:0:8}; cd build/src && cargo zigbuild --locked ${jobs[*]} --profile dist ${targets[*]} -p tmrw --features web'"
+else
+  "${slow[@]}" cargo zigbuild --locked "${jobs[@]}" --profile dist "${targets[@]}" -p tmrw --features web
 fi
 for arch in ${TMRW_RELEASE_TARGETS:-x86_64 aarch64}; do
   target="$arch-unknown-linux-musl"
   name="tmrw-$target"
   if [ -n "$remote_ssh" ]; then
-    $remote_ssh "su - $remote_user -c '. ~/.cargo/env; export PATH=\$HOME/.local/bin:\$PATH RUSTC_WRAPPER= TMRW_VERSION=$version TMRW_COMMIT=${commit:0:8}; cd build/src && cargo zigbuild -j 8 --profile dist --target $target -p tmrw --features web'"
     scp -q "${remote_ssh#* }:$host_dir/target/$target/dist/tmrw" "$out/$name"
   else
-    nice -n 19 cargo zigbuild -j 6 --profile dist --target "$target" -p tmrw --features web
     cp "target/$target/dist/tmrw" "$out/$name"
   fi
   minisign -S -s "$key" -m "$out/$name" -x "$out/$name.minisig" -t "tmrw $version $target $commit"
