@@ -84,6 +84,12 @@ impl Control {
         }
     }
 
+    /// A worker run with `-p` has no screen and no turn events here: it works from its start to
+    /// its end, and says so at once instead of staying "starting" for the whole run.
+    pub fn works(&self) {
+        Self::report(&self.state, JobState::Working, None);
+    }
+
     fn report(published: &watch::Sender<Published>, state: JobState, waiting_for: Option<String>) {
         published.send_if_modified(|published| {
             let changed = published.state != state || published.waiting_for != waiting_for;

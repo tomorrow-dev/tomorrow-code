@@ -1226,6 +1226,7 @@ async fn session_here(cli: Cli) -> ExitCode {
     if !options.print() {
         return ExitCode::from(interactive::run(&options, env, provider, preflight).await as u8);
     }
+    let _worker = interactive::headless_worker_control(env.cwd.clone());
     // `-p` has nothing to show before it, so it waits for the answer, as it always did.
     for warning in preflight.await {
         eprintln!("Warning: {warning}");

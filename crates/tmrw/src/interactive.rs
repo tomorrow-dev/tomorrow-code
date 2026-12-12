@@ -53,6 +53,14 @@ fn start_control(id: String, cwd: PathBuf) -> Option<crate::daemon::control::Con
     ))
 }
 
+/// The control channel of a worker of the daemon run with `-p`, which works as soon as it runs;
+/// `None` outside a worker. Kept for the run: dropping it tells the daemon the run ended.
+pub fn headless_worker_control(cwd: PathBuf) -> Option<crate::daemon::control::Control> {
+    let control = start_control(std::env::var("TMRW_JOB_ID").ok()?, cwd)?;
+    control.works();
+    Some(control)
+}
+
 /// What the dialog and Shift+Tab do to the permissions of the running session.
 struct Controls(Permissions);
 
