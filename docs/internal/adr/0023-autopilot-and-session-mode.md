@@ -30,6 +30,15 @@ attendait des réponses invisibles.
 - **Création de projet** : directe (formulaire unique, backlog `zwc2`) ; l'Autopilot s'allume ensuite,
   depuis le projet ou une session (« Passer en Autopilot »).
 
+- **Cycle de vie de l'Autopilot** (cadré le 2026-12-12) :
+  - Budget par projet et par jour, en $ ou en % du quota, visible en direct ; à 80 % une ligne « À toi »
+    prévient, à 100 % l'Autopilot se met en pause et le dit, sans rien perdre.
+  - Il travaille jour et nuit ; bouton Pause sur le projet et plage horaire optionnelle.
+  - Plus rien à faire (jalon fini, backlog vide) : il livre un bilan (livré, prouvé, coût, ce qui reste à
+    toi, lien « Essayer ») et passe en veille ; il ne crée jamais de tickets de lui-même.
+  - Notifications web et mobile groupées par vague, jamais une par événement ; réponse depuis la
+    notification.
+
 ## Consequences
 
 Renommage dans le TUI, le web, la CLI (`tmrw pilot` garde son nom en alias de `tmrw autopilot`), la config
