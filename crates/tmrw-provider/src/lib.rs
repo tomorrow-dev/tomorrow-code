@@ -75,7 +75,7 @@ pub fn logout_native(provider: &str) -> Result<(), ProviderError> {
     AuthStore::for_provider(AuthStore::default_path(), provider).remove()
 }
 
-pub use anthropic::{AnthropicConfig, AnthropicProvider};
+pub use anthropic::{AnthropicConfig, AnthropicProvider, HARNESS_LINE};
 pub use auth::{
     AuthStore, LoginAttempt, OAuthEndpoints, OAuthTokens, StoredCredential,
     claude_credentials_path, codex_auth_path, fork_auth_path, gemini_cli_path, login,

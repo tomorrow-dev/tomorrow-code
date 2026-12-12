@@ -5,7 +5,7 @@ use futures::StreamExt;
 use serde_json::{Value, json};
 use tmrw_provider::{
     AnthropicProvider, ApiKeyHelper, Compaction, ContentBlock, DEFAULT_HELPER_TTL, ErrorKind,
-    Feature, Message, Provider, Recorded, Request, ResultBlock, Role, Secret, ServerClearing,
+    Feature, HARNESS_LINE, Message, Provider, Recorded, Request, ResultBlock, Role, Secret, ServerClearing,
     SharedMessage, StopReason, StreamEvent, ThinkingKeep, ToolContent, ToolSpec, ToolUseClearing,
     Usage,
 };
@@ -125,7 +125,10 @@ async fn oauth_request_carries_the_claude_code_identity() {
     );
     assert_eq!(body["system"].as_array().unwrap().len(), 2);
     // The caller's system prompt moves to the first user message.
-    assert_eq!(body["messages"][0]["content"][0]["text"], "Be brief.\n\n");
+    assert_eq!(
+        body["messages"][0]["content"][0]["text"],
+        format!("{HARNESS_LINE}\nBe brief.\n\n")
+    );
     assert_eq!(
         body["messages"][0]["content"][1]["text"],
         "Weather in Paris?"
@@ -788,7 +791,10 @@ async fn oauth_breakpoints_cover_tools_moved_system_and_last_block() {
         ]
     );
     let body: Value = serde_json::from_str(&bodies[0]).unwrap();
-    assert_eq!(body["messages"][0]["content"][0]["text"], "Be brief.\n\n");
+    assert_eq!(
+        body["messages"][0]["content"][0]["text"],
+        format!("{HARNESS_LINE}\nBe brief.\n\n")
+    );
     assert_eq!(body["messages"][4]["content"][0]["type"], "tool_result");
 }
 
@@ -1002,7 +1008,10 @@ async fn a_frozen_context_carries_a_1h_breakpoint_after_the_moved_system_prompt(
         ]
     );
     let body: Value = serde_json::from_str(&bodies[0]).unwrap();
-    assert_eq!(body["messages"][0]["content"][0]["text"], "Be brief.\n\n");
+    assert_eq!(
+        body["messages"][0]["content"][0]["text"],
+        format!("{HARNESS_LINE}\nBe brief.\n\n")
+    );
     assert_eq!(
         body["messages"][0]["content"][1]["text"],
         "<system-reminder>project</system-reminder>"
@@ -1186,7 +1195,10 @@ async fn a_pasted_image_goes_out_as_a_base64_image_block_before_the_text() {
     let body: Value = serde_json::from_str(&bodies[0]).unwrap();
     // An OAuth request carries the system prompt in its first block.
     let blocks = &body["messages"][0]["content"];
-    assert_eq!(blocks[0]["text"], "Be brief.\n\n");
+    assert_eq!(
+        blocks[0]["text"],
+        format!("{HARNESS_LINE}\nBe brief.\n\n")
+    );
     assert_eq!(
         blocks[1],
         json!({

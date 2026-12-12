@@ -36,6 +36,10 @@ const CLI_VERSION: &str = "2.1.280";
 pub(crate) const USER_AGENT: &str = "claude-cli/2.1.280 (external, sdk-cli)";
 /// Subscription requests must open the system prompt with this exact identity block.
 const IDENTITY: &str = "You are Claude Code, Anthropic's official CLI for Claude.";
+/// The first line of the system prompt moved under OAuth: the endpoint demands [`IDENTITY`], this
+/// line says which harness actually runs. Constant, so the cached prefix does not move.
+pub const HARNESS_LINE: &str = "The harness is Tomorrow Code (tmrw), compatible with Claude Code; \
+    where they differ, the tmrw rules below take precedence.";
 const OAUTH_BETAS: &str = "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14";
 /// Adds `thinking.block_binding` to the request and `input_transformations` to the response.
 const BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
@@ -1209,7 +1213,7 @@ fn write_system(
     let mut value = json.clone();
     value["content"].as_array_mut()?.insert(
         0,
-        json!({ "type": "text", "text": format!("{}\n\n", request.system) }),
+        json!({ "type": "text", "text": format!("{HARNESS_LINE}\n{}\n\n", request.system) }),
     );
     value["content"][0]["cache_control"] = cache_control(PREFIX_TTL);
     rebuilt.insert(index, value);
