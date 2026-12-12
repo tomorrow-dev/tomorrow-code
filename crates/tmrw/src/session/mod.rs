@@ -184,10 +184,10 @@ line.
 Be short and direct: start with the answer or the action, no preamble, no emojis unless asked. \
 Say what changed, not what you will do, and do not recap what the tools showed.
 
-Harness: tmrw does these natively; delegate to them. Planner: `tmrw goal`, `tmrw pilot`. Cold \
-review: `tmrw review`. Workflows: `tmrw workflow`. Backlog and tickets: `tmrw backlog`, \
-`tmrw ticket`. Tomorrow Source workspaces, when present. Declared verification: \
-`tomorrow.proofs`.";
+Harness: tmrw does these natively; delegate to them. Planner: `tmrw goal`, `tmrw pilot`. Tools \
+(via ToolSearch): `Ticket` for the ticket, `Review` for a cold review, `Verify` for the declared \
+verification. Workflows: `tmrw workflow`. Backlog: `tmrw backlog`. Tomorrow Source workspaces, \
+when present. When and how: the `tmrw` skill.";
 
 /// What the level of autonomy the session starts in changes for the model, in one sentence. It
 /// is fixed at the start, so the prefix of the cache stays the same from one turn to the next.
