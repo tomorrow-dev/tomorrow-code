@@ -1596,6 +1596,15 @@ impl Permissions {
             let outcome = Ok(Admitted::asked(input));
             return Admission::granted(outcome, tool, Grantor::Person);
         }
+        // The daily commands of a project (reads, builds, tests, local git) pass by rule in auto
+        // mode: the judge is only for the doubt, the sandbox stays the barrier.
+        if matches!(ask.kind(), AskKind::Mode)
+            && self.mode() == PermissionMode::Auto
+            && !self.injection_marked()
+            && Policy::is_routine_call(tool, &input)
+        {
+            return Admission::of(Ok(Admitted::asked(input))).after(security);
+        }
         if matches!(ask.kind(), AskKind::Mode | AskKind::Untrusted)
             && let Some(zone) = self.judge.get()
         {

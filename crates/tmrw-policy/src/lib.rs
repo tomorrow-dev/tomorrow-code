@@ -740,6 +740,58 @@ impl Policy {
         }
     }
 
+    /// A Bash call of the daily work of a project, settled by rule without the judge: every
+    /// command only reads, or is a build, a test, a check or a local git step (#hfpp). Nothing
+    /// written by redirect outside `/dev`, no substitution, no unknown prefix, no `cd` away: the
+    /// sandbox stays the barrier.
+    pub fn is_routine_call(tool: &str, input: &Value) -> bool {
+        const ROUTINE: [&[&str]; 22] = [
+            &["cargo", "check"], &["cargo", "test"], &["cargo", "build"], &["cargo", "clippy"],
+            &["cargo", "fmt"], &["cargo", "nextest"], &["cargo", "tree"], &["cargo", "metadata"],
+            &["pnpm", "test"], &["pnpm", "check"], &["pnpm", "build"], &["pnpm", "lint"],
+            &["pnpm", "run"], &["npm", "test"], &["npm", "run"], &["go", "test"],
+            &["go", "build"], &["go", "vet"], &["make"], &["pytest"], &["git", "add"],
+            &["git", "commit"],
+        ];
+        const GIT_READS: [&str; 9] = [
+            "status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "blame", "stash",
+        ];
+        if tool != "Bash" {
+            return false;
+        }
+        let Some(parsed) = input.get("command").and_then(Value::as_str).and_then(bash::parse)
+        else {
+            return false;
+        };
+        if parsed.has_substitution()
+            || parsed.changes_dir()
+            || parsed.starts_with_flow_keyword()
+            || parsed
+                .redirects()
+                .iter()
+                .any(|r| r.writes() && !r.target().starts_with("/dev/"))
+        {
+            return false;
+        }
+        !parsed.commands().is_empty()
+            && parsed.commands().iter().all(|command| {
+                if command.has_unsafe_prefix() {
+                    return false;
+                }
+                if command.read_only().is_some() {
+                    return true;
+                }
+                let words = command.words();
+                let words = words.iter().map(String::as_str).collect::<Vec<_>>();
+                if let ["git", verb, ..] = words.as_slice()
+                    && GIT_READS.contains(verb)
+                {
+                    return true;
+                }
+                ROUTINE.iter().any(|prefix| words.starts_with(prefix))
+            })
+    }
+
     pub fn check(&self, tool: &str, input: &Value) -> Decision {
         self.check_in(self.mode, tool, input, &self.workspace, None, None)
     }
