@@ -849,7 +849,7 @@ impl Executor {
                 &worktree,
                 &self.mechanics,
                 true,
-                self.merges_dependencies(node),
+                self.merges_dependencies(node) || self.decided_dependencies(node),
                 &self.proof_env(),
             )
             .or_else(|| self.validated_by_hand(node))
@@ -957,7 +957,7 @@ impl Executor {
             &worktree,
             &self.mechanics,
             false,
-            self.merges_dependencies(&pr),
+            self.merges_dependencies(&pr) || self.decided_dependencies(&pr),
             &self.proof_env(),
         )
         .or_else(|| self.validated_by_hand(&pr))
@@ -2312,6 +2312,41 @@ impl Executor {
         })
     }
 
+    /// Whether, on autopilot, every dependency the delivery of `node` adds was chosen by a
+    /// decision of its item (answered, or reversible and taken as recommended): no person
+    /// reviews a choice already made (ADR 0023).
+    fn decided_dependencies(&self, node: &TaskNode) -> bool {
+        if self.validated_by_hand(node).is_some() {
+            return false;
+        }
+        let Some(worktree) = node.worktree.as_deref() else {
+            return false;
+        };
+        let (_, deps) = review::change(Path::new(worktree));
+        let chosen: String = Self::decisions_of(node)
+            .iter()
+            .filter_map(|decision| {
+                decision
+                    .answer
+                    .as_deref()
+                    .or(decision.recommended.as_deref().filter(|_| decision.reversible))
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase();
+        let words: Vec<&str> = chosen
+            .split(|c: char| !c.is_alphanumeric() && c != '-')
+            .filter(|word| !word.is_empty())
+            .collect();
+        !deps.is_empty()
+            && deps.iter().all(|dep| {
+                dep.to_lowercase()
+                    .split('/')
+                    .map(|part| part.trim_start_matches('@').to_owned())
+                    .any(|part| words.contains(&part.as_str()))
+            })
+    }
+
     /// The model the executor of `node` runs on now: the one a supervisor raised it to, else the
     /// tier of its failures.
     fn executor_model(&self, node: &TaskNode) -> String {
@@ -2887,8 +2922,8 @@ fn stranded(graph: &TaskGraph, id: tmrw_store::NodeId) -> bool {
 }
 
 fn unmerged_done(graph: &TaskGraph, is_done: impl Fn(&str) -> bool) -> Vec<(String, Change)> {
-    // (live node, waiting for a person, failed node, merged node)
-    let mut by_ticket: BTreeMap<&str, (bool, bool, bool, bool)> = BTreeMap::new();
+    // (live node, waiting for a person, failed node, merged node, a step still to run)
+    let mut by_ticket: BTreeMap<&str, (bool, bool, bool, bool, bool)> = BTreeMap::new();
     for node in graph.nodes().filter(|node| node.kind == NodeKind::Pr) {
         let Some(ticket) = node
             .ticket
@@ -2910,15 +2945,24 @@ fn unmerged_done(graph: &TaskGraph, is_done: impl Fn(&str) -> bool) -> Vec<(Stri
                 entry.0 = true;
                 entry.1 = true;
             }
-            _ => entry.0 = true,
+            _ => {
+                entry.0 = true;
+                entry.4 = true;
+            }
         }
     }
     by_ticket
         .into_iter()
         .filter(|(ticket, _)| is_done(ticket))
-        .filter_map(|(ticket, (live, waiting, failed, merged))| {
+        .filter_map(|(ticket, (live, waiting, failed, merged, ahead))| {
             let change = if live {
-                Change::Status(if waiting { Status::Test } else { Status::Doing })
+                // To review only once its work is delivered: a step held while others are still
+                // to run is work in progress.
+                Change::Status(if waiting && !ahead {
+                    Status::Test
+                } else {
+                    Status::Doing
+                })
             } else if failed && !merged {
                 Change::Blocked("marked done without its work being merged".to_owned())
             } else {
@@ -3446,6 +3490,13 @@ mod tests {
             unmerged_done(&graph, |_| true),
             [(ticket.to_owned(), Change::Status(Status::Test))]
         );
+        let next = node(&mut graph, NodeKind::Pr, ticket);
+        assert_eq!(
+            unmerged_done(&graph, |_| true),
+            [(ticket.to_owned(), Change::Status(Status::Doing))],
+            "a held step with steps still to run is not ready to review"
+        );
+        graph.finish(next, false, run(next, "crash loop")).unwrap();
         graph.finish(pr, false, run(pr, "crash loop")).unwrap();
         assert!(matches!(
             unmerged_done(&graph, |_| true).as_slice(),
