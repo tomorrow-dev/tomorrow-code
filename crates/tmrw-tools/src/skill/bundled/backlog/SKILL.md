@@ -60,7 +60,10 @@ after:
   `tmrw backlog status`.
 - `milestone`: the id of a milestone; omit it for an item outside any.
 - `after`: the ids of the items that must be `done` before this one starts. The pilot takes an item
-  only then, and starts independent items together. An unknown id or a cycle is a problem.
+  only then, and starts independent items together. An unknown id or a cycle is a problem. Name an
+  item only when this one really needs its code (it calls what the other creates); an order of
+  reading, a theme in common or a file both touch is no dependency: leave them in parallel, the
+  conflicts are settled at the merge. The same holds for the `after` of `subtasks`.
 - `criteria`: what proves the item is done, one JSON object per line: `text`, and `proof` (a test
   or a command that was run and passed) once it holds. Write criteria a person can check.
 - `links`: `kind` is `pr`, `issue` or `preview`.
