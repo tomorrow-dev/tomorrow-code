@@ -320,8 +320,12 @@ impl Executor {
             self.models.promote_executor(tuning.promote_executor);
             let ceiling = self.admission.capacity(self.graph.running().len(), &load);
             let key = |root: &Path| root.display().to_string();
+            let spent_out = self.settle_nights(&file, &modes);
             let lane = super::pilot::Lane {
-                runs: &|root, name| modes.runs(&super::objectives::id(&key(root), name), minute),
+                runs: &|root, name| {
+                    !spent_out.contains(root)
+                        && modes.runs(&super::objectives::id(&key(root), name), minute)
+                },
                 places: &|root| {
                     super::web::share_of(&data, root)
                         .map_or(ceiling, |share| share.places().min(ceiling))
@@ -490,6 +494,53 @@ impl Executor {
             let pause = gone.streak.pause().unwrap_or_default().as_secs() / 60;
             Change::Abandoned(format!("{}; it starts again in {pause} min", gone.reason))
         }
+    }
+
+    /// Keeps the nights of the pilots (ADR 0023): within off hours, the projects whose
+    /// `autopilot.offHoursBudget` is spent, which start nothing more; back in the day, the
+    /// report of the night each project worked, left as its note.
+    fn settle_nights(
+        &self,
+        file: &super::autopilot::ModesFile,
+        modes: &super::autopilot::Modes,
+    ) -> BTreeSet<PathBuf> {
+        let off = super::off_hours::OffHours::now();
+        let Ok(journal) = Journal::open(&self.journal) else {
+            return BTreeSet::new();
+        };
+        let dirs = tmrw_config::Dirs::from_env().ok();
+        let mut spent_out = BTreeSet::new();
+        for root in self.pilots.roots() {
+            let key = root.display().to_string();
+            let budget = dirs.as_ref().map_or(0, |dirs| {
+                tmrw_config::Config::load(&root, dirs.config())
+                    .off_hours_budget()
+                    .unwrap_or(0)
+            });
+            let spent = |start: i64| {
+                journal
+                    .activity_since(&key, start.saturating_mul(1000))
+                    .map_or(0, |(_, cost)| cost)
+            };
+            match (off.start(), modes.night(&key)) {
+                (Some(start), _) => {
+                    let _ = file.set_night(&key, Some(start));
+                    if super::off_hours::OffHours::spent_out(spent(start), budget) {
+                        spent_out.insert(root);
+                    }
+                }
+                (None, Some(start)) => {
+                    let cost = spent(start);
+                    if cost > 0 {
+                        let report = super::off_hours::OffHours::report(cost, budget);
+                        let _ = file.set_note(&key, &report);
+                    }
+                    let _ = file.set_night(&key, None);
+                }
+                (None, None) => {}
+            }
+        }
+        spent_out
     }
 
     fn node_budgets(&self) -> super::node_budget::NodeBudgets {

@@ -730,6 +730,7 @@ struct Settings {
     delivery_check: Result<Option<String>, ConfigError>,
     delivery_preview: Result<Option<String>, ConfigError>,
     autopilot_default: Result<Option<bool>, ConfigError>,
+    off_hours_budget: Result<Option<u64>, ConfigError>,
     fleet_external: Result<Option<String>, ConfigError>,
 }
 
@@ -916,6 +917,18 @@ impl Settings {
                     field: "autopilot.default".into(),
                     expected: "on or off",
                 }),
+            },
+            off_hours_budget: match &value["autopilot"]["offHoursBudget"] {
+                Value::Null => Ok(None),
+                other => other
+                    .as_u64()
+                    .filter(|dollars| *dollars <= 10_000)
+                    .map(Some)
+                    .ok_or_else(|| ConfigError::Context {
+                        file: file.into(),
+                        field: "autopilot.offHoursBudget".into(),
+                        expected: "a whole number of dollars from 0 (no budget) to 10000",
+                    }),
             },
             router_mode: match &value["router"]["mode"] {
                 Value::Null => Ok(None),
@@ -1288,6 +1301,17 @@ impl Config {
             }
         }
         Ok(true)
+    }
+
+    /// `autopilot.offHoursBudget` of the nearest file that sets it: the dollars the pilot of the
+    /// project may spend over one night or weekend; 0 or unset, no budget of its own.
+    pub fn off_hours_budget(&self) -> Result<u64, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(dollars) = layer.settings()?.off_hours_budget.as_ref()? {
+                return Ok(*dollars);
+            }
+        }
+        Ok(0)
     }
 
     /// `tickets.source` of the nearest file that sets it: the path of the backlog file (relative

@@ -156,6 +156,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "autopilot.offHoursBudget",
+        l("Budget de nuit et de week-end ($)", "Night and weekend budget ($)"),
+        l(
+            "Ce que l'Autopilot peut dépenser pendant que tu dors ; bilan au matin.",
+            "What the Autopilot may spend while you sleep; a report in the morning.",
+        ),
+        l("Aucun", "None"),
+        NONE,
+    ),
+    entry(
         "fleet.external",
         l("Sessions des autres outils", "Sessions from other tools"),
         l(

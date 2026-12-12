@@ -487,7 +487,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 69] = [
+static SETTINGS: [Setting; 70] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -747,6 +747,26 @@ static SETTINGS: [Setting; 69] = [
             "Pilot of a backlog objective the person did not set: `on`, it chains the framed \
              items and starts the independent ones in parallel up to the free places; `off`, it \
              waits for a \"go\". A mode set by hand on the objective wins.",
+        ),
+    ),
+    Setting::new(
+        "autopilot.offHoursBudget",
+        Group::Agents,
+        Kind::Integer {
+            min: 0,
+            max: 10_000,
+            default: 0,
+        },
+        USER_AND_PROJECT,
+        Localized::new("Budget de nuit et de week-end ($)", "Night and weekend budget ($)"),
+        Localized::new(
+            "Dollars que l'Autopilot du projet dépense au plus sur une nuit (22 h → 7 h) ou un \
+             week-end (vendredi 22 h → lundi 7 h), distincts du budget du jour ; atteint, il \
+             s'arrête jusqu'au matin. Un bilan de la nuit est posé au matin. 0 : pas de budget.",
+            "Dollars the Autopilot of the project spends at most over one night (22:00 → 07:00) \
+             or weekend (Friday 22:00 → Monday 07:00), apart from the day budget; once reached \
+             it stops until the morning. A report of the night is left in the morning. 0: no \
+             budget.",
         ),
     ),
     Setting::new(

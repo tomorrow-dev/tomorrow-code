@@ -67,6 +67,10 @@ pub(super) struct Modes {
     /// How far the pilot of each project goes and why it waits, as of its last beat.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     paces: BTreeMap<String, PilotPace>,
+    /// The start (seconds) of the night or weekend the pilot of each project last worked in,
+    /// until its report is left in the morning.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    nights: BTreeMap<String, i64>,
 }
 
 fn on() -> bool {
@@ -89,6 +93,7 @@ impl Default for Modes {
             pilots: BTreeMap::new(),
             memory: BTreeMap::new(),
             paces: BTreeMap::new(),
+            nights: BTreeMap::new(),
         }
     }
 }
@@ -157,6 +162,11 @@ impl Modes {
         self.paces.get(project).cloned()
     }
 
+    /// The start of the night or weekend whose report `project` still owes, when it does.
+    pub(super) fn night(&self, project: &str) -> Option<i64> {
+        self.nights.get(project).copied()
+    }
+
     /// What the pilot of `project` says without stopping, when it does.
     pub(super) fn note(&self, project: &str) -> Option<&str> {
         self.notes.get(project).map(String::as_str)
@@ -194,6 +204,7 @@ pub(crate) fn forget_project(data: &Path, project: &str) -> Result<(), String> {
     modes.order.remove(project);
     modes.notes.remove(project);
     modes.pilots.remove(project);
+    modes.nights.remove(project);
     file.save(&modes)
 }
 
@@ -319,6 +330,19 @@ impl ModesFile {
     }
 
     /// Files what the pilot of `project` says without stopping.
+    /// Keeps (`Some`) or forgets the start of the night whose report `project` owes.
+    pub(super) fn set_night(&self, project: &str, start: Option<i64>) -> Result<(), String> {
+        let mut modes = self.load();
+        if modes.nights.get(project).copied() == start {
+            return Ok(());
+        }
+        match start {
+            Some(start) => modes.nights.insert(project.to_owned(), start),
+            None => modes.nights.remove(project),
+        };
+        self.save(&modes)
+    }
+
     pub(super) fn set_note(&self, project: &str, note: &str) -> Result<(), String> {
         let mut modes = self.load();
         modes.notes.insert(project.to_owned(), note.to_owned());
@@ -340,6 +364,7 @@ impl ModesFile {
             pilots: modes.pilots.clone(),
             memory: modes.memory.clone(),
             paces: modes.paces.clone(),
+            nights: modes.nights.clone(),
         };
         let text = serde_json::to_string_pretty(&modes).map_err(|error| error.to_string())?;
         std::fs::write(&self.0, text).map_err(|error| format!("{}: {error}", self.0.display()))

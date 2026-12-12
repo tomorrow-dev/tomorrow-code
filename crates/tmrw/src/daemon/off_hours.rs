@@ -1,0 +1,99 @@
+//! The nights and weekends of the Autopilot (ADR 0023): from 22:00 to 07:00, and from Friday
+//! 22:00 to Monday 07:00. The pilot of a project spends at most `autopilot.offHoursBudget`
+//! over one of them, apart from the day budget, and leaves a report of it in the morning.
+
+use jiff::Timestamp;
+use jiff::civil::{Time, Weekday};
+use jiff::tz::TimeZone;
+
+/// The evening the off hours start and the morning they end, in hours.
+const EVENING: i8 = 22;
+const MORNING: i8 = 7;
+
+/// Where `now` falls: within off hours that started at `start` (seconds), or in the day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct OffHours {
+    start: Option<i64>,
+}
+
+impl OffHours {
+    pub(super) fn now() -> Self {
+        Self::at(Timestamp::now(), &TimeZone::system())
+    }
+
+    pub(super) fn at(instant: Timestamp, zone: &TimeZone) -> Self {
+        let now = zone.to_datetime(instant);
+        let weekend = |day: Weekday| matches!(day, Weekday::Saturday | Weekday::Sunday);
+        let hour = now.hour();
+        if !(hour >= EVENING || hour < MORNING || weekend(now.weekday())) {
+            return Self { start: None };
+        }
+        let mut day = if hour >= EVENING {
+            now.date()
+        } else {
+            now.date().yesterday().unwrap_or(now.date())
+        };
+        while weekend(day.weekday()) {
+            day = day.yesterday().unwrap_or(day);
+        }
+        let start = zone
+            .to_timestamp(day.to_datetime(Time::constant(EVENING, 0, 0, 0)))
+            .map_or(instant.as_second(), Timestamp::as_second);
+        Self { start: Some(start) }
+    }
+
+    /// The start of the off hours `now` falls in, in seconds; `None` in the day.
+    pub(super) fn start(self) -> Option<i64> {
+        self.start
+    }
+
+    /// Whether `spent` (millionths of a dollar) reaches a budget of `dollars`; 0 is no budget.
+    pub(super) fn spent_out(spent: u64, dollars: u64) -> bool {
+        dollars > 0 && spent >= dollars.saturating_mul(1_000_000)
+    }
+
+    /// The report left in the morning for off hours that cost `spent` (millionths of a dollar)
+    /// against a budget of `dollars`.
+    pub(super) fn report(spent: u64, dollars: u64) -> String {
+        let spent = spent as f64 / 1e6;
+        if dollars > 0 {
+            format!("night report: ${spent:.2} spent of the ${dollars} night budget")
+        } else {
+            format!("night report: ${spent:.2} spent")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(text: &str) -> OffHours {
+        OffHours::at(format!("{text}Z").parse().unwrap(), &TimeZone::UTC)
+    }
+
+    fn secs(text: &str) -> i64 {
+        format!("{text}Z").parse::<jiff::Timestamp>().unwrap().as_second()
+    }
+
+    #[test]
+    fn a_weeknight_starts_at_ten_and_a_weekend_on_friday_evening() {
+        // 2026-12-09 is a Wednesday.
+        assert_eq!(at("2026-12-09T12:00:00").start(), None);
+        assert_eq!(at("2026-12-09T23:00:00").start(), Some(secs("2026-12-09T22:00:00")));
+        assert_eq!(at("2026-12-10T06:59:00").start(), Some(secs("2026-12-09T22:00:00")));
+        assert_eq!(at("2026-12-10T07:00:00").start(), None);
+        for weekend in ["2026-12-12T12:00:00", "2026-12-13T23:00:00", "2026-12-14T03:00:00"] {
+            assert_eq!(at(weekend).start(), Some(secs("2026-12-11T22:00:00")), "{weekend}");
+        }
+        assert_eq!(at("2026-12-14T08:00:00").start(), None);
+    }
+
+    #[test]
+    fn no_budget_never_runs_out() {
+        assert!(!OffHours::spent_out(u64::MAX, 0));
+        assert!(!OffHours::spent_out(4_999_999, 5));
+        assert!(OffHours::spent_out(5_000_000, 5));
+        assert_eq!(OffHours::report(1_500_000, 5), "night report: $1.50 spent of the $5 night budget");
+    }
+}
