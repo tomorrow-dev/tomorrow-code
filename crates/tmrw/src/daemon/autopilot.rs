@@ -510,8 +510,14 @@ pub(crate) fn pilot_state(data: &Path, project: &str) -> (bool, Pilot, Option<St
 }
 
 /// Sets how far the pilot of `project` goes, or asks for its next item.
+/// Sets the pilot of `project`; turning it on forgets why it stopped last time.
 pub(crate) fn set_pilot_of(data: &Path, project: &str, pilot: Pilot) -> Result<(), String> {
-    ModesFile::new(data).set_pilot(project, pilot)
+    let file = ModesFile::new(data);
+    file.set_pilot(project, pilot)?;
+    if pilot != Pilot::Off {
+        file.set_stop(project, None)?;
+    }
+    Ok(())
 }
 
 pub(crate) fn ask_next(data: &Path, project: &str) -> Result<(), String> {
