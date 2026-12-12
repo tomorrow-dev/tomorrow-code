@@ -14,8 +14,13 @@ use std::time::Duration;
 /// A client builder for an adapter, with the authorities and the client certificate of the
 /// environment. A file that cannot be read or parsed is left out with a warning: the requests
 /// then fail as they would have.
+/// The connection outlives the pause between two turns (reqwest drops an idle one after 90 s):
+/// the next turn skips the TCP and TLS handshakes.
 pub fn client() -> reqwest::ClientBuilder {
-    let mut builder = reqwest::Client::builder().connect_timeout(Duration::from_secs(30));
+    let mut builder = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(30))
+        .pool_idle_timeout(Duration::from_secs(600))
+        .tcp_keepalive(Duration::from_secs(30));
     if let Some(path) = var("NODE_EXTRA_CA_CERTS") {
         match std::fs::read(&path)
             .map_err(|error| error.to_string())
