@@ -34,6 +34,9 @@ const NEWS: usize = 4096;
 /// How many news the log remembers the session of, so that a listener that fell behind learns
 /// whose it lost.
 const NEWS_LOG: usize = 64 * 1024;
+/// Why a session of the pilot ended when a signal took it down (a restart of the service): no
+/// crash, its node starts again.
+pub const INTERRUPTED: &str = "interrupted by the service";
 const CRASH_LOOP: &str = "worker crashed repeatedly; use respawn to try again";
 /// What a worker is told when it takes a session over in the middle of a turn: recovered after
 /// a crash, or handed over by a screen that closed (`/background`).
@@ -82,6 +85,11 @@ impl Card {
     /// stopped, did not fail even after an earlier crash.
     pub fn failed(&self) -> bool {
         self.cause.is_some()
+    }
+
+    /// Whether a signal of the service, not a failure, ended its last run.
+    pub fn interrupted(&self) -> bool {
+        self.cause.as_deref() == Some(INTERRUPTED)
     }
 
     /// Counts the end of a session the daemon lost when it stopped: a crash, except for a session
@@ -896,6 +904,8 @@ impl Jobs {
             if success {
                 job.card.crashes = 0;
                 job.card.cause = None;
+            } else if job.card.pilot && !job.stopping && guard::exit_killed(end) {
+                job.card.cause = Some(INTERRUPTED.to_owned());
             } else if !job.stopping {
                 job.card.crashes += 1;
                 job.card.cause = Some(format!(

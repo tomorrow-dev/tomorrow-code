@@ -710,6 +710,8 @@ impl Executor {
                     success: false,
                 });
             }
+            // A restart of the service took the session down: no failure, the node starts again.
+            JobState::Exited if card.interrupted() => self.take_back(node)?,
             JobState::Exited => {
                 let mut success = !card.failed();
                 if success
