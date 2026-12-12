@@ -1,7 +1,10 @@
 import { wen, wfr } from "./workStrings";
 
 export const fr = {
+  "kb.proposed": "Idées",
+  "kb.framing": "À cadrer",
   "kb.todo": "À faire",
+  "kb.test": "À relire",
   "kb.doing": "En cours",
   "kb.done": "Fini",
   "kb.empty_col": "Rien ici",
@@ -163,7 +166,10 @@ export const fr = {
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
+  "kb.proposed": "Ideas",
+  "kb.framing": "Framing",
   "kb.todo": "To do",
+  "kb.test": "To review",
   "kb.doing": "In progress",
   "kb.done": "Done",
   "kb.empty_col": "Nothing here",

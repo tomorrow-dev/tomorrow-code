@@ -3,4 +3,4 @@
 /**
  * The items of each column of the board.
  */
-export type BacklogCounts = { todo: number, doing: number, done: number, };
+export type BacklogCounts = { proposed: number, framing: number, todo: number, doing: number, test: number, done: number, };

@@ -52,10 +52,17 @@ const MOVE_PX = 5;
 const VIEW_KEY = "tmrw.work.view";
 
 /** The title of each column of the board. */
-export const LABEL: Record<BacklogColumn, Key> = { todo: "kb.todo", doing: "kb.doing", done: "kb.done" };
-/** The column of a state: an idea waits with what is to do, blocked and to review stay in progress. */
+export const LABEL: Record<BacklogColumn, Key> = {
+  proposed: "kb.proposed",
+  framing: "kb.framing",
+  todo: "kb.todo",
+  doing: "kb.doing",
+  test: "kb.test",
+  done: "kb.done",
+};
+/** The column of a state: a ready item waits with what is to do, a blocked one stays in progress. */
 export const columnOf = (s: BacklogStatus): BacklogColumn =>
-  s === "proposed" || s === "todo" ? "todo" : s === "done" ? "done" : "doing";
+  s === "ready" ? "todo" : s === "blocked" ? "doing" : s;
 const PRIORITY = { urgent: 0, high: 1, normal: 2, low: 3 } as const;
 type Sort = "recent" | "priority";
 
@@ -257,7 +264,7 @@ export default function Work() {
         );
       return sort() === "priority" ? list.sort((a, b) => PRIORITY[a.priority] - PRIORITY[b.priority]) : list;
     };
-    return { todo: of("todo"), doing: of("doing"), done: of("done") };
+    return Object.fromEntries(BOARD.map((c) => [c, of(c)])) as Record<BacklogColumn, BacklogItem[]>;
   });
   const shown = (c: BacklogColumn) => shownBy()[c];
   /** The exact count of a column: the daemon's, or the items kept once a filter has read them all. */
@@ -266,6 +273,8 @@ export default function Work() {
   const total = () => BOARD.reduce((n, c) => n + count(c), 0);
   const ready = () => BOARD.every((c) => board.cols()[c].ready);
   const failed = () => BOARD.every((c) => board.cols()[c].error);
+  /** An empty column folds to its title, still a place to drop a card. */
+  const folded = (c: BacklogColumn) => board.cols()[c].ready && count(c) === 0 && over() !== c;
   const empty = () => ready() && !failed() && total() === 0 && !whole() && milestones().length === 0;
 
   const [current, setCurrent] = createSignal<string | null>(null);
@@ -392,7 +401,7 @@ export default function Work() {
   };
 
   /** The sections of the list, the one at work first. */
-  const LIST: BacklogColumn[] = ["doing", "todo", "done"];
+  const LIST: BacklogColumn[] = ["doing", "test", "framing", "todo", "proposed", "done"];
   /** What the keys walk through, in the order of the screen. */
   const order = (): BacklogItem[] => {
     const v = screen();
@@ -829,7 +838,7 @@ export default function Work() {
                     <section
                       class="wk-col"
                       data-col={col}
-                      classList={{ target: over() === col }}
+                      classList={{ target: over() === col, folded: folded(col) }}
                       aria-label={t(LABEL[col])}
                     >
                       <header class="wk-col-head">

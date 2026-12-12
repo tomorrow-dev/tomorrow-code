@@ -32,8 +32,8 @@ export const PAGE = 30;
 /** The most a page can hold: what a refresh reloads at most. */
 const MAX_PAGE = 200;
 
-/** The columns of the board, left to right. */
-export const BOARD: BacklogColumn[] = ["todo", "doing", "done"];
+/** The six columns of the board, left to right; each is named after the state a card dropped there takes. */
+export const BOARD: BacklogColumn[] = ["proposed", "framing", "todo", "doing", "test", "done"];
 
 /** What a column of the board has loaded. */
 export interface Pages {
@@ -48,15 +48,13 @@ export interface Pages {
 const blank = (): Pages => ({ items: [], next: null, ready: false, loading: false, error: false });
 
 /**
- * The three columns of the board: the 30 newest items of each, the next pages when `more` asks, the counts of the
+ * The six columns of the board: the 30 newest items of each, the next pages when `more` asks, the counts of the
  * daemon. A change of project starts over; a change of the backlog (`backlogStamp`) reloads as much as was loaded.
  */
 export function createBoard(project: () => string) {
-  const [cols, setCols] = createSignal<Record<BacklogColumn, Pages>>({
-    todo: blank(),
-    doing: blank(),
-    done: blank(),
-  });
+  const [cols, setCols] = createSignal<Record<BacklogColumn, Pages>>(
+    Object.fromEntries(BOARD.map((c) => [c, blank()])) as Record<BacklogColumn, Pages>,
+  );
   const [counts, setCounts] = createSignal<BacklogCounts | null>(null);
   /** The rest of the answer: milestones, skills, views. */
   const [rest, setRest] = createSignal<Backlog | null>(null);

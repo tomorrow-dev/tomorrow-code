@@ -798,8 +798,20 @@
 .wk-board {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+}
+.wk-board > .wk-col {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.wk-board > .wk-col.folded {
+  flex: 0 0 2.75rem;
+}
+.wk-col.folded .wk-col-head {
+  writing-mode: vertical-rl;
+}
+.wk-col.folded .wk-col-body {
+  display: none;
 }
 .wk-col {
   min-width: 0;
@@ -1247,6 +1259,9 @@
   .wk-col {
     flex: 0 0 85%;
     scroll-snap-align: start;
+  }
+  .wk-board > .wk-col:not(.folded) {
+    flex: 0 0 85%;
   }
   .wk-filter {
     width: auto;

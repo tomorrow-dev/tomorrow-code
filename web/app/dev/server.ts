@@ -6,6 +6,9 @@ import { parseArgs } from "node:util";
 import type { Access } from "../src/gen/Access.ts";
 import type { AutonomyChoice } from "../src/gen/AutonomyChoice.ts";
 import type { Backlog } from "../src/gen/Backlog.ts";
+import type { BacklogColumn } from "../src/gen/BacklogColumn.ts";
+import type { BacklogCounts } from "../src/gen/BacklogCounts.ts";
+import type { BacklogStatus } from "../src/gen/BacklogStatus.ts";
 import type { CapacityReport } from "../src/gen/CapacityReport.ts";
 import type { Change } from "../src/gen/Change.ts";
 import type { ClientError } from "../src/gen/ClientError.ts";
@@ -162,13 +165,14 @@ if (values.scenario === "load") {
 
 /** `GET /api/backlog` as the daemon cuts it: a column (`status`) and a page (`limit`, `cursor`), newest change first. */
 function backlogPage(q: URLSearchParams): Backlog {
-  const column = (s: string) => (s === "proposed" || s === "todo" ? "todo" : s === "done" ? "done" : "doing");
+  const column = (s: BacklogStatus): BacklogColumn =>
+    s === "ready" ? "todo" : s === "blocked" ? "doing" : s;
   const p = q.get("p");
   const status = q.get("status");
   const limit = q.get("limit");
   const cursor = q.get("cursor");
   let items = backlog.items.filter((i) => !p || i.project === p);
-  const counts = { todo: 0, doing: 0, done: 0 };
+  const counts: BacklogCounts = { proposed: 0, framing: 0, todo: 0, doing: 0, test: 0, done: 0 };
   for (const i of items) counts[column(i.status)] += 1;
   if (status) items = items.filter((i) => column(i.status) === status);
   const total = items.length;

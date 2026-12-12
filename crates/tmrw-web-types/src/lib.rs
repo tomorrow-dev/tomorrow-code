@@ -899,23 +899,30 @@ pub struct BacklogMetrics {
     pub by_status: Vec<StatusCount>,
 }
 
-/// A column of the work board, which gathers the states as the person reads them.
+/// A column of the work board, which gathers the states as the person reads them: ideas, framing,
+/// next, in progress, to review, delivered. Each is named after the state a card dropped there takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum BacklogColumn {
+    Proposed,
+    Framing,
     Todo,
     Doing,
+    Test,
     Done,
 }
 
 impl BacklogStatus {
-    /// The column it shows in: a proposed item waits with the todo ones, a blocked one or one to
-    /// test stays in progress.
+    /// The column it shows in: a ready item waits with the next ones, a blocked one stays in
+    /// progress.
     pub fn column(self) -> BacklogColumn {
         match self {
-            Self::Proposed | Self::Framing | Self::Ready | Self::Todo => BacklogColumn::Todo,
-            Self::Doing | Self::Test | Self::Blocked => BacklogColumn::Doing,
+            Self::Proposed => BacklogColumn::Proposed,
+            Self::Framing => BacklogColumn::Framing,
+            Self::Ready | Self::Todo => BacklogColumn::Todo,
+            Self::Doing | Self::Blocked => BacklogColumn::Doing,
+            Self::Test => BacklogColumn::Test,
             Self::Done => BacklogColumn::Done,
         }
     }
@@ -925,8 +932,11 @@ impl BacklogStatus {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct BacklogCounts {
+    pub proposed: u32,
+    pub framing: u32,
     pub todo: u32,
     pub doing: u32,
+    pub test: u32,
     pub done: u32,
 }
 
@@ -934,8 +944,11 @@ impl BacklogCounts {
     /// Counts `item` in its column.
     pub fn add(&mut self, item: &BacklogItem) {
         let count = match item.status.column() {
+            BacklogColumn::Proposed => &mut self.proposed,
+            BacklogColumn::Framing => &mut self.framing,
             BacklogColumn::Todo => &mut self.todo,
             BacklogColumn::Doing => &mut self.doing,
+            BacklogColumn::Test => &mut self.test,
             BacklogColumn::Done => &mut self.done,
         };
         *count += 1;
