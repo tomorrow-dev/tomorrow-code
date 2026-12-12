@@ -23,6 +23,7 @@ import { Row } from "../../ui/Row";
 import { Skeleton } from "../../ui/Skeleton";
 import { TipOfDay } from "../../ui/TipOfDay";
 import { RoutineList } from "../shared/Routines";
+import { retries } from "./retries";
 import { slotState } from "./slots";
 import { Tasks } from "./Tasks";
 import "./sessions.css";
@@ -229,7 +230,13 @@ function Places() {
   );
 }
 
-function Line(props: { s: Session; title: string; selected: boolean; onMenu: (e: MouseEvent) => void }) {
+function Line(props: {
+  s: Session;
+  title: string;
+  retried?: number;
+  selected: boolean;
+  onMenu: (e: MouseEvent) => void;
+}) {
   const s = () => props.s;
   const p = () => state.projects.find((x) => x.id === s().project);
   const label = () => t(`sessions.s.${s().state}` as Key);
@@ -244,7 +251,12 @@ function Line(props: { s: Session; title: string; selected: boolean; onMenu: (e:
             {projectName(s().project)}
           </>
         }
-        meta={<span title={last(s()) ? fullDate(last(s())) : undefined}>{when(last(s()))}</span>}
+        meta={
+          <span title={last(s()) ? fullDate(last(s())) : undefined}>
+            <Show when={props.retried}>{(n) => <>{t("sessions.retried", { n: n() })} · </>}</Show>
+            {when(last(s()))}
+          </span>
+        }
         onOpen={() => navigate(`/session?s=${s().id}`)}
         selected={props.selected}
         actions={
@@ -369,12 +381,15 @@ export default function Sessions() {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     setMenu({ s, x: e.clientX || r.left + 48, y: e.clientY || r.bottom });
   };
+  const folded = createMemo(() => retries(scoped()));
   const list = createMemo(() => {
     const v = VIEWS.find((x) => x.id === view());
     const q = fold(query().trim());
+    const { hidden } = folded();
     return scoped()
       .filter(
         (s) =>
+          !hidden.has(s.id) &&
           (!v || v.has(s)) &&
           (!account() || s.account === account()) &&
           (!q || fold(`${title(s)} ${projectName(s.project)} ${s.branch}`).includes(q)),
@@ -556,6 +571,7 @@ export default function Sessions() {
                     <Line
                       s={s}
                       title={title(s)}
+                      retried={folded().count.get(s.id)}
                       selected={param("s") === s.id}
                       onMenu={(e) => openMenu(s, e)}
                     />
