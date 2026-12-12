@@ -162,6 +162,13 @@ impl Executor {
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
+        // A failure the graph already holds was applied by an earlier run: a restart never
+        // replays it onto an item done or unblocked by hand since.
+        let reported = graph
+            .nodes()
+            .filter(|node| node.state == NodeState::Failed)
+            .map(|node| node.id)
+            .collect();
         Self {
             journal,
             graph,
@@ -170,7 +177,7 @@ impl Executor {
             admission,
             pilots: Pilots::default(),
             transitions: Transitions::default(),
-            reported: BTreeSet::new(),
+            reported,
             root: std::env::current_dir().unwrap_or_default(),
             registry,
             waits: BTreeMap::new(),
@@ -395,6 +402,11 @@ impl Executor {
             for gone in abandoned(&self.graph, &mut self.reported)
                 .into_iter()
                 .filter(|gone| !delivered.contains(&gone.ticket))
+                // Only an item still in progress takes the failure: one done, blocked or put
+                // back by hand since keeps its state.
+                .filter(|gone| {
+                    item_is(&gone.ticket, Status::Doing) || item_is(&gone.ticket, Status::Test)
+                })
             {
                 let change = self.give_back(&gone);
                 if let Some(log) = &self.log {
