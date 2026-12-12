@@ -56,6 +56,9 @@ const TONE: Record<Group, string> = {
   done: "done",
 };
 
+/** The criteria shown before « see the others ». */
+const CRITERIA = 4;
+
 const DAY_MS = 86_400_000;
 const isoIn = (days: number) => {
   const d = new Date(Date.now() + days * DAY_MS);
@@ -169,6 +172,7 @@ export default function Item(props: {
         setReworking(false);
         setReworkWhy("");
         setDating(false);
+        setAllCriteria(false);
       },
       { defer: true },
     ),
@@ -288,6 +292,9 @@ export default function Item(props: {
     return total > 0 ? (proved() / total) * 100 : null;
   };
   const [dating, setDating] = createSignal(false);
+  const [allCriteria, setAllCriteria] = createSignal(false);
+  /** The work began: a criterion without proof is under way, not untouched. */
+  const started = () => ["doing", "test", "blocked"].includes(item().status) || sessions().length > 0;
   const [reworking, setReworking] = createSignal(false);
   const [reworkWhy, setReworkWhy] = createSignal("");
   /** Not quite: the item goes back to work and the agent gets the reason. */
@@ -527,7 +534,7 @@ export default function Item(props: {
         <section class="wk-sect">
           <h3>{t("wk.criteria", { n: proved(), total: item().criteria.length })}</h3>
           <ul class="wk-crit">
-            <For each={item().criteria}>
+            <For each={allCriteria() ? item().criteria : item().criteria.slice(0, CRITERIA)}>
               {(c) => (
                 <li classList={{ ok: c.proof !== null }}>
                   <Show when={c.proof !== null} fallback={<i class="wk-st" aria-hidden="true" />}>
@@ -535,12 +542,34 @@ export default function Item(props: {
                   </Show>
                   <span>
                     <Rich text={c.text} />
-                    <Show when={c.proof}>{(p) => <small class="muted">{p()}</small>}</Show>
+                    <Show
+                      when={c.proof}
+                      fallback={
+                        <small class="muted">{t(started() ? "ip.crit_doing" : "ip.crit_todo")}</small>
+                      }
+                    >
+                      {(p) => (
+                        <small class="muted">
+                          {t("ip.crit_proved")}
+                          {" · "}
+                          <Show when={/^https?:\/\//.test(p())} fallback={<span class="mono">{p()}</span>}>
+                            <a href={p()} target="_blank" rel="noreferrer">
+                              {t("ip.crit_proof")}
+                            </a>
+                          </Show>
+                        </small>
+                      )}
+                    </Show>
                   </span>
                 </li>
               )}
             </For>
           </ul>
+          <Show when={item().criteria.length > CRITERIA}>
+            <button class="btn sm ghost" type="button" onClick={() => setAllCriteria((o) => !o)}>
+              {allCriteria() ? t("wk.fewer") : t("ip.crit_more", { n: item().criteria.length - CRITERIA })}
+            </button>
+          </Show>
         </section>
       </Show>
 
