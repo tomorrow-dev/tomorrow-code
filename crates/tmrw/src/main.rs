@@ -39,6 +39,11 @@ fn main() -> ExitCode {
     if let Some(code) = tmrw_sandbox::run_helper() {
         return ExitCode::from(code);
     }
+    // A Tomorrow Source workspace runs its commands through this binary, as its helper: before any
+    // thread starts too.
+    if let Some(code) = tmrw_workspace::run_helper() {
+        return ExitCode::from(u8::try_from(code).unwrap_or(1));
+    }
     // Sessions, tools and subagents spread over a few workers (the `workers` setting, which is the
     // cores from 2 to 4 unless set); heavy CPU goes to the blocking pool, so that one busy session
     // never stalls the others.

@@ -279,6 +279,11 @@
     "second": "b"
   },
   {
+    "type": "workspace_fallback",
+    "session_id": "s1",
+    "reason": "r"
+  },
+  {
     "type": "delivered",
     "session_id": "s1",
     "text": "t",

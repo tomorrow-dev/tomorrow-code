@@ -10,7 +10,9 @@
 //! - [`run_helper`]: the namespace helper a Tomorrow Source workspace re-executes the binary as; the
 //!   binary calls it first in `main`, before any thread starts.
 //!
-//! Nothing calls this crate yet; the subagents move onto it in a later lot.
+//! The binary calls [`run_helper`] and the isolated subagents read [`Choice`] for their greyed
+//! line; they stay in git worktrees until the file tools can reach the namespace (see
+//! `crates/tmrw/src/session/agent_worktree.rs`).
 
 mod choice;
 #[cfg(target_os = "linux")]

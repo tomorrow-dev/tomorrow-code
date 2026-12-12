@@ -193,6 +193,10 @@ fn events() -> Vec<Event> {
             first: "a".into(),
             second: "b".into(),
         },
+        Event::WorkspaceFallback {
+            session_id: session(),
+            reason: "r".into(),
+        },
         Event::Delivered {
             session_id: session(),
             text: "t".into(),

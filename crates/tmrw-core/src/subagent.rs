@@ -93,6 +93,15 @@ impl Spending {
         let _ = self.events.send(event).await;
     }
 
+    /// Tells the session why its isolated subagents work in git worktrees.
+    async fn fallback(&self, reason: &str) {
+        let event = Event::WorkspaceFallback {
+            session_id: self.session.clone(),
+            reason: reason.to_owned(),
+        };
+        let _ = self.events.send(event).await;
+    }
+
     /// Tells the session what its subagent `child` is doing, from an event of its run: the call
     /// it makes, then again when its result comes, so that a quiet agent is told from a busy one.
     async fn follow(&self, child: &str, event: &Event, doing: &mut Option<Activity>) {
@@ -187,6 +196,14 @@ pub async fn bill_side_call(model: &str, usage: tmrw_provider::Usage) {
 pub async fn report_worktree_conflict(file: &str, first: &str, second: &str) {
     if let Some(spending) = Spending::current() {
         spending.conflict(file, first, second).await;
+    }
+}
+
+/// Tells the session whose task this is why its isolated subagents work in git worktrees rather
+/// than Tomorrow Source workspaces; nothing outside the task of a session.
+pub async fn report_workspace_fallback(reason: &str) {
+    if let Some(spending) = Spending::current() {
+        spending.fallback(reason).await;
     }
 }
 

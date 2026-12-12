@@ -4933,6 +4933,7 @@ dependencies = [
  "tmrw-web",
  "tmrw-web-types",
  "tmrw-work",
+ "tmrw-workspace",
  "tmrw-worktree",
  "tokio",
  "toml 0.8.23",

@@ -881,6 +881,7 @@ impl Turns {
                 | Event::Plan { .. }
                 | Event::Proof { .. }
                 | Event::WorktreeConflict { .. }
+                | Event::WorkspaceFallback { .. }
                 | Event::Stagnation { .. } => {}
                 // A headless run keeps no snapshots and asks for none.
                 Event::Undone { .. }

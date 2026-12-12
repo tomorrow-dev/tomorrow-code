@@ -134,7 +134,7 @@ pub use snapshots::{DiffScope, HeadMoved, SnapshotError, Undo, UndoAll};
 pub use stagnation::{StagnationSignal, StagnationThresholds, Stuck};
 pub use subagent::{
     Child, Inherited, SubagentHost, Subagents, bill_side_call, end_live_subagents,
-    report_worktree_conflict, subagent_runs,
+    report_workspace_fallback, report_worktree_conflict, subagent_runs,
 };
 pub use switchover::{ParityMatrix, Switchover};
 pub use telemetry::{CacheSummary, ContextParts, ContextReport, PluginTokens, RelaysLost};
@@ -1079,6 +1079,12 @@ pub enum Event {
         file: String,
         first: String,
         second: String,
+    },
+    /// The isolated subagents of the session work in git worktrees, not in Tomorrow Source
+    /// workspaces (ADR 0021), for `reason`: said once per session, as a greyed line.
+    WorkspaceFallback {
+        session_id: SessionId,
+        reason: String,
     },
     /// The session reached a threshold of stagnation: the model is told to rewrite its plan or
     /// its todos, in a system message cleared after one step.

@@ -1090,6 +1090,11 @@ impl SessionProjection {
                 }
             }
             Event::PromptStopped { message, .. } => self.notice("warn", message.clone(), out),
+            Event::WorkspaceFallback { reason, .. } => self.notice(
+                "info",
+                Phrase::new("daemon.workspace_fallback").with(reason).into(),
+                out,
+            ),
             Event::WorktreeConflict {
                 file,
                 first,
@@ -2093,6 +2098,7 @@ fn event_session(event: &Event) -> Option<&SessionId> {
         Quota,
         Stagnation,
         WorktreeConflict,
+        WorkspaceFallback,
         Plan,
         Proof,
         Progress,

@@ -10,18 +10,48 @@
 //! launch directory gets one: the subagent never writes outside the folder the session was
 //! launched in. Nothing is read from the worktree: the settings, hooks and instructions stay
 //! those of the launch.
+//!
+//! The workspace is chosen by [`Choice`] (ADR 0021), and it is always the worktree for now: a
+//! Tomorrow Source workspace is mounted in a mount namespace, which the host reaches only through
+//! `/proc/<pid>/root`, and the file tools, the permissions and the sandbox canonicalize every
+//! path, which turns that magic link back into the host's `/`. Until they can work in it, Bash
+//! alone in the workspace would see other files than Read and Edit. The first isolated agent of a
+//! session says why, once, in a greyed line ([`tmrw_core::report_workspace_fallback`]).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use tmrw_sandbox::Worktree;
 use tmrw_tools::KeptWorktree;
+use tmrw_workspace::Choice;
 use tmrw_worktree::{Made, Request, WorktreeSettings, Worktrees};
 
 pub(super) use tmrw_worktree::{WORKTREES, git};
 
 use super::permissions::Permissions;
+
+/// Why the isolated agents work in git worktrees on this machine. Probing it forks once, so the
+/// answer is kept for the process.
+async fn fallback_reason() -> String {
+    static CHOICE: tokio::sync::OnceCell<Choice> = tokio::sync::OnceCell::const_new();
+    let choice = CHOICE
+        .get_or_init(|| async {
+            tokio::task::spawn_blocking(Choice::detect)
+                .await
+                .unwrap_or_else(|_| Choice::detect())
+        })
+        .await;
+    reason_of(choice)
+}
+
+fn reason_of(choice: &Choice) -> String {
+    choice.fallback().map_or_else(
+        || "the file tools cannot reach a Tomorrow Source workspace yet".to_owned(),
+        str::to_owned,
+    )
+}
 
 /// Claude Code's id of an agent, `a` and 16 hexadecimal digits, taken from the id of its session.
 fn agent_id(child: &str) -> String {
@@ -87,6 +117,8 @@ impl AgentWorktree {
 pub(crate) struct AgentWorktrees {
     service: Worktrees,
     open: Arc<Mutex<HashMap<String, AgentWorktree>>>,
+    /// The session was told why its agents work in worktrees.
+    told: Arc<AtomicBool>,
 }
 
 impl Default for AgentWorktrees {
@@ -103,6 +135,7 @@ impl AgentWorktrees {
         Self {
             service,
             open: Arc::default(),
+            told: Arc::default(),
         }
     }
 
@@ -143,6 +176,9 @@ impl AgentWorktrees {
             return Err(format!("Cannot create agent worktree: {error}"));
         }
         self.lock().insert(child.to_owned(), worktree);
+        if !self.told.swap(true, Ordering::Relaxed) {
+            tmrw_core::report_workspace_fallback(&fallback_reason().await).await;
+        }
         Ok(())
     }
 
@@ -236,6 +272,28 @@ mod tests {
     fn the_agent_id_is_claude_code_s() {
         assert_eq!(agent_id(CHILD), "a0123abcd456789ef");
         assert_eq!(agent_id("ab"), "aab00000000000000");
+    }
+
+    #[test]
+    fn the_greyed_line_gives_the_machine_s_reason_or_the_file_tools() {
+        let choice = Choice::detect();
+        let reason = reason_of(&choice);
+        match choice.fallback() {
+            Some(why) => assert_eq!(reason, why),
+            None => assert!(reason.contains("file tools"), "{reason}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn the_session_is_told_once() {
+        let (_dir, _root, permissions) = repository();
+        let worktrees = AgentWorktrees::default();
+        worktrees.open(CHILD, "s", &permissions).await.unwrap();
+        assert!(worktrees.told.load(Ordering::Relaxed));
+        let other = "fedcba98-7654-3210-fedc-ba9876543210";
+        worktrees.open(other, "s", &permissions).await.unwrap();
+        assert!(worktrees.finish(CHILD).await.is_none());
+        assert!(worktrees.finish(other).await.is_none());
     }
 
     #[tokio::test]

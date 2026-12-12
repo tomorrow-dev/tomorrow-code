@@ -1582,6 +1582,10 @@ impl Conversation {
                     "{file} changed by two agents in separate worktrees: expect a merge conflict"
                 ),
             ),
+            Event::WorkspaceFallback { reason, .. } => self.notice(
+                Level::Info,
+                format!("isolated agents in git worktrees: {reason}"),
+            ),
             Event::Stagnation { stuck, .. } => self.notice(
                 Level::Info,
                 format!("stuck: {} · replanning", stuck.reason()),
