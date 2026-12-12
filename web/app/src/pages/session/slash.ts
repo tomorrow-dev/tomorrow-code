@@ -98,6 +98,7 @@ export const SLASH_COMMANDS = [
   "settings",
   "debug-config",
   "experimental",
+  "autopilot",
   "update",
   "release-notes",
   "restart",
@@ -226,6 +227,7 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
     case "settings":
     case "debug-config":
     case "experimental":
+    case "autopilot":
       return { config: true };
     case "btw":
       return arg ? { command: { type: "aside", question: arg } } : { say: say.usage };

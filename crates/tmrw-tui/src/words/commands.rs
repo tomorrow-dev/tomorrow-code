@@ -84,6 +84,10 @@ const FRENCH: &[(&str, &str)] = &[
         "revoit le dernier tour qui a changé des fichiers (/diff session : toute la session)",
     ),
     (
+        "autopilot",
+        "allume ou éteint l'Autopilot du projet (/autopilot on|off)",
+    ),
+    (
         "doctor",
         "Diagnostique et vérifie l'installation et les réglages",
     ),

@@ -69,6 +69,7 @@ const COMMANDS: &[&dyn SlashCommand] = &[
     &Config,
     &DebugConfig,
     &Experimental,
+    &AutopilotCommand,
     &Warnings,
     &Keybindings,
     &TerminalSetup,
@@ -3115,6 +3116,29 @@ impl SlashCommand for Experimental {
 
     fn run(&self, app: &mut App, args: &str) {
         app.experimental(args);
+    }
+}
+
+/// `/autopilot [on|off]`: the project's Autopilot switch (ADR 0023), the `level` setting:
+/// on is `autopilot`, off is the default `validate_deliveries`.
+struct AutopilotCommand;
+
+impl SlashCommand for AutopilotCommand {
+    fn name(&self) -> &'static str {
+        "autopilot"
+    }
+
+    fn summary(&self) -> &'static str {
+        "turn the project's Autopilot on or off (/autopilot on|off)"
+    }
+
+    fn run(&self, app: &mut App, args: &str) {
+        match args {
+            "" => app.config_line("level"),
+            "on" => app.config_line("level=autopilot"),
+            "off" => app.config_line("level=validate_deliveries"),
+            _ => app.notice(Level::Error, "Usage: /autopilot [on|off]"),
+        }
     }
 }
 
