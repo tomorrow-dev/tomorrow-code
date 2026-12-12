@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
-import { refusal, state } from "../data";
+import { ask, refusal, state } from "../data";
 import type { Detection } from "../gen/Detection";
 import type { Discovery } from "../gen/Discovery";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
@@ -59,7 +59,10 @@ async function groups(): Promise<ProjectRegistry["groups"]> {
   return res?.ok ? ((await res.json()) as ProjectRegistry).groups : [];
 }
 
-/** The three ways to add a project: a new folder in the workspace, an existing folder, a repository to clone. */
+/**
+ * The one form that adds a project, as GitHub's: a name, what to build, the source in one picker
+ * (a new folder, an existing one, a repository to clone), the options folded with good defaults.
+ */
 export default function NewProject() {
   // The daemon makes a project on its own machine only.
   const online = () => state.hosts.filter((h) => h.online && h.id === "local");
@@ -82,6 +85,8 @@ export default function NewProject() {
   const [folder, setFolder] = createSignal<string | null>(null);
   // The clone tab opens empty: what is typed names the repository and filters the list.
   const [repo, setRepo] = createSignal("");
+  // What to build, free and optional: given, a session starts on it in the new project.
+  const [brief, setBrief] = createSignal("");
   let root!: HTMLDivElement;
 
   const slug = () => slugOf(name());
@@ -150,7 +155,6 @@ export default function NewProject() {
     const reason = await refusal({ cmd: "add_project", host: host(), project });
     if (reason !== null) return setFailed(reason);
     toast(t(tab() === "clone" ? "np.cloning" : "np.added"), { ms: 3500 });
-    // The first launch of the project that was just made, not of another one.
     const made =
       tab() === "new"
         ? path()
@@ -159,7 +163,28 @@ export default function NewProject() {
           : `${workspace()}/${repoValue().split("/")[1] ?? repoValue()}`;
     close();
     bumpBacklog();
-    navigate("/start", { project: made });
+    const text = brief().trim();
+    // A clone lands later: its folder is not there yet to start a session in.
+    if (!text || tab() === "clone") return navigate("/", { project: made });
+    const reply = await ask({
+      cmd: "start_session",
+      session: {
+        text,
+        project: made,
+        objective: null,
+        autonomy: "balanced",
+        account: null,
+        model: null,
+        effort: null,
+        budget_cents: null,
+        new_worktree: false,
+        when: "now",
+        attachments: [],
+        host: host() || undefined,
+      },
+    });
+    if (reply?.reply === "started") navigate(`/session?s=${reply.session}`, { project: made });
+    else navigate("/", { project: made });
   });
 
   const keys = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -180,16 +205,19 @@ export default function NewProject() {
             <Icon name="x" />
           </button>
         </div>
-        <div class="seg np-tabs" role="tablist">
-          <For each={TABS}>
-            {(k) => (
-              <button type="button" aria-pressed={tab() === k} onClick={() => select(k)}>
-                {t(`np.${k}` as const)}
-              </button>
-            )}
-          </For>
-        </div>
         <div class="np-b">
+          <label for="np-source" class="fld">
+            <span>{t("np.source")}</span>
+            <select
+              id="np-source"
+              name="np-source"
+              class="input"
+              value={tab()}
+              onChange={(e) => select(e.currentTarget.value as Tab)}
+            >
+              <For each={TABS}>{(k) => <option value={k}>{t(`np.${k}` as const)}</option>}</For>
+            </select>
+          </label>
           <Switch>
             <Match when={tab() === "new"}>
               <label for="np-name" class="fld">
@@ -224,40 +252,43 @@ export default function NewProject() {
                   </p>
                 )}
               </Show>
-              <label for="np-git" class="np-opt">
-                <input
-                  id="np-git"
-                  name="np-git"
-                  type="checkbox"
-                  checked={git()}
-                  onChange={(e) => setGit(e.currentTarget.checked)}
-                />{" "}
-                {t("np.init_git")}
-              </label>
-              <label for="np-github" class="np-opt">
-                <input
-                  id="np-github"
-                  name="np-github"
-                  type="checkbox"
-                  checked={github()}
-                  onChange={(e) => setGithub(e.currentTarget.checked)}
-                />{" "}
-                {t("np.create_gh")}{" "}
-                <span class="muted">
-                  {t("np.gh_note", { repo: `${owner() ? `${owner()}/` : ""}${slug()}` })}
-                </span>
-              </label>
-              <label for="np-claude-md" class="np-opt">
-                <input
-                  id="np-claude-md"
-                  name="np-claude-md"
-                  type="checkbox"
-                  checked={claudeMd()}
-                  onChange={(e) => setClaudeMd(e.currentTarget.checked)}
-                />{" "}
-                {t("np.claude_md")}
-              </label>
-              <p class="np-hint">{t("np.ws_hint")}</p>
+              <details class="np-more">
+                <summary>{t("np.options")}</summary>
+                <label for="np-git" class="np-opt">
+                  <input
+                    id="np-git"
+                    name="np-git"
+                    type="checkbox"
+                    checked={git()}
+                    onChange={(e) => setGit(e.currentTarget.checked)}
+                  />{" "}
+                  {t("np.init_git")}
+                </label>
+                <label for="np-github" class="np-opt">
+                  <input
+                    id="np-github"
+                    name="np-github"
+                    type="checkbox"
+                    checked={github()}
+                    onChange={(e) => setGithub(e.currentTarget.checked)}
+                  />{" "}
+                  {t("np.create_gh")}{" "}
+                  <span class="muted">
+                    {t("np.gh_note", { repo: `${owner() ? `${owner()}/` : ""}${slug()}` })}
+                  </span>
+                </label>
+                <label for="np-claude-md" class="np-opt">
+                  <input
+                    id="np-claude-md"
+                    name="np-claude-md"
+                    type="checkbox"
+                    checked={claudeMd()}
+                    onChange={(e) => setClaudeMd(e.currentTarget.checked)}
+                  />{" "}
+                  {t("np.claude_md")}
+                </label>
+                <p class="np-hint">{t("np.ws_hint")}</p>
+              </details>
             </Match>
             <Match when={tab() === "open"}>
               <label for="np-folder" class="fld">
@@ -338,6 +369,18 @@ export default function NewProject() {
               </p>
             </Match>
           </Switch>
+          <label for="np-brief" class="fld">
+            <span>{t("np.brief")}</span>
+            <textarea
+              id="np-brief"
+              name="np-brief"
+              class="input np-brief"
+              rows={3}
+              placeholder={t("np.brief_ph")}
+              value={brief()}
+              onInput={(e) => setBrief(e.currentTarget.value)}
+            />
+          </label>
         </div>
         <Show when={failed()}>
           <p class="np-err" role="alert">

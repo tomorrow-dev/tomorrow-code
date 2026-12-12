@@ -1,4 +1,4 @@
-import { For, lazy, Show, Suspense } from "solid-js";
+import { For, Show } from "solid-js";
 import { asksYou, state } from "../../data";
 import { decisionTitle, dueIn, queue, resolve, SIMPLE_KINDS, short } from "../../decisions";
 import { useNow, what } from "../../doing/Agent";
@@ -16,7 +16,6 @@ import { Composer } from "./Composer";
 import { onScreen, setOpenDecision, setReviewing, setReviewScope } from "./openDecision";
 import type { Week } from "./View";
 
-const FirstRunCard = lazy(() => import("../onboarding/FirstRunCard"));
 const YOU_MAX = 5;
 const RECENT_MAX = 5;
 const RUNNING_MAX = 5;
@@ -82,9 +81,6 @@ export default function Home(props: { week: Week | null }) {
     <>
       <Composer variant="home" />
       <UpdateLine />
-      <Suspense>
-        <FirstRunCard />
-      </Suspense>
       <Show when={mine().length > 0}>
         <section class="hm-sec hm-you" aria-label={t("home.you")}>
           <Head title={t("home.you")} n={mine().length} />
