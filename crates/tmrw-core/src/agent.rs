@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
+use futures::future::BoxFuture;
 use futures::{StreamExt, stream};
 use serde_json::{Value, json};
 use tmrw_context::ContextPolicy;
@@ -2162,6 +2163,8 @@ impl Session {
             };
             tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Ready, sent.bytes as usize);
             let mut stream = self.provider.stream(request);
+            // The calls that change nothing start as soon as their block is complete.
+            let mut early = EarlyCalls::default();
             let mut done = None;
             let mut restarted = false;
             while let Some(item) = stream.next().await {
@@ -2235,6 +2238,16 @@ impl Session {
                         .await?
                     }
                     Ok(StreamEvent::BlockDone { block }) => {
+                        if let ContentBlock::ToolUse { id, name, input } = &block
+                            && !concluding
+                        {
+                            let name = self.tools.canonical(name).unwrap_or_else(|| name.clone());
+                            if self.reads_only(&name) {
+                                let id = Arc::<str>::from(id.as_str());
+                                let call = self.tool_call(&id, &name, input.clone());
+                                early.start(id, input.clone(), call);
+                            }
+                        }
                         self.emit(Event::BlockDone {
                             session_id: self.id.clone(),
                             block,
@@ -2248,6 +2261,7 @@ impl Session {
                     }) => done = Some((message, usage, stop_reason)),
                     Err(err) if err.kind == ErrorKind::Stalled && !restarted => {
                         restarted = true;
+                        early = EarlyCalls::default();
                         self.restarted(err.message).await?;
                         let mut request = self.request(self.history.request(), compaction);
                         if let Some(model) = self.steering.model() {
@@ -2470,7 +2484,7 @@ impl Session {
                     .collect::<Vec<_>>(),
                 _ => Vec::new(),
             };
-            let (mut results, tool_stop, deferred) = self.run_tools(tool_uses, room).await?;
+            let (mut results, tool_stop, deferred) = self.run_tools(tool_uses, room, early).await?;
             if writes {
                 self.review_ahead();
             }
@@ -3199,6 +3213,7 @@ impl Session {
         &self,
         calls: Vec<(Arc<str>, String, Value)>,
         mut room: OutputRoom,
+        mut early: EarlyCalls,
     ) -> Result<(Vec<ContentBlock>, Option<String>, bool), Closed> {
         let mut results = Vec::with_capacity(calls.len());
         let mut stop: Option<String> = None;
@@ -3241,9 +3256,23 @@ impl Session {
             // What the user sent meanwhile leaves the queue as soon as a call of the group ends,
             // and follows the results of the message.
             let steered = &steered;
-            let mut outcomes = stream::iter(group.into_iter().zip(limits))
-                .map(|((id, name, input), limit)| async move {
-                    let result = self.run_tool(&id, &name, input).await;
+            let group = group
+                .into_iter()
+                .zip(limits)
+                .map(|(call, limit)| {
+                    let started = early.take(&call.0, &call.2);
+                    (call, limit, started)
+                })
+                .collect::<Vec<_>>();
+            let mut outcomes = stream::iter(group)
+                .map(|((id, name, input), limit, started)| async move {
+                    let result = match started {
+                        Some(started) => match started.result().await {
+                            Some(result) => result,
+                            None => self.run_tool(&id, &name, input).await,
+                        },
+                        None => self.run_tool(&id, &name, input).await,
+                    };
                     if let Ok(blocks) = self.prompts.steer().await {
                         steered
                             .lock()
@@ -3417,7 +3446,9 @@ impl Session {
             });
         };
         let room = self.output_room();
-        let (results, _, deferred) = self.run_tools(vec![call], room).await?;
+        let (results, _, deferred) = self
+            .run_tools(vec![call], room, EarlyCalls::default())
+            .await?;
         if deferred {
             return Ok(Event::TurnEnd {
                 session_id: self.id.clone(),
@@ -3496,17 +3527,37 @@ impl Session {
     }
 
     async fn run_tool(&self, id: &Arc<str>, name: &str, input: Value) -> tmrw_tools::Reported {
-        let Some(tool) = self.tools.get(name) else {
-            return tmrw_tools::Reported::new(Err(Failure::error(self.tools.missing(name))));
+        self.tool_call(id, name, input).await
+    }
+
+    /// Call `id` of tool `name`, as a task that owns what it needs: it may run apart from the
+    /// session, while the message that asks for it still streams. An input the tool's schema
+    /// refuses, a cut one among them, is an error and never runs.
+    fn tool_call(
+        &self,
+        id: &Arc<str>,
+        name: &str,
+        input: Value,
+    ) -> BoxFuture<'static, tmrw_tools::Reported> {
+        let refused = |why: String| -> BoxFuture<'static, tmrw_tools::Reported> {
+            Box::pin(std::future::ready(tmrw_tools::Reported::new(Err(
+                Failure::error(why),
+            ))))
         };
+        let Some(tool) = self.tools.get(name) else {
+            return refused(self.tools.missing(name));
+        };
+        if let Some(why) = invalid_input(&tool.spec(), &input) {
+            return refused(why);
+        }
         if name == "Bash"
             && !self.wrap.allows_background()
             && input.get("run_in_background") == Some(&Value::Bool(true))
         {
-            return tmrw_tools::Reported::new(Err(Failure::error(
+            return refused(
                 "The usage windows of the account are nearly full: no command runs in the background, run it in the foreground or wrap up."
                     .to_owned(),
-            )));
+            );
         }
         let caller = Caller {
             session: self.caller.0.clone(),
@@ -3532,29 +3583,33 @@ impl Session {
                 });
             })
         };
-        let call = PROGRESS.scope(
-            progress,
-            REQUESTS.scope(
-                self.requests.clone(),
-                CALLER.scope(caller, tool.call_reported(input)),
-            ),
+        let (requests, approver, shelf) = (
+            self.requests.clone(),
+            self.approver.clone(),
+            self.outputs.shelf().cloned(),
         );
-        let call = async {
-            match fork {
-                Some(base) => base.around(call).await,
+        Box::pin(async move {
+            let call = PROGRESS.scope(
+                progress,
+                REQUESTS.scope(requests, CALLER.scope(caller, tool.call_reported(input))),
+            );
+            let call = async {
+                match fork {
+                    Some(base) => base.around(call).await,
+                    None => call.await,
+                }
+            };
+            let call = async {
+                match approver {
+                    Some(approver) => APPROVER.scope(approver, call).await,
+                    None => call.await,
+                }
+            };
+            match shelf {
+                Some(shelf) => SHELF.scope(shelf, call).await,
                 None => call.await,
             }
-        };
-        let call = async {
-            match &self.approver {
-                Some(approver) => APPROVER.scope(approver.clone(), call).await,
-                None => call.await,
-            }
-        };
-        match self.outputs.shelf() {
-            Some(shelf) => SHELF.scope(shelf.clone(), call).await,
-            None => call.await,
-        }
+        })
     }
 
     /// The provider began to answer a call: it has read the request. The cache entry dates from
@@ -3853,5 +3908,76 @@ mod agent_lines_tests {
             .map(|line| (line.role.as_str(), line.text.as_str()))
             .collect();
         assert_eq!(told, [("user", "scan"), ("assistant", "done")]);
+    }
+}
+
+/// Why `input` cannot be given to the tool `spec`: not an object, cut (the provider kept it as
+/// `INVALID_JSON`), or missing a field its schema requires. `None` when it may run: the rest of
+/// the schema is the tool's to read, leniently as it always did.
+fn invalid_input(spec: &ToolSpec, input: &Value) -> Option<String> {
+    let name = &spec.name;
+    let Some(fields) = input.as_object() else {
+        return Some(format!(
+            "The input of {name} is not a JSON object: the call did not run."
+        ));
+    };
+    if let Some(raw) = fields.get(tmrw_provider::INVALID_JSON) {
+        return Some(format!(
+            "The input of {name} was cut or is not valid JSON, the call did not run: {raw}"
+        ));
+    }
+    let missing = spec.input_schema["required"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|field| !fields.contains_key(*field))
+        .collect::<Vec<_>>();
+    (!missing.is_empty()).then(|| {
+        format!(
+            "The input of {name} lacks {}: the call did not run.",
+            missing.join(", ")
+        )
+    })
+}
+
+/// The calls of a message that started while it streamed, by their id and input. Dropped, they
+/// stop.
+#[derive(Default)]
+pub(crate) struct EarlyCalls(Vec<(Arc<str>, Value, EarlyCall)>);
+
+impl EarlyCalls {
+    fn start(
+        &mut self,
+        id: Arc<str>,
+        input: Value,
+        call: BoxFuture<'static, tmrw_tools::Reported>,
+    ) {
+        let task = tokio::spawn(crate::subagent::carried(call));
+        self.0.push((id, input, EarlyCall(task)));
+    }
+
+    /// The call `id` started with `input`, if it was.
+    fn take(&mut self, id: &str, input: &Value) -> Option<EarlyCall> {
+        let at = self
+            .0
+            .iter()
+            .position(|(started, given, _)| **started == *id && given == input)?;
+        Some(self.0.swap_remove(at).2)
+    }
+}
+
+/// A call started before the message ended.
+pub(crate) struct EarlyCall(tokio::task::JoinHandle<tmrw_tools::Reported>);
+
+impl EarlyCall {
+    /// Its result, `None` when the task did not finish (the call runs again then).
+    async fn result(mut self) -> Option<tmrw_tools::Reported> {
+        (&mut self.0).await.ok()
+    }
+}
+
+impl Drop for EarlyCall {
+    fn drop(&mut self) {
+        self.0.abort();
     }
 }

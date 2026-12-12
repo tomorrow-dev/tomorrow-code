@@ -1247,7 +1247,15 @@ impl ToolFormat for Tools {
         let mut tools: Vec<Value> = specs
             .iter()
             .filter(|tool| self.advisor || !is_advisor(tool))
-            .map(ToolSpec::wire)
+            .map(|tool| {
+                let mut wire = tool.wire();
+                // A client call streams its input as it is written: the core starts the calls
+                // that change nothing before the message ends, and refuses a cut input.
+                if !tool.is_server() {
+                    wire["eager_input_streaming"] = Value::Bool(true);
+                }
+                wire
+            })
             .collect();
         // A deferred tool cannot carry `cache_control`: the breakpoint sits on the last tool that
         // is not.

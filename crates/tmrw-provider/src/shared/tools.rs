@@ -303,7 +303,17 @@ mod tests {
         for (oauth, system) in [(true, "s"), (false, "s"), (false, "")] {
             each_request(system, |request| {
                 let text = crate::anthropic::prepare(request, oauth, &[]).body.text();
-                let mut old: Vec<Value> = request.tools.iter().map(ToolSpec::wire).collect();
+                let mut old: Vec<Value> = request
+                    .tools
+                    .iter()
+                    .map(|tool| {
+                        let mut wire = tool.wire();
+                        if !tool.is_server() {
+                            wire["eager_input_streaming"] = json!(true);
+                        }
+                        wire
+                    })
+                    .collect();
                 if !oauth
                     && system.is_empty()
                     && let Some(last) = old

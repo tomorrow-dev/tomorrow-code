@@ -2714,3 +2714,122 @@ async fn the_review_starts_after_each_change_and_only_the_last_one_judges() {
         texts_of(&requests[3])
     );
 }
+
+/// A tool that changes nothing and says when it runs.
+struct Peek(
+    Arc<tokio::sync::Notify>,
+    Arc<std::sync::atomic::AtomicUsize>,
+);
+
+impl Tool for Peek {
+    fn spec(&self) -> ToolSpec {
+        ToolSpec {
+            defer_loading: false,
+            name: "Peek".into(),
+            description: String::new(),
+            input_schema: json!({
+                "type": "object",
+                "properties": { "path": { "type": "string" } },
+                "required": ["path"],
+            }),
+        }
+    }
+
+    fn concurrent(&self) -> bool {
+        true
+    }
+
+    fn call(&self, input: Value) -> BoxFuture<'_, Result<String, String>> {
+        self.1.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.0.notify_one();
+        Box::pin(async move { Ok(format!("seen {}", input["path"])) })
+    }
+}
+
+/// Streams the block of a call, and ends the message only once the tool ran.
+struct Gated(Arc<tokio::sync::Notify>, Mutex<VecDeque<Script>>);
+
+impl Provider for Gated {
+    fn stream(&self, _request: Request) -> BoxStream<'static, Result<StreamEvent, ProviderError>> {
+        let Some(mut script) = self.1.lock().unwrap().pop_front() else {
+            return futures::stream::iter(text_reply("done", 1, 1)).boxed();
+        };
+        let done = script.pop().unwrap();
+        let gate = self.0.clone();
+        futures::stream::iter(script)
+            .chain(futures::stream::once(async move {
+                gate.notified().await;
+                done
+            }))
+            .boxed()
+    }
+}
+
+#[tokio::test]
+async fn a_call_that_changes_nothing_runs_as_soon_as_its_block_is_complete() {
+    let dir = tempfile::tempdir().unwrap();
+    let (gate, runs) = (
+        Arc::new(tokio::sync::Notify::new()),
+        Arc::<std::sync::atomic::AtomicUsize>::default(),
+    );
+    let call = |id: &str, input: Value| ContentBlock::ToolUse {
+        id: id.into(),
+        name: "Peek".into(),
+        input,
+    };
+    let calls = vec![
+        call("t1", json!({ "path": "a" })),
+        call("t2", json!({ "INVALID_JSON": "{\"pa" })),
+    ];
+    let mut script: Script = calls
+        .iter()
+        .map(|block| {
+            Ok(StreamEvent::BlockDone {
+                block: block.clone(),
+            })
+        })
+        .collect();
+    script.push(Ok(StreamEvent::MessageDone {
+        message: Message {
+            role: Role::Assistant,
+            content: calls,
+        },
+        usage: usage(1, 1),
+        stop_reason: StopReason::ToolUse,
+    }));
+    let provider = Arc::new(Gated(gate.clone(), Mutex::new([script].into())));
+    let tool = (gate, runs.clone());
+    let mut core = Harness::open(AgentConfig {
+        tools: Arc::new(move || {
+            let mut tools = ToolRegistry::new();
+            tools.register(Peek(tool.0.clone(), tool.1.clone()));
+            tools
+        }),
+        ..config(provider, dir.path())
+    });
+
+    core.prompt("look").await;
+    let events = core.turn().await;
+
+    // The message ended only because the first call ran before it; the cut one never ran, and
+    // the results keep the order of the calls.
+    assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 1);
+    let results = events
+        .iter()
+        .filter_map(|event| match event {
+            Event::ToolResult {
+                id,
+                content,
+                is_error,
+                ..
+            } => Some((id.clone(), content.text(), *is_error)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(results[0], ("t1".into(), "seen \"a\"".into(), false));
+    assert_eq!(results[1].0, "t2");
+    assert!(
+        results[1].2 && results[1].1.contains("was cut"),
+        "{results:?}"
+    );
+}

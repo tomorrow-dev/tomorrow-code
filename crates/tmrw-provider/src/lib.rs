@@ -1245,6 +1245,10 @@ pub enum StopReason {
 
 /// Deltas are for live display; `MessageDone` carries the assembled assistant message, which is
 /// the only thing the core persists.
+/// The key of the input of a tool call whose streamed JSON was cut or invalid: the raw text under
+/// it, so that the history stays valid and the call is refused before it runs.
+pub const INVALID_JSON: &str = "INVALID_JSON";
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum StreamEvent {

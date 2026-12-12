@@ -6,7 +6,7 @@ use crate::{
     Usage,
 };
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// Splits a byte stream into SSE data payloads. Chunks may cut lines anywhere.
@@ -367,7 +367,11 @@ impl Decoder {
                         signature,
                     }),
                     Some(Partial::ToolUse { id, name, json }) => {
-                        let input = tool_input(&name, &json)?;
+                        // Streamed eagerly, a client call may end cut: it is kept, and refused.
+                        let input = tool_input(&name, &json)
+                            .ok()
+                            .filter(Value::is_object)
+                            .unwrap_or_else(|| json!({ crate::INVALID_JSON: json }));
                         Some(ContentBlock::ToolUse { id, name, input })
                     }
                     Some(Partial::ServerToolUse { id, name, json }) => {
