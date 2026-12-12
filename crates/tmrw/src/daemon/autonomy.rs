@@ -39,8 +39,6 @@ const FOOTPRINTS: &str = "footprints.json";
 const HEALTH_EVERY: Duration = Duration::from_secs(60);
 /// The provider whose windows pace the engine.
 /// The model of the planner sessions: the strong one.
-/// The model of the supervisor sessions.
-const SUPERVISOR_MODEL: &str = "opus";
 /// The title of a supervision node starts with this, then the id of the PR node it looks at.
 const GRANT: &str = "OK";
 const LATER: &str = "Plus tard";
@@ -916,7 +914,7 @@ impl Executor {
                 pr.title.lines().next().unwrap_or_default(),
                 pr.state.name()
             ),
-            model: "sonnet".to_owned(),
+            model: self.executor_model(pr),
             attempts,
             failed_proofs: self
                 .criteria(pr)
@@ -1032,7 +1030,7 @@ impl Executor {
             SupervisorDecision::RaiseModel { .. } => {
                 std::fs::write(
                     review::side_file(&self.journal, "model", pr.id.0),
-                    SupervisorDecision::raised("sonnet"),
+                    SupervisorDecision::raised(&self.executor_model(&pr)),
                 )?;
                 self.graph.requeue(pr.id)?;
             }
@@ -1873,10 +1871,25 @@ impl Executor {
             return self.models.clone();
         };
         let config = tmrw_config::Config::load(root, dirs.config());
+        let vars: std::collections::HashMap<String, String> = std::env::vars().collect();
+        let settings = crate::model_settings::ModelSettings::read_in(root, dirs.config(), &vars);
         self.models.overridden(
-            config.executor_model().ok().flatten(),
+            executor_of(config.executor_model().ok().flatten(), &vars, &settings).as_deref(),
             config.strong_model().ok().flatten(),
         )
+    }
+
+    /// The model the executor of `node` runs on now: the one a supervisor raised it to, else the
+    /// tier of its failures.
+    fn executor_model(&self, node: &TaskNode) -> String {
+        std::fs::read_to_string(review::side_file(&self.journal, "model", node.id.0))
+            .ok()
+            .unwrap_or_else(|| {
+                let failures = review::Failures::of(&self.journal, node.id.0).count();
+                self.models_of(&self.root_of(node))
+                    .tier(tmrw_core::Role::Executor, failures)
+                    .model
+            })
     }
 
     /// The language of the person for the project at `root`: its `lang`, else Claude Code's
@@ -2038,7 +2051,9 @@ impl Executor {
                 args.extend([
                     "-p".to_owned(),
                     "--model".to_owned(),
-                    SUPERVISOR_MODEL.to_owned(),
+                    self.models_of(&self.root_of(node))
+                        .tier(tmrw_core::Role::Closing, 0)
+                        .model,
                     "--json-schema".to_owned(),
                     SupervisorDecision::schema().to_string(),
                     "-o".to_owned(),
@@ -2056,20 +2071,7 @@ impl Executor {
                 let model = consigne
                     .as_ref()
                     .and_then(|consigne| consigne.model.clone())
-                    .or_else(|| {
-                        std::fs::read_to_string(review::side_file(
-                            &self.journal,
-                            "model",
-                            node.id.0,
-                        ))
-                        .ok()
-                    })
-                    .unwrap_or_else(|| {
-                        let failures = review::Failures::of(&self.journal, node.id.0).count();
-                        self.models_of(&self.root_of(node))
-                            .tier(tmrw_core::Role::Executor, failures)
-                            .model
-                    });
+                    .unwrap_or_else(|| self.executor_model(node));
                 let mut task = self.executor_prompt(node, &cwd);
                 if let Some(consigne) = consigne {
                     task.push_str("\n\n## Instruction of the person for this ticket\n");
@@ -2538,9 +2540,53 @@ fn ticket_reference(ticket: &str, source: &str) -> Option<tmrw_work::TicketRef> 
     tmrw_work::TicketRef::parse(reference)
 }
 
+/// The model of the executor of an item: `executorModel`, else the model of the subagents
+/// (`CLAUDE_CODE_SUBAGENT_MODEL`), else the default `model` of the settings; `None` leaves it to
+/// the engine.
+fn executor_of(
+    executor: Option<&str>,
+    vars: &std::collections::HashMap<String, String>,
+    settings: &crate::model_settings::ModelSettings,
+) -> Option<String> {
+    executor
+        .map(str::to_owned)
+        .or_else(|| crate::session::SubagentDefaults::from_vars(vars).model().map(str::to_owned))
+        .or_else(|| settings.default_model().map(str::to_owned))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_model_of_the_settings_runs_every_session_of_an_item() {
+        let project = tempfile::tempdir().unwrap();
+        let tmrw = tempfile::tempdir().unwrap();
+        std::fs::write(tmrw.path().join("tmrw.jsonc"), r#"{ "model": "opus" }"#).unwrap();
+        let vars = std::collections::HashMap::from([(
+            "CLAUDE_CONFIG_DIR".to_owned(),
+            project.path().join("none").display().to_string(),
+        )]);
+        let settings =
+            crate::model_settings::ModelSettings::read_in(project.path(), tmrw.path(), &vars);
+        let executor = executor_of(None, &vars, &settings);
+        assert_eq!(executor.as_deref(), Some("opus"));
+        let models = tmrw_core::RoleModels::default().overridden(executor.as_deref(), None);
+        for role in [
+            tmrw_core::Role::Executor,
+            tmrw_core::Role::Reviewer,
+            tmrw_core::Role::Closing,
+        ] {
+            assert_eq!(models.tier(role, 0).model, "opus", "{role:?}");
+        }
+        let mut subagents = vars.clone();
+        subagents.insert("CLAUDE_CODE_SUBAGENT_MODEL".into(), "haiku".into());
+        assert_eq!(executor_of(None, &subagents, &settings).as_deref(), Some("haiku"));
+        assert_eq!(
+            executor_of(Some("sonnet"), &subagents, &settings).as_deref(),
+            Some("sonnet")
+        );
+    }
 
     fn node(graph: &mut TaskGraph, kind: NodeKind, ticket: &str) -> NodeId {
         graph

@@ -125,6 +125,11 @@ impl SubagentDefaults {
             effort: set("CLAUDE_CODE_SUBAGENT_EFFORT").and_then(|effort| effort.parse().ok()),
         }
     }
+
+    /// The model `CLAUDE_CODE_SUBAGENT_MODEL` names, when it names one.
+    pub fn model(&self) -> Option<&str> {
+        self.model.as_deref()
+    }
 }
 
 /// The skills, commands and agents of the session: those of its extension roots, read once.

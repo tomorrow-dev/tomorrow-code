@@ -69,6 +69,7 @@ mod skill_doctor;
 mod skill_watch;
 mod subagent_modes;
 mod subagents;
+pub(crate) use subagents::SubagentDefaults;
 mod switcher;
 mod titles;
 mod transcripts;
