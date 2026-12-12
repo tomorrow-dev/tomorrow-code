@@ -136,8 +136,8 @@ Quatrième vue de Travail, à côté de Liste, Tableau et Frise ; mêmes filtres
 - Aucun écran ne demande de recharger ; une perte de connexion se rattrape sans trou.
 - Battement du pilote en tête du Tableau : « 2 en cadrage · 3 en cours · 1 pour toi » (le budget du jour
   n'apparaît qu'au-delà de 70 %, ADR 0020) ; un clic ouvre le fil d'activité.
-- Coût suivi par ticket contre son estimation ; dépassement de 50 % : la partie touchée se met en pause et pose
-  une question (continuer ou recadrer).
+- Coût suivi par ticket contre son estimation, affiché ; aucune limite par défaut (ADR 0023). Une pause au
+  dépassement ne joue que si la personne a réglé un budget.
 - Dérive de périmètre : la carte montre « périmètre modifié » et le diff de la fiche.
 
 ## 7 bis. Avancement en pourcentage (cadré le 2026-12-12)

@@ -126,6 +126,11 @@ attendait des réponses invisibles.
   - Bornes : au plus 3 sous-agents à la fois par agent, décomptés du budget du ticket, visibles sous le
     ticket ; pas de sous-agent de sous-agent.
 
+- **Aucun budget par défaut** (décidé le 2026-12-12, prime sur les mentions de budget ci-dessus et dans la
+  spec 5) : ni en tokens ni en euros, ni par projet, ni par jour, ni par nuit, ni par ticket, ni pour les
+  sous-agents. Le coût est mesuré et affiché ; une limite ne s'applique que si la personne en règle une
+  (par projet, jour, nuit ou ticket). Sans réglage : pas de pause, pas d'alerte de dépassement.
+
 ## Consequences
 
 Renommage dans le TUI, le web, la CLI (`tmrw pilot` garde son nom en alias de `tmrw autopilot`), la config
