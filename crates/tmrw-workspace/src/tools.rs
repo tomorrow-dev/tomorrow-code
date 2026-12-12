@@ -9,6 +9,8 @@
 //!
 //! The reserved tool [`INTEGRATE`] integrates the work committed in the workspace ([`integrate`]).
 //!
+//! The server runs in a cgroup that caps its CPU and memory ([`crate::scope`]).
+//!
 //! The binary serves it ([`serve`]) when [`server_dir`] says it was started as the server. The
 //! server ends when its stdin closes, and its commands with it: it adopts every process its
 //! commands leave behind, and kills them all before it exits.
@@ -28,6 +30,7 @@ use tokio::process::{Child, ChildStdin};
 use tokio::sync::oneshot;
 
 use crate::Workspace;
+use crate::scope::Scope;
 
 /// First argument of the binary started as the tool server; the second is the workspace path.
 const SERVER: &str = "__tmrw-workspace-tools";
@@ -59,7 +62,12 @@ impl ToolServer {
             OsString::from(SERVER),
             workspace.path().as_os_str().to_owned(),
         ];
-        let mut command = tokio::process::Command::from(workspace.command(&argv)?);
+        let mut server = workspace.command(&argv)?;
+        // The scope wraps the entry into the workspace, so its caps cover every command of the agent.
+        if let Some(scope) = Scope::from_env() {
+            server = scope.wrap(&server);
+        }
+        let mut command = tokio::process::Command::from(server);
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

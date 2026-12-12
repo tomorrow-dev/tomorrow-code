@@ -19,6 +19,7 @@
 mod choice;
 #[cfg(target_os = "linux")]
 mod proposal;
+mod scope;
 mod tools;
 #[cfg(target_os = "linux")]
 mod tsrc;
