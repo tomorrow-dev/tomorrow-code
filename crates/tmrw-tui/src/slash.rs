@@ -1698,7 +1698,7 @@ impl SlashCommand for Fast {
         }
         app.set_fast(on);
         let words = match on {
-            true => "Fast mode ON",
+            true => "Fast mode ON · billed at the fast tier, above the standard price",
             false => "Fast mode OFF",
         };
         match host.remember_fast(on) {
