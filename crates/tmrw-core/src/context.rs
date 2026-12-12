@@ -693,6 +693,7 @@ impl Session {
         let upto = prepared.upto;
         // Reasoning kept after the summary would no longer match what precedes it.
         if upto > self.history.len() || self.history.reasons_from(upto) {
+            self.discard(prepared).await?;
             return Ok(None);
         }
         let (message, usage, stop_reason) = match prepared.reply().await {
@@ -711,6 +712,23 @@ impl Session {
                 )),
             },
         ))
+    }
+
+    /// Drops the summary prepared in the background, if any: what it cost so far is counted.
+    async fn drop_prepared(&mut self) -> Result<(), Closed> {
+        match self.prepared.take() {
+            Some(prepared) => self.discard(prepared).await,
+            None => Ok(()),
+        }
+    }
+
+    /// Counts what a summary nobody takes cost: the whole reply when it came, else what the
+    /// provider read before it was stopped.
+    async fn discard(&mut self, prepared: Prepared) -> Result<(), Closed> {
+        match prepared.spent().await {
+            Some(usage) => self.cache_call(&usage).await,
+            None => Ok(()),
+        }
     }
 
     async fn auto_compact(
@@ -1046,7 +1064,7 @@ impl Session {
         self.history
             .apply(&edit)
             .expect("a compaction applies to any conversation");
-        self.prepared = None;
+        self.drop_prepared().await?;
         // The summary replaces the system messages that changed the effort: the requests carry
         // the one in force.
         self.effort.summarized();
@@ -1292,7 +1310,7 @@ impl Session {
         self.cache.cooled();
         self.budget
             .restored(self.history.bytes(), self.history.frozen_bytes());
-        self.prepared = None;
+        let _ = self.drop_prepared().await;
         self.effort.restored(self.history.noticed());
         Some(abandoned)
     }
@@ -1408,7 +1426,7 @@ impl Session {
         self.history
             .apply(&edit)
             .map_err(|_| "the conversation cannot be cut there".to_owned())?;
-        self.prepared = None;
+        let _ = self.drop_prepared().await;
         self.record_edit(&edit).await;
         Ok(text)
     }
@@ -1460,6 +1478,8 @@ pub(crate) struct Prepared {
     /// The messages it summarizes: those that come after them stay as they are.
     upto: usize,
     reply: tokio::task::JoinHandle<Result<(Message, Usage, StopReason), ProviderError>>,
+    /// What the provider said it read when it began to answer, for a reply stopped before its end.
+    started: std::sync::Arc<std::sync::Mutex<Option<Usage>>>,
 }
 
 impl Prepared {
@@ -1469,15 +1489,20 @@ impl Prepared {
         mut stream: futures::stream::BoxStream<'static, Result<StreamEvent, ProviderError>>,
         upto: usize,
     ) -> Self {
+        let started = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let seen = started.clone();
         let reply = tokio::spawn(async move {
             while let Some(item) = stream.next().await {
-                if let StreamEvent::MessageDone {
-                    message,
-                    usage,
-                    stop_reason,
-                } = item?
-                {
-                    return Ok((message, usage, stop_reason));
+                match item? {
+                    StreamEvent::MessageDone {
+                        message,
+                        usage,
+                        stop_reason,
+                    } => return Ok((message, usage, stop_reason)),
+                    StreamEvent::Started { usage } => {
+                        *seen.lock().expect("the lock is never poisoned") = Some(usage);
+                    }
+                    _ => {}
                 }
             }
             Err(ProviderError {
@@ -1485,12 +1510,28 @@ impl Prepared {
                 message: "the provider stream ended before the reply was complete".into(),
             })
         });
-        Self { upto, reply }
+        Self {
+            upto,
+            reply,
+            started,
+        }
     }
 
     /// The reply, once it came, or why it did not; `None` if the task was stopped.
     async fn reply(mut self) -> Option<Result<(Message, Usage, StopReason), ProviderError>> {
         (&mut self.reply).await.ok()
+    }
+
+    /// What the summary cost, dropped: the usage of the whole reply when it came, else what the
+    /// provider read before the stop. `None` when nothing was billed that it could tell.
+    async fn spent(mut self) -> Option<Usage> {
+        if self.reply.is_finished()
+            && let Ok(Ok((_, usage, _))) = (&mut self.reply).await
+        {
+            return Some(usage);
+        }
+        self.reply.abort();
+        self.started.lock().expect("the lock is never poisoned").take()
     }
 }
 
