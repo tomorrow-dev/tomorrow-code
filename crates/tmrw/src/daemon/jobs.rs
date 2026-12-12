@@ -816,17 +816,19 @@ impl Jobs {
             return;
         };
         let card = &job.card;
-        let title = Some(card.name.trim())
+        // The name of a card of the pilot is its node's title: the ticket's title, then its objective.
+        let title = Some(super::autonomy::node_subject(&card.name))
             .filter(|name| !name.is_empty() && *name != short(&card.id))
             .or_else(|| {
                 job.launch
                     .prompt
                     .as_deref()
                     .and_then(|prompt| prompt.lines().map(str::trim).find(|line| !line.is_empty()))
+                    .map(str::to_owned)
             })
             .map(|title| match title.char_indices().nth(TITLE_CHARS) {
                 Some((at, _)) => format!("{}…", &title[..at]),
-                None => title.to_owned(),
+                None => title,
             });
         let question = if success {
             let notice = match &title {
