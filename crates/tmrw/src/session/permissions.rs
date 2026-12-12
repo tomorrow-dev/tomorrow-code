@@ -436,6 +436,11 @@ impl Permissions {
         self.read().policy.project_root().to_path_buf()
     }
 
+    /// The session serves the ticket `id` under `root`: `Ticket` is checked against its backlog.
+    pub fn serve_ticket(&self, root: &Path, id: &str) {
+        self.write().policy.serve_ticket(root, id);
+    }
+
     /// Makes `directories` working directories, and tells the MCP servers.
     pub fn add_directories<'a>(&self, directories: impl IntoIterator<Item = &'a Path>) {
         // Under one lock, so that two updates at once never publish a stale set.

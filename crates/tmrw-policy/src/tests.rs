@@ -443,6 +443,17 @@ fn ticket_reads_freely_and_writes_as_an_edit_of_the_backlog() {
 }
 
 #[test]
+fn ticket_is_checked_against_the_backlog_it_writes_outside_the_worktree() {
+    let mut policy = make(Mode::AcceptEdits, Rules::default());
+    policy.serve_ticket(Path::new("/elsewhere/main"), "ab12");
+    let answer =
+        |id: Option<&str>| json!({ "action": "answer", "id": id, "index": 0, "answer": "a" });
+    assert!(is_ask(&policy.check("Ticket", &answer(None))));
+    assert!(is_ask(&policy.check("Ticket", &answer(Some("ab12")))));
+    assert!(is_allow(&policy.check("Ticket", &answer(Some("other")))));
+}
+
+#[test]
 fn accept_edits_allows_edits_in_the_working_directories_and_not_bash() {
     let policy = make(Mode::AcceptEdits, Rules::default());
     for tool in ["Edit", "Write", "MultiEdit"] {

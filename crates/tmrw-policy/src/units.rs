@@ -81,7 +81,7 @@ impl<'a> Cutter<'a> {
             units,
             parsed: None,
         };
-        // `Ticket` reads and writes the backlog: checked as a read or an edit of it.
+        // `Ticket` reads and writes a backlog: checked as a read or an edit of the one it writes.
         if tool == "Ticket" {
             let (name, access) = match field("action") {
                 Some("read") => ("Read", Access::Read),
@@ -89,7 +89,7 @@ impl<'a> Cutter<'a> {
             };
             return units(vec![Unit {
                 tool: name.to_owned(),
-                subject: self.path_subject(access, Some(".tmrw/backlog")),
+                subject: Self::path_at(access, self.workspace.backlog(field("id"))),
             }]);
         }
         match ToolKind::of(tool) {

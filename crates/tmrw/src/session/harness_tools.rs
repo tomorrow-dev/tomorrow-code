@@ -70,13 +70,19 @@ struct TicketInput {
     why: Option<String>,
 }
 
+/// The ticket `(root, id)` a `TMRW_TICKET` value (`<root>#<id>`) names.
+pub fn served_ticket(var: Option<&str>) -> Option<(PathBuf, String)> {
+    var.and_then(|value| value.rsplit_once('#'))
+        .map(|(root, id)| (PathBuf::from(root), id.to_owned()))
+}
+
 impl Ticket {
     /// The ticket of `TMRW_TICKET` when set, else only the ones an `id` names under `cwd`.
     pub fn new(cwd: PathBuf, var: Option<&str>) -> Self {
-        let current = var
-            .and_then(|value| value.rsplit_once('#'))
-            .map(|(root, id)| (PathBuf::from(root), id.to_owned()));
-        Self { cwd, current }
+        Self {
+            cwd,
+            current: served_ticket(var),
+        }
     }
 
     fn target(&self, id: Option<&str>) -> Result<(TrackedStore, String), String> {

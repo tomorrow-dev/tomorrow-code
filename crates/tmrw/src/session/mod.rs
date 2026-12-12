@@ -866,6 +866,7 @@ impl Harness {
                     )
                 })
             });
+        let ticket_var = env.vars.get(harness_tools::TICKET_VAR).cloned();
         let mut settings = Settings::new(env.cwd.clone(), env.vars);
         if let Some(json) = options.layers().flag_json() {
             settings.paths = settings.paths.with_flag(json);
@@ -1249,6 +1250,9 @@ impl Harness {
         // Plan mode: its files beside the user's settings, as Claude Code's are in `~/.claude`.
         let plans_dir = tmrw_dir.as_ref().map(|dir| dir.join("plans"));
         let plans = Arc::new(planning::Plans::new(plans_dir, permissions.clone()));
+        if let Some((root, id)) = harness_tools::served_ticket(ticket_var.as_deref()) {
+            permissions.serve_ticket(&root, &id);
+        }
         services.deferred().add([
             Arc::new(Guarded::new(session_worktrees.enter_tool(), &guard)) as Arc<dyn Tool>,
             Arc::new(Guarded::new(session_worktrees.exit_tool(), &guard)),
@@ -1257,10 +1261,7 @@ impl Harness {
                 &guard,
             )),
             Arc::new(Guarded::new(
-                harness_tools::Ticket::new(
-                    env.cwd.clone(),
-                    std::env::var(harness_tools::TICKET_VAR).ok().as_deref(),
-                ),
+                harness_tools::Ticket::new(env.cwd.clone(), ticket_var.as_deref()),
                 &guard,
             )),
             Arc::new(Guarded::new(

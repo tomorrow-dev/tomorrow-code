@@ -58,6 +58,9 @@ pub(crate) struct Workspace {
     /// paths of the worktree count, since it may lie in a protected folder of the project
     /// (`.claude/worktrees`).
     worktree: Option<Worktree>,
+    /// The ticket the session serves, `(root, id)`: `Ticket` writes its backlog under `root`,
+    /// which may lie outside the working directory (the main checkout of a worktree).
+    ticket: Option<(PathBuf, String)>,
 }
 
 /// A worktree, as given and with symlinks resolved, with its own protected paths.
@@ -99,6 +102,7 @@ impl Workspace {
             read: DirectorySet::default(),
             protected,
             worktree: None,
+            ticket: None,
         };
         workspace.admit(cwd, Writable::Yes);
         workspace
@@ -120,6 +124,24 @@ impl Workspace {
     /// Makes a tool input absolute without touching the disk, from where the shell is.
     pub(crate) fn absolute(&self, raw: &str) -> PathBuf {
         path::absolute(raw, self.current(), self.home())
+    }
+
+    pub(crate) fn serve_ticket(&mut self, root: &Path, id: &str) {
+        self.ticket = Some((
+            path::absolute(&root.to_string_lossy(), &self.cwd, self.home()),
+            id.to_owned(),
+        ));
+    }
+
+    /// The backlog `Ticket` writes for the ticket `id` (the session's when `None`): the one of
+    /// the session's ticket under its root, else the one of the working directory.
+    pub(crate) fn backlog(&self, id: Option<&str>) -> PathBuf {
+        match &self.ticket {
+            Some((root, current)) if id.is_none_or(|id| id == current) => {
+                root.join(".tmrw/backlog")
+            }
+            _ => self.absolute(".tmrw/backlog"),
+        }
     }
 
     /// Where the session's shell is.

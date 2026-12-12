@@ -342,6 +342,12 @@ impl Policy {
         self.workspace.is_protected(&requested, &resolved)
     }
 
+    /// The session serves the ticket `id` of the backlog under `root`: `Ticket` is checked
+    /// against that backlog, the file it writes.
+    pub fn serve_ticket(&mut self, root: &Path, id: &str) {
+        self.workspace.serve_ticket(root, id);
+    }
+
     pub fn add_directory(&mut self, directory: &Path) {
         self.workspace.add_directory(directory, Writable::Yes);
     }
