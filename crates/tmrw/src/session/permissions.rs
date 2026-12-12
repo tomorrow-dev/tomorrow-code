@@ -982,6 +982,15 @@ impl Permissions {
         Ok(())
     }
 
+    /// `session` works in the Tomorrow Source workspace `worktree` from now on: its tools run
+    /// inside it, where its path is real (see [`WorkingDirs::enter_workspace`]).
+    pub fn enter_workspace(&self, session: &str, worktree: Worktree) -> Result<(), String> {
+        let path = worktree.path().to_path_buf();
+        self.dirs.enter_workspace(session, worktree)?;
+        self.write().policy.enter_worktree(session, &path);
+        Ok(())
+    }
+
     /// `session` leaves its worktree; where it is back, `None` when it was in none.
     pub fn leave_worktree(&self, session: &str) -> Option<PathBuf> {
         self.write().policy.leave_worktree(session);

@@ -34,6 +34,7 @@ use super::permissions::{Guard, Guarded};
 use super::selection::ToolSelection;
 use super::services::Services;
 use super::switcher::{Active, ActiveModel, Framing, Opening};
+use super::workspace_tools::InWorkspace;
 use crate::cli::PermissionMode;
 
 /// The model calls of the subagent of an `agent` hook.
@@ -593,16 +594,21 @@ impl Host {
         if self.guard.permissions().sandboxed() {
             read = read.confining_pdf_tools();
         }
-        tools.register(Guarded::new(read, &self.guard));
+        // The calls of a subagent in a Tomorrow Source workspace run inside it.
+        let servers = self.worktrees.servers();
+        tools.register(Guarded::new(InWorkspace::new(read, servers), &self.guard));
         let dirs = self.guard.permissions().working_dirs();
         let grep = Grep::new(self.cwd.clone()).with_dirs(dirs.clone());
-        tools.register(Guarded::new(grep, &self.guard));
-        tools.register(Guarded::new(self.glob.clone(), &self.guard));
-        tools.register(self.changing(self.bash.clone()));
+        tools.register(Guarded::new(InWorkspace::new(grep, servers), &self.guard));
+        let glob = InWorkspace::new(self.glob.clone(), servers);
+        tools.register(Guarded::new(glob, &self.guard));
+        tools.register(self.changing(InWorkspace::new(self.bash.clone(), servers)));
         match profile.edit_format() {
             EditFormat::EditWrite => {
-                tools.register(self.editing(Edit::new(files.clone())));
-                tools.register(self.editing(tmrw_tools::Write::new(files.clone())));
+                let edit = Edit::new(files.clone());
+                tools.register(self.editing(InWorkspace::new(edit, servers)));
+                let write = tmrw_tools::Write::new(files.clone());
+                tools.register(self.editing(InWorkspace::new(write, servers)));
             }
             EditFormat::ApplyPatch => {
                 let patch = ApplyPatch::new(files.clone(), self.cwd.clone()).with_dirs(dirs);

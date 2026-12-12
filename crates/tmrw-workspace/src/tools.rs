@@ -1,0 +1,216 @@
+//! The tools of an agent, run inside its workspace (ADR 0021, amendment of 2026-12-12): a server
+//! started in the workspace's namespaces ([`ToolServer::start`]) answers the calls of the host,
+//! one JSON object per line on its stdin and stdout, so that the paths the tools see are the
+//! workspace's own.
+//!
+//! - request: `{"id": 1, "tool": "Read", "input": {...}}`
+//! - answer: `{"id": 1, "ok": "..."}` or `{"id": 1, "err": "..."}`
+//!
+//! The binary serves it ([`serve`]) when [`server_dir`] says it was started as the server. The
+//! server ends when its stdin closes, and its commands with it: it adopts every process its
+//! commands leave behind, and kills them all before it exits.
+
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use futures::future::BoxFuture;
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::process::{Child, ChildStdin};
+use tokio::sync::oneshot;
+
+use crate::Workspace;
+
+/// First argument of the binary started as the tool server; the second is the workspace path.
+const SERVER: &str = "__tmrw-workspace-tools";
+/// How long the server has to end its commands once its stdin closes.
+const GRACE: Duration = Duration::from_secs(5);
+
+type Answer = Result<String, String>;
+type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Answer>>>>;
+
+/// The server of one workspace, seen from the host.
+pub struct ToolServer {
+    stdin: tokio::sync::Mutex<Option<ChildStdin>>,
+    child: tokio::sync::Mutex<Child>,
+    pending: Pending,
+    next: AtomicU64,
+}
+
+impl ToolServer {
+    /// Starts the current binary as the tool server of `workspace`, inside it.
+    ///
+    /// # Errors
+    /// The binary cannot be found or started.
+    pub fn start(workspace: &dyn Workspace) -> Result<Self, String> {
+        let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+        let argv = [
+            exe.into_os_string(),
+            OsString::from(SERVER),
+            workspace.path().as_os_str().to_owned(),
+        ];
+        let mut command = tokio::process::Command::from(workspace.command(&argv)?);
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        let mut child = command.spawn().map_err(|error| error.to_string())?;
+        let stdin = child.stdin.take().ok_or("no stdin")?;
+        let stdout = child.stdout.take().ok_or("no stdout")?;
+        let pending = Pending::default();
+        tokio::spawn(read_answers(stdout, pending.clone()));
+        Ok(Self {
+            stdin: tokio::sync::Mutex::new(Some(stdin)),
+            child: tokio::sync::Mutex::new(child),
+            pending,
+            next: AtomicU64::new(1),
+        })
+    }
+
+    /// Calls `tool` with `input` in the workspace.
+    ///
+    /// # Errors
+    /// The tool's own error, or the server is gone.
+    pub async fn call(&self, tool: &str, input: Value) -> Answer {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        let (sender, answer) = oneshot::channel();
+        lock(&self.pending).insert(id, sender);
+        let mut line = json!({"id": id, "tool": tool, "input": input}).to_string();
+        line.push('\n');
+        let sent = match self.stdin.lock().await.as_mut() {
+            Some(stdin) => stdin.write_all(line.as_bytes()).await.is_ok(),
+            None => false,
+        };
+        if !sent {
+            lock(&self.pending).remove(&id);
+            return Err(gone());
+        }
+        answer.await.unwrap_or_else(|_| Err(gone()))
+    }
+
+    /// Ends the server: its stdin closes, and it is killed if it has not ended within a few
+    /// seconds.
+    pub async fn stop(&self) {
+        self.stdin.lock().await.take();
+        let mut child = self.child.lock().await;
+        if tokio::time::timeout(GRACE, child.wait()).await.is_err() {
+            let _ = child.kill().await;
+        }
+    }
+}
+
+fn gone() -> String {
+    "the tool server of the workspace is gone".to_owned()
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+async fn read_answers(stdout: tokio::process::ChildStdout, pending: Pending) {
+    let mut lines = BufReader::new(stdout).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let Ok(answer) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        let Some(id) = answer["id"].as_u64() else {
+            continue;
+        };
+        let result = match answer["ok"].as_str() {
+            Some(ok) => Ok(ok.to_owned()),
+            None => Err(answer["err"].as_str().unwrap_or_default().to_owned()),
+        };
+        if let Some(sender) = lock(&pending).remove(&id) {
+            let _ = sender.send(result);
+        }
+    }
+    // The server ended: every call still waiting fails.
+    lock(&pending).clear();
+}
+
+/// The workspace path when this process was started as a tool server.
+#[must_use]
+pub fn server_dir() -> Option<PathBuf> {
+    let mut args = std::env::args_os().skip(1);
+    (args.next().as_deref() == Some(SERVER.as_ref())).then(|| args.next().map(PathBuf::from))?
+}
+
+/// Serves the calls read on stdin with `call`, each in its own task, until stdin closes.
+pub async fn serve(call: impl Fn(String, Value) -> BoxFuture<'static, Answer>) {
+    #[cfg(target_os = "linux")]
+    let _ = nix::sys::prctl::set_child_subreaper(true);
+    let (sender, mut answers) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let writer = tokio::spawn(async move {
+        let mut stdout = tokio::io::stdout();
+        while let Some(line) = answers.recv().await {
+            if stdout.write_all(line.as_bytes()).await.is_err() || stdout.flush().await.is_err() {
+                break;
+            }
+        }
+    });
+    let mut lines = BufReader::new(tokio::io::stdin()).lines();
+    let mut calls = tokio::task::JoinSet::new();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let Ok(mut request) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        let id = request["id"].clone();
+        let tool = request["tool"].as_str().unwrap_or_default().to_owned();
+        let running = call(tool, request["input"].take());
+        let sender = sender.clone();
+        calls.spawn(async move {
+            let answer = match running.await {
+                Ok(ok) => json!({"id": id, "ok": ok}),
+                Err(err) => json!({"id": id, "err": err}),
+            };
+            let _ = sender.send(format!("{answer}\n"));
+        });
+    }
+    // Stdin closed: the calls still running are dropped, and their commands killed with them.
+    calls.shutdown().await;
+    drop(sender);
+    let _ = writer.await;
+    #[cfg(target_os = "linux")]
+    kill_descendants();
+}
+
+/// Kills the processes the commands left, which this server adopted, until none is left.
+#[cfg(target_os = "linux")]
+fn kill_descendants() {
+    use nix::sys::signal::{Signal, kill};
+    use nix::sys::wait::{WaitPidFlag, waitpid};
+    use nix::unistd::Pid;
+
+    let me = std::process::id().to_string();
+    for _ in 0..100 {
+        let children: Vec<i32> = std::fs::read_dir("/proc")
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| {
+                let pid: i32 = entry.file_name().to_str()?.parse().ok()?;
+                let stat = std::fs::read_to_string(entry.path().join("stat")).ok()?;
+                let ppid = stat.get(stat.rfind(')')? + 2..)?.split(' ').nth(1)?;
+                (ppid == me).then_some(pid)
+            })
+            .collect();
+        if children.is_empty() {
+            return;
+        }
+        for pid in children {
+            let _ = kill(Pid::from_raw(pid), Signal::SIGKILL);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+        while let Ok(status) = waitpid(None, Some(WaitPidFlag::WNOHANG)) {
+            if status == nix::sys::wait::WaitStatus::StillAlive {
+                break;
+            }
+        }
+    }
+}

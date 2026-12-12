@@ -105,6 +105,30 @@ impl WorkingDirs {
         Ok(())
     }
 
+    /// `session` works in a Tomorrow Source workspace from now on: `worktree` is mounted in a
+    /// namespace of its own, at a path outside the project that the host does not see as it is.
+    /// Its path is taken as it is: only the tools that run inside it read it.
+    ///
+    /// # Errors
+    /// The path is not absolute.
+    pub fn enter_workspace(&self, session: &str, worktree: Worktree) -> Result<(), String> {
+        let canonical = worktree.path().to_path_buf();
+        if !canonical.is_absolute() {
+            return Err(format!("{} is not absolute", canonical.display()));
+        }
+        let before = self.current(session);
+        self.forget(session);
+        self.entered().insert(
+            session.to_owned(),
+            Entered {
+                worktree,
+                canonical,
+                before,
+            },
+        );
+        Ok(())
+    }
+
     /// `session` leaves its worktree, back where it was before it entered: that directory, or
     /// the root of the project if it is no longer a place to be. `None` when it was in none.
     pub fn leave(&self, session: &str) -> Option<PathBuf> {

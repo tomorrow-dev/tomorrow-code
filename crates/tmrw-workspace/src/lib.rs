@@ -10,11 +10,14 @@
 //! - [`run_helper`]: the namespace helper a Tomorrow Source workspace re-executes the binary as; the
 //!   binary calls it first in `main`, before any thread starts.
 //!
-//! The binary calls [`run_helper`] and the isolated subagents read [`Choice`] for their greyed
-//! line; they stay in git worktrees until the file tools can reach the namespace (see
-//! `crates/tmrw/src/session/agent_worktree.rs`).
+//! - [`ToolServer`]: the tools of an agent run inside its workspace, by the binary started there
+//!   as their server ([`server_dir`], [`serve`]).
+//!
+//! The binary calls [`run_helper`] and serves the tools; the isolated subagents get a Tomorrow
+//! Source workspace where [`Choice`] allows it (see `crates/tmrw/src/session/agent_worktree.rs`).
 
 mod choice;
+mod tools;
 #[cfg(target_os = "linux")]
 mod tsrc;
 mod worktree;
@@ -26,6 +29,7 @@ use std::process::Command;
 use futures::future::BoxFuture;
 
 pub use choice::{Choice, Spec};
+pub use tools::{ToolServer, serve, server_dir};
 
 /// Serves the commands of a Tomorrow Source workspace, which re-execute the current binary to enter
 /// their namespaces in a single-threaded process. Call first in `main`, before any thread starts:
@@ -49,6 +53,13 @@ pub trait Workspace: Send + Sync {
     /// # Errors
     /// An empty `argv`.
     fn command(&self, argv: &[OsString]) -> Result<Command, String>;
+
+    /// Where the workspace lies on the host: what is kept of it when it is not destroyed.
+    fn location(&self) -> &Path;
+
+    /// Whether the agent changed something in it, a file or a commit: what destroying it would
+    /// lose. When it cannot be told, it did.
+    fn changed(&self) -> bool;
 
     /// Removes the workspace and what was done in it.
     fn destroy(self: Box<Self>) -> BoxFuture<'static, Result<(), String>>;

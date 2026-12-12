@@ -68,3 +68,7 @@ rusqlite.workspace = true
 [dev-dependencies]
 tmrw-provider = { workspace = true, features = ["bench"] }
 tokio = { workspace = true, features = ["io-util", "net"] }
+
+[[test]]
+name = "workspace_tools"
+harness = false

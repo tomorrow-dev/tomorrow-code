@@ -60,6 +60,21 @@ impl Workspace for GitWorktree {
         Ok(command)
     }
 
+    fn location(&self) -> &Path {
+        &self.path
+    }
+
+    fn changed(&self) -> bool {
+        Command::new("git")
+            .arg("-C")
+            .arg(&self.path)
+            .args(["status", "--porcelain"])
+            .output()
+            .map_or(true, |output| {
+                !output.status.success() || !output.stdout.is_empty()
+            })
+    }
+
     fn destroy(self: Box<Self>) -> BoxFuture<'static, Result<(), String>> {
         Box::pin(async move {
             self.service

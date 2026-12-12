@@ -11,14 +11,14 @@
 //! launched in. Nothing is read from the worktree: the settings, hooks and instructions stay
 //! those of the launch.
 //!
-//! The workspace is chosen by [`Choice`] (ADR 0021), and it is always the worktree for now: a
-//! Tomorrow Source workspace is mounted in a mount namespace, which the host reaches only through
-//! `/proc/<pid>/root`, and the file tools, the permissions and the sandbox canonicalize every
-//! path, which turns that magic link back into the host's `/`. Until they can work in it, Bash
-//! alone in the workspace would see other files than Read and Edit. On a machine without Tomorrow
-//! Source, the first isolated agent of a session says why, once, in a greyed line
-//! ([`tmrw_core::report_workspace_fallback`]); where it is supported, the worktree is the expected
-//! place for now and nothing is said.
+//! The workspace is chosen by [`Choice`] (ADR 0021). Where the machine supports Tomorrow Source,
+//! the agent gets a workspace instead: an overlay mounted in a namespace of its own, at the same
+//! path for every agent, where a server started inside it runs the agent's Bash, Read, Edit,
+//! Write, Glob and Grep ([`super::workspace_tools`]). The permissions take its path as it is; the
+//! sandbox does not apply inside it yet. At the end of the task, the server stops and the
+//! workspace goes when the agent changed nothing in it; one it changed stays, and its report names
+//! where. On a machine without Tomorrow Source, the first isolated agent of a session says why,
+//! once, in a greyed line ([`tmrw_core::report_workspace_fallback`]).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -27,25 +27,55 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tmrw_sandbox::Worktree;
 use tmrw_tools::KeptWorktree;
-use tmrw_workspace::Choice;
+use tmrw_workspace::{Choice, Spec, ToolServer, Workspace};
 use tmrw_worktree::{Made, Request, WorktreeSettings, Worktrees};
 
 pub(super) use tmrw_worktree::{WORKTREES, git};
 
 use super::permissions::Permissions;
+use super::workspace_tools::WorkspaceServers;
 
-/// Why this machine cannot have Tomorrow Source workspaces, if it cannot. Probing it forks once,
-/// so the answer is kept for the process.
-async fn fallback_reason() -> Option<&'static str> {
+/// The kind of workspace of this machine. Probing it forks once, so the answer is kept for the
+/// process.
+async fn choice() -> &'static Choice {
     static CHOICE: tokio::sync::OnceCell<Choice> = tokio::sync::OnceCell::const_new();
-    let choice = CHOICE
+    CHOICE
         .get_or_init(|| async {
             tokio::task::spawn_blocking(Choice::detect)
                 .await
                 .unwrap_or_else(|_| Choice::detect())
         })
-        .await;
-    choice.fallback()
+        .await
+}
+
+/// Why this machine cannot have Tomorrow Source workspaces, if it cannot.
+async fn fallback_reason() -> Option<&'static str> {
+    choice().await.fallback()
+}
+
+/// The Tomorrow Source workspace of one subagent, and the server of its tools inside it.
+struct AgentWorkspace {
+    workspace: Box<dyn Workspace>,
+    server: Arc<ToolServer>,
+}
+
+impl AgentWorkspace {
+    /// Stops the server, then removes the workspace when the agent changed nothing; else keeps it
+    /// and says where it is.
+    async fn finish(self) -> Option<KeptWorktree> {
+        self.server.stop().await;
+        if self.workspace.changed() {
+            return Some(KeptWorktree::new(self.workspace.location(), ""));
+        }
+        let location = self.workspace.location().to_path_buf();
+        if let Err(error) = self.workspace.destroy().await {
+            tracing::warn!(
+                "the workspace {} of an agent stays: {error}",
+                location.display()
+            );
+        }
+        None
+    }
 }
 
 /// Claude Code's id of an agent, `a` and 16 hexadecimal digits, taken from the id of its session.
@@ -112,6 +142,13 @@ impl AgentWorktree {
 pub(crate) struct AgentWorktrees {
     service: Worktrees,
     open: Arc<Mutex<HashMap<String, AgentWorktree>>>,
+    /// The Tomorrow Source workspaces of the running subagents, by subagent.
+    workspaces: Arc<Mutex<HashMap<String, AgentWorkspace>>>,
+    /// The servers of their tools, which the tools read.
+    servers: WorkspaceServers,
+    /// Tomorrow Source workspaces are made where the machine supports them: off for the tests of
+    /// the worktrees.
+    workspaces_allowed: bool,
     /// The session was told why its agents work in worktrees.
     told: Arc<AtomicBool>,
 }
@@ -130,12 +167,80 @@ impl AgentWorktrees {
         Self {
             service,
             open: Arc::default(),
+            workspaces: Arc::default(),
+            servers: WorkspaceServers::default(),
+            workspaces_allowed: true,
             told: Arc::default(),
         }
     }
 
-    /// Makes a worktree for the subagent `child` of `session` and moves its calls into it.
+    /// Git worktrees only, whatever the machine supports.
+    #[cfg(test)]
+    fn worktrees_only(mut self) -> Self {
+        self.workspaces_allowed = false;
+        self
+    }
+
+    /// The servers of the subagents' tools, for [`super::workspace_tools::InWorkspace`].
+    pub(crate) fn servers(&self) -> &WorkspaceServers {
+        &self.servers
+    }
+
+    /// Makes a workspace for the subagent `child` of `session` and moves its calls into it: a
+    /// Tomorrow Source workspace where the machine supports it, else a git worktree.
     pub(crate) async fn open(
+        &self,
+        child: &str,
+        session: &str,
+        permissions: &Permissions,
+    ) -> Result<(), String> {
+        if self.workspaces_allowed && choice().await.is_tsrc() {
+            return self
+                .open_workspace(child, permissions)
+                .await
+                .map_err(|error| format!("Cannot create agent workspace: {error}"));
+        }
+        self.open_worktree(child, session, permissions).await
+    }
+
+    async fn open_workspace(&self, child: &str, permissions: &Permissions) -> Result<(), String> {
+        let launch = permissions.launch_dir();
+        let root = PathBuf::from(git(launch, &["rev-parse", "--show-toplevel"]).await?);
+        if !root.starts_with(launch) {
+            return Err(format!(
+                "the repository {} is outside the launch directory",
+                root.display()
+            ));
+        }
+        let name = format!("agent-{}", agent_id(child));
+        let spec = Spec {
+            root: &root,
+            name: &name,
+        };
+        let workspace = choice().await.create(spec, &self.service).await?;
+        let path = workspace.path().to_path_buf();
+        let started = ToolServer::start(&*workspace).and_then(|server| {
+            Worktree::new(&path, &path.join(".git"))
+                .map_err(|error| error.to_string())
+                .and_then(|sandboxed| permissions.enter_workspace(child, sandboxed))
+                .map(|()| server)
+        });
+        let server = match started {
+            Ok(server) => Arc::new(server),
+            Err(error) => {
+                if let Err(left) = workspace.destroy().await {
+                    tracing::warn!("the workspace of an agent stays: {left}");
+                }
+                return Err(error);
+            }
+        };
+        self.servers.insert(child, server.clone());
+        self.lock_workspaces()
+            .insert(child.to_owned(), AgentWorkspace { workspace, server });
+        Ok(())
+    }
+
+    async fn open_worktree(
         &self,
         child: &str,
         session: &str,
@@ -186,6 +291,9 @@ impl AgentWorktrees {
 
     /// Where the subagent `child` works, if it has a worktree.
     pub(crate) fn path_of(&self, child: &str) -> Option<PathBuf> {
+        if let Some(open) = self.lock_workspaces().get(child) {
+            return Some(open.workspace.path().to_path_buf());
+        }
         self.lock()
             .get(child)
             .map(|worktree| worktree.made.path.clone())
@@ -193,6 +301,9 @@ impl AgentWorktrees {
 
     /// The subagent `child` finished its task: its worktree goes, or stays when it changed it.
     pub(crate) async fn finish(&self, child: &str) -> Option<KeptWorktree> {
+        if let Some(workspace) = self.take_workspace(child) {
+            return workspace.finish().await;
+        }
         let worktree = self.lock().remove(child)?;
         worktree.finish(&self.service).await
     }
@@ -200,6 +311,16 @@ impl AgentWorktrees {
     /// The run of `child` is over without [`Self::finish`]: it was stopped or failed. Its
     /// worktree goes in the background when it changed nothing.
     pub(crate) fn release(&self, child: &str) {
+        if let Some(workspace) = self.take_workspace(child) {
+            match tokio::runtime::Handle::try_current() {
+                Ok(runtime) => drop(runtime.spawn(workspace.finish())),
+                // Dropped, the server is killed with it; the workspace stays on disk.
+                Err(_) => {
+                    tracing::warn!("the workspace of an agent stays: no runtime to remove it")
+                }
+            }
+            return;
+        }
         let Some(worktree) = self.lock().remove(child) else {
             return;
         };
@@ -213,6 +334,17 @@ impl AgentWorktrees {
                 worktree.made.path.display()
             ),
         }
+    }
+
+    fn take_workspace(&self, child: &str) -> Option<AgentWorkspace> {
+        self.servers.remove(child);
+        self.lock_workspaces().remove(child)
+    }
+
+    fn lock_workspaces(&self) -> std::sync::MutexGuard<'_, HashMap<String, AgentWorkspace>> {
+        self.workspaces
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, AgentWorktree>> {
@@ -279,7 +411,7 @@ mod tests {
     #[tokio::test]
     async fn the_session_is_told_once() {
         let (_dir, _root, permissions) = repository();
-        let worktrees = AgentWorktrees::default();
+        let worktrees = AgentWorktrees::default().worktrees_only();
         worktrees.open(CHILD, "s", &permissions).await.unwrap();
         assert!(worktrees.told.load(Ordering::Relaxed));
         let other = "fedcba98-7654-3210-fedc-ba9876543210";
@@ -291,7 +423,7 @@ mod tests {
     #[tokio::test]
     async fn an_unchanged_worktree_goes_with_its_branch() {
         let (_dir, root, permissions) = repository();
-        let worktrees = AgentWorktrees::default();
+        let worktrees = AgentWorktrees::default().worktrees_only();
 
         worktrees.open(CHILD, "s", &permissions).await.unwrap();
         let path = worktrees.path_of(CHILD).unwrap();
@@ -315,7 +447,7 @@ mod tests {
     #[tokio::test]
     async fn a_worktree_with_a_changed_file_or_a_commit_stays_with_its_branch() {
         let (_dir, root, permissions) = repository();
-        let worktrees = AgentWorktrees::default();
+        let worktrees = AgentWorktrees::default().worktrees_only();
         let branch = "worktree-agent-a0123abcd456789ef";
 
         worktrees.open(CHILD, "s", &permissions).await.unwrap();
@@ -344,6 +476,7 @@ mod tests {
         let permissions =
             Permissions::bare(dir.path(), PermissionMode::Default, Audience::Headless);
         let error = AgentWorktrees::default()
+            .worktrees_only()
             .open(CHILD, "s", &permissions)
             .await
             .unwrap_err();
@@ -365,6 +498,7 @@ mod tests {
             Audience::Headless,
         );
         let error = AgentWorktrees::default()
+            .worktrees_only()
             .open(CHILD, "s", &permissions)
             .await
             .unwrap_err();

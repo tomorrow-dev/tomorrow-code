@@ -72,6 +72,7 @@ mod switcher;
 mod titles;
 mod transcripts;
 mod untrusted;
+mod workspace_tools;
 mod worktree;
 
 use std::collections::HashMap;
@@ -116,6 +117,7 @@ use shell::{SkillShell, UserShell};
 use subagents::Recording;
 pub use switcher::catalog;
 use switcher::{ActiveModel, Framing, ProfileRule, Setup, Switcher, SystemPrompt, Template};
+pub use workspace_tools::serve as serve_workspace_tools;
 pub use worktree::LaunchWorktree;
 
 /// The language servers the plugins of `cwd` declare, for `tmrw debug lsp`; `claude_dir` is

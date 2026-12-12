@@ -15,9 +15,9 @@ use tmrw::session::Preflight;
 use tmrw::{doctor, model_settings, settings};
 use tmrw_config::{Probe, Schema, SettingsStore};
 use tmrw_provider::{
-    ANTHROPIC, AccountRegistry, AnthropicConfig, AnthropicProvider, COMPAT, CompatConfig,
-    CompatProvider, FallbackProvider, GEMINI, GeminiConfig, GeminiProvider, OPENAI, OpenAiConfig,
-    OpenAiProvider, Provider, RetryPolicy, RetryProvider, CheckedProvider,
+    ANTHROPIC, AccountRegistry, AnthropicConfig, AnthropicProvider, COMPAT, CheckedProvider,
+    CompatConfig, CompatProvider, FallbackProvider, GEMINI, GeminiConfig, GeminiProvider, OPENAI,
+    OpenAiConfig, OpenAiProvider, Provider, RetryPolicy, RetryProvider,
 };
 use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::layer::{Layer, SubscriberExt};
@@ -43,6 +43,10 @@ fn main() -> ExitCode {
     // thread starts too.
     if let Some(code) = tmrw_workspace::run_helper() {
         return ExitCode::from(u8::try_from(code).unwrap_or(1));
+    }
+    // Started inside a Tomorrow Source workspace as the server of a subagent's tools.
+    if let Some(work) = tmrw_workspace::server_dir() {
+        return tmrw::session::serve_workspace_tools(work);
     }
     // Sessions, tools and subagents spread over a few workers (the `workers` setting, which is the
     // cores from 2 to 4 unless set); heavy CPU goes to the blocking pool, so that one busy session

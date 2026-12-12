@@ -5258,6 +5258,8 @@ name = "tmrw-workspace"
 version = "0.1.0"
 dependencies = [
  "futures",
+ "nix 0.31.4",
+ "serde_json",
  "tempfile",
  "tmrw-hooks",
  "tmrw-worktree",

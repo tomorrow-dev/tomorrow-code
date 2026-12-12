@@ -62,6 +62,23 @@ impl Workspace for TsrcWorkspace {
         Ok(self.inner.command(&[], argv, Path::new(FUSE)))
     }
 
+    fn location(&self) -> &Path {
+        &self.inner.dir
+    }
+
+    fn changed(&self) -> bool {
+        let dir = &self.inner.dir;
+        let read = |name: &str| std::fs::read_to_string(dir.join(name)).ok();
+        let committed = match (read("git/HEAD"), read("sha")) {
+            (Some(head), Some(sha)) => head.trim() != sha.trim(),
+            _ => true,
+        };
+        let written = std::fs::read_dir(dir.join("u")).map_or(true, |entries| {
+            entries.flatten().any(|entry| entry.file_name() != ".git")
+        });
+        committed || written
+    }
+
     fn destroy(self: Box<Self>) -> BoxFuture<'static, Result<(), String>> {
         let mut command = self.inner.destroy_command();
         Box::pin(async move {
