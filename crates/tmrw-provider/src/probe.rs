@@ -1,4 +1,5 @@
-//! Timestamps of the chain that carries a streamed answer, from the provider to the browser:
+//! Timestamps of the chain that carries a streamed answer, from the start of the turn to the
+//! terminal or the browser:
 //! `TMRW_STREAM_PROBE=<file>` appends one line per piece and stage (`micros pid stage bytes`,
 //! Unix microseconds, so that the daemon and its workers share a clock); `tmrw doctor stream
 //! <file>` reads them. Without the variable a mark costs one atomic load.
@@ -11,10 +12,20 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// Where the chain is measured, in the order a piece goes through it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stage {
+    /// The core began a turn, before routing, hooks, context and compaction.
+    Turn,
+    /// The core built the request of a step (once per step: the first after a tool result too).
+    Ready,
+    /// The provider hands the request to the HTTP client.
+    Sent,
     /// A chunk of the response body of the model, read from the network.
     Provider,
+    /// A reasoning delta the core emitted.
+    Thinking,
     /// A text delta the core emitted.
     Core,
+    /// The TUI drew a frame that holds deltas it received (`bytes`: how many deltas).
+    Render,
     /// The daemon read it and gave it to the projection of the page.
     Heard,
     /// The projection let the streaming block go out (after the hold).
@@ -23,26 +34,40 @@ pub enum Stage {
     Write,
     /// A frame read by `tmrw doctor stream` at the other end of the connection.
     Client,
+    /// The core emitted the result of a tool.
+    Tool,
 }
 
 impl Stage {
-    pub const ALL: [Stage; 6] = [
+    pub const ALL: [Stage; 12] = [
+        Stage::Turn,
+        Stage::Ready,
+        Stage::Sent,
         Stage::Provider,
+        Stage::Thinking,
         Stage::Core,
+        Stage::Render,
         Stage::Heard,
         Stage::Flush,
         Stage::Write,
         Stage::Client,
+        Stage::Tool,
     ];
 
     pub fn name(self) -> &'static str {
         match self {
+            Stage::Turn => "turn",
+            Stage::Ready => "ready",
+            Stage::Sent => "sent",
             Stage::Provider => "provider",
+            Stage::Thinking => "thinking",
             Stage::Core => "core",
+            Stage::Render => "render",
             Stage::Heard => "heard",
             Stage::Flush => "flush",
             Stage::Write => "write",
             Stage::Client => "client",
+            Stage::Tool => "tool",
         }
     }
 

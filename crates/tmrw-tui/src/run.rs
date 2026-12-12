@@ -95,6 +95,10 @@ fn print_lines(out: &mut impl Write, lines: &[Line<'_>]) -> io::Result<()> {
     out.flush()
 }
 
+fn is_delta(event: &Event) -> bool {
+    matches!(event, Event::TextDelta { .. } | Event::ThinkingDelta { .. })
+}
+
 async fn drive<W: Write>(
     app: &mut App,
     terminal: &mut Terminal<CrosstermBackend<W>>,
@@ -133,8 +137,14 @@ async fn drive<W: Write>(
     if let Some((text, commands, session)) = app.take_expansion() {
         start_expansion(&text, commands.as_ref(), &session, done.clone());
     }
+    // The deltas received since the last frame, for the stream probe.
+    let mut unseen = 0usize;
     loop {
         terminal.draw(|frame| view::render(app, frame))?;
+        if unseen > 0 {
+            tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Render, unseen);
+            unseen = 0;
+        }
         app.links()
             .write(terminal.backend_mut(), &app.header().cwd)?;
         app.write_attention(terminal.backend_mut())?;
@@ -150,9 +160,11 @@ async fn drive<W: Write>(
             },
             event = events.recv(), if agent_open => match event {
                 Some(event) => {
+                    unseen += usize::from(is_delta(&event));
                     app.on_event(&event);
                     // What is already waiting is drawn with it: one frame for a burst of deltas.
                     while let Ok(event) = events.try_recv() {
+                        unseen += usize::from(is_delta(&event));
                         app.on_event(&event);
                     }
                     commands.extend(app.take_agent_refresh());

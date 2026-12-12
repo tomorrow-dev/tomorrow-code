@@ -2048,6 +2048,7 @@ impl Session {
     /// Runs provider calls and tools until the model stops asking for tools. Returns the event
     /// that closes the turn: `TurnEnd` or `Error`.
     pub(crate) async fn run_turn(&mut self) -> Result<Event, Closed> {
+        tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Turn, 0);
         let at = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
@@ -2151,6 +2152,7 @@ impl Session {
                 bytes: self.history.bytes(),
                 long: request.long_turn,
             };
+            tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Ready, sent.bytes as usize);
             let mut stream = self.provider.stream(request);
             let mut done = None;
             let mut restarted = false;
@@ -2168,6 +2170,10 @@ impl Session {
                         .await?
                     }
                     Ok(StreamEvent::ThinkingDelta { text }) => {
+                        tmrw_provider::probe::mark(
+                            tmrw_provider::probe::Stage::Thinking,
+                            text.len(),
+                        );
                         self.emit(Event::ThinkingDelta {
                             session_id: self.id.clone(),
                             text,
@@ -3270,6 +3276,7 @@ impl Session {
                 let content = self.outputs.bound(&name, content, shared.of(limit)).await;
                 // What this group takes, the groups after it in the message do not have.
                 room = room.spent(content.text_len() as u64);
+                tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Tool, content.text_len());
                 self.emit(Event::ToolResult {
                     session_id: self.id.clone(),
                     id: id.to_string(),

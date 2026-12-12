@@ -47,7 +47,7 @@ Start an answer, watch it with step 1 or 2 (the command writes its own `client` 
 tmrw doctor stream /tmp/tmrw-stream
 ```
 
-The table has one row per stage, in the order a piece goes through: `provider` (the body of the model's response), `core`, `heard` (the daemon), `flush` (after the 50 ms hold), `write` (the frame handed to the connection) and `client`. Then what each stage adds, first piece and last piece. Read it like this:
+The table has one row per stage, in the order a piece goes through (`thinking`, `render` and `tool` hang off the chain): `turn` (the core began the turn), `ready` (request built), `sent` (handed to the HTTP client), `provider` (the body of the model's response), `thinking` (a reasoning delta), `core`, `render` (the TUI drew it), `heard` (the daemon), `flush` (after the 50 ms hold), `write` (the frame handed to the connection), `client` and `tool` (a tool result). Then what each stage of the main chain (`turn` to `client`) adds, first piece and last piece. Read it like this:
 
 | What you see | What it means |
 | --- | --- |

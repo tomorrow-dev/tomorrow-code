@@ -602,6 +602,7 @@ impl Inner {
         let betas = prepared.betas();
         let features = prepared.features;
         let repairs = prepared.repairs;
+        crate::probe::mark(crate::probe::Stage::Sent, 0);
         let response = prepared
             .body
             .attach(

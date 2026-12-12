@@ -9,6 +9,18 @@ use std::time::{Duration, Instant};
 
 use tmrw_provider::probe::{self, Stage};
 
+/// The stages one piece goes through in order; `thinking`, `render` and `tool` hang off it and have no gap of their own.
+const CHAIN: [Stage; 9] = [
+    Stage::Turn,
+    Stage::Ready,
+    Stage::Sent,
+    Stage::Provider,
+    Stage::Core,
+    Stage::Heard,
+    Stage::Flush,
+    Stage::Write,
+    Stage::Client,
+];
 /// A silence of at least this long, followed by pieces that come together, is a buffered stream.
 const STALL: Duration = Duration::from_secs(1);
 /// Pieces this close to each other came together.
@@ -138,7 +150,11 @@ pub fn report(text: &str) -> String {
         out.push('\n');
     }
     out.push_str("\nwhat each stage adds (ms):  first piece / last piece\n");
-    for pair in series.windows(2) {
+    let chained: Vec<&(Stage, Series)> = series
+        .iter()
+        .filter(|(stage, _)| CHAIN.contains(stage))
+        .collect();
+    for pair in chained.windows(2) {
         let ms = |micros: Option<u128>, before: Option<u128>| match (micros, before) {
             (Some(at), Some(before)) => format!("{:+.1}", (at as f64 - before as f64) / 1000.0),
             _ => "?".into(),
@@ -245,6 +261,17 @@ mod tests {
             series.push(at * 1000, 10);
         }
         series
+    }
+
+    #[test]
+    fn gaps_skip_the_stages_off_the_chain() {
+        let log = "1000 1 provider 5\n2000 1 thinking 5\n3000 1 core 5\n4000 1 tool 5\n";
+        let out = report(log);
+        assert!(out.contains("provider -> core"), "{out}");
+        assert!(
+            !out.contains("thinking ->") && !out.contains("-> tool"),
+            "{out}"
+        );
     }
 
     #[test]
