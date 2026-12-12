@@ -31,6 +31,7 @@ pub use source::{Keyring, NewTicket, SourceSetting, TicketEdit, TicketSource};
 pub use sync::{Changes, Conflict, Sync};
 pub use tracked::flow;
 pub use tracked::{
+    Progress, TicketProgress,
     AppetiteConflict, BoardSettings, Chart, ChartBy, ChartKind, Criterion, Decision, Effective, Gate, Estimate,
     FirstRun, Health, Horizon, Imported, Item, Layout, Link, LinkKind, Milestone, MilestonePatch,
     NewItem, PilotMode, Placement, Priority, PriorityConflict, Problem, ProblemKind, Proposal,
