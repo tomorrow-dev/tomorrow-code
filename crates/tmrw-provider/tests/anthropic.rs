@@ -617,6 +617,7 @@ async fn a_model_that_preserves_its_reasoning_drops_a_block_instead_of_failing_o
 
     let wanted = json!({
         "type": "adaptive",
+        "display": "summarized",
         "block_binding": { "prefix_mismatch_behavior": "drop_block" },
     });
     for (model, sent) in models.iter().zip(&sent).take(5) {

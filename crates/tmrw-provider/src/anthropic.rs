@@ -279,8 +279,8 @@ impl Inner {
     }
 
     /// Tries the accounts of the chain from the one that served last. A request moves to the
-    /// next account when the response says a subscription window is exhausted or the account is
-    /// rate limited (429); any other failure is returned as it is. The chain holds an API-key
+    /// next account only when the response says a subscription window is exhausted; any other
+    /// failure, a transient 429 included, is returned as it is. The chain holds an API-key
     /// account only when the user opted into it.
     async fn open_with_accounts(
         &self,
@@ -293,7 +293,6 @@ impl Inner {
         let mut hits = Vec::new();
         let mut resets: Vec<u64> = Vec::new();
         let mut out_of_reach = None;
-        let mut limited = None;
         for step in 0..chain.len() {
             let index = (start + step) % chain.len();
             let account = &chain[index];
@@ -311,11 +310,6 @@ impl Inner {
                     Some(hit) => {
                         resets.extend(hit.reset);
                         describe(&hit)
-                    }
-                    None if failure.error.kind == ErrorKind::RateLimited && chain.len() > 1 => {
-                        let reason = format!("rate limited ({})", failure.error.message);
-                        limited = Some(in_account(account, failure.error));
-                        reason
                     }
                     None => return Err(in_account(account, failure.error)),
                 },
@@ -339,17 +333,6 @@ impl Inner {
         }
         if let Some(error) = out_of_reach.filter(|_| hits.len() == 1) {
             return Err(error);
-        }
-        // Rate limited somewhere: the run is transient, the retry or the fallback model takes it.
-        if let Some(error) = limited {
-            return Err(ProviderError {
-                kind: ErrorKind::RateLimited,
-                message: format!(
-                    "every account is rate limited or out of quota ({}; last: {})",
-                    hits.join("; "),
-                    error.message
-                ),
-            });
         }
         let soonest = resets.iter().copied().min();
         let error = ProviderError {
@@ -907,8 +890,10 @@ fn bind_thinking(body: &mut Value, model: &str) -> bool {
 /// screen would wait in silence while the model thinks. `showThinkingSummaries` only decides
 /// whether the host shows the text.
 fn show_thinking(body: &mut Value) {
-    let thinking = &mut body["thinking"];
-    if thinking["type"] == "adaptive" && thinking.get("display").is_none() {
+    if let Some(thinking) = body.get_mut("thinking")
+        && thinking["type"] == "adaptive"
+        && thinking.get("display").is_none()
+    {
         thinking["display"] = "summarized".into();
     }
 }
