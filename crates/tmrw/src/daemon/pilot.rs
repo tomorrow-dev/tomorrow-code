@@ -118,10 +118,15 @@ impl Pilot {
     /// cause: the attempts of one PR node, which the count of failed nodes does not see.
     fn failed_twice(&self, graph: &TaskGraph) -> Option<String> {
         let mut last: BTreeMap<&str, &TaskNode> = BTreeMap::new();
+        // A tracked item is blocked alone with its reason: the pilot goes on with the others.
         for node in graph.nodes().filter(|node| {
             self.files(node)
                 && matches!(node.kind, NodeKind::Plan | NodeKind::Pr)
                 && !graph.stranded(node.id)
+                && !node
+                    .ticket
+                    .as_deref()
+                    .is_some_and(|t| t.starts_with(TRACKED))
         }) {
             if let Some(ticket) = node.ticket.as_deref() {
                 last.insert(ticket, node);
@@ -1171,11 +1176,11 @@ mod tests {
     }
 
     #[test]
-    fn a_pr_that_fails_twice_on_the_same_cause_stops_the_pilot() {
+    fn a_pr_that_fails_twice_on_the_same_cause_stops_the_pilot_unless_tracked() {
         let dir = tempfile::tempdir().unwrap();
         let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
         let pilot = Pilot::new(PathBuf::from("/p"));
-        let ticket = "tracked:/p#item:psew";
+        let ticket = "backlog:/p/docs/backlog.md#fp:1";
         let mut add = |kind: NodeKind, title: &str, depends_on: Vec<NodeId>| {
             graph
                 .add(NewNode {
@@ -1211,6 +1216,22 @@ mod tests {
             "the web PR behind it never starts: the API PR is the last attempt"
         );
         assert!(stop.unwrap().reason().contains("keeps failing"));
+        let tracked = graph
+            .add(NewNode {
+                kind: NodeKind::Pr,
+                title: "# Task\nother".into(),
+                ticket: Some("tracked:/p#item:psew".into()),
+                depends_on: vec![],
+                branch: None,
+                worktree: None,
+            })
+            .unwrap();
+        graph.finish(tracked, false, run(tracked, &issue)).unwrap();
+        assert_eq!(
+            pilot.failed_twice(&graph).as_deref(),
+            Some("Todo app"),
+            "a tracked item is blocked alone"
+        );
     }
 
     #[test]
