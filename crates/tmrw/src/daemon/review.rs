@@ -95,13 +95,18 @@ pub(super) fn run_proofs(
             continue;
         };
         let outcome = Proof::run(command, worktree, env);
-        if outcome == Proof::Unrunnable {
+        if let Proof::Unrunnable(tool) = &outcome {
             // A proof nobody can run here proves nothing either way: the cold review judges it.
             ledger.record_proof(mission, &criterion.id, true)?;
+            let missing = if tool.is_empty() {
+                "command not found".to_owned()
+            } else {
+                format!("{tool} not found")
+            };
             ledger.engine_fact(
                 mission,
                 &format!(
-                    "proof `{command}` of {} cannot run here (command not found): skipped",
+                    "proof `{command}` of {} cannot run here ({missing}): skipped",
                     criterion.id
                 ),
             )?;
@@ -200,24 +205,65 @@ pub(super) fn changed_files(worktree: &Path, base: &str) -> Vec<String> {
 enum Proof {
     Passes,
     Fails,
-    /// The shell does not know the command (exit 127): no verdict, a missing tool is not a red proof.
-    Unrunnable,
+    /// The shell does not know a command (exit 127, or « not found »), named when it says which:
+    /// no verdict, a missing tool is not a red proof.
+    Unrunnable(String),
 }
 
 impl Proof {
+    /// Runs `command` with the tools of the project: the shims of `mise` before the `PATH` of
+    /// the daemon, as the sessions find them.
     fn run(command: &str, worktree: &Path, env: &[(String, String)]) -> Self {
-        match Command::new("sh")
-            .arg("-c")
-            .arg(command)
-            .current_dir(worktree)
+        let mut shell = Command::new("sh");
+        shell.arg("-c").arg(command).current_dir(worktree);
+        if !env.iter().any(|(name, _)| name == "PATH")
+            && let Some(path) = tool_path()
+        {
+            shell.env("PATH", path);
+        }
+        match shell
             .envs(env.iter().map(|(name, value)| (name, value)))
             .output()
         {
             Ok(output) if output.status.success() => Self::Passes,
-            Ok(output) if output.status.code() == Some(127) => Self::Unrunnable,
-            _ => Self::Fails,
+            Ok(output) => {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                match missing_tool(&stderr) {
+                    Some(tool) => Self::Unrunnable(tool),
+                    None if output.status.code() == Some(127) => Self::Unrunnable(String::new()),
+                    None => Self::Fails,
+                }
+            }
+            Err(_) => Self::Fails,
         }
     }
+}
+
+/// The `PATH` of the daemon behind the shims of `mise`, when the machine has them.
+fn tool_path() -> Option<String> {
+    let data = std::env::var_os("MISE_DATA_DIR")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share/mise"))
+        })?;
+    let shims = data.join("shims");
+    shims.is_dir().then(|| {
+        let path = std::env::var("PATH").unwrap_or_default();
+        format!("{}:{path}", shims.display())
+    })
+}
+
+/// The command the shell says it does not know (`sh: 1: pnpm: not found`, `bash: pnpm: command
+/// not found`).
+fn missing_tool(stderr: &str) -> Option<String> {
+    stderr.lines().find_map(|line| {
+        let line = line.trim_end();
+        let head = line
+            .strip_suffix(": not found")
+            .or_else(|| line.strip_suffix(": command not found"))?;
+        let tool = head.rsplit(": ").next()?.trim();
+        (!tool.is_empty() && !tool.contains(' ')).then(|| tool.to_owned())
+    })
 }
 
 /// The first of `commands` that fails in `worktree`, run by the shell in order with the variables
@@ -527,6 +573,22 @@ pub(super) fn side_file(journal: &Path, what: &str, node: i64) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_tool_is_named_and_is_no_red_proof() {
+        assert_eq!(missing_tool("sh: 1: pnpm: not found\n").as_deref(), Some("pnpm"));
+        assert_eq!(
+            missing_tool("bash: line 1: mise: command not found").as_deref(),
+            Some("mise")
+        );
+        assert_eq!(missing_tool("error: test failed"), None);
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            Proof::run("true && no-such-tool-here test", dir.path(), &[]),
+            Proof::Unrunnable("no-such-tool-here".into())
+        );
+        assert_eq!(Proof::run("exit 1", dir.path(), &[]), Proof::Fails);
+    }
 
     fn run(dir: &Path, args: &[&str]) {
         let status = Command::new("git")
