@@ -108,6 +108,10 @@ pub(crate) struct Stagnation {
     failing: HashMap<String, u32>,
     /// Edits in a row that failed.
     undone: u32,
+    /// The tools a loop was already reported for since the last prompt.
+    warned: HashSet<String>,
+    /// The tools that looped again after the reminder: refused until the next prompt.
+    withdrawn: HashSet<String>,
 }
 
 impl Stagnation {
@@ -121,7 +125,15 @@ impl Stagnation {
             errors: HashSet::new(),
             failing: HashMap::new(),
             undone: 0,
+            warned: HashSet::new(),
+            withdrawn: HashSet::new(),
         }
+    }
+
+    /// Whether `tool` looped again after the reminder to change approach, and is refused until
+    /// the next prompt.
+    pub(crate) fn withdrawn(&self, tool: &str) -> bool {
+        self.withdrawn.contains(tool)
     }
 
     /// A prompt of the person starts the count over.
@@ -132,6 +144,8 @@ impl Stagnation {
         self.errors.clear();
         self.idle = 0;
         self.undone = 0;
+        self.warned.clear();
+        self.withdrawn.clear();
     }
 
     /// The model calls `tool` with `input`, as the call `id`.
@@ -220,10 +234,15 @@ impl Stagnation {
             self.idle += 1;
         }
         let stuck = match looped {
-            Some((tool, steps)) => Stuck {
-                signal: StagnationSignal::RepeatedCalls { tool },
-                steps,
-            },
+            Some((tool, steps)) => {
+                if !self.warned.insert(tool.clone()) {
+                    self.withdrawn.insert(tool.clone());
+                }
+                Stuck {
+                    signal: StagnationSignal::RepeatedCalls { tool },
+                    steps,
+                }
+            }
             None if red.is_some_and(|failures| failures >= self.thresholds.repeats) => Stuck {
                 signal: StagnationSignal::TestsFailing,
                 steps: red.unwrap_or_default(),
@@ -321,6 +340,27 @@ mod tests {
     }
 
     #[test]
+    fn a_tool_that_loops_again_after_the_reminder_is_withdrawn_until_the_next_prompt() {
+        let mut watch = Stagnation::new(StagnationThresholds::default());
+        let lap = |watch: &mut Stagnation, lap: u32| {
+            let mut last = None;
+            for step in 0..3 {
+                let id = format!("{lap}-{step}");
+                watch.called(&id, "Read", &json!({ "file_path": "/x" }));
+                last = watch.answered(&[result(&id, "no such file", true)]);
+            }
+            last
+        };
+        assert!(lap(&mut watch, 0).is_some());
+        assert!(!watch.withdrawn("Read"));
+        assert!(lap(&mut watch, 1).is_some());
+        assert!(watch.withdrawn("Read"));
+        assert!(!watch.withdrawn("Bash"));
+        watch.prompted();
+        assert!(!watch.withdrawn("Read"));
+    }
+
+    #[test]
     fn steps_without_a_change_reach_the_threshold_and_an_edit_starts_over() {
         let mut watch = Stagnation::new(StagnationThresholds::default());
         for n in 0..20 {
@@ -353,7 +393,10 @@ mod tests {
         for n in 0..20 {
             let id = format!("e{n}");
             watch.called(&id, "Read", &json!({ "file_path": format!("/e{n}") }));
-            assert_eq!(watch.answered(&[result(&id, &format!("missing {n}"), true)]), None);
+            assert_eq!(
+                watch.answered(&[result(&id, &format!("missing {n}"), true)]),
+                None
+            );
         }
     }
 

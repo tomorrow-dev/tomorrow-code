@@ -47,7 +47,7 @@ use crate::router::{Cooldown, Occupation, Router, RouterMode, Situation};
 use crate::signals::{self, DeferredBrief, RouterSignals};
 use crate::snapshots::Snapshots;
 use crate::stagger::{PrefixKey, Warmer};
-use crate::stagnation::{Stagnation, StagnationThresholds, Stuck};
+use crate::stagnation::{Stagnation, StagnationSignal, StagnationThresholds, Stuck};
 use crate::steering::TurnSteering;
 use crate::subagent::Spending;
 use crate::telemetry::CacheLedger;
@@ -3070,6 +3070,17 @@ impl Session {
             }
             _ => Some(stuck.reminder()),
         };
+        let text = match &stuck.signal {
+            StagnationSignal::RepeatedCalls { tool }
+                if self
+                    .stagnation
+                    .as_ref()
+                    .is_some_and(|stagnation| stagnation.withdrawn(tool)) =>
+            {
+                text.map(|text| format!("{text} {tool} is withdrawn until the next prompt."))
+            }
+            _ => text,
+        };
         if let Some(text) = text
             && self.provider.capabilities(&self.model).system_messages
         {
@@ -3608,6 +3619,15 @@ impl Session {
         let Some(tool) = self.tools.get(name) else {
             return refused(self.tools.missing(name));
         };
+        if self
+            .stagnation
+            .as_ref()
+            .is_some_and(|stagnation| stagnation.withdrawn(name))
+        {
+            return refused(format!(
+                "{name} is withdrawn until the next prompt: it kept returning the same result after you were told to change approach. Use another way."
+            ));
+        }
         if let Some(why) = invalid_input(&tool.spec(), &input) {
             return refused(why);
         }
