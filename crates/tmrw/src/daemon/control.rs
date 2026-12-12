@@ -84,6 +84,12 @@ impl Control {
         }
     }
 
+    /// A worker still starting says which step of its preparation it is at, shown with its
+    /// state until it reports something else.
+    pub fn prepares(&self, step: &str) {
+        Self::report(&self.state, JobState::Starting, Some(step.to_owned()));
+    }
+
     /// A worker run with `-p` has no screen and no turn events here: it works from its start to
     /// its end, and says so at once instead of staying "starting" for the whole run.
     pub fn works(&self) {

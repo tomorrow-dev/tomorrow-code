@@ -4135,7 +4135,13 @@ fn branch_of(cwd: &Path) -> String {
 
 fn row(card: &Card) -> Session {
     let (state, status) = match card.state {
-        JobState::Starting => (SessionState::Working, "daemon.session_starting".to_owned()),
+        JobState::Starting => (
+            SessionState::Working,
+            match &card.waiting_for {
+                Some(step) => format!("daemon.session_starting_step\u{1f}{step}"),
+                None => "daemon.session_starting".to_owned(),
+            },
+        ),
         JobState::Working => (SessionState::Working, String::new()),
         JobState::Waiting => (
             SessionState::Waiting,

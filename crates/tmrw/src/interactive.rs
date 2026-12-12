@@ -41,6 +41,9 @@ const MACHINE_WAIT: Duration = Duration::from_millis(300);
 const ASKS_TRUST: &str = "the trust of this folder (tmrw attach to answer)";
 /// What a worker waits for while the Code Mode caveats are up.
 const ASKS_CODE_MODE: &str = "the Code Mode caveats (tmrw attach to answer)";
+/// The steps a worker shows while it starts.
+const PREPARES_FOLDER: &str = "folder";
+const PREPARES_SESSION: &str = "session (settings, MCP, hooks)";
 
 /// The control channel of session `id` to the daemon, when tmrw has a place for its files.
 fn start_control(id: String, cwd: PathBuf) -> Option<crate::daemon::control::Control> {
@@ -248,6 +251,12 @@ pub async fn run(
     let early_control = std::env::var("TMRW_JOB_ID")
         .ok()
         .and_then(|id| start_control(id, env.cwd.clone()));
+    let prepares = |step: &str| {
+        if let Some(control) = &early_control {
+            control.prepares(step);
+        }
+    };
+    prepares(PREPARES_FOLDER);
     let asks = |what: Option<&str>| {
         if let Some(control) = &early_control {
             control.asks(what);
@@ -357,6 +366,7 @@ pub async fn run(
         false => Interface::plain(&env.vars),
     };
     let login_settings = LoginSettings::load(&env.vars);
+    prepares(PREPARES_SESSION);
     let started = Harness::start(
         options,
         env,
@@ -373,7 +383,10 @@ pub async fn run(
         warnings,
         progress,
     } = match started {
-        Ok(started) => started,
+        Ok(started) => {
+            asks(None);
+            started
+        }
         Err(failure) => {
             failure
                 .warnings
