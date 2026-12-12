@@ -243,6 +243,18 @@ impl History {
         self.transcript.replace_last(message);
     }
 
+    /// Whether a message from the `from`-th on carries reasoning: kept after a summary, it would
+    /// no longer match the prefix it was given against.
+    pub(crate) fn reasons_from(&self, from: usize) -> bool {
+        self.transcript.messages().iter().skip(from).any(|message| {
+            message
+                .message()
+                .content
+                .iter()
+                .any(|block| matches!(block, ContentBlock::Thinking { .. }))
+        })
+    }
+
     /// The number of messages of the conversation.
     pub(crate) fn len(&self) -> usize {
         self.transcript.len()

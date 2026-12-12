@@ -687,6 +687,7 @@ impl Subagents {
             tools,
             provider,
             effort: EffortState::new(effort, None),
+            prepared: None,
             budget: ContextBudget::new(&model, capabilities.max_context, policy)
                 .with_provider(&capabilities),
             outputs: ToolOutputs::new(

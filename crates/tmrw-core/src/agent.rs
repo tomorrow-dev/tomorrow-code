@@ -599,6 +599,7 @@ impl Core {
                 journal: config.journal.clone(),
                 max_turns: config.max_turns,
                 calls: 0,
+                prepared: None,
                 budget: ContextBudget::new(
                     &config.model,
                     capabilities.max_context,
@@ -737,6 +738,8 @@ pub(crate) struct Session {
     pub(crate) calls: u32,
     /// The size of the conversation against the window of the model.
     pub(crate) budget: ContextBudget,
+    /// The summary prepared in the background for the compaction to come, if one is asked.
+    pub(crate) prepared: Option<crate::context::Prepared>,
     /// Bounds the results of the tools, and keeps what it cuts.
     pub(crate) outputs: ToolOutputs,
     /// What the prompt cache did on each call.

@@ -200,6 +200,22 @@ impl ContextBudget {
         self.server_compaction || self.threshold_compaction
     }
 
+    /// Whether a conversation of `tokens` gets its summary prepared in the background: past three
+    /// quarters of the ceiling, when the session compacts by itself, so that the compaction the
+    /// ceiling forces finds it written.
+    /// A summary that failed is not asked again before the conversation of `history_bytes` grew
+    /// by a batch.
+    fn prepares(&self, tokens: u64, history_bytes: u64) -> bool {
+        let ceiling = self.window.hard_at();
+        self.policy.autocompact.enabled()
+            && self
+                .compacted_at
+                .is_none_or(|at| history_bytes >= at.saturating_add(self.batch_bytes()))
+            && !self.compacts_at_ceiling()
+            && tokens >= ceiling / 4 * 3
+            && tokens < ceiling
+    }
+
     /// Whether the provider compacts on its own side with a call of its own: what a compaction
     /// of the session asks it first.
     pub(crate) fn server_compaction(&self) -> bool {
@@ -634,7 +650,67 @@ impl Session {
                 }
             }
         }
+        let tokens = self.tokens();
+        self.prepare_summary(tokens);
         Ok(Ok(Usage::default()))
+    }
+
+    /// Asks for the summary of the conversation in the background once it nears the ceiling: the
+    /// session goes on meanwhile, and the compaction the ceiling forces takes it.
+    fn prepare_summary(&mut self, tokens: u64) {
+        if self.prepared.is_some()
+            || self.history.len() < 2
+            || !self.budget.prepares(tokens, self.history.bytes())
+        {
+            return;
+        }
+        let prompt = self.budget.compact_prompt().map(str::to_owned);
+        let asked = Message {
+            role: Role::User,
+            content: vec![ContentBlock::text(summary_request(
+                prompt.as_deref(),
+                None,
+                true,
+            ))],
+        };
+        let request = self.request(self.history.request_after(asked), Compaction::Off);
+        self.prepared = Some(Prepared::ask(
+            self.provider.stream(request),
+            self.history.len(),
+        ));
+    }
+
+    /// The summary prepared in the background, waited for if it is not written yet, with the
+    /// number of messages that came after it and stay as they are, or the `Error` that says why
+    /// there is none. `None` when nothing was prepared or what was cannot be used: the compaction
+    /// asks for its own.
+    async fn take_prepared(
+        &mut self,
+    ) -> Result<Option<Result<(Summary, usize, Usage), Event>>, Closed> {
+        let Some(prepared) = self.prepared.take() else {
+            return Ok(None);
+        };
+        let upto = prepared.upto;
+        // Reasoning kept after the summary would no longer match what precedes it.
+        if upto > self.history.len() || self.history.reasons_from(upto) {
+            return Ok(None);
+        }
+        let (message, usage, stop_reason) = match prepared.reply().await {
+            Some(Ok(reply)) => reply,
+            Some(Err(error)) => return Ok(Some(Err(self.error(error.kind, error.message)))),
+            None => return Ok(None),
+        };
+        self.cache_call(&usage).await?;
+        let cut_short = matches!(stop_reason, StopReason::MaxTokens | StopReason::ToolUse);
+        Ok(Some(
+            match Summary::from_reply(&reply_text(&message), cut_short) {
+                Some(summary) => Ok((summary, self.history.len() - upto, usage)),
+                None => Err(self.error(
+                    ErrorKind::InvalidRequest,
+                    "the summary prepared in the background was not whole".into(),
+                )),
+            },
+        ))
     }
 
     async fn auto_compact(
@@ -900,14 +976,25 @@ impl Session {
                 Served::Declined => self.budget.server_compaction_declined(),
             }
         }
-        let kept = match trigger {
-            // In the middle of a turn: what the turn is doing is in the summary.
-            CompactTrigger::Auto => 0,
-            CompactTrigger::Manual => self.budget.kept_tail(&self.history),
+        let prepared = match (trigger, &instructions) {
+            (CompactTrigger::Auto, None) => self.take_prepared().await?,
+            _ => None,
         };
-        let (summary, usage) = match self.request_summary(instructions.as_deref(), kept).await? {
-            Ok(written) => written,
-            Err(error) => return Ok((error, String::new())),
+        let (summary, kept, usage) = match prepared {
+            // The messages that came after the prepared summary stay as they are.
+            Some(Ok(prepared)) => prepared,
+            Some(Err(error)) => return Ok((error, String::new())),
+            None => {
+                let kept = match trigger {
+                    // In the middle of a turn: what the turn is doing is in the summary.
+                    CompactTrigger::Auto => 0,
+                    CompactTrigger::Manual => self.budget.kept_tail(&self.history),
+                };
+                match self.request_summary(instructions.as_deref(), kept).await? {
+                    Ok((summary, usage)) => (summary, kept, usage),
+                    Err(error) => return Ok((error, String::new())),
+                }
+            }
         };
 
         let id = self.log_compaction(decision, tokens_before).await?;
@@ -959,6 +1046,7 @@ impl Session {
         self.history
             .apply(&edit)
             .expect("a compaction applies to any conversation");
+        self.prepared = None;
         // The summary replaces the system messages that changed the effort: the requests carry
         // the one in force.
         self.effort.summarized();
@@ -1204,6 +1292,7 @@ impl Session {
         self.cache.cooled();
         self.budget
             .restored(self.history.bytes(), self.history.frozen_bytes());
+        self.prepared = None;
         self.effort.restored(self.history.noticed());
         Some(abandoned)
     }
@@ -1271,15 +1360,7 @@ impl Session {
             };
             self.cache_call(&usage).await?;
             spent = spent + usage;
-            let text = message
-                .content
-                .iter()
-                .filter_map(|block| match block {
-                    ContentBlock::Text { text, .. } => Some(text.as_str()),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
-                .join("\n");
+            let text = reply_text(&message);
             let out_of_room = stop_reason == StopReason::MaxTokens;
             let cut_short = out_of_room || stop_reason == StopReason::ToolUse;
             if let Some(summary) = Summary::from_reply(&text, cut_short) {
@@ -1326,6 +1407,7 @@ impl Session {
         self.history
             .apply(&edit)
             .map_err(|_| "the conversation cannot be cut there".to_owned())?;
+        self.prepared = None;
         self.record_edit(&edit).await;
         Ok(text)
     }
@@ -1356,6 +1438,65 @@ impl Session {
         if let Some(journal) = &self.journal {
             journal.edit(&self.id, edit).await;
         }
+    }
+}
+
+/// The text blocks of a reply, one after the other.
+fn reply_text(message: &Message) -> String {
+    message
+        .content
+        .iter()
+        .filter_map(|block| match block {
+            ContentBlock::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// A summary of the conversation asked for in the background, before the ceiling forces it.
+pub(crate) struct Prepared {
+    /// The messages it summarizes: those that come after them stay as they are.
+    upto: usize,
+    reply: tokio::task::JoinHandle<Result<(Message, Usage, StopReason), ProviderError>>,
+}
+
+impl Prepared {
+    /// Reads `stream`, the reply to the request of a summary of the first `upto` messages, in a
+    /// task of its own.
+    fn ask(
+        mut stream: futures::stream::BoxStream<'static, Result<StreamEvent, ProviderError>>,
+        upto: usize,
+    ) -> Self {
+        let reply = tokio::spawn(async move {
+            while let Some(item) = stream.next().await {
+                if let StreamEvent::MessageDone {
+                    message,
+                    usage,
+                    stop_reason,
+                } = item?
+                {
+                    return Ok((message, usage, stop_reason));
+                }
+            }
+            Err(ProviderError {
+                kind: ErrorKind::Network,
+                message: "the provider stream ended before the reply was complete".into(),
+            })
+        });
+        Self { upto, reply }
+    }
+
+    /// The reply, once it came, or why it did not; `None` if the task was stopped.
+    async fn reply(mut self) -> Option<Result<(Message, Usage, StopReason), ProviderError>> {
+        (&mut self.reply).await.ok()
+    }
+}
+
+impl Drop for Prepared {
+    /// A summary nobody takes any more is not paid to the end.
+    fn drop(&mut self) {
+        self.reply.abort();
     }
 }
 
