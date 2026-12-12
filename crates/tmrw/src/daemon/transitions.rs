@@ -1,11 +1,9 @@
 //! What the engine writes into the tracked backlog of a project: the status of an item, its
 //! criteria and their proofs, the link of its pull request. The writes of a beat go to the files
-//! together, then into one commit on the default branch that holds nothing else, pushed at once:
-//! never in the diff of the work of an agent.
+//! together and stay in the working tree: no commit on the default branch for a change of state.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use tmrw_work::{Criterion, Item, Link, LinkKind, Status, TrackedStore};
 
@@ -29,18 +27,6 @@ pub(super) enum Change {
 }
 
 impl Change {
-    fn label(&self) -> String {
-        match self {
-            Self::Status(status) => status.to_string(),
-            Self::Abandoned(_) => "todo".to_owned(),
-            Self::Blocked(_) => "blocked".to_owned(),
-            Self::Undone(_) => "undone".to_owned(),
-            Self::Link(_) => "link".to_owned(),
-            Self::Criteria(_) => "criteria".to_owned(),
-            Self::Proofs(_) => "proofs".to_owned(),
-        }
-    }
-
     fn apply(&self, item: &mut Item) {
         match self {
             Self::Status(status) => {
@@ -139,8 +125,8 @@ impl Transitions {
         }
     }
 
-    /// Writes the queued changes, one commit per project. Returns the projects whose files
-    /// could not be written or committed, with why.
+    /// Writes the queued changes, project by project. Returns the projects whose files
+    /// could not be written, with why.
     pub(super) fn flush(&mut self) -> Vec<(PathBuf, String)> {
         let mut by_project: BTreeMap<PathBuf, Vec<(String, Change)>> = BTreeMap::new();
         for (root, id, change) in std::mem::take(&mut self.pending) {
@@ -156,119 +142,20 @@ impl Transitions {
     }
 }
 
-/// Writes one change of item `id` at once, in its own commit.
+/// Writes one change of item `id` at once.
 pub(super) fn apply_now(root: &Path, id: &str, change: Change) -> Result<(), String> {
     write(root, &[(id.to_owned(), change)])
 }
 
 fn write(root: &Path, changes: &[(String, Change)]) -> Result<(), String> {
     let store = TrackedStore::open(root);
-    let mut paths: Vec<PathBuf> = Vec::new();
-    let mut summary: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     let mut error = None;
     for (id, change) in changes {
-        let applied = store
-            .update_item(id, |item| change.apply(item))
-            .and_then(|_| store.path_of(id));
-        match applied {
-            Ok(path) => {
-                if !paths.contains(&path) {
-                    paths.push(path);
-                }
-                let labels = summary.entry(id).or_default();
-                let label = change.label();
-                if !labels.contains(&label) {
-                    labels.push(label);
-                }
-            }
-            Err(e) => error = Some(e.to_string()),
+        if let Err(e) = store.update_item(id, |item| change.apply(item)) {
+            error = Some(e.to_string());
         }
     }
-    if !paths.is_empty() {
-        let lines: Vec<String> = summary
-            .iter()
-            .map(|(id, labels)| format!("{id}: {}", labels.join(", ")))
-            .collect();
-        let message = format!(
-            "chore(backlog): update {}\n\n{}",
-            summary.keys().copied().collect::<Vec<_>>().join(", "),
-            lines.join("\n")
-        );
-        commit(root, &paths, &message)?;
-    }
     error.map_or(Ok(()), Err)
-}
-
-fn git(root: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .output()
-        .map_err(|error| error.to_string())?;
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
-    } else {
-        Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
-    }
-}
-
-/// Commits `paths` alone on the default branch of the checkout `root` and pushes it.
-fn commit(root: &Path, paths: &[PathBuf], message: &str) -> Result<(), String> {
-    let branch = git(root, &["symbolic-ref", "--short", "HEAD"]).map_err(|_| {
-        "the checkout is not on a branch: the backlog files changed but were not committed"
-            .to_owned()
-    })?;
-    let default = git(
-        root,
-        &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
-    )
-    .ok()
-    .and_then(|name| name.strip_prefix("origin/").map(str::to_owned))
-    .unwrap_or_else(|| "main".to_owned());
-    let remote = crate::projects::ready::has_origin(root);
-    let default = if remote { default } else { branch.clone() };
-    if branch != default {
-        return Err(format!(
-            "the checkout is on {branch}, not {default}: the backlog files changed but were not committed"
-        ));
-    }
-    let files: Vec<String> = paths
-        .iter()
-        .map(|path| {
-            path.strip_prefix(root)
-                .unwrap_or(path)
-                .display()
-                .to_string()
-        })
-        .collect();
-    let with_files = |head: &[&str]| -> Vec<String> {
-        head.iter()
-            .map(|word| (*word).to_owned())
-            .chain(std::iter::once("--".to_owned()))
-            .chain(files.iter().cloned())
-            .collect()
-    };
-    let run = |args: Vec<String>| {
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        git(root, &args)
-    };
-    run(with_files(&["add"]))?;
-    if run(with_files(&["diff", "--cached", "--quiet"])).is_ok() {
-        return Ok(());
-    }
-    run(with_files(&["commit", "-q", "--only", "-m", message]))?;
-    if !remote {
-        return Ok(());
-    }
-    if git(root, &["push", "-q", "origin", "HEAD"]).is_err() {
-        git(
-            root,
-            &["pull", "--rebase", "--autostash", "-q", "origin", &default],
-        )?;
-        git(root, &["push", "-q", "origin", "HEAD"])?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -277,7 +164,14 @@ mod tests {
     use tmrw_work::NewItem;
 
     fn run(dir: &Path, args: &[&str]) -> String {
-        git(dir, args).unwrap_or_else(|why| panic!("git {args:?}: {why}"))
+        let output = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "git {args:?}");
+        String::from_utf8_lossy(&output.stdout).trim().to_owned()
     }
 
     /// A clone of a bare `origin` holding a tracked item, and the id of that item.
@@ -302,11 +196,9 @@ mod tests {
     }
 
     #[test]
-    fn the_changes_of_a_beat_make_one_commit_of_the_item_files_alone() {
+    fn the_changes_of_a_beat_are_written_without_any_commit() {
         let dir = tempfile::tempdir().unwrap();
         let (work, id) = project(dir.path());
-        std::fs::write(work.join("code.rs"), "fn main() {}\n").unwrap();
-        run(&work, &["add", "code.rs"]);
         let ticket = format!("tracked:{}#item:{id}", work.display());
         let mut transitions = Transitions::default();
         transitions.record(&ticket, Change::Status(Status::Doing));
@@ -318,33 +210,14 @@ mod tests {
             "backlog:/x/docs/backlog.md#fp:1",
             Change::Status(Status::Done),
         );
-        let before = run(&work, &["rev-list", "--count", "HEAD"]);
+        let before = run(&work, &["rev-parse", "HEAD"]);
 
         assert!(transitions.flush().is_empty());
 
-        let after = run(&work, &["rev-list", "--count", "HEAD"]);
-        assert_eq!(
-            after.parse::<u32>().unwrap(),
-            before.parse::<u32>().unwrap() + 1
-        );
-        let files = run(&work, &["show", "--name-only", "--format=%s", "HEAD"]);
-        assert!(files.starts_with("chore(backlog): update"), "{files}");
-        assert!(
-            files.contains(".tmrw/backlog/") && !files.contains("code.rs"),
-            "{files}"
-        );
+        assert_eq!(run(&work, &["rev-parse", "HEAD"]), before, "no commit");
         let item = TrackedStore::open(&work).items().unwrap().remove(0);
         assert_eq!(item.status, Status::Doing);
         assert_eq!(item.links[0].url, "https://github.com/me/app/pull/9");
-        assert_eq!(
-            run(&work, &["rev-parse", "HEAD"]),
-            run(&work.join("../origin"), &["rev-parse", "main"]),
-            "pushed"
-        );
-        assert!(
-            run(&work, &["diff", "--cached", "--name-only"]).contains("code.rs"),
-            "the staged work stays staged"
-        );
     }
 
     #[test]
@@ -392,18 +265,5 @@ mod tests {
         assert_eq!(item.status, Status::Doing);
         assert!(item.fields.is_empty());
         assert_eq!(item.body, "Goal.\n");
-    }
-
-    #[test]
-    fn a_checkout_off_the_default_branch_is_written_but_not_committed() {
-        let dir = tempfile::tempdir().unwrap();
-        let (work, id) = project(dir.path());
-        run(&work, &["checkout", "-q", "-b", "feature"]);
-        let ticket = format!("tracked:{}#item:{id}", work.display());
-        let mut transitions = Transitions::default();
-        transitions.record(&ticket, Change::Status(Status::Doing));
-        let failed = transitions.flush();
-        assert_eq!(failed.len(), 1);
-        assert!(failed[0].1.contains("not main"), "{failed:?}");
     }
 }
