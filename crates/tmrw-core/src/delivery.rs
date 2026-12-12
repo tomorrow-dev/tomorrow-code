@@ -12,7 +12,7 @@
 
 use std::path::Path;
 use std::sync::Weak;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tmrw_tools::{APPROVER, CALLER, Caller, REQUESTS, Steering};
@@ -23,6 +23,9 @@ use crate::verification::{self, Checked};
 
 /// How many times in a row reviewers may send the model back before the turn ends anyway.
 const ROUNDS: u32 = 3;
+/// How long one judge may take: a judge that never answers (a prompt nobody sees, a hung tool) must
+/// not hold the turn forever. It counts as a judge that failed, which blocks like one.
+const JUDGE_LIMIT: Duration = Duration::from_secs(600);
 
 pub const TASK: &str = "Review the change made in this repository since its base: the diff from the \
 merge-base with the target branch (`git diff $(git merge-base HEAD origin/main)`, plus untracked \
@@ -233,8 +236,10 @@ impl Session {
         };
         Some(carried(async move {
             let started = Instant::now();
+            // A verification that does not settle in time is no verification: the judges read the
+            // diff alone rather than hold the turn.
             let checked = match settled {
-                Some(settled) => settled.await,
+                Some(settled) => tokio::time::timeout(JUDGE_LIMIT, settled).await.ok().flatten(),
                 None => None,
             };
             let trigger = match &root {
@@ -272,15 +277,24 @@ impl Session {
                         ),
                     );
                     let report = match &approver {
-                        Some(approver) => APPROVER.scope(approver.clone(), run).await,
-                        None => run.await,
+                        Some(approver) => {
+                            tokio::time::timeout(JUDGE_LIMIT, APPROVER.scope(approver.clone(), run))
+                                .await
+                        }
+                        None => tokio::time::timeout(JUDGE_LIMIT, run).await,
                     };
                     match report {
-                        Ok(report) if approves(&report) => {}
-                        Ok(report) => {
+                        Ok(Ok(report)) if approves(&report) => {}
+                        Ok(Ok(report)) => {
                             blocking.push(format!("The `{judge}` agent reported:\n{report}"))
                         }
-                        Err(error) => blocking.push(format!("The `{judge}` agent failed: {error}")),
+                        Ok(Err(error)) => {
+                            blocking.push(format!("The `{judge}` agent failed: {error}"))
+                        }
+                        Err(_) => blocking.push(format!(
+                            "The `{judge}` agent did not answer within {} minutes.",
+                            JUDGE_LIMIT.as_secs() / 60
+                        )),
                     }
                 }
             }
