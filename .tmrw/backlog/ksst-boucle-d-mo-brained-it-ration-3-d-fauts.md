@@ -14,3 +14,4 @@ Vus en direct le 2026-12-12 vers 20 h 30 :
 6. pilot of /home/sycatle/Workspace/tomorrow-dev/tomorrow-code: on, day and night (stopped: pilot stopped: "#182 (worktrees) : tenu par une autre session." failed twice in a row) affiche encore l'ancien motif d'arrêt (« …keeps failing ») alors que l'Autopilot tourne.
 7. Commits « chore(backlog): update » toujours sur main (A6).
 8. Redémarrage compté comme plantage, y compris pour les autres projets (E1).
+9. Point 1 cadré : spec 5 § 5 bis (contenu, boutons Fusionner / Ne pas fusionner / Voir le diff, seulement pour une dépendance non annoncée, rattaché à l'étape).

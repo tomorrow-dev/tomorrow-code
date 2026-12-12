@@ -97,6 +97,26 @@ natif dans tmrw, ou fournie par un skill. Le harnais ne lit que ces champs.
 - Options en boutons, recommandée présélectionnée, réponse libre acceptée ; `1`/`2`/`3`, `Entrée`, `J`/`K` au
   clavier ; « tout valider avec les recommandations » sur un lot. Notifications groupées par vague.
 
+## 5 bis. Demande de fusion (cadré le 2026-12-12)
+
+Seulement pour une dépendance que le cadrage n'a pas annoncée (une dépendance annoncée est fusionnée sans
+redemander, avec une ligne « Fusionné : ajoute … » et Annuler). Affichée dans « À toi » et sur la carte,
+rattachée à l'étape concernée (pas en tête de carte). Contenu, lisible en 5 secondes :
+
+```
+Fusionner « Tests de composants » ?                 Ajouter les tests · étape 2/2
+Ajoute des tests de composants pour la liste de tâches.
+Pourquoi on te demande : ajoute 2 dépendances non prévues au cadrage
+  @testing-library/dom 10.4 · @testing-library/user-event 14.6 (dev)
+Preuves : 2/2 critères prouvés · pnpm test vert
+Fichiers : package.json (+2) · pnpm-lock.yaml · src/list.test.ts (+84)
+[ Fusionner ]  [ Ne pas fusionner ]  [ Voir le diff ]
+```
+
+« Ne pas fusionner » demande une raison courte ; l'agent retravaille sans la dépendance ou propose une
+alternative. Les preuves affichées sont celles de la carte (jamais « tout est vert » face à « 0 sur 2 »).
+Plus de valeur brute (« My suggestion merge ») ni de bouton « OK » seul.
+
 ## 6. Ticket, carte, création
 
 - **Création** : un titre suffit (barre du Tableau, `tmrw t "…"`, Cmd-K, mobile avec dictée, capture collée) ;
