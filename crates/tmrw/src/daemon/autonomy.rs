@@ -1379,6 +1379,9 @@ impl Executor {
                     success: true,
                 });
             }
+            // A conflict goes back to the agent of the item, in its worktree, once: it knows the
+            // intent of its change, a supervisor only sees the files.
+            Err(reason) if self.merge_retry(pr, &reason)? => {}
             Err(reason) if !self.supervised(pr.id) => {
                 let event = SupervisorEvent::MergeConflict {
                     files: vec![reason.clone()],
@@ -1394,6 +1397,30 @@ impl Executor {
             }
         }
         Ok(())
+    }
+
+    /// Sends `pr` back to its own session to settle a merge that failed on `reason`, the first time
+    /// only; whether it did.
+    fn merge_retry(&mut self, pr: &TaskNode, reason: &str) -> Result<bool, tmrw_store::Error> {
+        let marker = review::side_file(&self.journal, "merge-conflict", pr.id.0);
+        if marker.exists() || pr.worktree.is_none() {
+            return Ok(false);
+        }
+        std::fs::write(&marker, reason)?;
+        std::fs::write(
+            review::side_file(&self.journal, "report", pr.id.0),
+            format!(
+                "Your work did not merge into the base branch: {reason}. Bring the latest base into your branch (fetch, then rebase or merge), resolve every conflict keeping both intents, rerun the proofs of the touched criteria and commit. Do not drop the other change."
+            ),
+        )?;
+        if let Some(log) = &self.log {
+            log(&format!(
+                "[autonomy] the merge of node {} conflicts, its session settles it",
+                pr.id.0
+            ));
+        }
+        self.graph.requeue(pr.id)?;
+        Ok(true)
     }
 
     /// Keeps the commit of the delivery of the item of `pr` and runs the project checks on the
