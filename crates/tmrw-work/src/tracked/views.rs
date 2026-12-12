@@ -220,14 +220,14 @@ impl TrackedStore {
         })
     }
 
-    /// How many items the pilot may still start: the limit less the items in progress (`doing` or
-    /// `blocked`), and less `in_flight` when it is more.
+    /// How many items the pilot may still start: the limit less the items in progress (`doing`; a
+    /// `blocked` one waits for the person and takes no place), and less `in_flight` when it is more.
     pub fn wip_room(&self, parallel: usize, in_flight: usize) -> Result<usize, Error> {
         let limit = self.wip_limit(parallel)?.limit as usize;
         let taken = self
             .items()?
             .iter()
-            .filter(|item| matches!(item.status, super::Status::Doing | super::Status::Blocked))
+            .filter(|item| item.status == super::Status::Doing)
             .count();
         Ok(limit.saturating_sub(taken.max(in_flight)))
     }
