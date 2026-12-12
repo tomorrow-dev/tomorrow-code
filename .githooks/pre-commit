@@ -1,0 +1,8 @@
+#!/bin/sh
+# A commit that touches web/ must keep the screenshots equal to e2e/shots-baseline (kli2):
+# `pnpm -C web/app shots:check`, or `shots:update` and commit the new baseline with it.
+git diff --cached --name-only | grep -q '^web/' || exit 0
+pnpm -s -C web/app shots:check || {
+    echo "pre-commit: screenshots differ from web/app/e2e/shots-baseline (pnpm -C web/app shots:update if intended)." >&2
+    exit 1
+}

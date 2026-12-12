@@ -1,7 +1,7 @@
 // Captures de référence : chaque page à 375, 1024 et 1440 px, en clair et en sombre, écrites en PNG dans le dossier
 // donné (par défaut `shots/`, ignoré par git). Sert à relire une refonte à l'œil et à comparer deux états.
 // Avec `--public`, seules les captures de la vitrine (docs/public/screens) : mode sombre, 1440 et 390 px, une langue.
-// Avec `--check`, une garde : les pages principales, horloge figée et sans animation, comparées pixel à pixel à la base
+// Avec `--check`, une garde : les pages principales (1440 px, et 1920 et 1280 px pour les plus denses, en clair et en sombre), horloge figée et sans animation, comparées pixel à pixel à la base
 // committée (`e2e/shots-baseline/`) ; code 1 et images de diff dans /tmp/tmrw-shots-diff au moindre écart. `--update`
 // refait la base.
 // Usage : node e2e/shots.ts [--out dossier] [--public] [--check | --update] [--chrome /usr/bin/google-chrome]
@@ -32,7 +32,7 @@ const PUBLIC: [string, string, string?][] = [
   ["usage", "/capacity"],
 ];
 
-/** The guarded pages: name, path, what to do once it is calm, and whether it is also taken at 1280 px in light. */
+/** The guarded pages: name, path, what to do once it is calm, and whether it is also taken at 1920 and 1280 px. */
 const GUARDED: [string, string, string?, boolean?][] = [
   ["accueil", "/", undefined, true],
   ["travail-tableau", "/work?v=board&item=k7m2", undefined, true],
@@ -70,7 +70,7 @@ const CLOCK = 1_796_895_000;
 /** A pixel differs when one channel moves by more than this; a capture differs past `PIXELS` such pixels. */
 const CHANNEL = 32;
 const PIXELS = 40;
-/** The fake daemon plays the live session `sse` for 11 s from its first opening: captured once it has played. */
+/** The fake daemon plays the live session `sse` for 11 s from each opening: captured once it has played. */
 const LIVE_MS = 12_000;
 
 /** Runs in the page: compares two PNGs (data URLs), returns the count of differing pixels and an image of them. */
@@ -106,16 +106,11 @@ async function capture(page: Page): Promise<Buffer> {
 }
 
 if (values.check || values.update) {
-  const wanted = GUARDED.flatMap(([name, path, then, narrow]) => [
-    ...[true, false].map((dark) => ({
-      name: `${name}-1440-${dark ? "sombre" : "clair"}`,
-      path,
-      then,
-      width: 1440,
-      dark,
-    })),
-    ...(narrow ? [{ name: `${name}-1280-clair`, path, then, width: 1280, dark: false }] : []),
-  ]);
+  const wanted = GUARDED.flatMap(([name, path, then, wide]) =>
+    (wide ? [1920, 1440, 1280] : [1440]).flatMap((width) =>
+      [false, true].map((dark) => ({ name: `${name}-${width}-${dark ? "sombre" : "clair"}`, path, then, width, dark })),
+    ),
+  );
   const differ: string[] = [];
   rmSync(DIFFS, { recursive: true, force: true });
   if (values.update) {
@@ -142,7 +137,7 @@ if (values.check || values.update) {
       });
       let live = 0;
       for (const { name, path, then, width, dark } of wanted) {
-        if (path.includes("s=sse")) live ||= Date.now();
+        if (path.includes("s=sse")) live = Date.now();
         await page.view(width, dark);
         await page.send("Emulation.setEmulatedMedia", {
           features: [
