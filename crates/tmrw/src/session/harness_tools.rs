@@ -331,7 +331,7 @@ impl Verify {
         let skill = self.cwd.join(".tomorrow-skills/check");
         match skill.is_file() {
             true => vec![skill.display().to_string()],
-            false => inferred(&self.cwd),
+            false => inferred_below(&self.cwd),
         }
     }
 }
@@ -371,6 +371,49 @@ fn inferred(cwd: &Path) -> Vec<String> {
     .find(|(manifest, _)| has(manifest))
     .map(|(_, command)| vec![(*command).to_owned()])
     .unwrap_or_default()
+}
+
+/// [`inferred`] at `cwd`, or else in the folders of a monorepo two levels down (`web/app`,
+/// `backend`), each run from its folder.
+fn inferred_below(cwd: &Path) -> Vec<String> {
+    let here = inferred(cwd);
+    if !here.is_empty() {
+        return here;
+    }
+    let children = |dir: &Path| -> Vec<PathBuf> {
+        let mut dirs: Vec<PathBuf> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| {
+                path.is_dir()
+                    && path.file_name().and_then(|n| n.to_str()).is_some_and(|name| {
+                        !name.starts_with('.') && !matches!(name, "node_modules" | "target" | "dist")
+                    })
+            })
+            .collect();
+        dirs.sort();
+        dirs
+    };
+    let mut commands = Vec::new();
+    for child in children(cwd) {
+        let mut found = inferred(&child)
+            .into_iter()
+            .map(|command| (child.clone(), command))
+            .collect::<Vec<_>>();
+        if found.is_empty() {
+            found = children(&child)
+                .into_iter()
+                .flat_map(|grand| inferred(&grand).into_iter().map(move |c| (grand.clone(), c)))
+                .collect();
+        }
+        for (dir, command) in found {
+            let relative = dir.strip_prefix(cwd).unwrap_or(&dir).display().to_string();
+            commands.push(format!("cd '{relative}' && {command}"));
+        }
+    }
+    commands
 }
 
 /// Where the branch left the default one: what the proofs compare with.
@@ -468,6 +511,10 @@ mod tests {
         .unwrap();
         std::fs::write(dir.path().join("pnpm-lock.yaml"), "").unwrap();
         assert_eq!(inferred(dir.path()), ["pnpm check", "pnpm test"]);
+        let mono = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(mono.path().join("web/app")).unwrap();
+        std::fs::write(mono.path().join("web/app/go.mod"), "").unwrap();
+        assert_eq!(inferred_below(mono.path()), ["cd 'web/app' && go test ./..."]);
     }
 
     fn store_with_ticket() -> (tempfile::TempDir, String) {
