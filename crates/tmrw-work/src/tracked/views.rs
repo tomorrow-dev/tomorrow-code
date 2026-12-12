@@ -19,6 +19,7 @@ pub enum ViewLayout {
     List,
     Board,
     Timeline,
+    Graph,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

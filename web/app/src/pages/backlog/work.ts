@@ -29,15 +29,16 @@ export const decisions = (items: BacklogItem[]): BacklogItem[] => [
   ...items.filter((i) => i.status === "test"),
 ];
 
-export type View = "list" | "board" | "timeline";
+export type View = "list" | "board" | "timeline" | "graph";
 export const VIEWS: { id: View; label: Key }[] = [
   { id: "list", label: "wk.list" },
   { id: "board", label: "wk.board" },
   { id: "timeline", label: "wk.timeline" },
+  { id: "graph", label: "wk.graph" },
 ];
 
 export const asView = (v: string | null | undefined): View | null =>
-  v === "list" || v === "board" || v === "timeline" ? v : null;
+  v === "list" || v === "board" || v === "timeline" || v === "graph" ? v : null;
 
 /** What the `v` of the address names: a layout, or one of the two screens that are not a layout. */
 export type Screen = View | "milestones" | "triage";

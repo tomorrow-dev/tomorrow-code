@@ -43,6 +43,7 @@ import "./backlog.css";
 import "./work.css";
 
 const Timeline = lazy(() => import("./Timeline"));
+const Graph = lazy(() => import("./Graph"));
 const Advanced = lazy(() => import("./Advanced"));
 const Item = lazy(() => import("./Item"));
 const Triage = lazy(() => import("./Triage"));
@@ -190,7 +191,7 @@ export default function Work() {
     navigate(`/work${s ? `?${s}` : ""}`, { replace: true });
   };
   const setScreen = (s: Screen) => {
-    if (s === "list" || s === "board" || s === "timeline") localStorage.setItem(VIEW_KEY, s);
+    if (s === "list" || s === "board" || s === "timeline" || s === "graph") localStorage.setItem(VIEW_KEY, s);
     at({ v: s });
   };
   const chip = (): Chip => asChip(param("c")) ?? "all";
@@ -200,6 +201,7 @@ export default function Work() {
   const [all] = createResource(
     () =>
       screen() === "timeline" ||
+      screen() === "graph" ||
       screen() === "milestones" ||
       screen() === "triage" ||
       (!!param("item") && !loaded().some((i) => i.id === param("item")))
@@ -646,7 +648,7 @@ export default function Work() {
                   )}
                 </For>
               </div>
-              <Show when={view() !== "timeline"}>
+              <Show when={view() !== "timeline" && view() !== "graph"}>
                 <button
                   class="btn sm ghost"
                   type="button"
@@ -780,6 +782,15 @@ export default function Work() {
                       openMilestones={() => setScreen("milestones")}
                       add={() => void addMilestone()}
                     />
+                  </Suspense>
+                </Show>
+              </div>
+            </Show>
+            <Show when={screen() === "graph"}>
+              <div class="wk-scroll wk-pad">
+                <Show when={all() !== null} fallback={<Skeleton height="200px" />}>
+                  <Suspense fallback={<Skeleton height="200px" />}>
+                    <Graph items={allItems()} open={openItem} />
                   </Suspense>
                 </Show>
               </div>

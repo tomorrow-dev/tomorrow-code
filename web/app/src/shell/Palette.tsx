@@ -125,7 +125,7 @@ export default function Palette() {
         askWork("create");
       },
     },
-    ...(["list", "board", "timeline"] as const).map((v) => ({
+    ...(["list", "board", "timeline", "graph"] as const).map((v) => ({
       group: t("keys.work"),
       rare: true,
       label: t(`wk.${v}` as Key),

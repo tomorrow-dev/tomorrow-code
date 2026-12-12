@@ -591,6 +591,7 @@ pub enum ViewLayout {
     List,
     Board,
     Timeline,
+    Graph,
 }
 
 /// What a view groups its items by (`none` for the board lanes: no lanes).
