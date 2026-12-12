@@ -87,6 +87,40 @@ impl Sheet {
         self.decisions.iter().any(Decision::is_open)
     }
 
+    /// What a session that serves the item reads once, at its start (5 lines at most): the goal,
+    /// when it is done, the open decisions, the budget, and where a question goes. Empty for a
+    /// sheet with none of them. It depends on the sheet alone, so a session's first message,
+    /// which carries it, stays the same bytes for the cache; a later change reaches the
+    /// session as a message added at the end.
+    pub fn brief(&self) -> String {
+        let open: Vec<String> = self
+            .decisions
+            .iter()
+            .filter(|decision| decision.is_open())
+            .map(|decision| match &decision.recommended {
+                Some(recommended) => format!("{} (recommended: {recommended})", decision.question),
+                None => decision.question.clone(),
+            })
+            .collect();
+        let lines: Vec<String> = [
+            self.goal.as_ref().map(|goal| format!("Goal: {goal}")),
+            self.verify.as_ref().map(|verify| format!("Done when: `{verify}` passes")),
+            (!open.is_empty()).then(|| format!("Open decisions: {}", open.join("; "))),
+            self.budget_tokens.map(|budget| format!("Budget: {budget} tokens")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if lines.is_empty() {
+            return String::new();
+        }
+        format!(
+            "{}\nA question goes to the ticket (the `Ticket` tool) and never blocks the session: \
+             take the recommended option and go on.",
+            lines.join("\n")
+        )
+    }
+
     pub(super) fn read(front: &Frontmatter) -> Result<Self, Error> {
         let text = |key: &str| front.scalar(key).map(str::to_owned);
         let review = front
@@ -170,5 +204,30 @@ mod tests {
             let (front, _) = Frontmatter::split(&format!("---\n{bad}\n---\n")).unwrap();
             assert!(Sheet::read(&front).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_brief_holds_in_five_lines_and_skips_answered_decisions() {
+        assert_eq!(Sheet::default().brief(), "");
+        let decision = |question: &str, answer: Option<&str>| Decision {
+            question: question.into(),
+            options: vec![],
+            recommended: Some("a".into()),
+            reversible: true,
+            why: None,
+            answer: answer.map(Into::into),
+        };
+        let sheet = Sheet {
+            goal: Some("ship it".into()),
+            verify: Some("cargo test".into()),
+            decisions: vec![decision("which?", None), decision("done?", Some("yes"))],
+            budget_tokens: Some(40_000),
+            ..Sheet::default()
+        };
+        let brief = sheet.brief();
+        assert_eq!(brief.lines().count(), 5);
+        assert!(brief.contains("Open decisions: which? (recommended: a)"));
+        assert!(!brief.contains("done?"));
+        assert_eq!(brief, sheet.clone().brief());
     }
 }

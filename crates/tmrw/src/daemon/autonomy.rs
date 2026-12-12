@@ -2141,6 +2141,7 @@ impl Executor {
             node.title
         );
         prompt.push_str(&self.pilots.checking(node, &self.graph).unwrap_or_default());
+        prompt.push_str(&Self::ticket_brief(node));
         prompt.push_str(TASK_LIST);
         prompt.push_str(&Self::milestone(cwd));
         prompt.push_str(&format!(
@@ -2157,6 +2158,24 @@ impl Executor {
 }
 
 impl Executor {
+    /// The sheet of the tracked item `node` serves, read once into the first message of its
+    /// session: nothing in it changes during the session, so the cached prefix holds.
+    fn ticket_brief(node: &TaskNode) -> String {
+        let Some((root, id)) = node.ticket.as_deref().and_then(super::pilot::tracked_item) else {
+            return String::new();
+        };
+        let brief = tmrw_work::TrackedStore::open(std::path::Path::new(root))
+            .items()
+            .ok()
+            .and_then(|items| items.into_iter().find(|item| item.id == id))
+            .map(|item| item.sheet.brief())
+            .unwrap_or_default();
+        match brief.is_empty() {
+            true => brief,
+            false => format!("\n\n## Ticket {id}\n{brief}"),
+        }
+    }
+
     /// The reset at the milestone: the git state the fresh session starts from, and the rule of
     /// one criterion per session, which commits then stops.
     fn milestone(cwd: &std::path::Path) -> String {
