@@ -373,6 +373,7 @@ export default function Settings() {
               </a>
             )}
           </For>
+          <a href={href("/extensions")}>{t("nav.extensions")}</a>
         </nav>
         <div class="set-page">
           <Show when={st.failed()}>

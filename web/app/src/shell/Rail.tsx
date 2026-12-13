@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, type JSX, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, type JSX, Show } from "solid-js";
 import { Bell } from "../activity/Activity";
 import { send, state } from "../data";
 import { projectName } from "../format";
@@ -8,7 +8,7 @@ import type { Project } from "../gen/Project";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectProposal } from "../gen/ProjectProposal";
 import { t } from "../i18n";
-import { MAIN, MORE, NEW_SESSION, type Page, SETTINGS } from "../nav";
+import { MAIN, MORE, NEW_SESSION, type Page, type PageId, SETTINGS, WHEN_FILLED } from "../nav";
 import { http } from "../net";
 import { createResource } from "../resource";
 import { href, navigate, path, project } from "../router";
@@ -19,16 +19,47 @@ import { defineActions } from "../ui/actions";
 import { projectActs } from "../ui/projectActions";
 import { ContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
-import { currentGroup, groupOf, inScopeCounts, refetchRegistry, registry } from "./scope";
+import { currentGroup, groupOf, inScopeCounts, refetchRegistry, registry, scopedProject } from "./scope";
 
-/** Detail pages light up the entry of their parent (spec 4.2). */
+/** Detail pages light up the entry of their parent (spec 4.2), the pages reached from another one that page. */
 const PARENT: Record<string, string> = {
   "/session": "/sessions",
   "/delivery": "/pull-requests",
+  "/journal": "/",
+  "/capacity": "/",
+  "/extensions": "/settings",
 };
 /** The settings page and its sections light up « Settings ». */
 const here = () => (path().startsWith("/settings/") ? "/settings" : (PARENT[path()] ?? path()));
 const current = (page: Page) => (here() === page.path ? "page" : undefined);
+
+const [filled, setFilled] = createSignal<ReadonlySet<PageId>>(new Set());
+let askedFor: string | null = null;
+/** Asks once per scope whether the merge requests and the published pages hold anything: empty, they stay out of
+ * « More ». */
+export function askFilled(scope: string): void {
+  if (askedFor === scope) return;
+  askedFor = scope;
+  const count = (url: string, of: (body: unknown) => number) =>
+    http(url, undefined, { background: true })
+      .then(async (res) => (res.ok ? of(await res.json()) : 0))
+      .catch(() => 0);
+  void Promise.all([
+    count(
+      `/api/prs${scope ? `?p=${encodeURIComponent(scope)}` : ""}`,
+      (b) => (b as { items: unknown[] }).items.length,
+    ),
+    count("/api/artifacts", (b) => (b as unknown[]).length),
+  ]).then(([prs, artifacts]) => {
+    if (askedFor !== scope) return;
+    setFilled(
+      new Set<PageId>([...(prs ? ["prs" as const] : []), ...(artifacts ? ["artifacts" as const] : [])]),
+    );
+  });
+}
+/** The pages of « More » to list: the empty ones are left out, unless one is open. */
+export const moreShown = (pages: Page[], here: (p: Page) => boolean): Page[] =>
+  pages.filter((p) => !WHEN_FILLED.has(p.id) || filled().has(p.id) || here(p));
 
 const MORE_KEY = "tmrw.rail.more";
 const SEARCH_KEYS = "Ctrl K";
@@ -107,6 +138,9 @@ function OrgRepos(props: { group: ProjectGroup }) {
 }
 
 export function Rail() {
+  createEffect(() => {
+    if (moreOpen()) askFilled(scopedProject());
+  });
   const waits = (id: string) =>
     state.sessions.filter((s) => s.project === id && s.state === "waiting").length;
 
@@ -269,7 +303,7 @@ export function Rail() {
           <Icon name={moreOpen() ? "down" : "right"} />
           <span class="txt">{t("nav.more")}</span>
         </button>
-        <For each={MORE}>
+        <For each={moreShown(MORE, (p) => !!current(p))}>
           {(p) => (
             <Show when={moreOpen() || current(p)}>
               <Link page={p} />

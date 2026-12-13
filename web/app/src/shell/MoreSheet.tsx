@@ -1,16 +1,21 @@
-import { For, Show } from "solid-js";
+import { createEffect, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { MORE, mainPages, SETTINGS } from "../nav";
-import { href, project } from "../router";
+import { href, path, project } from "../router";
 import { moreOpen, setMoreOpen, setPaletteOpen } from "../ui";
 import { Icon } from "./Icon";
+import { askFilled, moreShown } from "./Rail";
+import { scopedProject } from "./scope";
 
 /** Mobile "More" sheet: every page, grouped like the rail, with the palette search on top. */
 export function MoreSheet() {
   const close = () => setMoreOpen(false);
+  createEffect(() => {
+    if (moreOpen()) askFilled(scopedProject());
+  });
   const groups = () => [
     { label: "", pages: [...mainPages(project()), SETTINGS] },
-    { label: t("nav.more"), pages: MORE },
+    { label: t("nav.more"), pages: moreShown(MORE, (p) => path() === p.path) },
   ];
   return (
     <Show when={moreOpen()}>

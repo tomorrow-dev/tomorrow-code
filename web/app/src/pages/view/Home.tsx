@@ -386,15 +386,19 @@ export default function Home(props: { week: Week | null }) {
           </div>
         </section>
       </Show>
-      <Show when={props.week}>
-        {(w) => (
-          <p class="hm-week">
-            {w().done === 1 ? t("home.week_one") : t("home.week", { n: w().done })}
-            {" · "}
-            <a href={href("/journal?view=bilan&period=week")}>{t("home.to_week")}</a>
-          </p>
-        )}
-      </Show>
+      <p class="hm-week">
+        <Show when={props.week}>
+          {(w) => (
+            <>
+              {w().done === 1 ? t("home.week_one") : t("home.week", { n: w().done })}
+              {" · "}
+            </>
+          )}
+        </Show>
+        <a href={href("/journal?view=bilan&period=week")}>{t("home.to_week")}</a>
+        {" · "}
+        <a href={href("/capacity")}>{t("home.to_capacity")}</a>
+      </p>
     </>
   );
 }
