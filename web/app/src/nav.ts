@@ -46,19 +46,11 @@ export const MAIN: Page[] = [
 /** The workshop pages, under the folded group « More ». */
 export const MORE: Page[] = [
   page("prs", "/pull-requests", "nav.prs", "page.prs.q", "pr", "p"),
+  page("capacity", "/capacity", "nav.capacity", "page.capacity.q", "gauge", "c"),
+  page("journal", "/journal", "nav.journal", "page.journal.q", "history", "j"),
+  page("extensions", "/extensions", "nav.extensions", "page.extensions.q", "ext", "x"),
   page("artifacts", "/artifacts", "nav.artifacts", "page.artifacts.q", "file", "l"),
   page("autonomy", "/autonomy", "nav.autonomy", "page.autonomy.q", "target", "o"),
-];
-
-/** The pages of « More » listed only when they hold something. */
-export const WHEN_FILLED: ReadonlySet<PageId> = new Set<PageId>(["prs", "artifacts"]);
-
-/** Pages reached from another one, not from the menu: the journal and the capacity from Home, the extensions from
- * Settings. The palette and their `g` shortcut still open them. */
-export const INSIDE: Page[] = [
-  page("journal", "/journal", "nav.journal", "page.journal.q", "history", "j"),
-  page("capacity", "/capacity", "nav.capacity", "page.capacity.q", "gauge", "c"),
-  page("extensions", "/extensions", "nav.extensions", "page.extensions.q", "ext", "x"),
 ];
 
 export const SETTINGS: Page = page(
@@ -81,7 +73,7 @@ export const RUNNING: Page = page(
 
 export const NEW_SESSION: Page = page("new", "/new", "nav.new_session", "page.new.q", "plus");
 
-export const ALL_PAGES: Page[] = [...MAIN, RUNNING, ...MORE, ...INSIDE, SETTINGS, NEW_SESSION];
+export const ALL_PAGES: Page[] = [...MAIN, RUNNING, ...MORE, SETTINGS, NEW_SESSION];
 
 /** The main pages shown in the project in view: Code needs one. */
 export const mainPages = (project: string): Page[] => MAIN.filter((p) => p.id !== "code" || project);
