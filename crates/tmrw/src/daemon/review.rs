@@ -423,7 +423,21 @@ fn commit_artifacts(worktree: &Path) {
 
 /// A project without a remote delivers on the machine: the branch of `worktree` is squashed into
 /// the branch of the main checkout, as one commit. No address, there is no pull request.
+/// What the executor left in `worktree` without committing it is the work that was validated:
+/// it is committed before the merge, never left behind on the branch.
+fn commit_pending(worktree: &Path, title: Option<&str>) {
+    if git(worktree, &["add", "-A"]).is_some()
+        && git(worktree, &["diff", "--cached", "--quiet"]).is_none()
+    {
+        let _ = git(
+            worktree,
+            &["commit", "--quiet", "-m", title.unwrap_or("work of the step")],
+        );
+    }
+}
+
 fn merge_locally(worktree: &Path, title: Option<&str>) -> Result<String, String> {
+    commit_pending(worktree, title);
     commit_artifacts(worktree);
     let (root, _) =
         checkout_of(worktree).ok_or("the project folder is not on a branch to deliver into")?;
@@ -440,10 +454,22 @@ fn merge_locally(worktree: &Path, title: Option<&str>) -> Result<String, String>
         let _ = run_git(&root, &["reset", "--merge"]);
         return Err(format!("the work does not merge cleanly: {why}"));
     }
+    // A merge that brings no change outside `.tmrw/` delivers nothing: recorded as merged, the
+    // item would pass done while its work stays on the branch.
+    let staged = run_git(&root, &["diff", "--cached", "--name-only"])?;
+    if !staged
+        .lines()
+        .any(|path| !path.is_empty() && !path.starts_with(".tmrw/"))
+    {
+        let _ = run_git(&root, &["reset", "--merge"]);
+        return Err(format!(
+            "the branch {branch} brings no change to the main branch: nothing to deliver"
+        ));
+    }
     let message = title.unwrap_or(branch);
     run_git(
         &root,
-        &["commit", "--quiet", "--allow-empty", "-m", message],
+        &["commit", "--quiet", "-m", message],
     )?;
     Ok(String::new())
 }
@@ -461,6 +487,7 @@ pub(super) fn merge(
     if !crate::projects::ready::has_origin(worktree) {
         return merge_locally(worktree, title);
     }
+    commit_pending(worktree, title);
     let url = publish(worktree, "gh", title, body)?;
     let output = Command::new("gh")
         .args(["pr", "merge", "--squash", "--delete-branch"])
@@ -472,6 +499,18 @@ pub(super) fn merge(
     } else {
         Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
     }
+}
+
+/// Removes the worktree of a step whose work is on the main branch, then its branch: a merged
+/// step leaves nothing behind. The branch is deleted only once its worktree is gone.
+pub(super) fn discard(worktree: &Path, branch: &str) {
+    let Some((root, main)) = checkout_of(worktree) else {
+        return;
+    };
+    if branch == main || (worktree.exists() && super::worktree::remove(worktree).is_err()) {
+        return;
+    }
+    let _ = run_git(&root, &["branch", "-D", branch]);
 }
 
 /// The failed attempts of a PR node, kept next to the journal: the executor moves to the strong
@@ -805,6 +844,43 @@ mod tests {
         commit_artifacts(dir.path());
         let committed = git(dir.path(), &["show", "--name-only", "--format=", "HEAD"]).unwrap();
         assert_eq!(committed, ".tmrw/proofs/x/result.md\n");
+    }
+
+    /// A project without a remote, and the worktree of a step on `branch`.
+    fn local_step(dir: &Path, branch: &str) -> (PathBuf, PathBuf) {
+        let root = dir.join("project");
+        std::fs::create_dir_all(&root).unwrap();
+        run(&root, &["init", "-q", "-b", "main"]);
+        run(&root, &["config", "user.name", "t"]);
+        run(&root, &["config", "user.email", "t@t"]);
+        run(&root, &["commit", "-q", "--allow-empty", "-m", "base"]);
+        let worktree = dir.join(branch);
+        run(&root, &["worktree", "add", "-q", "-b", branch, worktree.to_str().unwrap()]);
+        (root, worktree)
+    }
+
+    #[test]
+    fn validated_work_left_uncommitted_is_merged_and_its_branch_goes() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, worktree) = local_step(dir.path(), "ab12-item-7");
+        std::fs::write(worktree.join("feature.ts"), "export {}\n").unwrap();
+        merge(&worktree, Some("ab12: feature"), None).unwrap();
+        let delivered = git(&root, &["show", "--name-only", "--format=", "main"]).unwrap();
+        assert_eq!(delivered, "feature.ts\n");
+        discard(&worktree, "ab12-item-7");
+        assert!(!worktree.exists());
+        assert_eq!(git(&root, &["branch", "--list", "ab12-item-7"]).unwrap(), "");
+    }
+
+    #[test]
+    fn a_merge_that_brings_nothing_is_refused_not_recorded() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, worktree) = local_step(dir.path(), "ab12-item-9");
+        std::fs::create_dir_all(worktree.join(".tmrw/proofs/ab12")).unwrap();
+        std::fs::write(worktree.join(".tmrw/proofs/ab12/result.md"), "ok").unwrap();
+        let before = git(&root, &["rev-parse", "main"]).unwrap();
+        assert!(merge(&worktree, Some("ab12: feature"), None).is_err());
+        assert_eq!(git(&root, &["rev-parse", "main"]).unwrap(), before);
     }
 
     #[test]
