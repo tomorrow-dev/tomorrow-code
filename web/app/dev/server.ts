@@ -85,7 +85,25 @@ const backlog = JSON.parse(
 ) as Backlog;
 // In the fixture `updated_at` is an age in seconds, so "done today" stays true whatever the day; a done item went
 // to done at its last change.
+/** The sheet of an item nobody framed, as the daemon sends it: every field present. */
+function emptySheet(): Backlog["items"][number]["sheet"] {
+  return {
+    goal: null,
+    out_of_scope: [],
+    assumptions: [],
+    verify: null,
+    subtasks: [],
+    decisions: [],
+    review: null,
+    review_reason: null,
+    budget_tokens: null,
+    skills_used: [],
+    framed_subtasks: null,
+    framed_goal: null,
+  };
+}
 for (const item of backlog.items) {
+  item.sheet = { ...emptySheet(), ...item.sheet };
   item.updated_at = Math.floor(Date.now() / 1000) - item.updated_at;
   item.done_at = item.status === "done" ? item.updated_at : null;
   item.fields ??= {};
@@ -231,20 +249,7 @@ function answerFirstRun(cmd: Extract<Command, { cmd: "first_run" }>): void {
       inferred: [],
       steps: [],
       batch: [],
-      sheet: {
-        goal: null,
-        out_of_scope: [],
-        assumptions: [],
-        verify: null,
-        subtasks: [],
-        decisions: [],
-        review: null,
-        review_reason: null,
-        budget_tokens: null,
-        skills_used: [],
-        framed_subtasks: null,
-        framed_goal: null,
-      },
+      sheet: emptySheet(),
     });
   const mine = () => backlog.items.filter((i) => i.project === cmd.project);
   if (a.step === "draft") {
@@ -300,20 +305,7 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
       inferred: [],
       steps: [],
       batch: [],
-      sheet: {
-        goal: null,
-        out_of_scope: [],
-        assumptions: [],
-        verify: null,
-        subtasks: [],
-        decisions: [],
-        review: null,
-        review_reason: null,
-        budget_tokens: null,
-        skills_used: [],
-        framed_subtasks: null,
-        framed_goal: null,
-      },
+      sheet: emptySheet(),
     });
   if (cmd.cmd === "backlog_restore") {
     const back = removed.find((x) => x.id === cmd.id);
