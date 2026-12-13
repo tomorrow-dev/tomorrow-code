@@ -101,6 +101,7 @@ export const fr = {
   "lvl.validate_deliveries": "Je valide chaque livraison",
   "lvl.autopilot": "Livraison automatique",
   "lvl.failed": "Impossible d'enregistrer ton choix. Rien n'a changé.",
+  "lvl.on": "Allumé",
   "lvl.title": "Autopilot",
   "lvl.set": "Autopilot : {level}",
   "tag.night": "nuit",

@@ -100,6 +100,7 @@ export const en: Record<CoreKey, string> = {
   "lvl.validate_deliveries": "I approve each delivery",
   "lvl.autopilot": "Automatic delivery",
   "lvl.failed": "I couldn't save your choice. Nothing changed.",
+  "lvl.on": "On",
   "lvl.title": "Autopilot",
   "lvl.set": "Autopilot: {level}",
   "tag.night": "night",

@@ -47,10 +47,14 @@ export function setLevel(project: string, next: AutonomyChoice): void {
   });
 }
 
+/** The two ways the Autopilot delivers once it is on. */
+const ON: AutonomyChoice[] = ["validate_deliveries", "autopilot"];
+
 /**
- * The three levels of autonomy as one control, the same in Settings and the toolbar of a project: three cards that share
+ * The Autopilot of a project as one control, the same in Settings and the toolbar of a project (ADR 0023): an On/Off
+ * switch, then, the Autopilot on, the choice between approving each delivery and automatic delivery, two cards that share
  * the width, each with its word and, when `note` is set, the sentence of what it changes; without `note`, one line of
- * three buttons (the sentence stays in the tooltip). Arrow keys move the choice.
+ * buttons (the sentence stays in the tooltip). Arrow keys move the choice.
  */
 export function AutonomyPicker(props: {
   project: string;
@@ -59,7 +63,9 @@ export function AutonomyPicker(props: {
   level?: AutonomyChoice;
   pick?: (level: AutonomyChoice) => void;
 }) {
-  const at = () => LEVELS.indexOf(props.level ?? levelOf(props.project));
+  const level = () => props.level ?? levelOf(props.project);
+  const on = () => level() !== "validate_all";
+  const at = () => ON.indexOf(level());
   const choose = (l: AutonomyChoice) => (props.pick ? props.pick(l) : setLevel(props.project, l));
   const move = (e: KeyboardEvent, i: number) => {
     const d =
@@ -70,19 +76,31 @@ export function AutonomyPicker(props: {
           : 0;
     if (!d) return;
     e.preventDefault();
-    const next = (i + d + LEVELS.length) % LEVELS.length;
-    choose(LEVELS[next] as AutonomyChoice);
+    const next = (i + d + ON.length) % ON.length;
+    choose(ON[next] as AutonomyChoice);
     ((e.currentTarget as HTMLElement).parentElement?.children[next] as HTMLElement | undefined)?.focus();
   };
   return (
     <div class="autonomy">
+      <button
+        type="button"
+        role="switch"
+        class="btn sm lvl-switch"
+        aria-checked={on()}
+        title={props.note ? undefined : t("lvl.validate_all_note")}
+        onClick={() => choose(on() ? "validate_all" : "validate_deliveries")}
+      >
+        {t("lvl.title")} · {on() ? t("lvl.on") : t("lvl.validate_all")}
+      </button>
+      {props.note && !on() && <p class="lvl-off">{t("lvl.validate_all_note")}</p>}
       <div
+        hidden={!on()}
         class="lvl-pick"
         classList={{ compact: !props.note }}
         role="radiogroup"
         aria-label={t("lvl.title")}
       >
-        <For each={LEVELS}>
+        <For each={ON}>
           {(l, i) => (
             <button
               type="button"
@@ -90,6 +108,7 @@ export function AutonomyPicker(props: {
               class="lvl-card"
               aria-checked={at() === i()}
               tabindex={at() === i() || (at() < 0 && i() === 0) ? 0 : -1}
+              disabled={!on()}
               title={props.note ? undefined : t(`lvl.${l}_note`)}
               onClick={() => choose(l)}
               onKeyDown={(e) => move(e, i())}
