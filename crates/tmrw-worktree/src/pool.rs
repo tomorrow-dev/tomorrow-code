@@ -60,8 +60,24 @@ fn open(marker: &Path) -> Option<File> {
 
 /// A place is taken while a process, this one included, holds the lock of its marker.
 fn taken(marker: &Path) -> bool {
-    open(marker)
-        .is_some_and(|file| matches!(FileExt::try_lock(&file), Err(TryLockError::WouldBlock)))
+    let Some(file) = open(marker) else {
+        return false;
+    };
+    match FileExt::try_lock(&file) {
+        Err(TryLockError::WouldBlock) => true,
+        Err(_) => false,
+        Ok(()) => {
+            unlock(&file);
+            false
+        }
+    }
+}
+
+/// Unlocks before the file closes. A `flock` belongs to the open file description, which a child
+/// forked by another thread shares until its `exec`: closing our descriptor alone would leave the
+/// place locked for that instant.
+fn unlock(file: &File) {
+    let _ = FileExt::unlock(file);
 }
 
 /// Locks the marker for this process, which keeps it until [`release`]; its pid is written in it
@@ -84,7 +100,9 @@ fn claim(marker: &Path) -> bool {
 /// Unlocks the marker. The file stays: removing it would let another process lock a file no one
 /// else can open again.
 fn release(marker: &Path) {
-    held().remove(marker);
+    if let Some(file) = held().remove(marker) {
+        unlock(&file);
+    }
 }
 
 /// Takes a free place of `size` on `branch`, from `base`; `None` when all are taken.
