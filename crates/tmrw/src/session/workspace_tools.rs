@@ -6,7 +6,7 @@
 //!
 //! [`serve`] is that server: the binary started inside the workspace, which runs the same tools at
 //! the workspace path, and integrates the agent's work there at the end of its task. Its Bash runs
-//! in a sandbox there when the host's is on, attached to the host's proxy.
+//! in a sandbox there when the host's is on, under the person's settings, attached to the host's proxy.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -119,8 +119,8 @@ pub fn serve(work: PathBuf) -> std::process::ExitCode {
     };
     let files = FileState::default();
     // With the host's proxy, the commands run under bwrap and seccomp here, and go out through it.
-    let bash = match tmrw_workspace::server_proxy() {
-        Some(socket) => match tmrw_sandbox::Sandbox::attached(work.clone(), &socket) {
+    let bash = match tmrw_workspace::server_sandbox() {
+        Some((socket, rules)) => match tmrw_sandbox::Sandbox::attached(work.clone(), &socket, &rules) {
             Ok(sandbox) => Bash::sandboxed(work.clone(), Arc::new(sandbox)),
             Err(error) => {
                 eprintln!("the sandbox of the workspace cannot start: {}", error.0);

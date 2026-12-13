@@ -246,14 +246,58 @@ impl Sandbox {
     /// A sandbox writing in `cwd` whose commands go out through the proxy listening on `socket`,
     /// served by another sandbox ([`Sandbox::proxy_socket`]), which decides on each connection:
     /// a Tomorrow Source workspace's, whose proxy runs on the host.
-    pub fn attached(cwd: PathBuf, socket: &Path) -> Result<Self, Unavailable> {
+    /// `rules` are the person's settings, as the host's sandbox gives them
+    /// ([`Sandbox::workspace_rules`]).
+    pub fn attached(cwd: PathBuf, socket: &Path, rules: &str) -> Result<Self, Unavailable> {
+        let rules: serde_json::Value = serde_json::from_str(rules)
+            .map_err(|error| Unavailable(format!("unreadable sandbox rules: {error}")))?;
         let config = Config::new(cwd, Arc::new(config::Offline))
             .map_err(|error| Unavailable(error.to_string()))?;
         let mut sandbox = Self::new(config)?;
+        sandbox.fs = sandbox
+            .fs
+            .clone()
+            .with_rules(&rules)
+            .map_err(|error| Unavailable(error.to_string()))?;
+        let strings = |key: &str| {
+            rules[key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|value| value.as_str().map(str::to_owned))
+                .collect::<Vec<_>>()
+        };
+        sandbox.removed_vars = strings("removed_vars");
+        let seccomp = strings("seccomp");
+        sandbox.seccomp =
+            SeccompOptions::parse(&seccomp.into_iter().map(OsString::from).collect::<Vec<_>>());
+        sandbox.failure = rules["failure"].as_str().map(str::to_owned);
+        for pair in rules["environment"].as_array().into_iter().flatten() {
+            if let (Some(name), Some(value)) = (pair[0].as_str(), pair[1].as_str()) {
+                sandbox.environment.push((name.to_owned(), value.to_owned()));
+            }
+        }
         std::os::unix::fs::symlink(socket, sandbox.runtime.path().join("proxy.sock"))
             .map_err(|error| Unavailable(format!("cannot reach the proxy: {error}")))?;
         sandbox.upstream = true;
         Ok(sandbox)
+    }
+
+    /// The person's settings of this sandbox, for a workspace's ([`Sandbox::attached`]): its
+    /// files, filter and masked credentials, whose secrets this sandbox's proxy injects.
+    pub fn workspace_rules(&self) -> String {
+        let mut rules = self.fs.rules();
+        rules["environment"] = serde_json::json!(self.environment);
+        rules["removed_vars"] = serde_json::json!(self.removed_vars);
+        rules["failure"] = serde_json::json!(self.failure);
+        rules["seccomp"] = serde_json::json!(
+            self.seccomp
+                .to_args()
+                .iter()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        );
+        rules.to_string()
     }
 
     /// The socket of the proxy, served from now on: what [`Sandbox::attached`] connects to.

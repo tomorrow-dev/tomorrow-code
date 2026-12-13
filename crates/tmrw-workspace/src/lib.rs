@@ -38,7 +38,7 @@ pub use choice::{Choice, Spec};
 pub use proposal::Proposal;
 #[cfg(target_os = "linux")]
 pub use warm::WarmSeed;
-pub use tools::{INTEGRATE, ToolServer, integrate, serve, server_dir, server_proxy};
+pub use tools::{INTEGRATE, ToolServer, integrate, serve, server_dir, server_sandbox};
 
 /// Serves the commands of a Tomorrow Source workspace, which re-execute the current binary to enter
 /// their namespaces in a single-threaded process. Call first in `main`, before any thread starts:

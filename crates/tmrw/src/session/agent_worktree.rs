@@ -227,12 +227,18 @@ impl AgentWorktrees {
         let workspace = choice().await.create(spec, &self.service).await?;
         let path = workspace.path().to_path_buf();
         let proxy = match permissions.sandbox_source().current() {
-            Some(sandbox) => sandbox.proxy_socket().await.map(Some),
+            Some(sandbox) => sandbox
+                .proxy_socket()
+                .await
+                .map(|socket| Some((socket, sandbox.workspace_rules()))),
             None => Ok(None),
         };
         let started = proxy
             .map_err(|error| format!("the sandbox proxy: {error}"))
-            .and_then(|proxy| ToolServer::start(&*workspace, proxy.as_deref()))
+            .and_then(|proxy| {
+                let sandbox = proxy.as_ref().map(|(socket, rules)| (socket.as_path(), rules.as_str()));
+                ToolServer::start(&*workspace, sandbox)
+            })
             .and_then(|server| {
             Worktree::new(&path, &path.join(".git"))
                 .map_err(|error| error.to_string())

@@ -39,6 +39,9 @@ pub const INTEGRATE: &str = "__integrate";
 /// The variable that gives the server the socket of the host's sandbox proxy: its Bash commands
 /// run sandboxed inside the workspace and go out through it.
 const PROXY: &str = "TMRW_WORKSPACE_PROXY";
+/// The variable that gives the server the person's sandbox settings, as the host's sandbox writes
+/// them, so that `allowWrite`, `denyRead` and the credentials hold in the workspace too.
+const RULES: &str = "TMRW_WORKSPACE_SANDBOX";
 /// How long the server has to end its commands once its stdin closes.
 const GRACE: Duration = Duration::from_secs(5);
 
@@ -54,13 +57,13 @@ pub struct ToolServer {
 }
 
 impl ToolServer {
-    /// Starts the current binary as the tool server of `workspace`, inside it. With `proxy`, the
-    /// socket of the host's sandbox proxy, its Bash commands run in a sandbox that goes out
-    /// through it ([`server_proxy`]).
+    /// Starts the current binary as the tool server of `workspace`, inside it. With `sandbox`, the
+    /// socket of the host's sandbox proxy and the person's sandbox settings, its Bash commands run
+    /// in a sandbox under those settings that goes out through it ([`server_sandbox`]).
     ///
     /// # Errors
     /// The binary cannot be found or started.
-    pub fn start(workspace: &dyn Workspace, proxy: Option<&Path>) -> Result<Self, String> {
+    pub fn start(workspace: &dyn Workspace, sandbox: Option<(&Path, &str)>) -> Result<Self, String> {
         let exe = std::env::current_exe().map_err(|error| error.to_string())?;
         let argv = [
             exe.into_os_string(),
@@ -68,9 +71,9 @@ impl ToolServer {
             workspace.path().as_os_str().to_owned(),
         ];
         let mut server = workspace.command(&argv)?;
-        match proxy {
-            Some(socket) => server.env(PROXY, socket),
-            None => server.env_remove(PROXY),
+        match sandbox {
+            Some((socket, rules)) => server.env(PROXY, socket).env(RULES, rules),
+            None => server.env_remove(PROXY).env_remove(RULES),
         };
         // The scope wraps the entry into the workspace, so its caps cover every command of the agent.
         if let Some(scope) = Scope::from_env() {
@@ -185,10 +188,12 @@ pub fn server_dir() -> Option<PathBuf> {
     (args.next().as_deref() == Some(SERVER.as_ref())).then(|| args.next().map(PathBuf::from))?
 }
 
-/// In the tool server: the socket of the host's sandbox proxy, when its commands are sandboxed.
+/// In the tool server, when its commands are sandboxed: the socket of the host's sandbox proxy and
+/// the person's sandbox settings.
 #[must_use]
-pub fn server_proxy() -> Option<PathBuf> {
-    std::env::var_os(PROXY).map(PathBuf::from)
+pub fn server_sandbox() -> Option<(PathBuf, String)> {
+    let socket = std::env::var_os(PROXY).map(PathBuf::from)?;
+    Some((socket, std::env::var(RULES).unwrap_or_else(|_| "{}".to_owned())))
 }
 
 /// Serves the calls read on stdin with `call`, each in its own task, until stdin closes.

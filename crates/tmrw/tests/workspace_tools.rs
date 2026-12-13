@@ -44,6 +44,7 @@ fn main() {
     runtime.block_on(the_tools_share_the_workspace_and_leave_the_host_alone());
     runtime.block_on(committed_work_is_integrated_into_main());
     runtime.block_on(the_sandbox_holds_inside_the_workspace());
+    runtime.block_on(the_person_s_sandbox_settings_hold_inside_the_workspace());
 }
 
 async fn the_tools_share_the_workspace_and_leave_the_host_alone() {
@@ -208,7 +209,8 @@ async fn the_sandbox_holds_inside_the_workspace() {
         .create(Spec { root, name: "agent-sandbox" }, &worktrees)
         .await
         .unwrap();
-    let server = ToolServer::start(&*workspace, Some(&socket)).unwrap();
+    let rules = sandbox.workspace_rules();
+    let server = ToolServer::start(&*workspace, Some((&socket, &rules))).unwrap();
     let shell = server
         .call(
             "Bash",
@@ -224,4 +226,61 @@ async fn the_sandbox_holds_inside_the_workspace() {
     assert!(shell.contains("ro-ok"), "{shell}");
     assert!(shell.contains("net-refused") || shell.contains("403"), "{shell}");
     eprintln!("ok: the sandbox holds inside the workspace");
+}
+
+async fn the_person_s_sandbox_settings_hold_inside_the_workspace() {
+    let choice = <dyn Workspace>::choose();
+    if choice.fallback().is_some() {
+        return;
+    }
+    let home = tempfile::tempdir().unwrap();
+    let secret = home.path().join("secret");
+    std::fs::write(&secret, "hidden\n").unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let config =
+        tmrw_sandbox::Config::new(home.path().to_path_buf(), std::sync::Arc::new(OnlyExample))
+            .unwrap()
+            .deny_read(std::slice::from_ref(&secret))
+            .unwrap()
+            .allow_write(&[outside.path().to_path_buf()])
+            .unwrap();
+    let sandbox = match tmrw_sandbox::Sandbox::new(config) {
+        Ok(sandbox) => sandbox,
+        Err(error) => {
+            eprintln!("skipped: {}", error.0);
+            return;
+        }
+    };
+    let socket = sandbox.proxy_socket().await.unwrap();
+    let rules = sandbox.workspace_rules();
+    let repo = tempfile::tempdir().unwrap();
+    let root = repo.path();
+    git(root, &["init", "-q"]);
+    std::fs::write(root.join("README"), "base\n").unwrap();
+    git(root, &["add", "README"]);
+    git(root, &["commit", "-qm", "base"]);
+    let worktrees = Worktrees::new(tmrw_hooks::Hooks::default(), WorktreeSettings::default());
+    let workspace = choice
+        .create(Spec { root, name: "agent-settings" }, &worktrees)
+        .await
+        .unwrap();
+    let server = ToolServer::start(&*workspace, Some((&socket, &rules))).unwrap();
+    let command = format!(
+        "cat {} 2>/dev/null || echo read-refused; echo out > {}/made && echo write-ok",
+        secret.display(),
+        outside.path().display()
+    );
+    let shell = server
+        .call("Bash", json!({ "command": command }))
+        .await
+        .unwrap();
+    server.stop().await;
+    workspace.destroy().await.unwrap();
+    assert!(!shell.contains("hidden") && shell.contains("read-refused"), "{shell}");
+    assert!(shell.contains("write-ok"), "{shell}");
+    assert_eq!(
+        std::fs::read_to_string(outside.path().join("made")).unwrap(),
+        "out\n"
+    );
+    eprintln!("ok: the person's sandbox settings hold inside the workspace");
 }

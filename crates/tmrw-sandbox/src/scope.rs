@@ -125,6 +125,60 @@ impl FilesystemScope {
             ..self.clone()
         }
     }
+    /// The person's rules of this scope, for a sandbox started in another process at another
+    /// directory ([`crate::Sandbox::attached`]): the directory the session was launched in is no
+    /// writable root there.
+    pub fn rules(&self) -> serde_json::Value {
+        let launched = real(&self.cwd);
+        let text = |paths: &mut dyn Iterator<Item = &PathBuf>| {
+            paths
+                .map(|path| path.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+        serde_json::json!({
+            "write_roots": text(&mut self.write_roots.iter().filter(|root| real(root) != launched)),
+            "allow_write": text(&mut self.allow_write.iter()),
+            "deny_write": text(&mut self.deny_write.iter()),
+            "deny_read": text(&mut self.deny_read.iter()),
+            "allow_read": text(&mut self.allow_read.iter()),
+            "protected": text(&mut self.protected.iter()),
+            "masked_files": self.masked_files.iter().map(|(file, sentinel)| {
+                [file.to_string_lossy(), sentinel.to_string_lossy()]
+            }).collect::<Vec<_>>(),
+            "isolated": self.isolated,
+            "tmpdir": self.tmpdir,
+            "slash_tmp": self.slash_tmp,
+            "cwd_writable": self.cwd_writable,
+        })
+    }
+
+    /// This scope with the `rules` of another ([`Self::rules`]); the protected paths join its own.
+    pub fn with_rules(mut self, rules: &serde_json::Value) -> Result<Self, NotAbsolute> {
+        let paths = |key: &str| {
+            let listed = rules[key].as_array().into_iter().flatten();
+            absolute_all(&listed.filter_map(|path| path.as_str().map(PathBuf::from)).collect::<Vec<_>>())
+        };
+        self.write_roots.extend(paths("write_roots")?);
+        self.allow_write = paths("allow_write")?;
+        self.deny_write = paths("deny_write")?;
+        self.deny_read = paths("deny_read")?;
+        self.allow_read = paths("allow_read")?;
+        for path in paths("protected")? {
+            self.protected.add(&path)?;
+        }
+        for pair in rules["masked_files"].as_array().into_iter().flatten() {
+            if let (Some(file), Some(sentinel)) = (pair[0].as_str(), pair[1].as_str()) {
+                self.masked_files
+                    .push((absolute(Path::new(file))?, absolute(Path::new(sentinel))?));
+            }
+        }
+        let flag = |key: &str, default: bool| rules[key].as_bool().unwrap_or(default);
+        self.isolated = flag("isolated", self.isolated);
+        self.tmpdir = flag("tmpdir", self.tmpdir);
+        self.slash_tmp = flag("slash_tmp", self.slash_tmp);
+        self.cwd_writable = flag("cwd_writable", self.cwd_writable);
+        Ok(self)
+    }
 }
 
 /// `path` with its symlinks resolved, or as it is when it cannot be.
