@@ -387,7 +387,10 @@ impl Admission {
                 short(load.available_mb.unwrap_or_default()),
             ));
         }
-        if let Some(current) = load.load
+        // The load of the other programs of the machine (builds, other agents) never starves the
+        // pilot: its first node starts whatever the load, the next ones when the cores have room.
+        if running > 0
+            && let Some(current) = load.load
             && current + (self.cut as f64) * NODE_LOAD
                 >= MAX_LOAD_PER_CORE * load.cores.max(1) as f64
         {
@@ -456,6 +459,26 @@ mod tests {
             "waits: 3 GB free disk"
         );
         assert!(admission.admit(4, &roomy()).is_err());
+    }
+
+    /// Seen on the VPS: other builds kept the load at 29 on 8 cores, and the step of an item
+    /// waited with nothing of the pilot running.
+    #[test]
+    fn a_loaded_machine_still_starts_the_first_node_and_holds_the_next() {
+        let admission = Admission::new(None);
+        let busy = Load {
+            cores: 8,
+            load: Some(29.0),
+            ..roomy()
+        };
+        assert!(
+            admission.admit(0, &busy).is_ok(),
+            "nothing runs: one starts"
+        );
+        assert_eq!(
+            admission.admit(1, &busy).unwrap_err().to_string(),
+            "waits: load 29.0 on 8 cores"
+        );
     }
 
     #[test]
