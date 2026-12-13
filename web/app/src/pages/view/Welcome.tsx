@@ -26,7 +26,7 @@ function Step(props: { n: number; done: boolean; title: string; text: string; ch
   );
 }
 
-/** First launch: what Claude Code already knows is reused, then a project, then a first session. */
+/** First launch: one row to add a project; the first connection shows in one discreet line only when something is missing. */
 export default function Welcome() {
   const [data] = createResource(load);
   const add = (name: string) => {
@@ -43,31 +43,16 @@ export default function Welcome() {
       {(w) => (
         <div class="onb card">
           <h2>{t("onb.title")}</h2>
-          <p class="muted">{t("onb.lead")}</p>
-          <Show
-            when={w().account}
-            fallback={<Step n={1} done={false} title={t("onb.s1_none")} text={t("onb.s1_none_d")} />}
-          >
-            {(a) => <Step n={1} done title={t("onb.s1")} text={t("onb.s1d", a())} />}
-          </Show>
-          <Show when={w().habits}>
-            {(h) => (
-              <Step
-                n={2}
-                done
-                title={t("onb.s2")}
-                text={t("onb.s2d", { skills: h().skills, agents: h().agents, mcp: h().mcp })}
-              >
-                <span class="ob-acts">
-                  <button class="btn sm ghost" type="button" onClick={() => navigate("/settings")}>
-                    {t("onb.adjust")}
-                  </button>
-                </span>
-              </Step>
-            )}
+          <Show when={!w().account}>
+            <p class="muted">
+              {t("onb.missing")}{" "}
+              <button class="btn sm ghost" type="button" onClick={() => navigate("/capacity")}>
+                {t("onb.s1_none")}
+              </button>
+            </p>
           </Show>
           <Step
-            n={3}
+            n={1}
             done={false}
             title={t("onb.s3")}
             text={
@@ -83,12 +68,11 @@ export default function Welcome() {
                   </button>
                 )}
               </For>
-              <button class="btn sm ghost" type="button" onClick={() => setNewProjectOpen(true)}>
-                {t("onb.other")}
+              <button class="btn sm" type="button" onClick={() => setNewProjectOpen(true)}>
+                {t("np.title")}
               </button>
             </span>
           </Step>
-          <Step n={4} done={false} title={t("onb.s4")} text={t("onb.s4d")} />
         </div>
       )}
     </Show>

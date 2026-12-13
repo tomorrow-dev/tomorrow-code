@@ -4,6 +4,7 @@ export const fr = {
     "Trois étapes, et tes agents travaillent pendant que tu fais autre chose. Tout ce que Claude Code connaît déjà est repris tel quel.",
   "onb.s1": "Compte Claude détecté",
   "onb.s1d": "{name} ({plan}) trouvé dans {path} · utilisé tel quel, rien à recopier",
+  "onb.missing": "Aucun compte Claude ou ChatGPT trouvé.",
   "onb.s1_none": "Connecter un compte",
   "onb.s1_none_d":
     "Un abonnement (Claude, ChatGPT) ou une clé API ; tmrw lit aussi les connexions de Claude Code et Codex",
@@ -176,6 +177,7 @@ export const en: Record<keyof typeof fr, string> = {
     "Three steps, and your agents work while you do something else. Everything Claude Code already knows is carried over as is.",
   "onb.s1": "Claude account found",
   "onb.s1d": "{name} ({plan}) found in {path} · used as is, nothing to copy",
+  "onb.missing": "No Claude or ChatGPT account found.",
   "onb.s1_none": "Connect an account",
   "onb.s1_none_d":
     "A subscription (Claude, ChatGPT) or an API key; tmrw also reads the existing Claude Code and Codex logins",
