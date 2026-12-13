@@ -99,9 +99,20 @@ impl Base {
             && head(root).await.as_ref() != Some(base)
         {
             let range = format!("{base}..HEAD");
-            let touched = git_text(root, &["log", "--format=", "--name-only", &range, "--", ".", OUTSIDE])
-                .await
-                .unwrap_or_default();
+            let touched = git_text(
+                root,
+                &[
+                    "log",
+                    "--format=",
+                    "--name-only",
+                    &range,
+                    "--",
+                    ".",
+                    OUTSIDE,
+                ],
+            )
+            .await
+            .unwrap_or_default();
             if touched.lines().any(|line| !line.trim().is_empty()) {
                 return true;
             }
@@ -139,7 +150,10 @@ pub(crate) async fn code_state(root: &Path) -> Option<u64> {
     diff.hash(&mut hasher);
     for path in code_paths(root).await {
         path.hash(&mut hasher);
-        tokio::fs::read(root.join(&path)).await.ok().hash(&mut hasher);
+        tokio::fs::read(root.join(&path))
+            .await
+            .ok()
+            .hash(&mut hasher);
     }
     Some(hasher.finish())
 }
@@ -603,9 +617,15 @@ mod tests {
 
     #[test]
     fn a_verdict_about_the_repository_is_a_remark() {
-        assert!(beside_the_diff("VERDICT: block\nThe change has no code in it."));
-        assert!(beside_the_diff("VERDICT: block\nThe repository has no origin."));
-        assert!(!beside_the_diff("VERDICT: block\n`parse` panics on empty input."));
+        assert!(beside_the_diff(
+            "VERDICT: block\nThe change has no code in it."
+        ));
+        assert!(beside_the_diff(
+            "VERDICT: block\nThe repository has no origin."
+        ));
+        assert!(!beside_the_diff(
+            "VERDICT: block\n`parse` panics on empty input."
+        ));
     }
 
     #[test]

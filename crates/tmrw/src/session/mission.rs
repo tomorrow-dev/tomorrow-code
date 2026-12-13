@@ -67,7 +67,11 @@ fn step(graph: &TaskGraph, node: &TaskNode) -> Option<MissionStep> {
     if node.kind != NodeKind::Pr {
         return None;
     }
-    let title = body.lines().map(str::trim).find(|line| !line.is_empty())?.to_owned();
+    let title = body
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())?
+        .to_owned();
     let siblings: Vec<NodeId> = graph
         .nodes()
         .filter(|other| other.kind == NodeKind::Pr && other.ticket == node.ticket)
@@ -75,9 +79,15 @@ fn step(graph: &TaskGraph, node: &TaskNode) -> Option<MissionStep> {
         .collect();
     let ticket = graph
         .nodes()
-        .find(|other| other.kind == NodeKind::Plan && node.ticket.is_some() && other.ticket == node.ticket)
+        .find(|other| {
+            other.kind == NodeKind::Plan && node.ticket.is_some() && other.ticket == node.ticket
+        })
         .and_then(|plan| plan.title.lines().next())
-        .map(|line| line.trim_start_matches(crate::daemon::pilot::FRAME_ONLY).trim().to_owned())
+        .map(|line| {
+            line.trim_start_matches(crate::daemon::pilot::FRAME_ONLY)
+                .trim()
+                .to_owned()
+        })
         .filter(|line| !line.is_empty())
         .or_else(|| node.ticket.clone())
         .unwrap_or_default();
@@ -102,11 +112,17 @@ fn step(graph: &TaskGraph, node: &TaskNode) -> Option<MissionStep> {
         .collect();
     Some(MissionStep {
         ticket,
-        index: siblings.iter().position(|id| *id == node.id).map_or(1, |at| at + 1) as u32,
+        index: siblings
+            .iter()
+            .position(|id| *id == node.id)
+            .map_or(1, |at| at + 1) as u32,
         count: siblings.len().max(1) as u32,
         title,
         criteria,
-        files: section(body, "Files").into_iter().map(str::to_owned).collect(),
+        files: section(body, "Files")
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
     })
 }
 
@@ -246,7 +262,10 @@ mod tests {
         assert_eq!(step.title, "feat: the form");
         assert_eq!(step.files, ["src/app.ts"]);
         assert_eq!(
-            step.criteria.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(),
+            step.criteria
+                .iter()
+                .map(|c| c.text.as_str())
+                .collect::<Vec<_>>(),
             ["it builds", "it looks right"]
         );
         assert!(step.criteria.iter().all(|c| !c.proved));

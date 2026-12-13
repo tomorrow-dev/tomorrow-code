@@ -1190,7 +1190,10 @@ pub(crate) fn closed_by_person(data: &Path, root: &Path, id: &str) {
     let dir = closed_dir(data);
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     let _ = std::fs::create_dir_all(&dir).and_then(|()| {
-        std::fs::write(dir.join(format!("{id}.txt")), format!("{}\n{id}", root.display()))
+        std::fs::write(
+            dir.join(format!("{id}.txt")),
+            format!("{}\n{id}", root.display()),
+        )
     });
 }
 
@@ -1477,7 +1480,10 @@ mod tests {
         assert!(!gone.exists());
         assert_eq!(owner_among(&data, &roots, &gone), Some(main.clone()));
         assert_eq!(owner_among(&data, &roots, &gone.join("src")), Some(main));
-        assert_eq!(owner_among(&data, &roots, &dir.path().join("elsewhere")), None);
+        assert_eq!(
+            owner_among(&data, &roots, &dir.path().join("elsewhere")),
+            None
+        );
     }
 
     #[test]

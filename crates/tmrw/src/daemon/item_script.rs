@@ -111,10 +111,17 @@ pub fn is_ui(task: &str) -> bool {
     }
     let words: String = task
         .split_whitespace()
-        .filter(|word| !word.contains('/') && !word.trim_end_matches(['.', ',', ':', ';']).contains('.'))
+        .filter(|word| {
+            !word.contains('/') && !word.trim_end_matches(['.', ',', ':', ';']).contains('.')
+        })
         .collect::<Vec<_>>()
         .join(" ");
-    let mut text = format!(" {} ", words.to_lowercase().replace(|c: char| !c.is_alphanumeric(), " "));
+    let mut text = format!(
+        " {} ",
+        words
+            .to_lowercase()
+            .replace(|c: char| !c.is_alphanumeric(), " ")
+    );
     text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut text = format!(" {text} ");
     for phrase in NOT_UI {

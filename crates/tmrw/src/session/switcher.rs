@@ -301,8 +301,7 @@ pub(super) struct Framing {
 
 impl Framing {
     pub fn system(&self, model: &str, opening: Opening) -> String {
-        self.system
-            .render_main(&self.profiles.of(model), opening)
+        self.system.render_main(&self.profiles.of(model), opening)
     }
 
     /// The system prompt of a subagent on `model`.

@@ -1217,7 +1217,8 @@ impl Executor {
                         "the visual review finds the rendering raw after {done} reworks: {}",
                         body.replace('\n', " ")
                     );
-                    self.graph.finish(pr.id, false, Self::run_of(&pr, &card.id, &issue))?;
+                    self.graph
+                        .finish(pr.id, false, Self::run_of(&pr, &card.id, &issue))?;
                     self.publish(&Event::TaskFinished {
                         node: pr.id.0,
                         success: false,
@@ -1228,7 +1229,9 @@ impl Executor {
                 return self.retry(
                     &pr,
                     card,
-                    &format!("The visual reviewer finds the rendering raw; fix each remark:\n{body}"),
+                    &format!(
+                        "The visual reviewer finds the rendering raw; fix each remark:\n{body}"
+                    ),
                 );
             }
             return self.retry(&pr, card, &format!("The cold reviewer blocked:\n{body}"));
@@ -1562,7 +1565,8 @@ impl Executor {
             .is_some_and(|reason| self.merge_failed_again(pr, reason));
         match merged {
             Ok(url) => {
-                let _ = std::fs::remove_file(review::side_file(&self.journal, "merge-error", pr.id.0));
+                let _ =
+                    std::fs::remove_file(review::side_file(&self.journal, "merge-error", pr.id.0));
                 if let Some(ticket) = pr.ticket.as_deref().filter(|_| !url.is_empty()) {
                     self.transitions.record(ticket, Change::Link(url));
                 }
@@ -1613,7 +1617,11 @@ impl Executor {
             // them aside, neither the agent nor a supervisor.
             Err(reason) if !review::dirty_files(&reason).is_empty() => {
                 self.log_line(&format!("[autonomy] node {} waits: {reason}", pr.id.0));
-                self.ask_merge(pr, &Self::mission_of(pr), &format!("does not merge: {reason}"))?;
+                self.ask_merge(
+                    pr,
+                    &Self::mission_of(pr),
+                    &format!("does not merge: {reason}"),
+                )?;
                 self.publish(&Event::TaskParked {
                     node: pr.id.0,
                     reason,
@@ -1785,8 +1793,14 @@ impl Executor {
             .criteria(pr)
             .iter()
             .any(|criterion| criterion.proof_command.is_some())
-            && review::run_proofs(&ledger, &mission, self.criteria(pr), root, &self.proof_env())
-                .is_ok_and(|failed| failed.is_empty());
+            && review::run_proofs(
+                &ledger,
+                &mission,
+                self.criteria(pr),
+                root,
+                &self.proof_env(),
+            )
+            .is_ok_and(|failed| failed.is_empty());
         if proven {
             return self.satisfied_by_main(pr, session);
         }
@@ -1844,7 +1858,11 @@ impl Executor {
         let _ = self.graph.finish(
             node.id,
             false,
-            Self::run_of(node, &session, "abandoned: the work of the step disappeared"),
+            Self::run_of(
+                node,
+                &session,
+                "abandoned: the work of the step disappeared",
+            ),
         );
         self.publish(&Event::TaskFinished {
             node: node.id.0,
@@ -2247,9 +2265,11 @@ impl Executor {
                         Err(_) => "did not merge",
                     }
                 } else {
-                    let _ = self
-                        .graph
-                        .finish(node.id, true, Self::run_of(&node, &session, CLOSED_BY_PERSON));
+                    let _ = self.graph.finish(
+                        node.id,
+                        true,
+                        Self::run_of(&node, &session, CLOSED_BY_PERSON),
+                    );
                     "let go: the person closed its item"
                 };
                 self.log_line(&format!("[autonomy] node {} {what}", node.id.0));
@@ -2276,11 +2296,19 @@ impl Executor {
             let outcome = if merged {
                 let session = node.session_id.clone().unwrap_or_default();
                 self.graph
-                    .finish(id, true, Self::run_of(&node, &session, "already on the main branch"))
+                    .finish(
+                        id,
+                        true,
+                        Self::run_of(&node, &session, "already on the main branch"),
+                    )
                     .map(|()| "done: its work is already on the main branch")
             } else if kind == "merge" {
-                self.ask_merge(&node, &Self::mission_of(&node), "asked again: the question was lost")
-                    .map(|()| "its merge is asked again")
+                self.ask_merge(
+                    &node,
+                    &Self::mission_of(&node),
+                    "asked again: the question was lost",
+                )
+                .map(|()| "its merge is asked again")
             } else {
                 self.graph.requeue(id).map(|()| "back in line")
             };
@@ -2434,7 +2462,10 @@ impl Executor {
     fn satisfied_by_main(&mut self, pr: &TaskNode, session: &str) -> Result<(), tmrw_store::Error> {
         MissionLedger::open(&self.journal)?.engine_fact(
             &Self::mission_of(pr),
-            &format!("Step of node {} satisfied by main: its content is already there", pr.id.0),
+            &format!(
+                "Step of node {} satisfied by main: its content is already there",
+                pr.id.0
+            ),
         )?;
         self.graph
             .finish(pr.id, true, Self::run_of(pr, session, "satisfied by main"))?;
@@ -3779,7 +3810,9 @@ impl Executor {
                     if self.fast_for(node) {
                         visual
                     } else {
-                        format!("{code}\n\n## Then the visual review\n{visual}\nOne final `VERDICT:` line covers both: `ok` only when the code and the rendering are both ready.")
+                        format!(
+                            "{code}\n\n## Then the visual review\n{visual}\nOne final `VERDICT:` line covers both: `ok` only when the code and the rendering are both ready."
+                        )
                     }
                 } else {
                     code
@@ -4692,7 +4725,10 @@ fn stalled_items(
     root: &Path,
     items: &[tmrw_work::Item],
 ) -> Vec<(String, String)> {
-    let lost: BTreeSet<NodeId> = lost_waits(graph, journal).into_iter().map(|(id, _)| id).collect();
+    let lost: BTreeSet<NodeId> = lost_waits(graph, journal)
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
     let hold = |id: &str| -> Option<String> {
         let ticket = format!("tracked:{}#item:{id}", root.display());
         let open: Vec<&TaskNode> = graph
@@ -4703,9 +4739,12 @@ fn stalled_items(
             .collect();
         let gone = open.iter().filter(|node| lost.contains(&node.id)).count();
         if gone > 0 {
-            return Some(format!("attend {gone} décision(s) de fusion introuvable(s)"));
+            return Some(format!(
+                "attend {gone} décision(s) de fusion introuvable(s)"
+            ));
         }
-        open.is_empty().then(|| "n'avance pas : aucune étape en cours".to_owned())
+        open.is_empty()
+            .then(|| "n'avance pas : aucune étape en cours".to_owned())
     };
     items
         .iter()
@@ -4717,7 +4756,10 @@ fn stalled_items(
                     .find(|other| &other.id == after && other.status != Status::Done)?;
                 Some((dep, hold(&dep.id)?))
             })?;
-            Some((item.id.clone(), format!("{} attend {}, qui {why}", item.id, dep.id)))
+            Some((
+                item.id.clone(),
+                format!("{} attend {}, qui {why}", item.id, dep.id),
+            ))
         })
         .collect()
 }
@@ -4924,7 +4966,11 @@ mod tests {
         let ticket = "tracked:/p#item:khto";
         let pr = node(&mut graph, NodeKind::Pr, ticket);
         graph.wait_for_decision(pr).unwrap();
-        assert_eq!(lost_waits(&graph, &path), [(pr, "merge")], "no question at all");
+        assert_eq!(
+            lost_waits(&graph, &path),
+            [(pr, "merge")],
+            "no question at all"
+        );
         let mut entry = merge_entry(pr);
         journal.record_inbox(&entry).unwrap();
         std::fs::write(review::side_file(&path, "merge", pr.0), "q").unwrap();
@@ -4933,7 +4979,10 @@ mod tests {
         journal.record_inbox(&entry).unwrap();
         assert_eq!(lost_waits(&graph, &path), [(pr, "merge")]);
         let review = node(&mut graph, NodeKind::Review, ticket);
-        assert!(lost_waits(&graph, &path).is_empty(), "a review decides for it");
+        assert!(
+            lost_waits(&graph, &path).is_empty(),
+            "a review decides for it"
+        );
         graph.finish(review, true, run(review, "exited")).unwrap();
         assert_eq!(lost_waits(&graph, &path), [(pr, "merge")]);
     }
@@ -4964,7 +5013,9 @@ mod tests {
             InboxState::Cancelled
         );
         for step in steps {
-            graph.finish(step, true, run(step, CLOSED_BY_PERSON)).unwrap();
+            graph
+                .finish(step, true, run(step, CLOSED_BY_PERSON))
+                .unwrap();
         }
         assert!(
             !unmerged_done(&graph, |_| true)
@@ -5007,7 +5058,12 @@ mod tests {
         let pr = node(&mut graph, NodeKind::Pr, &ticket);
         graph.wait_for_decision(pr).unwrap();
         let held = stalled_items(&graph, &path, &root, &items);
-        assert!(held[0].1.ends_with("attend 1 décision(s) de fusion introuvable(s)"), "{held:?}");
+        assert!(
+            held[0]
+                .1
+                .ends_with("attend 1 décision(s) de fusion introuvable(s)"),
+            "{held:?}"
+        );
     }
 
     #[test]

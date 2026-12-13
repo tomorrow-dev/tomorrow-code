@@ -94,7 +94,9 @@ pub use chapter::chapter_text;
 pub use checkout::{Checkout, Repository};
 pub use cost::{BudgetStage, TicketBudget, TreeCost};
 pub use delivery::{ColdReview, ReviewTrigger};
-pub use delivery::{TASK as COLD_REVIEW_TASK, VISUAL_TASK as VISUAL_REVIEW_TASK, approves as review_approves};
+pub use delivery::{
+    TASK as COLD_REVIEW_TASK, VISUAL_TASK as VISUAL_REVIEW_TASK, approves as review_approves,
+};
 pub use edit::{CompactTrigger, ContextEdit, JournaledEdit};
 pub use escalation::Rung;
 pub use executor::{

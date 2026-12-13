@@ -64,10 +64,10 @@ fn waits_on(tickets: &[Ticket]) -> Option<(String, String)> {
                     .any(|other| other.reference() == *before && other.is_delivered())
             })?;
             let name = |reference: &tmrw_work::TicketRef| {
-                reference.to_string().strip_prefix("item:").map_or_else(
-                    || reference.to_string(),
-                    str::to_owned,
-                )
+                reference
+                    .to_string()
+                    .strip_prefix("item:")
+                    .map_or_else(|| reference.to_string(), str::to_owned)
             };
             Some((name(ticket.reference()), name(before)))
         })
@@ -776,13 +776,21 @@ fn propose_design_base(root: &Path) -> Result<(), tmrw_work::Error> {
     let items = store.items()?;
     let ui: Vec<&tmrw_work::Item> = items
         .iter()
-        .filter(|item| matches!(item.status, tmrw_work::Status::Todo | tmrw_work::Status::Ready | tmrw_work::Status::Framing))
+        .filter(|item| {
+            matches!(
+                item.status,
+                tmrw_work::Status::Todo | tmrw_work::Status::Ready | tmrw_work::Status::Framing
+            )
+        })
         .filter(|item| super::item_script::is_ui(&format!("{}\n{}", item.title, item.body)))
         .collect();
     if ui.is_empty() {
         return Ok(());
     }
-    let base = match items.iter().find(|item| item.fields.contains_key(DESIGN_BASE)) {
+    let base = match items
+        .iter()
+        .find(|item| item.fields.contains_key(DESIGN_BASE))
+    {
         Some(base) if base.status == tmrw_work::Status::Done => return Ok(()),
         Some(base) => base.id.clone(),
         None => {
@@ -1438,7 +1446,10 @@ mod tests {
         propose_design_base(dir.path()).unwrap();
         propose_design_base(dir.path()).unwrap();
         let items = store.items().unwrap();
-        let bases: Vec<_> = items.iter().filter(|item| item.fields.contains_key(DESIGN_BASE)).collect();
+        let bases: Vec<_> = items
+            .iter()
+            .filter(|item| item.fields.contains_key(DESIGN_BASE))
+            .collect();
         assert_eq!(bases.len(), 1, "filed once");
         assert_eq!(bases[0].status, tmrw_work::Status::Blocked);
         let page = items.iter().find(|item| item.id == page.id).unwrap();
