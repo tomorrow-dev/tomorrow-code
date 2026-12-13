@@ -80,9 +80,14 @@ impl Config {
         self
     }
 
-    /// More writable roots: the directories added to the session.
+    /// More writable roots: the directories added to the session. Each call adds to the roots of
+    /// the calls before it.
     pub fn write_roots(mut self, paths: &[PathBuf]) -> Result<Self, NotAbsolute> {
-        self.fs.write_roots = absolute_all(paths)?;
+        for path in absolute_all(paths)? {
+            if !self.fs.write_roots.contains(&path) {
+                self.fs.write_roots.push(path);
+            }
+        }
         Ok(self)
     }
 
@@ -218,6 +223,22 @@ mod tests {
                 .unwrap()
                 .hide_secrets(&[PathBuf::from("rel")])
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn the_write_roots_of_each_call_add_up() {
+        // The working directories, then the roots of `sandbox_workspace_write`: the second call
+        // once replaced the first, and the git folder of a worktree went read-only.
+        let config = config("/work")
+            .unwrap()
+            .write_roots(&[PathBuf::from("/repo/.git"), PathBuf::from("/repo/.git/worktrees/w")])
+            .unwrap()
+            .write_roots(&[PathBuf::from("/codex"), PathBuf::from("/repo/.git")])
+            .unwrap();
+        assert_eq!(
+            config.fs.write_roots,
+            ["/repo/.git", "/repo/.git/worktrees/w", "/codex"].map(PathBuf::from)
         );
     }
 
