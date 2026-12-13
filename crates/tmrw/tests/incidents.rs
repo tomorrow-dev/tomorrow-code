@@ -1,5 +1,5 @@
 //! The journal of the incidents of the daemon: a crash seen at the next start, a loop told once,
-//! an answer of the person that unblocks a step, and `tmrw doctor` that reads them.
+//! an answer in « À toi » that is no incident, and `tmrw doctor` that reads them.
 
 use std::collections::HashMap;
 use std::process::{Command, Stdio};
@@ -106,40 +106,27 @@ fn the_same_loop_is_recorded_and_told_once() {
 }
 
 #[test]
-fn an_answer_that_unblocks_a_step_is_a_manual_intervention_a_notice_seen_is_not() {
+fn an_answer_in_a_toi_is_the_flow_and_no_incident() {
     let dir = tempfile::tempdir().unwrap();
     let journal = dir.path().join("journal.db");
     let incidents = Incidents::at(&journal);
+    assert_eq!(incidents.opened(1), None);
     let store = Journal::open(&journal).unwrap();
-    let old = question(
-        "old",
-        InboxKind::Question,
-        json!({"text": "avant", "node": 1}),
-    );
-    store.record_inbox(&old).unwrap();
-    store.record_inbox(&answered(&old)).unwrap();
-    // The first sweep notes where the decisions stand: what was answered before is no incident.
-    incidents.sweep();
-
     let lost = question(
         "lost",
         InboxKind::Question,
         json!({"text": "Le travail de l'étape a disparu : relancer ?", "node": 7, "subject": "Fusion"}),
     );
-    let notice = question("notice", InboxKind::Notice, json!({"notice": "fini"}));
-    for entry in [&lost, &notice] {
+    let escalation = question("esc", InboxKind::Escalation, json!({"text": "Bloqué"}));
+    for entry in [&lost, &escalation] {
         store.record_inbox(entry).unwrap();
         store.record_inbox(&answered(entry)).unwrap();
     }
-    incidents.sweep();
-    incidents.sweep();
+    incidents.closed();
+    assert_eq!(incidents.opened(2), None);
 
-    let recorded = store.daemon_incidents(10).unwrap();
-    assert_eq!(recorded.len(), 1, "{recorded:?}");
-    assert_eq!(recorded[0].kind, "manual");
-    assert_eq!(recorded[0].subject, "« Fusion »");
-    assert!(recorded[0].message.contains("relancer ?"));
-    assert_eq!(alerts(&store, "manual"), 1);
+    assert_eq!(store.daemon_incident_count().unwrap(), 0);
+    assert_eq!(alerts(&store, "manual"), 0);
 }
 
 #[test]

@@ -221,28 +221,6 @@ impl Journal {
         latest(rows)
     }
 
-    /// At most `limit` answers a person gave after the row `after`, each with its row, oldest
-    /// first: the version of each decision where the person settled it, once.
-    pub fn inbox_settled_by_person_after(
-        &self,
-        after: u64,
-        limit: usize,
-    ) -> Result<Vec<(u64, InboxEntry)>, Error> {
-        let mut statement = self.conn.prepare_cached(&format!(
-            "SELECT {COLUMNS} FROM decisions d
-             WHERE d.seq > ?1 AND d.settled_by = 'person' AND d.state = 'settled'
-             ORDER BY d.seq LIMIT ?2"
-        ))?;
-        let limit = limit.clamp(1, MAX_PAGE);
-        let rows = statement.query_map(params![after as i64, limit as i64], entry_of)?;
-        let mut found = Vec::new();
-        for row in rows {
-            let (seq, entry) = row?;
-            found.extend(entry.map(|entry| (seq, entry)));
-        }
-        Ok(found)
-    }
-
     /// Whether the planner already asked a framing question for `project`, answered or not: a
     /// project is framed in one wave.
     pub fn inbox_framed(&self, project: &str) -> Result<bool, Error> {

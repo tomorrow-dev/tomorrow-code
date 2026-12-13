@@ -374,11 +374,6 @@ impl Supervisor {
                     super::pr_set::Coordinator::new(data.to_path_buf(), self.state.jobs.clone());
                 tokio::spawn(coordinator.run())
             });
-        let incidents = self
-            .paths
-            .journal
-            .as_ref()
-            .map(|journal| tokio::spawn(super::Incidents::at(journal).watch()));
         let side_files = self
             .paths
             .journal
@@ -451,9 +446,6 @@ impl Supervisor {
         }
         if let Some(quota) = quota {
             quota.abort();
-        }
-        if let Some(incidents) = incidents {
-            incidents.abort();
         }
         if let Some(side_files) = side_files {
             side_files.abort();

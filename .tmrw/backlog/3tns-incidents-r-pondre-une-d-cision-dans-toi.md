@@ -1,7 +1,7 @@
 ---
 id: 3tns
 title: "Incidents · répondre à une décision dans « À toi » compte comme intervention manuelle"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzn
 ---
