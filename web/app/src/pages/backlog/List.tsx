@@ -215,6 +215,7 @@ export function actionsOf(item: BacklogItem, open: () => void): Act[] {
     id: "delete",
     label: t("ip.delete"),
     danger: true,
+    keys: "Del",
     run: async () =>
       after(
         await send({ cmd: "backlog_remove", id: item.id }),
@@ -242,7 +243,7 @@ export default function List(props: {
   filtered: boolean;
   children?: JSX.Element;
 }) {
-  const menu = useActionMenu<BacklogItem>();
+  const menu = useActionMenu<BacklogItem>((item) => actionsOf(item, () => props.open(item)));
   return (
     <div class="wk-list wk-scroll">
       {props.children}

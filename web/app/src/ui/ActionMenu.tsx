@@ -17,6 +17,14 @@ export type Act = {
  */
 export const [lastActs, setLastActs] = createSignal<Act[]>([]);
 
+/** The keys of a key press as an action names them: "Del", "Ctrl+C", "Shift+F10". */
+export function keysOf(e: KeyboardEvent): string {
+  const key = e.key === "Delete" ? "Del" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  return [e.ctrlKey || e.metaKey ? "Ctrl" : "", e.altKey ? "Alt" : "", e.shiftKey ? "Shift" : "", key]
+    .filter(Boolean)
+    .join("+");
+}
+
 /**
  * The menu of an object, where the right click was, or a sheet from the bottom of the screen after a long press;
  * Escape and the arrows drive it.
@@ -98,9 +106,10 @@ export function ActionMenu(props: {
 /**
  * The state of a list's menu and the handlers that open it on a line: right click, the menu key or Shift+F10 (the
  * event then has no place, the menu opens under the line), and a long press on touch, which opens a bottom sheet and
- * swallows the click of the finger lifted.
+ * swallows the click of the finger lifted. Given the actions of a line, the keys they name run them while the focus is
+ * in the line, out of a field: the shortcuts come from the same registry as the menu.
  */
-export function useActionMenu<T>() {
+export function useActionMenu<T>(actsOf?: (of: T) => Act[]) {
   const [menu, setMenu] = createSignal<{ of: T; x: number; y: number; sheet?: boolean } | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pressed = false;
@@ -133,6 +142,21 @@ export function useActionMenu<T>() {
         if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(10);
         setMenu({ of, x, y, sheet: true });
       }, 500);
+    },
+    onKeyDown: (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (
+        !actsOf ||
+        e.defaultPrevented ||
+        el.isContentEditable ||
+        /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)
+      )
+        return;
+      const pressed = keysOf(e);
+      const act = actsOf(of).find((a) => a.keys === pressed);
+      if (!act) return;
+      e.preventDefault();
+      act.run();
     },
     onPointerUp: lift,
     onPointerMove: cancel,
