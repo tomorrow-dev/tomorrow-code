@@ -40,6 +40,7 @@ const item = (over: Partial<BacklogItem>): BacklogItem => ({
     review_reason: null,
     budget_tokens: null,
     skills_used: [],
+    framed_subtasks: null,
   },
   ...over,
 });

@@ -102,6 +102,9 @@ pub struct Sheet {
     pub budget_tokens: Option<u64>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub skills_used: Vec<SkillUse>,
+    /// How many subtasks the sheet had when it passed the gate: the scope the framing agreed on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub framed_subtasks: Option<u32>,
 }
 
 impl Sheet {
@@ -131,9 +134,18 @@ impl Sheet {
             .filter_map(|decision| decision.keep_silence(now, silence))
             .min();
         if !self.has_open_decision() && self.review != Some(true) {
+            self.framed_subtasks
+                .get_or_insert(u32::try_from(self.subtasks.len()).unwrap_or(u32::MAX));
             return Gate::Pass;
         }
         Gate::Waits { until }
+    }
+
+    /// Subtasks added since the sheet passed the gate (spec 5 § 7, scope drift); 0 before it.
+    pub fn scope_drift(&self) -> u32 {
+        self.framed_subtasks.map_or(0, |framed| {
+            u32::try_from(self.subtasks.len()).unwrap_or(u32::MAX).saturating_sub(framed)
+        })
     }
 
     /// What a session that serves the item reads once, at its start (5 lines at most): the goal,
@@ -211,6 +223,14 @@ impl Sheet {
             review_reason: text("review_reason"),
             budget_tokens,
             skills_used: super::item::json_list(front, "skills_used")?,
+            framed_subtasks: front
+                .scalar("framed_subtasks")
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| Error::Invalid(format!("invalid framed_subtasks `{value}`")))
+                })
+                .transpose()?,
         })
     }
 
@@ -230,6 +250,10 @@ impl Sheet {
             self.budget_tokens.map(|b| b.to_string()).as_deref(),
         );
         front.set_list_opt("skills_used", json_items(&self.skills_used));
+        front.set_opt(
+            "framed_subtasks",
+            self.framed_subtasks.map(|n| n.to_string()).as_deref(),
+        );
     }
 }
 
@@ -313,6 +337,11 @@ mod tests {
             ..Sheet::default()
         };
         assert_eq!(framed.clone().gate(0, 60), Gate::Pass);
+        let mut passed = framed.clone();
+        passed.gate(0, 60);
+        assert_eq!(passed.scope_drift(), 0);
+        passed.subtasks.push(Subtask { title: "more".into(), after: vec![] });
+        assert_eq!(passed.scope_drift(), 1);
         let reviewed = Sheet {
             review: Some(true),
             ..framed

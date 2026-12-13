@@ -86,6 +86,24 @@ export function ItemCost(props: { item: BacklogItem }) {
   );
 }
 
+/**
+ * Scope drift (spec 5 § 7): subtasks added to the sheet since it passed the gate. Nothing while
+ * none was added.
+ */
+export function ItemDrift(props: { item: BacklogItem }) {
+  const drift = () => {
+    const framed = props.item.sheet.framed_subtasks;
+    return framed == null ? 0 : Math.max(0, props.item.sheet.subtasks.length - framed);
+  };
+  return (
+    <Show when={drift() > 0}>
+      <span class="wk-cost over" title={t("wk.drift_hint")}>
+        {t("wk.drift", { n: String(drift()) })}
+      </span>
+    </Show>
+  );
+}
+
 /** The project, its colour then its name. */
 export function ProjectTag(props: { id: string }) {
   const color = () => state.projects.find((p) => p.id === props.id)?.color ?? 0;

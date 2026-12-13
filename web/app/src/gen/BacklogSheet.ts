@@ -14,4 +14,8 @@ verify: string | null, subtasks: Array<BacklogSubtask>, decisions: Array<Backlog
 /**
  * Whether the framing asks a person to validate the sheet.
  */
-review: boolean | null, review_reason: string | null, budget_tokens: number | null, skills_used: Array<BacklogSkillUse>, };
+review: boolean | null, review_reason: string | null, budget_tokens: number | null, skills_used: Array<BacklogSkillUse>, 
+/**
+ * Subtasks the sheet had when it passed the gate; `null` before.
+ */
+framed_subtasks: number | null, };

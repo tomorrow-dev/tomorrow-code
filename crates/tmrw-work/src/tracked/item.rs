@@ -547,6 +547,7 @@ mod tests {
             review_reason: Some("small".into()),
             budget_tokens: Some(40000),
             skills_used: vec![SkillUse { name: "verify".into(), tokens: Some(1200) }],
+            framed_subtasks: Some(1),
         }
     }
 

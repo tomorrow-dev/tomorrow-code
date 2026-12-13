@@ -35,7 +35,7 @@ import { PilotSwitch } from "../view/PilotSwitch";
 import { BOARD, backlogStamp, bumpBacklog, createBoard, loadBacklog } from "./backlog";
 import { parseFilter } from "./filter";
 import { covered, duplicates, handled, type KeyAction, keyAction, STATE_OF, typing, workAsked } from "./keys";
-import List, { ItemBadge, ItemCost, More, ProjectTag, StatusIcon, When } from "./List";
+import List, { ItemBadge, ItemCost, ItemDrift, More, ProjectTag, StatusIcon, When } from "./List";
 import { merge } from "./merge";
 import { PaceLine } from "./Pace";
 import { paceOf, setLastPace } from "./pace";
@@ -144,6 +144,7 @@ function Card(props: {
           </span>
         </Show>
         <ItemCost item={item()} />
+        <ItemDrift item={item()} />
         <When at={item().updated_at} />
       </div>
     </div>

@@ -242,6 +242,7 @@ function answerFirstRun(cmd: Extract<Command, { cmd: "first_run" }>): void {
         review_reason: null,
         budget_tokens: null,
         skills_used: [],
+        framed_subtasks: null,
       },
     });
   const mine = () => backlog.items.filter((i) => i.project === cmd.project);
@@ -309,6 +310,7 @@ function changeBacklog(cmd: Extract<Command, { cmd: `backlog_${string}` }>): voi
         review_reason: null,
         budget_tokens: null,
         skills_used: [],
+        framed_subtasks: null,
       },
     });
   if (cmd.cmd === "backlog_restore") {

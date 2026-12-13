@@ -739,6 +739,7 @@ fn web_sheet(sheet: &Sheet) -> BacklogSheet {
                 tokens: skill.tokens,
             })
             .collect(),
+        framed_subtasks: sheet.framed_subtasks,
     }
 }
 
@@ -780,6 +781,7 @@ fn sheet(sheet: BacklogSheet) -> Sheet {
                 tokens: skill.tokens,
             })
             .collect(),
+        framed_subtasks: sheet.framed_subtasks,
     }
 }
 

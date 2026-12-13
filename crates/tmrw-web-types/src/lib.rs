@@ -737,6 +737,9 @@ pub struct BacklogSheet {
     pub review_reason: Option<String>,
     pub budget_tokens: Option<u64>,
     pub skills_used: Vec<BacklogSkillUse>,
+    /// Subtasks the sheet had when it passed the gate; `null` before.
+    #[serde(default)]
+    pub framed_subtasks: Option<u32>,
 }
 
 /// A link of an item: `kind` is `pr`, `issue` or `preview`.
