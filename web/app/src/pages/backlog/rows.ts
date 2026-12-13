@@ -86,12 +86,16 @@ export function inChip(chip: Chip, i: BacklogItem, ms: BacklogMilestone | undefi
   }
 }
 
+/** Stopped with a reason for the person to read (a merge taken back, a check that broke): theirs to relaunch. */
+export const stoppedForYou = (i: BacklogItem): boolean =>
+  i.status === "blocked" && !!i.fields.blocked?.trim();
+
 /**
- * The cards of « À toi »: what waits for a decision of the person, a review or a question the daemon
- * asks on it (`asked`, keyed `project#id`); a card blocked by another stays in its column.
+ * The cards of « À toi »: what waits for a decision of the person, a review, a stop to relaunch or a question the
+ * daemon asks on it (`asked`, keyed `project#id`); a card blocked by another stays in its column.
  */
 export const decidedByYou = (items: readonly BacklogItem[], asked: ReadonlySet<string>): BacklogItem[] =>
-  items.filter((i) => groupOf(i) === "review" || asked.has(`${i.project}#${i.id}`));
+  items.filter((i) => groupOf(i) === "review" || stoppedForYou(i) || asked.has(`${i.project}#${i.id}`));
 
 /** What waits for the person: their own items, what is ready to review, what they block. */
 export const needsYou = (i: BacklogItem): boolean => {

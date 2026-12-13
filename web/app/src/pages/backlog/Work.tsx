@@ -385,6 +385,7 @@ export default function Work() {
       (x) => asksYou(x) && x.project === i.project && itemOfTicket(x.ticket) === i.id,
     );
     if (d) return d.kind === "delivery" ? "wk.verb_merge" : "wk.verb_answer";
+    if (i.status === "blocked") return "wk.verb_relaunch";
     return groupOf(i) === "review" ? "wk.verb_review" : "wk.verb_answer";
   };
   const milestoneFor = (i: BacklogItem) =>

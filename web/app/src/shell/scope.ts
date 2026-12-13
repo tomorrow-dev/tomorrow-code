@@ -7,7 +7,7 @@ import type { ProjectRegistry } from "../gen/ProjectRegistry";
 import type { Session } from "../gen/Session";
 import { getJson } from "../net";
 import { backlogStamp, loadColumn } from "../pages/backlog/backlog";
-import { groupOf as itemGroup } from "../pages/backlog/rows";
+import { groupOf as itemGroup, stoppedForYou } from "../pages/backlog/rows";
 import { createResource } from "../resource";
 import { project, setProject } from "../router";
 
@@ -66,16 +66,18 @@ export const inScope = (p: string | null | undefined): boolean =>
 export const underWay = (s: Session): boolean => s.state === "working" || s.running.length > 0;
 
 /**
- * The work done and proved that waits for the person's validation, in scope, when no question of the inbox already
- * brings it: with the inbox, what « N décisions t'attendent » counts everywhere (home, menu, Work).
+ * The items that wait for the person with no question of the inbox to bring them, in scope: the work done and proved
+ * to validate, and the work that stopped (« Bloqué », a merge taken back) for them to relaunch. With the inbox, what
+ * « N décisions t'attendent » counts everywhere (home, menu, Work, the bell), as the item's sheet says « À toi ».
  */
 const reviews = createRoot(() => {
   const [tested] = createResource(
     () =>
       location.pathname !== "/pair" && state.projects.length > 0 && { p: scopedProject(), v: backlogStamp() },
     async (k: { p: string }): Promise<BacklogItem[]> => {
-      const page = await loadColumn(k.p, "test");
-      return page && page !== "error" ? page.items : [];
+      // A blocked item stays in the column of the work under way.
+      const pages = await Promise.all([loadColumn(k.p, "test"), loadColumn(k.p, "doing")]);
+      return pages.flatMap((page) => (page && page !== "error" ? page.items : []));
     },
     { initialValue: [] },
   );
@@ -84,12 +86,15 @@ const reviews = createRoot(() => {
       state.decisions.filter(asksYou).map((d) => `${d.project ?? ""}#${itemOfTicket(d.ticket) ?? ""}`),
     );
     return (tested() ?? []).filter(
-      (i) => inScope(i.project) && itemGroup(i) === "review" && !asked.has(`${i.project}#${i.id}`),
+      (i) =>
+        inScope(i.project) &&
+        (itemGroup(i) === "review" || stoppedForYou(i)) &&
+        !asked.has(`${i.project}#${i.id}`),
     );
   });
 });
 
-/** The items to validate that no question of the inbox brings, in scope. */
+/** The items to validate or to relaunch that no question of the inbox brings, in scope. */
 export const toReview = reviews;
 
 const counts = createRoot(() => ({

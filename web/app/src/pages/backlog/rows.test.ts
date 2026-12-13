@@ -148,6 +148,10 @@ describe("decidedByYou", () => {
     const got = decidedByYou([review, asked, blocked, todo], new Set(["p#q"]));
     expect(got.map((i) => i.id)).toEqual(["r", "q"]);
   });
+  it("keeps a card stopped with a reason for the person", () => {
+    const stopped = item({ id: "s", status: "blocked", fields: { blocked: "the merge was reverted" } });
+    expect(decidedByYou([stopped], new Set()).map((i) => i.id)).toEqual(["s"]);
+  });
   it("leaves out a review whose work is not finished", () => {
     expect(decidedByYou([item({ status: "test", steps: [step("running")] })], new Set())).toEqual([]);
   });

@@ -207,6 +207,14 @@ export default function Home(props: { week: Week | null }) {
       if (item) review(item);
     }
   };
+  /** « 1 autre t'attend » opens that one; several walk through the questions. */
+  const more = () => {
+    if (waiting() - YOU_MAX > 1) return decide();
+    const d = mine()[YOU_MAX];
+    if (d) return setOpenDecision(d.id);
+    const item = toReview()[YOU_MAX - mine().length];
+    if (item) review(item);
+  };
   const actionsOf = (d: Decision) => decisionActs(d, () => answer(d));
   const menu = useActionMenu<Decision>();
 
@@ -307,14 +315,16 @@ export default function Home(props: { week: Week | null }) {
                   title={
                     <>
                       {plainText(i.title)}
-                      <span class="hm-what">{` · ${t("home.review_what")}`}</span>
+                      <span class="hm-what">
+                        {` · ${t(i.status === "blocked" ? "home.blocked_what" : "home.review_what")}`}
+                      </span>
                     </>
                   }
                   status={<span class="st att" />}
                   project={<Project id={i.project} />}
                   meta={
                     <button class="btn sm" type="button" onClick={() => review(i)}>
-                      {t("home.review")}
+                      {t(i.status === "blocked" ? "home.blocked_open" : "home.review")}
                     </button>
                   }
                   onOpen={() => review(i)}
@@ -326,7 +336,7 @@ export default function Home(props: { week: Week | null }) {
             {(m) => <ActionMenu at={m()} acts={actionsOf(m().of)} close={menu.close} />}
           </Show>
           <Show when={waiting() > YOU_MAX}>
-            <button class="hm-more" type="button" onClick={decide}>
+            <button class="hm-more" type="button" onClick={more}>
               {waiting() - YOU_MAX === 1
                 ? t("home.you_more_one")
                 : t("home.you_more", { n: waiting() - YOU_MAX })}

@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { loadState } from "../../data";
+import { asksYou, loadState } from "../../data";
 import {
   type Answered,
   decisionTitle,
@@ -112,11 +112,12 @@ export default function DecisionScreen() {
     reviewing()
       ? queue().filter(
           (d) =>
+            asksYou(d) &&
             onScreen(d) &&
             !isLeaving(d.id) &&
             (reviewScope() === null || (d.project ?? "") === reviewScope()),
         )
-      : queue().filter((d) => d.id === openDecision() && !isLeaving(d.id)),
+      : queue().filter((d) => d.id === openDecision() && asksYou(d) && !isLeaving(d.id)),
   );
   // The walk: the questions as they stood when it began, the answers staged until "Apply".
   const [items] = createSignal<Decision[]>(reviewing() ? waiting() : []);
