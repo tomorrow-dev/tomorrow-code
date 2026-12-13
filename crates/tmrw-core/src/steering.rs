@@ -53,7 +53,7 @@ impl TurnSteering {
 
 /// The model `asked` names (an alias of Claude Code or a full name) when it is another Claude
 /// model than `model`: a session on another provider keeps its own.
-fn other_claude_model(model: &str, asked: &str) -> Option<String> {
+pub(crate) fn other_claude_model(model: &str, asked: &str) -> Option<String> {
     let asked = ClaudeModel::alias(asked).unwrap_or(asked);
     (asked != model && ClaudeModel::parse(model).is_some() && ClaudeModel::parse(asked).is_some())
         .then(|| asked.to_owned())

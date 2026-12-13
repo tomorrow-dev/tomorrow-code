@@ -6,6 +6,10 @@
 //! The review is proportionate: it runs when the diff touches security or authentication, data
 //! or a migration, is large, changes source without tests, when the verification run ahead is
 //! absent or red, or when `TMRW_REVIEW=always`; it is skipped otherwise (the `Review` tool stays).
+//! `TMRW_REVIEW=never` turns the gate off: the phases of a workflow run with it, their script
+//! reviews the work itself, once, instead of a judge started again at each write of each phase.
+//! The judges run on the light model (`lightModel`, Sonnet by default) when the session runs on
+//! Claude: they read and judge, they write nothing.
 //! `TMRW_REVIEW_LINES` sets what is large (300 changed lines by default). Without a working copy
 //! to read, it always runs. It reads the result of the verification that ran on this exact state
 //! and does not run it again. Each decision is journaled ([`ColdReview`]).
@@ -336,10 +340,41 @@ pub fn approves(report: &str) -> bool {
         })
 }
 
+/// Whether `TMRW_REVIEW` turns the gate off.
+fn gate_off(mode: Option<&str>) -> bool {
+    mode == Some("never")
+}
+
+/// What steers the judges: the light model of the settings of `root` (`lightModel`, else
+/// [`crate::LIGHT_MODEL`]) at medium effort, when the session runs on another Claude model; a
+/// session on another provider, or already on it, leaves its judges as they are.
+fn judge_steering(root: Option<&Path>, session_model: &str) -> Steering {
+    let light = root
+        .and_then(|root| {
+            let dirs = tmrw_config::Dirs::from_env().ok()?;
+            tmrw_config::Config::load(root, dirs.config())
+                .light_model()
+                .ok()
+                .flatten()
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| crate::LIGHT_MODEL.to_owned());
+    match crate::steering::other_claude_model(session_model, &light) {
+        Some(model) => Steering {
+            model: Some(model),
+            effort: Some(tmrw_provider::Effort::Medium),
+        },
+        None => Steering::default(),
+    }
+}
+
 impl Session {
     /// The review of the diff by every judge, as a task of its own, once the verification of the
-    /// current state settled. `None` when no judge applies.
+    /// current state settled. `None` when no judge applies or `TMRW_REVIEW=never`.
     fn judging(&self) -> Option<impl Future<Output = Judged> + Send + 'static> {
+        if gate_off(std::env::var("TMRW_REVIEW").ok().as_deref()) {
+            return None;
+        }
         let forker = self.forker.as_ref().and_then(Weak::upgrade)?;
         let judges = forker.judges();
         if judges.is_empty() {
@@ -359,6 +394,7 @@ impl Session {
             Some(verification) => (Some(verification.settled()), verification.root()),
             None => (None, None),
         };
+        let steering = judge_steering(root.as_deref(), &self.caller.1);
         Some(carried(async move {
             let started = Instant::now();
             // A verification that does not settle in time is no verification: the judges read the
@@ -400,7 +436,7 @@ impl Session {
                                 &judge,
                                 "Review before delivery",
                                 task.clone(),
-                                Steering::default(),
+                                steering.clone(),
                             ),
                         ),
                     );
@@ -557,7 +593,7 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::{Base, approves, beside_the_diff};
+    use super::{Base, approves, beside_the_diff, gate_off, judge_steering};
     use std::path::Path;
     use std::process::Command;
 
@@ -626,6 +662,30 @@ mod tests {
         assert!(!beside_the_diff(
             "VERDICT: block\n`parse` panics on empty input."
         ));
+    }
+
+    #[test]
+    fn the_phases_of_a_workflow_turn_the_gate_off() {
+        assert!(gate_off(Some("never")));
+        assert!(!gate_off(Some("always")));
+        assert!(!gate_off(None));
+    }
+
+    #[test]
+    fn the_judges_of_a_claude_session_run_on_the_light_model() {
+        let steering = judge_steering(None, "claude-opus-5-5");
+        assert_eq!(steering.model.as_deref(), Some(crate::LIGHT_MODEL));
+        assert_eq!(steering.effort, Some(tmrw_provider::Effort::Medium));
+        assert_eq!(
+            judge_steering(None, "gpt-6").model,
+            None,
+            "another provider"
+        );
+        assert_eq!(
+            judge_steering(None, crate::LIGHT_MODEL).model,
+            None,
+            "already on it"
+        );
     }
 
     #[test]

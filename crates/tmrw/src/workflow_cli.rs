@@ -339,6 +339,10 @@ impl Children {
             .current_dir(&self.cwd)
             .env_remove("TMRW_JOB_ID")
             .env_remove(RUN_VAR)
+            .env(
+                "TMRW_REVIEW",
+                review_gate(std::env::var("TMRW_REVIEW").ok()),
+            )
             .stdin(Stdio::null())
             .stderr(Stdio::piped())
             .kill_on_drop(true)
@@ -355,6 +359,14 @@ impl Children {
             false => failure,
         })
     }
+}
+
+/// The cold review gate of a phase (`TMRW_REVIEW`): off, since the script reviews the work
+/// itself, once; a judge started again at each write of each phase was 1 334 judges stopped
+/// half-way over five days on the VPS, a tenth of the spend. `always`, set by the person, stays.
+fn review_gate(set: Option<String>) -> String {
+    set.filter(|mode| mode == "always")
+        .unwrap_or_else(|| "never".to_owned())
 }
 
 /// Whether `failure` is a run that wrote no result at all, which is started again.
@@ -468,6 +480,13 @@ mod tests {
             1,
             "an error said is not retried"
         );
+    }
+
+    #[test]
+    fn the_phases_of_a_workflow_run_without_the_cold_review_gate_unless_asked() {
+        assert_eq!(review_gate(None), "never");
+        assert_eq!(review_gate(Some("auto".into())), "never");
+        assert_eq!(review_gate(Some("always".into())), "always");
     }
 
     #[test]
