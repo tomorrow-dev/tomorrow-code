@@ -194,6 +194,13 @@ fn set_status(root: &Path, id: &str, status: &str, out: &mut dyn Write) -> i32 {
         let _ = writeln!(out, "unknown status `{status}`");
         return 2;
     };
+    if status == tmrw_work::Status::Done
+        && !from_agent()
+        && let Ok(dirs) = tmrw_config::Dirs::from_env()
+        && let Some(data) = dirs.journal().parent()
+    {
+        crate::daemon::backlog::closed_by_person(data, root, id);
+    }
     done(
         tmrw_work::TrackedStore::open(root).set_status(id, status),
         |item| format!("{} is {}: {}", item.id, item.status, item.title),

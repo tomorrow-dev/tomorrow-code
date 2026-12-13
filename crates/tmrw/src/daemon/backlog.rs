@@ -1179,6 +1179,21 @@ pub(super) fn owner(roots: &[PathBuf], id: &str) -> Option<PathBuf> {
         .cloned()
 }
 
+/// Where the items a person closed by hand wait for the pilot to let go of their steps.
+pub(crate) fn closed_dir(data: &Path) -> PathBuf {
+    data.join("closed-by-person")
+}
+
+/// Notes that the person closed the item `id` of `root` by hand: the pilot abandons its open steps
+/// and questions instead of pulling it back to review.
+pub(crate) fn closed_by_person(data: &Path, root: &Path, id: &str) {
+    let dir = closed_dir(data);
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let _ = std::fs::create_dir_all(&dir).and_then(|()| {
+        std::fs::write(dir.join(format!("{id}.txt")), format!("{}\n{id}", root.display()))
+    });
+}
+
 pub(super) fn set_status(root: &Path, id: &str, to: BacklogStatus) -> Result<(), tmrw_work::Error> {
     TrackedStore::open(root)
         .set_status(id, status(to))

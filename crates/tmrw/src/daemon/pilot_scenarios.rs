@@ -253,6 +253,7 @@ impl Bench {
     /// One beat of the daemon past the sessions: the decisions taken, the backlog settled.
     fn beat(&mut self) {
         self.executor.graph = TaskGraph::open(&self.journal).unwrap();
+        self.executor.let_go_closed();
         self.executor.revive_lost_waits();
         self.executor.settle_merges();
         self.executor.settle_decisions();
@@ -503,6 +504,7 @@ fn an_item_done_by_hand_while_its_step_works_ends_with_its_code_on_main() {
     let id = bench.item("Done by hand", &[]);
     let step = bench.file(&id);
     bench.store().set_status(&id, Status::Done).unwrap();
+    super::super::backlog::closed_by_person(bench.journal.parent().unwrap(), &bench.root, &id);
     bench.beat();
     bench.run_started(step);
     bench.settle();

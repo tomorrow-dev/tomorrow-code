@@ -314,6 +314,7 @@ impl Executor {
                 .await
                 .unwrap_or_default();
             load.nodes = self.measure_nodes().await;
+            self.let_go_closed();
             self.revive_lost_waits();
             self.settle_merges();
             self.settle_decisions();
@@ -1947,6 +1948,55 @@ impl Executor {
                 .record(ticket, Change::Status(Status::Test));
         }
         self.ask_merge(pr, mission, why)
+    }
+
+    /// The items the person closed by hand. Done means validated: a step whose code is not on
+    /// the main branch yet is merged first (a conflict it cannot settle comes back to the person
+    /// in « À toi », and the item is not done); a step with nothing to merge is let go, with its
+    /// questions. A step a session still works on is taken at a later beat.
+    pub(super) fn let_go_closed(&mut self) {
+        let dir = super::backlog::closed_dir(self.journal.parent().unwrap_or(Path::new(".")));
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return;
+        };
+        for file in entries.flatten().map(|entry| entry.path()) {
+            let Ok(text) = std::fs::read_to_string(&file) else {
+                continue;
+            };
+            let Some((root, id)) = text.split_once('\n') else {
+                let _ = std::fs::remove_file(&file);
+                continue;
+            };
+            let steps = closed_steps(&self.graph, Path::new(root), id.trim());
+            if steps
+                .iter()
+                .any(|node| matches!(node.state, NodeState::Running | NodeState::Parked))
+            {
+                continue;
+            }
+            let _ = std::fs::remove_file(&file);
+            for node in steps {
+                close_questions(&self.journal, node.id);
+                let session = node.session_id.clone().unwrap_or_default();
+                let unmerged = node.kind == NodeKind::Pr
+                    && node.worktree.is_some()
+                    && node.branch.as_deref().is_some_and(|branch| {
+                        !super::worktree::branch_on_main(&self.root_of(&node), branch)
+                    });
+                let what = if unmerged {
+                    match self.merge(&node, &session) {
+                        Ok(()) => "merged: the person validated its item",
+                        Err(_) => "did not merge",
+                    }
+                } else {
+                    let _ = self
+                        .graph
+                        .finish(node.id, true, Self::run_of(&node, &session, CLOSED_BY_PERSON));
+                    "let go: the person closed its item"
+                };
+                self.log_line(&format!("[autonomy] node {} {what}", node.id.0));
+            }
+        }
     }
 
     /// The PR nodes that wait for a decision nobody can answer any more (cancelled with the
@@ -4264,6 +4314,50 @@ fn close_merge_question(journal: &Path, pr: NodeId) {
     }
 }
 
+/// What a step the person closed by hand ends with.
+const CLOSED_BY_PERSON: &str = "the person closed its item";
+
+/// The unfinished steps of the item `id` of `root`, whatever spelling of `root` their ticket has.
+fn closed_steps(graph: &TaskGraph, root: &Path, id: &str) -> Vec<TaskNode> {
+    let same = |other: &str| {
+        let other = Path::new(other);
+        other == root || other.canonicalize().is_ok_and(|other| other == root)
+    };
+    graph
+        .nodes()
+        .filter(|node| !matches!(node.state, NodeState::Done | NodeState::Failed))
+        .filter(|node| {
+            node.ticket
+                .as_deref()
+                .and_then(super::pilot::tracked_item)
+                .is_some_and(|(other, item)| item == id && same(other))
+        })
+        .cloned()
+        .collect()
+}
+
+/// Cancels the questions the step `pr` left in the inbox, whatever their kind.
+fn close_questions(journal: &Path, pr: NodeId) {
+    let store = Journal::open(journal).ok();
+    for side in ["merge", "ask", "decision"] {
+        let file = review::side_file(journal, side, pr.0);
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            continue;
+        };
+        let _ = std::fs::remove_file(&file);
+        let id = text.lines().next().unwrap_or_default().trim();
+        if let Some(store) = &store
+            && let Ok(Some(entry)) = store.inbox_entry(id)
+            && entry.state == InboxState::Pending
+        {
+            let _ = store.record_inbox(&InboxEntry {
+                state: InboxState::Cancelled,
+                ..entry
+            });
+        }
+    }
+}
+
 /// The PR nodes waiting for a decision that no longer waits for anyone, each with the kind of
 /// question it had (`merge` when none is left): no open question of it in the inbox, and no
 /// review nor supervision of its ticket still running that would decide for it.
@@ -4434,6 +4528,42 @@ mod tests {
         assert!(lost_waits(&graph, &path).is_empty(), "a review decides for it");
         graph.finish(review, true, run(review, "exited")).unwrap();
         assert_eq!(lost_waits(&graph, &path), [(pr, "merge")]);
+    }
+
+    #[test]
+    fn an_item_the_person_closed_lets_go_of_its_steps_and_questions() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let mut graph = TaskGraph::open(&path).unwrap();
+        let journal = Journal::open(&path).unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let ticket = format!("tracked:{}#item:khto", root.display());
+        let pr = node(&mut graph, NodeKind::Pr, &ticket);
+        let next = node(&mut graph, NodeKind::Pr, &ticket);
+        let other = node(&mut graph, NodeKind::Pr, "tracked:/q#item:khto");
+        graph.wait_for_decision(pr).unwrap();
+        journal.record_inbox(&merge_entry(pr)).unwrap();
+        std::fs::write(review::side_file(&path, "merge", pr.0), "q").unwrap();
+        let steps: Vec<NodeId> = closed_steps(&graph, &root, "khto")
+            .iter()
+            .map(|node| node.id)
+            .collect();
+        assert_eq!(steps, [pr, next]);
+        assert!(!steps.contains(&other));
+        close_questions(&path, pr);
+        assert_eq!(
+            journal.inbox_entry("q").unwrap().unwrap().state,
+            InboxState::Cancelled
+        );
+        for step in steps {
+            graph.finish(step, true, run(step, CLOSED_BY_PERSON)).unwrap();
+        }
+        assert!(
+            !unmerged_done(&graph, |_| true)
+                .iter()
+                .any(|(item, _)| *item == ticket),
+            "never pulled back to test"
+        );
     }
 
     #[test]
