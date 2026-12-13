@@ -187,7 +187,8 @@ impl RunOptions {
             add_dir.extend(group.paths().iter().cloned());
         }
         let fallback_models = cli.fallback_models()?;
-        let models = tmrw_config::Dirs::from_env().map_or_else(
+        // The user's `tmrw.jsonc` of the run's variables, not the process's: a test has its own.
+        let models = tmrw_config::Dirs::from_vars(vars).map_or_else(
             |_| ModelSettings::default(),
             |dirs| {
                 ModelSettings::read_in(
