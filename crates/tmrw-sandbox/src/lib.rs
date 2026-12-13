@@ -183,15 +183,23 @@ impl Sandbox {
             .get()
             .cloned()
             .ok_or_else(|| Unavailable("this program cannot run the sandbox helper".into()))?;
+        mounts::sweep(&std::env::temp_dir());
         let runtime = tempfile::Builder::new()
             .prefix("tmrw-sandbox-")
             .tempdir()
             .map_err(|error| {
                 Unavailable(format!("cannot create the sandbox directory: {error}"))
             })?;
-        std::fs::write(runtime.path().join("helper"), b"").map_err(|error| {
-            Unavailable(format!("cannot create the sandbox directory: {error}"))
-        })?;
+        std::fs::write(runtime.path().join("helper"), b"")
+            .and_then(|()| {
+                std::fs::write(
+                    runtime.path().join(mounts::OWNER),
+                    std::process::id().to_string(),
+                )
+            })
+            .map_err(|error| {
+                Unavailable(format!("cannot create the sandbox directory: {error}"))
+            })?;
         let Config {
             mut fs,
             seccomp,

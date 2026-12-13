@@ -1,8 +1,10 @@
 //! The `bwrap` arguments that confine a command: a read-only view of the host, writable roots,
 //! hidden or read-only carve-outs, and no network but the proxy relay.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::repository::Repository;
 use crate::scope::FilesystemScope;
@@ -23,6 +25,9 @@ pub(crate) struct Stubs {
     files: Vec<PathBuf>,
     /// The `info/exclude` of the repository as git reads it in the sandbox, removed with it.
     git_exclude: Option<tempfile::TempPath>,
+    /// Where `files` are listed in the runtime folder, for [`sweep`] to remove them when the
+    /// process dies before dropping them: `bwrap` dies with it, its stubs would stay.
+    ledger: Option<PathBuf>,
 }
 
 impl Stubs {
@@ -30,15 +35,84 @@ impl Stubs {
     pub fn as_slice(&self) -> &[PathBuf] {
         &self.files
     }
-}
 
-impl Drop for Stubs {
-    fn drop(&mut self) {
-        for stub in &self.files {
+    /// Lists the stubs in `runtime`, the folder of this process's sandbox.
+    fn record(&mut self, runtime: &Path) {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        if self.files.is_empty() {
+            return;
+        }
+        let ledger = runtime.join(format!("{LEDGER}{}", NEXT.fetch_add(1, Ordering::Relaxed)));
+        let listed = self
+            .files
+            .iter()
+            .map(|file| file.as_os_str().as_encoded_bytes())
+            .collect::<Vec<_>>()
+            .join(&0);
+        if std::fs::write(&ledger, listed).is_ok() {
+            self.ledger = Some(ledger);
+        }
+    }
+
+    fn remove(files: &[PathBuf]) {
+        for stub in files {
             if is_empty_file(stub) {
                 let _ = std::fs::remove_file(stub);
             }
         }
+    }
+}
+
+impl Drop for Stubs {
+    fn drop(&mut self) {
+        Self::remove(&self.files);
+        if let Some(ledger) = &self.ledger {
+            let _ = std::fs::remove_file(ledger);
+        }
+    }
+}
+
+/// The name of a list of stubs in a runtime folder, followed by a number.
+const LEDGER: &str = "stubs-";
+/// The file of a runtime folder that names the process of its sandbox.
+pub(crate) const OWNER: &str = "pid";
+
+/// Removes what the sandboxes of dead processes left in `temp`: the stubs their commands still
+/// held, then their runtime folders (`tmrw-sandbox-*`). A folder whose owner is not written yet
+/// or still runs is left alone.
+pub(crate) fn sweep(temp: &Path) {
+    let Ok(entries) = std::fs::read_dir(temp) else {
+        return;
+    };
+    for runtime in entries.flatten().map(|entry| entry.path()) {
+        let named = runtime
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with("tmrw-sandbox-"));
+        let Some(owner) = named
+            .then(|| std::fs::read_to_string(runtime.join(OWNER)).ok())
+            .flatten()
+            .and_then(|pid| pid.trim().parse::<u32>().ok())
+        else {
+            continue;
+        };
+        if Path::new("/proc").join(owner.to_string()).exists() {
+            continue;
+        }
+        for ledger in std::fs::read_dir(&runtime).into_iter().flatten().flatten() {
+            let listed = ledger
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.starts_with(LEDGER));
+            if let Some(bytes) = listed.then(|| std::fs::read(ledger.path()).ok()).flatten() {
+                let files = bytes
+                    .split(|byte| *byte == 0)
+                    .map(|path| PathBuf::from(OsStr::from_bytes(path)))
+                    .collect::<Vec<_>>();
+                Stubs::remove(&files);
+            }
+        }
+        let _ = std::fs::remove_dir_all(&runtime);
     }
 }
 
@@ -72,6 +146,7 @@ impl Plan {
             plan.args
                 .extend(["--ro-bind-try".into(), copy.into(), real.into()]);
         }
+        plan.stubs.record(layout.runtime);
         plan
     }
 
@@ -451,9 +526,42 @@ mod tests {
         drop(Stubs {
             files: vec![empty.clone(), written.clone(), dir.path().join("missing")],
             git_exclude: None,
+            ledger: None,
         });
         assert!(!empty.exists());
         assert!(written.exists());
+    }
+
+    #[test]
+    fn the_stubs_of_a_dead_process_go_with_its_runtime_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let (stub, written) = (project.path().join(".bashrc"), project.path().join(".env"));
+        std::fs::write(&stub, "").unwrap();
+        std::fs::write(&written, "data").unwrap();
+        let folder = |name: &str, owner: &str| {
+            let runtime = temp.path().join(name);
+            std::fs::create_dir(&runtime).unwrap();
+            std::fs::write(runtime.join(OWNER), owner).unwrap();
+            let mut stubs = Stubs {
+                files: vec![stub.clone(), written.clone()],
+                git_exclude: None,
+                ledger: None,
+            };
+            stubs.record(&runtime);
+            // The process died: its stubs were never dropped.
+            stubs.ledger = None;
+            stubs.files.clear();
+            runtime
+        };
+        // No process has this pid: above `pid_max`.
+        let dead = folder("tmrw-sandbox-dead", "4194305");
+        let live = folder("tmrw-sandbox-live", &std::process::id().to_string());
+        sweep(temp.path());
+        assert!(!dead.exists());
+        assert!(live.exists(), "a running process keeps its folder");
+        assert!(!stub.exists());
+        assert!(written.exists(), "a file with content is never removed");
     }
 
     #[test]
