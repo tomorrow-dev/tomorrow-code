@@ -116,11 +116,12 @@ export default function Home(props: { week: Week | null }) {
     const id = itemOfTicket(s.ticket);
     return id ? itemKey(s.project, id) : `${s.project}\u0000${title(s)}`;
   };
-  /** The ended sessions, one line per item or per title, none of the work still under way above. */
+  /** The ended sessions, one line per item or per title, none of the work still under way above nor any that has not
+   * started yet. */
   const recent = () => {
     const seen = new Set(working().map(keyOf));
     return state.sessions
-      .filter((s) => !underWay(s) && inScope(s.project))
+      .filter((s) => !underWay(s) && s.state !== "queued" && inScope(s.project))
       .sort((a, b) => last(b) - last(a))
       .filter((s) => {
         const key = keyOf(s);
