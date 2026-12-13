@@ -765,6 +765,27 @@
   color: var(--strong);
   font: inherit;
 }
+.wk-full {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-5);
+  border-bottom: 1px solid var(--border);
+}
+.wk-full textarea {
+  resize: vertical;
+  font: inherit;
+}
+.wk-full-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.wk-full-row input {
+  flex: 1;
+  min-width: 10rem;
+}
 .wk-band {
   flex: none;
   display: flex;

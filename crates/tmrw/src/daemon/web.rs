@@ -2701,13 +2701,26 @@ impl Backend for DaemonBackend {
                 project,
                 title,
                 milestone,
+                description,
+                priority,
+                labels,
+                parent,
             } => {
                 let title = title.trim();
                 if title.is_empty() {
                     return Err(Rejected::new("the item has no title"));
                 }
                 self.known_project(Some(project.clone()))?;
-                super::backlog::create(Path::new(&project), title, milestone)
+                let draft = super::backlog::Draft {
+                    title,
+                    milestone,
+                    description,
+                    priority,
+                    labels,
+                    parent,
+                };
+                draft
+                    .create(Path::new(&project))
                     .map_err(|e| Rejected::new(e.to_string()))?;
                 Ok(None)
             }

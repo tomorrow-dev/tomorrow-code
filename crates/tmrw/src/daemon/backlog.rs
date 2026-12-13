@@ -1009,20 +1009,52 @@ fn updated_at(store: &TrackedStore, id: &str) -> i64 {
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0))
 }
 
-pub(super) fn create(
-    project: &Path,
-    title: &str,
-    milestone: Option<String>,
-) -> Result<(), tmrw_work::Error> {
-    TrackedStore::open(project)
-        .create_item(NewItem {
-            title: title.to_owned(),
+/// An item the person writes: a title, and what the full form adds; a blank field is left out.
+pub(super) struct Draft<'a> {
+    pub title: &'a str,
+    pub milestone: Option<String>,
+    pub description: Option<String>,
+    pub priority: Option<String>,
+    pub labels: Option<String>,
+    pub parent: Option<String>,
+}
+
+impl<'a> Draft<'a> {
+    /// A draft with only a title and a milestone, as the quick add writes it.
+    #[cfg(test)]
+    pub(super) fn quick(title: &'a str, milestone: Option<String>) -> Self {
+        Self {
+            title,
+            milestone,
+            description: None,
+            priority: None,
+            labels: None,
+            parent: None,
+        }
+    }
+
+    pub(super) fn create(self, project: &Path) -> Result<(), tmrw_work::Error> {
+        let filled = |value: Option<String>| value.filter(|v| !v.trim().is_empty());
+        let store = TrackedStore::open(project);
+        let item = store.create_item(NewItem {
+            title: self.title.to_owned(),
             // The person made it: it is to do, only what an agent proposes waits to be sorted.
             status: Some(Status::Todo),
-            milestone: milestone.filter(|id| !id.trim().is_empty()),
+            milestone: filled(self.milestone),
+            body: filled(self.description).unwrap_or_default(),
+            parent: filled(self.parent),
             ..NewItem::default()
-        })
-        .map(drop)
+        })?;
+        let fields: std::collections::BTreeMap<String, String> =
+            [("priority", self.priority), ("labels", self.labels)]
+                .into_iter()
+                .filter_map(|(key, value)| Some((key.to_owned(), filled(value)?)))
+                .collect();
+        if !fields.is_empty() {
+            store.set_fields(&item.id, &fields, &[])?;
+        }
+        Ok(())
+    }
 }
 
 /// Puts the item `id` of `root` first of its backlog, to do, for the pilot to take it now; why it
@@ -1207,6 +1239,10 @@ pub(super) fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn create(root: &Path, title: &str, milestone: Option<String>) -> Result<(), tmrw_work::Error> {
+        Draft::quick(title, milestone).create(root)
+    }
 
     #[test]
     fn a_criterion_the_background_proofs_see_pass_shows_proven() {

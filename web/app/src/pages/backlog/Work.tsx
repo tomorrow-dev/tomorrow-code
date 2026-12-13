@@ -302,6 +302,10 @@ export default function Work() {
   const [advanced, setAdvanced] = createSignal(false);
   const [adding, setAdding] = createSignal(false);
   const [draft, setDraft] = createSignal("");
+  const [full, setFull] = createSignal(false);
+  const [extra, setExtra] = createSignal({ description: "", priority: "", labels: "", parent: "" });
+  const setExtraField = (key: keyof ReturnType<typeof extra>, value: string) =>
+    setExtra({ ...extra(), [key]: value });
   const [showDone, setShowDone] = createSignal(false);
   /** A filter, a quick view or a sort reads every item: the columns load to the end. */
   const whole = () => filter().trim() !== "" || chip() !== "all" || sort() !== "recent";
@@ -433,9 +437,23 @@ export default function Work() {
     e.preventDefault();
     const title = draft().trim();
     if (!title || !target()) return;
+    const more = full() ? extra() : null;
+    const given = (value: string | undefined) => value?.trim() || undefined;
     setDraft("");
     setAdding(false);
-    if (await send({ cmd: "backlog_create", project: target(), title, milestone: null })) {
+    setFull(false);
+    setExtra({ description: "", priority: "", labels: "", parent: "" });
+    const made = await send({
+      cmd: "backlog_create",
+      project: target(),
+      title,
+      milestone: null,
+      description: given(more?.description),
+      priority: given(more?.priority),
+      labels: given(more?.labels),
+      parent: given(more?.parent),
+    });
+    if (made) {
       toast(t("wl.created", { title }), {
         undo: () => {
           const made = loaded().find((i) => i.project === target() && i.title === title);
@@ -759,9 +777,65 @@ export default function Work() {
               value={draft()}
               onInput={(e) => setDraft(e.currentTarget.value)}
               onKeyDown={(e) => e.key === "Escape" && setAdding(false)}
-              onBlur={() => draft().trim() === "" && setAdding(false)}
+              onBlur={() => !full() && draft().trim() === "" && setAdding(false)}
             />
+            <button
+              class="btn sm ghost"
+              type="button"
+              aria-expanded={full()}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setFull(!full())}
+            >
+              {t(full() ? "wl.less" : "wl.more")}
+            </button>
           </form>
+          <Show when={full()}>
+            <form class="wk-full" onSubmit={(e) => void add(e)}>
+              <textarea
+                name="description"
+                rows="3"
+                placeholder={t("wl.f_description")}
+                aria-label={t("wl.f_description")}
+                value={extra().description}
+                onInput={(e) => setExtraField("description", e.currentTarget.value)}
+              />
+              <div class="wk-full-row">
+                <select
+                  name="priority"
+                  aria-label={t("wl.f_priority")}
+                  value={extra().priority}
+                  onChange={(e) => setExtraField("priority", e.currentTarget.value)}
+                >
+                  <option value="">{t("wl.f_priority")}</option>
+                  <option value="urgent">{t("wl.p_urgent")}</option>
+                  <option value="soon">{t("wl.p_soon")}</option>
+                  <option value="later">{t("wl.p_later")}</option>
+                </select>
+                <input
+                  type="text"
+                  name="labels"
+                  placeholder={t("wl.f_labels")}
+                  aria-label={t("wl.f_labels")}
+                  value={extra().labels}
+                  onInput={(e) => setExtraField("labels", e.currentTarget.value)}
+                />
+                <select
+                  name="parent"
+                  aria-label={t("wl.f_parent")}
+                  value={extra().parent}
+                  onChange={(e) => setExtraField("parent", e.currentTarget.value)}
+                >
+                  <option value="">{t("wl.f_parent")}</option>
+                  <For each={loaded().filter((i) => i.project === target() && i.status !== "done")}>
+                    {(i) => <option value={i.id}>{plainText(i.title)}</option>}
+                  </For>
+                </select>
+                <button class="btn sm primary" type="submit" disabled={draft().trim() === ""}>
+                  {t("wl.f_create")}
+                </button>
+              </div>
+            </form>
+          </Show>
         </Show>
         <Show when={inScopeCounts.waiting() > 0}>
           <div class="wk-band">
