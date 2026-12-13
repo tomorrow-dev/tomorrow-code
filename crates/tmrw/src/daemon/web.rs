@@ -1082,6 +1082,8 @@ impl DaemonBackend {
         let untitled = self.vue().untitled(&cards);
         let read = opening_titles(&self.data.join("journal.db"), untitled);
         self.vue().learn_openings(read, &cards);
+        let steps = session_steps(&self.data.join("journal.db"), &cards);
+        self.vue().learn_steps(steps);
         if let Ok(registry) = super::projects::ProjectList::new(&self.data)
             .registry()
             .load()
@@ -3811,6 +3813,8 @@ struct Vue {
     /// The title read in the journal of each session without a name, with the `updated` of its
     /// card then: read again only once the card moved.
     openings: BTreeMap<String, (u64, String)>,
+    /// The step of its ticket each session of the pilot runs, read in the task graph.
+    steps: BTreeMap<String, tmrw_web_types::SessionStep>,
 }
 
 impl Vue {
@@ -3854,6 +3858,11 @@ impl Vue {
         }
         self.openings
             .retain(|id, _| cards.iter().any(|card| &card.id == id));
+    }
+
+    /// Keeps the step each session of `steps` runs, which its row carries.
+    fn learn_steps(&mut self, steps: BTreeMap<String, tmrw_web_types::SessionStep>) {
+        self.steps = steps;
     }
 
     /// The pilot's state or a backlog file moved: the pages that show tickets read them again.
@@ -3940,6 +3949,11 @@ impl Vue {
         for (id, at) in resumes {
             if let Some(row) = rows.get_mut(id) {
                 row.resumes_at = Some(*at);
+            }
+        }
+        for (id, step) in &self.steps {
+            if let Some(row) = rows.get_mut(id) {
+                row.step = Some(*step);
             }
         }
         let mut changes: Vec<Change> = self
@@ -4380,7 +4394,27 @@ fn row(card: &Card) -> Session {
         running: Vec::new(),
         doing: None,
         model: model_of(&card.args),
+        step: None,
     }
+}
+
+/// The step of its ticket each session of `cards` runs, from the task graph at `graph`, in the
+/// order the pilot planned them; none read while no card works on a ticket.
+fn session_steps(graph: &Path, cards: &[Card]) -> BTreeMap<String, tmrw_web_types::SessionStep> {
+    if !cards.iter().any(|card| ticket_of(&card.args).is_some()) {
+        return BTreeMap::new();
+    }
+    let steps = tmrw_store::ticket_steps(graph).unwrap_or_default();
+    steps
+        .values()
+        .flat_map(|steps| {
+            let count = u32::try_from(steps.len()).unwrap_or(u32::MAX);
+            steps.iter().zip(1u32..).filter_map(move |(step, index)| {
+                let session = step.session_id.clone()?;
+                Some((session, tmrw_web_types::SessionStep { index, count }))
+            })
+        })
+        .collect()
 }
 
 /// The first item of the backlog of the project at `root` still to do, for a session with no
@@ -4485,6 +4519,7 @@ fn queued_row(queued: &super::queue::Queued) -> Session {
         running: Vec::new(),
         doing: None,
         model: None,
+        step: None,
     }
 }
 

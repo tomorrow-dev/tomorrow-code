@@ -84,6 +84,7 @@ mod tests {
             running: Vec::new(),
             doing: None,
             model: None,
+            step: None,
         }
     }
 

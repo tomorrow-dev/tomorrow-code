@@ -404,6 +404,7 @@ impl SessionProjection {
 
     /// The account of the session and what its windows leave, as the host reads them now.
     pub fn stand(&mut self, standing: Option<tmrw_web_types::AccountStanding>) {
+            step: None,
         self.standing = standing;
     }
 

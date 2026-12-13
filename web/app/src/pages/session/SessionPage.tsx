@@ -514,6 +514,7 @@ export default function SessionPage() {
                           back={detail().turns.length - i()}
                           turns={i() + 1}
                           subscription={subscribed(detail().head, detail().quota)}
+                          step={row()?.step}
                         />
                       );
                       // Older turns are built when scrolled to: a long session opens on its last turns.

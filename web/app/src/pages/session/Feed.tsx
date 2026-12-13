@@ -6,6 +6,7 @@ import type { Block } from "../../gen/Block";
 import type { Pulse } from "../../gen/Pulse";
 import type { Recap } from "../../gen/Recap";
 import type { SessionDetail } from "../../gen/SessionDetail";
+import type { SessionStep } from "../../gen/SessionStep";
 import type { Step } from "../../gen/Step";
 import type { Todo } from "../../gen/Todo";
 import type { Turn } from "../../gen/Turn";
@@ -475,6 +476,8 @@ export function TurnView(props: {
   turns: number;
   /** The session runs on a subscription: its costs read « inclus ». */
   subscription: boolean;
+  /** The step of its ticket the session runs, which its card names « Étape 2/5 ». */
+  step?: SessionStep;
 }) {
   const runs = runsOf();
   const rewind = () => {
@@ -521,7 +524,11 @@ export function TurnView(props: {
       <Show when={prompt().task}>
         {(task) => (
           <details class="harness task-card">
-            <summary>{t("session.task_card", { title: task().title })}</summary>
+            <summary>
+              {props.step
+                ? t("session.task_card_n", { n: props.step.index, of: props.step.count, title: task().title })
+                : t("session.task_card", { title: task().title })}
+            </summary>
             <pre>{shortPaths(task().body)}</pre>
           </details>
         )}

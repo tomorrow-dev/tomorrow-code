@@ -274,6 +274,20 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub model: Option<String>,
+    /// The step of its ticket it runs, for a session of the pilot: « Étape 2/5 ».
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub step: Option<SessionStep>,
+}
+
+/// Where a session of the pilot stands among the steps of its ticket, in the order planned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SessionStep {
+    /// Its rank, from 1.
+    pub index: u32,
+    /// The steps of the ticket.
+    pub count: u32,
 }
 
 /// The last thing a session did: the kind of the tool it called and what it aimed at.

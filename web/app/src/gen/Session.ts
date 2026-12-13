@@ -4,6 +4,7 @@ import type { Doing } from "./Doing";
 import type { ProgressLine } from "./ProgressLine";
 import type { Segment } from "./Segment";
 import type { SessionState } from "./SessionState";
+import type { SessionStep } from "./SessionStep";
 
 export type Session = { id: string, title: string, project: string, branch: string, state: SessionState, status: string, account: string, started_at: number, 
 /**
@@ -37,4 +38,8 @@ doing?: Doing,
 /**
  * The model it runs, for its line on the card (« sonnet »).
  */
-model?: string, };
+model?: string, 
+/**
+ * The step of its ticket it runs, for a session of the pilot: « Étape 2/5 ».
+ */
+step?: SessionStep, };
