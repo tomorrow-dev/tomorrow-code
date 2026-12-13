@@ -1,5 +1,6 @@
 import { createEffect, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
 import { send, state } from "../../data";
+import { itemOfTicket } from "../../doing/rules";
 import { fullDate, plainDate, projectName, when } from "../../format";
 import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
@@ -37,7 +38,12 @@ export function StatusIcon(props: { item: BacklogItem }) {
   return <i class={`wk-st ${k().kind}`} role="img" aria-label={t(k().label)} />;
 }
 
-/** What the circle does not say: blocked, to review, your turn, an idea. */
+/** Whether something waits for the person on `item`: a decision of it, or a review its sheet asks. */
+export const asksPerson = (item: BacklogItem): boolean =>
+  item.sheet.review === true ||
+  state.decisions.some((d) => d.project === item.project && itemOfTicket(d.ticket) === item.id);
+
+/** What the circle does not say: blocked, to review (only while something waits for the person), your turn, an idea. */
 export function ItemBadge(props: { item: BacklogItem; all?: BacklogItem[] }) {
   const badge = (): { tone: string; label: Key; vars?: Record<string, string> } | null => {
     const i = props.item;
@@ -45,7 +51,7 @@ export function ItemBadge(props: { item: BacklogItem; all?: BacklogItem[] }) {
     if (waits.length > 0)
       return { tone: "idea", label: "wl.waits", vars: { what: waits.map(plainText).join(", ") } };
     if (i.status === "blocked") return { tone: "block", label: "wl.blocked" };
-    if (i.status === "test") return { tone: "review", label: "wl.review" };
+    if (i.status === "test" && asksPerson(i)) return { tone: "review", label: "wl.review" };
     if (i.status === "proposed") return { tone: "idea", label: "wk.idea" };
     if (i.assignee === "you" && i.status !== "done") return { tone: "you", label: "wl.turn" };
     return null;
