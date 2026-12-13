@@ -8,7 +8,7 @@ import { bench, PAGES, sleep } from "./cdp.ts";
 const { values } = parseArgs({ options: { chrome: { type: "string", default: "google-chrome" } } });
 
 /** Pages dont un objet au moins doit porter le menu avec le faux daemon `default`. */
-const MUST = ["/", "/sessions", "/pull-requests", "/settings/projects", "/session?s=bench"];
+const MUST = ["/", "/sessions", "/work", "/work?v=board", "/pull-requests", "/settings/projects", "/session?s=bench"];
 
 const TARGET = `(() => {
   const box = (e) => (e.getBoundingClientRect().height > 0 ? e : [...e.querySelectorAll("*")].find((c) => c.getBoundingClientRect().height > 0));
@@ -25,10 +25,7 @@ const MENU = `(() => {
 
 type Menu = { items: number; sheet: boolean; focus: boolean } | null;
 const found: string[] = [];
-// Les vues du travail lèvent déjà sur les données du faux daemon (`budget_tokens`, `skills_used`) : défaut hors de ce banc,
-// la garde des menus ne doit pas en dépendre.
-const allow = [/reading '(budget_tokens|skills_used)'/];
-await bench({ chrome: values.chrome as string, scenario: "default", allow }, async (page) => {
+await bench({ chrome: values.chrome as string, scenario: "default" }, async (page) => {
   const mouse = (type: string, x: number, y: number) =>
     page.send("Input.dispatchMouseEvent", { type, x, y, button: "right", buttons: 2, clickCount: 1 });
   for (const width of [1440, 375]) {
