@@ -2192,7 +2192,7 @@ fn a_proof_on_the_diff_judges_the_branch_against_its_base_without_tmrw() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
-/// 48. 3r2p (notes-cli zbps on the VPS): blocked at 14:15 on « main broke after the merge
+/// 52. 3r2p (notes-cli zbps on the VPS): blocked at 14:15 on « main broke after the merge
 ///     (tomorrow-skills check); the merge was reverted », under the rule before 37cb50215 (a
 ///     reverted merge sends its step back to work), it was never looked at again. At the start of
 ///     the daemon an item blocked under that rule goes back to work and delivers.
@@ -2238,7 +2238,7 @@ fn an_item_blocked_under_a_former_rule_is_reexamined_at_the_start_of_the_daemon(
     assert!(bench.on_main(&id), "delivered again");
 }
 
-/// 49. dfc3 (four projects of one place each on the VPS, one step running): notes-cli 47hw sat in
+/// 53. dfc3 (four projects of one place each on the VPS, one step running): notes-cli 47hw sat in
 ///     test with no step and no decision for 47 min, « taken back » at each of 470 beats, its
 ///     project idle. Taking it back only moved an item in progress: an item in test with nothing
 ///     working on it now goes back to `todo`, and delivers.
