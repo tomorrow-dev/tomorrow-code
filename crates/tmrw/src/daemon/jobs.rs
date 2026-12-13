@@ -378,6 +378,9 @@ struct Job {
     worker: Option<Worker>,
     last_beat: Option<Instant>,
     stopping: bool,
+    /// Ended because the daemon stops without keeping its workers: a session of the pilot reads
+    /// interrupted by the service, as at an update, and its step goes on at the next start.
+    interrupting: bool,
     /// Stopped to start again at once (`relaunch_with`): the exit between the two is no end, and
     /// the card says it starts, so that the executor does not close its node.
     relaunching: bool,
@@ -547,6 +550,7 @@ impl Jobs {
                     worker: None,
                     last_beat: None,
                     stopping: false,
+                    interrupting: false,
                     relaunching: false,
                     lost,
                 },
@@ -807,6 +811,7 @@ impl Jobs {
                 worker: Some(worker),
                 last_beat: None,
                 stopping: false,
+                interrupting: false,
                 relaunching: false,
                 lost: None,
             },
@@ -953,7 +958,9 @@ impl Jobs {
             job.card.state = JobState::Exited;
             job.card.waiting_for = None;
             job.card.updated = now();
-            if success {
+            if job.interrupting {
+                job.card.cause = Some(INTERRUPTED.to_owned());
+            } else if success {
                 job.card.crashes = 0;
                 job.card.cause = None;
             } else if job.card.pilot && !job.stopping && guard::exit_killed(end) {
@@ -971,6 +978,7 @@ impl Jobs {
                 self.notice_end(job, success, &tail);
             }
             job.stopping = false;
+            job.interrupting = false;
             self.write_card(&job.card);
         }
         self.broadcast(&mut inner);
@@ -1280,6 +1288,7 @@ impl Jobs {
                 worker: None,
                 last_beat: None,
                 stopping: false,
+                interrupting: false,
                 relaunching: false,
                 lost: None,
             }
@@ -1392,9 +1401,19 @@ impl Jobs {
         if keep_workers {
             return;
         }
+        // A session of the pilot is interrupted, not stopped by the person: its step goes on at
+        // the next start, from where it was, as after an update (decision 6muh: a voluntary restart
+        // is no failure); the sessions of the person are stopped.
         let ids = self.running(None);
         for id in &ids {
-            let _ = self.stop(id);
+            let mut inner = self.lock();
+            if let Some(job) = inner.jobs.get_mut(id)
+                && let Some(worker) = &job.worker
+            {
+                job.interrupting = job.card.pilot;
+                job.stopping = !job.card.pilot;
+                terminate(worker.pid, self.clone(), id.clone());
+            }
         }
         for _ in 0..60 {
             if self.running(None).is_empty() {

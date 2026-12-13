@@ -1190,5 +1190,32 @@ fn a_decision_answered_with_a_note_only_records_the_note() {
     assert_eq!(answer.as_deref(), Some("SQLite, one file per project"));
 }
 
+/// 28. `tmrw daemon stop` without `--keep-workers` ends the session of a step: the card it leaves
+/// reads interrupted by the service, never stopped by the person (5xmo), so at the next start the
+/// step goes on in its own node and worktree, as after an update, never from a new plan.
+#[test]
+fn a_step_cut_by_daemon_stop_goes_on_without_a_new_plan() {
+    let mut bench = Bench::new();
+    let id = bench.item("Cut by daemon stop", &[]);
+    let step = bench.file(&id);
+    std::fs::write(
+        PathBuf::from(bench.node(step).worktree.unwrap()).join("half.txt"),
+        "half\n",
+    )
+    .unwrap();
+    bench.restart();
+    bench.end(step, false, Some(super::super::jobs::INTERRUPTED));
+    assert_eq!(bench.node(step).state, NodeState::Ready, "no failure");
+    let nodes = bench.executor.graph.nodes().count();
+    bench.beat();
+    assert_eq!(bench.status(&id), Status::Doing, "not given back");
+    bench.run(step);
+    bench.beat();
+    assert_eq!(bench.executor.graph.nodes().count(), nodes, "no new plan");
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
