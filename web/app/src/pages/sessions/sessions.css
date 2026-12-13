@@ -207,8 +207,21 @@
   .pg-sessions .ses-list {
     padding-bottom: 64px;
   }
+  /* The bar wraps instead of scrolling out of sight: the search, then every filter, on as many lines as they need. */
   .pg-sessions .ui-bar {
-    overflow-x: auto;
+    flex-wrap: wrap;
+    height: auto;
+    padding: var(--sp-2) var(--sp-4);
+  }
+  .pg-sessions .ui-bar .grow {
+    display: none;
+  }
+  .pg-sessions .ui-bar .seg {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+  .pg-sessions .ui-bar .seg button {
+    flex: 1 1 auto;
   }
   /* A line: the title on its own line, the project and the date under it. */
   .pg-sessions .ses-row .ui-row {
