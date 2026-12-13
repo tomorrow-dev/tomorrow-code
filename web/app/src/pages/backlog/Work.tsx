@@ -851,7 +851,7 @@ export default function Work() {
               <div class="wk-scroll wk-pad">
                 <Show when={all() !== null} fallback={<Skeleton height="200px" />}>
                   <Suspense fallback={<Skeleton height="200px" />}>
-                    <Graph items={allItems()} open={openItem} />
+                    <Graph items={allItems()} milestones={milestones()} open={openItem} />
                   </Suspense>
                 </Show>
               </div>

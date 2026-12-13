@@ -1317,6 +1317,20 @@
 .gr-canvas {
   position: relative;
 }
+.gr-band {
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+.gr-band-t {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-size: var(--fs-sm);
+}
 .gr-edges {
   position: absolute;
   inset: 0;

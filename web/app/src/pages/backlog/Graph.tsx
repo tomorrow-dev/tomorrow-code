@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { send, state } from "../../data";
 import { resolve } from "../../decisions";
 import type { BacklogItem } from "../../gen/BacklogItem";
+import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import { type Key, t } from "../../i18n";
 import { navigate } from "../../router";
 import { toast } from "../../ui";
@@ -14,6 +15,8 @@ const H = 60;
 const STEP_H = 22;
 const GAP_X = 64;
 const GAP_Y = 16;
+const BAND_HEAD = 28;
+const BAND_GAP = 24;
 
 const STATE: Record<NodeState, Key> = {
   todo: "wg.todo",
@@ -23,8 +26,12 @@ const STATE: Record<NodeState, Key> = {
   done: "wg.done",
 };
 
-/** The tickets as a graph of what waits for what; a ticket unfolds into the steps of the pilot. A phone gets an indented list. */
-export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogItem) => void }) {
+/** The tickets as a graph of what waits for what, in one band per milestone; a ticket unfolds into the steps of the pilot. A phone gets an indented list. */
+export default function Graph(props: {
+  items: BacklogItem[];
+  milestones: BacklogMilestone[];
+  open: (i: BacklogItem) => void;
+}) {
   const graph = createMemo(() => buildGraph(props.items));
   const [unfolded, setUnfolded] = createSignal<Set<string>>(new Set());
   const toggle = (id: string) =>
@@ -36,17 +43,46 @@ export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogIt
   const heightOf = (n: GraphNode) =>
     H + (unfolded().has(n.item.id) ? Math.max(1, n.item.steps.length) * STEP_H + 8 : 0);
 
+  /** Each milestone a band, in roadmap order, the tickets without one last; columns stay shared across bands. */
   const layout = createMemo(() => {
-    const ys = new Map<number, number>();
+    const keyOf = (i: BacklogItem) => (i.milestone ? `${i.project}/${i.milestone}` : "");
+    const order = props.milestones.map((m) => `${m.project}/${m.id}`);
+    const keys = [...new Set(graph().nodes.map((n) => keyOf(n.item)))].sort((a, b) => {
+      const ia = a === "" ? Number.MAX_SAFE_INTEGER : order.indexOf(a) + 1 || order.length + 1;
+      const ib = b === "" ? Number.MAX_SAFE_INTEGER : order.indexOf(b) + 1 || order.length + 1;
+      return ia - ib || (a < b ? -1 : 1);
+    });
+    const titled = keys.length > 1 || keys[0] !== "";
     const at = new Map<string, { x: number; y: number; h: number }>();
-    for (const n of graph().nodes) {
-      const y = ys.get(n.depth) ?? 0;
-      const h = heightOf(n);
-      at.set(n.item.id, { x: n.depth * (W + GAP_X), y, h });
-      ys.set(n.depth, y + h + GAP_Y);
+    const bands: { title: string; y: number; h: number }[] = [];
+    let top = 0;
+    for (const k of keys) {
+      const head = titled ? BAND_HEAD : 0;
+      const ys = new Map<number, number>();
+      for (const n of graph().nodes) {
+        if (keyOf(n.item) !== k) continue;
+        const y = ys.get(n.depth) ?? 0;
+        const h = heightOf(n);
+        at.set(n.item.id, { x: n.depth * (W + GAP_X), y: top + head + y, h });
+        ys.set(n.depth, y + h + GAP_Y);
+      }
+      const h = head + Math.max(0, ...ys.values());
+      const m = props.milestones.find((x) => `${x.project}/${x.id}` === k);
+      if (titled)
+        bands.push({
+          title: k === "" ? t("wg.no_milestone") : (m?.title ?? k.split("/")[1] ?? k),
+          y: top,
+          h,
+        });
+      top += h + (titled ? BAND_GAP : 0);
     }
     const cols = Math.max(0, ...graph().nodes.map((n) => n.depth)) + 1;
-    return { at, width: cols * (W + GAP_X) - GAP_X, height: Math.max(0, ...ys.values()) };
+    return {
+      at,
+      bands,
+      width: cols * (W + GAP_X) - GAP_X,
+      height: Math.max(0, top - (titled ? BAND_GAP : 0)),
+    };
   });
   const edges = createMemo(() =>
     graph().nodes.flatMap((n) =>
@@ -197,6 +233,13 @@ export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogIt
       </p>
       <div class="gr-d" data-content>
         <div class="gr-canvas" style={{ width: `${layout().width}px`, height: `${layout().height}px` }}>
+          <For each={layout().bands}>
+            {(b) => (
+              <div class="gr-band" style={{ top: `${b.y}px`, height: `${b.h}px` }}>
+                <span class="gr-band-t muted">{b.title}</span>
+              </div>
+            )}
+          </For>
           <svg class="gr-edges" width={layout().width} height={layout().height} aria-hidden="true">
             <For each={edges()}>
               {(e) =>
