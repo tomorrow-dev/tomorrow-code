@@ -198,6 +198,13 @@ impl Bench {
     }
 
     /// A node starts on a new session.
+    /// The prompt the session of `node` would start with.
+    fn prompt(&self, node: NodeId) -> String {
+        let task = self.node(node);
+        let cwd = PathBuf::from(task.worktree.clone().unwrap_or_default());
+        self.executor.spec(&task, "s", cwd).prompt.unwrap_or_default()
+    }
+
     fn launch(&mut self, node: NodeId) {
         self.sessions += 1;
         let session = format!("s{}", self.sessions);
@@ -554,6 +561,12 @@ fn a_raw_rendering_sends_the_interface_item_back_to_work() {
     bench.beat();
     let review: Vec<NodeId> = bench.executor.graph.ready().iter().map(|node| node.id).collect();
     assert_eq!(review.len(), 1, "a visual review even on the fast path");
+    let prompt = bench.prompt(review[0]);
+    assert!(prompt.contains("hierarchy") && !prompt.contains("## Criteria you judge"), "fast: visual alone");
+    bench.executor.fast = false;
+    let prompt = bench.prompt(review[0]);
+    assert!(prompt.contains("hierarchy") && prompt.contains("## Criteria you judge"), "safe: both");
+    bench.executor.fast = true;
     bench.run(review[0]);
     bench.beat();
     assert_eq!(bench.node(step).state, NodeState::Ready, "back to work");

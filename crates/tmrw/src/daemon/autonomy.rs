@@ -3564,17 +3564,25 @@ impl Executor {
                         .to_string_lossy()
                         .into_owned(),
                 ]);
+                // An item of the interface adds the visual review to the cold review of the code;
+                // on the fast path, where the code is not reviewed, the visual review stands alone.
+                let code = format!(
+                    "{}{}",
+                    self.directive(MethodPhase::Review),
+                    review::reviewer_prompt(&node.title, &criteria, &review::base(&cwd))
+                );
                 prompt = if Self::touches_ui(node) {
-                    review::visual_prompt(
+                    let visual = review::visual_prompt(
                         &format!("{}{}", node.title, Self::ticket_brief(node)),
                         &super::item_script::proof_dir(node.ticket.as_deref()),
-                    )
+                    );
+                    if self.fast_for(node) {
+                        visual
+                    } else {
+                        format!("{code}\n\n## Then the visual review\n{visual}\nOne final `VERDICT:` line covers both: `ok` only when the code and the rendering are both ready.")
+                    }
                 } else {
-                    format!(
-                        "{}{}",
-                        self.directive(MethodPhase::Review),
-                        review::reviewer_prompt(&node.title, &criteria, &review::base(&cwd))
-                    )
+                    code
                 };
             }
             _ => {}

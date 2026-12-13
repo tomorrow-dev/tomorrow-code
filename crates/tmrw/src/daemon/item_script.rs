@@ -92,11 +92,35 @@ pub fn is_visual(task: &str) -> bool {
 /// The words of a card that say the item is about the interface.
 const UI_WORDS: [&str; 5] = [" ui ", "interface", "écran", "screen", "maquette"];
 
-/// Whether the item touches the interface: its card lists a file of a screen, or its text names
-/// the interface.
+/// The phrases where an interface word is not about a screen.
+const NOT_UI: [&str; 6] = [
+    "api interface",
+    "interface api",
+    "interface de stockage",
+    "storage interface",
+    "screen reader",
+    "screen readers",
+];
+
+/// Whether the item touches the interface: the files its card lists under `## Files` decide when
+/// it has some; otherwise its text names the interface, outside paths and phrases like « API
+/// interface » or « screen reader ».
 pub fn is_ui(task: &str) -> bool {
-    let text = format!(" {} ", task.to_lowercase().replace(|c: char| !c.is_alphanumeric(), " "));
-    is_visual(task) || UI_WORDS.iter().any(|word| text.contains(word))
+    if card_files(task).next().is_some() {
+        return is_visual(task);
+    }
+    let words: String = task
+        .split_whitespace()
+        .filter(|word| !word.contains('/') && !word.trim_end_matches(['.', ',', ':', ';']).contains('.'))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut text = format!(" {} ", words.to_lowercase().replace(|c: char| !c.is_alphanumeric(), " "));
+    text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut text = format!(" {text} ");
+    for phrase in NOT_UI {
+        text = text.replace(&format!(" {phrase} "), " ");
+    }
+    UI_WORDS.iter().any(|word| text.contains(word))
 }
 
 /// The captures the proof of an item that touches the interface needs, in its proof folder.
@@ -170,6 +194,11 @@ mod tests {
         assert!(is_ui(&card("- web/page.tsx\n")));
         assert!(is_ui("# Settings screen\nA new page of the UI."));
         assert!(!is_ui(&card("- a.rs\n")));
+        assert!(!is_ui(&card("- src/screen.rs\n")), "the files decide");
+        assert!(!is_ui("Expose the API interface of the store"));
+        assert!(!is_ui("Une interface de stockage pour les jetons"));
+        assert!(!is_ui("Announce the progress to a screen reader"));
+        assert!(!is_ui("Fix crates/tmrw-tui/src/screen_state.rs"));
     }
 
     #[test]
