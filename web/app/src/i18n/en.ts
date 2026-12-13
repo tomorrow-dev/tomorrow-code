@@ -125,6 +125,7 @@ export const en: Record<CoreKey, string> = {
   "palette.answer_n": "Answer the {n} question(s)",
   "palette.start": "Start a project",
   "palette.ask": "Or ask me",
+  "palette.object": "On the last object",
   "palette.go": "Go to",
   "palette.projects": "Projects",
   "palette.actions": "Actions",

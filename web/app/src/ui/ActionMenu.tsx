@@ -12,6 +12,12 @@ export type Act = {
 };
 
 /**
+ * The registry of actions (ADR 0024): the actions of the last object whose menu opened, which the palette offers
+ * too, with the same labels, keys and effects.
+ */
+export const [lastActs, setLastActs] = createSignal<Act[]>([]);
+
+/**
  * The menu of an object, where the right click was, or a sheet from the bottom of the screen after a long press;
  * Escape and the arrows drive it.
  */
@@ -36,6 +42,7 @@ export function ActionMenu(props: {
     }
   };
   onMount(() => {
+    setLastActs(props.acts);
     box?.querySelector("button")?.focus();
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", key, true);

@@ -20,6 +20,7 @@ import {
   setPaletteOpen,
   toast,
 } from "../ui";
+import { lastActs } from "../ui/ActionMenu";
 import { Mark } from "../ui/Mark";
 
 /** The bar "Dis-moi" lives on the work page: it opens first. */
@@ -87,6 +88,12 @@ export default function Palette() {
   );
 
   const entries = createMemo<Entry[]>(() => [
+    ...lastActs().map((a) => ({
+      group: t("palette.object"),
+      label: a.label,
+      hint: a.keys ?? "",
+      run: a.run,
+    })),
     ...(queue().length > 0
       ? [
           {

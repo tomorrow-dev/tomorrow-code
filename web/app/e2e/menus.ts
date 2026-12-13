@@ -8,7 +8,15 @@ import { bench, PAGES, sleep } from "./cdp.ts";
 const { values } = parseArgs({ options: { chrome: { type: "string", default: "google-chrome" } } });
 
 /** Pages dont un objet au moins doit porter le menu avec le faux daemon `default`. */
-const MUST = ["/", "/sessions", "/work", "/work?v=board", "/pull-requests", "/settings/projects", "/session?s=bench"];
+const MUST = [
+  "/",
+  "/sessions",
+  "/work",
+  "/work?v=board",
+  "/pull-requests",
+  "/settings/projects",
+  "/session?s=bench",
+];
 
 const TARGET = `(() => {
   const box = (e) => (e.getBoundingClientRect().height > 0 ? e : [...e.querySelectorAll("*")].find((c) => c.getBoundingClientRect().height > 0));

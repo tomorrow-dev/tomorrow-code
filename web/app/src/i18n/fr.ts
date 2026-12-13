@@ -126,6 +126,7 @@ export const fr = {
   "palette.answer_n": "Répondre aux {n} question(s)",
   "palette.start": "Démarrer un projet",
   "palette.ask": "Ou demande-moi",
+  "palette.object": "Sur le dernier objet",
   "palette.go": "Aller à",
   "palette.projects": "Projets",
   "palette.actions": "Actions",
