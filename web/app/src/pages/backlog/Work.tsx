@@ -12,7 +12,7 @@ import {
 import { act } from "../../activity/store";
 import { ask as askDaemon, asksYou, refusal, refusalAll, send, state } from "../../data";
 import { dueIn } from "../../decisions";
-import { workingOn } from "../../doing/rules";
+import { itemOfTicket, workingOn } from "../../doing/rules";
 import { nowSecs, projectName } from "../../format";
 import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
@@ -277,6 +277,19 @@ export default function Work() {
       .filter((n) => n !== null);
     return left.length > 0 ? Math.min(...left) : null;
   };
+  /** The cards that need you, whatever their step: a question waits on them, a test or a block. */
+  const yours = createMemo(() => {
+    const asked = new Set(
+      state.decisions
+        .filter((d) => asksYou(d) && inScope(d.project))
+        .map((d) => `${d.project ?? ""}#${itemOfTicket(d.ticket) ?? ""}`),
+    );
+    return loaded().filter(
+      (i) =>
+        inScope(i.project) &&
+        (i.status === "test" || i.status === "blocked" || asked.has(`${i.project}#${i.id}`)),
+    );
+  });
   const milestoneFor = (i: BacklogItem) =>
     milestones().find((m) => m.id === i.milestone && m.project === i.project);
   const milestoneOf = (i: BacklogItem) => milestoneFor(i)?.title;
@@ -891,6 +904,16 @@ export default function Work() {
               </List>
             </Show>
             <Show when={screen() === "board"}>
+              <Show when={yours().length > 0}>
+                <section class="wk-yours" aria-label={t("wk.yours")}>
+                  <b class="wk-yours-t">{t("wk.yours")}</b>
+                  <div class="wk-yours-row">
+                    <For each={yours()}>
+                      {(item) => <Card item={item} showProject={!project()} open={open} all={loaded()} />}
+                    </For>
+                  </div>
+                </section>
+              </Show>
               <div class="wk-board" onPointerDown={onPointerDown}>
                 <For each={BOARD}>
                   {(col) => (
