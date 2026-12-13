@@ -1844,5 +1844,24 @@ async fn the_pace_counts_the_steps_that_run_not_the_items_in_flight() {
     );
 }
 
+/// 41. p3kf (ol55 on the VPS, three steps dead at once of « the agent gave no result »): an agent
+///     stops its server with `pkill -f 'vite --port 5199'`, and every phase whose prompt quoted the
+///     command died with it. The prompt of a phase is on its stdin, never on its command line.
+#[test]
+fn a_pkill_of_an_agent_never_reaches_a_phase_whose_prompt_quotes_it() {
+    let quoted = "Lessons: stop the server with pkill -f 'vite --port 5199' once captured.";
+    let (argv, prompt) = crate::workflow_cli::agent_argv(&json!({
+        "prompt": quoted,
+        "model": "opus",
+        "schema": {"type": "object"},
+    }))
+    .unwrap();
+    assert_eq!(prompt, quoted, "the whole prompt, on stdin");
+    assert!(
+        argv.iter().all(|arg| !arg.contains("vite")),
+        "nothing of the prompt on the command line: {argv:?}"
+    );
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

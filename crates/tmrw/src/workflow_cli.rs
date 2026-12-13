@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use tmrw_core::{AgentLauncher, CallLog, CallStatus, LaunchFailure, RecordedCall, WorkflowRunner};
 use tmrw_repl::StopSignal;
 use tmrw_store::Journal;
+use tokio::io::AsyncWriteExt as _;
 use tokio::sync::Semaphore;
 
 /// The session the journal files the runs of this command under: a run resumes only there.
@@ -219,8 +220,10 @@ impl Children {
     }
 }
 
-/// The command line of `tmrw -p` for the options of an `agent()` call.
-fn agent_argv(options: &Value) -> Result<Vec<String>, String> {
+/// The command line of `tmrw -p` for the options of an `agent()` call, and its prompt, given on
+/// stdin: on the command line, a `pkill -f <word>` of another agent killed every phase whose
+/// prompt quoted the word (ol55 on the VPS: three steps dead at once of `pkill -f 'vite --port'`).
+pub(crate) fn agent_argv(options: &Value) -> Result<(Vec<String>, String), String> {
     let prompt = options["prompt"]
         .as_str()
         .filter(|prompt| !prompt.trim().is_empty())
@@ -243,8 +246,7 @@ fn agent_argv(options: &Value) -> Result<Vec<String>, String> {
     if let Some(schema) = options.get("schema").filter(|schema| schema.is_object()) {
         argv.extend(["--json-schema".to_owned(), schema.to_string()]);
     }
-    argv.push(prompt.to_owned());
-    Ok(argv)
+    Ok((argv, prompt.to_owned()))
 }
 
 /// How the failure of a run that wrote no readable result starts.
@@ -316,10 +318,10 @@ impl Children {
             status: CallStatus::Failed,
             message,
         };
-        let mut argv = agent_argv(options).map_err(failed)?;
+        let (mut argv, mut prompt) = agent_argv(options).map_err(failed)?;
         // The diff the agent reads, given rather than looked for (qczt: 40 s median of
         // exploration before the first change).
-        if let (Some(base), Some(prompt)) = (options["diff"].as_str(), argv.last_mut()) {
+        if let Some(base) = options["diff"].as_str() {
             prompt.push_str(&diff_since(&self.cwd, base));
         }
         if let Some(mode) = &self.permission_mode {
@@ -354,7 +356,7 @@ impl Children {
             .await
             .map_err(|error| failed(error.to_string()))?;
         let exe = std::env::current_exe().map_err(|error| failed(error.to_string()))?;
-        let output = tokio::process::Command::new(exe)
+        let mut child = tokio::process::Command::new(exe)
             .args(&argv)
             .current_dir(&self.cwd)
             .env_remove("TMRW_JOB_ID")
@@ -363,12 +365,21 @@ impl Children {
                 "TMRW_REVIEW",
                 review_gate(std::env::var("TMRW_REVIEW").ok()),
             )
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true)
-            .output()
-            .await
+            .spawn()
             .map_err(|error| failed(error.to_string()))?;
+        let stdin = child.stdin.take();
+        // A child that dies before reading says why in its output: the write's error adds nothing.
+        let feed = async move {
+            if let Some(mut stdin) = stdin {
+                let _ = stdin.write_all(prompt.as_bytes()).await;
+            }
+        };
+        let ((), output) = tokio::join!(feed, child.wait_with_output());
+        let output = output.map_err(|error| failed(error.to_string()))?;
         agent_result(&output.stdout).map_err(|failure| match is_no_result(&failure) {
             true => failed(no_result(
                 &failure.message,
@@ -471,7 +482,7 @@ mod tests {
 
     #[test]
     fn an_agent_call_becomes_a_print_run_and_its_result_a_value() {
-        let argv = agent_argv(&json!({
+        let (argv, prompt) = agent_argv(&json!({
             "prompt": "find the bugs",
             "subagent_type": "Explore",
             "schema": {"type": "object"}
@@ -487,9 +498,9 @@ mod tests {
                 "Explore",
                 "--json-schema",
                 r#"{"type":"object"}"#,
-                "find the bugs"
             ]
         );
+        assert_eq!(prompt, "find the bugs", "on stdin, out of reach of a pkill -f");
         assert!(agent_argv(&json!({"prompt": " "})).is_err());
         let done = br#"{"type":"result","is_error":false,"result":"two"}"#;
         assert_eq!(agent_result(done).unwrap(), json!("two"));
