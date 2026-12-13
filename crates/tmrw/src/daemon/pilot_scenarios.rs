@@ -15,6 +15,8 @@ enum Agent {
     LeavesDirty,
     /// Dies at once, every time.
     Crashes,
+    /// Commits its work and takes the desktop and mobile captures of its screen.
+    Captures,
 }
 
 struct Bench {
@@ -116,12 +118,17 @@ impl Bench {
 
     /// A new item, to do, after the items `after`; its criterion has a proof that passes.
     fn item(&mut self, title: &str, after: &[&str]) -> String {
+        self.item_with(title, after, "")
+    }
+
+    fn item_with(&mut self, title: &str, after: &[&str], body: &str) -> String {
         let item = self
             .store()
             .create_item(tmrw_work::NewItem {
                 title: title.into(),
                 status: Some(Status::Todo),
                 after: after.iter().map(|id| (*id).to_owned()).collect(),
+                body: body.into(),
                 ..tmrw_work::NewItem::default()
             })
             .unwrap();
@@ -138,6 +145,11 @@ impl Bench {
             )
             .unwrap();
         item.id
+    }
+
+    /// A new item of the interface: its card lists a screen.
+    fn ui_item(&mut self, title: &str) -> String {
+        self.item_with(title, &[], "## Files\n- web/page.tsx\n")
     }
 
     fn status(&self, id: &str) -> Status {
@@ -216,7 +228,14 @@ impl Bench {
         if agent != Agent::Crashes {
             std::fs::write(tree.join(format!("{id}.txt")), work_of(&id)).unwrap();
         }
-        if agent == Agent::Commits {
+        if agent == Agent::Captures {
+            let folder = tree.join(super::super::item_script::proof_dir(node.ticket.as_deref()));
+            std::fs::create_dir_all(&folder).unwrap();
+            for shot in super::super::item_script::CAPTURES {
+                std::fs::write(folder.join(shot), b"png").unwrap();
+            }
+        }
+        if matches!(agent, Agent::Commits | Agent::Captures) {
             git(&tree, &["add", "-A"]);
             git(&tree, &["commit", "-qm", &format!("{id}: work")]);
         }
@@ -508,4 +527,39 @@ fn an_item_done_by_hand_while_its_step_works_ends_with_its_code_on_main() {
     bench.run_started(step);
     bench.settle();
     bench.check();
+}
+
+/// 9. An item of the interface delivered without its captures is not done: the visual proof is a
+/// criterion it does not meet, the person gets it.
+#[test]
+fn an_interface_item_without_captures_is_not_done() {
+    let mut bench = Bench::new();
+    let id = bench.ui_item("Settings page");
+    bench.settle();
+    bench.check();
+    assert_ne!(bench.status(&id), Status::Done);
+    assert_eq!(bench.status(&id), Status::Blocked);
+}
+
+/// 10. The visual reviewer finds the rendering raw: the item goes back to work with the remarks,
+/// and after the reworks it is the person's.
+#[test]
+fn a_raw_rendering_sends_the_interface_item_back_to_work() {
+    let mut bench = Bench::new();
+    bench.reviewer = Some("The spacing is uneven.\nVERDICT: brut".into());
+    let id = bench.ui_item("Settings page");
+    bench.agents.insert(id.clone(), Agent::Captures);
+    let step = bench.file(&id);
+    bench.run_started(step);
+    bench.beat();
+    let review: Vec<NodeId> = bench.executor.graph.ready().iter().map(|node| node.id).collect();
+    assert_eq!(review.len(), 1, "a visual review even on the fast path");
+    bench.run(review[0]);
+    bench.beat();
+    assert_eq!(bench.node(step).state, NodeState::Ready, "back to work");
+    let report = std::fs::read_to_string(review::side_file(&bench.journal, "report", step.0)).unwrap();
+    assert!(report.contains("spacing is uneven"), "{report}");
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Blocked);
 }

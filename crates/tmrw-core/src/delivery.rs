@@ -44,6 +44,16 @@ final report starts with one line, `VERDICT: ok` or `VERDICT: block`, followed b
 Block only on what the diff does: with no change to judge, or about the repository itself (its \
 remote, its setup), answer `VERDICT: ok` and say it as a remark.";
 
+/// The visual mode of the cold reviewer, for a change of the interface: it judges the captures of
+/// the result, in a fresh context, with the card and the reference mockup only.
+pub const VISUAL_TASK: &str = "Judge the rendering of the screens in the captures below, as a demanding \
+designer who knows nothing of how they were made: open each capture and read the card; when the \
+card names a reference mockup, compare to it. Do not read the code. Grade each point of this grid: \
+hierarchy, alignment, spacing, contrast, consistency, states (empty, loading, error, hover), raw \
+native controls, density, mobile, dark theme. Your final report starts with one line, \
+`VERDICT: ok` or `VERDICT: brut` (raw: the rendering is not at the level of a finished product), \
+followed by one remark per point to fix, each saying where and what to change.";
+
 /// What a report says when it judges something outside the diff: a remark, never a block.
 const BESIDE: &[&str] = &[
     "no origin",

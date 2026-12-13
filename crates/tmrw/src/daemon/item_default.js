@@ -59,6 +59,9 @@ const shots =
       'on this machine. '
     : 'If the change is on a screen, take a screenshot of the screen as it was on main (before) ' +
       'and as it is now (after), save them as ' + proof + '/before.png and ' + proof + '/after.png. ' +
+      'Then capture the screen as it is now at 1440 px wide and at 360 px wide, whole page, as ' +
+      proof + '/desktop.png and ' + proof + '/mobile.png (and in the dark theme as ' + proof +
+      '/dark.png if the project has one): the item is not done without them. ' +
       'If no browser can take them, create the empty file ' + proof + '/no-capture instead and go on: ' +
       'a missing capture never fails this step. '
 try {

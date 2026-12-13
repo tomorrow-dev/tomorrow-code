@@ -79,6 +79,23 @@ pub(super) fn reviewer_prompt(scope: &str, criteria: &[Criterion], base: &str) -
     )
 }
 
+/// How many times the visual reviewer may send an item back to work: the next `brut` hands it to
+/// the person.
+pub(super) const VISUAL_ROUNDS: u32 = 2;
+
+/// The task of the visual reviewer of an item of the interface: the grid, the card and the
+/// captures of its proof folder `proof`, nothing else.
+pub(super) fn visual_prompt(card: &str, proof: &str) -> String {
+    let shots: String = ["desktop.png", "mobile.png", "dark.png"]
+        .iter()
+        .map(|shot| format!("- `{proof}/{shot}`\n"))
+        .collect();
+    format!(
+        "{}\n\n## Captures\n{shots}(a capture that does not exist is missing)\n\n## Card\n{card}\n",
+        tmrw_core::VISUAL_REVIEW_TASK
+    )
+}
+
 /// The proof commands of `criteria`, criteria of `mission`, run in `worktree` with the variables
 /// `env` over those of the daemon; each outcome is recorded. Returns the criteria whose command
 /// failed.

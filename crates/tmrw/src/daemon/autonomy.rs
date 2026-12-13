@@ -1061,6 +1061,9 @@ impl Executor {
                 .join("\n");
             return self.retry(node, card, &format!("The proof commands failed:\n{report}"));
         }
+        if let Some(missing) = Self::missing_captures(node, &worktree) {
+            return self.retry(node, card, &missing);
+        }
         if !self.supervised(node.id)
             && let Some((spent, limit)) = self.budget_use(node)
             && spent * 5.0 >= limit * 4.0
@@ -1101,7 +1104,7 @@ impl Executor {
                 &format!("The tests you asked for before a delivery fail: `{command}`"),
             );
         }
-        if self.fast_for(node) {
+        if self.fast_for(node) && !Self::touches_ui(node) {
             for criterion in self.criteria(node) {
                 if criterion.proof_command.is_none() {
                     ledger.record_proof(&mission, &criterion.id, true)?;
@@ -1188,6 +1191,31 @@ impl Executor {
             } else {
                 text
             };
+            if Self::touches_ui(&pr) {
+                let rounds = review::side_file(&self.journal, "visual-rounds", pr.id.0);
+                let done = std::fs::read_to_string(&rounds)
+                    .ok()
+                    .and_then(|text| text.trim().parse::<u32>().ok())
+                    .unwrap_or(0);
+                if done >= review::VISUAL_ROUNDS {
+                    let issue = format!(
+                        "the visual review finds the rendering raw after {done} reworks: {}",
+                        body.replace('\n', " ")
+                    );
+                    self.graph.finish(pr.id, false, Self::run_of(&pr, &card.id, &issue))?;
+                    self.publish(&Event::TaskFinished {
+                        node: pr.id.0,
+                        success: false,
+                    });
+                    return Ok(());
+                }
+                std::fs::write(&rounds, (done + 1).to_string())?;
+                return self.retry(
+                    &pr,
+                    card,
+                    &format!("The visual reviewer finds the rendering raw; fix each remark:\n{body}"),
+                );
+            }
             return self.retry(&pr, card, &format!("The cold reviewer blocked:\n{body}"));
         }
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
@@ -3536,11 +3564,18 @@ impl Executor {
                         .to_string_lossy()
                         .into_owned(),
                 ]);
-                prompt = format!(
-                    "{}{}",
-                    self.directive(MethodPhase::Review),
-                    review::reviewer_prompt(&node.title, &criteria, &review::base(&cwd))
-                );
+                prompt = if Self::touches_ui(node) {
+                    review::visual_prompt(
+                        &format!("{}{}", node.title, Self::ticket_brief(node)),
+                        &super::item_script::proof_dir(node.ticket.as_deref()),
+                    )
+                } else {
+                    format!(
+                        "{}{}",
+                        self.directive(MethodPhase::Review),
+                        review::reviewer_prompt(&node.title, &criteria, &review::base(&cwd))
+                    )
+                };
             }
             _ => {}
         }
@@ -3677,9 +3712,42 @@ pub(super) fn with_project_tools(path: &str) -> String {
 impl Executor {
     /// The sheet of the tracked item `node` serves, read once into the first message of its
     /// session: nothing in it changes during the session, so the cached prefix holds.
+    /// What the visual proof of an item that touches the interface lacks: its desktop (1440) and
+    /// mobile (360) captures in its proof folder. Without them the criterion is not met.
+    fn missing_captures(node: &TaskNode, worktree: &std::path::Path) -> Option<String> {
+        if !Self::touches_ui(node) {
+            return None;
+        }
+        let folder = super::item_script::proof_dir(node.ticket.as_deref());
+        let missing: Vec<&str> = super::item_script::CAPTURES
+            .iter()
+            .copied()
+            .filter(|shot| !worktree.join(&folder).join(shot).is_file())
+            .collect();
+        (!missing.is_empty()).then(|| {
+            format!(
+                "The visual proof is missing: this item touches the interface and needs {} in `{folder}` (desktop 1440 px wide, mobile 360 px wide). Take them; if no capture can be taken here, say so and stop.",
+                missing.join(", ")
+            )
+        })
+    }
+
     /// Whether the item of `node` touches the interface (its step, its ticket).
     fn touches_ui(node: &TaskNode) -> bool {
-        super::item_script::is_ui(&format!("{}{}", node.title, Self::ticket_brief(node)))
+        let item = node
+            .ticket
+            .as_deref()
+            .and_then(super::pilot::tracked_item)
+            .and_then(|(root, id)| {
+                tmrw_work::TrackedStore::open(std::path::Path::new(root))
+                    .items()
+                    .ok()?
+                    .into_iter()
+                    .find(|item| item.id == id)
+            })
+            .map(|item| format!("{}\n{}\n{}", item.title, item.body, item.sheet.brief()))
+            .unwrap_or_default();
+        super::item_script::is_ui(&format!("{}\n{item}", node.title))
     }
 
     fn ticket_brief(node: &TaskNode) -> String {

@@ -99,6 +99,9 @@ pub fn is_ui(task: &str) -> bool {
     is_visual(task) || UI_WORDS.iter().any(|word| text.contains(word))
 }
 
+/// The captures the proof of an item that touches the interface needs, in its proof folder.
+pub const CAPTURES: [&str; 2] = ["desktop.png", "mobile.png"];
+
 /// The instruction of visual quality a step of an item that touches the interface receives.
 pub const DESIGN: &str = "\n\n## Visual quality\nThis item touches the interface: follow the skill \
 `design` of the plugin tomorrow-skills (`/tomorrow-skills:design`). If it is not available, hold to \
