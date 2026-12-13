@@ -1,7 +1,7 @@
 ---
 id: 5xmo
 title: "Stabilisation : Pilote et autopilote de bout en bout — test e2e + correction des défauts"
-status: todo
+status: done
 rank: zzzpj
 criteria:
   - {"text": "Autopilote sur un dépôt de test avec trois tickets dépendants (faux provider) : pris, joués, livrés et done sans intervention ; redémarrage du daemon au milieu sans rejeu ni pause.", "proof": "cargo test -p tmrw --test autopilot"}
