@@ -90,12 +90,26 @@ export function ActionMenu(props: {
 
 /**
  * The state of a list's menu and the handlers that open it on a line: right click, the menu key or Shift+F10 (the
- * event then has no place, the menu opens under the line), and a long press on touch, which opens a bottom sheet.
+ * event then has no place, the menu opens under the line), and a long press on touch, which opens a bottom sheet and
+ * swallows the click of the finger lifted.
  */
 export function useActionMenu<T>() {
   const [menu, setMenu] = createSignal<{ of: T; x: number; y: number; sheet?: boolean } | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pressed = false;
   const cancel = () => clearTimeout(timer);
+  /** The finger lifted after a long press would click what it lies on and close the sheet it just opened. */
+  const swallow = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const lift = () => {
+    cancel();
+    if (!pressed) return;
+    pressed = false;
+    document.addEventListener("click", swallow, true);
+    setTimeout(() => document.removeEventListener("click", swallow, true), 400);
+  };
   const on = (of: T) => ({
     onContextMenu: (e: MouseEvent) => {
       e.preventDefault();
@@ -106,12 +120,14 @@ export function useActionMenu<T>() {
       if (e.pointerType !== "touch") return;
       const { clientX: x, clientY: y } = e;
       cancel();
+      pressed = false;
       timer = setTimeout(() => {
-        navigator.vibrate?.(10);
+        pressed = true;
+        if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(10);
         setMenu({ of, x, y, sheet: true });
       }, 500);
     },
-    onPointerUp: cancel,
+    onPointerUp: lift,
     onPointerMove: cancel,
     onPointerCancel: cancel,
   });

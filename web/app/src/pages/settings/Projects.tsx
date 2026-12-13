@@ -165,9 +165,6 @@ export function ProjectsSection() {
       <Show when={menu.menu()}>
         {(m) => <ActionMenu at={m()} acts={actionsOf(m().of)} close={menu.close} />}
       </Show>
-      <Show when={menu.menu()}>
-        {(m) => <ActionMenu at={m()} acts={actionsOf(m().of)} close={menu.close} />}
-      </Show>
     </div>
   );
 }

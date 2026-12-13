@@ -31,7 +31,8 @@
     "e2e:polish": "node e2e/polish.ts",
     "e2e:activity": "node e2e/activity.ts",
     "e2e:reglages": "node e2e/reglages.ts",
-    "e2e:live": "node e2e/live.ts"
+    "e2e:live": "node e2e/live.ts",
+    "e2e:menus": "node e2e/menus.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
