@@ -95,8 +95,16 @@
 .md .md-copy:hover {
   color: var(--strong);
 }
-@media (hover: none) {
+/* On a phone or a touch screen the button sits above its block, never over the first line. */
+@media (hover: none), (max-width: 640px) {
+  .md .md-code-w {
+    display: flex;
+    flex-direction: column;
+  }
   .md .md-copy {
+    position: static;
+    align-self: flex-end;
+    margin-bottom: var(--sp-1);
     opacity: 1;
   }
 }
