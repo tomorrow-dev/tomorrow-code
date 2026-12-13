@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::repository::Repository;
 use crate::scope::{NotAbsolute, absolute, absolute_all};
 
 /// Files and directories of the working directory that a command must not change, since
@@ -68,11 +69,21 @@ fn main_state_of_worktree(cwd: &Path) -> Option<PathBuf> {
     if worktrees.file_name()? == "worktrees" && state.file_name()? == ".tmrw" {
         return Some(state.to_path_buf());
     }
-    let pointer = std::fs::read_to_string(cwd.join(".git")).ok()?;
-    let gitdir = cwd.join(pointer.strip_prefix("gitdir:")?.trim());
-    let common = std::fs::read_to_string(gitdir.join("commondir")).ok()?;
-    let common = gitdir.join(common.trim()).canonicalize().ok()?;
-    Some(common.parent()?.join(".tmrw"))
+    let repository = Repository::holding(cwd).filter(Repository::is_linked)?;
+    Some(repository.common().parent()?.join(".tmrw"))
+}
+
+/// The hooks and the config of the repository of a linked worktree: they live in the common
+/// gitdir, which a session in the worktree writes to for its commits, and git on the host would
+/// run them unsandboxed.
+fn common_git_files(cwd: &Path) -> Vec<PathBuf> {
+    Repository::holding(cwd)
+        .filter(Repository::is_linked)
+        .map(|repository| {
+            let common = repository.common();
+            vec![common.join("hooks"), common.join("config")]
+        })
+        .unwrap_or_default()
 }
 
 impl ProtectedPaths {
@@ -121,6 +132,7 @@ impl ProtectedPaths {
             .map(|name| cwd.join(name))
             .chain(env_files)
             .chain(git_files)
+            .chain(common_git_files(cwd))
             .chain(config_dir.map(Path::to_path_buf))
             .chain(home.map(|home| home.join(".claude.json")))
             .chain(home.map(|home| home.join(".agents")))
@@ -321,6 +333,24 @@ mod tests {
         assert!(!protected.covers(&worktree.join(".tmrw/proofs/item-1/result.md")));
         let main = ProtectedPaths::for_project(root.path(), None, None).unwrap();
         assert!(main.covers(&state.join("backlog/item-1.md")));
+    }
+
+    #[test]
+    fn a_linked_worktree_protects_the_hooks_and_config_of_its_repository() {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().canonicalize().unwrap().join("repo");
+        let gitdir = repo.join(".git/worktrees/item");
+        std::fs::create_dir_all(repo.join(".git/hooks")).unwrap();
+        std::fs::create_dir_all(&gitdir).unwrap();
+        std::fs::write(gitdir.join("commondir"), "../..").unwrap();
+        let tree = root.path().join("data/item");
+        std::fs::create_dir_all(&tree).unwrap();
+        std::fs::write(tree.join(".git"), format!("gitdir: {}", gitdir.display())).unwrap();
+        let protected = ProtectedPaths::for_project(&tree, None, None).unwrap();
+        assert!(protected.covers(&repo.join(".git/hooks/pre-commit")));
+        assert!(protected.covers(&repo.join(".git/config")));
+        assert!(!protected.covers(&repo.join(".git/index.lock")));
+        assert!(!protected.covers(&gitdir.join("HEAD")));
     }
 
     #[test]

@@ -16,6 +16,7 @@ mod memory_cap;
 mod mounts;
 mod protected;
 mod proxy;
+mod repository;
 mod scope;
 mod seccomp;
 
