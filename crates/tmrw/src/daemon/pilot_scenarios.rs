@@ -449,7 +449,6 @@ fn a_step_cut_by_a_restart_of_the_daemon_goes_on_and_delivers() {
 
 /// 4. The work of a step is already on the main branch: it brings no change to merge.
 #[test]
-#[ignore = "bug : un contenu déjà sur main finit bloqué (« brings no change ») au lieu de done"]
 fn a_step_whose_work_is_already_on_main_is_done() {
     let mut bench = Bench::new();
     let id = bench.item("Already on main", &[]);

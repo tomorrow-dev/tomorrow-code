@@ -987,6 +987,27 @@ impl Executor {
         if let Some((index, decision)) = self.irreversible_asked(node) {
             return self.ask_decision(node, index, &decision);
         }
+        // The content of the step is already on the main branch: it closes as satisfied, with no
+        // new executor nor reviewer. A branch that wrote nothing counts only on proofs that pass.
+        if review::adds_nothing(&worktree) {
+            let wrote = !review::nothing_written(&worktree);
+            let proven = || {
+                self.criteria(node)
+                    .iter()
+                    .any(|criterion| criterion.proof_command.is_some())
+                    && review::run_proofs(
+                        &ledger,
+                        &mission,
+                        self.criteria(node),
+                        &worktree,
+                        &self.proof_env(),
+                    )
+                    .is_ok_and(|failed| failed.is_empty())
+            };
+            if wrote || proven() {
+                return self.satisfied_by_main(node, &card.id);
+            }
+        }
         if review::nothing_written(&worktree) {
             return self.empty_delivery(node, card);
         }
@@ -2188,6 +2209,33 @@ impl Executor {
     /// The session ended without a commit nor a file: never a success. A prudent project asks the
     /// person once for the permission the sessions lacked; else the node goes back in line, then
     /// stops after its attempts, and the inbox says it in a sentence.
+    /// Closes `pr` as satisfied by the main branch, which already holds its content: a fact in
+    /// the ledger, the node done, its branch discarded, the ticket done when it was the last step.
+    fn satisfied_by_main(&mut self, pr: &TaskNode, session: &str) -> Result<(), tmrw_store::Error> {
+        MissionLedger::open(&self.journal)?.engine_fact(
+            &Self::mission_of(pr),
+            &format!("Step of node {} satisfied by main: its content is already there", pr.id.0),
+        )?;
+        self.graph
+            .finish(pr.id, true, Self::run_of(pr, session, "satisfied by main"))?;
+        if let (Some(worktree), Some(branch)) = (&pr.worktree, &pr.branch) {
+            review::discard(Path::new(worktree), branch);
+        }
+        if let Some(ticket) = pr.ticket.as_deref()
+            && last_pr(&self.graph, pr)
+        {
+            self.log_delivery(pr, ticket);
+            self.transitions
+                .record(ticket, Change::Status(Status::Done));
+            self.audit_due = true;
+        }
+        self.publish(&Event::TaskFinished {
+            node: pr.id.0,
+            success: true,
+        });
+        Ok(())
+    }
+
     fn empty_delivery(&mut self, node: &TaskNode, card: &Card) -> Result<(), tmrw_store::Error> {
         let root = self.root_of(node);
         let granted =

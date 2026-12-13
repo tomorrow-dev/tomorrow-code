@@ -190,6 +190,22 @@ pub(super) fn nothing_written(worktree: &Path) -> bool {
     matches!((ahead, dirty), (Some(ahead), Some(dirty)) if ahead.trim() == "0" && dirty.trim().is_empty())
 }
 
+/// Whether the branch of `worktree` brings nothing the base lacks: its files are clean and
+/// merging it into the base gives the tree of the base (`git merge-tree`). `false` when git
+/// cannot tell.
+pub(super) fn adds_nothing(worktree: &Path) -> bool {
+    let target = base(worktree);
+    let clean = git(worktree, &["status", "--porcelain"]).is_some_and(|out| out.trim().is_empty());
+    let merged = git(worktree, &["merge-tree", "--write-tree", &target, "HEAD"]);
+    let tree = git(worktree, &["rev-parse", &format!("{target}^{{tree}}")]);
+    match (merged, tree) {
+        (Some(merged), Some(tree)) => {
+            clean && merged.lines().next().map(str::trim) == Some(tree.trim())
+        }
+        _ => false,
+    }
+}
+
 /// The files the change of `worktree` touches since `base`, relative to its root.
 pub(super) fn changed_files(worktree: &Path, base: &str) -> Vec<String> {
     git(
@@ -973,6 +989,34 @@ mod tests {
         run(&work, &["add", "."]);
         run(&work, &["commit", "-q", "-m", "a"]);
         assert!(!nothing_written(&work));
+    }
+
+    #[test]
+    fn a_step_whose_content_is_already_on_main_adds_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let work = dir.path().join("work");
+        run(dir.path(), &["init", "--bare", "-b", "main", "origin"]);
+        run(dir.path(), &["clone", "-q", "origin", "work"]);
+        run(&work, &["commit", "-q", "--allow-empty", "-m", "base"]);
+        run(&work, &["push", "-q", "origin", "HEAD:main"]);
+        run(&work, &["fetch", "-q"]);
+        run(&work, &["remote", "set-head", "origin", "main"]);
+        run(&work, &["checkout", "-q", "-b", "pr/1"]);
+        std::fs::write(work.join("a.txt"), "x").unwrap();
+        run(&work, &["add", "."]);
+        run(&work, &["commit", "-q", "-m", "a"]);
+        assert!(!adds_nothing(&work));
+        // The same content landed on main by another commit: the branch brings nothing.
+        run(&work, &["checkout", "-q", "-b", "other", "origin/main"]);
+        std::fs::write(work.join("a.txt"), "x").unwrap();
+        run(&work, &["add", "."]);
+        run(&work, &["commit", "-q", "-m", "a, again"]);
+        run(&work, &["push", "-q", "origin", "HEAD:main"]);
+        run(&work, &["fetch", "-q"]);
+        run(&work, &["checkout", "-q", "pr/1"]);
+        assert!(adds_nothing(&work));
+        std::fs::write(work.join("b.txt"), "y").unwrap();
+        assert!(!adds_nothing(&work));
     }
 
     #[test]
