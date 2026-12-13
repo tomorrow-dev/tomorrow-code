@@ -61,6 +61,8 @@ pub const TARGET_WEB_CLIENT_KIB: f64 = 256.0;
 /// Spec target (2-web § 1): what a client that reads nothing makes the daemon grow, in KiB: its
 /// queue is bounded, so the figure stays near zero.
 pub const TARGET_WEB_SLOW_KIB: f64 = 1024.0;
+/// Publish of a delta to its read by a web client on loopback, p99, in ms: our part only.
+pub const TARGET_WEB_DELTA_P99_MS: f64 = 5.0;
 
 /// Format version of the report; the committed baseline must match it.
 pub const SCHEMA: u32 = 2;
@@ -300,6 +302,12 @@ impl Report {
                 web.slow_growth_kib,
                 Unit::Kib,
                 Some(TARGET_WEB_SLOW_KIB),
+            );
+            push(
+                "web.delta_p99_ms".into(),
+                web.delta_p99_ms,
+                Unit::Ms,
+                Some(TARGET_WEB_DELTA_P99_MS),
             );
             push(
                 "web.resync_missed".into(),

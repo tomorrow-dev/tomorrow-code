@@ -9,7 +9,7 @@
 use std::io::{Read as _, Write as _};
 use std::net::{SocketAddr, TcpStream};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,7 @@ use tmrw_web_types::{
 };
 use tokio::sync::broadcast;
 
-use crate::load::{median, rss_anon_kib};
+use crate::load::{median, percentile, rss_anon_kib};
 
 /// Clients connected for the per-client figure.
 pub const CLIENTS: usize = 50;
@@ -35,7 +35,14 @@ pub struct WebFootprint {
     pub slow_growth_kib: f64,
     /// 1 when a client resuming from a `seq` the backend lost is sent a `resync` event, else 0.
     pub resynced: f64,
+    /// From a delta published by the backend to its bytes read by a client on `/api/events`:
+    /// the 99th percentile over [`DELTA_SAMPLES`] deltas, ms. Loopback only, our part.
+    #[serde(default)]
+    pub delta_p99_ms: f64,
 }
+
+/// Deltas timed one by one for [`WebFootprint::delta_p99_ms`].
+const DELTA_SAMPLES: u64 = 200;
 
 /// Deltas published to the client that reads nothing, each of [`DELTA_BYTES`].
 const FLOOD: u64 = 4000;
@@ -120,6 +127,7 @@ pub fn run_point() -> Result<WebFootprint, String> {
     drop(clients);
     runtime.block_on(settle());
     let calm = rss();
+    let delta_p99_ms = delta_latency(address, &token, &live)?;
     let slow = std::thread::spawn({
         let token = token.clone();
         move || open_clients(address, &token, 1, "/api/events")
@@ -144,9 +152,40 @@ pub fn run_point() -> Result<WebFootprint, String> {
     Ok(WebFootprint {
         slow_growth_kib: (flooded - calm).max(0.0),
         resynced: f64::from(u8::from(resynced)),
+        delta_p99_ms,
         idle_server_kib: (idle - before).max(0.0),
         client_kib: ((connected - idle) / CLIENTS as f64).max(0.0),
     })
+}
+
+/// Publishes [`DELTA_SAMPLES`] deltas one at a time, each awaited by a reading client: the 99th
+/// percentile of publish to read, ms.
+fn delta_latency(
+    address: SocketAddr,
+    token: &str,
+    live: &broadcast::Sender<Delta>,
+) -> Result<f64, String> {
+    let (mut stream, _) = open_client(address, token, "/api/events")?;
+    let mut chunk = [0; 4096];
+    let samples = (1..=DELTA_SAMPLES)
+        .map(|seq| {
+            let mark = format!("perf-mark-{seq}-");
+            let started = Instant::now();
+            let _ = live.send(Delta {
+                seq,
+                change: Change::DecisionRemove { id: mark.clone() },
+            });
+            let mut seen = Vec::new();
+            while !String::from_utf8_lossy(&seen).contains(&mark) {
+                match stream.read(&mut chunk) {
+                    Ok(read) if read > 0 => seen.extend_from_slice(&chunk[..read]),
+                    _ => return Err(format!("delta {seq} never reached the client")),
+                }
+            }
+            Ok(started.elapsed().as_secs_f64() * 1e3)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(percentile(&samples, 99))
 }
 
 /// A client resuming from a `seq` the backend no longer holds is told to take a snapshot.
@@ -240,5 +279,6 @@ pub fn run_points(runs: usize) -> Result<WebFootprint, String> {
         client_kib: of(|footprint| footprint.client_kib),
         slow_growth_kib: of(|footprint| footprint.slow_growth_kib),
         resynced: of(|footprint| footprint.resynced).floor(),
+        delta_p99_ms: of(|footprint| footprint.delta_p99_ms),
     })
 }
