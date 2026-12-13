@@ -159,12 +159,18 @@ impl SharedEnv {
     }
 
     /// Links each shared directory of the main checkout into the worktree at `path`, when the
-    /// worktree has none of its own.
+    /// worktree has none of its own. The link is left out of git: `node_modules/` in a
+    /// `.gitignore` matches a directory, not a link, and the worktree would look changed forever
+    /// and commit it.
     pub fn link(&self, path: &Path) {
         for dir in self.steps.iter().filter_map(|step| step.shared) {
             let (source, target) = (self.root.join(dir), path.join(dir));
             if !source.is_dir() || target.symlink_metadata().is_ok() {
                 continue;
+            }
+            if let Err(error) = crate::service::exclude(&self.root.join(".git"), &format!("/{dir}"))
+            {
+                tracing::warn!(dir, %error, "shared environment: link not left out of git");
             }
             if let Err(error) = std::os::unix::fs::symlink(&source, &target) {
                 tracing::warn!(dir, %error, "shared environment: link not made");
@@ -327,12 +333,27 @@ mod tests {
     }
 
     #[test]
-    fn links_the_shared_directory_into_a_worktree_that_has_none() {
+    fn links_the_shared_directory_into_a_worktree_that_has_none_out_of_git() {
         let dir = tempfile::tempdir().unwrap();
         let (root, tree) = (dir.path().join("root"), dir.path().join("tree"));
+        let git = |cwd: &Path, args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(args)
+                .current_dir(cwd)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "git {args:?}");
+            String::from_utf8_lossy(&out.stdout).into_owned()
+        };
         std::fs::create_dir_all(root.join("node_modules")).unwrap();
-        std::fs::create_dir_all(&tree).unwrap();
+        std::fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
         std::fs::write(root.join("package-lock.json"), "{}").unwrap();
+        git(&root, &["init", "-q", "-b", "main"]);
+        git(&root, &["add", "-A"]);
+        git(&root, &["commit", "-q", "-m", "base"]);
+        let target = tree.to_str().unwrap();
+        git(&root, &["worktree", "add", "-q", "-b", "step", target]);
         SharedEnv::of(&root).link(&tree);
         assert!(
             tree.join("node_modules")
@@ -341,6 +362,7 @@ mod tests {
                 .file_type()
                 .is_symlink()
         );
+        assert_eq!(git(&tree, &["status", "--porcelain", "-uall"]), "");
     }
 
     #[tokio::test]

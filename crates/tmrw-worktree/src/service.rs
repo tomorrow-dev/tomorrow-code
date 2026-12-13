@@ -423,21 +423,26 @@ async fn include(root: &Path, path: &Path) {
 /// Leaves the places of the worktrees out of the person's `git status`: `/.tmrw/worktrees/` in
 /// the `info/exclude` of the repository, written once.
 fn exclude_places(git_dir: &Path) {
-    let line = format!("/{WORKTREES}/");
+    if let Err(error) = exclude(git_dir, &format!("/{WORKTREES}/")) {
+        tracing::warn!(%error, "info/exclude: the worktrees stay visible to git status");
+    }
+}
+
+/// Adds `line` to the `info/exclude` of the repository whose common git directory is `git_dir`,
+/// unless it is there already.
+pub(crate) fn exclude(git_dir: &Path, line: &str) -> std::io::Result<()> {
     let file = git_dir.join("info/exclude");
     let text = std::fs::read_to_string(&file).unwrap_or_default();
     if text.lines().any(|known| known.trim() == line) {
-        return;
+        return Ok(());
     }
-    let _ = std::fs::create_dir_all(git_dir.join("info"));
+    std::fs::create_dir_all(git_dir.join("info"))?;
     let separator = if text.is_empty() || text.ends_with('\n') {
         ""
     } else {
         "\n"
     };
-    if let Err(error) = std::fs::write(&file, format!("{text}{separator}{line}\n")) {
-        tracing::warn!(%error, "info/exclude: the worktrees stay visible to git status");
-    }
+    std::fs::write(&file, format!("{text}{separator}{line}\n"))
 }
 
 #[cfg(test)]
