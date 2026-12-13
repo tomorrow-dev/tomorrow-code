@@ -418,7 +418,7 @@ export default function Sessions() {
       .filter(
         (s) =>
           !hidden.has(s.id) &&
-          (keepAuto || !automatic(s)) &&
+          (keepAuto || !automatic(s) || underWay(s) || s.state === "waiting") &&
           (!v || v.has(s)) &&
           (!account() || s.account === account()) &&
           (!q || fold(`${title(s)} ${projectName(s.project)} ${s.branch}`).includes(q)),

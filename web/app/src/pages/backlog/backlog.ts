@@ -78,7 +78,10 @@ export function createBoard(project: () => string) {
     const have = keep ? cols()[col].items : [];
     const known = new Set(have.map((i) => `${i.project}/${i.id}`));
     patch(col, {
-      items: [...have, ...page.items.filter((i) => !known.has(`${i.project}/${i.id}`))],
+      items: steady(cols()[col].items, [
+        ...have,
+        ...page.items.filter((i) => !known.has(`${i.project}/${i.id}`)),
+      ]),
       next: page.next_cursor,
       ready: true,
       loading: false,
@@ -124,6 +127,19 @@ export function createBoard(project: () => string) {
 }
 
 export type Board = ReturnType<typeof createBoard>;
+
+/** `next`, with each item that did not change kept as the object already shown: the list keeps its cards in place
+ * instead of drawing them again on every reload. */
+export function steady(before: BacklogItem[], next: BacklogItem[]): BacklogItem[] {
+  if (before.length === 0) return next;
+  const shown = new Map(before.map((i) => [`${i.project}/${i.id}`, i]));
+  const same = (a: BacklogItem, b: BacklogItem) => JSON.stringify(a) === JSON.stringify(b);
+  const out = next.map((i) => {
+    const old = shown.get(`${i.project}/${i.id}`);
+    return old && same(old, i) ? old : i;
+  });
+  return out.length === before.length && out.every((i, n) => i === before[n]) ? before : out;
+}
 
 /** One page of a column of the board, newest change first; `cursor` is the `next_cursor` of the page before. */
 export async function loadColumn(

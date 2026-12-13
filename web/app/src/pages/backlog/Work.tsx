@@ -473,11 +473,10 @@ export default function Work() {
     (lane === "doing" ? begun().length : -begun().filter((i) => laneOf(i.status) === lane).length);
   const laneReady = (lane: BacklogColumn) =>
     scopeKnown() && laneColumns(lane).every((c) => board.cols()[c].ready);
-  const laneLoading = (lane: BacklogColumn) => laneColumns(lane).some((c) => board.cols()[c].loading);
   const empty = () => ready() && !failed() && total() === 0 && !whole() && milestones().length === 0;
-  /** An empty lane gives its width to the others: its head stays, to drop a card or add one. */
-  const folded = (lane: BacklogColumn) =>
-    laneReady(lane) && !laneLoading(lane) && !whole() && laneItems(lane).length === 0;
+  /** An empty lane gives its width to the others: its head stays, to drop a card or add one. A reload after a change
+   * of the backlog never unfolds it: only what the daemon answers does. */
+  const folded = (lane: BacklogColumn) => laneReady(lane) && !whole() && laneItems(lane).length === 0;
 
   const [current, setCurrent] = createSignal<string | null>(null);
   const [picked, setPicked] = createSignal<Set<string>>(new Set<string>());
@@ -1247,7 +1246,7 @@ export default function Work() {
                               />
                             )}
                           </For>
-                          <Show when={laneItems(col).length === 0 && !laneLoading(col) && whole()}>
+                          <Show when={laneItems(col).length === 0 && laneReady(col) && whole()}>
                             <p class="wk-none muted">{t("wk.nothing")}</p>
                           </Show>
                           <For each={laneColumns(col)}>
