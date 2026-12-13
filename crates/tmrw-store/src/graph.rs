@@ -206,6 +206,43 @@ pub struct TicketStep {
     pub ended_at: Option<i64>,
 }
 
+/// The batch of every ticket the pilot started with neighbours (ADR 0023, lots de tickets voisins):
+/// the tickets its plan node names on its « Traité avec … » line; none when there is no journal yet.
+pub fn ticket_batches(path: impl AsRef<Path>) -> Result<BTreeMap<String, Vec<String>>, Error> {
+    if !path.as_ref().is_file() {
+        return Ok(BTreeMap::new());
+    }
+    let conn = connect(path.as_ref())?;
+    let mut statement = conn.prepare(
+        "WITH last AS (SELECT node_id, MAX(seq) AS seq FROM task_node_events
+                       WHERE node_id > 0 GROUP BY node_id)
+         SELECT e.ticket, e.title
+         FROM last JOIN task_node_events e ON e.seq = last.seq
+         WHERE e.kind = 'plan' AND e.ticket IS NOT NULL AND e.title LIKE '%Traité avec %'
+         ORDER BY e.node_id",
+    )?;
+    let rows = statement.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    let mut batches = BTreeMap::new();
+    for row in rows {
+        let (ticket, title) = row?;
+        let Some((_, with)) = title.rsplit_once("\n\nTraité avec ") else {
+            continue;
+        };
+        let with: Vec<String> = with
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .split(", ")
+            .filter(|other| !other.is_empty())
+            .map(str::to_owned)
+            .collect();
+        batches.insert(ticket, with);
+    }
+    Ok(batches)
+}
+
 /// The PR nodes of every ticket of the journal at `path`, in the order they were planned, read in
 /// one query without rebuilding the graph; none when there is no journal yet.
 pub fn ticket_steps(path: impl AsRef<Path>) -> Result<BTreeMap<String, Vec<TicketStep>>, Error> {

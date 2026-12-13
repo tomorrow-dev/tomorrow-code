@@ -66,6 +66,10 @@ sheet: BacklogSheet,
  */
 steps: Array<BacklogStep>, 
 /**
+ * The items the pilot started with it, as one batch (ADR 0023); empty when it is alone.
+ */
+batch: Array<string>, 
+/**
  * The Markdown under the frontmatter of the item file, cut to 4 KB with « … »; absent when empty.
  */
 body?: string, };

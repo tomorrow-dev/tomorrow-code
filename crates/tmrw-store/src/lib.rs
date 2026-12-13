@@ -32,7 +32,7 @@ use tmrw_provider::{AccountSwitch, CacheTurn, MissCause, Role, SharedMessage};
 pub use artifact::ArtifactVersion;
 pub use build_cleanup::BuildCleanup;
 pub use graph::{
-    NewNode, NodeId, NodeKind, NodeState, TaskGraph, TaskNode, TaskRun, TicketStep, ticket_steps,
+    NewNode, NodeId, NodeKind, NodeState, TaskGraph, TaskNode, TaskRun, TicketStep, ticket_batches, ticket_steps,
 };
 pub use insights::{SessionInsight, render_html as insights_html};
 pub use inspect::Health;

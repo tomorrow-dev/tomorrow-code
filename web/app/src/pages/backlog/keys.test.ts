@@ -28,6 +28,7 @@ const item = (id: string, title: string, project = "/p/a"): BacklogItem => ({
   fields: {},
   inferred: [],
   steps: [],
+  batch: [],
   sheet: {
     goal: null,
     out_of_scope: [],

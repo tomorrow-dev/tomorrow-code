@@ -10,6 +10,8 @@ export interface GraphNode {
   depth: number;
   /** The open items it waits for, parent included, within the graph. */
   deps: string[];
+  /** The other items of its batch (ADR 0023), within the graph. */
+  batch: string[];
   state: NodeState;
   /** Waits, directly or not, on an item for the person or blocked. */
   held: boolean;
@@ -114,6 +116,7 @@ export const buildGraph = (items: BacklogItem[]): Graph => {
       item: i,
       depth: depthOf(i.id, new Set()),
       deps,
+      batch: i.batch.filter((b) => b !== i.id && kept.has(b)),
       state: s,
       held: s !== "done" && heldOf(i.id, new Set()),
       ready: s === "todo" && i.assignee !== "you" && deps.every((d) => !open(d)),

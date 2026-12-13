@@ -111,6 +111,7 @@ pub(super) fn read(
     parallel: impl Fn(&Path) -> usize,
 ) -> Backlog {
     let mut steps = tmrw_store::ticket_steps(graph).unwrap_or_default();
+    let mut batches = tmrw_store::ticket_batches(graph).unwrap_or_default();
     let ledger = tmrw_store::MissionLedger::open(graph).ok();
     let done_at: std::collections::BTreeMap<&str, i64> = journal
         .deliveries
@@ -178,6 +179,12 @@ pub(super) fn read(
                 .flatten();
             let steps = steps.remove(&ticket(root, &item.id)).unwrap_or_default();
             let mut web = web_item(&store, item, &items, &project, done, steps);
+            web.batch = batches
+                .remove(&ticket(root, &item.id))
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|other| other.rsplit_once("#item:").map(|(_, id)| id.to_owned()))
+                .collect();
             if let Some(ledger) = &ledger {
                 prove_live(&mut web.criteria, ledger, &ticket(root, &item.id));
             }
@@ -836,6 +843,7 @@ fn web_item(
         updated_at: updated_at(store, &item.id),
         done_at,
         body: body_of(&item.body),
+        batch: Vec::new(),
         steps: steps
             .into_iter()
             .map(|step| BacklogStep {

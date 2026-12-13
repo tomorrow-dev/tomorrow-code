@@ -26,6 +26,7 @@ const item = (id: string, over: Partial<BacklogItem> = {}): BacklogItem =>
     fields: {},
     inferred: [],
     steps: [],
+    batch: [],
     ...over,
   }) as BacklogItem;
 

@@ -830,6 +830,9 @@ pub struct BacklogItem {
     /// Its steps, the PR nodes of its ticket in the order planned; empty before the pilot plans it.
     #[serde(default)]
     pub steps: Vec<BacklogStep>,
+    /// The items the pilot started with it, as one batch (ADR 0023); empty when it is alone.
+    #[serde(default)]
+    pub batch: Vec<String>,
     /// The Markdown under the frontmatter of the item file, cut to 4 KB with « … »; absent when empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

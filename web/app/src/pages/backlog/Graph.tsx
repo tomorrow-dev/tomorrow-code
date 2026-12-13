@@ -56,6 +56,18 @@ export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogIt
       }),
     ),
   );
+  /** One link per pair of a batch, drawn on the left side of the cards. */
+  const batchLinks = createMemo(() =>
+    graph().nodes.flatMap((n) =>
+      n.batch
+        .filter((b) => b > n.item.id)
+        .map((b) => {
+          const a = layout().at.get(n.item.id);
+          const c = layout().at.get(b);
+          return a && c ? { a, c } : null;
+        }),
+    ),
+  );
   const steps = (n: GraphNode) => {
     const s = n.item.steps;
     const run = s.findIndex((x) => x.state === "running" || x.state === "waiting_decision");
@@ -153,6 +165,16 @@ export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogIt
                   <path
                     classList={{ crit: e.crit, held: e.held }}
                     d={`M${e.a.x + W} ${e.a.y + H / 2} C${e.a.x + W + GAP_X / 2} ${e.a.y + H / 2} ${e.b.x - GAP_X / 2} ${e.b.y + H / 2} ${e.b.x} ${e.b.y + H / 2}`}
+                  />
+                )
+              }
+            </For>
+            <For each={batchLinks()}>
+              {(l) =>
+                l && (
+                  <path
+                    class="batch"
+                    d={`M${l.a.x} ${l.a.y + H / 2} C${l.a.x - GAP_X / 3} ${l.a.y + H / 2} ${l.c.x - GAP_X / 3} ${l.c.y + H / 2} ${l.c.x} ${l.c.y + H / 2}`}
                   />
                 )
               }

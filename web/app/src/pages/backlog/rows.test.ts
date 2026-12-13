@@ -28,6 +28,7 @@ const item = (over: Partial<BacklogItem>): BacklogItem => ({
   fields: {},
   inferred: [],
   steps: [],
+  batch: [],
   sheet: {
     goal: null,
     out_of_scope: [],

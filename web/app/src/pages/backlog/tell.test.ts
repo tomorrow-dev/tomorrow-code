@@ -31,6 +31,7 @@ const item = (
   fields: {},
   inferred: [],
   steps: [],
+  batch: [],
   sheet: {
     goal: null,
     out_of_scope: [],
