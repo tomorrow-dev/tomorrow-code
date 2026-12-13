@@ -110,6 +110,7 @@ function Card(props: {
       class="wk-card"
       classList={{ dragging: props.dragging, current: props.current, picked: props.picked }}
       data-id={item().id}
+      title={item().estimate ? t("wk.size", { days: item().estimate! }) : undefined}
       aria-current={props.current ? "true" : undefined}
     >
       <div class="wk-card-top">
