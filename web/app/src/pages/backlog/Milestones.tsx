@@ -6,7 +6,7 @@ import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import { type Key, t } from "../../i18n";
 import { Icon } from "../../shell/Icon";
 import { curve, loadMetrics } from "./Flow";
-import { dayLabel } from "./List";
+import { dayLabel, kTokens } from "./List";
 
 const HEALTH: Record<BacklogHealth, { label: Key; tone: string }> = {
   green: { label: "wm.green", tone: "ok" },
@@ -221,6 +221,15 @@ export default function Milestones(props: {
                   const mine = () =>
                     props.items.filter((i) => i.project === m().project && i.milestone === m().id);
                   const done = () => mine().filter((i) => i.status === "done");
+                  const spent = () =>
+                    mine().reduce(
+                      (n, i) => n + i.sheet.skills_used.reduce((k, u) => k + (u.tokens ?? 0), 0),
+                      0,
+                    );
+                  const span = () => {
+                    const at = done().flatMap((i) => (i.done_at === null ? [] : [i.done_at]));
+                    return at.length < 2 ? 0 : Math.max(...at) - Math.min(...at);
+                  };
                   return (
                     <div class="wm-fig">
                       <div>
@@ -234,6 +243,14 @@ export default function Milestones(props: {
                       <div>
                         <b>{mine().filter((i) => i.status === "test" || i.status === "blocked").length}</b>
                         <span>{t("wm.r_you")}</span>
+                      </div>
+                      <div>
+                        <b>{kTokens(spent())}</b>
+                        <span>{t("wm.r_cost")}</span>
+                      </div>
+                      <div>
+                        <b>{duration(span())}</b>
+                        <span>{t("wm.r_time")}</span>
                       </div>
                     </div>
                   );

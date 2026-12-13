@@ -55,7 +55,7 @@ export function ItemBadge(props: { item: BacklogItem; all?: BacklogItem[] }) {
 }
 
 /** Thousands of tokens, short: `12k`, `1.2M`. */
-function kTokens(n: number): string {
+export function kTokens(n: number): string {
   return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}k`;
 }
 
