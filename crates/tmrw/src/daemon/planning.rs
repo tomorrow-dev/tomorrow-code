@@ -318,6 +318,7 @@ impl<'a> Planning<'a> {
             if let Some((mission, decision)) = reanswered(&journal, &entry)? {
                 MissionLedger::open(self.journal)?.append(&mission, &decision)?;
             }
+            answer_sheet(&entry);
             self.graph.finish(
                 node,
                 true,
@@ -426,6 +427,44 @@ fn reanswered(
             source: "person".to_owned(),
         },
     )))
+}
+
+/// Writes what settled `entry`, a framing question of a tracked item, as the answer of the same
+/// decision of the item's sheet: the sheet shows what was decided, and the brief of the sessions
+/// that serve the item carries it instead of the recommendation.
+fn answer_sheet(entry: &InboxEntry) {
+    let (Some(mission), Some(text)) = (
+        entry.question["mission"].as_str(),
+        entry.question["text"].as_str(),
+    ) else {
+        return;
+    };
+    let Some((root, id)) = super::pilot::tracked_item(mission) else {
+        return;
+    };
+    let answer = said(entry.answer.as_ref(), entry);
+    let store = tmrw_work::TrackedStore::open(Path::new(root));
+    let asks = store.items().is_ok_and(|items| {
+        items.iter().any(|item| {
+            item.id == id
+                && item.sheet.decisions.iter().any(|decision| {
+                    decision.question == text && decision.answer.as_deref() != Some(&answer)
+                })
+        })
+    });
+    if answer.is_empty() || !asks {
+        return;
+    }
+    let written = store.update_item(id, |item| {
+        for decision in &mut item.sheet.decisions {
+            if decision.question == text {
+                decision.answer = Some(answer.clone());
+            }
+        }
+    });
+    if let Err(error) = written {
+        tracing::warn!(item = id, "the answer did not reach the sheet: {error}");
+    }
 }
 
 /// What `answer` says: the option picked and the note written, else the recommendation of
@@ -596,6 +635,106 @@ mod tests {
         assert_eq!(
             without.due_at, None,
             "« Je valide tout » waits for the person"
+        );
+    }
+
+    #[test]
+    fn the_answer_of_a_framing_question_reaches_the_sheet_of_its_item() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let root = dir.path().join("project");
+        std::fs::create_dir_all(&root).unwrap();
+        let store = tmrw_work::TrackedStore::open(&root);
+        let item = store
+            .create_item(tmrw_work::NewItem {
+                title: "Notes".into(),
+                ..tmrw_work::NewItem::default()
+            })
+            .unwrap();
+        let plan = GoalPlan::parse(
+            &json!({
+                "prs": [{ "key": "a", "title": "A", "scope": "s", "criteria": [{ "text": "c" }],
+                          "after_questions": ["store", "sync"] }],
+                "questions": [
+                    { "key": "store", "question": "Où ranger les notes ?",
+                      "recommendation": "Fichier JSON", "options": ["SQLite"] },
+                    { "key": "sync", "question": "Synchroniser ?",
+                      "recommendation": "Non", "options": ["Oui"] },
+                ],
+            })
+            .to_string(),
+        )
+        .unwrap();
+        store
+            .set_sheet(
+                &item.id,
+                tmrw_work::Sheet {
+                    goal: Some("Notes".into()),
+                    decisions: plan
+                        .questions
+                        .iter()
+                        .map(|question| tmrw_work::Decision {
+                            question: question.question.clone(),
+                            options: question.choices(),
+                            recommended: Some(question.recommendation.clone()),
+                            reversible: true,
+                            why: None,
+                            answer: None,
+                            due_at: None,
+                        })
+                        .collect(),
+                    ..tmrw_work::Sheet::default()
+                },
+            )
+            .unwrap();
+        let mission = format!("tracked:{}#item:{}", root.display(), item.id);
+        let mut graph = TaskGraph::open(&path).unwrap();
+        Planning::new(&mut graph, &path)
+            .materialize(
+                &plan,
+                &mission,
+                "planner",
+                &root.display().to_string(),
+                None,
+            )
+            .unwrap();
+        let journal = Journal::open(&path).unwrap();
+        for entry in journal.inbox_pending(0, 10).unwrap().entries {
+            let person = entry.question["text"] == "Où ranger les notes ?";
+            journal
+                .record_inbox(&InboxEntry {
+                    state: InboxState::Settled,
+                    answer: Some(match person {
+                        true => json!({ "choice": "SQLite" }),
+                        false => entry.recommendation.clone().unwrap(),
+                    }),
+                    settled_by: Some(match person {
+                        true => tmrw_core::SettledBy::Person,
+                        false => tmrw_core::SettledBy::Delay,
+                    }),
+                    ..entry
+                })
+                .unwrap();
+        }
+        Planning::new(&mut graph, &path).open_answered().unwrap();
+
+        let sheet = store
+            .items()
+            .unwrap()
+            .into_iter()
+            .find(|other| other.id == item.id)
+            .unwrap()
+            .sheet;
+        let answers: Vec<Option<&str>> = sheet
+            .decisions
+            .iter()
+            .map(|decision| decision.answer.as_deref())
+            .collect();
+        assert_eq!(answers, [Some("SQLite"), Some("Non")]);
+        assert!(
+            sheet
+                .brief()
+                .contains("Decided: Où ranger les notes ? → SQLite")
         );
     }
 
