@@ -1,7 +1,7 @@
 ---
 id: 80wp
 title: "Stabilisation : Session web — test e2e + correction des défauts"
-status: todo
+status: done
 rank: zzzpb
 criteria:
   - {"text": "Le banc `e2e/real.ts` contre le vrai daemon entre dans la garde : envoi d'un message, flux suivi, coupure réseau et reprise sans rechargement, défilement stable, modèle de la session affiché.", "proof": "pnpm -C web/app e2e:real"}

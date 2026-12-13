@@ -191,9 +191,12 @@ export async function bench(
       .join(" < ");
   const guard = (method: string, p: Record<string, any>) => {
     if (method === "Page.loadEventFired") loaded?.();
-    else if (method === "Page.frameNavigated" && !p.frame.parentId)
+    else if (method === "Page.frameNavigated" && !p.frame.parentId) {
       current = p.frame.url.replace(/^https?:\/\/[^/]+/, "");
-    else if (method === "Runtime.consoleAPICalled" && /^(error|warning|assert)$/.test(p.type))
+      // The requests of the page left never say they ended (the POST of `/pair` that replaces the page): the
+      // next `settle` would wait for them for its whole 20 s.
+      inflight.clear();
+    } else if (method === "Runtime.consoleAPICalled" && /^(error|warning|assert)$/.test(p.type))
       report(
         `console.${p.type}: ${(p.args ?? []).map((a: any) => a.value ?? a.description ?? a.type).join(" ")} [${where(p.stackTrace)}]`,
       );

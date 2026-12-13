@@ -126,6 +126,14 @@ if cargo fmt --all --check >"$state/guard.log" 2>&1 &&
     else
       echo "$started ${commit:0:8} shots guard red, see $state/shots.log" >>"$state/history"
     fi
+    # The web against the real daemon (e2e/real.ts: a session opened, its stream, a network cut and the
+    # catch-up, the scroll, a change of model; every page): a debug build with the front, a scripted model.
+    if (cd "$work" && pnpm -C web/app build >/dev/null && cargo build -j 6 -p tmrw --features web &&
+      cd web/app && TMRW_BIN="$work/target/debug/tmrw" flock /tmp/tmrw-bench.lock pnpm e2e:real) >"$state/real.log" 2>&1; then
+      echo "$started ${commit:0:8} real web guard green" >>"$state/history"
+    else
+      echo "$started ${commit:0:8} real web guard red, see $state/real.log" >>"$state/history"
+    fi
   fi
   "$root/release/release.sh" "$commit"
   # The Proofs page of the README is rewritten from this green run; a failure here never undoes the release.
