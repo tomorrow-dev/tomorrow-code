@@ -711,6 +711,9 @@ pub enum Command {
     },
     /// Run one command in the sandbox, as `codex sandbox`
     Sandbox(SandboxArgs),
+    /// Capture a page with a headless Chromium: desktop, mobile and dark, whole page, with the
+    /// errors of its console; without a URL, the browser it would use (downloaded if needed)
+    Capture(CaptureArgs),
     /// Print the completion script of a shell
     Completion {
         #[arg(value_enum, default_value_t = Shell::Bash)]
@@ -723,6 +726,23 @@ pub enum SandboxRun {
     ReadOnly,
     WorkspaceWrite,
     DangerFullAccess,
+}
+
+#[derive(Debug, Args)]
+pub struct CaptureArgs {
+    /// The page, often the local address of the dev server (waited for up to a minute)
+    #[arg(requires = "out")]
+    pub url: Option<String>,
+    /// A `.png` file for one capture, else a folder for desktop.png (1440 px), mobile.png
+    /// (390 px) and dark.png
+    #[arg(long, value_name = "PATH", requires = "url")]
+    pub out: Option<PathBuf>,
+    /// The width of the one capture of a `.png`, in CSS pixels
+    #[arg(long, value_name = "PX")]
+    pub width: Option<u32>,
+    /// The one capture of a `.png` in the dark theme (`prefers-color-scheme: dark`)
+    #[arg(long)]
+    pub dark: bool,
 }
 
 #[derive(Debug, Args)]

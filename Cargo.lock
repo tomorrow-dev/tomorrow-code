@@ -4936,6 +4936,7 @@ dependencies = [
  "tmrw-workspace",
  "tmrw-worktree",
  "tokio",
+ "tokio-tungstenite 0.26.2",
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",

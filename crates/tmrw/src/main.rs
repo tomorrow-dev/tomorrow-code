@@ -814,6 +814,9 @@ async fn run() -> ExitCode {
             })
             .await
         }
+        Some(Command::Capture(args)) => {
+            ExitCode::from(tmrw::capture::run(&args, &mut io::stdout()).await)
+        }
         Some(Command::Sandbox(args)) => match tmrw::sandbox_run::run(&args).await {
             Ok(code) => ExitCode::from(code),
             Err(error) => {

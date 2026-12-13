@@ -198,6 +198,7 @@ Every command and subcommand of `tmrw`, with its options and arguments.
   - [`tmrw archive`](#tmrw-archive)
   - [`tmrw unarchive`](#tmrw-unarchive)
   - [`tmrw sandbox`](#tmrw-sandbox)
+  - [`tmrw capture`](#tmrw-capture)
   - [`tmrw completion`](#tmrw-completion)
 
 ## tmrw
@@ -296,7 +297,7 @@ tmrw [OPTIONS] [PROMPT] [COMMAND]
 | `--tmux` | `[<MODE>]` |  |  | Create a tmux session for the worktree (requires --worktree) |
 | `--add-dir` | `<DIRECTORIES>...` |  |  | More directories the model can access, beside the working directory |
 
-Subcommands: [`login`](#tmrw-login), [`logout`](#tmrw-logout), [`auth`](#tmrw-auth), [`bench`](#tmrw-bench), [`skill`](#tmrw-skill), [`policy`](#tmrw-policy), [`mcp`](#tmrw-mcp), [`plugin`](#tmrw-plugin), [`config`](#tmrw-config), [`acp`](#tmrw-acp), [`app-server`](#tmrw-app-server), [`models`](#tmrw-models), [`doctor`](#tmrw-doctor), [`alias`](#tmrw-alias), [`install`](#tmrw-install), [`update`](#tmrw-update), [`release-notes`](#tmrw-release-notes), [`uninstall`](#tmrw-uninstall), [`import`](#tmrw-import), [`export`](#tmrw-export), [`audit`](#tmrw-audit), [`web`](#tmrw-web), [`api`](#tmrw-api), [`docs`](#tmrw-docs), [`desktop`](#tmrw-desktop), [`github`](#tmrw-github), [`pr`](#tmrw-pr), [`backlog`](#tmrw-backlog), [`goal`](#tmrw-goal), [`ticket`](#tmrw-ticket), [`autopilot`](#tmrw-autopilot), [`skills`](#tmrw-skills), [`schedule`](#tmrw-schedule), [`trigger`](#tmrw-trigger), [`queue`](#tmrw-queue), [`daemon`](#tmrw-daemon), [`project`](#tmrw-project), [`group`](#tmrw-group), [`remote`](#tmrw-remote), [`teleport`](#tmrw-teleport), [`worker`](#tmrw-worker), [`attach`](#tmrw-attach), [`logs`](#tmrw-logs), [`stop`](#tmrw-stop), [`rm`](#tmrw-rm), [`batch`](#tmrw-batch), [`workflow`](#tmrw-workflow), [`respawn`](#tmrw-respawn), [`agents`](#tmrw-agents), [`apply`](#tmrw-apply), [`serve`](#tmrw-serve), [`exec`](#tmrw-exec), [`session`](#tmrw-session), [`debug`](#tmrw-debug), [`db`](#tmrw-db), [`purge`](#tmrw-purge), [`agent`](#tmrw-agent), [`usage`](#tmrw-usage), [`stats`](#tmrw-stats), [`auto-mode`](#tmrw-auto-mode), [`auto`](#tmrw-auto), [`run`](#tmrw-run), [`review`](#tmrw-review), [`resume`](#tmrw-resume), [`fork`](#tmrw-fork), [`archive`](#tmrw-archive), [`unarchive`](#tmrw-unarchive), [`sandbox`](#tmrw-sandbox), [`completion`](#tmrw-completion).
+Subcommands: [`login`](#tmrw-login), [`logout`](#tmrw-logout), [`auth`](#tmrw-auth), [`bench`](#tmrw-bench), [`skill`](#tmrw-skill), [`policy`](#tmrw-policy), [`mcp`](#tmrw-mcp), [`plugin`](#tmrw-plugin), [`config`](#tmrw-config), [`acp`](#tmrw-acp), [`app-server`](#tmrw-app-server), [`models`](#tmrw-models), [`doctor`](#tmrw-doctor), [`alias`](#tmrw-alias), [`install`](#tmrw-install), [`update`](#tmrw-update), [`release-notes`](#tmrw-release-notes), [`uninstall`](#tmrw-uninstall), [`import`](#tmrw-import), [`export`](#tmrw-export), [`audit`](#tmrw-audit), [`web`](#tmrw-web), [`api`](#tmrw-api), [`docs`](#tmrw-docs), [`desktop`](#tmrw-desktop), [`github`](#tmrw-github), [`pr`](#tmrw-pr), [`backlog`](#tmrw-backlog), [`goal`](#tmrw-goal), [`ticket`](#tmrw-ticket), [`autopilot`](#tmrw-autopilot), [`skills`](#tmrw-skills), [`schedule`](#tmrw-schedule), [`trigger`](#tmrw-trigger), [`queue`](#tmrw-queue), [`daemon`](#tmrw-daemon), [`project`](#tmrw-project), [`group`](#tmrw-group), [`remote`](#tmrw-remote), [`teleport`](#tmrw-teleport), [`worker`](#tmrw-worker), [`attach`](#tmrw-attach), [`logs`](#tmrw-logs), [`stop`](#tmrw-stop), [`rm`](#tmrw-rm), [`batch`](#tmrw-batch), [`workflow`](#tmrw-workflow), [`respawn`](#tmrw-respawn), [`agents`](#tmrw-agents), [`apply`](#tmrw-apply), [`serve`](#tmrw-serve), [`exec`](#tmrw-exec), [`session`](#tmrw-session), [`debug`](#tmrw-debug), [`db`](#tmrw-db), [`purge`](#tmrw-purge), [`agent`](#tmrw-agent), [`usage`](#tmrw-usage), [`stats`](#tmrw-stats), [`auto-mode`](#tmrw-auto-mode), [`auto`](#tmrw-auto), [`run`](#tmrw-run), [`review`](#tmrw-review), [`resume`](#tmrw-resume), [`fork`](#tmrw-fork), [`archive`](#tmrw-archive), [`unarchive`](#tmrw-unarchive), [`sandbox`](#tmrw-sandbox), [`capture`](#tmrw-capture), [`completion`](#tmrw-completion).
 
 ## tmrw login
 
@@ -2597,6 +2598,21 @@ tmrw sandbox [OPTIONS] <COMMAND>...
 | `--network` |  |  |  | Let the command reach the network |
 | `--add-dir` | `<DIR>` |  |  | Another writable directory |
 | `<COMMAND>...` |  |  |  | The command and its arguments |
+
+## tmrw capture
+
+Capture a page with a headless Chromium: desktop, mobile and dark, whole page, with the errors of its console; without a URL, the browser it would use (downloaded if needed)
+
+```text
+tmrw capture [OPTIONS] [URL]
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `[URL]` |  |  |  | The page, often the local address of the dev server (waited for up to a minute) |
+| `--out` | `<PATH>` |  |  | A `.png` file for one capture, else a folder for desktop.png (1440 px), mobile.png (390 px) and dark.png |
+| `--width` | `<PX>` |  |  | The width of the one capture of a `.png`, in CSS pixels |
+| `--dark` |  |  |  | The one capture of a `.png` in the dark theme (`prefers-color-scheme: dark`) |
 
 ## tmrw completion
 

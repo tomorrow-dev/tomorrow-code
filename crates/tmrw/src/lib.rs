@@ -13,6 +13,7 @@ pub mod auto_mode_cli;
 pub mod backlog_cli;
 pub mod bench;
 mod bootstrap;
+pub mod capture;
 pub mod cli;
 pub mod daemon;
 pub mod debug;

@@ -1180,6 +1180,10 @@ impl Permissions {
                     .filter(|dir| dir.starts_with(home))
                     .cloned(),
             );
+            // `tmrw capture` runs the headless browser tmrw downloaded into its data.
+            if let Ok(dirs) = tmrw_config::Dirs::from_env() {
+                allow_read.push(dirs.data().join("browser"));
+            }
         }
         let tls = settings.tls_terminate().map(|tls| {
             tmrw_sandbox::TlsTerminate::new(
