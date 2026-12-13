@@ -7,7 +7,11 @@ import type { DecidedForYou } from "../gen/DecidedForYou";
 import type { Decision } from "../gen/Decision";
 import { say, t } from "../i18n";
 import { Rich } from "../pages/session/Rich";
+import { navigate } from "../router";
 import { Icon } from "../shell/Icon";
+import { toast } from "../ui";
+import { type Act, ActionMenu, useActionMenu } from "../ui/ActionMenu";
+import { defineActions } from "../ui/actions";
 import { Empty } from "../ui/Empty";
 import { Panel } from "../ui/Panel";
 import { notices } from "./Activity";
@@ -36,9 +40,44 @@ function tell(d: Decision): Told {
     : { d, text, detail: null };
 }
 
+const copy = (text: string) => void navigator.clipboard?.writeText(text).then(() => toast(t("act.copied")));
+
+/** The actions of a notification (ADR 0024): change what was decided for you, open the session it comes from, copy
+ * it. */
+const noticeActs = defineActions(
+  "notification",
+  (n: { text: string; session?: string | null; decided?: DecidedForYou }): Act[] => {
+    const out: Act[] = [];
+    const d = n.decided;
+    if (d) out.push({ id: "change", label: t("act.change"), icon: "undo", run: () => void undoDecided(d) });
+    const s = n.session;
+    if (s)
+      out.push({
+        id: "session",
+        label: t("act.open_session"),
+        icon: "chat",
+        run: () => {
+          closeActivity();
+          navigate(`/session?s=${s}`);
+        },
+      });
+    out.push({ id: "copy", label: t("act.copy"), icon: "clip", run: () => copy(n.text) });
+    return out;
+  },
+);
+type NoticeOf = Parameters<typeof noticeActs>[0];
+
 function Decided(props: { d: DecidedForYou; now: number }) {
+  const menu = useActionMenu<NoticeOf>(noticeActs);
+  const of = (): NoticeOf => ({
+    text: props.d.chosen ? `${say(props.d.title)} : ${say(props.d.chosen)}` : say(props.d.title),
+    decided: props.d,
+  });
   return (
-    <li class="act-line" data-state="decided">
+    <li class="act-line" data-state="decided" {...menu.on(of())}>
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={noticeActs(m().of)} close={menu.close} />}
+      </Show>
       <span class="act-ico">
         <Icon name="wand" />
       </span>
@@ -73,8 +112,13 @@ function Decided(props: { d: DecidedForYou; now: number }) {
 }
 
 function Notice(props: { n: Told; now: number }) {
+  const menu = useActionMenu<NoticeOf>(noticeActs);
+  const of = (): NoticeOf => ({ text: props.n.text, session: props.n.d.session });
   return (
-    <li class="act-line" data-state="notice">
+    <li class="act-line" data-state="notice" {...menu.on(of())}>
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={noticeActs(m().of)} close={menu.close} />}
+      </Show>
       <span class="act-ico">
         <Icon name="bell" />
       </span>

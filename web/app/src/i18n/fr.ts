@@ -55,6 +55,8 @@ export const fr = {
   "acc.capacity": "Voir la consommation",
   "acc.settings": "Réglages des comptes",
   "acc.copy": "Copier le nom",
+  "act.copy": "Copier",
+  "act.open_session": "Ouvrir la session",
   "act.copied": "Copié",
   "pa.open": "Ouvrir",
   "pa.work": "Ouvrir Travail",

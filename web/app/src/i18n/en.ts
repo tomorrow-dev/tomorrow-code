@@ -55,6 +55,8 @@ export const en: Record<CoreKey, string> = {
   "acc.capacity": "See the usage",
   "acc.settings": "Account settings",
   "acc.copy": "Copy the name",
+  "act.copy": "Copy",
+  "act.open_session": "Open the session",
   "act.copied": "Copied",
   "pa.open": "Open",
   "pa.work": "Open Work",
