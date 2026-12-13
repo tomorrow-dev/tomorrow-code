@@ -461,6 +461,27 @@ fn checkout_of(worktree: &Path) -> Option<(PathBuf, String)> {
     Some((PathBuf::from(root), branch))
 }
 
+/// Why a merge cannot run: the project folder is on no branch to deliver into. The cause and
+/// what the person does about it follow: neither the agent of the step nor a supervisor can.
+pub(super) const OFF_BRANCH: &str = "the project folder is not on a branch to deliver into: ";
+
+/// Why the project folder `root` is on no branch, and how the person puts it back on one.
+fn off_branch_cause(root: &Path) -> String {
+    let Some(dir) = git(root, &["rev-parse", "--absolute-git-dir"]) else {
+        return format!("{} is not a git repository", root.display());
+    };
+    let dir = PathBuf::from(dir.trim());
+    let head = git(root, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
+    let head = head.trim();
+    if dir.join("rebase-merge").is_dir() || dir.join("rebase-apply").is_dir() {
+        "a rebase is in progress in it: finish it (git rebase --continue) or cancel it (git rebase --abort)".to_owned()
+    } else if dir.join("BISECT_LOG").is_file() {
+        "a bisect is in progress in it: end it (git bisect reset)".to_owned()
+    } else {
+        format!("its HEAD is detached at {head}: put it back on its branch (git switch <branch>)")
+    }
+}
+
 /// Puts the worktree of a step back at `worktree` from its `branch`, when the folder is gone but
 /// the branch stays, or comes back from its archive under `refs/archive/` (a cleanup by hand that
 /// saved the work) when that archive brings something to the main branch; whether it did.
@@ -617,7 +638,9 @@ fn commit_pending(worktree: &Path, title: Option<&str>) {
 fn merge_locally(worktree: &Path, root: &Path, title: Option<&str>) -> Result<String, String> {
     commit_pending(worktree, title);
     commit_artifacts(worktree);
-    checkout_of(root).ok_or("the project folder is not on a branch to deliver into")?;
+    if checkout_of(root).is_none() {
+        return Err(format!("{OFF_BRANCH}{}", off_branch_cause(root)));
+    }
     let dirty = dirty_base(root);
     if !dirty.is_empty() {
         return Err(format!("{DIRTY_BASE}{}", dirty.join(", ")));

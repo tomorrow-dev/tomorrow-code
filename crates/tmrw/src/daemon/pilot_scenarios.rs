@@ -613,5 +613,44 @@ fn a_failed_step_beside_a_merged_one_goes_to_the_person_and_never_reads_done() {
     }
 }
 
+/// 18. The project folder is on no branch (khto on brained: « Fusionner » answered 8 times on « the
+/// project folder is not on a branch »): the question names the real cause and how to settle it,
+/// once. Answered without putting the folder back, the same failure blocks the item on that cause
+/// instead of asking again; put back on its branch, the step delivers.
+#[test]
+fn a_project_folder_on_no_branch_names_its_cause_once_and_never_loops() {
+    for fixed in [false, true] {
+        let mut bench = Bench::new();
+        let id = bench.item("Detached folder", &[]);
+        let step = bench.file(&id);
+        bench.work(step);
+        git(&bench.root, &["checkout", "-q", "--detach"]).unwrap();
+        bench.end(step, false, None);
+        bench.beat();
+        let hold = bench.merge_question(step).question["hold"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(
+            hold.contains("HEAD is detached at") && hold.contains("git switch"),
+            "{hold}"
+        );
+        assert!(!bench.on_main(&id));
+        if fixed {
+            git(&bench.root, &["switch", "-q", "main"]).unwrap();
+        }
+        bench.answer_merge(step, json!({ "choice": "merge" }));
+        bench.beat();
+        bench.beat();
+        assert!(bench.merge_questions().is_empty(), "never asked again");
+        bench.check();
+        if fixed {
+            assert_eq!(bench.status(&id), Status::Done);
+        } else {
+            assert_eq!(bench.status(&id), Status::Blocked);
+        }
+    }
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

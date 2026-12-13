@@ -50,6 +50,8 @@ const RELAUNCH: &str = "Relancer l'étape";
 const ABANDON: &str = "Abandonner";
 /// The same merge failure this many times in a row stops the retries: the failure path takes it.
 const MERGE_REPEATS: u32 = 3;
+/// How the run of a step whose project folder kept it from merging ends: the person settles it.
+const FOLDER_BLOCKS: &str = "blocked by the project folder: ";
 const SUPERVISION_OF: &str = "supervision of node ";
 const PACED_PROVIDER: &str = "anthropic";
 /// The answer « Ne pas fusionner » gives a merge: the agent works again with the reason.
@@ -1622,6 +1624,7 @@ impl Executor {
         if let Err(reason) = &merged
             && pr.worktree.is_some()
             && review::dirty_files(reason).is_empty()
+            && !reason.starts_with(review::OFF_BRANCH)
         {
             merged = self.settle_base(pr, &worktree, reason)?;
         }
@@ -1701,6 +1704,44 @@ impl Executor {
                     node: pr.id.0,
                     reason,
                 });
+            }
+            // The project folder is on no branch (a rebase in progress, a detached HEAD): only the
+            // person can put it back, neither the agent nor a supervisor. « À toi » says the cause;
+            // the same cause again after their answer is not asked once more: the item waits
+            // blocked on it.
+            Err(reason) if reason.starts_with(review::OFF_BRANCH) => {
+                if self.merge_failed_before(pr, &reason) {
+                    self.log_line(&format!(
+                        "[autonomy] node {} still does not merge, blocked: {reason}",
+                        pr.id.0
+                    ));
+                    self.graph.finish(
+                        pr.id,
+                        false,
+                        Self::run_of(pr, session, &format!("{FOLDER_BLOCKS}{reason}")),
+                    )?;
+                    // Blocked, not given back to start again.
+                    self.reported.insert(pr.id);
+                    if let Some(ticket) = pr.ticket.as_deref() {
+                        self.transitions
+                            .record(ticket, Change::Blocked(reason.clone()));
+                    }
+                    self.publish(&Event::TaskFinished {
+                        node: pr.id.0,
+                        success: false,
+                    });
+                } else {
+                    self.log_line(&format!("[autonomy] node {} waits: {reason}", pr.id.0));
+                    self.ask_merge(
+                        pr,
+                        &Self::mission_of(pr),
+                        &format!("does not merge: {reason}"),
+                    )?;
+                    self.publish(&Event::TaskParked {
+                        node: pr.id.0,
+                        reason,
+                    });
+                }
             }
             // The same failure again and again: no more retries at each tick, the supervisor looks
             // at it once, then the step fails and its item goes to the person.
@@ -1825,6 +1866,18 @@ impl Executor {
             Self::pr_title(pr).as_deref(),
             Self::pr_body(pr).as_deref(),
         ))
+    }
+
+    /// Whether the merge of `pr` failed on `reason` at least twice in a row: noted already by
+    /// [`Self::merge_failed_again`] for this failure, so it is not the first.
+    fn merge_failed_before(&self, pr: &TaskNode, reason: &str) -> bool {
+        std::fs::read_to_string(review::side_file(&self.journal, "merge-error", pr.id.0))
+            .ok()
+            .and_then(|text| {
+                let (count, last) = text.split_once('\n')?;
+                (last == reason).then(|| count.parse::<u32>().ok())?
+            })
+            .is_some_and(|count| count >= 2)
     }
 
     /// Notes that the merge of `pr` failed on `reason`; whether it failed on it
@@ -4437,7 +4490,9 @@ fn half_merged_failures(graph: &TaskGraph) -> Vec<TaskNode> {
         })
         .filter(|node| {
             let issue = last_issue(graph, node.id);
-            !issue.starts_with(super::relaunch::WAITS_FOR) && !issue.starts_with("abandoned")
+            !issue.starts_with(super::relaunch::WAITS_FOR)
+                && !issue.starts_with("abandoned")
+                && !issue.starts_with(FOLDER_BLOCKS)
         })
         .cloned()
         .collect()
