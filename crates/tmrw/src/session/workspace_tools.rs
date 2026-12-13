@@ -5,7 +5,8 @@
 //! the [`Guarded`](super::permissions::Guarded) around it, on the same paths.
 //!
 //! [`serve`] is that server: the binary started inside the workspace, which runs the same tools at
-//! the workspace path, and integrates the agent's work there at the end of its task.
+//! the workspace path, and integrates the agent's work there at the end of its task. Its Bash runs
+//! in a sandbox there when the host's is on, attached to the host's proxy.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -117,9 +118,20 @@ pub fn serve(work: PathBuf) -> std::process::ExitCode {
         return std::process::ExitCode::FAILURE;
     };
     let files = FileState::default();
+    // With the host's proxy, the commands run under bwrap and seccomp here, and go out through it.
+    let bash = match tmrw_workspace::server_proxy() {
+        Some(socket) => match tmrw_sandbox::Sandbox::attached(work.clone(), &socket) {
+            Ok(sandbox) => Bash::sandboxed(work.clone(), Arc::new(sandbox)),
+            Err(error) => {
+                eprintln!("the sandbox of the workspace cannot start: {}", error.0);
+                return std::process::ExitCode::FAILURE;
+            }
+        },
+        None => Bash::new(work.clone()),
+    };
     let tools: Arc<HashMap<String, Arc<dyn Tool>>> = Arc::new(
         [
-            Arc::new(Bash::new(work.clone())) as Arc<dyn Tool>,
+            Arc::new(bash) as Arc<dyn Tool>,
             Arc::new(Read::new(files.clone())),
             Arc::new(Write::new(files.clone())),
             Arc::new(Edit::new(files)),

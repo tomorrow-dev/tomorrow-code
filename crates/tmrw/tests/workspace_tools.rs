@@ -30,6 +30,9 @@ fn git(dir: &std::path::Path, args: &[&str]) {
 }
 
 fn main() {
+    if let Some(code) = tmrw_sandbox::run_helper() {
+        std::process::exit(code.into());
+    }
     if let Some(code) = tmrw_workspace::run_helper() {
         std::process::exit(code);
     }
@@ -40,6 +43,7 @@ fn main() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     runtime.block_on(the_tools_share_the_workspace_and_leave_the_host_alone());
     runtime.block_on(committed_work_is_integrated_into_main());
+    runtime.block_on(the_sandbox_holds_inside_the_workspace());
 }
 
 async fn the_tools_share_the_workspace_and_leave_the_host_alone() {
@@ -66,7 +70,7 @@ async fn the_tools_share_the_workspace_and_leave_the_host_alone() {
         )
         .await
         .unwrap();
-    let server = ToolServer::start(&*workspace).unwrap();
+    let server = ToolServer::start(&*workspace, None).unwrap();
     let file = workspace.path().join("new.txt");
     let file = file.to_str().unwrap();
 
@@ -131,7 +135,7 @@ async fn committed_work_is_integrated_into_main() {
         )
         .await
         .unwrap();
-    let server = ToolServer::start(&*workspace).unwrap();
+    let server = ToolServer::start(&*workspace, None).unwrap();
     let file = workspace.path().join("done.txt");
     server
         .call(
@@ -161,4 +165,63 @@ async fn committed_work_is_integrated_into_main() {
         .unwrap();
     assert_eq!(String::from_utf8_lossy(&show.stdout), "done\n");
     eprintln!("ok: committed work is integrated");
+}
+
+/// Refuses every host but one, as a gate that asks the person would.
+struct OnlyExample;
+
+impl tmrw_sandbox::Gate for OnlyExample {
+    fn check<'a>(&'a self, host: &'a str, _port: u16) -> tmrw_sandbox::Checking<'a> {
+        let verdict = match host {
+            "example.com" => tmrw_sandbox::Verdict::Allow,
+            _ => tmrw_sandbox::Verdict::Deny(format!("{host}: refused")),
+        };
+        Box::pin(std::future::ready(verdict))
+    }
+}
+
+async fn the_sandbox_holds_inside_the_workspace() {
+    let choice = <dyn Workspace>::choose();
+    if choice.fallback().is_some() {
+        return;
+    }
+    let home = tempfile::tempdir().unwrap();
+    let config =
+        tmrw_sandbox::Config::new(home.path().to_path_buf(), std::sync::Arc::new(OnlyExample))
+            .unwrap();
+    let sandbox = match tmrw_sandbox::Sandbox::new(config) {
+        Ok(sandbox) => sandbox,
+        Err(error) => {
+            eprintln!("skipped: {}", error.0);
+            return;
+        }
+    };
+    let socket = sandbox.proxy_socket().await.unwrap();
+    let repo = tempfile::tempdir().unwrap();
+    let root = repo.path();
+    git(root, &["init", "-q"]);
+    std::fs::write(root.join("README"), "base\n").unwrap();
+    git(root, &["add", "README"]);
+    git(root, &["commit", "-qm", "base"]);
+    let worktrees = Worktrees::new(tmrw_hooks::Hooks::default(), WorktreeSettings::default());
+    let workspace = choice
+        .create(Spec { root, name: "agent-sandbox" }, &worktrees)
+        .await
+        .unwrap();
+    let server = ToolServer::start(&*workspace, Some(&socket)).unwrap();
+    let shell = server
+        .call(
+            "Bash",
+            json!({"command": "echo w > made.txt && cat made.txt; echo $TMRW_SANDBOX; \
+                touch /usr/tmrw-escape 2>&1 || echo ro-ok; \
+                curl -s -o /dev/null -w '%{http_code}' https://refused.invalid/ || echo net-refused"}),
+        )
+        .await
+        .unwrap();
+    server.stop().await;
+    workspace.destroy().await.unwrap();
+    assert!(shell.contains('w') && shell.contains('1'), "{shell}");
+    assert!(shell.contains("ro-ok"), "{shell}");
+    assert!(shell.contains("net-refused") || shell.contains("403"), "{shell}");
+    eprintln!("ok: the sandbox holds inside the workspace");
 }

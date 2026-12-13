@@ -12,11 +12,12 @@
 //! those of the launch.
 //!
 //! The workspace is chosen by [`Choice`] (ADR 0021), only when `worktree.tomorrowSource: true` is
-//! set (off by default; without it, every isolated agent gets a git worktree as above). Where the
+//! set (on by default; `false` gives every isolated agent a git worktree as above). Where the
 //! machine supports Tomorrow Source, the agent then gets a workspace instead: an overlay mounted in a namespace of its own, at the same
 //! path for every agent, where a server started inside it runs the agent's Bash, Read, Edit,
-//! Write, Glob and Grep ([`super::workspace_tools`]). The permissions take its path as it is; the
-//! sandbox does not apply inside it yet. When the agent ends its turn, a workspace it changed is
+//! Write, Glob and Grep ([`super::workspace_tools`]). The permissions take its path as it is; when
+//! the sandbox is on, the Bash commands run under bwrap and seccomp inside the workspace and go out
+//! through the host's proxy, which asks the same gate. When the agent ends its turn, a workspace it changed is
 //! integrated by `tsrc integrate` ([`AgentWorktrees::integrate`]); what stops it (uncommitted
 //! files, a conflict, a red verification) goes back to the same agent for another turn. At the
 //! end of the task, the server stops and the workspace goes when it is integrated or unchanged;
@@ -152,7 +153,7 @@ pub(crate) struct AgentWorktrees {
     /// The servers of their tools, which the tools read.
     servers: WorkspaceServers,
     /// Tomorrow Source workspaces are made where the machine supports them: `worktree.tomorrowSource`,
-    /// off by default.
+    /// on by default.
     workspaces_allowed: bool,
     /// The session was told why its agents work in worktrees.
     told: Arc<AtomicBool>,
@@ -225,7 +226,14 @@ impl AgentWorktrees {
         };
         let workspace = choice().await.create(spec, &self.service).await?;
         let path = workspace.path().to_path_buf();
-        let started = ToolServer::start(&*workspace).and_then(|server| {
+        let proxy = match permissions.sandbox_source().current() {
+            Some(sandbox) => sandbox.proxy_socket().await.map(Some),
+            None => Ok(None),
+        };
+        let started = proxy
+            .map_err(|error| format!("the sandbox proxy: {error}"))
+            .and_then(|proxy| ToolServer::start(&*workspace, proxy.as_deref()))
+            .and_then(|server| {
             Worktree::new(&path, &path.join(".git"))
                 .map_err(|error| error.to_string())
                 .and_then(|sandboxed| permissions.enter_workspace(child, sandboxed))

@@ -36,6 +36,9 @@ use crate::scope::Scope;
 const SERVER: &str = "__tmrw-workspace-tools";
 /// The tool of the server that integrates the workspace's work, at the end of the agent's task.
 pub const INTEGRATE: &str = "__integrate";
+/// The variable that gives the server the socket of the host's sandbox proxy: its Bash commands
+/// run sandboxed inside the workspace and go out through it.
+const PROXY: &str = "TMRW_WORKSPACE_PROXY";
 /// How long the server has to end its commands once its stdin closes.
 const GRACE: Duration = Duration::from_secs(5);
 
@@ -51,11 +54,13 @@ pub struct ToolServer {
 }
 
 impl ToolServer {
-    /// Starts the current binary as the tool server of `workspace`, inside it.
+    /// Starts the current binary as the tool server of `workspace`, inside it. With `proxy`, the
+    /// socket of the host's sandbox proxy, its Bash commands run in a sandbox that goes out
+    /// through it ([`server_proxy`]).
     ///
     /// # Errors
     /// The binary cannot be found or started.
-    pub fn start(workspace: &dyn Workspace) -> Result<Self, String> {
+    pub fn start(workspace: &dyn Workspace, proxy: Option<&Path>) -> Result<Self, String> {
         let exe = std::env::current_exe().map_err(|error| error.to_string())?;
         let argv = [
             exe.into_os_string(),
@@ -63,6 +68,10 @@ impl ToolServer {
             workspace.path().as_os_str().to_owned(),
         ];
         let mut server = workspace.command(&argv)?;
+        match proxy {
+            Some(socket) => server.env(PROXY, socket),
+            None => server.env_remove(PROXY),
+        };
         // The scope wraps the entry into the workspace, so its caps cover every command of the agent.
         if let Some(scope) = Scope::from_env() {
             server = scope.wrap(&server);
@@ -174,6 +183,12 @@ async fn read_answers(stdout: tokio::process::ChildStdout, pending: Pending) {
 pub fn server_dir() -> Option<PathBuf> {
     let mut args = std::env::args_os().skip(1);
     (args.next().as_deref() == Some(SERVER.as_ref())).then(|| args.next().map(PathBuf::from))?
+}
+
+/// In the tool server: the socket of the host's sandbox proxy, when its commands are sandboxed.
+#[must_use]
+pub fn server_proxy() -> Option<PathBuf> {
+    std::env::var_os(PROXY).map(PathBuf::from)
 }
 
 /// Serves the calls read on stdin with `call`, each in its own task, until stdin closes.

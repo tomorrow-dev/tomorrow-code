@@ -61,7 +61,12 @@ impl Scope {
             ]);
         }
         wrapped.push("--".into());
-        wrapped.push(command.get_program().to_owned());
+        // `systemd-run` would resolve `/proc/self/exe` as itself: the helper of tsrc-ws is this binary.
+        let program = command.get_program();
+        match std::env::current_exe() {
+            Ok(exe) if program == "/proc/self/exe" => wrapped.push(exe.into_os_string()),
+            _ => wrapped.push(program.to_owned()),
+        }
         wrapped.extend(command.get_args().map(ToOwned::to_owned));
         wrapped
     }

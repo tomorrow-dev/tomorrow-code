@@ -157,7 +157,7 @@ impl crate::Gate for Online {
 }
 
 /// Refuses every connection.
-struct Offline;
+pub(crate) struct Offline;
 
 impl crate::Gate for Offline {
     fn check<'a>(&'a self, host: &'a str, port: u16) -> crate::Checking<'a> {

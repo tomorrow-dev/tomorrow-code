@@ -20,7 +20,7 @@ mod scope;
 mod seccomp;
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, OnceLock};
 
@@ -124,6 +124,9 @@ pub struct Sandbox {
     /// What the person is told about the settings the sandbox could not apply.
     notes: Vec<String>,
     serving: OnceCell<JoinHandle<()>>,
+    /// The commands reach this proxy of another sandbox instead of their own: a workspace's
+    /// sandbox, whose proxy runs on the host ([`Sandbox::attached`]).
+    upstream: bool,
 }
 
 impl Drop for Sandbox {
@@ -234,9 +237,42 @@ impl Sandbox {
             helper,
             runtime,
             serving: OnceCell::new(),
+            upstream: false,
         };
         sandbox.probe()?;
         Ok(sandbox)
+    }
+
+    /// A sandbox writing in `cwd` whose commands go out through the proxy listening on `socket`,
+    /// served by another sandbox ([`Sandbox::proxy_socket`]), which decides on each connection:
+    /// a Tomorrow Source workspace's, whose proxy runs on the host.
+    pub fn attached(cwd: PathBuf, socket: &Path) -> Result<Self, Unavailable> {
+        let config = Config::new(cwd, Arc::new(config::Offline))
+            .map_err(|error| Unavailable(error.to_string()))?;
+        let mut sandbox = Self::new(config)?;
+        std::os::unix::fs::symlink(socket, sandbox.runtime.path().join("proxy.sock"))
+            .map_err(|error| Unavailable(format!("cannot reach the proxy: {error}")))?;
+        sandbox.upstream = true;
+        Ok(sandbox)
+    }
+
+    /// The socket of the proxy, served from now on: what [`Sandbox::attached`] connects to.
+    pub async fn proxy_socket(&self) -> std::io::Result<PathBuf> {
+        self.serve().await?;
+        Ok(self.runtime.path().join("proxy.sock"))
+    }
+
+    async fn serve(&self) -> std::io::Result<()> {
+        if self.upstream {
+            return Ok(());
+        }
+        self.serving
+            .get_or_try_init(|| async {
+                let listener = UnixListener::bind(self.runtime.path().join("proxy.sock"))?;
+                Ok::<_, std::io::Error>(tokio::spawn(self.proxy.clone().serve(listener)))
+            })
+            .await?;
+        Ok(())
     }
 
     /// The settings the sandbox could not apply, one warning each.
@@ -310,12 +346,7 @@ impl Sandbox {
         worktree: Option<&Worktree>,
         hosts: Vec<String>,
     ) -> std::io::Result<(Command, Run)> {
-        self.serving
-            .get_or_try_init(|| async {
-                let listener = UnixListener::bind(self.runtime.path().join("proxy.sock"))?;
-                Ok::<_, std::io::Error>(tokio::spawn(self.proxy.clone().serve(listener)))
-            })
-            .await?;
+        self.serve().await?;
         let plan = match worktree {
             Some(worktree) => self.arguments(&self.fs.in_worktree(worktree), script),
             None => self.arguments(&self.fs, script),

@@ -26,7 +26,7 @@ pub struct WorktreeSettings {
     /// `worktree.poolDiskGb`: ignored files of the free places are purged above it.
     pub pool_disk_gb: u64,
     /// `worktree.tomorrowSource`: isolated subagents get a Tomorrow Source workspace where the
-    /// machine supports it (ADR 0021). Off by default until its sandbox and integration land.
+    /// machine supports it (ADR 0021). On by default; the machine falls back to git worktrees.
     pub tomorrow_source: bool,
 }
 
@@ -38,7 +38,7 @@ impl Default for WorktreeSettings {
             symlink_directories: Vec::new(),
             pool: None,
             pool_disk_gb: 20,
-            tomorrow_source: false,
+            tomorrow_source: true,
         }
     }
 }
@@ -128,7 +128,7 @@ mod tests {
         assert_eq!(settings.sparse_paths, ["src"]);
         assert_eq!(settings.pool, Some(3));
         assert_eq!(settings.pool_disk_gb, 20);
-        assert!(!settings.tomorrow_source);
+        assert!(settings.tomorrow_source);
     }
 
     #[test]
