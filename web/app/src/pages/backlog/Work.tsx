@@ -27,6 +27,7 @@ import { inScope, scopedProject } from "../../shell/scope";
 import { ask as prompt, toast } from "../../ui";
 import { ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { PageHeader } from "../../ui/PageHeader";
+import { panelWidth } from "../../ui/Panel";
 import { Skeleton } from "../../ui/Skeleton";
 import { TipOfDay } from "../../ui/TipOfDay";
 import { plainText } from "../session/md";
@@ -792,7 +793,12 @@ export default function Work() {
   createEffect(() => setLastPace(pace()));
 
   return (
-    <main class="wk-page pg-backlog" ref={(el) => el.addEventListener("click", onPickClick, true)}>
+    <main
+      class="wk-page pg-backlog"
+      classList={{ side: !!opened() }}
+      style={opened() ? { "--side": `${panelWidth()}px` } : undefined}
+      ref={(el) => el.addEventListener("click", onPickClick, true)}
+    >
       <p class="sr" role="status" aria-live="polite">
         {heard()}
       </p>

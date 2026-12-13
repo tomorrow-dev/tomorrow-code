@@ -19,6 +19,11 @@ function storedWidth(): number {
   return w >= MIN ? w : DEFAULT;
 }
 
+/** The width of the panels, one for all of them as this device keeps one. */
+const [width, setWidth] = createSignal(storedWidth());
+/** The width a panel takes on screen: a page that keeps its content beside it leaves that much room. */
+export const panelWidth = (): number => clamp(width());
+
 /** What can take the focus in the body of the panel. */
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -54,7 +59,6 @@ export function Panel(props: {
   let closer: HTMLButtonElement | undefined;
   let before: Element | null = null;
   const titleId = createUniqueId();
-  const [width, setWidth] = createSignal(storedWidth());
   const keep = (w: number) => {
     setWidth(clamp(w));
     localStorage.setItem(WIDTH_KEY, String(width()));

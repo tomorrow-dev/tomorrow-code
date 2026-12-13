@@ -864,6 +864,19 @@
 .wk-pad {
   padding: var(--sp-5);
 }
+/* Une fiche ouverte se range à droite sans rien recouvrir : la page lui laisse sa place et le tableau, trop étroit
+   pour ses colonnes, défile de côté. */
+@media (min-width: 641px) {
+  .wk-page.side {
+    padding-right: var(--side);
+  }
+  .wk-page.side .wk-board {
+    overflow-x: auto;
+  }
+  .wk-page.side .wk-board > .wk-col:not(.folded) {
+    flex: 1 0 260px;
+  }
+}
 /* Tableau : quatre colonnes égales, toujours ouvertes, chacune défile. */
 .wk-board {
   flex: 1;
