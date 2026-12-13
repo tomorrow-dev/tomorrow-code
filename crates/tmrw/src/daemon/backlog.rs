@@ -883,6 +883,7 @@ fn web_item(
                 started_at: step.started_at.map(|ms| ms / 1000),
                 ended_at: step.ended_at.map(|ms| ms / 1000),
                 cost_micro_usd: step.cost_micro_usd,
+                tokens: step.tokens,
             })
             .collect(),
     }

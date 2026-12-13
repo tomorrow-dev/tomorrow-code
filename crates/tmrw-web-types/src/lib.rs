@@ -794,6 +794,8 @@ pub struct BacklogStep {
     pub ended_at: Option<i64>,
     /// What its sessions cost so far, in millionths of a dollar.
     pub cost_micro_usd: i64,
+    /// The input and output tokens of its sessions so far, subagents included.
+    pub tokens: i64,
 }
 
 /// An item of `.tmrw/backlog/` of a project.

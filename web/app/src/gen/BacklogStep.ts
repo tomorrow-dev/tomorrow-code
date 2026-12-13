@@ -23,4 +23,8 @@ ended_at: number | null,
 /**
  * What its sessions cost so far, in millionths of a dollar.
  */
-cost_micro_usd: number, };
+cost_micro_usd: number, 
+/**
+ * The input and output tokens of its sessions so far, subagents included.
+ */
+tokens: number, };
