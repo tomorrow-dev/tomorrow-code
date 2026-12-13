@@ -25,6 +25,7 @@ import { navigate, param, project, setProject } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { inScope, inScopeCounts, scopedProject } from "../../shell/scope";
 import { ask as prompt, toast } from "../../ui";
+import { ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { PageHeader } from "../../ui/PageHeader";
 import { Skeleton } from "../../ui/Skeleton";
 import { TipOfDay } from "../../ui/TipOfDay";
@@ -36,6 +37,7 @@ import { BOARD, backlogStamp, bumpBacklog, createBoard, loadBacklog } from "./ba
 import { parseFilter } from "./filter";
 import { covered, duplicates, handled, type KeyAction, keyAction, STATE_OF, typing, workAsked } from "./keys";
 import List, {
+  actionsOf,
   ItemBadge,
   ItemCost,
   ItemDrift,
@@ -98,6 +100,8 @@ function Card(props: {
   open?: (item: BacklogItem) => void;
   /** The items loaded, to say which undelivered one it waits for. */
   all?: BacklogItem[];
+  /** The handlers that open its action menu, right click and long press. */
+  menu?: ReturnType<ReturnType<typeof useActionMenu<BacklogItem>>["on"]>;
 }) {
   const item = () => props.item;
   const subs = () => (props.all ?? []).filter((it) => it.parent === item().id);
@@ -121,6 +125,7 @@ function Card(props: {
       data-id={item().id}
       title={item().estimate ? t("wk.size", { days: item().estimate! }) : undefined}
       aria-current={props.current ? "true" : undefined}
+      {...props.menu}
     >
       <div class="wk-card-top">
         <StatusIcon item={item()} />
@@ -213,6 +218,7 @@ function Skeletons() {
 
 export default function Work() {
   const board = createBoard(scopedProject);
+  const cardMenu = useActionMenu<BacklogItem>();
   /** What the board has loaded, every column. */
   const loaded = createMemo(() =>
     BOARD.flatMap((c) => board.cols()[c].items).filter((i) => inScope(i.project)),
@@ -983,10 +989,23 @@ export default function Work() {
                   <b class="wk-yours-t">{t("wk.yours")}</b>
                   <div class="wk-yours-row">
                     <For each={yours()}>
-                      {(item) => <Card item={item} showProject={!project()} open={open} all={loaded()} />}
+                      {(item) => (
+                        <Card
+                          item={item}
+                          showProject={!project()}
+                          open={open}
+                          all={loaded()}
+                          menu={cardMenu.on(item)}
+                        />
+                      )}
                     </For>
                   </div>
                 </section>
+              </Show>
+              <Show when={cardMenu.menu()}>
+                {(m) => (
+                  <ActionMenu at={m()} acts={actionsOf(m().of, () => open(m().of))} close={cardMenu.close} />
+                )}
               </Show>
               <div class="wk-board" onPointerDown={onPointerDown}>
                 <For each={BOARD}>
@@ -1015,6 +1034,7 @@ export default function Work() {
                                 picked={picked().has(item.id)}
                                 open={open}
                                 all={loaded()}
+                                menu={cardMenu.on(item)}
                               />
                             )}
                           </For>

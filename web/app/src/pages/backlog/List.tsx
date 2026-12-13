@@ -188,7 +188,7 @@ export function More(props: {
 const STARTED = new Set(["doing", "test", "done"]);
 
 /** What can be done on an item from its menu: open it, start it while it is not under way, copy its link, delete it. */
-function actionsOf(item: BacklogItem, open: () => void): Act[] {
+export function actionsOf(item: BacklogItem, open: () => void): Act[] {
   const title = plainText(item.title);
   const after = (ok: boolean, message: string, undo?: () => void) => {
     if (!ok) return;
