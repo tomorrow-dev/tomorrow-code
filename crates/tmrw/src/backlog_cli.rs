@@ -18,7 +18,8 @@ pub enum BacklogCommand {
     /// Check the items and milestones of `.tmrw/backlog` and `.tmrw/roadmap`
     Check,
     /// Convert a backlog file into items of `.tmrw/backlog`, one milestone per section; the
-    /// file is kept
+    /// file is kept. With `tickets.source` naming a tracker, its tickets are read (never written)
+    /// and tmrw becomes the reference once the setting is removed
     Import {
         /// The backlog file, relative to the project (`tickets.source`, else `docs/backlog.md`)
         #[arg(long)]
@@ -360,6 +361,9 @@ fn propose(root: &Path, write: bool, goal: Option<&str>, out: &mut dyn Write) ->
 
 fn import(root: &Path, from: Option<&Path>, out: &mut dyn Write) -> i32 {
     let configured = crate::daemon::tickets_source(root);
+    if from.is_none() && configured.is_remote() {
+        return import_remote(root, &configured, out);
+    }
     let from = from.or(configured.backlog());
     let Some(mut file) = tmrw_work::BacklogFile::locate(root, from) else {
         let _ = writeln!(
@@ -385,6 +389,56 @@ fn import(root: &Path, from: Option<&Path>, out: &mut dyn Write) -> i32 {
             let _ = writeln!(
                 out,
                 "remove `tickets.source` from the settings if it names this file: two sources stop the pilot"
+            );
+            0
+        }
+        Err(error) => {
+            let _ = writeln!(out, "{error}");
+            1
+        }
+    }
+}
+
+/// « Importer et faire de tmrw la référence » (ADR 0023): the tickets of the tracker
+/// `tickets.source` names become items of `.tmrw/backlog`; the tracker is only read. Explicit, per
+/// project: tmrw is the reference once the person removes the setting.
+fn import_remote(
+    root: &Path,
+    setting: &tmrw_work::SourceSetting,
+    out: &mut dyn Write,
+) -> i32 {
+    let label = setting.value().unwrap_or_default();
+    let Some(mut remote) = crate::daemon::remote_of(root, setting) else {
+        let _ = writeln!(out, "{label}: this source cannot be read");
+        return 1;
+    };
+    // On a thread of its own: the command already runs within a runtime.
+    let read = std::thread::scope(|scope| {
+        scope
+            .spawn(|| {
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(|e| tmrw_work::Error::Tracker(e.to_string()))?;
+                runtime.block_on(tmrw_work::TicketSource::snapshot(&mut remote))
+            })
+            .join()
+            .unwrap_or_else(|_| Err(tmrw_work::Error::Tracker("the read stopped".into())))
+    });
+    let store = tmrw_work::TrackedStore::open(root);
+    match read.and_then(|snapshot| store.import(&snapshot)) {
+        Ok(summary) => {
+            let _ = writeln!(
+                out,
+                "imported {} items ({} done, {} to do) and {} milestones from {label} into .tmrw/backlog; nothing was written to it",
+                summary.items,
+                summary.done,
+                summary.items - summary.done,
+                summary.milestones.len(),
+            );
+            let _ = writeln!(
+                out,
+                "remove `tickets.source` from the settings to make tmrw the reference: until then {label} stays the reference"
             );
             0
         }
