@@ -4,9 +4,10 @@ import { asksYou, loadState, refusalQuiet, state } from "../../data";
 import { projectName } from "../../format";
 import type { Project } from "../../gen/Project";
 import { t } from "../../i18n";
-import { href } from "../../router";
+import { href, navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { dismissable, setNewProjectOpen } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Skeleton } from "../../ui/Skeleton";
 import { SetRow } from "./Fields";
@@ -25,11 +26,33 @@ const archive = (id: string) =>
 
 const setSandbox = (id: string, off: boolean) =>
   void act({
-    label: t(off ? "prj.sandbox_offed" : "prj.sandbox_oned", { name: projectName(id) }),
+    label: t(off ? "prj.sandbox_offed" : "prj.sandbox_oned", {
+      name: projectName(id),
+    }),
     target: `project:${id}:sandbox`,
     run: () => refusalQuiet({ cmd: "set_project_sandbox", project: id, off }),
     undo: () => refusalQuiet({ cmd: "set_project_sandbox", project: id, off: !off }),
   });
+
+/** The actions of a project's menu (ADR 0024): open it first, archiving last. */
+const actionsOf = (p: Project): Act[] => [
+  {
+    id: "open",
+    label: t("set.open"),
+    run: () => navigate("/", { project: p.id }),
+  },
+  {
+    id: "sandbox",
+    label: t(p.sandbox_off ? "prj.sandbox_on" : "prj.sandbox_off"),
+    run: () => setSandbox(p.id, !p.sandbox_off),
+  },
+  {
+    id: "archive",
+    label: t("prj.archive"),
+    run: () => archive(p.id),
+    danger: true,
+  },
+];
 
 /** The « … » of a project: what is rarely done to it. */
 function Menu(props: { id: string; sandboxOff: boolean }) {
@@ -92,6 +115,7 @@ export function ProjectsSection() {
   const questions = (project: string) =>
     state.decisions.filter((d) => asksYou(d) && d.project === project).length;
   const projects = () => state.projects.filter((p) => !isCopy(p));
+  const menu = useActionMenu<Project>();
   return (
     <div class="pg-prj">
       <Show when={loadState() === "error"}>
@@ -112,22 +136,24 @@ export function ProjectsSection() {
         </SetRow>
         <For each={projects()}>
           {(p) => (
-            <SetRow
-              class="prj-row"
-              title={projectName(p.id)}
-              hint={`${hostName(p.host)} · ${online(p.host) ? t("prj.online") : t("prj.offline")}`}
-              words={p.path}
-            >
-              <Show when={questions(p.id) > 0}>
-                <a class="prj-q" href={href("/", p.id)}>
-                  {t("prj.questions", { n: questions(p.id) })}
+            <div style={{ display: "contents" }} {...menu.on(p)}>
+              <SetRow
+                class="prj-row"
+                title={projectName(p.id)}
+                hint={`${hostName(p.host)} · ${online(p.host) ? t("prj.online") : t("prj.offline")}`}
+                words={p.path}
+              >
+                <Show when={questions(p.id) > 0}>
+                  <a class="prj-q" href={href("/", p.id)}>
+                    {t("prj.questions", { n: questions(p.id) })}
+                  </a>
+                </Show>
+                <a class="btn sm ghost" href={href("/", p.id)}>
+                  {t("set.open")}
                 </a>
-              </Show>
-              <a class="btn sm ghost" href={href("/", p.id)}>
-                {t("set.open")}
-              </a>
-              <Menu id={p.id} sandboxOff={p.sandbox_off} />
-            </SetRow>
+                <Menu id={p.id} sandboxOff={p.sandbox_off} />
+              </SetRow>
+            </div>
           )}
         </For>
         <SetRow title={t("prj.computers")} hint={t("prj.computers_h")}>
@@ -135,6 +161,12 @@ export function ProjectsSection() {
             {t("set.open")}
           </a>
         </SetRow>
+      </Show>
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={actionsOf(m().of)} close={menu.close} />}
+      </Show>
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={actionsOf(m().of)} close={menu.close} />}
       </Show>
     </div>
   );
