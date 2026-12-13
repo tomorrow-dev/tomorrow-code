@@ -29,8 +29,14 @@ impl TicketProgress {
 
     /// The progress of `item` from its sheet: a criterion is proven once a proof is attached.
     pub fn proven(item: &Item) -> Self {
+        Self::proven_at(item, None)
+    }
+
+    /// As [`Self::proven`], the weight recalibrated on `real_cost`, the tokens the journal
+    /// counted for the ticket.
+    pub fn proven_at(item: &Item, real_cost: Option<u64>) -> Self {
         let proven = item.criteria.iter().filter(|c| c.proof.is_some()).count();
-        Self::of(item, proven, None)
+        Self::of(item, proven, real_cost)
     }
 
     /// The estimate of the framing (`budget_tokens`, else the steps of its plan), recalibrated

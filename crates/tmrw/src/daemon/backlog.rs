@@ -132,6 +132,19 @@ pub(super) fn read(
             continue;
         };
         let project = root.display().to_string();
+        // The tokens the journal counted for each ticket recalibrate its weight once delivered.
+        let real: std::collections::BTreeMap<&str, Option<u64>> = items
+            .iter()
+            .map(|item| {
+                let tokens: i64 = steps
+                    .get(&ticket(root, &item.id))
+                    .map_or(0, |steps| steps.iter().map(|step| step.tokens).sum());
+                (item.id.as_str(), u64::try_from(tokens).ok().filter(|&t| t > 0))
+            })
+            .collect();
+        let weighed = |item: &Item| {
+            TicketProgress::proven_at(item, real.get(item.id.as_str()).copied().flatten())
+        };
         if let Some(stage) = crate::first_run::stage(root) {
             backlog.first_run.push(FirstRunAt {
                 project: project.clone(),
@@ -151,7 +164,7 @@ pub(super) fn read(
                         .count(),
                 );
                 let tickets: Vec<TicketProgress> =
-                    mine.clone().map(TicketProgress::proven).collect();
+                    mine.clone().map(weighed).collect();
                 let total = count(mine.count());
                 // « On track » needs a date to be on track for: without one, only a finished
                 // milestone or a trouble (stalled, blocked, over its appetite) is told.
@@ -193,7 +206,7 @@ pub(super) fn read(
             }
             web
         }));
-        let tickets: Vec<TicketProgress> = items.iter().map(TicketProgress::proven).collect();
+        let tickets: Vec<TicketProgress> = items.iter().map(weighed).collect();
         if !tickets.is_empty() {
             backlog.progress.insert(project.clone(), web_progress(&tickets));
         }
