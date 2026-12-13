@@ -49,6 +49,13 @@ impl Scripted {
 
 impl Provider for Scripted {
     fn stream(&self, request: Request) -> BoxStream<'static, Result<StreamEvent, ProviderError>> {
+        // The ping that warms the cache of a new session (35fa90811) takes no scripted reply.
+        let ping = request.messages.iter().last().is_some_and(|message| {
+            format!("{message:?}").contains("Keep-alive: no answer is needed")
+        });
+        if ping {
+            return stream::iter(answer("").0).boxed();
+        }
         self.requests.lock().unwrap().push(request);
         let (script, hang) = self.scripts.lock().unwrap().pop_front().unwrap_or_default();
         let events = stream::iter(script);
