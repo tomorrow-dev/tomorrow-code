@@ -208,6 +208,21 @@ impl Sheet {
             .filter(|framed| Some(*framed) != self.goal.as_deref())
     }
 
+    /// What is already settled for the item: each decision answered (`question → answer`), then
+    /// each assumption the framing took instead of asking.
+    pub fn decided(&self) -> Vec<String> {
+        self.decisions
+            .iter()
+            .filter_map(|decision| {
+                decision
+                    .answer
+                    .as_ref()
+                    .map(|answer| format!("{} → {answer}", decision.question))
+            })
+            .chain(self.assumptions.iter().cloned())
+            .collect()
+    }
+
     /// What a session that serves the item reads once, at its start (6 lines at most): the goal,
     /// when it is done, the decisions and assumptions taken, the open decisions, the budget, and
     /// where a question goes. Empty for a
@@ -414,6 +429,7 @@ mod tests {
         assert!(brief.contains("Open decisions: which? (recommended: a)"));
         assert!(brief.contains("Decided: done? → yes"));
         assert!(brief.contains("Assumed (decided): sync? → no"));
+        assert_eq!(sheet.decided(), ["done? → yes", "sync? → no"]);
         assert_eq!(brief, sheet.clone().brief());
     }
 

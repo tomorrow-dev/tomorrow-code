@@ -342,10 +342,21 @@ fn only_the_irreversible_question_is_asked_the_others_are_assumed_on_the_sheet()
     }
     bench.framing_beat();
     assert_eq!(bench.ready_steps(&id).len(), 2, "the first step starts too");
-    bench.frame(&id, "Notes en ligne de commande", &plan);
+    let again = bench.frame(&id, "Notes en ligne de commande", &plan);
     assert!(
         bench.questions(&id).is_empty(),
         "a decided question is not asked again"
     );
+    // The planner reads what is settled, so a question worded otherwise is not asked again.
+    let prompt = bench.prompt(again);
+    assert!(
+        prompt.contains("## Already decided for this item"),
+        "{prompt}"
+    );
+    assert!(
+        prompt.contains("- Supprimer les anciennes notes ? → Non"),
+        "{prompt}"
+    );
+    assert!(prompt.contains("- Trier par date ? → Oui"), "{prompt}");
     assert_eq!(bench.item_by_id(&id).sheet.assumptions.len(), 4);
 }

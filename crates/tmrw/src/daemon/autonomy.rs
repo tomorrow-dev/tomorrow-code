@@ -4098,6 +4098,16 @@ impl Executor {
                 node.title
             );
             prompt.push_str(&OfficeContext::of(&cwd).render());
+            let decided = Self::sheet_of(node).decided();
+            if !decided.is_empty() {
+                prompt.push_str(
+                    "\n\n## Already decided for this item\nTake these as given: never ask them \
+                     again, not even in other words.\n",
+                );
+                for line in decided {
+                    prompt.push_str(&format!("- {line}\n"));
+                }
+            }
             let rejection = self.rejection_file(node);
             if let Ok(why) = std::fs::read_to_string(&rejection) {
                 prompt.push_str(&format!(
