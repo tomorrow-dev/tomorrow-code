@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { send } from "../../data";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import { type Key, t } from "../../i18n";
+import { navigate } from "../../router";
 import { toast } from "../../ui";
 import { Empty } from "../../ui/Empty";
 import { plainText } from "../session/md";
@@ -144,7 +145,25 @@ export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogIt
       </div>
       <Show when={unfolded().has(p.n.item.id)}>
         <ol class="gr-steps">
-          <For each={p.n.item.steps}>{(s) => <li class={`gr-step ${s.state}`}>{s.title}</li>}</For>
+          <For each={p.n.item.steps}>
+            {(s) => (
+              <li class={`gr-step ${s.state}`}>
+                <Show when={s.session} fallback={s.title}>
+                  {(sid) => (
+                    <button
+                      type="button"
+                      class="gr-step-go"
+                      title={t(s.state === "waiting_decision" ? "wg.answer" : "wg.open_step")}
+                      onClick={() => navigate(`/session?s=${sid()}`)}
+                    >
+                      {s.title}
+                      <Show when={s.state === "waiting_decision"}> · {t("wg.answer")}</Show>
+                    </button>
+                  )}
+                </Show>
+              </li>
+            )}
+          </For>
         </ol>
       </Show>
     </div>

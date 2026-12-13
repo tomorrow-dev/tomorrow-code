@@ -184,6 +184,8 @@ export const wfr = {
   "wg.critical": "Chemin critique : {n} j",
   "wg.parallel": "{n} ticket(s) peuvent partir en parallèle",
   "wg.link": "Tirer vers le ticket qui doit attendre celui-ci",
+  "wg.answer": "répondre",
+  "wg.open_step": "Ouvrir la session de cette étape",
   "wg.link_from": "Après « {title} »",
   "wg.linked": "« {a} » attend maintenant « {b} »",
 } as const;
@@ -371,6 +373,8 @@ export const wen: Record<keyof typeof wfr, string> = {
   "wg.critical": "Critical path: {n} d",
   "wg.parallel": "{n} ticket(s) can start in parallel",
   "wg.link": "Drag to the ticket that must wait for this one",
+  "wg.answer": "answer",
+  "wg.open_step": "Open this step's session",
   "wg.link_from": "After “{title}”",
   "wg.linked": "“{a}” now waits for “{b}”",
 };

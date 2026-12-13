@@ -1419,6 +1419,18 @@
   text-decoration: line-through;
   opacity: 0.6;
 }
+.gr-step-go {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gr-step-go:hover {
+  text-decoration: underline;
+}
 .gr-step.running,
 .gr-step.waiting_decision {
   font-weight: 600;
