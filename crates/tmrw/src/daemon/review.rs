@@ -381,6 +381,19 @@ fn checkout_of(worktree: &Path) -> Option<(PathBuf, String)> {
     Some((PathBuf::from(root), branch))
 }
 
+/// Whether the branch the checkout `root` stands on holds a delivery of the item `id` that brings
+/// code: a commit titled after its handle (`<id>-…: …`) that changes a file outside `.tmrw/`.
+/// `None` when git cannot tell.
+pub(super) fn delivered_code(root: &Path, id: &str) -> Option<bool> {
+    let pattern = format!("--grep=^{id}[-:]");
+    let files = run_git(root, &["log", "HEAD", "--format=", "--name-only", &pattern]).ok()?;
+    Some(
+        files
+            .lines()
+            .any(|path| !path.is_empty() && !path.starts_with(".tmrw/")),
+    )
+}
+
 fn run_git(dir: &Path, args: &[&str]) -> Result<String, String> {
     let output = Command::new("git")
         .arg("-C")
@@ -870,6 +883,26 @@ mod tests {
         discard(&worktree, "ab12-item-7");
         assert!(!worktree.exists());
         assert_eq!(git(&root, &["branch", "--list", "ab12-item-7"]).unwrap(), "");
+    }
+
+    #[test]
+    fn an_item_is_delivered_only_by_a_commit_of_its_own_that_brings_code() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, _) = local_step(dir.path(), "unused");
+        assert_eq!(delivered_code(&root, "ab12"), Some(false));
+        std::fs::create_dir_all(root.join(".tmrw/backlog")).unwrap();
+        std::fs::write(root.join(".tmrw/backlog/ab12-x.md"), "done").unwrap();
+        run(&root, &["add", "-A"]);
+        run(&root, &["commit", "-q", "-m", "ab12-x: feature"]);
+        assert_eq!(delivered_code(&root, "ab12"), Some(false), "only .tmrw/");
+        std::fs::write(root.join("app.ts"), "x").unwrap();
+        run(&root, &["add", "-A"]);
+        run(&root, &["commit", "-q", "-m", "cd34-y: other"]);
+        assert_eq!(delivered_code(&root, "ab12"), Some(false), "another item");
+        std::fs::write(root.join("app.ts"), "y").unwrap();
+        run(&root, &["add", "-A"]);
+        run(&root, &["commit", "-q", "-m", "ab12-x: feature, second step"]);
+        assert_eq!(delivered_code(&root, "ab12"), Some(true));
     }
 
     #[test]

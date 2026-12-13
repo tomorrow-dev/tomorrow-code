@@ -37,6 +37,8 @@ const BEAT: Duration = Duration::from_secs(5);
 const FOOTPRINTS: &str = "footprints.json";
 /// How often the pilot writes the health of the milestones.
 const HEALTH_EVERY: Duration = Duration::from_secs(60);
+/// How often the done items are checked against the main branch, and the merged worktrees swept.
+const AUDIT_EVERY: Duration = Duration::from_secs(3600);
 /// The provider whose windows pace the engine.
 /// The model of the planner sessions: the strong one.
 /// The title of a supervision node starts with this, then the id of the PR node it looks at.
@@ -105,6 +107,12 @@ pub(super) struct Executor {
     live: super::live_proofs::LiveProofs,
     /// The installs of the shared environments, run off this loop.
     preparations: tmrw_worktree::Preparations,
+    /// When the done items were last checked against the main branch, and whether an item passed
+    /// done since, which asks for a check at the next beat.
+    audited: Instant,
+    audit_due: bool,
+    /// The done items already checked: their delivery stays on the main branch.
+    checked: BTreeSet<String>,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -207,6 +215,9 @@ impl Executor {
             ignited: BTreeSet::new(),
             preparations: tmrw_worktree::Preparations::default(),
             live: super::live_proofs::LiveProofs::default(),
+            audited: Instant::now(),
+            audit_due: true,
+            checked: BTreeSet::new(),
         }
     }
 
@@ -456,6 +467,9 @@ impl Executor {
                     super::backlog::write_health(&roots, &journal, now_secs())
                 })
                 .await;
+            }
+            if self.audit_due || !delivered.is_empty() || self.audited.elapsed() >= AUDIT_EVERY {
+                self.audit_deliveries(&file);
             }
             if self.swept.elapsed() >= super::build_cache::SWEEP_EVERY {
                 self.swept = Instant::now();
@@ -1462,6 +1476,7 @@ impl Executor {
                     self.log_delivery(pr, ticket);
                     self.transitions
                         .record(ticket, Change::Status(Status::Done));
+                    self.audit_due = true;
                 }
                 if broke.is_none() {
                     for step in merged_leftovers(&self.graph, pr) {
@@ -1679,6 +1694,44 @@ impl Executor {
                 updated_at: now,
             })
             .map(|_| ())
+    }
+
+    /// Checks that each item the pilots delivered and the backlog says done has its code on the
+    /// main branch. One without stops the pilot of its project and says why in « À toi »: an
+    /// item done with its work left on a branch is a delivery nobody sees.
+    fn audit_deliveries(&mut self, file: &super::autopilot::ModesFile) {
+        self.audited = Instant::now();
+        self.audit_due = false;
+        let delivered: BTreeSet<String> = self
+            .graph
+            .nodes()
+            .filter(|node| node.kind == NodeKind::Pr && node.state == NodeState::Done)
+            .filter_map(|node| node.ticket.clone())
+            .filter(|ticket| !self.checked.contains(ticket))
+            .filter(|ticket| item_is(ticket, Status::Done))
+            .collect();
+        for ticket in delivered {
+            let Some((root, id)) = super::pilot::tracked_item(&ticket) else {
+                continue;
+            };
+            let Some(code) = review::delivered_code(Path::new(root), id) else {
+                continue;
+            };
+            if !code {
+                let handle = tmrw_work::TrackedStore::open(root)
+                    .handle_of(id)
+                    .unwrap_or_else(|_| id.to_owned());
+                let _ = file.set_pilot(root, tmrw_web_types::Pilot::Off);
+                self.notice_stop(
+                    Path::new(root),
+                    &format!("pilot paused: item {handle} is done with no code on main"),
+                );
+                if let Some(log) = &self.log {
+                    log(&format!("[autonomy] item {handle} is done with no code on main, pilot of {root} paused"));
+                }
+            }
+            self.checked.insert(ticket);
+        }
     }
 
     /// Tells the person through the inbox why the pilot of `root` stopped.
