@@ -36,6 +36,8 @@ export const fr = {
   "nav.artifacts": "Artefacts",
   "artifacts.empty": "Aucune page publiée pour l'instant. Demande à un agent d'en publier une.",
   "artifacts.pinned": "Épinglée",
+  "artifacts.open": "Ouvrir",
+  "artifacts.copy_link": "Copier le lien",
   "artifacts.pin": "Épingler",
   "artifacts.unpin": "Désépingler",
   "page.artifacts.q": "Quelles pages les agents ont-ils publiées ?",

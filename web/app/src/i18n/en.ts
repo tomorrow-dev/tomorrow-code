@@ -36,6 +36,8 @@ export const en: Record<CoreKey, string> = {
   "nav.artifacts": "Artifacts",
   "artifacts.empty": "No page published yet. Ask an agent to publish one.",
   "artifacts.pinned": "Pinned",
+  "artifacts.open": "Open",
+  "artifacts.copy_link": "Copy the link",
   "artifacts.pin": "Pin",
   "artifacts.unpin": "Unpin",
   "page.artifacts.q": "Which pages did the agents publish?",

@@ -5,6 +5,9 @@ import { http } from "../../net";
 import { createResource } from "../../resource";
 import { navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
+import { toast } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { Empty } from "../../ui/Empty";
 import { PageHeader } from "../../ui/PageHeader";
 import { Row } from "../../ui/Row";
@@ -50,8 +53,34 @@ export default function Artifacts() {
       /* storage blocked: the pin lasts until the page closes */
     }
   };
+  /** The actions of an artifact (ADR 0024): open it, copy its link, pin it. */
+  const artifactActs = defineActions("artifact", (row: Artifact): Act[] => [
+    {
+      id: "open",
+      label: t("artifacts.open"),
+      icon: "right",
+      keys: "Enter",
+      run: () => void window.open(row.link, "_blank", "noopener"),
+    },
+    {
+      id: "copy",
+      label: t("artifacts.copy_link"),
+      icon: "clip",
+      run: () => void navigator.clipboard?.writeText(row.link).then(() => toast(t("act.copied"))),
+    },
+    {
+      id: "pin",
+      label: pins().includes(row.id) ? t("artifacts.unpin") : t("artifacts.pin"),
+      icon: "check",
+      run: () => toggle(row.id),
+    },
+  ]);
+  const menu = useActionMenu<Artifact>(artifactActs);
   return (
     <main class="page ui-page pg-artifacts">
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={artifactActs(m().of)} close={menu.close} />}
+      </Show>
       <PageHeader title={t("nav.artifacts")} count={rows().length || undefined} />
       <div class="ui-scroll">
         <Show
@@ -73,6 +102,8 @@ export default function Artifacts() {
                 status={<Icon name="file" />}
                 project={`${row.kind} · v${row.version}`}
                 onOpen={() => window.open(row.link, "_blank", "noopener")}
+                menu={menu.on(row)}
+                onMore={(el) => menu.openAt(row, el)}
                 meta={
                   <span title={fullDate(Math.floor(row.at_ms / 1000))}>
                     {age(Math.floor(row.at_ms / 1000)) || t("drawer.now")}

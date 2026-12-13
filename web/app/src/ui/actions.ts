@@ -19,7 +19,12 @@ export type Kind =
   | "snippet"
   | "changed"
   | "journal"
-  | "column";
+  | "column"
+  | "artifact"
+  | "extension"
+  | "capacity"
+  | "notification"
+  | "account";
 
 const kinds = new Map<Kind, unknown>();
 
