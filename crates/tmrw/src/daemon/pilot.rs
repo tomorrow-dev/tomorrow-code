@@ -34,7 +34,14 @@ struct Pilot {
     taken: Vec<String>,
     /// Why the last `advance` filed nothing.
     idle: &'static str,
+    /// Whether it already left its report for having nothing left to do (ADR 0023: report and
+    /// standby, never an item created by itself).
+    asleep: bool,
 }
+
+/// Why `advance` filed nothing when no item is open at all.
+const NOTHING_LEFT: &str =
+    "no open item: each one is delivered, proposed or waits for its predecessors";
 
 /// The folder and the id of the item a ticket of the tracked backlog names.
 pub(super) fn tracked_item(ticket: &str) -> Option<(&str, &str)> {
@@ -57,6 +64,7 @@ impl Pilot {
             remote: None,
             taken: Vec::new(),
             idle: "",
+            asleep: false,
         }
     }
 
@@ -319,7 +327,7 @@ impl Pilot {
         let mut filed_any = false;
         let chosen = independent(&items, &in_flight, free);
         self.idle = if open.is_empty() {
-            "no open item: each one is delivered, proposed or waits for its predecessors"
+            NOTHING_LEFT
         } else if waiting.is_empty() && pausing {
             "an item that failed starts again after a pause (1, 5, then 15 min)"
         } else if waiting.is_empty() {
@@ -370,6 +378,30 @@ impl Pilot {
             .filter_map(|node| node.ticket.as_deref())
             .collect::<BTreeSet<_>>()
             .len()
+    }
+
+    /// The report left once when nothing is left to do and nothing is in flight, on autopilot;
+    /// `None` while there is work, or once said until an item starts again.
+    fn standby(&mut self, graph: &TaskGraph, filed: bool) -> Option<String> {
+        if filed || self.idle != NOTHING_LEFT || self.in_flight(graph) > 0 {
+            self.asleep &= !filed;
+            return None;
+        }
+        if self.asleep || super::level::in_force(&self.root) != tmrw_config::Level::Autopilot {
+            return None;
+        }
+        self.asleep = true;
+        let delivered = graph
+            .nodes()
+            .filter(|node| {
+                self.files(node) && node.kind == NodeKind::Pr && node.state == NodeState::Done
+            })
+            .filter_map(|node| node.ticket.as_deref())
+            .collect::<BTreeSet<_>>()
+            .len();
+        Some(format!(
+            "Nothing left to do: {delivered} item(s) delivered; the pilot stands by until a new item is ready"
+        ))
     }
 
     fn idle_reason(&self) -> &'static str {
@@ -812,6 +844,9 @@ impl Pilots {
             let filed = pilot.advance(graph, runs, places, go, &order).await?;
             self.filed.append(&mut pilot.taken);
             let reason = (!filed).then(|| pilot.idle_reason().to_owned());
+            if let Some(report) = pilot.standby(graph, filed) {
+                self.notes.push((root.clone(), report));
+            }
             self.paces.push((root.clone(), pace(pilot, graph, reason)));
             if (lane.go)(&root) && !filed {
                 self.notes.push((
