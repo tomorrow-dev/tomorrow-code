@@ -396,12 +396,12 @@ export default function Item(props: {
   const merging = () => waits().some((d) => mergeOf(d) ?? legacyMergeOf(d));
   /** Its steps merged so far. */
   const merged = () => item().steps.filter((s) => s.state === "done").length;
-  /** The final question: every step merged, every proof green. */
-  const validates = () =>
-    group().id === "review" &&
-    !merging() &&
-    merged() === item().steps.length &&
-    (item().criteria.length === 0 || green());
+  /** The review sheet: to review, no merge asked through the inbox; it says what is merged and proved. */
+  const validates = () => group().id === "review" && !merging();
+  /** Every step merged and every proof green: the delivery reads as complete. */
+  const complete = () => merged() === item().steps.length && (item().criteria.length === 0 || green());
+  /** The decisions the agents took for the person, with what they chose. */
+  const decided = () => (item().sheet?.decisions ?? []).filter((d) => d.answer !== null);
   /** Something waits for the person on this ticket: the block « À toi » shows. */
   const turn = () =>
     waits().length > 0 || group().id === "ideas" || validates() || item().status === "blocked";
@@ -634,8 +634,31 @@ export default function Item(props: {
             <section class="wi-decision" aria-label={t("wi.decision")}>
               <h3>{t("ip.validate_q")}</h3>
               <p class="muted">
-                {t(item().criteria.length > 0 ? "ip.validate_why" : "ip.validate_why_none")}
+                {complete()
+                  ? t(item().criteria.length > 0 ? "ip.validate_why" : "ip.validate_why_none")
+                  : t("ip.validate_partial", { n: merged(), of: item().steps.length })}
               </p>
+              <Show when={item().sheet?.review && item().sheet?.review_reason}>
+                {(why) => <p>{t("ip.review_asked", { why: why() })}</p>}
+              </Show>
+              <Show when={item().criteria.length > 0}>
+                <p>
+                  {green() ? "✓ " : "✗ "}
+                  {t("ip.proofs", { n: proved(), of: item().criteria.length })}
+                </p>
+              </Show>
+              <Show when={decided().length > 0}>
+                <p class="muted">{t("ip.decided")}</p>
+                <ul class="wi-decided">
+                  <For each={decided()}>
+                    {(d) => (
+                      <li>
+                        {sayText(d.question)} → <b>{sayText(d.answer ?? "")}</b>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </Show>
               <Show when={reworking()}>
                 <input
                   class="note"
@@ -662,6 +685,19 @@ export default function Item(props: {
                       <button class="btn" type="button" disabled={busy()} onClick={() => setReworking(true)}>
                         {t("ip.rework_open")}
                       </button>
+                      <Show when={sessions()[0]}>
+                        {(last) => (
+                          <button
+                            class="btn quiet"
+                            type="button"
+                            onClick={() =>
+                              navigate(`/session?s=${last().id}&diff=1`, { project: item().project })
+                            }
+                          >
+                            {t("ip.diff_full")}
+                          </button>
+                        )}
+                      </Show>
                     </>
                   }
                 >
