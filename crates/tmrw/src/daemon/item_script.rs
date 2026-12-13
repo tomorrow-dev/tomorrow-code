@@ -215,10 +215,27 @@ impl Phases {
     }
 }
 
-/// The command line, after the options of the client, that runs `script` on `task` with the
-/// models of `phases`. `model` and `effort` stay those of the build, for the scripts written
-/// before the phases had models of their own.
-pub fn argv(script: &str, task: &str, phases: &Phases, item: Option<&str>) -> Vec<String> {
+/// What the engine tells the item script of a step, beside its task.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Step {
+    pub phases: Phases,
+    /// What failed in the attempt before, with its output: the step starts from Fix in its
+    /// worktree instead of implementing again.
+    pub fix: Option<String>,
+}
+
+impl Step {
+    /// A step that starts from its beginning, with the models of `phases`.
+    pub fn new(phases: Phases) -> Self {
+        Self { phases, fix: None }
+    }
+}
+
+/// The command line, after the options of the client, that runs `script` on `task` for `step`.
+/// `model` and `effort` stay those of the build, for the scripts written before the phases had
+/// models of their own.
+pub fn argv(script: &str, task: &str, step: &Step, item: Option<&str>) -> Vec<String> {
+    let phases = &step.phases;
     let tier = |tier: &ModelTier| json!({ "model": tier.model, "effort": tier.effort });
     let visual = is_ui(task);
     // The browser is downloaded while the item is worked on, for its Show phase.
@@ -241,6 +258,7 @@ pub fn argv(script: &str, task: &str, phases: &Phases, item: Option<&str>) -> Ve
             "light": is_light(task),
             "visual": visual,
             "browser": browser,
+            "fix": step.fix,
         })
         .to_string(),
     ]
@@ -303,7 +321,7 @@ mod tests {
         let argv = argv(
             BUILTIN,
             "# Task\nDo it",
-            &Phases {
+            &Step::new(Phases {
                 build: ModelTier {
                     model: "claude-opus-5-5".into(),
                     effort: "high",
@@ -316,7 +334,7 @@ mod tests {
                     model: "claude-sonnet-5-5".into(),
                     effort: "low",
                 },
-            },
+            }),
             None,
         );
         let mut args: Value = serde_json::from_str(&argv[3]).unwrap();
@@ -399,6 +417,23 @@ mod tests {
         });
         assert_eq!(phases(&calls), ["Implement", "Review"]);
         assert!(report.contains("The review gave no answer"), "{report}");
+    }
+
+    #[test]
+    fn a_step_taken_up_after_a_failure_starts_from_fix() {
+        let (calls, _) = play(
+            args_with(json!({ "fix": "The proof failed: `cargo test`\n```\npanicked\n```" })),
+            |_| Ok(json!("done")),
+        );
+        assert_eq!(calls.len(), 1, "no Implement, no review again");
+        assert_eq!(calls[0]["phase"], "Fix");
+        assert_eq!(calls[0]["model"], "claude-opus-5-5");
+        assert!(
+            calls[0]["prompt"]
+                .as_str()
+                .unwrap()
+                .contains("Do not start over")
+        );
     }
 
     #[test]

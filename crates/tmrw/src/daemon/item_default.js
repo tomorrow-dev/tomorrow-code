@@ -12,6 +12,25 @@ const show = args.show || build
 const engine =
   'The engine runs the proofs of the criteria and the required checks once you stop, and sends ' +
   'back what fails with its output: run only what proves the change you make.'
+// A step taken up again after a red proof, a red check or a review that blocked: its work is in
+// this worktree, Fix takes up what failed instead of implementing the step again.
+if (args.fix) {
+  await phase('Fix', () =>
+    agent({
+      prompt:
+        'This step was already worked on in this worktree (`git diff` and `git log` show it). The ' +
+        'engine found it not ready: the report of the previous attempt, at the end of the task ' +
+        'below, says what failed and its output. Do not start over: fix what failed, run the ' +
+        'commands that failed until they pass, commit and stop. ' +
+        engine +
+        '\n\n' +
+        args.task,
+      ...build,
+    }),
+  )
+  return 'fixed what the engine found'
+}
+
 // The lessons are proposed by the agent that implements, in its own session: no session of its own.
 const learn = args.light
   ? ''

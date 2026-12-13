@@ -273,6 +273,16 @@ impl DeliveryBench {
             .unwrap_or_default()
     }
 
+    /// The `args` the item script of the PR node `node` would start with.
+    #[cfg(test)]
+    pub(super) fn args(&self, node: NodeId) -> serde_json::Value {
+        let task = self.node(node);
+        let cwd = PathBuf::from(task.worktree.clone().unwrap_or_default());
+        let args = self.executor.spec(&task, "s", cwd).args;
+        let at = args.iter().position(|arg| arg == "--args").unwrap();
+        serde_json::from_str(&args[at + 1]).unwrap()
+    }
+
     /// A node starts on a new session.
     pub(super) fn launch(&mut self, node: NodeId) {
         self.sessions += 1;

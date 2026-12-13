@@ -1442,7 +1442,10 @@ impl Executor {
         } else {
             format!("{report}\n\n## Output of what failed\n{output}")
         };
-        std::fs::write(review::side_file(&self.journal, "report", pr.id.0), told)?;
+        std::fs::write(review::side_file(&self.journal, "report", pr.id.0), &told)?;
+        // Its work stays in its worktree: the next attempt fixes what failed (etws: the attempts
+        // taken up again were 30 % of the cost when each one implemented the step again).
+        std::fs::write(review::side_file(&self.journal, "fix", pr.id.0), &told)?;
         self.graph.requeue(pr.id)
     }
 
@@ -4197,10 +4200,17 @@ impl Executor {
                     &self.root_of(node),
                     config.as_ref().map(|dirs| dirs.config()),
                 );
+                // A step taken up after a red check or a review that blocked starts from Fix.
+                let fix = review::side_file(&self.journal, "fix", node.id.0);
+                let step = super::item_script::Step {
+                    fix: std::fs::read_to_string(&fix).ok(),
+                    ..super::item_script::Step::new(self.phases(node, model))
+                };
+                let _ = std::fs::remove_file(fix);
                 args.extend(super::item_script::argv(
                     &script,
                     &task,
-                    &self.phases(node, model),
+                    &step,
                     node.ticket.as_deref(),
                 ));
                 // Nobody answers in a worktree: the sessions start in the mode of the level of

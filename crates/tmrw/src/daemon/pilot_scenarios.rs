@@ -1362,5 +1362,44 @@ fn a_red_proof_comes_back_with_its_output() {
     assert!(report.contains("the parser panics at line 7"), "{report}");
 }
 
+/// 32. A step taken up again after a red proof starts from Fix in its own worktree, with what
+/// failed and its output (etws: the attempts taken up again were 30 % of the cost, 106 $, when
+/// each one implemented the step again from its card).
+#[test]
+fn a_step_taken_up_after_a_red_proof_starts_from_fix_in_its_worktree() {
+    let mut bench = Bench::new();
+    let id = bench.item("Fix again", &[]);
+    proved_by(
+        &bench,
+        &id,
+        "test -f fixed.txt || { echo 'the parser panics at line 7' >&2; exit 1; }",
+    );
+    let step = bench.file(&id);
+    let tree = PathBuf::from(bench.node(step).worktree.unwrap());
+    bench.work(step);
+    bench.end(step, false, None);
+    let args = bench.args(step);
+    let fix = args["fix"].as_str().unwrap_or_default();
+    assert!(fix.contains("the parser panics at line 7"), "{args}");
+    assert_eq!(
+        bench.node(step).worktree.as_deref(),
+        Some(tree.to_str().unwrap()),
+        "the same worktree"
+    );
+    assert!(
+        bench.args(step)["fix"].is_null(),
+        "read once: a later start implements again"
+    );
+    // The Fix of the next attempt meets the criterion: the step delivers.
+    std::fs::write(tree.join("fixed.txt"), "fixed\n").unwrap();
+    git(&tree, &["add", "."]).unwrap();
+    git(&tree, &["commit", "-qm", "fix"]).unwrap();
+    bench.launch(step);
+    bench.end(step, false, None);
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
