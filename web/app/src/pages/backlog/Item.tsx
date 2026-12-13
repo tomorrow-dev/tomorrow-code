@@ -136,6 +136,20 @@ function Choice(props: {
 }
 
 /** The rarer gestures of the panel, behind « ⋯ »: open the session, rename, give a date, delete (confirmed inline). */
+/** The sheet of `item` as the first message of a conversation: goal, done when, criteria, and the id to cite. */
+export function brief(item: BacklogItem): string {
+  const lines = [`Ticket ${item.id} : ${plainText(item.title)}`];
+  if (item.sheet.goal) lines.push(`Objectif : ${item.sheet.goal}`);
+  if (item.sheet.verify) lines.push(`Fini quand : ${item.sheet.verify}`);
+  const proved = item.criteria.filter((c) => c.proof !== null).length;
+  if (item.criteria.length > 0) {
+    lines.push(`Critères (${proved}/${item.criteria.length}) :`);
+    for (const c of item.criteria) lines.push(`- [${c.proof === null ? " " : "x"}] ${c.text}`);
+  }
+  lines.push(`Cite ${item.id} dans chaque commit pour que la livraison s'inscrive sur le ticket.`);
+  return lines.join("\n");
+}
+
 function ItemMenu(props: {
   session?: string;
   dated: boolean;
@@ -299,6 +313,8 @@ export default function Item(props: {
     props.changed();
     toast(t("wi.starting", { title: plainText(item().title) }));
   };
+  /** Opens a conversation on this item, its sheet as the first message (ADR 0023, Autopilot off). */
+  const converse = () => navigate(`/new?q=${encodeURIComponent(brief(item()))}`, { project: item().project });
   const rename = async () => {
     const was = item().title;
     const next = (await prompt(t("wk.rename"), { value: was }))?.trim();
@@ -743,6 +759,9 @@ export default function Item(props: {
         <Show when={item().status === "todo" || item().status === "proposed"}>
           <button class="btn sm primary" type="button" onClick={() => void start()}>
             {t("wi.start")}
+          </button>
+          <button class="btn sm" type="button" onClick={converse}>
+            {t("wi.converse")}
           </button>
         </Show>
         <For each={item().links.filter((l) => l.kind === "preview")}>
