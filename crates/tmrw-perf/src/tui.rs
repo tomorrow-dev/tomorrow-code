@@ -186,8 +186,9 @@ fn history(app: &mut App, turns: usize) {
 /// # Errors
 /// When the test terminal cannot be made.
 pub fn run_latency() -> Result<TuiLatency, String> {
-    let new_terminal =
-        || Terminal::new(TestBackend::new(120, 40)).map_err(|error| error.to_string());
+    let new_terminal = || -> Result<Terminal<TestBackend>, String> {
+        Terminal::new(TestBackend::new(120, 40)).map_err(|never| match never {})
+    };
     let first = (0..TIMED_RUNS)
         .map(|_| {
             let started = Instant::now();

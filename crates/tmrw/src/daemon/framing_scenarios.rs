@@ -259,7 +259,7 @@ fn an_item_waits_for_another_only_when_its_planner_says_its_code_needs_it() {
     let id = bench.item("Notes en ligne de commande", &[]);
     let node = bench.frame(&id, "Notes en ligne de commande", &plan(&[&base]));
 
-    assert_eq!(bench.item_by_id(&id).after, [base.clone()]);
+    assert_eq!(bench.item_by_id(&id).after, std::slice::from_ref(&base));
     let run = bench.executor.graph.runs(node).unwrap();
     assert!(
         run.last()

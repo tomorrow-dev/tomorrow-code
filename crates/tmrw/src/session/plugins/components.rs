@@ -286,10 +286,8 @@ impl LoadedPlugin {
                 expand(value);
             }
         }
-        for key in ["args"] {
-            if let Some(Value::Array(items)) = entry.get_mut(key) {
-                items.iter_mut().for_each(expand);
-            }
+        if let Some(Value::Array(items)) = entry.get_mut("args") {
+            items.iter_mut().for_each(expand);
         }
         if let Some(Value::Object(headers)) = entry.get_mut("headers") {
             headers.values_mut().for_each(expand);

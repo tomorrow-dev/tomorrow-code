@@ -113,7 +113,7 @@ fn an_item_done_by_hand_while_its_step_works_ends_with_its_code_on_main() {
 }
 
 /// 9. An item of the interface delivered without its captures is not done: the visual proof is a
-/// criterion it does not meet, the person gets it.
+///    criterion it does not meet, the person gets it.
 #[test]
 fn an_interface_item_without_captures_is_not_done() {
     let mut bench = Bench::new();
@@ -148,7 +148,7 @@ fn without_a_browser_an_interface_item_is_not_held_for_its_captures() {
 }
 
 /// 10. The visual reviewer finds the rendering raw: the item goes back to work with the remarks,
-/// and after the reworks it is the person's.
+///     and after the reworks it is the person's.
 #[test]
 fn a_raw_rendering_sends_the_interface_item_back_to_work() {
     let mut bench = Bench::new();
@@ -190,8 +190,8 @@ fn a_raw_rendering_sends_the_interface_item_back_to_work() {
 }
 
 /// 11. A cleanup by hand removes the worktree of a step (its branch stays, or is archived under
-/// `refs/archive/`): the merge never blames the project folder nor loops, the kept or archived branch
-/// delivers, and the lost work is the person's to relaunch.
+///     `refs/archive/`): the merge never blames the project folder nor loops, the kept or archived branch
+///     delivers, and the lost work is the person's to relaunch.
 #[test]
 fn a_step_whose_worktree_was_removed_delivers_or_asks_the_person() {
     let mut bench = Bench::new();
@@ -299,8 +299,8 @@ fn a_step_whose_worktree_was_removed_delivers_or_asks_the_person() {
 }
 
 /// 12. The person left changes in the project folder: the merge never runs over them, « À toi »
-/// names the files and offers to commit them or put them aside; put aside, they stay in a named
-/// stash and the step delivers.
+///     names the files and offers to commit them or put them aside; put aside, they stay in a named
+///     stash and the step delivers.
 #[test]
 fn a_modified_project_folder_names_its_files_and_delivers_once_put_aside() {
     let mut bench = Bench::new();
@@ -427,8 +427,8 @@ async fn a_question_on_one_item_holds_only_that_item() {
 }
 
 /// 14. Two steps of an item wait for the person's merge while another step of it is under review
-/// (khto, steps 3 and 8): each has its own question in « À toi », none replaces the other, and
-/// each merge answered delivers the item.
+///     (khto, steps 3 and 8): each has its own question in « À toi », none replaces the other, and
+///     each merge answered delivers the item.
 #[test]
 fn each_step_waiting_for_its_merge_has_its_own_question() {
     let mut bench = Bench::new();
@@ -480,8 +480,8 @@ fn each_step_waiting_for_its_merge_has_its_own_question() {
 }
 
 /// 15. The person is asked to merge a step while another step of the item is not merged (khto:
-/// « Livrer » with steps 3 and 8 waiting): that merge is a step's, never the delivery of the
-/// item; only the merge of its last unmerged step delivers it, and the item is done only then.
+///     « Livrer » with steps 3 and 8 waiting): that merge is a step's, never the delivery of the
+///     item; only the merge of its last unmerged step delivers it, and the item is done only then.
 #[test]
 fn only_the_merge_of_the_last_unmerged_step_delivers_the_item() {
     let mut bench = Bench::new();
@@ -515,7 +515,7 @@ fn only_the_merge_of_the_last_unmerged_step_delivers_the_item() {
 }
 
 /// 16. The worktree of a step and its branch are gone, the person abandons the step from « À
-/// toi »: the step stops, nothing is relaunched, and its item is not done without its code.
+///     toi »: the step stops, nothing is relaunched, and its item is not done without its code.
 #[test]
 fn a_lost_step_the_person_abandons_stops_and_its_item_is_not_done() {
     let mut bench = Bench::new();
@@ -575,8 +575,8 @@ fn a_lost_step_the_person_abandons_stops_and_its_item_is_not_done() {
 }
 
 /// 17. A step of an item fails for good while another step of it merges (vpqs): the item is never
-/// done without the failed step's code. The step goes to the person in « À toi »: relaunched, it
-/// delivers the item; abandoned, the item is blocked, still not done.
+///     done without the failed step's code. The step goes to the person in « À toi »: relaunched, it
+///     delivers the item; abandoned, the item is blocked, still not done.
 #[test]
 fn a_failed_step_beside_a_merged_one_goes_to_the_person_and_never_reads_done() {
     for choice in [RELAUNCH, ABANDON] {
@@ -637,9 +637,9 @@ fn a_failed_step_beside_a_merged_one_goes_to_the_person_and_never_reads_done() {
 }
 
 /// 18. The project folder is on no branch (khto on brained: « Fusionner » answered 8 times on « the
-/// project folder is not on a branch »): the question names the real cause and how to settle it,
-/// once. Answered without putting the folder back, the same failure blocks the item on that cause
-/// instead of asking again; put back on its branch, the step delivers.
+///     project folder is not on a branch »): the question names the real cause and how to settle it,
+///     once. Answered without putting the folder back, the same failure blocks the item on that cause
+///     instead of asking again; put back on its branch, the step delivers.
 #[test]
 fn a_project_folder_on_no_branch_names_its_cause_once_and_never_loops() {
     for fixed in [false, true] {
@@ -736,8 +736,8 @@ async fn a_question_on_the_first_item_of_a_new_project_lets_the_next_one_start()
 }
 
 /// 20. A step's worktree and branch are gone with no archive, and its proofs pass on main (one
-/// whose tool is missing, one that proves nothing of the step): the step is never closed as
-/// satisfied, the person gets it in « À toi » and the item is not done without its code.
+///     whose tool is missing, one that proves nothing of the step): the step is never closed as
+///     satisfied, the person gets it in « À toi » and the item is not done without its code.
 #[test]
 fn a_lost_step_without_archive_is_never_closed_by_proofs_that_pass_on_main() {
     for proof in ["true", "no-such-tool-here --check"] {
@@ -789,8 +789,8 @@ fn a_lost_step_without_archive_is_never_closed_by_proofs_that_pass_on_main() {
 }
 
 /// 21. The person answers « Plus tard » to the permission a step lacked: the step stays on that
-/// question, never asked to deliver its empty work; and an empty step is never merged as
-/// satisfied by main on its emptiness alone.
+///     question, never asked to deliver its empty work; and an empty step is never merged as
+///     satisfied by main on its emptiness alone.
 #[test]
 fn later_on_a_permission_keeps_the_step_on_it_and_an_empty_step_never_merges() {
     let mut bench = Bench::new();
@@ -856,8 +856,8 @@ fn later_on_a_permission_keeps_the_step_on_it_and_an_empty_step_never_merges() {
 }
 
 /// 22. The project tracks its backlog (`.tmrw/` in git) and the person left a change in the
-/// folder: committed or put aside, only the files the question named go; the backlog the daemon
-/// writes stays, and the item reads done.
+///     folder: committed or put aside, only the files the question named go; the backlog the daemon
+///     writes stays, and the item reads done.
 #[test]
 fn settling_the_project_folder_takes_only_the_named_files_never_the_backlog() {
     for choice in [STASH_BASE, COMMIT_BASE] {
@@ -909,7 +909,7 @@ fn settling_the_project_folder_takes_only_the_named_files_never_the_backlog() {
 }
 
 /// 23. A step with no ticket (a batch) merges while the daemon runs from another folder: it
-/// delivers into the repository of its worktree, never into the daemon's own folder.
+///     delivers into the repository of its worktree, never into the daemon's own folder.
 #[test]
 fn a_step_without_ticket_delivers_into_the_repository_of_its_worktree() {
     let mut bench = Bench::new();
@@ -954,8 +954,8 @@ fn a_step_without_ticket_delivers_into_the_repository_of_its_worktree() {
 }
 
 /// 24. The same conflict comes back after the agent and the supervisor had their turn: the person
-/// decides from « À toi », the step never fails in silence. And a failed attempt a newer plan
-/// redid keeps its work under `refs/archive/` when the redo merges.
+///     decides from « À toi », the step never fails in silence. And a failed attempt a newer plan
+///     redid keeps its work under `refs/archive/` when the redo merges.
 #[test]
 fn a_repeated_conflict_goes_to_the_person_and_a_replaced_attempt_is_archived() {
     let mut bench = Bench::new();
@@ -1012,7 +1012,7 @@ fn a_repeated_conflict_goes_to_the_person_and_a_replaced_attempt_is_archived() {
 }
 
 /// 25. Two steps of one ticket each ask the person the same permission, then the same decision:
-/// each keeps its own question, none cancels the other, and no step is started again in a loop.
+///     each keeps its own question, none cancels the other, and no step is started again in a loop.
 #[test]
 fn two_steps_of_a_ticket_asking_the_same_thing_keep_each_their_question() {
     let mut bench = Bench::new();
@@ -1067,8 +1067,8 @@ fn two_steps_of_a_ticket_asking_the_same_thing_keep_each_their_question() {
 }
 
 /// 26. The person relaunches a lost step and the relaunch itself fails: the question comes back
-/// with why, the step is never abandoned behind their back. A branch only `origin` still holds
-/// brings the worktree back.
+///     with why, the step is never abandoned behind their back. A branch only `origin` still holds
+///     brings the worktree back.
 #[test]
 fn a_lost_step_whose_relaunch_fails_is_asked_again_with_why() {
     let mut bench = Bench::new();
@@ -1154,7 +1154,7 @@ fn a_lost_step_whose_relaunch_fails_is_asked_again_with_why() {
 }
 
 /// 27. The person answers a decision of a step with a note only, no choice: the sheet of its item
-/// records the note, never the raw JSON of the answer.
+///     records the note, never the raw JSON of the answer.
 #[test]
 fn a_decision_answered_with_a_note_only_records_the_note() {
     let mut bench = Bench::new();

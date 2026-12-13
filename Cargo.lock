@@ -5125,7 +5125,6 @@ version = "0.1.16"
 dependencies = [
  "getrandom 0.4.3",
  "jiff",
- "serde",
  "serde_json",
  "tempfile",
  "tokio",
