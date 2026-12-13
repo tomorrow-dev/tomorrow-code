@@ -24,6 +24,7 @@ import { PageHeader } from "../../ui/PageHeader";
 import { Row } from "../../ui/Row";
 import { Skeleton } from "../../ui/Skeleton";
 import { TipOfDay } from "../../ui/TipOfDay";
+import { archiveSession, duplicateSession } from "../session/branch";
 import { RoutineList } from "../shared/Routines";
 import { retries } from "./retries";
 import { slotState } from "./slots";
@@ -126,6 +127,22 @@ const actionsOf = defineActions("session", (s: Session, name: string): Act[] => 
           t("sessions.run_interrupted", { name }),
         ),
     });
+  out.push(
+    {
+      id: "duplicate",
+      label: t("sessions.a.duplicate"),
+      icon: "plus",
+      secondary: true,
+      run: () => void duplicateSession(s.id, t("sessions.m.duplicate_failed")),
+    },
+    {
+      id: "archive",
+      label: t("sessions.a.archive"),
+      icon: "archive",
+      secondary: true,
+      run: () => archiveSession(s.id, t("sessions.m.archived", { title: name })),
+    },
+  );
   return out;
 });
 
@@ -281,7 +298,7 @@ function Line(props: {
         onOpen={() => navigate(`/session?s=${s().id}`)}
         selected={props.selected}
         actions={
-          <For each={actionsOf(s(), props.title)}>
+          <For each={actionsOf(s(), props.title).filter((a) => !a.secondary)}>
             {(a) =>
               a.href ? (
                 <a class="btn sm ghost" href={a.href}>

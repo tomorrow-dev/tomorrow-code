@@ -13,6 +13,8 @@ export type Act = {
   danger?: boolean;
   keys?: string;
   icon?: IconName;
+  /** In the menus only, never as a button of the line: rarely done. */
+  secondary?: boolean;
 };
 
 /**

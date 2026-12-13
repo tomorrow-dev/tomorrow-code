@@ -17,7 +17,7 @@ import { defineActions } from "../../ui/actions";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Resume } from "../shared/Resume";
 import { AskForm, AskLine } from "./AskForm";
-import { branchSession } from "./branch";
+import { archiveSession, branchSession, duplicateSession } from "./branch";
 import { Queued, SessionComposer, Todos } from "./Dock";
 import { exitSession } from "./exit";
 import { exportSession } from "./exportText";
@@ -280,6 +280,12 @@ export default function SessionPage() {
       icon: "gitfork",
       run: () => void branchSession(detail.head.id),
     },
+    {
+      id: "duplicate",
+      label: t("session.duplicate"),
+      icon: "plus",
+      run: () => void duplicateSession(detail.head.id, t("session.branch_failed")),
+    },
     { id: "undo", label: t("session.undo"), icon: "undo", run: undoTurn },
     ...(detail.files.length > 0
       ? [{ id: "undo_all", label: t("session.undo_all"), run: () => void undoAll(detail.head.id) }]
@@ -287,6 +293,12 @@ export default function SessionPage() {
     { id: "inspect", label: t("session.insp.btn"), keys: INSPECT_KEY, run: () => setOverlay("inspect") },
     { id: "review", label: t("session.review.btn"), run: () => setOverlay("review") },
     { id: "export", label: t("session.export"), icon: "down", run: () => exportSession(detail) },
+    {
+      id: "archive",
+      label: t("session.archive"),
+      icon: "archive",
+      run: () => archiveSession(detail.head.id, t("session.archived")),
+    },
     { id: "exit", label: t("session.exit"), run: () => void endSession(detail), danger: true },
   ]);
   const headMenu = useActionMenu<SessionDetail>();

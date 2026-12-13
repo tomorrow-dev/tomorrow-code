@@ -1,5 +1,6 @@
 import { batch, createMemo, createRoot, createSignal } from "solid-js";
 import { createStore, produce, reconcile } from "solid-js/store";
+import { nameProjectsFrom } from "./format";
 import type { Command } from "./gen/Command";
 import type { Decision } from "./gen/Decision";
 import type { Delta } from "./gen/Delta";
@@ -36,6 +37,8 @@ const empty = (): Snapshot => ({
 export const [state, setState] = createStore<Snapshot>(empty());
 
 /** A decision that waits for an answer: a notice only informs, it never counts among what waits for you. */
+nameProjectsFrom((id) => state.projects.find((p) => p.id === id)?.name);
+
 export const asksYou = (d: Decision): boolean => d.detail.kind !== "notice";
 
 export type Load = "loading" | "ready" | "error";

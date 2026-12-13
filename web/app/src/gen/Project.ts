@@ -8,7 +8,11 @@ import type { TicketSource } from "./TicketSource";
 /**
  * A project is a folder on a host, with or without GitHub. `color` indexes the three identity colors.
  */
-export type Project = { id: string, host: string, path: string, github: boolean, color: number, branch: string, mode: Autopilot | null, pilot: Pilot, autonomy: Autonomy, 
+export type Project = { id: string, 
+/**
+ * The name the user gave it in the registry, when it differs from its folder.
+ */
+name?: string, host: string, path: string, github: boolean, color: number, branch: string, mode: Autopilot | null, pilot: Pilot, autonomy: Autonomy, 
 /**
  * The guard profile in force for the project (`fast` or `safe`).
  */

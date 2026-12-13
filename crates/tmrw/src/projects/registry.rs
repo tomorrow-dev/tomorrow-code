@@ -47,9 +47,16 @@ pub struct Project {
         skip_serializing_if = "Option::is_none"
     )]
     preferred_host: Option<String>,
+    /// One of the identity colors (1 to 3) the user picked; `None` takes the one of its folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    color: Option<u8>,
 }
 
 impl Project {
+    pub fn color(&self) -> Option<u8> {
+        self.color
+    }
+
     pub fn id(&self) -> &ProjectId {
         &self.id
     }
@@ -278,6 +285,7 @@ impl Registry {
                 copies: vec![copy],
                 archived: false,
                 preferred_host: None,
+                color: None,
             }),
         }
         let key = Proposal::Project { path }.key();
@@ -383,6 +391,31 @@ impl Registry {
                 Ok(())
             }
         }
+    }
+
+    pub fn rename_project(&mut self, id: &str, name: &str) -> Result<(), String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("a project needs a name".to_owned());
+        }
+        self.project_mut(id)?.name = name.to_owned();
+        Ok(())
+    }
+
+    /// The identity color of the project `id`; `None` gives it back the one of its folder.
+    pub fn set_project_color(&mut self, id: &str, color: Option<u8>) -> Result<(), String> {
+        if color.is_some_and(|color| !(1..=3).contains(&color)) {
+            return Err("a project color is 1, 2 or 3".to_owned());
+        }
+        self.project_mut(id)?.color = color;
+        Ok(())
+    }
+
+    fn project_mut(&mut self, id: &str) -> Result<&mut Project, String> {
+        self.projects
+            .iter_mut()
+            .find(|project| project.id.as_str() == id)
+            .ok_or_else(|| format!("no project {id}"))
     }
 
     pub fn rename_group(&mut self, id: &str, name: &str) -> Result<(), String> {

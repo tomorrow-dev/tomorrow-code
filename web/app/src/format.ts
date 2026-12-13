@@ -2,7 +2,12 @@ import type { ProgressLine } from "./gen/ProgressLine";
 import { locale, t } from "./i18n";
 
 /** "tomorrow-code" for "/home/me/Workspace/tomorrow-code": a project as people name it. */
-export const projectName = (id: string): string => id.split("/").filter(Boolean).pop() ?? id;
+let named: (id: string) => string | null | undefined = () => undefined;
+/** Where `projectName` finds the name the user gave a project: set once by the data of the daemon. */
+export const nameProjectsFrom = (of: (id: string) => string | null | undefined): void => {
+  named = of;
+};
+export const projectName = (id: string): string => named(id) || (id.split("/").filter(Boolean).pop() ?? id);
 
 /** "~/Workspace/tmrw" for "/home/me/Workspace/tmrw": a path as people read it. */
 export const homePath = (path: string): string =>

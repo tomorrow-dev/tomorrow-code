@@ -1069,6 +1069,9 @@ impl DaemonBackend {
         let untitled = self.vue().untitled(&cards);
         let read = opening_titles(&self.data.join("journal.db"), untitled);
         self.vue().learn_openings(read, &cards);
+        if let Ok(registry) = super::projects::ProjectList::new(&self.data).registry().load() {
+            self.vue().learn_registry(&registry);
+        }
         let resumes = tmrw_config::Dirs::from_env()
             .map(|dirs| {
                 let (queue, default) = super::quota::waits(
@@ -2239,6 +2242,42 @@ impl Backend for DaemonBackend {
                 self.jobs.rename(&id, name).map_err(refused)?;
                 Ok(None)
             }
+            Command::DuplicateSession { id } => {
+                let card = self
+                    .card(&id)
+                    .ok_or_else(|| Rejected::new("no such session"))?;
+                // The same folder, settings and first prompt, in a conversation of its own.
+                let prompt = tmrw_store::Journal::open(self.data.join("journal.db"))
+                    .and_then(|journal| journal.first_prompt(&id))
+                    .map_err(|error| Rejected::new(error.to_string()))?;
+                let copy = crate::session::uuid();
+                let launch = Launch {
+                    id: copy.clone(),
+                    name: None,
+                    cwd: card.cwd,
+                    exe: exe(),
+                    args: card.args,
+                    prompt,
+                    env: std::env::vars()
+                        .filter(|(name, _)| name != "TMRW_JOB_ID")
+                        .collect(),
+                    resume_from: None,
+                };
+                self.jobs.spawn(launch).map_err(refused)?;
+                Ok(Some(Reply::Started { session: copy }))
+            }
+            Command::ArchiveSession { id, archived } => {
+                let journal = tmrw_store::Journal::open(self.data.join("journal.db"))
+                    .map_err(|error| Rejected::new(error.to_string()))?;
+                if !journal
+                    .archive_session(&id, archived)
+                    .map_err(|error| Rejected::new(error.to_string()))?
+                {
+                    return Err(Rejected::new("no such session"));
+                }
+                self.sync();
+                Ok(None)
+            }
             Command::UndoSession { id, confirmed } => self.undo_session(id, confirmed).await,
             Command::RedoSession { id } => self.redo_session(id).await,
             Command::PauseSession { id } => {
@@ -3041,6 +3080,12 @@ impl Backend for DaemonBackend {
             Command::ArchiveProject { project, archived } => {
                 self.registry_change(|registry, _| registry.archive(&project, archived))
             }
+            Command::RenameProject { project, name } => {
+                self.registry_change(|registry, _| registry.rename_project(&project, &name))
+            }
+            Command::SetProjectColor { project, color } => {
+                self.registry_change(|registry, _| registry.set_project_color(&project, color))
+            }
             Command::SetGroup {
                 group,
                 color,
@@ -3700,6 +3745,8 @@ impl Backend for DaemonBackend {
 /// The rows of the sessions, numbered as they change.
 #[derive(Default)]
 struct Vue {
+    /// The name and color the user gave each folder in the registry, by path.
+    named: BTreeMap<String, (Option<String>, Option<u8>)>,
     seq: u64,
     rows: BTreeMap<String, Session>,
     routines: BTreeMap<String, Routine>,
@@ -3739,6 +3786,25 @@ impl Vue {
             })
             .map(|card| (card.id.clone(), card.updated))
             .collect()
+    }
+
+    /// Keeps the names and colors the user gave the projects of `registry`.
+    fn learn_registry(&mut self, registry: &crate::projects::Registry) {
+        self.named = registry
+            .projects()
+            .iter()
+            .flat_map(|project| {
+                project.copies().iter().map(move |copy| {
+                    let path = copy.path().to_owned();
+                    let folder = Path::new(&path)
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned());
+                    let name = (folder.as_deref() != Some(project.name()))
+                        .then(|| project.name().to_owned());
+                    (path, (name, project.color()))
+                })
+            })
+            .collect();
     }
 
     /// Keeps the titles read for `read`, and forgets those of the sessions no card shows.
@@ -3892,11 +3958,14 @@ impl Vue {
             if projects.contains_key(&path) {
                 continue;
             }
-            let project = self
+            let mut project = self
                 .projects
                 .get(&path)
                 .cloned()
                 .unwrap_or_else(|| project(&path));
+            let (name, color) = self.named.get(&path).cloned().unwrap_or_default();
+            project.name = name;
+            project.color = color.unwrap_or_else(|| folder_color(&path));
             projects.insert(path, project);
         }
         changes.extend(
@@ -4583,6 +4652,11 @@ fn split_ticket(id: &str) -> Option<(&str, tmrw_work::TicketRef)> {
     Some((source, tmrw_work::TicketRef::parse(reference)?))
 }
 
+/// From the path, so a project keeps its color from one start to the next.
+fn folder_color(path: &str) -> u8 {
+    1 + (path.bytes().map(u32::from).sum::<u32>() % 3) as u8
+}
+
 /// A folder the sessions work in, seen from the daemon: its branch, its backlog file.
 fn project(path: &str) -> Project {
     let root = Path::new(path);
@@ -4599,8 +4673,8 @@ fn project(path: &str) -> Project {
         host: "local".to_owned(),
         path: path.to_owned(),
         github: super::projects::github_remote(root).is_some(),
-        // From the path, so a project keeps its color from one start to the next.
-        color: 1 + (path.bytes().map(u32::from).sum::<u32>() % 3) as u8,
+        name: None,
+        color: folder_color(path),
         branch,
         mode: None,
         pilot: tmrw_web_types::Pilot::default(),

@@ -1372,6 +1372,10 @@ pub struct Host {
 #[ts(export)]
 pub struct Project {
     pub id: String,
+    /// The name the user gave it in the registry, when it differs from its folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub name: Option<String>,
     pub host: String,
     pub path: String,
     pub github: bool,
@@ -1897,6 +1901,21 @@ pub enum Command {
         project: String,
         archived: bool,
     },
+    /// Names a project of the registry; the folder keeps its name.
+    RenameProject {
+        project: String,
+        name: String,
+    },
+    /// The identity color of a project (1 to 3); `None` gives it back the one of its folder.
+    SetProjectColor {
+        project: String,
+        color: Option<u8>,
+    },
+    /// Hides a session from the listings, as `tmrw archive`; `archived: false` shows it again.
+    ArchiveSession {
+        id: String,
+        archived: bool,
+    },
     /// The light sandbox of a project's sessions, off or back on, in the user's `tmrw.jsonc`.
     SetProjectSandbox {
         project: String,
@@ -2153,6 +2172,11 @@ pub enum Command {
         key: String,
         #[serde(default)]
         full: bool,
+    },
+    /// Starts a new session in the folder of `id`, with its settings and its first prompt; the
+    /// daemon answers with `Reply::Started`.
+    DuplicateSession {
+        id: String,
     },
     /// Names the session (`/rename`): the name the journal keeps for `/resume` and `-r`.
     RenameSession {
