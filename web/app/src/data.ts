@@ -114,10 +114,33 @@ function receive(data: string): void {
   else if (delta.change.op === "backlog_changed") bumpBacklog();
 }
 
+const CONFIRM_MS = 3000;
+let confirming: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * A stream that breaks is not yet a cut network: the browser drops it when a page opens many reads at once, and opens
+ * it again by itself. It reads as offline only when, a moment later, it is still broken and the daemon does not
+ * answer a plain request either; while the daemon answers, it looks again.
+ */
+function streamLive(on: boolean): void {
+  clearTimeout(confirming);
+  confirming = undefined;
+  if (on) return void setConnected(true);
+  const check = () => {
+    confirming = setTimeout(() => {
+      http("/api/v1/health", { cache: "no-store" }, { background: true }).then(
+        () => confirming && check(),
+        () => confirming && setConnected(false),
+      );
+    }, CONFIRM_MS);
+  };
+  check();
+}
+
 /** One stream for every tab of the origin, opened by one of them. */
 const events = createSharedStream("tmrw.events", {
   url: () => `/api/events?since=${state.seq}`,
-  live: setConnected,
+  live: streamLive,
   // A stream refused (the daemon restarts, 503) is closed for good: start over from a snapshot.
   closed: () => setTimeout(() => void start(), STREAM_RETRY_MS),
   // The daemon no longer holds our `seq`: start over from a snapshot.
@@ -145,6 +168,8 @@ export async function start(): Promise<void> {
     await resync();
     events.open();
   } catch {
+    clearTimeout(confirming);
+    confirming = undefined;
     setConnected(false);
   }
 }
