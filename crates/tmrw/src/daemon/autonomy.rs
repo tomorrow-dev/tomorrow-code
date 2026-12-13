@@ -533,11 +533,12 @@ impl Executor {
                     .off_hours_budget()
                     .unwrap_or(0)
             });
-            let spent = |start: i64| {
+            let activity = |start: i64| {
                 journal
                     .activity_since(&key, start.saturating_mul(1000))
-                    .map_or(0, |(_, cost)| cost)
+                    .unwrap_or((0, 0))
             };
+            let spent = |start: i64| activity(start).1;
             match (off.start(), modes.night(&key)) {
                 (Some(start), _) => {
                     let _ = file.set_night(&key, Some(start));
@@ -548,9 +549,11 @@ impl Executor {
                     }
                 }
                 (None, Some(start)) => {
-                    let cost = spent(start);
+                    let (sessions, cost) = activity(start);
                     if cost > 0 {
-                        let report = super::off_hours::OffHours::report(cost, budget);
+                        let commits = super::off_hours::OffHours::commits_since(&root, start);
+                        let report =
+                            super::off_hours::OffHours::report(sessions, commits, cost, budget);
                         let _ = file.set_note(&key, &report);
                     }
                     let _ = file.set_night(&key, None);

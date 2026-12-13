@@ -61,15 +61,29 @@ impl OffHours {
         fullest >= PERSON_SHARE
     }
 
-    /// The report left in the morning for off hours that cost `spent` (millionths of a dollar)
-    /// against a budget of `dollars`.
-    pub(super) fn report(spent: u64, dollars: u64) -> String {
+    /// The report left in the morning for off hours that ran `sessions`, landed `commits` and
+    /// cost `spent` (millionths of a dollar) against a budget of `dollars`.
+    pub(super) fn report(sessions: u64, commits: u64, spent: u64, dollars: u64) -> String {
         let spent = spent as f64 / 1e6;
+        let work = format!("night report: {sessions} sessions, {commits} commits, ${spent:.2} spent");
         if dollars > 0 {
-            format!("night report: ${spent:.2} spent of the ${dollars} night budget")
+            format!("{work} of the ${dollars} night budget")
         } else {
-            format!("night report: ${spent:.2} spent")
+            work
         }
+    }
+
+    /// The commits landed on the checked out branch of `root` since `start` (seconds).
+    pub(super) fn commits_since(root: &std::path::Path, start: i64) -> u64 {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["rev-list", "--count", &format!("--since=@{start}"), "HEAD"])
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .and_then(|out| String::from_utf8_lossy(&out.stdout).trim().parse().ok())
+            .unwrap_or(0)
     }
 }
 
@@ -105,6 +119,10 @@ mod tests {
         assert!(OffHours::spent_out(5_000_000, 5));
         assert!(!OffHours::person_needs(0.49));
         assert!(OffHours::person_needs(0.5));
-        assert_eq!(OffHours::report(1_500_000, 5), "night report: $1.50 spent of the $5 night budget");
+        assert_eq!(
+            OffHours::report(3, 2, 1_500_000, 5),
+            "night report: 3 sessions, 2 commits, $1.50 spent of the $5 night budget"
+        );
+        assert_eq!(OffHours::report(0, 0, 0, 0), "night report: 0 sessions, 0 commits, $0.00 spent");
     }
 }
