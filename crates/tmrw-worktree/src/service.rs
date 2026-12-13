@@ -14,13 +14,26 @@ use crate::settings::{BaseRef, WorktreeSettings};
 pub const WORKTREES: &str = ".tmrw/worktrees";
 
 /// Where the worktrees of the repository at `root` live, out of it so that the tools of the
-/// project never walk into them: `<data of tmrw>/worktrees/<name>-<hash of the path>`. In the
-/// project only when tmrw has no data folder.
+/// project never walk into them: `<data of tmrw>/worktrees/<name>-<hash of the path>`. A
+/// repository in the temporary folder (a throwaway clone, a test's) keeps them there too, under
+/// `<tmp>/tmrw-data`, so that it never leaves folders in tmrw's data. In the project only when
+/// tmrw has no data folder.
 pub fn home(root: &Path) -> PathBuf {
+    if let Some(temporary) = temporary_data(root) {
+        return home_in(&temporary, root);
+    }
     match tmrw_config::Dirs::from_env() {
         Ok(dirs) => home_in(dirs.data(), root),
         Err(_) => root.join(WORKTREES),
     }
+}
+
+/// `<tmp>/tmrw-data` when `root` lies in the temporary folder of the machine.
+fn temporary_data(root: &Path) -> Option<PathBuf> {
+    let temporary = std::env::temp_dir();
+    let temporary = std::fs::canonicalize(&temporary).unwrap_or(temporary);
+    let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    (root.starts_with(&temporary) && root != temporary).then(|| temporary.join("tmrw-data"))
 }
 
 /// [`home`] under the data folder `data`.
@@ -537,6 +550,13 @@ mod tests {
                 .starts_with("p-")
         );
         assert_eq!(home, home_in(&dir.path().join("data"), &root));
+    }
+
+    #[test]
+    fn a_repository_in_the_temporary_folder_keeps_its_worktrees_there() {
+        let (_dir, root) = project();
+        let temporary = std::env::temp_dir().canonicalize().unwrap();
+        assert_eq!(home(&root), home_in(&temporary.join("tmrw-data"), &root));
     }
 
     #[test]
