@@ -108,7 +108,9 @@ impl BacklogArgs {
             } => add(root, title, body.as_deref(), milestone.as_deref(), out),
             BacklogCommand::Set { id, pairs } => set(root, id, pairs, out),
             BacklogCommand::Status { id, status } => set_status(root, id, status, out),
-            BacklogCommand::Sheet { id, from } => sheet(root, id, from.as_deref(), out),
+            BacklogCommand::Sheet { id, from } => {
+                sheet(root, id, from.as_deref(), from_agent(), out)
+            }
             BacklogCommand::Split { id } => match tmrw_work::TrackedStore::open(root).split(id) {
                 Ok(made) => {
                     for item in &made {
@@ -199,7 +201,14 @@ fn set_status(root: &Path, id: &str, status: &str, out: &mut dyn Write) -> i32 {
     )
 }
 
-fn sheet(root: &Path, id: &str, from: Option<&Path>, out: &mut dyn Write) -> i32 {
+/// Whether the command runs from the shell of an agent, which sets `CLAUDECODE`.
+fn from_agent() -> bool {
+    std::env::var("CLAUDECODE").is_ok_and(|value| value == "1")
+}
+
+/// Prints or replaces the sheet of `id`; an agent (`agent`) cannot ask a person to review it:
+/// `review` stays what the person left.
+fn sheet(root: &Path, id: &str, from: Option<&Path>, agent: bool, out: &mut dyn Write) -> i32 {
     let store = tmrw_work::TrackedStore::open(root);
     let Some(from) = from else {
         return match store
@@ -226,15 +235,25 @@ fn sheet(root: &Path, id: &str, from: Option<&Path>, out: &mut dyn Write) -> i32
     } else {
         std::fs::read_to_string(root.join(from))
     };
-    let parsed = text
-        .map_err(|e| e.to_string())
-        .and_then(|text| serde_json::from_str(&text).map_err(|e| e.to_string()));
+    let parsed = text.map_err(|e| e.to_string()).and_then(|text| {
+        serde_json::from_str::<tmrw_work::Sheet>(&text).map_err(|e| e.to_string())
+    });
     match parsed {
-        Ok(sheet) => done(
-            store.set_sheet(id, sheet),
-            |item| format!("updated the sheet of {}: {}", item.id, item.title),
-            out,
-        ),
+        Ok(mut sheet) => {
+            if agent {
+                let before = store
+                    .items()
+                    .ok()
+                    .and_then(|items| items.into_iter().find(|item| item.id == id));
+                sheet.review = before.as_ref().and_then(|item| item.sheet.review);
+                sheet.review_reason = before.and_then(|item| item.sheet.review_reason);
+            }
+            done(
+                store.set_sheet(id, sheet),
+                |item| format!("updated the sheet of {}: {}", item.id, item.title),
+                out,
+            )
+        }
         Err(error) => {
             let _ = writeln!(out, "bad sheet: {error}");
             2
@@ -587,6 +606,37 @@ mod tests {
     }
 
     #[test]
+    fn an_agent_cannot_ask_a_review_of_its_sheet() {
+        let project = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(project.path());
+        let item = store
+            .create_item(tmrw_work::NewItem {
+                title: "idea".into(),
+                ..tmrw_work::NewItem::default()
+            })
+            .unwrap();
+        write(
+            project.path(),
+            "sheet.json",
+            r#"{"goal":"Do it","review":true,"review_reason":"to validate by Sam"}"#,
+        );
+        let from = Path::new("sheet.json");
+        let mut out = Vec::new();
+        assert_eq!(
+            super::sheet(project.path(), &item.id, Some(from), true, &mut out),
+            0
+        );
+        let sheet = &store.items().unwrap()[0].sheet;
+        assert_eq!(sheet.goal.as_deref(), Some("Do it"));
+        assert_eq!((sheet.review, sheet.review_reason.as_deref()), (None, None));
+        assert_eq!(
+            super::sheet(project.path(), &item.id, Some(from), false, &mut out),
+            0
+        );
+        assert_eq!(store.items().unwrap()[0].sheet.review, Some(true));
+    }
+
+    #[test]
     fn a_sheet_is_written_read_and_split_and_statuses_move_in_order() {
         let project = tempfile::tempdir().unwrap();
         let store = TrackedStore::open(project.path());
@@ -617,12 +667,12 @@ mod tests {
         );
         let from = Path::new("sheet.json");
         assert_eq!(
-            super::sheet(project.path(), &item.id, Some(from), &mut out),
+            super::sheet(project.path(), &item.id, Some(from), false, &mut out),
             0
         );
         let mut printed = Vec::new();
         assert_eq!(
-            super::sheet(project.path(), &item.id, None, &mut printed),
+            super::sheet(project.path(), &item.id, None, false, &mut printed),
             0
         );
         let printed: tmrw_work::Sheet = serde_json::from_slice(&printed).unwrap();

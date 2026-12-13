@@ -68,8 +68,9 @@ after:
 - `criteria`: what proves the item is done, one JSON object per line: `text`, and `proof` (a test
   or a command that was run and passed) once it holds. Write criteria a person can check.
 - `links`: `kind` is `pr`, `issue` or `preview`.
-- The sheet, all optional: `goal`, `verify` (the command that proves it is done), `review`
-  (`true` when the framing asks a person to validate), `review_reason`, `budget_tokens`; the lists
+- The sheet, all optional: `goal`, `verify` (the command that proves it is done), `budget_tokens`;
+  `review` and `review_reason` belong to the person: never set them. A choice the person must make
+  goes in `decisions` with `reversible: false`; anything else, take the recommended option. The lists
   `out_of_scope` and `assumptions` (one JSON string per line), `subtasks` (`{"title", "after"}`,
   `after` naming earlier sub-tasks by title or items by id), `decisions` (`{"question", "options",
   "recommended", "reversible", "why", "answer"}`, `answer` once decided) and `skills_used`
