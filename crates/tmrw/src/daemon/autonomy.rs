@@ -1903,7 +1903,10 @@ impl Executor {
         let session = node.session_id.clone().unwrap_or_default();
         let relaunched = choice != Some(ABANDON)
             && node.worktree.as_deref().is_some_and(|worktree| {
-                review::renew_worktree(&self.root_of(node), Path::new(worktree), branch).is_ok()
+                // Its work comes back when a branch or an archive still holds it, else from nothing.
+                let (root, worktree) = (self.root_of(node), Path::new(worktree));
+                review::restore_worktree(&root, worktree, branch)
+                    || review::renew_worktree(&root, worktree, branch).is_ok()
             });
         if relaunched {
             let _ = self.graph.requeue(node.id);

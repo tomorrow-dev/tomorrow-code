@@ -462,30 +462,27 @@ fn checkout_of(worktree: &Path) -> Option<(PathBuf, String)> {
 }
 
 /// Puts the worktree of a step back at `worktree` from its `branch`, when the folder is gone but
-/// the branch stays; whether it did.
+/// the branch stays, or comes back from its archive under `refs/archive/` (a cleanup by hand that
+/// saved the work) when that archive brings something to the main branch; whether it did.
 pub(super) fn restore_worktree(root: &Path, worktree: &Path, branch: &str) -> bool {
     let _ = run_git(root, &["worktree", "prune"]);
-    run_git(
+    let heads = format!("refs/heads/{branch}");
+    let kept = run_git(root, &["rev-parse", "--verify", "--quiet", &heads]).is_ok()
+        || archived(root, branch).is_some_and(|archive| {
+            !brings_nothing_to(root, &archive)
+                && run_git(root, &["branch", branch, &archive]).is_ok()
+        });
+    kept && run_git(
         root,
         &[
-            "rev-parse",
-            "--verify",
+            "worktree",
+            "add",
             "--quiet",
-            &format!("refs/heads/{branch}"),
+            &worktree.to_string_lossy(),
+            branch,
         ],
     )
     .is_ok()
-        && run_git(
-            root,
-            &[
-                "worktree",
-                "add",
-                "--quiet",
-                &worktree.to_string_lossy(),
-                branch,
-            ],
-        )
-        .is_ok()
 }
 
 /// A new worktree at `worktree` on a new `branch` from the main branch of `root`: the step starts

@@ -594,7 +594,7 @@ fn a_raw_rendering_sends_the_interface_item_back_to_work() {
 }
 
 /// 11. A cleanup by hand removes the worktree of a step (its branch stays, or is archived under
-/// `refs/archive/`): the merge never blames the project folder nor loops, the kept branch
+/// `refs/archive/`): the merge never blames the project folder nor loops, the kept or archived branch
 /// delivers, and the lost work is the person's to relaunch.
 #[test]
 fn a_step_whose_worktree_was_removed_delivers_or_asks_the_person() {
@@ -608,6 +608,37 @@ fn a_step_whose_worktree_was_removed_delivers_or_asks_the_person() {
     bench.settle();
     assert_eq!(bench.status(&kept), Status::Done);
     assert!(bench.on_main(&kept));
+
+    // Its branch deleted too, but saved under `refs/archive/`: the work comes back from there.
+    let archived = bench.item("Work archived", &[]);
+    let step = bench.file(&archived);
+    bench.work(step);
+    let node = bench.node(step);
+    let branch = node.branch.clone().unwrap();
+    git(
+        &bench.root,
+        &[
+            "worktree",
+            "remove",
+            "--force",
+            node.worktree.as_deref().unwrap(),
+        ],
+    )
+    .unwrap();
+    git(
+        &bench.root,
+        &[
+            "update-ref",
+            &format!("refs/archive/branches/{branch}"),
+            &branch,
+        ],
+    )
+    .unwrap();
+    git(&bench.root, &["branch", "-D", &branch]).unwrap();
+    bench.end(step, false, None);
+    bench.settle();
+    assert_eq!(bench.status(&archived), Status::Done);
+    assert!(bench.on_main(&archived));
 
     let lost = bench.item("Work lost", &[]);
     MissionLedger::open(&bench.journal)
@@ -636,11 +667,6 @@ fn a_step_whose_worktree_was_removed_delivers_or_asks_the_person() {
         ],
     )
     .unwrap();
-    git(
-        &bench.root,
-        &["update-ref", &format!("refs/archive/{branch}"), &branch],
-    )
-    .unwrap();
     git(&bench.root, &["branch", "-D", &branch]).unwrap();
     bench.end(step, false, None);
     bench.beat();
@@ -653,10 +679,7 @@ fn a_step_whose_worktree_was_removed_delivers_or_asks_the_person() {
         .find(|entry| entry.question["lost"].is_string())
         .expect("the lost work is asked to the person");
     let text = entry.question["text"].as_str().unwrap();
-    assert!(
-        text.contains("worktree supprimé") && text.contains("refs/archive/"),
-        "{text}"
-    );
+    assert!(text.contains("worktree supprimé"), "{text}");
     journal
         .record_inbox(&InboxEntry {
             state: InboxState::Settled,
