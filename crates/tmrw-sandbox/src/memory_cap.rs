@@ -125,25 +125,27 @@ impl MemoryCap {
 
     #[cfg(target_os = "linux")]
     fn set_up(bytes: u64) -> Result<Self, String> {
-        let own = read(Path::new("/proc/self/cgroup"))?;
-        let hierarchy = match v1_memory_path(&own) {
-            Some(path) => {
-                let mounts = read(Path::new("/proc/self/mountinfo"))?;
-                let own = v1_memory_cgroup(&mounts, path).ok_or("no cgroup v1 memory mount")?;
-                Hierarchy::new(own, Version::V1)
-            }
-            None => {
-                let path = unified_path(&own).ok_or("no cgroup v2 hierarchy")?;
-                let own = Path::new("/sys/fs/cgroup").join(path.trim_start_matches('/'));
-                Hierarchy::new(own, Version::V2)
-            }
-        };
-        hierarchy.commands(bytes, std::process::id())
+        Hierarchy::of_self()?.commands(bytes, std::process::id())
     }
 
     #[cfg(not(target_os = "linux"))]
     fn set_up(_bytes: u64) -> Result<Self, String> {
         Err("memory cgroups are Linux only".into())
+    }
+
+    /// Stops the commands left by sessions that are gone, in the cgroups of commands beside this
+    /// process's own: a stop of the daemon's service leaves them running (`KillMode=process`,
+    /// which keeps the sessions), and nobody else would ever stop a dev server that holds its
+    /// port. The commands of a session still running are its own and stay. Returns how many
+    /// cgroups were stopped.
+    #[cfg(target_os = "linux")]
+    pub fn stop_orphans() -> usize {
+        Hierarchy::of_self().map_or(0, |hierarchy| hierarchy.stop_orphans())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub fn stop_orphans() -> usize {
+        0
     }
 
     /// Sets which classes of processes stay out of the cap ([`ProcessClass::excluded`]): the
@@ -364,6 +366,78 @@ impl Hierarchy {
         Self { parent, version }
     }
 
+    /// The hierarchy of the cgroup this process runs in.
+    #[cfg(target_os = "linux")]
+    fn of_self() -> Result<Self, String> {
+        let own = read(Path::new("/proc/self/cgroup"))?;
+        Ok(match v1_memory_path(&own) {
+            Some(path) => {
+                let mounts = read(Path::new("/proc/self/mountinfo"))?;
+                let own = v1_memory_cgroup(&mounts, path).ok_or("no cgroup v1 memory mount")?;
+                Hierarchy::new(own, Version::V1)
+            }
+            None => {
+                let path = unified_path(&own).ok_or("no cgroup v2 hierarchy")?;
+                let own = Path::new("/sys/fs/cgroup").join(path.trim_start_matches('/'));
+                Hierarchy::new(own, Version::V2)
+            }
+        })
+    }
+
+    /// The cgroups of the commands whose session process is gone, stopped then removed.
+    #[cfg(target_os = "linux")]
+    fn stop_orphans(&self) -> usize {
+        let orphans: Vec<PathBuf> = self.commands_of_gone().collect();
+        for cgroup in &orphans {
+            // `cgroup.kill` (Linux 5.14) takes the processes forking meanwhile too; never made.
+            let killed = std::fs::OpenOptions::new()
+                .write(true)
+                .open(cgroup.join("cgroup.kill"))
+                .and_then(|mut kill| std::io::Write::write_all(&mut kill, b"1"));
+            if killed.is_err() {
+                for pid in std::fs::read_to_string(cgroup.join("cgroup.procs"))
+                    .unwrap_or_default()
+                    .lines()
+                    .filter_map(|pid| pid.trim().parse().ok())
+                {
+                    let _ = nix::sys::signal::kill(
+                        nix::unistd::Pid::from_raw(pid),
+                        nix::sys::signal::Signal::SIGKILL,
+                    );
+                }
+            }
+        }
+        // The kernel removes a cgroup once its processes have exited.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        let mut left: Vec<&PathBuf> = orphans.iter().collect();
+        while !left.is_empty() && std::time::Instant::now() < deadline {
+            left.retain(|cgroup| std::fs::remove_dir(cgroup).is_err() && cgroup.exists());
+            if !left.is_empty() {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        }
+        orphans.len()
+    }
+
+    /// The cgroups of the commands that hold processes while their session process is gone.
+    fn commands_of_gone(&self) -> impl Iterator<Item = PathBuf> {
+        std::fs::read_dir(&self.parent)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|entry| {
+                let name = entry.file_name();
+                name.to_str()
+                    .and_then(|name| name.strip_prefix(COMMANDS))
+                    .is_some_and(|pid| !Path::new("/proc").join(pid).exists())
+            })
+            .map(|entry| entry.path())
+            .filter(|cgroup| {
+                std::fs::read_to_string(cgroup.join("cgroup.procs"))
+                    .is_ok_and(|procs| !procs.trim().is_empty())
+            })
+    }
+
     /// The cgroup of the commands of process `pid`, capped at `bytes`.
     fn commands(&self, bytes: u64, pid: u32) -> Result<MemoryCap, String> {
         match self.version {
@@ -524,6 +598,37 @@ mod tests {
             "stale, removed"
         );
         assert!(live.exists(), "the cgroup of a live session stays");
+    }
+
+    /// The service of the daemon stopped (`KillMode=process`) and its sessions with it: the
+    /// dev servers they started are stopped at the next start, those of a live session kept.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_commands_of_a_gone_session_are_stopped_those_of_a_live_one_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let parent = dir.path();
+        let sleep = || {
+            std::process::Command::new("sleep")
+                .arg("30")
+                .spawn()
+                .unwrap()
+        };
+        let (mut orphan, mut owned) = (sleep(), sleep());
+        let gone = parent.join(format!("{COMMANDS}99999999"));
+        let live = parent.join(format!("{COMMANDS}{}", std::process::id()));
+        for (cgroup, child) in [(&gone, &orphan), (&live, &owned)] {
+            std::fs::create_dir(cgroup).unwrap();
+            std::fs::write(cgroup.join("cgroup.procs"), format!("{}\n", child.id())).unwrap();
+        }
+        let stopped = Hierarchy::new(parent.to_path_buf(), Version::V2).stop_orphans();
+        assert_eq!(stopped, 1);
+        assert!(orphan.wait().is_ok_and(|status| !status.success()));
+        assert!(
+            owned.try_wait().unwrap().is_none(),
+            "the live session's command runs"
+        );
+        owned.kill().unwrap();
+        let _ = owned.wait();
     }
 
     #[test]

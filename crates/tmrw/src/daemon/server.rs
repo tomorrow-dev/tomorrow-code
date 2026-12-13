@@ -335,6 +335,15 @@ impl Supervisor {
             let log = self.state.clone();
             super::web::open(&move |line| log.log.line(line)).await
         };
+        // Before the sessions start again: what the gone ones left running holds ports and memory.
+        let stopped = tokio::task::spawn_blocking(tmrw_sandbox::MemoryCap::stop_orphans)
+            .await
+            .unwrap_or_default();
+        if stopped > 0 {
+            self.state.log.line(&format!(
+                "[daemon] stopped the commands of {stopped} sessions gone with the last daemon"
+            ));
+        }
         self.state.jobs.recover();
         self.state.routines.resume();
         let steward = tmrw_config::Dirs::from_env().ok().map(|dirs| {
