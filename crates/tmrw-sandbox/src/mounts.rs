@@ -240,6 +240,12 @@ impl Plan {
                 None => {}
             }
         }
+        // Last, over the read-only `.tmrw`: what the engine's workflow writes there.
+        for path in existing(&scope.protected.engine_outputs()) {
+            if roots.iter().any(|root| path.starts_with(root)) {
+                self.bind("--bind-try", &path);
+            }
+        }
     }
 
     /// Whether a directory of `denied` holds `path` with no writable root between them.
@@ -418,6 +424,31 @@ fn existing(paths: &[PathBuf]) -> Vec<PathBuf> {
 mod tests {
     use super::*;
     use crate::protected::ProtectedPaths;
+
+    #[test]
+    fn the_proofs_of_the_engine_stay_writable_under_a_read_only_tmrw() {
+        let cwd = tempfile::tempdir().unwrap();
+        let cwd_path = cwd.path().canonicalize().unwrap();
+        std::fs::create_dir_all(cwd_path.join(".tmrw/proofs/ab12/7")).unwrap();
+        let mut scope = FilesystemScope::new(cwd_path.clone()).unwrap();
+        scope.protected = ProtectedPaths::for_project(&cwd_path, None, None).unwrap();
+        let runtime = tempfile::tempdir().unwrap();
+        let layout = Layout {
+            runtime: runtime.path(),
+            helper: Path::new("/usr/bin/true"),
+        };
+        let args = Plan::build(&scope, &layout)
+            .args
+            .iter()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        let at = |sequence: &[&str]| args.windows(sequence.len()).position(|w| w == sequence);
+        let state = cwd_path.join(".tmrw").to_string_lossy().into_owned();
+        let proofs = cwd_path.join(".tmrw/proofs").to_string_lossy().into_owned();
+        let read_only = at(&["--ro-bind-try", &state, &state]).expect("`.tmrw` is protected");
+        let writable = at(&["--bind-try", &proofs, &proofs]).expect("its proofs are not");
+        assert!(read_only < writable, "{args:?}");
+    }
 
     #[test]
     fn mounts_make_the_root_read_only_and_bind_the_writable_roots() {

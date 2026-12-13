@@ -170,12 +170,21 @@ impl ProtectedPaths {
     /// What the engine's own workflow writes under `.tmrw` (the proofs of an item, the skills it
     /// proposes): a session of the pilot cannot ask, so these are not protected.
     fn is_engine_output(&self, path: &Path) -> bool {
+        self.engine_outputs()
+            .iter()
+            .any(|output| path.starts_with(output))
+    }
+
+    /// The folders of [`Self::is_engine_output`]: writable in the sandbox too, under a read-only
+    /// `.tmrw` (ol55 on the VPS: `tmrw capture --out .tmrw/proofs/…` met a read-only file system).
+    pub(crate) fn engine_outputs(&self) -> Vec<PathBuf> {
         let Some(project) = &self.project else {
-            return false;
+            return Vec::new();
         };
         ["proofs", "skills-proposed"]
             .iter()
-            .any(|name| path.starts_with(project.join(".tmrw").join(name)))
+            .map(|name| project.join(".tmrw").join(name))
+            .collect()
     }
 
     /// These paths and those of `other`; the `.env.*` files that appear later are watched in

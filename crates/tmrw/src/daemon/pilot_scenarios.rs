@@ -1904,5 +1904,23 @@ fn a_step_of_the_pilot_reads_the_browser_tmrw_downloaded() {
     assert!(read_back.contains(&browser), "{read_back:?}");
 }
 
+/// 43. z2uq (ol55 on the VPS, steps 2243 and 2247): `mkdir .tmrw/proofs/ol55/2247` met a
+///     read-only file system, `.tmrw` being protected in the sandbox. The engine makes the proof
+///     folder of the step before its session, and the sandbox leaves the proofs writable.
+#[test]
+fn a_step_finds_its_proof_folder_made_and_writable() {
+    let mut bench = Bench::new();
+    let id = bench.ui_item("Settings page");
+    let step = bench.file(&id);
+    let node = bench.node(step);
+    let tree = PathBuf::from(node.worktree.clone().unwrap());
+    let _ = bench.executor.spec(&node, "s", tree.clone());
+    let folder = tree.join(super::super::item_script::step_proof_dir(
+        Some(&bench.ticket(&id)),
+        step.0,
+    ));
+    assert!(folder.is_dir(), "{}", folder.display());
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

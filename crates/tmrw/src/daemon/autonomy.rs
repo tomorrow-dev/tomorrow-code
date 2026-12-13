@@ -4401,9 +4401,13 @@ impl Executor {
                 );
                 // A step taken up after a red check or a review that blocked starts from Fix.
                 let fix = review::side_file(&self.journal, "fix", node.id.0);
+                // Made here, outside the sandbox: inside it `.tmrw` is read-only but for its
+                // proofs, which `tmrw capture --out` then writes to.
+                let proof = Self::proof_of_step(node);
+                let _ = std::fs::create_dir_all(cwd.join(&proof));
                 let step = super::item_script::Step {
                     fix: std::fs::read_to_string(&fix).ok(),
-                    proof: Some(Self::proof_of_step(node)),
+                    proof: Some(proof),
                     brief: Some(brief),
                     base: review::merge_base(&cwd),
                     ..super::item_script::Step::new(self.phases(node, model))
