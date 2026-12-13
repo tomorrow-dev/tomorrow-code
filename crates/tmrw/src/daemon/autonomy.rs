@@ -737,7 +737,17 @@ impl Executor {
         let Some(worktree) = node.worktree.as_ref().map(PathBuf::from) else {
             return;
         };
+        let base = review::merge_base(&worktree).unwrap_or_else(|| review::base(&worktree));
+        let tests = if self.mechanics.proofs(&base).is_empty() {
+            super::targeted::commands(
+                &worktree,
+                &super::live_proofs::touched_files(&worktree, &base),
+            )
+        } else {
+            vec![]
+        };
         let run = super::live_proofs::ProofRun {
+            tests,
             journal: self.journal.clone(),
             mission: Self::mission_of(node),
             worktree,

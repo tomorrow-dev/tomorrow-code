@@ -1,6 +1,8 @@
 //! Proofs in the background while an agent works (ADR 0023, « preuves en continu »): each time the
 //! worktree of a running step changes, the proof commands of its criteria run again off the beat
 //! and their outcome lands in the ledger, so the card shows the criteria turn green as they pass.
+//! The tests of the packages the diff touches run after them, so the guard finds a warm build and
+//! a failure shows in the log before the agent hands its work in.
 //! Nothing runs while the worktree stays as it was or while a run of the same step is going; the
 //! complete proof still runs once, at the guard, before the merge.
 
@@ -20,6 +22,8 @@ pub(super) struct ProofRun {
     pub worktree: PathBuf,
     pub criteria: Vec<Criterion>,
     pub env: Vec<(String, String)>,
+    /// The test commands of the packages the diff touches.
+    pub tests: Vec<String>,
 }
 
 /// The background proofs of the running steps, keyed by node.
@@ -35,7 +39,7 @@ impl LiveProofs {
     /// Starts the proofs of `node` in the background when its worktree changed since the last run
     /// and none runs; returns whether a run started.
     pub(super) fn watch(&mut self, node: i64, run: ProofRun) -> bool {
-        if !run.criteria.iter().any(|c| c.proof_command.is_some()) {
+        if run.tests.is_empty() && !run.criteria.iter().any(|c| c.proof_command.is_some()) {
             return false;
         }
         let Some(state) = fingerprint(&run.worktree) else {
@@ -85,7 +89,36 @@ impl ProofRun {
                 }
             }
         }
+        if let Some(command) = super::review::first_failing(&self.tests, &self.worktree, &self.env)
+        {
+            tracing::info!(mission = %self.mission, %command, "background tests fail");
+        }
     }
+}
+
+/// The files `worktree` changed since `base`, committed or not, tracked or not.
+pub(super) fn touched_files(worktree: &Path, base: &str) -> Vec<String> {
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .arg("-C")
+            .arg(worktree)
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_default()
+    };
+    let mut files: BTreeSet<String> = git(&["diff", "--name-only", base])
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    files.extend(
+        git(&["ls-files", "--others", "--exclude-standard"])
+            .lines()
+            .map(str::to_owned),
+    );
+    files.into_iter().collect()
 }
 
 /// The state of `worktree`: its commit, its diff and the content of its untracked files.
@@ -177,6 +210,7 @@ mod tests {
             worktree: dir.path().to_path_buf(),
             criteria: vec![criterion.clone()],
             env: vec![],
+            tests: vec![],
         };
         let mut live = LiveProofs::default();
         assert!(live.watch(1, run()));
@@ -185,5 +219,23 @@ mod tests {
         }
         assert!(ledger.criteria("m").unwrap()[0].passes);
         assert!(!live.watch(1, run()), "same worktree, no new run");
+    }
+
+    #[test]
+    fn the_touched_files_hold_the_commits_the_diff_and_the_untracked_files() {
+        let dir = repo();
+        let base = String::from_utf8(
+            Command::new("git")
+                .arg("-C")
+                .arg(dir.path())
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap();
+        std::fs::create_dir(dir.path().join("p")).unwrap();
+        std::fs::write(dir.path().join("p/new"), "1").unwrap();
+        assert_eq!(touched_files(dir.path(), base.trim()), ["p/new"]);
     }
 }
