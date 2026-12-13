@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
 import { loadState, send, simulated, state } from "../../data";
 import { useItems } from "../../doing/items";
-import { sessionTitle } from "../../doing/rules";
+import { itemOfTicket, sessionTitle } from "../../doing/rules";
 import { fullDate, plainDate, projectName, when } from "../../format";
 import type { Command } from "../../gen/Command";
 import type { History } from "../../gen/History";
@@ -70,7 +70,7 @@ const last = (s: Session) => (s.state === "queued" ? 0 : moved(s));
 const FRAMING = /^(?:Cadrage|Framing) · (.+)$/;
 
 /** A session the pilot started for an item: it stays behind « Automatic » until asked. */
-const automatic = (s: Session) => s.ticket !== null;
+const automatic = (s: Session) => itemOfTicket(s.ticket) !== null;
 
 /** What the pilot glues to the title of a session it starts for a goal. */
 const OBJECTIVE = /\s*\(objective: [^)]*\)\s*$/;
