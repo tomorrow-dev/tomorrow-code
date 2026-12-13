@@ -396,7 +396,16 @@ async fn fetch(
             None => None,
         };
         if !Version::parse(release.version()).replaces(current, contains) {
-            let _ = writeln!(out, "tmrw {} is up to date", release.version());
+            // The installed version, not the release: a build newer than the latest release says so.
+            let latest = release.version();
+            let _ = if current == latest {
+                writeln!(out, "tmrw {current} is up to date")
+            } else {
+                writeln!(
+                    out,
+                    "tmrw {current} is up to date (latest release: {latest})"
+                )
+            };
             return Ok(false);
         }
     }
