@@ -3129,7 +3129,8 @@ impl Executor {
         let text = std::fs::read_to_string(&file)
             .map_err(|error| format!("{} does not read: {error}", file.display()))?;
         let plan = GoalPlan::parse(&text).map_err(|error| error.to_string())?;
-        let plan = super::planning::undecided(plan, &Self::sheet_of(node));
+        let mut plan = super::planning::undecided(plan, &Self::sheet_of(node));
+        Self::assume(node, &plan.assume_reversible());
         let mission = node
             .ticket
             .clone()
@@ -3158,6 +3159,30 @@ impl Executor {
             self.transitions.record(ticket, Change::Criteria(texts));
         }
         Ok(())
+    }
+
+    /// Adds to the sheet of the tracked item of `node` the `assumptions` its planner took instead
+    /// of asking: the person sees them and may change them, the executor reads them as decided.
+    fn assume(node: &TaskNode, assumptions: &[String]) {
+        let Some((root, id)) = node.ticket.as_deref().and_then(super::pilot::tracked_item) else {
+            return;
+        };
+        if assumptions.is_empty() {
+            return;
+        }
+        let written = tmrw_work::TrackedStore::open(Path::new(root)).update_item(id, |item| {
+            for assumption in assumptions {
+                if !item.sheet.assumptions.contains(assumption) {
+                    item.sheet.assumptions.push(assumption.clone());
+                }
+            }
+        });
+        if let Err(error) = written {
+            tracing::warn!(
+                item = id,
+                "the assumptions of the framing were not written: {error}"
+            );
+        }
     }
 
     /// The framing of the planner, written as the sheet of its tracked item (spec 5 § 4) when the

@@ -208,8 +208,9 @@ impl Sheet {
             .filter(|framed| Some(*framed) != self.goal.as_deref())
     }
 
-    /// What a session that serves the item reads once, at its start (5 lines at most): the goal,
-    /// when it is done, the open decisions, the budget, and where a question goes. Empty for a
+    /// What a session that serves the item reads once, at its start (6 lines at most): the goal,
+    /// when it is done, the decisions and assumptions taken, the open decisions, the budget, and
+    /// where a question goes. Empty for a
     /// sheet with none of them. It depends on the sheet alone, so a session's first message,
     /// which carries it, stays the same bytes for the cache; a later change reaches the
     /// session as a message added at the end.
@@ -239,6 +240,8 @@ impl Sheet {
                 .as_ref()
                 .map(|verify| format!("Done when: `{verify}` passes")),
             (!settled.is_empty()).then(|| format!("Decided: {}", settled.join("; "))),
+            (!self.assumptions.is_empty())
+                .then(|| format!("Assumed (decided): {}", self.assumptions.join("; "))),
             (!open.is_empty()).then(|| format!("Open decisions: {}", open.join("; "))),
             self.budget_tokens
                 .map(|budget| format!("Budget: {budget} tokens")),
@@ -402,13 +405,15 @@ mod tests {
             goal: Some("ship it".into()),
             verify: Some("cargo test".into()),
             decisions: vec![decision("which?", None), decision("done?", Some("yes"))],
+            assumptions: vec!["sync? → no".into()],
             budget_tokens: Some(40_000),
             ..Sheet::default()
         };
         let brief = sheet.brief();
-        assert_eq!(brief.lines().count(), 6);
+        assert_eq!(brief.lines().count(), 7);
         assert!(brief.contains("Open decisions: which? (recommended: a)"));
         assert!(brief.contains("Decided: done? → yes"));
+        assert!(brief.contains("Assumed (decided): sync? → no"));
         assert_eq!(brief, sheet.clone().brief());
     }
 

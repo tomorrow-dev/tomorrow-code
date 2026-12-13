@@ -18,9 +18,9 @@ fn plan(after_items: &[&str]) -> serde_json::Value {
         ],
         "questions": [
             { "key": "store", "question": "Où ranger les notes ?",
-              "recommendation": "Fichier JSON", "options": ["SQLite"] },
+              "recommendation": "Fichier JSON", "options": ["SQLite"], "irreversible": true },
             { "key": "sync", "question": "Synchroniser entre machines ?",
-              "recommendation": "Non", "options": ["Oui"] },
+              "recommendation": "Non", "options": ["Oui"], "irreversible": true },
         ],
         "after_items": after_items,
     })
@@ -270,4 +270,82 @@ fn an_item_waits_for_another_only_when_its_planner_says_its_code_needs_it() {
         bench.questions(&id).is_empty(),
         "nothing is asked before the dependency is delivered"
     );
+}
+
+#[test]
+fn only_the_irreversible_question_is_asked_the_others_are_assumed_on_the_sheet() {
+    let mut bench = Bench::new();
+    let id = bench.item("Notes en ligne de commande", &[]);
+    let question = |key: &str, text: &str, irreversible: bool| {
+        json!({ "key": key, "question": text, "recommendation": "Oui", "options": ["Non"],
+                "irreversible": irreversible })
+    };
+    let plan = json!({
+        "prs": [
+            { "key": "core", "title": "Le stockage des notes", "scope": "s",
+              "after_questions": ["drop", "color"], "criteria": [{ "text": "c" }] },
+            { "key": "cli", "title": "La commande notes", "scope": "s",
+              "after_questions": ["sort", "page"], "criteria": [{ "text": "c" }] },
+        ],
+        "questions": [
+            question("drop", "Supprimer les anciennes notes ?", true),
+            question("color", "Couleurs dans la sortie ?", false),
+            question("sort", "Trier par date ?", false),
+            question("page", "Paginer au-delà de 50 ?", false),
+            question("tags", "Accepter des étiquettes ?", false),
+        ],
+    });
+    bench.frame(&id, "Notes en ligne de commande", &plan);
+
+    let asked: Vec<String> = bench
+        .questions(&id)
+        .iter()
+        .map(|entry| {
+            entry.question["text"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(
+        asked,
+        ["Supprimer les anciennes notes ?"],
+        "only the irreversible one"
+    );
+    let sheet = bench.item_by_id(&id).sheet;
+    assert_eq!(
+        sheet.assumptions,
+        [
+            "Couleurs dans la sortie ? → Oui",
+            "Trier par date ? → Oui",
+            "Paginer au-delà de 50 ? → Oui",
+            "Accepter des étiquettes ? → Oui",
+        ],
+        "the others are written on the sheet, taken as decided"
+    );
+    assert!(
+        sheet
+            .brief()
+            .contains("Assumed (decided): Couleurs dans la sortie ? → Oui")
+    );
+    let ready = bench.ready_steps(&id);
+    assert_eq!(ready.len(), 1, "{ready:?}");
+    assert!(
+        ready[0].contains("La commande notes"),
+        "the step that waited for assumed questions only starts at once"
+    );
+
+    // The person answers; planned again, neither the question nor an assumption comes back.
+    let journal = Journal::open(&bench.journal).unwrap();
+    for entry in bench.questions(&id) {
+        journal.record_inbox(&answered(entry, "Non")).unwrap();
+    }
+    bench.framing_beat();
+    assert_eq!(bench.ready_steps(&id).len(), 2, "the first step starts too");
+    bench.frame(&id, "Notes en ligne de commande", &plan);
+    assert!(
+        bench.questions(&id).is_empty(),
+        "a decided question is not asked again"
+    );
+    assert_eq!(bench.item_by_id(&id).sheet.assumptions.len(), 4);
 }

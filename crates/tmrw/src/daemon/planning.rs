@@ -571,8 +571,9 @@ fn delay_at(level: tmrw_config::Level, ask: impl FnOnce() -> Duration) -> Option
     }
 }
 
-/// `plan` without the questions the sheet of its item already decided (the same text): a framing
-/// answered once is not asked again when the work of the item is planned, and no PR waits for it.
+/// `plan` without the questions the sheet of its item already decided or assumed (the same text):
+/// a framing answered once is not asked again when the work of the item is planned, and no PR
+/// waits for it.
 pub(super) fn undecided(mut plan: GoalPlan, sheet: &tmrw_work::Sheet) -> GoalPlan {
     let decided: BTreeSet<String> = plan
         .questions
@@ -582,6 +583,11 @@ pub(super) fn undecided(mut plan: GoalPlan, sheet: &tmrw_work::Sheet) -> GoalPla
                 .decisions
                 .iter()
                 .any(|decision| !decision.is_open() && decision.question == question.question)
+                || sheet.assumptions.iter().any(|assumption| {
+                    assumption
+                        .split_once(" → ")
+                        .is_some_and(|(asked, _)| asked == question.question.trim())
+                })
         })
         .map(|question| question.key.clone())
         .collect();

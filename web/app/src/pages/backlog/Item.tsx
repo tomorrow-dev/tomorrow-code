@@ -901,6 +901,15 @@ export default function Item(props: {
         {(text) => <Markdown text={readable(text(), [], titles())} class="wk-desc" />}
       </Show>
 
+      <Show when={item().sheet.assumptions.length > 0}>
+        <section class="wk-sect">
+          <h3>{t("wk.assumptions")}</h3>
+          <ul class="wk-crit">
+            <For each={item().sheet.assumptions}>{(a) => <li>{sayText(a)}</li>}</For>
+          </ul>
+        </section>
+      </Show>
+
       <Show when={item().criteria.length > 0}>
         <section class="wk-sect">
           <h3>{t("wk.criteria", { n: proved(), total: item().criteria.length })}</h3>

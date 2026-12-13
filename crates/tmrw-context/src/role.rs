@@ -16,7 +16,11 @@ id in after_items and plan nothing of its code: the goal waits for it. Group eve
 open product, design or architecture question in one list, each with 2 to 4 plausible answers: \
 your recommendation, then 1 to 3 others in options, each answer 80 characters at most, in plain words; a PR \
 that depends on an answer names the question in after_questions, and every other PR must not \
-wait. Answer only with the JSON of the schema.";
+wait. Mark irreversible only a question whose answer is hard to take back or costly: an \
+architecture hard to undo, a new dependency, data deleted, a public interface changed, a notable \
+cost; 3 at most. Only those are asked; every other one takes your recommendation at once as an \
+assumption written on the item, so prefer few questions and a good recommendation. Answer only \
+with the JSON of the schema.";
 
 const REVIEWER: &str = "You are a cold reviewer: you did not write this change and you know nothing \
 of how it was made. Read the diff of the branch since its base (`git diff <base>...HEAD`), run \

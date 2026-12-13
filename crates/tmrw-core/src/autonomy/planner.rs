@@ -138,12 +138,19 @@ pub struct PlannedQuestion {
     /// The other plausible answers, 1 to 3, besides the recommendation.
     #[serde(default)]
     pub options: Vec<String>,
+    /// Whether the answer is hard to take back or costly (an architecture hard to undo, a new
+    /// dependency, data deleted, a public interface changed, a notable cost): only such a
+    /// question is asked, the others become assumptions.
+    #[serde(default)]
+    pub irreversible: bool,
 }
 
 /// Most characters of the text of an answer: the detail goes in the question, under « Détails ».
 pub const OPTION_MAX_CHARS: usize = 80;
 /// Most answers offered to one question.
 pub const OPTIONS_MAX: usize = 4;
+/// Most questions a plan asks the person; the others become assumptions.
+pub const QUESTIONS_MAX: usize = 3;
 
 /// The answers offered for a question: the recommendation first, then the others without
 /// duplicates, 4 at most, each of [`OPTION_MAX_CHARS`] characters at most.
@@ -171,6 +178,11 @@ impl PlannedQuestion {
     /// The answers of this question, the recommended one first.
     pub fn choices(&self) -> Vec<String> {
         choices(&self.recommendation, &self.options)
+    }
+
+    /// The assumption this question becomes when it is not asked: its recommendation, taken.
+    pub fn assumption(&self) -> String {
+        format!("{} → {}", self.question.trim(), self.recommendation.trim())
     }
 }
 
@@ -236,9 +248,10 @@ impl GoalPlan {
                 "after_items": keys,
                 "questions": { "type": "array", "items": {
                     "type": "object",
-                    "required": ["key", "question", "recommendation", "options"],
+                    "required": ["key", "question", "recommendation", "options", "irreversible"],
                     "properties": {
                         "key": text, "question": text, "recommendation": text,
+                        "irreversible": { "type": "boolean" },
                         "options": { "type": "array", "minItems": 1, "maxItems": 3,
                                      "items": { "type": "string", "maxLength": 80 } }
                     }
@@ -289,6 +302,26 @@ impl GoalPlan {
             }
         }
         self.order().map(|_| ())
+    }
+
+    /// Keeps as questions the irreversible or costly ones only, [`QUESTIONS_MAX`] at most; the
+    /// others take their recommendation, no PR waits for them, and they come back as the
+    /// assumptions the sheet of the item shows.
+    pub fn assume_reversible(&mut self) -> Vec<String> {
+        let mut asked = 0;
+        let (kept, assumed): (Vec<_>, Vec<_>) = std::mem::take(&mut self.questions)
+            .into_iter()
+            .partition(|question| {
+                let ask = question.irreversible && asked < QUESTIONS_MAX;
+                asked += usize::from(ask);
+                ask
+            });
+        self.questions = kept;
+        for pr in &mut self.prs {
+            pr.after_questions
+                .retain(|key| !assumed.iter().any(|question| &question.key == key));
+        }
+        assumed.iter().map(PlannedQuestion::assumption).collect()
     }
 
     /// The keys of the PRs with their dependencies before them; a cycle is an error.
@@ -369,5 +402,25 @@ mod tests {
             GoalPlan::parse(&plan).unwrap().questions[0].choices(),
             ["A"]
         );
+    }
+
+    #[test]
+    fn only_irreversible_questions_are_asked_three_at_most_the_others_are_assumed() {
+        let mut a = pr("a", &[]);
+        a["after_questions"] = json!(["q1", "q2", "q3", "q4", "q5"]);
+        let question = |n: u8, irreversible: bool| {
+            json!({ "key": format!("q{n}"), "question": format!("Q{n} ?"),
+                    "recommendation": "Oui", "options": ["Non"], "irreversible": irreversible })
+        };
+        let text = json!({ "prs": [a], "questions": [
+            question(1, false), question(2, true), question(3, true), question(4, true),
+            question(5, true)] })
+        .to_string();
+        let mut plan = GoalPlan::parse(&text).unwrap();
+        let assumed = plan.assume_reversible();
+        let asked: Vec<&str> = plan.questions.iter().map(|q| q.key.as_str()).collect();
+        assert_eq!(asked, ["q2", "q3", "q4"], "{QUESTIONS_MAX} at most");
+        assert_eq!(assumed, ["Q1 ? → Oui", "Q5 ? → Oui"]);
+        assert_eq!(plan.prs[0].after_questions, ["q2", "q3", "q4"]);
     }
 }
