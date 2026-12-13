@@ -157,10 +157,12 @@ export { decided };
 
 let decidedKnown: Set<string> | null = null;
 
-/** Reads what the delay decided again; resolves to the entries that are new since the last read (none the first time). */
-export async function refreshDecided(): Promise<DecidedForYou[]> {
+/** Reads what was decided again, for `project` only when one is given; resolves to the entries that are new since the
+ * last read (none the first time). */
+export async function refreshDecided(project = ""): Promise<DecidedForYou[]> {
   try {
-    const res = await http("/api/summary", undefined, { background: true });
+    const within = project ? `?p=${encodeURIComponent(project)}` : "";
+    const res = await http(`/api/summary${within}`, undefined, { background: true });
     if (!res.ok) return [];
     const list = ((await res.json()) as EveningSummary).decided;
     const fresh = decidedKnown ? list.filter((d) => !decidedKnown?.has(d.id)) : [];

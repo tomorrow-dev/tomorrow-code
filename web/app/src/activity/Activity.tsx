@@ -4,6 +4,7 @@ import type { DecidedForYou } from "../gen/DecidedForYou";
 import type { Decision } from "../gen/Decision";
 import { say, t } from "../i18n";
 import { Icon } from "../shell/Icon";
+import { inScope, scopedProject, toReview } from "../shell/scope";
 import { toast } from "../ui";
 import {
   type Act,
@@ -23,8 +24,32 @@ const [read, setRead] = createSignal<Decision[]>([]);
 
 /** The informations of the daemon: they wait for no answer, the bell keeps them. */
 export const notices = () => {
-  const live = state.decisions.filter((d) => !asksYou(d));
-  return [...read().filter((r) => !live.some((d) => d.id === r.id)), ...live];
+  const live = state.decisions.filter((d) => !asksYou(d) && inScope(d.project));
+  return [...read().filter((r) => inScope(r.project) && !live.some((d) => d.id === r.id)), ...live];
+};
+
+/** The items stopped for the person to relaunch, in scope: they wait for them as a question does. */
+export const stopped = () => toReview().filter((i) => i.status === "blocked");
+
+/** What was decided lately, a notice the bell already shows once only. */
+export const decidedShown = () => {
+  const told = new Set(notices().map((d) => d.id));
+  return decided().filter((d) => !told.has(d.id));
+};
+
+/** The words of a merge answer (`merge`, `rework`…), as the buttons of the merge said them. */
+const MERGE_WORDS: Record<string, "merge.merge" | "merge.refuse" | "merge.commit_base" | "merge.stash_base"> =
+  {
+    merge: "merge.merge",
+    rework: "merge.refuse",
+    commit_base: "merge.commit_base",
+    stash_base: "merge.stash_base",
+  };
+
+/** The option chosen, in words. */
+export const chosenText = (chosen: string): string => {
+  const key = MERGE_WORDS[chosen];
+  return key ? t(key) : say(chosen);
 };
 
 /** The notices already told to the daemon as read. */
@@ -44,11 +69,14 @@ function acknowledge(): void {
 
 /** « Question : choix » in words, for a line or a toast. */
 export const decidedText = (d: DecidedForYou): string =>
-  d.chosen ? `${say(d.title)} : ${say(d.chosen)}` : say(d.title);
+  d.chosen ? `${say(d.title)} : ${chosenText(d.chosen)}` : say(d.title);
 
-/** The badge counts the unread news of the feed only: what was decided for you and the informations. */
+/** The badge counts the unread news of the feed only: what was decided for you, the informations and the stops; what
+ * the person did is not news to them. */
 const unreadAll = () =>
-  decided().filter((d) => unseen(d.at)).length + notices().filter((d) => unseen(d.created_at)).length;
+  decidedShown().filter((d) => !d.by_you && unseen(d.at)).length +
+  notices().filter((d) => unseen(d.created_at)).length +
+  stopped().filter((i) => unseen(i.updated_at)).length;
 
 /** The tick, the spinner or the cross after the element an action changes: `<ActMark target="autonomy" />`. */
 export function ActMark(props: { target: string }) {
@@ -100,9 +128,9 @@ const SETTLE_READ_MS = 1500;
 export function Activity() {
   const [wanted, setWanted] = createSignal(false);
   createEffect(() => activityOpen() && setWanted(true));
-  createEffect(() => activityOpen() && void refreshDecided());
+  createEffect(() => activityOpen() && void refreshDecided(scopedProject()));
   createEffect(() => activityOpen() && acknowledge());
-  onMount(() => void refreshDecided());
+  onMount(() => void refreshDecided(scopedProject()));
   let timed = new Set<string>();
   let reading: ReturnType<typeof setTimeout> | undefined;
   createEffect(() => {
@@ -112,7 +140,7 @@ export function Activity() {
     if (!left) return;
     clearTimeout(reading);
     reading = setTimeout(async () => {
-      const d = (await refreshDecided()).find((x) => !x.by_you);
+      const d = (await refreshDecided(scopedProject())).find((x) => !x.by_you);
       if (d) toast(t("act.decided_toast", { what: decidedText(d) }), { undo: () => void undoDecided(d) });
     }, SETTLE_READ_MS);
   });

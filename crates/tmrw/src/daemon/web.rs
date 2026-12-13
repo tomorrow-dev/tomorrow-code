@@ -45,6 +45,8 @@ const WEB_CLIENT: &str = "web";
 const DAY: i64 = 86_400;
 /// The most items of each list of the evening summary.
 const EVENING_LISTED: usize = 8;
+/// The most settled decisions the bell lists, grouped by ticket.
+const DECIDED_LISTED: usize = 30;
 /// The settled decisions read for the summary before they are narrowed to a project.
 const EVENING_READ: usize = 200;
 /// How often the Vue reads again the sessions this machine started on hosts.
@@ -3300,16 +3302,18 @@ impl Backend for DaemonBackend {
                 .iter()
                 .filter(|entry| project.is_none_or(|only| entry.project == only))
                 .filter(|entry| !productivity.undone(&entry.id))
-                // Of the person's answers, those to a question: a merge, a budget or a notice
-                // read tell their outcome elsewhere.
+                // Of the person's answers, those to a question, a merge, and the notices read: the
+                // bell keeps them for the day. A budget tells its outcome elsewhere.
                 .filter(|entry| {
                     entry.settled_by != Some(tmrw_core::SettledBy::Person)
                         || matches!(
                             entry.kind,
-                            tmrw_core::InboxKind::Question | tmrw_core::InboxKind::Framing
+                            tmrw_core::InboxKind::Question
+                                | tmrw_core::InboxKind::Framing
+                                | tmrw_core::InboxKind::Merge
+                                | tmrw_core::InboxKind::Notice
                         )
                 })
-                .take(EVENING_LISTED)
                 .filter_map(|entry| {
                     let by_you = entry.settled_by == Some(tmrw_core::SettledBy::Person);
                     let decision = inbox_decision(entry)?;
@@ -3317,8 +3321,11 @@ impl Backend for DaemonBackend {
                         id: entry.id.clone(),
                         inverse: !by_you && inverse_of(entry).is_some(),
                         title: decision.title,
-                        chosen: if by_you {
-                            person_choice(entry)
+                        // A notice read chose nothing; an answer with no choice took the recommendation.
+                        chosen: if entry.kind == tmrw_core::InboxKind::Notice {
+                            None
+                        } else if by_you {
+                            person_choice(entry).or(decision.recommended)
                         } else {
                             decision.recommended
                         },
@@ -3335,6 +3342,7 @@ impl Backend for DaemonBackend {
                         }),
                     })
                 })
+                .take(DECIDED_LISTED)
                 .collect();
         }
         Some(summary)

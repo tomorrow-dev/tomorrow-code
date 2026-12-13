@@ -3,6 +3,7 @@ import { useNow } from "../doing/Agent";
 import { useItems } from "../doing/items";
 import { itemOfTicket } from "../doing/rules";
 import { fullDate, when } from "../format";
+import type { BacklogItem } from "../gen/BacklogItem";
 import type { DecidedForYou } from "../gen/DecidedForYou";
 import type { Decision } from "../gen/Decision";
 import { say, t } from "../i18n";
@@ -15,9 +16,9 @@ import { type Act, ActionMenu, useActionMenu } from "../ui/ActionMenu";
 import { defineActions } from "../ui/actions";
 import { Empty } from "../ui/Empty";
 import { Panel } from "../ui/Panel";
-import { notices } from "./Activity";
+import { chosenText, decidedShown, notices, stopped } from "./Activity";
 import "./history.css";
-import { activityOpen, closeActivity, decided, undoDecided } from "./store";
+import { activityOpen, closeActivity, undoDecided } from "./store";
 
 /** The decided lines a ticket shows before « N more ». */
 const FOLDED_AFTER = 3;
@@ -72,10 +73,23 @@ function tell(d: Decision, titleOf: (handle: string) => string): Told {
     };
   }
   const text = say(raw);
-  const cut = text.indexOf(": ");
+  const cut = cutOf(text);
   return cut > 0 && text.length > 90
     ? { d, text: text.slice(0, cut), detail: text.slice(cut + 2) }
     : { d, text, detail: null };
+}
+
+/** Where a long notice splits into its sentence and its detail: the first « : » outside a quoted title, which stays
+ * whole (« DA : hiérarchie de l'écran »); -1 when there is none. */
+function cutOf(text: string): number {
+  let depth = 0;
+  for (let i = 0; i < text.length - 1; i++) {
+    const c = text[i];
+    if (c === "«" || c === "“") depth++;
+    else if ((c === "»" || c === "”") && depth > 0) depth--;
+    else if (c === ":" && text[i + 1] === " " && depth === 0) return i;
+  }
+  return -1;
 }
 
 const copy = (text: string) => void navigator.clipboard?.writeText(text).then(() => toast(t("act.copied")));
@@ -109,7 +123,7 @@ type NoticeOf = Parameters<typeof noticeActs>[0];
 function Decided(props: { d: DecidedForYou; now: number }) {
   const menu = useActionMenu<NoticeOf>(noticeActs);
   const of = (): NoticeOf => ({
-    text: props.d.chosen ? `${say(props.d.title)} : ${say(props.d.chosen)}` : say(props.d.title),
+    text: props.d.chosen ? `${say(props.d.title)} : ${chosenText(props.d.chosen)}` : say(props.d.title),
     decided: props.d,
   });
   return (
@@ -123,7 +137,7 @@ function Decided(props: { d: DecidedForYou; now: number }) {
       <span class="act-txt">
         <span class="act-label">
           {props.d.chosen ? (
-            t(props.d.by_you ? "act.you_chose" : "act.chose", { what: say(props.d.chosen) })
+            t(props.d.by_you ? "act.you_chose" : "act.chose", { what: chosenText(props.d.chosen) })
           ) : (
             <Rich text={say(props.d.title)} />
           )}
@@ -194,6 +208,48 @@ function Notice(props: { n: Told; now: number }) {
   );
 }
 
+/** An item stopped for the person: what stopped it in words, the reason of the daemon folded, « Voir » opens it. */
+function Stopped(props: { i: BacklogItem; now: number }) {
+  const why = () => props.i.fields.blocked?.trim() ?? "";
+  const open = () => {
+    closeActivity();
+    navigate(`/work?item=${encodeURIComponent(props.i.id)}`, { project: props.i.project });
+  };
+  return (
+    <li class="act-line" data-state="notice">
+      <span class="act-ico">
+        <Icon name="alert" />
+      </span>
+      <span class="act-txt">
+        <span class="act-label">{t("act.stopped", { what: plainText(props.i.title) })}</span>
+        <Show when={why()}>
+          {(w) =>
+            /the merge was reverted/.test(w()) ? (
+              <>
+                <span class="act-state">{t("act.merge_reverted")}</span>
+                <details class="act-detail">
+                  <summary>{t("act.detail")}</summary>
+                  <span class="mono">{w()}</span>
+                </details>
+              </>
+            ) : (
+              <span class="act-state">{w()}</span>
+            )
+          }
+        </Show>
+        <span class="act-state" title={fullDate(props.i.updated_at)}>
+          {when(props.i.updated_at, props.now)}
+        </span>
+      </span>
+      <span class="act-btns">
+        <button type="button" class="act-btn" onClick={open}>
+          {t("act.see")}
+        </button>
+      </span>
+    </li>
+  );
+}
+
 interface Group {
   title: string;
   at: number;
@@ -248,7 +304,7 @@ export default function History() {
       by.set(title, g);
       return g;
     };
-    for (const d of decided()) group(d.ticket ?? t("act.other"), d.at).decided.push(d);
+    for (const d of decidedShown()) group(d.ticket ?? t("act.other"), d.at).decided.push(d);
     const seen = new Set<string>();
     for (const d of [...notices()].sort((a, b) => b.created_at - a.created_at)) {
       const n = tell(d, titleOfHandle(d));
@@ -262,7 +318,22 @@ export default function History() {
   };
   return (
     <Panel open={activityOpen()} onClose={closeActivity} title={t("act.title")}>
-      <Show when={groups().length > 0} fallback={<Empty icon="bell" text={t("act.none")} />}>
+      <Show when={stopped().length > 0}>
+        <section class="act-group">
+          <h3 class="act-h">{t("act.yours")}</h3>
+          <ul class="act-list">
+            <For each={stopped()}>{(i) => <Stopped i={i} now={now()} />}</For>
+          </ul>
+        </section>
+      </Show>
+      <Show
+        when={groups().length > 0}
+        fallback={
+          <Show when={stopped().length === 0}>
+            <Empty icon="bell" text={t("act.none")} />
+          </Show>
+        }
+      >
         <For each={groups()}>{(g) => <TicketGroup g={g} now={now()} />}</For>
       </Show>
     </Panel>
