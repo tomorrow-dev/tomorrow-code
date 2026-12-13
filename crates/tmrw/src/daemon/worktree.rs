@@ -205,7 +205,7 @@ mod tests {
         run(&unmerged, &["commit", "-q", "-m", "c"]);
         let busy = add("d-busy");
         let removed = sweep_merged(&root, &home, std::slice::from_ref(&busy));
-        assert_eq!(removed, [squashed.clone()]);
+        assert_eq!(removed, std::slice::from_ref(&squashed));
         assert!(!squashed.exists());
         assert!(merged_dirty.exists() && unmerged.exists() && busy.exists());
         let branches = git(&root, &["branch", "--format=%(refname:short)"]).unwrap();

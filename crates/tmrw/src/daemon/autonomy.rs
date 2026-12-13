@@ -4468,7 +4468,7 @@ mod tests {
         git(&root, &["commit", "-qm", "base"]);
         let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
         let ticket = "tracked:/p#item:k7m2";
-        let mut step = |graph: &mut TaskGraph, name: &str| {
+        let step = |graph: &mut TaskGraph, name: &str| {
             let worktree = dir.path().join(name);
             git(
                 &root,
