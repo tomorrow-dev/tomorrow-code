@@ -712,5 +712,58 @@ async fn a_question_on_the_first_item_of_a_new_project_lets_the_next_one_start()
     assert_eq!(tickets(&asked), 1, "the asked item waits");
 }
 
+/// 20. A step's worktree and branch are gone with no archive, and its proofs pass on main (one
+/// whose tool is missing, one that proves nothing of the step): the step is never closed as
+/// satisfied, the person gets it in « À toi » and the item is not done without its code.
+#[test]
+fn a_lost_step_without_archive_is_never_closed_by_proofs_that_pass_on_main() {
+    for proof in ["true", "no-such-tool-here --check"] {
+        let mut bench = Bench::new();
+        let id = bench.item("Lost, proofs pass", &[]);
+        MissionLedger::open(&bench.journal)
+            .unwrap()
+            .set_criterion(
+                &bench.ticket(&id),
+                &Criterion {
+                    id: "c1".into(),
+                    text: "it works".into(),
+                    proof_command: Some(proof.into()),
+                    passes: false,
+                },
+            )
+            .unwrap();
+        let step = bench.file(&id);
+        bench.work(step);
+        let node = bench.node(step);
+        git(
+            &bench.root,
+            &[
+                "worktree",
+                "remove",
+                "--force",
+                node.worktree.as_deref().unwrap(),
+            ],
+        )
+        .unwrap();
+        git(
+            &bench.root,
+            &["branch", "-D", node.branch.as_deref().unwrap()],
+        )
+        .unwrap();
+        bench.end(step, false, None);
+        bench.beat();
+        assert_ne!(
+            bench.node(step).state,
+            NodeState::Done,
+            "{proof}: not satisfied"
+        );
+        assert_ne!(bench.status(&id), Status::Done, "{proof}");
+        assert!(
+            bench.yours(&id) || bench.asked(&id) > 0,
+            "{proof}: « À toi »"
+        );
+    }
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

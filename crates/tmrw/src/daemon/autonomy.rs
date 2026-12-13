@@ -1905,8 +1905,7 @@ impl Executor {
     }
 
     /// The worktree of `pr` and its branch are gone: a step whose archive brings nothing more to
-    /// the main branch, or whose proofs pass on it, is satisfied by it; else the person relaunches
-    /// or abandons it from « À toi ».
+    /// the main branch is satisfied by it; else the person relaunches or abandons it from « À toi ».
     fn lost_step(
         &mut self,
         pr: &TaskNode,
@@ -1921,23 +1920,8 @@ impl Executor {
         {
             return self.satisfied_by_main(pr, session);
         }
-        let mission = Self::mission_of(pr);
-        let ledger = MissionLedger::open(&self.journal)?;
-        let proven = self
-            .criteria(pr)
-            .iter()
-            .any(|criterion| criterion.proof_command.is_some())
-            && review::run_proofs(
-                &ledger,
-                &mission,
-                self.criteria(pr),
-                root,
-                &self.proof_env(),
-            )
-            .is_ok_and(|failed| failed.is_empty());
-        if proven {
-            return self.satisfied_by_main(pr, session);
-        }
+        // Proofs that pass on main never close it: one whose tool is missing counts as passed,
+        // and none proves the step's own code is there.
         self.log_line(&format!(
             "[autonomy] node {}: {} and its branch {branch} too",
             pr.id.0,
@@ -1961,7 +1945,7 @@ impl Executor {
                 "context": context,
                 "options": [RELAUNCH, ABANDON],
                 "lost": branch,
-                "mission": mission,
+                "mission": Self::mission_of(pr),
                 "node": pr.id.0,
             }),
             recommendation: Some(json!(RELAUNCH)),
