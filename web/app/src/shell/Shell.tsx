@@ -9,7 +9,7 @@ import {
   Suspense,
   Switch,
 } from "solid-js";
-import { Activity } from "../activity/Activity";
+import { Activity, Bell } from "../activity/Activity";
 import { closeActivity, toggleActivity } from "../activity/store";
 import { loadState, online, waiting, working } from "../data";
 import { loadStrings, type Namespace, t } from "../i18n";
@@ -22,6 +22,7 @@ import {
   keysOpen,
   newProjectOpen,
   paletteOpen,
+  phone,
   setContextOpen,
   setKeysOpen,
   setMoreOpen,
@@ -29,6 +30,7 @@ import {
 } from "../ui";
 import { Ask } from "./Ask";
 import { Banners } from "./Banners";
+import { ContextMenu } from "./ContextMenu";
 import { setFavicon } from "./favicon";
 import { KeyHelp } from "./KeyHelp";
 import { MoreSheet } from "./MoreSheet";
@@ -187,6 +189,12 @@ export function Shell() {
     <div class="app">
       <Rail />
       <div class="main">
+        <Show when={phone() && path() !== "/session" && path() !== "/code"}>
+          <header class="m-top">
+            <ContextMenu />
+            <Bell />
+          </header>
+        </Show>
         <Banners />
         <Show when={loadState() === "loading"}>
           <div class="wait-word" role="status">

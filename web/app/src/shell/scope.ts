@@ -44,6 +44,19 @@ const derived = createRoot(() => {
   return { registry, refetch, currentGroup, groupPaths };
 });
 
+/**
+ * The scope is known: no project chosen, or the registry read and the project of the address no longer a short name
+ * about to be replaced by its id. Until then a page that reads by project would show the empty answer of a name.
+ */
+export const scopeKnown = (): boolean => {
+  const p = project();
+  if (!p) return true;
+  const reg = derived.registry();
+  if (!reg) return false;
+  const known = reg.projects.some((x) => x.id === p || x.copies.some((c) => c.path === p));
+  return known || reg.groups.some((g) => g.id === p) || reg.projects.filter((x) => x.name === p).length !== 1;
+};
+
 export const registry = derived.registry;
 export const refetchRegistry = (): void => void derived.refetch();
 export const currentGroup = derived.currentGroup;

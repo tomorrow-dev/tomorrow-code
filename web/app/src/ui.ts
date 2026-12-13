@@ -27,6 +27,13 @@ export interface ToastOptions {
   retry?: () => void;
 }
 
+const narrow = typeof matchMedia === "function" ? matchMedia("(max-width: 640px)") : null;
+const [phone, setPhone] = createSignal(narrow?.matches ?? false);
+narrow?.addEventListener("change", (e) => setPhone(e.matches));
+
+/** The screen of a phone (640 px wide at most): the rail gives way to the top bar and the tabs. */
+export { phone };
+
 const DEFAULT_MS = 4000;
 const [current, setCurrent] = createSignal<ToastItem | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;

@@ -12,7 +12,7 @@ import { MAIN, MORE, NEW_SESSION, type Page, type PageId, SETTINGS, WHEN_FILLED 
 import { http } from "../net";
 import { createResource } from "../resource";
 import { href, navigate, path, project } from "../router";
-import { ask, setNewProjectOpen, setPaletteOpen, toast } from "../ui";
+import { ask, phone, setNewProjectOpen, setPaletteOpen, toast } from "../ui";
 import { type Act, ActionMenu, MoreButton, useActionMenu } from "../ui/ActionMenu";
 import { accountActs } from "../ui/accountActions";
 import { defineActions } from "../ui/actions";
@@ -262,8 +262,11 @@ export function Rail() {
   return (
     <nav class="rail" aria-label={t("nav.main_aria")}>
       <div class="rail-top">
-        <ContextMenu />
-        <Bell />
+        {/* On a phone the top bar holds them: one project menu and one bell on the page. */}
+        <Show when={!phone()}>
+          <ContextMenu />
+          <Bell />
+        </Show>
       </div>
       <div class="nav">
         <button

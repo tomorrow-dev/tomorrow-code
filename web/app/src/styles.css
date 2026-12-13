@@ -936,6 +936,42 @@ svg.i {
   display: flex;
   flex-direction: column;
 }
+/* Téléphone : le projet et la cloche, que le rail porte sur un écran large. */
+.m-top {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 48px;
+  padding: 0 var(--sp-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.m-top .ctx {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: calc(100% - 56px);
+  height: 40px;
+  padding: 0 var(--sp-2);
+  justify-content: flex-start;
+}
+.m-top .ctx .name,
+.m-top .ctx > .i:last-child {
+  display: inline;
+}
+.m-top .ctx-menu {
+  left: var(--sp-3);
+  top: 44px;
+  width: min(300px, calc(100vw - 2 * var(--sp-3)));
+}
+.m-top .bell {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+}
 .page {
   width: 100%;
   max-width: calc(var(--content) + 64px);
@@ -2692,6 +2728,12 @@ button.item:hover {
 .cmp-hint {
   color: var(--muted);
   font-size: var(--fs-xs);
+}
+/* A touch screen has no Enter key at hand: the send button says it alone. */
+@media (hover: none) and (pointer: coarse), (max-width: 640px) {
+  .cmp-hint {
+    display: none;
+  }
 }
 .cmp.below .cmp-pop {
   bottom: auto;

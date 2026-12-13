@@ -23,8 +23,8 @@ import { type Key, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { navigate, param, project, setProject } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { inScope, scopedProject } from "../../shell/scope";
-import { ask as prompt, toast } from "../../ui";
+import { inScope, scopedProject, scopeKnown } from "../../shell/scope";
+import { phone, ask as prompt, toast } from "../../ui";
 import { ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { PageHeader } from "../../ui/PageHeader";
 import { panelWidth } from "../../ui/Panel";
@@ -298,9 +298,12 @@ export default function Work() {
     BOARD.flatMap((c) => board.cols()[c].items).filter((i) => inScope(i.project)),
   );
 
-  /** `?view=` is read as `?v=`: an address typed or shared by hand opens the same screen. */
+  /** `?view=` is read as `?v=`: an address typed or shared by hand opens the same screen. On a phone the list reads
+   * first: one column at a time hides the others behind a swipe. */
   const screen = (): Screen =>
-    asScreen(param("v") ?? param("view")) ?? asView(localStorage.getItem(VIEW_KEY)) ?? "board";
+    asScreen(param("v") ?? param("view")) ??
+    asView(localStorage.getItem(VIEW_KEY)) ??
+    (phone() ? "list" : "board");
   /** The layout in use: milestones and ideas are screens of their own, not layouts. */
   const view = (): View => {
     const s = screen();
@@ -852,8 +855,14 @@ export default function Work() {
           action={
             <>
               <PilotSwitch project={target()} />
-              <button class="btn sm primary" type="button" aria-keyshortcuts="c" onClick={() => addIn(null)}>
-                <Icon name="plus" /> {t("wk.new")}
+              <button
+                class="btn sm primary wk-new"
+                type="button"
+                aria-keyshortcuts="c"
+                aria-label={t("wk.new")}
+                onClick={() => addIn(null)}
+              >
+                <Icon name="plus" /> <span class="wk-new-txt">{t("wk.new")}</span>
               </button>
             </>
           }
@@ -1172,7 +1181,20 @@ export default function Work() {
                   <ActionMenu at={m()} acts={actionsOf(m().of, () => open(m().of))} close={cardMenu.close} />
                 )}
               </Show>
-              <div class="wk-board" onPointerDown={onPointerDown}>
+              <div
+                class="wk-board"
+                onPointerDown={onPointerDown}
+                ref={(el) => {
+                  // On a phone the board opens on « En cours », the work under way, not on the ideas.
+                  let shown = false;
+                  createEffect(() => {
+                    if (shown || !phone() || !laneReady("doing")) return;
+                    shown = true;
+                    const lane = el.querySelector<HTMLElement>('[data-col="doing"]');
+                    if (lane) el.scrollLeft = lane.offsetLeft - el.offsetLeft;
+                  });
+                }}
+              >
                 <For each={LANES}>
                   {(col) => (
                     <section

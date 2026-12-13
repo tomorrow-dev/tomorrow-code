@@ -30,6 +30,10 @@ const read = () => {
 };
 const [url, setUrl] = createSignal(read());
 
+// The home opened without a project (the app started, `/` typed) shows them all, and so do the pages after it:
+// nothing hides behind a project chosen days ago.
+if (url().pathname === "/" && !url().searchParams.has("project")) localStorage.removeItem(STORAGE);
+
 window.addEventListener("popstate", () => setUrl(read()));
 
 export const path = (): string => url().pathname;
