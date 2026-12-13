@@ -1,6 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import { asksYou, state } from "../../data";
-import { decisionTitle, dueIn, queue, resolve, SIMPLE_KINDS, short } from "../../decisions";
+import { decisionTitle, dueIn, queue, resolve, SIMPLE_KINDS, sayOf, short } from "../../decisions";
 import { useNow } from "../../doing/Agent";
 import { itemOfTicket, live, phaseOf, sessionTitle, stepName, stepTitle } from "../../doing/rules";
 import { fullDate, plainDate, projectName, when } from "../../format";
@@ -12,13 +12,14 @@ import { say, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { href, navigate } from "../../router";
 import { inScope, scopedProject, toReview, underWay } from "../../shell/scope";
-import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { type Act, ActionMenu, MoreButton, useActionMenu } from "../../ui/ActionMenu";
 import { defineActions } from "../../ui/actions";
 import { Row } from "../../ui/Row";
 import { backlogStamp, loadColumn } from "../backlog/backlog";
 import { plainText } from "../session/md";
 import { UpdateLine } from "../shared/WhatsNew";
 import { Composer } from "./Composer";
+import { questionsOf } from "./choices";
 import { onScreen, setOpenDecision, setReviewing, setReviewScope } from "./openDecision";
 import type { Week } from "./View";
 
@@ -69,11 +70,33 @@ function Head(props: { title: string; n?: number; right?: string; to?: string })
   );
 }
 
+/** The question a decision asks, whole: the first one of a framing, never its subject alone nor a cut sentence. */
+const askedOf = (d: Decision): string => {
+  const q = questionsOf(d)[0];
+  return q?.text.trim() ? plainText(sayOf(d, q.text)) : decisionTitle(d);
+};
+/** The answers a card offers in one click, its suggestion first: those of its one question, when few and short. */
+const CHOICES_MAX = 3;
+const CHOICE_CHARS = 32;
+const choicesOf = (d: Decision): string[] => {
+  const options = d.detail.kind === "question" ? d.detail.question.options : [];
+  return options.length <= CHOICES_MAX && options.every((o) => say(o).length <= CHOICE_CHARS) ? options : [];
+};
+/** A question whose answers do not fit on its card, or that waits for words: « Répondre » opens it. */
+const asksWords = (d: Decision): boolean => d.detail.kind === "scoping" || d.detail.kind === "question";
+
 /** The home: the input first, then what waits for you, what runs and the last sessions, one line each. */
 /** The actions of a decision's menu (ADR 0024): its answer first, then its detail and the session that asked. */
 const decisionActs = defineActions("decision", (d: Decision, answer: () => void): Act[] => {
   const out: Act[] = [
-    { id: "answer", label: short(say(d.action), 32), run: answer },
+    ...choicesOf(d).map((o, i) => ({
+      id: `choice-${i}`,
+      label: short(say(o), 32),
+      run: () => resolve([d], o),
+    })),
+    ...(choicesOf(d).length === 0 && !asksWords(d)
+      ? [{ id: "answer", label: short(say(d.action), 32), run: answer }]
+      : []),
     { id: "open", label: t("home.a.open"), run: () => setOpenDecision(d.id) },
   ];
   const s = d.session;
@@ -200,36 +223,80 @@ export default function Home(props: { week: Week | null }) {
           <div class="hm-box">
             <For each={mine().slice(0, YOU_MAX)}>
               {(d) => (
-                <Row
-                  title={
-                    <>
-                      {decisionTitle(d)}
-                      <Show when={dueIn(d) === null}>
-                        <span class="hm-what" title={fullDate(d.created_at)}>
-                          {` · ${when(d.created_at, now())}`}
+                <div class="ui-row hm-ask" {...menu.on(d)}>
+                  <span class="st att" />
+                  <div class="hm-ask-main">
+                    <button type="button" class="ui-row-title hm-ask-q" onClick={() => setOpenDecision(d.id)}>
+                      {askedOf(d)}
+                      <Show when={questionsOf(d).length > 1}>
+                        <span class="hm-what">
+                          {` · ${t("home.more_questions", { n: questionsOf(d).length - 1 })}`}
                         </span>
                       </Show>
-                    </>
-                  }
-                  status={<span class="st att" />}
-                  project={<Project id={d.project} />}
-                  meta={
-                    <button class="btn sm" type="button" data-act data-id={d.id} onClick={() => answer(d)}>
-                      {short(say(d.action), 14)}
                     </button>
-                  }
-                  onOpen={() => setOpenDecision(d.id)}
-                  menu={menu.on(d)}
-                  onMore={(el) => menu.openAt(d, el)}
-                >
-                  <Show when={dueIn(d)}>
-                    {(n) => (
-                      <span class="hm-due" title={t("home.due", { n: n() })}>
-                        {t("home.due_short", { n: n() })}
-                      </span>
-                    )}
-                  </Show>
-                </Row>
+                    <div class="hm-ask-acts">
+                      <Show
+                        when={choicesOf(d).length > 0}
+                        fallback={
+                          <Show
+                            when={asksWords(d)}
+                            fallback={
+                              <button
+                                class="btn sm primary"
+                                type="button"
+                                data-act
+                                data-id={d.id}
+                                onClick={() => answer(d)}
+                              >
+                                {short(say(d.action), 24)}
+                              </button>
+                            }
+                          >
+                            <button
+                              class="btn sm primary"
+                              type="button"
+                              onClick={() => setOpenDecision(d.id)}
+                            >
+                              {t("home.answer")}
+                            </button>
+                          </Show>
+                        }
+                      >
+                        <For each={choicesOf(d)}>
+                          {(o, i) => (
+                            <button
+                              class="btn sm"
+                              classList={{ primary: i() === 0 }}
+                              type="button"
+                              data-act={i() === 0 ? "" : undefined}
+                              data-id={i() === 0 ? d.id : undefined}
+                              title={i() === 0 ? t("home.suggested") : undefined}
+                              onClick={() => resolve([d], o)}
+                            >
+                              {say(o)}
+                            </button>
+                          )}
+                        </For>
+                      </Show>
+                      <Show when={dueIn(d)}>
+                        {(n) => (
+                          <span class="hm-due" title={t("home.due", { n: n() })}>
+                            {t("home.due_short", { n: n() })}
+                          </span>
+                        )}
+                      </Show>
+                    </div>
+                  </div>
+                  <span class="ui-row-acts">
+                    <MoreButton onOpen={(el) => menu.openAt(d, el)} />
+                  </span>
+                  <span class="ui-row-proj">
+                    <Project id={d.project} />
+                  </span>
+                  <span class="ui-row-meta" title={fullDate(d.created_at)}>
+                    {when(d.created_at, now())}
+                  </span>
+                </div>
               )}
             </For>
             <For each={toReview().slice(0, Math.max(0, YOU_MAX - mine().length))}>

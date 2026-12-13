@@ -847,7 +847,11 @@
 }
 .wk-yours-link {
   flex: none;
-  max-width: 260px;
+  max-width: 320px;
+}
+.wk-yours-link b {
+  color: var(--strong);
+  font-weight: 600;
 }
 .wk-body {
   flex: 1;

@@ -1281,6 +1281,43 @@
   position: relative;
   z-index: var(--z-base);
 }
+/* Une décision : la question entière, ses réponses dessous, la suggestion en premier. */
+.pg-view .hm-you .hm-ask {
+  align-items: flex-start;
+  height: auto;
+  min-height: var(--row);
+  padding-block: var(--sp-2);
+}
+.pg-view .hm-ask > .st {
+  margin-top: 7px;
+}
+.pg-view .hm-ask-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.pg-view .hm-ask .hm-ask-q {
+  flex: none;
+  line-height: var(--lh);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pg-view .hm-ask-acts {
+  position: relative;
+  z-index: var(--z-base);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.pg-view .hm-ask > .ui-row-proj,
+.pg-view .hm-ask > .ui-row-meta,
+.pg-view .hm-ask > .ui-row-acts {
+  min-height: var(--lh);
+  margin-top: 1px;
+}
 .pg-view .hm-more {
   margin-top: var(--sp-2);
   padding: 0;
@@ -1311,7 +1348,8 @@
     row-gap: var(--sp-1);
     padding: var(--sp-2) var(--sp-4);
   }
-  .pg-view .hm-box .ui-row-title {
+  .pg-view .hm-box .ui-row-title,
+  .pg-view .hm-box .hm-ask-main {
     flex: 1 1 calc(100% - 15px - var(--sp-3));
   }
   .pg-view .hm-box .ui-row-proj,

@@ -358,6 +358,14 @@ export default function Work() {
     );
   });
   const yourIds = createMemo(() => new Set(yours().map((i) => i.id)));
+  /** What the person does for an item of « À toi », said first on its chip: merge, answer, or review. */
+  const verbOf = (i: BacklogItem): Key => {
+    const d = state.decisions.find(
+      (x) => asksYou(x) && x.project === i.project && itemOfTicket(x.ticket) === i.id,
+    );
+    if (d) return d.kind === "delivery" ? "wk.verb_merge" : "wk.verb_answer";
+    return groupOf(i) === "review" ? "wk.verb_review" : "wk.verb_answer";
+  };
   const milestoneFor = (i: BacklogItem) =>
     milestones().find((m) => m.id === i.milestone && m.project === i.project);
   const milestoneOf = (i: BacklogItem) => milestoneFor(i)?.title;
@@ -1113,7 +1121,7 @@ export default function Work() {
                       {(item) => (
                         <button type="button" class="chip wk-yours-link" onClick={() => open(item)}>
                           <StatusIcon item={item} />
-                          <span class="wk-clip">{plainText(item.title)}</span>
+                          <b>{t(verbOf(item))}</b> <span class="wk-clip">{plainText(item.title)}</span>
                         </button>
                       )}
                     </For>
