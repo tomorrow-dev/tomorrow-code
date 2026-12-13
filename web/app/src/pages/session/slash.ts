@@ -42,6 +42,16 @@ export type SlashResult =
   | { say: string }
   | null;
 
+/** « Passer en Autopilot » (ADR 0023), the same words as the TUI's `/autopilot session`. */
+const AUTOPILOT_HANDOFF =
+  "Hand this session over to the Autopilot (ADR 0023). " +
+  "1. Sum up what remains to do as one milestone and its tickets, shown as a numbered list; create nothing yet. " +
+  "2. Wait: the person removes or renames items, then says « Lancer l'Autopilot ». Nothing starts without it. " +
+  "3. Then: commit the unfinished work of this session on a branch, add it as the ticket « Finir : <what> », first in line; " +
+  "add the milestone and the other tickets to the backlog (Idées/À cadrer), and turn the Autopilot on (level autopilot). " +
+  "4. From then on this session is the pilot's post: ticket status, adding tickets, pause, answers to « À toi » questions. " +
+  "Do not modify the code any more, so as not to conflict with the agents.";
+
 export const SLASH_COMMANDS = [
   "compact",
   "autocompact",
@@ -227,8 +237,9 @@ export function parseSlash(text: string, say: { cost: string; help: string; usag
     case "settings":
     case "debug-config":
     case "experimental":
-    case "autopilot":
       return { config: true };
+    case "autopilot":
+      return arg === "session" ? { prompt: AUTOPILOT_HANDOFF } : { config: true };
     case "btw":
       return arg ? { command: { type: "aside", question: arg } } : { say: say.usage };
     case "subtask":

@@ -3129,7 +3129,7 @@ impl SlashCommand for AutopilotCommand {
     }
 
     fn summary(&self) -> &'static str {
-        "turn the project's Autopilot on or off (/autopilot on|off)"
+        "turn the project's Autopilot on or off (/autopilot on|off), or hand this session over (/autopilot session)"
     }
 
     fn run(&self, app: &mut App, args: &str) {
@@ -3137,10 +3137,28 @@ impl SlashCommand for AutopilotCommand {
             "" => app.config_line("level"),
             "on" => app.config_line("level=autopilot"),
             "off" => app.config_line("level=validate_deliveries"),
-            _ => app.notice(Level::Error, "Usage: /autopilot [on|off]"),
+            "session" if app.is_running() => app.notice(
+                Level::Warning,
+                "A turn is running: wait for it, or press Esc, before /autopilot session.",
+            ),
+            "session" => app.ask(Command::Prompt {
+                text: HANDOFF.to_owned(),
+                images: Vec::new(),
+            }),
+            _ => app.notice(Level::Error, "Usage: /autopilot [on|off|session]"),
         }
     }
 }
+
+/// « Passer en Autopilot » (ADR 0023): the agent proposes, nothing starts before the person says so,
+/// unfinished work becomes the first ticket and the session turns into the pilot's post.
+const HANDOFF: &str = "Hand this session over to the Autopilot (ADR 0023). \
+1. Sum up what remains to do as one milestone and its tickets, shown as a numbered list; create nothing yet. \
+2. Wait: the person removes or renames items, then says « Lancer l'Autopilot ». Nothing starts without it. \
+3. Then: commit the unfinished work of this session on a branch, add it as the ticket « Finir : <what> », first in line; \
+add the milestone and the other tickets to the backlog (Idées/À cadrer), and turn the Autopilot on (level autopilot). \
+4. From then on this session is the pilot's post: ticket status, adding tickets, pause, answers to « À toi » questions. \
+Do not modify the code any more, so as not to conflict with the agents.";
 
 /// `/warnings` lists the warnings and errors of the session.
 struct Warnings;
