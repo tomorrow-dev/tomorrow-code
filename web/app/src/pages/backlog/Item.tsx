@@ -265,7 +265,11 @@ export default function Item(props: {
   };
   /** What waits for the person on this ticket: a framing question, a merge, a block, a budget. */
   const waits = () =>
-    state.decisions.filter((d) => d.project === item().project && itemOfTicket(d.ticket) === item().id);
+    state.decisions.filter(
+      (d) =>
+        (d.project === item().project && itemOfTicket(d.ticket) === item().id) ||
+        (d.session !== undefined && sessions().some((s) => s.id === d.session)),
+    );
   const proved = () => item().criteria.filter((c) => c.proof !== null).length;
   const [comment, setComment] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -397,7 +401,7 @@ export default function Item(props: {
   /** Its steps merged so far. */
   const merged = () => item().steps.filter((s) => s.state === "done").length;
   /** The review sheet: to review, no merge asked through the inbox; it says what is merged and proved. */
-  const validates = () => group().id === "review" && !merging();
+  const validates = () => group().id === "review" && waits().length === 0;
   /** Every step merged and every proof green: the delivery reads as complete. */
   const complete = () => merged() === item().steps.length && (item().criteria.length === 0 || green());
   /** The decisions the agents took for the person, with what they chose. */
@@ -418,8 +422,7 @@ export default function Item(props: {
     if (merging()) parts.push(t("ip.waits_merge"));
     else if (validates()) parts.push(t("ip.waits_validation"));
     else if (waits().length > 0) parts.push(t("ip.waits_answer"));
-    else if (group().id === "review" && item().criteria.length > 0)
-      parts.push(t("ip.proofs", { n: proved(), of: item().criteria.length }));
+    else if (agents().length > 0) parts.push(t("ip.agent_works"));
     return parts.join(" · ");
   };
   /** How far it is, in percent: delivered, the steps merged, the daemon's weighed criteria, else the criteria proved; `null` without a measure. */

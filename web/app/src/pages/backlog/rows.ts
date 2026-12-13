@@ -15,11 +15,16 @@ export const GROUPS: { id: Group; label: Key; dot: string }[] = [
   { id: "done", label: "wl.done", dot: "done" },
 ];
 
+/** Ready for the person to validate: every step merged and every criterion proved. */
+export const reviewReady = (i: BacklogItem): boolean =>
+  i.steps.every((s) => s.state === "done") && i.criteria.every((c) => c.proof !== null);
+
+/** To review only when there is really something to validate; work still under way reads as such. */
 export const groupOf = (i: BacklogItem): Group => {
   if (i.status === "proposed") return "ideas";
   if (i.status === "done") return "done";
   if (i.status === "blocked") return "blocked";
-  if (i.status === "test") return "review";
+  if (i.status === "test") return reviewReady(i) ? "review" : "doing";
   if (i.assignee === "you") return "turn";
   return i.status === "doing" ? "doing" : "next";
 };
@@ -66,7 +71,7 @@ export function inChip(chip: Chip, i: BacklogItem, ms: BacklogMilestone | undefi
  * asks on it (`asked`, keyed `project#id`); a card blocked by another stays in its column.
  */
 export const decidedByYou = (items: readonly BacklogItem[], asked: ReadonlySet<string>): BacklogItem[] =>
-  items.filter((i) => i.status === "test" || asked.has(`${i.project}#${i.id}`));
+  items.filter((i) => groupOf(i) === "review" || asked.has(`${i.project}#${i.id}`));
 
 /** What waits for the person: their own items, what is ready to review, what they block. */
 export const needsYou = (i: BacklogItem): boolean => {

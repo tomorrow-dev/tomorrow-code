@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
+import type { BacklogStep } from "../../gen/BacklogStep";
 import { asChip, decidedByYou, dueOf, groupOf, inChip, needsYou } from "./rows";
 import { en, fr } from "./strings";
 import { wen, wfr } from "./workStrings";
+
+const step = (state: string): BacklogStep => ({
+  title: "s",
+  state,
+  session: null,
+  started_at: null,
+  ended_at: null,
+  cost_micro_usd: 0,
+  tokens: 0,
+});
 
 const item = (over: Partial<BacklogItem>): BacklogItem => ({
   id: "a",
@@ -57,6 +68,7 @@ describe("the seven groups", () => {
     expect(groupOf(item({ status: "doing" }))).toBe("doing");
     expect(groupOf(item({ status: "doing", assignee: "you" }))).toBe("turn");
     expect(groupOf(item({ status: "test" }))).toBe("review");
+    expect(groupOf(item({ status: "test", steps: [step("done"), step("running")] }))).toBe("doing");
     expect(groupOf(item({ status: "blocked" }))).toBe("blocked");
     expect(groupOf(item({ status: "done" }))).toBe("done");
   });
@@ -134,5 +146,8 @@ describe("decidedByYou", () => {
     const todo = item({ id: "t", status: "todo", after: ["r"] });
     const got = decidedByYou([review, asked, blocked, todo], new Set(["p#q"]));
     expect(got.map((i) => i.id)).toEqual(["r", "q"]);
+  });
+  it("leaves out a review whose work is not finished", () => {
+    expect(decidedByYou([item({ status: "test", steps: [step("running")] })], new Set())).toEqual([]);
   });
 });
