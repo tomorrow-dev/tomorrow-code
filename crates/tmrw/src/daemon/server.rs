@@ -12,7 +12,7 @@ use fs4::{FileExt, TryLockError};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
-use tokio::signal::unix::{SignalKind, signal};
+use tokio::signal::unix::{Signal, SignalKind, signal};
 use tokio::sync::{broadcast, watch};
 
 use super::DaemonPaths;
@@ -58,6 +58,9 @@ pub struct Supervisor {
     _lock: File,
     listener: UnixListener,
     state: Arc<State>,
+    /// Listened to from the start: a signal during the start ends the daemon cleanly too.
+    terminate: Option<Signal>,
+    interrupt: Option<Signal>,
 }
 
 /// What the connections share.
@@ -86,6 +89,9 @@ impl Supervisor {
     pub fn start(paths: DaemonPaths, origin: Origin) -> Result<Self, StartError> {
         let io = |what: &str, error: io::Error| StartError::Io(format!("{what}: {error}"));
         let lock = Self::lock(&paths)?;
+        let terminate = signal(SignalKind::terminate()).ok();
+        let interrupt = signal(SignalKind::interrupt()).ok();
+        super::OWN_SIGNALS.store(true, Ordering::Relaxed);
         let log = DaemonLog::open(paths.log())
             .map_err(|error| io(&format!("cannot open {}", paths.log().display()), error))?;
         let uid = nix::unistd::getuid().as_raw();
@@ -148,6 +154,8 @@ impl Supervisor {
             paths,
             _lock: lock,
             listener,
+            terminate,
+            interrupt,
             state: Arc::new(State {
                 started: Instant::now(),
                 web_error: std::sync::Mutex::new(None),
@@ -321,7 +329,7 @@ impl Supervisor {
 
     /// Serves connections until a `stop` call, SIGINT or SIGTERM; then removes the socket. `true`
     /// when it stopped to restart on a new binary.
-    pub async fn serve(self) -> bool {
+    pub async fn serve(mut self) -> bool {
         // The port first: the pages hear "starting" and come back, instead of a refused connection.
         let door = {
             let log = self.state.clone();
@@ -382,7 +390,7 @@ impl Supervisor {
                 .unwrap_or_else(|e| e.into_inner()) = Some(reason.clone());
         }
         let mut stopped = self.state.stop.subscribe();
-        let mut terminate = signal(SignalKind::terminate()).ok();
+        let (mut terminate, mut interrupt) = (self.terminate.take(), self.interrupt.take());
         let reason = loop {
             tokio::select! {
                 accepted = self.listener.accept() => match accepted {
@@ -392,7 +400,12 @@ impl Supervisor {
                     Err(error) => self.state.log.line(&format!("[daemon] accept failed: {error}")),
                 },
                 _ = stopped.changed() => break "shutdown requested via control socket",
-                _ = tokio::signal::ctrl_c() => break "SIGINT",
+                Some(()) = async {
+                    match interrupt.as_mut() {
+                        Some(interrupt) => interrupt.recv().await,
+                        None => std::future::pending().await,
+                    }
+                } => break "SIGINT",
                 Some(()) = async {
                     match terminate.as_mut() {
                         Some(terminate) => terminate.recv().await,

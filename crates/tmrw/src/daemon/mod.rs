@@ -77,6 +77,16 @@ use std::time::Duration;
 
 use clap::{Args, Subcommand};
 
+/// Whether a supervisor runs in this process: it ends on SIGTERM and SIGINT its own way (the
+/// sessions kept or stopped, `daemon.running` removed), which the exit that ends a plain run a
+/// few seconds after a signal must never cut: systemd saw `status=143` and the next start a crash.
+static OWN_SIGNALS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the daemon of this process handles SIGTERM and SIGINT itself.
+pub fn handles_signals() -> bool {
+    OWN_SIGNALS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 #[doc(hidden)]
 pub use autonomy::bench::{Agent as BenchAgent, DeliveryBench};
 pub use client::{CallError, Client};

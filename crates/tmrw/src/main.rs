@@ -85,7 +85,8 @@ fn end_subagents_on_panic() {
 }
 
 /// SIGTERM and SIGINT journal the subagents still running, then leave the run its own way out;
-/// one that does not take it is ended after [`SIGNAL_GRACE`].
+/// one that does not take it is ended after [`SIGNAL_GRACE`]. A daemon ends its own way, however
+/// long its sessions take to stop.
 async fn end_subagents_on_signal() {
     use tokio::signal::unix::{SignalKind, signal};
     let (Ok(mut terminate), Ok(mut interrupt)) = (
@@ -98,6 +99,9 @@ async fn end_subagents_on_signal() {
         _ = terminate.recv() => 128 + 15,
         _ = interrupt.recv() => 128 + 2,
     };
+    if tmrw::daemon::handles_signals() {
+        return;
+    }
     let _ = tokio::task::spawn_blocking(|| tmrw_core::end_live_subagents(EXIT_JOURNAL_WAIT)).await;
     tokio::time::sleep(SIGNAL_GRACE).await;
     tmrw_tools::Shells::kill_live();
