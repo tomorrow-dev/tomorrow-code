@@ -1100,7 +1100,67 @@ pub struct AutonomyMemory {
 pub struct PilotPace {
     pub running: u32,
     pub places: u32,
+    /// Why, in a sentence for the CLI and the log.
     pub reason: Option<String>,
+    /// Why, as a stable code the clients say in the person's words; absent from an older daemon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub code: Option<PaceCode>,
+    /// The values the code speaks of, in the order of its variant's description.
+    #[serde(default)]
+    pub params: Vec<String>,
+}
+
+/// Why the pilot of a project starts nothing more. Its values, when it has some, go in
+/// [`PilotPace::params`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PaceCode {
+    /// Every place of the project is taken.
+    Full,
+    /// The limit of items in progress is reached.
+    Wip,
+    /// No open item: the title of an item, then of the item it waits for, not delivered.
+    WaitsOn,
+    /// No open item: everything is delivered, proposed, or waits for its dependencies.
+    Nothing,
+    /// Its open items are already in flight.
+    InFlight,
+    /// The next items name an item or a file already in flight.
+    Overlap,
+    /// An item that failed starts again after a pause.
+    Retry,
+    /// Its backlog cannot be read.
+    Unreadable,
+    /// The pilot found no item to take.
+    None,
+    /// Git does not know the name and email of the person.
+    Identity,
+    /// The project has no first commit.
+    NoCommit,
+    /// A question about no item waits for the person.
+    Question,
+    /// An irreversible action waits for the person.
+    Irreversible,
+    /// An item keeps failing: its title.
+    Failing,
+    /// The project has two sources of tickets: why, in English.
+    Sources,
+    /// Paused until the quota resets.
+    Quota,
+    /// Paused for the off hours: the share of the default account's window used, in %.
+    OffHours,
+    /// Paused: the off-hours budget, in dollars, is spent.
+    OffBudget,
+    /// Paused: the dollars spent today, then the day budget.
+    DayBudget,
+    /// Paused: the share of the default account's window used, then the quota budget, in %.
+    QuotaBudget,
+    /// Paused outside its hours: the hour it starts, then the hour it stops.
+    Hours,
+    /// Its items wait: their objective is paused or runs at other hours.
+    Held,
 }
 
 /// Where a setting in force comes from.

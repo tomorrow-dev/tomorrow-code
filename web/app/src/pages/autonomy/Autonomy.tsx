@@ -396,8 +396,7 @@ export default function Autonomy() {
         note: t("au.d.memory_note", { need: gigabytes(memory.need_mb) }),
       });
     // Why the pilot starts nothing more, in its own reason; a stop already said above is not said twice.
-    const titleOf = (id: string) => plainText(items().find((i) => i.id === id)?.title ?? id);
-    const reason = stop || paused() ? null : paceReason(view()?.pace?.reason, titleOf);
+    const reason = stop || paused() ? null : paceReason(view()?.pace, plainText);
     if (reason && engine().queued > 0)
       out.push({ id: "pace", severity: "waits", title: reason, note: t("au.d.pace_note") });
     else if (engine().state === "ready" && out.length === 0)

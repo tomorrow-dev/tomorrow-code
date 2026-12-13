@@ -73,18 +73,14 @@ describe("engineOf", () => {
 });
 
 describe("paceReason", () => {
-  it("says the pilot's reasons in the person's words, and nothing it does not know", () => {
-    expect(paceReason("the limit of items in progress is reached: it waits for one to finish")).toBe(
-      t("pace.wip"),
-    );
-    expect(paceReason("no open item: ab12 waits for cd34, not delivered", (id) => id.toUpperCase())).toBe(
-      t("pace.waits_on", { a: "AB12", b: "CD34" }),
-    );
-    expect(paceReason("no open item: each one is delivered, proposed or waits for its predecessors")).toBe(
-      t("pace.nothing"),
-    );
-    expect(paceReason("pilot stopped: a question waits for you")).toBe(t("pace.question"));
-    expect(paceReason("something new the pilot says")).toBeNull();
+  it("says the pilot's reason from its code and values, and nothing without a code", () => {
+    expect(paceReason({ code: "wip", params: [] })).toBe(t("pace.wip"));
+    expect(
+      paceReason({ code: "waits_on", params: ["**Login**", "Accounts"] }, (v) => v.replaceAll("*", "")),
+    ).toBe(t("pace.waits_on", { a: "Login", b: "Accounts" }));
+    expect(paceReason({ code: "off_hours", params: ["59"] })).toBe(t("pace.off_hours", { a: "59" }));
+    expect(paceReason({ code: "question" })).toBe(t("pace.question"));
+    expect(paceReason({})).toBeNull();
     expect(paceReason(null)).toBeNull();
   });
 });

@@ -68,7 +68,7 @@ export function PilotSwitch(props: { project?: string }) {
                   {(pace) => (
                     <p class="muted">
                       {t("view.pilot_running", { n: pace().running })}
-                      <Show when={paceReason(pace().reason)}>{(why) => ` · ${why()}`}</Show>
+                      <Show when={paceReason(pace())}>{(why) => ` · ${why()}`}</Show>
                     </p>
                   )}
                 </Show>

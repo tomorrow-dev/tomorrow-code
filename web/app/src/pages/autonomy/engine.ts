@@ -2,6 +2,7 @@ import { isWorking, itemOfTicket } from "../../doing/rules";
 import type { AutonomyStop } from "../../gen/AutonomyStop";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { Pilot } from "../../gen/Pilot";
+import type { PilotPace } from "../../gen/PilotPace";
 import type { Session } from "../../gen/Session";
 import { type Key, t } from "../../i18n";
 import { groupOf } from "../backlog/rows";
@@ -105,47 +106,15 @@ export function engineOf(
   return { ...base, state: working > 0 ? "running" : "ready" };
 }
 
-/** The reasons the pilot gives in its words (`daemon/pilot.rs`), each said in the person's: a key and its places. */
-const REASONS: [RegExp, Key][] = [
-  [/^every place of the project is taken/, "pace.full"],
-  [/^the limit of items in progress is reached/, "pace.wip"],
-  [/^no open item: (.+) waits for (.+), not delivered/, "pace.waits_on"],
-  [/^no open item/, "pace.nothing"],
-  [/^its open items are already in flight/, "pace.in_flight"],
-  [/^the next items name an item or a file already in flight/, "pace.overlap"],
-  [/^an item that failed starts again after a pause/, "pace.retry"],
-  [/^its backlog cannot be read/, "pace.unreadable"],
-  [/^the pilot found no item to take/, "pace.none"],
-  [/^Git does not know your name and email/, "pace.identity"],
-  [/^The project has no first commit/, "pace.no_commit"],
-  [/^pilot stopped: a question waits for you/, "pace.question"],
-  [/^pilot stopped: an irreversible action/, "pace.irreversible"],
-  [/^pilot stopped: "(.+)" keeps failing/, "pace.failing"],
-  [/^pilot stopped: /, "pace.sources"],
-  [/^paused: \$(\S+) spent, the \$(\S+) day budget is reached/, "pace.day_budget"],
-  [/^paused: the default account's window is at (\d+) %, past the (\d+) % quota budget/, "pace.quota_budget"],
-  [/^paused outside its hours \((\d+)-(\d+)\)/, "pace.hours"],
-  [/^day budget at 80 %: \$(\S+) spent of \$(\S+)/, "pace.day_budget_near"],
-  [/^day budget: \$(\S+) spent of \$(\S+)/, "pace.day_budget_spent"],
-  [/^paused until the quota resets/, "pace.quota"],
-  [/^paused for the off hours: the default account's window is at (\d+) %/, "pace.off_hours"],
-  [/^paused: the \$(\S+) off-hours budget is spent/, "pace.off_budget"],
-  [/^its items wait: their objective is paused or runs at other hours/, "pace.held"],
-];
-
 /**
- * Why the pilot starts nothing more, in French or English, never its inner English; `null` for a reason it does
- * not know, rather than a sentence the person cannot read. `title` names an item from its id.
+ * Why the pilot starts nothing more, in French or English, from the code the daemon sends with its values (item
+ * titles, a share, a budget); `null` without a code. `say` writes a value for the screen.
  */
 export function paceReason(
-  reason: string | null | undefined,
-  title: (id: string) => string = (id) => id,
+  pace: Partial<Pick<PilotPace, "code" | "params">> | null | undefined,
+  say: (value: string) => string = (value) => value,
 ): string | null {
-  if (!reason) return null;
-  for (const [re, key] of REASONS) {
-    const m = re.exec(reason);
-    if (!m) continue;
-    return t(key, { a: title(m[1] ?? ""), b: title(m[2] ?? "") });
-  }
-  return null;
+  if (!pace?.code) return null;
+  const [a = "", b = ""] = (pace.params ?? []).map(say);
+  return t(`pace.${pace.code}` satisfies Key, { a, b });
 }

@@ -4,6 +4,9 @@
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use tmrw_web_types::PaceCode;
+
+use super::pilot::Why;
 
 /// The share of the budget at which the person is warned, in percent.
 const WARN_AT: u64 = 80;
@@ -57,6 +60,14 @@ impl DayBudget {
             format!("day budget at 80 %: ${spent:.2} spent of ${dollars}")
         })
     }
+
+    /// The pause of a spent budget: the dollars spent, then the budget.
+    pub(super) fn why(self) -> Why {
+        Why::new(PaceCode::DayBudget, self.note().unwrap_or_default()).with([
+            format!("{:.2}", self.spent as f64 / 1e6),
+            self.dollars.to_string(),
+        ])
+    }
 }
 
 /// Where the default account's fullest window stands against `autopilot.quotaBudget`.
@@ -83,6 +94,13 @@ impl QuotaBudget {
             "paused: the default account's window is at {used} %, past the {} % quota budget; it starts again when it reopens",
             self.percent
         )
+    }
+
+    /// The pause past the budget: the share of the window used, then the budget, in %.
+    pub(super) fn why(self) -> Why {
+        let used = (self.fullest * 100.0).round() as u64;
+        Why::new(PaceCode::QuotaBudget, self.note())
+            .with([used.to_string(), self.percent.to_string()])
     }
 }
 
@@ -119,6 +137,11 @@ impl Hours {
             "paused outside its hours ({}-{}); it starts again at {}:00",
             self.from, self.to, self.from
         )
+    }
+
+    /// The pause outside the hours: the hour it starts, then the hour it stops.
+    pub(super) fn why(self) -> Why {
+        Why::new(PaceCode::Hours, self.note()).with([self.from.to_string(), self.to.to_string()])
     }
 }
 

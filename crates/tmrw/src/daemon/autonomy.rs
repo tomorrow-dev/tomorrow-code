@@ -20,6 +20,7 @@ use tmrw_store::{
     Criterion, Journal, LedgerEntry, LedgerKind, MissionLedger, NewNode, NodeId, NodeKind,
     NodeState, TaskGraph, TaskNode, TaskRun,
 };
+use tmrw_web_types::PaceCode;
 use tmrw_work::Status;
 use tmrw_worktree::{Request, WorktreeSettings, Worktrees, repository};
 use tokio::sync::broadcast;
@@ -27,7 +28,7 @@ use tokio::sync::broadcast;
 use super::federation::Federation;
 use super::incidents::{IncidentKind, Incidents};
 use super::jobs::{Card, JobState, Jobs, Launch};
-use super::pilot::Pilots;
+use super::pilot::{Pilots, Why};
 use super::planning::Planning;
 use super::review::{self, ATTEMPTS, Verdict};
 use super::transitions::{Change, Transitions};
@@ -586,7 +587,7 @@ impl Executor {
         &self,
         file: &super::autopilot::ModesFile,
         modes: &super::autopilot::Modes,
-    ) -> BTreeMap<PathBuf, String> {
+    ) -> BTreeMap<PathBuf, Why> {
         let off = super::off_hours::OffHours::now();
         let Ok(journal) = Journal::open(&self.journal) else {
             return BTreeMap::new();
@@ -623,12 +624,12 @@ impl Executor {
                         let used = (person_fullest * 100.0).round() as u64;
                         spent_out.insert(
                             root.clone(),
-                            format!("paused for the off hours: the default account's window is at {used} %, the rest is left to you; it starts again at 07:00 on a working day"),
+                            Why::new(PaceCode::OffHours, format!("paused for the off hours: the default account's window is at {used} %, the rest is left to you; it starts again at 07:00 on a working day")).with([used.to_string()]),
                         );
                     } else if super::off_hours::OffHours::spent_out(spent(start), budget) {
                         spent_out.insert(
                             root.clone(),
-                            format!("paused: the ${budget} off-hours budget is spent; it starts again at 07:00 on a working day"),
+                            Why::new(PaceCode::OffBudget, format!("paused: the ${budget} off-hours budget is spent; it starts again at 07:00 on a working day")).with([budget.to_string()]),
                         );
                     }
                 }
@@ -660,7 +661,7 @@ impl Executor {
                     let _ = file.set_note(&key, &note);
                 }
                 if day.spent_out() {
-                    spent_out.insert(root.clone(), day.note().unwrap_or_default());
+                    spent_out.insert(root.clone(), day.why());
                 }
             }
             let percent = dirs.as_ref().map_or(0, |dirs| {
@@ -674,7 +675,7 @@ impl Executor {
                 if modes.note(&key) != Some(note.as_str()) {
                     let _ = file.set_note(&key, &note);
                 }
-                spent_out.insert(root.clone(), note);
+                spent_out.insert(root.clone(), quota.why());
             }
             let hours = dirs.as_ref().and_then(|dirs| {
                 tmrw_config::Config::load(&root, dirs.config())
@@ -689,7 +690,7 @@ impl Executor {
                 if modes.note(&key) != Some(note.as_str()) {
                     let _ = file.set_note(&key, &note);
                 }
-                spent_out.insert(root, note);
+                spent_out.insert(root, hours.why());
             }
         }
         spent_out

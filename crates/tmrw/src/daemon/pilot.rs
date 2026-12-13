@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use tmrw_core::{InboxEntry, InboxKind};
 use tmrw_store::{NewNode, NodeKind, NodeState, TaskGraph, TaskNode};
+use tmrw_web_types::PaceCode;
 use tmrw_work::{
     BacklogFile, Snapshot, SourceSetting, Ticket, TicketSource, TicketState, TrackedStore,
 };
@@ -36,7 +37,7 @@ struct Pilot {
     /// The tickets filed since the last time they were taken.
     taken: Vec<String>,
     /// Why the last `advance` filed nothing.
-    idle: String,
+    idle: Option<Why>,
     /// Whether it already left its report for having nothing left to do (ADR 0023: report and
     /// standby, never an item created by itself).
     asleep: bool,
@@ -58,7 +59,7 @@ const HELD: &str = "its items wait: their objective is paused or runs at other h
 
 /// The first item still to do that waits for an item not delivered, with that item: what the
 /// status names instead of « its predecessors ».
-fn waits_on(tickets: &[Ticket]) -> Option<(String, String)> {
+fn waits_on(tickets: &[Ticket]) -> Option<((String, String), (String, String))> {
     tickets
         .iter()
         .filter(|ticket| !ticket.is_delivered())
@@ -74,8 +75,49 @@ fn waits_on(tickets: &[Ticket]) -> Option<(String, String)> {
                     .strip_prefix("item:")
                     .map_or_else(|| reference.to_string(), str::to_owned)
             };
-            Some((name(ticket.reference()), name(before)))
+            // Its title, or its id when the backlog no longer has it.
+            let title = |reference: &tmrw_work::TicketRef| {
+                tickets
+                    .iter()
+                    .find(|other| other.reference() == reference)
+                    .map_or_else(|| name(reference), |other| other.title().to_owned())
+            };
+            Some((
+                (name(ticket.reference()), ticket.title().to_owned()),
+                (name(before), title(before)),
+            ))
         })
+}
+
+/// Why a pilot starts nothing more: a code and its values for the clients, which say it in the
+/// person's words, and the sentence for the CLI and the log.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Why {
+    code: PaceCode,
+    params: Vec<String>,
+    sentence: String,
+}
+
+impl Why {
+    pub(super) fn new(code: PaceCode, sentence: impl Into<String>) -> Self {
+        Self {
+            code,
+            params: Vec::new(),
+            sentence: sentence.into(),
+        }
+    }
+
+    /// The values the code speaks of, in the order of its description.
+    pub(super) fn with(mut self, params: impl IntoIterator<Item = String>) -> Self {
+        self.params = params.into_iter().collect();
+        self
+    }
+}
+
+impl std::fmt::Display for Why {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.sentence)
+    }
 }
 
 /// The folder and the id of the item a ticket of the tracked backlog names.
@@ -98,7 +140,7 @@ impl Pilot {
             file: None,
             remote: None,
             taken: Vec::new(),
-            idle: String::new(),
+            idle: None,
             asleep: false,
             batches: Vec::new(),
             asked: BTreeSet::new(),
@@ -251,7 +293,7 @@ impl Pilot {
         go: bool,
         order: &[String],
     ) -> Result<bool, tmrw_store::Error> {
-        self.idle.clear();
+        self.idle = None;
         let mut busy: BTreeSet<String> = BTreeSet::new();
         // No dead time: an item whose work waits only on its review or its merge gives its place
         // to the next one, while staying in flight so it is not filed again.
@@ -296,14 +338,17 @@ impl Pilot {
             places.saturating_sub(holding.len())
         };
         if free == 0 {
-            self.idle = "every place of the project is taken".to_owned();
+            self.idle = Some(Why::new(
+                PaceCode::Full,
+                "every place of the project is taken",
+            ));
             return Ok(false);
         }
         if let Err(e) = propose_design_base(&self.root) {
             tracing::warn!(root = %self.root.display(), "design base ticket: {e}");
         }
         let Some((id, snapshot)) = self.read().await else {
-            self.idle = "its backlog cannot be read".to_owned();
+            self.idle = Some(Why::new(PaceCode::Unreadable, "its backlog cannot be read"));
             return Ok(false);
         };
         let reference = |ticket: &Ticket| format!("{id}#{}", ticket.reference());
@@ -312,7 +357,12 @@ impl Pilot {
             && self.root.join(".git").exists()
             && let Some(why) = crate::projects::ready::blocker(&crate::projects::System, &self.root)
         {
-            self.idle = why.to_owned();
+            let code = if why == crate::projects::ready::IDENTITY_MISSING {
+                PaceCode::Identity
+            } else {
+                PaceCode::NoCommit
+            };
+            self.idle = Some(Why::new(code, why));
             return Ok(false);
         }
         // A project with nothing delivered yet goes one item at a time, so a new project does
@@ -340,7 +390,10 @@ impl Pilot {
             _ => free,
         };
         if free == 0 {
-            self.idle = "the limit of items in progress is reached: it waits for one to finish before starting another".to_owned();
+            self.idle = Some(Why::new(
+                PaceCode::Wip,
+                "the limit of items in progress is reached: it waits for one to finish before starting another",
+            ));
             return Ok(false);
         }
         // The gate of a framed item: nothing open and no review asked makes it ready, and the
@@ -473,27 +526,35 @@ impl Pilot {
             .collect();
         let items: Vec<Item> = waiting.iter().map(|ticket| Item::of(ticket)).collect();
         let chosen = independent(&items, &in_flight, free);
-        let mut return_idle = None;
         self.idle = if held {
-            HELD
+            Some(Why::new(PaceCode::Held, HELD))
         } else if open.is_empty() {
-            return_idle = waits_on(snapshot.tickets()).map(|(item, before)| {
-                format!("{NOTHING_OPEN}: {item} waits for {before}, not delivered")
-            });
-            NOTHING_LEFT
+            Some(match waits_on(snapshot.tickets()) {
+                Some(((item, title), (before, before_title))) => Why::new(
+                    PaceCode::WaitsOn,
+                    format!("{NOTHING_OPEN}: {item} waits for {before}, not delivered"),
+                )
+                .with([title, before_title]),
+                None => Why::new(PaceCode::Nothing, NOTHING_LEFT),
+            })
         } else if waiting.is_empty() && pausing {
-            "an item that failed starts again after a pause (1, 5, then 15 min)"
+            Some(Why::new(
+                PaceCode::Retry,
+                "an item that failed starts again after a pause (1, 5, then 15 min)",
+            ))
         } else if waiting.is_empty() {
-            "its open items are already in flight"
+            Some(Why::new(
+                PaceCode::InFlight,
+                "its open items are already in flight",
+            ))
         } else if chosen.is_empty() {
-            "the next items name an item or a file already in flight"
+            Some(Why::new(
+                PaceCode::Overlap,
+                "the next items name an item or a file already in flight",
+            ))
         } else {
-            ""
-        }
-        .to_owned();
-        if let Some(blocked) = return_idle {
-            self.idle = blocked;
-        }
+            None
+        };
         let batches = Batches::of(&items, &in_flight, &chosen);
         for group in &batches.groups {
             let with = |index: usize| -> Vec<String> {
@@ -608,15 +669,15 @@ impl Pilot {
     /// Whether the last `advance` found nothing left to take: every item delivered or
     /// proposed. An item that waits for one not delivered yet is not « nothing left ».
     fn nothing_left(&self) -> bool {
-        self.idle == NOTHING_LEFT
+        self.idle
+            .as_ref()
+            .is_some_and(|why| why.code == PaceCode::Nothing)
     }
 
-    fn idle_reason(&self) -> &str {
-        if self.idle.is_empty() {
-            "the pilot found no item to take"
-        } else {
-            &self.idle
-        }
+    fn idle_reason(&self) -> Why {
+        self.idle
+            .clone()
+            .unwrap_or_else(|| Why::new(PaceCode::None, "the pilot found no item to take"))
     }
 
     /// The line added to the task of the executor of `pr` when it is the last PR of its item.
@@ -743,7 +804,7 @@ pub(super) struct Lane<'a> {
     pub(super) group_go: &'a (dyn Fn(&Path) -> Option<String> + Sync),
     /// Why a project pauses its objectives for now (a budget, the off hours, its hours), when
     /// it does.
-    pub(super) held: &'a (dyn Fn(&Path) -> Option<String> + Sync),
+    pub(super) held: &'a (dyn Fn(&Path) -> Option<Why> + Sync),
     /// The decisions that wait, of every project.
     pub(super) pending: &'a [InboxEntry],
     /// Why the quota stops the pilots, when it does.
@@ -789,6 +850,18 @@ impl Stop {
             }
             Self::Quota(_) => "paused until the quota resets, it resumes by itself".to_owned(),
             Self::Sources(why) => format!("pilot stopped: {why}"),
+        }
+    }
+
+    /// Its reason with its code: the clients say it in the person's words.
+    pub(super) fn why(&self) -> Why {
+        let why = |code| Why::new(code, self.reason());
+        match self {
+            Self::Question => why(PaceCode::Question),
+            Self::Failures(title) => why(PaceCode::Failing).with([title.clone()]),
+            Self::Irreversible => why(PaceCode::Irreversible),
+            Self::Quota(_) => why(PaceCode::Quota),
+            Self::Sources(cause) => why(PaceCode::Sources).with([cause.clone()]),
         }
     }
 
@@ -1154,15 +1227,16 @@ impl Pilots {
                 changed.push((root.clone(), stop.clone()));
             }
             let places = (lane.places)(&root);
-            let pace = |pilot: &Pilot, graph: &TaskGraph, reason: Option<String>| {
-                tmrw_web_types::PilotPace {
+            let pace =
+                |pilot: &Pilot, graph: &TaskGraph, why: Option<Why>| tmrw_web_types::PilotPace {
                     running: u32::try_from(pilot.in_flight(graph)).unwrap_or(u32::MAX),
                     places: u32::try_from(places).unwrap_or(u32::MAX),
-                    reason,
-                }
-            };
+                    reason: why.as_ref().map(|why| why.sentence.clone()),
+                    code: why.as_ref().map(|why| why.code),
+                    params: why.map(|why| why.params).unwrap_or_default(),
+                };
             if matches!(stop, Some(Stop::Sources(_))) || (stop.is_some() && !go) {
-                let reason = stop.as_ref().map(Stop::reason);
+                let reason = stop.as_ref().map(Stop::why);
                 self.paces.push((root, pace(pilot, graph, reason)));
                 continue;
             }
@@ -1177,8 +1251,15 @@ impl Pilots {
             let filed = pilot.advance(graph, runs, places, go, &order).await?;
             self.filed.append(&mut pilot.taken);
             let reason = (!filed).then(|| match (lane.held)(&root) {
-                Some(why) if pilot.idle == HELD => why,
-                _ => pilot.idle_reason().to_owned(),
+                Some(why)
+                    if pilot
+                        .idle
+                        .as_ref()
+                        .is_some_and(|idle| idle.code == PaceCode::Held) =>
+                {
+                    why
+                }
+                _ => pilot.idle_reason(),
             });
             if let Some(report) = pilot.standby(graph, filed) {
                 self.notes.push((root.clone(), report));
@@ -1620,20 +1701,24 @@ mod tests {
             order: &|_| Vec::new(),
             go: &|_| false,
             group_go: &|_| None,
-            held: &|_| Some(why.to_owned()),
+            held: &|_| Some(Why::new(PaceCode::OffHours, why).with(["59".to_owned()])),
             pending: &[],
             quota: None,
         };
         pilots.advance(&mut graph, &lane).await.unwrap();
         let paces = pilots.take_paces();
         assert_eq!(paces[0].1.reason.as_deref(), Some(why));
+        assert_eq!(paces[0].1.code, Some(PaceCode::OffHours));
+        assert_eq!(paces[0].1.params, ["59"]);
         assert!(pilots.take_notes().is_empty(), "no « nothing left » report");
         assert_eq!(graph.nodes().count(), 0);
 
         // A manual objective: no budget to name, the reason still is not « nothing left ».
         lane.held = &|_| None;
         pilots.advance(&mut graph, &lane).await.unwrap();
-        assert_eq!(pilots.take_paces()[0].1.reason.as_deref(), Some(HELD));
+        let pace = pilots.take_paces().remove(0).1;
+        assert_eq!(pace.reason.as_deref(), Some(HELD));
+        assert_eq!(pace.code, Some(PaceCode::Held));
 
         // The person asks for the next one: it starts whatever the hours.
         lane.go = &|_| true;
@@ -1655,7 +1740,7 @@ mod tests {
             .advance(&mut graph, |_| true, 4, false, &[])
             .await
             .unwrap();
-        assert!(pilot.idle_reason().starts_with(NOTHING_OPEN));
+        assert!(pilot.idle_reason().sentence.starts_with(NOTHING_OPEN));
         assert!(!pilot.nothing_left(), "{}", pilot.idle_reason());
         assert_eq!(pilot.standby(&graph, false), None);
 
@@ -1846,7 +1931,12 @@ mod tests {
                 .await
                 .unwrap()
         );
-        assert!(pilot.idle_reason().contains("limit of items in progress"));
+        assert!(
+            pilot
+                .idle_reason()
+                .sentence
+                .contains("limit of items in progress")
+        );
         assert_eq!(titles(&graph), ["Beta"]);
         pilot
             .advance(&mut graph, |_| true, 4, true, &[])
