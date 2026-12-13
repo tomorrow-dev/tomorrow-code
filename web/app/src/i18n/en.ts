@@ -210,6 +210,10 @@ export const en: Record<CoreKey, string> = {
   "act.pilot_irreversible": "Autopilot paused: an irreversible action waits for your go-ahead.",
   "act.pilot_stopped": "Autopilot stopped",
   "act.backlog_unsaved": "Work could not be updated",
+  "act.tools_missing": "{what} is missing on this machine",
+  "act.tools_missing_why":
+    "Without it, the steps that need it cannot prove their work. If it is already installed, restart tmrw from a terminal where it works.",
+  "act.tools_install": "Install {what}",
   "act.dismiss": "Clear this line",
   "act.none": "Nothing new yet.",
   "act.running": "Saving…",

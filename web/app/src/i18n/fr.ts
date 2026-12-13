@@ -212,6 +212,10 @@ export const fr = {
   "act.pilot_irreversible": "Autopilot en pause : une action irréversible attend ton accord.",
   "act.pilot_stopped": "Autopilot arrêté",
   "act.backlog_unsaved": "Travail n'a pas pu être mis à jour",
+  "act.tools_missing": "Il manque {what} sur cette machine",
+  "act.tools_missing_why":
+    "Sans lui, les étapes qui en ont besoin ne peuvent pas prouver leur travail. S'il est déjà installé, relance tmrw depuis un terminal où il marche.",
+  "act.tools_install": "Installer {what}",
   "act.dismiss": "Effacer cette ligne",
   "act.none": "Rien de neuf pour l'instant.",
   "act.running": "Enregistrement…",

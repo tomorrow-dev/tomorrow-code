@@ -22,12 +22,20 @@ import { activityOpen, closeActivity, decided, undoDecided } from "./store";
 /** The decided lines a ticket shows before « N more ». */
 const FOLDED_AFTER = 3;
 
-/** A notice in words: one human sentence, and the technical detail apart (folded). */
+/** A notice in words: one human sentence, the technical detail apart (folded), and what fixes it when there is one. */
 interface Told {
   d: Decision;
   text: string;
   detail: string | null;
+  help?: { label: string; href: string };
 }
+
+/** Where each tool the workspaces prepare with is installed from. */
+const INSTALL: Record<string, string> = {
+  pnpm: "https://pnpm.io/installation",
+  npm: "https://nodejs.org/en/download",
+  mise: "https://mise.jdx.dev/getting-started.html",
+};
 
 /**
  * « daemon.task_failed<US>id<US>error », the stops of the pilot the daemon writes in English and other raw phrases
@@ -50,6 +58,19 @@ function tell(d: Decision, titleOf: (handle: string) => string): Told {
   if (stopped) return { d, text: t("act.pilot_stopped"), detail: stopped[1] ?? null };
   const backlog = /^backlog update: (.+)$/.exec(raw);
   if (backlog) return { d, text: t("act.backlog_unsaved"), detail: backlog[1] ?? null };
+  const missing = /^outils manquants : (.+)$/.exec(raw);
+  if (missing) {
+    const tools = (missing[1] ?? "").split(", ");
+    const first = tools.find((tool) => INSTALL[tool]);
+    return {
+      d,
+      text: t("act.tools_missing", { what: tools.join(", "), n: tools.length }),
+      detail: t("act.tools_missing_why"),
+      help: first
+        ? { label: t("act.tools_install", { what: first }), href: INSTALL[first] ?? "" }
+        : undefined,
+    };
+  }
   const text = say(raw);
   const cut = text.indexOf(": ");
   return cut > 0 && text.length > 90
@@ -155,6 +176,15 @@ function Notice(props: { n: Told; now: number }) {
           {when(props.n.d.created_at, props.now)}
         </span>
       </span>
+      <Show when={props.n.help}>
+        {(help) => (
+          <span class="act-btns">
+            <a class="act-btn" href={help().href} target="_blank" rel="noopener noreferrer">
+              {help().label}
+            </a>
+          </span>
+        )}
+      </Show>
     </li>
   );
 }
