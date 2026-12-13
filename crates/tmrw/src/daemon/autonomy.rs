@@ -2300,7 +2300,7 @@ impl Executor {
     }
 
     /// Removes, off this loop, the worktrees of the agents whose work is on the main branch and
-    /// that nothing uses; a dirty one stays.
+    /// that nothing uses (a dirty one stays), and those whose repository is gone.
     fn prune_worktrees(&self) {
         let busy: Vec<PathBuf> = self
             .graph
@@ -2322,6 +2322,18 @@ impl Executor {
                             gone.display()
                         ));
                     }
+                }
+            }
+            let data = tmrw_config::Dirs::from_env().map(|dirs| dirs.data().to_path_buf());
+            for gone in data
+                .map(|data| tmrw_worktree::prune_orphans(&data))
+                .unwrap_or_default()
+            {
+                if let Some(log) = &log {
+                    log(&format!(
+                        "[autonomy] worktree of a repository gone removed: {}",
+                        gone.display()
+                    ));
                 }
             }
         });

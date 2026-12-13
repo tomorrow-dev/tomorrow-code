@@ -83,6 +83,44 @@ pub async fn migrate_to(root: &Path, home: &Path) -> Vec<(PathBuf, PathBuf)> {
     moved
 }
 
+/// Removes, under `<data>/worktrees`, the worktrees whose repository is gone (a project deleted,
+/// a folder erased by hand): nothing can reach their branch any more. Then the folders of
+/// repositories left empty. Returns what was removed.
+pub fn prune_orphans(data: &Path) -> Vec<PathBuf> {
+    let Ok(homes) = std::fs::read_dir(data.join("worktrees")) else {
+        return Vec::new();
+    };
+    let mut removed = Vec::new();
+    for home in homes.flatten().map(|entry| entry.path()) {
+        for tree in std::fs::read_dir(&home).into_iter().flatten().flatten() {
+            let tree = tree.path();
+            if repository_gone(&tree) && std::fs::remove_dir_all(&tree).is_ok() {
+                removed.push(tree);
+            }
+        }
+        // Fails while anything is left in it, a worktree being made included.
+        if std::fs::remove_dir(&home).is_ok() {
+            removed.push(home);
+        }
+    }
+    removed
+}
+
+/// Whether `tree` is a linked worktree whose repository no longer exists: its `.git` file names
+/// `<common dir>/worktrees/<name>`, and the common dir is gone.
+fn repository_gone(tree: &Path) -> bool {
+    let Ok(pointer) = std::fs::read_to_string(tree.join(".git")) else {
+        return false;
+    };
+    let Some(admin) = pointer.trim().strip_prefix("gitdir: ").map(PathBuf::from) else {
+        return false;
+    };
+    admin
+        .parent()
+        .and_then(Path::parent)
+        .is_some_and(|common| admin.is_absolute() && !common.exists())
+}
+
 /// Where `path`, under a worktree that was in `<project>/.tmrw/worktrees/`, is now: the same place
 /// in [`home`]; `None` when `path` is not under such a worktree.
 pub fn relocated(path: &Path) -> Option<PathBuf> {
@@ -499,6 +537,31 @@ mod tests {
                 .starts_with("p-")
         );
         assert_eq!(home, home_in(&dir.path().join("data"), &root));
+    }
+
+    #[test]
+    fn the_worktrees_of_a_repository_gone_are_pruned_and_the_others_stay() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let (_live_dir, live) = project();
+        let (gone_dir, gone) = project();
+        let add = |root: &Path, name: &str| {
+            let path = home_in(&data, root).join(name);
+            run(
+                root,
+                &["worktree", "add", "-q", "-b", name, path.to_str().unwrap()],
+            );
+            path
+        };
+        let kept = add(&live, "kept");
+        let orphan = add(&gone, "orphan");
+        std::fs::create_dir_all(home_in(&data, &live).join("not-a-worktree")).unwrap();
+        drop(gone_dir);
+        let removed = prune_orphans(&data);
+        assert_eq!(removed, [orphan.clone(), home_in(&data, &gone)]);
+        assert!(kept.is_dir() && !orphan.exists());
+        assert!(home_in(&data, &live).join("not-a-worktree").is_dir());
+        assert!(prune_orphans(&data).is_empty());
     }
 
     #[tokio::test]

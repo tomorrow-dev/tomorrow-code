@@ -19,6 +19,7 @@ pub use git::{git, repository};
 pub use overlap::Overlap;
 pub use pool::Slot;
 pub use service::{
-    Made, Request, WORKTREES, Worktrees, home, home_in, migrate, migrate_to, relocated,
+    Made, Request, WORKTREES, Worktrees, home, home_in, migrate, migrate_to, prune_orphans,
+    relocated,
 };
 pub use settings::{BaseRef, WorktreeSettings};

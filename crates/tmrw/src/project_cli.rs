@@ -265,6 +265,10 @@ fn delete(
         }
     }
     let worktrees = root.as_deref().map(worktrees_of).unwrap_or_default();
+    // Before the folder goes: the place of the worktrees is named after its real path.
+    let home = root
+        .as_deref()
+        .map(|root| tmrw_worktree::home_in(file.data(), root));
     for path in worktrees.iter().chain(root.iter()) {
         let _ = std::fs::remove_dir_all(path.join(".tmrw"));
     }
@@ -286,7 +290,7 @@ fn delete(
     }
     file.update(|registry, _| registry.forget(&id))?;
     if files && let Some(root) = &root {
-        for path in &worktrees {
+        for path in worktrees.iter().chain(home.iter()) {
             let _ = std::fs::remove_dir_all(path);
         }
         std::fs::remove_dir_all(root).map_err(|error| format!("{}: {error}", root.display()))?;
