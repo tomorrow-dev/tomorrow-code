@@ -472,7 +472,7 @@ async fn run_supervisor(paths: DaemonPaths, origin: Origin, err: &mut impl Write
     {
         let _ = writeln!(
             err,
-            "[daemon] unit set to KillMode=process: restarts keep the sessions"
+            "[daemon] unit updated: restarts keep the sessions and never wait for their leftover commands"
         );
     }
     if origin == Origin::Service

@@ -288,16 +288,37 @@ fn unit_text(exe: &Path, log: &Path, path: Option<&str>) -> String {
     format!(
         "[Unit]\nDescription=Tomorrow Code background sessions\n\n[Service]\n{env}\
          ExecStart={} daemon --log-file {} run --origin service\n\
-         Restart=on-failure\nKillMode=process\nTimeoutStopSec=30\n\n[Install]\nWantedBy=default.target\n",
+         Restart=on-failure\nKillMode=process\n{}TimeoutStopSec=30\n\n[Install]\nWantedBy=default.target\n",
         exe.display(),
-        log.display()
+        log.display(),
+        delegation()
     )
 }
 
-/// `text` with `KillMode=process` in place of another kill mode, `None` when it has it already.
+/// The daemon starts in the leaf cgroup where the memory cap of the commands keeps its own
+/// processes: with `KillMode=process`, the commands of the sessions outlive a stop of the daemon in
+/// cgroups beside it, and a service cgroup that hands the memory controller down cannot take the
+/// next daemon (« Failed to spawn executor: Device or resource busy », systemd 254 and later).
+fn delegation() -> String {
+    format!("Delegate=yes\nDelegateSubgroup={}\n", tmrw_sandbox::KEEPER)
+}
+
+/// `text` with `KillMode=process` in place of another kill mode and the daemon started in its leaf
+/// cgroup ([`delegation`]), `None` when it has both already.
 fn spared_unit(text: &str) -> Option<String> {
     let mode = text.lines().find(|line| line.starts_with("KillMode="))?;
-    (mode != "KillMode=process").then(|| text.replacen(mode, "KillMode=process", 1))
+    let mut spared = text.replacen(mode, "KillMode=process", 1);
+    if !spared
+        .lines()
+        .any(|line| line.starts_with("DelegateSubgroup="))
+    {
+        spared = spared.replacen(
+            "KillMode=process\n",
+            &format!("KillMode=process\n{}", delegation()),
+            1,
+        );
+    }
+    (spared != text).then_some(spared)
 }
 
 /// The text of `tmrw.socket`: systemd listens on the web port of 127.0.0.1 and starts
@@ -455,7 +476,7 @@ mod tests {
             "ExecStart=/home/u/.local/bin/tmrw daemon --log-file /home/u/.local/state/tmrw/daemon.log run --origin service\n"
         ));
         assert!(text.contains("Restart=on-failure\n"));
-        assert!(text.contains("KillMode=process\n"));
+        assert!(text.contains("KillMode=process\nDelegate=yes\nDelegateSubgroup=tmrw-keeper\n"));
     }
 
     #[test]
@@ -463,7 +484,9 @@ mod tests {
         let old = "[Service]\nRestart=on-failure\nKillMode=mixed\nTimeoutStopSec=30\n";
         assert_eq!(
             spared_unit(old).as_deref(),
-            Some("[Service]\nRestart=on-failure\nKillMode=process\nTimeoutStopSec=30\n")
+            Some(
+                "[Service]\nRestart=on-failure\nKillMode=process\nDelegate=yes\nDelegateSubgroup=tmrw-keeper\nTimeoutStopSec=30\n"
+            )
         );
         assert_eq!(spared_unit(&spared_unit(old).unwrap()), None);
     }

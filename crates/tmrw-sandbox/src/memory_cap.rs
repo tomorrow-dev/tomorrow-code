@@ -12,8 +12,10 @@ use std::sync::{Arc, OnceLock};
 use tokio::process::Command;
 
 /// The child cgroup the processes of the cgroup the session started in move to: cgroup v2 lets a
-/// cgroup hand the memory controller to its children only once it holds no process itself.
-const KEEPER: &str = "tmrw-keeper";
+/// cgroup hand the memory controller to its children only once it holds no process itself. The
+/// service of the daemon starts in it directly (`DelegateSubgroup=`), so that the commands left
+/// running by a stopped daemon never keep systemd from starting the next one.
+pub const KEEPER: &str = "tmrw-keeper";
 /// The cgroups of the commands are named after this, and the process of the session.
 const COMMANDS: &str = "tmrw-bash-";
 /// How many times the processes are moved to the keeper when one starts meanwhile.
