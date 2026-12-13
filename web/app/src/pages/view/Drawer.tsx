@@ -19,6 +19,7 @@ import { say, t } from "../../i18n";
 import { Code } from "../../rich";
 import { navigate } from "../../router";
 import { Icon, ProviderLogo } from "../../shell/Icon";
+import { anyMergeOf, MergeAsk } from "../backlog/MergeAsk";
 import { QuotaBars, subscriptionLines } from "../shared/QuotaBars";
 import { answer, Choices } from "./Answers";
 import { openDecision, setOpenDecision } from "./openDecision";
@@ -47,6 +48,9 @@ function Gauge(props: { name: string }) {
     </div>
   );
 }
+
+/** Whether a question only repeats the title of its decision, already shown whole above it. */
+const titled = (d: Decision, text: string): boolean => sayOf(d, text).trim() === sayOf(d, d.title).trim();
 
 function Body(props: { d: Decision }) {
   const d = () => props.d.detail;
@@ -82,7 +86,11 @@ function Body(props: { d: Decision }) {
         )}
       </Match>
       <Match when={d().kind === "scoping" ? (d() as Extract<Decision["detail"], { kind: "scoping" }>) : null}>
-        {(x) => <For each={x().questions}>{(q, k) => <Choices d={props.d} k={k()} q={q} />}</For>}
+        {(x) => (
+          <For each={x().questions}>
+            {(q, k) => <Choices d={props.d} k={k()} q={q} bare={k() === 0 && titled(props.d, q.text)} />}
+          </For>
+        )}
       </Match>
       <Match when={d().kind === "budget" ? (d() as Extract<Decision["detail"], { kind: "budget" }>) : null}>
         {(x) => <For each={x().accounts}>{(name) => <Gauge name={name} />}</For>}
@@ -143,7 +151,7 @@ function Body(props: { d: Decision }) {
       <Match
         when={d().kind === "question" ? (d() as Extract<Decision["detail"], { kind: "question" }>) : null}
       >
-        {(x) => <Choices d={props.d} k={0} q={x().question} />}
+        {(x) => <Choices d={props.d} k={0} q={x().question} bare={titled(props.d, x().question.text)} />}
       </Match>
       <Match when={d().kind === "notice" ? (d() as Extract<Decision["detail"], { kind: "notice" }>) : null}>
         {(x) => (
@@ -242,100 +250,130 @@ export default function Drawer() {
                   <Icon name="x" />
                 </button>
               </div>
-              <div class="dr-b">
-                <h3 class="title2" title={sayOf(d(), d().title)}>
-                  <Code text={sayOf(d(), d().title)} />
-                </h3>
-                <Show when={sayOf(d(), d().context).trim() !== sayOf(d(), d().title).trim()}>
-                  <p class="lead">{sayOf(d(), d().context)}</p>
-                </Show>
-                <Body d={d()} />
-                <Show when={sendingBack()}>
-                  <textarea
-                    name="note"
-                    class="note"
-                    rows="3"
-                    placeholder={t("drawer.send_back_note")}
-                    value={note()}
-                    onInput={(e) => setNote(e.currentTarget.value)}
-                    ref={(el) => queueMicrotask(() => el.focus())}
-                  />
-                </Show>
-              </div>
-              <div class="dr-f">
-                <Show
-                  when={sendingBack()}
-                  fallback={
-                    <>
+              <Show when={anyMergeOf(d())} keyed>
+                {(m) => (
+                  <>
+                    <div class="dr-b">
+                      <MergeAsk
+                        d={d()}
+                        m={m}
+                        onAnswer={(choice, note) => {
+                          resolve([d()], choice, note);
+                          close();
+                        }}
+                      />
+                    </div>
+                    <div class="dr-f">
                       <button
-                        class="btn primary"
+                        class="btn ghost"
                         type="button"
-                        ref={primary}
                         onClick={() => {
-                          if (editing()) resolve([d()], "edited", null, edited());
-                          else if (d().kind === "scoping" || d().kind === "question") answer(d());
-                          else resolve([d()]);
+                          snooze([d()]);
                           close();
                         }}
                       >
-                        {editing() ? t("drawer.edit_save") : say(d().action)}
+                        {t("queue.later")}
                       </button>
-                      <Show when={proposal() !== null && !editing()}>
+                    </div>
+                  </>
+                )}
+              </Show>
+              <Show when={!anyMergeOf(d())}>
+                <div class="dr-b">
+                  <h3 class="title2" title={sayOf(d(), d().title)}>
+                    <Code text={sayOf(d(), d().title)} />
+                  </h3>
+                  <Show when={sayOf(d(), d().context).trim() !== sayOf(d(), d().title).trim()}>
+                    <p class="lead">{sayOf(d(), d().context)}</p>
+                  </Show>
+                  <Body d={d()} />
+                  <Show when={sendingBack()}>
+                    <textarea
+                      name="note"
+                      class="note"
+                      rows="3"
+                      placeholder={t("drawer.send_back_note")}
+                      value={note()}
+                      onInput={(e) => setNote(e.currentTarget.value)}
+                      ref={(el) => queueMicrotask(() => el.focus())}
+                    />
+                  </Show>
+                </div>
+                <div class="dr-f">
+                  <Show
+                    when={sendingBack()}
+                    fallback={
+                      <>
                         <button
-                          class="btn"
+                          class="btn primary"
                           type="button"
+                          ref={primary}
                           onClick={() => {
-                            setEdited(proposal());
-                            setEditing(true);
-                          }}
-                        >
-                          {t("drawer.edit", { n: (proposal() ?? "").split("\n").length })}
-                        </button>
-                      </Show>
-                      <Show when={d().kind === "delivery"}>
-                        <button class="btn" type="button" onClick={() => setSendingBack(true)}>
-                          {t("drawer.send_back")}
-                        </button>
-                        <a
-                          class="btn"
-                          href="/pull-requests"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            close();
-                            navigate("/pull-requests");
-                          }}
-                        >
-                          {t("drawer.see_delivery")}
-                        </a>
-                      </Show>
-                      <Show when={d().kind !== "drift"}>
-                        <button
-                          class="btn ghost"
-                          type="button"
-                          onClick={() => {
-                            snooze([d()]);
+                            if (editing()) resolve([d()], "edited", null, edited());
+                            else if (d().kind === "scoping" || d().kind === "question") answer(d());
+                            else resolve([d()]);
                             close();
                           }}
                         >
-                          {t("queue.later")}
+                          {editing() ? t("drawer.edit_save") : say(d().action)}
                         </button>
-                      </Show>
-                    </>
-                  }
-                >
-                  <button
-                    class="btn primary"
-                    type="button"
-                    disabled={!note().trim()}
-                    onClick={() => {
-                      resolve([d()], "send_back", note().trim());
-                      close();
-                    }}
+                        <Show when={proposal() !== null && !editing()}>
+                          <button
+                            class="btn"
+                            type="button"
+                            onClick={() => {
+                              setEdited(proposal());
+                              setEditing(true);
+                            }}
+                          >
+                            {t("drawer.edit", { n: (proposal() ?? "").split("\n").length })}
+                          </button>
+                        </Show>
+                        <Show when={d().kind === "delivery"}>
+                          <button class="btn" type="button" onClick={() => setSendingBack(true)}>
+                            {t("drawer.send_back")}
+                          </button>
+                          <a
+                            class="btn"
+                            href="/pull-requests"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              close();
+                              navigate("/pull-requests");
+                            }}
+                          >
+                            {t("drawer.see_delivery")}
+                          </a>
+                        </Show>
+                        <Show when={d().kind !== "drift"}>
+                          <button
+                            class="btn ghost"
+                            type="button"
+                            onClick={() => {
+                              snooze([d()]);
+                              close();
+                            }}
+                          >
+                            {t("queue.later")}
+                          </button>
+                        </Show>
+                      </>
+                    }
                   >
-                    {t("drawer.send_back_go")}
-                  </button>
-                </Show>
-              </div>
+                    <button
+                      class="btn primary"
+                      type="button"
+                      disabled={!note().trim()}
+                      onClick={() => {
+                        resolve([d()], "send_back", note().trim());
+                        close();
+                      }}
+                    >
+                      {t("drawer.send_back_go")}
+                    </button>
+                  </Show>
+                </div>
+              </Show>
             </>
           )}
         </Show>

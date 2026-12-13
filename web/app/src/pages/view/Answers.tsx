@@ -46,14 +46,17 @@ export function answer(d: Decision): void {
 
 /**
  * All the answers of one question, the recommended one selected and marked above its words, then "Other…" with a
- * free field. The text of an answer takes the whole width; the mark never shares a narrow column with it.
+ * free field. The text of an answer takes the whole width; the mark never shares a narrow column with it. `bare`
+ * leaves the question out when the screen already asks it as its title.
  */
-export function Choices(props: { d: Decision; k: number; q: Question }) {
+export function Choices(props: { d: Decision; k: number; q: Question; bare?: boolean }) {
   const p = () => pickOf(props.d, props.k);
   const name = () => `q${props.d.id}-${props.k}`;
   return (
     <div class="qz" role="radiogroup" aria-label={say(props.q.text)}>
-      <b>{say(props.q.text)}</b>
+      <Show when={!props.bare}>
+        <b>{say(props.q.text)}</b>
+      </Show>
       <For each={props.q.options}>
         {(op, j) => (
           <label>

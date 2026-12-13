@@ -20,7 +20,7 @@ import { Icon } from "../../shell/Icon";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Progress } from "../../ui/Progress";
 import { Skeleton } from "../../ui/Skeleton";
-import { MergeAsk, mergeOf } from "../backlog/MergeAsk";
+import { anyMergeOf, MergeAsk } from "../backlog/MergeAsk";
 import { answer, Choices } from "./Answers";
 import { questionsOf } from "./choices";
 import {
@@ -51,6 +51,20 @@ function others(d: Decision): string[] {
 
 /** Whether a decision is a framing: every question shows all its answers, the recommended one selected. */
 const framing = (d: Decision): boolean => d.detail.kind === "scoping";
+
+/** The answer button says what it does, as the item's sheet does (« Fusionner »): the suggestion when short, else OK;
+ * a framing walks its questions with « OK ». */
+function okLabel(d: Decision): string {
+  const what = say(d.recommended ?? d.action);
+  return framing(d) || what.length > 24 ? t("decide.ok") : what;
+}
+
+/** Why the suggestion, when the daemon says more than the project's name: an empty « Pourquoi » is not shown. */
+function whyOf(d: Decision): string {
+  const why = sayOf(d, d.why ?? d.context).trim();
+  const project = projectName(d.project);
+  return why === project || why === d.project ? "" : why;
+}
 
 /** The technical side, folded under "Details": what the page already knows of the decision. */
 function Details(props: { d: Decision }) {
@@ -256,18 +270,21 @@ export default function DecisionScreen() {
     if (!d || summary() || applied() !== null || typing || e.ctrlKey || e.metaKey || e.altKey) return;
     const interactive = e.target instanceof HTMLElement && e.target.closest("button, a, summary") !== null;
     const asking = mode() === "ask";
-    if (e.key === "Enter" && !interactive && asking) {
+    // A merge is answered on its own buttons: no key merges it by surprise.
+    const merge = anyMergeOf(d) !== null;
+    if (e.key === "Enter" && !interactive && asking && !merge) {
       e.preventDefault();
       next(d);
     } else if (
       asking &&
+      !merge &&
       e.key.toLowerCase() === "o" &&
       !framing(d) &&
       (others(d).length > 0 || d.kind === "delivery")
     ) {
       e.preventDefault();
       setMode("other");
-    } else if (asking && !framing(d) && /^[1-9]$/.test(e.key)) {
+    } else if (asking && !merge && !framing(d) && /^[1-9]$/.test(e.key)) {
       // `1` takes the recommendation, `2`… the other answers in the order shown.
       const n = Number(e.key) - 1;
       if (n === 0) {
@@ -315,6 +332,11 @@ export default function DecisionScreen() {
   const projectLine = (d: Decision | undefined) =>
     d?.project ? d.project.split("/").pop() : t("drawer.all_projects");
   const ready = () => loadState() === "ready";
+  /** The title of the screen: the question of a framing on screen, whole, which its answers then do not repeat. */
+  const asked = (d: Decision) => {
+    const q = framing(d) && mode() === "ask" ? questionsOf(d)[qi()] : undefined;
+    return q?.text.trim() ? sayOf(d, q.text) : decisionTitle(d);
+  };
 
   return (
     <div class="ds-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
@@ -335,7 +357,14 @@ export default function DecisionScreen() {
           <b class="ds-proj">{projectLine(current())}</b>
           <span class="sp" />
           <Show when={reviewing() && !summary() && applied() === null && acceptable().length > 1}>
-            <button class="btn sm" type="button" onClick={acceptAll}>
+            <button
+              class="btn sm"
+              type="button"
+              title={acceptable()
+                .map((d) => `${decisionTitle(d)} → ${say(d.recommended ?? d.action)}`)
+                .join("\n")}
+              onClick={acceptAll}
+            >
               {t("decide.accept_all", { n: acceptable().length })}
             </button>
           </Show>
@@ -498,17 +527,17 @@ export default function DecisionScreen() {
             <>
               <div class="ds-b">
                 <Show
-                  when={mergeOf(d())}
+                  when={anyMergeOf(d())}
                   keyed
                   fallback={
                     <h2 class="ds-q">
-                      <Code text={decisionTitle(d())} />
+                      <Code text={asked(d())} />
                     </h2>
                   }
                 >
-                  {(m) => <MergeAsk d={d()} m={m} />}
+                  {(m) => <MergeAsk d={d()} m={m} onAnswer={(choice, note) => choose(d(), choice, note)} />}
                 </Show>
-                <Show when={mode() === "ask" && !mergeOf(d())}>
+                <Show when={mode() === "ask" && !anyMergeOf(d())}>
                   <Show
                     when={framing(d()) ? questionsOf(d())[qi()] : undefined}
                     fallback={
@@ -525,14 +554,18 @@ export default function DecisionScreen() {
                             {t("decide.of", { i: qi() + 1, n: questionsOf(d()).length })}
                           </span>
                         </Show>
-                        <Choices d={d()} k={qi()} q={q()} />
+                        <Choices d={d()} k={qi()} q={q()} bare />
                       </>
                     )}
                   </Show>
-                  <section class="ds-why">
-                    <h3>{t("decide.why")}</h3>
-                    <p>{sayOf(d(), d().why ?? d().context)}</p>
-                  </section>
+                  <Show when={whyOf(d())}>
+                    {(why) => (
+                      <section class="ds-why">
+                        <h3>{t("decide.why")}</h3>
+                        <p>{why()}</p>
+                      </section>
+                    )}
+                  </Show>
                   <Show when={d().if_no}>
                     {(n) => (
                       <section class="ds-why">
@@ -595,18 +628,29 @@ export default function DecisionScreen() {
                 </Show>
               </div>
               <Show
-                when={mode() === "ask"}
+                when={mode() === "ask" && !anyMergeOf(d())}
                 fallback={
-                  <footer class="ds-f ds-f2">
-                    <button class="btn primary" type="button" ref={ok} onClick={() => useThis(d())}>
-                      {t("decide.use_this")}
-                    </button>
-                  </footer>
+                  <Show
+                    when={mode() === "other"}
+                    fallback={
+                      <footer class="ds-f ds-f2">
+                        <button class="btn ghost" type="button" onClick={() => later(d())}>
+                          {t("queue.later")}
+                        </button>
+                      </footer>
+                    }
+                  >
+                    <footer class="ds-f ds-f2">
+                      <button class="btn primary" type="button" ref={ok} onClick={() => useThis(d())}>
+                        {t("decide.use_this")}
+                      </button>
+                    </footer>
+                  </Show>
                 }
               >
                 <footer class="ds-f">
                   <button class="btn primary" type="button" ref={ok} onClick={() => next(d())}>
-                    {t("decide.ok")}
+                    {okLabel(d())}
                   </button>
                   <button
                     class="btn"
@@ -615,7 +659,7 @@ export default function DecisionScreen() {
                     disabled={others(d()).length === 0 && d().kind !== "delivery"}
                     onClick={() => setMode("other")}
                   >
-                    {t("decide.other")}
+                    {d().kind === "delivery" ? t("merge.refuse_open") : t("decide.other")}
                   </button>
                   <button class="btn ghost" type="button" onClick={() => later(d())}>
                     {t("queue.later")}

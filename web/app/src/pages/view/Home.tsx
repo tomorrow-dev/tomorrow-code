@@ -16,6 +16,7 @@ import { type Act, ActionMenu, MoreButton, useActionMenu } from "../../ui/Action
 import { defineActions } from "../../ui/actions";
 import { Row } from "../../ui/Row";
 import { backlogStamp, loadColumn } from "../backlog/backlog";
+import { anyMergeOf } from "../backlog/MergeAsk";
 import { plainText } from "../session/md";
 import { UpdateLine } from "../shared/WhatsNew";
 import { Composer } from "./Composer";
@@ -84,21 +85,33 @@ const choicesOf = (d: Decision): string[] => {
 };
 /** A question whose answers do not fit on its card, or that waits for words: « Répondre » opens it. */
 const asksWords = (d: Decision): boolean => d.detail.kind === "scoping" || d.detail.kind === "question";
+/** A merge the card answers as the item's sheet does: « Fusionner », or « Ne pas fusionner… » that asks why. A base
+ * with changes of its own asks more: the card opens it. */
+const plainMerge = (d: Decision): boolean =>
+  d.kind === "delivery" && (anyMergeOf(d)?.base_dirty.length ?? 0) === 0;
+/** Merges it: the answer the merge names, else the suggestion of an older delivery. */
+const merge = (d: Decision) => resolve([d], anyMergeOf(d) ? "merge" : null);
 
 /** The home: the input first, then what waits for you, what runs and the last sessions, one line each. */
 /** The actions of a decision's menu (ADR 0024): its answer first, then its detail and the session that asked. */
 const decisionActs = defineActions("decision", (d: Decision, answer: () => void): Act[] => {
-  const out: Act[] = [
-    ...choicesOf(d).map((o, i) => ({
-      id: `choice-${i}`,
-      label: short(say(o), 32),
-      run: () => resolve([d], o),
-    })),
-    ...(choicesOf(d).length === 0 && !asksWords(d)
-      ? [{ id: "answer", label: short(say(d.action), 32), run: answer }]
-      : []),
-    { id: "open", label: t("home.a.open"), run: () => setOpenDecision(d.id) },
-  ];
+  const out: Act[] = plainMerge(d)
+    ? [
+        { id: "merge", label: t("merge.merge"), run: () => merge(d) },
+        { id: "refuse", label: t("merge.refuse_open"), run: () => setOpenDecision(d.id) },
+        { id: "open", label: t("home.a.open"), run: () => setOpenDecision(d.id) },
+      ]
+    : [
+        ...choicesOf(d).map((o, i) => ({
+          id: `choice-${i}`,
+          label: short(say(o), 32),
+          run: () => resolve([d], o),
+        })),
+        ...(choicesOf(d).length === 0 && !asksWords(d)
+          ? [{ id: "answer", label: short(say(d.action), 32), run: answer }]
+          : []),
+        { id: "open", label: t("home.a.open"), run: () => setOpenDecision(d.id) },
+      ];
   const s = d.session;
   if (s) {
     const page = `/session?s=${s}`;
@@ -245,48 +258,64 @@ export default function Home(props: { week: Week | null }) {
                       </Show>
                     </button>
                     <div class="hm-ask-acts">
-                      <Show
-                        when={choicesOf(d).length > 0}
-                        fallback={
-                          <Show
-                            when={asksWords(d)}
-                            fallback={
+                      <Show when={plainMerge(d)}>
+                        <button
+                          class="btn sm primary"
+                          type="button"
+                          data-act
+                          data-id={d.id}
+                          onClick={() => merge(d)}
+                        >
+                          {t("merge.merge")}
+                        </button>
+                        <button class="btn sm" type="button" onClick={() => setOpenDecision(d.id)}>
+                          {t("merge.refuse_open")}
+                        </button>
+                      </Show>
+                      <Show when={!plainMerge(d)}>
+                        <Show
+                          when={choicesOf(d).length > 0}
+                          fallback={
+                            <Show
+                              when={asksWords(d)}
+                              fallback={
+                                <button
+                                  class="btn sm primary"
+                                  type="button"
+                                  data-act
+                                  data-id={d.id}
+                                  onClick={() => answer(d)}
+                                >
+                                  {short(say(d.action), 24)}
+                                </button>
+                              }
+                            >
                               <button
                                 class="btn sm primary"
                                 type="button"
-                                data-act
-                                data-id={d.id}
-                                onClick={() => answer(d)}
+                                onClick={() => setOpenDecision(d.id)}
                               >
-                                {short(say(d.action), 24)}
+                                {t("home.answer")}
                               </button>
-                            }
-                          >
-                            <button
-                              class="btn sm primary"
-                              type="button"
-                              onClick={() => setOpenDecision(d.id)}
-                            >
-                              {t("home.answer")}
-                            </button>
-                          </Show>
-                        }
-                      >
-                        <For each={choicesOf(d)}>
-                          {(o, i) => (
-                            <button
-                              class="btn sm"
-                              classList={{ primary: i() === 0 }}
-                              type="button"
-                              data-act={i() === 0 ? "" : undefined}
-                              data-id={i() === 0 ? d.id : undefined}
-                              title={i() === 0 ? t("home.suggested") : undefined}
-                              onClick={() => resolve([d], o)}
-                            >
-                              {say(o)}
-                            </button>
-                          )}
-                        </For>
+                            </Show>
+                          }
+                        >
+                          <For each={choicesOf(d)}>
+                            {(o, i) => (
+                              <button
+                                class="btn sm"
+                                classList={{ primary: i() === 0 }}
+                                type="button"
+                                data-act={i() === 0 ? "" : undefined}
+                                data-id={i() === 0 ? d.id : undefined}
+                                title={i() === 0 ? t("home.suggested") : undefined}
+                                onClick={() => resolve([d], o)}
+                              >
+                                {say(o)}
+                              </button>
+                            )}
+                          </For>
+                        </Show>
                       </Show>
                       <Show when={dueIn(d)}>
                         {(n) => (

@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createRoot, createSignal, on, onCleanup, untrack } from "solid-js";
 import { act } from "./activity/store";
-import { loadState, refusalQuiet, state } from "./data";
+import { asksYou, loadState, refusalQuiet, state } from "./data";
+import { itemOfTicket } from "./doing/rules";
 import { projectName } from "./format";
 import type { Decision } from "./gen/Decision";
 import { say, t } from "./i18n";
@@ -135,8 +136,57 @@ export function settle(
   });
 }
 
-/** Message shown once a decision is settled: what really happened. */
-const done = (d: Decision): string => t(`done.${d.kind}` as const, { action: say(d.action) });
+/** The answers that send a merge back to the agent instead of merging it. */
+const SENT_BACK = new Set(["rework", "send_back"]);
+
+/** How long a merge the person accepted reads as checked before it lands, at most. */
+const MERGE_CHECK_MS = 15 * 60_000;
+/** The items whose merge the person accepted here, `project#id`: when, and the step it merges (0 when unknown). */
+const [merging, setMerging] = createSignal<ReadonlyMap<string, { at: number; step: number }>>(new Map());
+
+/** Remembers the merges among `list` the person accepted: the board says they are checked before they land. */
+function accepted(list: Decision[], choice: (d: Decision) => string | null): void {
+  const now = Date.now();
+  const merges = list
+    .filter((d) => d.kind === "delivery" && !SENT_BACK.has(choice(d) ?? ""))
+    .map(
+      (d) =>
+        [
+          `${d.project ?? ""}#${itemOfTicket(d.ticket) ?? ""}`,
+          { at: now, step: d.detail.kind === "merge" ? d.detail.step : 0 },
+        ] as const,
+    );
+  if (merges.length > 0) setMerging((m) => new Map([...m, ...merges]));
+}
+
+/**
+ * The merge of the item was accepted and the daemon checks the project before it lands: the step it merges is not
+ * merged yet, the item neither stopped nor delivered, and no question of the inbox asks for it any more.
+ */
+export function mergeChecking(item: {
+  project: string;
+  id: string;
+  status: string;
+  steps: { state: string }[];
+}): boolean {
+  const m = merging().get(`${item.project}#${item.id}`);
+  return (
+    m !== undefined &&
+    Date.now() - m.at < MERGE_CHECK_MS &&
+    item.status !== "blocked" &&
+    item.status !== "done" &&
+    (m.step > 0 ? item.steps[m.step - 1]?.state !== "done" : item.status !== "test") &&
+    !state.decisions.some(
+      (d) => asksYou(d) && d.project === item.project && itemOfTicket(d.ticket) === item.id,
+    )
+  );
+}
+
+/** Message shown once a decision is settled: what really happened, a merge refused said as such. */
+const done = (d: Decision, choice: string | null = null): string =>
+  d.kind === "delivery" && choice && SENT_BACK.has(choice)
+    ? t("done.delivery_back")
+    : t(`done.${d.kind}` as const, { action: say(d.action) });
 
 export function resolve(
   list: Decision[],
@@ -145,8 +195,11 @@ export function resolve(
   edited: string | null = null,
 ): void {
   const first = list[0];
-  settle(list, list.length === 1 && first ? done(first) : t("queue.settled_many", { n: list.length }), (d) =>
-    refusalQuiet({ cmd: "resolve_decision", id: d.id, choice, note, edited }),
+  accepted(list, () => choice);
+  settle(
+    list,
+    list.length === 1 && first ? done(first, choice) : t("queue.settled_many", { n: list.length }),
+    (d) => refusalQuiet({ cmd: "resolve_decision", id: d.id, choice, note, edited }),
   );
 }
 
@@ -161,9 +214,16 @@ export interface Answered {
 /** All the answers of a walk applied at once, behind one "Undo". */
 export function settleAnswers(list: Answered[]): void {
   const by = new Map(list.map((a) => [a.d.id, a]));
+  const [one] = list;
+  accepted(
+    list.filter((a) => !a.later).map((a) => a.d),
+    (d) => by.get(d.id)?.choice ?? null,
+  );
   settle(
     list.map((a) => a.d),
-    t("queue.settled_many", { n: list.length }),
+    list.length === 1 && one && !one.later
+      ? done(one.d, one.choice)
+      : t("queue.settled_many", { n: list.length }),
     (d) => {
       const a = by.get(d.id);
       return a?.later

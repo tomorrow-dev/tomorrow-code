@@ -30,13 +30,22 @@ export const legacyMergeOf = (d: Decision): Merge | null =>
       }
     : null;
 
+/** The merge of a decision, whether the daemon tracked its steps or not; `null` for any other decision. */
+export const anyMergeOf = (d: Decision): Merge | null => mergeOf(d) ?? legacyMergeOf(d);
+
 /**
  * A merge that waits for the person (spec 5 § 5 bis), readable in five seconds: what changes, which step of which
  * ticket, why it asks, the proofs of the card, the files; Fusionner, Ne pas fusionner (a short reason), Voir le diff.
  * `what` names the change when the request does not; `green` says whether the proofs hold: only then may the reason
- * of the daemon (« tout est vert… ») show.
+ * of the daemon (« tout est vert… ») show. `onAnswer` takes the answer instead of sending it (a walk stages it).
  */
-export function MergeAsk(props: { d: Decision; m: Merge; what?: string; green?: boolean }) {
+export function MergeAsk(props: {
+  d: Decision;
+  m: Merge;
+  what?: string;
+  green?: boolean;
+  onAnswer?: (choice: string, note: string | null) => void;
+}) {
   const [refusing, setRefusing] = createSignal(false);
   const [reason, setReason] = createSignal("");
   const [sent, setSent] = createSignal(false);
@@ -51,7 +60,8 @@ export function MergeAsk(props: { d: Decision; m: Merge; what?: string; green?: 
   const answer = (choice: string, note: string | null = null) => {
     if (sent()) return;
     setSent(true);
-    resolve([props.d], choice, note);
+    if (props.onAnswer) props.onAnswer(choice, note);
+    else resolve([props.d], choice, note);
   };
   const files = () =>
     m()
