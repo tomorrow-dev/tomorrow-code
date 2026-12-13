@@ -684,6 +684,8 @@ La page répond à : puis-je fusionner sans relire ligne à ligne ?
 - **Fichiers :** le diff de chaque fichier.
 - **Coût et temps.**
 - **Déroulé :** les jalons de la session, avec les relances en rouge.
+- **Déploiement** (ADR 0028) : après la fusion, statut et logs du déploiement de prod chez le service détecté,
+  « Revenir en arrière » quand le service le permet.
 
 ### 5.11 Extensions
 
@@ -942,6 +944,17 @@ Tout ce que l'agent produit, à côté de la conversation (ADR 0027).
   la position, le sélecteur et une capture de la zone.
 - **Design system :** un artefact par projet (jetons, typo, composants), mis à jour par les tickets de direction
   artistique, joint en référence aux tickets d'interface.
+
+### 6.7 Intégrations dev
+
+Partager, prévisualiser et livrer par les services du projet (ADR 0028). Le serveur tmrw reste fermé derrière
+Tailscale ; on partage un export, jamais le serveur.
+
+- **Partager** (artefact, aperçu) : « Télécharger » (HTML autonome, assets inclus) toujours ; « Publier… » vers
+  un service détecté, lien à expiration quand il le permet.
+- **Preview par ticket :** lien sur la fiche, déployé depuis la branche du ticket.
+- **Services :** Réglages › Intégrations liste les CLI détectées (connectée, à connecter avec sa commande de
+  login, absente) et les rôles de chacune ; tmrw ne stocke aucun jeton.
 
 ## 7. Système visuel
 

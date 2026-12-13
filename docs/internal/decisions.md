@@ -1985,3 +1985,8 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 
 - Dans une session, un panneau à onglets à droite : Artefact(s), Aperçu (ADR 0026), Diff, Fichiers, Fiche ticket ; ouverture seule à la publication d'un artefact ou au lancement d'un aperçu ; onglets réorganisables, ↗ plein écran, plein écran avec retour sur téléphone.
 - Maquettage : directions au choix avant un ticket d'interface, maquette validée comme critère de preuve (capture côte à côte, relecture visuelle de qgnx), annotations cliquées envoyées à l'agent, design system vivant par projet. Producteurs : l'agent de session et le pilote (directions, rapport visuel de livraison). Détail : ADR 0027, spec web § 5.6 et § 6.6.
+
+## Intégrations dev : contrat fournisseur et adaptateurs (2026-12-13, ADR 0028)
+
+- Rôles : partager un artefact ou un aperçu (export HTML autonome, lien à expiration, serveur tmrw toujours fermé, pas de Funnel), preview par ticket, livraison surveillée (statut, logs, rollback), ressources du projet (bases par ticket Supabase/Neon, variables et secrets, issues/PR GitHub).
+- Auth par les CLI déjà connectées (gh, netlify, vercel, wrangler, supabase, flyctl…), détectées ; aucun jeton stocké. Un contrat fournisseur commun et un adaptateur par service, détection par projet, comme les trackers de `tmrw-work`. Pas d'hébergeur par défaut en v1 : export téléchargeable d'abord. Détail : ADR 0028, spec web § 6.7.
