@@ -57,7 +57,8 @@ after:
   `doing`, `test` (waits for the person to try it), `done`, `blocked`. `framing` and `ready` are
   written `status: todo` with `stage: framing` or `stage: ready`, so an older tmrw reads them as
   `todo`. An item goes to `ready` only through `framing` (or from `todo`); set them with
-  `tmrw backlog status`.
+  `tmrw backlog status`. `ready` needs a framed item: a `goal`, `criteria` and a `verify`
+  command; otherwise it stays in `framing`.
 - `milestone`: the id of a milestone; omit it for an item outside any.
 - `after`: the ids of the items that must be `done` before this one starts. The pilot takes an item
   only then, and starts independent items together. An unknown id or a cycle is a problem. Name an
@@ -106,9 +107,11 @@ daemon). A new item takes the last place by itself. Two items with the same rank
   section, `done` for the checked boxes). It keeps the old file and refuses a backlog that already
   has items. A project has one source of tickets: after an import, drop `tickets.source`, or the
   pilot stops and says why.
-- `tmrw backlog add "<title>" [--body "..."] [--milestone <id>]`: files what you found while
-  working (a bug, a sub-task, a risk) as a `proposed` item at the end of the backlog. Nothing is
-  notified or reordered; the person decides. Use it instead of widening the item you work on.
+- `tmrw backlog add "<title>" [--body "..."] [--milestone <id>]`: files a `proposed` item at the
+  end of the backlog. Nothing is notified or reordered; the person decides. In a conversation,
+  file an item only when the person asks for it (« fais-en un ticket », `/frame`, « ajoute au
+  backlog »); otherwise say what you found and let them choose. A pilot's session may file what
+  it found (a bug, a sub-task, a risk) instead of widening the item it works on.
 - `tmrw backlog status <id> <status>`: moves an item; a move out of order is refused.
 - `tmrw backlog sheet <id> [--from <file.json|->]`: prints the sheet as JSON, or replaces it.
 - `tmrw backlog split <id>`: files the `subtasks` of the sheet as sub-items (`parent`), each one

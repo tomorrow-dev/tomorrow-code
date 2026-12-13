@@ -561,6 +561,17 @@ mod tests {
         assert!(store.set_status(&a.id, Status::Ready).is_err());
         store.set_status(&a.id, Status::Framing).unwrap();
         assert!(store.set_status(&a.id, Status::Doing).is_err());
+        assert!(store.set_status(&a.id, Status::Ready).is_err(), "not framed");
+        store
+            .update_item(&a.id, |item| {
+                item.sheet.goal = Some("Do it".into());
+                item.sheet.verify = Some("cargo test".into());
+                item.criteria.push(crate::Criterion {
+                    text: "It is done".into(),
+                    proof: None,
+                });
+            })
+            .unwrap();
         store.set_status(&a.id, Status::Ready).unwrap();
         assert_eq!(store.set_status(&a.id, Status::Doing).unwrap().status, Status::Doing);
     }

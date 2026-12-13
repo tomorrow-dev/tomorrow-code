@@ -33,7 +33,8 @@ Prefer these to the equivalent shell commands. The tools are deferred: load them
 ## Backlog
 
 - `.tmrw/backlog/` is the truth: `tmrw backlog` lists, creates and edits items; the `backlog`
-  skill gives the file format. A ticket goes `framing` → `ready` → work.
+  skill gives the file format. A ticket goes `framing` → `ready` → work. Create a ticket only
+  when the person asks for one.
 
 ## Tomorrow Source
 

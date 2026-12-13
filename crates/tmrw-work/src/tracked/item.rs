@@ -243,6 +243,12 @@ pub struct Item {
 }
 
 impl Item {
+    /// Framed well enough for the pilot to take it: a goal, criteria and a command that proves
+    /// it done. A ticket filed from a conversation without them stays to frame.
+    pub fn is_framed(&self) -> bool {
+        self.sheet.goal.is_some() && !self.criteria.is_empty() && self.sheet.verify.is_some()
+    }
+
     /// The item a file holds.
     pub fn parse(text: &str) -> Result<Self, Error> {
         let (front, body) = Frontmatter::split(text)?;

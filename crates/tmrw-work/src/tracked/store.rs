@@ -187,6 +187,11 @@ impl TrackedStore {
                 item.status
             )));
         }
+        if status == Status::Ready && !item.is_framed() {
+            return Err(Error::Invalid(format!(
+                "`{id}` is not framed: it needs a goal, criteria and a verify command before ready"
+            )));
+        }
         item.status = status;
         write_atomic(&path, &item.render())?;
         Ok(item)
@@ -203,7 +208,7 @@ impl TrackedStore {
             }
             let mut sheet = item.sheet.clone();
             let gate = sheet.gate(now, silence);
-            if gate == super::Gate::Unframed {
+            if gate == super::Gate::Unframed || !item.is_framed() {
                 continue;
             }
             let passed = gate == super::Gate::Pass;

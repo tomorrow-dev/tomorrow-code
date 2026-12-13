@@ -645,9 +645,10 @@ mod tests {
                 .iter()
                 .all(|i| i.parent.as_deref() == Some(item.id.as_str()))
         );
+        // A goal alone is no framing: ready waits for criteria and a verify command (y45v).
         assert_eq!(
             super::set_status(project.path(), &item.id, "ready", &mut out),
-            0
+            1
         );
     }
 }
