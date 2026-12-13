@@ -8,25 +8,20 @@ import { http } from "../../net";
 import { applyDetailDelta } from "../../sessionState";
 import { createSharedStream } from "../../sharedStream";
 import { toast } from "../../ui";
+import { readable } from "./md";
 import { createStreamWatch } from "./streamWatch";
 
 const HIDDEN_CUTOFF_MS = 30_000;
 
 /** The folders of the session in view (its worktree, its project, the home): the paths it shows start from them. */
 const [roots, setRoots] = createSignal<string[]>([]);
+/** The titles of the items of the session's project, by id: an id an agent writes alone reads as its title. */
+const [titles, setTitles] = createSignal<ReadonlyMap<string, string>>(new Map());
 
-export { setRoots };
+export { setRoots, setTitles };
 
-/** `text` with the absolute paths under a root of the session made relative to it (`/home/x/p/src/a.ts` → `src/a.ts`). */
-export function shortPaths(text: string): string {
-  let out = text;
-  for (const root of roots()) {
-    if (!root || root === "/") continue;
-    const base = root.endsWith("/") ? root : `${root}/`;
-    out = out.split(base).join("");
-  }
-  return out;
-}
+/** `text` as the person reads it in the session in view. */
+export const shortPaths = (text: string): string => readable(text, roots(), titles());
 
 /** A model asked from the page and not confirmed yet: the session, and the model it had. */
 let asked: { session: string; from: string } | null = null;

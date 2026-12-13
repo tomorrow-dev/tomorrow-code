@@ -25,7 +25,7 @@ import { ask as prompt, toast } from "../../ui";
 import { Panel } from "../../ui/Panel";
 import { Progress } from "../../ui/Progress";
 import { Markdown } from "../session/Markdown";
-import { plainText } from "../session/md";
+import { plainText, readable } from "../session/md";
 import { Rich } from "../session/Rich";
 import { dayLabel, ProjectTag, StatusIcon } from "./List";
 import { legacyMergeOf, MergeAsk, mergeOf } from "./MergeAsk";
@@ -249,6 +249,11 @@ export default function Item(props: {
   changed: () => void;
 }) {
   const item = () => props.item;
+  /** The titles of the items of its project: an agent's id alone reads as the title. */
+  const titles = createMemo(
+    () =>
+      new Map(props.items.filter((i) => i.project === item().project).map((i) => [i.id, plainText(i.title)])),
+  );
   /** The one state it shows, in its badge, its circle and its State field: « doing » once its work began. */
   const status = () => liveStatus(item(), props.items, agents().length > 0);
   const group = () =>
@@ -799,7 +804,9 @@ export default function Item(props: {
       </div>
 
       <Show when={item().body}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
-      <Show when={item().proof?.summary}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
+      <Show when={item().proof?.summary}>
+        {(text) => <Markdown text={readable(text(), [], titles())} class="wk-desc" />}
+      </Show>
 
       <Show when={item().criteria.length > 0}>
         <section class="wk-sect">

@@ -203,6 +203,7 @@ export const en: Record<CoreKey, string> = {
   "act.you_chose": "You chose: {what}",
   "act.more": "See the {n} others",
   "act.other": "In general",
+  "text.tmrw_folder": "tmrw's folder",
   "act.detail": "Detail",
   "act.task_failed": "The agent could not finish its task.",
   "act.no_code": "Autopilot paused: « {what} » is marked done, but no code reached the main branch.",

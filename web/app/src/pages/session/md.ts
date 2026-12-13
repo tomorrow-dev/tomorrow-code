@@ -1,4 +1,5 @@
 import { Lexer, lexer, type Token, type Tokens } from "marked";
+import { t } from "../../i18n";
 
 /** A relative or absolute path, with an extension, and an optional `:line`. */
 const PATH = /^((?:\.{0,2}\/)?(?:[\w.@-]+\/)*[\w.@-]+\.[A-Za-z0-9]{1,8})(?::\d+(?::\d+)?)?$/;
@@ -138,6 +139,41 @@ const textOf = (c: Inline[]): string =>
 
 /** One line of Markdown without its marks, for an `aria-label` or a `title`. */
 export const plainText = (source: string): string => textOf(parseInline(source));
+
+/** The files tmrw hands an agent to write its report in (`…/mission-report-2034.txt`): internal, « le dossier de tmrw ». */
+const SIDE_FILE = /`?(?:[^\s`]*\/)?(?:mission-report|report)-\d+\.txt`?/g;
+/** A file in the data of tmrw (`/home/x/.local/share/tmrw/projects/…/MEMORY.md`): its name is enough. */
+const DATA_PATH = /(?:~|\/[^\s`]*?)\/\.local\/share\/tmrw\/(?:[^\s`]*\/)?([^\s/`]+)/g;
+/** An item named by its id or its file (`ol55`, `ol55-direction-artistique`), bare or as code, never inside a path. */
+const ITEM_ID = /(?<![\w./#:-])(`?)([a-z0-9]{4})((?:-[a-z0-9]+)*)\1(?![\w/]|\.\w)/g;
+
+/**
+ * `text` as the person reads it: the absolute paths under one of `roots` made relative to it
+ * (`/home/x/p/src/a.ts` → `src/a.ts`), the report files of tmrw said in words, the files of its data by their name,
+ * and an item named by its id alone by its title in `titles`. Code blocks keep their paths made relative, nothing else.
+ */
+export function readable(text: string, roots: string[], titles: ReadonlyMap<string, string>): string {
+  let out = text;
+  for (const root of roots) {
+    if (!root || root === "/") continue;
+    const base = root.endsWith("/") ? root : `${root}/`;
+    out = out.split(base).join("");
+  }
+  return out
+    .split(/(```[\s\S]*?```)/)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part
+            .replace(SIDE_FILE, t("text.tmrw_folder"))
+            .replace(DATA_PATH, "$1")
+            .replace(ITEM_ID, (all, _tick, id: string) => {
+              const title = titles.get(id);
+              return title ? `« ${title} »` : all;
+            }),
+    )
+    .join("");
+}
 
 /** GitHub-flavoured Markdown as a tree of plain data: rendering it never goes through `innerHTML`. */
 export function parse(source: string): Node[] {

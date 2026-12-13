@@ -204,6 +204,7 @@ export const fr = {
   "act.you_chose": "Tu as choisi : {what}",
   "act.more": "Voir les {n} autres",
   "act.other": "En général",
+  "text.tmrw_folder": "le dossier de tmrw",
   "act.detail": "Détail",
   "act.task_failed": "L'agent n'a pas pu terminer sa tâche.",
   "act.no_code":

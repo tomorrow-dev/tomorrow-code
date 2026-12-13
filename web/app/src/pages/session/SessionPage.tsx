@@ -24,6 +24,7 @@ import { exportSession } from "./exportText";
 import { ExitCard, TurnView } from "./Feed";
 import { CostLine, subscribed } from "./Foot";
 import { type Overlay, Overlays } from "./Inspect";
+import { plainText } from "./md";
 import { Panel } from "./Panel";
 import { PermissionCard } from "./PermissionCard";
 import {
@@ -38,7 +39,7 @@ import {
 } from "./previewState";
 import { askRename } from "./rename";
 import { ShowMe } from "./ShowMe";
-import { createSessionDetail, setRoots } from "./store";
+import { createSessionDetail, setRoots, setTitles } from "./store";
 import { TicketQuestions } from "./TicketQuestions";
 import { undoAll } from "./undoAll";
 import "./session.css";
@@ -117,6 +118,16 @@ export default function SessionPage() {
   createEffect(() => {
     const head = d()?.head;
     setRoots(head ? [head.worktree, head.project].filter(Boolean) : []);
+  });
+  createEffect(() => {
+    const project = d()?.head.project;
+    setTitles(
+      new Map(
+        items()
+          .filter((i) => i.project === project)
+          .map((i) => [i.id, plainText(i.title)]),
+      ),
+    );
   });
   /** The line of the session in the list: its ticket and when it started. */
   const row = () => state.sessions.find((x) => x.id === d()?.head.id);
