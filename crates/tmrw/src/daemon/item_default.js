@@ -12,20 +12,27 @@ const show = args.show || build
 const engine =
   'The engine runs the proofs of the criteria and the required checks once you stop, and sends ' +
   'back what fails with its output: run only what proves the change you make.'
+// The card of the step, its criteria and its ticket once: what Review, Fix and Show read.
+const brief = args.brief || args.task
+// The launcher adds the diff of the step since `base` to the prompt of the agents that read it.
+const diff = args.base ? { diff: args.base } : {}
+
 // A step taken up again after a red proof, a red check or a review that blocked: its work is in
 // this worktree, Fix takes up what failed instead of implementing the step again.
 if (args.fix) {
   await phase('Fix', () =>
     agent({
       prompt:
-        'This step was already worked on in this worktree (`git diff` and `git log` show it). The ' +
-        'engine found it not ready: the report of the previous attempt, at the end of the task ' +
-        'below, says what failed and its output. Do not start over: fix what failed, run the ' +
-        'commands that failed until they pass, commit and stop. ' +
+        'This step was already worked on in this worktree: its diff is below. The engine found it ' +
+        'not ready; what failed, with its output:\n\n' +
+        args.fix +
+        '\n\nDo not start over: fix what failed, run the commands that failed until they pass, ' +
+        'commit and stop. ' +
         engine +
         '\n\n' +
-        args.task,
+        brief,
       ...build,
+      ...diff,
     }),
   )
   return 'fixed what the engine found'
@@ -43,22 +50,23 @@ const learn = args.light
     'the proofs are green.'
 // No agent verifies: the engine runs the checks once the script ends, and a red one comes back
 // to a Fix with its output.
-await phase('Implement', () => agent({ prompt: args.task + learn, ...build }))
+await phase('Implement', () => agent({ prompt: args.task + learn, ...build, ...diff }))
 // One review of the diff, by severity: only what blocks goes to Fix, the notes go to the report.
 let verdict
 try {
   verdict = await phase('Review', () =>
     agent({
       prompt:
-        'Review the changes of this branch against the task below, with fresh eyes, without ' +
+        'Review the diff of this step, below, against its card, with fresh eyes, without ' +
         'changing anything. Do not build nor run the tests: the engine runs them after you. Sort ' +
         'what you find. `blocking`: only what makes the step wrong or unsafe to merge (a bug, a ' +
         'criterion not met, a broken behaviour, a security or data risk, new logic without a ' +
         'test). `notes`: everything else (naming, style, a simplification, a nice-to-have): they ' +
         'are reported, not fixed. Each entry names the file and the line and says what to change.' +
         '\n\n' +
-        args.task,
+        brief,
       ...review,
+      ...diff,
       schema: {
         type: 'object',
         properties: {
@@ -79,12 +87,15 @@ if (blocking.length > 0) {
   await phase('Fix', () =>
     agent({
       prompt:
-        'A review of the diff found these blocking problems; fix each one, run what proves the ' +
+        'A review of the diff below found these blocking problems; fix each one, run what proves the ' +
         'fix, commit and stop. ' +
         engine +
         '\n- ' +
-        blocking.join('\n- '),
+        blocking.join('\n- ') +
+        '\n\n' +
+        brief,
       ...build,
+      ...diff,
     }),
   )
 }
@@ -114,7 +125,7 @@ try {
         'Write in ' + proof + '/result.md the link to test (the local address, or the preview ' +
         'if there is one) then one plain sentence of what the person will see, without technical ' +
         'words. If nothing can be seen, write only the sentence of result. Do not commit these files: the engine commits them once the proofs are green. Stop.\n\n' +
-        args.task,
+        brief,
       ...show,
     }),
   )

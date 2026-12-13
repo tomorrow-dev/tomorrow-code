@@ -306,6 +306,11 @@ impl Children {
             message,
         };
         let mut argv = agent_argv(options).map_err(failed)?;
+        // The diff the agent reads, given rather than looked for (qczt: 40 s median of
+        // exploration before the first change).
+        if let (Some(base), Some(prompt)) = (options["diff"].as_str(), argv.last_mut()) {
+            prompt.push_str(&diff_since(&self.cwd, base));
+        }
         if let Some(mode) = &self.permission_mode {
             argv.insert(3, format!("--permission-mode={mode}"));
         }
@@ -367,6 +372,53 @@ impl Children {
 fn review_gate(set: Option<String>) -> String {
     set.filter(|mode| mode == "always")
         .unwrap_or_else(|| "never".to_owned())
+}
+
+/// The longest diff an agent gets in its prompt; past it, only the summary and how to read it.
+const DIFF_LIMIT: usize = 40_000;
+
+/// The section of a prompt with the diff of the worktree `cwd` since `base`: its summary, the new
+/// files, then the diff itself when it is not too long; empty when nothing changed. tmrw's own
+/// files (`.tmrw/`) are left out.
+fn diff_since(cwd: &Path, base: &str) -> String {
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(cwd)
+            .args(args)
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim_end().to_owned())
+            .unwrap_or_default()
+    };
+    let outside = ":(exclude).tmrw";
+    let stat = git(&["diff", "--stat", base, "--", ".", outside]);
+    let new = git(&[
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "--",
+        ".",
+        outside,
+    ]);
+    if stat.is_empty() && new.is_empty() {
+        return String::new();
+    }
+    let mut section =
+        format!("\n\n## The diff of this step (`git diff {base}`)\n```\n{stat}\n```\n");
+    if !new.is_empty() {
+        section.push_str(&format!("New files, not committed yet:\n```\n{new}\n```\n"));
+    }
+    let diff = git(&["diff", base, "--", ".", outside]);
+    if diff.len() <= DIFF_LIMIT {
+        section.push_str(&format!("```diff\n{diff}\n```\n"));
+    } else {
+        section.push_str(&format!(
+            "The diff is too long to be given here: read it with `git diff {base} -- <file>`.\n"
+        ));
+    }
+    section
 }
 
 /// Whether `failure` is a run that wrote no result at all, which is started again.
@@ -479,6 +531,39 @@ mod tests {
             runs.load(std::sync::atomic::Ordering::SeqCst),
             1,
             "an error said is not retried"
+        );
+    }
+
+    #[test]
+    fn an_agent_that_reads_the_diff_gets_it_in_its_prompt() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            assert!(
+                std::process::Command::new("git")
+                    .arg("-C")
+                    .arg(dir.path())
+                    .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        };
+        git(&["init", "-q"]);
+        std::fs::write(dir.path().join("a.rs"), "fn a() {}\n").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-qm", "base"]);
+        assert_eq!(diff_since(dir.path(), "HEAD"), "", "nothing changed");
+        std::fs::write(dir.path().join("a.rs"), "fn b() {}\n").unwrap();
+        std::fs::write(dir.path().join("new.rs"), "fn c() {}\n").unwrap();
+        std::fs::create_dir_all(dir.path().join(".tmrw")).unwrap();
+        std::fs::write(dir.path().join(".tmrw/own.md"), "x").unwrap();
+        let section = diff_since(dir.path(), "HEAD");
+        assert!(section.contains("+fn b() {}"), "{section}");
+        assert!(section.contains("new.rs"), "{section}");
+        assert!(
+            !section.contains("own.md"),
+            "tmrw's files left out: {section}"
         );
     }
 

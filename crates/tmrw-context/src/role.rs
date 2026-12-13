@@ -59,8 +59,8 @@ impl AgentRole {
     pub fn executor(scope: &str, criteria: &str, ledger: &str) -> Self {
         Self::new(&format!(
             "You are the executor of one pull request, in a worktree of its own. Deliver exactly \
-its scope, keep a todo list, and meet its criteria. End with a report of facts, decisions and \
-dead ends.\n\n## Scope\n{scope}\n\n## Criteria\n{criteria}\n\n## Ledger of the mission\n{ledger}"
+its scope and meet every one of its criteria. End with a report of facts, decisions and dead \
+ends.\n\n## Scope\n{scope}\n\n## Criteria\n{criteria}\n\n## Ledger of the mission\n{ledger}"
         ))
     }
 

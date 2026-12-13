@@ -728,7 +728,6 @@ impl Subagents {
             blocked: None,
             ahead: None,
             verification: None,
-            todo_required: false,
             history: History::default(),
             depth,
             specs,

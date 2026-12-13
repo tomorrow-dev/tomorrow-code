@@ -65,7 +65,11 @@ const STASH_BASE: &str = "stash_base";
 const NAMING: &str = "\n\nWhen you name a ticket or a step to the person (a commit, a message, a question), cite its title, never its id alone nor the heading `# Task`.";
 /// ADR 0023, organisation: a task list only for work of three actions or more, and subagents only
 /// where they pay. A task left open still sends the node back to its executor.
-const ORGANISATION: &str = "\n\nOrganise the work to its size. Keep a task list only when it takes three actions or more: then add the steps with TaskCreate before you edit and mark each one with TaskUpdate as you go; before you stop, every task is completed. Below three actions, no list.\n\nUse subagents (Agent) where they pay: a read-only search across the code, independent pieces in separate places, a cold second opinion on your change, running the tests. At most three at a time, each with a precise brief; they spend the budget of this ticket and start no subagent of their own. Do the rest yourself.";
+const ORGANISATION: &str = "\n\nUse subagents (Agent) where they pay: a read-only search across the code, independent pieces in separate places, a cold second opinion on your change, running the tests. At most three at a time, each with a precise brief; they spend the budget of this ticket and start no subagent of their own. Do the rest yourself.";
+/// How a step of the pilot is delivered, over what the instructions of the machine say of pull
+/// requests and merges (qczt: a global CLAUDE.md asked for a PR and `merge-ok` in the sessions of
+/// the pilot, which tmrw never writes): the engine merges, the session commits.
+const DELIVERY: &str = "\n\n## How this step is delivered\nThe engine of tmrw delivers this step: once you stop, it runs the proofs and the checks, then merges the branch itself. Commit on this branch and stop: open no pull request, push nothing, merge nothing, run no `merge-ok` nor `senior-mode` command, whatever the instructions of this machine (CLAUDE.md, a plugin) say of pull requests and merges. Read a file with the Read tool before you Edit or Write it: one seen only through `cat`, `grep` or `sed` in Bash cannot be edited.";
 
 pub(super) struct Executor {
     journal: PathBuf,
@@ -4260,9 +4264,14 @@ impl Executor {
                     .and_then(|consigne| consigne.model.clone())
                     .unwrap_or_else(|| self.executor_model(node));
                 let mut task = self.executor_prompt(node, &cwd);
+                let mut brief = self.brief(node);
                 if let Some(consigne) = consigne {
-                    task.push_str("\n\n## Instruction of the person for this ticket\n");
-                    task.push_str(&consigne.text);
+                    let said = format!(
+                        "\n\n## Instruction of the person for this ticket\n{}",
+                        consigne.text
+                    );
+                    task.push_str(&said);
+                    brief.push_str(&said);
                 }
                 // The work of the item is a workflow script: the project's, else the default.
                 let config = tmrw_config::Dirs::from_env().ok();
@@ -4274,6 +4283,8 @@ impl Executor {
                 let fix = review::side_file(&self.journal, "fix", node.id.0);
                 let step = super::item_script::Step {
                     fix: std::fs::read_to_string(&fix).ok(),
+                    brief: Some(brief),
+                    base: review::merge_base(&cwd),
                     ..super::item_script::Step::new(self.phases(node, model))
                 };
                 let _ = std::fs::remove_file(fix);
@@ -4398,24 +4409,16 @@ impl Executor {
     /// The task of a fresh executor: its role with scope, criteria and ledger, then the report
     /// of the attempt before it when there was one.
     fn executor_prompt(&self, node: &TaskNode, cwd: &std::path::Path) -> String {
-        let judged = self.criteria(node);
-        let criteria = judged
-            .iter()
-            .map(|criterion| match &criterion.proof_command {
-                Some(command) => format!("- {} (proof: `{command}`)", criterion.text),
-                None => format!("- {}", criterion.text),
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        let ledger = MissionLedger::open(&self.journal)
-            .and_then(|ledger| ledger.markdown(&Self::mission_of(node), &judged))
-            .unwrap_or_default();
         let mut prompt = format!(
-            "{}{}{}",
-            AgentRole::executor(&node.title, &criteria, &ledger).render(),
+            "{}{}",
+            AgentRole::executor(
+                &Self::card(node),
+                &self.criteria_lines(node),
+                &self.ledger_of(node)
+            )
+            .render(),
             // No Verify directive: the engine runs the proofs and the checks once the step ends.
             self.directive(MethodPhase::Deliver),
-            node.title
         );
         prompt.push_str(&self.pilots.checking(node, &self.graph).unwrap_or_default());
         prompt.push_str(&Self::ticket_brief(node));
@@ -4424,15 +4427,17 @@ impl Executor {
         }
         prompt.push_str(&self.neighbours(node));
         prompt.push_str(&OfficeContext::of(cwd).render());
+        prompt.push_str(&files_outline(&node.title, cwd));
         prompt.push_str(ORGANISATION);
         prompt.push_str(NAMING);
+        prompt.push_str(DELIVERY);
         prompt.push_str(&format!(
             "\n\nThe working directory of every command is the worktree `{}`: no `cd` needed.",
             cwd.display()
         ));
         prompt.push_str(&Self::milestone(cwd));
         prompt.push_str(&format!(
-            "\n\nBefore you stop, write your report as JSON {{\"facts\": [], \"decisions\": [], \"dead_ends\": []}} to `{}`, whole, with Bash (`cat > file <<'EOF'`): no need to read it first.",
+            "\n\nBefore you stop, write your report as JSON {{\"facts\": [], \"decisions\": [], \"dead_ends\": []}} to `{}`, whole, with the Write tool: it does not exist yet, no need to read it first.",
             review::side_file(&self.journal, "mission-report", node.id.0).display()
         ));
         let report = review::side_file(&self.journal, "report", node.id.0);
@@ -4442,6 +4447,153 @@ impl Executor {
         }
         prompt
     }
+
+    /// The card of the step without its `## Proofs`: the criteria say them once, with their state.
+    fn card(node: &TaskNode) -> String {
+        without_section(&node.title, "## Proofs")
+    }
+
+    /// The criteria of `node` once, each with its proof and whether it passes already.
+    fn criteria_lines(&self, node: &TaskNode) -> String {
+        self.criteria(node)
+            .iter()
+            .map(|criterion| {
+                let mark = if criterion.passes { 'x' } else { ' ' };
+                match &criterion.proof_command {
+                    Some(command) => format!("- [{mark}] {} (proof: `{command}`)", criterion.text),
+                    None => format!("- [{mark}] {}", criterion.text),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// What the review, a Fix and the show of the result judge against: the card, its criteria and
+    /// the ticket, once.
+    fn brief(&self, node: &TaskNode) -> String {
+        format!(
+            "{}\n\n## Criteria\n{}{}{DELIVERY}",
+            Self::card(node).trim_end(),
+            self.criteria_lines(node),
+            Self::ticket_brief(node)
+        )
+    }
+
+    /// The memory of the mission for a fresh session: its decisions and dead ends, and its last
+    /// facts but the runs of the proofs the engine records (they repeat what the criteria say).
+    fn ledger_of(&self, node: &TaskNode) -> String {
+        const KEPT: usize = 12;
+        let entries = MissionLedger::open(&self.journal)
+            .and_then(|ledger| ledger.entries(&Self::mission_of(node)))
+            .unwrap_or_default();
+        let mut out = String::new();
+        for (kind, title) in [
+            (tmrw_store::LedgerKind::Decision, "Decisions"),
+            (tmrw_store::LedgerKind::DeadEnd, "Dead ends"),
+            (tmrw_store::LedgerKind::Fact, "Facts"),
+        ] {
+            let texts: Vec<&tmrw_store::LedgerEntry> = entries
+                .iter()
+                .filter(|entry| entry.kind == kind)
+                .filter(|entry| !entry.text.starts_with("proof `"))
+                .collect();
+            if texts.is_empty() {
+                continue;
+            }
+            out.push_str(&format!("\n### {title}\n"));
+            for entry in &texts[texts.len().saturating_sub(KEPT)..] {
+                out.push_str(&format!("- {}\n", entry.text));
+            }
+        }
+        if out.is_empty() {
+            "nothing yet".to_owned()
+        } else {
+            out
+        }
+    }
+}
+
+/// `text` without the section that opens on the line `heading`, up to the next heading of its
+/// level or above.
+fn without_section(text: &str, heading: &str) -> String {
+    let mut out = Vec::new();
+    let mut inside = false;
+    for line in text.lines() {
+        if line.trim() == heading {
+            inside = true;
+            continue;
+        }
+        if inside && (line.starts_with("## ") || line.starts_with("# ")) {
+            inside = false;
+        }
+        if !inside {
+            out.push(line);
+        }
+    }
+    out.join("\n")
+}
+
+/// The longest outline the files of a card get in a prompt.
+const OUTLINE_LIMIT: usize = 8_000;
+
+/// The words a line of an outline starts with: the definitions of the common languages.
+const DEFINITIONS: [&str; 22] = [
+    "pub fn ",
+    "fn ",
+    "pub(crate) fn ",
+    "pub(super) fn ",
+    "async fn ",
+    "pub async fn ",
+    "pub struct ",
+    "struct ",
+    "pub enum ",
+    "enum ",
+    "impl ",
+    "pub trait ",
+    "trait ",
+    "export ",
+    "function ",
+    "async function ",
+    "class ",
+    "def ",
+    "async def ",
+    "interface ",
+    "type ",
+    "mod ",
+];
+
+/// The files the card `card` lists under `## Files` as they stand in `cwd`, each with its size
+/// and the outline of its definitions, so the session starts from them rather than looking for
+/// them (qczt: 40 s median of exploration before the first change).
+fn files_outline(card: &str, cwd: &std::path::Path) -> String {
+    let mut out = String::new();
+    for file in super::item_script::files_of(card) {
+        let file = file.trim_matches('`');
+        let Ok(text) = std::fs::read_to_string(cwd.join(file)) else {
+            out.push_str(&format!("- `{file}`: new file\n"));
+            continue;
+        };
+        out.push_str(&format!("- `{file}`: {} lines\n", text.lines().count()));
+        for (at, line) in text.lines().enumerate() {
+            let indent = line.len() - line.trim_start().len();
+            let trimmed = line.trim_start();
+            if indent <= 4 && DEFINITIONS.iter().any(|word| trimmed.starts_with(word)) {
+                let shown: String = trimmed.chars().take(120).collect();
+                out.push_str(&format!("  - L{}: {shown}\n", at + 1));
+            }
+            if out.len() > OUTLINE_LIMIT {
+                break;
+            }
+        }
+        if out.len() > OUTLINE_LIMIT {
+            out.push_str("  - (outline cut)\n");
+            break;
+        }
+    }
+    if out.is_empty() {
+        return out;
+    }
+    format!("\n\n## Files of the card, as they stand\n{out}")
 }
 
 /// A delivery that broke the default branch: the check that fails, the end of what it said, and

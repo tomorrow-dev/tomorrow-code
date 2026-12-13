@@ -1479,5 +1479,66 @@ fn a_step_meets_every_criterion_in_one_session() {
     assert!(!task.contains("first criterion"), "{task}");
 }
 
+/// 35. The prompt of a step says the card and the criteria once (qczt: card twice and criteria
+/// three times in a prompt of 12.4 k characters median), preloads the files of its card and the
+/// diff of the step, keeps no task list duty, and
+/// tells the engine merges: no pull request, whatever the instructions of the machine say.
+#[test]
+fn the_prompt_of_a_step_says_each_thing_once_and_preloads_what_it_reads() {
+    let mut bench = Bench::new();
+    let id = bench.item("Lean prompt", &[]);
+    proved_by(&bench, &id, "grep -q parse src.rs");
+    std::fs::write(
+        bench.root.join("src.rs"),
+        "pub fn parse(text: &str) -> u32 {\n    0\n}\n",
+    )
+    .unwrap();
+    git(&bench.root, &["add", "."]).unwrap();
+    git(&bench.root, &["commit", "-qm", "src"]).unwrap();
+    let step = bench.file(&id);
+    let card = "# Task\nMake parse read numbers\n\n## Files\n- src.rs\n\n## Proofs\n- the parser holds (`grep -q parse src.rs`)\n";
+    let mut node = bench.node(step);
+    node.title = card.to_owned();
+    let tree = PathBuf::from(node.worktree.clone().unwrap());
+    let spec = bench.executor.spec(&node, "s", tree.clone());
+    let at = spec.args.iter().position(|arg| arg == "--args").unwrap();
+    let args: serde_json::Value = serde_json::from_str(&spec.args[at + 1]).unwrap();
+    let task = args["task"].as_str().unwrap();
+    assert_eq!(
+        task.matches("Make parse read numbers").count(),
+        1,
+        "the card once\n{task}"
+    );
+    assert_eq!(
+        task.matches("the parser holds").count(),
+        1,
+        "the criteria once\n{task}"
+    );
+    assert!(
+        task.contains("L1: pub fn parse(text: &str) -> u32 {"),
+        "{task}"
+    );
+    assert!(
+        !task.contains("first criterion") && !task.contains("TaskCreate"),
+        "{task}"
+    );
+    assert!(
+        task.contains("open no pull request") && task.contains("`merge-ok`"),
+        "{task}"
+    );
+    assert!(task.contains("with the Write tool"), "{task}");
+    let brief = args["brief"].as_str().unwrap();
+    assert!(brief.contains("Make parse read numbers") && brief.contains("the parser holds"));
+    assert!(
+        brief.len() < task.len() / 2,
+        "the review reads the brief, not the whole task"
+    );
+    let base = args["base"].as_str().unwrap();
+    assert_eq!(
+        Some(base),
+        git(&tree, &["rev-parse", "HEAD"]).as_deref().map(str::trim)
+    );
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

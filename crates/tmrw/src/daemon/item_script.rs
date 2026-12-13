@@ -58,6 +58,11 @@ const SCREENS: [&str; 9] = [
 ];
 
 /// The files the card of `task` lists under `## Files`.
+pub(super) fn files_of(task: &str) -> impl Iterator<Item = &str> + Clone {
+    card_files(task)
+}
+
+/// The files the card of `task` lists under `## Files`.
 fn card_files(task: &str) -> impl Iterator<Item = &str> + Clone {
     task.lines()
         .skip_while(|line| line.trim() != "## Files")
@@ -222,12 +227,22 @@ pub struct Step {
     /// What failed in the attempt before, with its output: the step starts from Fix in its
     /// worktree instead of implementing again.
     pub fix: Option<String>,
+    /// The card of the step, its criteria and its ticket, once: what the review, a Fix and the
+    /// show of the result read instead of the whole task.
+    pub brief: Option<String>,
+    /// The commit the diff of the step starts from: the agents that read the diff get it.
+    pub base: Option<String>,
 }
 
 impl Step {
     /// A step that starts from its beginning, with the models of `phases`.
     pub fn new(phases: Phases) -> Self {
-        Self { phases, fix: None }
+        Self {
+            phases,
+            fix: None,
+            brief: None,
+            base: None,
+        }
     }
 }
 
@@ -259,6 +274,8 @@ pub fn argv(script: &str, task: &str, step: &Step, item: Option<&str>) -> Vec<St
             "visual": visual,
             "browser": browser,
             "fix": step.fix,
+            "brief": step.brief,
+            "base": step.base,
         })
         .to_string(),
     ]
@@ -434,6 +451,27 @@ mod tests {
                 .unwrap()
                 .contains("Do not start over")
         );
+    }
+
+    #[test]
+    fn the_review_and_fix_read_the_brief_and_the_diff_not_the_whole_task() {
+        let (calls, _) = play(
+            args_with(json!({ "brief": "## Card\nthe card", "base": "abc123" })),
+            |phase| {
+                Ok(match phase {
+                    "Review" => json!({ "blocking": ["a bug"], "notes": [] }),
+                    _ => json!("done"),
+                })
+            },
+        );
+        for call in &calls {
+            assert_eq!(call["diff"], "abc123", "{}", call["phase"]);
+        }
+        for call in &calls[1..] {
+            let prompt = call["prompt"].as_str().unwrap();
+            assert!(prompt.contains("the card"), "{prompt}");
+            assert!(!prompt.contains("Do it"), "not the whole task: {prompt}");
+        }
     }
 
     #[test]
