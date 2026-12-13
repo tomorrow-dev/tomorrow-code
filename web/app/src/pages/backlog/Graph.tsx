@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { send } from "../../data";
+import { send, state } from "../../data";
+import { resolve } from "../../decisions";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import { type Key, t } from "../../i18n";
 import { navigate } from "../../router";
@@ -102,6 +103,13 @@ export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogIt
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
   };
+  /** The merge a waiting step asks for, settled from the node with the same answer as the decision card. */
+  const mergeOf = (session: string | null) =>
+    session
+      ? state.decisions.find(
+          (d) => d.detail.kind === "merge" && (d.session === session || d.detail.session === session),
+        )
+      : undefined;
   const ready = () => graph().nodes.filter((n) => n.ready).length;
 
   const Node = (p: { n: GraphNode }) => (
@@ -158,6 +166,18 @@ export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogIt
                     >
                       {s.title}
                       <Show when={s.state === "waiting_decision"}> · {t("wg.answer")}</Show>
+                    </button>
+                  )}
+                </Show>
+                <Show when={s.state === "waiting_decision" && mergeOf(s.session)}>
+                  {(d) => (
+                    <button
+                      type="button"
+                      class="gr-step-merge"
+                      title={t("wg.merge_why")}
+                      onClick={() => resolve([d()], "merge")}
+                    >
+                      {t("merge.merge")}
                     </button>
                   )}
                 </Show>

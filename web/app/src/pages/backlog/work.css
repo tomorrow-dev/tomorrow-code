@@ -1431,6 +1431,16 @@
 .gr-step-go:hover {
   text-decoration: underline;
 }
+.gr-step-merge {
+  margin-left: var(--sp-2);
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--acc);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--acc);
+  font: inherit;
+  cursor: pointer;
+}
 .gr-step.running,
 .gr-step.waiting_decision {
   font-weight: 600;

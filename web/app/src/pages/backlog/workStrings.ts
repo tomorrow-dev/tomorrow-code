@@ -190,6 +190,7 @@ export const wfr = {
   "wg.link": "Tirer vers le ticket qui doit attendre celui-ci",
   "wg.answer": "répondre",
   "wg.open_step": "Ouvrir la session de cette étape",
+  "wg.merge_why": "Valider la fusion de cette étape, comme sur la carte de décision",
   "wg.link_from": "Après « {title} »",
   "wg.linked": "« {a} » attend maintenant « {b} »",
 } as const;
@@ -383,6 +384,7 @@ export const wen: Record<keyof typeof wfr, string> = {
   "wg.link": "Drag to the ticket that must wait for this one",
   "wg.answer": "answer",
   "wg.open_step": "Open this step's session",
+  "wg.merge_why": "Approve this step's merge, as on the decision card",
   "wg.link_from": "After “{title}”",
   "wg.linked": "“{a}” now waits for “{b}”",
 };
