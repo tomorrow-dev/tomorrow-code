@@ -119,6 +119,10 @@ pub async fn run(args: AuthArgs, paths: &Paths, out: &mut impl Write, err: &mut 
             let provider = owner(&registry, names.first().map(String::as_str), flag);
             set_failover(&registry, provider, &names, allow_api_key).await
         }
+        AuthCommand::Autopilot { name, off } => {
+            let provider = owner(&registry, Some(&name), flag);
+            set_autopilot(&registry, provider, &name, !off).await
+        }
     };
     match result {
         Ok(text) => {
@@ -566,6 +570,27 @@ async fn set_default(
         .await
         .map_err(|error| error.message)?;
     Ok(format!("'{name}' is now the default account.\n"))
+}
+
+async fn set_autopilot(
+    registry: &AccountRegistry,
+    provider: &str,
+    name: &str,
+    dedicated: bool,
+) -> Result<String, String> {
+    registry
+        .update(|state| state.set_autopilot(provider, name, dedicated))
+        .await
+        .map_err(|error| error.message)?;
+    Ok(if dedicated {
+        format!(
+            "'{name}' is dedicated to the Autopilot: no share of its window is kept for you, nights and weekends included.\n"
+        )
+    } else {
+        format!(
+            "'{name}' is yours again: past half its window, the Autopilot leaves the rest to you at night and on weekends.\n"
+        )
+    })
 }
 
 async fn set_failover(

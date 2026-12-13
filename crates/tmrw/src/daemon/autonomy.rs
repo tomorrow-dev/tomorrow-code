@@ -576,13 +576,16 @@ impl Executor {
         };
         let dirs = tmrw_config::Dirs::from_env().ok();
         let mut spent_out = BTreeMap::new();
-        let default_fullest = super::quota::rooms(self.registry.path(), super::quota::now())
+        let rooms = super::quota::rooms(self.registry.path(), super::quota::now());
+        let default_fullest = rooms
             .iter()
             .filter(|room| room.default)
             .map(|room| room.fullest)
             .fold(0.0, f64::max);
+        // An account dedicated to the Autopilot keeps no share for a person.
+        let person_fullest = super::quota::person_fullest(&rooms);
         let person_needs =
-            off.start().is_some() && super::off_hours::OffHours::person_needs(default_fullest);
+            off.start().is_some() && super::off_hours::OffHours::person_needs(person_fullest);
         for root in self.pilots.roots() {
             let key = root.display().to_string();
             let budget = dirs.as_ref().map_or(0, |dirs| {
@@ -600,7 +603,7 @@ impl Executor {
                 (Some(start), _) => {
                     let _ = file.set_night(&key, Some(start));
                     if person_needs {
-                        let used = (default_fullest * 100.0).round() as u64;
+                        let used = (person_fullest * 100.0).round() as u64;
                         spent_out.insert(
                             root.clone(),
                             format!("paused for the off hours: the default account's window is at {used} %, the rest is left to you; it starts again at 07:00 on a working day"),

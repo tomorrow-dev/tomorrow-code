@@ -1404,6 +1404,14 @@ pub enum AuthCommand {
         #[arg(long)]
         allow_api_key: bool,
     },
+    /// Dedicate an account to the Autopilot: nobody uses it by hand, so the pilot keeps no share
+    /// of its window for a person and goes on through nights and weekends
+    Autopilot {
+        name: String,
+        /// Give the account back to the person
+        #[arg(long)]
+        off: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]

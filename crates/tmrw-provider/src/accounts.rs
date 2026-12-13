@@ -168,6 +168,10 @@ pub struct Registry {
     /// Providers whose failover may land on an API-key account, which bills per token.
     #[serde(default)]
     pub api_key_failover: BTreeSet<String>,
+    /// The accounts of each provider dedicated to the Autopilot: nobody uses them by hand, so
+    /// the pilot keeps no share of their window for a person, off hours included.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub autopilot: BTreeMap<String, BTreeSet<String>>,
     #[serde(default)]
     pub accounts: Vec<Account>,
 }
@@ -267,6 +271,7 @@ impl Registry {
         if let Some(order) = self.failover.get_mut(provider) {
             order.retain(|known| known != name);
         }
+        self.dedicate(provider, name, false);
         Some(removed)
     }
 
@@ -274,6 +279,40 @@ impl Registry {
         self.require(provider, name)?;
         self.default.insert(provider.to_owned(), name.to_owned());
         Ok(())
+    }
+
+    /// Dedicates the account `name` to the Autopilot, or gives it back to the person.
+    ///
+    /// # Errors
+    /// No such account.
+    pub fn set_autopilot(
+        &mut self,
+        provider: &str,
+        name: &str,
+        dedicated: bool,
+    ) -> Result<(), ProviderError> {
+        self.require(provider, name)?;
+        self.dedicate(provider, name, dedicated);
+        Ok(())
+    }
+
+    fn dedicate(&mut self, provider: &str, name: &str, dedicated: bool) {
+        let names = self.autopilot.entry(provider.to_owned()).or_default();
+        if dedicated {
+            names.insert(name.to_owned());
+        } else {
+            names.remove(name);
+        }
+        if names.is_empty() {
+            self.autopilot.remove(provider);
+        }
+    }
+
+    /// Whether the account `name` is dedicated to the Autopilot.
+    pub fn is_autopilot(&self, provider: &str, name: &str) -> bool {
+        self.autopilot
+            .get(provider)
+            .is_some_and(|names| names.contains(name))
     }
 
     /// Declares the failover order. An API-key account in it needs `allow_api_key`.

@@ -16,6 +16,7 @@ Every command and subcommand of `tmrw`, with its options and arguments.
     - [`tmrw auth import`](#tmrw-auth-import)
     - [`tmrw auth default`](#tmrw-auth-default)
     - [`tmrw auth failover`](#tmrw-auth-failover)
+    - [`tmrw auth autopilot`](#tmrw-auth-autopilot)
   - [`tmrw bench`](#tmrw-bench)
   - [`tmrw skill`](#tmrw-skill)
     - [`tmrw skill eval`](#tmrw-skill-eval)
@@ -336,7 +337,7 @@ tmrw auth [OPTIONS] <COMMAND>
 | --- | --- | --- | --- | --- |
 | `--provider` | `<PROVIDER>` |  | `anthropic`, `openai`, `gemini` | The provider whose accounts to act on; `list`, `status` and `import` cover both without it. Global: also accepted after a subcommand |
 
-Subcommands: [`list`](#tmrw-auth-list), [`status`](#tmrw-auth-status), [`logout`](#tmrw-auth-logout), [`import`](#tmrw-auth-import), [`default`](#tmrw-auth-default), [`failover`](#tmrw-auth-failover).
+Subcommands: [`list`](#tmrw-auth-list), [`status`](#tmrw-auth-status), [`logout`](#tmrw-auth-logout), [`import`](#tmrw-auth-import), [`default`](#tmrw-auth-default), [`failover`](#tmrw-auth-failover), [`autopilot`](#tmrw-auth-autopilot).
 
 ## tmrw auth list
 
@@ -408,6 +409,19 @@ tmrw auth failover [OPTIONS] <NAME>...
 | --- | --- | --- | --- | --- |
 | `<NAME>...` |  |  |  |  |
 | `--allow-api-key` |  |  |  | Let the order include API-key accounts, which bill per token |
+
+## tmrw auth autopilot
+
+Dedicate an account to the Autopilot: nobody uses it by hand, so the pilot keeps no share of its window for a person and goes on through nights and weekends
+
+```text
+tmrw auth autopilot [OPTIONS] <NAME>
+```
+
+| Argument | Value | Default | Possible values | Description |
+| --- | --- | --- | --- | --- |
+| `<NAME>` |  |  |  |  |
+| `--off` |  |  |  | Give the account back to the person |
 
 ## tmrw bench
 

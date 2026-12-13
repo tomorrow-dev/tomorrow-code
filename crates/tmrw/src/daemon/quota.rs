@@ -40,6 +40,8 @@ pub(super) struct Room {
     pub provider: String,
     pub name: String,
     pub default: bool,
+    /// Dedicated to the Autopilot (`tmrw auth autopilot`): no share of it is kept for a person.
+    pub autopilot: bool,
     pub fullest: f64,
     pub reopens: Option<u64>,
 }
@@ -76,6 +78,7 @@ pub(super) fn rooms(path: &Path, now: u64) -> Vec<Room> {
                 provider: account.provider.clone(),
                 name: account.name.clone(),
                 default: registry.default.get(&account.provider) == Some(&account.name),
+                autopilot: registry.is_autopilot(&account.provider, &account.name),
                 fullest: windows
                     .iter()
                     .map(|window| window.utilization)
@@ -88,6 +91,16 @@ pub(super) fn rooms(path: &Path, now: u64) -> Vec<Room> {
             }
         })
         .collect()
+}
+
+/// How full the window of the person is: the fullest of the default accounts a person uses,
+/// those dedicated to the Autopilot left out (the pilot keeps no share of them for anyone).
+pub(super) fn person_fullest(rooms: &[Room]) -> f64 {
+    rooms
+        .iter()
+        .filter(|room| room.default && !room.autopilot)
+        .map(|room| room.fullest)
+        .fold(0.0, f64::max)
 }
 
 /// What waits for the reopening of a window: a session, or the pilot (no session).
@@ -551,6 +564,7 @@ mod tests {
             provider: PROVIDER.to_owned(),
             name: name.to_owned(),
             default,
+            autopilot: false,
             fullest,
             reopens: (fullest >= SOON).then_some(reopens),
         }
@@ -718,6 +732,35 @@ mod tests {
         assert_eq!(before[0].reopens, Some(3_600));
         assert!(!before[0].has_room());
         assert!(rooms(&registry, 3_600)[0].has_room());
+    }
+
+    /// The person's decision (jalc): an account nobody uses by hand is declared dedicated to the
+    /// Autopilot; past half its window, the off hours do not pause the pilot for it.
+    #[test]
+    fn an_account_dedicated_to_the_autopilot_keeps_no_share_for_the_person() {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = dir.path().join("accounts.json");
+        let write = |autopilot: &str| {
+            std::fs::write(
+                &registry,
+                format!(
+                    r#"{{"version":1,"default":{{"anthropic":"bot"}},{autopilot}"accounts":[{{"provider":"anthropic","name":"bot","method":"oauth","source":"tmrw","path":"x","quota":{{"updated_at":0,"status":"allowed","seven_day":{{"utilization":0.59,"reset":90000}}}}}}]}}"#
+                ),
+            )
+            .unwrap();
+        };
+        write("");
+        let shared = rooms(&registry, 0);
+        assert!(!shared[0].autopilot);
+        assert!(super::super::off_hours::OffHours::person_needs(
+            person_fullest(&shared)
+        ));
+        write(r#""autopilot":{"anthropic":["bot"]},"#);
+        let dedicated = rooms(&registry, 0);
+        assert!(dedicated[0].autopilot);
+        assert!(!super::super::off_hours::OffHours::person_needs(
+            person_fullest(&dedicated)
+        ));
     }
 
     #[test]

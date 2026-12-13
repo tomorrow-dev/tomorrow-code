@@ -284,6 +284,13 @@ tmrw reads the subscription windows from every response: the 5-hour and 7-day wi
   ```
 
 - When every account is exhausted, a session waits for the window to reset and resumes.
+- At night and on weekends, once the default account has used half its window, the Autopilot starts
+  nothing more: the rest is left to you. An account nobody uses by hand can be dedicated to the
+  Autopilot, which then keeps no share of it for you (`--off` gives it back):
+
+  ```sh
+  tmrw auth autopilot bot
+  ```
 
 `--fallback-model` is a different mechanism, compatible with Claude Code: when a model is overloaded or fails on the server side, the request goes to the next model of the list on the same provider, and the main model is tried again on the next request.
 
