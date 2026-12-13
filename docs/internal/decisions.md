@@ -1976,3 +1976,7 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 ## Autonome : un critère sans preuve ne retient pas la livraison (2026-12-11, précise le 2026-12-08)
 
 - Au niveau Autonome, un élément dont un critère n'a pas de commande de preuve fusionne seul quand le reste est vert (code du 2026-12-09, `3d8c02613`). « Un critère non prouvé range l'élément en Prêt à tester » (2026-12-08) ne vaut plus qu'aux niveaux Prudent et Équilibré.
+
+## Aperçus gérés par le daemon (2026-12-13, ADR 0026)
+
+- Dev, build et preview pour tout projet : recette détectée puis écrite dans `.tmrw/tmrw.jsonc` (`run.*`), serveurs enfants du daemon (30 min d'inactivité, N au plus, jamais d'un tour), port proxy authentifié par aperçu, Tailscale Serve sinon tunnel SSH. Bouton, panneau, `tmrw preview`, outil de l'agent. Détail : ADR 0026, spec web § 6.5.

@@ -527,6 +527,7 @@ La page répond à : qu'y a-t-il à faire, et qui s'en occupe ?
 - **Groupes :** T'attendent, En cours, En pause, À faire, Livrés.
 - **Ligne :** objectif, responsable (toi ou le compte de l'agent), action. L'action est « Confier à un
   agent » (en file, il démarre dès qu'une place se libère) ou « Session ».
+- **Aperçu :** un ticket en Test porte « Aperçu » (son worktree) à côté de Valider (§ 6.5).
 - **Epics :** un ticket parent montre l'avancée de ses enfants et se déplie sur eux.
 - **Écriture :** « Nouveau ticket » écrit dans la source du projet (issue GitHub ou ligne du backlog). Sinon tmrw
   n'écrit que des états : à la prise, label `tmrw:working` et responsable ; à la livraison, case cochée ou issue
@@ -902,6 +903,27 @@ la palette.
 - Une décision est notifiée tout de suite, groupée toutes les 15 min, ou jamais.
 - Heures calmes : 22:00 → 08:00.
 - Résumé périodique envoyé sur un canal.
+
+### 6.5 Aperçus
+
+Voir l'app que l'agent construit, depuis le bureau ou le téléphone (ADR 0026). L'aperçu déployé
+(`delivery.preview`) s'affiche au même endroit, marqué « déployé ».
+
+- **Bouton « Aperçu »** dans l'en-tête du projet et sur la fiche ticket. États : Lancer → Démarre… (secondes
+  écoulées) → Ouvrir ↗ (point vert) → Arrêté. Menu ▾ : Dev / Build prod, Copier le lien, QR, Journal, Arrêter.
+  Sur un ticket en Test, l'aperçu (de son worktree) est l'action principale, à côté de Valider.
+- **Premier lancement :** « Vite détecté · pnpm dev · port 5173 » avec [Lancer] [Modifier] ; sans détection,
+  fiche recette proposée par l'agent, validée une fois, écrite dans `.tmrw/tmrw.jsonc` (`run.*`). Un échec se lit
+  avec son action : « DATABASE_URL manquante · Ajouter ».
+- **Panneau intégré (desktop) :** iframe à droite, tailles Mobile / Tablette / Bureau, « Capture » jointe au
+  ticket ou à la conversation, ↗ plein onglet. Un éclair « mis à jour » signale chaque rechargement à chaud.
+- **Téléphone :** l'aperçu s'ouvre en plein écran, sous une barre de retour (← retour, nom, taille, ↗).
+- **Non-web :** API : `/docs` ou healthcheck et une requête d'exemple ; Expo : QR ; CLI, lib, TUI : « Essayer »
+  ouvre `run.demo` dans un terminal en lecture seule, sinon les tests ; rien à montrer : pas de bouton.
+- **Pastille « N aperçus »** dans la barre latérale : liste (projet / branche, durée, dernière visite, Arrêter,
+  Tout arrêter). Quand la limite est atteinte, elle est expliquée et la liste s'ouvre.
+- **Conversation :** quand l'agent lance un aperçu (outil dédié), une carte « Aperçu prêt ↗ » avec vignette.
+- **Cycle :** à la demande, arrêt après 30 min sans requête ; un aperçu n'est jamais rattaché à un tour d'agent.
 
 ## 7. Système visuel
 
