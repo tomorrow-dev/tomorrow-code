@@ -1976,9 +1976,12 @@ impl SlashCommand for QuickTicket {
     }
 }
 
+/// `/ticket solo <ticket>` takes a ticket out of its batch (ADR 0023).
 /// `/ticket repos <ticket> <repository…>`: the repositories of the group a ticket touches, chosen
 /// before an agent takes it; without a repository, the choice is forgotten and deduced again.
 struct Ticket;
+
+const USAGE: &str = "Usage: /ticket repos <ticket> <repository…> | /ticket solo <ticket>";
 
 impl SlashCommand for Ticket {
     fn name(&self) -> &'static str {
@@ -1986,15 +1989,30 @@ impl SlashCommand for Ticket {
     }
 
     fn summary(&self) -> &'static str {
-        "repos <ticket> <repository…>: choose the repositories of the group a ticket touches"
+        "repos <ticket> <repository…> | solo <ticket>: the repositories a ticket touches, or take it out of its batch"
     }
 
     fn run(&self, app: &mut App, args: &str) {
         let mut words = args.split_whitespace();
-        let (Some("repos"), Some(ticket)) = (words.next(), words.next()) else {
-            app.notice(Level::Error, "Usage: /ticket repos <ticket> <repository…>");
+        let (verb, Some(ticket)) = (words.next(), words.next()) else {
+            app.notice(Level::Error, USAGE);
             return;
         };
+        if verb == Some("solo") {
+            let Some(host) = app.host() else {
+                app.notice(Level::Warning, "/ticket is not available in this session.");
+                return;
+            };
+            match host.leave_batch(ticket) {
+                Ok(()) => app.notice(Level::Info, format!("Ticket {ticket} leaves its batch")),
+                Err(message) => app.notice(Level::Error, format!("/ticket failed: {message}")),
+            }
+            return;
+        }
+        if verb != Some("repos") {
+            app.notice(Level::Error, USAGE);
+            return;
+        }
         let repos: Vec<String> = words.map(str::to_owned).collect();
         let Some(host) = app.host() else {
             app.notice(Level::Warning, "/ticket is not available in this session.");

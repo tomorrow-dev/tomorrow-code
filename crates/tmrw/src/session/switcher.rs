@@ -1465,6 +1465,14 @@ impl SessionHost for Switcher {
             .collect())
     }
 
+    fn leave_batch(&self, ticket: &str) -> Result<(), String> {
+        let set = std::collections::BTreeMap::from([("batch".to_owned(), "solo".to_owned())]);
+        tmrw_work::TrackedStore::open(&self.inner.cwd)
+            .set_fields(ticket, &set, &[])
+            .map(drop)
+            .map_err(|error| error.to_string())
+    }
+
     fn capture_ticket(&self, title: &str) -> Result<String, String> {
         let dirs = tmrw_config::Dirs::from_env().map_err(|error| error.to_string())?;
         let paths = crate::daemon::DaemonPaths::from_dirs(&dirs, None);

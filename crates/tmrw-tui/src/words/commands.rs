@@ -264,7 +264,7 @@ const FRENCH: &[(&str, &str)] = &[
     ("theme", "Change le thème"),
     (
         "ticket",
-        "repos <ticket> <dépôt…> : choisit les dépôts du groupe que touche un ticket",
+        "repos <ticket> <dépôt…> : dépôts que touche un ticket ; solo <ticket> : le sort de son lot",
     ),
     ("tui", "affiche le rendu du terminal (plein écran)"),
     (

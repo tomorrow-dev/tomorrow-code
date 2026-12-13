@@ -612,6 +612,14 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
         Err("/ticket is not available in this session.".to_owned())
     }
 
+    /// Takes the item `ticket` out of its batch (`/ticket solo`, ADR 0023): it starts on its own.
+    ///
+    /// # Errors
+    /// A message for the user.
+    fn leave_batch(&self, _ticket: &str) -> Result<(), String> {
+        Err("/ticket is not available in this session.".to_owned())
+    }
+
     /// Files `intention` as autonomous work: a « To do » item of the backlog of the session's
     /// project, which the pilot takes.
     ///
