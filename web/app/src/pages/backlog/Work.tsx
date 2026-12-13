@@ -23,7 +23,7 @@ import { type Key, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { navigate, param, project, setProject } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { inScope, inScopeCounts, scopedProject } from "../../shell/scope";
+import { inScope, scopedProject } from "../../shell/scope";
 import { ask as prompt, toast } from "../../ui";
 import { ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { PageHeader } from "../../ui/PageHeader";
@@ -49,7 +49,7 @@ import List, {
 } from "./List";
 import { merge } from "./merge";
 import { paceOf, setLastPace } from "./pace";
-import { asChip, type Chip, decidedByYou, inChip } from "./rows";
+import { asChip, type Chip, decidedByYou, groupOf, inChip } from "./rows";
 import { asScreen, asView, type Screen, VIEWS, type View } from "./work";
 import "./backlog.css";
 import "./work.css";
@@ -108,6 +108,8 @@ function Card(props: {
   all?: BacklogItem[];
   /** The handlers that open its action menu, right click and long press. */
   menu?: ReturnType<ReturnType<typeof useActionMenu<BacklogItem>>["on"]>;
+  /** Done and proved: the card carries its answer, Valider, as « À relire » says. */
+  validate?: () => void;
 }) {
   const item = () => props.item;
   const subs = () => (props.all ?? []).filter((it) => it.parent === item().id);
@@ -153,7 +155,7 @@ function Card(props: {
         <Show when={props.showProject}>
           <ProjectTag id={item().project} />
         </Show>
-        <Show when={props.forYou}>
+        <Show when={props.forYou && !props.validate}>
           <span class="sbadge you">{t("wk.for_you")}</span>
         </Show>
         <ItemBadge item={item()} all={props.all} />
@@ -177,6 +179,15 @@ function Card(props: {
         <ItemGoalDrift item={item()} />
         <When at={item().updated_at} />
       </div>
+      <Show when={props.validate}>
+        {(go) => (
+          <div class="wk-card-acts">
+            <button class="btn sm primary" type="button" onClick={() => go()()}>
+              {t("wk.validate")}
+            </button>
+          </div>
+        )}
+      </Show>
     </div>
   );
 }
@@ -324,10 +335,11 @@ export default function Work() {
     return d && d !== "error" ? d : board.rest();
   };
   const milestones = createMemo(() => (rest()?.milestones ?? []).filter((m) => inScope(m.project)));
-  /** The minutes before the first of the waiting decisions applies its recommendation by itself. */
+  /** The minutes before the first decision on the cards of « À toi » applies its recommendation by itself. */
   const nextDue = () => {
+    const mine = new Set(yours().map((i) => `${i.project}#${i.id}`));
     const left = state.decisions
-      .filter((d) => asksYou(d) && inScope(d.project))
+      .filter((d) => asksYou(d) && mine.has(`${d.project ?? ""}#${itemOfTicket(d.ticket) ?? ""}`))
       .map(dueIn)
       .filter((n) => n !== null);
     return left.length > 0 ? Math.min(...left) : null;
@@ -410,6 +422,9 @@ export default function Work() {
   const laneReady = (lane: BacklogColumn) => laneColumns(lane).every((c) => board.cols()[c].ready);
   const laneLoading = (lane: BacklogColumn) => laneColumns(lane).some((c) => board.cols()[c].loading);
   const empty = () => ready() && !failed() && total() === 0 && !whole() && milestones().length === 0;
+  /** An empty lane gives its width to the others: its head stays, to drop a card or add one. */
+  const folded = (lane: BacklogColumn) =>
+    laneReady(lane) && !laneLoading(lane) && !whole() && laneItems(lane).length === 0;
 
   const [current, setCurrent] = createSignal<string | null>(null);
   const [picked, setPicked] = createSignal<Set<string>>(new Set<string>());
@@ -553,10 +568,24 @@ export default function Work() {
 
   /** The sections of the list, the one at work first. */
   const LIST: BacklogColumn[] = ["doing", "test", "framing", "todo", "proposed", "done"];
+  /** As on the board: « À relire » holds what is done and proved, the rest of the test column is still under way. */
+  const listShown = (c: BacklogColumn): BacklogItem[] =>
+    c === "doing"
+      ? [...shown("doing"), ...shown("test").filter((i) => groupOf(i) !== "review")]
+      : c === "test"
+        ? shown("test").filter((i) => groupOf(i) === "review")
+        : shown(c);
+  const listCount = (c: BacklogColumn): number => {
+    if (c !== "doing" && c !== "test") return count(c);
+    const ready = board.cols().test.next === null ? listShown("test").length : count("test");
+    return c === "test" ? ready : count("doing") + count("test") - ready;
+  };
+  const listColumn = (i: BacklogItem): BacklogColumn =>
+    i.status === "test" && groupOf(i) !== "review" ? "doing" : columnOf(i.status);
   /** What the keys walk through, in the order of the screen. */
   const order = (): BacklogItem[] => {
     const v = screen();
-    if (v === "list") return LIST.flatMap((c) => (c === "done" && !showDone() ? [] : shown(c)));
+    if (v === "list") return LIST.flatMap((c) => (c === "done" && !showDone() ? [] : listShown(c)));
     if (v === "board") return LANES.flatMap(laneItems);
     return [];
   };
@@ -571,14 +600,14 @@ export default function Work() {
     setCurrent(item?.id ?? null);
     if (!item) return;
     const onBoard = screen() === "board";
-    const col = onBoard ? laneOf(item.status) : columnOf(item.status);
-    const list = onBoard ? laneItems(col) : shown(col);
+    const col = onBoard ? laneOf(item.status) : listColumn(item);
+    const list = onBoard ? laneItems(col) : listShown(col);
     setHeard(
       t("kb.current", {
         title: plainText(item.title),
         col: t(LABEL[col]),
         at: list.findIndex((i) => i.id === item.id) + 1,
-        total: onBoard ? laneCount(col) : count(col),
+        total: onBoard ? laneCount(col) : listCount(col),
       }),
     );
     queueMicrotask(() =>
@@ -928,16 +957,6 @@ export default function Work() {
             </form>
           </Show>
         </Show>
-        <Show when={inScopeCounts.waiting() > 0}>
-          <div class="wk-band">
-            <span class="wk-st you" aria-hidden="true" />
-            <b>{t("wk.waiting", { n: inScopeCounts.waiting() })}</b>
-            <Show when={nextDue()}>{(n) => <span class="muted">{t("wk.due_in", { n: n() })}</span>}</Show>
-            <button class="btn sm" type="button" onClick={() => navigate("/")}>
-              {t("wk.look")}
-            </button>
-          </div>
-        </Show>
       </Show>
       <div class="wk-body">
         <Show
@@ -1022,8 +1041,8 @@ export default function Work() {
                 sections={LIST}
                 label={LABEL}
                 pages={(c) => board.cols()[c]}
-                shown={shown}
-                count={count}
+                shown={listShown}
+                count={listCount}
                 more={(c) => board.more(c)}
                 current={current()}
                 picked={picked()}
@@ -1069,12 +1088,19 @@ export default function Work() {
             <Show when={screen() === "board"}>
               <Show
                 when={yours().length > 0}
-                fallback={<p class="wk-yours-none muted txt-sm">{t("wk.yours_none")}</p>}
+                fallback={
+                  <Show when={ready()}>
+                    <p class="wk-yours-none muted txt-sm">{t("wk.yours_none")}</p>
+                  </Show>
+                }
               >
                 <section class="wk-yours" aria-label={t("wk.yours")}>
                   <header class="wk-col-head wk-yours-t">
                     <b>{t("wk.yours")}</b>
                     <span class="muted">{yours().length}</span>
+                    <Show when={nextDue()}>
+                      {(n) => <span class="muted wk-yours-due">· {t("wk.due_in", { n: n() })}</span>}
+                    </Show>
                   </header>
                   <div class="wk-yours-row">
                     <For each={yours()}>
@@ -1099,7 +1125,7 @@ export default function Work() {
                     <section
                       class="wk-col"
                       data-col={col}
-                      classList={{ target: over() === col }}
+                      classList={{ target: over() === col, folded: folded(col) }}
                       aria-label={t(LABEL[col])}
                     >
                       <header class="wk-col-head">
@@ -1134,11 +1160,12 @@ export default function Work() {
                                 open={open}
                                 all={loaded()}
                                 menu={cardMenu.on(item)}
+                                validate={groupOf(item) === "review" ? () => place(item, "done") : undefined}
                               />
                             )}
                           </For>
-                          <Show when={laneItems(col).length === 0 && !laneLoading(col)}>
-                            <p class="wk-none muted">{whole() ? t("wk.nothing") : t("kb.empty_col")}</p>
+                          <Show when={laneItems(col).length === 0 && !laneLoading(col) && whole()}>
+                            <p class="wk-none muted">{t("wk.nothing")}</p>
                           </Show>
                           <For each={laneColumns(col)}>
                             {(c) => (

@@ -1,6 +1,5 @@
 import { createEffect, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
 import { send, state } from "../../data";
-import { itemOfTicket } from "../../doing/rules";
 import { fullDate, plainDate, projectName, when } from "../../format";
 import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
@@ -12,6 +11,7 @@ import { Row } from "../../ui/Row";
 import { plainText } from "../session/md";
 import type { Pages } from "./backlog";
 import { bumpBacklog } from "./backlog";
+import { groupOf } from "./rows";
 import { waitsFor } from "./story";
 
 /** The date of a `YYYY-MM-DD` day, said short ("Dec 17"). */
@@ -38,26 +38,36 @@ export function StatusIcon(props: { item: BacklogItem }) {
   return <i class={`wk-st ${k().kind}`} role="img" aria-label={t(k().label)} />;
 }
 
-/** Whether something waits for the person on `item`: a decision of it, or a review its sheet asks. */
-export const asksPerson = (item: BacklogItem): boolean =>
-  item.sheet.review === true ||
-  state.decisions.some((d) => d.project === item.project && itemOfTicket(d.ticket) === item.id);
-
-/** What the circle does not say: blocked, to review (only while something waits for the person), your turn, an idea. */
+/**
+ * What the circle does not say, in the words of the groups of Work so that the board, the list and the phone say the
+ * same: what it waits for, blocked, to review (done and proved only), an idea, your turn.
+ */
 export function ItemBadge(props: { item: BacklogItem; all?: BacklogItem[] }) {
-  const badge = (): { tone: string; label: Key; vars?: Record<string, string> } | null => {
+  const badge = (): { tone: string; label: Key; vars?: Record<string, string>; whole?: string } | null => {
     const i = props.item;
     const waits = i.status === "todo" || i.status === "blocked" ? waitsFor(i, props.all ?? []) : [];
-    if (waits.length > 0)
-      return { tone: "idea", label: "wl.waits", vars: { what: waits.map(plainText).join(", ") } };
-    if (i.status === "blocked") return { tone: "block", label: "wl.blocked" };
-    if (i.status === "test" && asksPerson(i)) return { tone: "review", label: "wl.review" };
-    if (i.status === "proposed") return { tone: "idea", label: "wk.idea" };
-    if (i.assignee === "you" && i.status !== "done") return { tone: "you", label: "wl.turn" };
+    if (waits.length > 0) {
+      const what = waits.map(plainText);
+      return { tone: "idea clip", label: "wl.waits", vars: { what: what[0] ?? "" }, whole: what.join(", ") };
+    }
+    const group = groupOf(i);
+    if (group === "blocked") return { tone: "block", label: "wl.blocked" };
+    if (group === "review") return { tone: "review", label: "wl.review" };
+    if (group === "ideas") return { tone: "idea", label: "wk.idea" };
+    if (group === "turn") return { tone: "you", label: "wl.turn" };
     return null;
   };
   return (
-    <Show when={badge()}>{(b) => <span class={`wk-badge ${b().tone}`}>{t(b().label, b().vars)}</span>}</Show>
+    <Show when={badge()}>
+      {(b) => (
+        <span
+          class={`wk-badge ${b().tone}`}
+          title={b().whole ? t(b().label, { what: b().whole ?? "" }) : undefined}
+        >
+          {t(b().label, b().vars)}
+        </span>
+      )}
+    </Show>
   );
 }
 
@@ -186,7 +196,9 @@ export function More(props: {
   );
   return (
     <div class="wk-more muted" ref={el}>
-      {props.pages.next && !props.quiet ? t("wk.more_n", { shown: props.shown, total: props.total }) : ""}
+      {props.pages.next && !props.quiet && props.total > props.shown
+        ? t("wk.more_n", { n: props.total - props.shown })
+        : ""}
     </div>
   );
 }
@@ -258,7 +270,7 @@ export default function List(props: {
   return (
     <div class="wk-list wk-scroll" onPointerDown={(e) => props.onPointerDown(e)}>
       {props.children}
-      <For each={props.sections}>
+      <For each={props.sections.filter((c) => c === "done" || props.filtered || props.count(c) > 0)}>
         {(c) => (
           <section
             aria-label={t(props.label[c])}

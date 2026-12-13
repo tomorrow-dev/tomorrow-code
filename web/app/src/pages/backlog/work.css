@@ -887,6 +887,11 @@
 .wk-col.target {
   background: var(--hover);
 }
+/* Une colonne vide ne prend que la place de son titre : les autres gardent la largeur. */
+.wk-board > .wk-col.folded {
+  flex: 0 0 auto;
+  width: 160px;
+}
 .wk-col-head {
   flex: none;
   display: flex;
@@ -898,6 +903,15 @@
 }
 .wk-col-head .muted {
   font-variant-numeric: tabular-nums;
+}
+.wk-col-head b {
+  white-space: nowrap;
+}
+.wk-yours-due {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .wk-col-add {
   margin-left: auto;
@@ -983,6 +997,12 @@
 }
 .wk-card-title code {
   font-size: var(--fs-xs);
+}
+.wk-card-acts {
+  position: relative;
+  z-index: var(--z-base);
+  display: flex;
+  padding-left: 24px;
 }
 .wk-card-meta {
   display: flex;
@@ -1089,6 +1109,15 @@
 .wk-badge.idea {
   color: var(--muted);
   background: var(--surface-2);
+}
+/* « attend : … » se coupe dans la carte, le texte entier au survol. */
+.wk-badge.clip {
+  flex: 0 1 auto;
+  display: inline-block;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 20px;
+  text-overflow: ellipsis;
 }
 /* Liste : lignes de 36 px, méta en colonnes fixes. */
 .wk-sec {
@@ -1347,6 +1376,10 @@
     flex: 0 0 85%;
     scroll-snap-align: start;
   }
+  .wk-board > .wk-col.folded {
+    flex: 0 0 auto;
+    width: 140px;
+  }
   .wk-filter {
     width: auto;
     flex: 1;
@@ -1539,4 +1572,11 @@
 }
 .wk-drop.target {
   background: var(--hover);
+}
+
+/* Téléphone : le pilote se règle sur son écran, l'en-tête garde le titre et « Nouvel élément ». */
+@media (max-width: 640px) {
+  .pg-backlog .ui-head .pilot-sw {
+    display: none;
+  }
 }

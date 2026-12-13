@@ -9,7 +9,9 @@
   border-bottom: 1px solid var(--border);
 }
 .ui-head h1 {
+  flex: none;
   margin: 0;
+  white-space: nowrap;
   color: var(--strong);
   font-size: var(--fs-lg);
   line-height: var(--lh-lg);

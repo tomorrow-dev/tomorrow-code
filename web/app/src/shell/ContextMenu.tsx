@@ -67,7 +67,9 @@ export function ContextMenu() {
         <span class="name">
           {currentProject()
             ? projectName(currentProject()?.id ?? "")
-            : (currentGroup()?.name ?? t("ctx.all"))}
+            : (currentGroup()?.name ??
+              // A project asked by the address, before the list of projects arrives: not « all projects » for a moment.
+              (project() && (state.projects.length === 0 || !registry()) ? "" : t("ctx.all")))}
         </span>
         <Icon name="sel" />
       </button>
