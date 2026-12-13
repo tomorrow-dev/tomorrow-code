@@ -556,8 +556,10 @@
   border-radius: var(--radius);
   background: var(--surface);
   font: var(--fs-sm) / var(--lh-sm) var(--mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  font-variant-ligatures: none;
+  /* Lines are kept whole, as written: a drawn frame that wrapped would lose its right edge. */
+  white-space: pre;
+  overflow-x: auto;
 }
 .md .md-code-w {
   position: relative;
