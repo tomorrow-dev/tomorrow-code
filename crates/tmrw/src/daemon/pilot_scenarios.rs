@@ -1863,5 +1863,46 @@ fn a_pkill_of_an_agent_never_reaches_a_phase_whose_prompt_quotes_it() {
     );
 }
 
+/// 42. anli (ol55 on the VPS, steps 2241 to 2247): Chromium was downloaded into tmrw's data, yet
+///     `tmrw capture` answered « no browser » in every step and each wrote `no-capture`. The light
+///     sandbox of the pilot hides the home: the browser of tmrw is read back inside it.
+#[test]
+fn a_step_of_the_pilot_reads_the_browser_tmrw_downloaded() {
+    let project = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let vars = std::collections::HashMap::from([
+        ("HOME".to_owned(), home.path().display().to_string()),
+        (crate::session::AUTOPILOT_VAR.to_owned(), "1".to_owned()),
+    ]);
+    let env = crate::session::Env {
+        cwd: project.path().to_path_buf(),
+        journal: project.path().join("journal"),
+        stdin: None,
+        vars,
+        account: None,
+        local: false,
+        trust: Default::default(),
+        host: None,
+        sdk_mcp: None,
+        managed: None,
+    };
+    let permissions = crate::session::Permissions::new(
+        None,
+        &[],
+        &[],
+        &[],
+        &env,
+        &Default::default(),
+        crate::session::Audience::Headless,
+    );
+    let (denied, read_back) = permissions.sandbox_reads(Some(home.path()));
+    assert!(
+        denied.iter().any(|path| path == home.path()),
+        "the home is hidden: {denied:?}"
+    );
+    let browser = tmrw_config::Dirs::from_env().unwrap().data().join("browser");
+    assert!(read_back.contains(&browser), "{read_back:?}");
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

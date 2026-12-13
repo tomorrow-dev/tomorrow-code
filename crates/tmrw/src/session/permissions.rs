@@ -1139,6 +1139,42 @@ impl Permissions {
         self.read().policy.additional_directories().to_vec()
     }
 
+    /// What the commands of the sandbox may not read, and what they read back inside it.
+    pub(crate) fn sandbox_reads(&self, home: Option<&Path>) -> (Vec<PathBuf>, Vec<PathBuf>) {
+        let live = self.read();
+        let filesystem = live.policy.sandbox().filesystem();
+        let mut deny_read = filesystem.deny_read().to_vec();
+        deny_read.extend(
+            live.policy
+                .sandbox_rule_paths()
+                .deny_read
+                .into_iter()
+                .filter(|path| !filesystem.deny_read().contains(path)),
+        );
+        let mut allow_read = filesystem.allow_read().to_vec();
+        // The read block holds the commands too: the home folder is hidden but the working
+        // directories in it.
+        if live.policy.blocks_reads_outside()
+            && let Some(home) = home.filter(|home| home.is_absolute())
+        {
+            deny_read.push(home.to_path_buf());
+            allow_read.extend(
+                live.policy
+                    .working_directories()
+                    .iter()
+                    .filter(|dir| dir.starts_with(home))
+                    .cloned(),
+            );
+        }
+        // `tmrw capture` runs the headless browser tmrw downloaded into its data, whatever hides
+        // the home: the read block, or the light sandbox of the pilot (ol55 on the VPS: every
+        // step answered « no browser » and wrote `no-capture`).
+        if let Ok(dirs) = tmrw_config::Dirs::from_env() {
+            allow_read.push(dirs.data().join("browser"));
+        }
+        (deny_read, allow_read)
+    }
+
     /// The configuration of the sandbox, with the rules it leaves out. Only the working
     /// directory, which is no rule, can make it fail.
     fn sandbox_config(
@@ -1147,6 +1183,7 @@ impl Permissions {
         home: Option<&Path>,
         config_dir: Option<&Path>,
     ) -> Result<(tmrw_sandbox::Config, IgnoredRules), NotAbsolute> {
+        let (deny_read, allow_read) = self.sandbox_reads(home);
         let live = self.read();
         let settings = live.policy.sandbox();
         let filesystem = settings.filesystem();
@@ -1165,26 +1202,6 @@ impl Permissions {
         };
         let allow_write = joined(filesystem.allow_write(), rules.allow_write);
         let deny_write = joined(filesystem.deny_write(), rules.deny_write);
-        let mut deny_read = joined(filesystem.deny_read(), rules.deny_read);
-        let mut allow_read = filesystem.allow_read().to_vec();
-        // The read block holds the commands too: the home folder is hidden but the working
-        // directories in it.
-        if live.policy.blocks_reads_outside()
-            && let Some(home) = home.filter(|home| home.is_absolute())
-        {
-            deny_read.push(home.to_path_buf());
-            allow_read.extend(
-                live.policy
-                    .working_directories()
-                    .iter()
-                    .filter(|dir| dir.starts_with(home))
-                    .cloned(),
-            );
-            // `tmrw capture` runs the headless browser tmrw downloaded into its data.
-            if let Ok(dirs) = tmrw_config::Dirs::from_env() {
-                allow_read.push(dirs.data().join("browser"));
-            }
-        }
         let tls = settings.tls_terminate().map(|tls| {
             tmrw_sandbox::TlsTerminate::new(
                 tls.ca()
