@@ -1,11 +1,11 @@
 ---
 id: s60q
 title: "Stabilisation : Daemon : redémarrage et mise à jour — test e2e + correction des défauts"
-status: todo
+status: done
 rank: zzzpq
 criteria:
-  - {"text": "Redémarrage du service et remplacement du binaire pendant des sessions : sessions gardées, aucun faux plantage, aucun échec rejoué.", "proof": "cargo test -p tmrw --test daemon"}
-  - {"text": "Chaque défaut trouvé est corrigé avec son test, et le test tourne dans la garde (nightly)", "proof": "cargo test -p tmrw --test daemon"}
+  - {"text": "Redémarrage du service et remplacement du binaire pendant des sessions : sessions gardées, aucun faux plantage, aucun échec rejoué.", "proof": "cargo test -p tmrw --test restart"}
+  - {"text": "Chaque défaut trouvé est corrigé avec son test, et le test tourne dans la garde (nightly)", "proof": "cargo test -p tmrw --test restart"}
 ---
 Objectif : Redémarrage du service et remplacement du binaire pendant des sessions : sessions gardées, aucun faux plantage, aucun échec rejoué.
 
