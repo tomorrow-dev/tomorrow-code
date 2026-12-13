@@ -1,6 +1,6 @@
 //! Message threads (beta `message-threads-2026-08-12`): the API keeps a conversation a few
 //! minutes, and a later request of the session sends only the messages added since its previous
-//! response. Opt-in (`TMRW_MESSAGE_THREADS=1`), and only for a session whose requests ask neither
+//! response. Opt-in (the `messageThreads` setting or `TMRW_MESSAGE_THREADS=1`), and only for a session whose requests ask neither
 //! the API's compaction nor its clearing, which threads refuse: tmrw compacts by itself. A thread
 //! is best-effort: any refusal of one sends the whole conversation again, in a new thread, or
 //! without one for the rest of the session when the API cannot thread it.
@@ -120,10 +120,12 @@ impl Pending {
     }
 }
 
+/// `TMRW_MESSAGE_THREADS=1` turns the threads on whatever the settings say.
+pub(crate) fn from_env() -> bool {
+    std::env::var("TMRW_MESSAGE_THREADS").is_ok_and(|value| value == "1")
+}
+
 impl Threads {
-    pub(crate) fn from_env() -> Self {
-        Self::new(std::env::var("TMRW_MESSAGE_THREADS").is_ok_and(|value| value == "1"))
-    }
 
     pub(crate) fn new(enabled: bool) -> Self {
         Self {

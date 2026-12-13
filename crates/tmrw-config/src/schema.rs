@@ -487,7 +487,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 72] = [
+static SETTINGS: [Setting; 73] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -1306,6 +1306,21 @@ static SETTINGS: [Setting; 72] = [
              plus rapide du même modèle, avec son propre cache.",
             "Sessions start in the provider's fast tier, as `/fast on`: faster output from the \
              same model, with its own cache.",
+        ),
+    ),
+    Setting::new(
+        "messageThreads",
+        Group::Models,
+        Kind::Bool { default: false },
+        &[ScopeKind::User],
+        Localized::new("Fils de messages", "Message threads"),
+        Localized::new(
+            "Anthropic : chaque requête n'envoie que les nouveaux messages d'un fil (beta \
+             message-threads), avec repli sur l'envoi complet. Sans effet sur une session qui \
+             compacte ou vide son contexte côté API. `TMRW_MESSAGE_THREADS=1` l'allume aussi.",
+            "Anthropic: each request sends only the new messages of a thread (message-threads \
+             beta), falling back to the full send. No effect on a session that compacts or \
+             clears its context on the API side. `TMRW_MESSAGE_THREADS=1` turns it on too.",
         ),
     ),
     Setting::new(

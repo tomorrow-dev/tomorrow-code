@@ -200,6 +200,7 @@ pub fn config(server: &TestServer, dir: &TempDir) -> AnthropicConfig {
         auth_token: None,
         custom_headers: Vec::new(),
         holder: None,
+        message_threads: false,
     }
 }
 

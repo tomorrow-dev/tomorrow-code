@@ -366,6 +366,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "messageThreads",
+        l("Envois allégés", "Lighter requests"),
+        l(
+            "J'envoie seulement les nouveaux messages au lieu de toute la conversation.",
+            "I send only the new messages instead of the whole conversation.",
+        ),
+        NONE,
+        NONE,
+    ),
+    entry(
         "completeAnswers",
         l("Réponses complètes", "Complete answers"),
         l(

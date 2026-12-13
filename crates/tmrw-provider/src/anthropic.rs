@@ -81,6 +81,8 @@ pub struct AnthropicConfig {
     pub custom_headers: Vec<(String, String)>,
     /// The way to the machine that holds the refresh token of the delegated accounts.
     pub holder: Option<Arc<dyn TokenHolder>>,
+    /// Message threads (opt-in): the `messageThreads` setting, or `TMRW_MESSAGE_THREADS=1`.
+    pub message_threads: bool,
 }
 
 impl Default for AnthropicConfig {
@@ -106,6 +108,7 @@ impl Default for AnthropicConfig {
                 .map(Secret::new),
             custom_headers: crate::network::custom_headers(),
             holder: None,
+            message_threads: threads::from_env(),
         }
     }
 }
@@ -145,6 +148,7 @@ impl AnthropicProvider {
     }
 
     pub fn with_config(config: AnthropicConfig) -> Self {
+        let threads = Threads::new(config.message_threads);
         let http = crate::network::client()
             .build()
             .expect("the TLS backend initializes");
@@ -155,7 +159,7 @@ impl AnthropicProvider {
                 cache: CacheTracker::default(),
                 active: AtomicUsize::new(0),
                 refused: Mutex::new(HashSet::new()),
-                threads: Threads::from_env(),
+                threads,
             }),
         }
     }

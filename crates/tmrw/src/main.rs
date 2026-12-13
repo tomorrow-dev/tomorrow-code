@@ -1315,8 +1315,13 @@ fn wire(
                 .then(|| LoginSettings::load(&vars).helper())
                 .flatten();
             let account = plan.as_ref().map(|plan| plan.chain[0].name.clone());
-            let lang = SettingsStore::open(Schema::builtin(), &cwd, dirs.config())
-                .lang(|var| std::env::var(var).ok());
+            let settings = SettingsStore::open(Schema::builtin(), &cwd, dirs.config());
+            let lang = settings.lang(|var| std::env::var(var).ok());
+            let threads_setting = settings
+                .get("messageThreads", None)
+                .ok()
+                .and_then(|effective| effective.value()?.as_bool())
+                .unwrap_or(false);
             let holder: Arc<dyn tmrw_provider::TokenHolder> =
                 Arc::new(tmrw::remote::PushedHolder::new(lang));
             let provider: Arc<dyn Provider> = match name {
@@ -1330,12 +1335,16 @@ fn wire(
                     holder: Some(holder),
                     ..GeminiConfig::default()
                 })),
-                _ => Arc::new(AnthropicProvider::with_config(AnthropicConfig {
-                    accounts: plan,
-                    api_key_helper: helper,
-                    holder: Some(holder),
-                    ..AnthropicConfig::default()
-                })),
+                _ => {
+                    let mut config = AnthropicConfig {
+                        accounts: plan,
+                        api_key_helper: helper,
+                        holder: Some(holder),
+                        ..AnthropicConfig::default()
+                    };
+                    config.message_threads |= threads_setting;
+                    Arc::new(AnthropicProvider::with_config(config))
+                }
             };
             (account, provider)
         }
