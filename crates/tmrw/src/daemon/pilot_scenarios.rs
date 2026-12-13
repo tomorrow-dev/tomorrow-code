@@ -1543,5 +1543,55 @@ fn the_prompt_of_a_step_says_each_thing_once_and_preloads_what_it_reads() {
     );
 }
 
+/// 34. The session of a step dies at once, silent (jqlw: 30 plans and 30 PRs failed in 5 s each,
+/// the folder had no git repository): the step starts again as it is, and the second time its
+/// item waits for the person with the cause; no new plan is ever made for it.
+#[test]
+fn a_step_that_dies_at_once_twice_waits_for_the_person_with_its_cause() {
+    let mut bench = Bench::new();
+    let id = bench.item("Dies at once", &[]);
+    bench.agents.insert(id.clone(), Agent::Crashes);
+    let step = bench.file(&id);
+    let cause = "exit 128: fatal: not a git repository";
+    bench.end(step, false, Some(cause));
+    assert_eq!(
+        bench.node(step).state,
+        NodeState::Ready,
+        "starts again as it is"
+    );
+    bench.launch(step);
+    bench.end(step, false, Some(cause));
+    bench.beat();
+    let plans = |bench: &Bench| {
+        bench
+            .executor
+            .graph
+            .nodes()
+            .filter(|node| node.kind == NodeKind::Plan)
+            .count()
+    };
+    let before = plans(&bench);
+    bench.settle();
+    bench.check();
+    assert_eq!(plans(&bench), before, "no new plan");
+    assert_eq!(bench.status(&id), Status::Blocked);
+    let item = bench
+        .store()
+        .items()
+        .unwrap()
+        .into_iter()
+        .find(|item| item.id == id)
+        .unwrap();
+    let why = item
+        .fields
+        .get(super::super::transitions::BLOCKED)
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        why.contains("not a git repository") && why.contains("environment"),
+        "{why}"
+    );
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

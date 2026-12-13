@@ -571,7 +571,7 @@ impl Executor {
                 super::relaunch::WAITS_FOR,
                 waits.join(", ")
             ))
-        } else if gone.reason.starts_with(review::SAME_TWICE) {
+        } else if gone.reason.starts_with(review::SAME_TWICE) || gone.reason.starts_with(INSTANT) {
             Change::Blocked(gone.reason.clone())
         } else if gone.streak.blocks() {
             let reason = says.as_deref().unwrap_or(&gone.reason);
@@ -943,9 +943,57 @@ impl Executor {
                 if success && node.kind == NodeKind::Pr {
                     return self.guard(node, card);
                 }
+                let cause = Self::end_cause(rejected.clone(), card.cause.as_deref());
+                // A session that dies at once, before the model said anything, met its
+                // environment, not its task (jqlw: 30 plans and 30 PRs in 5 s each, a folder
+                // with no git repository): the node starts again as it is, never planned again,
+                // and the second time in a row its item waits for the person with the cause.
+                if !success
+                    && rejected.is_none()
+                    && matches!(node.kind, NodeKind::Plan | NodeKind::Pr)
+                {
+                    let marker = review::side_file(&self.journal, "instant", node.id.0);
+                    if self.instant(card) {
+                        if marker.exists() {
+                            let _ = std::fs::remove_file(&marker);
+                            self.log_line(&format!(
+                                "[autonomy] the session of node {} failed at once twice ({cause}): its item waits for the person",
+                                node.id.0
+                            ));
+                            Incidents::at(&self.journal).of_node(
+                                IncidentKind::RepeatedFailure,
+                                &self.root_of(node),
+                                node,
+                                &format!("la session échoue aussitôt, deux fois : {cause}"),
+                            );
+                            self.graph.finish(
+                                node.id,
+                                false,
+                                Self::run_of(node, &card.id, &format!("{INSTANT}{cause}")),
+                            )?;
+                            self.publish(&Event::TaskFinished {
+                                node: node.id.0,
+                                success: false,
+                            });
+                            return Ok(());
+                        }
+                        std::fs::write(&marker, &cause)?;
+                        self.log_line(&format!(
+                            "[autonomy] the session of node {} failed at once ({cause}), it starts again as it is",
+                            node.id.0
+                        ));
+                        if node.kind == NodeKind::Pr {
+                            let _ = std::fs::write(
+                                review::side_file(&self.journal, "report", node.id.0),
+                                format!("The previous session ended in error at once: {cause}."),
+                            );
+                        }
+                        return self.graph.requeue(node.id);
+                    }
+                    let _ = std::fs::remove_file(&marker);
+                }
                 // A session that dies once (the network, the provider) is no crash loop: the
                 // step starts again in its worktree, the merged steps before it stay.
-                let cause = Self::end_cause(rejected, card.cause.as_deref());
                 if !success && node.kind == NodeKind::Pr && node.attempt < ATTEMPTS {
                     if let Some(log) = &self.log {
                         log(&format!(
@@ -3409,6 +3457,26 @@ impl Executor {
 
     /// Why a session counts as failed: the plan it gave was rejected, else the cause of its card,
     /// never an empty text.
+    /// Whether the session of `card` failed at once: within [`INSTANT_SECS`] of its start, and
+    /// neither it nor a session it started wrote a message.
+    fn instant(&self, card: &Card) -> bool {
+        if card.updated.saturating_sub(card.started) >= INSTANT_SECS {
+            return false;
+        }
+        let Ok(journal) = Journal::open(&self.journal) else {
+            return false;
+        };
+        let silent = |id: &str| {
+            journal
+                .messages(id)
+                .is_ok_and(|messages| messages.is_empty())
+        };
+        silent(&card.id)
+            && journal
+                .children(&card.id)
+                .is_ok_and(|children| children.iter().all(|child| silent(child)))
+    }
+
     fn end_cause(rejected: Option<String>, card: Option<&str>) -> String {
         rejected
             .or_else(|| {
@@ -4608,6 +4676,12 @@ fn files_outline(card: &str, cwd: &std::path::Path) -> String {
     }
     format!("\n\n## Files of the card, as they stand\n{out}")
 }
+
+/// A session that fails within this many seconds of its start, silent, failed at once.
+const INSTANT_SECS: u64 = 30;
+/// How the run of a node whose session failed at once twice in a row begins: its item waits for
+/// the person with the cause, an error of the environment no new plan mends.
+pub(super) const INSTANT: &str = "failed at once twice, an error of the environment: ";
 
 /// A delivery that broke the default branch: the check that fails, the end of what it said, and
 /// whether its merge was reverted.
