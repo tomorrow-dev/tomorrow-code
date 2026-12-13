@@ -194,7 +194,7 @@ impl Provider for RefusesImages {
 #[tokio::test]
 async fn a_refused_image_is_replaced_and_the_request_sent_again_once() {
     let image = tmrw_provider::ImageSource::base64("image/png", b"png");
-    let messages = vec![Message {
+    let messages = [Message {
         role: tmrw_provider::Role::User,
         content: vec![
             tmrw_provider::ContentBlock::text("look"),

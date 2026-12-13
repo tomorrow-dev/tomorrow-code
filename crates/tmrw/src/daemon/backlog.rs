@@ -1267,7 +1267,7 @@ mod tests {
     #[test]
     fn a_criterion_the_background_proofs_see_pass_shows_proven() {
         let dir = tempfile::tempdir().unwrap();
-        let ledger = tmrw_store::MissionLedger::open(&dir.path().join("journal.db")).unwrap();
+        let ledger = tmrw_store::MissionLedger::open(dir.path().join("journal.db")).unwrap();
         let set = |id: &str, text: &str, passes: bool| {
             ledger
                 .set_criterion(

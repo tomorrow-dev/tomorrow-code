@@ -304,10 +304,10 @@ impl AgentWorktrees {
             return Err(format!("Cannot create agent worktree: {error}"));
         }
         self.lock().insert(child.to_owned(), worktree);
-        if !self.told.swap(true, Ordering::Relaxed) {
-            if let Some(reason) = fallback_reason().await {
-                tmrw_core::report_workspace_fallback(reason).await;
-            }
+        if !self.told.swap(true, Ordering::Relaxed)
+            && let Some(reason) = fallback_reason().await
+        {
+            tmrw_core::report_workspace_fallback(reason).await;
         }
         Ok(())
     }

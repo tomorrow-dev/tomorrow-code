@@ -165,6 +165,20 @@ pub(crate) fn insert_stagnation(
     Ok(())
 }
 
+/// Inserts an incident: what [`Journal::record_incident`] and the writer thread both do.
+pub(crate) fn insert_incident(
+    conn: &Connection,
+    session_id: &str,
+    incident: &Incident,
+) -> Result<(), Error> {
+    let text = serde_json::to_string(incident).unwrap_or_default();
+    conn.execute(
+        "INSERT INTO incidents (session_id, incident, created_at) VALUES (?1, ?2, ?3)",
+        params![session_id, text, now_ms()],
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use tmrw_core::StagnationSignal;
@@ -193,18 +207,4 @@ mod tests {
         insert_cold_review(&journal.conn, "s", &review).unwrap();
         assert_eq!(journal.cold_reviews("s").unwrap(), vec![review]);
     }
-}
-
-/// Inserts an incident: what [`Journal::record_incident`] and the writer thread both do.
-pub(crate) fn insert_incident(
-    conn: &Connection,
-    session_id: &str,
-    incident: &Incident,
-) -> Result<(), Error> {
-    let text = serde_json::to_string(incident).unwrap_or_default();
-    conn.execute(
-        "INSERT INTO incidents (session_id, incident, created_at) VALUES (?1, ?2, ?3)",
-        params![session_id, text, now_ms()],
-    )?;
-    Ok(())
 }

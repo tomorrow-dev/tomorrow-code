@@ -37,10 +37,13 @@ pub(crate) const MEMORY_PRESSURE: &str = "stopped because the system is running 
 
 /// The commands of every [`Shells`] of the process, for [`Shells::kill_live`]: a process that
 /// exits at once (a signal) drops none of them.
-static LIVE: Mutex<Vec<Weak<Mutex<HashMap<String, Running>>>>> = Mutex::new(Vec::new());
+static LIVE: Mutex<Vec<Weak<RunningMap>>> = Mutex::new(Vec::new());
 
-fn registered() -> Arc<Mutex<HashMap<String, Running>>> {
-    let running = Arc::<Mutex<HashMap<String, Running>>>::default();
+/// The running commands of one [`Shells`], by id.
+type RunningMap = Mutex<HashMap<String, Running>>;
+
+fn registered() -> Arc<RunningMap> {
+    let running = Arc::<RunningMap>::default();
     let mut live = LIVE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

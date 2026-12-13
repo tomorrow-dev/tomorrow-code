@@ -28,7 +28,7 @@ impl OffHours {
         let now = zone.to_datetime(instant);
         let weekend = |day: Weekday| matches!(day, Weekday::Saturday | Weekday::Sunday);
         let hour = now.hour();
-        if !(hour >= EVENING || hour < MORNING || weekend(now.weekday())) {
+        if (MORNING..EVENING).contains(&hour) && !weekend(now.weekday()) {
             return Self { start: None };
         }
         let mut day = if hour >= EVENING {

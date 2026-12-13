@@ -358,6 +358,16 @@ impl CwdMarker {
     }
 }
 
+/// The main checkout of the linked worktree `root`: its `.git` is a file naming its git folder,
+/// whose `commondir` is the project's.
+fn main_checkout(root: &Path) -> Option<PathBuf> {
+    let pointer = std::fs::read_to_string(root.join(".git")).ok()?;
+    let gitdir = root.join(pointer.strip_prefix("gitdir:")?.trim());
+    let common = std::fs::read_to_string(gitdir.join("commondir")).ok()?;
+    let common = gitdir.join(common.trim()).canonicalize().ok()?;
+    Some(common.parent()?.to_path_buf())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -504,14 +514,4 @@ mod tests {
             "a failed command does not move"
         );
     }
-}
-
-/// The main checkout of the linked worktree `root`: its `.git` is a file naming its git folder,
-/// whose `commondir` is the project's.
-fn main_checkout(root: &Path) -> Option<PathBuf> {
-    let pointer = std::fs::read_to_string(root.join(".git")).ok()?;
-    let gitdir = root.join(pointer.strip_prefix("gitdir:")?.trim());
-    let common = std::fs::read_to_string(gitdir.join("commondir")).ok()?;
-    let common = gitdir.join(common.trim()).canonicalize().ok()?;
-    Some(common.parent()?.to_path_buf())
 }

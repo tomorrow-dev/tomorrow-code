@@ -828,12 +828,13 @@ impl Executor {
                     });
                     return Ok(());
                 }
-                if success && node.kind == NodeKind::Plan {
-                    if let Err(why) = self.take_plan(node) {
-                        success = false;
-                        rejected = Some(format!("the plan was rejected: {why}"));
-                        let _ = std::fs::write(self.rejection_file(node), &why);
-                    }
+                if success
+                    && node.kind == NodeKind::Plan
+                    && let Err(why) = self.take_plan(node)
+                {
+                    success = false;
+                    rejected = Some(format!("the plan was rejected: {why}"));
+                    let _ = std::fs::write(self.rejection_file(node), &why);
                 }
                 if node.kind == NodeKind::Review {
                     return self.judge(node, card, success);
@@ -4233,8 +4234,8 @@ mod tests {
     fn the_cause_of_a_failed_session_is_never_empty() {
         let rejected = Some("the plan was rejected: the key a is used twice".to_owned());
         assert_eq!(
-            Executor::end_cause(rejected.clone(), Some("boom")),
-            rejected.unwrap()
+            Executor::end_cause(rejected, Some("boom")),
+            "the plan was rejected: the key a is used twice"
         );
         assert_eq!(Executor::end_cause(None, Some("boom")), "boom");
         for card in [None, Some(""), Some("  ")] {

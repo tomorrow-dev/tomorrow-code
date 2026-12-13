@@ -550,7 +550,7 @@ mod tests {
                 .all(|m| m.parent.as_deref() == Some(parent.id.as_str()))
         );
         assert!(made.iter().all(|m| m.status == Status::Framing));
-        assert_eq!(made[0].after, [other.id.clone()]);
+        assert_eq!(made[0].after, std::slice::from_ref(&other.id));
         assert_eq!(made[1].after, [made[0].id.clone()]);
         sheet.subtasks.push(sub("Three", &["Two"]));
         store.set_sheet(&parent.id, sheet.clone()).unwrap();
