@@ -77,6 +77,8 @@ use std::time::Duration;
 
 use clap::{Args, Subcommand};
 
+#[doc(hidden)]
+pub use autonomy::bench::{Agent as BenchAgent, DeliveryBench};
 pub use client::{CallError, Client};
 pub use incidents::{IncidentKind, Incidents};
 pub use protocol::{DaemonStatus, Origin, RpcError, VERSION, format_uptime};

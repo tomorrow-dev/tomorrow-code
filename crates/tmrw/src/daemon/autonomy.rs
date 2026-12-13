@@ -1664,6 +1664,15 @@ impl Executor {
                     success: true,
                 });
             }
+            // The branch brings nothing the main branch lacks (its content landed there another
+            // way): never an empty delivery, nor an agent sent back to work for nothing.
+            Err(reason) if pr.worktree.is_some() && review::adds_nothing(&worktree) => {
+                self.log_line(&format!(
+                    "[autonomy] node {} brings nothing to merge ({reason}): satisfied by main",
+                    pr.id.0
+                ));
+                self.satisfied_by_main(pr, session)?;
+            }
             // Changes the person left in the project folder: only they can commit them or put
             // them aside, neither the agent nor a supervisor.
             Err(reason) if !review::dirty_files(&reason).is_empty() => {
@@ -6034,6 +6043,9 @@ mod tests {
         );
     }
 }
+
+#[path = "delivery_bench.rs"]
+pub(super) mod bench;
 
 #[cfg(test)]
 #[path = "pilot_scenarios.rs"]

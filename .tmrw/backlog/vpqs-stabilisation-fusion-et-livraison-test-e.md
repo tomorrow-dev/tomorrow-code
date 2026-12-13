@@ -1,7 +1,7 @@
 ---
 id: vpqs
 title: "Stabilisation : Fusion et livraison — test e2e + correction des défauts"
-status: todo
+status: done
 rank: zzzpk
 criteria:
   - {"text": "Revue, fusion locale et conflit mécanique (lockfile) : travail fusionné, branches et worktrees nettoyés, fusion vide refusée, décision de la personne appliquée.", "proof": "cargo test -p tmrw --test delivery"}
