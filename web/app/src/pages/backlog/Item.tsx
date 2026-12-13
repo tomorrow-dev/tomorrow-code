@@ -28,7 +28,7 @@ import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { dayLabel, ProjectTag, StatusIcon } from "./List";
 import { legacyMergeOf, MergeAsk, mergeOf } from "./MergeAsk";
-import { dueOf, GROUPS, type Group, groupOf } from "./rows";
+import { dueOf, GROUPS, type Group, groupOf, liveStatus } from "./rows";
 import { blockedWhy } from "./story";
 
 const SHOTS = [
@@ -242,7 +242,10 @@ export default function Item(props: {
   changed: () => void;
 }) {
   const item = () => props.item;
-  const group = () => GROUPS.find((g) => g.id === groupOf(item())) as (typeof GROUPS)[number];
+  /** The one state it shows, in its badge, its circle and its State field: « doing » once its work began. */
+  const status = () => liveStatus(item(), props.items, agents().length > 0);
+  const group = () =>
+    GROUPS.find((g) => g.id === groupOf({ ...item(), status: status() })) as (typeof GROUPS)[number];
   const due = () => dueOf(item(), props.milestone);
   const sessions = createMemo(() =>
     state.sessions
@@ -300,7 +303,10 @@ export default function Item(props: {
     });
   };
   const label = (s: BacklogStatus) =>
-    t(SETTABLE.find((x) => x.id === s)?.label ?? (s === "proposed" ? "wk.idea" : "kb.todo"));
+    t(
+      SETTABLE.find((x) => x.id === s)?.label ??
+        (s === "proposed" ? "wk.idea" : s === "framing" ? "kb.framing" : "kb.todo"),
+    );
   const setStatus = (to: BacklogStatus) => {
     const was = item().status;
     if (to === was) return Promise.resolve();
@@ -445,7 +451,8 @@ export default function Item(props: {
   const badge = () => {
     const parts = [t(group().label)];
     const m = merge();
-    if (m) parts.push(t("ip.step", { n: m.step, of: m.steps }));
+    if (m && merged() > 0) parts.push(t("ip.merged", { n: merged(), of: m.steps }));
+    else if (m) parts.push(t("ip.step", { n: m.step, of: m.steps }));
     if (merging()) parts.push(t("ip.waits_merge"));
     else if (validates()) parts.push(t("ip.waits_validation"));
     else if (waits().length > 0) parts.push(t("ip.waits_answer"));
@@ -511,7 +518,7 @@ export default function Item(props: {
       open
       onClose={props.close}
       title={<Rich text={item().title} />}
-      status={<StatusIcon item={item()} />}
+      status={<StatusIcon item={{ ...item(), status: status() }} />}
       menu={
         <ItemMenu
           session={sessions()[0]?.id}
@@ -701,9 +708,9 @@ export default function Item(props: {
           <dd>
             <Choice
               label={t("wk.state")}
-              value={label(item().status)}
+              value={label(status())}
               options={SETTABLE.map((s) => ({ id: s.id, label: t(s.label) }))}
-              current={item().status}
+              current={status()}
               pick={(id) => void setStatus(id as BacklogStatus)}
             />
           </dd>
@@ -875,7 +882,7 @@ export default function Item(props: {
       </Show>
 
       <div class="wk-acts">
-        <Show when={item().status === "todo" || item().status === "proposed"}>
+        <Show when={status() === "todo" || status() === "proposed"}>
           <button class="btn sm primary" type="button" onClick={() => void start()}>
             {t("wi.start")}
           </button>

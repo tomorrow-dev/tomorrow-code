@@ -1,5 +1,6 @@
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
+import type { BacklogStatus } from "../../gen/BacklogStatus";
 import type { Key } from "../../i18n";
 
 /** The seven things an item can be, in the order of urgency: what is said to the person, never the stored status. */
@@ -14,6 +15,25 @@ export const GROUPS: { id: Group; label: Key; dot: string }[] = [
   { id: "ideas", label: "wl.ideas", dot: "idea" },
   { id: "done", label: "wl.done", dot: "done" },
 ];
+
+/** The states of an item whose work has not begun, as its file says. */
+const UNSTARTED = new Set<BacklogStatus>(["framing", "ready", "todo"]);
+/** The steps that show its work began: one ran, waits for its merge, merged, failed or was put aside. */
+const STEP_BEGUN = new Set(["running", "waiting_decision", "done", "failed", "parked"]);
+/** The states of a sub-item that show the work of its parent began. */
+const SUB_BEGUN = new Set<BacklogStatus>(["doing", "test", "blocked", "done"]);
+
+/**
+ * The one state an item shows everywhere, its column, its badge and its sheet: its own, but « doing » once its work
+ * began while its file still says to frame or to do (a step ran, a sub-item moved, an agent works on it: `busy`).
+ */
+export const liveStatus = (i: BacklogItem, all: readonly BacklogItem[] = [], busy = false): BacklogStatus =>
+  UNSTARTED.has(i.status) &&
+  (busy ||
+    i.steps.some((s) => STEP_BEGUN.has(s.state)) ||
+    all.some((c) => c.parent === i.id && c.project === i.project && SUB_BEGUN.has(c.status)))
+    ? "doing"
+    : i.status;
 
 /** Ready for the person to validate: every step merged and every criterion proved. */
 export const reviewReady = (i: BacklogItem): boolean =>

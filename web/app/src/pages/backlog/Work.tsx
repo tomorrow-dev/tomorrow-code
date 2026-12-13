@@ -50,7 +50,7 @@ import List, {
 } from "./List";
 import { merge } from "./merge";
 import { paceOf, setLastPace } from "./pace";
-import { asChip, type Chip, decidedByYou, groupOf, inChip } from "./rows";
+import { asChip, type Chip, decidedByYou, groupOf, inChip, liveStatus } from "./rows";
 import { asScreen, asView, type Screen, VIEWS, type View } from "./work";
 import "./backlog.css";
 import "./work.css";
@@ -111,8 +111,10 @@ function Card(props: {
   menu?: ReturnType<ReturnType<typeof useActionMenu<BacklogItem>>["on"]>;
   /** Done and proved: the card carries its answer, Valider, as « À relire » says. */
   validate?: () => void;
+  /** The state it shows when its work began before its file says so (`liveStatus`). */
+  status?: BacklogStatus;
 }) {
-  const item = () => props.item;
+  const item = () => (props.status ? { ...props.item, status: props.status } : props.item);
   const subs = () => (props.all ?? []).filter((it) => it.parent === item().id);
   const subsDone = () => subs().filter((it) => it.status === "done").length;
   const live = () => workingOn(state.sessions, item().project, item().id);
@@ -418,16 +420,29 @@ export default function Work() {
   const total = () => BOARD.reduce((n, c) => n + count(c), 0);
   const ready = () => BOARD.every((c) => board.cols()[c].ready);
   const failed = () => BOARD.every((c) => board.cols()[c].error);
+  /** The state a card shows: « doing » once its work began, whatever its file still says. */
+  const live = (i: BacklogItem): BacklogStatus =>
+    liveStatus(i, loaded(), workingOn(state.sessions, i.project, i.id).length > 0);
+  /** The cards whose work began while their file says to frame or to do: they show in « En cours ». */
+  const begun = createMemo(() =>
+    BOARD.filter((c) => c !== "doing" && c !== "test").flatMap((c) =>
+      shown(c).filter((i) => live(i) === "doing"),
+    ),
+  );
   /** The cards of a lane: in « En cours », what is in progress, then to review, then blocked. */
   const laneItems = (lane: BacklogColumn): BacklogItem[] =>
     lane === "doing"
       ? [
           ...shown("doing").filter((i) => i.status !== "blocked"),
+          ...begun(),
           ...shown("test"),
           ...shown("doing").filter((i) => i.status === "blocked"),
         ]
-      : shown(lane);
-  const laneCount = (lane: BacklogColumn) => laneColumns(lane).reduce((n, c) => n + count(c), 0);
+      : shown(lane).filter((i) => !begun().includes(i));
+  /** The count of a lane, the cards that moved to « En cours » counted there. */
+  const laneCount = (lane: BacklogColumn) =>
+    laneColumns(lane).reduce((n, c) => n + count(c), 0) +
+    (lane === "doing" ? begun().length : -begun().filter((i) => laneOf(i.status) === lane).length);
   const laneReady = (lane: BacklogColumn) => laneColumns(lane).every((c) => board.cols()[c].ready);
   const laneLoading = (lane: BacklogColumn) => laneColumns(lane).some((c) => board.cols()[c].loading);
   const empty = () => ready() && !failed() && total() === 0 && !whole() && milestones().length === 0;
@@ -1166,6 +1181,7 @@ export default function Work() {
                             {(item) => (
                               <Card
                                 item={item}
+                                status={live(item)}
                                 forYou={yourIds().has(item.id)}
                                 showProject={!project()}
                                 dragging={drag()?.id === item.id}
