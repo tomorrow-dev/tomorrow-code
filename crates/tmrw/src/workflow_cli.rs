@@ -19,6 +19,15 @@ use tokio::sync::Semaphore;
 /// The session the journal files the runs of this command under: a run resumes only there.
 const SESSION: &str = "tmrw-workflow";
 
+/// The variable through which the daemon names the run of the workflow a job of its own runs, so
+/// that it can resume that run when it starts the job again.
+pub(crate) const RUN_VAR: &str = "TMRW_WORKFLOW_RUN";
+
+/// The run of the workflow the daemon's job `job` runs.
+pub(crate) fn run_of_job(job: &str) -> String {
+    format!("wf_{job}")
+}
+
 #[derive(Debug, Args)]
 pub struct WorkflowArgs {
     /// The script file, or the name of a workflow of `.claude/workflows` (the project's, then
@@ -88,10 +97,19 @@ impl WorkflowArgs {
             None => json!({}),
         };
         let journal = Journal::open(dirs.data().join("journal.db")).map_err(|e| e.to_string())?;
+        let own = std::env::var(RUN_VAR).ok().filter(|run| !run.is_empty());
         let (run, prior) = match &self.resume {
+            // The daemon starts its job again only once the worker ended: the run it named and
+            // still marked running was cut, its calls are taken up.
+            Some(run) if own.as_deref() == Some(run.as_str()) => (
+                run.clone(),
+                journal
+                    .workflow_calls(SESSION, run)
+                    .map_err(|e| e.to_string())?,
+            ),
             Some(run) => (run.clone(), journal.resumable_workflow_calls(SESSION, run)?),
             None => (
-                format!("wf_{}", crate::session::uuid().replace('-', "")),
+                own.unwrap_or_else(|| format!("wf_{}", crate::session::uuid().replace('-', ""))),
                 Vec::new(),
             ),
         };
@@ -283,6 +301,7 @@ impl AgentLauncher for Children {
                 .args(&argv)
                 .current_dir(&self.cwd)
                 .env_remove("TMRW_JOB_ID")
+                .env_remove(RUN_VAR)
                 .stdin(Stdio::null())
                 .stderr(Stdio::null())
                 .kill_on_drop(true)

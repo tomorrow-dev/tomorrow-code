@@ -202,7 +202,15 @@ impl Launch {
         set_flag(&mut self.args, flag, value);
     }
 
+    /// A workflow is no session: it takes neither `--resume` nor a prompt.
+    fn workflow(&self) -> bool {
+        self.args.iter().any(|arg| arg == "workflow")
+    }
+
     fn argv(&self) -> Vec<String> {
+        if self.workflow() {
+            return self.workflow_argv();
+        }
         let mut argv = Vec::new();
         match &self.resume_from {
             Some(from) if *from == self.id => argv.extend(["--resume".to_owned(), from.clone()]),
@@ -216,13 +224,40 @@ impl Launch {
             None => argv.extend(["--session-id".to_owned(), self.id.clone()]),
         }
         argv.extend(self.args.iter().cloned());
-        // A workflow is no session: its name stays on its card.
-        let workflow = self.args.iter().any(|arg| arg == "workflow");
-        if let Some(name) = self.name.as_ref().filter(|_| !workflow) {
+        if let Some(name) = &self.name {
             argv.extend(["--name".to_owned(), name.clone()]);
         }
         argv.extend(self.prompt.iter().cloned());
         argv
+    }
+
+    /// A workflow started again under its own id resumes its run, which [`Self::env`] names
+    /// after the job: the `agent()` calls it got are not played again. Its name stays on its card.
+    fn workflow_argv(&self) -> Vec<String> {
+        let mut argv = vec!["--session-id".to_owned(), self.id.clone()];
+        argv.extend(self.args.iter().cloned());
+        if self.resume_from.as_deref() == Some(self.id.as_str()) {
+            argv.extend([
+                "--resume".to_owned(),
+                crate::workflow_cli::run_of_job(&self.id),
+            ]);
+        }
+        argv
+    }
+
+    /// The variables of the worker: its job, and the run of its workflow.
+    fn env(&self) -> Vec<(String, String)> {
+        let mut env = self.env.clone();
+        let workflow = crate::workflow_cli::RUN_VAR;
+        env.retain(|(name, _)| name != "TMRW_JOB_ID" && name != workflow);
+        env.push(("TMRW_JOB_ID".to_owned(), self.id.clone()));
+        if self.workflow() {
+            env.push((
+                workflow.to_owned(),
+                crate::workflow_cli::run_of_job(&self.id),
+            ));
+        }
+        env
     }
 }
 
@@ -764,9 +799,7 @@ impl Jobs {
     }
 
     fn start_worker(self: &Arc<Self>, launch: &Launch) -> Result<Worker, RpcError> {
-        let mut env = launch.env.clone();
-        env.retain(|(name, _)| name != "TMRW_JOB_ID");
-        env.push(("TMRW_JOB_ID".to_owned(), launch.id.clone()));
+        let mut env = launch.env();
         if !env.iter().any(|(name, _)| name == "TERM") {
             env.push(("TERM".to_owned(), "xterm-256color".to_owned()));
         }
@@ -1708,5 +1741,58 @@ mod tests {
                 "router"
             ]
         );
+    }
+
+    /// The step of an item cut by a restart of the daemon: `recover` starts it again under its id
+    /// with a word to go on. A workflow takes no prompt: its command line must still parse, and
+    /// resume the run named after the job (seen on the VPS: `unexpected argument 'Go on…'`).
+    #[test]
+    fn a_workflow_started_again_resumes_its_run_and_parses() {
+        let mut launch = Launch {
+            id: "job-1".to_owned(),
+            name: Some("step".to_owned()),
+            cwd: PathBuf::from("/p"),
+            exe: PathBuf::from("/bin/true"),
+            args: ["--ticket", "tracked:/p#item:a1", "--account=perso"]
+                .map(str::to_owned)
+                .into_iter()
+                .chain(super::super::item_script::argv(
+                    "item.js",
+                    "# Task",
+                    "m",
+                    Some("tracked:/p#item:a1"),
+                ))
+                .chain(["--permission-mode=bypassPermissions".to_owned()])
+                .collect(),
+            prompt: Some(CONTINUE.to_owned()),
+            env: vec![("TMRW_JOB_ID".to_owned(), "other".to_owned())],
+            resume_from: Some("job-1".to_owned()),
+        };
+        let run = crate::workflow_cli::run_of_job("job-1");
+        let parsed = |launch: &Launch| {
+            let cli =
+                crate::cli::Cli::read(std::iter::once("tmrw".to_owned()).chain(launch.argv()))
+                    .unwrap_or_else(|error| panic!("{:?}: {error}", launch.argv()));
+            match cli.command {
+                Some(crate::cli::Command::Workflow(args)) => args,
+                other => panic!("not a workflow: {other:?}"),
+            }
+        };
+        let args = parsed(&launch);
+        assert_eq!(args.script, "item.js");
+        assert_eq!(args.resume.as_deref(), Some(run.as_str()));
+        assert!(
+            launch
+                .env()
+                .contains(&("TMRW_JOB_ID".to_owned(), "job-1".to_owned()))
+        );
+        assert!(
+            launch
+                .env()
+                .contains(&(crate::workflow_cli::RUN_VAR.to_owned(), run))
+        );
+        launch.resume_from = None;
+        launch.prompt = None;
+        assert_eq!(parsed(&launch).resume, None, "a first start makes its run");
     }
 }
