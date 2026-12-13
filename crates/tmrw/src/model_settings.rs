@@ -86,7 +86,7 @@ impl ModelSettings {
         settings
     }
 
-    fn read_from(root: &Path, tmrw_dir: &Path, claude_dir: Option<&Path>) -> Self {
+    pub(crate) fn read_from(root: &Path, tmrw_dir: &Path, claude_dir: Option<&Path>) -> Self {
         let legacy = tmrw_dir.join("settings.json");
         let mut settings = Self::default();
         if let Some(json) = std::fs::read_to_string(&legacy)

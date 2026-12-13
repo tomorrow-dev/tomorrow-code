@@ -5280,12 +5280,15 @@ fn archived_page(path: &Path, id: &str) -> Option<SessionProjection> {
     Some(SessionProjection::replay(identity, &messages, true))
 }
 
-/// The model a worker was started on: its `--model`, else the default of the daemon.
-fn started_model(args: &[String]) -> String {
-    args.iter()
+/// The model a worker was started on: its `--model`, else the `model` of the settings of its
+/// folder, aliases expanded as the session expands them; the default of tmrw without either.
+fn started_model(args: &[String], settings: &crate::model_settings::ModelSettings) -> String {
+    let mut cli = <crate::cli::Cli as clap::Parser>::parse_from(["tmrw"]);
+    cli.model = args
+        .iter()
         .position(|arg| arg == "--model")
-        .and_then(|at| args.get(at + 1).cloned())
-        .unwrap_or_else(tmrw_config::default_model)
+        .and_then(|at| args.get(at + 1).cloned());
+    cli.model_name_or(settings.default_model(), settings.oss_provider())
 }
 
 /// The model the session last called, from its journal; empty before its first call.
@@ -5302,7 +5305,13 @@ fn identity(card: &Card) -> SessionIdentity {
         title: title_of(card),
         project: super::backlog::project_of(&card.cwd).display().to_string(),
         account: super::quota::account_flag(&card.args).unwrap_or_default(),
-        model: started_model(&card.args),
+        model: tmrw_config::Dirs::from_env().map_or_else(
+            |_| tmrw_config::default_model(),
+            |dirs| {
+                let settings = crate::model_settings::ModelSettings::read(&card.cwd, dirs.config());
+                started_model(&card.args, &settings)
+            },
+        ),
         host: String::new(),
         worktree: card.cwd.display().to_string(),
         journal: String::new(),
@@ -6013,10 +6022,16 @@ mod inbox_tests {
         assert_eq!(channel, json!({"choice": "retry", "text": "vite"}));
     }
     #[test]
-    fn a_worker_runs_on_its_model_option_else_the_default() {
+    fn a_worker_runs_on_its_model_option_else_the_model_of_the_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let tmrw = dir.path().join("tmrw");
+        let none = crate::model_settings::ModelSettings::read_from(dir.path(), &tmrw, None);
         let args = ["--model".to_owned(), "demo/model".to_owned()];
-        assert_eq!(started_model(&args), "demo/model");
-        assert_eq!(started_model(&[]), tmrw_config::default_model());
+        assert_eq!(started_model(&args, &none), "demo/model");
+        std::fs::create_dir_all(&tmrw).unwrap();
+        std::fs::write(tmrw.join("tmrw.jsonc"), r#"{"model": "opus"}"#).unwrap();
+        let opus = crate::model_settings::ModelSettings::read_from(dir.path(), &tmrw, None);
+        assert!(started_model(&[], &opus).contains("opus"), "the settings' model, not Sonnet");
     }
 
     #[test]
