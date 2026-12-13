@@ -577,7 +577,7 @@ impl Pilot {
     /// The report left once when nothing is left to do and nothing is in flight, on autopilot;
     /// `None` while there is work, or once said until an item starts again.
     fn standby(&mut self, graph: &TaskGraph, filed: bool) -> Option<String> {
-        if filed || !self.idle.starts_with(NOTHING_OPEN) || self.in_flight(graph) > 0 {
+        if filed || !self.nothing_left() || self.in_flight(graph) > 0 {
             self.asleep &= !filed;
             return None;
         }
@@ -596,6 +596,12 @@ impl Pilot {
         Some(format!(
             "Nothing left to do: {delivered} item(s) delivered; the pilot stands by until a new item is ready"
         ))
+    }
+
+    /// Whether the last `advance` found nothing left to take: every item delivered or
+    /// proposed. An item that waits for one not delivered yet is not « nothing left ».
+    fn nothing_left(&self) -> bool {
+        self.idle == NOTHING_LEFT
     }
 
     fn idle_reason(&self) -> &str {
@@ -1626,6 +1632,33 @@ mod tests {
         lane.go = &|_| true;
         pilots.advance(&mut graph, &lane).await.unwrap();
         assert_eq!(graph.nodes().count(), 1);
+    }
+
+    /// Seen in the e2e: between the merge of A and its item marked done, B (after A) is not open
+    /// yet; the pilot left « Nothing left to do » and stood by.
+    #[tokio::test]
+    async fn an_item_waiting_for_its_predecessor_is_not_nothing_left() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        put_item(&root, "aaaa", "a", "doing", "", "Alpha");
+        put_item(&root, "bbbb", "b", "todo", "aaaa", "Beta");
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilot = Pilot::new(root.clone());
+        pilot
+            .advance(&mut graph, |_| true, 4, false, &[])
+            .await
+            .unwrap();
+        assert!(pilot.idle_reason().starts_with(NOTHING_OPEN));
+        assert!(!pilot.nothing_left(), "{}", pilot.idle_reason());
+        assert_eq!(pilot.standby(&graph, false), None);
+
+        put_item(&root, "aaaa", "a", "done", "", "Alpha");
+        put_item(&root, "bbbb", "b", "done", "aaaa", "Beta");
+        pilot
+            .advance(&mut graph, |_| true, 4, false, &[])
+            .await
+            .unwrap();
+        assert!(pilot.nothing_left(), "{}", pilot.idle_reason());
     }
 
     #[test]
