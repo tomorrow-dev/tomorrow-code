@@ -146,11 +146,13 @@ pub(super) fn run_proofs(
     env: &[(String, String)],
 ) -> Result<Vec<RedProof>, tmrw_store::Error> {
     let mut red = Vec::new();
+    let view = BranchView::of(worktree);
     for criterion in criteria {
         let Some(command) = &criterion.proof_command else {
             continue;
         };
-        let (outcome, output) = Proof::told(command, worktree, env);
+        let script = BranchView::script(view.as_ref(), command);
+        let (outcome, output) = Proof::told(&script, worktree, env);
         let passes = outcome == Proof::Passes;
         ledger.record_proof(mission, &criterion.id, passes)?;
         let said = match &outcome {
@@ -253,6 +255,108 @@ pub(super) fn adds_nothing(worktree: &Path) -> bool {
             clean && merged.lines().next().map(str::trim) == Some(tree.trim())
         }
         _ => false,
+    }
+}
+
+/// What the `git` of a proof of a step sees: the branch of the step against its base, `.tmrw`
+/// aside. A proof reads « the diff touches only X » (`git diff --name-only HEAD`) while the step
+/// commits its work (lp7a: probe 4o36 blocked twice on an empty diff). The proof's `git` runs on a
+/// git dir of its own, sharing the objects and refs of the repository, whose `HEAD` is the base
+/// of the step with the `.tmrw` of the branch: the worktree and its branch are never touched.
+pub(super) struct BranchView {
+    dir: tempfile::TempDir,
+    worktree: PathBuf,
+}
+
+impl BranchView {
+    /// The view of the branch of `worktree`; `None` when git cannot tell its base.
+    pub(super) fn of(worktree: &Path) -> Option<Self> {
+        let base = merge_base(worktree)?;
+        let paths = git(
+            worktree,
+            &[
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-common-dir",
+                "--git-path",
+                "index",
+            ],
+        )?;
+        let mut paths = paths.lines();
+        let (common, index) = (paths.next()?, paths.next()?);
+        let dir = tempfile::Builder::new()
+            .prefix("tmrw-proof-git")
+            .tempdir()
+            .ok()?;
+        let head = Self::base_commit(worktree, &base, dir.path())?;
+        std::fs::write(dir.path().join("commondir"), format!("{common}\n")).ok()?;
+        std::fs::write(dir.path().join("HEAD"), format!("{head}\n")).ok()?;
+        std::fs::write(dir.path().join("exclude"), "/.tmrw/\n").ok()?;
+        let _ = std::fs::copy(index, dir.path().join("index"));
+        Some(Self {
+            dir,
+            worktree: worktree.to_path_buf(),
+        })
+    }
+
+    /// A commit of the tree of `base` with the `.tmrw` of the branch: what the step committed
+    /// under `.tmrw` is no change of its diff.
+    fn base_commit(worktree: &Path, base: &str, scratch: &Path) -> Option<String> {
+        let index = scratch.join("base-index");
+        let run = |args: &[&str]| {
+            Command::new("git")
+                .arg("-C")
+                .arg(worktree)
+                .env("GIT_INDEX_FILE", &index)
+                .envs([
+                    ("GIT_AUTHOR_NAME", "tmrw"),
+                    ("GIT_AUTHOR_EMAIL", "tmrw@localhost"),
+                    ("GIT_COMMITTER_NAME", "tmrw"),
+                    ("GIT_COMMITTER_EMAIL", "tmrw@localhost"),
+                ])
+                .args(args)
+                .output()
+                .ok()
+                .filter(|output| output.status.success())
+                .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+        };
+        run(&["read-tree", base])?;
+        run(&[
+            "rm",
+            "-r",
+            "-q",
+            "-f",
+            "--cached",
+            "--ignore-unmatch",
+            "--",
+            ".tmrw",
+        ])?;
+        if run(&["rev-parse", "--verify", "-q", "HEAD:.tmrw"]).is_some() {
+            run(&["read-tree", "--prefix=.tmrw/", "HEAD:.tmrw"])?;
+        }
+        let tree = run(&["write-tree"])?;
+        let commit = run(&["commit-tree", &tree, "-p", base, "-m", "base of the step"])?;
+        let _ = std::fs::remove_file(&index);
+        Some(commit)
+    }
+
+    /// `command` with its `git` on the view: a shell function, so only the git the proof calls
+    /// itself sees it, never the git of the programs it runs (tests making repositories of their
+    /// own). Without a view, `command` as it is.
+    pub(super) fn script(view: Option<&Self>, command: &str) -> String {
+        let Some(view) = view else {
+            return command.to_owned();
+        };
+        let quote =
+            |path: &Path| format!("'{}'", path.display().to_string().replace('\'', r"'\''"));
+        let dir = view.dir.path();
+        format!(
+            "git() {{ GIT_DIR={} GIT_WORK_TREE={} GIT_CONFIG_COUNT=1 \
+             GIT_CONFIG_KEY_0=core.excludesFile GIT_CONFIG_VALUE_0={} command git \"$@\"; }}\n{command}",
+            quote(dir),
+            quote(&view.worktree),
+            quote(&dir.join("exclude")),
+        )
     }
 }
 

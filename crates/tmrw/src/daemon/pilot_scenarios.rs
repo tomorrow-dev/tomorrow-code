@@ -2156,5 +2156,41 @@ fn a_success_clears_the_mark_of_a_session_that_failed_at_once() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
+/// 51. lp7a (probe 4o36 on the VPS, blocked « same failure twice »): the proof « the diff touches
+///     only probe.txt » read `git diff --name-only HEAD`, empty once the step committed its work.
+///     The git of a proof sees the branch of the step against its base, `.tmrw` aside.
+#[test]
+fn a_proof_on_the_diff_judges_the_branch_against_its_base_without_tmrw() {
+    let mut bench = Bench::new();
+    let id = bench.item("Diff proof", &[]);
+    proved_by(
+        &bench,
+        &id,
+        &format!(
+            "test \"$(git diff --name-only HEAD)\" = \"{id}.txt\" \
+             && test -z \"$(git status --porcelain --untracked-files=all -- .tmrw)\""
+        ),
+    );
+    let step = bench.file(&id);
+    let tree = PathBuf::from(bench.node(step).worktree.unwrap());
+    std::fs::create_dir_all(tree.join(".tmrw/notes")).unwrap();
+    std::fs::write(
+        tree.join(".tmrw/notes/step.md"),
+        "committed with the work\n",
+    )
+    .unwrap();
+    bench.work(step);
+    std::fs::write(tree.join(".tmrw/notes/left.md"), "left untracked\n").unwrap();
+    bench.end(step, false, None);
+    assert_ne!(
+        bench.node(step).state,
+        NodeState::Ready,
+        "not taken up again"
+    );
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

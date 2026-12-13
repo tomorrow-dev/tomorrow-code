@@ -1,7 +1,7 @@
 ---
 id: lp7a
 title: "Sonde · la preuve « le diff ne touche que probe.txt » échoue alors que la branche ne touche que probe.txt"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
 ---

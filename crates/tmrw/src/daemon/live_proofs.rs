@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
-use super::review::Proof;
+use super::review::{BranchView, Proof};
 use tmrw_store::{Criterion, MissionLedger};
 
 /// One run of the proofs of a step: where it runs and what it proves.
@@ -77,11 +77,13 @@ impl ProofRun {
         let Ok(ledger) = MissionLedger::open(&self.journal) else {
             return;
         };
+        let view = BranchView::of(&self.worktree);
         for criterion in self.criteria {
             let Some(command) = &criterion.proof_command else {
                 continue;
             };
-            let outcome = Proof::run(command, &self.worktree, &self.env);
+            let script = BranchView::script(view.as_ref(), command);
+            let outcome = Proof::run(&script, &self.worktree, &self.env);
             let _ = ledger.record_proof(&self.mission, &criterion.id, outcome == Proof::Passes);
         }
         if let Some(command) = super::review::first_failing(&self.tests, &self.worktree, &self.env)
