@@ -156,6 +156,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "autopilot.quotaBudget",
+        l("Budget de quota (%)", "Quota budget (%)"),
+        l(
+            "Part de la fenêtre du compte par défaut au-delà de laquelle l'Autopilot se met en pause.",
+            "Share of the default account's window past which the Autopilot pauses.",
+        ),
+        l("Aucun", "None"),
+        NONE,
+    ),
+    entry(
         "autopilot.dayBudget",
         l("Budget du jour ($)", "Day budget ($)"),
         l(

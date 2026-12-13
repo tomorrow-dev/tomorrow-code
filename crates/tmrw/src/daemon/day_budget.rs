@@ -57,6 +57,33 @@ impl DayBudget {
     }
 }
 
+/// Where the default account's fullest window stands against `autopilot.quotaBudget`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct QuotaBudget {
+    fullest: f64,
+    percent: u64,
+}
+
+impl QuotaBudget {
+    /// `fullest` from 0 to 1, `percent` the budget; 0 is no budget.
+    pub(super) fn new(fullest: f64, percent: u64) -> Self {
+        Self { fullest, percent }
+    }
+
+    /// Whether the window is past the budget: the pilot starts nothing until it reopens.
+    pub(super) fn spent_out(self) -> bool {
+        self.percent > 0 && self.fullest * 100.0 >= self.percent as f64
+    }
+
+    pub(super) fn note(self) -> String {
+        let used = (self.fullest * 100.0).round() as u64;
+        format!(
+            "paused: the default account's window is at {used} %, past the {} % quota budget; it starts again when it reopens",
+            self.percent
+        )
+    }
+}
+
 /// The hours `(from, to)` in which a pilot may start work (`autopilot.hours`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Hours {
@@ -96,6 +123,14 @@ impl Hours {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quota_budget_pauses_past_its_percent() {
+        assert!(!QuotaBudget::new(0.9, 0).spent_out());
+        assert!(!QuotaBudget::new(0.59, 60).spent_out());
+        assert!(QuotaBudget::new(0.6, 60).spent_out());
+        assert!(QuotaBudget::new(0.6, 60).note().contains("60 %"));
+    }
 
     #[test]
     fn hours_hold_within_and_across_midnight() {

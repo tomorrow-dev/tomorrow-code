@@ -732,6 +732,7 @@ struct Settings {
     autopilot_default: Result<Option<bool>, ConfigError>,
     off_hours_budget: Result<Option<u64>, ConfigError>,
     day_budget: Result<Option<u64>, ConfigError>,
+    quota_budget: Result<Option<u64>, ConfigError>,
     autopilot_hours: Result<Option<(u8, u8)>, ConfigError>,
     fleet_external: Result<Option<String>, ConfigError>,
 }
@@ -942,6 +943,18 @@ impl Settings {
                         file: file.into(),
                         field: "autopilot.dayBudget".into(),
                         expected: "a whole number of dollars from 0 (no budget) to 10000",
+                    }),
+            },
+            quota_budget: match &value["autopilot"]["quotaBudget"] {
+                Value::Null => Ok(None),
+                other => other
+                    .as_u64()
+                    .filter(|percent| *percent <= 100)
+                    .map(Some)
+                    .ok_or_else(|| ConfigError::Context {
+                        file: file.into(),
+                        field: "autopilot.quotaBudget".into(),
+                        expected: "a whole percent from 0 (no budget) to 100",
                     }),
             },
             autopilot_hours: match &value["autopilot"]["hours"] {
@@ -1350,6 +1363,18 @@ impl Config {
         for layer in &self.layers {
             if let Some(dollars) = layer.settings()?.day_budget.as_ref()? {
                 return Ok(*dollars);
+            }
+        }
+        Ok(0)
+    }
+
+    /// `autopilot.quotaBudget` of the nearest file that sets it: the percent of the default
+    /// account's fullest window past which the pilot of the project starts nothing; 0 or unset,
+    /// no budget.
+    pub fn quota_budget(&self) -> Result<u64, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(percent) = layer.settings()?.quota_budget.as_ref()? {
+                return Ok(*percent);
             }
         }
         Ok(0)

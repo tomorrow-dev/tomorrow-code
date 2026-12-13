@@ -508,7 +508,7 @@ impl Executor {
     /// person's default account has used half its window (the rest is theirs); back in the day, the
     /// report of the night each project worked, left as its note. In the day, the projects
     /// whose `autopilot.dayBudget` is spent pause, warned by a note from 80 %; at any hour, the
-    /// projects outside their `autopilot.hours` pause, said by a note.
+    /// projects past their `autopilot.quotaBudget` of the default account, and those outside their `autopilot.hours` pause, said by a note.
     fn settle_nights(
         &self,
         file: &super::autopilot::ModesFile,
@@ -520,12 +520,13 @@ impl Executor {
         };
         let dirs = tmrw_config::Dirs::from_env().ok();
         let mut spent_out = BTreeSet::new();
-        let person_needs = off.start().is_some() && {
-            let now = super::quota::now();
-            super::quota::rooms(self.registry.path(), now)
-                .iter()
-                .any(|room| room.default && super::off_hours::OffHours::person_needs(room.fullest))
-        };
+        let default_fullest = super::quota::rooms(self.registry.path(), super::quota::now())
+            .iter()
+            .filter(|room| room.default)
+            .map(|room| room.fullest)
+            .fold(0.0, f64::max);
+        let person_needs =
+            off.start().is_some() && super::off_hours::OffHours::person_needs(default_fullest);
         for root in self.pilots.roots() {
             let key = root.display().to_string();
             let budget = dirs.as_ref().map_or(0, |dirs| {
@@ -574,6 +575,19 @@ impl Executor {
                 if day.spent_out() {
                     spent_out.insert(root.clone());
                 }
+            }
+            let percent = dirs.as_ref().map_or(0, |dirs| {
+                tmrw_config::Config::load(&root, dirs.config())
+                    .quota_budget()
+                    .unwrap_or(0)
+            });
+            let quota = super::day_budget::QuotaBudget::new(default_fullest, percent);
+            if quota.spent_out() {
+                let note = quota.note();
+                if modes.note(&key) != Some(note.as_str()) {
+                    let _ = file.set_note(&key, &note);
+                }
+                spent_out.insert(root.clone());
             }
             let hours = dirs.as_ref().and_then(|dirs| {
                 tmrw_config::Config::load(&root, dirs.config())
