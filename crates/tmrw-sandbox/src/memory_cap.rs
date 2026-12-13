@@ -222,6 +222,57 @@ impl MemoryCap {
     }
 }
 
+/// The cgroup of a service whose daemon systemd started in its root, not in the keeper:
+/// `DelegateSubgroup=` needs systemd 254, older ones (Debian 12, Ubuntu 22.04) ignore it. Once the
+/// commands hand the memory controller down, cgroup v2 refuses any process in that root, so the
+/// next start of the service would fail (`Device or resource busy`) while commands of the sessions
+/// are left. The daemon moves itself to the keeper at its start, and gives the controller back
+/// when it stops.
+#[derive(Debug)]
+pub struct ServiceRoot {
+    root: PathBuf,
+}
+
+impl ServiceRoot {
+    /// Moves this process to the keeper when it runs in the root of its cgroup v2; `None` when it
+    /// already is in the keeper (systemd 254 and later), or under cgroup v1, which has no such rule.
+    #[cfg(target_os = "linux")]
+    pub fn enter() -> Option<Self> {
+        let own = std::fs::read_to_string("/proc/self/cgroup").ok()?;
+        if v1_memory_path(&own).is_some() {
+            return None;
+        }
+        let path = unified_path(&own)?;
+        let root = Path::new("/sys/fs/cgroup").join(path.trim_start_matches('/'));
+        Self::enter_at(root, std::process::id())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub fn enter() -> Option<Self> {
+        None
+    }
+
+    /// [`Self::enter`] for the process `pid` in the cgroup `own`.
+    fn enter_at(own: PathBuf, pid: u32) -> Option<Self> {
+        if own.file_name().and_then(|name| name.to_str()) == Some(KEEPER) {
+            return None;
+        }
+        let keeper = own.join(KEEPER);
+        match std::fs::create_dir(&keeper) {
+            Err(err) if err.kind() != std::io::ErrorKind::AlreadyExists => return None,
+            _ => {}
+        }
+        write(&keeper.join("cgroup.procs"), &pid.to_string()).ok()?;
+        Some(Self { root: own })
+    }
+
+    /// Gives the memory controller back to the root, so that systemd can start the next daemon
+    /// there; the commands left keep running, without their cap until a session sets it again.
+    pub fn leave(&self) {
+        let _ = write(&self.root.join("cgroup.subtree_control"), "-memory");
+    }
+}
+
 /// The kills of a cap counted when a command started.
 #[derive(Debug)]
 pub struct CapWatch {
@@ -573,6 +624,35 @@ mod tests {
         assert_eq!(
             Hierarchy::new(parent.to_path_buf(), Version::V2).parent,
             parent
+        );
+    }
+
+    /// systemd before 254 starts the daemon in the root of the service: it moves to the keeper,
+    /// and gives the memory controller back as it stops, or the next start fails with EBUSY.
+    #[test]
+    fn a_daemon_started_in_the_root_of_its_service_moves_to_the_keeper_and_frees_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = dir.path().join("tmrw.service");
+        std::fs::create_dir(&service).unwrap();
+        std::fs::write(service.join("cgroup.subtree_control"), "memory").unwrap();
+        let root = ServiceRoot::enter_at(service.clone(), 4242).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(service.join(KEEPER).join("cgroup.procs")).unwrap(),
+            "4242"
+        );
+        assert_eq!(
+            Hierarchy::new(service.join(KEEPER), Version::V2).parent,
+            service,
+            "the commands go beside the keeper"
+        );
+        root.leave();
+        assert_eq!(
+            std::fs::read_to_string(service.join("cgroup.subtree_control")).unwrap(),
+            "-memory"
+        );
+        assert!(
+            ServiceRoot::enter_at(service.join(KEEPER), 4242).is_none(),
+            "systemd 254 started it in the keeper: nothing to do"
         );
     }
 

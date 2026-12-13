@@ -504,6 +504,11 @@ async fn run_supervisor(paths: DaemonPaths, origin: Origin, err: &mut impl Write
             return 1;
         }
     };
+    // systemd before 254 starts the service in its root, which the memory cap of the commands
+    // would leave refusing the next start.
+    let root = (origin == Origin::Service)
+        .then(tmrw_sandbox::ServiceRoot::enter)
+        .flatten();
     if let Some(journal) = &supervisor.paths().journal {
         Incidents::at(journal).watch_panics();
     }
@@ -515,6 +520,9 @@ async fn run_supervisor(paths: DaemonPaths, origin: Origin, err: &mut impl Write
         supervisor.paths().log().display()
     );
     let restart = supervisor.serve().await;
+    if let Some(root) = root {
+        root.leave();
+    }
     if origin == Origin::Transient {
         let _ = writeln!(err, "{}", service::TRANSIENT_STOP);
     }
