@@ -6331,6 +6331,7 @@ mod tests {
     }
 }
 
+#[cfg(any(test, feature = "delivery-bench"))]
 #[path = "delivery_bench.rs"]
 pub(super) mod bench;
 

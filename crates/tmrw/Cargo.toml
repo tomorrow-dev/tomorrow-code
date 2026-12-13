@@ -15,6 +15,8 @@ workspace = true
 # Embeds the built web client (`pnpm -C web/app build` first). Without it the daemon serves a page
 # that says how to build it, so `cargo build` never needs Node.
 web = ["tmrw-web/front"]
+# The bench of the delivery scenarios (`DeliveryBench`), for the tests only: never in the binary.
+delivery-bench = []
 
 [dependencies]
 async-trait.workspace = true
@@ -66,6 +68,8 @@ minisign-verify.workspace = true
 rusqlite.workspace = true
 
 [dev-dependencies]
+# The delivery test drives the executor through its bench, which only the tests compile.
+tmrw = { path = ".", features = ["delivery-bench"] }
 tmrw-provider = { workspace = true, features = ["bench"] }
 tokio = { workspace = true, features = ["io-util", "net"] }
 

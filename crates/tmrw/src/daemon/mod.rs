@@ -88,6 +88,7 @@ pub fn handles_signals() -> bool {
     OWN_SIGNALS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+#[cfg(any(test, feature = "delivery-bench"))]
 #[doc(hidden)]
 pub use autonomy::bench::{Agent as BenchAgent, DeliveryBench};
 pub use client::{CallError, Client};
