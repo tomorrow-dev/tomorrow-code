@@ -1408,3 +1408,8 @@
     display: none;
   }
 }
+
+.wk-card-subs {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}

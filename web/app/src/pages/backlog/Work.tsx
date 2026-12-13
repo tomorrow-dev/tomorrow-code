@@ -90,6 +90,8 @@ function Card(props: {
   all?: BacklogItem[];
 }) {
   const item = () => props.item;
+  const subs = () => (props.all ?? []).filter((it) => it.parent === item().id);
+  const subsDone = () => subs().filter((it) => it.status === "done").length;
   return (
     <div
       class="wk-card"
@@ -113,6 +115,11 @@ function Card(props: {
           <ProjectTag id={item().project} />
         </Show>
         <ItemBadge item={item()} all={props.all} />
+        <Show when={subs().length > 0}>
+          <span class="wk-card-subs" title={t("wk.subs", { done: subsDone(), total: subs().length })}>
+            {subsDone()}/{subs().length}
+          </span>
+        </Show>
         <ItemCost item={item()} />
         <When at={item().updated_at} />
       </div>
