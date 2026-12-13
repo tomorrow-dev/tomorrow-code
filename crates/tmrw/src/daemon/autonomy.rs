@@ -1421,7 +1421,11 @@ impl Executor {
 
     fn merge(&mut self, pr: &TaskNode, session: &str) -> Result<(), tmrw_store::Error> {
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
-        let mut merged = review::merge(&worktree, Self::pr_title(pr).as_deref());
+        let mut merged = review::merge(
+            &worktree,
+            Self::pr_title(pr).as_deref(),
+            Self::pr_body(pr).as_deref(),
+        );
         if let Err(reason) = &merged
             && pr.worktree.is_some()
         {
@@ -1554,7 +1558,11 @@ impl Executor {
                 "with the base merged in, a proof is red: {ids}"
             )));
         }
-        Ok(review::merge(worktree, Self::pr_title(pr).as_deref()))
+        Ok(review::merge(
+            worktree,
+            Self::pr_title(pr).as_deref(),
+            Self::pr_body(pr).as_deref(),
+        ))
     }
 
     fn log_line(&self, line: &str) {
@@ -1767,7 +1775,13 @@ impl Executor {
     ) -> Result<(), tmrw_store::Error> {
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
         let url =
-            review::publish(&worktree, "gh", Self::pr_title(pr).as_deref()).unwrap_or_default();
+            review::publish(
+                &worktree,
+                "gh",
+                Self::pr_title(pr).as_deref(),
+                Self::pr_body(pr).as_deref(),
+            )
+            .unwrap_or_default();
         if let Some(ticket) = pr.ticket.as_deref() {
             if !url.is_empty() {
                 self.transitions.record(ticket, Change::Link(url));
@@ -2675,6 +2689,20 @@ impl Executor {
         Some(format!(
             "{handle}: {}",
             what.chars().take(72).collect::<String>()
+        ))
+    }
+
+    /// The description of the pull request of `pr`, from the sheet of its item: the goal, the
+    /// criteria and their proofs, the command that proves it. The ticket stays the reference.
+    fn pr_body(pr: &TaskNode) -> Option<String> {
+        let (root, id) = super::pilot::tracked_item(pr.ticket.as_deref()?)?;
+        let store = tmrw_work::TrackedStore::open(root);
+        let item = store.items().ok()?.into_iter().find(|item| item.id == id)?;
+        Some(sheet_body(
+            &store.handle_of(id).ok()?,
+            item.sheet.goal.as_deref(),
+            &item.criteria,
+            item.sheet.verify.as_deref(),
         ))
     }
 
@@ -3993,9 +4021,49 @@ fn recover_merge_answers(journal: &Path, waits: impl Fn(i64) -> bool) -> Vec<i64
     recovered
 }
 
+/// The description of a pull request from the sheet of the item `handle`.
+fn sheet_body(
+    handle: &str,
+    goal: Option<&str>,
+    criteria: &[tmrw_work::Criterion],
+    verify: Option<&str>,
+) -> String {
+    let mut body = format!("Ticket {handle} (tmrw stays the reference).\n");
+    if let Some(goal) = goal {
+        body.push_str(&format!("\n{goal}\n"));
+    }
+    if !criteria.is_empty() {
+        body.push_str("\n## Criteria\n");
+        for criterion in criteria {
+            body.push_str(&format!("- {}", criterion.text));
+            if let Some(proof) = &criterion.proof {
+                body.push_str(&format!(" (`{proof}`)"));
+            }
+            body.push('\n');
+        }
+    }
+    if let Some(verify) = verify {
+        body.push_str(&format!("\n## Proof\n`{verify}`\n"));
+    }
+    body
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pull_request_is_described_from_the_sheet_of_its_item() {
+        let criteria = [
+            tmrw_work::Criterion { text: "Exports CSV".into(), proof: Some("cargo test csv".into()) },
+            tmrw_work::Criterion { text: "Shows a toast".into(), proof: None },
+        ];
+        let body = sheet_body("zimk", Some("Export the board"), &criteria, Some("cargo test"));
+        assert!(body.starts_with("Ticket zimk"));
+        assert!(body.contains("Export the board"));
+        assert!(body.contains("- Exports CSV (`cargo test csv`)\n- Shows a toast\n"));
+        assert!(body.contains("## Proof\n`cargo test`"));
+    }
 
     #[test]
     fn a_merge_answer_nothing_applied_comes_back_to_its_waiting_node() {
