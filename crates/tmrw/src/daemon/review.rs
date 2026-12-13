@@ -386,14 +386,67 @@ pub(super) fn first_failure(
     })
 }
 
-/// Whether the diff of `worktree` since the base changes a lock file: a new dependency.
+/// Whether the diff of `worktree` since the base brings a new dependency: a lock file changes and
+/// a manifest adds one the lock of the base does not pin yet. A dependency the lock pins already
+/// (another package of the workspace uses it, or another one depends on it) is no new code to
+/// decide on: the merge does not wait for the person on it (2vjq: 10 merges held 33 min each).
 pub(super) fn adds_dependency(worktree: &Path) -> bool {
-    let range = format!("{}...HEAD", base(worktree));
-    git(worktree, &["diff", "--name-only", &range]).is_some_and(|names| {
-        names
-            .lines()
-            .any(|name| LOCKS.iter().any(|lock| name.ends_with(lock)))
+    let target = base(worktree);
+    let range = format!("{target}...HEAD");
+    let Some(names) = git(worktree, &["diff", "--name-only", &range]) else {
+        return false;
+    };
+    let locks: Vec<&str> = names
+        .lines()
+        .filter(|name| LOCKS.iter().any(|lock| name.ends_with(lock)))
+        .collect();
+    if locks.is_empty() {
+        return false;
+    }
+    let added = added_dependencies(worktree, &range);
+    if added.is_empty() {
+        // The lock moved with no manifest saying why: versions changed, the person decides.
+        return true;
+    }
+    let pinned: String = locks
+        .iter()
+        .filter_map(|lock| git(worktree, &["show", &format!("{target}:{lock}")]))
+        .collect();
+    added.iter().any(|dep| {
+        let name = dep.split(' ').next().unwrap_or(dep);
+        !pinned_in(&pinned, name)
     })
+}
+
+/// Whether the text of a lock file names the package `name` (`name = "serde"`, `axe-core@4.1`,
+/// `"node_modules/axe-core"`).
+fn pinned_in(lock: &str, name: &str) -> bool {
+    lock.match_indices(name).any(|(at, _)| {
+        let before = lock[..at].chars().next_back();
+        let after = lock[at + name.len()..].chars().next();
+        before.is_none_or(|c| matches!(c, '"' | '\'' | '/' | ' ' | '\n'))
+            && after.is_some_and(|c| matches!(c, '"' | '\'' | '@' | ':' | ' '))
+    })
+}
+
+/// The manifests whose added lines name the dependencies of a change, at any depth.
+const MANIFESTS: [&str; 4] = [
+    ":(glob)**/package.json",
+    ":(glob)**/Cargo.toml",
+    ":(glob)**/pyproject.toml",
+    ":(glob)**/go.mod",
+];
+
+/// The dependencies (`name version`) the manifests of `worktree` add over `range`.
+fn added_dependencies(worktree: &Path, range: &str) -> Vec<String> {
+    let mut args = vec!["diff", "-U0", range, "--"];
+    args.extend(MANIFESTS);
+    git(worktree, &args)
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| line.starts_with('+') && !line.starts_with("+++"))
+        .filter_map(|line| dependency(&line[1..]))
+        .collect()
 }
 
 /// The files a PR of `worktree` changes since the base, with the lines each adds, and the
@@ -409,16 +462,7 @@ pub(super) fn change(worktree: &Path) -> (Vec<(String, Option<u32>)>, Vec<String
             Some((cols.nth(1)?.to_owned(), added))
         })
         .collect();
-    let manifests = ["package.json", "Cargo.toml", "pyproject.toml", "go.mod"];
-    let mut args = vec!["diff", "-U0", range.as_str(), "--"];
-    args.extend(manifests);
-    let deps = git(worktree, &args)
-        .unwrap_or_default()
-        .lines()
-        .filter(|line| line.starts_with('+') && !line.starts_with("+++"))
-        .filter_map(|line| dependency(&line[1..]))
-        .collect();
-    (files, deps)
+    (files, added_dependencies(worktree, &range))
 }
 
 /// `name version` from a line a manifest adds (`"name": "^1.2"`, `name = "1.2"`,
@@ -1526,5 +1570,37 @@ mod tests {
             );
         }
         assert_eq!(merge_hold(dir.path(), &mechanics, true, true, &[]), None);
+
+        // A dependency the lock of the base pins already merges by itself; a new one waits.
+        run(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        std::fs::write(
+            dir.path().join("Cargo.lock"),
+            "version = 4\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.2\"\n",
+        )
+        .unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-qm", "serde pinned"]);
+        run(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        let depend = |name: &str| {
+            std::fs::write(
+                dir.path().join("Cargo.toml"),
+                format!("[package]\n\n[dependencies]\n{name} = \"1\"\n"),
+            )
+            .unwrap();
+            std::fs::write(
+                dir.path().join("Cargo.lock"),
+                format!(
+                    "version = 4\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.2\"\n# {name}\n"
+                ),
+            )
+            .unwrap();
+            run(&["add", "."]);
+            run(&["commit", "-qm", name]);
+            let hold = merge_hold(dir.path(), &mechanics, true, false, &[]);
+            run(&["reset", "-q", "--hard", "origin/main"]);
+            hold
+        };
+        assert_eq!(depend("serde"), None, "pinned already");
+        assert_eq!(depend("tokio"), Some("adds a dependency"));
     }
 }
