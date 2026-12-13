@@ -73,6 +73,11 @@ pub enum BacklogCommand {
         /// The id of the item that keeps everything
         into: String,
     },
+    /// Say how far the backlog is, in percent of proven criteria
+    Progress {
+        /// The milestone id; the whole backlog when left out
+        milestone: Option<String>,
+    },
     /// Say how the milestones are going (green, amber or red, as the pilot last wrote it)
     Health {
         /// The milestone, by id or title; all of them when left out
@@ -124,6 +129,12 @@ impl BacklogArgs {
                 )
             }
             BacklogCommand::Health { milestone } => health(root, milestone.as_deref(), out),
+            BacklogCommand::Progress { milestone } => report(
+                tmrw_work::TrackedStore::open(root)
+                    .progress(milestone.as_deref())
+                    .map(|p| p.label()),
+                out,
+            ),
             BacklogCommand::Propose { write, goal } => propose(root, *write, goal.as_deref(), out),
             BacklogCommand::Check => {
                 let problems = tmrw_work::check(root);

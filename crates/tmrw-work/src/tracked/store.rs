@@ -107,6 +107,17 @@ impl TrackedStore {
         Ok(items)
     }
 
+    /// The progress of the items of `milestone` (by id), of every item when `None`.
+    pub fn progress(&self, milestone: Option<&str>) -> Result<super::Progress, Error> {
+        let tickets: Vec<_> = self
+            .items()?
+            .iter()
+            .filter(|item| milestone.is_none_or(|m| item.milestone.as_deref() == Some(m)))
+            .map(super::TicketProgress::proven)
+            .collect();
+        Ok(super::Progress::of(&tickets))
+    }
+
     /// The milestones, by horizon.
     pub fn milestones(&self) -> Result<Vec<Milestone>, Error> {
         let mut milestones = Vec::new();

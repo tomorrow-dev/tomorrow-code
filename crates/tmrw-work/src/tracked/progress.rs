@@ -27,6 +27,12 @@ impl TicketProgress {
         Self { ratio, weight: Self::weight(item, real_cost) }
     }
 
+    /// The progress of `item` from its sheet: a criterion is proven once a proof is attached.
+    pub fn proven(item: &Item) -> Self {
+        let proven = item.criteria.iter().filter(|c| c.proof.is_some()).count();
+        Self::of(item, proven, None)
+    }
+
     /// The estimate of the framing (`budget_tokens`, else the steps of its plan), recalibrated
     /// on the real cost once delivered; `None` for a ticket not framed yet.
     fn weight(item: &Item, real_cost: Option<u64>) -> Option<u64> {
@@ -131,6 +137,12 @@ mod tests {
         let done = item("done", 4, "goal: g\nbudget_tokens: 3000\n");
         assert_eq!(TicketProgress::of(&done, 0, Some(5000)).weight, Some(5000));
         assert!(!TicketProgress::of(&item("todo", 2, ""), 2, None).is_framed());
+    }
+
+    #[test]
+    fn criteria_with_a_proof_count_as_proven() {
+        let text = "---\nid: a\ntitle: t\nstatus: doing\nrank: n\ncriteria:\n  - {\"text\":\"x\",\"proof\":\"p.png\"}\n  - \"y\"\n---\n";
+        assert_eq!(TicketProgress::proven(&Item::parse(text).unwrap()).ratio(), 0.5);
     }
 
     #[test]
