@@ -4,6 +4,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use crate::repository::Repository;
 use crate::scope::FilesystemScope;
 
 /// What the arguments need besides the scope.
@@ -18,18 +19,22 @@ pub(crate) struct Layout<'a> {
 /// yet. Dropping them removes the ones still empty, so that nothing is left in the project when
 /// the command ends, fails or is cancelled.
 #[derive(Default)]
-pub(crate) struct Stubs(Vec<PathBuf>);
+pub(crate) struct Stubs {
+    files: Vec<PathBuf>,
+    /// The `info/exclude` of the repository as git reads it in the sandbox, removed with it.
+    git_exclude: Option<tempfile::TempPath>,
+}
 
 impl Stubs {
     #[cfg(test)]
     pub fn as_slice(&self) -> &[PathBuf] {
-        &self.0
+        &self.files
     }
 }
 
 impl Drop for Stubs {
     fn drop(&mut self) {
-        for stub in &self.0 {
+        for stub in &self.files {
             if is_empty_file(stub) {
                 let _ = std::fs::remove_file(stub);
             }
@@ -40,6 +45,8 @@ impl Drop for Stubs {
 pub(crate) struct Plan {
     pub args: Vec<OsString>,
     pub stubs: Stubs,
+    /// The paths `/dev/null` is mounted over.
+    nulled: Vec<PathBuf>,
 }
 
 impl Plan {
@@ -47,6 +54,7 @@ impl Plan {
         let mut plan = Self {
             args: Vec::new(),
             stubs: Stubs::default(),
+            nulled: Vec::new(),
         };
         plan.isolate_namespaces();
         plan.mount_root(scope);
@@ -56,6 +64,7 @@ impl Plan {
             plan.bind_writable(&roots);
             plan.hide_reads_in_roots(scope, &roots);
             plan.protect_writes(scope, &roots);
+            plan.exclude_from_git(scope, layout, &roots);
         }
         plan.mount_runtime(scope, layout);
         // Last, so that no writable bind brings a credential back.
@@ -131,10 +140,7 @@ impl Plan {
             match path.canonicalize().ok() {
                 // An empty file may be the stub of a concurrent command, removed when it ends:
                 // `/dev/null` is mounted over it rather than binding a source that may vanish.
-                Some(real) if is_empty_file(&real) => {
-                    self.args
-                        .extend(["--ro-bind".into(), "/dev/null".into(), real.into()])
-                }
+                Some(real) if is_empty_file(&real) => self.null_over(real),
                 Some(real) => self.bind("--ro-bind-try", &real),
                 // Mounting `/dev/null` there keeps a command from creating the path. The
                 // directory it lives in must exist, or `bwrap` would create that one too.
@@ -142,9 +148,8 @@ impl Plan {
                 // could not create its mount point there.
                 None if Self::under_read_only(path, &denied, roots) => {}
                 None if path.parent().is_some_and(Path::is_dir) => {
-                    self.args
-                        .extend(["--ro-bind".into(), "/dev/null".into(), path.into()]);
-                    self.stubs.0.push(path.clone());
+                    self.null_over(path.clone());
+                    self.stubs.files.push(path.clone());
                 }
                 None => {}
             }
@@ -184,10 +189,69 @@ impl Plan {
     fn hide(&mut self, path: &Path) {
         match path.is_dir() {
             true => self.args.extend(["--tmpfs".into(), path.into()]),
-            false => self
-                .args
-                .extend(["--ro-bind".into(), "/dev/null".into(), path.into()]),
+            false => self.null_over(path.to_path_buf()),
         }
+    }
+
+    fn null_over(&mut self, path: PathBuf) {
+        self.args
+            .extend(["--ro-bind".into(), "/dev/null".into(), path.clone().into()]);
+        self.nulled.push(path);
+    }
+
+    /// Git in the sandbox lists the paths `/dev/null` is mounted over as untracked files (their
+    /// mount points are files on the host), and `git add -A` fails on them: "can only add
+    /// regular files". The `info/exclude` of the repository is replaced, in the sandbox only, by
+    /// a copy that excludes them, so that no project has to ignore them.
+    fn exclude_from_git(&mut self, scope: &FilesystemScope, layout: &Layout, roots: &[PathBuf]) {
+        let Some(repository) = Repository::holding(&scope.cwd) else {
+            return;
+        };
+        let patterns = self
+            .nulled
+            .iter()
+            .filter_map(|path| real_parent(path))
+            .filter_map(|path| {
+                let inside = path.strip_prefix(repository.top()).ok()?;
+                Some(format!("/{}\n", glob_escape(&inside.to_string_lossy())))
+            })
+            .collect::<String>();
+        if patterns.is_empty() {
+            return;
+        }
+        let exclude = repository.common().join("info").join("exclude");
+        let current = std::fs::read_to_string(&exclude).ok();
+        // A missing file needs a mount point, which `bwrap` can only create in a writable root.
+        let creatable = exclude.parent().is_some_and(Path::is_dir)
+            && roots.iter().any(|root| exclude.starts_with(root));
+        if current.is_none() && !creatable {
+            return;
+        }
+        let mut text = current.clone().unwrap_or_default();
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str("# Mounted over by the sandbox of tmrw\n");
+        text.push_str(&patterns);
+        let Ok(copy) = tempfile::Builder::new()
+            .prefix("git-exclude-")
+            .tempfile_in(layout.runtime)
+        else {
+            return;
+        };
+        if std::fs::write(copy.path(), text).is_err() {
+            return;
+        }
+        if current.is_none() {
+            self.stubs.files.push(exclude.clone());
+        }
+        let copy = copy.into_temp_path();
+        self.args.extend([
+            "--ro-bind".into(),
+            copy.to_path_buf().into(),
+            exclude.into(),
+        ]);
+        self.stubs.git_exclude = Some(copy);
     }
 }
 
@@ -234,6 +298,23 @@ fn read_masks(scope: &FilesystemScope) -> Vec<(PathBuf, bool)> {
         .collect::<Vec<_>>();
     masks.sort_by_key(|(path, hide)| (path.components().count(), *hide));
     masks
+}
+
+/// `path` with the symlinks of its directory resolved: it may not exist itself.
+fn real_parent(path: &Path) -> Option<PathBuf> {
+    Some(path.parent()?.canonicalize().ok()?.join(path.file_name()?))
+}
+
+/// `name` as a gitignore pattern that matches it alone.
+fn glob_escape(name: &str) -> String {
+    let mut escaped = String::with_capacity(name.len());
+    for c in name.chars() {
+        if matches!(c, '*' | '?' | '[' | '\\') {
+            escaped.push('\\');
+        }
+        escaped.push(c);
+    }
+    escaped
 }
 
 fn is_empty_file(path: &Path) -> bool {
@@ -331,16 +412,46 @@ mod tests {
     }
 
     #[test]
+    fn git_in_the_sandbox_excludes_the_paths_mounted_over() {
+        let cwd = tempfile::tempdir().unwrap();
+        let cwd_path = cwd.path().canonicalize().unwrap();
+        std::fs::create_dir_all(cwd_path.join(".git/info")).unwrap();
+        std::fs::write(cwd_path.join(".git/info/exclude"), "target").unwrap();
+        let mut scope = FilesystemScope::new(cwd_path.clone()).unwrap();
+        scope.protected = ProtectedPaths::only(vec![cwd_path.join(".bashrc")]);
+        let runtime = tempfile::tempdir().unwrap();
+        let layout = Layout {
+            runtime: runtime.path(),
+            helper: Path::new("/usr/bin/true"),
+        };
+        let plan = Plan::build(&scope, &layout);
+        let exclude = cwd_path.join(".git/info/exclude");
+        let at = plan
+            .args
+            .iter()
+            .position(|arg| *arg == *exclude.as_os_str())
+            .expect("info/exclude is mounted over");
+        let copy = PathBuf::from(&plan.args[at - 1]);
+        assert!(copy.starts_with(runtime.path()));
+        let text = std::fs::read_to_string(&copy).unwrap();
+        assert!(text.starts_with("target\n"), "{text}");
+        assert!(text.lines().any(|line| line == "/.bashrc"), "{text}");
+        // The project's own file is left as it was, and the copy goes with the command.
+        assert_eq!(std::fs::read_to_string(&exclude).unwrap(), "target");
+        drop(plan);
+        assert!(!copy.exists());
+    }
+
+    #[test]
     fn dropping_the_stubs_removes_the_empty_files_only() {
         let dir = tempfile::tempdir().unwrap();
         let (empty, written) = (dir.path().join("empty"), dir.path().join("written"));
         std::fs::write(&empty, "").unwrap();
         std::fs::write(&written, "data").unwrap();
-        drop(Stubs(vec![
-            empty.clone(),
-            written.clone(),
-            dir.path().join("missing"),
-        ]));
+        drop(Stubs {
+            files: vec![empty.clone(), written.clone(), dir.path().join("missing")],
+            git_exclude: None,
+        });
         assert!(!empty.exists());
         assert!(written.exists());
     }
