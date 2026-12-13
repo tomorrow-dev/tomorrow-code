@@ -6,7 +6,7 @@ import { locale, t } from "../../i18n";
 import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { defineActions } from "../../ui/actions";
-import { setPreviewPath } from "./previewState";
+import { setDiffOpen, setPreviewPath } from "./previewState";
 import { Rich } from "./Rich";
 
 /** Side by side: a run of removed then added lines is paired row by row. */
@@ -206,6 +206,13 @@ export const stepActs = defineActions("tool", (step: Step): Act[] => {
       { id: "open", label: t("session.open_file"), icon: "file", run: () => setPreviewPath(path) },
       { id: "copy_path", label: t("session.copy_path"), icon: "clip", run: () => copy(path) },
     );
+    if (step.kind === "edit")
+      out.splice(1, 0, {
+        id: "diff",
+        label: t("session.diff.see"),
+        icon: "branch",
+        run: () => setDiffOpen({ from: "steps", path }),
+      });
   }
   if (step.kind === "bash")
     out.push({
