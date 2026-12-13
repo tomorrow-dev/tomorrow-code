@@ -169,6 +169,10 @@ pub enum Detail {
         proved: u32,
         criteria: u32,
         files: Vec<MergeFile>,
+        /// The files changed and not committed in the project folder that keep the merge from
+        /// happening: the person commits them or puts them aside. Empty otherwise.
+        #[serde(default)]
+        base_dirty: Vec<String>,
     },
     Permission {
         command: String,

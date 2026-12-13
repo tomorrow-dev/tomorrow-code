@@ -11,7 +11,12 @@ export type Detail = { "kind": "delivery", proofs: Array<Proof>, } | { "kind": "
 /**
  * The session that did the work: « Voir le diff » opens it.
  */
-session: string, summary: string, ticket: string, step: number, steps: number, deps: Array<string>, proved: number, criteria: number, files: Array<MergeFile>, } | { "kind": "permission", command: string, note: string, 
+session: string, summary: string, ticket: string, step: number, steps: number, deps: Array<string>, proved: number, criteria: number, files: Array<MergeFile>, 
+/**
+ * The files changed and not committed in the project folder that keep the merge from
+ * happening: the person commits them or puts them aside. Empty otherwise.
+ */
+base_dirty: Array<string>, } | { "kind": "permission", command: string, note: string, 
 /**
  * The text an `Edit` or a `Write` proposes (`Proposal`), which `e` opens in the editor.
  */

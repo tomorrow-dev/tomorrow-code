@@ -26,6 +26,7 @@ export const legacyMergeOf = (d: Decision): Merge | null =>
         proved: 0,
         criteria: 0,
         files: [],
+        base_dirty: [],
       }
     : null;
 
@@ -85,6 +86,9 @@ export function MergeAsk(props: { d: Decision; m: Merge; what?: string; green?: 
           {t("merge.files")} {files()}
         </p>
       </Show>
+      <Show when={m().base_dirty.length > 0}>
+        <p>{t("merge.dirty", { files: m().base_dirty.join(", ") })}</p>
+      </Show>
       <Show when={refusing()}>
         <input
           class="note"
@@ -99,14 +103,31 @@ export function MergeAsk(props: { d: Decision; m: Merge; what?: string; green?: 
         <Show
           when={refusing()}
           fallback={
-            <>
+            <Show
+              when={m().base_dirty.length === 0}
+              fallback={
+                <>
+                  <button
+                    class="btn primary"
+                    type="button"
+                    disabled={sent()}
+                    onClick={() => answer("commit_base")}
+                  >
+                    {t("merge.commit_base")}
+                  </button>
+                  <button class="btn" type="button" disabled={sent()} onClick={() => answer("stash_base")}>
+                    {t("merge.stash_base")}
+                  </button>
+                </>
+              }
+            >
               <button class="btn primary" type="button" disabled={sent()} onClick={() => answer("merge")}>
                 {t("merge.merge")}
               </button>
               <button class="btn" type="button" disabled={sent()} onClick={() => setRefusing(true)}>
                 {t("merge.refuse_open")}
               </button>
-            </>
+            </Show>
           }
         >
           <button

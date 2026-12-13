@@ -53,6 +53,10 @@ const SUPERVISION_OF: &str = "supervision of node ";
 const PACED_PROVIDER: &str = "anthropic";
 /// The answer « Ne pas fusionner » gives a merge: the agent works again with the reason.
 const REWORK: &str = "rework";
+/// The answer « Commiter ces changements » to a merge held by a modified project folder.
+const COMMIT_BASE: &str = "commit_base";
+/// The answer « Les mettre de côté »: a named stash, never lost.
+const STASH_BASE: &str = "stash_base";
 /// How the executor names its work to the person.
 const NAMING: &str = "\n\nWhen you name a ticket or a step to the person (a commit, a message, a question), cite its title, never its id alone nor the heading `# Task`.";
 /// ADR 0023, organisation: a task list only for work of three actions or more, and subagents only
@@ -1548,6 +1552,7 @@ impl Executor {
         );
         if let Err(reason) = &merged
             && pr.worktree.is_some()
+            && review::dirty_files(reason).is_empty()
         {
             merged = self.settle_base(pr, &worktree, reason)?;
         }
@@ -1602,6 +1607,16 @@ impl Executor {
                 self.publish(&Event::TaskFinished {
                     node: pr.id.0,
                     success: true,
+                });
+            }
+            // Changes the person left in the project folder: only they can commit them or put
+            // them aside, neither the agent nor a supervisor.
+            Err(reason) if !review::dirty_files(&reason).is_empty() => {
+                self.log_line(&format!("[autonomy] node {} waits: {reason}", pr.id.0));
+                self.ask_merge(pr, &Self::mission_of(pr), &format!("does not merge: {reason}"))?;
+                self.publish(&Event::TaskParked {
+                    node: pr.id.0,
+                    reason,
                 });
             }
             // The same failure again and again: no more retries at each tick, the supervisor looks
@@ -2335,6 +2350,14 @@ impl Executor {
                 })
                 .unwrap_or_default();
             // « Ne pas fusionner » answers `rework` with a short reason: the agent works again.
+            // « Commiter ces changements » / « Les mettre de côté »: the project folder is settled
+            // first, then the merge runs.
+            let base_choice = entry
+                .as_ref()
+                .and_then(|entry| entry.answer.as_ref())
+                .and_then(|answer| answer["choice"].as_str())
+                .filter(|choice| *choice == COMMIT_BASE || *choice == STASH_BASE)
+                .map(|choice| choice == COMMIT_BASE);
             let refused = entry
                 .and_then(|entry| entry.answer)
                 .filter(|answer| answer["choice"] == REWORK)
@@ -2364,6 +2387,15 @@ impl Executor {
                 }
                 let side = review::side_file(&self.journal, "merge", node.id.0);
                 let _ = std::fs::remove_file(&side);
+                if let Some(commit) = base_choice
+                    && let Err(why) =
+                        review::settle_dirty_base(&self.root_of(&node), commit, node.id.0)
+                {
+                    self.log_line(&format!(
+                        "[autonomy] the project folder of node {} was not settled: {why}",
+                        node.id.0
+                    ));
+                }
                 let session = node.session_id.clone().unwrap_or_default();
                 if let Err(error) = self.merge(&node, &session) {
                     self.log_line(&format!(

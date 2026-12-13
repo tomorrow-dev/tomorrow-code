@@ -351,6 +351,52 @@ pub(super) const HOLD_VALIDATE: &str = "waits for your validation (pilot « Je v
 pub(super) const HOLD_TRUST: &str =
     "waits for your validation (a project that has not earned it yet)";
 pub(super) const HOLD_DEPENDENCY: &str = "adds a dependency";
+/// The start of the reason a merge gives when the project folder holds uncommitted changes; the
+/// files follow, separated by commas.
+pub(super) const DIRTY_BASE: &str = "the project folder has uncommitted changes: ";
+
+/// The files changed and not committed in the project folder `root`, outside `.tmrw/`.
+pub(super) fn dirty_base(root: &Path) -> Vec<String> {
+    git(root, &["status", "--porcelain", "--untracked-files=no"])
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| line.get(3..))
+        .filter(|path| !path.starts_with(".tmrw/"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The files of `reason` when it is a merge held by uncommitted changes of the project folder.
+pub(super) fn dirty_files(reason: &str) -> Vec<String> {
+    reason
+        .split_once(DIRTY_BASE)
+        .map(|(_, files)| files.split(", ").map(str::to_owned).collect())
+        .unwrap_or_default()
+}
+
+/// Settles the uncommitted changes of the project folder `root` as the person chose:
+/// `commit` commits them, anything else puts them aside in a named stash; never lost.
+///
+/// # Errors
+/// What git said.
+pub(super) fn settle_dirty_base(root: &Path, commit: bool, node: i64) -> Result<(), String> {
+    if commit {
+        run_git(
+            root,
+            &[
+                "commit",
+                "--quiet",
+                "-a",
+                "-m",
+                "chore: changes left in the project folder",
+            ],
+        )?;
+    } else {
+        let name = format!("tmrw: put aside before delivering node {node}");
+        run_git(root, &["stash", "push", "--quiet", "-m", &name])?;
+    }
+    Ok(())
+}
 const HOLD_BOUNDARY: &str = "crosses the boundary of the plugin";
 const HOLD_SIZE: &str = "is of a size the plugin leaves to a person";
 
@@ -575,6 +621,10 @@ fn merge_locally(worktree: &Path, root: &Path, title: Option<&str>) -> Result<St
     commit_pending(worktree, title);
     commit_artifacts(worktree);
     checkout_of(root).ok_or("the project folder is not on a branch to deliver into")?;
+    let dirty = dirty_base(root);
+    if !dirty.is_empty() {
+        return Err(format!("{DIRTY_BASE}{}", dirty.join(", ")));
+    }
     let branch = run_git(worktree, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let branch = branch.trim();
     // What the person left unsaved stays as it is: the merge refuses by itself when it overlaps.
@@ -1088,6 +1138,26 @@ mod tests {
         );
         assert_eq!(delivered_code(&other, "ef56"), Some(true));
         assert_eq!(delivered_code(&other, "f56"), Some(false));
+    }
+
+    #[test]
+    fn a_dirty_project_folder_names_its_files_and_merges_once_put_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, worktree) = local_step(dir.path(), "ab12-item-8");
+        std::fs::write(root.join("README.md"), "base\n").unwrap();
+        run(&root, &["add", "-A"]);
+        run(&root, &["commit", "-q", "-m", "readme"]);
+        std::fs::write(root.join("README.md"), "edited by hand\n").unwrap();
+        std::fs::write(worktree.join("feature.ts"), "export {}\n").unwrap();
+        let reason = merge(&worktree, &root, Some("ab12: feature"), None).unwrap_err();
+        assert_eq!(dirty_files(&reason), vec!["README.md".to_owned()]);
+        settle_dirty_base(&root, false, 8).unwrap();
+        merge(&worktree, &root, Some("ab12: feature"), None).unwrap();
+        let stash = git(&root, &["stash", "list"]).unwrap();
+        assert!(
+            stash.contains("put aside before delivering node 8"),
+            "{stash}"
+        );
     }
 
     #[test]

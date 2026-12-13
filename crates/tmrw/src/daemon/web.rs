@@ -236,7 +236,10 @@ impl Page {
         projection.number_from(now);
         let mut page = Self::new_from(projection);
         if card.args.iter().any(|arg| arg == "workflow") {
-            page.workflow = Some((card.id.clone(), std::time::Instant::now() - Self::PHASE_EVERY));
+            page.workflow = Some((
+                card.id.clone(),
+                std::time::Instant::now() - Self::PHASE_EVERY,
+            ));
         }
         page
     }
@@ -1069,7 +1072,10 @@ impl DaemonBackend {
         let untitled = self.vue().untitled(&cards);
         let read = opening_titles(&self.data.join("journal.db"), untitled);
         self.vue().learn_openings(read, &cards);
-        if let Ok(registry) = super::projects::ProjectList::new(&self.data).registry().load() {
+        if let Ok(registry) = super::projects::ProjectList::new(&self.data)
+            .registry()
+            .load()
+        {
             self.vue().learn_registry(&registry);
         }
         let resumes = tmrw_config::Dirs::from_env()
@@ -4995,6 +5001,10 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
                         })
                     })
                     .collect(),
+                base_dirty: question["hold"]
+                    .as_str()
+                    .map(super::review::dirty_files)
+                    .unwrap_or_default(),
             }
         }
         _ if entry.kind == InboxKind::Notice => {

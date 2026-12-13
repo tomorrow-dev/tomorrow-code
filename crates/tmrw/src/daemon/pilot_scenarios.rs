@@ -669,3 +669,42 @@ fn a_step_whose_worktree_was_removed_delivers_or_asks_the_person() {
     bench.check();
     assert_eq!(bench.status(&lost), Status::Done);
 }
+
+/// 12. The person left changes in the project folder: the merge never runs over them, « À toi »
+/// names the files and offers to commit them or put them aside; put aside, they stay in a named
+/// stash and the step delivers.
+#[test]
+fn a_modified_project_folder_names_its_files_and_delivers_once_put_aside() {
+    let mut bench = Bench::new();
+    let id = bench.item("Dirty base", &[]);
+    std::fs::write(bench.root.join("README"), "edited by hand\n").unwrap();
+    let step = bench.file(&id);
+    bench.work(step);
+    bench.end(step, false, None);
+    bench.beat();
+    let journal = Journal::open(&bench.journal).unwrap();
+    let entry = journal
+        .inbox_pending(0, 500)
+        .unwrap()
+        .entries
+        .into_iter()
+        .find(|entry| {
+            entry.question["hold"]
+                .as_str()
+                .is_some_and(|hold| hold.contains("README"))
+        })
+        .expect("the modified files are asked to the person");
+    assert!(!bench.on_main(&id), "no merge over the person's changes");
+    journal
+        .record_inbox(&InboxEntry {
+            state: InboxState::Settled,
+            answer: Some(json!({ "choice": STASH_BASE })),
+            ..entry
+        })
+        .unwrap();
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+    let stash = git(&bench.root, &["stash", "list"]).unwrap();
+    assert!(stash.contains("put aside before delivering"), "{stash}");
+}
