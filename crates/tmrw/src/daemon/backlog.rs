@@ -27,7 +27,8 @@ fn linked_worktree(root: &Path) -> bool {
 
 /// The project a session working in `cwd` belongs to: the folder holding `.tmrw/worktrees/` or
 /// `.claude/worktrees/` when `cwd` is a worktree under it, the main checkout when `cwd` is a linked
-/// git worktree elsewhere, `cwd` itself otherwise. A worktree is never a project.
+/// git worktree elsewhere or under the worktrees of a project in the data of tmrw (even once
+/// removed), `cwd` itself otherwise. A worktree is never a project.
 pub(super) fn project_of(cwd: &Path) -> PathBuf {
     let parts: Vec<_> = cwd.components().collect();
     if let Some(at) = parts.windows(2).position(|pair| {
@@ -36,7 +37,29 @@ pub(super) fn project_of(cwd: &Path) -> PathBuf {
     }) {
         return parts[..at].iter().collect();
     }
-    main_checkout(cwd).unwrap_or_else(|| cwd.to_path_buf())
+    owner_of_agent_worktree(cwd)
+        .or_else(|| main_checkout(cwd))
+        .unwrap_or_else(|| cwd.to_path_buf())
+}
+
+/// The project of the registry whose worktrees (`tmrw_worktree::home`) hold `cwd`: found by the
+/// path alone, so a session whose worktree is gone still belongs to its project.
+fn owner_of_agent_worktree(cwd: &Path) -> Option<PathBuf> {
+    let dirs = tmrw_config::Dirs::from_env().ok()?;
+    let data = dirs.data();
+    if !cwd.starts_with(data.join("worktrees")) {
+        return None;
+    }
+    let roots = super::projects::ProjectList::new(data).paths();
+    owner_among(data, &roots, cwd)
+}
+
+/// The root among `roots` whose worktrees under `data` hold `cwd`.
+fn owner_among(data: &Path, roots: &[String], cwd: &Path) -> Option<PathBuf> {
+    roots
+        .iter()
+        .map(PathBuf::from)
+        .find(|root| cwd.starts_with(tmrw_worktree::home_in(data, root)))
 }
 
 /// The main checkout of the linked worktree that holds `cwd` (its `.git` is a file naming its git
@@ -1404,6 +1427,23 @@ mod tests {
         std::fs::create_dir_all(tree.join("src")).unwrap();
         assert_eq!(project_of(&tree), main.canonicalize().unwrap());
         assert_eq!(project_of(&tree.join("src")), main.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn a_removed_agent_worktree_belongs_to_its_project_by_its_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let main = dir.path().join("brained");
+        std::fs::create_dir_all(&main).unwrap();
+        let roots = vec![
+            dir.path().join("other").display().to_string(),
+            main.display().to_string(),
+        ];
+        let gone = tmrw_worktree::home_in(&data, &main).join("khto-x-1953");
+        assert!(!gone.exists());
+        assert_eq!(owner_among(&data, &roots, &gone), Some(main.clone()));
+        assert_eq!(owner_among(&data, &roots, &gone.join("src")), Some(main));
+        assert_eq!(owner_among(&data, &roots, &dir.path().join("elsewhere")), None);
     }
 
     #[test]
