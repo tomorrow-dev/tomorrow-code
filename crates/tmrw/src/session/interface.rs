@@ -105,9 +105,9 @@ pub(crate) fn person_lang(
 /// else Claude Code's `language`, then the locale of the run.
 pub(crate) fn lang_at(cwd: &Path) -> Lang {
     let vars: HashMap<String, String> = std::env::vars().collect();
-    let store = tmrw_config::Dirs::from_env().ok().map(|dirs| {
-        SettingsStore::open(tmrw_config::Schema::builtin(), cwd, dirs.config())
-    });
+    let store = tmrw_config::Dirs::from_env()
+        .ok()
+        .map(|dirs| SettingsStore::open(tmrw_config::Schema::builtin(), cwd, dirs.config()));
     let forced = store.and_then(|store| store.get("lang", None).ok());
     let forced = forced
         .as_ref()

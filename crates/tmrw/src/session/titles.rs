@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use futures::StreamExt;
-use tmrw_provider::{ContentBlock, Message, Provider, Request, Role, StreamEvent};
 use tmrw_config::Lang;
+use tmrw_provider::{ContentBlock, Message, Provider, Request, Role, StreamEvent};
 use tmrw_store::{Journal, TitleKind};
 
 use super::switcher::ActiveModel;
