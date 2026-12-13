@@ -844,6 +844,24 @@ fn batched(with: &[String]) -> String {
     }
 }
 
+/// The planner session of the member of its batch `node` follows, the last one done: the next
+/// member goes on from it, so one agent treats the batch (ADR 0023, lots de tickets voisins).
+pub(super) fn batch_session(graph: &TaskGraph, node: &TaskNode) -> Option<String> {
+    let with = node.title.lines().find_map(|line| line.strip_prefix("Traité avec "))?;
+    let with: Vec<&str> = with.split(", ").collect();
+    graph
+        .nodes()
+        .filter(|other| {
+            other.id.0 < node.id.0
+                && other.kind == NodeKind::Plan
+                && other.state == NodeState::Done
+                && !other.title.starts_with(FRAME_ONLY)
+                && other.ticket.as_deref().is_some_and(|ticket| with.contains(&ticket))
+        })
+        .filter_map(|other| other.session_id.clone())
+        .last()
+}
+
 /// The batches of neighbour items (ADR 0023): a small item started with at most two other small
 /// items that name a file it names, none in flight nor naming the key of another open item.
 /// Each item keeps its own node, so each is delivered and fails on its own.
@@ -1350,6 +1368,40 @@ mod tests {
             .map(|node| node.title.clone())
             .collect::<Vec<_>>();
         assert_eq!(titles, ["Alpha", "Gamma", "Beta"]);
+    }
+
+    #[test]
+    fn the_next_member_of_a_batch_goes_on_from_the_planner_of_the_previous_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut plan = |title: &str, ticket: &str| {
+            graph
+                .add(NewNode {
+                    kind: NodeKind::Plan,
+                    title: title.into(),
+                    ticket: Some(ticket.into()),
+                    depends_on: vec![],
+                    branch: None,
+                    worktree: None,
+                })
+                .unwrap()
+        };
+        let lead = plan("A\n\nTraité avec x#item:b", "x#item:a");
+        let next = plan("B\n\nTraité avec x#item:a", "x#item:b");
+        let alone = plan("C", "x#item:c");
+        graph.start(lead, "lead", None, None).unwrap();
+        let run = TaskRun {
+            node: lead,
+            session_id: "lead".into(),
+            issue: String::new(),
+            cost_micro_usd: None,
+            proofs: vec![],
+        };
+        graph.finish(lead, true, run).unwrap();
+        let node = |id| graph.node(id).unwrap().clone();
+        assert_eq!(batch_session(&graph, &node(next)).as_deref(), Some("lead"));
+        assert_eq!(batch_session(&graph, &node(alone)), None);
+        assert_eq!(batch_session(&graph, &node(lead)), None);
     }
 
     #[tokio::test]

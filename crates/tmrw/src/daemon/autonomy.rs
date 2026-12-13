@@ -3198,7 +3198,9 @@ impl Executor {
                         .map(|(root, id)| ("TMRW_TICKET".to_owned(), format!("{root}#{id}"))),
                 )
                 .collect(),
-            resume_from: None,
+            resume_from: (node.kind == NodeKind::Plan)
+                .then(|| super::pilot::batch_session(&self.graph, node))
+                .flatten(),
         }
     }
 
