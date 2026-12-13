@@ -12,6 +12,7 @@ import { Icon, Logo } from "../../shell/Icon";
 import { inScope, scopedProject } from "../../shell/scope";
 import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { PageHeader } from "../../ui/PageHeader";
@@ -62,7 +63,7 @@ const retry = (n: number) => {
 };
 
 /** What can be done on a pull request (ADR 0024): open it, then merge or retry it as its state allows. */
-function actionsOf(pr: PullRequest): Act[] {
+const actionsOf = defineActions("pr", (pr: PullRequest): Act[] => {
   const out: Act[] = [
     {
       id: "open",
@@ -96,7 +97,7 @@ function actionsOf(pr: PullRequest): Act[] {
     run: () => void navigator.clipboard?.writeText(`#${pr.number}`).then(() => toast(t("prs.a.copied"))),
   });
   return out;
-}
+});
 
 function Line(props: {
   pr: PullRequest;

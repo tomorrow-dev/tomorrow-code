@@ -11,6 +11,7 @@ import { say, t } from "../../i18n";
 import { href, navigate } from "../../router";
 import { inScope, underWay } from "../../shell/scope";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { Row } from "../../ui/Row";
 import { UpdateLine } from "../shared/WhatsNew";
 import { Composer } from "./Composer";
@@ -58,6 +59,20 @@ function Head(props: { title: string; n?: number; right?: string; to?: string })
 }
 
 /** The home: the input first, then what waits for you, what runs and the last sessions, one line each. */
+/** The actions of a decision's menu (ADR 0024): its answer first, then its detail and the session that asked. */
+const decisionActs = defineActions("decision", (d: Decision, answer: () => void): Act[] => {
+  const out: Act[] = [
+    { id: "answer", label: short(say(d.action), 32), run: answer },
+    { id: "open", label: t("home.a.open"), run: () => setOpenDecision(d.id) },
+  ];
+  const s = d.session;
+  if (s) {
+    const page = `/session?s=${s}`;
+    out.push({ id: "session", label: t("home.a.session"), run: () => navigate(page), href: href(page) });
+  }
+  return out;
+});
+
 export default function Home(props: { week: Week | null }) {
   const now = useNow();
   const mine = () => queue().filter((d) => asksYou(d) && inScope(d.project));
@@ -73,19 +88,7 @@ export default function Home(props: { week: Week | null }) {
     if (SIMPLE_KINDS.has(d.kind) && onScreen(d)) resolve([d]);
     else setOpenDecision(d.id);
   };
-  /** The actions of a decision's menu (ADR 0024): its answer first, then its detail and the session that asked. */
-  const actionsOf = (d: Decision): Act[] => {
-    const out: Act[] = [
-      { id: "answer", label: short(say(d.action), 32), run: () => answer(d) },
-      { id: "open", label: t("home.a.open"), run: () => setOpenDecision(d.id) },
-    ];
-    const s = d.session;
-    if (s) {
-      const page = `/session?s=${s}`;
-      out.push({ id: "session", label: t("home.a.session"), run: () => navigate(page), href: href(page) });
-    }
-    return out;
-  };
+  const actionsOf = (d: Decision) => decisionActs(d, () => answer(d));
   const menu = useActionMenu<Decision>();
   const milestone = () =>
     props.week?.milestones

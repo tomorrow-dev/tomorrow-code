@@ -8,6 +8,7 @@ import { href, navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { dismissable, setNewProjectOpen } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Skeleton } from "../../ui/Skeleton";
 import { SetRow } from "./Fields";
@@ -35,7 +36,7 @@ const setSandbox = (id: string, off: boolean) =>
   });
 
 /** The actions of a project's menu (ADR 0024): open it first, archiving last. */
-const actionsOf = (p: Project): Act[] => [
+const actionsOf = defineActions("project", (p: Project): Act[] => [
   {
     id: "open",
     label: t("set.open"),
@@ -53,7 +54,7 @@ const actionsOf = (p: Project): Act[] => [
     run: () => archive(p.id),
     danger: true,
   },
-];
+]);
 
 /** The « … » of a project: what is rarely done to it. */
 function Menu(props: { id: string; sandboxOff: boolean }) {

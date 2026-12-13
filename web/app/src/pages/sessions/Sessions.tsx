@@ -16,6 +16,7 @@ import { Icon } from "../../shell/Icon";
 import { inScope, underWay } from "../../shell/scope";
 import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Mark } from "../../ui/Mark";
@@ -77,7 +78,7 @@ function nameOf(s: Session, items: { id: string; project: string; title: string 
 }
 
 /** What can be done on a session: open it, resume or retry it, stop it while it works. */
-function actionsOf(s: Session, name: string): Act[] {
+const actionsOf = defineActions("session", (s: Session, name: string): Act[] => {
   const page = `/session?s=${s.id}`;
   const open = () => navigate(page);
   const act = (cmd: Command, message: string, undo?: Command) => {
@@ -126,10 +127,10 @@ function actionsOf(s: Session, name: string): Act[] {
         ),
     });
   return out;
-}
+});
 
 /** The actions every picked session offers, each run on all of them; opening stays one at a time. */
-function groupActsOf(group: Session[], name: (s: Session) => string): Act[] {
+const groupActsOf = defineActions("sessions", (group: Session[], name: (s: Session) => string): Act[] => {
   const each = group.map((s) => actionsOf(s, name(s)).filter((a) => !a.href));
   const first = each[0] ?? [];
   return first
@@ -142,7 +143,7 @@ function groupActsOf(group: Session[], name: (s: Session) => string): Act[] {
         for (const acts of each) acts.find((b) => b.id === a.id)?.run();
       },
     }));
-}
+});
 
 /** Text as the filter compares it: lower case, without accents. */
 const fold = (text: string) =>

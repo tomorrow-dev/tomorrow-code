@@ -10,6 +10,7 @@ import { http, inFlight } from "../../net";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import type { Workspace } from "./workspace";
 
 const LETTER: Record<GitMark, string> = { modified: "M", untracked: "U", added: "A", deleted: "D" };
@@ -96,7 +97,7 @@ export const sessionOf = (path: string): string | null =>
     ?.session ?? null;
 
 /** The actions of a tree entry (ADR 0024): open or fold first, then the path, then the agent working on it. */
-function actionsOf(e: TreeEntry, ws: Workspace): Act[] {
+const actionsOf = defineActions("file", (e: TreeEntry, ws: Workspace): Act[] => {
   const out: Act[] = [
     e.dir
       ? { id: "toggle", label: t("code.a.toggle"), run: () => ws.toggleDir(e.path), keys: "Enter" }
@@ -115,10 +116,10 @@ function actionsOf(e: TreeEntry, ws: Workspace): Act[] {
       run: () => ws.show({ kind: "session", id: `s:${session}`, session }),
     });
   return out;
-}
+});
 
 /** The actions on several picked files: open them all, copy their paths. */
-function groupActsOf(paths: string[], ws: Workspace): Act[] {
+const groupActsOf = defineActions("files", (paths: string[], ws: Workspace): Act[] => {
   const n = paths.length;
   return [
     {
@@ -135,7 +136,7 @@ function groupActsOf(paths: string[], ws: Workspace): Act[] {
         void navigator.clipboard?.writeText(paths.join("\n")).then(() => toast(t("session.insp.copied"))),
     },
   ];
-}
+});
 
 type Menu = ReturnType<typeof useActionMenu<TreeEntry>>;
 

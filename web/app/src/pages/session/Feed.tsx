@@ -17,6 +17,7 @@ import { groupOf, runsOf } from "../../sessionState";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { branchSession } from "./branch";
 import { answerText } from "./exportText";
 import { spent, subscribed } from "./Foot";
@@ -424,6 +425,21 @@ export function splitPrompt(text: string): {
   return { typed, ended, harness };
 }
 
+/** The actions of a turn (ADR 0024): copy its answer, branch from it, rewind to it. */
+const turnActs = defineActions("turn", (text: string, branch: () => void, rewind: () => void): Act[] => [
+  ...(text
+    ? [
+        {
+          id: "copy",
+          label: t("session.copy"),
+          run: () => void navigator.clipboard?.writeText(text).then(() => toast(t("session.insp.copied"))),
+        },
+      ]
+    : []),
+  { id: "branch", label: t("session.branch"), run: branch },
+  { id: "rewind", label: t("session.rewind.here"), run: rewind, danger: true },
+]);
+
 export function TurnView(props: {
   turn: Turn;
   session: string;
@@ -458,27 +474,12 @@ export function TurnView(props: {
   );
   const prompt = createMemo(() => splitPrompt(props.turn.user.text));
   const menu = useActionMenu<true>();
-  const acts = (): Act[] => {
-    const text = answerText(props.turn);
-    return [
-      ...(text
-        ? [
-            {
-              id: "copy",
-              label: t("session.copy"),
-              run: () =>
-                void navigator.clipboard?.writeText(text).then(() => toast(t("session.insp.copied"))),
-            },
-          ]
-        : []),
-      {
-        id: "branch",
-        label: t("session.branch"),
-        run: () => void branchSession(props.session, "", props.last ? undefined : props.turns),
-      },
-      { id: "rewind", label: t("session.rewind.here"), run: rewind, danger: true },
-    ];
-  };
+  const acts = () =>
+    turnActs(
+      answerText(props.turn),
+      () => void branchSession(props.session, "", props.last ? undefined : props.turns),
+      rewind,
+    );
   return (
     <div class="turn">
       <Show when={menu.menu()}>{(m) => <ActionMenu at={m()} acts={acts()} close={menu.close} />}</Show>

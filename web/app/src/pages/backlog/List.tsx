@@ -6,6 +6,7 @@ import type { BacklogItem } from "../../gen/BacklogItem";
 import { type Key, t } from "../../i18n";
 import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { Row } from "../../ui/Row";
 import { plainText } from "../session/md";
 import type { Pages } from "./backlog";
@@ -188,7 +189,7 @@ export function More(props: {
 const STARTED = new Set(["doing", "test", "done"]);
 
 /** What can be done on an item from its menu: open it, start it while it is not under way, copy its link, delete it. */
-export function actionsOf(item: BacklogItem, open: () => void): Act[] {
+export const actionsOf = defineActions("ticket", (item: BacklogItem, open: () => void): Act[] => {
   const title = plainText(item.title);
   const after = (ok: boolean, message: string, undo?: () => void) => {
     if (!ok) return;
@@ -224,7 +225,7 @@ export function actionsOf(item: BacklogItem, open: () => void): Act[] {
       ),
   });
   return out;
-}
+});
 
 export default function List(props: {
   sections: BacklogColumn[];

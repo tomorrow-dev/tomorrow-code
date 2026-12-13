@@ -17,6 +17,7 @@ import { createEffect, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import type { Buffer } from "./workspace";
 
 const style = HighlightStyle.define([
@@ -71,7 +72,7 @@ const copy = (text: string) =>
   void navigator.clipboard?.writeText(text).then(() => toast(t("session.insp.copied")));
 
 /** The actions of the code where the menu opened (ADR 0024): only those the editor's state allows. */
-function actionsOf(view: EditorView, path: string, save: () => void): Act[] {
+const actionsOf = defineActions("code", (view: EditorView, path: string, save: () => void): Act[] => {
   const s = view.state;
   const sel = s.selection.main;
   const out: Act[] = [];
@@ -109,7 +110,7 @@ function actionsOf(view: EditorView, path: string, save: () => void): Act[] {
     });
   out.push({ id: "save", label: t("code.e.save"), keys: "Ctrl+S", run: save });
   return out;
-}
+});
 
 export default function Editor(props: {
   path: string;
