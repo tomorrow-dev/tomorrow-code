@@ -287,7 +287,9 @@ export default function Work() {
     BOARD.flatMap((c) => board.cols()[c].items).filter((i) => inScope(i.project)),
   );
 
-  const screen = (): Screen => asScreen(param("v")) ?? asView(localStorage.getItem(VIEW_KEY)) ?? "board";
+  /** `?view=` is read as `?v=`: an address typed or shared by hand opens the same screen. */
+  const screen = (): Screen =>
+    asScreen(param("v") ?? param("view")) ?? asView(localStorage.getItem(VIEW_KEY)) ?? "board";
   /** The layout in use: milestones and ideas are screens of their own, not layouts. */
   const view = (): View => {
     const s = screen();

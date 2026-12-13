@@ -12,8 +12,9 @@ import { plainText } from "../session/md";
 import { buildGraph, type GraphNode, indented, type NodeState } from "./graph";
 import { waitsFor } from "./story";
 
-const W = 220;
-const H = 60;
+const W = 280;
+/** A card: its title on up to two lines, then the line that says where it is. */
+const H = 76;
 const STEP_H = 22;
 const GAP_X = 64;
 const GAP_Y = 16;
@@ -156,12 +157,15 @@ export default function Graph(props: {
         )
       : undefined;
   const ready = () => graph().nodes.filter((n) => n.ready).length;
-  /** One sentence on what can go now; nothing when all that is left is under way. */
+  /** One sentence on what can go now; while some run, what waits waits for them, not on nothing; nothing when all that
+   * is left is under way. */
   const legend = () => {
     const n = ready();
     if (n === 1) return t("wg.ready_one");
     if (n > 1) return t("wg.ready_n", { n });
-    return graph().nodes.some((x) => x.state === "todo") ? t("wg.ready_none") : null;
+    if (!graph().nodes.some((x) => x.state === "todo")) return null;
+    const running = graph().nodes.filter((x) => x.state === "doing").length;
+    return running > 0 ? t("wg.ready_after", { n: running }) : t("wg.ready_none");
   };
 
   const Node = (p: { n: GraphNode }) => (
@@ -172,8 +176,13 @@ export default function Graph(props: {
     >
       <div class="gr-top">
         <span class={`wk-st ${p.n.state === "turn" ? "you" : p.n.state}`} aria-hidden="true" />
-        <button type="button" class="gr-title" onClick={() => props.open(p.n.item)}>
-          {p.n.item.title}
+        <button
+          type="button"
+          class="gr-title"
+          title={plainText(p.n.item.title)}
+          onClick={() => props.open(p.n.item)}
+        >
+          {plainText(p.n.item.title)}
         </button>
         <Show when={p.n.item.steps.length > 0}>
           <button
