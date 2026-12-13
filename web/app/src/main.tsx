@@ -77,10 +77,14 @@ if (root && location.pathname === "/pair") {
   await pairHere();
 } else if (root) {
   await initLocale();
-  render(() => <Shell />, root);
-  void start();
-  const splash = document.getElementById("splash");
-  splash?.classList.add("out");
-  setTimeout(() => splash?.remove(), 200);
-  if (import.meta.env.PROD && "serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js");
+  // One app per page: a second run of this module (a reload of its chunk) left a whole second app under the first,
+  // its offline banner and its sidebar header twice on screen.
+  if (!root.firstElementChild) {
+    render(() => <Shell />, root);
+    void start();
+    const splash = document.getElementById("splash");
+    splash?.classList.add("out");
+    setTimeout(() => splash?.remove(), 200);
+    if (import.meta.env.PROD && "serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js");
+  }
 }
