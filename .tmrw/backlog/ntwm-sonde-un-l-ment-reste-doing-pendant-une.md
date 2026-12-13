@@ -1,7 +1,7 @@
 ---
 id: ntwm
 title: "Sonde · un élément reste doing pendant une pause quota"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzu
 ---

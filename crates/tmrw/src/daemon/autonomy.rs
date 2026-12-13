@@ -416,7 +416,7 @@ impl Executor {
                 let _ = file.set_stop(&key(&root), None);
             }
             for root in self.pilots.roots() {
-                if modes.asked(&key(&root)) {
+                if modes.asked(&key(&root)) && !self.pilots.waits_for_quota(&root) {
                     let _ = file.set_go(&key(&root), false);
                 }
             }

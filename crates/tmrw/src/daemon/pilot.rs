@@ -1274,7 +1274,9 @@ impl Pilots {
                     code: why.as_ref().map(|why| why.code),
                     params: why.map(|why| why.params).unwrap_or_default(),
                 };
-            if matches!(stop, Some(Stop::Sources(_))) || (stop.is_some() && !go) {
+            // A Go does not pass the quota: its item would be `doing` while nothing can start
+            // (ntwm). It stays to do, and the Go waits for the reset.
+            if matches!(stop, Some(Stop::Sources(_) | Stop::Quota(_))) || (stop.is_some() && !go) {
                 let reason = stop.as_ref().map(Stop::why);
                 self.paces.push((root, pace(pilot, graph, reason)));
                 continue;
@@ -1356,6 +1358,11 @@ impl Pilots {
             .map(|pilot| pilot.root.clone())
             .filter(|root| !self.stops.contains_key(root) && told(root))
             .collect()
+    }
+
+    /// Whether the pilot of `root` waits for the quota: a Go asked for it waits with it.
+    pub(super) fn waits_for_quota(&self, root: &Path) -> bool {
+        matches!(self.stops.get(root), Some(Stop::Quota(_)))
     }
 
     /// The folders of the projects followed.

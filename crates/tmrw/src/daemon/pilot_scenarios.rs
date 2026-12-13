@@ -1996,5 +1996,62 @@ async fn a_quota_pause_told_before_a_restart_goes_once_the_quota_serves_again() 
     );
 }
 
+/// 46. ntwm: the probe asked for its item (Go) during a quota pause; the Go passed the pause, the
+///     item read `doing` for three hours while its plan could not start. A Go does not pass the
+///     quota: the item stays to do, the Go waits, and the item starts by itself at the reset.
+#[tokio::test]
+async fn an_item_asked_during_a_quota_pause_stays_to_do_and_starts_at_the_reset() {
+    let mut bench = Bench::new();
+    let id = bench.item("Probe line", &[]);
+    let lane = super::super::pilot::Lane {
+        runs: &|_, _| true,
+        places: &|_| 1,
+        order: &|_| Vec::new(),
+        go: &|_| true,
+        group_go: &|_| None,
+        held: &|_| None,
+        pending: &[],
+        quota: Some("5h 100 % · 2026-12-13 18:00 UTC"),
+        paced: None,
+    };
+    let ticket = bench.ticket(&id);
+    let filed = |bench: &Bench| {
+        bench
+            .executor
+            .graph
+            .nodes()
+            .filter(|node| node.ticket.as_deref() == Some(ticket.as_str()))
+            .count()
+    };
+    bench
+        .executor
+        .pilots
+        .advance(&mut bench.executor.graph, &lane)
+        .await
+        .unwrap();
+    assert_eq!(filed(&bench), 0, "nothing is filed into the pause");
+    assert!(bench.executor.pilots.take_filed().is_empty());
+    assert_eq!(bench.status(&id), Status::Todo);
+    assert!(
+        bench.executor.pilots.waits_for_quota(&bench.root),
+        "the Go waits for the reset"
+    );
+
+    bench
+        .executor
+        .pilots
+        .advance(
+            &mut bench.executor.graph,
+            &super::super::pilot::Lane {
+                quota: None,
+                ..lane
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(filed(&bench), 1, "the item starts at the reset");
+    assert!(!bench.executor.pilots.waits_for_quota(&bench.root));
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
