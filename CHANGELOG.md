@@ -16,6 +16,8 @@ what `main` has gained since the last release notes were written.
 
 ## Unreleased
 
+## 0.1.17 (2026-12-13)
+
 #### Nouveautés
 
 - L'autopilote va plus vite et coûte moins : Opus écrit le code, Sonnet planifie et relit, une seule relecture par gravité, les contrôles sont lancés par le moteur.
@@ -37,6 +39,132 @@ what `main` has gained since the last release notes were written.
 - An update keeps the running sessions, and the service always restarts, even with session commands left alive.
 - "For you" gathers everything waiting on you, with the question and its choices; Home, Work, Autopilot and the bell say the same, on a phone too.
 - The daemon keeps an incident journal, read by `tmrw doctor`.
+
+### Features
+
+- feat(pilot): a step taken up after a red check starts from Fix in its worktree
+- feat(pilot): one review of the diff, by severity, Fix only on what blocks
+- feat(framing): the planner reads what the item's sheet already settled
+- feat(framing): ask only irreversible or costly questions, assume the others on the sheet
+- feat(web): the bell follows the project, says « Tu as choisi », keeps merges and stops
+- feat(pilot): Opus high writes the code, Sonnet plans, reviews, shows and supervises
+- feat(sessions): the decisions of a finished session come from its journal
+- feat(sessions): the step card of a session says « Étape n/N »
+- feat(pilot): Show captures with tmrw capture, skipped without a browser
+- feat(capture): tmrw capture drives a headless Chromium over CDP
+- feat(work): a question an agent wrote in its session is asked on the item
+- feat(sessions): the pilot's sessions read under the item they serve
+- feat(work): the timeline tab shows only once something has a date
+- feat(web): five places in the menu, the rest where it belongs
+- feat(decisions): the delay waits while the person reads a question, and the bell says who chose
+- feat(web): each « À toi » card asks its question and offers its answers
+- feat(accounts): an account dedicated to the Autopilot keeps no share for the person
+- feat(daemon): incident journal with one alert each, read by doctor
+- feat(store): keep the incidents of the daemon in the journal
+
+### Fixes
+
+- fix(pilot): each step keeps its own proof folder, and no two steps run on the same files
+- fix(pilot): a session that fails at once twice stops its item with the cause, no new plan
+- fix(delivery): a dependency the lock already pins merges without waiting for the person
+- fix(daemon): a print session started again without a prompt goes on instead of failing
+- fix(web): phone page headers wrap their actions, the collapsed rail's group line clips nothing
+- fix(web): a session on an endpoint offers the endpoint's models under the input
+- fix(sandbox): a session takes its temporary folders, the daemon sweeps those of dead ones
+- fix(pilot): a quota window about to run out slows the pilot down instead of stopping it
+- fix(sessions): the review diff starts from a base that exists, and the step reaches its folder
+- fix(delivery): a merge reverted because main broke sends its step back to work by itself
+- fix(pilot): the numbered scenarios never trip doc_lazy_continuation again
+- fix(mcp): a cached server disabled before its attempt first ran never starts
+- fix(headless): the model settings come from the run's variables, not the process's
+- fix(pilot): scenario 28's doc lines pass doc_lazy_continuation of Rust 1.100
+- fix(session): a session reads the managed policy folder its Env names
+- fix(sandbox): the /dev/null stubs of a process that died are removed
+- fix: clippy of Rust 1.100 passes
+- fix(worktree): a repository in the temporary folder keeps its worktrees there
+- fix(session): hooks and plugins read the managed policy folder they are given
+- fix(worktree): a given-back pool place is free at once, whatever another thread forks
+- fix(web): Work says « Vérification avant fusion » and never shows empty columns while it loads
+- fix(web): on a phone the project and the bell are at hand, and Work is usable
+- fix(web): cards and Decide answer a merge as the item's sheet does
+- fix(web): everything that waits for the person comes up, with one count
+- fix(web): « Tu es hors ligne » only after a network failure is confirmed
+- fix(web): the filters of Sessions wrap on a phone instead of scrolling unseen
+- fix(web): the copy button of a code block sits above it on a phone
+- fix(work): one counter of steps everywhere, steps dropped at close said so
+- fix(autopilot): the head of the Autopilot says what the engine really does
+- fix(graph): items at work are not « waiting for another », titles read whole
+- fix(sessions): titles drawn in the person's language, counts agree in French
+- fix(proofs): a proof that cannot run here is red, its missing tool named as the environment's
+- fix(pilot): a project without backlog says it has no ticket yet and how to add one
+- fix(pilot): the pace of a pilot carries a stable code and its values, the web reads it
+- fix(daemon): daemon stop without --keep-workers interrupts the pilot's steps, it does not stop them
+- fix(workflow): an agent() that gives no result runs once more, then says why
+- fix(tools): the guard builds on Rust 1.100, where fetch_update is deprecated
+- fix(decisions): a decision answered with a note only records the note
+- fix(delivery): a lost step whose relaunch fails is asked again with why
+- fix(decisions): a permission or a decision asked by a step names that step
+- fix(delivery): a repeated conflict goes to the person, a replaced attempt's branch is archived
+- fix(delivery): a step delivers into the repository of its worktree while that exists
+- fix(delivery): settling the project folder takes only the files the question named
+- fix(delivery): « Plus tard » keeps a step on its permission, an empty step never merges as satisfied
+- fix(delivery): a lost step without archive is never closed by proofs that pass on main
+- fix(worktree): a deleted project or repository leaves no worktree in tmrw's data
+- fix(worktree): the shared node_modules link stays out of git
+- fix(worktree): the engine never commits the sandbox's mount points
+- fix(decisions): reading holds only what is on screen, at most 15 min, never a settled one
+- fix(autonomy): the day budget, quota budget and hours pauses say why
+- fix(daemon): the side files of a node go once it is over
+- fix(service): without systemd 254 the daemon leaves its cgroup root free for the next start
+- fix(daemon): the commands of sessions gone with the last daemon are stopped at the next start
+- fix(daemon): `tmrw daemon restart` and `tmrw update` keep the sessions
+- fix(daemon): a stop by SIGTERM ends the daemon its own way, never as a crash
+- fix(pilot): the shell never says « not a project of the daemon » for one that is
+- fix(jobs): another model or account on a workflow session no longer breaks its relaunch
+- fix(web): agents' answers name items by title and tmrw's files in words
+- fix(session): the waiting sessions link reads whole, the Enter hint gives way
+- fix(web): what the lot B screenshots showed on a phone and in the bell
+- fix(pilot): a question on the first item of a new project lets the next one start
+- fix(delivery): a project folder on no branch is named once, never asked again in a loop
+- fix(delivery): a failed step no newer plan replaced keeps its ticket from done
+- fix(sandbox): git in the sandbox never lists nor adds the /dev/null mounts
+- fix(sandbox): a worktree session cannot write the hooks and config of its repository
+- fix(delivery): the lost step question names the step and both choices work
+- fix(delivery): a step merge no longer reads as the delivery of its ticket
+- fix(delivery): each step waiting for its merge keeps its own question in « À toi »
+- fix(web): the « À toi » card's dot sits on the spacing scale
+- fix(pilot): "Nothing left to do" only when nothing is left, not while an item waits for another
+- fix(admission): the load of other programs never keeps the pilot's first node from starting
+- fix(framing): the answer to a framing question reaches the sheet of its item
+- fix(decisions): a question the delay settled while it was read is not an error
+- fix(web): an item whose work began reads « En cours » on its card and its sheet
+- fix(web): a missing tool's notice says what it blocks and how to install it
+- fix(web): the pilot's notices read in French and name the item by its title
+- fix(pilot): a question waits on its item only, the pilot goes on with the others
+- fix(web): the live region says the outcome of the action that just ended
+- fix(web): Work's toolbar wraps on a phone instead of overflowing
+- fix(web): an open sheet on Work sits beside the board instead of over it
+- fix(web): the home's recent sessions leave out those still waiting to start
+- fix(web): ASCII mock-ups keep their frame aligned
+- fix(web): the copy button of a code block reads « Copier » on every page
+- fix(pilot): a step whose branch was deleted comes back from its archive instead of starting over
+- fix(update): a dev build stamped without its commit in the version is replaced by the release that holds it
+- fix(web): the pilot says why it waits in French and counts its work once
+- fix(web): the ticket sheet asks its question first and never hides one
+- fix(web): the graph names each step and says what can start in one sentence
+- fix(web): work says each count once and carries the answer on the card
+- fix(pilot): items held by their hours or a budget say why instead of "nothing left"
+- fix(jobs): a pilot step cut by a restart resumes its workflow instead of failing to parse
+- fix(web): home opens on the decisions that wait, one line per item at work
+- fix(web): an action taken during its undo delay is sent when the page goes away, never lost
+
+### Other
+
+- perf(pilot): a lean step prompt, with the card, its files and its diff given once
+- perf(pilot): the engine runs the checks, no Verify agent
+- build: Cargo.lock up to date with the workspace
+- perf(delivery): no cold judge in the phases of a workflow, Sonnet for the others
+- build(daemon): the delivery bench is compiled for the tests only
 
 ## 0.1.16 (2026-12-13)
 
