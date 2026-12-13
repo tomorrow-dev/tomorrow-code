@@ -702,13 +702,23 @@
 }
 .pg-session .exit-card {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1) 14px;
+  flex-direction: column;
+  gap: var(--sp-2);
   padding: 9px var(--sp-3);
   margin-bottom: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font-size: var(--fs-sm);
+}
+.pg-session .exit-list ul {
+  margin: var(--sp-1) 0 0;
+  padding-left: 18px;
+}
+.pg-session .exit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  color: var(--muted);
 }
 .pg-session .waiting {
   display: flex;

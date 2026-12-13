@@ -20,7 +20,7 @@ import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { defineActions } from "../../ui/actions";
 import { branchSession } from "./branch";
-import { answerText } from "./exportText";
+import { answerText, conclusionOf } from "./exportText";
 import { spent, subscribed } from "./Foot";
 import { Markdown } from "./Markdown";
 import { setDiffOpen } from "./previewState";
@@ -627,24 +627,55 @@ export function ExitCard(props: { d: SessionDetail }) {
   const tests = () => [...props.d.turns].reverse().find((turn) => turn.recap?.tests)?.recap?.tests ?? null;
   const open = () => props.d.todos.filter((todo) => todo.state !== "done");
   const working = () => props.d.team.filter((mate) => mate.state === "working");
+  const end = createMemo(() => conclusionOf(props.d));
   return (
     <div class="exit-card">
-      <b>{h().title}</b>
-      <span class="num">{t("session.exit_turns", { n: props.d.turns.length })}</span>
-      <span class="num">{exact(secs())}</span>
-      <Show when={spent(h().cost, subscribed(h(), props.d.quota))}>
-        {(cost) => <span class="num muted">{cost()}</span>}
+      <Show when={end().summary.length > 0} fallback={<b>{t("session.exit_nothing")}</b>}>
+        <div class="exit-sum">
+          <Markdown class="prose" text={shortPaths(end().summary.join("\n\n"))} />
+        </div>
+      </Show>
+      <Show when={end().decisions.length > 0}>
+        <div class="exit-list">
+          <b>{t("session.exit_decisions")}</b>
+          <ul>
+            <For each={end().decisions}>{(line) => <li>{line}</li>}</For>
+          </ul>
+        </div>
       </Show>
       <Show when={props.d.files.length > 0}>
-        <span>{t("session.recap_files", { n: props.d.files.length })}</span>
+        <div class="exit-list">
+          <b>{t("session.recap_files", { n: props.d.files.length })}</b>
+          <ul>
+            <For each={props.d.files.slice(0, 8)}>
+              {(f) => (
+                <li>
+                  <code>{shortPaths(f.path)}</code>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
       </Show>
-      <Show when={tests()}>
-        <span class="ok">{tests()}</span>
-      </Show>
-      <Show when={open().length > 0 || working().length > 0}>
-        <span class="open">{t("session.exit_open", { todos: open().length, agents: working().length })}</span>
-      </Show>
-      <code>tmrw --resume {h().id}</code>
+      <div class="exit-meta">
+        <Show when={props.d.turns.length > 1}>
+          <span class="num">{t("session.exit_turns", { n: props.d.turns.length })}</span>
+        </Show>
+        <Show when={secs() > 0}>
+          <span class="num">{exact(secs())}</span>
+        </Show>
+        <Show when={spent(h().cost, subscribed(h(), props.d.quota))}>
+          {(cost) => <span class="num muted">{cost()}</span>}
+        </Show>
+        <Show when={tests()}>
+          <span class="ok">{tests()}</span>
+        </Show>
+        <Show when={open().length > 0 || working().length > 0}>
+          <span class="open">
+            {t("session.exit_open", { todos: open().length, agents: working().length })}
+          </span>
+        </Show>
+      </div>
     </div>
   );
 }
