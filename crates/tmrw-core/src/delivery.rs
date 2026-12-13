@@ -9,6 +9,12 @@
 //! `TMRW_REVIEW_LINES` sets what is large (300 changed lines by default). Without a working copy
 //! to read, it always runs. It reads the result of the verification that ran on this exact state
 //! and does not run it again. Each decision is journaled ([`ColdReview`]).
+//!
+//! Only a turn that delivers code is reviewed: a change of the working copy or a commit outside
+//! `.tmrw/` since the first write the gate has not judged yet ([`Base`]). A question, an answer,
+//! git maintenance (worktrees, branches) are not. The gate sends the model back once per turn: a
+//! second `block`, or a `block` on code it already blocked unchanged, is a warning for the person
+//! and the turn ends. A report about something outside the diff (no remote, no code) is a remark.
 
 use std::path::Path;
 use std::sync::Weak;
@@ -17,21 +23,116 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tmrw_tools::{APPROVER, CALLER, Caller, REQUESTS, Steering};
 
+use crate::Event;
 use crate::agent::Session;
 use crate::subagent::carried;
 use crate::verification::{self, Checked};
 
-/// How many times in a row reviewers may send the model back before the turn ends anyway.
-const ROUNDS: u32 = 3;
+/// How many times in a turn the reviewers may send the model back: the next `block` is a warning.
+const ROUNDS: u32 = 1;
 /// How long one judge may take: a judge that never answers (a prompt nobody sees, a hung tool) must
 /// not hold the turn forever. It counts as a judge that failed, which blocks like one.
+/// What the line that waits says while the reviewers judge: a key the web translates.
+pub const REVIEWING: &str = "session.cold_review";
 const JUDGE_LIMIT: Duration = Duration::from_secs(600);
 
 pub const TASK: &str = "Review the change made in this repository since its base: the diff from the \
 merge-base with the target branch (`git diff $(git merge-base HEAD origin/main)`, plus untracked \
 files). You know nothing of how it was made. Read the diff and the code it touches; do not build \
 nor run the tests: the verification below already ran on this exact state of the files. Your \
-final report starts with one line, `VERDICT: ok` or `VERDICT: block`, followed by the findings.";
+final report starts with one line, `VERDICT: ok` or `VERDICT: block`, followed by the findings. \
+Block only on what the diff does: with no change to judge, or about the repository itself (its \
+remote, its setup), answer `VERDICT: ok` and say it as a remark.";
+
+/// What a report says when it judges something outside the diff: a remark, never a block.
+const BESIDE: &[&str] = &[
+    "no origin",
+    "no remote",
+    "has no code",
+    "no code change",
+    "contains no code",
+    "no diff",
+    "diff is empty",
+    "empty diff",
+    "nothing to review",
+    "brings no code",
+    "adds no code",
+];
+
+/// Whether `report` blocks on something outside the diff (a repository without remote, a change
+/// without code): read on its opening, where the reason stands.
+pub fn beside_the_diff(report: &str) -> bool {
+    let opening = report.chars().take(400).collect::<String>().to_lowercase();
+    BESIDE.iter().any(|phrase| opening.contains(phrase))
+}
+
+/// The code before the first write the gate has not judged: `HEAD` and the state of the files
+/// outside `.tmrw/`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Base {
+    head: Option<String>,
+    state: Option<u64>,
+}
+
+impl Base {
+    pub(crate) async fn of(root: &Path) -> Self {
+        Self {
+            head: head(root).await,
+            state: code_state(root).await,
+        }
+    }
+
+    /// Whether `root` holds code delivered since this base: a commit touching a path outside
+    /// `.tmrw/`, or files outside it that changed.
+    pub(crate) async fn delivered(&self, root: &Path) -> bool {
+        if let Some(base) = &self.head
+            && head(root).await.as_ref() != Some(base)
+        {
+            let range = format!("{base}..HEAD");
+            let touched = git_text(root, &["log", "--format=", "--name-only", &range, "--", ".", OUTSIDE])
+                .await
+                .unwrap_or_default();
+            if touched.lines().any(|line| !line.trim().is_empty()) {
+                return true;
+            }
+        }
+        let now = code_state(root).await;
+        now != self.state && !code_paths(root).await.is_empty()
+    }
+}
+
+/// The pathspec that leaves tmrw's own files out.
+const OUTSIDE: &str = ":(exclude).tmrw";
+
+async fn head(root: &Path) -> Option<String> {
+    git_text(root, &["rev-parse", "HEAD"])
+        .await
+        .map(|text| text.trim().to_owned())
+}
+
+/// The paths changed in the working copy outside `.tmrw/`.
+async fn code_paths(root: &Path) -> Vec<String> {
+    verification::changed(root)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|path| !path.starts_with(".tmrw/"))
+        .collect()
+}
+
+/// A hash of the code as it stands outside `.tmrw/`: `HEAD`, its diff and the untracked files.
+pub(crate) async fn code_state(root: &Path) -> Option<u64> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let diff = git_text(root, &["diff", "HEAD", "--binary", "--", ".", OUTSIDE]).await?;
+    let mut hasher = DefaultHasher::new();
+    head(root).await.hash(&mut hasher);
+    diff.hash(&mut hasher);
+    for path in code_paths(root).await {
+        path.hash(&mut hasher);
+        tokio::fs::read(root.join(&path)).await.ok().hash(&mut hasher);
+    }
+    Some(hasher.finish())
+}
 
 /// Paths whose change touches security or authentication.
 const SENSITIVE: &[&str] = &[
@@ -287,7 +388,7 @@ impl Session {
                         None => tokio::time::timeout(JUDGE_LIMIT, run).await,
                     };
                     match report {
-                        Ok(Ok(report)) if approves(&report) => {}
+                        Ok(Ok(report)) if approves(&report) || beside_the_diff(&report) => {}
                         Ok(Ok(report)) => {
                             blocking.push(format!("The `{judge}` agent reported:\n{report}"))
                         }
@@ -316,7 +417,7 @@ impl Session {
             verification.changed(self.tools.verifier().cloned());
         }
         self.ahead = None;
-        if self.depth > 0 || self.reviews >= ROUNDS {
+        if self.depth > 0 {
             return;
         }
         self.ahead = self
@@ -324,20 +425,52 @@ impl Session {
             .map(|review| ReviewAhead(tokio::spawn(review)));
     }
 
-    /// The reports that block delivery, `None` when every judge approves, none applies or the
-    /// diff calls for no review. A review started ahead on the same diff gives its verdict;
-    /// otherwise the judges run now.
+    /// The code as it stands before a write, for the gate to tell what the turn delivered.
+    pub(crate) async fn code_base(&self) -> Option<Base> {
+        let root = self.verification.as_ref()?.root()?;
+        Some(Base::of(&root).await)
+    }
+
+    /// Whether the turn delivered code since the first write the gate has not judged; without a
+    /// working copy to read, nothing shows it did.
+    async fn delivered(&self) -> bool {
+        let Some(root) = self.verification.as_ref().and_then(|v| v.root()) else {
+            return false;
+        };
+        match &self.base {
+            Some(base) => base.delivered(&root).await,
+            None => !code_paths(&root).await.is_empty(),
+        }
+    }
+
+    /// The judged writes are behind: the next turn starts from a clean slate.
+    fn judged_writes(&mut self) {
+        self.reviews = 0;
+        self.wrote = false;
+        self.base = None;
+    }
+
+    /// The reports that block delivery, `None` when every judge approves, none applies, the turn
+    /// delivered no code or the reviewers already sent the model back this turn (their report is
+    /// a warning then). A review started ahead on the same diff gives its verdict; otherwise the
+    /// judges run now.
     pub(crate) async fn cold_review(&mut self, worked: bool) -> Option<String> {
         let ahead = self.ahead.take();
         if self.depth > 0 || !worked || !self.wrote {
             self.reviews = 0;
             return None;
         }
-        let review = self.judging()?;
-        if self.reviews >= ROUNDS {
-            self.reviews = 0;
+        if !self.delivered().await {
+            self.judged_writes();
             return None;
         }
+        let review = self.judging()?;
+        let _ = self
+            .emit(Event::HookStatus {
+                session_id: self.id.clone(),
+                message: Some(REVIEWING.into()),
+            })
+            .await;
         let judged = match ahead {
             Some(ahead) => match ahead.judged().await {
                 Some(judged) => judged,
@@ -345,6 +478,12 @@ impl Session {
             },
             None => review.await,
         };
+        let _ = self
+            .emit(Event::HookStatus {
+                session_id: self.id.clone(),
+                message: None,
+            })
+            .await;
         let verdict = match (judged.trigger, judged.blocking.is_empty()) {
             (None, _) => "skipped",
             (Some(_), true) => "ok",
@@ -360,10 +499,30 @@ impl Session {
             journal.cold_review(&self.id, &record).await;
         }
         if judged.blocking.is_empty() {
-            self.reviews = 0;
-            self.wrote = false;
+            self.blocked = None;
+            self.judged_writes();
             return None;
         }
+        let root = self.verification.as_ref().and_then(|v| v.root());
+        let state = match &root {
+            Some(root) => code_state(root).await,
+            None => None,
+        };
+        if self.reviews >= ROUNDS || (state.is_some() && state == self.blocked) {
+            let _ = self
+                .emit(Event::HookWarning {
+                    session_id: self.id.clone(),
+                    message: format!(
+                        "Cold reviewers still block the change; delivered as is.\n\n{}",
+                        judged.blocking.join("\n\n")
+                    ),
+                })
+                .await;
+            self.blocked = state;
+            self.judged_writes();
+            return None;
+        }
+        self.blocked = state;
         self.reviews += 1;
         Some(format!(
             "Before delivery, cold reviewers blocked the change. Fix what they found, then finish.\n\n{}",
@@ -374,7 +533,70 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::approves;
+    use super::{Base, approves, beside_the_diff};
+    use std::path::Path;
+    use std::process::Command;
+
+    fn git(root: &Path, args: &[&str]) {
+        let status = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+
+    fn repository() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        git(dir.path(), &["init", "-q"]);
+        std::fs::write(dir.path().join("lib.rs"), "fn a() {}\n").unwrap();
+        git(dir.path(), &["add", "."]);
+        git(dir.path(), &["commit", "-qm", "init"]);
+        dir
+    }
+
+    #[tokio::test]
+    async fn a_turn_of_git_maintenance_or_tmrw_files_delivers_no_code() {
+        let dir = repository();
+        let root = dir.path();
+        let base = Base::of(root).await;
+        git(root, &["branch", "tidy"]);
+        git(root, &["branch", "-D", "tidy"]);
+        std::fs::create_dir_all(root.join(".tmrw/backlog")).unwrap();
+        std::fs::write(root.join(".tmrw/backlog/x.md"), "item").unwrap();
+        git(root, &["add", "."]);
+        git(root, &["commit", "-qm", "backlog"]);
+        assert!(!base.delivered(root).await);
+    }
+
+    #[tokio::test]
+    async fn a_commit_or_a_change_of_code_is_delivered() {
+        let dir = repository();
+        let root = dir.path();
+        let base = Base::of(root).await;
+        std::fs::write(root.join("lib.rs"), "fn b() {}\n").unwrap();
+        assert!(base.delivered(root).await);
+        git(root, &["commit", "-qam", "b"]);
+        assert!(base.delivered(root).await);
+    }
+
+    #[tokio::test]
+    async fn code_dirty_before_the_turn_is_not_delivered_by_it() {
+        let dir = repository();
+        let root = dir.path();
+        std::fs::write(root.join("lib.rs"), "fn c() {}\n").unwrap();
+        let base = Base::of(root).await;
+        assert!(!base.delivered(root).await);
+    }
+
+    #[test]
+    fn a_verdict_about_the_repository_is_a_remark() {
+        assert!(beside_the_diff("VERDICT: block\nThe change has no code in it."));
+        assert!(beside_the_diff("VERDICT: block\nThe repository has no origin."));
+        assert!(!beside_the_diff("VERDICT: block\n`parse` panics on empty input."));
+    }
 
     #[test]
     fn a_verdict_in_markdown_still_approves() {

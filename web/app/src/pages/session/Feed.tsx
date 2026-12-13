@@ -298,10 +298,11 @@ function PulseView(props: { p: Pulse; first: boolean }) {
       <span class="st run" />
       <span>
         <b>
-          {props.p.hook ??
-            (props.p.phase
+          {props.p.hook != null
+            ? say(props.p.hook)
+            : props.p.phase
               ? `${say(`session.phase.${props.p.phase.name}`)}…`
-              : `${verbOf(props.p.since, props.p.step, locale() === "fr")}…`)}
+              : `${verbOf(props.p.since, props.p.step, locale() === "fr")}…`}
         </b>
         <Show when={tally().length > 0}>
           {" "}

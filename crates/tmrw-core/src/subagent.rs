@@ -724,6 +724,8 @@ impl Subagents {
             forker: None,
             reviews: 0,
             wrote: false,
+            base: None,
+            blocked: None,
             ahead: None,
             verification: None,
             todo_required: false,

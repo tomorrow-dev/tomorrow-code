@@ -579,6 +579,8 @@ impl Core {
                 forker: self.forker.clone(),
                 reviews: 0,
                 wrote: false,
+                base: None,
+                blocked: None,
                 ahead: None,
                 verification: self
                     .repository
@@ -719,6 +721,12 @@ pub(crate) struct Session {
     /// A tool that may change the worktree ran since the cold reviewers last passed: a turn that
     /// only read has nothing for them to judge.
     pub(crate) wrote: bool,
+    /// The code as it stood before the first write since the cold reviewers last passed: what
+    /// tells a turn that delivers code from one that only talked or tidied git.
+    pub(crate) base: Option<crate::delivery::Base>,
+    /// The state of the code the cold reviewers last blocked: blocked again unchanged, it is a
+    /// warning for the person, never another round.
+    pub(crate) blocked: Option<u64>,
     /// The cold review started on the diff of the last change, while the model answers.
     pub(crate) ahead: Option<crate::delivery::ReviewAhead>,
     /// The verification run ahead after each change; `None` for a subagent, or without a
@@ -2435,6 +2443,9 @@ impl Session {
 
             tools_since_stop = true;
             let writes = tool_uses.iter().any(|(_, name, _)| !self.reads_only(name));
+            if writes && !self.wrote {
+                self.base = self.code_base().await;
+            }
             self.wrote |= writes;
             // A command that only verifies leaves the verification and the review run ahead as
             // they are; whatever they give is checked against the files anyway.
