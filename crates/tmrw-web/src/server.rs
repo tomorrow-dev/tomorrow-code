@@ -329,6 +329,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/api/file", get(code_file))
         .route("/api/preview", get(code_preview))
         .route("/api/files", get(code_files))
+        .route("/api/move", post(code_move))
         .route("/api/search", get(code_search))
         .route("/api/mcp/resources", get(mcp_resources))
         .route("/api/mcp/resource", get(mcp_resource))
@@ -1130,6 +1131,28 @@ async fn code_preview(State(app): State<Arc<App>>, Query(query): Query<CodeQuery
         code.preview(&query.path)
     })
     .await
+}
+
+#[derive(Deserialize)]
+struct MoveBody {
+    p: String,
+    from: String,
+    /// The folder it goes into; empty for the project's root.
+    #[serde(default)]
+    to: String,
+}
+
+/// Moves a file or folder of the project into another folder, as dropping it on the tree asks.
+async fn code_move(State(app): State<Arc<App>>, Json(body): Json<MoveBody>) -> Response {
+    let Some((_, root)) = app.backend.code_root(Some(&body.p)) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let run = move || crate::Code::new(root).move_into(&body.from, &body.to);
+    match tokio::task::spawn_blocking(run).await {
+        Ok(Ok(moved)) => Json(moved).into_response(),
+        Ok(Err(error)) => (StatusCode::CONFLICT, error).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
 }
 
 async fn code_files(State(app): State<Arc<App>>, Query(query): Query<CodeQuery>) -> Response {

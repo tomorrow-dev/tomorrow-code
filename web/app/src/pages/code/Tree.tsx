@@ -47,6 +47,49 @@ function read(project: string, dir: string): void {
   });
 }
 
+const parentOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
+
+/** Moves `from` into the folder `to` (empty: the root), then reads again the two folders it changed. */
+async function moveInto(project: string, from: string, to: string): Promise<void> {
+  if (parentOf(from) === to || to === from || to.startsWith(`${from}/`)) return;
+  const res = await http("/api/move", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ p: project, from, to }),
+  });
+  if (!res.ok) return toast(await res.text());
+  for (const dir of [parentOf(from), to]) {
+    asked.delete(dir);
+    read(project, dir);
+  }
+  toast(t("code.moved", { path: (await res.json()) as string }));
+}
+
+/** Dragging a tree line drops it into a folder line, or into the folder of a file line. */
+const DRAG = "application/x-tmrw-path";
+const dragOf = (path: string) => ({
+  draggable: true,
+  onDragStart: (ev: DragEvent) => ev.dataTransfer?.setData(DRAG, path),
+});
+const dropOn = (project: () => string, dir: string) => ({
+  onDragOver: (ev: DragEvent) => {
+    if (ev.dataTransfer?.types.includes(DRAG)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      (ev.currentTarget as HTMLElement).classList.add("drop");
+    }
+  },
+  onDragLeave: (ev: DragEvent) => (ev.currentTarget as HTMLElement).classList.remove("drop"),
+  onDrop: (ev: DragEvent) => {
+    (ev.currentTarget as HTMLElement).classList.remove("drop");
+    const from = ev.dataTransfer?.getData(DRAG);
+    if (!from) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    void moveInto(project(), from, dir);
+  },
+});
+
 /** The session that modifies this file in its worktree, once its folder has been read. */
 export const sessionOf = (path: string): string | null =>
   dirs[path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ""]?.find((e) => e.path === path)
@@ -125,6 +168,8 @@ function Nodes(props: {
                   title={agent() ? `${agent()?.title}` : e.path}
                   onClick={() => props.ws.openFile(e.path)}
                   {...props.menu.on(e)}
+                  {...dragOf(e.path)}
+                  {...dropOn(() => props.project, parentOf(e.path))}
                 >
                   <span />
                   <Icon name="file" class="fi" />
@@ -142,6 +187,8 @@ function Nodes(props: {
                 style={pad()}
                 onClick={() => props.ws.toggleDir(e.path)}
                 {...props.menu.on(e)}
+                {...dragOf(e.path)}
+                {...dropOn(() => props.project, e.path)}
               >
                 <Icon name="right" class="car" />
                 <Icon name="folder" class="fi" />

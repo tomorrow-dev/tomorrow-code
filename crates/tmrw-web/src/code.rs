@@ -47,6 +47,27 @@ impl Code {
         Ok(self.root.join(relative))
     }
 
+    /// Moves the file or folder `from` into the folder `to` (empty: the project's root), keeping its
+    /// name; refused when the target exists or a folder would go inside itself. Returns its new path.
+    pub fn move_into(&self, from: &str, to: &str) -> Result<String, String> {
+        let source = self.inside(from)?;
+        let name = source
+            .file_name()
+            .ok_or_else(|| format!("nothing to move: {from}"))?
+            .to_string_lossy()
+            .into_owned();
+        let moved = if to.is_empty() { name } else { format!("{to}/{name}") };
+        let target = self.inside(&moved)?;
+        if target.starts_with(&source) {
+            return Err(format!("cannot move {from} inside itself"));
+        }
+        if target.exists() {
+            return Err(format!("{moved} already exists"));
+        }
+        std::fs::rename(&source, &target).map_err(|error| error.to_string())?;
+        Ok(moved)
+    }
+
     /// The entries of `dir`, folders first, each with what git says of it.
     pub fn tree(&self, dir: &str) -> Result<Vec<TreeEntry>, String> {
         let base = self.inside(dir)?;
@@ -385,6 +406,22 @@ mod tests {
             .status()
             .unwrap();
         assert!(status.success());
+    }
+
+    #[test]
+    fn a_dropped_file_moves_into_the_folder_but_never_over_another_or_into_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("src/sub")).unwrap();
+        std::fs::write(root.join("a.rs"), "a").unwrap();
+        std::fs::write(root.join("src/a.rs"), "b").unwrap();
+        let code = Code::new(root.to_path_buf());
+        assert!(code.move_into("a.rs", "src").is_err());
+        assert!(code.move_into("src", "src/sub").is_err());
+        assert!(code.move_into("a.rs", "../x").is_err());
+        assert_eq!(code.move_into("a.rs", "src/sub").unwrap(), "src/sub/a.rs");
+        assert_eq!(code.move_into("src/sub/a.rs", "").unwrap(), "a.rs");
+        assert!(root.join("a.rs").exists());
     }
 
     #[test]
