@@ -244,8 +244,25 @@ impl Launch {
         if let Some(name) = &self.name {
             argv.extend(["--name".to_owned(), name.clone()]);
         }
-        argv.extend(self.prompt.iter().cloned());
+        argv.extend(
+            self.prompt
+                .clone()
+                .or_else(|| self.prompted().then(|| CONTINUE.to_owned())),
+        );
         argv
+    }
+
+    /// Whether the session runs one turn on a prompt it must be given (`-p` with no other input):
+    /// started again from its journal without one (a respawn, « Relancer », the quota reopening,
+    /// a recovery after a restart), it goes on with [`CONTINUE`] instead of dying on « Input must
+    /// be provided … when using --print » (4kee).
+    fn prompted(&self) -> bool {
+        let print = self.args.iter().any(|arg| arg == "-p" || arg == "--print");
+        let streamed = self
+            .args
+            .iter()
+            .any(|arg| arg.starts_with("--input-format"));
+        print && !streamed && self.resume_from.is_some()
     }
 
     /// A workflow started again under its own id resumes its run, which [`Self::env`] names
@@ -1547,6 +1564,30 @@ pub fn plain(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 4kee: a `-p` session of the pilot started again with no prompt (Relancer, a respawn, the
+    /// quota) goes on from its journal instead of failing for want of input.
+    #[test]
+    fn a_print_session_started_again_without_a_prompt_goes_on() {
+        let launch = |args: &[&str], prompt: Option<&str>| Launch {
+            id: "s".to_owned(),
+            name: None,
+            cwd: PathBuf::from("/p"),
+            exe: PathBuf::from("/bin/true"),
+            args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+            prompt: prompt.map(str::to_owned),
+            env: Vec::new(),
+            resume_from: Some("s".to_owned()),
+        };
+        let last = |launch: Launch| launch.argv().last().cloned().unwrap_or_default();
+        assert_eq!(last(launch(&["-p"], None)), CONTINUE);
+        assert_eq!(last(launch(&["-p"], Some("plan it"))), "plan it");
+        assert_eq!(last(launch(&["--model=opus"], None)), "--model=opus");
+        assert_eq!(
+            last(launch(&["-p", "--input-format=stream-json"], None)),
+            "--input-format=stream-json"
+        );
+    }
 
     #[test]
     fn the_news_log_names_the_sessions_a_late_listener_lost() {
