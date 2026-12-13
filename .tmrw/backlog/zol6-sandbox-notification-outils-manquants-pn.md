@@ -1,6 +1,6 @@
 ---
 id: zol6
-title: "Sandbox : notification « outils manquants : pnpm » sur le VPS alors que pnpm est installé pour l'utilisateur"
+title: "Notifications : « outils manquants : pnpm » n'offre aucune action (installer, voir les réglages)"
 status: proposed
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzu
 ---
