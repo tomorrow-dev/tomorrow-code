@@ -20,6 +20,8 @@ import { href, navigate, param, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { inScope, scopedProject } from "../../shell/scope";
 import { toast } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Mark } from "../../ui/Mark";
@@ -534,6 +536,41 @@ function SessionsView() {
     ["claude-code", "journal.s.claude"],
     ["opencode", "journal.s.opencode"],
   ];
+  /** The actions of an entry of the journal (ADR 0024): open it, copy it, narrow the list to its project, state or
+   * source. */
+  const itemActs = defineActions("journal", (it: HistoryItem): Act[] => [
+    {
+      id: "open",
+      label: t("journal.a.open"),
+      icon: "right",
+      keys: "Enter",
+      run: () => (it.source ? setOpen(it.id) : navigate(`/session?s=${it.id}`)),
+    },
+    {
+      id: "copy",
+      label: t("journal.a.copy"),
+      icon: "clip",
+      run: () =>
+        void navigator.clipboard
+          ?.writeText(`${said(it)} · ${projectName(it.project)} · ${clock(it.at)}`)
+          .then(() => toast(t("journal.a.copied"))),
+    },
+    { id: "repo", label: t("journal.a.repo"), icon: "folder", run: () => setRepo(it.project) },
+    ...(FILTERS.some(([v]) => v === it.state)
+      ? [{ id: "state", label: t("journal.a.state"), icon: "target" as const, run: () => setSt(it.state) }]
+      : []),
+    ...(it.source
+      ? [
+          {
+            id: "source",
+            label: t("journal.a.source"),
+            icon: "ext" as const,
+            run: () => setSource(it.source ?? ""),
+          },
+        ]
+      : []),
+  ]);
+  const itemMenu = useActionMenu<HistoryItem>(itemActs);
   const h = () => history();
   /** What happened, as one sentence. */
   const said = (it: HistoryItem) =>
@@ -550,6 +587,9 @@ function SessionsView() {
     );
   return (
     <section>
+      <Show when={itemMenu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={itemActs(m().of)} close={itemMenu.close} />}
+      </Show>
       <div class="searchbar">
         <Icon name="search" />
         <input
@@ -702,6 +742,7 @@ function SessionsView() {
                     <a
                       class="item"
                       href={href(`/session?s=${it.id}`)}
+                      {...itemMenu.on(it)}
                       onClick={(e) => {
                         if (!it.source) return;
                         e.preventDefault();
