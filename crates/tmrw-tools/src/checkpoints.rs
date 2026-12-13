@@ -2,6 +2,7 @@
 //! them: take the last such turn back (`/undo`), or look at what changed (`/diff`).
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -62,7 +63,15 @@ struct State {
     last_millis: u128,
     /// The hunks the user took back since, by the snapshot of the turn that changed them.
     undone: BTreeMap<String, Vec<UndoneHunk>>,
+    /// The name of the snapshot the turn is taking, set before git runs.
+    taking: Option<String>,
+    /// The files a tool changed while the snapshot of its turn was still being taken, as they
+    /// were before (`None`: absent), by that snapshot: the snapshot may hold the tool's change.
+    images: BTreeMap<String, BeforeImages>,
 }
+
+/// The files of one turn as they were before a tool changed them, by absolute path.
+type BeforeImages = BTreeMap<PathBuf, Option<Vec<u8>>>;
 
 impl Checkpoints {
     pub fn new(repo: ShadowRepo, session: impl Into<String>) -> Self {
@@ -89,6 +98,7 @@ impl Checkpoints {
         state.taken = false;
         state.failure = None;
         state.snapshot = None;
+        state.taking = None;
         state.undone.clear();
     }
 
@@ -98,6 +108,73 @@ impl Checkpoints {
         state.turn += 1;
         state.taken = false;
         state.snapshot = None;
+        state.taking = None;
+    }
+
+    /// Keeps `path` as it is now, before a tool changes it while the snapshot of the turn is
+    /// still being taken: the undo of that turn puts it back from this image. The first image of
+    /// a file in a turn is the one kept; nothing is kept once the snapshot is taken.
+    pub fn keep_before_image(&self, path: &Path) {
+        let path = match path.is_absolute() {
+            true => path.to_path_buf(),
+            false => self.repo.work_tree().join(path),
+        };
+        let reference = {
+            let state = self.state();
+            match (&state.taking, &state.snapshot) {
+                (Some(taking), None) => taking.clone(),
+                _ => return,
+            }
+        };
+        if self
+            .state()
+            .images
+            .get(&reference)
+            .is_some_and(|images| images.contains_key(&path))
+        {
+            return;
+        }
+        let image = std::fs::read(&path).ok();
+        self.state()
+            .images
+            .entry(reference)
+            .or_default()
+            .entry(path)
+            .or_insert(image);
+    }
+
+    /// Writes back the before-images kept under `reference`, and forgets them: the paths it
+    /// wrote, relative to the project when they are in it.
+    fn put_back_images(&self, reference: &str) -> Vec<String> {
+        let Some(images) = self.state().images.remove(reference) else {
+            return Vec::new();
+        };
+        let root = self.repo.work_tree();
+        images
+            .into_iter()
+            .filter_map(|(path, image)| {
+                let written = match image {
+                    Some(bytes) => std::fs::write(&path, bytes),
+                    None => match std::fs::remove_file(&path) {
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                        other => other,
+                    },
+                };
+                written.ok()?;
+                let shown = path.strip_prefix(root).unwrap_or(&path);
+                Some(shown.to_string_lossy().into_owned())
+            })
+            .collect()
+    }
+
+    /// `touched`, with the paths the before-images of `reference` put back.
+    fn with_images(&self, reference: &str, mut touched: Vec<String>) -> Vec<String> {
+        for path in self.put_back_images(reference) {
+            if !touched.contains(&path) {
+                touched.push(path);
+            }
+        }
+        touched
     }
 
     /// The snapshot the turn took, by its name: what [`Self::review_of`] and [`Self::revert_in`]
@@ -152,7 +229,9 @@ impl Checkpoints {
                 .map_or(0, |elapsed| elapsed.as_millis())
                 .max(state.last_millis + 1);
             state.last_millis = millis;
-            (format!("{}{millis:020}", Self::prefix(&state)), message)
+            let reference = format!("{}{millis:020}", Self::prefix(&state));
+            state.taking = Some(reference.clone());
+            (reference, message)
         };
         let message = match self.repo.user_head() {
             Some(head) => format!("{message}\nhead: {head}"),
@@ -160,8 +239,11 @@ impl Checkpoints {
         };
         let failure = self.repo.snapshot(&reference, &message).err();
         let mut state = self.state();
-        if failure.is_none() {
-            state.snapshot = Some(reference);
+        match failure {
+            None => state.snapshot = Some(reference),
+            Some(_) => {
+                state.images.remove(&reference);
+            }
         }
         state.failure = failure;
     }
@@ -178,6 +260,7 @@ impl Checkpoints {
             return Ok(None);
         };
         let touched = self.repo.restore(&last, &self.undone_reference())?;
+        let touched = self.with_images(&last, touched);
         self.repo.forget(&last)?;
         // The files are back as they were at that snapshot: what was taken back since, from
         // that turn or an earlier one, may be there again. The reviews read the files anew.
@@ -197,7 +280,9 @@ impl Checkpoints {
             return Ok(None);
         };
         let touched = self.repo.restore(first, &self.undone_reference())?;
+        let touched = self.with_images(first, touched);
         for reference in &later {
+            self.state().images.remove(reference);
             self.repo.forget(reference)?;
         }
         self.state().undone.clear();
@@ -474,8 +559,13 @@ impl<T: Tool> Checkpointed<T> {
         Self { inner, checkpoints }
     }
 
-    async fn snapshot(&self) {
+    /// Takes the snapshot of the turn, or keeps the file the tool is to change as it is when
+    /// the snapshot is still being taken (the `file_path` of Edit and Write).
+    async fn snapshot(&self, input: &Value) {
         self.checkpoints.ensure_snapshot().await;
+        if let Some(path) = input.get("file_path").and_then(Value::as_str) {
+            self.checkpoints.keep_before_image(Path::new(path));
+        }
     }
 }
 
@@ -494,21 +584,21 @@ impl<T: Tool> Tool for Checkpointed<T> {
 
     fn call(&self, input: Value) -> BoxFuture<'_, Result<String, String>> {
         Box::pin(async move {
-            self.snapshot().await;
+            self.snapshot(&input).await;
             self.inner.call(input).await
         })
     }
 
     fn call_content(&self, input: Value) -> BoxFuture<'_, Result<ToolContent, Failure>> {
         Box::pin(async move {
-            self.snapshot().await;
+            self.snapshot(&input).await;
             self.inner.call_content(input).await
         })
     }
 
     fn call_reported(&self, input: Value) -> ReportedCall<'_> {
         ReportedCall::reported(Box::pin(async move {
-            self.snapshot().await;
+            self.snapshot(&input).await;
             self.inner.call_reported(input).await
         }))
     }
@@ -1086,6 +1176,32 @@ mod tests {
         assert_eq!(checkpoints.undo().unwrap().unwrap(), ["f.txt"]);
         assert_eq!(project.read("f.txt"), "v0");
         assert_eq!(checkpoints.undo().unwrap(), None);
+    }
+
+    #[test]
+    fn a_file_changed_while_the_snapshot_is_taken_is_put_back_from_its_before_image() {
+        let project = Project::new();
+        project.write("f.txt", "before");
+        let checkpoints = project.checkpoints("s");
+        checkpoints.begin_turn();
+        // The snapshot is being taken: its name is known, git has not finished.
+        let taking = format!("{}{:020}", Checkpoints::prefix(&checkpoints.state()), 1);
+        checkpoints.state().taking = Some(taking.clone());
+        checkpoints.keep_before_image(&project.path("f.txt"));
+        checkpoints.keep_before_image(Path::new("new.txt"));
+        project.write("f.txt", "after");
+        project.write("new.txt", "created");
+        checkpoints.before_mutation();
+        // The snapshot git finally took holds the tool's change.
+        let reference = checkpoints.snapshot().unwrap();
+        let kept = checkpoints.state().images.remove(&taking).unwrap();
+        checkpoints.state().images.insert(reference, kept);
+
+        let mut touched = checkpoints.undo().unwrap().unwrap();
+        touched.sort();
+        assert_eq!(touched, ["f.txt", "new.txt"]);
+        assert_eq!(project.read("f.txt"), "before");
+        assert!(!project.path("new.txt").exists());
     }
 
     #[test]
