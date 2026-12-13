@@ -156,6 +156,19 @@ fn an_installed_plugin_brings_its_skills_agents_hooks_and_bin_without_a_word_on_
 }
 
 #[test]
+fn a_plugin_the_administrator_installed_brings_its_skills() {
+    let dir = tempfile::tempdir().unwrap();
+    let claude = claude_with(dir.path(), &[("senior-mode", &senior_mode())]);
+    let path = claude.join("plugins/installed_plugins.json");
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replace("\"user\"", "\"managed\"")).unwrap();
+    let (plugins, mut warnings) = load(&claude, dir.path(), &[], &FolderTrust::default());
+
+    let roots = ExtensionRoots::new(dir.path(), &[]).with_plugins(plugins.parts(&mut warnings));
+    assert!(Skills::load(&roots).find("senior-mode:verify").is_some());
+}
+
+#[test]
 fn skills_commands_and_agents_are_named_as_claude_code_names_them() {
     let dir = tempfile::tempdir().unwrap();
     let claude = claude_with(

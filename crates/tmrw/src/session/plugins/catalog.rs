@@ -203,7 +203,10 @@ impl Installed {
         let install = installs
             .iter()
             .find(for_root)
-            .or_else(|| installs.iter().find(|install| install["scope"] == "user"))?;
+            .or_else(|| installs.iter().find(|install| install["scope"] == "user"))
+            // The administrator's installs (`managed`, from `managed-settings.json`) serve
+            // every project, as the user's do.
+            .or_else(|| installs.iter().find(|install| install["scope"] == "managed"))?;
         let root = match from_folder_market(known, id) {
             Some(root) => root,
             None => {
