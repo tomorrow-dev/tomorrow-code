@@ -157,7 +157,7 @@ fn classify(body: &Value) -> Request {
         let properties = &tool["function"]["parameters"]["properties"];
         if properties.get("prs").is_some() {
             "plan"
-        } else if properties.get("ok").is_some() {
+        } else if properties.get("blocking").is_some() {
             "review"
         } else {
             "structured"
@@ -217,7 +217,7 @@ fn answer(request: &Request, world: &Path) -> String {
                                "proof_command": format!("grep -qx {} {}", item.key, item.file) }],
             }]}),
         ),
-        ("review", _) => tool_call("StructuredOutput", &json!({ "ok": true, "problems": [] })),
+        ("review", _) => tool_call("StructuredOutput", &json!({ "blocking": [], "notes": [] })),
         ("structured", _) => say("{}"),
         ("executor", Some(item)) => tool_call(
             "Bash",

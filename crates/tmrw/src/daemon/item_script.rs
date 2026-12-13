@@ -332,7 +332,7 @@ mod tests {
             args_with(json!({ "visual": true, "browser": true })),
             |phase| {
                 Ok(match phase {
-                    "Review" => json!({ "ok": false, "problems": ["a bug"] }),
+                    "Review" => json!({ "blocking": ["a bug"], "notes": [] }),
                     _ => json!("done"),
                 })
             },
@@ -359,10 +359,53 @@ mod tests {
     }
 
     #[test]
+    fn only_what_blocks_goes_to_fix_the_notes_go_to_the_report() {
+        let phases = |calls: &[Value]| -> Vec<String> {
+            calls
+                .iter()
+                .map(|call| call["phase"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let (calls, report) = play(args_with(json!({})), |phase| {
+            Ok(match phase {
+                "Review" => json!({ "blocking": [], "notes": ["rename `x` in a.rs:3"] }),
+                _ => json!("done"),
+            })
+        });
+        assert_eq!(
+            phases(&calls),
+            ["Implement", "Review"],
+            "a note fixes nothing"
+        );
+        assert!(report.contains("rename `x` in a.rs:3"), "{report}");
+        let review = &calls[1];
+        assert_eq!(review["schema"]["required"], json!(["blocking", "notes"]));
+
+        let (calls, report) = play(args_with(json!({})), |phase| {
+            Ok(match phase {
+                "Review" => json!({ "blocking": ["`parse` panics on empty input"], "notes": [] }),
+                _ => json!("done"),
+            })
+        });
+        assert_eq!(phases(&calls), ["Implement", "Review", "Fix"]);
+        let fix = calls[2]["prompt"].as_str().unwrap();
+        assert!(fix.contains("`parse` panics on empty input"), "{fix}");
+        assert!(report.starts_with("fixed 1 blocking"), "{report}");
+
+        // A review that gives no answer (an empty output, twice) blocks nothing and kills nothing.
+        let (calls, report) = play(args_with(json!({})), |phase| match phase {
+            "Review" => Err("the agent gave no result: EOF while parsing".into()),
+            _ => Ok(json!("done")),
+        });
+        assert_eq!(phases(&calls), ["Implement", "Review"]);
+        assert!(report.contains("The review gave no answer"), "{report}");
+    }
+
+    #[test]
     fn no_agent_verifies_the_engine_runs_the_checks() {
         let (calls, _) = play(args_with(json!({ "light": false })), |phase| {
             Ok(match phase {
-                "Review" => json!({ "ok": true, "problems": [] }),
+                "Review" => json!({ "blocking": [], "notes": [] }),
                 _ => json!("done"),
             })
         });

@@ -1,6 +1,6 @@
 export const meta = {
   name: 'item',
-  description: 'Implement an item, review it cold, fix what the review finds; the engine runs the checks',
+  description: 'Implement an item, review its diff once, fix what blocks; the engine runs the checks',
   phases: ['Implement', 'Review', 'Fix', 'Show'],
 }
 
@@ -25,38 +25,59 @@ const learn = args.light
 // No agent verifies: the engine runs the checks once the script ends, and a red one comes back
 // to a Fix with its output.
 await phase('Implement', () => agent({ prompt: args.task + learn, ...build }))
-const verdict = await phase('Review', () =>
-  agent({
-    prompt:
-      'Review the changes of this branch against the task below with fresh eyes, without ' +
-      'changing anything. Say whether it is ready to merge and list each problem.\n\n' +
-      args.task,
-    ...review,
-    schema: {
-      type: 'object',
-      properties: { ok: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
-      required: ['ok', 'problems'],
-    },
-  }),
-)
-if (!verdict.ok) {
+// One review of the diff, by severity: only what blocks goes to Fix, the notes go to the report.
+let verdict
+try {
+  verdict = await phase('Review', () =>
+    agent({
+      prompt:
+        'Review the changes of this branch against the task below, with fresh eyes, without ' +
+        'changing anything. Do not build nor run the tests: the engine runs them after you. Sort ' +
+        'what you find. `blocking`: only what makes the step wrong or unsafe to merge (a bug, a ' +
+        'criterion not met, a broken behaviour, a security or data risk, new logic without a ' +
+        'test). `notes`: everything else (naming, style, a simplification, a nice-to-have): they ' +
+        'are reported, not fixed. Each entry names the file and the line and says what to change.' +
+        '\n\n' +
+        args.task,
+      ...review,
+      schema: {
+        type: 'object',
+        properties: {
+          blocking: { type: 'array', items: { type: 'string' } },
+          notes: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['blocking', 'notes'],
+      },
+    }),
+  )
+} catch (e) {
+  // A review that gives no answer blocks nothing: the engine still runs the proofs after.
+  verdict = { blocking: [], notes: ['The review gave no answer: ' + e] }
+}
+const blocking = (verdict && verdict.blocking) || []
+const notes = (verdict && verdict.notes) || []
+if (blocking.length > 0) {
   await phase('Fix', () =>
     agent({
       prompt:
-        'A cold review found these problems; fix them, run what proves the fix, commit and stop. ' +
+        'A review of the diff found these blocking problems; fix each one, run what proves the ' +
+        'fix, commit and stop. ' +
         engine +
         '\n- ' +
-        verdict.problems.join('\n- '),
+        blocking.join('\n- '),
       ...build,
     }),
   )
 }
+const report =
+  (blocking.length > 0 ? 'fixed ' + blocking.length + ' blocking problem(s)' : 'reviewed') +
+  (notes.length > 0 ? '\nNotes of the review, not fixed:\n- ' + notes.join('\n- ') : '')
 // The capture only for an item that changes a screen.
-if (args.light || !args.visual) return verdict.ok ? 'reviewed' : 'fixed'
+if (args.light || !args.visual) return report
 const proof = args.proof || '.tmrw/proofs/item'
 // A machine without a browser cannot take the captures: Show is skipped, the engine notes it in
 // the report of the step and does not require the visual proof.
-if (args.browser === false) return verdict.ok ? 'reviewed' : 'fixed'
+if (args.browser === false) return report
 const shots =
   'Take the captures with `tmrw capture <local address> --out ' + proof + '`: one command, ' +
   'desktop.png (1440 px), mobile.png (390 px) and dark.png, whole page, once the network is idle; ' +
@@ -81,4 +102,4 @@ try {
 } catch (e) {
   // The proof of the result is a bonus: its failure never fails the item.
 }
-return verdict.ok ? 'reviewed' : 'fixed'
+return report
