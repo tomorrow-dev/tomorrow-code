@@ -322,6 +322,12 @@ export const fr = {
   "pace.off_budget":
     "En pause : le budget hors des heures de travail ({a} $) est dépensé. Reprise à 7 h un jour ouvré.",
   "pace.held": "Les éléments attendent : leur objectif est en pause ou tourne à d'autres heures.",
+  "pace.day_budget": "En pause : {a} $ dépensés, le budget du jour ({b} $) est atteint. Reprise demain.",
+  "pace.quota_budget":
+    "En pause : le compte par défaut a utilisé {a} % de sa fenêtre, au-delà des {b} % prévus. Reprise à sa réouverture.",
+  "pace.hours": "En pause hors de ses heures ({a} h – {b} h). Reprise à {a} h.",
+  "pace.day_budget_near": "Budget du jour à 80 % : {a} $ dépensés sur {b} $.",
+  "pace.day_budget_spent": "Budget du jour : {a} $ dépensés sur {b} $.",
   "view.pilot": "Autopilot",
   "view.pilot_pace": "{n} livré(s) dans l'heure",
   "view.pilot_pace_day": "{n} livré(s) en 24 h",
