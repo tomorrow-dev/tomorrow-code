@@ -253,6 +253,7 @@ impl Bench {
     /// One beat of the daemon past the sessions: the decisions taken, the backlog settled.
     fn beat(&mut self) {
         self.executor.graph = TaskGraph::open(&self.journal).unwrap();
+        self.executor.revive_lost_waits();
         self.executor.settle_merges();
         self.executor.settle_decisions();
         self.executor.settle_items();
@@ -421,7 +422,6 @@ fn a_step_stopped_by_the_person_starts_again_and_delivers() {
 
 /// 2. A step waits for a merge decision nobody can answer: its question was lost.
 #[test]
-#[ignore = "attend jqe3 (slot-6) : décisions perdues, revive_lost_waits"]
 fn a_step_whose_merge_question_was_lost_is_asked_again_or_delivered() {
     let mut bench = Bench::new();
     let id = bench.item("Lost decision", &[]);

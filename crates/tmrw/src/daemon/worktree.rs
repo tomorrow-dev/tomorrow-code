@@ -112,6 +112,18 @@ pub fn sweep_merged(root: &Path, home: &Path, busy: &[PathBuf]) -> Vec<PathBuf> 
     removed
 }
 
+/// Whether `branch` has commits of its own whose work is already on the branch of the main
+/// checkout of `root` (merged by a squash, or by hand). A branch with no commit of its own did
+/// no work: it is not delivered.
+pub(super) fn branch_on_main(root: &Path, branch: &str) -> bool {
+    git(root, &["symbolic-ref", "--short", "HEAD"]).is_some_and(|main| {
+        main != branch
+            && git(root, &["rev-list", "--count", &format!("{main}..{branch}")])
+                .is_some_and(|ahead| ahead.trim() != "0")
+            && on_main(root, branch, &main)
+    })
+}
+
 /// Whether the work of `branch` is already on `main`: an ancestor of it, its commits all applied
 /// there (`git cherry`), or each file it changed the same on both.
 fn on_main(root: &Path, branch: &str, main: &str) -> bool {
@@ -210,5 +222,26 @@ mod tests {
         assert!(merged_dirty.exists() && unmerged.exists() && busy.exists());
         let branches = git(&root, &["branch", "--format=%(refname:short)"]).unwrap();
         assert_eq!(branches, "b-dirty\nc-unmerged\nd-busy\nmain");
+    }
+
+    #[test]
+    fn a_step_branch_is_on_main_once_its_content_is_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        run(root, &["init", "-q", "-b", "main"]);
+        run(root, &["commit", "-q", "--allow-empty", "-m", "base"]);
+        run(root, &["branch", "step"]);
+        assert!(!branch_on_main(root, "main"), "the trunk is no step");
+        assert!(!branch_on_main(root, "step"), "no work of its own");
+        run(root, &["checkout", "-q", "step"]);
+        std::fs::write(root.join("k.ts"), "k").unwrap();
+        run(root, &["add", "-A"]);
+        run(root, &["commit", "-q", "-m", "k"]);
+        run(root, &["checkout", "-q", "main"]);
+        assert!(!branch_on_main(root, "step"));
+        std::fs::write(root.join("k.ts"), "k").unwrap();
+        run(root, &["add", "-A"]);
+        run(root, &["commit", "-q", "-m", "k squashed"]);
+        assert!(branch_on_main(root, "step"));
     }
 }

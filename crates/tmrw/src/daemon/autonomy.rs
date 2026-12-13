@@ -314,6 +314,7 @@ impl Executor {
                 .await
                 .unwrap_or_default();
             load.nodes = self.measure_nodes().await;
+            self.revive_lost_waits();
             self.settle_merges();
             self.settle_decisions();
             self.settle_grants();
@@ -819,12 +820,22 @@ impl Executor {
             JobState::Exited
                 if card.stopped && matches!(node.kind, NodeKind::Plan | NodeKind::Pr) =>
             {
-                let issue = super::relaunch::Interruption::Person.issue();
+                // Stopped by the person once its work reached the main branch: the step is done,
+                // else it is interrupted and the pilot takes it up again.
+                let merged = node.kind == NodeKind::Pr
+                    && node.branch.as_deref().is_some_and(|branch| {
+                        super::worktree::branch_on_main(&self.root_of(node), branch)
+                    });
+                let issue = if merged {
+                    "stopped, its work already on the main branch"
+                } else {
+                    super::relaunch::Interruption::Person.issue()
+                };
                 self.graph
-                    .finish(node.id, false, Self::run_of(node, &card.id, issue))?;
+                    .finish(node.id, merged, Self::run_of(node, &card.id, issue))?;
                 self.publish(&Event::TaskFinished {
                     node: node.id.0,
-                    success: false,
+                    success: merged,
                 });
             }
             // A restart of the service took the session down: no failure, the node starts again.
@@ -1936,6 +1947,42 @@ impl Executor {
                 .record(ticket, Change::Status(Status::Test));
         }
         self.ask_merge(pr, mission, why)
+    }
+
+    /// The PR nodes that wait for a decision nobody can answer any more (cancelled with the
+    /// session that asked it, lost in a restart): a step whose work is already on the main branch
+    /// is done, a merge is asked again, any other question gives the step back to its agent.
+    pub(super) fn revive_lost_waits(&mut self) {
+        for (id, kind) in lost_waits(&self.graph, &self.journal) {
+            let Some(node) = self.graph.node(id).cloned() else {
+                continue;
+            };
+            let root = self.root_of(&node);
+            let merged = node
+                .branch
+                .as_deref()
+                .is_some_and(|branch| super::worktree::branch_on_main(&root, branch));
+            for side in ["merge", "ask", "decision"] {
+                let _ = std::fs::remove_file(review::side_file(&self.journal, side, id.0));
+            }
+            let outcome = if merged {
+                let session = node.session_id.clone().unwrap_or_default();
+                self.graph
+                    .finish(id, true, Self::run_of(&node, &session, "already on the main branch"))
+                    .map(|()| "done: its work is already on the main branch")
+            } else if kind == "merge" {
+                self.ask_merge(&node, &Self::mission_of(&node), "asked again: the question was lost")
+                    .map(|()| "its merge is asked again")
+            } else {
+                self.graph.requeue(id).map(|()| "back in line")
+            };
+            if let Ok(what) = outcome {
+                self.log_line(&format!(
+                    "[autonomy] node {} waited for a decision that no longer exists, {what}",
+                    id.0
+                ));
+            }
+        }
     }
 
     /// The PR nodes whose merge a person decided: merged now. A node that no longer waits (merged
@@ -4217,6 +4264,48 @@ fn close_merge_question(journal: &Path, pr: NodeId) {
     }
 }
 
+/// The PR nodes waiting for a decision that no longer waits for anyone, each with the kind of
+/// question it had (`merge` when none is left): no open question of it in the inbox, and no
+/// review nor supervision of its ticket still running that would decide for it.
+fn lost_waits(graph: &TaskGraph, journal: &Path) -> Vec<(NodeId, &'static str)> {
+    let store = Journal::open(journal).ok();
+    let open = |side: &Path| {
+        let Ok(text) = std::fs::read_to_string(side) else {
+            return false;
+        };
+        let id = text.lines().next().unwrap_or_default().trim();
+        store
+            .as_ref()
+            .and_then(|store| store.inbox_entry(id).ok().flatten())
+            .is_some_and(|entry| matches!(entry.state, InboxState::Pending | InboxState::Settled))
+    };
+    graph
+        .nodes()
+        .filter(|node| node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision)
+        .filter(|node| {
+            !graph.nodes().any(|other| {
+                other.kind != NodeKind::Pr
+                    && other.ticket.is_some()
+                    && other.ticket == node.ticket
+                    && !matches!(other.state, NodeState::Done | NodeState::Failed)
+            })
+        })
+        .filter_map(|node| {
+            let mut kind = "merge";
+            for side in ["merge", "ask", "decision"] {
+                let file = review::side_file(journal, side, node.id.0);
+                if open(&file) {
+                    return None;
+                }
+                if file.exists() {
+                    kind = side;
+                }
+            }
+            Some((node.id, kind))
+        })
+        .collect()
+}
+
 /// The merge answers a person gave that nothing applied (the daemon restarted, or the step was
 /// left waiting without its question): each PR node `waits` for gets its question back so the
 /// answer is applied, the others are marked applied. The nodes recovered.
@@ -4304,6 +4393,47 @@ mod tests {
         assert!(body.contains("Export the board"));
         assert!(body.contains("- Exports CSV (`cargo test csv`)\n- Shows a toast\n"));
         assert!(body.contains("## Proof\n`cargo test`"));
+    }
+
+    fn merge_entry(node: NodeId) -> InboxEntry {
+        InboxEntry {
+            id: "q".into(),
+            session: SessionId("s".into()),
+            project: "/p".into(),
+            kind: InboxKind::Merge,
+            question: json!({ "node": node.0 }),
+            recommendation: None,
+            reversible: false,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: 1,
+            updated_at: 1,
+        }
+    }
+
+    #[test]
+    fn a_step_whose_merge_question_was_cancelled_with_its_session_is_lost() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let mut graph = TaskGraph::open(&path).unwrap();
+        let journal = Journal::open(&path).unwrap();
+        let ticket = "tracked:/p#item:khto";
+        let pr = node(&mut graph, NodeKind::Pr, ticket);
+        graph.wait_for_decision(pr).unwrap();
+        assert_eq!(lost_waits(&graph, &path), [(pr, "merge")], "no question at all");
+        let mut entry = merge_entry(pr);
+        journal.record_inbox(&entry).unwrap();
+        std::fs::write(review::side_file(&path, "merge", pr.0), "q").unwrap();
+        assert!(lost_waits(&graph, &path).is_empty(), "the question waits");
+        entry.state = InboxState::Cancelled;
+        journal.record_inbox(&entry).unwrap();
+        assert_eq!(lost_waits(&graph, &path), [(pr, "merge")]);
+        let review = node(&mut graph, NodeKind::Review, ticket);
+        assert!(lost_waits(&graph, &path).is_empty(), "a review decides for it");
+        graph.finish(review, true, run(review, "exited")).unwrap();
+        assert_eq!(lost_waits(&graph, &path), [(pr, "merge")]);
     }
 
     #[test]
