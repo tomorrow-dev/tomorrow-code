@@ -37,6 +37,8 @@ export const fr = {
   "rm.propose_hint":
     "Tmrw lit le README, les TODO, les commentaires et les issues du dépôt. Rien ne démarre avant ton accord : tout arrive dans « Proposé ».",
   "rm.goal": "Que veux-tu livrer en premier ?",
+  "rm.fold": "Replier",
+  "rm.unfold": "Déplier",
   "rm.proposed": "Roadmap proposée : accepte les éléments dans « Proposé »",
   "wk.list": "Liste",
   "wk.board": "Tableau",
@@ -85,6 +87,7 @@ export const fr = {
   "wk.sub": "{done}/{total}",
   "wk.nothing": "Rien ne correspond.",
   "wk.new": "Nouvel élément",
+  "wk.new_in": "Nouvel élément dans {col}",
   "wk.filter_hint": "Un mot, ou status:todo, status:doing, project:nom",
   "wk.project_chip": "projet : {name}",
   "wk.all_projects": "Voir tous les projets",
@@ -206,6 +209,8 @@ export const en: Record<keyof typeof fr, string> = {
   "rm.propose_hint":
     'Tmrw reads the README, the TODOs, the comments and the issues of the repository. Nothing starts before you agree: everything lands in "Proposed".',
   "rm.goal": "What do you want to deliver first?",
+  "rm.fold": "Fold",
+  "rm.unfold": "Unfold",
   "rm.proposed": 'Roadmap proposed: accept the items in "Proposed"',
   "wk.list": "List",
   "wk.board": "Board",
@@ -254,6 +259,7 @@ export const en: Record<keyof typeof fr, string> = {
   "wk.sub": "{done}/{total}",
   "wk.nothing": "Nothing matches.",
   "wk.new": "New item",
+  "wk.new_in": "New item in {col}",
   "wk.filter_hint": "A word, or status:todo, status:doing, project:name",
   "wk.project_chip": "project: {name}",
   "wk.all_projects": "Show every project",

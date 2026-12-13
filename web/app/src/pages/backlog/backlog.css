@@ -37,16 +37,6 @@ body.kb-dragging {
   cursor: grabbing;
 }
 /* The badge of the design system on the legacy `.st` dots of the sessions: its own size, no pulse. */
-.pg-backlog .rm-propose {
-  display: grid;
-  gap: var(--sp-3);
-  max-width: 520px;
-  margin-top: var(--sp-3);
-}
-.pg-backlog .rm-propose label {
-  display: grid;
-  gap: var(--sp-1);
-}
 .tell {
   position: sticky;
   top: 0;

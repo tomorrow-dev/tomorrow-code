@@ -177,10 +177,29 @@ function Card(props: {
   );
 }
 
-/** First opening of a project: its plan proposed from the repository, the goal being the only question. */
+const FOLDED_KEY = "tmrw.work.propose_folded.";
+const isFolded = (project: string) => {
+  try {
+    return localStorage.getItem(FOLDED_KEY + project) === "1";
+  } catch {
+    return false;
+  }
+};
+
+/** An empty project: its plan proposed from the repository, the goal being the only question; a band above the columns, folded at will. */
 function Propose(props: { target: string; done: () => void }) {
   const [goal, setGoal] = createSignal("");
   const [busy, setBusy] = createSignal(false);
+  const [folded, setFolded] = createSignal(isFolded(props.target));
+  const fold = (on: boolean) => {
+    setFolded(on);
+    try {
+      if (on) localStorage.setItem(FOLDED_KEY + props.target, "1");
+      else localStorage.removeItem(FOLDED_KEY + props.target);
+    } catch {
+      /* folding stays for this visit */
+    }
+  };
   const run = async () => {
     setBusy(true);
     const why = await refusal({ cmd: "propose_roadmap", project: props.target, goal: goal().trim() || null });
@@ -192,22 +211,38 @@ function Propose(props: { target: string; done: () => void }) {
   };
   return (
     <form
-      class="card empty-big rm-propose"
-      data-content
+      class="wk-band rm-propose"
+      classList={{ folded: folded() }}
+      title={t("rm.propose_hint")}
       onSubmit={(e) => {
         e.preventDefault();
         void run();
       }}
     >
-      <b>{t("kb.none")}</b>
-      <p>{t("rm.propose_hint")}</p>
-      <label>
-        <span class="muted">{t("rm.goal")}</span>
-        <input type="text" name="goal" value={goal()} onInput={(e) => setGoal(e.currentTarget.value)} />
-      </label>
-      <button class="btn sm primary" type="submit" disabled={busy()}>
-        {t("rm.propose")}
+      <button
+        class="btn sm ghost icon"
+        type="button"
+        aria-expanded={!folded()}
+        aria-label={t(folded() ? "rm.unfold" : "rm.fold")}
+        title={t(folded() ? "rm.unfold" : "rm.fold")}
+        onClick={() => fold(!folded())}
+      >
+        <Icon name={folded() ? "right" : "down"} />
       </button>
+      <b>{t("kb.none")}</b>
+      <Show when={!folded()}>
+        <input
+          type="text"
+          name="goal"
+          placeholder={t("rm.goal")}
+          aria-label={t("rm.goal")}
+          value={goal()}
+          onInput={(e) => setGoal(e.currentTarget.value)}
+        />
+        <button class="btn sm primary" type="submit" disabled={busy()}>
+          {t("rm.propose")}
+        </button>
+      </Show>
     </form>
   );
 }
@@ -317,6 +352,12 @@ export default function Work() {
   const [sort, setSort] = createSignal<Sort>("recent");
   const [advanced, setAdvanced] = createSignal(false);
   const [adding, setAdding] = createSignal(false);
+  /** The state a new item takes, when a column's « + » opened the form. */
+  const [addTo, setAddTo] = createSignal<BacklogStatus | null>(null);
+  const addIn = (status: BacklogStatus | null) => {
+    setAddTo(status);
+    setAdding(true);
+  };
   const [draft, setDraft] = createSignal("");
   const [full, setFull] = createSignal(false);
   const [extra, setExtra] = createSignal({ description: "", priority: "", labels: "", parent: "" });
@@ -465,6 +506,8 @@ export default function Work() {
     const title = draft().trim();
     if (!title || !target()) return;
     const more = full() ? extra() : null;
+    const status = addTo();
+    setAddTo(null);
     const given = (value: string | undefined) => value?.trim() || undefined;
     setDraft("");
     setAdding(false);
@@ -480,6 +523,14 @@ export default function Work() {
       labels: given(more?.labels),
       parent: given(more?.parent),
     });
+    if (made && status && status !== "todo") {
+      const fresh = await loadBacklog({ p: target() });
+      const item =
+        fresh && fresh !== "error"
+          ? fresh.items.find((i) => i.title === title && i.status === "todo")
+          : undefined;
+      if (item) await send({ cmd: "backlog_set_status", id: item.id, status });
+    }
     if (made) {
       toast(t("wl.created", { title }), {
         undo: () => {
@@ -727,12 +778,7 @@ export default function Work() {
           action={
             <>
               <PilotSwitch />
-              <button
-                class="btn sm primary"
-                type="button"
-                aria-keyshortcuts="c"
-                onClick={() => setAdding(true)}
-              >
+              <button class="btn sm primary" type="button" aria-keyshortcuts="c" onClick={() => addIn(null)}>
                 <Icon name="plus" /> {t("wk.new")}
               </button>
             </>
@@ -828,8 +874,8 @@ export default function Work() {
               aria-label={t("wl.quick")}
               value={draft()}
               onInput={(e) => setDraft(e.currentTarget.value)}
-              onKeyDown={(e) => e.key === "Escape" && setAdding(false)}
-              onBlur={() => !full() && draft().trim() === "" && setAdding(false)}
+              onKeyDown={(e) => e.key === "Escape" && (setAddTo(null), setAdding(false))}
+              onBlur={() => !full() && draft().trim() === "" && (setAddTo(null), setAdding(false))}
             />
             <button
               class="btn sm ghost"
@@ -915,16 +961,12 @@ export default function Work() {
             </div>
           }
         >
+          <Show when={empty() && target()}>{(p) => <Propose target={p()} done={() => bumpBacklog()} />}</Show>
           <Show
-            when={!empty()}
+            when={!empty() || target()}
             fallback={
               <div class="wk-scroll">
-                <Show
-                  when={target()}
-                  fallback={<EmptyBig title={t("kb.none")} text={t("kb.none_hint")} actions={[]} />}
-                >
-                  {(p) => <Propose target={p()} done={() => bumpBacklog()} />}
-                </Show>
+                <EmptyBig title={t("kb.none")} text={t("kb.none_hint")} actions={[]} />
               </div>
             }
           >
@@ -1068,6 +1110,18 @@ export default function Work() {
                         <b>{t(LABEL[col])}</b>
                         <Show when={laneReady(col)}>
                           <span class="muted">{laneCount(col)}</span>
+                        </Show>
+                        <Show when={col !== "done"}>
+                          <button
+                            class="btn sm ghost icon wk-col-add"
+                            classList={{ shown: laneReady(col) && laneItems(col).length === 0 }}
+                            type="button"
+                            aria-label={t("wk.new_in", { col: t(LABEL[col]) })}
+                            title={t("wk.new_in", { col: t(LABEL[col]) })}
+                            onClick={() => addIn(col === "doing" ? "todo" : col)}
+                          >
+                            <Icon name="plus" />
+                          </button>
                         </Show>
                       </header>
                       <div class="wk-col-body wk-scroll">

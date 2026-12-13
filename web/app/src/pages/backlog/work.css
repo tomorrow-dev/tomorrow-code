@@ -800,6 +800,28 @@
 .wk-band .btn {
   margin-left: auto;
 }
+.wk-band.rm-propose {
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  background: var(--bg);
+}
+.wk-band.rm-propose .btn {
+  margin-left: 0;
+}
+.rm-propose input {
+  flex: 1;
+  min-width: 0;
+  max-width: 360px;
+}
+.rm-propose.folded b {
+  color: var(--muted);
+  font-weight: normal;
+}
+@media (max-width: 640px) {
+  .rm-propose b {
+    display: none;
+  }
+}
 .wk-yours {
   flex: none;
   display: flex;
@@ -866,6 +888,20 @@
 }
 .wk-col-head .muted {
   font-variant-numeric: tabular-nums;
+}
+.wk-col-add {
+  margin-left: auto;
+  opacity: 0;
+}
+.wk-col:hover .wk-col-add,
+.wk-col-add:focus-visible,
+.wk-col-add.shown {
+  opacity: 1;
+}
+@media (hover: none) {
+  .wk-col-add {
+    opacity: 1;
+  }
 }
 .wk-col-body {
   display: flex;
