@@ -1463,6 +1463,13 @@ impl Executor {
                     self.transitions
                         .record(ticket, Change::Status(Status::Done));
                 }
+                if broke.is_none() {
+                    for step in merged_leftovers(&self.graph, pr) {
+                        if let (Some(worktree), Some(branch)) = (&step.worktree, &step.branch) {
+                            review::discard(Path::new(worktree), branch);
+                        }
+                    }
+                }
                 if let Err(why) = updated {
                     self.notice(pr, &format!("Merged, but the checkout was not updated: {why}. Update it so the autopilot sees the box checked."))?;
                 }
@@ -3509,6 +3516,22 @@ fn last_pr(graph: &TaskGraph, pr: &TaskNode) -> bool {
     })
 }
 
+/// The steps whose branch a merge of `pr` leaves without purpose: `pr` itself, and the failed
+/// attempts of its ticket an earlier run gave up and later steps redid.
+fn merged_leftovers<'a>(graph: &'a TaskGraph, pr: &'a TaskNode) -> Vec<&'a TaskNode> {
+    graph
+        .nodes()
+        .filter(|other| {
+            other.id == pr.id
+                || (other.kind == NodeKind::Pr
+                    && other.ticket.is_some()
+                    && other.ticket == pr.ticket
+                    && other.state == NodeState::Failed
+                    && other.id.0 < pr.id.0)
+        })
+        .collect()
+}
+
 /// The tracked tickets in progress (as `in_progress` reads the backlog) whose code steps are all
 /// merged: nothing works on them any more and their latest step is a merged PR. They are delivered.
 fn merged_through(graph: &TaskGraph, in_progress: impl Fn(&str) -> bool) -> Vec<String> {
@@ -4308,6 +4331,87 @@ mod tests {
         assert!(last_pr(&graph, graph.node(second).unwrap()));
         assert_eq!(merged_through(&graph, |_| true), [ticket.to_owned()]);
         assert!(merged_through(&graph, |_| false).is_empty(), "already done");
+    }
+
+    /// Validated means merged: every step of an item lands on the main branch, its branch goes,
+    /// and the item is delivered only then. A step whose merge fails keeps the item out of done.
+    #[test]
+    fn a_validated_item_is_merged_whole_then_done_and_never_done_when_its_merge_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = |cwd: &Path, args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(args)
+                .current_dir(cwd)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "git {args:?}");
+            String::from_utf8_lossy(&out.stdout).into_owned()
+        };
+        let root = dir.path().join("project");
+        std::fs::create_dir_all(&root).unwrap();
+        git(&root, &["init", "-q", "-b", "main"]);
+        git(&root, &["config", "user.name", "t"]);
+        git(&root, &["config", "user.email", "t@t"]);
+        std::fs::write(root.join("app.ts"), "base\n").unwrap();
+        git(&root, &["add", "."]);
+        git(&root, &["commit", "-qm", "base"]);
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let ticket = "tracked:/p#item:k7m2";
+        let mut step = |graph: &mut TaskGraph, name: &str| {
+            let worktree = dir.path().join(name);
+            git(&root, &["worktree", "add", "-q", "-b", name, worktree.to_str().unwrap()]);
+            let id = graph
+                .add(NewNode {
+                    kind: NodeKind::Pr,
+                    title: name.into(),
+                    ticket: Some(ticket.into()),
+                    depends_on: vec![],
+                    branch: Some(name.into()),
+                    worktree: Some(worktree.to_string_lossy().into_owned()),
+                })
+                .unwrap();
+            (id, worktree)
+        };
+        let (first, first_tree) = step(&mut graph, "k7m2-item");
+        let (second, second_tree) = step(&mut graph, "k7m2-item-2");
+        // The executor of each step leaves its work uncommitted.
+        std::fs::write(first_tree.join("api.ts"), "api\n").unwrap();
+        std::fs::write(second_tree.join("app.ts"), "front\n").unwrap();
+        std::fs::write(root.join("app.ts"), "changed on main\n").unwrap();
+        git(&root, &["commit", "-qam", "main moved"]);
+
+        // Validated: the first step merges, the item is not done while the second is not merged.
+        review::merge(&first_tree, Some("k7m2: api"), None).unwrap();
+        graph.finish(first, true, run(first, "merged")).unwrap();
+        for left in merged_leftovers(&graph, graph.node(first).unwrap()) {
+            review::discard(
+                Path::new(left.worktree.as_deref().unwrap()),
+                left.branch.as_deref().unwrap(),
+            );
+        }
+        assert!(git(&root, &["branch", "--list", "k7m2-item"]).is_empty());
+        assert!(merged_through(&graph, |_| true).is_empty(), "a step is not merged");
+
+        // The second step conflicts: no merge, its node never finishes, the item is never done.
+        assert!(review::merge(&second_tree, Some("k7m2: front"), None).is_err());
+        graph.wait_for_decision(second).unwrap();
+        assert!(merged_through(&graph, |_| true).is_empty());
+        assert_eq!(
+            unmerged_done(&graph, |_| true),
+            [(ticket.to_owned(), Change::Status(Status::Test))],
+            "back to the person, never done"
+        );
+
+        // Once its conflict is settled, it merges: the item is delivered with all its work on main.
+        git(&second_tree, &["merge", "-q", "-X", "theirs", "main", "-m", "settle"]);
+        std::fs::write(second_tree.join("app.ts"), "front\n").unwrap();
+        review::merge(&second_tree, Some("k7m2: front"), None).unwrap();
+        graph.finish(second, true, run(second, "merged")).unwrap();
+        assert_eq!(merged_through(&graph, |_| true), [ticket.to_owned()]);
+        let main = git(&root, &["ls-tree", "--name-only", "main"]);
+        assert!(main.contains("api.ts"));
+        assert_eq!(std::fs::read_to_string(root.join("app.ts")).unwrap(), "front\n");
     }
 
     #[test]
