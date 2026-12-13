@@ -2755,6 +2755,8 @@ impl Executor {
                 "text": format!("L'agent a besoin de ton accord pour écrire et lancer des commandes dans le projet (« {subject} »)."),
                 "options": [GRANT, LATER],
                 "mission": Self::mission_of(pr),
+                // Each step asks for itself: two steps of a ticket never cancel each other.
+                "node": pr.id.0,
             }),
             recommendation: Some(json!(GRANT)),
             reversible: true,
@@ -2855,6 +2857,8 @@ impl Executor {
                 "subject": subject,
                 "options": decision.options,
                 "why": decision.why,
+                // Each step asks for itself: two steps of a ticket never cancel each other.
+                "node": node.id.0,
             }),
             recommendation: decision.recommended.as_ref().map(|choice| json!(choice)),
             reversible: false,

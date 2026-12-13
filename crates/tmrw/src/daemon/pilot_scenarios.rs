@@ -988,5 +988,60 @@ fn a_repeated_conflict_goes_to_the_person_and_a_replaced_attempt_is_archived() {
     );
 }
 
+/// 25. Two steps of one ticket each ask the person the same permission, then the same decision:
+/// each keeps its own question, none cancels the other, and no step is started again in a loop.
+#[test]
+fn two_steps_of_a_ticket_asking_the_same_thing_keep_each_their_question() {
+    let mut bench = Bench::new();
+    let id = bench.item("Two steps ask", &[]);
+    let steps = [bench.file(&id), bench.file(&id)];
+    let root = bench.root.clone();
+    for step in steps {
+        bench
+            .executor
+            .ask_permission(&bench.node(step), &root)
+            .unwrap();
+    }
+    let pending = |bench: &Bench| {
+        Journal::open(&bench.journal)
+            .unwrap()
+            .inbox_pending(0, 500)
+            .unwrap()
+            .entries
+            .len()
+    };
+    bench.beat();
+    bench.beat();
+    assert_eq!(pending(&bench), 2, "one permission per step");
+    for step in steps {
+        assert_eq!(bench.node(step).state, NodeState::WaitingDecision);
+    }
+
+    let mut bench = Bench::new();
+    let id = bench.item("Two steps decide", &[]);
+    let steps = [bench.file(&id), bench.file(&id)];
+    let decision = tmrw_work::Decision {
+        question: "Delete the old table?".into(),
+        options: vec!["yes".into(), "no".into()],
+        recommended: None,
+        reversible: false,
+        why: None,
+        answer: None,
+        due_at: None,
+    };
+    for step in steps {
+        bench
+            .executor
+            .ask_decision(&bench.node(step), 0, &decision)
+            .unwrap();
+    }
+    bench.beat();
+    bench.beat();
+    assert_eq!(pending(&bench), 2, "one decision per step");
+    for step in steps {
+        assert_eq!(bench.node(step).state, NodeState::WaitingDecision);
+    }
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
