@@ -1587,9 +1587,27 @@
   background: var(--hover);
 }
 
-/* Téléphone : le pilote se règle sur son écran, l'en-tête garde le titre et « Nouvel élément ». */
+/* Téléphone : le pilote se règle sur son écran, l'en-tête garde le titre et « Nouvel élément ». La barre passe à la
+   ligne au lieu de déborder : le filtre avec le projet choisi, le sélecteur de vue en dessous, ses boutons étirés. */
 @media (max-width: 640px) {
   .pg-backlog .ui-head .pilot-sw {
     display: none;
+  }
+  .wk-page .ui-bar {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: var(--sp-2);
+  }
+  .wk-page .ui-bar .grow {
+    display: none;
+  }
+  .wk-page .ui-bar .wk-filter {
+    flex: 1 1 160px;
+  }
+  .wk-page .ui-bar .seg {
+    flex: 1 1 100%;
+  }
+  .wk-page .ui-bar .seg button {
+    flex: 1;
   }
 }
