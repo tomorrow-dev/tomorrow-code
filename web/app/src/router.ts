@@ -49,7 +49,8 @@ export function navigate(to: string, opts: { project?: string | null; replace?: 
   localStorage.setItem(STORAGE, p ?? "");
   history[opts.replace ? "replaceState" : "pushState"](null, "", next);
   setUrl(read());
-  window.scrollTo(0, 0);
+  // A new page opens at its top; a parameter rewritten in place (project, filter) leaves the reader where they are.
+  if (!opts.replace) window.scrollTo(0, 0);
 }
 
 /** Changes the project in scope without leaving the page. */

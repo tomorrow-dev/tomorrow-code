@@ -120,6 +120,8 @@ export function createSessionDetail(param: () => string) {
 
     createEffect(
       on(id, () => {
+        // A short id that resolves to the session already shown: nothing to load again, the page keeps its place.
+        if (detail.value?.head.id === id()) return;
         close();
         remember();
         setDetail("value", known.get(id()) ?? null);
