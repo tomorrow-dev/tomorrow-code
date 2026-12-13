@@ -487,7 +487,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 71] = [
+static SETTINGS: [Setting; 72] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -766,6 +766,20 @@ static SETTINGS: [Setting; 71] = [
             "Dollars the Autopilot of the project spends at most over one day, from midnight; at \
              80 % a note warns, at 100 % it pauses until the next day, losing nothing. 0: no \
              budget.",
+        ),
+    ),
+    Setting::new(
+        "autopilot.hours",
+        Group::Agents,
+        Kind::Text { default: None },
+        USER_AND_PROJECT,
+        Localized::new("Plage horaire", "Hours"),
+        Localized::new(
+            "Heures où l'Autopilot du projet lance du travail, par exemple \"8-20\" (ou \"22-6\" \
+             à cheval sur minuit) ; hors de la plage il se met en pause, sans rien perdre. Vide : \
+             toute heure.",
+            "Hours in which the Autopilot of the project starts work, such as \"8-20\" (or \
+             \"22-6\" across midnight); outside them it pauses, losing nothing. Empty: any hour.",
         ),
     ),
     Setting::new(

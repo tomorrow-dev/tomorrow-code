@@ -732,6 +732,7 @@ struct Settings {
     autopilot_default: Result<Option<bool>, ConfigError>,
     off_hours_budget: Result<Option<u64>, ConfigError>,
     day_budget: Result<Option<u64>, ConfigError>,
+    autopilot_hours: Result<Option<(u8, u8)>, ConfigError>,
     fleet_external: Result<Option<String>, ConfigError>,
 }
 
@@ -941,6 +942,22 @@ impl Settings {
                         file: file.into(),
                         field: "autopilot.dayBudget".into(),
                         expected: "a whole number of dollars from 0 (no budget) to 10000",
+                    }),
+            },
+            autopilot_hours: match &value["autopilot"]["hours"] {
+                Value::Null => Ok(None),
+                other => other
+                    .as_str()
+                    .and_then(|text| text.split_once('-'))
+                    .and_then(|(from, to)| {
+                        Some((from.trim().parse().ok()?, to.trim().parse().ok()?))
+                    })
+                    .filter(|(from, to): &(u8, u8)| *from < 24 && *to <= 24 && from != to)
+                    .map(Some)
+                    .ok_or_else(|| ConfigError::Context {
+                        file: file.into(),
+                        field: "autopilot.hours".into(),
+                        expected: "a range of hours such as \"8-20\" (or \"22-6\" across midnight)",
                     }),
             },
             router_mode: match &value["router"]["mode"] {
@@ -1336,6 +1353,18 @@ impl Config {
             }
         }
         Ok(0)
+    }
+
+    /// `autopilot.hours` of the nearest file that sets it: the hours `(from, to)` in which the
+    /// pilot of the project may start work, `to` excluded, across midnight when `to < from`;
+    /// `None` is any hour.
+    pub fn autopilot_hours(&self) -> Result<Option<(u8, u8)>, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(hours) = layer.settings()?.autopilot_hours.as_ref()? {
+                return Ok(Some(*hours));
+            }
+        }
+        Ok(None)
     }
 
     /// `tickets.source` of the nearest file that sets it: the path of the backlog file (relative

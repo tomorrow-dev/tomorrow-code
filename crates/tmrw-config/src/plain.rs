@@ -166,6 +166,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "autopilot.hours",
+        l("Plage horaire", "Hours"),
+        l(
+            "Heures où l'Autopilot lance du travail, par exemple 8-20 ; pause en dehors.",
+            "Hours in which the Autopilot starts work, such as 8-20; paused outside.",
+        ),
+        l("Toute heure", "Any hour"),
+        NONE,
+    ),
+    entry(
         "autopilot.offHoursBudget",
         l("Budget de nuit et de week-end ($)", "Night and weekend budget ($)"),
         l(

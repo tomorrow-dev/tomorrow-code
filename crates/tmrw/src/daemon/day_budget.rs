@@ -57,9 +57,55 @@ impl DayBudget {
     }
 }
 
+/// The hours `(from, to)` in which a pilot may start work (`autopilot.hours`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Hours {
+    from: u8,
+    to: u8,
+}
+
+impl Hours {
+    pub(super) fn new((from, to): (u8, u8)) -> Self {
+        Self { from, to }
+    }
+
+    /// Whether the local hour `hour` is within, `to` excluded, across midnight when `to < from`.
+    pub(super) fn holds(self, hour: u8) -> bool {
+        if self.from < self.to {
+            (self.from..self.to).contains(&hour)
+        } else {
+            hour >= self.from || hour < self.to
+        }
+    }
+
+    /// The local hour now.
+    pub(super) fn now() -> u8 {
+        let hour = TimeZone::system().to_datetime(Timestamp::now()).hour();
+        u8::try_from(hour).unwrap_or(0)
+    }
+
+    /// The note left for the person while outside the hours.
+    pub(super) fn note(self) -> String {
+        format!(
+            "paused outside its hours ({}-{}); it starts again at {}:00",
+            self.from, self.to, self.from
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hours_hold_within_and_across_midnight() {
+        let day = Hours::new((8, 20));
+        assert!(day.holds(8) && day.holds(19));
+        assert!(!day.holds(20) && !day.holds(7));
+        let night = Hours::new((22, 6));
+        assert!(night.holds(23) && night.holds(0) && night.holds(5));
+        assert!(!night.holds(6) && !night.holds(21));
+    }
 
     #[test]
     fn warns_at_eighty_percent_and_pauses_at_the_budget() {

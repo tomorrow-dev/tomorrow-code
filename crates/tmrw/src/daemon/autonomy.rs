@@ -503,7 +503,8 @@ impl Executor {
     /// `autopilot.offHoursBudget` is spent, which start nothing more, nor any project once the
     /// person's default account has used half its window (the rest is theirs); back in the day, the
     /// report of the night each project worked, left as its note. In the day, the projects
-    /// whose `autopilot.dayBudget` is spent pause, warned by a note from 80 %.
+    /// whose `autopilot.dayBudget` is spent pause, warned by a note from 80 %; at any hour, the
+    /// projects outside their `autopilot.hours` pause, said by a note.
     fn settle_nights(
         &self,
         file: &super::autopilot::ModesFile,
@@ -566,8 +567,23 @@ impl Executor {
                     let _ = file.set_note(&key, &note);
                 }
                 if day.spent_out() {
-                    spent_out.insert(root);
+                    spent_out.insert(root.clone());
                 }
+            }
+            let hours = dirs.as_ref().and_then(|dirs| {
+                tmrw_config::Config::load(&root, dirs.config())
+                    .autopilot_hours()
+                    .ok()
+                    .flatten()
+            });
+            if let Some(hours) = hours.map(super::day_budget::Hours::new)
+                && !hours.holds(super::day_budget::Hours::now())
+            {
+                let note = hours.note();
+                if modes.note(&key) != Some(note.as_str()) {
+                    let _ = file.set_note(&key, &note);
+                }
+                spent_out.insert(root);
             }
         }
         spent_out
