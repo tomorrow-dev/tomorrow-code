@@ -118,6 +118,14 @@ impl AgentRunner for WorkflowRunner<'_> {
         let position = self.next.fetch_add(1, Ordering::SeqCst);
         let fingerprint = options.to_string();
         let cached = self.cached(position, &fingerprint);
+        // The launcher learns the phase the call belongs to, out of the fingerprint: a run resumed
+        // reuses its calls whatever the phases were named then.
+        let mut options = options;
+        if let (Some(fields), Some(phase)) = (options.as_object_mut(), self.phases().pop()) {
+            fields
+                .entry("phase")
+                .or_insert_with(|| Value::String(phase));
+        }
         Box::pin(async move {
             if let Some(result) = cached {
                 self.log.record(&RecordedCall {

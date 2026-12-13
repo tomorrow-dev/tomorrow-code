@@ -13,6 +13,7 @@ import type { Waiting } from "../../gen/Waiting";
 import type { WorkProof } from "../../gen/WorkProof";
 import { locale, say, t } from "../../i18n";
 import { http } from "../../net";
+import { href } from "../../router";
 import { groupOf, runsOf } from "../../sessionState";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
@@ -296,10 +297,23 @@ function PulseView(props: { p: Pulse; first: boolean }) {
     <div class="waiting pulse">
       <span class="st run" />
       <span>
-        <b>{props.p.hook ?? `${verbOf(props.p.since, props.p.step, locale() === "fr")}…`}</b>
+        <b>
+          {props.p.hook ??
+            (props.p.phase
+              ? `${say(`session.phase.${props.p.phase.name}`)}…`
+              : `${verbOf(props.p.since, props.p.step, locale() === "fr")}…`)}
+        </b>
         <Show when={tally().length > 0}>
           {" "}
           <span class="num">({tally().join(" · ")})</span>
+        </Show>
+        <Show when={props.p.phase}>
+          {(phase) => (
+            <>
+              {" "}
+              <a href={href(`/session?s=${phase().session}`)}>{t("session.phase.open")}</a>
+            </>
+          )}
         </Show>
       </span>
     </div>

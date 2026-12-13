@@ -530,6 +530,19 @@ impl Journal {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// The last session launched by `parent_id` and when it started, in milliseconds.
+    pub fn last_child(&self, parent_id: &str) -> Result<Option<(String, i64)>, Error> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id, created_at FROM sessions WHERE parent_id = ?1
+                 ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                [parent_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?)
+    }
+
     pub fn has_session(&self, id: &str) -> Result<bool, Error> {
         Ok(self
             .conn

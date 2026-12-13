@@ -214,11 +214,21 @@ struct Page {
     projection: SessionProjection,
     kept: VecDeque<DetailDelta>,
     live: broadcast::Sender<DetailDelta>,
+    /// The session of a workflow (an item of the pilot), whose phases the page follows, and when
+    /// it last looked.
+    workflow: Option<(String, std::time::Instant)>,
 }
 
 impl Page {
+    /// How often the page of a workflow looks for the phase that runs.
+    const PHASE_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
+
     fn new(card: &Card, journal: &Path) -> Self {
-        Self::new_from(page(card, journal))
+        let mut page = Self::new_from(page(card, journal));
+        if card.args.iter().any(|arg| arg == "workflow") {
+            page.workflow = Some((card.id.clone(), std::time::Instant::now() - Self::PHASE_EVERY));
+        }
+        page
     }
 
     fn new_from(projection: SessionProjection) -> Self {
@@ -226,7 +236,39 @@ impl Page {
             projection,
             kept: VecDeque::new(),
             live: broadcast::channel(LIVE).0,
+            workflow: None,
         }
+    }
+
+    /// The phase its workflow runs, read from the journal at most every few seconds: the last
+    /// session it launched, titled after its phase.
+    fn follow_phase(&mut self, journal: &Path) {
+        let Some((id, checked)) = &mut self.workflow else {
+            return;
+        };
+        if checked.elapsed() < Self::PHASE_EVERY {
+            return;
+        }
+        *checked = std::time::Instant::now();
+        let Ok(store) = tmrw_store::Journal::open(journal) else {
+            return;
+        };
+        let Some((child, started)) = store.last_child(id).ok().flatten() else {
+            return;
+        };
+        let Some(name) = store
+            .title(&child, tmrw_store::TitleKind::Custom)
+            .ok()
+            .flatten()
+        else {
+            return;
+        };
+        let phase = tmrw_web_types::PulsePhase {
+            name,
+            session: child,
+        };
+        let deltas = self.projection.phase(phase, (started / 1000) as u64);
+        self.take(deltas);
     }
 
     fn take(&mut self, deltas: Vec<DetailDelta>) {
@@ -773,7 +815,9 @@ impl DaemonBackend {
 
     /// Sends the streaming blocks the pages held since the last beat.
     fn flush(&self) {
+        let journal = self.data.join("journal.db");
         for page in self.pages().values_mut() {
+            page.follow_phase(&journal);
             let deltas = page.projection.flush();
             for _ in &deltas {
                 tmrw_provider::probe::mark(tmrw_provider::probe::Stage::Flush, 0);

@@ -2905,6 +2905,18 @@ pub struct Pulse {
     pub thinking_since: Option<Timestamp>,
     /// The `statusMessage` of the hook that runs, said in place of the verb.
     pub hook: Option<String>,
+    /// The pass the engine runs on the session (the phase of its workflow), said in place of the
+    /// verb; `since` is then its start.
+    pub phase: Option<PulsePhase>,
+}
+
+/// A pass of the engine on a session: the phase of its workflow (`Verify`, `Review`…) and the
+/// session that does it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PulsePhase {
+    pub name: String,
+    pub session: String,
 }
 
 /// The header and the settings of a session.

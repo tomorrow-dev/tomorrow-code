@@ -1305,6 +1305,20 @@ impl SessionProjection {
         });
     }
 
+    /// The engine runs the pass `phase` on the session since `since` (seconds): the line over
+    /// the input says it and counts from its start, a turn closed or not.
+    pub fn phase(&mut self, phase: tmrw_web_types::PulsePhase, since: u64) -> Vec<DetailDelta> {
+        let current = self.pulse.as_ref().and_then(|pulse| pulse.phase.as_ref());
+        if current == Some(&phase) {
+            return Vec::new();
+        }
+        let mut pulse = TurnPulse::new(since);
+        pulse.phase = Some(phase);
+        let wire = pulse.wire();
+        self.pulse = Some(pulse);
+        self.number(vec![DetailChange::PulseSet { pulse: Some(wire) }])
+    }
+
     /// Changes the pulse of the turn that runs, and sends it when what the page shows changed.
     fn pulse_with(&mut self, out: &mut Vec<DetailChange>, change: impl FnOnce(&mut TurnPulse)) {
         let Some(pulse) = &mut self.pulse else {
@@ -2296,6 +2310,7 @@ struct TurnPulse {
     thought: u64,
     thinking_since: Option<u64>,
     hook: Option<String>,
+    phase: Option<tmrw_web_types::PulsePhase>,
 }
 
 impl TurnPulse {
@@ -2312,6 +2327,7 @@ impl TurnPulse {
             thought: 0,
             thinking_since: None,
             hook: None,
+            phase: None,
         }
     }
 
@@ -2364,6 +2380,7 @@ impl TurnPulse {
             thought: self.thought as u32,
             thinking_since: self.thinking_since.map(|since| since as i64),
             hook: self.hook.clone(),
+            phase: self.phase.clone(),
         }
     }
 }
@@ -2389,6 +2406,19 @@ mod tests {
             classifier: None,
             version: String::new(),
         }
+    }
+
+    #[test]
+    fn a_phase_of_the_engine_is_said_and_counted_from_its_start() {
+        let mut page = SessionProjection::new(identity("s"));
+        let verify = tmrw_web_types::PulsePhase {
+            name: "Verify".into(),
+            session: "child".into(),
+        };
+        assert_eq!(page.phase(verify.clone(), 40).len(), 1);
+        let pulse = page.detail().pulse.unwrap();
+        assert_eq!((pulse.since, pulse.phase), (40, Some(verify.clone())));
+        assert!(page.phase(verify, 50).is_empty());
     }
 
     #[test]

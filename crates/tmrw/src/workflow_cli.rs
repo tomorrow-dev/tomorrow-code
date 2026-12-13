@@ -258,7 +258,16 @@ impl AgentLauncher for Children {
                 let child = crate::session::uuid();
                 let cwd = self.cwd.display().to_string();
                 if Journal::open(&self.journal)
-                    .and_then(|journal| journal.open_child_session(&child, parent, &cwd))
+                    .and_then(|journal| {
+                        journal.open_child_session(&child, parent, &cwd)?;
+                        // The page of the workflow says which phase runs from this title.
+                        match options["phase"].as_str() {
+                            Some(phase) => {
+                                journal.record_title(&child, tmrw_store::TitleKind::Custom, phase)
+                            }
+                            None => Ok(()),
+                        }
+                    })
                     .is_ok()
                 {
                     argv.extend(["--session-id".to_owned(), child]);
