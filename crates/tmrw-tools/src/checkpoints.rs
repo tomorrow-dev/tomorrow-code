@@ -1188,6 +1188,9 @@ mod tests {
 
         checkpoints.begin_turn();
         tool.call(json!({})).await.unwrap();
+        // Under load the snapshot may outlast SNAPSHOT_WAIT and go on in the background: the
+        // gate is held until it ends.
+        checkpoints.snapshot_in_order().await;
         project.write("f.txt", "v1");
         tool.call_content(json!({})).await.unwrap();
         assert!(!checkpoints.pending());
