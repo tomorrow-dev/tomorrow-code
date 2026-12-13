@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { send, state } from "../../data";
 import { resolve } from "../../decisions";
+import { stepTitle } from "../../doing/rules";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import { type Key, t } from "../../i18n";
@@ -9,6 +10,7 @@ import { toast } from "../../ui";
 import { Empty } from "../../ui/Empty";
 import { plainText } from "../session/md";
 import { buildGraph, type GraphNode, indented, type NodeState } from "./graph";
+import { waitsFor } from "./story";
 
 const W = 220;
 const H = 60;
@@ -109,7 +111,14 @@ export default function Graph(props: {
   const steps = (n: GraphNode) => {
     const s = n.item.steps;
     const run = s.findIndex((x) => x.state === "running" || x.state === "waiting_decision");
-    return run < 0 ? null : t("wg.step", { n: run + 1, total: s.length, what: s[run]?.title ?? "" });
+    return run < 0
+      ? null
+      : t("wg.step", { n: run + 1, total: s.length, what: stepTitle(s[run]?.title ?? "") });
+  };
+  /** What a card says under its title, in words: its step at work, what it waits for, else its state. */
+  const sub = (n: GraphNode) => {
+    const waits = n.state === "done" ? [] : waitsFor(n.item, props.items);
+    return steps(n) ?? (waits[0] ? t("wl.waits", { what: plainText(waits[0]) }) : t(STATE[n.state]));
   };
   /** Drawing an arrow from one ticket to another: the second then waits for the first, undoable for 30 s. */
   const [drag, setDrag] = createSignal<{ from: BacklogItem; x: number; y: number } | null>(null);
@@ -147,6 +156,13 @@ export default function Graph(props: {
         )
       : undefined;
   const ready = () => graph().nodes.filter((n) => n.ready).length;
+  /** One sentence on what can go now; nothing when all that is left is under way. */
+  const legend = () => {
+    const n = ready();
+    if (n === 1) return t("wg.ready_one");
+    if (n > 1) return t("wg.ready_n", { n });
+    return graph().nodes.some((x) => x.state === "todo") ? t("wg.ready_none") : null;
+  };
 
   const Node = (p: { n: GraphNode }) => (
     <div
@@ -182,17 +198,16 @@ export default function Graph(props: {
           </button>
         </Show>
       </div>
-      <div class="gr-sub muted">
-        {steps(p.n) ?? t(STATE[p.n.state])}
+      <div class="gr-sub muted" title={sub(p.n)}>
+        {sub(p.n)}
         <Show when={p.n.ready}> · {t("wg.ready")}</Show>
-        <Show when={p.n.held}> · {t("wg.held")}</Show>
       </div>
       <Show when={unfolded().has(p.n.item.id)}>
         <ol class="gr-steps">
           <For each={p.n.item.steps}>
             {(s) => (
               <li class={`gr-step ${s.state}`}>
-                <Show when={s.session} fallback={s.title}>
+                <Show when={s.session} fallback={stepTitle(s.title)}>
                   {(sid) => (
                     <button
                       type="button"
@@ -200,7 +215,7 @@ export default function Graph(props: {
                       title={t(s.state === "waiting_decision" ? "wg.answer" : "wg.open_step")}
                       onClick={() => navigate(`/session?s=${sid()}`)}
                     >
-                      {s.title}
+                      {stepTitle(s.title)}
                       <Show when={s.state === "waiting_decision"}> · {t("wg.answer")}</Show>
                     </button>
                   )}
@@ -227,10 +242,7 @@ export default function Graph(props: {
 
   return (
     <Show when={graph().nodes.length > 0} fallback={<Empty icon="kanban" text={t("wg.none")} />}>
-      <p class="gr-legend muted">
-        <Show when={graph().criticalDays > 0}>{t("wg.critical", { n: graph().criticalDays })} · </Show>
-        {t("wg.parallel", { n: ready() })}
-      </p>
+      <Show when={legend()}>{(text) => <p class="gr-legend muted">{text()}</p>}</Show>
       <div class="gr-d" data-content>
         <div class="gr-canvas" style={{ width: `${layout().width}px`, height: `${layout().height}px` }}>
           <For each={layout().bands}>
