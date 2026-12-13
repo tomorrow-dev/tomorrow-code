@@ -86,7 +86,7 @@ export const en: Record<CoreKey, string> = {
   "nav.group_settings": "Group settings",
   "nav.group_color": "Group color",
   "nav.group_budget": "Session budget ($)",
-  "nav.group_slots": "Agent places",
+  "nav.group_slots": "Agents in parallel",
   "nav.accept": "Accept",
   "nav.refuse": "Refuse",
   "nav.launch": "Launch",

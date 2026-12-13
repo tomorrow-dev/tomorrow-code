@@ -1,7 +1,7 @@
 export const fr = {
-  "sessions.places": "{u} / {cap} places",
-  "sessions.places_line": "Places : {n} / {cap} utilisées",
-  "sessions.places_queue": "Places : {n} / {cap} utilisées, {q} en file",
+  "sessions.places": "{u} / {cap} agents en parallèle",
+  "sessions.places_line": "Agents en parallèle : {n} sur {cap}",
+  "sessions.places_queue": "Agents en parallèle : {n} sur {cap}, {q} en attente",
   "sessions.over": "plein · {n} lancée au-delà, à la main",
   "sessions.full": "plein · la file attend",
   "sessions.uncapped": "{n} au travail · sans plafond",
@@ -66,9 +66,9 @@ export const fr = {
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
-  "sessions.places": "{u} / {cap} slots",
-  "sessions.places_line": "Slots: {n} / {cap} used",
-  "sessions.places_queue": "Slots: {n} / {cap} used, {q} queued",
+  "sessions.places": "{u} / {cap} agents in parallel",
+  "sessions.places_line": "Agents in parallel: {n} of {cap}",
+  "sessions.places_queue": "Agents in parallel: {n} of {cap}, {q} waiting",
   "sessions.over": "full · {n} started beyond, by hand",
   "sessions.full": "full · the queue waits",
   "sessions.uncapped": "{n} working · no cap",
