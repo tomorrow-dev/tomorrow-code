@@ -60,8 +60,8 @@ impl Places {
     pub(super) fn relocate(&mut self) {
         let mut changed = false;
         for (path, _) in self.held.values_mut() {
-            if let Some(new) = tmrw_worktree::relocated(Path::new(path.as_str()))
-                .filter(|new| new.exists())
+            if let Some(new) =
+                tmrw_worktree::relocated(Path::new(path.as_str())).filter(|new| new.exists())
             {
                 *path = new.to_string_lossy().into_owned();
                 changed = true;

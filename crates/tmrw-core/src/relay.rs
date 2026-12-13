@@ -320,7 +320,10 @@ impl Session {
     /// A new session reads its system prompt and tools into the cache before the first prompt
     /// comes, so that the first turn starts warm. A prompt cuts it short and is returned; the
     /// other commands wait for the idle that follows.
-    pub(crate) async fn prewarm(&mut self, commands: &mut mpsc::Receiver<Command>) -> Option<Waited> {
+    pub(crate) async fn prewarm(
+        &mut self,
+        commands: &mut mpsc::Receiver<Command>,
+    ) -> Option<Waited> {
         if !self.budget.prewarms() || !self.history.is_empty() || !self.relay.held.is_empty() {
             return None;
         }

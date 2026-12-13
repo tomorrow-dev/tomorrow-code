@@ -88,7 +88,8 @@ impl WorkingDirs {
             .filter(|path| {
                 path.is_dir()
                     && (path.starts_with(&self.canonical_root)
-                        || main_checkout(path).is_some_and(|main| main.starts_with(&self.canonical_root)))
+                        || main_checkout(path)
+                            .is_some_and(|main| main.starts_with(&self.canonical_root)))
             })
             .ok_or_else(|| {
                 format!(

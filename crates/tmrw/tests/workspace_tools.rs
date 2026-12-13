@@ -206,7 +206,13 @@ async fn the_sandbox_holds_inside_the_workspace() {
     git(root, &["commit", "-qm", "base"]);
     let worktrees = Worktrees::new(tmrw_hooks::Hooks::default(), WorktreeSettings::default());
     let workspace = choice
-        .create(Spec { root, name: "agent-sandbox" }, &worktrees)
+        .create(
+            Spec {
+                root,
+                name: "agent-sandbox",
+            },
+            &worktrees,
+        )
         .await
         .unwrap();
     let rules = sandbox.workspace_rules();
@@ -224,7 +230,10 @@ async fn the_sandbox_holds_inside_the_workspace() {
     workspace.destroy().await.unwrap();
     assert!(shell.contains('w') && shell.contains('1'), "{shell}");
     assert!(shell.contains("ro-ok"), "{shell}");
-    assert!(shell.contains("net-refused") || shell.contains("403"), "{shell}");
+    assert!(
+        shell.contains("net-refused") || shell.contains("403"),
+        "{shell}"
+    );
     eprintln!("ok: the sandbox holds inside the workspace");
 }
 
@@ -261,7 +270,13 @@ async fn the_person_s_sandbox_settings_hold_inside_the_workspace() {
     git(root, &["commit", "-qm", "base"]);
     let worktrees = Worktrees::new(tmrw_hooks::Hooks::default(), WorktreeSettings::default());
     let workspace = choice
-        .create(Spec { root, name: "agent-settings" }, &worktrees)
+        .create(
+            Spec {
+                root,
+                name: "agent-settings",
+            },
+            &worktrees,
+        )
         .await
         .unwrap();
     let server = ToolServer::start(&*workspace, Some((&socket, &rules))).unwrap();
@@ -276,7 +291,10 @@ async fn the_person_s_sandbox_settings_hold_inside_the_workspace() {
         .unwrap();
     server.stop().await;
     workspace.destroy().await.unwrap();
-    assert!(!shell.contains("hidden") && shell.contains("read-refused"), "{shell}");
+    assert!(
+        !shell.contains("hidden") && shell.contains("read-refused"),
+        "{shell}"
+    );
     assert!(shell.contains("write-ok"), "{shell}");
     assert_eq!(
         std::fs::read_to_string(outside.path().join("made")).unwrap(),

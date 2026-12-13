@@ -35,9 +35,7 @@ impl FallbackProvider {
     fn gives_way(error: &ProviderError) -> bool {
         matches!(
             error.kind,
-            ErrorKind::Overloaded
-                | ErrorKind::Server
-                | ErrorKind::QuotaExhausted
+            ErrorKind::Overloaded | ErrorKind::Server | ErrorKind::QuotaExhausted
         )
     }
 }
@@ -71,8 +69,7 @@ impl Provider for FallbackProvider {
                         Ok(StreamEvent::ModelFallback(ModelFallback {
                             from: request.model.clone(),
                             to: model.clone(),
-                            reason: "the models before it were busy or out of quota"
-                                .into(),
+                            reason: "the models before it were busy or out of quota".into(),
                         }))
                     });
                     return stream::iter(before)

@@ -2285,7 +2285,6 @@ fn short(commit: &str) -> &str {
     commit.get(..8).unwrap_or(commit)
 }
 
-
 /// What the turn that runs did so far: the tokens are estimated from what streams, then set from
 /// the usage of each complete message.
 #[derive(Debug, Clone)]
@@ -2784,13 +2783,11 @@ mod tests {
             "{flushed:?}"
         );
         page.apply(&piece("c"), 1);
-        assert!(
-            matches!(
-                page.flush().as_slice(),
-                [DetailDelta { change: DetailChange::BlockAppend { from: 2, text, .. }, .. }]
-                    if text == "c"
-            )
-        );
+        assert!(matches!(
+            page.flush().as_slice(),
+            [DetailDelta { change: DetailChange::BlockAppend { from: 2, text, .. }, .. }]
+                if text == "c"
+        ));
     }
 
     #[test]

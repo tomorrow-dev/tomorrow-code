@@ -13,7 +13,8 @@ use tmrw_web_types::{
 use tmrw_work::flow::{self, DAY, WEEK};
 use tmrw_work::{
     Decision, Effective, Health, Horizon, Item, LinkKind, Milestone, MilestonePatch, NewItem,
-    Placement, Priority, Progress, Sheet, SkillUse, Status, Subtask, TicketProgress, TrackedStore, Verdict,
+    Placement, Priority, Progress, Sheet, SkillUse, Status, Subtask, TicketProgress, TrackedStore,
+    Verdict,
 };
 
 use super::productivity::Flow;
@@ -139,7 +140,10 @@ pub(super) fn read(
                 let tokens: i64 = steps
                     .get(&ticket(root, &item.id))
                     .map_or(0, |steps| steps.iter().map(|step| step.tokens).sum());
-                (item.id.as_str(), u64::try_from(tokens).ok().filter(|&t| t > 0))
+                (
+                    item.id.as_str(),
+                    u64::try_from(tokens).ok().filter(|&t| t > 0),
+                )
             })
             .collect();
         let weighed = |item: &Item| {
@@ -163,8 +167,7 @@ pub(super) fn read(
                         .filter(|item| item.status == Status::Done)
                         .count(),
                 );
-                let tickets: Vec<TicketProgress> =
-                    mine.clone().map(weighed).collect();
+                let tickets: Vec<TicketProgress> = mine.clone().map(weighed).collect();
                 let total = count(mine.count());
                 // « On track » needs a date to be on track for: without one, only a finished
                 // milestone or a trouble (stalled, blocked, over its appetite) is told.
@@ -208,7 +211,9 @@ pub(super) fn read(
         }));
         let tickets: Vec<TicketProgress> = items.iter().map(weighed).collect();
         if !tickets.is_empty() {
-            backlog.progress.insert(project.clone(), web_progress(&tickets));
+            backlog
+                .progress
+                .insert(project.clone(), web_progress(&tickets));
         }
         if let (Ok(wip), Ok(board)) = (store.wip_limit(parallel(root)), store.board()) {
             backlog.wip.insert(

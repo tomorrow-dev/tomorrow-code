@@ -120,13 +120,15 @@ pub fn serve(work: PathBuf) -> std::process::ExitCode {
     let files = FileState::default();
     // With the host's proxy, the commands run under bwrap and seccomp here, and go out through it.
     let bash = match tmrw_workspace::server_sandbox() {
-        Some((socket, rules)) => match tmrw_sandbox::Sandbox::attached(work.clone(), &socket, &rules) {
-            Ok(sandbox) => Bash::sandboxed(work.clone(), Arc::new(sandbox)),
-            Err(error) => {
-                eprintln!("the sandbox of the workspace cannot start: {}", error.0);
-                return std::process::ExitCode::FAILURE;
+        Some((socket, rules)) => {
+            match tmrw_sandbox::Sandbox::attached(work.clone(), &socket, &rules) {
+                Ok(sandbox) => Bash::sandboxed(work.clone(), Arc::new(sandbox)),
+                Err(error) => {
+                    eprintln!("the sandbox of the workspace cannot start: {}", error.0);
+                    return std::process::ExitCode::FAILURE;
+                }
             }
-        },
+        }
         None => Bash::new(work.clone()),
     };
     let tools: Arc<HashMap<String, Arc<dyn Tool>>> = Arc::new(

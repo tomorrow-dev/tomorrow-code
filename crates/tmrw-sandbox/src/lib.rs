@@ -274,7 +274,9 @@ impl Sandbox {
         sandbox.failure = rules["failure"].as_str().map(str::to_owned);
         for pair in rules["environment"].as_array().into_iter().flatten() {
             if let (Some(name), Some(value)) = (pair[0].as_str(), pair[1].as_str()) {
-                sandbox.environment.push((name.to_owned(), value.to_owned()));
+                sandbox
+                    .environment
+                    .push((name.to_owned(), value.to_owned()));
             }
         }
         std::os::unix::fs::symlink(socket, sandbox.runtime.path().join("proxy.sock"))

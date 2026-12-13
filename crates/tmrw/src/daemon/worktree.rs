@@ -118,7 +118,9 @@ fn on_main(root: &Path, branch: &str, main: &str) -> bool {
     if git(root, &["merge-base", "--is-ancestor", branch, main]).is_some() {
         return true;
     }
-    if git(root, &["cherry", main, branch]).is_some_and(|out| !out.lines().any(|l| l.starts_with('+'))) {
+    if git(root, &["cherry", main, branch])
+        .is_some_and(|out| !out.lines().any(|l| l.starts_with('+')))
+    {
         return true;
     }
     let Some(base) = git(root, &["merge-base", main, branch]) else {
@@ -127,7 +129,12 @@ fn on_main(root: &Path, branch: &str, main: &str) -> bool {
     let Some(files) = git(root, &["diff", "--name-only", &base, branch]) else {
         return false;
     };
-    let blob = |rev: &str, file: &str| git(root, &["rev-parse", "-q", "--verify", &format!("{rev}:{file}")]);
+    let blob = |rev: &str, file: &str| {
+        git(
+            root,
+            &["rev-parse", "-q", "--verify", &format!("{rev}:{file}")],
+        )
+    };
     files
         .lines()
         .filter(|file| !file.is_empty())
@@ -141,7 +148,13 @@ fn used_folders() -> Vec<PathBuf> {
     };
     entries
         .flatten()
-        .filter(|entry| entry.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()))
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .bytes()
+                .all(|b| b.is_ascii_digit())
+        })
         .filter_map(|entry| std::fs::read_link(entry.path().join("cwd")).ok())
         .collect()
 }
@@ -170,7 +183,10 @@ mod tests {
         run(&root, &["commit", "-q", "--allow-empty", "-m", "base"]);
         let add = |name: &str| {
             let path = home.join(name);
-            run(&root, &["worktree", "add", "-q", "-b", name, path.to_str().unwrap()]);
+            run(
+                &root,
+                &["worktree", "add", "-q", "-b", name, path.to_str().unwrap()],
+            );
             path
         };
         // Merged by a squash: its commit is not an ancestor, the same file is on main.

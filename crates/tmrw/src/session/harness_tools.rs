@@ -389,9 +389,13 @@ fn inferred_below(cwd: &Path) -> Vec<String> {
             .map(|entry| entry.path())
             .filter(|path| {
                 path.is_dir()
-                    && path.file_name().and_then(|n| n.to_str()).is_some_and(|name| {
-                        !name.starts_with('.') && !matches!(name, "node_modules" | "target" | "dist")
-                    })
+                    && path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|name| {
+                            !name.starts_with('.')
+                                && !matches!(name, "node_modules" | "target" | "dist")
+                        })
             })
             .collect();
         dirs.sort();
@@ -406,7 +410,11 @@ fn inferred_below(cwd: &Path) -> Vec<String> {
         if found.is_empty() {
             found = children(&child)
                 .into_iter()
-                .flat_map(|grand| inferred(&grand).into_iter().map(move |c| (grand.clone(), c)))
+                .flat_map(|grand| {
+                    inferred(&grand)
+                        .into_iter()
+                        .map(move |c| (grand.clone(), c))
+                })
                 .collect();
         }
         for (dir, command) in found {
@@ -515,7 +523,10 @@ mod tests {
         let mono = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(mono.path().join("web/app")).unwrap();
         std::fs::write(mono.path().join("web/app/go.mod"), "").unwrap();
-        assert_eq!(inferred_below(mono.path()), ["cd 'web/app' && go test ./..."]);
+        assert_eq!(
+            inferred_below(mono.path()),
+            ["cd 'web/app' && go test ./..."]
+        );
     }
 
     fn store_with_ticket() -> (tempfile::TempDir, String) {

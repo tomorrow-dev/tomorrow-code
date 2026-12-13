@@ -258,9 +258,10 @@ fn find_mise() -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let home = std::env::var_os("HOME").map(PathBuf::from);
     std::env::split_paths(&path)
-        .chain(home.iter().flat_map(|home| {
-            [home.join(".local/bin"), home.join(".local/share/mise/bin")]
-        }))
+        .chain(
+            home.iter()
+                .flat_map(|home| [home.join(".local/bin"), home.join(".local/share/mise/bin")]),
+        )
         .map(|dir| dir.join("mise"))
         .find(|mise| mise.is_file())
 }
@@ -275,7 +276,11 @@ fn login_path() -> Option<&'static str> {
             .stdin(std::process::Stdio::null())
             .output()
             .ok()?;
-        let path = String::from_utf8_lossy(&output.stdout).lines().last()?.trim().to_owned();
+        let path = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .last()?
+            .trim()
+            .to_owned();
         (output.status.success() && !path.is_empty()).then_some(path)
     })
     .as_deref()
@@ -298,9 +303,11 @@ mod tests {
             .output()
             .unwrap();
         assert!(output.status.success());
-        assert!(String::from_utf8_lossy(&output.stdout).trim().ends_with(
-            dir.path().file_name().unwrap().to_str().unwrap()
-        ));
+        assert!(
+            String::from_utf8_lossy(&output.stdout)
+                .trim()
+                .ends_with(dir.path().file_name().unwrap().to_str().unwrap())
+        );
     }
 
     #[test]

@@ -56,7 +56,11 @@ impl Code {
             .ok_or_else(|| format!("nothing to move: {from}"))?
             .to_string_lossy()
             .into_owned();
-        let moved = if to.is_empty() { name } else { format!("{to}/{name}") };
+        let moved = if to.is_empty() {
+            name
+        } else {
+            format!("{to}/{name}")
+        };
         let target = self.inside(&moved)?;
         if target.starts_with(&source) {
             return Err(format!("cannot move {from} inside itself"));

@@ -567,12 +567,13 @@ impl SettingsStore {
             Err(source) => return Err(SettingsError::Unreadable { file, source }),
         };
         let mut document = Document::new(text);
-        let removed = document
-            .remove(&["projects", key.as_str()])
-            .map_err(|error: EditError| SettingsError::Invalid {
-                file: file.clone(),
-                message: error.to_string(),
-            })?;
+        let removed =
+            document
+                .remove(&["projects", key.as_str()])
+                .map_err(|error: EditError| SettingsError::Invalid {
+                    file: file.clone(),
+                    message: error.to_string(),
+                })?;
         if removed {
             write(&file, document.text())?;
         }

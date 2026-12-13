@@ -537,8 +537,14 @@ mod tests {
             assumptions: vec!["mail is sent".into()],
             verify: Some("cargo test -p auth".into()),
             subtasks: vec![
-                Subtask { title: "Send the mail".into(), after: vec![] },
-                Subtask { title: "Check the link".into(), after: vec!["Send the mail".into()] },
+                Subtask {
+                    title: "Send the mail".into(),
+                    after: vec![],
+                },
+                Subtask {
+                    title: "Check the link".into(),
+                    after: vec!["Send the mail".into()],
+                },
             ],
             decisions: vec![Decision {
                 question: "How long is a link valid?".into(),
@@ -552,7 +558,10 @@ mod tests {
             review: Some(false),
             review_reason: Some("small".into()),
             budget_tokens: Some(40000),
-            skills_used: vec![SkillUse { name: "verify".into(), tokens: Some(1200) }],
+            skills_used: vec![SkillUse {
+                name: "verify".into(),
+                tokens: Some(1200),
+            }],
             framed_subtasks: Some(1),
             framed_goal: Some("goal".into()),
             planned_goal: Some("goal".into()),
@@ -569,13 +578,18 @@ mod tests {
         for status in [Status::Framing, Status::Ready] {
             item.status = status;
             let text = item.render();
-            assert!(text.contains(&format!("status: todo\nrank: n\nstage: {status}\n")), "{text}");
+            assert!(
+                text.contains(&format!("status: todo\nrank: n\nstage: {status}\n")),
+                "{text}"
+            );
             assert_eq!(Item::parse(&text).unwrap().status, status);
         }
         // Written straight, the new statuses read too; a stage is ignored past `todo`.
         let direct = old.replace("todo", "ready");
         assert_eq!(Item::parse(&direct).unwrap().status, Status::Ready);
-        let moved = old.replace("todo", "doing").replace("rank: n\n", "rank: n\nstage: framing\n");
+        let moved = old
+            .replace("todo", "doing")
+            .replace("rank: n\n", "rank: n\nstage: framing\n");
         let mut item = Item::parse(&moved).unwrap();
         assert_eq!(item.status, Status::Doing);
         item.status = Status::Todo;

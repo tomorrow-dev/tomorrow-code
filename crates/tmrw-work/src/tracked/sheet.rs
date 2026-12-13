@@ -150,7 +150,8 @@ impl Sheet {
 
     /// Whether a person already accepted `dependency` (`name version`), same major, for the item.
     pub fn dependency_decided(&self, dependency: &str) -> bool {
-        self.decided_dependencies.contains(&Self::dependency_key(dependency))
+        self.decided_dependencies
+            .contains(&Self::dependency_key(dependency))
     }
 
     /// Whether the framing agent has to frame the item: no goal yet, or a goal the person
@@ -194,13 +195,17 @@ impl Sheet {
     /// Subtasks added since the sheet passed the gate (spec 5 § 7, scope drift); 0 before it.
     pub fn scope_drift(&self) -> u32 {
         self.framed_subtasks.map_or(0, |framed| {
-            u32::try_from(self.subtasks.len()).unwrap_or(u32::MAX).saturating_sub(framed)
+            u32::try_from(self.subtasks.len())
+                .unwrap_or(u32::MAX)
+                .saturating_sub(framed)
         })
     }
 
     /// The goal agreed at the gate, when it changed since (spec 5 § 7, sheet diff).
     pub fn goal_drift(&self) -> Option<&str> {
-        self.framed_goal.as_deref().filter(|framed| Some(*framed) != self.goal.as_deref())
+        self.framed_goal
+            .as_deref()
+            .filter(|framed| Some(*framed) != self.goal.as_deref())
     }
 
     /// What a session that serves the item reads once, at its start (5 lines at most): the goal,
@@ -230,10 +235,13 @@ impl Sheet {
             .collect();
         let lines: Vec<String> = [
             self.goal.as_ref().map(|goal| format!("Goal: {goal}")),
-            self.verify.as_ref().map(|verify| format!("Done when: `{verify}` passes")),
+            self.verify
+                .as_ref()
+                .map(|verify| format!("Done when: `{verify}` passes")),
             (!settled.is_empty()).then(|| format!("Decided: {}", settled.join("; "))),
             (!open.is_empty()).then(|| format!("Open decisions: {}", open.join("; "))),
-            self.budget_tokens.map(|budget| format!("Budget: {budget} tokens")),
+            self.budget_tokens
+                .map(|budget| format!("Budget: {budget} tokens")),
         ]
         .into_iter()
         .flatten()
@@ -301,7 +309,10 @@ impl Sheet {
         front.set_opt("verify", self.verify.as_deref());
         front.set_list_opt("subtasks", json_items(&self.subtasks));
         front.set_list_opt("decisions", json_items(&self.decisions));
-        front.set_opt("review", self.review.map(|r| if r { "true" } else { "false" }));
+        front.set_opt(
+            "review",
+            self.review.map(|r| if r { "true" } else { "false" }),
+        );
         front.set_opt("review_reason", self.review_reason.as_deref());
         front.set_opt(
             "budget_tokens",
@@ -424,7 +435,10 @@ mod tests {
         let mut passed = framed.clone();
         passed.gate(0, 60);
         assert_eq!(passed.scope_drift(), 0);
-        passed.subtasks.push(Subtask { title: "more".into(), after: vec![] });
+        passed.subtasks.push(Subtask {
+            title: "more".into(),
+            after: vec![],
+        });
         assert_eq!(passed.scope_drift(), 1);
         assert_eq!(passed.goal_drift(), None);
         let framed_goal = passed.goal.replace("moved".into());

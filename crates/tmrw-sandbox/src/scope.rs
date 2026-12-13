@@ -156,7 +156,11 @@ impl FilesystemScope {
     pub fn with_rules(mut self, rules: &serde_json::Value) -> Result<Self, NotAbsolute> {
         let paths = |key: &str| {
             let listed = rules[key].as_array().into_iter().flatten();
-            absolute_all(&listed.filter_map(|path| path.as_str().map(PathBuf::from)).collect::<Vec<_>>())
+            absolute_all(
+                &listed
+                    .filter_map(|path| path.as_str().map(PathBuf::from))
+                    .collect::<Vec<_>>(),
+            )
         };
         self.write_roots.extend(paths("write_roots")?);
         self.allow_write = paths("allow_write")?;

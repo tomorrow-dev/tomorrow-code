@@ -232,7 +232,10 @@ mod tests {
         // once replaced the first, and the git folder of a worktree went read-only.
         let config = config("/work")
             .unwrap()
-            .write_roots(&[PathBuf::from("/repo/.git"), PathBuf::from("/repo/.git/worktrees/w")])
+            .write_roots(&[
+                PathBuf::from("/repo/.git"),
+                PathBuf::from("/repo/.git/worktrees/w"),
+            ])
             .unwrap()
             .write_roots(&[PathBuf::from("/codex"), PathBuf::from("/repo/.git")])
             .unwrap();

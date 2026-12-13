@@ -314,6 +314,8 @@ mod tests {
             panic!("no MessageDone: {events:?}");
         };
         assert_eq!(*stop_reason, StopReason::ToolUse);
-        assert!(matches!(&message.content[1], ContentBlock::ToolUse { name, .. } if name == "Read"));
+        assert!(
+            matches!(&message.content[1], ContentBlock::ToolUse { name, .. } if name == "Read")
+        );
     }
 }

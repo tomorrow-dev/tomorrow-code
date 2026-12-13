@@ -35,7 +35,11 @@ impl Proposal {
             text.push_str("\n[verify]\ncommand = \"cargo check --workspace --all-targets\"\n");
         }
         let mut layer = |dir: &str, warm: &str, key: &[&str]| {
-            let key = key.iter().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(", ");
+            let key = key
+                .iter()
+                .map(|k| format!("\"{k}\""))
+                .collect::<Vec<_>>()
+                .join(", ");
             let _ = write!(
                 text,
                 "\n[[build.layer]]\ndir = \"{dir}\"\nwarm = \"{warm}\"\nkey = [{key}]\n"
@@ -83,12 +87,25 @@ mod tests {
     #[test]
     fn proposes_layers_from_manifests() {
         assert_eq!(Proposal::default().text(), None);
-        let both = Proposal { cargo: true, pnpm: true }.text().unwrap();
+        let both = Proposal {
+            cargo: true,
+            pnpm: true,
+        }
+        .text()
+        .unwrap();
         let config = tsrc_config::Config::parse(&both).unwrap();
         let dirs: Vec<_> = config.build.layer.iter().map(|l| l.dir.as_str()).collect();
         assert_eq!(dirs, ["target", "node_modules"]);
         assert!(config.verify.command.is_some());
-        let pnpm = tsrc_config::Config::parse(&Proposal { cargo: false, pnpm: true }.text().unwrap()).unwrap();
+        let pnpm = tsrc_config::Config::parse(
+            &Proposal {
+                cargo: false,
+                pnpm: true,
+            }
+            .text()
+            .unwrap(),
+        )
+        .unwrap();
         assert_eq!(pnpm.verify.command, None);
     }
 
@@ -99,6 +116,9 @@ mod tests {
         assert!(Proposal::write_if_absent(dir.path()).unwrap());
         std::fs::write(dir.path().join(FILE), "# mine\n").unwrap();
         assert!(!Proposal::write_if_absent(dir.path()).unwrap());
-        assert_eq!(std::fs::read_to_string(dir.path().join(FILE)).unwrap(), "# mine\n");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join(FILE)).unwrap(),
+            "# mine\n"
+        );
     }
 }

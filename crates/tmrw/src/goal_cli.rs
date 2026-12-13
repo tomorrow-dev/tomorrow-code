@@ -161,13 +161,11 @@ impl TicketArgs {
                         ..tmrw_work::NewItem::default()
                     })
                     .map_err(|error| error.to_string())?;
-                let fields: std::collections::BTreeMap<String, String> = [
-                    ("priority", priority),
-                    ("labels", labels),
-                ]
-                .into_iter()
-                .filter_map(|(key, value)| Some((key.to_owned(), value.clone()?)))
-                .collect();
+                let fields: std::collections::BTreeMap<String, String> =
+                    [("priority", priority), ("labels", labels)]
+                        .into_iter()
+                        .filter_map(|(key, value)| Some((key.to_owned(), value.clone()?)))
+                        .collect();
                 let item = if fields.is_empty() {
                     item
                 } else {

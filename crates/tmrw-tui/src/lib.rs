@@ -9,8 +9,8 @@ mod agents_view;
 mod app;
 mod attention;
 mod autonomy_panel;
-mod board;
 mod away;
+mod board;
 mod cache;
 mod code_mode;
 mod composer;
@@ -77,16 +77,16 @@ pub use agents_panel::{AgentDraft, AgentRow, AgentSource};
 pub use agents_view::{AgentCard, AgentsAction, AgentsHost, AgentsView, PlannedCard, run_agents};
 pub use app::{Action, App, Header, Hint, Update};
 pub use attention::NotifChannel;
-pub use board::Card as BoardCard;
 pub use autonomy_panel::{AutonomyDialog, Cause, EngineState, SettingRow, Source};
+pub use board::Card as BoardCard;
 pub use code_mode::{CodeModeAnswer, ask_code_mode};
 pub use conversation::Level;
 pub use files::FileIndex;
 pub use first_run::{AUTONOMY, FirstAnswer, FirstRunHost, FirstStep, ask_first_run};
 pub use host::{
     AUTO_MODEL, Accounting, Discovery, Exit, ExternalEntry, ExternalTurn, FramingQuestion, Goal,
-    Leaving, Opened, PastPrompt, Pilot, PilotWatch, ProjectOffer, ServiceOffer, SessionEntry, SessionHost,
-    Standing, Switch, Wakeups,
+    Leaving, Opened, PastPrompt, Pilot, PilotWatch, ProjectOffer, ServiceOffer, SessionEntry,
+    SessionHost, Standing, Switch, Wakeups,
 };
 pub use inquiry::{Form, Input, Page, Reviewed, Sent, TabLabel};
 pub use keymap::Keymap;

@@ -6031,7 +6031,10 @@ mod inbox_tests {
         std::fs::create_dir_all(&tmrw).unwrap();
         std::fs::write(tmrw.join("tmrw.jsonc"), r#"{"model": "opus"}"#).unwrap();
         let opus = crate::model_settings::ModelSettings::read_from(dir.path(), &tmrw, None);
-        assert!(started_model(&[], &opus).contains("opus"), "the settings' model, not Sonnet");
+        assert!(
+            started_model(&[], &opus).contains("opus"),
+            "the settings' model, not Sonnet"
+        );
     }
 
     #[test]

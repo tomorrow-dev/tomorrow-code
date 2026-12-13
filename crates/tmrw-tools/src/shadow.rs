@@ -940,7 +940,9 @@ mod tests {
 
     #[test]
     fn a_snapshot_of_the_home_is_refused() {
-        let Some(home) = std::env::var_os("HOME") else { return };
+        let Some(home) = std::env::var_os("HOME") else {
+            return;
+        };
         let shadow = tempfile::tempdir().unwrap();
         let repo = super::ShadowRepo::new(shadow.path().join("git"), home.into());
         let error = repo.snapshot("refs/tmrw/s/1", "turn").unwrap_err();

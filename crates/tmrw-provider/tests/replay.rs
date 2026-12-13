@@ -84,7 +84,12 @@ fn fixtures() -> Vec<(&'static str, Vec<Value>)> {
         ),
         (
             "stray result",
-            vec![user("hi"), assistant("ok"), result("ghost"), assistant("ok")],
+            vec![
+                user("hi"),
+                assistant("ok"),
+                result("ghost"),
+                assistant("ok"),
+            ],
         ),
         (
             "two prompts and two answers in a row",
@@ -96,7 +101,13 @@ fn fixtures() -> Vec<(&'static str, Vec<Value>)> {
         ),
         (
             "two system texts in a row before a prompt",
-            vec![user("hi"), assistant("ok"), system("one"), system("two"), user("next")],
+            vec![
+                user("hi"),
+                assistant("ok"),
+                system("one"),
+                system("two"),
+                user("next"),
+            ],
         ),
     ]
 }
@@ -133,10 +144,16 @@ async fn every_pathological_history_leaves_as_a_valid_request() {
 
 #[tokio::test]
 async fn a_valid_history_leaves_untouched_and_unannounced() {
-    let messages: Vec<Message> = [user("hi"), call("a"), result("a"), system("note"), assistant("ok")]
-        .into_iter()
-        .map(|message| serde_json::from_value(message).unwrap())
-        .collect();
+    let messages: Vec<Message> = [
+        user("hi"),
+        call("a"),
+        result("a"),
+        system("note"),
+        assistant("ok"),
+    ]
+    .into_iter()
+    .map(|message| serde_json::from_value(message).unwrap())
+    .collect();
     let transcript: Transcript = messages.iter().map(SharedMessage::new).collect();
     let recorder = Arc::new(Recorder::default());
     let events: Vec<_> = CheckedProvider::new(recorder.clone())
@@ -147,7 +164,11 @@ async fn a_valid_history_leaves_untouched_and_unannounced() {
         .collect()
         .await;
     assert_eq!(*recorder.0.lock().unwrap(), messages);
-    assert!(!events.iter().any(|event| matches!(event, Ok(StreamEvent::Repaired { .. }))));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Ok(StreamEvent::Repaired { .. })))
+    );
     assert_eq!(check::repair(messages.clone()).1, []);
 }
 
@@ -190,7 +211,10 @@ async fn a_refused_image_is_replaced_and_the_request_sent_again_once() {
         .collect()
         .await;
     assert!(events.iter().all(Result::is_ok), "{events:?}");
-    assert!(matches!(events.first(), Some(Ok(StreamEvent::Repaired { .. }))));
+    assert!(matches!(
+        events.first(),
+        Some(Ok(StreamEvent::Repaired { .. }))
+    ));
     let sent = inner.0.0.lock().unwrap().clone();
     assert!(
         !sent[0]

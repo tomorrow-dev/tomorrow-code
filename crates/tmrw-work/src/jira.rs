@@ -426,7 +426,11 @@ impl TicketSource for JiraSource {
     async fn report(&mut self, ticket: &TicketRef, summary: &str) -> Result<(), Error> {
         let path = format!("/rest/api/3/issue/{}/comment", Self::key(ticket));
         let comments = self
-            .call(reqwest::Method::GET, &format!("{path}?maxResults=100"), None)
+            .call(
+                reqwest::Method::GET,
+                &format!("{path}?maxResults=100"),
+                None,
+            )
             .await?;
         let body = json!({ "body": document(&summary_body(summary)) });
         match mine(&comments["comments"]) {

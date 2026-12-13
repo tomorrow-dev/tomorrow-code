@@ -5,9 +5,9 @@ use futures::StreamExt;
 use serde_json::{Value, json};
 use tmrw_provider::{
     AnthropicProvider, ApiKeyHelper, Compaction, ContentBlock, DEFAULT_HELPER_TTL, ErrorKind,
-    Feature, HARNESS_LINE, Message, Provider, Recorded, Request, ResultBlock, Role, Secret, ServerClearing,
-    SharedMessage, StopReason, StreamEvent, ThinkingKeep, ToolContent, ToolSpec, ToolUseClearing,
-    Usage,
+    Feature, HARNESS_LINE, Message, Provider, Recorded, Request, ResultBlock, Role, Secret,
+    ServerClearing, SharedMessage, StopReason, StreamEvent, ThinkingKeep, ToolContent, ToolSpec,
+    ToolUseClearing, Usage,
 };
 
 const TOOLS_SSE: &str = include_str!("fixtures/message_tools.sse");
@@ -665,9 +665,11 @@ async fn deferred_harness_tools_keep_the_prefix_and_a_search_only_appends() {
     assert_eq!(prefix(&bodies[0]), prefix(&bodies[1]));
     assert_eq!(prefix(&bodies[1]), prefix(&bodies[2]));
     // The deferred tools carry no breakpoint: the cached prefix ends before them.
-    assert!(breakpoints_of(&bodies[0]).iter().all(|(path, _)| {
-        !["/tools/3", "/tools/4", "/tools/5"].contains(&path.as_str())
-    }));
+    assert!(
+        breakpoints_of(&bodies[0])
+            .iter()
+            .all(|(path, _)| { !["/tools/3", "/tools/4", "/tools/5"].contains(&path.as_str()) })
+    );
     // Each turn only appends: the messages of the turn before come back unchanged.
     for (before, after) in [(&bodies[0], &bodies[1]), (&bodies[1], &bodies[2])] {
         let (before, after) = (unmarked(before), unmarked(after));
@@ -1283,10 +1285,7 @@ async fn a_pasted_image_goes_out_as_a_base64_image_block_before_the_text() {
     let body: Value = serde_json::from_str(&bodies[0]).unwrap();
     // An OAuth request carries the system prompt in its first block.
     let blocks = &body["messages"][0]["content"];
-    assert_eq!(
-        blocks[0]["text"],
-        format!("{HARNESS_LINE}\nBe brief.\n\n")
-    );
+    assert_eq!(blocks[0]["text"], format!("{HARNESS_LINE}\nBe brief.\n\n"));
     assert_eq!(
         blocks[1],
         json!({

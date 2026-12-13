@@ -847,7 +847,10 @@ fn batched(with: &[String]) -> String {
 /// The planner session of the member of its batch `node` follows, the last one done: the next
 /// member goes on from it, so one agent treats the batch (ADR 0023, lots de tickets voisins).
 pub(super) fn batch_session(graph: &TaskGraph, node: &TaskNode) -> Option<String> {
-    let with = node.title.lines().find_map(|line| line.strip_prefix("Traité avec "))?;
+    let with = node
+        .title
+        .lines()
+        .find_map(|line| line.strip_prefix("Traité avec "))?;
     let with: Vec<&str> = with.split(", ").collect();
     graph
         .nodes()
@@ -856,7 +859,10 @@ pub(super) fn batch_session(graph: &TaskGraph, node: &TaskNode) -> Option<String
                 && other.kind == NodeKind::Plan
                 && other.state == NodeState::Done
                 && !other.title.starts_with(FRAME_ONLY)
-                && other.ticket.as_deref().is_some_and(|ticket| with.contains(&ticket))
+                && other
+                    .ticket
+                    .as_deref()
+                    .is_some_and(|ticket| with.contains(&ticket))
         })
         .filter_map(|other| other.session_id.clone())
         .last()

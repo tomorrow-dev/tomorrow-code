@@ -360,7 +360,10 @@ fn pair_tools(messages: &mut Vec<Message>, repairs: &mut Vec<Repair>) {
         }
         let mine: Vec<String> = calls(message).into_iter().map(str::to_owned).collect();
         if !mine.is_empty() {
-            if messages.get(at + 1).is_none_or(|next| next.role != Role::User) {
+            if messages
+                .get(at + 1)
+                .is_none_or(|next| next.role != Role::User)
+            {
                 messages.insert(
                     at + 1,
                     Message {
@@ -421,7 +424,12 @@ impl Refusal {
         let message = error.message.to_ascii_lowercase();
         let has = |words: &[&str]| words.iter().any(|word| message.contains(word));
         Some(
-            if has(&["prompt is too long", "too many tokens", "context window", "context length"]) {
+            if has(&[
+                "prompt is too long",
+                "too many tokens",
+                "context window",
+                "context length",
+            ]) {
                 Self::TooLong
             } else if has(&["anthropic-beta", "beta"]) {
                 Self::Beta

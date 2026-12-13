@@ -25,7 +25,9 @@ impl Scope {
             cpu: cap(CPU, "200%"),
             memory: cap(MEMORY, "4G"),
         };
-        (scope.cpu.is_some() || scope.memory.is_some()).then_some(scope).filter(|_| available())
+        (scope.cpu.is_some() || scope.memory.is_some())
+            .then_some(scope)
+            .filter(|_| available())
     }
 
     /// `command` run inside the scope, with its directory and environment.
@@ -107,7 +109,11 @@ mod tests {
         let mut command = Command::new("tmrw");
         command.arg("x");
         let argv = scope.arguments(&command);
-        let tail: Vec<_> = argv.iter().skip(4).map(|a| a.to_string_lossy().into_owned()).collect();
+        let tail: Vec<_> = argv
+            .iter()
+            .skip(4)
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
         assert_eq!(tail, ["-p", "CPUQuota=100%", "--", "tmrw", "x"]);
     }
 }

@@ -24,7 +24,10 @@ impl TicketProgress {
         } else {
             proven.min(total) as f64 / total as f64
         };
-        Self { ratio, weight: Self::weight(item, real_cost) }
+        Self {
+            ratio,
+            weight: Self::weight(item, real_cost),
+        }
     }
 
     /// The progress of `item` from its sheet: a criterion is proven once a proof is attached.
@@ -79,7 +82,12 @@ impl Progress {
     pub fn of(tickets: &[TicketProgress]) -> Self {
         let framed: Vec<u64> = tickets.iter().filter_map(|t| t.weight).collect();
         if tickets.is_empty() {
-            return Self { value: 0.0, low: 0.0, high: 0.0, framed: 1.0 };
+            return Self {
+                value: 0.0,
+                low: 0.0,
+                high: 0.0,
+                framed: 1.0,
+            };
         }
         let (min, max, mean) = match (framed.iter().min(), framed.iter().max()) {
             (Some(&min), Some(&max)) => {
@@ -128,7 +136,11 @@ mod tests {
 
     fn item(status: &str, criteria: usize, sheet: &str) -> Item {
         let list: String = (0..criteria).map(|i| format!("  - \"c{i}\"\n")).collect();
-        let criteria = if list.is_empty() { String::new() } else { format!("criteria:\n{list}") };
+        let criteria = if list.is_empty() {
+            String::new()
+        } else {
+            format!("criteria:\n{list}")
+        };
         Item::parse(&format!(
             "---\nid: a\ntitle: t\nstatus: {status}\nrank: n\n{criteria}{sheet}---\n"
         ))
@@ -148,17 +160,29 @@ mod tests {
     #[test]
     fn criteria_with_a_proof_count_as_proven() {
         let text = "---\nid: a\ntitle: t\nstatus: doing\nrank: n\ncriteria:\n  - {\"text\":\"x\",\"proof\":\"p.png\"}\n  - \"y\"\n---\n";
-        assert_eq!(TicketProgress::proven(&Item::parse(text).unwrap()).ratio(), 0.5);
+        assert_eq!(
+            TicketProgress::proven(&Item::parse(text).unwrap()).ratio(),
+            0.5
+        );
     }
 
     #[test]
     fn unframed_tickets_widen_the_range_and_lower_the_framed_share() {
-        let small = TicketProgress { ratio: 1.0, weight: Some(1) };
-        let big = TicketProgress { ratio: 0.5, weight: Some(3) };
+        let small = TicketProgress {
+            ratio: 1.0,
+            weight: Some(1),
+        };
+        let big = TicketProgress {
+            ratio: 0.5,
+            weight: Some(3),
+        };
         let all = Progress::of(&[small, big]);
         assert_eq!((all.value, all.framed), (0.625, 1.0));
         assert_eq!(all.label(), "63 %");
-        let unknown = TicketProgress { ratio: 0.0, weight: None };
+        let unknown = TicketProgress {
+            ratio: 0.0,
+            weight: None,
+        };
         let p = Progress::of(&[small, big, unknown]);
         assert!(p.low < p.value && p.value < p.high);
         assert_eq!((p.low, p.high), (2.5 / 7.0, 2.5 / 5.0));

@@ -444,7 +444,12 @@ fn commit_pending(worktree: &Path, title: Option<&str>) {
     {
         let _ = git(
             worktree,
-            &["commit", "--quiet", "-m", title.unwrap_or("work of the step")],
+            &[
+                "commit",
+                "--quiet",
+                "-m",
+                title.unwrap_or("work of the step"),
+            ],
         );
     }
 }
@@ -480,10 +485,7 @@ fn merge_locally(worktree: &Path, title: Option<&str>) -> Result<String, String>
         ));
     }
     let message = title.unwrap_or(branch);
-    run_git(
-        &root,
-        &["commit", "--quiet", "-m", message],
-    )?;
+    run_git(&root, &["commit", "--quiet", "-m", message])?;
     Ok(String::new())
 }
 
@@ -785,8 +787,17 @@ mod tests {
             Mechanical::of("web/app/pnpm-lock.yaml"),
             Some(Mechanical::Lock(&["pnpm", "install"]))
         );
-        for lock in ["package-lock.json", "yarn.lock", "Cargo.lock", "poetry.lock", "go.sum"] {
-            assert!(matches!(Mechanical::of(lock), Some(Mechanical::Lock(_))), "{lock}");
+        for lock in [
+            "package-lock.json",
+            "yarn.lock",
+            "Cargo.lock",
+            "poetry.lock",
+            "go.sum",
+        ] {
+            assert!(
+                matches!(Mechanical::of(lock), Some(Mechanical::Lock(_))),
+                "{lock}"
+            );
         }
         for source in ["src/main.rs", "package.json", "proofs/x.md", "Cargo.toml"] {
             assert_eq!(Mechanical::of(source), None, "{source}");
@@ -868,7 +879,17 @@ mod tests {
         run(&root, &["config", "user.email", "t@t"]);
         run(&root, &["commit", "-q", "--allow-empty", "-m", "base"]);
         let worktree = dir.join(branch);
-        run(&root, &["worktree", "add", "-q", "-b", branch, worktree.to_str().unwrap()]);
+        run(
+            &root,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                branch,
+                worktree.to_str().unwrap(),
+            ],
+        );
         (root, worktree)
     }
 
@@ -882,7 +903,10 @@ mod tests {
         assert_eq!(delivered, "feature.ts\n");
         discard(&worktree, "ab12-item-7");
         assert!(!worktree.exists());
-        assert_eq!(git(&root, &["branch", "--list", "ab12-item-7"]).unwrap(), "");
+        assert_eq!(
+            git(&root, &["branch", "--list", "ab12-item-7"]).unwrap(),
+            ""
+        );
     }
 
     #[test]
@@ -901,7 +925,10 @@ mod tests {
         assert_eq!(delivered_code(&root, "ab12"), Some(false), "another item");
         std::fs::write(root.join("app.ts"), "y").unwrap();
         run(&root, &["add", "-A"]);
-        run(&root, &["commit", "-q", "-m", "ab12-x: feature, second step"]);
+        run(
+            &root,
+            &["commit", "-q", "-m", "ab12-x: feature, second step"],
+        );
         assert_eq!(delivered_code(&root, "ab12"), Some(true));
     }
 

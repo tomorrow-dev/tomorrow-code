@@ -28,6 +28,7 @@ mod history;
 mod hooked;
 mod inbound;
 mod inbox;
+mod incident;
 mod insights;
 mod interruption;
 mod masking;
@@ -47,7 +48,6 @@ mod queue;
 mod recall;
 mod relay;
 mod reminders;
-mod incident;
 mod repairs;
 mod route;
 mod router;
@@ -94,7 +94,6 @@ pub use chapter::chapter_text;
 pub use checkout::{Checkout, Repository};
 pub use cost::{BudgetStage, TicketBudget, TreeCost};
 pub use delivery::{ColdReview, ReviewTrigger};
-pub use incident::Incident;
 pub use delivery::{TASK as COLD_REVIEW_TASK, approves as review_approves};
 pub use edit::{CompactTrigger, ContextEdit, JournaledEdit};
 pub use escalation::Rung;
@@ -114,6 +113,7 @@ pub use inbox::{
     DEFAULT_DELAY, INBOX_PAGE, Inbox, InboxEntry, InboxKind, InboxPage, InboxState, InboxStore,
     Parked, SettledBy, ask_delay,
 };
+pub use incident::Incident;
 pub use insights::InsightsReport;
 pub use interruption::Interruption;
 pub use merge_queue::{Landing, MergeHost, MergeQueue, QueuedUnit, Rebase};

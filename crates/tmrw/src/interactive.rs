@@ -687,11 +687,7 @@ async fn hand_over(leaving: &tmrw_tui::Leaving, prompt: Option<&str>) {
 }
 
 /// The project to offer when tmrw starts in the home folder.
-fn project_offer(
-    cwd: &Path,
-    data: &Path,
-    home: Option<&Path>,
-) -> Option<tmrw_tui::ProjectOffer> {
+fn project_offer(cwd: &Path, data: &Path, home: Option<&Path>) -> Option<tmrw_tui::ProjectOffer> {
     let last = crate::projects::LastProject::instead_of(cwd, data, home)?;
     Some(tmrw_tui::ProjectOffer::new(
         last.path().to_owned(),

@@ -4114,7 +4114,9 @@ impl App {
         if let Read::Taken(command) = self.read_transcript(&action) {
             return command;
         }
-        if self.read_skills(&action) || self.read_memory(&action) || self.read_autonomy(&action)
+        if self.read_skills(&action)
+            || self.read_memory(&action)
+            || self.read_autonomy(&action)
             || self.read_board(&action)
         {
             return None;

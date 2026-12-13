@@ -1536,7 +1536,10 @@ impl Prepared {
             return Some(usage);
         }
         self.reply.abort();
-        self.started.lock().expect("the lock is never poisoned").take()
+        self.started
+            .lock()
+            .expect("the lock is never poisoned")
+            .take()
     }
 }
 

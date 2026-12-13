@@ -630,7 +630,10 @@ mod tests {
         run(&file, &fake, &workspace, &["delete", "acceptance-a", "-y"]).unwrap();
         assert!(root.is_dir(), "the folder stays without --files");
         let settings = std::fs::read_to_string(&user_file).unwrap();
-        assert!(!settings.contains(path.as_str()) && settings.contains("/other"), "{settings}");
+        assert!(
+            !settings.contains(path.as_str()) && settings.contains("/other"),
+            "{settings}"
+        );
         assert!(journal.inbox_pending(0, 10).unwrap().entries.is_empty());
         let modes = std::fs::read_to_string(data.join("autopilot.json")).unwrap();
         assert!(!modes.contains("old stop"), "{modes}");

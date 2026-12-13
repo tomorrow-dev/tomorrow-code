@@ -28,7 +28,11 @@ impl WarmSeed {
     pub fn of(root: &Path) -> Self {
         let layers = (|| {
             let git_dir = PathBuf::from(
-                git(root, &["rev-parse", "--path-format=absolute", "--git-common-dir"]).ok()?,
+                git(
+                    root,
+                    &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+                )
+                .ok()?,
             );
             let sha = git(root, &["rev-parse", "--verify", "HEAD^{commit}"]).ok()?;
             let home = root.join(crate::tsrc::HOME);
@@ -141,11 +145,10 @@ impl WarmCache {
             let _ = writeln!(id, "{key}\0{blob}");
         }
         let hash = hash(&id)?;
-        Some(self.cache.join(format!(
-            "{}-{}",
-            layer.dir.replace('/', "_"),
-            &hash[..16]
-        )))
+        Some(
+            self.cache
+                .join(format!("{}-{}", layer.dir.replace('/', "_"), &hash[..16])),
+        )
     }
 
     fn build(&self, layer: &tsrc_config::BuildLayer, out: &Path) -> Result<(), String> {
@@ -178,7 +181,10 @@ impl WarmCache {
                 if !produced.is_dir() {
                     Err(format!("`{}` did not produce {}", layer.warm, layer.dir))
                 } else if fs::rename(&produced, out).is_err() && !out.is_dir() {
-                    Err(format!("could not move the warm build to {}", out.display()))
+                    Err(format!(
+                        "could not move the warm build to {}",
+                        out.display()
+                    ))
                 } else {
                     Ok(())
                 }
@@ -225,7 +231,9 @@ impl WarmCache {
 
 fn claim(out: &Path) -> bool {
     let mut building = BUILDING.lock().unwrap_or_else(PoisonError::into_inner);
-    building.get_or_insert_with(HashSet::new).insert(out.to_path_buf())
+    building
+        .get_or_insert_with(HashSet::new)
+        .insert(out.to_path_buf())
 }
 
 fn release(out: &Path) {

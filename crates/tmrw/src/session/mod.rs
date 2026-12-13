@@ -194,7 +194,10 @@ when present. When and how: the `tmrw` skill.";
 /// The two stable lines the model reads about how it may work (ADR 0023): the mode of the
 /// session, under the names of Claude Code, and the Autopilot of the project. Both are fixed at the
 /// start, so the prefix of the cache stays the same from one turn to the next.
-fn autonomy_line(mode: crate::cli::PermissionMode, autopilot: Option<tmrw_config::Level>) -> String {
+fn autonomy_line(
+    mode: crate::cli::PermissionMode,
+    autopilot: Option<tmrw_config::Level>,
+) -> String {
     use crate::cli::PermissionMode as Mode;
     let mode = match mode {
         Mode::Default | Mode::Manual => {

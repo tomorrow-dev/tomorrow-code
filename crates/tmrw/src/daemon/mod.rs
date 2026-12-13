@@ -18,6 +18,7 @@ mod client;
 mod client_errors;
 mod consignes;
 pub mod control;
+mod day_budget;
 mod delivery;
 pub(crate) mod discovery;
 mod extensions;
@@ -28,11 +29,11 @@ pub(crate) mod item_script;
 pub mod jobs;
 mod journal_page;
 pub(crate) mod level;
+mod live_proofs;
 mod log;
 mod node_budget;
-mod day_budget;
-mod off_hours;
 mod objectives;
+mod off_hours;
 mod pilot;
 mod places;
 mod plan_b;
@@ -58,7 +59,6 @@ mod switch;
 pub(crate) mod system;
 mod tailnet;
 mod targeted;
-mod live_proofs;
 mod telegram;
 pub mod teleport;
 pub mod terminals;
@@ -470,7 +470,10 @@ async fn run_supervisor(paths: DaemonPaths, origin: Origin, err: &mut impl Write
         && let Ok(dirs) = tmrw_config::Dirs::from_env()
         && Service::new(&dirs).spare_workers()
     {
-        let _ = writeln!(err, "[daemon] unit set to KillMode=process: restarts keep the sessions");
+        let _ = writeln!(
+            err,
+            "[daemon] unit set to KillMode=process: restarts keep the sessions"
+        );
     }
     if origin == Origin::Service
         && let Ok(dirs) = tmrw_config::Dirs::from_env()

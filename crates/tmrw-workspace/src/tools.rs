@@ -63,7 +63,10 @@ impl ToolServer {
     ///
     /// # Errors
     /// The binary cannot be found or started.
-    pub fn start(workspace: &dyn Workspace, sandbox: Option<(&Path, &str)>) -> Result<Self, String> {
+    pub fn start(
+        workspace: &dyn Workspace,
+        sandbox: Option<(&Path, &str)>,
+    ) -> Result<Self, String> {
         let exe = std::env::current_exe().map_err(|error| error.to_string())?;
         let argv = [
             exe.into_os_string(),
@@ -193,7 +196,10 @@ pub fn server_dir() -> Option<PathBuf> {
 #[must_use]
 pub fn server_sandbox() -> Option<(PathBuf, String)> {
     let socket = std::env::var_os(PROXY).map(PathBuf::from)?;
-    Some((socket, std::env::var(RULES).unwrap_or_else(|_| "{}".to_owned())))
+    Some((
+        socket,
+        std::env::var(RULES).unwrap_or_else(|_| "{}".to_owned()),
+    ))
 }
 
 /// Serves the calls read on stdin with `call`, each in its own task, until stdin closes.
@@ -250,8 +256,10 @@ pub fn integrate(dir: &Path) -> Result<Value, String> {
         .output()
         .map_err(|error| error.to_string())?;
     if !status.stdout.is_empty() {
-        return Ok(json!({"message": "Your workspace has uncommitted changes. Commit your work \
-            (or remove what must not be kept), then end your turn: it is integrated then."}));
+        return Ok(
+            json!({"message": "Your workspace has uncommitted changes. Commit your work \
+            (or remove what must not be kept), then end your turn: it is integrated then."}),
+        );
     }
     integrate_committed(dir)
 }

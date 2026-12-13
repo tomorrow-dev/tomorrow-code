@@ -105,7 +105,9 @@ async fn end_subagents_on_signal() {
 }
 
 async fn run() -> ExitCode {
-    let mut cli = match Cli::read(tmrw::wrapper::argv_without_claude_path(tmrw::daemon::guard::args_os())) {
+    let mut cli = match Cli::read(tmrw::wrapper::argv_without_claude_path(
+        tmrw::daemon::guard::args_os(),
+    )) {
         Ok(cli) => cli,
         Err(error) => {
             // Claude Code exits 1 on a usage error where clap exits 2; help and version stay 0.
@@ -453,9 +455,9 @@ async fn run() -> ExitCode {
             let Some(dirs) = dirs() else {
                 return ExitCode::FAILURE;
             };
-            match tmrw_store::Journal::open(dirs.journal()).and_then(|journal| {
-                tmrw::incident_report::IncidentReport::read(&journal, session)
-            }) {
+            match tmrw_store::Journal::open(dirs.journal())
+                .and_then(|journal| tmrw::incident_report::IncidentReport::read(&journal, session))
+            {
                 Ok(report) => {
                     print!("{}", report.render());
                     ExitCode::SUCCESS

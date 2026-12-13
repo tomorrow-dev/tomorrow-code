@@ -1734,7 +1734,9 @@ impl Executor {
                     &format!("pilot paused: item {handle} is done with no code on main"),
                 );
                 if let Some(log) = &self.log {
-                    log(&format!("[autonomy] item {handle} is done with no code on main, pilot of {root} paused"));
+                    log(&format!(
+                        "[autonomy] item {handle} is done with no code on main, pilot of {root} paused"
+                    ));
                 }
             }
             self.checked.insert(ticket);
@@ -1759,7 +1761,10 @@ impl Executor {
                 let home = tmrw_worktree::home(&root);
                 for gone in super::worktree::sweep_merged(&root, &home, &busy) {
                     if let Some(log) = &log {
-                        log(&format!("[autonomy] merged worktree removed: {}", gone.display()));
+                        log(&format!(
+                            "[autonomy] merged worktree removed: {}",
+                            gone.display()
+                        ));
                     }
                 }
             }
@@ -1866,14 +1871,13 @@ impl Executor {
         why: &str,
     ) -> Result<(), tmrw_store::Error> {
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
-        let url =
-            review::publish(
-                &worktree,
-                "gh",
-                Self::pr_title(pr).as_deref(),
-                Self::pr_body(pr).as_deref(),
-            )
-            .unwrap_or_default();
+        let url = review::publish(
+            &worktree,
+            "gh",
+            Self::pr_title(pr).as_deref(),
+            Self::pr_body(pr).as_deref(),
+        )
+        .unwrap_or_default();
         if let Some(ticket) = pr.ticket.as_deref() {
             if !url.is_empty() {
                 self.transitions.record(ticket, Change::Link(url));
@@ -1936,7 +1940,11 @@ impl Executor {
                 .as_ref()
                 .filter(|entry| entry.question["hold"] == review::HOLD_DEPENDENCY)
                 .and_then(|entry| entry.question["deps"].as_array())
-                .map(|deps| deps.iter().filter_map(|dep| dep.as_str().map(str::to_owned)).collect())
+                .map(|deps| {
+                    deps.iter()
+                        .filter_map(|dep| dep.as_str().map(str::to_owned))
+                        .collect()
+                })
                 .unwrap_or_default();
             // « Ne pas fusionner » answers `rework` with a short reason: the agent works again.
             let refused = entry
@@ -1963,7 +1971,8 @@ impl Executor {
                 if let Some(ticket) = node.ticket.as_deref()
                     && !accepted.is_empty()
                 {
-                    self.transitions.record(ticket, Change::DecidedDependencies(accepted));
+                    self.transitions
+                        .record(ticket, Change::DecidedDependencies(accepted));
                 }
                 let side = review::side_file(&self.journal, "merge", node.id.0);
                 let _ = std::fs::remove_file(&side);
@@ -2420,7 +2429,11 @@ impl Executor {
                     answer: None,
                     due_at: None,
                 })
-                .filter(|decision| !settled.iter().any(|done| done.question == decision.question))
+                .filter(|decision| {
+                    !settled
+                        .iter()
+                        .any(|done| done.question == decision.question)
+                })
                 .collect();
             sheet.decisions.splice(0..0, settled);
             sheet.review = Some(false);
@@ -4163,10 +4176,21 @@ mod tests {
     #[test]
     fn a_pull_request_is_described_from_the_sheet_of_its_item() {
         let criteria = [
-            tmrw_work::Criterion { text: "Exports CSV".into(), proof: Some("cargo test csv".into()) },
-            tmrw_work::Criterion { text: "Shows a toast".into(), proof: None },
+            tmrw_work::Criterion {
+                text: "Exports CSV".into(),
+                proof: Some("cargo test csv".into()),
+            },
+            tmrw_work::Criterion {
+                text: "Shows a toast".into(),
+                proof: None,
+            },
         ];
-        let body = sheet_body("zimk", Some("Export the board"), &criteria, Some("cargo test"));
+        let body = sheet_body(
+            "zimk",
+            Some("Export the board"),
+            &criteria,
+            Some("cargo test"),
+        );
         assert!(body.starts_with("Ticket zimk"));
         assert!(body.contains("Export the board"));
         assert!(body.contains("- Exports CSV (`cargo test csv`)\n- Shows a toast\n"));
@@ -4445,7 +4469,17 @@ mod tests {
         let ticket = "tracked:/p#item:k7m2";
         let mut step = |graph: &mut TaskGraph, name: &str| {
             let worktree = dir.path().join(name);
-            git(&root, &["worktree", "add", "-q", "-b", name, worktree.to_str().unwrap()]);
+            git(
+                &root,
+                &[
+                    "worktree",
+                    "add",
+                    "-q",
+                    "-b",
+                    name,
+                    worktree.to_str().unwrap(),
+                ],
+            );
             let id = graph
                 .add(NewNode {
                     kind: NodeKind::Pr,
@@ -4476,7 +4510,10 @@ mod tests {
             );
         }
         assert!(git(&root, &["branch", "--list", "k7m2-item"]).is_empty());
-        assert!(merged_through(&graph, |_| true).is_empty(), "a step is not merged");
+        assert!(
+            merged_through(&graph, |_| true).is_empty(),
+            "a step is not merged"
+        );
 
         // The second step conflicts: no merge, its node never finishes, the item is never done.
         assert!(review::merge(&second_tree, Some("k7m2: front"), None).is_err());
@@ -4489,14 +4526,20 @@ mod tests {
         );
 
         // Once its conflict is settled, it merges: the item is delivered with all its work on main.
-        git(&second_tree, &["merge", "-q", "-X", "theirs", "main", "-m", "settle"]);
+        git(
+            &second_tree,
+            &["merge", "-q", "-X", "theirs", "main", "-m", "settle"],
+        );
         std::fs::write(second_tree.join("app.ts"), "front\n").unwrap();
         review::merge(&second_tree, Some("k7m2: front"), None).unwrap();
         graph.finish(second, true, run(second, "merged")).unwrap();
         assert_eq!(merged_through(&graph, |_| true), [ticket.to_owned()]);
         let main = git(&root, &["ls-tree", "--name-only", "main"]);
         assert!(main.contains("api.ts"));
-        assert_eq!(std::fs::read_to_string(root.join("app.ts")).unwrap(), "front\n");
+        assert_eq!(
+            std::fs::read_to_string(root.join("app.ts")).unwrap(),
+            "front\n"
+        );
     }
 
     #[test]

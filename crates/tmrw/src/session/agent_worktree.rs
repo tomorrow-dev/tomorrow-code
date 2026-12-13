@@ -236,15 +236,17 @@ impl AgentWorktrees {
         let started = proxy
             .map_err(|error| format!("the sandbox proxy: {error}"))
             .and_then(|proxy| {
-                let sandbox = proxy.as_ref().map(|(socket, rules)| (socket.as_path(), rules.as_str()));
+                let sandbox = proxy
+                    .as_ref()
+                    .map(|(socket, rules)| (socket.as_path(), rules.as_str()));
                 ToolServer::start(&*workspace, sandbox)
             })
             .and_then(|server| {
-            Worktree::new(&path, &path.join(".git"))
-                .map_err(|error| error.to_string())
-                .and_then(|sandboxed| permissions.enter_workspace(child, sandboxed))
-                .map(|()| server)
-        });
+                Worktree::new(&path, &path.join(".git"))
+                    .map_err(|error| error.to_string())
+                    .and_then(|sandboxed| permissions.enter_workspace(child, sandboxed))
+                    .map(|()| server)
+            });
         let server = match started {
             Ok(server) => Arc::new(server),
             Err(error) => {
@@ -468,7 +470,10 @@ mod tests {
         assert!(!worktrees.workspaces_allowed);
         worktrees.open(CHILD, "s", &permissions).await.unwrap();
         let path = worktrees.path_of(CHILD).unwrap();
-        assert_eq!(path, tmrw_worktree::home(&root).join("agent-a0123abcd456789ef"));
+        assert_eq!(
+            path,
+            tmrw_worktree::home(&root).join("agent-a0123abcd456789ef")
+        );
         assert!(worktrees.servers().remove(CHILD).is_none());
         assert_eq!(worktrees.finish(CHILD).await, None);
     }
@@ -492,7 +497,10 @@ mod tests {
 
         worktrees.open(CHILD, "s", &permissions).await.unwrap();
         let path = worktrees.path_of(CHILD).unwrap();
-        assert_eq!(path, tmrw_worktree::home(&root).join("agent-a0123abcd456789ef"));
+        assert_eq!(
+            path,
+            tmrw_worktree::home(&root).join("agent-a0123abcd456789ef")
+        );
         assert!(path.join("a.txt").is_file());
         assert_eq!(
             run_git(&path, &["branch", "--show-current"]),

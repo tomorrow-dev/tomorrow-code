@@ -288,7 +288,10 @@ impl Spinner {
         let stride = (len / 2 + 1..=len)
             .find(|stride| gcd(*stride, len) == 1)
             .unwrap_or(1);
-        let at = turn.wrapping_mul(2_654_435_761).wrapping_add(step.wrapping_mul(stride)) % len;
+        let at = turn
+            .wrapping_mul(2_654_435_761)
+            .wrapping_add(step.wrapping_mul(stride))
+            % len;
         verbs.get(at).map(String::as_str)
     }
 

@@ -822,7 +822,10 @@ static SETTINGS: [Setting; 75] = [
             default: 0,
         },
         USER_AND_PROJECT,
-        Localized::new("Budget de nuit et de week-end ($)", "Night and weekend budget ($)"),
+        Localized::new(
+            "Budget de nuit et de week-end ($)",
+            "Night and weekend budget ($)",
+        ),
         Localized::new(
             "Dollars que l'Autopilot du projet dépense au plus sur une nuit (22 h → 7 h) ou un \
              week-end (vendredi 22 h → lundi 7 h), distincts du budget du jour ; atteint, il \

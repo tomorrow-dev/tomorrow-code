@@ -48,7 +48,8 @@ impl TsrcWorkspace {
             Path::new(tsrc_ws::DEFAULT_WORK),
         )
         .map_err(|error| format!("{error:#}"))?;
-        let layers = crate::warm::WarmCache::new(root, &git_dir, &home, &sha, Path::new(FUSE)).layers();
+        let layers =
+            crate::warm::WarmCache::new(root, &git_dir, &home, &sha, Path::new(FUSE)).layers();
         Ok(Box::new(Self { inner, layers }))
     }
 }

@@ -239,7 +239,10 @@ impl Session {
             // A verification that does not settle in time is no verification: the judges read the
             // diff alone rather than hold the turn.
             let checked = match settled {
-                Some(settled) => tokio::time::timeout(JUDGE_LIMIT, settled).await.ok().flatten(),
+                Some(settled) => tokio::time::timeout(JUDGE_LIMIT, settled)
+                    .await
+                    .ok()
+                    .flatten(),
                 None => None,
             };
             let trigger = match &root {

@@ -402,11 +402,7 @@ fn import(root: &Path, from: Option<&Path>, out: &mut dyn Write) -> i32 {
 /// « Importer et faire de tmrw la référence » (ADR 0023): the tickets of the tracker
 /// `tickets.source` names become items of `.tmrw/backlog`; the tracker is only read. Explicit, per
 /// project: tmrw is the reference once the person removes the setting.
-fn import_remote(
-    root: &Path,
-    setting: &tmrw_work::SourceSetting,
-    out: &mut dyn Write,
-) -> i32 {
+fn import_remote(root: &Path, setting: &tmrw_work::SourceSetting, out: &mut dyn Write) -> i32 {
     let label = setting.value().unwrap_or_default();
     let Some(mut remote) = crate::daemon::remote_of(root, setting) else {
         let _ = writeln!(out, "{label}: this source cannot be read");

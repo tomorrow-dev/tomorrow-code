@@ -62,8 +62,7 @@ fn has_browser() -> bool {
         "microsoft-edge",
     ];
     let paths = std::env::var_os("PATH").unwrap_or_default();
-    std::env::split_paths(&paths)
-        .any(|dir| BROWSERS.iter().any(|name| dir.join(name).is_file()))
+    std::env::split_paths(&paths).any(|dir| BROWSERS.iter().any(|name| dir.join(name).is_file()))
 }
 
 /// The extensions of the files that make a screen.

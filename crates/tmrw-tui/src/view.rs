@@ -782,7 +782,11 @@ fn draw_board(app: &App, frame: &mut Frame, area: Rect) {
     frame.render_widget(Paragraph::new(head), head_area);
     let columns = board.columns();
     if columns.is_empty() {
-        let empty = if french { "Aucun élément." } else { "No item." };
+        let empty = if french {
+            "Aucun élément."
+        } else {
+            "No item."
+        };
         frame.render_widget(
             Paragraph::new(Span::styled(empty, Style::new().fg(theme.dim))),
             body,
@@ -5492,10 +5496,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
     fn what_the_status_command_printed_shows_at_the_right_of_the_footer() {
         let mut app = app().with_status_command(crate::statusline::StatusCommand::new("x"));
         let plain = screen(&mut app, 80, 8);
-        assert!(
-            status_row(&plain).starts_with("○ ready · Ask"),
-            "{plain}"
-        );
+        assert!(status_row(&plain).starts_with("○ ready · Ask"), "{plain}");
 
         app.take_status_request().expect("a first run is due");
         app.finish_status(Some(crate::statusline::Styled::parse("branch main")));

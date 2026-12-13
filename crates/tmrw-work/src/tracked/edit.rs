@@ -123,7 +123,11 @@ impl TrackedStore {
         self.update_item(id, |item| {
             let planned_goal = item.sheet.planned_goal.take();
             let decided_dependencies = std::mem::take(&mut item.sheet.decided_dependencies);
-            item.sheet = Sheet { planned_goal, decided_dependencies, ..sheet };
+            item.sheet = Sheet {
+                planned_goal,
+                decided_dependencies,
+                ..sheet
+            };
         })
     }
 
@@ -138,7 +142,9 @@ impl TrackedStore {
             .find(|item| item.id == id)
             .ok_or_else(|| Error::UnknownTicket(id.to_owned()))?;
         if parent.parent.is_some() {
-            return Err(invalid(format!("`{id}` is a sub-item: it cannot have its own")));
+            return Err(invalid(format!(
+                "`{id}` is a sub-item: it cannot have its own"
+            )));
         }
         let status = match parent.status {
             Status::Proposed | Status::Framing | Status::Ready => parent.status,
@@ -539,7 +545,10 @@ mod tests {
         store.set_sheet(&parent.id, sheet.clone()).unwrap();
         let made = store.split(&parent.id).unwrap();
         assert_eq!(made.len(), 2);
-        assert!(made.iter().all(|m| m.parent.as_deref() == Some(parent.id.as_str())));
+        assert!(
+            made.iter()
+                .all(|m| m.parent.as_deref() == Some(parent.id.as_str()))
+        );
         assert!(made.iter().all(|m| m.status == Status::Framing));
         assert_eq!(made[0].after, [other.id.clone()]);
         assert_eq!(made[1].after, [made[0].id.clone()]);
@@ -561,7 +570,10 @@ mod tests {
         assert!(store.set_status(&a.id, Status::Ready).is_err());
         store.set_status(&a.id, Status::Framing).unwrap();
         assert!(store.set_status(&a.id, Status::Doing).is_err());
-        assert!(store.set_status(&a.id, Status::Ready).is_err(), "not framed");
+        assert!(
+            store.set_status(&a.id, Status::Ready).is_err(),
+            "not framed"
+        );
         store
             .update_item(&a.id, |item| {
                 item.sheet.goal = Some("Do it".into());
@@ -573,6 +585,9 @@ mod tests {
             })
             .unwrap();
         store.set_status(&a.id, Status::Ready).unwrap();
-        assert_eq!(store.set_status(&a.id, Status::Doing).unwrap().status, Status::Doing);
+        assert_eq!(
+            store.set_status(&a.id, Status::Doing).unwrap().status,
+            Status::Doing
+        );
     }
 }
