@@ -1347,6 +1347,17 @@ impl Pilots {
         std::mem::take(&mut self.paces)
     }
 
+    /// The projects whose stop is still told (`told`) while their pilot goes on: the stops live in
+    /// memory, so one told before a restart of the daemon was never taken back (zggq: a quota
+    /// pause left on a project for hours while the account served the others).
+    pub(super) fn stale(&self, told: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
+        self.pilots
+            .iter()
+            .map(|pilot| pilot.root.clone())
+            .filter(|root| !self.stops.contains_key(root) && told(root))
+            .collect()
+    }
+
     /// The folders of the projects followed.
     pub(super) fn roots(&self) -> Vec<PathBuf> {
         self.pilots.iter().map(|pilot| pilot.root.clone()).collect()

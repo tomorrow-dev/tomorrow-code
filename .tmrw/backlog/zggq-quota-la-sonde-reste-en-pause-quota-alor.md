@@ -1,7 +1,7 @@
 ---
 id: zggq
 title: "Quota · la sonde reste en pause quota alors que les autres projets du même compte tournent"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
 ---

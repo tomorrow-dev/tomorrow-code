@@ -412,6 +412,9 @@ impl Executor {
                     }
                 }
             }
+            for root in self.pilots.stale(|root| modes.stop(&key(root)).is_some()) {
+                let _ = file.set_stop(&key(&root), None);
+            }
             for root in self.pilots.roots() {
                 if modes.asked(&key(&root)) {
                     let _ = file.set_go(&key(&root), false);

@@ -1942,5 +1942,59 @@ fn a_step_that_wrote_its_code_and_asks_whether_to_go_on_is_delivered() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
+/// 45. zggq: the probe stayed « paused until the quota resets » for hours while three projects of
+///     the same account got answers. The pause was told before a restart of the daemon, whose
+///     pilots keep their stops in memory: none took it back. Once the quota serves again, every
+///     pause still told goes.
+#[tokio::test]
+async fn a_quota_pause_told_before_a_restart_goes_once_the_quota_serves_again() {
+    let mut bench = Bench::new();
+    bench.item("Probe line", &[]);
+    let lane = super::super::pilot::Lane {
+        runs: &|_, _| true,
+        places: &|_| 1,
+        order: &|_| Vec::new(),
+        go: &|_| false,
+        group_go: &|_| None,
+        held: &|_| None,
+        pending: &[],
+        quota: Some("5h 100 % · 2026-12-13 18:00 UTC"),
+        paced: None,
+    };
+    let stops = bench
+        .executor
+        .pilots
+        .advance(&mut bench.executor.graph, &lane)
+        .await
+        .unwrap();
+    assert!(
+        matches!(stops[..], [(_, Some(super::super::pilot::Stop::Quota(_)))]),
+        "{stops:?}"
+    );
+    assert!(
+        bench.executor.pilots.stale(|_| true).is_empty(),
+        "the pause holds while the quota refuses"
+    );
+
+    bench.restart();
+    bench
+        .executor
+        .pilots
+        .advance(
+            &mut bench.executor.graph,
+            &super::super::pilot::Lane {
+                quota: None,
+                ..lane
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        bench.executor.pilots.stale(|_| true),
+        [bench.root.clone()],
+        "the pause told before the restart is taken back"
+    );
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
