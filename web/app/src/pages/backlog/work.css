@@ -845,9 +845,9 @@
   gap: var(--sp-3);
   overflow-x: auto;
 }
-.wk-yours-row .wk-card {
+.wk-yours-link {
   flex: none;
-  width: 260px;
+  max-width: 260px;
 }
 .wk-body {
   flex: 1;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { BacklogStep } from "../../gen/BacklogStep";
+import { LANES, laneColumns } from "./backlog";
 import { asChip, decidedByYou, dueOf, groupOf, inChip, needsYou } from "./rows";
 import { en, fr } from "./strings";
 import { wen, wfr } from "./workStrings";
@@ -149,5 +150,12 @@ describe("decidedByYou", () => {
   });
   it("leaves out a review whose work is not finished", () => {
     expect(decidedByYou([item({ status: "test", steps: [step("running")] })], new Set())).toEqual([]);
+  });
+});
+
+describe("board lanes", () => {
+  it("keeps what is ready but not started out of « En cours »", () => {
+    expect(LANES).toContain("todo");
+    expect(laneColumns("doing")).toEqual(["doing", "test"]);
   });
 });

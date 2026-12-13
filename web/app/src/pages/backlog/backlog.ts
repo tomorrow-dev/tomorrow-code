@@ -34,11 +34,11 @@ const MAX_PAGE = 200;
 
 /** The six columns the daemon pages (`BacklogColumn`); the board shows them in the four `LANES`. */
 export const BOARD: BacklogColumn[] = ["proposed", "framing", "todo", "doing", "test", "done"];
-/** The four columns of the board (ADR 0022), left to right; each is named after the state a card dropped there takes. */
-export const LANES: BacklogColumn[] = ["proposed", "framing", "doing", "done"];
-/** The daemon's columns a lane of the board gathers: « En cours » holds what is ready, in progress and to review. */
+/** The five columns of the board (ADR 0022), left to right; each is named after the state a card dropped there takes. */
+export const LANES: BacklogColumn[] = ["proposed", "framing", "todo", "doing", "done"];
+/** The daemon's columns a lane of the board gathers: « En cours » holds only what started, in progress and to review. */
 export const laneColumns = (lane: BacklogColumn): BacklogColumn[] =>
-  lane === "doing" ? ["todo", "doing", "test"] : [lane];
+  lane === "doing" ? ["doing", "test"] : [lane];
 
 /** What a column of the board has loaded. */
 export interface Pages {

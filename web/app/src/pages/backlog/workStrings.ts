@@ -62,7 +62,7 @@ export const wfr = {
   "we.list_p": "Dis-moi ce que tu veux construire. J'en fais de petites étapes.",
   "we.list_a": "Ajouter un élément",
   "we.board_t": "Ton tableau est vide",
-  "we.board_p": "Les éléments avancent ici au fil du travail : À venir, En cours, À relire, Livré.",
+  "we.board_p": "Les éléments avancent ici au fil du travail : Idées, À cadrer, Prêts, En cours, Livré.",
   "we.board_a": "Ajouter un élément",
   "we.ms_t": "Pas encore de jalon",
   "we.ms_p":
@@ -280,7 +280,7 @@ export const wen: Record<keyof typeof wfr, string> = {
   "we.list_p": "Tell me what you want to build. I'll turn it into small steps.",
   "we.list_a": "Add the first item",
   "we.board_t": "Your board is empty",
-  "we.board_p": "Items move across it as the agent works: Next, In progress, Ready to review, Delivered.",
+  "we.board_p": "Items move across it as the agent works: Ideas, To shape, Ready, In progress, Delivered.",
   "we.board_a": "Add an item",
   "we.ms_t": "No milestones yet",
   "we.ms_p": "A milestone is a date you care about, like “Shop opens”. I'll tell you early if it slips.",

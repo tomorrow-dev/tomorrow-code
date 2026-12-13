@@ -68,7 +68,7 @@ const VIEW_KEY = "tmrw.work.view";
 export const LABEL: Record<BacklogColumn, Key> = {
   proposed: "kb.proposed",
   framing: "kb.framing",
-  todo: "kb.todo",
+  todo: "kb.ready",
   doing: "kb.doing",
   test: "kb.test",
   done: "kb.done",
@@ -79,7 +79,7 @@ export const columnOf = (s: BacklogStatus): BacklogColumn =>
 /** The lane of the board a state shows in. */
 const laneOf = (s: BacklogStatus): BacklogColumn => {
   const c = columnOf(s);
-  return c === "todo" || c === "test" ? "doing" : c;
+  return c === "test" ? "doing" : c;
 };
 const PRIORITY = { urgent: 0, high: 1, normal: 2, low: 3 } as const;
 type Sort = "recent" | "priority";
@@ -98,6 +98,8 @@ interface Drag {
 function Card(props: {
   item: BacklogItem;
   showProject: boolean;
+  /** It waits for a decision of the person: « À toi » lists it, the card says so without being repeated. */
+  forYou?: boolean;
   dragging?: boolean;
   current?: boolean;
   picked?: boolean;
@@ -150,6 +152,9 @@ function Card(props: {
       <div class="wk-card-meta">
         <Show when={props.showProject}>
           <ProjectTag id={item().project} />
+        </Show>
+        <Show when={props.forYou}>
+          <span class="sbadge you">{t("wk.for_you")}</span>
         </Show>
         <ItemBadge item={item()} all={props.all} />
         <Show when={subs().length > 0}>
@@ -339,6 +344,7 @@ export default function Work() {
       asked,
     );
   });
+  const yourIds = createMemo(() => new Set(yours().map((i) => i.id)));
   const milestoneFor = (i: BacklogItem) =>
     milestones().find((m) => m.id === i.milestone && m.project === i.project);
   const milestoneOf = (i: BacklogItem) => milestoneFor(i)?.title;
@@ -391,11 +397,10 @@ export default function Work() {
   const total = () => BOARD.reduce((n, c) => n + count(c), 0);
   const ready = () => BOARD.every((c) => board.cols()[c].ready);
   const failed = () => BOARD.every((c) => board.cols()[c].error);
-  /** The cards of a lane: in « En cours », what is ready first, then in progress, to review, blocked. */
+  /** The cards of a lane: in « En cours », what is in progress, then to review, then blocked. */
   const laneItems = (lane: BacklogColumn): BacklogItem[] =>
     lane === "doing"
       ? [
-          ...shown("todo"),
           ...shown("doing").filter((i) => i.status !== "blocked"),
           ...shown("test"),
           ...shown("doing").filter((i) => i.status === "blocked"),
@@ -1074,13 +1079,10 @@ export default function Work() {
                   <div class="wk-yours-row">
                     <For each={yours()}>
                       {(item) => (
-                        <Card
-                          item={item}
-                          showProject={!project()}
-                          open={open}
-                          all={loaded()}
-                          menu={cardMenu.on(item)}
-                        />
+                        <button type="button" class="chip wk-yours-link" onClick={() => open(item)}>
+                          <StatusIcon item={item} />
+                          <span class="wk-clip">{plainText(item.title)}</span>
+                        </button>
                       )}
                     </For>
                   </div>
@@ -1105,14 +1107,14 @@ export default function Work() {
                         <Show when={laneReady(col)}>
                           <span class="muted">{laneCount(col)}</span>
                         </Show>
-                        <Show when={col !== "done"}>
+                        <Show when={col !== "done" && col !== "doing"}>
                           <button
                             class="btn sm ghost icon wk-col-add"
                             classList={{ shown: laneReady(col) && laneItems(col).length === 0 }}
                             type="button"
                             aria-label={t("wk.new_in", { col: t(LABEL[col]) })}
                             title={t("wk.new_in", { col: t(LABEL[col]) })}
-                            onClick={() => addIn(col === "doing" ? "todo" : col)}
+                            onClick={() => addIn(col)}
                           >
                             <Icon name="plus" />
                           </button>
@@ -1124,6 +1126,7 @@ export default function Work() {
                             {(item) => (
                               <Card
                                 item={item}
+                                forYou={yourIds().has(item.id)}
                                 showProject={!project()}
                                 dragging={drag()?.id === item.id}
                                 current={current() === item.id || opened()?.id === item.id}
