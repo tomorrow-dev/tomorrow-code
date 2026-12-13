@@ -588,6 +588,11 @@ impl Inner {
                     );
                     refused.push(feature);
                     declined.push(feature);
+                    // A thread keeps the betas of its create: without one, a continue would be
+                    // refused as a fingerprint mismatch.
+                    if matches!(step, Some(Step::Continue { .. })) {
+                        step = Some(Step::Create);
+                    }
                 }
                 Err(failure) => return Err(failure),
             }
