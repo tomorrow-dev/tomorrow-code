@@ -12,6 +12,22 @@ import { createStreamWatch } from "./streamWatch";
 
 const HIDDEN_CUTOFF_MS = 30_000;
 
+/** The folders of the session in view (its worktree, its project, the home): the paths it shows start from them. */
+const [roots, setRoots] = createSignal<string[]>([]);
+
+export { setRoots };
+
+/** `text` with the absolute paths under a root of the session made relative to it (`/home/x/p/src/a.ts` → `src/a.ts`). */
+export function shortPaths(text: string): string {
+  let out = text;
+  for (const root of roots()) {
+    if (!root || root === "/") continue;
+    const base = root.endsWith("/") ? root : `${root}/`;
+    out = out.split(base).join("");
+  }
+  return out;
+}
+
 /** A model asked from the page and not confirmed yet: the session, and the model it had. */
 let asked: { session: string; from: string } | null = null;
 

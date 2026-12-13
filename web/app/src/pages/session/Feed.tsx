@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { send } from "../../data";
-import { compact, live, verbOf } from "../../doing/rules";
+import { compact, live } from "../../doing/rules";
 import { clock, exact, nowSecs } from "../../format";
 import type { Block } from "../../gen/Block";
 import type { Pulse } from "../../gen/Pulse";
@@ -26,6 +26,7 @@ import { Markdown } from "./Markdown";
 import { setDiffOpen } from "./previewState";
 import { Rich } from "./Rich";
 import { editPath, StepView } from "./Step";
+import { shortPaths } from "./store";
 
 /** What an interrupted turn kept and cut; the buttons are also the letters `r`, `u` and `s` of the input (see `?`). */
 function InterruptCard(props: { session: string; b: Extract<Block, { block: "interrupted" }> }) {
@@ -64,7 +65,7 @@ function BlockView(props: { b: Block; session: string; folded: boolean }) {
         )}
       </Match>
       <Match when={props.b.block === "text" ? (props.b as Extract<Block, { block: "text" }>) : null}>
-        {(x) => <Markdown class="prose" text={x().text} />}
+        {(x) => <Markdown class="prose" text={shortPaths(x().text)} />}
       </Match>
       <Match when={props.b.block === "step" ? (props.b as Extract<Block, { block: "step" }>) : null}>
         {(x) => <StepView step={x().step} />}
@@ -302,7 +303,7 @@ function PulseView(props: { p: Pulse; first: boolean }) {
             ? say(props.p.hook)
             : props.p.phase
               ? `${say(`session.phase.${props.p.phase.name}`)}…`
-              : `${verbOf(props.p.since, props.p.step, locale() === "fr")}…`}
+              : `${t(props.p.thinking_since === null ? "session.pulse.working" : "session.pulse.thinking")}…`}
         </b>
         <Show when={tally().length > 0}>
           {" "}
@@ -411,7 +412,9 @@ const REMINDER = /<system-reminder>([\s\S]*?)<\/system-reminder>/g;
 const ENFORCE = /^\[structured-output-enforce\]/;
 /** The sentence of method tmrw puts before the task of a phase (`tmrw-core/src/autonomy/method.rs`). */
 const DIRECTIVE =
-  /^(?:Frame first: |Deliver exactly the scope, |Run every proof command |Judge the diff cold, |Follow the method of the plugin )[^\n]*\n\n/;
+  /^(?:Frame first: |Deliver exactly the scope, |Run every proof command |Judge the diff cold, |Follow the method of the plugin )[^\n]*(?:\n+|$)/;
+/** The card of a step the pilot hands to an agent (`tmrw-core/src/autonomy/planner.rs`): `# Task` then its title. */
+const TASK = /^# Task\n([^\n]*)\n?([\s\S]*)$/;
 
 /** A prompt as the person wrote it, the background tasks tmrw told the model ended in it, and the instructions of tmrw
  * itself (reminders, method, structured output) that the thread folds into one gray line. */
@@ -419,6 +422,7 @@ export function splitPrompt(text: string): {
   typed: string;
   ended: { what: string; failed: boolean }[];
   harness: string[];
+  task: { title: string; body: string } | null;
 } {
   const ended = [...text.matchAll(NOTIFICATION)].map((m) => {
     const tag = (name: string) =>
@@ -437,7 +441,10 @@ export function splitPrompt(text: string): {
     harness.push(typed);
     typed = "";
   }
-  return { typed, ended, harness };
+  const card = TASK.exec(typed);
+  const task = card ? { title: (card[1] ?? "").trim(), body: (card[2] ?? "").trim() } : null;
+  if (task) typed = "";
+  return { typed, ended, harness, task };
 }
 
 /** The actions of a turn (ADR 0024): copy its answer, branch from it, rewind to it. */
@@ -508,13 +515,21 @@ export function TurnView(props: {
       <Show when={prompt().harness.length > 0}>
         <details class="harness">
           <summary>{t("session.harness")}</summary>
-          <pre>{prompt().harness.join("\n\n")}</pre>
+          <pre>{shortPaths(prompt().harness.join("\n\n"))}</pre>
         </details>
+      </Show>
+      <Show when={prompt().task}>
+        {(task) => (
+          <details class="harness task-card">
+            <summary>{t("session.task_card", { title: task().title })}</summary>
+            <pre>{shortPaths(task().body)}</pre>
+          </details>
+        )}
       </Show>
       <Show when={prompt().typed || props.turn.user.attachments.length > 0}>
         <div class="you-row">
           <div class="you">
-            <Markdown text={prompt().typed} />
+            <Markdown text={shortPaths(prompt().typed)} />
             <Show when={props.turn.user.attachments.length > 0}>
               <div class="files">
                 <For each={props.turn.user.attachments}>

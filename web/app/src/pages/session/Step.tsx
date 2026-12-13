@@ -8,6 +8,7 @@ import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { defineActions } from "../../ui/actions";
 import { setDiffOpen, setPreviewPath } from "./previewState";
 import { Rich } from "./Rich";
+import { shortPaths } from "./store";
 
 /** Side by side: a run of removed then added lines is paired row by row. */
 export function splitSides(lines: DiffLine[]): [string, string][][] {
@@ -271,13 +272,16 @@ export function StepView(props: { step: Step }) {
       <details class={`z k-${props.step.kind}`} open={open}>
         <summary {...menu.on(props.step)}>
           <span class="what">
-            <Show when={props.step.heading} fallback={<Rich text={plainStep(props.step.title)} flat />}>
+            <Show
+              when={props.step.heading}
+              fallback={<Rich text={shortPaths(plainStep(props.step.title))} flat />}
+            >
               {(h) => (
                 <>
                   {h()[locale()]}
                   <Show when={props.step.title}>
                     <span class="detail">
-                      <Rich text={props.step.title} flat />
+                      <Rich text={shortPaths(props.step.title)} flat />
                     </span>
                   </Show>
                 </>

@@ -38,7 +38,7 @@ import {
 } from "./previewState";
 import { askRename } from "./rename";
 import { ShowMe } from "./ShowMe";
-import { createSessionDetail } from "./store";
+import { createSessionDetail, setRoots } from "./store";
 import { TicketQuestions } from "./TicketQuestions";
 import { undoAll } from "./undoAll";
 import "./session.css";
@@ -114,6 +114,10 @@ export default function SessionPage() {
   // Back online, a session that could not be read is read again.
   createEffect(on(online, (on) => on && session.load() === "error" && session.retry(), { defer: true }));
   const d = () => session.detail();
+  createEffect(() => {
+    const head = d()?.head;
+    setRoots(head ? [head.worktree, head.project].filter(Boolean) : []);
+  });
   /** The line of the session in the list: its ticket and when it started. */
   const row = () => state.sessions.find((x) => x.id === d()?.head.id);
   createEffect(() =>
