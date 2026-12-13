@@ -204,6 +204,8 @@ pub struct TicketStep {
     pub session_id: Option<String>,
     pub started_at: Option<i64>,
     pub ended_at: Option<i64>,
+    /// What its runs cost so far, in millionths of a dollar.
+    pub cost_micro_usd: i64,
 }
 
 /// The batch of every ticket the pilot started with neighbours (ADR 0023, lots de tickets voisins):
@@ -256,7 +258,8 @@ pub fn ticket_steps(path: impl AsRef<Path>) -> Result<BTreeMap<String, Vec<Ticke
          SELECT e.ticket, e.title, e.state, e.session_id,
                 (SELECT MIN(s.created_at) FROM task_node_events s
                  WHERE s.node_id = e.node_id AND s.state = 'running'),
-                (SELECT MAX(r.created_at) FROM task_runs r WHERE r.node_id = e.node_id)
+                (SELECT MAX(r.created_at) FROM task_runs r WHERE r.node_id = e.node_id),
+                (SELECT COALESCE(SUM(c.cost_micro_usd), 0) FROM task_runs c WHERE c.node_id = e.node_id)
          FROM last JOIN task_node_events e ON e.seq = last.seq
          WHERE e.kind = 'pr' AND e.ticket IS NOT NULL
          ORDER BY e.node_id",
@@ -271,6 +274,7 @@ pub fn ticket_steps(path: impl AsRef<Path>) -> Result<BTreeMap<String, Vec<Ticke
                 session_id: row.get(3)?,
                 started_at: row.get(4)?,
                 ended_at: row.get(5)?,
+                cost_micro_usd: row.get(6)?,
             },
         ))
     })?;

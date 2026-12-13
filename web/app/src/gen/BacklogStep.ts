@@ -19,4 +19,8 @@ started_at: number | null,
 /**
  * When its last run ended, in Unix seconds.
  */
-ended_at: number | null, };
+ended_at: number | null, 
+/**
+ * What its sessions cost so far, in millionths of a dollar.
+ */
+cost_micro_usd: number, };

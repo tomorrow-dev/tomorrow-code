@@ -66,10 +66,15 @@ export function kTokens(n: number): string {
 export function ItemCost(props: { item: BacklogItem }) {
   const spent = () => props.item.sheet.skills_used.reduce((sum, s) => sum + (s.tokens ?? 0), 0);
   const budget = () => props.item.sheet.budget_tokens;
-  const label = () => {
+  const usd = () => props.item.steps.reduce((sum, s) => sum + s.cost_micro_usd, 0) / 1e6;
+  const tokens = () => {
     const b = budget();
     if (b == null) return spent() > 0 ? t("wk.cost", { n: kTokens(spent()) }) : null;
     return t("wk.cost_of", { n: kTokens(spent()), b: kTokens(b) });
+  };
+  const label = () => {
+    const parts = [tokens(), usd() > 0 ? `$${usd().toFixed(2)}` : null].filter((p) => p != null);
+    return parts.length ? parts.join(" · ") : null;
   };
   return (
     <Show when={label()}>

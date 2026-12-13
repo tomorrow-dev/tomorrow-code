@@ -792,6 +792,8 @@ pub struct BacklogStep {
     pub started_at: Option<i64>,
     /// When its last run ended, in Unix seconds.
     pub ended_at: Option<i64>,
+    /// What its sessions cost so far, in millionths of a dollar.
+    pub cost_micro_usd: i64,
 }
 
 /// An item of `.tmrw/backlog/` of a project.
