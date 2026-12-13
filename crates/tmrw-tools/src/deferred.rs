@@ -154,6 +154,9 @@ impl DeferredTools {
     }
 
     /// A source announced by [`Self::expect`] has answered, with or without tools.
+    // `fetch_update` is renamed `try_update` from Rust 1.100; the older name keeps building on the
+    // toolchains before it.
+    #[allow(deprecated)]
     pub fn answered(&self) {
         let _ = self
             .0
