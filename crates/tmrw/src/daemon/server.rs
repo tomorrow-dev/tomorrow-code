@@ -415,7 +415,11 @@ impl Supervisor {
             }
         };
         let _ = std::fs::remove_file(self.paths.socket());
-        let keep = self.state.keep_workers.load(Ordering::Relaxed);
+        // systemd stops the service with SIGTERM (`tmrw daemon restart`, `tmrw update`): its unit
+        // keeps the sessions under their guardians (`KillMode=process`) for the next daemon to
+        // adopt. Only `tmrw daemon stop` ends them.
+        let keep = self.state.keep_workers.load(Ordering::Relaxed)
+            || (reason == "SIGTERM" && self.state.origin == Origin::Service);
         self.state.work.shutdown();
         self.state.routines.shutdown();
         if let Some(executor) = executor {
