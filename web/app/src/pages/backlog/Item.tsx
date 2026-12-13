@@ -380,11 +380,13 @@ export default function Item(props: {
       parts.push(t("ip.proofs", { n: proved(), of: item().criteria.length }));
     return parts.join(" · ");
   };
-  /** How far it is, in percent: delivered, the steps merged, else the criteria proved; `null` without a measure. */
+  /** How far it is, in percent: delivered, the steps merged, the daemon's weighed criteria, else the criteria proved; `null` without a measure. */
   const progress = (): number | null => {
     if (item().status === "done") return 100;
     const m = merge();
     if (m) return (merged() / m.steps) * 100;
+    const weighed = item().progress;
+    if (weighed !== undefined) return weighed;
     const total = item().criteria.length;
     return total > 0 ? (proved() / total) * 100 : null;
   };
