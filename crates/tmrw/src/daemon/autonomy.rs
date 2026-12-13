@@ -551,8 +551,10 @@ impl Executor {
                     let (sessions, cost) = activity(start);
                     if cost > 0 {
                         let commits = super::off_hours::OffHours::commits_since(&root, start);
-                        let report =
-                            super::off_hours::OffHours::report(sessions, commits, cost, budget);
+                        let proofs = super::off_hours::OffHours::proofs_since(&root, start);
+                        let report = super::off_hours::OffHours::report(
+                            sessions, commits, &proofs, cost, budget,
+                        );
                         let _ = file.set_note(&key, &report);
                     }
                     let _ = file.set_night(&key, None);

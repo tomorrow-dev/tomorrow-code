@@ -61,16 +61,45 @@ impl OffHours {
         fullest >= PERSON_SHARE
     }
 
-    /// The report left in the morning for off hours that ran `sessions`, landed `commits` and
-    /// cost `spent` (millionths of a dollar) against a budget of `dollars`.
-    pub(super) fn report(sessions: u64, commits: u64, spent: u64, dollars: u64) -> String {
+    /// The report left in the morning for off hours that ran `sessions`, landed `commits`,
+    /// left the proofs `proofs` and cost `spent` (millionths of a dollar) against a budget of
+    /// `dollars`.
+    pub(super) fn report(
+        sessions: u64,
+        commits: u64,
+        proofs: &[String],
+        spent: u64,
+        dollars: u64,
+    ) -> String {
         let spent = spent as f64 / 1e6;
-        let work = format!("night report: {sessions} sessions, {commits} commits, ${spent:.2} spent");
+        let mut work =
+            format!("night report: {sessions} sessions, {commits} commits, ${spent:.2} spent");
         if dollars > 0 {
-            format!("{work} of the ${dollars} night budget")
-        } else {
-            work
+            work.push_str(&format!(" of the ${dollars} night budget"));
         }
+        if !proofs.is_empty() {
+            work.push_str(&format!("; proofs: {}", proofs.join(", ")));
+        }
+        work
+    }
+
+    /// The proof folders under `.tmrw/proofs` of `root` written since `start` (seconds), sorted.
+    pub(super) fn proofs_since(root: &std::path::Path, start: i64) -> Vec<String> {
+        let since = std::time::UNIX_EPOCH + std::time::Duration::from_secs(start.max(0) as u64);
+        let mut proofs: Vec<String> = std::fs::read_dir(root.join(".tmrw/proofs"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .is_ok_and(|t| t >= since)
+            })
+            .map(|entry| format!(".tmrw/proofs/{}", entry.file_name().to_string_lossy()))
+            .collect();
+        proofs.sort();
+        proofs
     }
 
     /// The commits landed on the checked out branch of `root` since `start` (seconds).
@@ -96,18 +125,35 @@ mod tests {
     }
 
     fn secs(text: &str) -> i64 {
-        format!("{text}Z").parse::<jiff::Timestamp>().unwrap().as_second()
+        format!("{text}Z")
+            .parse::<jiff::Timestamp>()
+            .unwrap()
+            .as_second()
     }
 
     #[test]
     fn a_weeknight_starts_at_ten_and_a_weekend_on_friday_evening() {
         // 2026-12-09 is a Wednesday.
         assert_eq!(at("2026-12-09T12:00:00").start(), None);
-        assert_eq!(at("2026-12-09T23:00:00").start(), Some(secs("2026-12-09T22:00:00")));
-        assert_eq!(at("2026-12-10T06:59:00").start(), Some(secs("2026-12-09T22:00:00")));
+        assert_eq!(
+            at("2026-12-09T23:00:00").start(),
+            Some(secs("2026-12-09T22:00:00"))
+        );
+        assert_eq!(
+            at("2026-12-10T06:59:00").start(),
+            Some(secs("2026-12-09T22:00:00"))
+        );
         assert_eq!(at("2026-12-10T07:00:00").start(), None);
-        for weekend in ["2026-12-12T12:00:00", "2026-12-13T23:00:00", "2026-12-14T03:00:00"] {
-            assert_eq!(at(weekend).start(), Some(secs("2026-12-11T22:00:00")), "{weekend}");
+        for weekend in [
+            "2026-12-12T12:00:00",
+            "2026-12-13T23:00:00",
+            "2026-12-14T03:00:00",
+        ] {
+            assert_eq!(
+                at(weekend).start(),
+                Some(secs("2026-12-11T22:00:00")),
+                "{weekend}"
+            );
         }
         assert_eq!(at("2026-12-14T08:00:00").start(), None);
     }
@@ -120,9 +166,16 @@ mod tests {
         assert!(!OffHours::person_needs(0.49));
         assert!(OffHours::person_needs(0.5));
         assert_eq!(
-            OffHours::report(3, 2, 1_500_000, 5),
+            OffHours::report(3, 2, &[], 1_500_000, 5),
             "night report: 3 sessions, 2 commits, $1.50 spent of the $5 night budget"
         );
-        assert_eq!(OffHours::report(0, 0, 0, 0), "night report: 0 sessions, 0 commits, $0.00 spent");
+        assert_eq!(
+            OffHours::report(0, 0, &[], 0, 0),
+            "night report: 0 sessions, 0 commits, $0.00 spent"
+        );
+        assert_eq!(
+            OffHours::report(1, 1, &[".tmrw/proofs/backlog-k7m2".into()], 0, 0),
+            "night report: 1 sessions, 1 commits, $0.00 spent; proofs: .tmrw/proofs/backlog-k7m2"
+        );
     }
 }
