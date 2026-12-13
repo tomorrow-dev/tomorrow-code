@@ -256,12 +256,21 @@ impl Load {
             Some(mb) if mb < MIN_FREE_DISK_MB => 0,
             _ => usize::MAX,
         };
-        let quota = if self.windows.iter().any(|pace| pace.runs_out()) {
+        let quota = if self.windows.iter().any(WindowPace::spent) {
             0
         } else {
             usize::MAX
         };
         cores.min(memory).min(disk).min(quota).saturating_sub(cut)
+    }
+
+    /// The share of its places the pilot keeps for the subscription windows: 1 at their pace,
+    /// less when one would run out before its reset, 0 once one is spent.
+    pub fn quota_share(&self) -> f64 {
+        self.windows
+            .iter()
+            .map(WindowPace::share_to_keep)
+            .fold(1.0, f64::min)
     }
 
     /// Whether the disk holding the worktrees is under the free room a node needs to start.
@@ -341,13 +350,15 @@ impl Admission {
             .is_none_or(|current| current < load.cores.max(1) as f64)
             && !load.disk_short()
             && !load.windows.iter().any(|pace| pace.runs_out());
-        self.ceiling()
+        let full = self
+            .ceiling()
             .unwrap_or_else(|| {
                 let room = running.saturating_add(load.room(self.cut));
                 if idle { room.max(AUTO_FLOOR) } else { room }
             })
             .min(load.node_ceiling().unwrap_or(usize::MAX))
-            .max(1)
+            .max(1);
+        paced(full, load.quota_share())
     }
 
     /// Whether one more node of a project never seen running may start while `running` run.
@@ -419,14 +430,30 @@ impl Admission {
         if let Some(mb) = load.free_disk_mb.filter(|mb| *mb < MIN_FREE_DISK_MB) {
             return Err(Wait::because(format_args!("{} GB free disk", mb / 1024)));
         }
-        if let Some(pace) = load.windows.iter().find(|pace| pace.runs_out()) {
+        if let Some(pace) = load.windows.iter().find(|pace| pace.spent()) {
             return Err(Wait::because(format_args!(
-                "the {} window reaches its limit before the reset",
+                "the {} window is spent: it waits for the reset",
                 pace.window().label()
             )));
         }
+        if load.quota_share() < 1.0 {
+            let places = self.capacity(running, load);
+            if running >= places {
+                return Err(Wait::because(format_args!(
+                    "the quota is used faster than it resets: {places} place(s) until the reset"
+                )));
+            }
+        }
         Ok(())
     }
+}
+
+/// The places of `full` the windows leave, `share` of them, never under one.
+fn paced(full: usize, share: f64) -> usize {
+    if share >= 1.0 {
+        return full;
+    }
+    ((full as f64 * share).floor() as usize).clamp(1, full.max(1))
 }
 
 #[cfg(test)]

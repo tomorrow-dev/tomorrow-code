@@ -380,6 +380,7 @@ async fn a_question_on_one_item_holds_only_that_item() {
         held: &|_| None,
         pending: &pending,
         quota: None,
+        paced: None,
     };
     for _ in 0..2 {
         let stops = bench
@@ -716,6 +717,7 @@ async fn a_question_on_the_first_item_of_a_new_project_lets_the_next_one_start()
         held: &|_| None,
         pending: &pending,
         quota: None,
+        paced: None,
     };
     for _ in 0..2 {
         bench
@@ -1260,6 +1262,7 @@ async fn a_project_without_backlog_says_it_has_no_ticket_yet() {
         held: &|_| None,
         pending: &[],
         quota: None,
+        paced: None,
     };
     bench
         .executor

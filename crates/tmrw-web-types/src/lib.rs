@@ -1177,6 +1177,9 @@ pub enum PaceCode {
     Hours,
     /// Its items wait: their objective is paused or runs at other hours.
     Held,
+    /// Slowed down: a window of the quota would run out before its reset, the pilot keeps the
+    /// places that bring it there right at the reset, their number.
+    QuotaPaced,
 }
 
 /// Where a setting in force comes from.

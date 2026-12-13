@@ -826,6 +826,9 @@ pub(super) struct Lane<'a> {
     pub(super) pending: &'a [InboxEntry],
     /// Why the quota stops the pilots, when it does.
     pub(super) quota: Option<&'a str>,
+    /// The places the quota leaves when a window would run out before its reset at the pace so
+    /// far: the pilot slows down to them instead of stopping.
+    pub(super) paced: Option<usize>,
 }
 
 /// The pilots of the projects the daemon knows, each with its own root: the folders of
@@ -1268,6 +1271,21 @@ impl Pilots {
             let filed = pilot.advance(graph, runs, places, go, &order).await?;
             self.filed.append(&mut pilot.taken);
             let reason = (!filed).then(|| match (lane.held)(&root) {
+                // The quota left fewer places: the pilot slows down, said with how many.
+                _ if lane.paced.is_some()
+                    && pilot.idle.as_ref().is_some_and(|idle| {
+                        matches!(idle.code, PaceCode::Full | PaceCode::Wip)
+                    }) =>
+                {
+                    let places = lane.paced.unwrap_or(places);
+                    Why::new(
+                        PaceCode::QuotaPaced,
+                        format!(
+                            "the quota is used faster than it resets: the pilot keeps {places} place(s) until the reset"
+                        ),
+                    )
+                    .with([places.to_string()])
+                }
                 Some(why)
                     if pilot
                         .idle
@@ -1413,6 +1431,7 @@ mod tests {
             held: &|_| None,
             pending: &[],
             quota: None,
+            paced: None,
         };
 
         pilots.advance(&mut graph, &lane).await.unwrap();
@@ -1423,6 +1442,44 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(titles.len(), 1, "{titles:?}");
         assert!(titles[0].starts_with("B1. Router"), "{titles:?}");
+    }
+
+    /// 4v2t: a window that would run out before its reset slows the pilot down to the places
+    /// the quota leaves, said with their number; it never stops it short of spent.
+    #[tokio::test]
+    async fn a_quota_that_runs_out_slows_the_pilot_down_and_says_to_how_many_places() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(
+            root.join("docs/backlog.md"),
+            "# Backlog\n\n- [ ] P1. Router\n- [ ] P2. Docs\n",
+        )
+        .unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilots = Pilots::default();
+        pilots.refresh(&[root.display().to_string()]);
+        let lane = Lane {
+            runs: &|_, _| true,
+            places: &|_| 1,
+            order: &|_| Vec::new(),
+            go: &|_| false,
+            group_go: &|_| None,
+            held: &|_| None,
+            pending: &[],
+            quota: None,
+            paced: Some(1),
+        };
+
+        let stops = pilots.advance(&mut graph, &lane).await.unwrap();
+        assert!(stops.iter().all(|(_, stop)| stop.is_none()), "{stops:?}");
+        assert_eq!(graph.nodes().count(), 1, "one item takes the one place");
+        pilots.take_paces();
+        pilots.advance(&mut graph, &lane).await.unwrap();
+
+        let pace = pilots.take_paces().remove(0).1;
+        assert_eq!(pace.code, Some(tmrw_web_types::PaceCode::QuotaPaced));
+        assert_eq!(pace.params, vec!["1".to_owned()]);
     }
 
     #[tokio::test]
@@ -1447,6 +1504,7 @@ mod tests {
             held: &|_| None,
             pending: &[],
             quota: None,
+            paced: None,
         };
 
         pilots.advance(&mut graph, &lane).await.unwrap();
@@ -1481,6 +1539,7 @@ mod tests {
             held: &|_| None,
             pending: &[],
             quota: None,
+            paced: None,
         };
 
         pilots.advance(&mut graph, &lane).await.unwrap();
@@ -1721,6 +1780,7 @@ mod tests {
             held: &|_| Some(Why::new(PaceCode::OffHours, why).with(["59".to_owned()])),
             pending: &[],
             quota: None,
+            paced: None,
         };
         pilots.advance(&mut graph, &lane).await.unwrap();
         let paces = pilots.take_paces();
@@ -1989,6 +2049,7 @@ mod tests {
             held: &|_| None,
             pending: &[],
             quota: None,
+            paced: None,
         };
 
         let stops = pilots.advance(&mut graph, &lane).await.unwrap();

@@ -312,6 +312,8 @@ export const en: Record<CoreKey, string> = {
   "pace.irreversible": "An irreversible action waits for your decision.",
   "pace.failing": "“{a}” keeps failing: I stop so as not to waste your quota.",
   "pace.sources": "The project has two sources of items: keep only one.",
+  "pace.quota_paced":
+    "Slowed down: the quota is used faster than it resets; places kept until the reset: {a}.",
   "pace.quota": "Paused until the quota resets, it resumes by itself.",
   "pace.off_hours":
     "Paused for the off hours: the default account used {a} % of its window, the rest is kept for you. It starts again at 7:00 on a working day.",

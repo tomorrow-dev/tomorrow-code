@@ -353,13 +353,8 @@ impl Executor {
             let quota = load
                 .windows
                 .iter()
-                .find(|pace| pace.runs_out())
-                .map(|pace| {
-                    format!(
-                        "the {} window reaches its limit before the reset",
-                        pace.window().label()
-                    )
-                });
+                .find(|pace| pace.spent())
+                .map(|pace| format!("the {} window is spent", pace.window().label()));
             let tuning = self.productivity().tuning(
                 self.models.executor_model(),
                 &self
@@ -370,6 +365,9 @@ impl Executor {
             self.admission = self.admission.with_cut(tuning.cut);
             self.models.promote_executor(tuning.promote_executor);
             let ceiling = self.admission.capacity(self.graph.running().len(), &load);
+            // A window that would run out before its reset slows the pilot down to the places
+            // that bring it to its end right at the reset (4v2t): never a stop short of spent.
+            let paced = (load.quota_share() < 1.0).then_some(ceiling);
             let key = |root: &Path| root.display().to_string();
             let spent_out = self.settle_nights(&file, &modes);
             let lane = super::pilot::Lane {
@@ -391,6 +389,7 @@ impl Executor {
                 held: &|root| spent_out.get(root).cloned(),
                 pending: &pending,
                 quota: quota.as_deref(),
+                paced,
             };
             if let Ok(changed) = self.pilots.advance(&mut self.graph, &lane).await {
                 for (root, stop) in changed {

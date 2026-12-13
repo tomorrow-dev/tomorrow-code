@@ -70,6 +70,9 @@ pub enum PaceLevel {
     Error,
 }
 
+/// The use of a window past which work waits for its reset; under it, work only slows down.
+pub const SPENT_AT: f64 = 0.95;
+
 /// Which window of the subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -175,6 +178,28 @@ impl WindowPace {
     /// its first few percent to a limit that never comes: that alone pauses nothing.
     pub fn runs_out(&self) -> bool {
         self.limit_before_reset().is_some() && self.level() >= PaceLevel::Warning
+    }
+
+    /// Whether work waits for the reset: the provider refuses the window, or it is used past
+    /// [`SPENT_AT`]. Short of that, work slows down ([`Self::share_to_keep`]), it never stops.
+    pub fn spent(&self) -> bool {
+        self.limited || self.used.used >= SPENT_AT
+    }
+
+    /// The share of its places work keeps so that the use reaches [`SPENT_AT`] of the window
+    /// right at its reset, at the pace so far: 1 while the limit comes after the reset, 0 once
+    /// [`Self::spent`].
+    pub fn share_to_keep(&self) -> f64 {
+        if self.spent() {
+            return 0.0;
+        }
+        let (used, gone) = (self.used.used, self.expected.used);
+        // Under a tenth of the window gone, the pace is too noisy to slow anything down.
+        if self.limit_before_reset().is_none() || used <= 0.0 || gone < 0.1 {
+            return 1.0;
+        }
+        let left = (1.0 - gone).max(f64::EPSILON);
+        ((SPENT_AT - used) / left / (used / gone)).clamp(0.0, 1.0)
     }
 
     /// How the use reads against the time gone (see [`PaceLevel`]).
@@ -298,8 +323,36 @@ mod tests {
         let pace = &WindowPace::of(&early, now)[1];
         assert!(pace.limit_before_reset().is_some());
         assert!(!pace.runs_out());
+        assert_eq!(pace.share_to_keep(), 1.0);
         // 70 % used two hours into five: it does.
         assert!(WindowPace::of(&quota(0.7, now + 3 * 3600), now)[0].runs_out());
+    }
+
+    #[test]
+    fn a_window_that_runs_out_slows_work_down_and_stops_it_only_past_95_percent() {
+        let now = 10_000_000;
+        let seven_day = |utilization, reset| Quota {
+            seven_day: Some(Window {
+                utilization,
+                reset: Some(reset),
+                status: None,
+            }),
+            ..quota(0.0, 0)
+        };
+        // 76 % used with three of seven days left (sam-token on 2026-12-13): a third of the
+        // places brings the use to 95 % right at the reset.
+        let pace = &WindowPace::of(&seven_day(0.76, now + 3 * 24 * 3600), now)[1];
+        assert!(pace.limit_before_reset().is_some() && !pace.spent());
+        let share = pace.share_to_keep();
+        assert!((0.3..0.36).contains(&share), "{share}");
+        // At its pace, nothing slows down; past 95 %, work waits for the reset.
+        assert_eq!(
+            WindowPace::of(&quota(0.3, now + 3 * 3600), now)[0].share_to_keep(),
+            1.0
+        );
+        let spent = &WindowPace::of(&quota(0.96, now + 3600), now)[0];
+        assert!(spent.spent());
+        assert_eq!(spent.share_to_keep(), 0.0);
     }
 
     #[test]
