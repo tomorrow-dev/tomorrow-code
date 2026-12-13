@@ -1165,6 +1165,45 @@ async fn a_subagent_runs_in_the_background_by_default_and_its_result_reaches_the
     );
 }
 
+/// om55: a session a person prompts ends its turn while a background task still runs (a dev
+/// server, an agent that never answers); the next prompt is not held behind it.
+#[tokio::test]
+async fn a_session_a_person_prompts_ends_its_turn_while_a_background_task_runs() {
+    let dir = tempfile::tempdir().unwrap();
+    let router = Router::new(|request| {
+        if &*request.system != "parent system" {
+            return None;
+        }
+        let seen = texts(request);
+        Some(if seen.iter().any(|t| t.contains("agentId: child-0")) {
+            text("The agent runs in the background.")
+        } else {
+            let mut input = task_input("Explore", "dig");
+            input.as_object_mut().unwrap().remove("run_in_background");
+            tool_call("t", "Task", input)
+        })
+    });
+    let background = Background::new();
+    background.wake_between_turns();
+    let mut core = Core::build(
+        router,
+        dir.path(),
+        Project::Subagents(None),
+        false,
+        PARENT_MODEL,
+        background,
+        Options::default(),
+    );
+
+    core.prompt("go").await;
+    let events = core.turn().await;
+
+    assert!(
+        matches!(events.last(), Some(Event::TurnEnd { .. })),
+        "the turn ends without waiting for the task: {events:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_background_subagent_whose_tool_fails_asks_the_model_again_and_reports() {
     let dir = tempfile::tempdir().unwrap();

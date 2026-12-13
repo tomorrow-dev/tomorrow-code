@@ -2703,11 +2703,13 @@ impl Session {
     ) -> Result<Option<Event>, Closed> {
         self.tell_hook_notices().await?;
         let finished = match self.tools.background() {
-            // A main session that takes reports between turns does not wait for its monitors.
-            Some(background) => {
-                let monitors = self.depth > 0 || !background.wakes_between_turns();
-                background.wait(&self.id.0, monitors).await
+            // A main session that takes reports between turns waits for none of its tasks: a
+            // dev server never ends, and the next prompt must not queue behind it (om55). What
+            // they report later starts a turn of its own.
+            Some(background) if self.depth == 0 && background.wakes_between_turns() => {
+                background.drain(&self.id.0)
             }
+            Some(background) => background.wait(&self.id.0, true).await,
             None => Vec::new(),
         };
         if finished.is_empty() {
