@@ -46,15 +46,17 @@ function useProject(): () => string {
 
 /** The sentence and the lead of the state of the engine, said by the words of the person. */
 function say(e: Engine): { title: string; lead: string } {
-  const next = e.next ?? "";
+  const next = plainText(e.next ?? "").trim();
   switch (e.state) {
     case "running":
       return {
         title: t("au.s.running", { n: e.working }),
-        lead: t("au.s.running_lead", { n: e.queued, next }),
+        lead: next ? t("au.s.running_lead", { n: e.queued, next }) : t("au.s.queue_empty"),
       };
     case "ready":
-      return { title: t("au.s.ready", { n: e.queued }), lead: t("au.s.ready_lead", { next }) };
+      return next
+        ? { title: t("au.s.ready", { n: e.queued }), lead: t("au.s.ready_lead", { next }) }
+        : { title: t("au.s.ready_none"), lead: t("au.s.queue_empty") };
     case "waiting":
       return { title: t("au.s.waiting"), lead: t("au.s.waiting_lead", { n: e.queued }) };
     case "blocked":
@@ -480,71 +482,63 @@ export default function Autonomy() {
           </Show>
         </header>
 
-        <section>
-          <h2>{t("au.why")}</h2>
-          <div class="card au-why">
-            <Show
-              when={diagnostics().length > 0}
-              fallback={
-                <div class="au-dx">
-                  <span class="au-dot ok" />
-                  <div>
-                    <b>{t("au.why_none")}</b>
-                    <span>{engine().state === "empty" ? t("au.why_empty_note") : t("au.why_none_note")}</span>
-                  </div>
-                </div>
-              }
-            >
-              <For each={diagnostics()}>
-                {(d) => (
-                  <div class="au-dx">
-                    <span class={`au-dot ${d.severity === "blocks" ? "bad" : "warn"}`} />
-                    <div>
-                      <b>{d.title}</b>
-                      <span>{d.note}</span>
+        {/* Only what really holds the work: while it runs, the same lines are what waits beside it. */}
+        <Show when={diagnostics().length > 0 || identity()}>
+          <section>
+            <h2>{t(engine().state === "running" ? "au.why_watch" : "au.why")}</h2>
+            <div class="card au-why">
+              <Show when={diagnostics().length > 0}>
+                <For each={diagnostics()}>
+                  {(d) => (
+                    <div class="au-dx">
+                      <span class={`au-dot ${d.severity === "blocks" ? "bad" : "warn"}`} />
+                      <div>
+                        <b>{d.title}</b>
+                        <span>{d.note}</span>
+                      </div>
+                      <Show when={d.fix}>
+                        {(fix) => (
+                          <button class="btn sm" type="button" onClick={fix().run}>
+                            {fix().label}
+                          </button>
+                        )}
+                      </Show>
                     </div>
-                    <Show when={d.fix}>
-                      {(fix) => (
-                        <button class="btn sm" type="button" onClick={fix().run}>
-                          {fix().label}
-                        </button>
-                      )}
-                    </Show>
-                  </div>
-                )}
-              </For>
-            </Show>
-            <Show when={identity() && view()?.git.identity_missing}>
-              <form class="au-id" onSubmit={saveIdentity}>
-                <input
-                  name="name"
-                  class="input"
-                  required
-                  autocomplete="name"
-                  aria-label={t("au.id_name")}
-                  placeholder={t("au.id_name")}
-                  value={name()}
-                  onInput={(e) => setName(e.currentTarget.value)}
-                />
-                <input
-                  name="email"
-                  class="input"
-                  required
-                  type="email"
-                  autocomplete="email"
-                  aria-label={t("au.id_email")}
-                  placeholder={t("au.id_email")}
-                  value={email()}
-                  onInput={(e) => setEmail(e.currentTarget.value)}
-                />
-                <button class="btn" type="submit">
-                  {t("au.id_save")}
-                  <ActMark target="au-git" />
-                </button>
-              </form>
-            </Show>
-          </div>
-        </section>
+                  )}
+                </For>
+              </Show>
+              <Show when={identity() && view()?.git.identity_missing}>
+                <form class="au-id" onSubmit={saveIdentity}>
+                  <input
+                    name="name"
+                    class="input"
+                    required
+                    autocomplete="name"
+                    aria-label={t("au.id_name")}
+                    placeholder={t("au.id_name")}
+                    value={name()}
+                    onInput={(e) => setName(e.currentTarget.value)}
+                  />
+                  <input
+                    name="email"
+                    class="input"
+                    required
+                    type="email"
+                    autocomplete="email"
+                    aria-label={t("au.id_email")}
+                    placeholder={t("au.id_email")}
+                    value={email()}
+                    onInput={(e) => setEmail(e.currentTarget.value)}
+                  />
+                  <button class="btn" type="submit">
+                    {t("au.id_save")}
+                    <ActMark target="au-git" />
+                  </button>
+                </form>
+              </Show>
+            </div>
+          </section>
+        </Show>
 
         <Show
           when={rows().length > 0}

@@ -5,7 +5,7 @@ import type { Pilot } from "../../gen/Pilot";
 import type { PilotPace } from "../../gen/PilotPace";
 import type { Session } from "../../gen/Session";
 import { type Key, t } from "../../i18n";
-import { groupOf } from "../backlog/rows";
+import { groupOf, liveStatus } from "../backlog/rows";
 
 /** The six steps an item goes through, from the file it waits in to the delivery. */
 export const STAGES = ["todo", "questions", "building", "checking", "review", "done"] as const;
@@ -22,13 +22,20 @@ export interface Row {
   work: Session[];
 }
 
-/** The step of an item: what the backlog says, and whether its criteria all hold. */
-export function stageOf(item: BacklogItem): Stage {
-  if (item.status === "done") return "done";
+/** The states of an item whose work has not begun: it waits in the queue, « à venir » on its sheet too. */
+const QUEUED = new Set<BacklogItem["status"]>(["proposed", "framing", "ready", "todo"]);
+
+/**
+ * The step of an item: the one state its sheet shows (`liveStatus`: its work began once a step ran or an agent works on
+ * it, `busy`), and whether its criteria all hold.
+ */
+export function stageOf(item: BacklogItem, all: readonly BacklogItem[] = [], busy = false): Stage {
+  const status = liveStatus(item, all, busy);
+  if (status === "done") return "done";
   // As in Work: to validate only once every step is merged and every criterion proved, checked before.
-  if (item.status === "test") return groupOf(item) === "review" ? "review" : "checking";
+  if (status === "test") return groupOf(item) === "review" ? "review" : "checking";
   if (item.assignee === "you") return "questions";
-  if (item.status === "todo" || item.status === "proposed") return "todo";
+  if (QUEUED.has(status)) return "todo";
   const proven = item.criteria.length > 0 && item.criteria.every((c) => c.proof !== null);
   return proven ? "checking" : "building";
 }
@@ -41,7 +48,7 @@ export function rowsOf(items: BacklogItem[], sessions: Session[]): Row[] {
       const work = sessions
         .filter((s) => s.project === item.project && itemOfTicket(s.ticket) === item.id)
         .sort((a, b) => b.started_at - a.started_at);
-      const stage = stageOf(item);
+      const stage = stageOf(item, items, work.some(isWorking));
       const status: Status =
         stage === "done"
           ? "done"

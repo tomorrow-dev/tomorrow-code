@@ -3669,16 +3669,19 @@ impl Backend for DaemonBackend {
     }
 
     fn autonomy(&self, project: &str) -> Option<tmrw_web_types::AutonomyView> {
-        self.vue().projects.contains_key(project).then_some(())?;
+        let slots = self.vue().projects.get(project)?.slots;
         let dirs = tmrw_config::Dirs::from_env().ok();
-        Some(
-            super::autonomy_view::AutonomyScreen::new(
-                &self.data,
-                dirs.as_ref().map(tmrw_config::Dirs::config),
-                Path::new(project),
-            )
-            .view(),
-        )
+        let screen = super::autonomy_view::AutonomyScreen::new(
+            &self.data,
+            dirs.as_ref().map(tmrw_config::Dirs::config),
+            Path::new(project),
+        );
+        // The places the rows of the projects carry, as the sessions are started by.
+        let screen = match usize::try_from(slots) {
+            Ok(places) if places > 0 => screen.with_places(places),
+            _ => screen,
+        };
+        Some(screen.view())
     }
 
     fn backlog_proof(&self, project: &str, id: &str, shot: &str) -> Option<Vec<u8>> {

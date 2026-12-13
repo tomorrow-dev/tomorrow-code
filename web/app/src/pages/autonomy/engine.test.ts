@@ -40,6 +40,11 @@ describe("stageOf", () => {
     expect(stageOf(item({ status: "test", criteria: unproved }))).toBe("checking");
     expect(stageOf(item({ status: "done" }))).toBe("done");
   });
+  it("keeps an item not begun in the queue, as its sheet says « à venir »", () => {
+    expect(stageOf(item({ status: "ready" }))).toBe("todo");
+    expect(stageOf(item({ status: "framing" }))).toBe("todo");
+    expect(stageOf(item({ status: "ready" }), [], true)).toBe("building");
+  });
 });
 
 describe("rowsOf", () => {

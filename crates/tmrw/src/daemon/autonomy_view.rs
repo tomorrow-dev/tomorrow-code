@@ -16,6 +16,8 @@ pub(crate) struct AutonomyScreen<'a> {
     data: &'a Path,
     config_dir: Option<&'a Path>,
     root: &'a Path,
+    /// The agents the daemon lets the project run at once, when it knows them.
+    places: Option<usize>,
 }
 
 impl<'a> AutonomyScreen<'a> {
@@ -24,6 +26,16 @@ impl<'a> AutonomyScreen<'a> {
             data,
             config_dir,
             root,
+            places: None,
+        }
+    }
+
+    /// The screen that tells `places` as the concurrency of the project: the places the daemon
+    /// gives it, the ones its sessions are actually started by.
+    pub(crate) fn with_places(self, places: usize) -> Self {
+        Self {
+            places: Some(places),
+            ..self
         }
     }
 
@@ -222,7 +234,11 @@ impl<'a> AutonomyScreen<'a> {
         } else {
             SettingSource::Default
         };
-        let places = super::web::share_of(self.data, self.root).map_or(1, |share| share.places());
+        // Its own share, else the ceiling of the daemon: never a place it does not have.
+        let places = self.places.unwrap_or_else(|| {
+            super::web::share_of(self.data, self.root)
+                .map_or_else(|| super::web::session_cap(0), |share| share.places())
+        });
         let row = |key, value: &str, wanted: &str, own: SettingSource| {
             // A level chosen sets the setting; one that says otherwise is an older setting that wins.
             let (source, chosen_value) = match (chosen, value == wanted) {
