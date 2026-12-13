@@ -14,6 +14,7 @@ import {
 import type { Account } from "../../gen/Account";
 import type { AccountReport } from "../../gen/AccountReport";
 import type { CapacityReport } from "../../gen/CapacityReport";
+import type { Project } from "../../gen/Project";
 import { locale, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { Bold } from "../../rich";
@@ -22,8 +23,11 @@ import { Icon, ProviderLogo } from "../../shell/Icon";
 import { inScope, scopedProject } from "../../shell/scope";
 import { hideTip, showTip, tip } from "../../tip";
 import { toast } from "../../ui";
+import { ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { accountActs } from "../../ui/accountActions";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { PageHeader } from "../../ui/PageHeader";
+import { projectActs } from "../../ui/projectActions";
 import { Skeleton } from "../../ui/Skeleton";
 import { EmptyBig } from "../shared/EmptyBig";
 import { QuotaBars, subscriptionLines, WorkLeft } from "../shared/QuotaBars";
@@ -419,10 +423,18 @@ export default function Capacity() {
           .replace(".", locale() === "fr" ? "," : ".")
       : "0";
   });
+  const projectMenu = useActionMenu<Project>(projectActs);
+  const accountMenu = useActionMenu<Account>(accountActs);
   const alertAccount = () => state.accounts.find((a) => a.id === r()?.alert?.account);
 
   return (
     <main class="page ui-page pg-capacite">
+      <Show when={projectMenu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={projectActs(m().of)} close={projectMenu.close} />}
+      </Show>
+      <Show when={accountMenu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={accountActs(m().of)} close={accountMenu.close} />}
+      </Show>
       <PageHeader title={t("nav.capacity")} />
       <div class="ui-scroll">
         <Show when={report.error}>
@@ -459,7 +471,7 @@ export default function Capacity() {
                         {(p) => {
                           const pr = () => state.projects.find((x) => x.id === p.project);
                           return (
-                            <div class="pj">
+                            <div class="pj" {...(pr() ? projectMenu.on(pr() as Project) : {})}>
                               <span class="nm">
                                 <span class={`pdot p${pr()?.color ?? 0}`} />
                                 {projectName(p.project)}
@@ -511,7 +523,9 @@ export default function Capacity() {
                   <div class="accs">
                     <For each={state.accounts}>
                       {(a) => (
-                        <AccountCard a={a} r={rep().accounts.find((x) => x.account === a.id)} now={now()} />
+                        <div style={{ display: "contents" }} {...accountMenu.on(a)}>
+                          <AccountCard a={a} r={rep().accounts.find((x) => x.account === a.id)} now={now()} />
+                        </div>
                       )}
                     </For>
                   </div>

@@ -22,7 +22,6 @@ export type Kind =
   | "column"
   | "artifact"
   | "extension"
-  | "capacity"
   | "notification"
   | "account";
 
