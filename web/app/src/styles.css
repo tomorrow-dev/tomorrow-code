@@ -3160,3 +3160,24 @@ main.page[aria-busy="true"]:empty::before {
     animation: none;
   }
 }
+.pilot-sw {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.pilot-pop {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: var(--z-menu);
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 240px;
+  padding: var(--sp-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.pilot-pop p {
+  margin: 0;
+}

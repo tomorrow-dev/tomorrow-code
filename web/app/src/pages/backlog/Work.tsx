@@ -48,9 +48,8 @@ import List, {
   When,
 } from "./List";
 import { merge } from "./merge";
-import { PaceLine } from "./Pace";
 import { paceOf, setLastPace } from "./pace";
-import { asChip, type Chip, inChip } from "./rows";
+import { asChip, type Chip, decidedByYou, inChip } from "./rows";
 import { asScreen, asView, type Screen, VIEWS, type View } from "./work";
 import "./backlog.css";
 import "./work.css";
@@ -335,10 +334,9 @@ export default function Work() {
         .filter((d) => asksYou(d) && inScope(d.project))
         .map((d) => `${d.project ?? ""}#${itemOfTicket(d.ticket) ?? ""}`),
     );
-    return loaded().filter(
-      (i) =>
-        inScope(i.project) &&
-        (i.status === "test" || i.status === "blocked" || asked.has(`${i.project}#${i.id}`)),
+    return decidedByYou(
+      loaded().filter((i) => inScope(i.project)),
+      asked,
     );
   });
   const milestoneFor = (i: BacklogItem) =>
@@ -770,7 +768,7 @@ export default function Work() {
           count={ready() && !failed() ? total() : undefined}
           action={
             <>
-              <PilotSwitch />
+              <PilotSwitch project={target()} />
               <button class="btn sm primary" type="button" aria-keyshortcuts="c" onClick={() => addIn(null)}>
                 <Icon name="plus" /> {t("wk.new")}
               </button>
@@ -837,9 +835,6 @@ export default function Work() {
             </>
           }
         />
-        <Show when={state.settings.autopilot}>
-          <PaceLine pace={pace()} />
-        </Show>
         <Show when={advanced()}>
           <Suspense>
             <Advanced
@@ -1067,9 +1062,15 @@ export default function Work() {
               </List>
             </Show>
             <Show when={screen() === "board"}>
-              <Show when={yours().length > 0}>
+              <Show
+                when={yours().length > 0}
+                fallback={<p class="wk-yours-none muted txt-sm">{t("wk.yours_none")}</p>}
+              >
                 <section class="wk-yours" aria-label={t("wk.yours")}>
-                  <b class="wk-yours-t">{t("wk.yours")}</b>
+                  <header class="wk-col-head wk-yours-t">
+                    <b>{t("wk.yours")}</b>
+                    <span class="muted">{yours().length}</span>
+                  </header>
                   <div class="wk-yours-row">
                     <For each={yours()}>
                       {(item) => (

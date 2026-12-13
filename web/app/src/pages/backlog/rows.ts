@@ -61,6 +61,13 @@ export function inChip(chip: Chip, i: BacklogItem, ms: BacklogMilestone | undefi
   }
 }
 
+/**
+ * The cards of « À toi »: what waits for a decision of the person, a review or a question the daemon
+ * asks on it (`asked`, keyed `project#id`); a card blocked by another stays in its column.
+ */
+export const decidedByYou = (items: readonly BacklogItem[], asked: ReadonlySet<string>): BacklogItem[] =>
+  items.filter((i) => i.status === "test" || asked.has(`${i.project}#${i.id}`));
+
 /** What waits for the person: their own items, what is ready to review, what they block. */
 export const needsYou = (i: BacklogItem): boolean => {
   const g = groupOf(i);

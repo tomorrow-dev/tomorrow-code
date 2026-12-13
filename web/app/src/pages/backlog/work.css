@@ -822,6 +822,16 @@
     display: none;
   }
 }
+.wk-yours-none {
+  flex: none;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-5);
+  border-bottom: 1px solid var(--border);
+}
+.wk-yours .wk-yours-t {
+  height: auto;
+  padding: 0;
+}
 .wk-yours {
   flex: none;
   display: flex;
@@ -1343,16 +1353,6 @@
   }
 }
 
-.wk-pace {
-  margin: 0 0 var(--s2, 8px);
-}
-.wk-pace summary {
-  cursor: pointer;
-}
-.wk-pace ul {
-  margin: 4px 0 0;
-  padding-left: 16px;
-}
 /* Le graphe : tickets en colonnes par dépendance sur bureau, liste indentée sur mobile. */
 .gr-legend {
   margin: 0 0 var(--sp-3);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
-import { asChip, dueOf, groupOf, inChip, needsYou } from "./rows";
+import { asChip, decidedByYou, dueOf, groupOf, inChip, needsYou } from "./rows";
 import { en, fr } from "./strings";
 import { wen, wfr } from "./workStrings";
 
@@ -124,4 +124,15 @@ describe("the words of the work screens", () => {
       }
     });
   }
+});
+
+describe("decidedByYou", () => {
+  it("keeps a review and an asked question, not a card blocked by another", () => {
+    const review = item({ id: "r", status: "test" });
+    const asked = item({ id: "q", status: "proposed" });
+    const blocked = item({ id: "b", status: "blocked", after: ["r"] });
+    const todo = item({ id: "t", status: "todo", after: ["r"] });
+    const got = decidedByYou([review, asked, blocked, todo], new Set(["p#q"]));
+    expect(got.map((i) => i.id)).toEqual(["r", "q"]);
+  });
 });

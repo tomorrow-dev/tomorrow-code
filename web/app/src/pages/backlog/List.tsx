@@ -41,10 +41,10 @@ export function StatusIcon(props: { item: BacklogItem }) {
 export function ItemBadge(props: { item: BacklogItem; all?: BacklogItem[] }) {
   const badge = (): { tone: string; label: Key; vars?: Record<string, string> } | null => {
     const i = props.item;
-    if (i.status === "blocked") return { tone: "block", label: "wl.blocked" };
-    const waits = i.status === "todo" ? waitsFor(i, props.all ?? []) : [];
+    const waits = i.status === "todo" || i.status === "blocked" ? waitsFor(i, props.all ?? []) : [];
     if (waits.length > 0)
       return { tone: "idea", label: "wl.waits", vars: { what: waits.map(plainText).join(", ") } };
+    if (i.status === "blocked") return { tone: "block", label: "wl.blocked" };
     if (i.status === "test") return { tone: "review", label: "wl.review" };
     if (i.status === "proposed") return { tone: "idea", label: "wk.idea" };
     if (i.assignee === "you" && i.status !== "done") return { tone: "you", label: "wl.turn" };
