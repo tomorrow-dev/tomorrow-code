@@ -540,7 +540,10 @@ impl SettingsFiles {
                     path,
                     anchor: anchor.to_path_buf(),
                 }),
-                Err(error) if error.kind() == ErrorKind::NotFound => {}
+                // A folder on the path that is a file (`.tmrw` masked in a sandbox) is no file
+                // either: 68 sessions of the VPS lost every tool on it.
+                Err(error)
+                    if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
                 Err(error) => {
                     found.unreadable = Some(format!("cannot read {}: {error}", path.display()));
                 }

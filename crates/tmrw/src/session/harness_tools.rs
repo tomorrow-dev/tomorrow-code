@@ -270,14 +270,11 @@ impl Tool for Review {
             }
             let mut reports = Vec::new();
             let mut blocked = false;
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let task = tmrw_core::cold_review_task(&cwd).await;
             for judge in judges {
                 let report = forker
-                    .fork(
-                        &judge,
-                        "Cold review",
-                        tmrw_core::COLD_REVIEW_TASK.into(),
-                        Steering::default(),
-                    )
+                    .fork(&judge, "Cold review", task.clone(), Steering::default())
                     .await
                     .unwrap_or_else(|error| format!("The review failed: {error}"));
                 blocked |= !tmrw_core::review_approves(&report);

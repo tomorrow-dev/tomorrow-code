@@ -40,13 +40,55 @@ const ROUNDS: u32 = 1;
 pub const REVIEWING: &str = "session.cold_review";
 const JUDGE_LIMIT: Duration = Duration::from_secs(600);
 
-pub const TASK: &str = "Review the change made in this repository since its base: the diff from the \
-merge-base with the target branch (`git diff $(git merge-base HEAD origin/main)`, plus untracked \
-files). You know nothing of how it was made. Read the diff and the code it touches; do not build \
-nor run the tests: the verification below already ran on this exact state of the files. Your \
-final report starts with one line, `VERDICT: ok` or `VERDICT: block`, followed by the findings. \
-Block only on what the diff does: with no change to judge, or about the repository itself (its \
-remote, its setup), answer `VERDICT: ok` and say it as a remark.";
+/// The task of a cold reviewer on the diff of the working copy since `base` (a ref): from its
+/// merge-base with HEAD, plus the untracked files; with no base, the uncommitted changes alone.
+pub fn task(base: Option<&str>) -> String {
+    let diff = match base {
+        Some(base) => format!(
+            "the diff from the merge-base with `{base}` (`git diff $(git merge-base HEAD {base})`, plus untracked files)"
+        ),
+        None => "the uncommitted changes (`git diff HEAD`, plus untracked files)".to_owned(),
+    };
+    format!(
+        "Review the change made in this repository since its base: {diff}. You know nothing of how it \
+was made. Read the diff and the code it touches; do not build nor run the tests: the verification \
+below already ran on this exact state of the files. Your final report starts with one line, \
+`VERDICT: ok` or `VERDICT: block`, followed by the findings. Block only on what the diff does: \
+with no change to judge, or about the repository itself (its remote, its setup), answer \
+`VERDICT: ok` and say it as a remark."
+    )
+}
+
+/// The ref the diff of `root` starts from: the default branch of `origin`, else `origin/main` or
+/// `origin/master`, else the local `main` or `master`; `None` when none exists. A repository
+/// without remote has no `origin/main` (1 250 « Not a valid object name origin/main » in the
+/// reviews of the VPS when the task named it).
+pub async fn diff_base(root: &Path) -> Option<String> {
+    if let Some(head) = git_text(
+        root,
+        &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+    )
+    .await
+    .map(|text| text.trim().to_owned())
+    .filter(|name| !name.is_empty())
+    {
+        return Some(head);
+    }
+    for candidate in ["origin/main", "origin/master", "main", "master"] {
+        if git_text(root, &["rev-parse", "--verify", "--quiet", candidate])
+            .await
+            .is_some()
+        {
+            return Some(candidate.to_owned());
+        }
+    }
+    None
+}
+
+/// The task of a cold reviewer of the working copy `root`, on the diff since its base.
+pub async fn cold_review_task(root: &Path) -> String {
+    task(diff_base(root).await.as_deref())
+}
 
 /// The visual mode of the cold reviewer, for a change of the interface: it judges the captures of
 /// the result, in a fresh context, with the card and the reference mockup only.
@@ -412,15 +454,19 @@ impl Session {
             };
             let mut blocking = Vec::new();
             if trigger.is_some() {
+                let task = match &root {
+                    Some(root) => cold_review_task(root).await,
+                    None => self::task(None),
+                };
                 let task = match &checked {
                     Some(checked) => format!(
-                        "{TASK}\n\nVerification `{}` on this state: {}.\n{}",
+                        "{task}\n\nVerification `{}` on this state: {}.\n{}",
                         checked.command(),
                         if checked.passed() { "passed" } else { "failed" },
                         checked.tail()
                     ),
                     None => format!(
-                        "{TASK}\n\nNo verification is available for this state: do not run one, judge the diff."
+                        "{task}\n\nNo verification is available for this state: do not run one, judge the diff."
                     ),
                 };
                 for judge in judges {
@@ -662,6 +708,19 @@ mod tests {
         assert!(!beside_the_diff(
             "VERDICT: block\n`parse` panics on empty input."
         ));
+    }
+
+    #[tokio::test]
+    async fn the_diff_of_a_repository_without_remote_starts_from_its_local_branch() {
+        let dir = repository();
+        let root = dir.path();
+        git(root, &["branch", "-M", "main"]);
+        git(root, &["checkout", "-qb", "step"]);
+        assert_eq!(super::diff_base(root).await.as_deref(), Some("main"));
+        let task = super::cold_review_task(root).await;
+        assert!(task.contains("git merge-base HEAD main"), "{task}");
+        assert!(!task.contains("origin/main"), "{task}");
+        assert!(super::task(None).contains("git diff HEAD"));
     }
 
     #[test]

@@ -62,6 +62,8 @@ const COMMIT_BASE: &str = "commit_base";
 /// The answer « Les mettre de côté »: a named stash, never lost.
 const STASH_BASE: &str = "stash_base";
 /// How the executor names its work to the person.
+/// The file of the folder of a node where its session writes the report of its mission.
+const MISSION_REPORT: &str = "mission-report.json";
 const NAMING: &str = "\n\nWhen you name a ticket or a step to the person (a commit, a message, a question), cite its title, never its id alone nor the heading `# Task`.";
 /// ADR 0023, organisation: a task list only for work of three actions or more, and subagents only
 /// where they pay. A task left open still sends the node back to its executor.
@@ -1080,13 +1082,19 @@ impl Executor {
             .worktree
             .as_ref()
             .map_or_else(|| self.root_of(node), PathBuf::from);
-        let file = review::side_file(&self.journal, "mission-report", node.id.0);
-        if let Some(report) = std::fs::read_to_string(&file)
-            .ok()
-            .and_then(|text| serde_json::from_str::<tmrw_store::MissionReport>(&text).ok())
-        {
-            ledger.file_report(&mission, &card.id, &report)?;
-            let _ = std::fs::remove_file(&file);
+        // The report in the folder of the node, else beside the journal where a session started
+        // before the folder existed wrote it.
+        for file in [
+            review::node_dir(&self.journal, node.id.0).join(MISSION_REPORT),
+            review::side_file(&self.journal, "mission-report", node.id.0),
+        ] {
+            if let Some(report) = std::fs::read_to_string(&file)
+                .ok()
+                .and_then(|text| serde_json::from_str::<tmrw_store::MissionReport>(&text).ok())
+            {
+                ledger.file_report(&mission, &card.id, &report)?;
+                let _ = std::fs::remove_file(&file);
+            }
         }
         // A decision the executor could not take back waits for the person: not a failure.
         if let Some((index, decision)) = self.irreversible_asked(node) {
@@ -4305,6 +4313,10 @@ impl Executor {
                     level => level.session_mode(),
                 };
                 args.push(format!("--permission-mode={mode}"));
+                // Its sessions read and write the folder of the node: their report goes there.
+                let folder = review::node_dir(&self.journal, node.id.0);
+                let _ = std::fs::create_dir_all(&folder);
+                args.push(format!("--add-dir={}", folder.display()));
                 workflow = true;
             }
             NodeKind::Review => {
@@ -4438,7 +4450,9 @@ impl Executor {
         prompt.push_str(&Self::milestone(cwd));
         prompt.push_str(&format!(
             "\n\nBefore you stop, write your report as JSON {{\"facts\": [], \"decisions\": [], \"dead_ends\": []}} to `{}`, whole, with the Write tool: it does not exist yet, no need to read it first.",
-            review::side_file(&self.journal, "mission-report", node.id.0).display()
+            review::node_dir(&self.journal, node.id.0)
+                .join(MISSION_REPORT)
+                .display()
         ));
         let report = review::side_file(&self.journal, "report", node.id.0);
         if let Ok(text) = std::fs::read_to_string(&report) {

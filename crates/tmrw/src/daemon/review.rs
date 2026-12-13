@@ -1097,6 +1097,14 @@ pub(super) fn bring_base(worktree: &Path) -> BaseMerge {
 }
 
 /// The file next to the journal where a node keeps `what`, as text.
+/// The folder of the node `node` its sessions may read and write (`--add-dir`): the files the
+/// engine reads back from them, the report of the mission first. A side file beside the journal
+/// was out of reach of a session whose machine blocks what lies outside its working directories
+/// (98 reads and writes refused on the VPS).
+pub(super) fn node_dir(journal: &Path, node: i64) -> PathBuf {
+    journal.with_file_name("nodes").join(node.to_string())
+}
+
 pub(super) fn side_file(journal: &Path, what: &str, node: i64) -> PathBuf {
     journal.with_file_name(format!("{what}-{node}.txt"))
 }

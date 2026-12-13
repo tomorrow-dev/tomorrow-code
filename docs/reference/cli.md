@@ -2079,6 +2079,7 @@ tmrw workflow [OPTIONS] <SCRIPT>
 | `--resume` | `<RUN_ID>` |  |  | Reuse the calls of a stopped run, up to the first that changed |
 | `--bg` |  |  |  | Run it as a job of the daemon |
 | `--permission-mode` | `<MODE>` |  |  | The `--permission-mode` every `agent()` starts in: the engine sets it from the level of the project, since a session of a worktree has no one to answer |
+| `--add-dir` | `<DIR>` |  |  | A folder every `agent()` may read and write beside its working directory: the engine gives the folder of the step, where its session writes its report |
 
 ## tmrw respawn
 

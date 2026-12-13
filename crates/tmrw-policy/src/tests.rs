@@ -1639,6 +1639,17 @@ fn an_unreadable_settings_path_blocks_every_call() {
     assert!(is_deny(&read(&policy, "a")));
 }
 
+#[test]
+fn a_settings_folder_that_is_a_file_is_no_settings_and_blocks_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    // `.tmrw` is a file: `.tmrw/plugins.local.json` reads as « Not a directory ».
+    std::fs::write(dir.path().join(".tmrw"), "").unwrap();
+    let mut policy = Policy::new(Mode::BypassPermissions, dir.path(), None);
+    policy.load_settings(&dir.path().join("config"));
+    assert!(!is_deny(&read(&policy, "a")));
+    assert!(!is_deny(&bash(&policy, "ls")));
+}
+
 // --- messages ---------------------------------------------------------------------------------
 
 #[test]

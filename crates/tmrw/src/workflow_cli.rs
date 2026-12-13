@@ -46,6 +46,10 @@ pub struct WorkflowArgs {
     /// the project, since a session of a worktree has no one to answer
     #[arg(long, value_name = "MODE")]
     pub permission_mode: Option<String>,
+    /// A folder every `agent()` may read and write beside its working directory: the engine
+    /// gives the folder of the step, where its session writes its report
+    #[arg(long = "add-dir", value_name = "DIR")]
+    pub add_dir: Vec<PathBuf>,
 }
 
 impl WorkflowArgs {
@@ -60,6 +64,9 @@ impl WorkflowArgs {
         }
         if let Some(mode) = &self.permission_mode {
             argv.push(format!("--permission-mode={mode}"));
+        }
+        for dir in &self.add_dir {
+            argv.push(format!("--add-dir={}", dir.display()));
         }
         argv
     }
@@ -121,11 +128,12 @@ impl WorkflowArgs {
             journal: Mutex::new(journal),
             run: run.clone(),
         };
-        let launcher = Children::new(
+        let mut launcher = Children::new(
             cwd,
             self.permission_mode.clone(),
             dirs.data().join("journal.db"),
         );
+        launcher.add_dir = self.add_dir.clone();
         let runner = WorkflowRunner::new(&launcher, &log, prior);
         let stop = StopSignal::new();
         let outcome = tokio::select! {
@@ -188,6 +196,8 @@ impl CallLog for Journaled {
 struct Children {
     cwd: PathBuf,
     permission_mode: Option<String>,
+    /// The folders each agent may read and write beside its working directory.
+    add_dir: Vec<PathBuf>,
     /// The journal, and the session of the daemon this run is the node of: its children are the
     /// sessions the page of that session tells.
     journal: PathBuf,
@@ -201,6 +211,7 @@ impl Children {
         Self {
             cwd,
             permission_mode,
+            add_dir: Vec::new(),
             journal,
             parent: std::env::var("TMRW_JOB_ID").ok(),
             places: Semaphore::new(cores.saturating_sub(2).clamp(1, 16)),
@@ -313,6 +324,10 @@ impl Children {
         }
         if let Some(mode) = &self.permission_mode {
             argv.insert(3, format!("--permission-mode={mode}"));
+        }
+        // Right after `-p`: an option of several values is never last before the prompt.
+        for dir in &self.add_dir {
+            argv.insert(1, format!("--add-dir={}", dir.display()));
         }
         if let Some(parent) = &self.parent {
             let child = crate::session::uuid();
