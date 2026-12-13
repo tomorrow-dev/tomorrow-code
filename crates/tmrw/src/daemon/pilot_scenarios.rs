@@ -1214,8 +1214,8 @@ fn a_decision_answered_with_a_note_only_records_the_note() {
 }
 
 /// 28. `tmrw daemon stop` without `--keep-workers` ends the session of a step: the card it leaves
-/// reads interrupted by the service, never stopped by the person (5xmo), so at the next start the
-/// step goes on in its own node and worktree, as after an update, never from a new plan.
+///     reads interrupted by the service, never stopped by the person (5xmo), so at the next start the
+///     step goes on in its own node and worktree, as after an update, never from a new plan.
 #[test]
 fn a_step_cut_by_daemon_stop_goes_on_without_a_new_plan() {
     let mut bench = Bench::new();
