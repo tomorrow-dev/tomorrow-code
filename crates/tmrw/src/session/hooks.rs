@@ -35,6 +35,8 @@ pub struct HookSources<'a> {
     pub config_dir: Option<&'a Path>,
     /// `~/.config/tmrw`.
     pub tmrw_dir: Option<&'a Path>,
+    /// The machine's managed policy folder ([`tmrw_context::managed_dir`]); `None` reads none.
+    pub managed: Option<&'a Path>,
     /// `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`, or the default.
     pub stop_continuations: u32,
     /// What hears each hook run, for `--include-hook-events`.
@@ -150,10 +152,10 @@ impl ToolHooks {
             Source::Project => 1,
             Source::Local | Source::Cli => 2,
         });
-        let managed =
-            std::fs::read_to_string(tmrw_context::managed_dir().join("managed-settings.json"))
-                .ok()
-                .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+        let managed = sources
+            .managed
+            .and_then(|dir| std::fs::read_to_string(dir.join("managed-settings.json")).ok())
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok());
         // `allowManagedHooksOnly`: only the managed hooks and the plugins it enables run.
         let managed_only = managed
             .as_ref()
@@ -1148,6 +1150,7 @@ mod tests {
             home: None,
             config_dir: Some(&config),
             tmrw_dir: None,
+            managed: None,
             stop_continuations: tmrw_hooks::STOP_CONTINUATIONS,
             observer: None,
             held_back: &held_back,

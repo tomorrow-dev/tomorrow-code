@@ -136,6 +136,7 @@ pub fn plugin_lsp_servers(
         &plugins::PluginSources {
             config_dir: claude_dir,
             tmrw_dir: Some(tmrw_dir),
+            managed: Some(managed_dir()),
             root: cwd,
             cwd,
             dirs: &[],
@@ -159,6 +160,7 @@ pub fn plugin_parts(
         &plugins::PluginSources {
             config_dir: Some(claude_dir),
             tmrw_dir: Some(tmrw_dir),
+            managed: Some(managed_dir()),
             root,
             cwd: root,
             dirs: &[],
@@ -529,6 +531,7 @@ impl Harness {
             &plugins::PluginSources {
                 config_dir: found_config,
                 tmrw_dir: found_tmrw,
+                managed: Some(managed_dir()),
                 root: &project_root,
                 cwd: &env.cwd,
                 dirs: &plugin_dirs,
@@ -764,6 +767,7 @@ impl Harness {
                 home: home.as_deref(),
                 config_dir: found_config,
                 tmrw_dir: found_tmrw,
+                managed: Some(managed_dir()),
                 stop_continuations: env
                     .vars
                     .get("CLAUDE_CODE_STOP_HOOK_BLOCK_CAP")
@@ -1124,6 +1128,7 @@ impl Harness {
                     &plugins::PluginSources {
                         config_dir: config.as_deref(),
                         tmrw_dir: tmrw.as_deref(),
+                        managed: Some(managed_dir()),
                         root: &root,
                         cwd: &cwd,
                         dirs: &dirs,

@@ -35,6 +35,8 @@ pub struct PluginSources<'a> {
     pub config_dir: Option<&'a Path>,
     /// `~/.config/tmrw`, where `tmrw plugin` installs plugins and whose settings enable them.
     pub tmrw_dir: Option<&'a Path>,
+    /// The machine's managed policy folder ([`tmrw_context::managed_dir`]); `None` reads none.
+    pub managed: Option<&'a Path>,
     /// The project root: its own installs win over the user's.
     pub root: &'a Path,
     /// What a relative `--plugin-dir` is relative to.
@@ -191,8 +193,9 @@ impl Plugins {
             choices.add(file.json());
         }
         // The machine's administrator imposes plugins: the most specific level.
-        if let Ok(managed) =
-            std::fs::read_to_string(tmrw_context::managed_dir().join("managed-settings.json"))
+        if let Some(managed) = sources
+            .managed
+            .and_then(|dir| std::fs::read_to_string(dir.join("managed-settings.json")).ok())
         {
             choices.add(&managed);
         }
@@ -310,6 +313,7 @@ pub(crate) fn method_of(
         &PluginSources {
             config_dir: config_dir.as_deref(),
             tmrw_dir: tmrw_dir.as_deref(),
+            managed: Some(tmrw_context::managed_dir()),
             root,
             cwd: root,
             dirs: &[],

@@ -66,6 +66,7 @@ fn load(
         &PluginSources {
             config_dir: Some(claude),
             tmrw_dir: None,
+            managed: None,
             root: project,
             cwd: project,
             dirs,
