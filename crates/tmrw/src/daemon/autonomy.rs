@@ -895,7 +895,7 @@ impl Executor {
             // count as nothing written and start again in a folder that does not exist.
             JobState::Exited if node.kind == NodeKind::Pr && self.worktree_lost(node).is_some() => {
                 let branch = node.branch.clone().unwrap_or_default();
-                return self.lost_step(node, &card.id, &self.root_of(node), &branch);
+                return self.lost_step(node, &card.id, &self.root_of(node), &branch, None);
             }
             JobState::Exited => {
                 let mut success = !card.failed();
@@ -1621,7 +1621,7 @@ impl Executor {
     fn merge(&mut self, pr: &TaskNode, session: &str) -> Result<(), tmrw_store::Error> {
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
         if let Some(branch) = self.worktree_lost(pr) {
-            return self.lost_step(pr, session, &self.root_of(pr), &branch);
+            return self.lost_step(pr, session, &self.root_of(pr), &branch, None);
         }
         let root = self.delivery_root(pr);
         let mut merged = review::merge(
@@ -1920,13 +1920,15 @@ impl Executor {
     }
 
     /// The worktree of `pr` and its branch are gone: a step whose archive brings nothing more to
-    /// the main branch is satisfied by it; else the person relaunches or abandons it from « À toi ».
+    /// the main branch is satisfied by it; else the person relaunches or abandons it from « À toi »,
+    /// told why the last relaunch failed (`relaunch`) when it did.
     fn lost_step(
         &mut self,
         pr: &TaskNode,
         session: &str,
         root: &Path,
         branch: &str,
+        relaunch: Option<&str>,
     ) -> Result<(), tmrw_store::Error> {
         let archive = review::archived(root, branch);
         if archive
@@ -1945,7 +1947,13 @@ impl Executor {
         let id = crate::session::uuid();
         let now = now_secs() * 1000;
         // The git reference of the archive is a detail, out of the question the person reads.
-        let context = archive.map(|name| format!("Archive git de l'étape : {name}"));
+        let context = [
+            relaunch.map(|why| format!("La relance a échoué : {why}")),
+            archive.map(|name| format!("Archive git de l'étape : {name}")),
+        ]
+        .into_iter()
+        .flatten()
+        .reduce(|a, b| format!("{a}\n{b}"));
         Journal::open(&self.journal)?.record_inbox(&InboxEntry {
             id: id.clone(),
             session: SessionId(pr.session_id.clone().unwrap_or_default()),
@@ -2063,15 +2071,29 @@ impl Executor {
     fn settle_lost(&mut self, node: &TaskNode, branch: &str, choice: Option<&str>) {
         let _ = std::fs::remove_file(review::side_file(&self.journal, "merge-error", node.id.0));
         let session = node.session_id.clone().unwrap_or_default();
-        let relaunched = choice != Some(ABANDON)
-            && node.worktree.as_deref().is_some_and(|worktree| {
-                // Its work comes back when a branch or an archive still holds it, else from nothing.
-                let (root, worktree) = (self.root_of(node), Path::new(worktree));
-                review::restore_worktree(&root, worktree, branch)
-                    || review::renew_worktree(&root, worktree, branch).is_ok()
-            });
-        if relaunched {
-            let _ = self.graph.requeue(node.id);
+        if choice != Some(ABANDON) {
+            let root = self.root_of(node);
+            // Its work comes back when a branch, an archive or the remote still holds it, else
+            // from nothing.
+            let relaunched = match node.worktree.as_deref().map(Path::new) {
+                Some(worktree) if review::restore_worktree(&root, worktree, branch) => Ok(()),
+                Some(worktree) => review::renew_worktree(&root, worktree, branch),
+                None => Err("the step has no worktree to start again in".to_owned()),
+            };
+            match relaunched {
+                Ok(()) => {
+                    let _ = self.graph.requeue(node.id);
+                }
+                // The person asked for it: never an abandon they did not choose, the question
+                // comes back with why.
+                Err(why) => {
+                    self.log_line(&format!(
+                        "[autonomy] node {} was not relaunched: {why}",
+                        node.id.0
+                    ));
+                    let _ = self.lost_step(node, &session, &root, branch, Some(&why));
+                }
+            }
             return;
         }
         let _ = self.graph.finish(
@@ -3596,7 +3618,7 @@ impl Executor {
         let id = crate::session::uuid();
         if let Some(branch) = self.worktree_lost(node) {
             let session = node.session_id.clone().unwrap_or_default();
-            return self.lost_step(node, &session, &self.root_of(node), &branch);
+            return self.lost_step(node, &session, &self.root_of(node), &branch, None);
         }
         let place = self.places.remove(node.id);
         let cwd = Self::cwd_of(node, place.as_ref(), &self.root_of(node));

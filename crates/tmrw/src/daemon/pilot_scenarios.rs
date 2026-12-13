@@ -1043,5 +1043,92 @@ fn two_steps_of_a_ticket_asking_the_same_thing_keep_each_their_question() {
     }
 }
 
+/// 26. The person relaunches a lost step and the relaunch itself fails: the question comes back
+/// with why, the step is never abandoned behind their back. A branch only `origin` still holds
+/// brings the worktree back.
+#[test]
+fn a_lost_step_whose_relaunch_fails_is_asked_again_with_why() {
+    let mut bench = Bench::new();
+    let id = bench.item("Relaunch fails", &[]);
+    let step = bench.file(&id);
+    bench.work(step);
+    let node = bench.node(step);
+    let tree = node.worktree.clone().unwrap();
+    let branch = node.branch.clone().unwrap();
+    git(&bench.root, &["worktree", "remove", "--force", &tree]).unwrap();
+    git(&bench.root, &["branch", "-D", &branch]).unwrap();
+    bench.end(step, false, None);
+    bench.beat();
+    let lost = |bench: &Bench| {
+        Journal::open(&bench.journal)
+            .unwrap()
+            .inbox_pending(0, 500)
+            .unwrap()
+            .entries
+            .into_iter()
+            .find(|entry| entry.question["lost"].is_string())
+    };
+    let entry = lost(&bench).expect("the lost work is asked to the person");
+    // Something in the way: the worktree cannot be made again.
+    std::fs::write(&tree, "in the way").unwrap();
+    Journal::open(&bench.journal)
+        .unwrap()
+        .record_inbox(&InboxEntry {
+            state: InboxState::Settled,
+            answer: Some(json!({ "choice": RELAUNCH })),
+            ..entry
+        })
+        .unwrap();
+    bench.executor.settle_grants();
+    assert_ne!(bench.node(step).state, NodeState::Failed, "not abandoned");
+    let again = lost(&bench).expect("asked again");
+    assert!(
+        again.question["context"]
+            .as_str()
+            .is_some_and(|context| context.contains("La relance a échoué")),
+        "{}",
+        again.question
+    );
+
+    // The branch only `origin` holds comes back.
+    let origin = bench.dir.path().join("origin.git");
+    git(
+        bench.dir.path(),
+        &["init", "-q", "--bare", origin.to_str().unwrap()],
+    )
+    .unwrap();
+    git(
+        &bench.root,
+        &["remote", "add", "origin", origin.to_str().unwrap()],
+    )
+    .unwrap();
+    git(&bench.root, &["branch", "remote-only"]).unwrap();
+    let tree = bench.dir.path().join("trees").join("remote-only");
+    git(
+        &bench.root,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            tree.to_str().unwrap(),
+            "remote-only",
+        ],
+    )
+    .unwrap();
+    std::fs::write(tree.join("remote.txt"), "remote\n").unwrap();
+    git(&tree, &["add", "."]).unwrap();
+    git(&tree, &["commit", "-qm", "remote work"]).unwrap();
+    git(&bench.root, &["push", "-q", "origin", "remote-only"]).unwrap();
+    git(&bench.root, &["fetch", "-q", "origin"]).unwrap();
+    git(
+        &bench.root,
+        &["worktree", "remove", "--force", tree.to_str().unwrap()],
+    )
+    .unwrap();
+    git(&bench.root, &["branch", "-D", "remote-only"]).unwrap();
+    assert!(review::restore_worktree(&bench.root, &tree, "remote-only"));
+    assert!(tree.join("remote.txt").is_file());
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

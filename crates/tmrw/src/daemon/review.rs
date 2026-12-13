@@ -499,15 +499,24 @@ fn off_branch_cause(root: &Path) -> String {
 
 /// Puts the worktree of a step back at `worktree` from its `branch`, when the folder is gone but
 /// the branch stays, or comes back from its archive under `refs/archive/` (a cleanup by hand that
-/// saved the work) when that archive brings something to the main branch; whether it did.
+/// saved the work) or from the branch of the same name on `origin`, when that brings something to
+/// the main branch; whether it did.
 pub(super) fn restore_worktree(root: &Path, worktree: &Path, branch: &str) -> bool {
     let _ = run_git(root, &["worktree", "prune"]);
     let heads = format!("refs/heads/{branch}");
+    let remote = format!("refs/remotes/origin/{branch}");
     let kept = run_git(root, &["rev-parse", "--verify", "--quiet", &heads]).is_ok()
-        || archived(root, branch).is_some_and(|archive| {
-            !brings_nothing_to(root, &archive)
-                && run_git(root, &["branch", branch, &archive]).is_ok()
-        });
+        || archived(root, branch)
+            .into_iter()
+            .chain(
+                run_git(root, &["rev-parse", "--verify", "--quiet", &remote])
+                    .is_ok()
+                    .then_some(remote),
+            )
+            .any(|saved| {
+                !brings_nothing_to(root, &saved)
+                    && run_git(root, &["branch", branch, &saved]).is_ok()
+            });
     kept && run_git(
         root,
         &[
