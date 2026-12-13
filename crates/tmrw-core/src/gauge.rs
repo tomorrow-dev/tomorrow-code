@@ -119,7 +119,8 @@ pub struct WindowPace {
 
 impl WindowPace {
     /// The windows `quota` reports, at `now` (Unix seconds). A window without its reset has no
-    /// pace.
+    /// pace; one whose reset has passed is open again, whatever the last response said of it,
+    /// refused or full: it is left out until a response says where the new one stands.
     pub fn of(quota: &Quota, now: u64) -> Vec<Self> {
         [
             (QuotaWindow::FiveHour, &quota.five_hour),
@@ -131,7 +132,7 @@ impl WindowPace {
     }
 
     fn reported(window: QuotaWindow, reported: &Window, now: u64) -> Option<Self> {
-        let reset = reported.reset?;
+        let reset = reported.reset.filter(|reset| *reset > now)?;
         let length = window.length();
         let opened = reset.saturating_sub(length);
         let gone = now.saturating_sub(opened).min(length);
@@ -144,10 +145,8 @@ impl WindowPace {
             expected: Gauge::share(gone, length)?,
             reset,
             limit_at,
-            limited: reported
-                .status
-                .as_deref()
-                .is_some_and(|status| status != "allowed"),
+            // `allowed_warning` only warns: the provider still serves the window.
+            limited: reported.status.as_deref() == Some("rejected"),
         })
     }
 
@@ -182,8 +181,14 @@ impl WindowPace {
 
     /// Whether work waits for the reset: the provider refuses the window, or it is used past
     /// [`SPENT_AT`]. Short of that, work slows down ([`Self::share_to_keep`]), it never stops.
+    /// It lasts until [`Self::reset`] only: past it, [`Self::of`] no longer reports the window.
     pub fn spent(&self) -> bool {
         self.limited || self.used.used >= SPENT_AT
+    }
+
+    /// The provider refuses the window now.
+    pub fn limited(&self) -> bool {
+        self.limited
     }
 
     /// The share of its places work keeps so that the use reaches [`SPENT_AT`] of the window
@@ -320,7 +325,7 @@ mod tests {
             }),
             ..quota(0.0, 0)
         };
-        let pace = &WindowPace::of(&early, now)[1];
+        let pace = &WindowPace::of(&early, now)[0];
         assert!(pace.limit_before_reset().is_some());
         assert!(!pace.runs_out());
         assert_eq!(pace.share_to_keep(), 1.0);
@@ -341,7 +346,7 @@ mod tests {
         };
         // 76 % used with three of seven days left (sam-token on 2026-12-13): a third of the
         // places brings the use to 95 % right at the reset.
-        let pace = &WindowPace::of(&seven_day(0.76, now + 3 * 24 * 3600), now)[1];
+        let pace = &WindowPace::of(&seven_day(0.76, now + 3 * 24 * 3600), now)[0];
         assert!(pace.limit_before_reset().is_some() && !pace.spent());
         let share = pace.share_to_keep();
         assert!((0.3..0.36).contains(&share), "{share}");
@@ -353,6 +358,28 @@ mod tests {
         let spent = &WindowPace::of(&quota(0.96, now + 3600), now)[0];
         assert!(spent.spent());
         assert_eq!(spent.share_to_keep(), 0.0);
+    }
+
+    #[test]
+    fn a_spent_or_refused_window_stops_work_only_until_its_reset() {
+        let now = 10_000_000;
+        let refused = |status: &str, reset| Quota {
+            seven_day: Some(Window {
+                utilization: 0.77,
+                reset: Some(reset),
+                status: Some(status.into()),
+            }),
+            ..quota(0.96, now - 60)
+        };
+        // sam-token on 2026-12-13: a 5h window spent before its reset, an hour ago, and a 7d
+        // window that only warns. Nothing stops the work any more.
+        let windows = WindowPace::of(&refused("allowed_warning", now + 3 * 24 * 3600), now);
+        assert_eq!(windows.len(), 1);
+        assert_eq!(windows[0].window(), QuotaWindow::SevenDay);
+        assert!(!windows[0].spent() && !windows[0].limited());
+        // A refusal holds until the reset, not after.
+        assert!(WindowPace::of(&refused("rejected", now + 3600), now)[0].spent());
+        assert!(WindowPace::of(&refused("rejected", now), now).is_empty());
     }
 
     #[test]

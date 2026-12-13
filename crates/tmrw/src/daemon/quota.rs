@@ -505,6 +505,85 @@ pub(super) async fn run(steward: Arc<Steward>, jobs: Arc<Jobs>, registry: PathBu
     }
 }
 
+/// How old the last word on the windows of an account may grow, while work waits for them, before
+/// the daemon asks the provider instead of believing it.
+pub(super) const STALE: Duration = Duration::from_secs(15 * 60);
+/// The model of the request that only reads the windows: the cheapest one.
+const PROBE_MODEL: &str = "claude-haiku-5-5";
+
+/// The windows of an account are only read off the responses to its requests: a pilot that waits
+/// for them sends none, and would wait on a frozen word for ever. The probe asks the provider
+/// where they stand, by a request of one token, when the last word is older than [`STALE`].
+pub(super) struct Probe {
+    registry: AccountRegistry,
+    /// When the last probe left: a failed one is not sent again before [`STALE`] either.
+    sent: Option<std::time::Instant>,
+}
+
+impl Probe {
+    pub(super) fn new(registry: AccountRegistry) -> Self {
+        Self {
+            registry,
+            sent: None,
+        }
+    }
+
+    /// The default subscription account of the provider whose quota is older than [`STALE`] at
+    /// `now_ms`, unless a probe left less than [`STALE`] ago.
+    fn due(&self, now_ms: u64) -> Option<tmrw_provider::Account> {
+        if self.sent.is_some_and(|sent| sent.elapsed() < STALE) {
+            return None;
+        }
+        let registry = self.registry.load().ok()?;
+        let account = registry.default_of(PROVIDER)?;
+        let seen = account.quota.as_ref().map_or(0, |quota| quota.updated_at);
+        (account.method == Method::Oauth && now_ms.saturating_sub(seen) >= STALE.as_millis() as u64)
+            .then(|| account.clone())
+    }
+
+    /// Sends the probe in the background when it is due; the provider stores what the response
+    /// says of the windows.
+    pub(super) fn refresh(&mut self, now_ms: u64) {
+        let Some(account) = self.due(now_ms) else {
+            return;
+        };
+        self.sent = Some(std::time::Instant::now());
+        let registry = self.registry.clone();
+        tokio::spawn(async move {
+            use futures::StreamExt;
+            use tmrw_provider::{
+                AccountPlan, AnthropicConfig, AnthropicProvider, ContentBlock, Message, Provider,
+                Request, Role,
+            };
+            let name = account.name.clone();
+            let provider = AnthropicProvider::with_config(AnthropicConfig {
+                accounts: AccountPlan::new(vec![account], registry),
+                ..AnthropicConfig::default()
+            });
+            let request = Request {
+                model: PROBE_MODEL.to_owned(),
+                messages: vec![
+                    Message {
+                        role: Role::User,
+                        content: vec![ContentBlock::text("ok".to_owned())],
+                    }
+                    .into(),
+                ]
+                .into(),
+                max_tokens: 1,
+                ..Request::default()
+            };
+            let mut stream = provider.stream(request);
+            while let Some(event) = stream.next().await {
+                if let Err(error) = event {
+                    tracing::info!(account = %name, "quota probe: {}", error.message);
+                    break;
+                }
+            }
+        });
+    }
+}
+
 /// Unix seconds.
 pub(super) fn now() -> u64 {
     std::time::SystemTime::now()
@@ -689,6 +768,27 @@ mod tests {
         assert_eq!(steward.pick(&full, 0), Ok(Some("pro".into())));
         let fresh = [room("perso", true, 0.2, 0)];
         assert_eq!(steward.pick(&fresh, 0), Ok(None));
+    }
+
+    #[test]
+    fn a_word_on_the_windows_older_than_a_quarter_of_an_hour_is_asked_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("accounts.json");
+        std::fs::write(
+            &path,
+            r#"{"version":1,"default":{"anthropic":"perso"},"accounts":[{"provider":"anthropic","name":"perso","method":"oauth","source":"tmrw","path":"x","quota":{"updated_at":1000000,"status":"allowed_warning","seven_day":{"utilization":0.77,"reset":90000,"status":"allowed_warning"}}}]}"#,
+        )
+        .unwrap();
+        let mut probe = Probe::new(AccountRegistry::new(&path));
+        let stale = 1_000_000 + STALE.as_millis() as u64;
+        assert!(probe.due(stale - 1).is_none(), "still fresh");
+        assert_eq!(
+            probe.due(stale).map(|account| account.name),
+            Some("perso".into())
+        );
+        // Sent: a probe that brings nothing back is not sent again within the quarter.
+        probe.sent = Some(std::time::Instant::now());
+        assert!(probe.due(stale * 2).is_none());
     }
 
     #[test]

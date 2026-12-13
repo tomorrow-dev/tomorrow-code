@@ -103,6 +103,8 @@ pub(super) struct Executor {
     models: tmrw_core::RoleModels,
     /// The queue « after the reopening »: the account the next item starts on.
     quota: Option<Arc<super::quota::Steward>>,
+    /// Asks the provider where the windows stand while the pilot waits for them; unset in tests.
+    probe: Option<super::quota::Probe>,
     /// The account the nodes start on while the default one is full.
     account: Option<String>,
     /// When the periodic sweep of the idle build caches last ran.
@@ -231,6 +233,7 @@ impl Executor {
             fast: true,
             models: tmrw_core::RoleModels::default(),
             quota: None,
+            probe: None,
             account: None,
             swept: Instant::now(),
             trust: None,
@@ -263,6 +266,9 @@ impl Executor {
     }
 
     pub(super) fn with_quota(mut self, quota: Option<Arc<super::quota::Steward>>) -> Self {
+        self.probe = quota
+            .is_some()
+            .then(|| super::quota::Probe::new(self.registry.clone()));
         self.quota = quota;
         self
     }
@@ -353,11 +359,12 @@ impl Executor {
                 .and_then(|journal| journal.inbox_pending(0, 500))
                 .map(|page| page.entries)
                 .unwrap_or_default();
-            let quota = load
-                .windows
-                .iter()
-                .find(|pace| pace.spent())
-                .map(|pace| format!("the {} window is spent", pace.window().label()));
+            let quota = load.windows.iter().find(|pace| pace.spent()).map(pause);
+            if quota.is_some()
+                && let Some(probe) = &mut self.probe
+            {
+                probe.refresh(super::quota::now().saturating_mul(1000));
+            }
             let tuning = self.productivity().tuning(
                 self.models.executor_model(),
                 &self
@@ -5489,6 +5496,23 @@ if (
 fn bound(env: &mut Vec<(String, String)>, vars: Vec<(String, String)>) {
     env.retain(|(name, _)| !vars.iter().any(|(bound, _)| bound == name));
     env.extend(vars);
+}
+
+/// Which window the pilot waits for, how full, and when it reopens, in the zone of the machine:
+/// `7d 96 % · 2026-12-16 18:00 UTC`.
+fn pause(pace: &WindowPace) -> String {
+    let reset = jiff::Timestamp::from_second(pace.reset() as i64)
+        .map(|at| {
+            at.to_zoned_datetime(jiff::tz::TimeZone::system())
+                .strftime("%Y-%m-%d %H:%M %Z")
+                .to_string()
+        })
+        .unwrap_or_default();
+    format!(
+        "{} {} % · {reset}",
+        pace.window().label(),
+        pace.used().percent()
+    )
 }
 
 /// What the machine and the subscription say now.
