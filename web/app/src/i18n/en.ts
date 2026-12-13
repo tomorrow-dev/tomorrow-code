@@ -324,8 +324,6 @@ export const en: Record<CoreKey, string> = {
   "pace.quota_budget":
     "Paused: the default account used {a} % of its window, past the {b} % planned. It starts again when it reopens.",
   "pace.hours": "Paused outside its hours ({a}:00 – {b}:00). It starts again at {a}:00.",
-  "pace.day_budget_near": "Day budget at 80 %: ${a} spent of ${b}.",
-  "pace.day_budget_spent": "Day budget: ${a} spent of ${b}.",
   "view.pilot": "Autopilot",
   "view.pilot_pace": "{n} delivered this hour",
   "view.pilot_pace_day": "{n} delivered over 24 h",
