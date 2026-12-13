@@ -62,6 +62,17 @@ impl Write {
     fn refusal(&self) -> Option<&'static str> {
         (self.state == TicketState::Delivered && self.proofs.is_empty()).then_some(UNPROVED)
     }
+
+    /// The comment tmrw keeps on the ticket of an external tool (ADR 0023): where it stands in
+    /// tmrw and what proves the work.
+    fn summary(&self) -> String {
+        let mut summary = format!("**tmrw** : {}", self.state.as_str());
+        for proof in &self.proofs {
+            summary.push_str("\n- ");
+            summary.push_str(&proof.label());
+        }
+        summary
+    }
 }
 
 /// What a session that ended tells the GitHub issue it worked on, through `gh`: a comment with
@@ -727,7 +738,10 @@ impl Synchroniser {
                 file.set_state(&write.reference, write.state).await
             }
             (_, Some(remote)) if TicketSource::id(remote) == write.source => {
-                remote.set_state(&write.reference, write.state).await
+                match remote.set_state(&write.reference, write.state).await {
+                    Ok(()) => remote.report(&write.reference, &write.summary()).await,
+                    failed => failed,
+                }
             }
             _ => return,
         };
