@@ -6,6 +6,7 @@ import { fullDate, when } from "../format";
 import type { DecidedForYou } from "../gen/DecidedForYou";
 import type { Decision } from "../gen/Decision";
 import { say, t } from "../i18n";
+import { plainText } from "../pages/session/md";
 import { Rich } from "../pages/session/Rich";
 import { navigate } from "../router";
 import { Icon } from "../shell/Icon";
@@ -28,11 +29,27 @@ interface Told {
   detail: string | null;
 }
 
-/** « daemon.task_failed<US>id<US>error » and other raw phrases become a sentence a person reads, the error folded. */
-function tell(d: Decision): Told {
-  const raw = d.detail.kind === "notice" ? d.detail.text : d.title;
+/**
+ * « daemon.task_failed<US>id<US>error », the stops of the pilot the daemon writes in English and other raw phrases
+ * become a sentence a person reads, the error folded; an item is named by its title, never by its file. `titleOf`
+ * finds the title of an item from its handle (`ol55-direction-artistique`).
+ */
+function tell(d: Decision, titleOf: (handle: string) => string): Told {
+  const raw = (d.detail.kind === "notice" ? d.detail.text : d.title).trim();
   const [key, , error] = raw.split("\u001f");
   if (key === "daemon.task_failed") return { d, text: t("act.task_failed"), detail: error ?? null };
+  const noCode = /^pilot paused: item (\S+) is done with no code on main$/.exec(raw);
+  if (noCode) return { d, text: t("act.no_code", { what: titleOf(noCode[1] ?? "") }), detail: null };
+  const failing = /^pilot stopped: "(.+)" keeps failing$/.exec(raw);
+  if (failing) return { d, text: t("act.pilot_failing", { what: failing[1] ?? "" }), detail: null };
+  if (raw === "pilot stopped: a question waits for you")
+    return { d, text: t("act.pilot_question"), detail: null };
+  if (raw === "pilot stopped: an irreversible action waits for your decision")
+    return { d, text: t("act.pilot_irreversible"), detail: null };
+  const stopped = /^pilot stopped: (.+)$/.exec(raw);
+  if (stopped) return { d, text: t("act.pilot_stopped"), detail: stopped[1] ?? null };
+  const backlog = /^backlog update: (.+)$/.exec(raw);
+  if (backlog) return { d, text: t("act.backlog_unsaved"), detail: backlog[1] ?? null };
   const text = say(raw);
   const cut = text.indexOf(": ");
   return cut > 0 && text.length > 90
@@ -179,6 +196,15 @@ export default function History() {
     const id = itemOfTicket(d.ticket);
     return items().find((i) => i.id === id && i.project === d.project)?.title ?? t("act.other");
   };
+  /** The title of the item of a handle (`ol55-direction-artistique`), the handle itself when it is not loaded. */
+  const titleOfHandle =
+    (d: Decision) =>
+    (handle: string): string => {
+      const item = items().find(
+        (i) => i.project === d.project && (handle === i.id || handle.startsWith(`${i.id}-`)),
+      );
+      return item ? plainText(item.title) : handle;
+    };
   const groups = (): Group[] => {
     const by = new Map<string, Group>();
     const group = (title: string, at: number): Group => {
@@ -190,7 +216,7 @@ export default function History() {
     for (const d of decided()) group(d.ticket ?? t("act.other"), d.at).decided.push(d);
     const seen = new Set<string>();
     for (const d of [...notices()].sort((a, b) => b.created_at - a.created_at)) {
-      const n = tell(d);
+      const n = tell(d, titleOfHandle(d));
       const title = titleOf(d);
       const key = `${title}\u001f${n.text}`;
       if (seen.has(key)) continue;

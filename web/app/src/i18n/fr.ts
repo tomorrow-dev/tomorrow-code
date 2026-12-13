@@ -205,6 +205,13 @@ export const fr = {
   "act.other": "Hors ticket",
   "act.detail": "Détail",
   "act.task_failed": "L'agent n'a pas pu terminer sa tâche.",
+  "act.no_code":
+    "Autopilot en pause : « {what} » est marqué fait, mais aucun code n'est arrivé sur la branche principale.",
+  "act.pilot_failing": "Autopilot arrêté : « {what} » échoue à chaque essai.",
+  "act.pilot_question": "Autopilot en pause : une question t'attend.",
+  "act.pilot_irreversible": "Autopilot en pause : une action irréversible attend ton accord.",
+  "act.pilot_stopped": "Autopilot arrêté",
+  "act.backlog_unsaved": "Travail n'a pas pu être mis à jour",
   "act.dismiss": "Effacer cette ligne",
   "act.none": "Rien de neuf pour l'instant.",
   "act.running": "Enregistrement…",
