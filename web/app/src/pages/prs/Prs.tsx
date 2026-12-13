@@ -68,6 +68,7 @@ function actionsOf(pr: PullRequest): Act[] {
       id: "open",
       label: t("prs.a.open"),
       run: () => setParam("pr", String(pr.number)),
+      keys: "Enter",
     },
   ];
   if (pr.state === "ready")
@@ -156,7 +157,7 @@ function Line(props: {
 }
 
 export default function Prs() {
-  const menu = useActionMenu<PullRequest>();
+  const menu = useActionMenu<PullRequest>(actionsOf);
   const [data, { refetch }] = createResource(() => ({ p: scopedProject() }), load);
   const items = () => (data()?.items ?? []).filter((p) => inScope(p.project));
   const scoped = () => state.projects.find((p) => p.id === project());

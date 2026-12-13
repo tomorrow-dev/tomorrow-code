@@ -40,6 +40,7 @@ const actionsOf = (p: Project): Act[] => [
     id: "open",
     label: t("set.open"),
     run: () => navigate("/", { project: p.id }),
+    keys: "Enter",
   },
   {
     id: "sandbox",
@@ -115,7 +116,7 @@ export function ProjectsSection() {
   const questions = (project: string) =>
     state.decisions.filter((d) => asksYou(d) && d.project === project).length;
   const projects = () => state.projects.filter((p) => !isCopy(p));
-  const menu = useActionMenu<Project>();
+  const menu = useActionMenu<Project>(actionsOf);
   return (
     <div class="pg-prj">
       <Show when={loadState() === "error"}>

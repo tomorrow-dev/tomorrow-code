@@ -56,8 +56,8 @@ export const sessionOf = (path: string): string | null =>
 function actionsOf(e: TreeEntry, ws: Workspace): Act[] {
   const out: Act[] = [
     e.dir
-      ? { id: "toggle", label: t("code.a.toggle"), run: () => ws.toggleDir(e.path) }
-      : { id: "open", label: t("code.a.open"), run: () => ws.openFile(e.path) },
+      ? { id: "toggle", label: t("code.a.toggle"), run: () => ws.toggleDir(e.path), keys: "Enter" }
+      : { id: "open", label: t("code.a.open"), run: () => ws.openFile(e.path), keys: "Enter" },
     {
       id: "copy",
       label: t("code.a.copy"),
@@ -137,7 +137,7 @@ function Nodes(props: { project: string; dir: string; depth: number; ws: Workspa
 }
 
 export function Files(props: { project: string; ws: Workspace }) {
-  const menu = useActionMenu<TreeEntry>();
+  const menu = useActionMenu<TreeEntry>((e) => actionsOf(e, props.ws));
   return (
     <>
       <Nodes project={props.project} dir="" depth={0} ws={props.ws} menu={menu} />
