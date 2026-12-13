@@ -10,7 +10,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use crate::github::parse_time;
-use crate::tracker::{Endpoint, untrusted};
+use crate::tracker::{Endpoint, is_summary, summary_body, untrusted};
 use crate::{
     Error, Keyring, NewTicket, Objective, Snapshot, Ticket, TicketEdit, TicketRef, TicketSource,
     TicketState,
@@ -422,11 +422,56 @@ impl TicketSource for JiraSource {
         .await
         .map(drop)
     }
+
+    async fn report(&mut self, ticket: &TicketRef, summary: &str) -> Result<(), Error> {
+        let path = format!("/rest/api/3/issue/{}/comment", Self::key(ticket));
+        let comments = self
+            .call(reqwest::Method::GET, &format!("{path}?maxResults=100"), None)
+            .await?;
+        let body = json!({ "body": document(&summary_body(summary)) });
+        match mine(&comments["comments"]) {
+            Some(id) => {
+                self.call(reqwest::Method::PUT, &format!("{path}/{id}"), Some(body))
+                    .await?
+            }
+            None => self.call(reqwest::Method::POST, &path, Some(body)).await?,
+        };
+        Ok(())
+    }
+}
+
+/// `text` in the Atlassian document format, a paragraph per line.
+fn document(text: &str) -> Value {
+    let paragraphs: Vec<Value> = text
+        .lines()
+        .map(|line| match line.is_empty() {
+            true => json!({ "type": "paragraph", "content": [] }),
+            false => json!({ "type": "paragraph", "content": [{ "type": "text", "text": line }] }),
+        })
+        .collect();
+    json!({ "type": "doc", "version": 1, "content": paragraphs })
+}
+
+/// The id of the summary comment tmrw wrote among `comments`.
+fn mine(comments: &Value) -> Option<String> {
+    comments.as_array()?.iter().find_map(|comment| {
+        is_summary(&plain(&comment["body"])).then(|| comment["id"].as_str().map(str::to_owned))?
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_summary_comment_reads_back_through_its_document() {
+        let comments = json!([
+            { "id": "10", "body": document("Looks good") },
+            { "id": "11", "body": document(&summary_body("en cours\ncritères 1/3")) },
+        ]);
+        assert_eq!(mine(&comments).as_deref(), Some("11"));
+        assert_eq!(mine(&json!([{ "id": "10", "body": document("hi") }])), None);
+    }
 
     #[test]
     fn issues_read_in_their_rank_under_their_version_or_epic() {
