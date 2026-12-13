@@ -223,6 +223,12 @@ impl SessionProjection {
         self.seq
     }
 
+    /// Numbers the next deltas after `base`: a page built again must not reuse the numbers its
+    /// clients already hold, or they would resume on deltas of another history.
+    pub fn number_from(&mut self, base: u64) {
+        self.seq = self.seq.max(base);
+    }
+
     /// Turns that left the window since the start: the journal holds them.
     pub fn dropped(&self) -> u64 {
         self.dropped

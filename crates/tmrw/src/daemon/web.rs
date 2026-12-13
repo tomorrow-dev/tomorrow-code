@@ -163,6 +163,8 @@ struct DaemonBackend {
     shelf: Option<Arc<dyn tmrw_tools::ArtifactShelf>>,
     vue: Mutex<Vue>,
     live: broadcast::Sender<Delta>,
+    /// The feed of a page read once (finished, away, a teammate's): nothing is ever sent on it.
+    quiet: broadcast::Sender<DetailDelta>,
     /// The pages of the sessions heard since the daemon started.
     pages: Mutex<HashMap<String, Page>>,
     /// The sessions waiting for a place of agent.
@@ -223,8 +225,16 @@ impl Page {
     /// How often the page of a workflow looks for the phase that runs.
     const PHASE_EVERY: std::time::Duration = std::time::Duration::from_secs(3);
 
+    /// A live page numbers its deltas from the clock (µs): built again after lost news, its
+    /// numbers stay above those of the page it replaces, so a client that comes back is told to
+    /// take a snapshot instead of resuming on deltas of another history.
     fn new(card: &Card, journal: &Path) -> Self {
-        let mut page = Self::new_from(page(card, journal));
+        let mut projection = page(card, journal);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_micros() as u64);
+        projection.number_from(now);
+        let mut page = Self::new_from(projection);
         if card.args.iter().any(|arg| arg == "workflow") {
             page.workflow = Some((card.id.clone(), std::time::Instant::now() - Self::PHASE_EVERY));
         }
@@ -333,6 +343,7 @@ impl DaemonBackend {
             inbox,
             vue: Mutex::new(Vue::default()),
             live: broadcast::channel(LIVE).0,
+            quiet: broadcast::channel(1).0,
             pages: Mutex::default(),
             queue: super::queue::SessionQueue::default(),
             external: Mutex::new(crate::external::ExternalIndex::from_env(
@@ -1967,7 +1978,15 @@ impl Backend for DaemonBackend {
                     .or_else(|| self.archived(id))
                     .or_else(|| self.away(id))?,
             );
-            return Some(page.follow(since));
+            // The page goes with this call: its feed would close at once and the client reconnect
+            // in a loop. The stream stays open on a feed that never speaks.
+            return Some(match page.follow(since) {
+                Follow::From { missed, .. } => Follow::From {
+                    missed,
+                    live: self.quiet.subscribe(),
+                },
+                lost => lost,
+            });
         };
         Some({
             let mut pages = self.pages();

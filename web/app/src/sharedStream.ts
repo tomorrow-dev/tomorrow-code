@@ -63,17 +63,21 @@ export function createSharedStream(name: string, on: StreamEvents) {
 
   return {
     /** Opens the stream, again from the current `seq` when this tab leads; else follows it and waits for the lock. */
-    open(): void {
+    open(steal = false): void {
       if (resign || !sharable()) return connect();
-      // Already following: the tab that leads says again whether its stream is open.
-      if (channel) return channel.postMessage({ ask: true } satisfies Relay);
-      channel = new BroadcastChannel(name);
-      channel.onmessage = (e: MessageEvent<Relay>) => relayed(e.data);
+      // Already following: the tab that leads says again whether its stream is open. Told to `steal`, this tab
+      // takes the lock: the tab that leads may be frozen in the background with its stream silent.
+      if (channel && !steal) return channel.postMessage({ ask: true } satisfies Relay);
+      candidacy?.abort();
+      if (!channel) {
+        channel = new BroadcastChannel(name);
+        channel.onmessage = (e: MessageEvent<Relay>) => relayed(e.data);
+      }
       channel.postMessage({ ask: true } satisfies Relay);
       const mine = new AbortController();
       candidacy = mine;
       navigator.locks
-        .request(name, { signal: mine.signal }, () =>
+        .request(name, steal ? { steal: true } : { signal: mine.signal }, () =>
           mine.signal.aborted
             ? undefined
             : new Promise<void>((done) => {

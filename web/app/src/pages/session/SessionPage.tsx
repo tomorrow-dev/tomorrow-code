@@ -107,7 +107,8 @@ export default function SessionPage() {
     // Offline, the banner of the app says it already.
     if (session.connected() || !online() || session.load() === "loading" || session.load() === "missing")
       return setCut(false);
-    const timer = setTimeout(() => setCut(true), 1500);
+    // Past the browser's own retry (3 s) and the page's ({REVIVE_MS} in the store): a reconnection on its way says nothing.
+    const timer = setTimeout(() => setCut(true), 9000);
     onCleanup(() => clearTimeout(timer));
   });
   // Back online, a session that could not be read is read again.

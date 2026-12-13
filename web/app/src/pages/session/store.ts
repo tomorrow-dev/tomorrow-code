@@ -37,6 +37,9 @@ function announce(session: string, c: DetailChange): void {
 
 export type DetailLoad = "loading" | "ready" | "missing" | "error";
 
+/** A stream cut this long is opened again from a new snapshot: the browser waits 3 s between its own tries. */
+const REVIVE_MS = 4000;
+
 /** The last version of each session seen in this tab: what the page shows while tmrw cannot be reached. */
 const known = new Map<string, SessionDetail>();
 
@@ -58,11 +61,15 @@ export function createSessionDetail(param: () => string) {
     let stream: ReturnType<typeof createSharedStream> | undefined;
     let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
     let current = "";
+    let revive: ReturnType<typeof setTimeout> | undefined;
+    /** The next opening takes the lock from the tab that leads. */
+    let steal = false;
 
     const remember = () => {
       if (detail.value) known.set(detail.value.head.id, unwrap(detail.value));
     };
     const close = () => {
+      clearTimeout(revive);
       stream?.close();
       stream = undefined;
       setConnected(false);
@@ -97,8 +104,12 @@ export function createSessionDetail(param: () => string) {
         live: (on) => {
           if (on) watch.reset();
           setConnected(on);
+          if (on) clearTimeout(revive);
+          else cutSoon();
         },
         resync: () => void start(),
+        // Refused (a 404 while the session starts, a proxy's 502): the browser gives up, the page starts over.
+        closed: () => cutSoon(),
         message: (data) => {
           const delta: DetailDelta = JSON.parse(data);
           const c = delta.change;
@@ -115,7 +126,21 @@ export function createSessionDetail(param: () => string) {
           if (!ok) void start();
         },
       });
-      stream.open();
+      stream.open(steal);
+      steal = false;
+    }
+
+    /**
+     * A stream that stays cut takes a new snapshot and opens again, this tab leading: the events missed
+     * meanwhile (a message sent, the answer) show without reloading the page.
+     */
+    function cutSoon(): void {
+      clearTimeout(revive);
+      revive = setTimeout(() => {
+        if (connected() || document.hidden || !stream) return;
+        steal = true;
+        void start();
+      }, REVIVE_MS);
     }
 
     createEffect(
@@ -151,7 +176,10 @@ export function createSessionDetail(param: () => string) {
       connected,
       /** The pieces of an answer came in bursts after silences: a proxy holds the stream back. */
       buffered,
-      retry: () => void start(),
+      retry: () => {
+        steal = true;
+        void start();
+      },
       dispose: () => {
         remember();
         document.removeEventListener("visibilitychange", onVisibility);
