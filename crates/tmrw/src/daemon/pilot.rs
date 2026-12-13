@@ -334,10 +334,15 @@ impl Pilot {
             })
             .collect();
         // The next member of a batch starts once the previous ones left the flight; a member no
-        // longer waiting (delivered, filed elsewhere) drops out.
+        // longer waiting (delivered, filed elsewhere) or no longer small (it left its batch)
+        // drops out.
         let mut filed_any = false;
         let mut free = free;
-        let still: BTreeSet<String> = waiting.iter().map(|ticket| reference(ticket)).collect();
+        let still: BTreeSet<String> = waiting
+            .iter()
+            .filter(|ticket| labelled(ticket, "small"))
+            .map(|ticket| reference(ticket))
+            .collect();
         for queue in &mut self.batches {
             while queue.front().is_some_and(|(key, _)| !still.contains(key)) {
                 queue.pop_front();

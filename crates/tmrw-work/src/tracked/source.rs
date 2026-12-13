@@ -36,9 +36,11 @@ fn ticket(item: Item, milestones: &[Milestone]) -> Ticket {
         .and_then(|id| milestones.iter().find(|milestone| milestone.id == id))
         .map(|milestone| milestone.title.clone());
     let mut labels = vec![item.status.as_str().to_owned()];
-    // Small (half a day at most) with no question open: the pilot may batch it with neighbours.
+    // Small (half a day at most) with no question open: the pilot may batch it with neighbours,
+    // unless the item left its batch (`batch: solo`).
     if item.estimate.is_some_and(|e| e <= Estimate::from_halves(1))
         && item.sheet.review != Some(true)
+        && item.fields.get("batch").map(String::as_str) != Some("solo")
     {
         labels.push("small".to_owned());
     }
