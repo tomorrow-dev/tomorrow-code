@@ -102,6 +102,16 @@ Fast mode
 
 Sessions start in the provider's fast tier, as `/fast on`: faster output from the same model, with its own cache.
 
+### `messageThreads`
+
+Message threads
+
+- Type: true or false
+- Default: `false`
+- Scopes: user
+
+Anthropic: each request sends only the new messages of a thread (message-threads beta), falling back to the full send. No effect on a session that compacts or clears its context on the API side. `TMRW_MESSAGE_THREADS=1` turns it on too.
+
 ## Context
 
 ### `context`
@@ -185,6 +195,56 @@ Default pilot
 - Scopes: user, project
 
 Pilot of a backlog objective the person did not set: `on`, it chains the framed items and starts the independent ones in parallel up to the free places; `off`, it waits for a "go". A mode set by hand on the objective wins.
+
+### `autopilot.priority`
+
+Priority project
+
+- Type: true or false
+- Default: `false`
+- Scopes: user, project
+
+When places or quota run short, this project's Autopilot work starts before that of the other projects. The person's own sessions always come first.
+
+### `autopilot.quotaBudget`
+
+Quota budget (%)
+
+- Type: a whole number from 0 to 100
+- Default: `0`
+- Scopes: user, project
+
+Share of the default account's fullest window past which the Autopilot of the project starts nothing more, said by a note, until it reopens. 0: no budget.
+
+### `autopilot.dayBudget`
+
+Day budget ($)
+
+- Type: a whole number from 0 to 10000
+- Default: `0`
+- Scopes: user, project
+
+Dollars the Autopilot of the project spends at most over one day, from midnight; at 80 % a note warns, at 100 % it pauses until the next day, losing nothing. 0: no budget.
+
+### `autopilot.hours`
+
+Hours
+
+- Type: a text
+- Default: none
+- Scopes: user, project
+
+Hours in which the Autopilot of the project starts work, such as "8-20" (or "22-6" across midnight); outside them it pauses, losing nothing. Empty: any hour.
+
+### `autopilot.offHoursBudget`
+
+Night and weekend budget ($)
+
+- Type: a whole number from 0 to 10000
+- Default: `0`
+- Scopes: user, project
+
+Dollars the Autopilot of the project spends at most over one night (22:00 → 07:00) or weekend (Friday 22:00 → Monday 07:00), apart from the day budget; once reached it stops until the morning. A report of the night is left in the morning. 0: no budget.
 
 ### `fleet.external`
 
@@ -719,20 +779,3 @@ Web client
 - Scopes: user
 
 Web server of the daemon, on 127.0.0.1 only. `port` (7420 by default) stays fixed to keep the origin of the PWA and of its cookies; `allowedHosts` admits host names besides `localhost` and `127.0.0.1`, such as the Tailscale name of the machine. User only: a repository never opens it.
-
-## Cold review and verification before delivery
-
-The last verification the model ran (a test, check, build or lint command) is kept with the state of the files it ran on. Unless `TMRW_PRECHECK=0`, and only when the Bash sandbox is on (it runs inside it, under the same file and network rules), the project's declared verification (`delivery.check`), or in a Rust project with none `cargo check -p <crates touched>`, also runs in the background under `nice` after each change, one at a time; a new change stops it. When the model runs the same command from the same directory and the files are still in the state it ran on, it gets that result at once; otherwise the command runs as usual. A result is never given for another state of the files.
-
-The cold reviewers (agents of role `reviewer`, then `security`) start on the diff beside the model's answer, once the verification run ahead settled, and read the verification of the current state instead of building again; without one they are told none is available, and still do not run the tests. The answer waits for their verdict. They run only when the change calls for it:
-
-| Trigger | When |
-| --- | --- |
-| `security` | a changed path names auth, security, secret, crypt, token, password, credential, permission, sandbox, policy, oauth or login |
-| `data` | a changed path names a migration, a schema or a `.sql` file |
-| `large` | more changed lines than `TMRW_REVIEW_LINES` (300 by default) |
-| `untested` | source files changed and no test file nor test function came with them |
-| `unverified`, `red` | no verification ran on the current state, or it failed |
-| `asked` | `TMRW_REVIEW=always` |
-
-Otherwise the review is skipped; the `Review` tool stays available. Each decision, run or skipped, is kept in the `cold_reviews` table of the journal with its trigger, verdict, duration and whether it judged the fix of a change it had blocked.
