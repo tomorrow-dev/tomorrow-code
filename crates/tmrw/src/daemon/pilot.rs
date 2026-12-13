@@ -253,6 +253,9 @@ impl Pilot {
             self.idle = "every place of the project is taken".to_owned();
             return Ok(false);
         }
+        if let Err(e) = propose_design_base(&self.root) {
+            tracing::warn!(root = %self.root.display(), "design base ticket: {e}");
+        }
         let Some((id, snapshot)) = self.read().await else {
             self.idle = "its backlog cannot be read".to_owned();
             return Ok(false);
@@ -745,6 +748,70 @@ impl Stop {
 /// Whether the tracked item is only proposed: the person has not accepted it yet.
 /// A node that keeps its item in flight without holding a place: a review, or a step that waits
 /// for its merge.
+/// The field of the item that frames the design base of a project.
+const DESIGN_BASE: &str = "design-base";
+
+/// The files that say a project already has a design base: tokens, a theme, base components.
+const DESIGN_FILES: [&str; 10] = [
+    "tailwind.config.js",
+    "tailwind.config.ts",
+    "tailwind.config.mjs",
+    "tokens.json",
+    "design-tokens.json",
+    "src/styles/tokens.css",
+    "src/theme.ts",
+    "components/ui",
+    "src/components/ui",
+    "app/components/ui",
+];
+
+/// Before the first item of the interface of a project without a design base, the pilot files an
+/// item « tokens + base components » for the person to frame (« À toi »), and the items of the
+/// interface wait for it.
+fn propose_design_base(root: &Path) -> Result<(), tmrw_work::Error> {
+    let store = TrackedStore::open(root);
+    if !store.exists() || DESIGN_FILES.iter().any(|file| root.join(file).exists()) {
+        return Ok(());
+    }
+    let items = store.items()?;
+    let ui: Vec<&tmrw_work::Item> = items
+        .iter()
+        .filter(|item| matches!(item.status, tmrw_work::Status::Todo | tmrw_work::Status::Ready | tmrw_work::Status::Framing))
+        .filter(|item| super::item_script::is_ui(&format!("{}\n{}", item.title, item.body)))
+        .collect();
+    if ui.is_empty() {
+        return Ok(());
+    }
+    let base = match items.iter().find(|item| item.fields.contains_key(DESIGN_BASE)) {
+        Some(base) if base.status == tmrw_work::Status::Done => return Ok(()),
+        Some(base) => base.id.clone(),
+        None => {
+            let base = store.create_item(tmrw_work::NewItem {
+                title: "Jetons et composants de base".into(),
+                status: Some(tmrw_work::Status::Blocked),
+                body: "Le projet n'a pas de base de design. Avant le premier ticket d'interface : \
+                       des jetons (couleurs, espacements, typographie, clair et sombre) et les \
+                       composants de base (bouton, champ, liste, carte), en 2-3 directions \
+                       montrées en captures, à choisir ensemble."
+                    .into(),
+                ..tmrw_work::NewItem::default()
+            })?;
+            store.update_item(&base.id, |item| {
+                item.fields.insert(DESIGN_BASE.to_owned(), "1".to_owned());
+                item.fields.insert(
+                    super::transitions::BLOCKED.to_owned(),
+                    "à cadrer avec toi : choisir la direction visuelle et les jetons avant le premier ticket d'interface".to_owned(),
+                );
+            })?;
+            base.id
+        }
+    };
+    for item in ui.into_iter().filter(|item| !item.after.contains(&base)) {
+        store.update_item(&item.id, |item| item.after.push(base.clone()))?;
+    }
+    Ok(())
+}
+
 fn releases_place(node: &TaskNode) -> bool {
     node.kind == NodeKind::Review
         || (node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision)
@@ -1354,6 +1421,41 @@ mod tests {
         assert_eq!(batched(&["x#item:b".into()]), "\n\nTraité avec x#item:b");
         let flight = [Item::new("B1. Elsewhere", "`web/a.ts`")];
         assert_eq!(Batches::of(&items, &flight, &[0]).order(), vec![0]);
+    }
+
+    #[test]
+    fn a_project_without_a_design_base_frames_one_before_its_first_interface_item() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TrackedStore::open(dir.path());
+        let page = store
+            .create_item(tmrw_work::NewItem {
+                title: "Settings page".into(),
+                status: Some(tmrw_work::Status::Todo),
+                body: "## Files\n- web/page.tsx\n".into(),
+                ..tmrw_work::NewItem::default()
+            })
+            .unwrap();
+        propose_design_base(dir.path()).unwrap();
+        propose_design_base(dir.path()).unwrap();
+        let items = store.items().unwrap();
+        let bases: Vec<_> = items.iter().filter(|item| item.fields.contains_key(DESIGN_BASE)).collect();
+        assert_eq!(bases.len(), 1, "filed once");
+        assert_eq!(bases[0].status, tmrw_work::Status::Blocked);
+        let page = items.iter().find(|item| item.id == page.id).unwrap();
+        assert_eq!(page.after, [bases[0].id.clone()]);
+        let other = tempfile::tempdir().unwrap();
+        std::fs::write(other.path().join("tailwind.config.js"), "").unwrap();
+        let store = TrackedStore::open(other.path());
+        store
+            .create_item(tmrw_work::NewItem {
+                title: "Settings page".into(),
+                status: Some(tmrw_work::Status::Todo),
+                body: "## Files\n- web/page.tsx\n".into(),
+                ..tmrw_work::NewItem::default()
+            })
+            .unwrap();
+        propose_design_base(other.path()).unwrap();
+        assert_eq!(store.items().unwrap().len(), 1, "a base exists");
     }
 
     fn put_item(root: &Path, id: &str, rank: &str, status: &str, after: &str, title: &str) {
