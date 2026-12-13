@@ -36,7 +36,7 @@ struct Pilot {
     /// The tickets filed since the last time they were taken.
     taken: Vec<String>,
     /// Why the last `advance` filed nothing.
-    idle: &'static str,
+    idle: String,
     /// Whether it already left its report for having nothing left to do (ADR 0023: report and
     /// standby, never an item created by itself).
     asleep: bool,
@@ -48,6 +48,30 @@ struct Pilot {
 /// Why `advance` filed nothing when no item is open at all.
 const NOTHING_LEFT: &str =
     "no open item: each one is delivered, proposed or waits for its predecessors";
+/// What every reason for having no open item starts with.
+const NOTHING_OPEN: &str = "no open item";
+
+/// The first item still to do that waits for an item not delivered, with that item: what the
+/// status names instead of « its predecessors ».
+fn waits_on(tickets: &[Ticket]) -> Option<(String, String)> {
+    tickets
+        .iter()
+        .filter(|ticket| !ticket.is_delivered())
+        .find_map(|ticket| {
+            let before = ticket.after().iter().find(|before| {
+                !tickets
+                    .iter()
+                    .any(|other| other.reference() == *before && other.is_delivered())
+            })?;
+            let name = |reference: &tmrw_work::TicketRef| {
+                reference.to_string().strip_prefix("item:").map_or_else(
+                    || reference.to_string(),
+                    str::to_owned,
+                )
+            };
+            Some((name(ticket.reference()), name(before)))
+        })
+}
 
 /// The folder and the id of the item a ticket of the tracked backlog names.
 pub(super) fn tracked_item(ticket: &str) -> Option<(&str, &str)> {
@@ -69,7 +93,7 @@ impl Pilot {
             file: None,
             remote: None,
             taken: Vec::new(),
-            idle: "",
+            idle: String::new(),
             asleep: false,
             batches: Vec::new(),
         }
@@ -181,7 +205,7 @@ impl Pilot {
         go: bool,
         order: &[String],
     ) -> Result<bool, tmrw_store::Error> {
-        self.idle = "";
+        self.idle.clear();
         let mut busy: BTreeSet<String> = BTreeSet::new();
         // No dead time: an item whose work waits only on its review or its merge gives its place
         // to the next one, while staying in flight so it is not filed again.
@@ -226,11 +250,11 @@ impl Pilot {
             places.saturating_sub(holding.len())
         };
         if free == 0 {
-            self.idle = "every place of the project is taken";
+            self.idle = "every place of the project is taken".to_owned();
             return Ok(false);
         }
         let Some((id, snapshot)) = self.read().await else {
-            self.idle = "its backlog cannot be read";
+            self.idle = "its backlog cannot be read".to_owned();
             return Ok(false);
         };
         let reference = |ticket: &Ticket| format!("{id}#{}", ticket.reference());
@@ -239,7 +263,7 @@ impl Pilot {
             && self.root.join(".git").exists()
             && let Some(why) = crate::projects::ready::blocker(&crate::projects::System, &self.root)
         {
-            self.idle = why;
+            self.idle = why.to_owned();
             return Ok(false);
         }
         // A project with nothing delivered yet goes one item at a time, so a new project does
@@ -256,7 +280,7 @@ impl Pilot {
             _ => free,
         };
         if free == 0 {
-            self.idle = "the limit of items in progress is reached: it waits for one to finish before starting another";
+            self.idle = "the limit of items in progress is reached: it waits for one to finish before starting another".to_owned();
             return Ok(false);
         }
         // The gate of a framed item: nothing open and no review asked makes it ready, and the
@@ -383,7 +407,11 @@ impl Pilot {
             .collect();
         let items: Vec<Item> = waiting.iter().map(|ticket| Item::of(ticket)).collect();
         let chosen = independent(&items, &in_flight, free);
+        let mut return_idle = None;
         self.idle = if open.is_empty() {
+            return_idle = waits_on(snapshot.tickets()).map(|(item, before)| {
+                format!("{NOTHING_OPEN}: {item} waits for {before}, not delivered")
+            });
             NOTHING_LEFT
         } else if waiting.is_empty() && pausing {
             "an item that failed starts again after a pause (1, 5, then 15 min)"
@@ -393,7 +421,11 @@ impl Pilot {
             "the next items name an item or a file already in flight"
         } else {
             ""
-        };
+        }
+        .to_owned();
+        if let Some(blocked) = return_idle {
+            self.idle = blocked;
+        }
         let batches = Batches::of(&items, &in_flight, &chosen);
         for group in &batches.groups {
             let with = |index: usize| -> Vec<String> {
@@ -484,7 +516,7 @@ impl Pilot {
     /// The report left once when nothing is left to do and nothing is in flight, on autopilot;
     /// `None` while there is work, or once said until an item starts again.
     fn standby(&mut self, graph: &TaskGraph, filed: bool) -> Option<String> {
-        if filed || self.idle != NOTHING_LEFT || self.in_flight(graph) > 0 {
+        if filed || !self.idle.starts_with(NOTHING_OPEN) || self.in_flight(graph) > 0 {
             self.asleep &= !filed;
             return None;
         }
@@ -505,11 +537,11 @@ impl Pilot {
         ))
     }
 
-    fn idle_reason(&self) -> &'static str {
+    fn idle_reason(&self) -> &str {
         if self.idle.is_empty() {
             "the pilot found no item to take"
         } else {
-            self.idle
+            &self.idle
         }
     }
 

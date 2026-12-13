@@ -113,6 +113,8 @@ pub(super) struct Executor {
     audit_due: bool,
     /// The done items already checked: their delivery stays on the main branch.
     checked: BTreeSet<String>,
+    /// What each item still to do has been held by, since when, and whether « À toi » said it.
+    stalls: BTreeMap<String, (String, Instant, bool)>,
     /// When the merged worktrees of the agents were last swept.
     pruned: Instant,
 }
@@ -220,6 +222,7 @@ impl Executor {
             audited: Instant::now(),
             audit_due: true,
             checked: BTreeSet::new(),
+            stalls: BTreeMap::new(),
             pruned: Instant::now(),
         }
     }
@@ -1769,6 +1772,7 @@ impl Executor {
                 ));
             }
         }
+        self.audit_stalls();
         let delivered: BTreeSet<String> = self
             .graph
             .nodes()
@@ -1800,6 +1804,36 @@ impl Executor {
                 }
             }
             self.checked.insert(ticket);
+        }
+    }
+
+    /// The items still to do held by the same thing for more than an hour: « À toi » says it once,
+    /// with what holds them, so the person can act where the pilot cannot.
+    fn audit_stalls(&mut self) {
+        let mut now = BTreeMap::new();
+        for root in self.pilots.roots() {
+            let Ok(items) = tmrw_work::TrackedStore::open(&root).items() else {
+                continue;
+            };
+            for (item, why) in stalled_items(&self.graph, &self.journal, &root, &items) {
+                now.insert(format!("{}#{item}", root.display()), (root.clone(), why));
+            }
+        }
+        self.stalls
+            .retain(|key, (why, _, _)| now.get(key).is_some_and(|(_, held)| held == why));
+        for (key, (root, why)) in now {
+            let entry = self
+                .stalls
+                .entry(key)
+                .or_insert_with(|| (why.clone(), Instant::now(), false));
+            if !entry.2 && entry.1.elapsed() >= STALL_AFTER {
+                entry.2 = true;
+                self.notice_stop(
+                    &root,
+                    &format!("{why}. Réponds aux décisions, relance ou passe l'élément à done."),
+                );
+                self.log_line(&format!("[autonomy] audit: {why}"));
+            }
         }
     }
 
@@ -4314,6 +4348,48 @@ fn close_merge_question(journal: &Path, pr: NodeId) {
     }
 }
 
+/// How long an item stays held by the same thing before « À toi » says it.
+const STALL_AFTER: Duration = Duration::from_secs(3600);
+
+/// The items of `root` still to do whose dependency does not move: each with a readable reason
+/// (« DA attend khto, qui attend 4 décisions de fusion introuvables »). A dependency moves while a
+/// step of it runs or a question of it waits for the person.
+fn stalled_items(
+    graph: &TaskGraph,
+    journal: &Path,
+    root: &Path,
+    items: &[tmrw_work::Item],
+) -> Vec<(String, String)> {
+    let lost: BTreeSet<NodeId> = lost_waits(graph, journal).into_iter().map(|(id, _)| id).collect();
+    let hold = |id: &str| -> Option<String> {
+        let ticket = format!("tracked:{}#item:{id}", root.display());
+        let open: Vec<&TaskNode> = graph
+            .nodes()
+            .filter(|node| node.ticket.as_deref() == Some(ticket.as_str()))
+            .filter(|node| !matches!(node.state, NodeState::Done | NodeState::Failed))
+            .filter(|node| !graph.stranded(node.id))
+            .collect();
+        let gone = open.iter().filter(|node| lost.contains(&node.id)).count();
+        if gone > 0 {
+            return Some(format!("attend {gone} décision(s) de fusion introuvable(s)"));
+        }
+        open.is_empty().then(|| "n'avance pas : aucune étape en cours".to_owned())
+    };
+    items
+        .iter()
+        .filter(|item| matches!(item.status, Status::Todo | Status::Ready))
+        .filter_map(|item| {
+            let (dep, why) = item.after.iter().find_map(|after| {
+                let dep = items
+                    .iter()
+                    .find(|other| &other.id == after && other.status != Status::Done)?;
+                Some((dep, hold(&dep.id)?))
+            })?;
+            Some((item.id.clone(), format!("{} attend {}, qui {why}", item.id, dep.id)))
+        })
+        .collect()
+}
+
 /// What a step the person closed by hand ends with.
 const CLOSED_BY_PERSON: &str = "the person closed its item";
 
@@ -4564,6 +4640,42 @@ mod tests {
                 .any(|(item, _)| *item == ticket),
             "never pulled back to test"
         );
+    }
+
+    #[test]
+    fn an_item_held_by_a_dependency_with_lost_merges_says_what_holds_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let mut graph = TaskGraph::open(&path).unwrap();
+        let root = dir.path().join("p");
+        let store = tmrw_work::TrackedStore::open(&root);
+        let new = |title: &str| {
+            store
+                .create_item(tmrw_work::NewItem {
+                    title: title.into(),
+                    ..tmrw_work::NewItem::default()
+                })
+                .unwrap()
+                .id
+        };
+        let dep = new("Socle");
+        let da = new("DA");
+        store.set_after(&da, std::slice::from_ref(&dep)).unwrap();
+        store.set_status(&da, Status::Todo).unwrap();
+        store.set_status(&dep, Status::Test).unwrap();
+        let items = store.items().unwrap();
+        assert_eq!(
+            stalled_items(&graph, &path, &root, &items),
+            [(
+                da.clone(),
+                format!("{da} attend {dep}, qui n'avance pas : aucune étape en cours")
+            )]
+        );
+        let ticket = format!("tracked:{}#item:{dep}", root.display());
+        let pr = node(&mut graph, NodeKind::Pr, &ticket);
+        graph.wait_for_decision(pr).unwrap();
+        let held = stalled_items(&graph, &path, &root, &items);
+        assert!(held[0].1.ends_with("attend 1 décision(s) de fusion introuvable(s)"), "{held:?}");
     }
 
     #[test]
