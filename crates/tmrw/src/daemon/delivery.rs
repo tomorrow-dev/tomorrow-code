@@ -111,6 +111,34 @@ pub(super) fn preview_down(url: &str, tries: u32, wait: std::time::Duration) -> 
     Some(why)
 }
 
+/// The start of the cause of a block the former rule wrote when a merge broke main and was
+/// reverted (before 37cb50215, which sends the step back to work instead).
+const REVERTED_BLOCK: &str = "main broke after the merge (";
+
+/// The items of `root` blocked under a rule since changed, reexamined under the current one at the
+/// start of the daemon. Returns their ids. 3r2p: notes-cli zbps, blocked on « main broke after the
+/// merge (tomorrow-skills check); the merge was reverted » before a reverted merge sent its step
+/// back to work, stayed blocked for good. Its work is off main: the item goes back to `todo`, with
+/// the cause in its `why` field, and its next step delivers it again with the check green.
+pub(super) fn reexamine_blocked(root: &Path) -> Vec<String> {
+    let Ok(items) = tmrw_work::TrackedStore::open(root).items() else {
+        return vec![];
+    };
+    items
+        .into_iter()
+        .filter(|item| item.status == tmrw_work::Status::Blocked)
+        .filter_map(|item| {
+            let cause = item.fields.get(super::transitions::BLOCKED)?;
+            if !cause.starts_with(REVERTED_BLOCK) || !cause.ends_with("the merge was reverted") {
+                return None;
+            }
+            let why = format!("{cause}: deliver it again with this check green");
+            apply_now(root, &item.id, Change::Undone(why)).ok()?;
+            Some(item.id)
+        })
+        .collect()
+}
+
 /// Reverts the delivery of item `id` on the default branch of `root`, pushes the revert, and puts
 /// the item back with `change` (why in its body).
 pub(super) fn revert(journal: &Path, root: &Path, id: &str, change: Change) -> Result<(), String> {

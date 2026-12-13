@@ -2192,5 +2192,51 @@ fn a_proof_on_the_diff_judges_the_branch_against_its_base_without_tmrw() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
+/// 45. 3r2p (notes-cli zbps on the VPS): blocked at 14:15 on « main broke after the merge
+///     (tomorrow-skills check); the merge was reverted », under the rule before 37cb50215 (a
+///     reverted merge sends its step back to work), it was never looked at again. At the start of
+///     the daemon an item blocked under that rule goes back to work and delivers.
+#[test]
+fn an_item_blocked_under_a_former_rule_is_reexamined_at_the_start_of_the_daemon() {
+    let mut bench = Bench::new();
+    let id = bench.item("Blocked long ago", &[]);
+    bench.settle();
+    assert!(bench.on_main(&id));
+    let delivery = git(
+        &bench.root,
+        &["log", "-1", "--format=%H", "--", &format!("{id}.txt")],
+    )
+    .unwrap();
+    git(&bench.root, &["revert", "--no-edit", delivery.trim()]).unwrap();
+    super::super::transitions::apply_now(
+        &bench.root,
+        &id,
+        super::super::transitions::Change::Blocked(
+            "main broke after the merge (make check); the merge was reverted".into(),
+        ),
+    )
+    .unwrap();
+    let other = bench.item("Blocked for another cause", &[]);
+    super::super::transitions::apply_now(
+        &bench.root,
+        &other,
+        super::super::transitions::Change::Blocked("the person must choose a provider".into()),
+    )
+    .unwrap();
+    bench.restart();
+    bench
+        .executor
+        .reexamine_blocked(&[bench.root.display().to_string()]);
+    assert_eq!(bench.status(&id), Status::Todo, "reexamined");
+    assert_eq!(
+        bench.status(&other),
+        Status::Blocked,
+        "its cause still holds"
+    );
+    bench.settle();
+    assert_eq!(bench.status(&id), Status::Done);
+    assert!(bench.on_main(&id), "delivered again");
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

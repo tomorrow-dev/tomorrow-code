@@ -1,7 +1,7 @@
 ---
 id: 3r2p
 title: "Pilote · un élément bloqué sous une ancienne règle n'est jamais réexaminé"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 ---

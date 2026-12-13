@@ -303,11 +303,24 @@ impl Executor {
         self.places.relocate();
     }
 
+    /// At the start of the daemon, the items of `projects` blocked under a rule that changed since
+    /// are reexamined under the current rules.
+    pub(super) fn reexamine_blocked(&self, projects: &[String]) {
+        for project in projects {
+            for id in super::delivery::reexamine_blocked(Path::new(project)) {
+                self.log_line(&format!(
+                    "[autonomy] item {id} of {project} was blocked under a former rule: back to todo"
+                ));
+            }
+        }
+    }
+
     pub(super) async fn run(mut self) {
         let journal = self.journal.clone();
         let data = journal.parent().unwrap_or(Path::new(".")).to_path_buf();
         let projects = super::projects::ProjectList::new(&data).paths();
         self.move_worktrees(&projects).await;
+        self.reexamine_blocked(&projects);
         let _ = Planning::new(&mut self.graph, &journal).catch_up(now_secs().saturating_mul(1000));
         let _ =
             Planning::new(&mut self.graph, &journal).settle_moot(now_secs().saturating_mul(1000));
