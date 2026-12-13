@@ -48,6 +48,12 @@ function read(project: string, dir: string): void {
   });
 }
 
+/** The dot files a project shares (they are its own), shown with the rest. */
+const SHARED = new Set([".github", ".gitignore", ".gitattributes", ".editorconfig", ".tmrw", ".claude"]);
+/** The personal and hidden files (.bashrc, .env, .zshrc…): out of sight until asked, unless changed. */
+const [showHidden, setShowHidden] = createSignal(false);
+const hidden = (e: TreeEntry) => e.name.startsWith(".") && !SHARED.has(e.name) && !e.git;
+
 const parentOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
 
 /** Moves `from` into the folder `to` (empty: the root), then reads again the two folders it changed. */
@@ -150,7 +156,7 @@ function Nodes(props: {
 }) {
   createEffect(() => read(props.project, props.dir));
   return (
-    <For each={dirs[props.dir]}>
+    <For each={(dirs[props.dir] ?? []).filter((e) => showHidden() || !hidden(e))}>
       {(e) => {
         const pad = () => ({ "padding-left": `${6 + props.depth * 12}px` });
         const letter = () => (e.git ? LETTER[e.git] : "");
@@ -255,6 +261,11 @@ export function Files(props: { project: string; ws: Workspace }) {
       onKeyDown={onPickKey}
     >
       <Nodes project={props.project} dir="" depth={0} ws={props.ws} menu={menu} picked={picked} />
+      <Show when={(dirs[""] ?? []).some(hidden)}>
+        <button class="linkish tree-hidden" type="button" onClick={() => setShowHidden(!showHidden())}>
+          {t(showHidden() ? "code.hide_hidden" : "code.show_hidden")}
+        </button>
+      </Show>
       <Show when={menu.menu()}>
         {(m) => <ActionMenu at={m()} acts={menuActs(m().of)} close={menu.close} />}
       </Show>

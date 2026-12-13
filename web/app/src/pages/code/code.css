@@ -1034,3 +1034,7 @@
 .pg-code .tn.picked {
   background: var(--acc-bg);
 }
+.pg-code .tree-hidden {
+  margin: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-xs);
+}

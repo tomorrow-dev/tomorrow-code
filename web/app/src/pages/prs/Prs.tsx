@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { send, state } from "../../data";
+import { refusalQuiet, send, state } from "../../data";
 import { age, fullDate, projectName } from "../../format";
 import type { PrState } from "../../gen/PrState";
 import type { PullRequest } from "../../gen/PullRequest";
@@ -164,6 +164,14 @@ export default function Prs() {
   const [data, { refetch }] = createResource(() => ({ p: scopedProject() }), load);
   const items = () => (data()?.items ?? []).filter((p) => inScope(p.project));
   const scoped = () => state.projects.find((p) => p.id === project());
+  /** The one thing a project without GitHub needs here: a private repository of its own. */
+  const linkGithub = () => {
+    const id = scoped()?.id;
+    if (!id) return;
+    void refusalQuiet({ cmd: "git_publish", project: id }).then((refused) =>
+      toast(refused ? t("prs.link_failed") : t("prs.linked"), { error: !!refused }),
+    );
+  };
   const granted = () => (data()?.auto_merge ?? []).filter((a) => inScope(a.project));
   const opened = () => items().find((p) => String(p.number) === param("pr"));
   return (
@@ -220,10 +228,11 @@ export default function Prs() {
           <Empty
             icon="pr"
             text={scoped() && !scoped()?.github ? t("prs.none_local") : t("prs.none_hint")}
-            action={{
-              label: t("nav.new_session"),
-              run: () => navigate("/new"),
-            }}
+            action={
+              scoped() && !scoped()?.github
+                ? { label: t("prs.link_github"), run: linkGithub }
+                : { label: t("nav.new_session"), run: () => navigate("/new") }
+            }
           />
         </Show>
       </div>
