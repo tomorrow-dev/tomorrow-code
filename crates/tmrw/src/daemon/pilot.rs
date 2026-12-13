@@ -23,6 +23,9 @@ const SOURCE: &str = "backlog:";
 const TRACKED: &str = "tracked:";
 /// What the ticket of a node starts with when it comes from GitHub issues.
 const GITHUB: &str = "github:";
+/// The first line of the planner node that only frames an item whose dependencies are not
+/// delivered yet: its plan writes the sheet and its questions, nothing runs.
+pub(crate) const FRAME_ONLY: &str = "Frame only, run nothing: ";
 /// How long a reading of a remote source stands before the pilot reads it again.
 const REMOTE_EVERY: Duration = Duration::from_secs(60);
 
@@ -180,6 +183,7 @@ impl Pilot {
         // to the next one, while staying in flight so it is not filed again.
         let mut holding: BTreeSet<String> = BTreeSet::new();
         let mut filed: BTreeMap<String, NodeState> = BTreeMap::new();
+        let mut framed_ahead: BTreeSet<String> = BTreeSet::new();
         for node in graph.nodes().filter(|node| self.files(node)) {
             let Some(ticket) = node.ticket.clone() else {
                 continue;
@@ -197,7 +201,9 @@ impl Pilot {
             }
             // A round starts with its plan; one of its PRs that failed fails the round, even when
             // a later sibling merged: the item was given back and must be filed again.
-            if node.kind == NodeKind::Plan {
+            if node.kind == NodeKind::Plan && node.title.starts_with(FRAME_ONLY) {
+                framed_ahead.insert(ticket);
+            } else if node.kind == NodeKind::Plan {
                 filed.insert(ticket, node.state);
             } else if node.kind == NodeKind::Pr {
                 let state = filed.entry(ticket).or_insert(node.state);
@@ -361,6 +367,51 @@ impl Pilot {
                 branch: None,
                 worktree: None,
             })?;
+        }
+        // On autopilot the whole milestone is framed at once: an item in framing whose
+        // dependencies are not delivered gets a planner that only frames it, so its questions
+        // join the same wave.
+        if tracked && autopilot && !go {
+            let room = free.saturating_sub(batches.order().len());
+            let unframed: BTreeSet<String> = TrackedStore::open(&self.root)
+                .items()
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|item| item.sheet.goal.is_none())
+                .map(|item| item.id)
+                .collect();
+            let ahead: Vec<&Ticket> = snapshot
+                .tickets()
+                .iter()
+                .filter(|ticket| !ticket.is_delivered() && labelled(ticket, "framing"))
+                .filter(|ticket| unframed.contains(&ticket.reference().to_string()))
+                .filter(|ticket| {
+                    !ticket
+                        .after()
+                        .iter()
+                        .all(|before| snapshot.ticket(before).is_some_and(Ticket::is_delivered))
+                })
+                .filter(|ticket| {
+                    let key = reference(ticket);
+                    !framed_ahead.contains(&key)
+                        && !filed.contains_key(&key)
+                        && !busy.contains(&key)
+                })
+                .filter(|ticket| runs(ticket.objective().unwrap_or_default()))
+                .take(room)
+                .collect();
+            for ticket in ahead {
+                filed_any = true;
+                self.taken.push(reference(ticket));
+                graph.add(NewNode {
+                    kind: NodeKind::Plan,
+                    title: format!("{FRAME_ONLY}{}", ticket.title()),
+                    ticket: Some(reference(ticket)),
+                    depends_on: vec![],
+                    branch: None,
+                    worktree: None,
+                })?;
+            }
         }
         Ok(filed_any)
     }

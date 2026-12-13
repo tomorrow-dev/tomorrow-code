@@ -2144,6 +2144,10 @@ impl Executor {
         let root = self.root_of(node);
         let project = root.to_string_lossy().into_owned();
         let delay = super::planning::framing_delay(&root);
+        if node.title.starts_with(super::pilot::FRAME_ONLY) {
+            Self::write_sheet(node, &plan, delay.is_some());
+            return Ok(());
+        }
         Planning::new(&mut self.graph, &journal)
             .materialize(&plan, &mission, &session, &project, delay)
             .map_err(|error| format!("its graph was not written: {error}"))?;
@@ -2177,7 +2181,11 @@ impl Executor {
                 return;
             }
             let sheet = &mut item.sheet;
-            sheet.goal = node.title.lines().next().map(str::to_owned);
+            sheet.goal = node
+                .title
+                .lines()
+                .next()
+                .map(|line| line.trim_start_matches(super::pilot::FRAME_ONLY).to_owned());
             sheet.subtasks = plan
                 .prs
                 .iter()
