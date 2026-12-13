@@ -3,9 +3,10 @@ import { ask, refusal, state } from "../data";
 import type { Detection } from "../gen/Detection";
 import type { Discovery } from "../gen/Discovery";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
-import { say, t } from "../i18n";
+import { loadStrings, say, t } from "../i18n";
 import { http, inFlight } from "../net";
 import { bumpBacklog } from "../pages/backlog/backlog";
+import { type Attached, Files } from "../pages/view/tray";
 import { createResource } from "../resource";
 import { navigate } from "../router";
 import { setNewProjectOpen, toast } from "../ui";
@@ -108,6 +109,32 @@ export default function NewProject() {
     });
     setListening(stopListening !== null);
   };
+  // Captures and files given with what to build: they go with the first message of the session.
+  const [files, setFiles] = createSignal<Attached[]>([]);
+  let fileInput!: HTMLInputElement;
+  const addFiles = (list: Iterable<File>) => {
+    const picked = [...list];
+    if (!picked.length) return;
+    void Promise.all([loadStrings("composer"), import("../pages/view/assist")]).then(([, a]) =>
+      a.attach(picked, {
+        add: (x) => setFiles((all) => [...all, x]),
+        id: (key, id) => {
+          const name = files().find((x) => x.key === key)?.name ?? "";
+          setFiles((all) =>
+            id ? all.map((x) => (x.key === key ? { ...x, id } : x)) : all.filter((x) => x.key !== key),
+          );
+          if (!id) toast(t("att.failed", { name }));
+        },
+      }),
+    );
+  };
+  const removeFile = (f: Attached) => {
+    if (f.url) URL.revokeObjectURL(f.url);
+    setFiles((all) => all.filter((x) => x.key !== f.key));
+  };
+  onCleanup(() => {
+    for (const f of files()) if (f.url) URL.revokeObjectURL(f.url);
+  });
   let root!: HTMLDivElement;
 
   const slug = () => slugOf(name());
@@ -185,6 +212,7 @@ export default function NewProject() {
           : `${workspace()}/${repoValue().split("/")[1] ?? repoValue()}`;
     close();
     bumpBacklog();
+    const attachments = files().flatMap((f) => (f.id ? [f.id] : []));
     const text = brief().trim();
     // A clone lands later: its folder is not there yet to start a session in.
     if (!text || tab() === "clone") return navigate("/", { project: made });
@@ -201,7 +229,7 @@ export default function NewProject() {
         budget_cents: null,
         new_worktree: false,
         when: "now",
-        attachments: [],
+        attachments,
         host: host() || undefined,
       },
     });
@@ -420,7 +448,30 @@ export default function NewProject() {
                   <Icon name="mic" />
                 </button>
               </Show>
+              <button
+                class="ib"
+                type="button"
+                title={t("cmp.attach")}
+                aria-label={t("cmp.attach")}
+                onClick={() => fileInput.click()}
+              >
+                <Icon name="clip" />
+              </button>
+              <input
+                name="np-files"
+                type="file"
+                multiple
+                hidden
+                ref={fileInput}
+                onChange={(e) => {
+                  addFiles(e.currentTarget.files ?? []);
+                  e.currentTarget.value = "";
+                }}
+              />
             </span>
+            <Show when={files().length > 0}>
+              <Files files={files()} onRemove={removeFile} />
+            </Show>
             <textarea
               id="np-brief"
               name="np-brief"
@@ -429,6 +480,18 @@ export default function NewProject() {
               placeholder={t("np.brief_ph")}
               value={brief()}
               onInput={(e) => setBrief(e.currentTarget.value)}
+              onPaste={(e) => {
+                const pasted = e.clipboardData?.files;
+                if (pasted?.length) {
+                  e.preventDefault();
+                  addFiles(pasted);
+                }
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                addFiles(e.dataTransfer?.files ?? []);
+              }}
             />
           </label>
         </div>
