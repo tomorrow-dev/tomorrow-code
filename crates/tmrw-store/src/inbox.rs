@@ -82,6 +82,25 @@ impl Journal {
         insert_inbox(&self.conn, entry)
     }
 
+    /// Pushes the delay of the decision `id` to `due_at` when its last version still waits and was
+    /// due sooner, in one statement: a version written meanwhile (an answer, the delay applying)
+    /// stays the last, never brought back to pending. Whether it was pushed.
+    pub fn hold_inbox(&self, id: &str, due_at: i64, now: i64) -> Result<bool, Error> {
+        let added = self
+            .conn
+            .prepare_cached(
+                "INSERT INTO decisions (id, session_id, project, kind, question, recommendation,
+                     reversible, due_at, state, answer, settled_by, created_at, updated_at)
+                 SELECT id, session_id, project, kind, question, recommendation,
+                     reversible, ?2, state, answer, settled_by, created_at, ?3
+                 FROM decisions d
+                 WHERE d.id = ?1 AND d.state = 'pending' AND d.due_at IS NOT NULL AND d.due_at < ?2
+                   AND d.seq = (SELECT max(seq) FROM decisions WHERE id = ?1)",
+            )?
+            .execute(params![id, due_at, now])?;
+        Ok(added > 0)
+    }
+
     /// Where the pilot's state stands, in one cheap read: the last row of the decisions, the
     /// graph, its runs and cards, the criteria and the ledger of the missions, the workflow
     /// runs. Every table is append-only, so any change moves it; the web pushes on a move.

@@ -4835,23 +4835,12 @@ const RECOMMENDED: &str = "(Recommended)";
 const HOLD_MS: i64 = 5 * 60 * 1000;
 
 /// Pushes the delay of the waiting entry `id` to [`HOLD_MS`] from now when it was due sooner: the
-/// person reads its question. An entry without a delay, or settled, stays as it is.
+/// person reads its question. An entry without a delay, or settled, stays as it is, even when it
+/// was settled between the person's read and this write.
 fn hold_decision(journal: &Path, id: &str) -> Result<(), tmrw_store::Error> {
     let journal = tmrw_store::Journal::open(journal)?;
-    let Some(entry) = journal.inbox_entry(id)? else {
-        return Ok(());
-    };
     let now = jiff::Timestamp::now().as_millisecond();
-    match entry.due_at {
-        Some(due) if entry.state == tmrw_core::InboxState::Pending && due < now + HOLD_MS => {
-            journal.record_inbox(&tmrw_core::InboxEntry {
-                due_at: Some(now + HOLD_MS),
-                updated_at: now,
-                ..entry
-            })
-        }
-        _ => Ok(()),
-    }
+    journal.hold_inbox(id, now + HOLD_MS, now).map(|_| ())
 }
 
 /// What the person answered an entry: the option they picked, else the words they wrote.

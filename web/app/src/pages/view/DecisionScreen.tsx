@@ -127,8 +127,12 @@ export default function DecisionScreen() {
   const total = () => items().length;
   const summary = () => reviewing() && index() >= total() && applied() === null;
   const current = () => (reviewing() ? items()[index()] : waiting()[0]);
-  // The walk stages its answers until « Apply »: none of its questions is answered by the delay meanwhile.
-  holdWhileRead(() => (reviewing() ? items() : waiting()));
+  // What is on screen waits: the question shown, and in a walk those already answered, staged until « Apply ».
+  holdWhileRead(() =>
+    reviewing()
+      ? items().filter((d) => d === current() || staged()[d.id] !== undefined)
+      : waiting().slice(0, 1),
+  );
   const acceptable = () =>
     (reviewing() ? items().slice(index()) : waiting()).filter((d) => !d.outside_envelope);
   const close = () => {

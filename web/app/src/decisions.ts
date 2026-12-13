@@ -182,12 +182,28 @@ export function settleAnswers(list: Answered[]): void {
 
 /** How often a decision on screen asks again for its delay to wait; the daemon holds it five minutes each time. */
 const HOLD_EVERY_MS = 120_000;
+/** How long the daemon holds a decision each time (`HOLD_MS` of the daemon). */
+const HELD_MS = 5 * 60_000;
+/** A suggestion read at length still answers by itself, at most this long after the delay it had when first seen. */
+const HOLD_CAP_MS = 15 * 60_000;
+/** The delay each decision had when this tab first saw it, in milliseconds: the holds stop past it plus the cap. */
+const firstDue = new Map<string, number>();
 
-/** While the person reads `list` (in a component), the suggestions due soon wait: the delay never answers for them. */
+/**
+ * While the person reads `list` (in a component), the suggestions due soon wait: the delay does not answer for them.
+ * Only while the page is in sight, and never more than `HOLD_CAP_MS` past the delay first seen: a tab left open on
+ * a question does not keep it waiting for ever.
+ */
 export function holdWhileRead(list: () => Decision[]): void {
   const hold = () => {
-    for (const d of untrack(list))
-      if (d.due_at !== undefined && d.due_at !== null) void refusalQuiet({ cmd: "hold_decision", id: d.id });
+    if (document.visibilityState !== "visible") return;
+    const now = Date.now();
+    for (const d of untrack(list)) {
+      if (d.due_at === undefined || d.due_at === null) continue;
+      const first = firstDue.get(d.id) ?? d.due_at * 1000;
+      firstDue.set(d.id, first);
+      if (now + HELD_MS <= first + HOLD_CAP_MS) void refusalQuiet({ cmd: "hold_decision", id: d.id });
+    }
   };
   createEffect(
     on(
@@ -199,7 +215,11 @@ export function holdWhileRead(list: () => Decision[]): void {
     ),
   );
   const timer = setInterval(hold, HOLD_EVERY_MS);
-  onCleanup(() => clearInterval(timer));
+  document.addEventListener("visibilitychange", hold);
+  onCleanup(() => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", hold);
+  });
 }
 
 /** "Later" brings the decision back tomorrow at 9:00. */
