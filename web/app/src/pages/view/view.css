@@ -1289,7 +1289,7 @@
   padding-block: var(--sp-2);
 }
 .pg-view .hm-ask > .st {
-  margin-top: 7px;
+  margin-top: var(--sp-2);
 }
 .pg-view .hm-ask-main {
   flex: 1;
