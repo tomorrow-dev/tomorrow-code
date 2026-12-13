@@ -930,5 +930,63 @@ fn a_step_without_ticket_delivers_into_the_repository_of_its_worktree() {
     );
 }
 
+/// 24. The same conflict comes back after the agent and the supervisor had their turn: the person
+/// decides from « À toi », the step never fails in silence. And a failed attempt a newer plan
+/// redid keeps its work under `refs/archive/` when the redo merges.
+#[test]
+fn a_repeated_conflict_goes_to_the_person_and_a_replaced_attempt_is_archived() {
+    let mut bench = Bench::new();
+    let id = bench.item("Conflicts", &[]);
+    let step = bench.file(&id);
+    bench.work(step);
+    std::fs::write(bench.root.join(format!("{id}.txt")), "main's own\n").unwrap();
+    git(&bench.root, &["add", "."]).unwrap();
+    git(&bench.root, &["commit", "-qm", "main edits the same file"]).unwrap();
+    let session = bench.node(step).session_id.unwrap();
+    for _ in 0..3 {
+        bench.executor.merge(&bench.node(step), &session).unwrap();
+    }
+    assert_eq!(bench.node(step).state, NodeState::WaitingDecision);
+    let asked = bench.merge_question(step).question["hold"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(asked.contains("does not merge"), "{asked}");
+
+    let mut bench = Bench::new();
+    let id = bench.item("Redone", &[]);
+    let failed = bench.file(&id);
+    bench.work(failed);
+    let branch = bench.node(failed).branch.unwrap();
+    let run = TaskRun {
+        node: failed,
+        session_id: bench.node(failed).session_id.unwrap(),
+        issue: "attempts exhausted".into(),
+        cost_micro_usd: None,
+        proofs: vec![],
+    };
+    bench.executor.graph.finish(failed, false, run).unwrap();
+    let redo = bench.file(&id);
+    bench.run_started(redo);
+    bench.beat();
+    assert_eq!(bench.status(&id), Status::Done);
+    assert!(
+        git(&bench.root, &["rev-parse", "--verify", "--quiet", &branch]).is_none(),
+        "the branch of the failed attempt goes"
+    );
+    assert!(
+        git(
+            &bench.root,
+            &[
+                "rev-parse",
+                "--verify",
+                &format!("refs/archive/branches/{branch}")
+            ]
+        )
+        .is_some(),
+        "its work stays archived"
+    );
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

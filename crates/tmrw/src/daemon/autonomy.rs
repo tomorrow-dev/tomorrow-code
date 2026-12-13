@@ -1679,6 +1679,10 @@ impl Executor {
                 if broke.is_none() {
                     for step in merged_leftovers(&self.graph, pr) {
                         if let (Some(worktree), Some(branch)) = (&step.worktree, &step.branch) {
+                            // A failed attempt's work is kept under `refs/archive/`, never lost.
+                            if step.id != pr.id {
+                                review::archive(&root, branch);
+                            }
                             review::discard(Path::new(worktree), &root, branch);
                         }
                     }
@@ -1755,7 +1759,7 @@ impl Executor {
                 }
             }
             // The same failure again and again: no more retries at each tick, the supervisor looks
-            // at it once, then the step fails and its item goes to the person.
+            // at it once, then the person decides from « À toi » (merge again, or rework).
             Err(reason) if repeated => {
                 Incidents::at(&self.journal).of_node(
                     IncidentKind::Loop,
@@ -1768,14 +1772,14 @@ impl Executor {
                     pr.id.0
                 ));
                 if self.supervised(pr.id) {
-                    self.graph.finish(
-                        pr.id,
-                        false,
-                        Self::run_of(pr, session, &format!("does not merge: {reason}")),
+                    self.ask_merge(
+                        pr,
+                        &Self::mission_of(pr),
+                        &format!("does not merge: {reason}"),
                     )?;
-                    self.publish(&Event::TaskFinished {
+                    self.publish(&Event::TaskParked {
                         node: pr.id.0,
-                        success: false,
+                        reason,
                     });
                 } else {
                     let event = SupervisorEvent::MergeConflict {

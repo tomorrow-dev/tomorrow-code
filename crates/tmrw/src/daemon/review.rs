@@ -539,6 +539,22 @@ pub(super) fn renew_worktree(root: &Path, worktree: &Path, branch: &str) -> Resu
     .map(|_| ())
 }
 
+/// Keeps the work of `branch` under `refs/archive/branches/` before the branch goes: what
+/// [`archived`] finds and [`restore_worktree`] brings back.
+pub(super) fn archive(root: &Path, branch: &str) {
+    let heads = format!("refs/heads/{branch}");
+    if run_git(root, &["rev-parse", "--verify", "--quiet", &heads]).is_ok() {
+        let _ = run_git(
+            root,
+            &[
+                "update-ref",
+                &format!("refs/archive/branches/{branch}"),
+                &heads,
+            ],
+        );
+    }
+}
+
 /// The archive of `branch` under `refs/archive/`, left by a cleanup that saved the work.
 pub(super) fn archived(root: &Path, branch: &str) -> Option<String> {
     run_git(
