@@ -10,8 +10,11 @@ import { t } from "../i18n";
 import { MAIN, morePages, NEW_SESSION, type Page, SETTINGS } from "../nav";
 import { http } from "../net";
 import { createResource } from "../resource";
-import { href, path, project } from "../router";
+import { href, navigate, path, project } from "../router";
 import { ask, setNewProjectOpen, setPaletteOpen, toast } from "../ui";
+import { type Act, ActionMenu, MoreButton, useActionMenu } from "../ui/ActionMenu";
+import { defineActions } from "../ui/actions";
+import { projectActs } from "../ui/projectActions";
 import { ContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { currentGroup, groupOf, inScopeCounts, refetchRegistry, registry } from "./scope";
@@ -37,10 +40,27 @@ const toggleMore = () => {
   } catch {}
 };
 
+/** The actions of an entry of the rail: open it, here or in a new tab. */
+const navActs = defineActions("nav", (url: string): Act[] => [
+  { id: "open", label: t("pa.open"), icon: "right", run: () => navigate(url), keys: "Enter" },
+  {
+    id: "tab",
+    label: t("pa.new_tab"),
+    icon: "layers",
+    run: () => void window.open(url, "_blank", "noopener"),
+  },
+]);
+const navMenu = useActionMenu<string>(navActs);
+
 function Link(props: { page: Page; right?: JSX.Element }) {
   const label = () => t(props.page.label);
   return (
-    <a href={href(props.page.path)} aria-current={current(props.page)} title={label()}>
+    <a
+      href={href(props.page.path)}
+      aria-current={current(props.page)}
+      title={label()}
+      {...navMenu.on(href(props.page.path))}
+    >
       <Icon name={props.page.icon} />
       <span class="txt">{label()}</span>
       {props.right}
@@ -127,6 +147,21 @@ export function Rail() {
         from: from.id,
       });
   };
+  const groupActs = defineActions("group", (g: ProjectGroup): Act[] => [
+    {
+      id: "open",
+      label: t("pa.open"),
+      icon: "right",
+      run: () => navigate("/", { project: g.id }),
+      keys: "Enter",
+    },
+    { id: "rename", label: t("pa.group_rename"), icon: "pencil", run: () => void rename(g) },
+    ...((registry()?.groups.length ?? 0) > 1
+      ? [{ id: "merge", label: t("nav.merge"), icon: "layers" as const, run: () => void merge(g) }]
+      : []),
+  ]);
+  const groupMenu = useActionMenu<ProjectGroup>(groupActs);
+  const projectMenu = useActionMenu<Project>(projectActs);
   /** Sends the settings of `group` with `patch` applied; an empty field leaves it to the user. */
   const setGroup = (
     group: ProjectGroup,
@@ -165,7 +200,7 @@ export function Rail() {
       });
   };
   const projectRow = (p: Project) => (
-    <div class="proj-row">
+    <div class="proj-row" {...projectMenu.on(p)}>
       <a class="proj" href={href("/", p.id)} title={p.id} classList={{ on: project() === p.id }}>
         <span class={`pdot p${p.color}`} />
         <span class="txt">{projectName(p.id)}</span>
@@ -182,6 +217,7 @@ export function Rail() {
         <button type="button" class="btn icon" title={t("nav.archive")} onClick={() => archive(p)}>
           <Icon name="archive" />
         </button>
+        <MoreButton onOpen={(el) => projectMenu.openAt(p, el)} />
       </span>
     </div>
   );
@@ -299,7 +335,7 @@ export function Rail() {
             <>
               <Show when={group}>
                 {(g) => (
-                  <div class="nav-sub proj-row">
+                  <div class="nav-sub proj-row" {...groupMenu.on(g())}>
                     <a href={href("/", g().id)} title={g().folder ?? g().org ?? g().name}>
                       <span class={`pdot p${g().color ?? 0}`} />
                       {g().name}
@@ -323,6 +359,7 @@ export function Rail() {
                           <Icon name="layers" />
                         </button>
                       </Show>
+                      <MoreButton onOpen={(el) => groupMenu.openAt(g(), el)} />
                     </span>
                   </div>
                 )}
@@ -383,6 +420,15 @@ export function Rail() {
       <div class="rail-foot">
         <Link page={SETTINGS} />
       </div>
+      <Show when={projectMenu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={projectActs(m().of)} close={projectMenu.close} />}
+      </Show>
+      <Show when={groupMenu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={groupActs(m().of)} close={groupMenu.close} />}
+      </Show>
+      <Show when={navMenu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={navActs(m().of)} close={navMenu.close} />}
+      </Show>
     </nav>
   );
 }

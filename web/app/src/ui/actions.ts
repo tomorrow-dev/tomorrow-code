@@ -13,6 +13,7 @@ export type Kind =
   | "project"
   | "pr"
   | "nav"
+  | "group"
   | "tool"
   | "snippet"
   | "changed"

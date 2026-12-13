@@ -8,8 +8,8 @@ import { href, navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { dismissable, setNewProjectOpen } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
-import { defineActions } from "../../ui/actions";
 import { ErrorCard } from "../../ui/ErrorCard";
+import { projectActs } from "../../ui/projectActions";
 import { Skeleton } from "../../ui/Skeleton";
 import { SetRow } from "./Fields";
 import "./settings.css";
@@ -34,27 +34,6 @@ const setSandbox = (id: string, off: boolean) =>
     run: () => refusalQuiet({ cmd: "set_project_sandbox", project: id, off }),
     undo: () => refusalQuiet({ cmd: "set_project_sandbox", project: id, off: !off }),
   });
-
-/** The actions of a project's menu (ADR 0024): open it first, archiving last. */
-const actionsOf = defineActions("project", (p: Project): Act[] => [
-  {
-    id: "open",
-    label: t("set.open"),
-    run: () => navigate("/", { project: p.id }),
-    keys: "Enter",
-  },
-  {
-    id: "sandbox",
-    label: t(p.sandbox_off ? "prj.sandbox_on" : "prj.sandbox_off"),
-    run: () => setSandbox(p.id, !p.sandbox_off),
-  },
-  {
-    id: "archive",
-    label: t("prj.archive"),
-    run: () => archive(p.id),
-    danger: true,
-  },
-]);
 
 /** The « … » of a project: what is rarely done to it. */
 function Menu(props: { id: string; sandboxOff: boolean }) {
@@ -117,7 +96,7 @@ export function ProjectsSection() {
   const questions = (project: string) =>
     state.decisions.filter((d) => asksYou(d) && d.project === project).length;
   const projects = () => state.projects.filter((p) => !isCopy(p));
-  const menu = useActionMenu<Project>(actionsOf);
+  const menu = useActionMenu<Project>(projectActs);
   return (
     <div class="pg-prj">
       <Show when={loadState() === "error"}>
@@ -165,7 +144,7 @@ export function ProjectsSection() {
         </SetRow>
       </Show>
       <Show when={menu.menu()}>
-        {(m) => <ActionMenu at={m()} acts={actionsOf(m().of)} close={menu.close} />}
+        {(m) => <ActionMenu at={m()} acts={projectActs(m().of)} close={menu.close} />}
       </Show>
     </div>
   );
