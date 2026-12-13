@@ -496,6 +496,21 @@ impl Executor {
             }
             self.transitions.record(&ticket, change);
         }
+        for step in half_merged_failures(&self.graph)
+            .into_iter()
+            .filter(|step| {
+                step.ticket.as_deref().is_some_and(|ticket| {
+                    item_is(ticket, Status::Doing) || item_is(ticket, Status::Test)
+                })
+            })
+        {
+            if let Err(error) = self.ask_failed_step(&step) {
+                self.log_line(&format!(
+                    "[autonomy] the failed node {} was not asked to the person: {error}",
+                    step.id.0
+                ));
+            }
+        }
         for gone in abandoned(&self.graph, &mut self.reported)
             .into_iter()
             .filter(|gone| !delivered.contains(&gone.ticket))
@@ -1909,6 +1924,88 @@ impl Executor {
         self.graph.wait_for_decision(pr.id)
     }
 
+    /// The step `step` failed while another step of its plan is merged: the item is half on main
+    /// and is never delivered without the rest, nor started again over what landed. The person
+    /// relaunches the step or abandons it from « À toi ».
+    fn ask_failed_step(&mut self, step: &TaskNode) -> Result<(), tmrw_store::Error> {
+        let reason = last_issue(&self.graph, step.id);
+        self.log_line(&format!(
+            "[autonomy] node {} failed ({reason}) while other steps of its item are merged: asked to the person",
+            step.id.0
+        ));
+        let id = crate::session::uuid();
+        let now = now_secs() * 1000;
+        Journal::open(&self.journal)?.record_inbox(&InboxEntry {
+            id: id.clone(),
+            session: SessionId(step.session_id.clone().unwrap_or_default()),
+            project: self.root_of(step).to_string_lossy().into_owned(),
+            kind: InboxKind::Question,
+            question: json!({
+                "text": format!(
+                    "L'étape « {} » a échoué et son code n'est pas sur main, alors que d'autres étapes du ticket sont livrées : la relancer ou l'abandonner ?",
+                    node_subject(&step.title)
+                ),
+                "subject": Self::subject_of(step),
+                "context": format!("Dernière erreur : {reason}"),
+                "options": [RELAUNCH, ABANDON],
+                "failed": reason,
+                "mission": Self::mission_of(step),
+                "node": step.id.0,
+            }),
+            recommendation: Some(json!(RELAUNCH)),
+            reversible: true,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: now,
+            updated_at: now,
+        })?;
+        std::fs::write(review::side_file(&self.journal, "ask", step.id.0), id)?;
+        self.graph.wait_for_decision(step.id)
+    }
+
+    /// The person answered for the failed step `node` of an item half on main: relaunched in its
+    /// worktree, or abandoned, and its item blocked: never done without the step's code.
+    fn settle_failed(&mut self, node: &TaskNode, choice: Option<&str>) {
+        if choice != Some(ABANDON) {
+            if let (Some(worktree), Some(branch)) =
+                (node.worktree.as_deref(), node.branch.as_deref())
+                && !Path::new(worktree).is_dir()
+            {
+                let (root, worktree) = (self.root_of(node), Path::new(worktree));
+                if !review::restore_worktree(&root, worktree, branch) {
+                    let _ = review::renew_worktree(&root, worktree, branch);
+                }
+            }
+            // A failure of the relaunched step is reported again.
+            self.reported.remove(&node.id);
+            let _ = self.graph.requeue(node.id);
+            return;
+        }
+        let session = node.session_id.clone().unwrap_or_default();
+        let _ = self.graph.finish(
+            node.id,
+            false,
+            Self::run_of(node, &session, "abandoned by the person"),
+        );
+        // The person decided: the failure is not given back as one to start again.
+        self.reported.insert(node.id);
+        if let Some(ticket) = node.ticket.as_deref() {
+            self.transitions.record(
+                ticket,
+                Change::Blocked(format!(
+                    "the person abandoned the step « {} »: its code is not on main",
+                    node_subject(&node.title)
+                )),
+            );
+        }
+        self.publish(&Event::TaskFinished {
+            node: node.id.0,
+            success: false,
+        });
+    }
+
     /// The person answered for the step `node` whose work disappeared: relaunched from the main
     /// branch in a new worktree, or abandoned.
     fn settle_lost(&mut self, node: &TaskNode, branch: &str, choice: Option<&str>) {
@@ -2840,6 +2937,10 @@ impl Executor {
                 .and_then(|answer| answer["choice"].as_str());
             if let Some(branch) = entry.question["lost"].as_str() {
                 self.settle_lost(&node, branch, choice);
+                continue;
+            }
+            if entry.question["failed"].is_string() {
+                self.settle_failed(&node, choice);
                 continue;
             }
             let granted = choice.is_none_or(|choice| choice == GRANT);
@@ -4264,31 +4365,94 @@ fn now_secs() -> i64 {
 
 /// Whether no other PR of the ticket of `pr` is left to merge.
 fn last_pr(graph: &TaskGraph, pr: &TaskNode) -> bool {
-    // A step an earlier attempt left failed, or one stranded behind it, no longer counts.
+    // Only a step a newer plan redid no longer counts: a failed step no plan replaced has its
+    // code off main, and its ticket is never delivered without it.
     !graph.nodes().any(|other| {
         other.id != pr.id
             && other.kind == NodeKind::Pr
             && other.ticket == pr.ticket
             && other.state != NodeState::Done
-            && !(other.state == NodeState::Failed && other.id.0 < pr.id.0)
-            && !(other.state == NodeState::Pending && stranded(graph, other.id))
+            && !((other.state == NodeState::Failed
+                || (other.state == NodeState::Pending && stranded(graph, other.id)))
+                && replaced(graph, other))
     })
 }
 
+/// Whether a newer plan of the ticket of `node` redid its work: the item started again (after a
+/// failure, a split), and the steps of that plan cover what `node` was to bring.
+fn replaced(graph: &TaskGraph, node: &TaskNode) -> bool {
+    node.ticket.is_some()
+        && graph.nodes().any(|plan| {
+            plan.kind == NodeKind::Plan
+                && plan.ticket == node.ticket
+                && plan.id.0 > node.id.0
+                && !plan.title.starts_with(super::pilot::FRAME_ONLY)
+        })
+}
+
 /// The steps whose branch a merge of `pr` leaves without purpose: `pr` itself, and the failed
-/// attempts of its ticket an earlier run gave up and later steps redid.
+/// attempts of its ticket a newer plan redid.
 fn merged_leftovers<'a>(graph: &'a TaskGraph, pr: &'a TaskNode) -> Vec<&'a TaskNode> {
     graph
         .nodes()
         .filter(|other| {
             other.id == pr.id
                 || (other.kind == NodeKind::Pr
-                    && other.ticket.is_some()
                     && other.ticket == pr.ticket
                     && other.state == NodeState::Failed
-                    && other.id.0 < pr.id.0)
+                    && replaced(graph, other))
         })
         .collect()
+}
+
+/// The issue the last run of `node` ended on.
+fn last_issue(graph: &TaskGraph, node: NodeId) -> String {
+    graph
+        .runs(node)
+        .ok()
+        .and_then(|runs| runs.last().map(|run| run.issue.clone()))
+        .unwrap_or_else(|| "failed".to_owned())
+}
+
+/// The failed steps of tracked items whose plan merged another step, once nothing else works on
+/// the item: half on main, they wait for the person. A step that gave way to a dependency, or one
+/// the person abandoned, is not asked again.
+fn half_merged_failures(graph: &TaskGraph) -> Vec<TaskNode> {
+    graph
+        .nodes()
+        .filter(|node| {
+            node.kind == NodeKind::Pr
+                && node.state == NodeState::Failed
+                && node
+                    .ticket
+                    .as_deref()
+                    .is_some_and(|ticket| super::pilot::tracked_item(ticket).is_some())
+                && !replaced(graph, node)
+                && partly_merged(graph, node)
+                && !graph.nodes().any(|other| {
+                    other.ticket == node.ticket
+                        && !matches!(other.state, NodeState::Done | NodeState::Failed)
+                        && !graph.stranded(other.id)
+                })
+        })
+        .filter(|node| {
+            let issue = last_issue(graph, node.id);
+            !issue.starts_with(super::relaunch::WAITS_FOR) && !issue.starts_with("abandoned")
+        })
+        .cloned()
+        .collect()
+}
+
+/// Whether a step of the ticket of `node` the current plan made is merged: a failure of `node`
+/// leaves the item half on main, and only the person can say what becomes of the rest.
+fn partly_merged(graph: &TaskGraph, node: &TaskNode) -> bool {
+    graph.nodes().any(|other| {
+        other.kind == NodeKind::Pr
+            && other.ticket.is_some()
+            && other.ticket == node.ticket
+            && other.state == NodeState::Done
+            && !replaced(graph, other)
+    })
 }
 
 /// The tracked tickets in progress (as `in_progress` reads the backlog) whose code steps are all
@@ -5439,6 +5603,9 @@ mod tests {
             merged_through(&graph, |_| true).is_empty(),
             "last attempt failed"
         );
+        // The item starts again from a new plan, whose steps redo the failed one.
+        let plan = node(&mut graph, NodeKind::Plan, ticket);
+        graph.finish(plan, true, run(plan, "planned")).unwrap();
         let first = node(&mut graph, NodeKind::Pr, ticket);
         let second = node(&mut graph, NodeKind::Pr, ticket);
         graph.finish(first, true, run(first, "merged")).unwrap();

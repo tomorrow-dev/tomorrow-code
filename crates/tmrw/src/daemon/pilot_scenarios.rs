@@ -551,5 +551,67 @@ fn a_lost_step_the_person_abandons_stops_and_its_item_is_not_done() {
     assert!(!bench.on_main(&id));
 }
 
+/// 17. A step of an item fails for good while another step of it merges (vpqs): the item is never
+/// done without the failed step's code. The step goes to the person in « À toi »: relaunched, it
+/// delivers the item; abandoned, the item is blocked, still not done.
+#[test]
+fn a_failed_step_beside_a_merged_one_goes_to_the_person_and_never_reads_done() {
+    for choice in [RELAUNCH, ABANDON] {
+        let mut bench = Bench::new();
+        let id = bench.item("One step fails", &[]);
+        let failed = bench.file(&id);
+        let merged = bench.file(&id);
+        let run = TaskRun {
+            node: failed,
+            session_id: bench.node(failed).session_id.unwrap(),
+            issue: "attempts exhausted".into(),
+            cost_micro_usd: None,
+            proofs: vec![],
+        };
+        bench.executor.graph.finish(failed, false, run).unwrap();
+        bench.run_started(merged);
+        bench.beat();
+        bench.beat();
+        assert_eq!(
+            bench.node(merged).state,
+            NodeState::Done,
+            "the other step merged"
+        );
+        assert_ne!(
+            bench.status(&id),
+            Status::Done,
+            "the failed step is not on main"
+        );
+        assert!(bench.yours(&id), "« À toi »");
+        let journal = Journal::open(&bench.journal).unwrap();
+        let entry = journal
+            .inbox_pending(0, 500)
+            .unwrap()
+            .entries
+            .into_iter()
+            .find(|entry| entry.question["failed"].is_string())
+            .expect("the failed step is asked to the person");
+        assert_eq!(entry.question["node"], failed.0);
+        assert_eq!(entry.question["options"], json!([RELAUNCH, ABANDON]));
+        journal
+            .record_inbox(&InboxEntry {
+                state: InboxState::Settled,
+                answer: Some(json!({ "choice": choice })),
+                ..entry
+            })
+            .unwrap();
+        bench.executor.settle_grants();
+        bench.settle();
+        bench.check();
+        if choice == RELAUNCH {
+            assert_eq!(bench.status(&id), Status::Done);
+            assert_eq!(bench.node(failed).state, NodeState::Done, "its code merged");
+        } else {
+            assert_eq!(bench.status(&id), Status::Blocked);
+            assert_eq!(bench.asked(&id), 0, "asked once");
+        }
+    }
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

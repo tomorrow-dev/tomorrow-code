@@ -188,9 +188,41 @@ impl DeliveryBench {
     }
 
     /// The pilot files a step of the item: in progress, a PR node in its own worktree, started.
+    /// An item whose earlier steps all ended starts again from a new plan, as the pilot does.
     pub fn file(&mut self, id: &str) -> NodeId {
         self.store().set_status(id, Status::Doing).unwrap();
         let ticket = self.ticket(id);
+        let graph = &self.executor.graph;
+        let mine: Vec<&TaskNode> = graph
+            .nodes()
+            .filter(|node| node.ticket.as_deref() == Some(ticket.as_str()))
+            .collect();
+        if !mine.is_empty()
+            && mine.iter().all(|node| {
+                matches!(node.state, NodeState::Done | NodeState::Failed) || graph.stranded(node.id)
+            })
+        {
+            let plan = self
+                .executor
+                .graph
+                .add(NewNode {
+                    kind: NodeKind::Plan,
+                    title: format!("plan of {id}"),
+                    ticket: Some(ticket.clone()),
+                    depends_on: vec![],
+                    branch: None,
+                    worktree: None,
+                })
+                .unwrap();
+            let run = TaskRun {
+                node: plan,
+                session_id: "planner".into(),
+                issue: "planned".into(),
+                cost_micro_usd: None,
+                proofs: vec![],
+            };
+            self.executor.graph.finish(plan, true, run).unwrap();
+        }
         let count = self.executor.graph.nodes().count();
         let branch = format!("{id}-{count}");
         let worktree = self.dir.path().join("trees").join(&branch);
