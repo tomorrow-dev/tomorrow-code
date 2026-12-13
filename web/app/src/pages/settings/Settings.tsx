@@ -64,7 +64,7 @@ const PLACE: Record<Section, { main: string[]; more: string[] }> = {
     ],
   },
   agents: {
-    main: ["budget", "askTimeoutMinutes", "autopilot.default", "maxConcurrent"],
+    main: ["budget", "autopilot.offHoursBudget", "askTimeoutMinutes", "autopilot.default", "maxConcurrent"],
     more: [
       "outputStyle",
       "alwaysThinkingEnabled",
