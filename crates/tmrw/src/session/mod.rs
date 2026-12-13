@@ -2308,17 +2308,14 @@ fn link_ticket(env: &Env, session_id: &str, ticket: &str) -> Option<tmrw_core::T
         .ok()
         .flatten()
         .map(|limit| {
-            let earlier = journal
-                .ticket_sessions(&source, reference.as_str(), 500)
-                .unwrap_or_default();
             let spent = journal
-                .sessions_cost(&earlier)
-                .map_or(0, |cost| cost.cost_micro_usd);
+                .ticket_spent_usd(&source, reference.as_str())
+                .unwrap_or_default();
             tmrw_core::TicketBudget::new(
                 reference.to_string(),
                 env.cwd.display().to_string(),
                 limit,
-                spent as f64 / 1e6,
+                spent,
             )
         });
     let _ = journal.record_session_work(&tmrw_store::SessionWork {

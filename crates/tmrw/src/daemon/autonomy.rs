@@ -2373,13 +2373,10 @@ impl Executor {
         let limit = journal
             .ticket_budget_usd(&source, reference.as_str())
             .ok()??;
-        let earlier = journal
-            .ticket_sessions(&source, reference.as_str(), 500)
-            .unwrap_or_default();
         let spent = journal
-            .sessions_cost(&earlier)
-            .map_or(0, |cost| cost.cost_micro_usd);
-        Some(limit - spent as f64 / 1e6)
+            .ticket_spent_usd(&source, reference.as_str())
+            .unwrap_or_default();
+        Some(limit - spent)
     }
 
     /// A parked node whose session beats again runs again.

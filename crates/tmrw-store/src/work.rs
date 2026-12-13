@@ -325,6 +325,23 @@ impl Journal {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// What the sessions linked to the ticket `reference` of `source` cost, in dollars, with
+    /// every subagent they started at any depth: the budget of a ticket covers its subagents.
+    pub fn ticket_spent_usd(&self, source: &str, reference: &str) -> Result<f64, Error> {
+        let micro: i64 = self.conn.query_row(
+            "WITH RECURSIVE tree(id) AS (
+                 SELECT session_id FROM session_work WHERE source = ?1 AND reference = ?2
+                 UNION
+                 SELECT s.id FROM sessions s JOIN tree t ON s.parent_id = t.id
+             )
+             SELECT COALESCE(SUM(cost_micro_usd), 0) FROM turn_usage
+             WHERE session_id IN (SELECT id FROM tree)",
+            params![source, reference],
+            |row| row.get(0),
+        )?;
+        Ok(micro.max(0) as f64 / 1e6)
+    }
+
     /// The budget in dollars the last observation of the ticket sets with a `budget:<usd>`
     /// label; `None` when it sets none or the ticket was never seen.
     pub fn ticket_budget_usd(&self, source: &str, reference: &str) -> Result<Option<f64>, Error> {
