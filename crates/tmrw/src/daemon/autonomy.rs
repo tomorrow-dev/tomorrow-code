@@ -2508,10 +2508,12 @@ impl Executor {
             return;
         };
         let home = std::env::var_os("HOME").map(PathBuf::from);
-        let service = Worktrees::new(
-            tmrw_hooks::Hooks::default(),
-            WorktreeSettings::load(&repository, home.as_deref()),
-        );
+        let settings = WorktreeSettings::load(&repository, home.as_deref());
+        #[cfg(target_os = "linux")]
+        let warm = settings
+            .tomorrow_source
+            .then(|| tmrw_workspace::WarmSeed::of(&repository));
+        let service = Worktrees::new(tmrw_hooks::Hooks::default(), settings);
         let env = tmrw_worktree::SharedEnv::of(&repository);
         self.prepare_env(&repository, &env);
         let (name, branch) = self.names(node);
@@ -2534,6 +2536,10 @@ impl Executor {
         );
         if let Ok(made) = made {
             env.link(&made.path);
+            #[cfg(target_os = "linux")]
+            if let Some(warm) = warm {
+                warm.seed(&made.path);
+            }
             self.places.insert(
                 node.id,
                 (

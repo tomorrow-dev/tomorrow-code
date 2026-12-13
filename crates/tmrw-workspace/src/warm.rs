@@ -15,6 +15,59 @@ use std::sync::{Mutex, PoisonError};
 
 use crate::tsrc::git;
 
+/// The warm layers of a repository seeded into a git worktree, so the proofs the autopilot runs
+/// there rebuild only what differs from the main commit (`worktree.tomorrowSource`).
+pub struct WarmSeed {
+    layers: Vec<tsrc_ws::Layer>,
+}
+
+impl WarmSeed {
+    /// The layers warm for the `HEAD` of `root`; the missing ones start warming for the next
+    /// worktrees. Empty when `root` is not a repository.
+    #[must_use]
+    pub fn of(root: &Path) -> Self {
+        let layers = (|| {
+            let git_dir = PathBuf::from(
+                git(root, &["rev-parse", "--path-format=absolute", "--git-common-dir"]).ok()?,
+            );
+            let sha = git(root, &["rev-parse", "--verify", "HEAD^{commit}"]).ok()?;
+            let home = root.join(crate::tsrc::HOME);
+            Some(WarmCache::new(root, &git_dir, &home, &sha, Path::new(crate::tsrc::FUSE)).layers())
+        })()
+        .unwrap_or_default();
+        Self { layers }
+    }
+
+    /// Copies each warm layer the worktree lacks into it, in the background under `nice`
+    /// (reflinked where the filesystem allows), never over a build already there.
+    pub fn seed(self, worktree: &Path) {
+        let worktree = worktree.to_path_buf();
+        if self.layers.is_empty() {
+            return;
+        }
+        std::thread::spawn(move || {
+            for layer in self.layers {
+                let into = worktree.join(&layer.dir);
+                if into.exists() {
+                    continue;
+                }
+                let status = Command::new("nice")
+                    .args(["-n", "19", "cp", "-a", "--reflink=auto"])
+                    .arg(&layer.base)
+                    .arg(&into)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+                if !status.is_ok_and(|s| s.success()) {
+                    tracing::warn!("seeding {} from its warm layer failed", into.display());
+                    let _ = fs::remove_dir_all(&into);
+                }
+            }
+        });
+    }
+}
+
 /// Warm builds kept per repository; the least recently used beyond are removed.
 const KEEP: usize = 4;
 

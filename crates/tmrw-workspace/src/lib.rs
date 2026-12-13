@@ -36,6 +36,8 @@ use futures::future::BoxFuture;
 pub use choice::{Choice, Spec};
 #[cfg(target_os = "linux")]
 pub use proposal::Proposal;
+#[cfg(target_os = "linux")]
+pub use warm::WarmSeed;
 pub use tools::{INTEGRATE, ToolServer, integrate, serve, server_dir};
 
 /// Serves the commands of a Tomorrow Source workspace, which re-execute the current binary to enter

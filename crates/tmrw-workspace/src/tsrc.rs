@@ -13,9 +13,9 @@ use futures::future::BoxFuture;
 use crate::{Spec, Workspace};
 
 /// Under the repository root: the shared snapshots and the workspaces.
-const HOME: &str = ".tmrw/tsrc";
+pub(crate) const HOME: &str = ".tmrw/tsrc";
 /// The FUSE server a workspace switches to after a rename from the base.
-const FUSE: &str = "tsrc-fuse";
+pub(crate) const FUSE: &str = "tsrc-fuse";
 
 pub(crate) struct TsrcWorkspace {
     inner: tsrc_ws::Workspace,
