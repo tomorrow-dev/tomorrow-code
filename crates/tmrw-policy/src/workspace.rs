@@ -26,6 +26,33 @@ impl DirectorySet {
     }
 }
 
+/// The gitdir of the worktree holding `dir` and the common gitdir of its repository, read from
+/// the `.git` file the way `git rev-parse --git-common-dir` does. Empty out of a linked worktree.
+fn worktree_gitdirs(dir: &Path) -> Vec<PathBuf> {
+    let Some((top, link)) = dir.ancestors().find_map(|top| {
+        let dot_git = top.join(".git");
+        dot_git
+            .exists()
+            .then(|| (top, std::fs::read_to_string(dot_git).ok()))
+    }) else {
+        return Vec::new();
+    };
+    let Some(gitdir) = link
+        .as_deref()
+        .and_then(|link| link.trim().strip_prefix("gitdir:"))
+        .map(|gitdir| top.join(gitdir.trim()))
+    else {
+        return Vec::new();
+    };
+    let common = std::fs::read_to_string(gitdir.join("commondir"))
+        .map(|common| gitdir.join(common.trim()))
+        .unwrap_or_else(|_| gitdir.clone());
+    [gitdir, common]
+        .into_iter()
+        .map(|path| path.canonicalize().unwrap_or(path))
+        .collect()
+}
+
 /// Whether commands in the sandbox may write to a working directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Writable {
@@ -105,6 +132,10 @@ impl Workspace {
             ticket: None,
         };
         workspace.admit(cwd, Writable::Yes);
+        // Git writes a worktree's refs and index in the repository it hangs from, outside it.
+        for gitdir in worktree_gitdirs(&absolute(cwd)) {
+            workspace.writable.add(&gitdir);
+        }
         workspace
     }
 

@@ -107,7 +107,11 @@ mod tests {
     fn a_pilot_session_reads_the_toolchains_but_not_the_rest_of_the_home() {
         let policy = unattended("{}");
         let filesystem = policy.sandbox().filesystem();
-        assert!(filesystem.deny_read().contains(&Path::new("/home/me").to_path_buf()));
+        assert!(
+            filesystem
+                .deny_read()
+                .contains(&Path::new("/home/me").to_path_buf())
+        );
         assert!(
             filesystem
                 .allow_read()
@@ -118,6 +122,37 @@ mod tests {
                 .allow_read()
                 .contains(&Path::new("/home/me/.ssh").to_path_buf())
         );
+    }
+
+    #[test]
+    fn a_worktree_session_writes_to_the_common_gitdir_in_both_sandboxes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let common = tmp.path().join("repo/.git");
+        let gitdir = common.join("worktrees/wt");
+        let worktree = tmp.path().join("worktrees/wt");
+        std::fs::create_dir_all(&gitdir).unwrap();
+        std::fs::create_dir_all(&worktree).unwrap();
+        std::fs::write(gitdir.join("commondir"), "../..\n").unwrap();
+        std::fs::write(
+            worktree.join(".git"),
+            format!("gitdir: {}\n", gitdir.display()),
+        )
+        .unwrap();
+        let common = common.canonicalize().unwrap();
+        let gitdir = gitdir.canonicalize().unwrap();
+        for light in [false, true] {
+            let mut policy = Policy::new(
+                Mode::BypassPermissions,
+                &worktree,
+                Some(Path::new("/home/me")),
+            );
+            if light {
+                policy.confine_unattended();
+            }
+            let roots = policy.sandbox_write_roots();
+            assert!(roots.contains(&common), "light: {light}, {roots:?}");
+            assert!(roots.contains(&gitdir), "light: {light}, {roots:?}");
+        }
     }
 
     #[test]
