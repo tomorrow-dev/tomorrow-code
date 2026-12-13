@@ -32,8 +32,13 @@ export const PAGE = 30;
 /** The most a page can hold: what a refresh reloads at most. */
 const MAX_PAGE = 200;
 
-/** The six columns of the board, left to right; each is named after the state a card dropped there takes. */
+/** The six columns the daemon pages (`BacklogColumn`); the board shows them in the four `LANES`. */
 export const BOARD: BacklogColumn[] = ["proposed", "framing", "todo", "doing", "test", "done"];
+/** The four columns of the board (ADR 0022), left to right; each is named after the state a card dropped there takes. */
+export const LANES: BacklogColumn[] = ["proposed", "framing", "doing", "done"];
+/** The daemon's columns a lane of the board gathers: « En cours » holds what is ready, in progress and to review. */
+export const laneColumns = (lane: BacklogColumn): BacklogColumn[] =>
+  lane === "doing" ? ["todo", "doing", "test"] : [lane];
 
 /** What a column of the board has loaded. */
 export interface Pages {
@@ -48,7 +53,7 @@ export interface Pages {
 const blank = (): Pages => ({ items: [], next: null, ready: false, loading: false, error: false });
 
 /**
- * The six columns of the board: the 30 newest items of each, the next pages when `more` asks, the counts of the
+ * The six columns of the daemon: the 30 newest items of each, the next pages when `more` asks, the counts of the
  * daemon. A change of project starts over; a change of the backlog (`backlogStamp`) reloads as much as was loaded.
  */
 export function createBoard(project: () => string) {

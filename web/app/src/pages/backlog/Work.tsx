@@ -33,7 +33,7 @@ import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
 import { PilotSwitch } from "../view/PilotSwitch";
-import { BOARD, backlogStamp, bumpBacklog, createBoard, loadBacklog } from "./backlog";
+import { BOARD, backlogStamp, bumpBacklog, createBoard, LANES, laneColumns, loadBacklog } from "./backlog";
 import { parseFilter } from "./filter";
 import { covered, duplicates, handled, type KeyAction, keyAction, STATE_OF, typing, workAsked } from "./keys";
 import List, {
@@ -77,6 +77,11 @@ export const LABEL: Record<BacklogColumn, Key> = {
 /** The column of a state: a ready item waits with what is to do, a blocked one stays in progress. */
 export const columnOf = (s: BacklogStatus): BacklogColumn =>
   s === "ready" ? "todo" : s === "blocked" ? "doing" : s;
+/** The lane of the board a state shows in. */
+const laneOf = (s: BacklogStatus): BacklogColumn => {
+  const c = columnOf(s);
+  return c === "todo" || c === "test" ? "doing" : c;
+};
 const PRIORITY = { urgent: 0, high: 1, normal: 2, low: 3 } as const;
 type Sort = "recent" | "priority";
 
@@ -121,7 +126,12 @@ function Card(props: {
   return (
     <div
       class="wk-card"
-      classList={{ dragging: props.dragging, current: props.current, picked: props.picked }}
+      classList={{
+        dragging: props.dragging,
+        current: props.current,
+        picked: props.picked,
+        waiting: item().status === "todo" || item().status === "ready",
+      }}
       data-id={item().id}
       title={item().estimate ? t("wk.size", { days: item().estimate! }) : undefined}
       aria-current={props.current ? "true" : undefined}
@@ -342,8 +352,19 @@ export default function Work() {
   const total = () => BOARD.reduce((n, c) => n + count(c), 0);
   const ready = () => BOARD.every((c) => board.cols()[c].ready);
   const failed = () => BOARD.every((c) => board.cols()[c].error);
-  /** An empty column folds to its title, still a place to drop a card. */
-  const folded = (c: BacklogColumn) => board.cols()[c].ready && count(c) === 0 && over() !== c;
+  /** The cards of a lane: in « En cours », what is ready first, then in progress, to review, blocked. */
+  const laneItems = (lane: BacklogColumn): BacklogItem[] =>
+    lane === "doing"
+      ? [
+          ...shown("todo"),
+          ...shown("doing").filter((i) => i.status !== "blocked"),
+          ...shown("test"),
+          ...shown("doing").filter((i) => i.status === "blocked"),
+        ]
+      : shown(lane);
+  const laneCount = (lane: BacklogColumn) => laneColumns(lane).reduce((n, c) => n + count(c), 0);
+  const laneReady = (lane: BacklogColumn) => laneColumns(lane).every((c) => board.cols()[c].ready);
+  const laneLoading = (lane: BacklogColumn) => laneColumns(lane).some((c) => board.cols()[c].loading);
   const empty = () => ready() && !failed() && total() === 0 && !whole() && milestones().length === 0;
 
   const [current, setCurrent] = createSignal<string | null>(null);
@@ -489,7 +510,7 @@ export default function Work() {
   const order = (): BacklogItem[] => {
     const v = screen();
     if (v === "list") return LIST.flatMap((c) => (c === "done" && !showDone() ? [] : shown(c)));
-    if (v === "board") return BOARD.flatMap(shown);
+    if (v === "board") return LANES.flatMap(laneItems);
     return [];
   };
   const currentItem = () => order().find((i) => i.id === current()) ?? null;
@@ -502,14 +523,15 @@ export default function Work() {
   const select = (item: BacklogItem | undefined) => {
     setCurrent(item?.id ?? null);
     if (!item) return;
-    const col = columnOf(item.status);
-    const list = shown(col);
+    const onBoard = screen() === "board";
+    const col = onBoard ? laneOf(item.status) : columnOf(item.status);
+    const list = onBoard ? laneItems(col) : shown(col);
     setHeard(
       t("kb.current", {
         title: plainText(item.title),
         col: t(LABEL[col]),
         at: list.findIndex((i) => i.id === item.id) + 1,
-        total: count(col),
+        total: onBoard ? laneCount(col) : count(col),
       }),
     );
     queueMicrotask(() =>
@@ -526,11 +548,11 @@ export default function Work() {
   const sideways = (by: number) => {
     const item = currentItem();
     if (!item || screen() !== "board") return step(by);
-    const from = BOARD.indexOf(columnOf(item.status));
-    for (let c = from + by; c >= 0 && c < BOARD.length; c += by) {
-      const list = shown(BOARD[c] as BacklogColumn);
+    const from = LANES.indexOf(laneOf(item.status));
+    for (let c = from + by; c >= 0 && c < LANES.length; c += by) {
+      const list = laneItems(LANES[c] as BacklogColumn);
       if (list.length === 0) continue;
-      const own = shown(BOARD[from] as BacklogColumn).findIndex((i) => i.id === item.id);
+      const own = laneItems(LANES[from] as BacklogColumn).findIndex((i) => i.id === item.id);
       return select(list[Math.min(Math.max(own, 0), list.length - 1)]);
     }
   };
@@ -648,7 +670,7 @@ export default function Work() {
       if (!to) return;
       // A picked card carries the whole selection with it.
       const group = picked().has(item.id) ? targets() : [item];
-      for (const one of group) place(one, to);
+      for (const one of group) if (screen() !== "board" || laneOf(one.status) !== to) place(one, to);
     };
     stop = () => {
       window.removeEventListener("pointermove", move);
@@ -1034,23 +1056,23 @@ export default function Work() {
                 )}
               </Show>
               <div class="wk-board" onPointerDown={onPointerDown}>
-                <For each={BOARD}>
+                <For each={LANES}>
                   {(col) => (
                     <section
                       class="wk-col"
                       data-col={col}
-                      classList={{ target: over() === col, folded: folded(col) }}
+                      classList={{ target: over() === col }}
                       aria-label={t(LABEL[col])}
                     >
                       <header class="wk-col-head">
                         <b>{t(LABEL[col])}</b>
-                        <Show when={board.cols()[col].ready}>
-                          <span class="muted">{count(col)}</span>
+                        <Show when={laneReady(col)}>
+                          <span class="muted">{laneCount(col)}</span>
                         </Show>
                       </header>
                       <div class="wk-col-body wk-scroll">
-                        <Show when={board.cols()[col].ready} fallback={<Skeletons />}>
-                          <For each={shown(col)}>
+                        <Show when={laneReady(col)} fallback={<Skeletons />}>
+                          <For each={laneItems(col)}>
                             {(item) => (
                               <Card
                                 item={item}
@@ -1064,16 +1086,20 @@ export default function Work() {
                               />
                             )}
                           </For>
-                          <Show when={shown(col).length === 0 && !board.cols()[col].loading}>
+                          <Show when={laneItems(col).length === 0 && !laneLoading(col)}>
                             <p class="wk-none muted">{whole() ? t("wk.nothing") : t("kb.empty_col")}</p>
                           </Show>
-                          <More
-                            pages={board.cols()[col]}
-                            shown={shown(col).length}
-                            total={count(col)}
-                            load={() => board.more(col)}
-                            quiet={whole()}
-                          />
+                          <For each={laneColumns(col)}>
+                            {(c) => (
+                              <More
+                                pages={board.cols()[c]}
+                                shown={shown(c).length}
+                                total={count(c)}
+                                load={() => board.more(c)}
+                                quiet={whole()}
+                              />
+                            )}
+                          </For>
                         </Show>
                       </div>
                     </section>

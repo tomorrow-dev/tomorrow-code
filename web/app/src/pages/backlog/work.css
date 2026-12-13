@@ -832,7 +832,7 @@
 .wk-pad {
   padding: var(--sp-5);
 }
-/* Tableau : trois colonnes égales, chacune défile. */
+/* Tableau : quatre colonnes égales, toujours ouvertes, chacune défile. */
 .wk-board {
   flex: 1;
   min-height: 0;
@@ -841,20 +841,6 @@
 .wk-board > .wk-col {
   flex: 1 1 0;
   min-width: 0;
-}
-.wk-board > .wk-col.folded {
-  flex: 0 0 2.75rem;
-}
-.wk-col.folded .wk-col-head {
-  writing-mode: vertical-rl;
-  height: auto;
-  padding: var(--sp-3) 0;
-  align-items: center;
-  white-space: nowrap;
-  color: var(--muted);
-}
-.wk-col.folded .wk-col-body {
-  display: none;
 }
 .wk-col {
   min-width: 0;
@@ -905,6 +891,9 @@
 .wk-card.current {
   outline: 2px solid var(--strong);
   outline-offset: -1px;
+}
+.wk-card.waiting {
+  opacity: 0.6;
 }
 .wk-card.picked {
   background: var(--acc-bg);
@@ -1311,9 +1300,6 @@
   .wk-col {
     flex: 0 0 85%;
     scroll-snap-align: start;
-  }
-  .wk-board > .wk-col:not(.folded) {
-    flex: 0 0 85%;
   }
   .wk-filter {
     width: auto;
