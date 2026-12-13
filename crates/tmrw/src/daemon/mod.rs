@@ -56,6 +56,7 @@ mod service;
 mod session_settings;
 pub mod sessions;
 mod settings_page;
+mod side_files;
 mod switch;
 pub(crate) mod system;
 mod tailnet;

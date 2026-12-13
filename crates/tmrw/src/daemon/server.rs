@@ -378,6 +378,11 @@ impl Supervisor {
             .journal
             .as_ref()
             .map(|journal| tokio::spawn(super::Incidents::at(journal).watch()));
+        let side_files = self
+            .paths
+            .journal
+            .clone()
+            .map(|journal| tokio::spawn(super::side_files::run(journal)));
         let log = self.state.clone();
         let web = super::web::start(
             door,
@@ -448,6 +453,9 @@ impl Supervisor {
         }
         if let Some(incidents) = incidents {
             incidents.abort();
+        }
+        if let Some(side_files) = side_files {
+            side_files.abort();
         }
         for task in web.into_iter().flatten() {
             task.abort();
