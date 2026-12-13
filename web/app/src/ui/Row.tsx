@@ -16,9 +16,11 @@ export function Row(props: {
   href?: string;
   onOpen?: () => void;
   selected?: boolean;
+  /** The handlers that open the line's action menu (`useActionMenu().on`). */
+  menu?: JSX.HTMLAttributes<HTMLDivElement>;
 }) {
   return (
-    <div class="ui-row" classList={{ on: props.selected }}>
+    <div class="ui-row" classList={{ on: props.selected }} {...props.menu}>
       {props.status}
       <Show
         when={props.href}

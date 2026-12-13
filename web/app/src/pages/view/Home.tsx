@@ -8,8 +8,9 @@ import type { Decision } from "../../gen/Decision";
 import type { Session } from "../../gen/Session";
 import type { SessionState } from "../../gen/SessionState";
 import { say, t } from "../../i18n";
-import { href } from "../../router";
+import { href, navigate } from "../../router";
 import { inScope, underWay } from "../../shell/scope";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { Row } from "../../ui/Row";
 import { UpdateLine } from "../shared/WhatsNew";
 import { Composer } from "./Composer";
@@ -72,6 +73,20 @@ export default function Home(props: { week: Week | null }) {
     if (SIMPLE_KINDS.has(d.kind) && onScreen(d)) resolve([d]);
     else setOpenDecision(d.id);
   };
+  /** The actions of a decision's menu (ADR 0024): its answer first, then its detail and the session that asked. */
+  const actionsOf = (d: Decision): Act[] => {
+    const out: Act[] = [
+      { id: "answer", label: short(say(d.action), 32), run: () => answer(d) },
+      { id: "open", label: t("home.a.open"), run: () => setOpenDecision(d.id) },
+    ];
+    const s = d.session;
+    if (s) {
+      const page = `/session?s=${s}`;
+      out.push({ id: "session", label: t("home.a.session"), run: () => navigate(page), href: href(page) });
+    }
+    return out;
+  };
+  const menu = useActionMenu<Decision>();
   const milestone = () =>
     props.week?.milestones
       .filter((m) => m.total > 0 && m.done < m.total)
@@ -106,6 +121,7 @@ export default function Home(props: { week: Week | null }) {
                     </button>
                   }
                   onOpen={() => setOpenDecision(d.id)}
+                  menu={menu.on(d)}
                 >
                   <Show when={dueIn(d)}>
                     {(n) => (
@@ -118,6 +134,9 @@ export default function Home(props: { week: Week | null }) {
               )}
             </For>
           </div>
+          <Show when={menu.menu()}>
+            {(m) => <ActionMenu at={m()} acts={actionsOf(m().of)} close={menu.close} />}
+          </Show>
           <Show when={mine().length > YOU_MAX}>
             <button
               class="hm-more"
