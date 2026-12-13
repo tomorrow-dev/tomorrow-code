@@ -99,6 +99,8 @@ pub(super) struct Executor {
     asked: BTreeSet<String>,
     /// What was already told about the shared environment of each project, so it is told once.
     env_told: BTreeSet<String>,
+    /// The projects whose pilot is on and whose environment was looked at since it came on.
+    ignited: BTreeSet<String>,
     /// The proofs that run in the background while the steps work.
     live: super::live_proofs::LiveProofs,
     /// The installs of the shared environments, run off this loop.
@@ -202,6 +204,7 @@ impl Executor {
             footprints,
             asked: BTreeSet::new(),
             env_told: BTreeSet::new(),
+            ignited: BTreeSet::new(),
             preparations: tmrw_worktree::Preparations::default(),
             live: super::live_proofs::LiveProofs::default(),
         }
@@ -284,6 +287,7 @@ impl Executor {
             self.pilots
                 .refresh(&super::projects::ProjectList::new(&data).paths());
             self.settle(&modes);
+            self.ignite(&modes, &super::projects::ProjectList::new(&data).paths());
             self.settle_adhoc();
             let journal = self.journal.clone();
             let _ =
@@ -2356,6 +2360,19 @@ impl Executor {
         }
         for (root, failed) in self.preparations.take_failures() {
             self.tell_env(&root, &format!("préparation de l'environnement en échec : {failed}"));
+        }
+    }
+
+    /// Prepares the environment of each project whose pilot just came on, so a missing tool is
+    /// told at ignition rather than at the first worktree.
+    fn ignite(&mut self, modes: &super::autopilot::Modes, projects: &[String]) {
+        for project in projects {
+            if !modes.on(project) {
+                self.ignited.remove(project);
+            } else if self.ignited.insert(project.clone()) {
+                let root = Path::new(project);
+                self.prepare_env(root, &tmrw_worktree::SharedEnv::of(root));
+            }
         }
     }
 
