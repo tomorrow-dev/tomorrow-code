@@ -3,6 +3,10 @@
 //! replays a failure seen on a real pilot and checks the one rule of a delivery: in the end every
 //! item is `done` with its code on the main branch, or waits for the person (« À toi ») with
 //! something to do, never stuck and never done without its code.
+#![allow(
+    clippy::doc_lazy_continuation,
+    reason = "each scenario opens on its number, `/// 12. …`, not on a list item"
+)]
 
 use super::bench::{Agent, DeliveryBench as Bench, git, work_of};
 use super::*;
