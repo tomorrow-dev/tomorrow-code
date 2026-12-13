@@ -177,6 +177,7 @@
   pointer-events: none;
 }
 .first-confetti i {
+  --i: 0;
   position: absolute;
   top: -8px;
   left: calc(var(--i) * 7%);

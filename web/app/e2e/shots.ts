@@ -108,7 +108,13 @@ async function capture(page: Page): Promise<Buffer> {
 if (values.check || values.update) {
   const wanted = GUARDED.flatMap(([name, path, then, wide]) =>
     (wide ? [1920, 1440, 1280] : [1440]).flatMap((width) =>
-      [false, true].map((dark) => ({ name: `${name}-${width}-${dark ? "sombre" : "clair"}`, path, then, width, dark })),
+      [false, true].map((dark) => ({
+        name: `${name}-${width}-${dark ? "sombre" : "clair"}`,
+        path,
+        then,
+        width,
+        dark,
+      })),
     ),
   );
   const differ: string[] = [];

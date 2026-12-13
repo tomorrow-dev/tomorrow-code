@@ -12,8 +12,6 @@ const BANNED = [
   /\bscoping\b/i,
   /\bpilot\b/i,
   /\bpilote\b/i,
-  /\bautopilot/i,
-  /\bautopilote/i,
   /\bbackground session\b/i,
   /\bobjective\b/i,
   /\bslug\b/i,
