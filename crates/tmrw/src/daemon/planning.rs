@@ -546,14 +546,42 @@ impl<'a> PrCriteria<'a> {
 /// never at « Je valide tout » nor when `askTimeoutMinutes` is 0, at once on « Autopilote », else
 /// `askTimeoutMinutes`.
 pub(super) fn framing_delay(root: &Path) -> Option<Duration> {
-    match super::level::in_force(root) {
-        tmrw_config::Level::ValidateAll => return None,
+    delay_at(super::level::in_force(root), || {
+        crate::session::ask_delay(root)
+    })
+}
+
+/// [`framing_delay`] at `level`, `ask` giving the `askTimeoutMinutes` of the project.
+fn delay_at(level: tmrw_config::Level, ask: impl FnOnce() -> Duration) -> Option<Duration> {
+    match level {
+        tmrw_config::Level::ValidateAll => None,
         // On autopilot a reversible question takes its recommendation at once: the person can
         // still undo it.
-        tmrw_config::Level::Autopilot => return Some(Duration::ZERO),
-        tmrw_config::Level::ValidateDeliveries => {}
+        tmrw_config::Level::Autopilot => Some(Duration::ZERO),
+        tmrw_config::Level::ValidateDeliveries => Some(ask()).filter(|delay| !delay.is_zero()),
     }
-    Some(crate::session::ask_delay(root)).filter(|delay| !delay.is_zero())
+}
+
+/// `plan` without the questions the sheet of its item already decided (the same text): a framing
+/// answered once is not asked again when the work of the item is planned, and no PR waits for it.
+pub(super) fn undecided(mut plan: GoalPlan, sheet: &tmrw_work::Sheet) -> GoalPlan {
+    let decided: BTreeSet<String> = plan
+        .questions
+        .iter()
+        .filter(|question| {
+            sheet
+                .decisions
+                .iter()
+                .any(|decision| !decision.is_open() && decision.question == question.question)
+        })
+        .map(|question| question.key.clone())
+        .collect();
+    plan.questions
+        .retain(|question| !decided.contains(&question.key));
+    for pr in &mut plan.prs {
+        pr.after_questions.retain(|key| !decided.contains(key));
+    }
+    plan
 }
 
 #[cfg(test)]
@@ -636,6 +664,19 @@ mod tests {
             without.due_at, None,
             "« Je valide tout » waits for the person"
         );
+    }
+
+    #[test]
+    fn on_autopilot_a_framing_question_takes_its_recommendation_at_once() {
+        use tmrw_config::Level;
+        let ask = || Duration::from_secs(900);
+        assert_eq!(delay_at(Level::Autopilot, ask), Some(Duration::ZERO));
+        assert_eq!(
+            delay_at(Level::ValidateDeliveries, ask),
+            Some(Duration::from_secs(900))
+        );
+        assert_eq!(delay_at(Level::ValidateDeliveries, || Duration::ZERO), None);
+        assert_eq!(delay_at(Level::ValidateAll, ask), None);
     }
 
     #[test]

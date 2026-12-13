@@ -2901,6 +2901,7 @@ impl Executor {
         let text = std::fs::read_to_string(&file)
             .map_err(|error| format!("{} does not read: {error}", file.display()))?;
         let plan = GoalPlan::parse(&text).map_err(|error| error.to_string())?;
+        let plan = super::planning::undecided(plan, &Self::sheet_of(node));
         let mission = node
             .ticket
             .clone()
@@ -2932,7 +2933,8 @@ impl Executor {
     }
 
     /// The framing of the planner, written as the sheet of its tracked item (spec 5 § 4) when the
-    /// item has none yet: its goal, its sub-tasks and its open decisions. When the person changed
+    /// item has none yet: its goal, its sub-tasks, its open decisions, and the criteria and the
+    /// verify command an item without them lacks to be ready. When the person changed
     /// the goal the planner wrote, the goal stays theirs and the sub-tasks and open decisions are
     /// framed again. A sheet a person wrote is never replaced.
     fn write_sheet(node: &TaskNode, plan: &GoalPlan, reversible: bool) {
@@ -2991,6 +2993,33 @@ impl Executor {
                 .collect();
             sheet.decisions.splice(0..0, settled);
             sheet.review = Some(false);
+            // The gate makes ready a framed item only (a goal, criteria, a verify command): an
+            // item without its own takes the criteria of the plan, and their proofs as verify.
+            if item.criteria.is_empty() {
+                item.criteria = plan
+                    .prs
+                    .iter()
+                    .flat_map(|pr| &pr.criteria)
+                    .map(|criterion| tmrw_work::Criterion {
+                        text: criterion.text.clone(),
+                        proof: None,
+                    })
+                    .collect();
+            }
+            if item.sheet.verify.is_none() {
+                let mut proofs: Vec<&str> = Vec::new();
+                for proof in plan
+                    .prs
+                    .iter()
+                    .flat_map(|pr| &pr.criteria)
+                    .filter_map(|criterion| criterion.proof_command.as_deref())
+                {
+                    if !proofs.contains(&proof) {
+                        proofs.push(proof);
+                    }
+                }
+                item.sheet.verify = (!proofs.is_empty()).then(|| proofs.join(" && "));
+            }
         });
         if let Err(error) = written {
             tracing::warn!(

@@ -1,11 +1,11 @@
 ---
 id: wpik
 title: "Stabilisation : Cadrage — test e2e + correction des défauts"
-status: todo
+status: done
 rank: zzzpi
 criteria:
-  - {"text": "Cadrer un ticket de bout en bout (faux provider) : questions posées une fois, recommandation prise en autopilote, dépendance seulement sur besoin de code, fiche prête.", "proof": "cargo test -p tmrw --test framing"}
-  - {"text": "Chaque défaut trouvé est corrigé avec son test, et le test tourne dans la garde (nightly)", "proof": "cargo test -p tmrw --test framing"}
+  - {"text": "Cadrer un ticket de bout en bout (faux provider) : questions posées une fois, recommandation prise en autopilote, dépendance seulement sur besoin de code, fiche prête.", "proof": "cargo test -p tmrw --lib -- daemon::autonomy::scenarios::framing"}
+  - {"text": "Chaque défaut trouvé est corrigé avec son test, et le test tourne dans la garde (nightly)", "proof": "cargo test -p tmrw --lib -- daemon::autonomy::scenarios::framing"}
 ---
 Objectif : Cadrer un ticket de bout en bout (faux provider) : questions posées une fois, recommandation prise en autopilote, dépendance seulement sur besoin de code, fiche prête.
 

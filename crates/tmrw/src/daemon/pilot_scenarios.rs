@@ -820,3 +820,6 @@ async fn a_question_on_one_item_holds_only_that_item() {
         "a question of the project: {stops:?}"
     );
 }
+
+#[path = "framing_scenarios.rs"]
+mod framing;
