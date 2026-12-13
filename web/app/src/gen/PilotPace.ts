@@ -2,10 +2,22 @@
 import type { PaceCode } from "./PaceCode";
 
 /**
- * How far the pilot of a project goes at its last beat: the items in flight, the items it may
- * have in flight at once, and why it starts nothing more when it does not.
+ * How far the pilot of a project goes at its last beat: the steps that run, the steps that may
+ * run at once, the items in flight, and why it starts nothing more when it does not.
  */
-export type PilotPace = { running: number, places: number, 
+export type PilotPace = { 
+/**
+ * The steps whose session runs now.
+ */
+running: number, 
+/**
+ * The steps that may run at once.
+ */
+places: number, 
+/**
+ * The items started and not delivered: running, waiting for a place, a review or a merge.
+ */
+in_flight: number, 
 /**
  * Why, in a sentence for the CLI and the log.
  */

@@ -635,6 +635,16 @@ impl Pilot {
         Ok(filed_any)
     }
 
+    /// The steps of this pilot whose session runs now: the agents that take a place, unlike the
+    /// items in flight, most of which wait for a place, a review or a merge.
+    fn steps_running(&self, graph: &TaskGraph) -> usize {
+        graph
+            .running()
+            .into_iter()
+            .filter(|node| self.files(node))
+            .count()
+    }
+
     /// The items of this pilot in flight: a node of theirs neither done nor failed, nor stranded
     /// behind a failed one.
     fn in_flight(&self, graph: &TaskGraph) -> usize {
@@ -1257,8 +1267,9 @@ impl Pilots {
             let places = (lane.places)(&root);
             let pace =
                 |pilot: &Pilot, graph: &TaskGraph, why: Option<Why>| tmrw_web_types::PilotPace {
-                    running: u32::try_from(pilot.in_flight(graph)).unwrap_or(u32::MAX),
+                    running: u32::try_from(pilot.steps_running(graph)).unwrap_or(u32::MAX),
                     places: u32::try_from(places).unwrap_or(u32::MAX),
+                    in_flight: u32::try_from(pilot.in_flight(graph)).unwrap_or(u32::MAX),
                     reason: why.as_ref().map(|why| why.sentence.clone()),
                     code: why.as_ref().map(|why| why.code),
                     params: why.map(|why| why.params).unwrap_or_default(),

@@ -256,8 +256,8 @@ impl PilotArgs {
             }
             if let Some(pace) = autopilot::pilot_pace(dirs.data(), &project) {
                 line.push_str(&format!(
-                    "\n{} agents of {} possible",
-                    pace.running, pace.places
+                    "\n{} agent(s) running of {} possible, {} item(s) in flight",
+                    pace.running, pace.places, pace.in_flight
                 ));
                 if let Some(reason) = pace.reason {
                     line.push_str(&format!(" · {reason}"));

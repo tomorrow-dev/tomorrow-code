@@ -1798,5 +1798,51 @@ fn a_step_that_ends_on_a_question_in_text_asks_the_person() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
+/// 40. m2tu (textstat on Sam's VPS: « 5 agents of 1 possible » under the quota pace, one step
+///     running in the whole graph): the pace counts as running only the steps whose session
+///     runs, the items waiting for a place or a merge apart, and files nothing over the place.
+#[tokio::test]
+async fn the_pace_counts_the_steps_that_run_not_the_items_in_flight() {
+    let mut bench = Bench::new();
+    let first = bench.item("Delivered first", &[]);
+    bench.store().set_status(&first, Status::Done).unwrap();
+    let runs = bench.item("Runs", &[]);
+    let merged = bench.item("Waits for its merge", &[]);
+    let next = bench.item("Next", &[]);
+    bench.file(&runs);
+    let waits = bench.file(&merged);
+    bench.work(waits);
+    bench.executor.graph.wait_for_decision(waits).unwrap();
+    let lane = super::super::pilot::Lane {
+        runs: &|_, _| true,
+        places: &|_| 1,
+        order: &|_| Vec::new(),
+        go: &|_| false,
+        group_go: &|_| None,
+        held: &|_| None,
+        pending: &[],
+        quota: None,
+        paced: Some(1),
+    };
+    bench
+        .executor
+        .pilots
+        .advance(&mut bench.executor.graph, &lane)
+        .await
+        .unwrap();
+    let pace = bench.executor.pilots.take_paces().remove(0).1;
+    assert_eq!((pace.running, pace.places, pace.in_flight), (1, 1, 2));
+    assert_eq!(pace.code, Some(tmrw_web_types::PaceCode::QuotaPaced));
+    let ticket = bench.ticket(&next);
+    assert!(
+        !bench
+            .executor
+            .graph
+            .nodes()
+            .any(|node| node.ticket.as_deref() == Some(ticket.as_str())),
+        "the place is taken: nothing more is filed"
+    );
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

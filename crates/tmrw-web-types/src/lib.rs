@@ -1124,13 +1124,18 @@ pub struct AutonomyMemory {
     pub need_mb: u64,
 }
 
-/// How far the pilot of a project goes at its last beat: the items in flight, the items it may
-/// have in flight at once, and why it starts nothing more when it does not.
+/// How far the pilot of a project goes at its last beat: the steps that run, the steps that may
+/// run at once, the items in flight, and why it starts nothing more when it does not.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct PilotPace {
+    /// The steps whose session runs now.
     pub running: u32,
+    /// The steps that may run at once.
     pub places: u32,
+    /// The items started and not delivered: running, waiting for a place, a review or a merge.
+    #[serde(default)]
+    pub in_flight: u32,
     /// Why, in a sentence for the CLI and the log.
     pub reason: Option<String>,
     /// Why, as a stable code the clients say in the person's words; absent from an older daemon.

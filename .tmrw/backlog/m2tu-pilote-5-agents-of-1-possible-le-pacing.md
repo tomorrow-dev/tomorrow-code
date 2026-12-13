@@ -1,7 +1,7 @@
 ---
 id: m2tu
 title: "Pilote · « 5 agents of 1 possible » : le pacing ne limite pas les étapes en cours"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
 ---
