@@ -1343,7 +1343,7 @@
     overflow-x: auto;
     scroll-snap-type: x mandatory;
   }
-  .wk-col {
+  .wk-board > .wk-col {
     flex: 0 0 85%;
     scroll-snap-align: start;
   }
