@@ -81,6 +81,7 @@ export default function NewProject() {
   const [git, setGit] = createSignal(true);
   // In a group linked to an org, the new project gets its private repository there.
   const [github, setGithub] = createSignal(!!currentGroup()?.org);
+  const [isPublic, setPublic] = createSignal(false);
   const [claudeMd, setClaudeMd] = createSignal(true);
   const [folder, setFolder] = createSignal<string | null>(null);
   // The clone tab opens empty: what is typed names the repository and filters the list.
@@ -145,6 +146,7 @@ export default function NewProject() {
             name: slug(),
             git: git(),
             github: github(),
+            public: github() && isPublic(),
             claude_md: claudeMd(),
             group: g,
           }
@@ -274,9 +276,23 @@ export default function NewProject() {
                   />{" "}
                   {t("np.create_gh")}{" "}
                   <span class="muted">
-                    {t("np.gh_note", { repo: `${owner() ? `${owner()}/` : ""}${slug()}` })}
+                    {t(isPublic() ? "np.gh_note_public" : "np.gh_note", {
+                      repo: `${owner() ? `${owner()}/` : ""}${slug()}`,
+                    })}
                   </span>
                 </label>
+                <Show when={github()}>
+                  <label for="np-public" class="np-opt">
+                    <input
+                      id="np-public"
+                      name="np-public"
+                      type="checkbox"
+                      checked={isPublic()}
+                      onChange={(e) => setPublic(e.currentTarget.checked)}
+                    />{" "}
+                    {t("np.gh_public")}
+                  </label>
+                </Show>
                 <label for="np-claude-md" class="np-opt">
                   <input
                     id="np-claude-md"

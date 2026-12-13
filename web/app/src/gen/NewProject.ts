@@ -3,7 +3,11 @@
 /**
  * The three ways to add a project.
  */
-export type NewProject = { "source": "create", name: string, git: boolean, github: boolean, claude_md: boolean, 
+export type NewProject = { "source": "create", name: string, git: boolean, github: boolean, 
+/**
+ * The GitHub repository is public; private by default.
+ */
+public: boolean, claude_md: boolean, 
 /**
  * The group it joins, in whose folder it is made; the workspace without one.
  */

@@ -27,6 +27,9 @@ enum ProjectCommand {
         /// Also create a private GitHub repository, in ORG (by default the org of the group)
         #[arg(long, value_name = "ORG", num_args = 0..=1, default_missing_value = "")]
         github: Option<String>,
+        /// The GitHub repository is public rather than private
+        #[arg(long, requires = "github")]
+        public: bool,
         /// The name git signs with in this project only, when git has none yet
         #[arg(long, requires = "git_email")]
         git_name: Option<String>,
@@ -107,6 +110,7 @@ impl ProjectCommand {
                 name,
                 group,
                 github,
+                public,
                 git_name,
                 git_email,
             } => {
@@ -116,6 +120,7 @@ impl ProjectCommand {
                     Some(org) => GitHub::Org(org),
                 };
                 let remote = github != GitHub::Off;
+                let creator = creator.public(public);
                 let creator = match (&git_name, &git_email) {
                     (Some(name), Some(email)) => creator.signing_as(name, email),
                     _ => creator,

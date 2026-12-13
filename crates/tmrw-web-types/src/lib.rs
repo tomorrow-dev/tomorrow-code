@@ -4261,6 +4261,9 @@ pub enum NewProject {
         name: String,
         git: bool,
         github: bool,
+        /// The GitHub repository is public; private by default.
+        #[serde(default)]
+        public: bool,
         claude_md: bool,
         /// The group it joins, in whose folder it is made; the workspace without one.
         #[serde(default)]

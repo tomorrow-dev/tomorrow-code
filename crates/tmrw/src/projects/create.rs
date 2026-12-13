@@ -60,6 +60,7 @@ pub struct Creator<'a> {
     file: &'a RegistryFile,
     runner: &'a dyn Runner,
     identity: Option<(String, String)>,
+    public: bool,
 }
 
 impl<'a> Creator<'a> {
@@ -68,6 +69,7 @@ impl<'a> Creator<'a> {
             file,
             runner,
             identity: None,
+            public: false,
         }
     }
 
@@ -76,6 +78,13 @@ impl<'a> Creator<'a> {
     #[must_use]
     pub fn signing_as(mut self, name: &str, email: &str) -> Self {
         self.identity = Some((name.to_owned(), email.to_owned()));
+        self
+    }
+
+    /// The GitHub repositories this creates are public rather than private.
+    #[must_use]
+    pub fn public(mut self, public: bool) -> Self {
+        self.public = public;
         self
     }
 
@@ -152,7 +161,7 @@ impl<'a> Creator<'a> {
                     "repo",
                     "create",
                     &repo,
-                    "--private",
+                    if self.public { "--public" } else { "--private" },
                     "--source",
                     ".",
                     "--remote",

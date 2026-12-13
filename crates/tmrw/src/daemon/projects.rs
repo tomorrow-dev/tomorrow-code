@@ -253,6 +253,7 @@ async fn add_with(
                 name,
                 git,
                 github,
+                public,
                 claude_md,
                 group,
             } => {
@@ -261,7 +262,9 @@ async fn add_with(
                 } else {
                     crate::projects::GitHub::Off
                 };
-                creator.create(&name, group.as_deref(), git, github, claude_md)
+                creator
+                    .public(public)
+                    .create(&name, group.as_deref(), git, github, claude_md)
             }
             NewProject::Clone { repo, group } => creator.clone(&repo, group.as_deref()),
         }
@@ -336,6 +339,7 @@ mod tests {
                 name: "neuf".into(),
                 git: true,
                 github: false,
+                public: false,
                 claude_md: true,
                 group: None,
             },
@@ -366,6 +370,7 @@ mod tests {
             name: "../out".into(),
             git: false,
             github: false,
+            public: false,
             claude_md: false,
             group: None,
         };
