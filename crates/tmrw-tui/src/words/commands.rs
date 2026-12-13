@@ -159,6 +159,7 @@ const FRENCH: &[(&str, &str)] = &[
         "autonomy",
         "Dit pourquoi le travail avance ou non, et le met en pause ou le reprend",
     ),
+    ("board", "le backlog en six colonnes ; [ et ] déplacent une carte"),
     ("memory", "Modifie les fichiers de mémoire"),
     ("model", "choisit le modèle des prochains tours"),
     (

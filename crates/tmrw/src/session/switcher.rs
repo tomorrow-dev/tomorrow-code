@@ -1251,6 +1251,29 @@ impl SessionHost for Switcher {
             .collect()
     }
 
+    fn board_cards(&self) -> Vec<tmrw_tui::BoardCard> {
+        tmrw_work::TrackedStore::open(&self.inner.cwd)
+            .items()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|item| tmrw_tui::BoardCard {
+                id: item.id,
+                title: item.title,
+                status: item.status.as_str().to_owned(),
+            })
+            .collect()
+    }
+
+    fn move_item(&self, id: &str, status: &str) -> Result<String, String> {
+        let to = status
+            .parse::<tmrw_work::Status>()
+            .map_err(|_| format!("unknown status {status}"))?;
+        tmrw_work::TrackedStore::open(&self.inner.cwd)
+            .set_status(id, to)
+            .map(|item| format!("{} → {status}", item.title))
+            .map_err(|error| error.to_string())
+    }
+
     fn triage_item(&self, id: &str, verdict: &str) -> Result<String, String> {
         let parsed = verdict
             .parse::<tmrw_work::Verdict>()

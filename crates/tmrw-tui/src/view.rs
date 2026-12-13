@@ -129,6 +129,8 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         draw_agents(app, frame, conversation);
     } else if app.autonomy_panel().is_some() {
         draw_autonomy(app, frame, conversation);
+    } else if app.board().is_some() {
+        draw_board(app, frame, conversation);
     } else if app.memory_panel().is_some() {
         draw_memory(app, frame, conversation);
     } else if app.picker().is_some() {
@@ -740,6 +742,79 @@ fn draw_autonomy(app: &mut App, frame: &mut Frame, area: Rect) {
     panel.keep_in(rows.len(), area.height as usize);
     let scroll = u16::try_from(panel.scroll()).unwrap_or(u16::MAX);
     frame.render_widget(Paragraph::new(rows).scroll((scroll, 0)), area);
+}
+
+/// The screen of `/board`: a title, the row « Yours » when a card waits for the person, then the
+/// columns that hold a card side by side, the selected card marked.
+fn draw_board(app: &App, frame: &mut Frame, area: Rect) {
+    let (theme, lang) = (app.theme(), app.lang());
+    let Some(board) = app.board() else {
+        return;
+    };
+    let french = lang != Lang::En;
+    let width = area.width as usize;
+    let help = if french {
+        "Tableau · flèches · ] avance · [ recule · Échap ferme"
+    } else {
+        "Board · arrows · ] moves on · [ moves back · Esc closes"
+    };
+    let mut head = vec![Line::from(Span::styled(
+        wrap::truncate(help, width),
+        Style::new().add_modifier(Modifier::BOLD),
+    ))];
+    let yours = board.yours();
+    if !yours.is_empty() {
+        let names = yours
+            .iter()
+            .map(|card| format!("{} {}", card.id, clean(&card.title)))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let label = if french { "À toi" } else { "Yours" };
+        head.push(Line::from(Span::styled(
+            wrap::truncate(&format!("{label} : {names}"), width),
+            Style::new().fg(theme.warn),
+        )));
+    }
+    head.push(Line::default());
+    let top = u16::try_from(head.len()).unwrap_or(u16::MAX);
+    let [head_area, body] =
+        Layout::vertical([Constraint::Length(top), Constraint::Min(0)]).areas(area);
+    frame.render_widget(Paragraph::new(head), head_area);
+    let columns = board.columns();
+    if columns.is_empty() {
+        let empty = if french { "Aucun élément." } else { "No item." };
+        frame.render_widget(
+            Paragraph::new(Span::styled(empty, Style::new().fg(theme.dim))),
+            body,
+        );
+        return;
+    }
+    let selected = board.selected().map(|card| card.id.clone());
+    let cells = Layout::horizontal(vec![Constraint::Fill(1); columns.len()]).split(body);
+    for (column, cell) in columns.iter().zip(cells.iter()) {
+        let cards = board.cards_in(*column);
+        let inner = (cell.width as usize).saturating_sub(1);
+        let mut rows = vec![Line::from(Span::styled(
+            wrap::truncate(&format!("{} {}", column.title(lang), cards.len()), inner),
+            Style::new().add_modifier(Modifier::BOLD),
+        ))];
+        for card in cards {
+            let on = selected.as_deref() == Some(card.id.as_str());
+            let mark = if on { "❯" } else { " " };
+            let style = if on {
+                Style::new().add_modifier(Modifier::REVERSED)
+            } else if card.yours() {
+                Style::new().fg(theme.warn)
+            } else {
+                Style::new()
+            };
+            rows.push(Line::from(Span::styled(
+                wrap::truncate(&format!("{mark}{}", clean(&card.title)), inner),
+                style,
+            )));
+        }
+        frame.render_widget(Paragraph::new(rows), *cell);
+    }
 }
 
 fn draw_memory(app: &App, frame: &mut Frame, area: Rect) {

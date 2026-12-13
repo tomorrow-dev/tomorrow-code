@@ -54,6 +54,7 @@ const COMMANDS: &[&dyn SlashCommand] = &[
     &Ticket,
     &Objective,
     &QuickTicket,
+    &BoardScreen,
     &Branch,
     &Fork,
     &Cost,
@@ -1944,6 +1945,23 @@ impl Spoken {
             "on en est ou" | "ou en est-on" | "ou en est on" => Some(Self::Status),
             _ => None,
         }
+    }
+}
+
+/// `/board`: the six columns of the backlog, `[` and `]` move a card.
+struct BoardScreen;
+
+impl SlashCommand for BoardScreen {
+    fn name(&self) -> &'static str {
+        "board"
+    }
+
+    fn summary(&self) -> &'static str {
+        "the backlog in six columns; [ and ] move a card"
+    }
+
+    fn run(&self, app: &mut App, _args: &str) {
+        app.open_board();
     }
 }
 

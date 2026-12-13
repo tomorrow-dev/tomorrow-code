@@ -50,6 +50,7 @@ use ratatui::layout::Rect;
 use crate::agents_panel::{AgentsKey, AgentsOutcome, AgentsPanel};
 use crate::attention::{Attention, NotifChannel, Signal};
 use crate::autonomy_panel::AutonomyPanel;
+use crate::board::Board;
 use crate::editor::Place;
 use crate::files::FileIndex;
 use crate::host::{AUTO_MODEL, Exit, SessionHost, Switch};
@@ -438,6 +439,7 @@ pub struct App {
     /// The dialog of `/memory`.
     memory_panel: Option<MemoryPanel>,
     autonomy_panel: Option<AutonomyPanel>,
+    board: Option<Board>,
     permissions_panel: Option<PermissionsPanel>,
     /// The list under the input: the commands or the files that fit the word being typed.
     suggestions: Option<Suggestions>,
@@ -692,6 +694,7 @@ impl App {
             agents_panel: None,
             memory_panel: None,
             autonomy_panel: None,
+            board: None,
             permissions_panel: None,
             suggestions: None,
             dismissed: None,
@@ -1845,6 +1848,67 @@ impl App {
 
     pub(crate) fn autonomy_panel_mut(&mut self) -> Option<&mut AutonomyPanel> {
         self.autonomy_panel.as_mut()
+    }
+
+    pub(crate) fn board(&self) -> Option<&Board> {
+        self.board.as_ref()
+    }
+
+    /// `/board`: the six columns of the backlog of the project.
+    pub(crate) fn open_board(&mut self) {
+        let Some(host) = self.host() else {
+            self.notice(Level::Warning, "/board is not available in this session.");
+            return;
+        };
+        self.composer.take();
+        self.board = Some(Board::new(host.board_cards()));
+        self.suggestions = None;
+    }
+
+    /// The keys of `/board`: the arrows move the cursor, `]` moves the card a column on, `[` a
+    /// column back, Esc closes.
+    fn read_board(&mut self, action: &Action) -> bool {
+        let Some(board) = self.board.as_mut() else {
+            return false;
+        };
+        let forward = match action {
+            Action::Quit | Action::EndOfInput | Action::Suspend => return false,
+            Action::Up | Action::ScrollUp(_) | Action::PageUp => {
+                board.up();
+                return true;
+            }
+            Action::Down | Action::ScrollDown(_) | Action::PageDown => {
+                board.down();
+                return true;
+            }
+            Action::Left => {
+                board.left();
+                return true;
+            }
+            Action::Right => {
+                board.right();
+                return true;
+            }
+            Action::Interrupt => {
+                self.board = None;
+                return true;
+            }
+            Action::Insert(']') => true,
+            Action::Insert('[') => false,
+            _ => return true,
+        };
+        let (Some((id, status)), Some(host)) = (board.moved(forward), self.host()) else {
+            return true;
+        };
+        match host.move_item(&id, status) {
+            Ok(line) => self.notice(Level::Info, line),
+            Err(error) => self.notice(Level::Error, error),
+        }
+        let cards = host.board_cards();
+        if let Some(board) = self.board.as_mut() {
+            board.refresh(cards, Some(&id));
+        }
+        true
     }
 
     /// `/autonomy` with a host that has the screen: it opens. `false` leaves `/autonomy` to the
@@ -4050,7 +4114,9 @@ impl App {
         if let Read::Taken(command) = self.read_transcript(&action) {
             return command;
         }
-        if self.read_skills(&action) || self.read_memory(&action) || self.read_autonomy(&action) {
+        if self.read_skills(&action) || self.read_memory(&action) || self.read_autonomy(&action)
+            || self.read_board(&action)
+        {
             return None;
         }
         if self.read_permissions(&action) {

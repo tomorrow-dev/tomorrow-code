@@ -352,6 +352,19 @@ pub trait SessionHost: Send + Sync + fmt::Debug {
         Vec::new()
     }
 
+    /// The cards of the tracked backlog of the project, for `/board`.
+    fn board_cards(&self) -> Vec<crate::board::Card> {
+        Vec::new()
+    }
+
+    /// Moves the item `id` to `status` (`/board`, `[` and `]`); the line to tell the person.
+    ///
+    /// # Errors
+    /// A message for the user: the move is refused.
+    fn move_item(&self, _id: &str, _status: &str) -> Result<String, String> {
+        Err("/board is not available in this session.".to_owned())
+    }
+
     /// Decides the proposed item `id`: `accept`, `later` or `reject`; the line to tell the person.
     ///
     /// # Errors
