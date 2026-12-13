@@ -180,7 +180,8 @@ pub struct Launch {
 }
 
 /// `--{flag}={value}` in `args` in place of the value the flag had, written `--flag=v` or
-/// `--flag v`; every other option of the launch stays as it was.
+/// `--flag v`; every other option of the launch stays as it was. In the line of a workflow, a
+/// flag the `workflow` subcommand does not take (`--model`, `--account`) goes in front of it.
 pub(crate) fn set_flag(args: &mut Vec<String>, flag: &str, value: &str) {
     let (name, prefix) = (format!("--{flag}"), format!("--{flag}="));
     let mut kept = Vec::with_capacity(args.len() + 1);
@@ -192,8 +193,24 @@ pub(crate) fn set_flag(args: &mut Vec<String>, flag: &str, value: &str) {
             kept.push(arg);
         }
     }
-    kept.push(format!("{prefix}{value}"));
+    let at = match kept.iter().position(|arg| arg == "workflow") {
+        Some(workflow) if !workflow_takes(flag) => workflow,
+        _ => kept.len(),
+    };
+    kept.insert(at, format!("{prefix}{value}"));
     *args = kept;
+}
+
+/// Whether the `workflow` subcommand has the option `--{flag}` of its own.
+fn workflow_takes(flag: &str) -> bool {
+    use clap::CommandFactory;
+    crate::cli::Cli::command()
+        .find_subcommand("workflow")
+        .is_some_and(|workflow| {
+            workflow
+                .get_arguments()
+                .any(|arg| arg.get_long() == Some(flag))
+        })
 }
 
 impl Launch {
@@ -1794,5 +1811,42 @@ mod tests {
         launch.resume_from = None;
         launch.prompt = None;
         assert_eq!(parsed(&launch).resume, None, "a first start makes its run");
+    }
+
+    /// Another model, account or permission mode on a workflow session: `--model` and
+    /// `--account` belong to `tmrw`, not to its `workflow` subcommand, which refused them when
+    /// they came after it; `--permission-mode` is the workflow's own.
+    #[test]
+    fn a_workflow_relaunched_with_another_flag_still_parses() {
+        let mut launch = Launch {
+            id: "job-1".to_owned(),
+            name: Some("step".to_owned()),
+            cwd: PathBuf::from("/p"),
+            exe: PathBuf::from("/bin/true"),
+            args: ["--account=perso".to_owned()]
+                .into_iter()
+                .chain(super::super::item_script::argv(
+                    "item.js", "# Task", "m", None,
+                ))
+                .chain(["--permission-mode=bypassPermissions".to_owned()])
+                .collect(),
+            prompt: Some(CONTINUE.to_owned()),
+            env: Vec::new(),
+            resume_from: Some("job-1".to_owned()),
+        };
+        launch.set_flag("model", "opus");
+        launch.set_flag("account", "pro");
+        launch.set_flag("permission-mode", "acceptEdits");
+        let argv = std::iter::once("tmrw".to_owned()).chain(launch.argv());
+        let cli = crate::cli::Cli::read(argv)
+            .unwrap_or_else(|error| panic!("{:?}: {error}", launch.argv()));
+        let Some(crate::cli::Command::Workflow(args)) = &cli.command else {
+            panic!("not a workflow: {:?}", cli.command);
+        };
+        assert_eq!(args.permission_mode.as_deref(), Some("acceptEdits"));
+        assert_eq!(args.resume, Some(crate::workflow_cli::run_of_job("job-1")));
+        assert!(launch.argv().contains(&"--model=opus".to_owned()));
+        assert!(launch.argv().contains(&"--account=pro".to_owned()));
+        assert!(!launch.argv().contains(&"--account=perso".to_owned()));
     }
 }
