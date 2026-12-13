@@ -1,7 +1,7 @@
 ---
 id: k6uh
 title: "Stabilisation : Projets et worktrees — test e2e + correction des défauts"
-status: todo
+status: done
 rank: zzzpl
 criteria:
   - {"text": "Ajouter, renommer, supprimer un projet ; worktrees d'agents dans les données de tmrw, supprimés une fois sur main, sessions rattachées au projet.", "proof": "cargo test -p tmrw --test projects"}
