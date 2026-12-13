@@ -215,6 +215,28 @@ export default function Milestones(props: {
                     </div>
                   )}
                 </Show>
+                <h2>{t("wm.review")}</h2>
+                {(() => {
+                  const mine = () =>
+                    props.items.filter((i) => i.project === m().project && i.milestone === m().id);
+                  const done = () => mine().filter((i) => i.status === "done");
+                  return (
+                    <div class="wm-fig">
+                      <div>
+                        <b>{done().length}</b>
+                        <span>{t("wm.r_done")}</span>
+                      </div>
+                      <div>
+                        <b>{done().filter((i) => i.proof !== null).length}</b>
+                        <span>{t("wm.r_proven")}</span>
+                      </div>
+                      <div>
+                        <b>{mine().filter((i) => i.status === "test" || i.status === "blocked").length}</b>
+                        <span>{t("wm.r_you")}</span>
+                      </div>
+                    </div>
+                  );
+                })()}
                 <p class="muted">{t("wm.foot")}</p>
               </div>
             </div>
