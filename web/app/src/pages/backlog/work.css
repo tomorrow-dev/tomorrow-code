@@ -847,6 +847,11 @@
 }
 .wk-col.folded .wk-col-head {
   writing-mode: vertical-rl;
+  height: auto;
+  padding: var(--sp-3) 0;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--muted);
 }
 .wk-col.folded .wk-col-body {
   display: none;

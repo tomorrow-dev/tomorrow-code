@@ -314,7 +314,10 @@ export default function Item(props: {
     toast(t("wi.starting", { title: plainText(item().title) }));
   };
   /** Opens a conversation on this item, its sheet as the first message (ADR 0023, Autopilot off). */
-  const converse = () => navigate(`/new?q=${encodeURIComponent(brief(item()))}`, { project: item().project });
+  const converse = () =>
+    navigate(`/new?q=${encodeURIComponent(brief(item()))}`, {
+      project: item().project,
+    });
   const rename = async () => {
     const was = item().title;
     const next = (await prompt(t("wk.rename"), { value: was }))?.trim();
@@ -363,13 +366,21 @@ export default function Item(props: {
     edit(
       t("tell.removed", { what: plainText(item().title) }),
       () => send({ cmd: "backlog_remove", id: item().id }),
-      () => send({ cmd: "backlog_restore", project: item().project, id: item().id }),
+      () =>
+        send({
+          cmd: "backlog_restore",
+          project: item().project,
+          id: item().id,
+        }),
     ).then(props.close);
   const relaunch = async () => {
     setBusy(true);
     const moved =
-      (await send({ cmd: "backlog_set_status", id: item().id, status: "todo" })) &&
-      (await send({ cmd: "pilot_next", project: item().project }));
+      (await send({
+        cmd: "backlog_set_status",
+        id: item().id,
+        status: "todo",
+      })) && (await send({ cmd: "pilot_next", project: item().project }));
     setBusy(false);
     props.changed();
     if (moved) toast(t("wi.relaunched"));
@@ -485,34 +496,85 @@ export default function Item(props: {
       <div class="ip-head">
         <span class={`sbadge ${TONE[group().id]}`}>{badge()}</span>
         <Show when={progress()}>{(p) => <Progress pct={p()} status="run" label={t("ip.progress")} />}</Show>
-        <p class="ip-meta">
-          <ProjectTag id={item().project} />
+        <dl class="wk-props">
+          <dt>{t("wk.state")}</dt>
+          <dd>
+            <Choice
+              label={t("wk.state")}
+              value={label(item().status)}
+              options={SETTABLE.map((s) => ({ id: s.id, label: t(s.label) }))}
+              current={item().status}
+              pick={(id) => void setStatus(id as BacklogStatus)}
+            />
+          </dd>
+          <dt>{t("wk.project")}</dt>
+          <dd>
+            <ProjectTag id={item().project} />
+          </dd>
           <Show when={props.milestone}>
             {(m) => (
-              <span class="wk-clip">
-                {" · "}
-                {m().title}
-                {m().due ? ` · ${dayLabel(m().due as string)}` : ""}
-              </span>
+              <>
+                <dt>{t("wi.milestone")}</dt>
+                <dd>
+                  <span class="wk-clip">
+                    {m().title}
+                    {m().due ? ` · ${dayLabel(m().due as string)}` : ""}
+                  </span>
+                </dd>
+              </>
             )}
           </Show>
+          <dt>{t("wi.expected")}</dt>
+          <dd>
+            <Choice
+              label={t("wi.expected")}
+              value={due() ? dayLabel(due() as string) : t("wk.no_due")}
+              options={DUE.filter((d) => d.days !== null || item().fields.due).map((d) => ({
+                id: d.id,
+                label: t(d.label),
+              }))}
+              pick={setDue}
+            />
+            <Show when={due() && !item().fields.due}>
+              <span class="muted">{t("wi.from_milestone", { date: dayLabel(due() as string) })}</span>
+            </Show>
+          </dd>
+          <Show when={item().batch.length > 0}>
+            <dt>{t("wi.batch")}</dt>
+            <dd>
+              {item().batch.join(", ")}{" "}
+              <button type="button" class="btn" onClick={leaveBatch}>
+                {t("wi.leave_batch")}
+              </button>
+            </dd>
+          </Show>
+          <Show when={agents().length > 0}>
+            <dt>{t("wk.agent")}</dt>
+            <dd class="wk-agents">
+              <For each={agents()}>{(a) => <AgentLine s={a} />}</For>
+            </dd>
+          </Show>
+          <dt>{t("wi.who")}</dt>
+          <dd>{item().assignee === "agent" ? t("wl.agent") : t("wl.you")}</dd>
           <Show when={branch()}>
-            {(b) => (
-              <span class="mono wk-clip">
-                {" · "}
-                <Icon name="branch" />
-                {b()}
-              </span>
-            )}
+            <dt>{t("wk.branch")}</dt>
+            <dd class="mono">
+              <Icon name="branch" />
+              <span class="wk-clip">{branch()}</span>
+            </dd>
           </Show>
-        </p>
+        </dl>
         <Show when={item().status === "todo" && blockedWhy(item())}>
           {(why) => <p class="muted">{t("wi.stopped_why", { why: why() })}</p>}
         </Show>
         <For each={item().sheet.decisions.filter((d) => d.answer === null && d.due_at !== null)}>
           {(d) => (
             <p class="muted">
-              {t("wi.silence", { q: d.question, r: d.recommended ?? "", at: clock(d.due_at ?? 0) })}
+              {t("wi.silence", {
+                q: d.question,
+                r: d.recommended ?? "",
+                at: clock(d.due_at ?? 0),
+              })}
             </p>
           )}
         </For>
@@ -639,51 +701,6 @@ export default function Item(props: {
           </Show>
         </section>
       </Show>
-
-      <dl class="wk-props">
-        <dt>{t("wk.state")}</dt>
-        <dd>
-          <Choice
-            label={t("wk.state")}
-            value={label(item().status)}
-            options={SETTABLE.map((s) => ({ id: s.id, label: t(s.label) }))}
-            current={item().status}
-            pick={(id) => void setStatus(id as BacklogStatus)}
-          />
-        </dd>
-        <Show when={due() || dating()}>
-          <dt>{t("wi.expected")}</dt>
-          <dd>
-            <Choice
-              label={t("wi.expected")}
-              value={due() ? dayLabel(due() as string) : t("wk.no_due")}
-              options={DUE.filter((d) => d.days !== null || item().fields.due).map((d) => ({
-                id: d.id,
-                label: t(d.label),
-              }))}
-              pick={setDue}
-            />
-            <Show when={due() && !item().fields.due}>
-              <span class="muted">{t("wi.from_milestone", { date: dayLabel(due() as string) })}</span>
-            </Show>
-          </dd>
-        </Show>
-        <Show when={item().batch.length > 0}>
-          <dt>{t("wi.batch")}</dt>
-          <dd>
-            {item().batch.join(", ")}{" "}
-            <button type="button" class="btn" onClick={leaveBatch}>
-              {t("wi.leave_batch")}
-            </button>
-          </dd>
-        </Show>
-        <Show when={agents().length > 0}>
-          <dt>{t("wk.agent")}</dt>
-          <dd class="wk-agents">
-            <For each={agents()}>{(a) => <AgentLine s={a} />}</For>
-          </dd>
-        </Show>
-      </dl>
 
       <Show when={item().body}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
       <Show when={item().proof?.summary}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
