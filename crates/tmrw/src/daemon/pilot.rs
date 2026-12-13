@@ -848,6 +848,9 @@ pub(super) struct Pilots {
     paces: Vec<(PathBuf, tmrw_web_types::PilotPace)>,
 }
 
+/// How the reason of a pause for the quota begins; the window it waits for follows.
+const QUOTA_PAUSE: &str = "paused until the quota resets";
+
 /// Why the pilot of a project stopped filing items. The person reads it in the status line and the
 /// inbox; it goes on by itself once the cause is gone.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -868,7 +871,7 @@ impl Stop {
             Self::Irreversible => {
                 "pilot stopped: an irreversible action waits for your decision".to_owned()
             }
-            Self::Quota(_) => "paused until the quota resets, it resumes by itself".to_owned(),
+            Self::Quota(window) => format!("{QUOTA_PAUSE} ({window}), it resumes by itself"),
             Self::Sources(why) => format!("pilot stopped: {why}"),
         }
     }
@@ -880,7 +883,7 @@ impl Stop {
             Self::Question => why(PaceCode::Question),
             Self::Failures(title) => why(PaceCode::Failing).with([title.clone()]),
             Self::Irreversible => why(PaceCode::Irreversible),
-            Self::Quota(_) => why(PaceCode::Quota),
+            Self::Quota(window) => why(PaceCode::Quota).with([window.clone()]),
             Self::Sources(cause) => why(PaceCode::Sources).with([cause.clone()]),
         }
     }
@@ -894,7 +897,12 @@ impl Stop {
             detail: detail.map(str::to_owned),
         };
         let Some(rest) = reason.strip_prefix("pilot stopped: ") else {
-            return stop(Kind::Quota, None);
+            let window = reason
+                .strip_prefix(QUOTA_PAUSE)
+                .and_then(|rest| rest.strip_prefix(" ("))
+                .and_then(|rest| rest.split_once("), "))
+                .map(|(window, _)| window);
+            return stop(Kind::Quota, window);
         };
         if rest == "a question waits for you" {
             return stop(Kind::Question, None);
@@ -2247,9 +2255,16 @@ mod tests {
             None,
             "the notice of a background session that ended decides nothing"
         );
-        let quota = pilot.stop(&graph, &[], Some("the 5h window"));
-        assert_eq!(quota, Some(Stop::Quota("the 5h window".into())));
-        assert!(quota.unwrap().reason().contains("quota"));
+        let quota = pilot.stop(&graph, &[], Some("5h 96 % · 2026-12-13 18:00 UTC"));
+        let quota = quota.unwrap();
+        assert_eq!(
+            quota.reason(),
+            "paused until the quota resets (5h 96 % · 2026-12-13 18:00 UTC), it resumes by itself"
+        );
+        assert_eq!(
+            Stop::wire(&quota.reason()).detail.as_deref(),
+            Some("5h 96 % · 2026-12-13 18:00 UTC")
+        );
         for stop in [
             Stop::Question,
             Stop::Irreversible,

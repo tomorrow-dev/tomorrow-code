@@ -67,7 +67,10 @@ function say(e: Engine): { title: string; lead: string } {
         lead: t("au.s.paused_lead"),
       };
     case "quota":
-      return { title: t("au.s.quota"), lead: t("au.s.quota_lead") };
+      return {
+        title: t("au.s.quota"),
+        lead: e.detail ? t("au.s.quota_when", { window: e.detail }) : t("au.s.quota_lead"),
+      };
     case "empty":
       return { title: t("au.s.empty"), lead: t("au.s.empty_lead") };
     case "offline":
