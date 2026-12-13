@@ -12,8 +12,8 @@ import {
   Switch,
 } from "solid-js";
 import { state } from "../../data";
-import { queue, resolve, snooze } from "../../decisions";
-import { age } from "../../format";
+import { queue, resolve, sayOf, snooze } from "../../decisions";
+import { age, projectName } from "../../format";
 import type { Decision } from "../../gen/Decision";
 import { say, t } from "../../i18n";
 import { Code } from "../../rich";
@@ -229,20 +229,22 @@ export default function Drawer() {
               <div class="dr-h">
                 <Show when={dot()}>{(p) => <span class={`pdot p${p().color}`} />}</Show>
                 <span>
-                  {d().project ?? t("drawer.all_projects")}
+                  {d().project ? projectName(d().project ?? "") : t("drawer.all_projects")}
                   {objective() ? ` · ${short(objective()?.name ?? "")}` : ""}
                 </span>
                 <span class="sp" />
-                <span class="num">{t("drawer.ago", { age: age(d().created_at) || t("drawer.now") })}</span>
+                <span class="muted">{t("drawer.ago", { age: age(d().created_at) || t("drawer.now") })}</span>
                 <button class="btn ghost icon sm" type="button" title={t("drawer.close")} onClick={close}>
                   <Icon name="x" />
                 </button>
               </div>
               <div class="dr-b">
-                <h3 class="title2" title={say(d().title)}>
-                  <Code text={say(d().title)} />
+                <h3 class="title2" title={sayOf(d(), d().title)}>
+                  <Code text={sayOf(d(), d().title)} />
                 </h3>
-                <p class="lead">{say(d().context)}</p>
+                <Show when={sayOf(d(), d().context).trim() !== sayOf(d(), d().title).trim()}>
+                  <p class="lead">{sayOf(d(), d().context)}</p>
+                </Show>
                 <Body d={d()} />
                 <Show when={sendingBack()}>
                   <textarea

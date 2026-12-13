@@ -70,7 +70,7 @@ export function ActMark(props: { target: string }) {
 
 const stateKey = (a: Act) => `act.${a.state}` as const;
 
-/** The bell at the top of the rail: a dot with the number of what is unseen; it opens the history in the panel. */
+/** The bell at the top of the rail: a dot while something is unseen, its number in its label; it opens the history in the panel. */
 export function Bell() {
   return (
     <button
@@ -78,13 +78,14 @@ export function Bell() {
       class="bell"
       classList={{ busy: runningCount() > 0 }}
       aria-expanded={activityOpen()}
-      aria-label={t("act.title")}
-      title={`${t("act.title")} (Alt A)`}
+      aria-label={unreadAll() > 0 ? t("act.title_new", { n: unreadAll() }) : t("act.title")}
+      title={`${unreadAll() > 0 ? t("act.title_new", { n: unreadAll() }) : t("act.title")} (Alt A)`}
       onClick={toggleActivity}
     >
       <Icon name="bell" />
+      {/* A dot, not a number: the news are not decisions, a count beside « N décisions t'attendent » would contradict it. */}
       <Show when={unreadAll() > 0}>
-        <span class="bell-n">{unreadAll()}</span>
+        <span class="bell-n" />
       </Show>
     </button>
   );

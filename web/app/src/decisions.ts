@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createRoot, createSignal } from "solid-js";
 import { act } from "./activity/store";
 import { loadState, refusalQuiet, state } from "./data";
+import { projectName } from "./format";
 import type { Decision } from "./gen/Decision";
 import { say, t } from "./i18n";
 import { navigate } from "./router";
@@ -218,9 +219,16 @@ function plain(text: string): string {
   return text;
 }
 
+/** A text of a decision in the person's words: its project named, never its folder (`/home/sam/work/brained`). */
+export function sayOf(d: Pick<Decision, "project">, text: string): string {
+  const said = say(text);
+  const folder = d.project?.replace(/\/+$/, "");
+  return folder?.startsWith("/") ? said.split(folder).join(projectName(folder)) : said;
+}
+
 /** What a decision is about in plain words: a title that only repeats its kind ("framing") is replaced by its content. */
 export function decisionTitle(d: Decision): string {
-  const title = plain(say(d.title));
+  const title = plain(sayOf(d, d.title));
   const bare = KIND_WORDS.has(title.trim().toLowerCase()) || title.trim().toLowerCase() === d.kind;
   if (!bare) return firstSentence(title);
   const det = d.detail;
@@ -230,7 +238,7 @@ export function decisionTitle(d: Decision): string {
     (d.recommended ? say(d.recommended) : "") ||
     q?.options[0] ||
     title;
-  return firstSentence(say(text));
+  return firstSentence(sayOf(d, text));
 }
 
 const [minute, setMinute] = createSignal(Date.now());

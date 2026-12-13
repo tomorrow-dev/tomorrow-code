@@ -109,6 +109,7 @@ for (const item of backlog.items) {
   item.fields ??= {};
   item.inferred ??= [];
   item.steps ??= [];
+  item.batch ??= [];
   item.after ??= [];
   item.labels ??= [];
 }

@@ -197,6 +197,7 @@ export const fr = {
   "repos.failed": "en échec",
   "repos.merged": "fusionnée",
   "act.title": "Notifications",
+  "act.title_new": "Notifications · {n} nouvelle(s)",
   "act.mine": "Mes actions",
   "act.change": "Changer",
   "act.chose": "J'ai choisi : {what}",

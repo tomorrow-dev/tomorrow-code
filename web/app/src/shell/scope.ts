@@ -1,9 +1,13 @@
 import { createEffect, createMemo, createRoot } from "solid-js";
 import { asksYou, state } from "../data";
+import { itemOfTicket } from "../doing/rules";
+import type { BacklogItem } from "../gen/BacklogItem";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
 import type { Session } from "../gen/Session";
 import { getJson } from "../net";
+import { backlogStamp, loadColumn } from "../pages/backlog/backlog";
+import { groupOf as itemGroup } from "../pages/backlog/rows";
 import { createResource } from "../resource";
 import { project, setProject } from "../router";
 
@@ -61,9 +65,38 @@ export const inScope = (p: string | null | undefined): boolean =>
 /** What « en cours » means everywhere: the session works, or a task of it runs in the background. */
 export const underWay = (s: Session): boolean => s.state === "working" || s.running.length > 0;
 
+/**
+ * The work done and proved that waits for the person's validation, in scope, when no question of the inbox already
+ * brings it: with the inbox, what « N décisions t'attendent » counts everywhere (home, menu, Work).
+ */
+const reviews = createRoot(() => {
+  const [tested] = createResource(
+    () =>
+      location.pathname !== "/pair" && state.projects.length > 0 && { p: scopedProject(), v: backlogStamp() },
+    async (k: { p: string }): Promise<BacklogItem[]> => {
+      const page = await loadColumn(k.p, "test");
+      return page && page !== "error" ? page.items : [];
+    },
+    { initialValue: [] },
+  );
+  return createMemo(() => {
+    const asked = new Set(
+      state.decisions.filter(asksYou).map((d) => `${d.project ?? ""}#${itemOfTicket(d.ticket) ?? ""}`),
+    );
+    return (tested() ?? []).filter(
+      (i) => inScope(i.project) && itemGroup(i) === "review" && !asked.has(`${i.project}#${i.id}`),
+    );
+  });
+});
+
+/** The items to validate that no question of the inbox brings, in scope. */
+export const toReview = reviews;
+
 const counts = createRoot(() => ({
   currentProject: createMemo(() => state.projects.find((p) => p.id === project())),
-  waiting: createMemo(() => state.decisions.filter((d) => asksYou(d) && inScope(d.project)).length),
+  waiting: createMemo(
+    () => state.decisions.filter((d) => asksYou(d) && inScope(d.project)).length + reviews().length,
+  ),
   working: createMemo(() => state.sessions.filter((s) => underWay(s) && inScope(s.project)).length),
   goals: createMemo(() => state.objectives.filter((o) => o.done < o.total && inScope(o.project)).length),
 }));

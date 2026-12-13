@@ -196,6 +196,7 @@ export const en: Record<CoreKey, string> = {
   "repos.failed": "failed",
   "repos.merged": "merged",
   "act.title": "Notifications",
+  "act.title_new": "Notifications · {n} new",
   "act.mine": "My actions",
   "act.change": "Change",
   "act.chose": "I chose: {what}",

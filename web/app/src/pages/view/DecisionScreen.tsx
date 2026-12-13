@@ -6,6 +6,7 @@ import {
   isLeaving,
   queue,
   resolve,
+  sayOf,
   settleAnswers,
   short,
   snooze,
@@ -56,7 +57,7 @@ function Details(props: { d: Decision }) {
   return (
     <>
       <Show when={props.d.why}>
-        <p class="ds-ctx">{say(props.d.context)}</p>
+        <p class="ds-ctx">{sayOf(props.d, props.d.context)}</p>
       </Show>
       <Show
         when={d().kind === "permission" ? (d() as Extract<Decision["detail"], { kind: "permission" }>) : null}
@@ -488,10 +489,15 @@ export default function DecisionScreen() {
           {(d) => (
             <>
               <div class="ds-b">
-                <h2 class="ds-q">
-                  <Code text={decisionTitle(d())} />
-                </h2>
-                <Show when={mergeOf(d())} keyed>
+                <Show
+                  when={mergeOf(d())}
+                  keyed
+                  fallback={
+                    <h2 class="ds-q">
+                      <Code text={decisionTitle(d())} />
+                    </h2>
+                  }
+                >
                   {(m) => <MergeAsk d={d()} m={m} />}
                 </Show>
                 <Show when={mode() === "ask" && !mergeOf(d())}>
@@ -517,13 +523,13 @@ export default function DecisionScreen() {
                   </Show>
                   <section class="ds-why">
                     <h3>{t("decide.why")}</h3>
-                    <p>{d().why ? say(d().why ?? "") : say(d().context)}</p>
+                    <p>{sayOf(d(), d().why ?? d().context)}</p>
                   </section>
                   <Show when={d().if_no}>
                     {(n) => (
                       <section class="ds-why">
                         <h3>{t("decide.what")}</h3>
-                        <p>{t("decide.if_no", { text: say(n()) })}</p>
+                        <p>{t("decide.if_no", { text: sayOf(d(), n()) })}</p>
                       </section>
                     )}
                   </Show>

@@ -3080,17 +3080,13 @@ main.page[aria-busy="true"]:empty::before {
 }
 .bell-n {
   position: absolute;
-  top: -4px;
-  right: -6px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 3px;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
   border: 2px solid var(--bg);
   border-radius: var(--radius-pill);
-  background: var(--bad);
-  color: var(--bg);
-  font: 600 var(--fs-xs) / 14px var(--sans);
-  text-align: center;
+  background: var(--run);
 }
 .act-mark {
   display: inline-grid;

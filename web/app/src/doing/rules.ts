@@ -77,6 +77,24 @@ export function itemOfTicket(ticket: string | null | undefined): string | null {
   return ticket && at >= 0 ? ticket.slice(at + 6) : null;
 }
 
+/** The prefix of a Conventional Commit (`style(da): `), which names the change for git, not for the person. */
+const COMMIT_PREFIX =
+  /^(?:feat|fix|style|refactor|docs|test|tests|chore|perf|build|ci|revert)(?:\([^)]*\))?!?:\s*/i;
+
+/**
+ * The title of a step as a person reads it: the first line of its card that says something, never its headings
+ * (`# Task`, `## Files`) nor the prefix of its commit; empty when the card says nothing.
+ */
+export function stepTitle(title: string): string {
+  const line =
+    title
+      .split("\n")
+      .map((l) => l.trim())
+      .find((l) => l !== "" && !l.startsWith("#")) ?? "";
+  const plain = line.replace(COMMIT_PREFIX, "").trim();
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
 /** The sessions at work for an item of a project. */
 export const workingOn = (sessions: Session[], project: string, item: string): Session[] =>
   sessions.filter((s) => isWorking(s) && s.project === project && itemOfTicket(s.ticket) === item);

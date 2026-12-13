@@ -1268,6 +1268,15 @@
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
+/* Ce qui attend la personne ouvre l'accueil : son titre se lit, son bouton est l'action principale. */
+.pg-view .hm-you .hm-h {
+  align-items: center;
+}
+.pg-view .hm-you .hm-h h2 {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--strong);
+}
 .pg-view .hm-you .ui-row-meta {
   position: relative;
   z-index: var(--z-base);
@@ -1292,4 +1301,29 @@
 }
 .pg-view .hm-week a {
   color: var(--muted);
+}
+/* Téléphone : le titre a sa ligne entière, le projet, l'échéance et l'action passent dessous. */
+@media (max-width: 640px) {
+  .pg-view .hm-box .ui-row {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--row);
+    row-gap: var(--sp-1);
+    padding: var(--sp-2) var(--sp-4);
+  }
+  .pg-view .hm-box .ui-row-title {
+    flex: 1 1 calc(100% - 15px - var(--sp-3));
+  }
+  .pg-view .hm-box .ui-row-proj,
+  .pg-view .hm-box .hm-due {
+    width: auto;
+    margin-left: calc(var(--sp-5) + 2px);
+  }
+  .pg-view .hm-box .hm-due ~ .ui-row-proj {
+    margin-left: 0;
+  }
+  .pg-view .hm-box .ui-row-meta {
+    width: auto;
+    margin-left: auto;
+  }
 }
