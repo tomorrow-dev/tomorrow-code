@@ -1012,6 +1012,9 @@ pub struct Backlog {
     pub first_run: Vec<FirstRunAt>,
     /// The limit of items in progress, by project.
     pub wip: BTreeMap<String, BacklogWip>,
+    /// The progress of each project from the criteria proven (spec 5 § 7 bis), by project.
+    #[serde(default)]
+    pub progress: BTreeMap<String, BacklogProgress>,
     /// The saved views of the projects.
     pub views: Vec<ProjectView>,
 }

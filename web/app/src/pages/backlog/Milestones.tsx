@@ -3,6 +3,7 @@ import { duration } from "../../format";
 import type { BacklogHealth } from "../../gen/BacklogHealth";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
+import type { BacklogProgress } from "../../gen/BacklogProgress";
 import { type Key, t } from "../../i18n";
 import { Icon } from "../../shell/Icon";
 import { curve, loadMetrics } from "./Flow";
@@ -43,6 +44,7 @@ export default function Milestones(props: {
   milestones: BacklogMilestone[];
   items: BacklogItem[];
   project: string;
+  progress?: BacklogProgress;
   subtitle: string;
   add: () => void;
   back: () => void;
@@ -63,6 +65,7 @@ export default function Milestones(props: {
   const sub = () =>
     [
       props.subtitle,
+      props.progress ? t("wm.project_pct", { v: props.progress.value }) : "",
       risky() > 0
         ? t("wm.sub", { n: props.milestones.length, m: risky() })
         : t("wm.sub_ok", { n: props.milestones.length }),

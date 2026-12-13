@@ -2,6 +2,7 @@
 import type { BacklogCounts } from "./BacklogCounts";
 import type { BacklogItem } from "./BacklogItem";
 import type { BacklogMilestone } from "./BacklogMilestone";
+import type { BacklogProgress } from "./BacklogProgress";
 import type { BacklogWip } from "./BacklogWip";
 import type { FirstRunAt } from "./FirstRunAt";
 import type { ProjectView } from "./ProjectView";
@@ -41,6 +42,10 @@ first_run: Array<FirstRunAt>,
  * The limit of items in progress, by project.
  */
 wip: { [key in string]: BacklogWip }, 
+/**
+ * The progress of each project from the criteria proven (spec 5 § 7 bis), by project.
+ */
+progress: { [key in string]: BacklogProgress }, 
 /**
  * The saved views of the projects.
  */

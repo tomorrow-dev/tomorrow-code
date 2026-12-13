@@ -796,6 +796,7 @@ export default function Work() {
                     milestones={milestones()}
                     items={allItems()}
                     project={target()}
+                    progress={rest()?.progress?.[target()]}
                     subtitle={project() ? projectName(project()) : ""}
                     add={() => void addMilestone()}
                     back={() => setScreen(view())}

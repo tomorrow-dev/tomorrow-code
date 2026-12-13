@@ -173,15 +173,7 @@ pub(super) fn read(
                     health: health.map(web_health),
                     health_note: milestone.health_note.clone(),
                     forecast: None,
-                    progress: (!tickets.is_empty()).then(|| {
-                        let progress = Progress::of(&tickets);
-                        tmrw_web_types::BacklogProgress {
-                            value: percent(progress.value),
-                            low: percent(progress.low),
-                            high: percent(progress.high),
-                            framed: percent(progress.framed),
-                        }
-                    }),
+                    progress: (!tickets.is_empty()).then(|| web_progress(&tickets)),
                 }
             }));
         backlog.items.extend(items.iter().map(|item| {
@@ -201,6 +193,10 @@ pub(super) fn read(
             }
             web
         }));
+        let tickets: Vec<TicketProgress> = items.iter().map(TicketProgress::proven).collect();
+        if !tickets.is_empty() {
+            backlog.progress.insert(project.clone(), web_progress(&tickets));
+        }
         if let (Ok(wip), Ok(board)) = (store.wip_limit(parallel(root)), store.board()) {
             backlog.wip.insert(
                 project.clone(),
@@ -795,6 +791,17 @@ fn sheet(sheet: BacklogSheet) -> Sheet {
             .collect(),
         framed_subtasks: sheet.framed_subtasks,
         framed_goal: sheet.framed_goal,
+    }
+}
+
+/// The progress of `tickets` in whole percents.
+fn web_progress(tickets: &[TicketProgress]) -> tmrw_web_types::BacklogProgress {
+    let progress = Progress::of(tickets);
+    tmrw_web_types::BacklogProgress {
+        value: percent(progress.value),
+        low: percent(progress.low),
+        high: percent(progress.high),
+        framed: percent(progress.framed),
     }
 }
 
