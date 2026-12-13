@@ -41,6 +41,10 @@ const FOOTPRINTS: &str = "footprints.json";
 const HEALTH_EVERY: Duration = Duration::from_secs(60);
 /// How often the done items are checked against the main branch, and the merged worktrees swept.
 const AUDIT_EVERY: Duration = Duration::from_secs(3600);
+/// How long an item in flight may run without moving before « À toi » gets it.
+const NO_PROGRESS_AFTER: Duration = Duration::from_secs(3600);
+/// How often the progress of the items in flight is looked at.
+const PROGRESS_EVERY: Duration = Duration::from_secs(300);
 /// The provider whose windows pace the engine.
 /// The model of the planner sessions: the strong one.
 /// The title of a supervision node starts with this, then the id of the PR node it looks at.
@@ -136,6 +140,11 @@ pub(super) struct Executor {
     checked: BTreeSet<String>,
     /// What each item still to do has been held by, since when, and whether « À toi » said it.
     stalls: BTreeMap<String, (String, Instant, bool)>,
+    /// Where each item in flight stands (its merged steps, its commits off the main branch, its
+    /// green proofs, its status), since when, and whether « À toi » was asked.
+    progress: BTreeMap<String, (String, Instant, bool)>,
+    /// When the progress of the items in flight was last looked at.
+    progress_seen: Instant,
     /// When the merged worktrees of the agents were last swept.
     pruned: Instant,
     /// Whether this machine can take the captures of the visual proof now.
@@ -249,6 +258,8 @@ impl Executor {
             audit_due: true,
             checked: BTreeSet::new(),
             stalls: BTreeMap::new(),
+            progress: BTreeMap::new(),
+            progress_seen: Instant::now(),
             pruned: Instant::now(),
             browser: crate::capture::available,
             capture: outputs::capture_page,
@@ -462,6 +473,10 @@ impl Executor {
             }
             if self.audit_due || !delivered.is_empty() || self.audited.elapsed() >= AUDIT_EVERY {
                 self.audit_deliveries(&file);
+            }
+            if self.progress_seen.elapsed() >= PROGRESS_EVERY {
+                self.progress_seen = Instant::now();
+                self.audit_progress();
             }
             if self.pruned.elapsed() >= AUDIT_EVERY {
                 self.pruned = Instant::now();
@@ -2548,6 +2563,160 @@ impl Executor {
                 self.log_line(&format!("[autonomy] audit: {why}"));
             }
         }
+    }
+
+    /// The items in flight that did not move for an hour (no commit on the branches of their steps,
+    /// no step merged on the main branch, no proof turned green, no new status) go to « À toi »
+    /// with the cause instead of going round for hours: their step stops and waits for the person.
+    fn audit_progress(&mut self) {
+        let mut statuses = BTreeMap::new();
+        for root in self.pilots.roots() {
+            for item in tmrw_work::TrackedStore::open(&root)
+                .items()
+                .unwrap_or_default()
+            {
+                statuses.insert(
+                    format!("tracked:{}#item:{}", root.display(), item.id),
+                    item.status,
+                );
+            }
+        }
+        let mut items: BTreeMap<String, Vec<&TaskNode>> = BTreeMap::new();
+        for node in self.graph.nodes() {
+            if let Some(ticket) = &node.ticket {
+                items.entry(ticket.clone()).or_default().push(node);
+            }
+        }
+        let ledger = MissionLedger::open(&self.journal).ok();
+        let mut now = BTreeMap::new();
+        for (ticket, nodes) in items {
+            let busy = nodes
+                .iter()
+                .any(|node| matches!(node.state, NodeState::Running | NodeState::Parked));
+            // An item that waits for the person is already « À toi ».
+            let asked = nodes
+                .iter()
+                .any(|node| node.state == NodeState::WaitingDecision);
+            if !busy || asked {
+                continue;
+            }
+            let mut stands: Vec<String> = nodes
+                .iter()
+                .filter(|node| node.kind == NodeKind::Pr && node.state == NodeState::Done)
+                .map(|node| format!("merged:{}", node.id.0))
+                .collect();
+            for node in &nodes {
+                if let Some(branch) = node.branch.as_deref()
+                    && let Some(head) = commit_off_main(&self.root_of(node), branch)
+                {
+                    stands.push(head);
+                }
+            }
+            let green = ledger
+                .as_ref()
+                .and_then(|ledger| ledger.criteria(&ticket).ok())
+                .unwrap_or_default()
+                .iter()
+                .filter(|criterion| criterion.passes)
+                .count();
+            stands.push(format!("green:{green}"));
+            if let Some(status) = statuses.get(&ticket) {
+                stands.push(format!("{status:?}"));
+            }
+            now.insert(ticket, stands.join(" "));
+        }
+        self.progress
+            .retain(|ticket, (stands, _, _)| now.get(ticket) == Some(stands));
+        let mut due = Vec::new();
+        for (ticket, stands) in now {
+            let entry = self
+                .progress
+                .entry(ticket.clone())
+                .or_insert_with(|| (stands, Instant::now(), false));
+            if !entry.2 && entry.1.elapsed() >= NO_PROGRESS_AFTER {
+                entry.2 = true;
+                due.push((ticket, entry.1.elapsed()));
+            }
+        }
+        for (ticket, since) in due {
+            if let Err(error) = self.ask_no_progress(&ticket, since) {
+                self.log_line(&format!(
+                    "[autonomy] {ticket} does not move, the person could not be asked: {error}"
+                ));
+            }
+        }
+    }
+
+    /// The item `ticket` did not move for `since`: its step stops and « À toi » asks to relaunch
+    /// or abandon it, with the cause.
+    fn ask_no_progress(&mut self, ticket: &str, since: Duration) -> Result<(), tmrw_store::Error> {
+        let Some(step) = self
+            .graph
+            .nodes()
+            .filter(|node| node.ticket.as_deref() == Some(ticket) && node.kind == NodeKind::Pr)
+            .filter(|node| {
+                matches!(
+                    node.state,
+                    NodeState::Running | NodeState::Parked | NodeState::Ready
+                )
+            })
+            .min_by_key(|node| (node.state != NodeState::Running, node.id.0))
+            .cloned()
+        else {
+            return Ok(());
+        };
+        let minutes = since.as_secs() / 60;
+        let runs = self.graph.runs(step.id).unwrap_or_default();
+        let last = runs.last().map_or_else(String::new, |run| {
+            format!(" Dernier essai : {}.", run.issue)
+        });
+        let cause = format!(
+            "aucune avancée depuis {} h {:02} : aucun commit sur sa branche, aucune étape fusionnée sur main, aucune preuve passée au vert ; {} essai(s) terminé(s).{last}",
+            minutes / 60,
+            minutes % 60,
+            runs.len()
+        );
+        self.log_line(&format!(
+            "[autonomy] node {} does not move ({cause}): asked to the person",
+            step.id.0
+        ));
+        let id = crate::session::uuid();
+        let now = now_secs() * 1000;
+        Journal::open(&self.journal)?.record_inbox(&InboxEntry {
+            id: id.clone(),
+            session: SessionId(step.session_id.clone().unwrap_or_default()),
+            project: self.root_of(&step).to_string_lossy().into_owned(),
+            kind: InboxKind::Question,
+            question: json!({
+                "text": format!(
+                    "L'étape « {} » tourne sans avancer : la relancer ou l'abandonner ?",
+                    node_subject(&step.title)
+                ),
+                "subject": Self::subject_of(&step),
+                "context": format!("Cause : {cause}"),
+                "options": [RELAUNCH, ABANDON],
+                "failed": cause,
+                "mission": Self::mission_of(&step),
+                "node": step.id.0,
+            }),
+            recommendation: Some(json!(ABANDON)),
+            reversible: true,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: now,
+            updated_at: now,
+        })?;
+        std::fs::write(review::side_file(&self.journal, "ask", step.id.0), id)?;
+        self.graph.wait_for_decision(step.id)?;
+        // The session going round stops: nothing works on the item until the person answers.
+        if step.state == NodeState::Running
+            && let Some(session) = step.session_id.as_deref()
+        {
+            let _ = self.jobs.stop(session);
+        }
+        Ok(())
     }
 
     /// Removes, off this loop, the worktrees of the agents whose work is on the main branch and
@@ -5771,6 +5940,18 @@ fn stalled_items(
             ))
         })
         .collect()
+}
+
+/// The newest commit of `branch` that the checked-out branch of `root` (the main one) lacks.
+fn commit_off_main(root: &Path, branch: &str) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["log", "-1", "--format=%H", &format!("HEAD..{branch}"), "--"])
+        .output()
+        .ok()?;
+    let head = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    (out.status.success() && !head.is_empty()).then_some(head)
 }
 
 /// What a step the person closed by hand ends with.

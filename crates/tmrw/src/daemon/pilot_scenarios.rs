@@ -2254,5 +2254,52 @@ fn an_item_in_test_that_nothing_works_on_starts_again_and_its_place_fills() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
+/// 54. dxdg: the art direction of brained went round for 10 h with nothing on main and nothing
+///     asked. An item whose step runs an hour without a commit, a merge, a proof turned green or a
+///     new status goes to « À toi » with that cause, and its session stops; a commit is progress.
+#[test]
+fn an_item_that_does_not_move_for_an_hour_goes_to_the_person_with_its_cause() {
+    let mut bench = Bench::new();
+    let id = bench.item("Goes round", &[]);
+    let step = bench.file(&id);
+    let an_hour_ago = |bench: &mut Bench| {
+        for (_, since, _) in bench.executor.progress.values_mut() {
+            *since = since.checked_sub(NO_PROGRESS_AFTER).unwrap();
+        }
+    };
+    bench.executor.audit_progress();
+    assert_eq!(bench.asked(&id), 0, "it runs since less than an hour");
+
+    an_hour_ago(&mut bench);
+    let tree = PathBuf::from(bench.node(step).worktree.unwrap());
+    std::fs::write(tree.join("draft.txt"), "draft\n").unwrap();
+    git(&tree, &["add", "."]).unwrap();
+    git(&tree, &["commit", "-qm", "draft"]).unwrap();
+    bench.executor.audit_progress();
+    assert_eq!(bench.asked(&id), 0, "a commit on its branch is progress");
+    assert_eq!(bench.node(step).state, NodeState::Running);
+
+    an_hour_ago(&mut bench);
+    bench.executor.audit_progress();
+    assert_eq!(bench.node(step).state, NodeState::WaitingDecision);
+    let entry = question_of(&bench, step);
+    let cause = entry.question["failed"].as_str().unwrap();
+    assert!(
+        cause.contains("aucune avancée depuis 1 h") && cause.contains("aucun commit"),
+        "{cause}"
+    );
+    assert_eq!(entry.question["options"], json!([RELAUNCH, ABANDON]));
+    bench.beat();
+    assert!(bench.yours(&id), "« À toi »");
+    bench.executor.audit_progress();
+    assert_eq!(bench.asked(&id), 1, "asked once");
+
+    choose(&bench, step, RELAUNCH);
+    bench.executor.settle_grants();
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

@@ -1,7 +1,7 @@
 ---
 id: dxdg
 title: "Pilote · ticket sans avancée depuis plus d'1 h → « À toi » avec la cause"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 ---
