@@ -1465,5 +1465,19 @@ fn a_merge_that_breaks_main_is_reverted_and_its_step_goes_back_to_work() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
+/// 34. One session meets every criterion of its step (3pwd: 214 prompts said « Take the first
+/// criterion that does not pass, meet it, commit, then stop » while the workflow starts Implement
+/// once, 5 criteria median; 39 sessions stopped after one).
+#[test]
+fn a_step_meets_every_criterion_in_one_session() {
+    let mut bench = Bench::new();
+    let id = bench.item("Every criterion", &[]);
+    let step = bench.file(&id);
+    let args = bench.args(step);
+    let task = args["task"].as_str().unwrap();
+    assert!(task.contains("Meet every criterion of this step"), "{task}");
+    assert!(!task.contains("first criterion"), "{task}");
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
