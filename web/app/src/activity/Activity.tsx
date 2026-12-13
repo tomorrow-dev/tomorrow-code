@@ -8,8 +8,8 @@ import { toast } from "../ui";
 import {
   type Act,
   activityOpen,
-  acts,
   decided,
+  lastChanged,
   markOf,
   refreshDecided,
   runningCount,
@@ -98,7 +98,6 @@ const SETTLE_READ_MS = 1500;
 
 /** The live region that says each action, and the history under the bell, loaded the first time it opens. */
 export function Activity() {
-  const last = () => acts()[0];
   const [wanted, setWanted] = createSignal(false);
   createEffect(() => activityOpen() && setWanted(true));
   createEffect(() => activityOpen() && void refreshDecided());
@@ -121,7 +120,7 @@ export function Activity() {
   return (
     <>
       <p class="sr" role="status" aria-live="polite">
-        <Show when={last()}>
+        <Show when={lastChanged()}>
           {(a) => `${a().label} : ${t(stateKey(a()))}${a().reason ? `. ${a().reason}` : ""}`}
         </Show>
       </p>

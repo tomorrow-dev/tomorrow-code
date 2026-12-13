@@ -97,8 +97,13 @@ function remember(id: number): void {
   }
 }
 
+/** The action whose state changed last: what the live region says, even when a newer one was started meanwhile. */
+const [spoken, setSpoken] = createSignal<number | null>(null);
+export const lastChanged = (): Act | undefined => list().find((a) => a.id === spoken());
+
 function patch(id: number, change: Partial<Act>): void {
   setList((l) => l.map((a) => (a.id === id ? { ...a, ...change } : a)));
+  if (change.state) setSpoken(id);
 }
 
 function tick(target: string | undefined, state: ActState | null): void {
@@ -222,6 +227,7 @@ export function act(spec: ActSpec): Promise<boolean> {
       ...l,
     ].slice(0, KEEP_LIVE),
   );
+  setSpoken(id);
   tick(spec.target, "running");
   const revert = spec.apply?.();
   return new Promise<boolean>((resolve) => {
@@ -340,6 +346,7 @@ export function resetActivity(): void {
   chains.clear();
   specs.clear();
   setList([]);
+  setSpoken(null);
   setTicks({});
   setSaved([]);
   setDecided([]);
