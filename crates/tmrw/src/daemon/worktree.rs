@@ -65,3 +65,134 @@ pub fn remove(worktree: &Path) -> Result<(), String> {
         Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
     }
 }
+
+/// Removes, with their branch, the worktrees of the agents of the repository at `root` (those
+/// under `home`) whose work is already on the branch of the main checkout and that nothing uses:
+/// no change nor untracked file, not in `busy`, no process working in them. A dirty worktree is
+/// never touched. Returns the worktrees removed.
+pub fn sweep_merged(root: &Path, home: &Path, busy: &[PathBuf]) -> Vec<PathBuf> {
+    let Some(main) = git(root, &["symbolic-ref", "--short", "HEAD"]) else {
+        return Vec::new();
+    };
+    let Some(listed) = git(root, &["worktree", "list", "--porcelain"]) else {
+        return Vec::new();
+    };
+    let used = used_folders();
+    let mut removed = Vec::new();
+    for block in listed.split("\n\n") {
+        let mut path = None;
+        let mut branch = None;
+        for line in block.lines() {
+            if let Some(rest) = line.strip_prefix("worktree ") {
+                path = Some(PathBuf::from(rest));
+            } else if let Some(rest) = line.strip_prefix("branch refs/heads/") {
+                branch = Some(rest.to_owned());
+            }
+        }
+        let (Some(path), Some(branch)) = (path, branch) else {
+            continue;
+        };
+        let pooled = path
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with("pool-"));
+        if branch == main
+            || pooled
+            || !path.starts_with(home)
+            || busy.iter().any(|busy| busy == &path)
+            || used.iter().any(|used| used.starts_with(&path))
+            || git(&path, &["status", "--porcelain", "-uall"]).is_none_or(|s| !s.is_empty())
+            || !on_main(root, &branch, &main)
+            || remove(&path).is_err()
+        {
+            continue;
+        }
+        let _ = git(root, &["branch", "-D", &branch]);
+        removed.push(path);
+    }
+    removed
+}
+
+/// Whether the work of `branch` is already on `main`: an ancestor of it, its commits all applied
+/// there (`git cherry`), or each file it changed the same on both.
+fn on_main(root: &Path, branch: &str, main: &str) -> bool {
+    if git(root, &["merge-base", "--is-ancestor", branch, main]).is_some() {
+        return true;
+    }
+    if git(root, &["cherry", main, branch]).is_some_and(|out| !out.lines().any(|l| l.starts_with('+'))) {
+        return true;
+    }
+    let Some(base) = git(root, &["merge-base", main, branch]) else {
+        return false;
+    };
+    let Some(files) = git(root, &["diff", "--name-only", &base, branch]) else {
+        return false;
+    };
+    let blob = |rev: &str, file: &str| git(root, &["rev-parse", "-q", "--verify", &format!("{rev}:{file}")]);
+    files
+        .lines()
+        .filter(|file| !file.is_empty())
+        .all(|file| blob(main, file) == blob(branch, file))
+}
+
+/// The folders the processes of the machine work in: a worktree one of them stands in is in use.
+fn used_folders() -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter(|entry| entry.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()))
+        .filter_map(|entry| std::fs::read_link(entry.path().join("cwd")).ok())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(cwd: &Path, args: &[&str]) {
+        let status = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .current_dir(cwd)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    }
+
+    #[test]
+    fn only_clean_merged_and_unused_agent_worktrees_go() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        let home = dir.path().join("home");
+        std::fs::create_dir_all(&root).unwrap();
+        run(&root, &["init", "-q", "-b", "main"]);
+        run(&root, &["commit", "-q", "--allow-empty", "-m", "base"]);
+        let add = |name: &str| {
+            let path = home.join(name);
+            run(&root, &["worktree", "add", "-q", "-b", name, path.to_str().unwrap()]);
+            path
+        };
+        // Merged by a squash: its commit is not an ancestor, the same file is on main.
+        let squashed = add("a-squashed");
+        std::fs::write(squashed.join("a.ts"), "a").unwrap();
+        run(&squashed, &["add", "-A"]);
+        run(&squashed, &["commit", "-q", "-m", "a"]);
+        std::fs::write(root.join("a.ts"), "a").unwrap();
+        run(&root, &["add", "-A"]);
+        run(&root, &["commit", "-q", "-m", "a squashed"]);
+        let merged_dirty = add("b-dirty");
+        std::fs::write(merged_dirty.join("wip.ts"), "wip").unwrap();
+        let unmerged = add("c-unmerged");
+        std::fs::write(unmerged.join("c.ts"), "c").unwrap();
+        run(&unmerged, &["add", "-A"]);
+        run(&unmerged, &["commit", "-q", "-m", "c"]);
+        let busy = add("d-busy");
+        let removed = sweep_merged(&root, &home, std::slice::from_ref(&busy));
+        assert_eq!(removed, [squashed.clone()]);
+        assert!(!squashed.exists());
+        assert!(merged_dirty.exists() && unmerged.exists() && busy.exists());
+        let branches = git(&root, &["branch", "--format=%(refname:short)"]).unwrap();
+        assert_eq!(branches, "b-dirty\nc-unmerged\nd-busy\nmain");
+    }
+}

@@ -113,6 +113,8 @@ pub(super) struct Executor {
     audit_due: bool,
     /// The done items already checked: their delivery stays on the main branch.
     checked: BTreeSet<String>,
+    /// When the merged worktrees of the agents were last swept.
+    pruned: Instant,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -218,6 +220,7 @@ impl Executor {
             audited: Instant::now(),
             audit_due: true,
             checked: BTreeSet::new(),
+            pruned: Instant::now(),
         }
     }
 
@@ -470,6 +473,10 @@ impl Executor {
             }
             if self.audit_due || !delivered.is_empty() || self.audited.elapsed() >= AUDIT_EVERY {
                 self.audit_deliveries(&file);
+            }
+            if self.pruned.elapsed() >= AUDIT_EVERY {
+                self.pruned = Instant::now();
+                self.prune_worktrees();
             }
             if self.swept.elapsed() >= super::build_cache::SWEEP_EVERY {
                 self.swept = Instant::now();
@@ -1732,6 +1739,31 @@ impl Executor {
             }
             self.checked.insert(ticket);
         }
+    }
+
+    /// Removes, off this loop, the worktrees of the agents whose work is on the main branch and
+    /// that nothing uses; a dirty one stays.
+    fn prune_worktrees(&self) {
+        let busy: Vec<PathBuf> = self
+            .graph
+            .running()
+            .into_iter()
+            .filter_map(|node| node.worktree.clone())
+            .chain(self.places.paths().cloned())
+            .map(PathBuf::from)
+            .collect();
+        let roots = self.pilots.roots();
+        let log = self.log.clone();
+        tokio::task::spawn_blocking(move || {
+            for root in roots {
+                let home = tmrw_worktree::home(&root);
+                for gone in super::worktree::sweep_merged(&root, &home, &busy) {
+                    if let Some(log) = &log {
+                        log(&format!("[autonomy] merged worktree removed: {}", gone.display()));
+                    }
+                }
+            }
+        });
     }
 
     /// Tells the person through the inbox why the pilot of `root` stopped.
