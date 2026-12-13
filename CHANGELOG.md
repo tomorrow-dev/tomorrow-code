@@ -16,6 +16,8 @@ what `main` has gained since the last release notes were written.
 
 ## Unreleased
 
+## 0.1.16 (2026-12-13)
+
 #### Nouveautés
 
 - L'autopilote ne dit plus « fait » sans code sur main : une fusion vide est refusée, et le bac à sable laisse enfin les agents commiter.
@@ -41,6 +43,307 @@ what `main` has gained since the last release notes were written.
 - Sessions: readable titles, a finished session opens on its conclusion, never the raw instruction at the top.
 - Simpler navigation (Home, Work, Sessions, Code, More) and screens without internal jargon.
 - Agent worktrees live in tmrw's data, outside the project, and are cleaned up on their own.
+
+### Features
+
+- feat(pilot): frame a design base before the first interface item
+- feat(pilot): an interface item needs its captures and a visual review
+- feat(pilot): a step that touches the interface follows the design skill
+- feat(autonomy): an item held by the same thing for an hour is said in « À toi »
+- feat: rename and color a project, duplicate and archive a session, in the registry of actions
+- feat(web): see the diff of a changed file from its tool call's menu
+- feat(web): ⋯ on pull requests and on the projects of the settings
+- feat(web): a ticket in review opens a review sheet with its actions
+- feat(web): account line in the rail, with its menu
+- feat(web): notifications get a menu: change, open the session, copy
+- feat(web): the session of an item says the engine pass that runs and links to it
+- feat(web): capacity menus on projects and accounts
+- feat(web): extensions get a menu: switch, edit, move, restart, remove, copy the name
+- feat(web): artifacts get a menu: open, copy the link, pin
+- feat(web): journal entries get a menu: open, copy, filter on this element
+- feat(web): session page menus: header, tool calls, code blocks
+- feat(web): rail menus for projects, groups and navigation entries
+- feat(web): Work drops its summary line, pilot pace opens a popover, Yours keeps decisions
+- feat(web): a column's + creates the item in its state
+- feat(web): ⋯ button opens an object's menu, icons in menus, Shift+right click stays native
+- feat(web): one registry of actions, every existing menu declares its actions there
+- feat(web): empty board keeps its columns, folding roadmap band, + per column
+- feat(workspace): the person's sandbox settings hold inside a Tomorrow Source workspace
+- feat(autopilot): the pull request of a ticket is described from its sheet
+- feat(workspace): the sandbox holds inside a Tomorrow Source workspace, now on by default
+- feat(backlog): import the tickets of a tracker and make tmrw the reference
+- feat(work): Jira keeps one summary comment on its issue
+- feat(work): Linear keeps one summary comment on its issue
+- feat(web): dragging a line of the file tree onto a folder moves the file there (75iu)
+- feat(web): dragging a backlog line onto another section of the list moves it, a picked line moves the selection (75iu)
+- feat(web): Ctrl or Shift click picks files of the tree, the menu of a picked file opens or copies them all (75iu)
+- feat(web): Ctrl or Shift click picks session lines, the menu of a picked line acts on the whole selection (75iu)
+- feat(web): Ctrl or Shift click picks backlog lines and cards, dragging a picked card moves the whole selection (75iu)
+- feat(web): Ctrl+Z out of a field undoes the last reversible action while its toast shows (75iu)
+- feat(web): swiping a line on touch runs its main action to the right, the next to the left (75iu)
+- feat(web): Enter on a focused session line opens it, the keys of its actions run them (75iu)
+- feat(web): Enter on a focused PR, project or file line runs its first action (75iu)
+- feat(web): the keys an action names run it on the focused backlog line, Del deletes (75iu)
+- feat(web): the palette offers the actions of the last object whose menu opened (75iu)
+- feat(web): the action menu on cards of the board, right click and long press (75iu)
+- feat(backlog): a delivered ticket weighs the tokens the journal counted, not its estimate
+- feat(pilot): the next member of a batch goes on from the planner of the previous one
+- feat(store): ticket steps carry their tokens, subagents included
+- feat(web): the action menu on code in the editor, right click and long press (75iu)
+- feat(tui): /board shows the backlog in six columns, [ and ] move a card (rk6k)
+- feat(web): the action menu on decisions of the home, right click and long press (75iu)
+- feat(tui): /ticket solo takes an item out of its batch
+- feat(autopilot): /autopilot session hands the session over to the Autopilot
+- feat(tickets): the framing planner sees the project skills, so a framing skill can take the frame
+- feat(work): the full form creates an item with description, priority, labels and parent (rk6k)
+- feat(web): first launch keeps one project row, the missing account in one discreet line (zwc2)
+- feat(autopilot): a project marked autopilot.priority starts its work first
+- feat(web): the action menu on files of the code tree, right click and long press (75iu)
+- feat(backlog): the item card shows its batch and leaves it in one click
+- feat(tickets): a goal changed since the planner wrote it frames the item again
+- feat(settings): the night and weekend budget sits beside the daily budget (l5qf)
+- feat(autopilot): the day budget note shows the spending live under 80 % (twge)
+- feat(web): attach captures to a new project's description
+- feat(web): Graph tickets sit in one band per milestone (wew6)
+- feat(work): a pinned Yours row gathers the cards that need you (rk6k)
+- feat(work): the board card adds what the ticket's sessions cost in dollars (ddau)
+- feat(backlog): project progress from proven criteria in the daemon API, shown on the milestones page
+- feat(work): « En parler » opens a conversation on a ticket, its sheet first
+- feat(autopilot): the morning report lists the night's proofs (l5qf)
+- feat(checkpoints): a shadow repository over 2 GiB takes no more snapshots
+- feat(pilot): an item marked batch: solo leaves its batch
+- feat(web): the action menu on projects, right click and long press
+- feat(web): Autopilot On/Off switch, then approve each delivery or automatic delivery
+- feat(autopilot): quota budget in percent of the default account's window pauses the pilot
+- feat(web): a Graph step waiting for its merge can be merged from the node (wew6)
+- feat(web): dictate a new project's description
+- feat(ticket): tmrw t add takes description, priority, labels and parent (rk6k)
+- feat(milestones): the milestone review shows its token cost and delivery time
+- feat(backlog): the ticket bar on the web shows the daemon's weighed progress
+- feat(work): goal changed badge, the sheet keeps the goal agreed at the gate (ddau)
+- feat(tickets): an item in framing gets its read-only planner outside autopilot too
+- feat(pilot): the members of a batch start one after the other
+- feat(autopilot): seed worktree builds from the warm tsrc layers when Tomorrow Source is on
+- feat(autopilot): frame the whole milestone at once, items waiting on dependencies included
+- feat(sandbox): a project's light sandbox turns off or back on from its menu in the web
+- feat(web): the action menu on agent messages, right click and long press
+- feat(projects): a new project's GitHub repository can be public
+- feat(backlog): progress in percent per ticket and milestone in the daemon API, milestone ring on it
+- feat(web): Graph steps open their session, a waiting step offers to answer (wew6)
+- feat(autopilot): a pilot with nothing left to do leaves its report once and stands by (twge)
+- feat(work): a card shows its estimated size on hover (rk6k)
+- feat(milestones): a milestone review counts delivered, proven and waiting-for-you items
+- feat(web): Autopilot levels read Off, I approve each delivery, Automatic delivery
+- feat(work): scope drift badge, subtasks added since the gate passed (ddau)
+- feat(provider): the messageThreads setting turns the message threads on
+- feat(tickets): the planner's framing becomes the sheet of its item
+- feat(autopilot): the morning report counts the night's sessions and commits (l5qf)
+- feat(backlog): the graph links the items of one batch
+- feat(checkpoints): a file Edit or Write changes while the snapshot runs is put back from its before-image
+- feat(backlog): a ticket card counts its task list and its working subagents
+- feat(autonomy): the tests of the packages a step touches run in the background with its proofs
+- feat(autopilot): prepare the shared environment at ignition, so a missing tool is told up front
+- feat(web): the action menu on pull requests, right click and long press
+- feat(autopilot): optional hours per project, paused outside them
+- feat(web): drop the guided first-run page, /start lands home
+- feat(work): autopilot reports state and proofs on the external ticket
+- feat(web): drag an arrow between two Graph tickets to add a dependency
+- feat(session): a ticket question also shows in the session that asked it
+- feat(backlog): progress from the criteria a proof backs, tmrw backlog progress
+- feat(work): a card shows how many of its sub-tickets are delivered (rk6k)
+- feat(tui,web): session pill in Claude Code words, Autonomie becomes Autopilot
+- feat(work): the Autopilot switch sits at the head of Work
+- feat(web): the trust screen of the home folder offers the last active project
+- feat(tickets): the item shows when a silent recommendation applies
+- feat(work): ticket cost against its framing estimate on the board card (ddau)
+- feat(autopilot): at night the pilot leaves half of the person's window to them (l5qf)
+- feat(sessions): a starting worker shows the step of its preparation
+- feat(workspace): warm tsrc build layers in the background and mount them
+- feat(autonomy): autonomous sessions run three subagents at most and no nested ones
+- feat(autopilot): each agent reads the repository map and the project skills
+- feat(autonomy): the card turns a criterion green as soon as the background proofs see it pass
+- feat(autopilot): prepare the shared environment in the background, off the executor loop
+- feat(sandbox): the pilot's sessions cannot read the rest of the home
+- feat(web): a long press opens the action menu as a bottom sheet
+- feat(web): Graph view of tickets and pilot steps in Work
+- feat(web): one project form, GitHub style, landing in the project
+- feat(work): sources keep one summary comment on an external ticket
+- feat(stagnation): a tool that loops again after the reminder is withdrawn until the next prompt
+- feat(autopilot): day budget per project, warns at 80 % and pauses at 100 %
+- feat(doctor): tmrw doctor --session lists the incidents of a session
+- feat(work): six-column board, ideas to delivered, empty columns fold (rk6k)
+- feat(autopilot): /autopilot on|off turns the project's Autopilot on or off
+- feat(decisions): 1-9 pick an answer and J/K walk the queue from the keyboard
+- feat(work): progress in percent from proven criteria, weighted by the framing estimate
+- feat(autopilot): two stable prompt lines, session mode and Autopilot; tmrw autopilot (alias pilot)
+- feat(tui): a launch from the home folder offers the last active project
+- feat(work): pilot heartbeat at the top of the Board, framing, in progress and for you (ddau)
+- feat(tickets): the harness gate makes a framed item ready, reversible decisions fall silent
+- feat(pilot): small neighbour items start together in batches of three
+- feat(autopilot): each agent reads the settled decisions and the neighbouring tickets
+- feat(autonomy): a merge conflict goes back to the ticket's own session
+- feat(pilot): an item waiting for review or merge frees its place for the next
+- feat(autonomy): task list only from three actions, bounded subagents in the executor brief
+- feat(autopilot): dedicated night and weekend budget, report in the morning (l5qf)
+- feat(autonomy): criteria proofs run in the background each time a step's worktree changes
+- feat(autopilot): prepare the project environment once and share it with worktrees
+- feat(web): one action menu, right click and long press, on sessions and backlog items
+- feat(work): autopilot pace, tickets delivered per hour at the top of Work
+- feat(autopilot): one session per step meets all its criteria
+- feat(sandbox): the pilot's sessions run in a light sandbox, off per project only
+- feat(workspace): a workspace's tool server runs in a cgroup capping CPU and memory
+- feat(workspace): propose a tsrc.toml from the project's manifests when absent
+- feat(pilot): a starting session reads « préparation », and the daemon logs how long its worktree and start take
+- feat(fast): the fast mode says it costs more, in the TUI and the web
+- feat(web): a ticket's timeline and its step n/N come from its real steps
+- feat(backlog): an item carries its steps, the PR nodes of its ticket
+- feat(web): open the session, rename, date and delete a ticket from a « ⋯ » menu
+- feat(web): a ticket's progress is a short timeline of its steps
+- feat(web): each criterion of a ticket says where its proof stands, folded past four
+- feat(web): compact head of a ticket's panel, a faithful badge and empty properties hidden
+- feat(web): « Est-ce ce que tu voulais ? » only once every step is merged and green
+- feat(web): a ticket's panel asks in one « À toi » block, with one-click answers
+- feat(pilot): pilot status and the Autonomy screen say how many agents run of how many and why it waits
+- feat(notifications): what happened without you, grouped by ticket
+- feat(work): one line per agent with its step, action, model and time
+- feat(merge): a merge request that says what changes, why it asks and its proofs
+- feat(autonomy): no command judge in the sessions of the pilot, its tools in their PATH
+- feat(web): push every move of the pilot to the page, no reload
+- feat(web): every wait of the pilot in « À toi » and on its ticket card
+- feat(autonomy): autopilot questions take their recommendation, irreversible ones go to the person
+- feat(pilot): count only real failures, take orphans back, relaunch after 1/5/15 min
+
+### Fixes
+
+- fix(service): the daemon starts in its leaf cgroup, so leftover session commands never block a restart
+- fix(pilot): a modified project folder names its files in « À toi » and is committed or put aside, never merged over
+- fix(pilot): a step whose worktree was removed delivers from its branch, closes by main or asks the person
+- fix(update): up to date names the installed version, and the latest release when they differ
+- fix(web): the audit's glossary replaces internal words on screen
+- fix(web): Code hides personal files, an empty PR list offers GitHub
+- fix(web): work board columns scroll whole on mobile and Work is in the tab bar
+- fix(web): the app mounts once, so its offline banner shows once
+- fix(web): navigation keeps Home, Work, Sessions, Code and More
+- fix(web): only the pilot's item sessions count as automatic
+- fix(web): work board shows each item once and keeps « En cours » for started work
+- fix(web): the session list shows the person's sessions under readable titles
+- fix(web): a finished session opens on what it concluded
+- fix(pilot): the visual review adds to the cold code review, is_ui is stricter
+- fix(web): ticket sheet asks to validate only when the work is merged and proved
+- fix(web): a session thread never opens on the internal instruction
+- fix(pilot): a step whose content is already on main closes as satisfied
+- fix(web): an item in test with nothing waiting for the person is not « À relire »
+- fix(autonomy): an item the person moves to done is validated, never pulled back to test
+- fix(autonomy): a step waiting for a lost decision is asked again or closed by main
+- fix(delivery): cold review only judges turns that deliver code, blocks once per turn
+- fix(session): the panel shows the session alone, a pilot step as a readable card
+- fix(web): a cut session stream reconnects alone and catches up without reloading
+- fix(prompt): a model offered the core tools only gets the core without the harness paragraph
+- fix(autonomy): a hand reintegration that names its item counts as its delivery
+- fix(autonomy): an item in review with no decision waiting is taken back
+- fix(backlog): an agent can no longer ask a person to review its sheet
+- fix(pilot): the session of a step is titled after its ticket and its step
+- fix(web): a session in a removed agent worktree belongs to its project
+- fix: clippy after rebase
+- fix: clippy
+- fix(worktree): the daemon removes the clean agent worktrees whose work is on main
+- fix(autonomy): an item done with no code on main pauses its pilot
+- fix(sandbox): the write roots of each call add up, the git folder of a worktree stays writable
+- fix(web): the model under the input is the session's, not Sonnet
+- fix(backlog): tickets only on request, and ready only for a framed item
+- fix(core): a session a person prompts ends its turn while a background task runs
+- fix(plugins): a plugin the administrator installed (scope managed) loads its skills
+- fix(autonomy): a merged step leaves no branch, and an item is done only once all its steps are merged
+- fix(review): a local merge commits the validated work and refuses to record nothing
+- fix(web): the session page keeps its scroll unless the reader moves it
+- fix(worktree): Tomorrow Source workspaces stay opt-in
+- fix(web): the Work board shows four always-open columns (ADR 0022)
+- fix(web): the daemon's language wins over the browser's cached choice
+- fix(web): properties back at the top of a ticket's panel, empty board columns read whole
+- fix(sandbox): a worktree session writes to the common gitdir of its repository
+- fix(review): lockfiles and proofs run in the project's environment (mise exec, login PATH)
+- fix(web): the fake daemon gives every fixture item a full sheet, so /work no longer breaks on budget_tokens
+- fix(autonomy): a dependency a person merged once is decided for the rest of its ticket
+- fix(web): a snapshot taken after a cut makes the ticket pages read again (ddau)
+- fix(provider): a thread continue tracks the cache on the whole conversation, not the slice sent
+- fix(provider): a beta refused mid-request restarts the thread instead of a continue that would mismatch
+- fix(budget): a ticket's spending counts the subagents of its earlier sessions
+- fix(autonomy): mechanical merge conflicts (lockfiles, proofs) settle without the person
+- fix(autonomy): a merge the person decided is always applied, or its question comes back
+- fix(web): pnpm check is green again (format, confetti variable, Autopilot is the product name per ADR 0023)
+- fix(planner): PR and question keys are separate namespaces; a rejected plan's cause reaches the next framing
+- fix(provider): a refused or paused response is no thread head to continue from
+- fix(autonomy): a rejected plan names its cause, a failed session never has an empty one
+- fix(checkpoints): a turn's snapshot never holds a tool more than 3 s
+- fix(projects): a deleted project leaves no settings in the user's tmrw.jsonc
+- fix(daemon): a service restart keeps the sessions under their guardians
+- fix(release): full-speed parallel targets, resumable stable, git deps shipped to the build host
+- fix(pilot): a session the service kills with a signal is no crash, its node starts again (6muh)
+- fix(checkpoints): never snapshot the home directory, leave .cache out
+- fix(autonomy): a step whose last run ended cleanly is not counted in error
+- fix(daemon): a restart kills the agents' background shells and never counts as a crash
+- fix(sessions): a step and its retries are one line, « reprise n fois »
+- fix(backlog): a change of state of an item stays in the working tree, no commit on main
+- fix(web): the page follows a ticket moved elsewhere in a project with no session
+- fix(daemon): a worker's arguments stay off its command line, a failed step logs its cause
+- fix(verify): infer the checks of a monorepo from the manifests of its folders
+- fix(titles): a reply of the small model is never a session title
+- fix(pilot): a local session of the pilot is named after its step, not its ticket
+- fix(stagnation): only a repeated call or error counts as stuck, a new failure is exploration
+- fix(daemon): a pilot worker run with -p says it works at once, not starting for the whole run
+- fix(web): an item back to do says again why it starts later
+- fix(web): a ticket's panel speaks one language
+- fix(sessions): a click opens the session, no side panel in between
+- fix(autonomy): an item whose PR waits for a merge decision waits in test, not doing
+- fix(pilot): an item given back after a failed PR is filed again even when a sibling PR merged
+- fix(pilot): an item goes to review only once its work is delivered
+- fix(web): acting on a session that is not running resumes it or says what to do
+- fix(notifications): a notice goes once a later attempt of its step succeeds
+- fix(proof): a machine without a browser marks the capture unavailable instead of failing the step
+- fix(pilot): an answer that waits for another item makes it a dependency
+- fix(autonomy): a restart never replays a failure already applied
+- fix(web): the key help opens only on a real « ? », reads well; tips and notices stay closed
+- fix(pilot): turning the pilot on forgets why it stopped
+- fix(home): recent sessions say their step and result; shipped counts every delivery
+- fix(framing): a dependency only where a ticket needs the code of another
+- fix(worktree): agent worktrees live in tmrw's data, out of the project
+- fix(autonomy): maxConcurrent auto keeps three places on a machine that is not saturated
+- fix(pilot): on autopilot an item in framing whose dependencies are delivered starts
+- fix(pilot): a blocked item takes no place in the limit of items in progress
+- fix(inbox): decisions without object any more leave the queue
+- fix(autonomy): the executor knows its worktree, reads tmrw's skills, writes its report
+- fix(stagnation): steps without a change count only when they repeat or fail
+- fix(verify): with nothing declared, the command comes from the manifests
+- fix(planning): on autopilot a reversible framing question takes its recommendation at once
+- fix(autonomy): a session that dies once starts its step again, no crash loop
+- fix(jobs): a notice names the ticket by its title only
+- fix(autonomy): a merge question left by a node that no longer waits is settled
+- fix(review): proofs run with the tools of the project, a missing tool is named
+- fix(pilot): a tracked item that keeps failing no longer stops the whole pilot
+- fix(backlog): why an item stopped lives in a field, never in its description
+- fix(autonomy): an item stays in progress while its workflow runs
+- fix(autonomy): an item whose code steps are all merged is delivered by itself
+- fix(autonomy): steps left waiting on a failed step no longer pull a finished item back to doing
+- fix(acceptance): never create a remote on the GitHub account logged in on the host
+- fix(delivery): a judge or a verification that never answers no longer holds the turn
+- fix(autonomy): name tickets and steps by their title, never "# Task" nor the id alone
+- fix(autonomy): item sessions take the model of the settings, never a coded sonnet
+
+### Other
+
+- perf(bench): gate delta to web client latency on /api/events
+- bench(session): two tasks that need tmrw itself, a ticket reply and a review
+- perf(bench): the load point decodes real SSE streams through the Anthropic decoder
+- perf(bench): block on prompt to first event of a fresh session, local provider
+- refactor(web): page folders and components named in English, like the routes
+- perf(provider): opt-in message threads send only the new messages
+- perf(subagents): explorers run on the small model at low effort by default
+- perf(fast): the fast tier stays on attended sessions, unattended ones run at normal speed
+- perf(permissions): daily project commands pass by rule in auto mode, the judge is for the doubt
+- perf(cache): a new interactive session warms its cache before the first prompt
+- perf(core): ask the first-step classifier while the journal reads route cells
+- perf(provider): keep the HTTP connection warm between turns
+- perf(item): the capture only for a screen, the lessons in the verifying session
 
 ## 0.1.15 (2026-12-12)
 
