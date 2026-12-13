@@ -5364,7 +5364,11 @@ fn answer(text: String) -> Reply {
 fn choices(model: &str, cwd: &Path) -> Vec<tmrw_web_types::ModelChoice> {
     let endpoints = tmrw_config::Dirs::from_env()
         .ok()
-        .and_then(|dirs| tmrw_config::Config::load(cwd, dirs.config()).endpoints().ok())
+        .and_then(|dirs| {
+            tmrw_config::Config::load(cwd, dirs.config())
+                .endpoints()
+                .ok()
+        })
         .unwrap_or_default();
     choices_with(model, &endpoints)
 }

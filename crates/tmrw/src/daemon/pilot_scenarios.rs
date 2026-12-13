@@ -1900,7 +1900,10 @@ fn a_step_of_the_pilot_reads_the_browser_tmrw_downloaded() {
         denied.iter().any(|path| path == home.path()),
         "the home is hidden: {denied:?}"
     );
-    let browser = tmrw_config::Dirs::from_env().unwrap().data().join("browser");
+    let browser = tmrw_config::Dirs::from_env()
+        .unwrap()
+        .data()
+        .join("browser");
     assert!(read_back.contains(&browser), "{read_back:?}");
 }
 

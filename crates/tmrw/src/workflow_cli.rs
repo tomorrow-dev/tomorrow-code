@@ -500,7 +500,10 @@ mod tests {
                 r#"{"type":"object"}"#,
             ]
         );
-        assert_eq!(prompt, "find the bugs", "on stdin, out of reach of a pkill -f");
+        assert_eq!(
+            prompt, "find the bugs",
+            "on stdin, out of reach of a pkill -f"
+        );
         assert!(agent_argv(&json!({"prompt": " "})).is_err());
         let done = br#"{"type":"result","is_error":false,"result":"two"}"#;
         assert_eq!(agent_result(done).unwrap(), json!("two"));
