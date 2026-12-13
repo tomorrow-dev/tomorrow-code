@@ -742,8 +742,8 @@ async fn a_subagent_runs_in_a_context_of_its_own_and_only_its_report_comes_back(
     );
     assert!(child.system.contains("READ-ONLY"));
     assert_eq!(
-        child.model, "parent-model",
-        "no model inherits the parent's"
+        child.model, "claude-haiku-5-5",
+        "an explorer without a model runs on the small one"
     );
     assert_eq!(tool_names(child), ["Read", "Grep", "Glob", "Bash"]);
     assert_eq!(core.host.parents.lock().unwrap().as_slice(), ["main"]);
@@ -1019,7 +1019,8 @@ async fn subagents_of_every_role_send_the_prefix_of_the_parent_and_their_role_af
     assert_eq!(general.cache_key, parent.cache_key);
     // Two roles with the same tools share theirs, whatever their prompt.
     assert_eq!(shared_prefix(&explore), shared_prefix(&plan));
-    assert_eq!(explore.cache_key, plan.cache_key);
+    // The explorer runs on the small model, whose cache is its own.
+    assert_ne!(explore.cache_key, plan.cache_key);
     assert_ne!(explore.cache_key, parent.cache_key, "fewer tools");
     assert_ne!(role_of(&explore), role_of(&plan));
     let first = explore.messages.iter().next().unwrap().message().content;
