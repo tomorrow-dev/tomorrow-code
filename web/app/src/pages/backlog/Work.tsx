@@ -645,7 +645,10 @@ export default function Work() {
         dragged = false;
       });
       stop?.();
-      if (to) place(item, to);
+      if (!to) return;
+      // A picked card carries the whole selection with it.
+      const group = picked().has(item.id) ? targets() : [item];
+      for (const one of group) place(one, to);
     };
     stop = () => {
       window.removeEventListener("pointermove", move);
@@ -663,6 +666,27 @@ export default function Work() {
   const open = (i: BacklogItem) => {
     if (!dragged) openItem(i);
   };
+  /** Ctrl or Cmd + click picks a line or a card, Shift + click picks the run from the current one. */
+  let anchor: string | null = null;
+  const onPickClick = (e: MouseEvent) => {
+    if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    const el = (e.target as Element).closest<HTMLElement>("[data-id]");
+    const list = order();
+    const at = el ? list.findIndex((i) => i.id === el.dataset.id) : -1;
+    if (at < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = (list[at] as BacklogItem).id;
+    const next = new Set(picked());
+    const from = list.findIndex((i) => i.id === (anchor ?? current()));
+    if (e.shiftKey && from >= 0)
+      for (const i of list.slice(Math.min(from, at), Math.max(from, at) + 1)) next.add(i.id);
+    else if (!next.delete(id)) next.add(id);
+    anchor = id;
+    setPicked(next);
+    setCurrent(id);
+    setHeard(t("kb.marked", { n: next.size }));
+  };
 
   const sub = () => screen() === "milestones" || screen() === "triage";
 
@@ -670,7 +694,7 @@ export default function Work() {
   createEffect(() => setLastPace(pace()));
 
   return (
-    <main class="wk-page pg-backlog">
+    <main class="wk-page pg-backlog" ref={(el) => el.addEventListener("click", onPickClick, true)}>
       <p class="sr" role="status" aria-live="polite">
         {heard()}
       </p>
