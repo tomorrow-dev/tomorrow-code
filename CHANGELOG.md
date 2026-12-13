@@ -16,42 +16,31 @@ what `main` has gained since the last release notes were written.
 
 ## Unreleased
 
-Since the first release, `v0.1.0-nightly.202612051353`:
+#### Nouveautés
 
-- **One-line install:** `curl -fsSL https://raw.githubusercontent.com/tomorrow-dev/tomorrow-code/main/release/install.sh | sh`
-  picks the build for your architecture, checks its minisign signature when `minisign` is installed, sets the channel
-  or freezes a version, and installs the background service.
-- **Automatic updates:** the installed background service checks its channel every hour, verifies the signature of
-  the new release, and switches to it once no session is in the middle of a turn. It keeps the previous binary and
-  rolls back a version that fails to start three times. `autoUpdates: false` or `DISABLE_AUTOUPDATER` freezes the
-  version. In the web client, System > Maintenance shows the update state and checks now on demand.
-- **`tmrw doctor`** says whether updates are automatic or frozen, and where the last check left them.
-- **Nightly releases** are published only when the full guard passes on the commit.
-- **Terminal and web stay in sync:** a permission, question or plan answered in the terminal leaves the web at once,
-  and the other way round, in every open tab. Mode, model, effort and sandbox change live from either side and every
-  client shows the same value; a change the terminal refuses says why on the web.
-- **Sandbox off by default**, as in Claude Code. `--sandbox`, `--no-sandbox` and `TMRW_SANDBOX_ENABLED` set it for a
-  run; `/sandbox mode` and the web switch turn it on or off in the running session, Bash and ACP executors included.
-- **Keyboard as in Claude Code:** Ctrl+Backspace, Alt+Backspace, Ctrl+H and Ctrl+W delete a word, Alt+D the next one,
-  Ctrl+U/Ctrl+K/Ctrl+Y cut and yank, word moves, Ctrl+Z suspends, Ctrl+T shows the task list (the team view moves to
-  Ctrl+X Ctrl+T and `/team`), j/k and digits in numbered menus, `exit` or `quit` alone closes the session.
-- **Mouse:** a selection copies itself on release (OSC 52, through tmux too), in the conversation and the input;
-  double and triple click take a word and a line; a click places the cursor; no mouse capture on the main screen.
-- **No silent failure:** every web request goes through one network module that shows the server's reason near the
-  action, with Retry when it helps; long actions show their progress; the daemon logs every refused command.
-- **New project:** the name is checked as you type (an existing folder offers to add it), names are ASCII, the default
-  name is free, a failure leaves nothing behind, and the error shows in the dialog.
-- **Live web without flicker:** updates merge into the page instead of replacing it, streaming text keeps its
-  highlighting, a page that falls behind resumes where it was.
-- **Long texts never overflow:** titles on two lines at most, capped buttons and chips, no unknown values on screen;
-  `pnpm -C web/app e2e:overflow` checks every page at three widths with extreme data.
-- **Skills in the web:** list (plugins included), edit with preview, install from git, a URL or a marketplace, copy or
-  move between global and project; skills reload live in every open session.
-- **Code view** follows the selected project and is hidden on All projects.
-- **Calmer screens:** metadata moves to details, one accent for what waits for you, tool calls fold into one line, the
-  terminal footer keeps mode, model, context and your status line.
-- **`su - user`** finds the user's daemon; `tmrw doctor` reports an inherited environment.
-- **`tmrw release-notes`** (and `/release-notes`, `/changelog`) show the short notes of each version, compiled into the binary.
+- L'autopilote ne dit plus « fait » sans code sur main : une fusion vide est refusée, et le bac à sable laisse enfin les agents commiter.
+- Valider, c'est fusionner : un ticket que tu passes à « fait » à la main est fusionné d'abord ; un conflit arrive dans « À toi ».
+- Une étape déjà livrée sur main, ou dont le worktree a été supprimé, se clôt seule ou te demande quoi faire, sans boucle.
+- Des fichiers modifiés dans le dossier du projet ne bloquent plus la livraison en silence : « À toi » les nomme et propose de les commiter ou de les mettre de côté.
+- Ce qui attend depuis plus d'une heure remonte dans « À toi » avec sa cause.
+- Les tickets d'interface suivent le skill design : captures exigées et relecture visuelle à froid.
+- Travail : quatre colonnes lisibles aussi sur mobile, chaque ticket une seule fois, « En cours » pour ce qui a démarré.
+- Sessions : des titres lisibles, une session finie s'ouvre sur sa conclusion, plus jamais la consigne brute en tête.
+- Une navigation plus simple (Accueil, Travail, Sessions, Code, Plus) et des écrans en français, sans jargon interne.
+- Les worktrees des agents vivent dans les données de tmrw, hors du projet, et sont nettoyés tout seuls.
+
+#### What's new
+
+- The autopilot no longer says "done" without code on main: an empty merge is refused, and the sandbox finally lets agents commit.
+- Validating means merging: a ticket you move to done by hand is merged first; a conflict lands in "For you".
+- A step already delivered on main, or whose worktree was deleted, closes by itself or asks you what to do, without looping.
+- Files changed in the project folder no longer block a delivery silently: "For you" names them and offers to commit them or put them aside.
+- Anything waiting for more than an hour shows up in "For you" with its cause.
+- Interface tickets follow the design skill: screenshots required and a fresh-eyes visual review.
+- Work: four columns readable on mobile too, each ticket once, "In progress" for what has started.
+- Sessions: readable titles, a finished session opens on its conclusion, never the raw instruction at the top.
+- Simpler navigation (Home, Work, Sessions, Code, More) and screens without internal jargon.
+- Agent worktrees live in tmrw's data, outside the project, and are cleaned up on their own.
 
 ## 0.1.15 (2026-12-12)
 
