@@ -117,6 +117,10 @@ pub struct Decision {
     #[ts(optional)]
     pub ticket: Option<String>,
     pub outside_envelope: bool,
+    /// The session that asked: its page shows the question too, answered under the same id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub session: Option<String>,
     pub detail: Detail,
 }
 

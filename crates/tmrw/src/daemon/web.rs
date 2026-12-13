@@ -4896,6 +4896,7 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
         project: Some(entry.project.clone()),
         ticket: entry_ticket(entry),
         outside_envelope: !entry.reversible && entry.kind != InboxKind::Notice,
+        session: Some(entry.session.0.clone()),
         detail,
     })
 }
@@ -5066,6 +5067,7 @@ fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Dec
         project: Some(head.project.clone()),
         ticket: None,
         outside_envelope: false,
+        session: Some(session.to_owned()),
         detail,
     };
     let mut list: Vec<Decision> = projection
@@ -5541,6 +5543,7 @@ mod tests {
             project: None,
             ticket: None,
             outside_envelope: false,
+            session: None,
             detail: Detail::Permission {
                 command: "rm -rf target".to_owned(),
                 note: String::new(),

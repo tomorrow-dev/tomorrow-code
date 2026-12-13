@@ -580,6 +580,7 @@ mod tests {
                 project: Some("/home/me/tmrw".into()),
                 ticket: None,
                 outside_envelope: false,
+                session: None,
                 detail,
             },
         }

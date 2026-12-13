@@ -36,6 +36,7 @@ import {
 import { askRename } from "./rename";
 import { ShowMe } from "./ShowMe";
 import { createSessionDetail } from "./store";
+import { TicketQuestions } from "./TicketQuestions";
 import { undoAll } from "./undoAll";
 import "./session.css";
 
@@ -508,6 +509,7 @@ export default function SessionPage() {
                     )}
                   </For>
                   <PermissionCard d={detail()} />
+                  <TicketQuestions d={detail()} />
                   <AskForm d={detail()} />
                   <Queued d={detail()} />
                 </div>

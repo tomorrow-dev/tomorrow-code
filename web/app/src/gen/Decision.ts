@@ -30,4 +30,8 @@ due_at?: number, objective: string | null, project: string | null,
 /**
  * The ticket it waits for (`tracked:<root>#item:<id>`…): its card shows it with a one-click answer.
  */
-ticket?: string, outside_envelope: boolean, detail: Detail, };
+ticket?: string, outside_envelope: boolean, 
+/**
+ * The session that asked: its page shows the question too, answered under the same id.
+ */
+session?: string, detail: Detail, };
