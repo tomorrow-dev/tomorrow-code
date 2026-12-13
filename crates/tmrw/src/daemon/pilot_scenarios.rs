@@ -765,5 +765,72 @@ fn a_lost_step_without_archive_is_never_closed_by_proofs_that_pass_on_main() {
     }
 }
 
+/// 21. The person answers « Plus tard » to the permission a step lacked: the step stays on that
+/// question, never asked to deliver its empty work; and an empty step is never merged as
+/// satisfied by main on its emptiness alone.
+#[test]
+fn later_on_a_permission_keeps_the_step_on_it_and_an_empty_step_never_merges() {
+    let mut bench = Bench::new();
+    let id = bench.item("Needs a permission", &[]);
+    MissionLedger::open(&bench.journal)
+        .unwrap()
+        .set_criterion(
+            &bench.ticket(&id),
+            &Criterion {
+                id: "c1".into(),
+                text: "it is there".into(),
+                proof_command: Some(format!("test -f {id}.txt")),
+                passes: false,
+            },
+        )
+        .unwrap();
+    let step = bench.file(&id);
+    let root = bench.root.clone();
+    bench
+        .executor
+        .ask_permission(&bench.node(step), &root)
+        .unwrap();
+    let journal = Journal::open(&bench.journal).unwrap();
+    let asked = |journal: &Journal| {
+        journal
+            .inbox_pending(0, 500)
+            .unwrap()
+            .entries
+            .into_iter()
+            .find(|entry| entry.question["options"] == json!([GRANT, LATER]))
+    };
+    let entry = asked(&journal).expect("the permission is asked");
+    journal
+        .record_inbox(&InboxEntry {
+            state: InboxState::Settled,
+            answer: Some(json!({ "choice": LATER })),
+            ..entry
+        })
+        .unwrap();
+    bench.executor.settle_grants();
+    bench.beat();
+    bench.beat();
+    assert!(
+        bench.merge_questions().is_empty(),
+        "no « Livrer ? » for nothing"
+    );
+    assert!(
+        asked(&journal).is_some(),
+        "the permission still waits in « À toi »"
+    );
+    assert_eq!(bench.node(step).state, NodeState::WaitingDecision);
+
+    // Its merge, asked anyway, never closes the empty step as satisfied by main.
+    let session = bench.node(step).session_id.unwrap();
+    bench.executor.merge(&bench.node(step), &session).unwrap();
+    assert_ne!(
+        bench.node(step).state,
+        NodeState::Done,
+        "nothing was written"
+    );
+    bench.beat();
+    assert_ne!(bench.status(&id), Status::Done);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

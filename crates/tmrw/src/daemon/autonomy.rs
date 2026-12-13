@@ -1037,6 +1037,31 @@ impl Executor {
 
     /// The executor of a PR ended: its proof commands run, then a cold reviewer is filed. A red
     /// proof sends its report to a new executor instead.
+    /// Whether the content of the step `node` is on the main branch already, so it closes as
+    /// satisfied: its branch brings nothing the base lacks, and it wrote something or proofs that
+    /// ran pass. A branch that wrote nothing is never satisfied on its emptiness alone.
+    fn satisfied(&self, node: &TaskNode, worktree: &Path) -> Result<bool, tmrw_store::Error> {
+        if !review::adds_nothing(worktree) {
+            return Ok(false);
+        }
+        if !review::nothing_written(worktree) {
+            return Ok(true);
+        }
+        let ledger = MissionLedger::open(&self.journal)?;
+        Ok(self
+            .criteria(node)
+            .iter()
+            .any(|criterion| criterion.proof_command.is_some())
+            && review::run_proofs(
+                &ledger,
+                &Self::mission_of(node),
+                self.criteria(node),
+                worktree,
+                &self.proof_env(),
+            )
+            .is_ok_and(|failed| failed.is_empty()))
+    }
+
     fn guard(&mut self, node: &TaskNode, card: &Card) -> Result<(), tmrw_store::Error> {
         let mission = Self::mission_of(node);
         let ledger = MissionLedger::open(&self.journal)?;
@@ -1058,24 +1083,8 @@ impl Executor {
         }
         // The content of the step is already on the main branch: it closes as satisfied, with no
         // new executor nor reviewer. A branch that wrote nothing counts only on proofs that pass.
-        if review::adds_nothing(&worktree) {
-            let wrote = !review::nothing_written(&worktree);
-            let proven = || {
-                self.criteria(node)
-                    .iter()
-                    .any(|criterion| criterion.proof_command.is_some())
-                    && review::run_proofs(
-                        &ledger,
-                        &mission,
-                        self.criteria(node),
-                        &worktree,
-                        &self.proof_env(),
-                    )
-                    .is_ok_and(|failed| failed.is_empty())
-            };
-            if wrote || proven() {
-                return self.satisfied_by_main(node, &card.id);
-            }
+        if self.satisfied(node, &worktree)? {
+            return self.satisfied_by_main(node, &card.id);
         }
         if review::nothing_written(&worktree) {
             return self.empty_delivery(node, card);
@@ -1684,7 +1693,9 @@ impl Executor {
             }
             // The branch brings nothing the main branch lacks (its content landed there another
             // way): never an empty delivery, nor an agent sent back to work for nothing.
-            Err(reason) if pr.worktree.is_some() && review::adds_nothing(&worktree) => {
+            Err(reason)
+                if pr.worktree.is_some() && self.satisfied(pr, &worktree).unwrap_or(false) =>
+            {
                 self.log_line(&format!(
                     "[autonomy] node {} brings nothing to merge ({reason}): satisfied by main",
                     pr.id.0
@@ -2996,6 +3007,20 @@ impl Executor {
             if granted {
                 let _ = std::fs::write(review::side_file(&self.journal, "grant", node.id.0), "");
                 let _ = self.graph.requeue(node.id);
+            } else {
+                // « Plus tard »: the step stays on its permission question, still open in « À
+                // toi »; a node left waiting with no question would be asked to deliver nothing.
+                let _ = std::fs::write(
+                    review::side_file(&self.journal, "ask", node.id.0),
+                    &question,
+                );
+                let _ = journal.record_inbox(&InboxEntry {
+                    state: InboxState::Pending,
+                    answer: None,
+                    settled_by: None,
+                    updated_at: now_secs() * 1000,
+                    ..entry
+                });
             }
         }
     }
