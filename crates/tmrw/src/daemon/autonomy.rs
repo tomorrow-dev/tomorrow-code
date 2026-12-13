@@ -3648,9 +3648,11 @@ impl Executor {
             .map(|node| (self.root_of(node), super::item_script::files(&node.title)))
             .collect();
         for node in ready {
-            let files = (node.kind == NodeKind::Pr)
-                .then(|| super::item_script::files(&node.title))
-                .unwrap_or_default();
+            let files = if node.kind == NodeKind::Pr {
+                super::item_script::files(&node.title)
+            } else {
+                Default::default()
+            };
             let root = self.root_of(&node);
             let shared = shared_files(&changing, &root, &files);
             if !shared.is_empty() {
