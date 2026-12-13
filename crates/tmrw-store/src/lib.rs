@@ -6,6 +6,7 @@
 
 mod artifact;
 mod build_cleanup;
+mod daemon_incident;
 mod graph;
 mod inbox;
 mod insights;
@@ -31,6 +32,7 @@ use tmrw_provider::{AccountSwitch, CacheTurn, MissCause, Role, SharedMessage};
 
 pub use artifact::ArtifactVersion;
 pub use build_cleanup::BuildCleanup;
+pub use daemon_incident::DaemonIncident;
 pub use graph::{
     NewNode, NodeId, NodeKind, NodeState, TaskGraph, TaskNode, TaskRun, TicketStep, ticket_batches,
     ticket_steps,
@@ -1738,7 +1740,7 @@ fn connect(path: &Path) -> Result<Connection, Error> {
 }
 
 /// The schemas of every part of the journal, created in this order.
-const SCHEMAS: [&str; 14] = [
+const SCHEMAS: [&str; 15] = [
     SCHEMA,
     work::SCHEMA,
     inbox::SCHEMA,
@@ -1753,6 +1755,7 @@ const SCHEMAS: [&str; 14] = [
     retention::SCHEMA,
     build_cleanup::SCHEMA,
     tombstone::SCHEMA,
+    daemon_incident::SCHEMA,
 ];
 
 /// The `user_version` that [`migrate`] leaves: a new migration raises it.
