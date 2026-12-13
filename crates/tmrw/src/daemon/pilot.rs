@@ -316,10 +316,16 @@ impl Pilot {
             return Ok(false);
         }
         // A project with nothing delivered yet goes one item at a time, so a new project does
-        // not burn the quota of the person before its first delivery.
+        // not burn the quota of the person before its first delivery. An item that waits on a
+        // question is not that one: it holds only itself (« une question n'arrête que son
+        // élément »).
         let fresh = !snapshot.tickets().iter().any(Ticket::is_delivered);
+        let working = busy
+            .iter()
+            .filter(|ticket| !self.asked.contains(*ticket))
+            .count();
         let free = if tracked && fresh && !go {
-            free.min(1usize.saturating_sub(busy.len()))
+            free.min(1usize.saturating_sub(working))
         } else {
             free
         };
@@ -409,15 +415,16 @@ impl Pilot {
             })
             .collect();
         // A project with nothing delivered yet starts with its first item, never a later one
-        // while the first waits or has not been delivered.
+        // while the first waits or has not been delivered; the first is the first no question
+        // holds.
         let head_only = tracked && fresh && !go;
+        let head = open
+            .iter()
+            .find(|ticket| !self.asked.contains(&reference(ticket)));
         let waiting: Vec<&Ticket> = waiting
             .into_iter()
             .filter(|ticket| {
-                !head_only
-                    || open
-                        .first()
-                        .is_some_and(|first| first.reference() == ticket.reference())
+                !head_only || head.is_some_and(|first| first.reference() == ticket.reference())
             })
             .collect();
         // The next member of a batch starts once the previous ones left the flight; a member no

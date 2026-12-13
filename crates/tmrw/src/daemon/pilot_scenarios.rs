@@ -652,5 +652,65 @@ fn a_project_folder_on_no_branch_names_its_cause_once_and_never_loops() {
     }
 }
 
+/// 19. A new project, nothing delivered yet (5xmo): a question on its first item holds only that
+/// item; the next one starts in its place, and the project still goes one item at a time.
+#[tokio::test]
+async fn a_question_on_the_first_item_of_a_new_project_lets_the_next_one_start() {
+    let mut bench = Bench::new();
+    let asked = bench.item("Asked first", &[]);
+    let next = bench.item("Next", &[]);
+    let later = bench.item("Later", &[]);
+    let step = bench.file(&asked);
+    let journal = Journal::open(&bench.journal).unwrap();
+    journal
+        .record_inbox(&InboxEntry {
+            id: "q".into(),
+            session: SessionId(bench.node(step).session_id.unwrap()),
+            project: bench.root.display().to_string(),
+            kind: InboxKind::Question,
+            question: json!({ "text": "SQLite or files?", "options": ["SQLite", "files"] }),
+            recommendation: None,
+            reversible: false,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: 1,
+            updated_at: 1,
+        })
+        .unwrap();
+    let pending = journal.inbox_pending(0, 500).unwrap().entries;
+    let lane = super::super::pilot::Lane {
+        runs: &|_, _| true,
+        places: &|_| 3,
+        order: &|_| Vec::new(),
+        go: &|_| false,
+        group_go: &|_| None,
+        held: &|_| None,
+        pending: &pending,
+        quota: None,
+    };
+    for _ in 0..2 {
+        bench
+            .executor
+            .pilots
+            .advance(&mut bench.executor.graph, &lane)
+            .await
+            .unwrap();
+    }
+    let tickets = |id: &str| {
+        let ticket = bench.ticket(id);
+        bench
+            .executor
+            .graph
+            .nodes()
+            .filter(|node| node.ticket.as_deref() == Some(ticket.as_str()))
+            .count()
+    };
+    assert_eq!(tickets(&next), 1, "the next item takes the place");
+    assert_eq!(tickets(&later), 0, "still one item at a time");
+    assert_eq!(tickets(&asked), 1, "the asked item waits");
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
