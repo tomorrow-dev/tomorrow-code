@@ -358,7 +358,7 @@ impl Executor {
             let spent_out = self.settle_nights(&file, &modes);
             let lane = super::pilot::Lane {
                 runs: &|root, name| {
-                    !spent_out.contains(root)
+                    !spent_out.contains_key(root)
                         && modes.runs(&super::objectives::id(&key(root), name), minute)
                 },
                 places: &|root| {
@@ -372,6 +372,7 @@ impl Executor {
                         .map(|group| group.group().id().to_owned())
                         .filter(|group| modes.group_asked(group))
                 },
+                held: &|root| spent_out.get(root).cloned(),
                 pending: &pending,
                 quota: quota.as_deref(),
             };
@@ -562,17 +563,18 @@ impl Executor {
     /// report of the night each project worked, left as its note. In the day, the projects
     /// whose `autopilot.dayBudget` is spent pause, warned by a note from 80 %; at any hour, the
     /// projects past their `autopilot.quotaBudget` of the default account, and those outside their `autopilot.hours` pause, said by a note.
+    /// Returns the projects that pause, each with why: the pace of its pilot says it.
     fn settle_nights(
         &self,
         file: &super::autopilot::ModesFile,
         modes: &super::autopilot::Modes,
-    ) -> BTreeSet<PathBuf> {
+    ) -> BTreeMap<PathBuf, String> {
         let off = super::off_hours::OffHours::now();
         let Ok(journal) = Journal::open(&self.journal) else {
-            return BTreeSet::new();
+            return BTreeMap::new();
         };
         let dirs = tmrw_config::Dirs::from_env().ok();
-        let mut spent_out = BTreeSet::new();
+        let mut spent_out = BTreeMap::new();
         let default_fullest = super::quota::rooms(self.registry.path(), super::quota::now())
             .iter()
             .filter(|room| room.default)
@@ -596,8 +598,17 @@ impl Executor {
             match (off.start(), modes.night(&key)) {
                 (Some(start), _) => {
                     let _ = file.set_night(&key, Some(start));
-                    if person_needs || super::off_hours::OffHours::spent_out(spent(start), budget) {
-                        spent_out.insert(root.clone());
+                    if person_needs {
+                        let used = (default_fullest * 100.0).round() as u64;
+                        spent_out.insert(
+                            root.clone(),
+                            format!("paused for the off hours: the default account's window is at {used} %, the rest is left to you; it starts again at 07:00 on a working day"),
+                        );
+                    } else if super::off_hours::OffHours::spent_out(spent(start), budget) {
+                        spent_out.insert(
+                            root.clone(),
+                            format!("paused: the ${budget} off-hours budget is spent; it starts again at 07:00 on a working day"),
+                        );
                     }
                 }
                 (None, Some(start)) => {
@@ -628,7 +639,7 @@ impl Executor {
                     let _ = file.set_note(&key, &note);
                 }
                 if day.spent_out() {
-                    spent_out.insert(root.clone());
+                    spent_out.insert(root.clone(), day.note().unwrap_or_default());
                 }
             }
             let percent = dirs.as_ref().map_or(0, |dirs| {
@@ -642,7 +653,7 @@ impl Executor {
                 if modes.note(&key) != Some(note.as_str()) {
                     let _ = file.set_note(&key, &note);
                 }
-                spent_out.insert(root.clone());
+                spent_out.insert(root.clone(), note);
             }
             let hours = dirs.as_ref().and_then(|dirs| {
                 tmrw_config::Config::load(&root, dirs.config())
@@ -657,7 +668,7 @@ impl Executor {
                 if modes.note(&key) != Some(note.as_str()) {
                     let _ = file.set_note(&key, &note);
                 }
-                spent_out.insert(root);
+                spent_out.insert(root, note);
             }
         }
         spent_out

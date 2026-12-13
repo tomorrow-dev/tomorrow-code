@@ -50,6 +50,8 @@ const NOTHING_LEFT: &str =
     "no open item: each one is delivered, proposed or waits for its predecessors";
 /// What every reason for having no open item starts with.
 const NOTHING_OPEN: &str = "no open item";
+/// Why `advance` filed nothing when items are open but none of their objectives runs now.
+const HELD: &str = "its items wait: their objective is paused or runs at other hours";
 
 /// The first item still to do that waits for an item not delivered, with that item: what the
 /// status names instead of « its predecessors ».
@@ -313,8 +315,12 @@ impl Pilot {
                     .iter()
                     .all(|before| snapshot.ticket(before).is_some_and(Ticket::is_delivered))
             })
-            .filter(|ticket| go || runs(ticket.objective().unwrap_or_default()))
             .collect();
+        // An item whose objective does not run now is not open, and the reason says so: never
+        // « nothing left » while items wait for their hours.
+        let held = !open.is_empty();
+        open.retain(|ticket| go || runs(ticket.objective().unwrap_or_default()));
+        let held = held && open.is_empty();
         // A framed item (`ready`) goes before one only to do.
         open.sort_by_key(|ticket| {
             let ranked = format!("{id} {}", ticket.reference());
@@ -411,7 +417,9 @@ impl Pilot {
         let items: Vec<Item> = waiting.iter().map(|ticket| Item::of(ticket)).collect();
         let chosen = independent(&items, &in_flight, free);
         let mut return_idle = None;
-        self.idle = if open.is_empty() {
+        self.idle = if held {
+            HELD
+        } else if open.is_empty() {
             return_idle = waits_on(snapshot.tickets()).map(|(item, before)| {
                 format!("{NOTHING_OPEN}: {item} waits for {before}, not delivered")
             });
@@ -670,6 +678,9 @@ pub(super) struct Lane<'a> {
     /// The group of a project, when the person asked for the next item of that group (« Suivant »
     /// of a group): one item among its projects.
     pub(super) group_go: &'a (dyn Fn(&Path) -> Option<String> + Sync),
+    /// Why a project pauses its objectives for now (a budget, the off hours, its hours), when
+    /// it does.
+    pub(super) held: &'a (dyn Fn(&Path) -> Option<String> + Sync),
     /// The decisions that wait, of every project.
     pub(super) pending: &'a [InboxEntry],
     /// Why the quota stops the pilots, when it does.
@@ -1101,7 +1112,10 @@ impl Pilots {
             let order = (lane.order)(&root);
             let filed = pilot.advance(graph, runs, places, go, &order).await?;
             self.filed.append(&mut pilot.taken);
-            let reason = (!filed).then(|| pilot.idle_reason().to_owned());
+            let reason = (!filed).then(|| match (lane.held)(&root) {
+                Some(why) if pilot.idle == HELD => why,
+                _ => pilot.idle_reason().to_owned(),
+            });
             if let Some(report) = pilot.standby(graph, filed) {
                 self.notes.push((root.clone(), report));
             }
@@ -1234,6 +1248,7 @@ mod tests {
             order: &|_| Vec::new(),
             go: &|_| false,
             group_go: &|root| (root == in_group || root == outside).then(|| "g".to_owned()),
+            held: &|_| None,
             pending: &[],
             quota: None,
         };
@@ -1267,6 +1282,7 @@ mod tests {
             order: &|_| Vec::new(),
             go: &|_| true,
             group_go: &|_| None,
+            held: &|_| None,
             pending: &[],
             quota: None,
         };
@@ -1300,6 +1316,7 @@ mod tests {
             order: &|_| Vec::new(),
             go: &|_| false,
             group_go: &|_| None,
+            held: &|_| None,
             pending: &[],
             quota: None,
         };
@@ -1521,6 +1538,45 @@ mod tests {
         assert_eq!(titles, ["Alpha", "Gamma", "Beta"]);
     }
 
+    /// Seen on the VPS: tickets to do in a new project, the pilot on, a weekend with the default
+    /// account past half its window; nothing started and the pilot said « no open item: each
+    /// one is delivered, proposed or waits for its predecessors ». It says why it waits.
+    #[tokio::test]
+    async fn items_held_by_their_hours_are_said_held_never_nothing_left() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("p");
+        put_item(&root, "aaaa", "a", "todo", "", "Alpha");
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let mut pilots = Pilots::default();
+        pilots.refresh(&[root.display().to_string()]);
+        let why = "paused for the off hours: the default account's window is at 59 %";
+        let mut lane = Lane {
+            runs: &|_, _| false,
+            places: &|_| 4,
+            order: &|_| Vec::new(),
+            go: &|_| false,
+            group_go: &|_| None,
+            held: &|_| Some(why.to_owned()),
+            pending: &[],
+            quota: None,
+        };
+        pilots.advance(&mut graph, &lane).await.unwrap();
+        let paces = pilots.take_paces();
+        assert_eq!(paces[0].1.reason.as_deref(), Some(why));
+        assert!(pilots.take_notes().is_empty(), "no « nothing left » report");
+        assert_eq!(graph.nodes().count(), 0);
+
+        // A manual objective: no budget to name, the reason still is not « nothing left ».
+        lane.held = &|_| None;
+        pilots.advance(&mut graph, &lane).await.unwrap();
+        assert_eq!(pilots.take_paces()[0].1.reason.as_deref(), Some(HELD));
+
+        // The person asks for the next one: it starts whatever the hours.
+        lane.go = &|_| true;
+        pilots.advance(&mut graph, &lane).await.unwrap();
+        assert_eq!(graph.nodes().count(), 1);
+    }
+
     #[test]
     fn the_next_member_of_a_batch_goes_on_from_the_planner_of_the_previous_one() {
         let dir = tempfile::tempdir().unwrap();
@@ -1732,6 +1788,7 @@ mod tests {
             order: &|_| Vec::new(),
             go: &|_| false,
             group_go: &|_| None,
+            held: &|_| None,
             pending: &[],
             quota: None,
         };
