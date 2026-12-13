@@ -50,7 +50,7 @@ import List, {
 } from "./List";
 import { merge } from "./merge";
 import { paceOf, setLastPace } from "./pace";
-import { asChip, type Chip, decidedByYou, groupOf, inChip, liveStatus } from "./rows";
+import { asChip, type Chip, decidedByYou, dueOf, groupOf, inChip, liveStatus } from "./rows";
 import { asScreen, asView, type Screen, VIEWS, type View } from "./work";
 import "./backlog.css";
 import "./work.css";
@@ -304,7 +304,8 @@ export default function Work() {
     navigate(`/work${s ? `?${s}` : ""}`, { replace: true });
   };
   const setScreen = (s: Screen) => {
-    if (s === "list" || s === "board" || s === "timeline" || s === "graph") localStorage.setItem(VIEW_KEY, s);
+    // The timeline is not kept as the usual layout: it is offered only while something has a date.
+    if (s === "list" || s === "board" || s === "graph") localStorage.setItem(VIEW_KEY, s);
     at({ v: s });
   };
   const chip = (): Chip => asChip(param("c")) ?? "all";
@@ -338,6 +339,11 @@ export default function Work() {
     return d && d !== "error" ? d : board.rest();
   };
   const milestones = createMemo(() => (rest()?.milestones ?? []).filter((m) => inScope(m.project)));
+  /** The layouts offered: the timeline only once something has a date, an empty chart helps no one; open, it stays. */
+  const views = createMemo(() => {
+    const dated = milestones().some((m) => m.due) || loaded().some((i) => dueOf(i));
+    return VIEWS.filter((v) => v.id !== "timeline" || dated || view() === "timeline");
+  });
   /** The minutes before the first decision on the cards of « À toi » applies its recommendation by itself. */
   const nextDue = () => {
     const mine = new Set(yours().map((i) => `${i.project}#${i.id}`));
@@ -672,8 +678,8 @@ export default function Work() {
       case "filter":
         return filterBox?.focus();
       case "view": {
-        const i = VIEWS.findIndex((v) => v.id === view());
-        return setScreen((VIEWS[(i + 1) % VIEWS.length] as { id: View }).id);
+        const i = views().findIndex((v) => v.id === view());
+        return setScreen((views()[(i + 1) % views().length] as { id: View }).id);
       }
       case "open":
       case "edit":
@@ -870,7 +876,7 @@ export default function Work() {
               </Show>
               <span class="grow" />
               <div class="seg" role="group" aria-label={t("wl.layout")}>
-                <For each={VIEWS}>
+                <For each={views()}>
                   {(v) => (
                     <button type="button" aria-pressed={view() === v.id} onClick={() => setScreen(v.id)}>
                       {t(v.label)}
