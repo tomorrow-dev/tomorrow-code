@@ -1987,7 +1987,7 @@ impl Backend for DaemonBackend {
             .or_insert_with(|| Page::new(&card, &self.data.join("journal.db")));
         page.projection.stand(standing);
         page.projection.ended(row(&card).state);
-        let models = choices(&page.projection.head().model);
+        let models = choices(&page.projection.head().model, &card.cwd);
         page.projection.offer(models);
         Some(page.projection.detail())
     }
@@ -5357,14 +5357,41 @@ fn answer(text: String) -> Reply {
     }
 }
 
-/// What `/model` offers a session on `model`: the models of its provider, and the levels of
-/// effort each takes.
-fn choices(model: &str) -> Vec<tmrw_web_types::ModelChoice> {
-    crate::session::catalog(tmrw_provider::route(model))
-        .iter()
+/// What `/model` offers a session on `model` in `cwd`: the models of its provider, and the levels
+/// of effort each takes.
+fn choices(model: &str, cwd: &Path) -> Vec<tmrw_web_types::ModelChoice> {
+    let endpoints = tmrw_config::Dirs::from_env()
+        .ok()
+        .and_then(|dirs| tmrw_config::Config::load(cwd, dirs.config()).endpoints().ok())
+        .unwrap_or_default();
+    choices_with(model, &endpoints)
+}
+
+/// [`choices`], the `endpoints` of the settings given: a session on a model of one of them is
+/// offered the models it declares, as `endpoint/model`.
+fn choices_with(
+    model: &str,
+    endpoints: &serde_json::Map<String, serde_json::Value>,
+) -> Vec<tmrw_web_types::ModelChoice> {
+    let names: Vec<String> = match tmrw_provider::split_endpoint(model)
+        .and_then(|(endpoint, _)| Some((endpoint, endpoints.get(endpoint)?)))
+    {
+        Some((endpoint, declared)) => declared["models"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .map(|name| format!("{endpoint}/{name}"))
+            .collect(),
+        None => crate::session::catalog(tmrw_provider::route(model))
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect(),
+    };
+    names
+        .into_iter()
         .map(|name| tmrw_web_types::ModelChoice {
-            name: (*name).to_owned(),
-            efforts: tmrw_provider::ClaudeModel::parse(name)
+            efforts: tmrw_provider::ClaudeModel::parse(&name)
                 .map(|claude| {
                     claude
                         .efforts()
@@ -5372,6 +5399,7 @@ fn choices(model: &str) -> Vec<tmrw_web_types::ModelChoice> {
                         .collect()
                 })
                 .unwrap_or_default(),
+            name,
         })
         .collect()
 }
@@ -5708,14 +5736,27 @@ mod tests {
 
     #[test]
     fn model_offers_the_models_of_the_provider_with_their_efforts() {
-        let claude = super::choices("claude-opus-5-5");
+        let none = serde_json::Map::new();
+        let claude = super::choices_with("claude-opus-5-5", &none);
         let opus = claude.iter().find(|c| c.name == "claude-opus-5-5").unwrap();
         assert!(opus.efforts.iter().any(|effort| effort == "high"));
         assert!(claude.iter().all(|c| c.name.starts_with("claude-")));
 
-        let openai = super::choices("gpt-5.2");
+        let openai = super::choices_with("gpt-5.2", &none);
         assert!(openai.iter().any(|c| c.name == "gpt-5-mini"));
-        assert!(super::choices("ollama/qwen3").is_empty());
+        assert!(super::choices_with("ollama/qwen3", &none).is_empty());
+    }
+
+    #[test]
+    fn a_session_on_an_endpoint_is_offered_the_models_it_declares() {
+        let endpoints = serde_json::json!({ "mock": { "base_url": "http://127.0.0.1:1/v1", "models": ["alpha", "beta"] } });
+        let endpoints = endpoints.as_object().unwrap();
+        let names: Vec<String> = super::choices_with("mock/alpha", endpoints)
+            .into_iter()
+            .map(|choice| choice.name)
+            .collect();
+        assert_eq!(names, ["mock/alpha", "mock/beta"]);
+        assert!(super::choices_with("other/alpha", endpoints).is_empty());
     }
 
     #[tokio::test]
