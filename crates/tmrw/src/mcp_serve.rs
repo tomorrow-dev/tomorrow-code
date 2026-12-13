@@ -39,6 +39,7 @@ impl Serve {
             trust: Default::default(),
             host: None,
             sdk_mcp: None,
+            managed: Some(tmrw_context::managed_dir().to_path_buf()),
         };
         let permissions = Permissions::new(
             None,

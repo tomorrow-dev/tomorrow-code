@@ -143,6 +143,7 @@ impl Project {
                 trust: Default::default(),
                 host: None,
                 sdk_mcp: None,
+                managed: None,
             },
             provider,
             &mut out,
@@ -615,6 +616,7 @@ impl Project {
             trust: Default::default(),
             host: None,
             sdk_mcp: None,
+            managed: None,
         };
         let permissions = tmrw::session::Permissions::new(
             None,

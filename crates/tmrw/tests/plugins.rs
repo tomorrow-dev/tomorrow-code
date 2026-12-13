@@ -175,6 +175,7 @@ impl Home {
                 trust: Default::default(),
                 host: None,
                 sdk_mcp: None,
+                managed: None,
             },
             provider.clone(),
             &mut out,

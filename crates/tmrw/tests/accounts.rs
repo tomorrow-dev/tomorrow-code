@@ -366,6 +366,7 @@ async fn the_account_is_in_init_and_the_journal_and_a_switch_is_warned_and_recor
             trust: Default::default(),
             host: None,
             sdk_mcp: None,
+            managed: None,
         },
         Arc::new(Switching),
         &mut out,

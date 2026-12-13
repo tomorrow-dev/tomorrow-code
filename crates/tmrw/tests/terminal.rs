@@ -184,6 +184,7 @@ impl Sandbox {
             trust: Default::default(),
             host: None,
             sdk_mcp: None,
+            managed: None,
         };
         let options = RunOptions::from_cli(cli)?;
         let plan = SessionPlan::resolve(&options, &env)?;
@@ -445,6 +446,7 @@ async fn the_plan_gives_the_id_and_the_past_before_anything_starts() {
         trust: Default::default(),
         host: None,
         sdk_mcp: None,
+        managed: None,
     };
     let plan = SessionPlan::resolve(&RunOptions::from_cli(cli).unwrap(), &env).unwrap();
 

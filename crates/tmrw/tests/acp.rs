@@ -98,6 +98,7 @@ async fn a_client_opens_a_session_and_reads_the_answer_of_a_prompt() {
         trust: Default::default(),
         host: None,
         sdk_mcp: None,
+        managed: None,
     };
     let launch = Arc::new(tmrw::acp::agent::Local::new(options, env, Arc::new(Hello)));
     let (to_agent, agent_reads) = tokio::io::duplex(1 << 16);

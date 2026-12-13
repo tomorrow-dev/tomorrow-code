@@ -90,6 +90,7 @@ impl Project {
             trust: Default::default(),
             host: None,
             sdk_mcp: None,
+            managed: None,
         };
         let code = run(cli, env, self.provider.clone(), &mut out, &mut err).await;
         let init = String::from_utf8(out)

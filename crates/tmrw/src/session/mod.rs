@@ -255,6 +255,9 @@ pub struct Env {
     pub host: Option<crate::headless::HostHooks>,
     /// The MCP servers an SDK host serves itself, reached through it.
     pub sdk_mcp: Option<tmrw_mcp::SdkServers>,
+    /// The machine's managed policy folder ([`managed_dir`]); `None` reads no managed policy, as
+    /// a test that must not depend on the machine it runs on.
+    pub managed: Option<PathBuf>,
 }
 
 /// What the provider tells about the model once it is asked, as warnings. A client awaits it
@@ -531,7 +534,7 @@ impl Harness {
             &plugins::PluginSources {
                 config_dir: found_config,
                 tmrw_dir: found_tmrw,
-                managed: Some(managed_dir()),
+                managed: env.managed.as_deref(),
                 root: &project_root,
                 cwd: &env.cwd,
                 dirs: &plugin_dirs,
@@ -676,6 +679,7 @@ impl Harness {
             let (home, cwd, root) = (home.clone(), env.cwd.clone(), project_root.clone());
             let (config_dir, vars) = (config_dir.clone(), env.vars.clone());
             let tmrw_dir = tmrw_dir.clone();
+            let managed = env.managed.clone();
             let group = options.group_folder().map(Path::to_path_buf);
             let layers = options.layers().clone();
             let discovers = discovery.discovers();
@@ -699,7 +703,7 @@ impl Harness {
                     .auto_memory(&vars, config_dir.as_deref(), home.as_deref(), &cwd)
                     .filter(|_| discovers);
                 let sources = Sources {
-                    managed: Some(managed_dir()),
+                    managed: managed.as_deref(),
                     user_dirs: &user_dirs,
                     home: home.as_deref(),
                     cwd: &cwd,
@@ -767,7 +771,7 @@ impl Harness {
                 home: home.as_deref(),
                 config_dir: found_config,
                 tmrw_dir: found_tmrw,
-                managed: Some(managed_dir()),
+                managed: env.managed.as_deref(),
                 stop_continuations: env
                     .vars
                     .get("CLAUDE_CODE_STOP_HOOK_BLOCK_CAP")
@@ -938,8 +942,9 @@ impl Harness {
         }
         let channels = tmrw_mcp::Channels::new(
             options.channels().to_vec(),
-            std::fs::read_to_string(managed_dir().join("managed-settings.json"))
-                .ok()
+            env.managed
+                .as_ref()
+                .and_then(|dir| std::fs::read_to_string(dir.join("managed-settings.json")).ok())
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .map(|managed| tmrw_mcp::ChannelPolicy::from_settings(&managed))
                 .unwrap_or_default(),
@@ -1118,17 +1123,18 @@ impl Harness {
                 project_root.clone(),
                 env.cwd.clone(),
             );
-            let (dirs, layers, trust) = (
+            let (dirs, layers, trust, managed) = (
                 plugin_dirs.clone(),
                 options.layers().clone(),
                 env.trust.clone(),
+                env.managed.clone(),
             );
             Arc::new(move || {
                 plugins::Plugins::load(
                     &plugins::PluginSources {
                         config_dir: config.as_deref(),
                         tmrw_dir: tmrw.as_deref(),
-                        managed: Some(managed_dir()),
+                        managed: managed.as_deref(),
                         root: &root,
                         cwd: &cwd,
                         dirs: &dirs,
