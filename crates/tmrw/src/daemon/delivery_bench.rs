@@ -330,7 +330,10 @@ impl DeliveryBench {
             }
         }
         if agent == Agent::Captures {
-            let folder = tree.join(super::super::item_script::proof_dir(node.ticket.as_deref()));
+            let folder = tree.join(super::super::item_script::step_proof_dir(
+                node.ticket.as_deref(),
+                node.id.0,
+            ));
             std::fs::create_dir_all(&folder).unwrap();
             for shot in super::super::item_script::CAPTURES {
                 std::fs::write(folder.join(shot), b"png").unwrap();

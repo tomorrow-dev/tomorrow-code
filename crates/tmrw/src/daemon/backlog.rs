@@ -951,8 +951,11 @@ fn body_of(body: &str) -> Option<String> {
 
 /// The folder of the proof of the item `id` in the project `root`.
 fn proof_folder(root: &Path, id: &str) -> PathBuf {
-    root.join(".tmrw/proofs")
-        .join(super::item_script::proof_name(Some(id)))
+    super::item_script::latest_proof(
+        &root
+            .join(".tmrw/proofs")
+            .join(super::item_script::proof_name(Some(id))),
+    )
 }
 
 /// The captures and the sentence an item delivered with, if it left any.

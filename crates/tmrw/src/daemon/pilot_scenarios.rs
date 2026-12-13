@@ -138,12 +138,10 @@ fn without_a_browser_an_interface_item_is_not_held_for_its_captures() {
     bench.settle();
     bench.check();
     assert_ne!(bench.status(&id), Status::Blocked);
-    let proof = bench
-        .root()
-        .join(super::super::item_script::proof_dir(Some(
-            &bench.ticket(&id),
-        )))
-        .join(super::super::item_script::NO_CAPTURE);
+    let proof = super::super::item_script::latest_proof(&bench.root().join(
+        super::super::item_script::proof_dir(Some(&bench.ticket(&id))),
+    ))
+    .join(super::super::item_script::NO_CAPTURE);
     assert!(
         proof.is_file(),
         "the proof says no capture: {}",
@@ -1591,6 +1589,42 @@ fn a_step_that_dies_at_once_twice_waits_for_the_person_with_its_cause() {
         why.contains("not a git repository") && why.contains("environment"),
         "{why}"
     );
+}
+
+/// 35. Two steps of an item write their proofs, and two steps list the same file under `## Files`
+/// (nmhp: 6 merges of 10 in conflict, notes-cli 3 in a row on one file): each step has its own
+/// proof folder, and a step whose files a running step changes waits for it.
+#[test]
+fn steps_never_share_a_proof_folder_nor_run_on_the_same_files() {
+    let ticket = "tracked:/p#item:ab12";
+    let (first, second) = (
+        super::super::item_script::step_proof_dir(Some(ticket), 7),
+        super::super::item_script::step_proof_dir(Some(ticket), 9),
+    );
+    assert_ne!(first, second);
+    assert!(first.starts_with(&super::super::item_script::proof_dir(Some(ticket))));
+    let dir = tempfile::tempdir().unwrap();
+    for step in ["7", "9"] {
+        std::fs::create_dir_all(dir.path().join(step)).unwrap();
+    }
+    assert_eq!(
+        super::super::item_script::latest_proof(dir.path()),
+        dir.path().join("9"),
+        "the item shows its latest proof"
+    );
+
+    let card = |files: &str| format!("# Task\nDo it\n\n## Files\n{files}\n\n## Criteria\n- x\n");
+    let running = super::super::item_script::files(&card("- `src/notes.rs`\n- src/cli.rs"));
+    let root = PathBuf::from("/p");
+    let changing = vec![(root.clone(), running)];
+    let next = super::super::item_script::files(&card("- src/notes.rs\n- src/export.rs"));
+    assert_eq!(
+        super::shared_files(&changing, &root, &next),
+        vec!["src/notes.rs".to_owned()]
+    );
+    let apart = super::super::item_script::files(&card("- src/export.rs"));
+    assert!(super::shared_files(&changing, &root, &apart).is_empty());
+    assert!(super::shared_files(&changing, Path::new("/q"), &next).is_empty());
 }
 
 #[path = "framing_scenarios.rs"]

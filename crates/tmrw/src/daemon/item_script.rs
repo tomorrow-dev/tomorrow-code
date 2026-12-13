@@ -3,6 +3,7 @@
 //! `~/.config/tmrw/workflows/item.js`. The engine keeps admission, retries and the merge; the
 //! script only says how one item is worked on.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
@@ -31,6 +32,31 @@ pub fn script_of(root: &Path, config: Option<&Path>) -> String {
 /// before and after captures and the sentence of result.
 pub fn proof_dir(item: Option<&str>) -> String {
     format!(".tmrw/proofs/{}", proof_name(item))
+}
+
+/// The folder of the proof of the step `node` of `item`, inside the item's: each step writes
+/// its own, so two steps of an item never conflict on the same `result.md` (nmhp: 6 merges of 10
+/// in conflict on the proof files).
+pub fn step_proof_dir(item: Option<&str>, node: i64) -> String {
+    format!("{}/{node}", proof_dir(item))
+}
+
+/// The folder of the latest proof of an item in its folder `item`: the step folder with the
+/// highest node, else the item folder itself (the layout before the step folders).
+pub fn latest_proof(item: &Path) -> PathBuf {
+    std::fs::read_dir(item)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| {
+            Some((
+                entry.file_name().to_str()?.parse::<i64>().ok()?,
+                entry.path(),
+            ))
+        })
+        .max_by_key(|(node, _)| *node)
+        .map_or_else(|| item.to_path_buf(), |(_, path)| path)
 }
 
 /// The name of the folder of the proof of `item`: its id for a tracked item, else the ticket
@@ -69,6 +95,14 @@ fn card_files(task: &str) -> impl Iterator<Item = &str> + Clone {
         .skip(1)
         .take_while(|line| !line.starts_with("## "))
         .filter_map(|line| line.trim().strip_prefix("- "))
+}
+
+/// The files the card of `task` lists under `## Files`, without their backticks.
+pub fn files(task: &str) -> BTreeSet<String> {
+    card_files(task)
+        .map(|file| file.trim().trim_matches('`').to_owned())
+        .filter(|file| !file.is_empty())
+        .collect()
 }
 
 fn is_screen(file: &str) -> bool {
@@ -232,6 +266,8 @@ pub struct Step {
     pub brief: Option<String>,
     /// The commit the diff of the step starts from: the agents that read the diff get it.
     pub base: Option<String>,
+    /// The folder of the proof of the step, relative to its worktree; the item's when `None`.
+    pub proof: Option<String>,
 }
 
 impl Step {
@@ -242,6 +278,7 @@ impl Step {
             fix: None,
             brief: None,
             base: None,
+            proof: None,
         }
     }
 }
@@ -269,7 +306,7 @@ pub fn argv(script: &str, task: &str, step: &Step, item: Option<&str>) -> Vec<St
             "effort": phases.build.effort,
             "review": tier(&phases.review),
             "show": tier(&phases.show),
-            "proof": proof_dir(item),
+            "proof": step.proof.clone().unwrap_or_else(|| proof_dir(item)),
             "light": is_light(task),
             "visual": visual,
             "browser": browser,

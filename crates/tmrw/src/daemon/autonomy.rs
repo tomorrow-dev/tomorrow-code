@@ -3621,7 +3621,32 @@ impl Executor {
         let mut prepared = false;
         let mut short = BTreeMap::new();
         let now = now_secs();
+        // The files the steps that run change, by project: a step whose card lists one of them
+        // waits for it, else both merge into conflicts (nmhp: 6 supervisions of 10 were conflicts,
+        // notes-cli 3 in a row on one file).
+        let mut changing: Vec<(PathBuf, BTreeSet<String>)> = self
+            .graph
+            .running()
+            .into_iter()
+            .filter(|node| node.kind == NodeKind::Pr)
+            .map(|node| (self.root_of(node), super::item_script::files(&node.title)))
+            .collect();
         for node in ready {
+            let files = (node.kind == NodeKind::Pr)
+                .then(|| super::item_script::files(&node.title))
+                .unwrap_or_default();
+            let root = self.root_of(&node);
+            let shared = shared_files(&changing, &root, &files);
+            if !shared.is_empty() {
+                self.waits.insert(
+                    node.id,
+                    format!(
+                        "a step that runs changes the same files: {}",
+                        shared.join(", ")
+                    ),
+                );
+                continue;
+            }
             let expected = self
                 .footprints
                 .expected_mb(&self.root_of(&node).display().to_string(), now);
@@ -3659,6 +3684,9 @@ impl Executor {
                 Ok(()) => {
                     running += 1;
                     load.reserve(expected);
+                    if !files.is_empty() {
+                        changing.push((root, files));
+                    }
                 }
                 Err(error) => self.publish(&Event::TaskParked {
                     node: node.id.0,
@@ -4358,6 +4386,7 @@ impl Executor {
                 let fix = review::side_file(&self.journal, "fix", node.id.0);
                 let step = super::item_script::Step {
                     fix: std::fs::read_to_string(&fix).ok(),
+                    proof: Some(Self::proof_of_step(node)),
                     brief: Some(brief),
                     base: review::merge_base(&cwd),
                     ..super::item_script::Step::new(self.phases(node, model))
@@ -4409,7 +4438,7 @@ impl Executor {
                     self.directive(MethodPhase::Review),
                     review::reviewer_prompt(&node.title, &criteria, &review::base(&cwd))
                 );
-                let proof = super::item_script::proof_dir(node.ticket.as_deref());
+                let proof = Self::proof_of_step(node);
                 // Without captures there is nothing to judge: the step's report says why.
                 prompt = if Self::touches_ui(node)
                     && !super::item_script::Captures::impossible(&cwd.join(&proof))
@@ -4677,6 +4706,20 @@ fn files_outline(card: &str, cwd: &std::path::Path) -> String {
     format!("\n\n## Files of the card, as they stand\n{out}")
 }
 
+/// The files of `files` that a step running in the project `root` changes too, by the `## Files`
+/// of the cards of `changing`.
+fn shared_files(
+    changing: &[(PathBuf, BTreeSet<String>)],
+    root: &Path,
+    files: &BTreeSet<String>,
+) -> Vec<String> {
+    changing
+        .iter()
+        .filter(|(other, _)| other == root)
+        .flat_map(|(_, theirs)| files.intersection(theirs).cloned())
+        .collect()
+}
+
 /// A session that fails within this many seconds of its start, silent, failed at once.
 const INSTANT_SECS: u64 = 30;
 /// How the run of a node whose session failed at once twice in a row begins: its item waits for
@@ -4734,7 +4777,7 @@ impl Executor {
         if !Self::touches_ui(node) {
             return Ok(None);
         }
-        let folder = super::item_script::proof_dir(node.ticket.as_deref());
+        let folder = Self::proof_of_step(node);
         let captures = super::item_script::Captures::settle(&worktree.join(&folder), browser);
         Ok(match captures {
             super::item_script::Captures::Taken => None,
@@ -4747,6 +4790,15 @@ impl Executor {
                 missing.join(", ")
             )),
         })
+    }
+
+    /// The proof folder of the step `node` works for: its own, the one it reviews for a reviewer.
+    fn proof_of_step(node: &TaskNode) -> String {
+        let step = match node.kind {
+            NodeKind::Review => review::reviewed(&node.title).unwrap_or(node.id.0),
+            _ => node.id.0,
+        };
+        super::item_script::step_proof_dir(node.ticket.as_deref(), step)
     }
 
     /// Whether the item of `node` touches the interface (its step, its ticket).
