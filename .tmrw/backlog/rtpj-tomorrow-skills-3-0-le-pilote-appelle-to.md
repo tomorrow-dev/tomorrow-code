@@ -1,7 +1,7 @@
 ---
 id: rtpj
 title: "tomorrow-skills 3.0 : le pilote appelle /tomorrow-skills:design, devenu tomorrow-ui:frontend-ui"
-status: proposed
+status: todo
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 ---
