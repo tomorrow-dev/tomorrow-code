@@ -120,7 +120,7 @@ export const fr = {
   "au.empty_list": "Ajouter ma liste",
   "au.d.headless": "L'assistant ne peut pas écrire : permission refusée.",
   "au.d.headless_note":
-    "Ton niveau « Prudent » demande ton accord pour chaque modification, et personne ne peut répondre en arrière-plan.",
+    "Avec l’Autopilot « Éteint », chaque modification demande ton accord, et personne ne peut répondre en arrière-plan.",
   "au.d.allow": "Autoriser",
   "au.allowed": "Écriture autorisée dans le dossier de travail",
   "au.allow_failed": "Je n'ai pas pu changer l'autorisation. Rien n'a changé.",
@@ -269,7 +269,7 @@ export const en: Record<keyof typeof fr, string> = {
   "au.empty_list": "Add my list",
   "au.d.headless": "The assistant can't write: permission denied.",
   "au.d.headless_note":
-    "Your “Careful” level asks for your approval on every change, and nobody can answer in the background.",
+    "With the Autopilot “Off”, every change asks for your approval, and nobody can answer in the background.",
   "au.d.allow": "Allow",
   "au.allowed": "Writing allowed in the working folder",
   "au.allow_failed": "I couldn't change the permission. Nothing changed.",

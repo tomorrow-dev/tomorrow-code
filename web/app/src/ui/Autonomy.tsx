@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { toast } from "../ui";
 import "./autonomy.css";
 
-/** From the least to the most on its own: Careful, Balanced, Hands-off. */
+/** From the least to the most on its own: Autopilot off, each delivery approved, automatic delivery. */
 export const LEVELS: AutonomyChoice[] = ["validate_all", "validate_deliveries", "autopilot"];
 
 /** The level of a session's autonomy, said with the words of the project levels. */
@@ -16,7 +16,7 @@ export const CHOICE: Record<Autonomy, AutonomyChoice> = {
   autonomous: "autopilot",
 };
 
-/** The level of autonomy of a project, Balanced when it has none yet. */
+/** The level of autonomy of a project, each delivery approved when it has none yet. */
 export const levelOf = (project: string): AutonomyChoice =>
   state.projects.find((p) => p.id === project)?.level ?? "validate_deliveries";
 
