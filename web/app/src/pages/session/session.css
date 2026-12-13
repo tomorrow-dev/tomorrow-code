@@ -839,9 +839,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The link to the sessions that wait reads whole or not at all: « 3 autres sess… » says nothing. */
-.pg-session .dock .foot > .waits {
-  flex-shrink: 0;
+/* The sessions that wait come before the Enter hint: « 3 autres sess… » says nothing. */
+.pg-session .cmp-bar:has(.foot > .waits) .cmp-hint {
+  display: none;
 }
 .pg-session .cmp > .cmp-pop,
 .pg-session .pill-w > .cmp-pop {
