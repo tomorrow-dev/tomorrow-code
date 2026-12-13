@@ -80,10 +80,18 @@ pub(crate) const OWNER: &str = "pid";
 /// Removes what the sandboxes of dead processes left in `temp`: the stubs their commands still
 /// held, then their runtime folders (`tmrw-sandbox-*`). A folder whose owner is not written yet
 /// or still runs is left alone.
-pub(crate) fn sweep(temp: &Path) {
+pub(crate) fn sweep(temp: &Path) -> usize {
+    sweep_owned(temp, |owner| {
+        !Path::new("/proc").join(owner.to_string()).exists()
+    })
+}
+
+/// [`sweep`] of the runtime folders whose owner `gone` says has ended; returns how many went.
+pub(crate) fn sweep_owned(temp: &Path, gone: impl Fn(u32) -> bool) -> usize {
     let Ok(entries) = std::fs::read_dir(temp) else {
-        return;
+        return 0;
     };
+    let mut removed = 0;
     for runtime in entries.flatten().map(|entry| entry.path()) {
         let named = runtime
             .file_name()
@@ -96,7 +104,7 @@ pub(crate) fn sweep(temp: &Path) {
         else {
             continue;
         };
-        if Path::new("/proc").join(owner.to_string()).exists() {
+        if !gone(owner) {
             continue;
         }
         for ledger in std::fs::read_dir(&runtime).into_iter().flatten().flatten() {
@@ -112,8 +120,11 @@ pub(crate) fn sweep(temp: &Path) {
                 Stubs::remove(&files);
             }
         }
-        let _ = std::fs::remove_dir_all(&runtime);
+        if std::fs::remove_dir_all(&runtime).is_ok() {
+            removed += 1;
+        }
     }
+    removed
 }
 
 pub(crate) struct Plan {

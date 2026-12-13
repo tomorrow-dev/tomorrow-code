@@ -165,6 +165,19 @@ impl Run {
     }
 }
 
+/// Removes the runtime folders of the sandboxes of this process, and the stubs their commands
+/// still held: called as the process exits, where no `Drop` runs.
+pub fn remove_own_runtimes() -> usize {
+    let me = std::process::id();
+    mounts::sweep_owned(&std::env::temp_dir(), |owner| owner == me)
+}
+
+/// Removes the runtime folders of the sandboxes of the processes that are gone, and the stubs
+/// their commands still held.
+pub fn sweep_runtimes() -> usize {
+    mounts::sweep(&std::env::temp_dir())
+}
+
 impl Sandbox {
     /// Checks that the sandbox works here by running a command in it, with the filter and the
     /// relay: `bwrap` must be installed and allowed to create namespaces.
@@ -183,7 +196,7 @@ impl Sandbox {
             .get()
             .cloned()
             .ok_or_else(|| Unavailable("this program cannot run the sandbox helper".into()))?;
-        mounts::sweep(&std::env::temp_dir());
+        sweep_runtimes();
         let runtime = tempfile::Builder::new()
             .prefix("tmrw-sandbox-")
             .tempdir()

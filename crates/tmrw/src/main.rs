@@ -65,6 +65,7 @@ fn main() -> ExitCode {
     // Before the runtime drops the runs still going: their ends are journaled, then the process
     // exits.
     tmrw_core::end_live_subagents(EXIT_JOURNAL_WAIT);
+    tmrw_tools::leftovers::remove_own();
     code
 }
 
@@ -105,6 +106,7 @@ async fn end_subagents_on_signal() {
     let _ = tokio::task::spawn_blocking(|| tmrw_core::end_live_subagents(EXIT_JOURNAL_WAIT)).await;
     tokio::time::sleep(SIGNAL_GRACE).await;
     tmrw_tools::Shells::kill_live();
+    tmrw_tools::leftovers::remove_own();
     std::process::exit(code);
 }
 

@@ -514,6 +514,17 @@ async fn run_supervisor(paths: DaemonPaths, origin: Origin, err: &mut impl Write
     if let Some(journal) = &supervisor.paths().journal {
         Incidents::at(journal).watch_panics();
     }
+    // The scratch and sandbox folders of the sessions that ended without removing them (killed,
+    // crashed): only the daemon holding the lock sweeps.
+    let swept = tokio::task::spawn_blocking(tmrw_tools::leftovers::sweep_dead)
+        .await
+        .unwrap_or(0);
+    if swept > 0 {
+        let _ = writeln!(
+            err,
+            "[daemon] removed {swept} temporary folders of ended sessions"
+        );
+    }
     let _ = writeln!(
         err,
         "daemon running: pid={} socket={} log={}",

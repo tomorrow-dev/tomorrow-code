@@ -25,6 +25,7 @@ mod glob;
 mod grep;
 mod heavy;
 mod isolation;
+pub mod leftovers;
 mod list_agents;
 mod lsp;
 mod media;
