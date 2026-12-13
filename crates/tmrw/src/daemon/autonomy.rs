@@ -437,6 +437,20 @@ impl Executor {
                     Change::Abandoned("nothing worked on it any more; it starts again".to_owned()),
                 );
             }
+            // « À relire » only while a decision waits for the person: an item in test with none
+            // (no merge asked, no open decision, no review the person asked) is taken back.
+            let reviewed = self.to_review();
+            for (ticket, change) in unwaited_reviews(&self.graph, &reviewed)
+                .into_iter()
+                .filter(|(ticket, _)| !delivered.contains(ticket))
+            {
+                if let Some(log) = &self.log {
+                    log(&format!(
+                        "[autonomy] {ticket} was to review with no decision waiting for the person, taken back"
+                    ));
+                }
+                self.transitions.record(&ticket, change);
+            }
             for gone in abandoned(&self.graph, &mut self.reported)
                 .into_iter()
                 .filter(|gone| !delivered.contains(&gone.ticket))
@@ -1707,9 +1721,38 @@ impl Executor {
     /// Checks that each item the pilots delivered and the backlog says done has its code on the
     /// main branch. One without stops the pilot of its project and says why in « À toi »: an
     /// item done with its work left on a branch is a delivery nobody sees.
+    /// The items in test of the projects piloted: each ticket, and whether its sheet asks the
+    /// person something (an open decision, a review the person asked).
+    fn to_review(&self) -> Vec<(String, bool)> {
+        self.pilots
+            .roots()
+            .iter()
+            .flat_map(|root| {
+                tmrw_work::TrackedStore::open(root)
+                    .items()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|item| item.status == Status::Test)
+                    .map(|item| {
+                        let asks =
+                            item.sheet.has_open_decision() || item.sheet.review == Some(true);
+                        (super::backlog::ticket(root, &item.id), asks)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
     fn audit_deliveries(&mut self, file: &super::autopilot::ModesFile) {
         self.audited = Instant::now();
         self.audit_due = false;
+        for (ticket, _) in unwaited_reviews(&self.graph, &self.to_review()) {
+            if let Some(log) = &self.log {
+                log(&format!(
+                    "[autonomy] audit: {ticket} is to review with no decision waiting for the person"
+                ));
+            }
+        }
         let delivered: BTreeSet<String> = self
             .graph
             .nodes()
@@ -3932,6 +3975,39 @@ fn waiting_person(graph: &TaskGraph, is_doing: impl Fn(&str) -> bool) -> Vec<Str
         .collect()
 }
 
+/// The items in test (`reviewed`: each ticket, and whether its sheet asks the person something)
+/// for which no decision waits: back in progress while a node works on it, else to start again.
+fn unwaited_reviews(graph: &TaskGraph, reviewed: &[(String, bool)]) -> Vec<(String, Change)> {
+    reviewed
+        .iter()
+        .filter(|(_, asks)| !asks)
+        .filter_map(|(ticket, _)| {
+            let nodes: Vec<&TaskNode> = graph
+                .nodes()
+                .filter(|node| node.ticket.as_deref() == Some(ticket.as_str()))
+                .collect();
+            if nodes
+                .iter()
+                .any(|node| node.state == NodeState::WaitingDecision)
+            {
+                return None;
+            }
+            let live = nodes.iter().any(|node| {
+                !matches!(node.state, NodeState::Done | NodeState::Failed)
+                    && !graph.stranded(node.id)
+            });
+            let change = if live {
+                Change::Status(Status::Doing)
+            } else {
+                Change::Abandoned(
+                    "to review with no decision waiting for the person; it starts again".to_owned(),
+                )
+            };
+            Some((ticket.clone(), change))
+        })
+        .collect()
+}
+
 fn orphans(graph: &TaskGraph, is_doing: impl Fn(&str) -> bool) -> Vec<String> {
     let mut by_ticket: BTreeMap<&str, (bool, bool)> = BTreeMap::new();
     for node in graph.nodes() {
@@ -4675,6 +4751,31 @@ mod tests {
         assert_eq!(waiting_person(&graph, doing), [ticket.to_owned()]);
         assert!(orphans(&graph, doing).is_empty(), "never given back");
         assert!(waiting_person(&graph, |_| false).is_empty());
+    }
+
+    #[test]
+    fn an_item_to_review_with_no_decision_waiting_is_taken_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut graph = TaskGraph::open(dir.path().join("journal.db")).unwrap();
+        let (asked, waits, runs, idle) = (
+            "tracked:/p#item:a",
+            "tracked:/p#item:b",
+            "tracked:/p#item:c",
+            "tracked:/p#item:d",
+        );
+        let pr = node(&mut graph, NodeKind::Pr, waits);
+        graph.wait_for_decision(pr).unwrap();
+        node(&mut graph, NodeKind::Pr, runs);
+        let reviewed: Vec<(String, bool)> =
+            [(asked, true), (waits, false), (runs, false), (idle, false)]
+                .map(|(ticket, asks)| (ticket.to_owned(), asks))
+                .into();
+        let back = unwaited_reviews(&graph, &reviewed);
+        assert_eq!(back.len(), 2, "{back:?}");
+        assert_eq!(back[0].0, runs);
+        assert!(matches!(back[0].1, Change::Status(Status::Doing)));
+        assert_eq!(back[1].0, idle);
+        assert!(matches!(back[1].1, Change::Abandoned(_)));
     }
 
     #[test]
