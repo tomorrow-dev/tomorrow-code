@@ -117,7 +117,7 @@ pub use incident::Incident;
 pub use insights::InsightsReport;
 pub use interruption::Interruption;
 pub use merge_queue::{Landing, MergeHost, MergeQueue, QueuedUnit, Rebase};
-pub use mission_board::{Gesture, MissionBoard, MissionNode};
+pub use mission_board::{Gesture, MissionBoard, MissionCriterion, MissionNode, MissionStep};
 pub use narrative::{
     Activity, Change, DiffLine, EditDiff, FileChange, Plan, PlanStep, StepState, TestFailure,
     TestReport, ToolTitle, TurnRecap,

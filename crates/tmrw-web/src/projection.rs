@@ -1009,8 +1009,11 @@ impl SessionProjection {
                 });
             }
             Event::MissionView { nodes, .. } => {
+                // A session shows only the node it runs: a conversation shows none.
+                let me = &self.identity.id.0;
                 self.mission = nodes
                     .iter()
+                    .filter(|node| node.session_id.as_ref() == Some(me))
                     .map(|node| tmrw_web_types::MissionNode {
                         node: node.node as u32,
                         kind: node.kind.clone(),
@@ -1019,6 +1022,21 @@ impl SessionProjection {
                         depends_on: node.depends_on.iter().map(|id| *id as u32).collect(),
                         attempt: node.attempt,
                         cost_micro_usd: node.cost_micro_usd.clamp(0, i64::from(u32::MAX)) as u32,
+                        step: node.step.as_ref().map(|step| tmrw_web_types::MissionStep {
+                            ticket: step.ticket.clone(),
+                            index: step.index,
+                            count: step.count,
+                            title: step.title.clone(),
+                            criteria: step
+                                .criteria
+                                .iter()
+                                .map(|c| tmrw_web_types::MissionCriterion {
+                                    text: c.text.clone(),
+                                    proved: c.proved,
+                                })
+                                .collect(),
+                            files: step.files.clone(),
+                        }),
                     })
                     .collect();
                 out.push(DetailChange::MissionSet {

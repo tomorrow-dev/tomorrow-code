@@ -1517,3 +1517,11 @@ textarea.cmp-big {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.panel .mission-prompt {
+  font-size: var(--fs-xs);
+  margin: var(--sp-2) 0;
+}
+.panel .mission-prompt pre {
+  white-space: pre-wrap;
+}

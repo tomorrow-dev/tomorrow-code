@@ -140,73 +140,89 @@ export function ContextView(props: { c: ContextMap; session: string }) {
   );
 }
 
-const GROUPS = [
-  { key: "session.mission_running", states: ["running"] },
-  { key: "session.mission_ready", states: ["ready"] },
-  { key: "session.mission_waiting", states: ["pending", "waiting_decision", "parked", "failed"] },
-  { key: "session.mission_done", states: ["done"] },
-] as const;
+/** `path` relative to the first of `roots` that holds it, as it is when none does. */
+export function relPath(path: string, roots: string[]): string {
+  for (const root of roots) {
+    if (!root) continue;
+    const base = root.endsWith("/") ? root : `${root}/`;
+    if (path.startsWith(base)) return path.slice(base.length);
+  }
+  return path;
+}
 
+/** The step of the pilot this session runs, as a card; never its raw instruction as a title. */
 function Mission(props: { session: string; nodes: MissionNode[]; subscription: boolean }) {
-  const act = (type: "task_pause" | "task_resume" | "task_stop", node: number | null) =>
-    void send({
-      cmd: "session",
-      session: props.session,
-      command: node === null ? { type } : { type, node },
-    });
+  const act = (type: "task_pause" | "task_resume" | "task_stop", node: number) =>
+    void send({ cmd: "session", session: props.session, command: { type, node } });
   return (
-    <section>
-      <div class="label">{t("session.mission")}</div>
-      <For each={GROUPS}>
-        {(group) => {
-          const members = () =>
-            props.nodes.filter((n) => (group.states as readonly string[]).includes(n.state));
-          return (
-            <Show when={members().length > 0}>
-              <div class="label">
-                {t(group.key)} <span class="n">{members().length}</span>
-              </div>
-              <Show when={group.key !== "session.mission_done"}>
-                <For each={members()}>
-                  {(n) => (
-                    <div class="todo">
-                      <span
-                        class={`st ${n.state === "running" ? "run" : n.state === "parked" ? "pause" : "wait"}`}
-                      />
-                      #{n.node} {n.title}
-                      <Show when={n.depends_on.length > 0}>
-                        <span class="dim"> ← {n.depends_on.map((id) => `#${id}`).join(" ")}</span>
-                      </Show>
-                      <Show when={spent(n.cost_micro_usd / 1_000_000, props.subscription)}>
-                        {(cost) => <span class="dim"> {cost()}</span>}
-                      </Show>
-                      <Show
-                        when={n.state === "parked"}
-                        fallback={
-                          <button class="btn ghost" type="button" onClick={() => act("task_pause", n.node)}>
-                            {t("session.mission_pause")}
-                          </button>
-                        }
-                      >
-                        <button class="btn ghost" type="button" onClick={() => act("task_resume", n.node)}>
-                          {t("session.mission_resume")}
-                        </button>
-                      </Show>
-                      <button class="btn ghost" type="button" onClick={() => act("task_stop", n.node)}>
-                        {t("session.mission_stop")}
-                      </button>
-                    </div>
-                  )}
-                </For>
-              </Show>
+    <For each={props.nodes}>
+      {(n) => (
+        <section>
+          <div class="label">
+            {t("session.mission")}
+            <span class="sp" />
+            <Show when={spent(n.cost_micro_usd / 1_000_000, props.subscription)}>
+              {(cost) => <span class="dim">{cost()}</span>}
             </Show>
-          );
-        }}
-      </For>
-      <button class="btn ghost" type="button" onClick={() => act("task_stop", null)}>
-        {t("session.mission_stop_all")}
-      </button>
-    </section>
+          </div>
+          <Show when={n.step} fallback={<div class="todo">{n.title.split("\n")[0]}</div>}>
+            {(step) => (
+              <>
+                <div class="todo">
+                  <b>{step().ticket}</b>
+                </div>
+                <div class="todo">
+                  <span class={`st ${n.state === "running" ? "run" : n.state === "done" ? "ok" : "wait"}`} />
+                  <span class="dim">
+                    {t("session.mission_step", { n: step().index, total: step().count })}
+                  </span>{" "}
+                  {step().title}
+                </div>
+                <Show when={step().criteria.length > 0}>
+                  <div class="label">{t("session.mission_criteria")}</div>
+                  <For each={step().criteria}>
+                    {(c) => (
+                      <div class={`todo ${c.proved ? "done" : ""}`}>
+                        {c.proved ? "✓" : "○"} {c.text}
+                      </div>
+                    )}
+                  </For>
+                </Show>
+                <Show when={step().files.length > 0}>
+                  <div class="label">{t("session.mission_files")}</div>
+                  <div class="files">
+                    <For each={step().files}>{(f) => <code title={f}>{f}</code>}</For>
+                  </div>
+                </Show>
+              </>
+            )}
+          </Show>
+          <details class="muted mission-prompt">
+            <summary>{t("session.mission_prompt")}</summary>
+            <pre>{n.title}</pre>
+          </details>
+          <Show when={n.state !== "done" && n.state !== "failed"}>
+            <div>
+              <Show
+                when={n.state === "parked"}
+                fallback={
+                  <button class="btn ghost" type="button" onClick={() => act("task_pause", n.node)}>
+                    {t("session.mission_pause")}
+                  </button>
+                }
+              >
+                <button class="btn ghost" type="button" onClick={() => act("task_resume", n.node)}>
+                  {t("session.mission_resume")}
+                </button>
+              </Show>
+              <button class="btn ghost" type="button" onClick={() => act("task_stop", n.node)}>
+                {t("session.mission_stop")}
+              </button>
+            </div>
+          </Show>
+        </section>
+      )}
+    </For>
   );
 }
 
@@ -385,8 +401,8 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
           <div class="files">
             <For each={props.d.files}>
               {(f) => (
-                <button type="button" onClick={() => setPreviewPath(f.path)}>
-                  <code>{f.path}</code>
+                <button type="button" title={f.path} onClick={() => setPreviewPath(f.path)}>
+                  <code>{relPath(f.path, [props.d.head.worktree, props.d.head.project])}</code>
                   <Show when={f.added}>
                     <span class="plus">+{f.added}</span>
                   </Show>
@@ -413,7 +429,11 @@ export function Panel(props: { d: SessionDetail; open: boolean; onClose: () => v
           <span>{props.d.head.branch || "—"}</span>
           <Show when={props.d.head.worktree}>
             <span>{t("session.kv.worktree")}</span>
-            <span>{props.d.head.worktree}</span>
+            <span title={props.d.head.worktree}>
+              {props.d.head.worktree === props.d.head.project
+                ? t("session.kv.worktree_project")
+                : t("session.kv.worktree_step")}
+            </span>
           </Show>
           <Show when={state.sessions.find((s) => s.id === props.d.head.id)}>
             {(row) => (

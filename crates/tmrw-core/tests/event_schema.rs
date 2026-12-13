@@ -372,6 +372,8 @@ fn heavy() -> Vec<Event> {
                 depends_on: vec![1],
                 attempt: 1,
                 cost_micro_usd: 5,
+                session_id: None,
+                step: None,
             }],
             error: None,
         },

@@ -34,7 +34,7 @@ mod log;
 mod node_budget;
 mod objectives;
 mod off_hours;
-mod pilot;
+pub(crate) mod pilot;
 mod places;
 mod plan_b;
 mod planning;

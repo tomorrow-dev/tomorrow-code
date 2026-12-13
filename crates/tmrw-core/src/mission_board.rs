@@ -20,6 +20,34 @@ pub struct MissionNode {
     pub attempt: u32,
     /// What its runs cost, in millionths of a dollar.
     pub cost_micro_usd: i64,
+    /// The session that runs it now, or ran it last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    /// What a person reads of a step of the pilot, drawn from its instruction (the title stays
+    /// the raw instruction); `None` for the other nodes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<MissionStep>,
+}
+
+/// A step of the pilot as a card: its ticket, its rank among the steps of the ticket, its
+/// title, its criteria and the files it aims at.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MissionStep {
+    /// The title of the ticket, or its reference when no plan names it.
+    pub ticket: String,
+    /// Its rank among the steps of the ticket, from 1.
+    pub index: u32,
+    pub count: u32,
+    pub title: String,
+    pub criteria: Vec<MissionCriterion>,
+    pub files: Vec<String>,
+}
+
+/// A criterion of a step, and whether a proof shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MissionCriterion {
+    pub text: String,
+    pub proved: bool,
 }
 
 /// What a person asks of a node or of the mission.

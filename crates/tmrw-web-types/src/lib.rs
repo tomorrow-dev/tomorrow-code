@@ -2669,6 +2669,29 @@ pub struct MissionNode {
     pub depends_on: Vec<u32>,
     pub attempt: u32,
     pub cost_micro_usd: u32,
+    /// What a person reads of a step of the pilot; `None` for the other nodes.
+    pub step: Option<MissionStep>,
+}
+
+/// A step of the pilot as a card: its ticket, `index`/`count` among its steps, its title, its
+/// criteria and the files it aims at. The raw instruction stays in the title of the node.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MissionStep {
+    pub ticket: String,
+    pub index: u32,
+    pub count: u32,
+    pub title: String,
+    pub criteria: Vec<MissionCriterion>,
+    pub files: Vec<String>,
+}
+
+/// A criterion of a step, and whether a proof shows it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MissionCriterion {
+    pub text: String,
+    pub proved: bool,
 }
 
 /// A subagent or a command the model launched with `run_in_background`, as `/tasks` lists it.

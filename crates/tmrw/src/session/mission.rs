@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use futures::future::BoxFuture;
-use tmrw_core::{Gesture, MissionBoard, MissionNode};
-use tmrw_store::{NodeId, NodeState, TaskGraph, TaskNode, TaskRun};
+use tmrw_core::{Gesture, MissionBoard, MissionCriterion, MissionNode, MissionStep};
+use tmrw_store::{NodeId, NodeKind, NodeState, TaskGraph, TaskNode, TaskRun};
 
 /// The graph in the journal at `journal`, opened afresh for each call so it shows what the
 /// engine of the daemon wrote last; a session in `cwd` sees only the items of its project.
@@ -50,6 +50,66 @@ fn stopped(node: &TaskNode) -> TaskRun {
     }
 }
 
+/// The items of section `name` of an instruction card (`## name`, then `- item` lines).
+fn section<'a>(card: &'a str, name: &str) -> Vec<&'a str> {
+    card.lines()
+        .skip_while(|line| line.trim() != format!("## {name}"))
+        .skip(1)
+        .take_while(|line| !line.starts_with("## "))
+        .filter_map(|line| line.trim().strip_prefix("- "))
+        .collect()
+}
+
+/// The card of `node` when it is a step of the pilot, read from its instruction: a person never
+/// reads the raw instruction as its title.
+fn step(graph: &TaskGraph, node: &TaskNode) -> Option<MissionStep> {
+    let body = node.title.strip_prefix("# Task\n")?;
+    if node.kind != NodeKind::Pr {
+        return None;
+    }
+    let title = body.lines().map(str::trim).find(|line| !line.is_empty())?.to_owned();
+    let siblings: Vec<NodeId> = graph
+        .nodes()
+        .filter(|other| other.kind == NodeKind::Pr && other.ticket == node.ticket)
+        .map(|other| other.id)
+        .collect();
+    let ticket = graph
+        .nodes()
+        .find(|other| other.kind == NodeKind::Plan && node.ticket.is_some() && other.ticket == node.ticket)
+        .and_then(|plan| plan.title.lines().next())
+        .map(|line| line.trim_start_matches(crate::daemon::pilot::FRAME_ONLY).trim().to_owned())
+        .filter(|line| !line.is_empty())
+        .or_else(|| node.ticket.clone())
+        .unwrap_or_default();
+    let proofs: Vec<String> = graph
+        .runs(node.id)
+        .map(|runs| runs.into_iter().flat_map(|run| run.proofs).collect())
+        .unwrap_or_default();
+    let done = node.state == NodeState::Done;
+    let criteria = section(body, "Proofs")
+        .into_iter()
+        .map(|item| {
+            let (text, command) = match item.split_once(" (`") {
+                Some((text, rest)) => (text, rest.strip_suffix("`)")),
+                None => (item, None),
+            };
+            let shown = |proof: &String| proof.contains(command.unwrap_or(text));
+            MissionCriterion {
+                text: text.to_owned(),
+                proved: done || proofs.iter().any(shown),
+            }
+        })
+        .collect();
+    Some(MissionStep {
+        ticket,
+        index: siblings.iter().position(|id| *id == node.id).map_or(1, |at| at + 1) as u32,
+        count: siblings.len().max(1) as u32,
+        title,
+        criteria,
+        files: section(body, "Files").into_iter().map(str::to_owned).collect(),
+    })
+}
+
 fn view(journal: &PathBuf, cwd: &Path) -> Result<Vec<MissionNode>, String> {
     let graph = TaskGraph::open(journal).map_err(|error| error.to_string())?;
     Ok(graph
@@ -66,6 +126,8 @@ fn view(journal: &PathBuf, cwd: &Path) -> Result<Vec<MissionNode>, String> {
                 .runs(node.id)
                 .map(|runs| runs.iter().filter_map(|run| run.cost_micro_usd).sum())
                 .unwrap_or(0),
+            session_id: node.session_id.clone(),
+            step: step(&graph, node),
         })
         .collect())
 }
@@ -151,5 +213,42 @@ mod tests {
             .map(|node| node.title)
             .collect();
         assert_eq!(titles, ["item of api"]);
+    }
+
+    #[test]
+    fn a_step_of_the_pilot_reads_as_a_card() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = dir.path().join("journal.db");
+        let mut graph = TaskGraph::open(&journal).unwrap();
+        let mut add = |kind, title: &str| {
+            graph
+                .add(NewNode {
+                    kind,
+                    title: title.into(),
+                    ticket: Some("x#item:a".into()),
+                    depends_on: vec![],
+                    branch: None,
+                    worktree: None,
+                })
+                .unwrap()
+        };
+        add(NodeKind::Plan, "Login page\n\nObjective: sign in");
+        add(NodeKind::Pr, "# Task\napi\n");
+        add(
+            NodeKind::Pr,
+            "# Task\nfeat: the form\nscope\n\n## Files\n- src/app.ts\n\n## Proofs\n- it builds (`pnpm check`)\n- it looks right\n",
+        );
+        let nodes = view(&journal, dir.path()).unwrap();
+        assert_eq!(nodes[0].step, None);
+        let step = nodes[2].step.clone().unwrap();
+        assert_eq!((step.index, step.count), (2, 2));
+        assert_eq!(step.ticket, "Login page");
+        assert_eq!(step.title, "feat: the form");
+        assert_eq!(step.files, ["src/app.ts"]);
+        assert_eq!(
+            step.criteria.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(),
+            ["it builds", "it looks right"]
+        );
+        assert!(step.criteria.iter().all(|c| !c.proved));
     }
 }
