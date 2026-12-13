@@ -1,7 +1,7 @@
 ---
 id: miyk
 title: "Pilote · serveurs de dev des étapes mortes laissés en vie (orphelins vite rattachés à systemd)"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
 ---

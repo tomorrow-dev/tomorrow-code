@@ -11,6 +11,10 @@
 //! program ends, the guardian writes `{"exit":…}` to the daemon connected, and to `<id>.exit` for
 //! one that comes later, then goes. While no daemon is connected, it reads the terminal itself,
 //! so the program never blocks on its output.
+//!
+//! The guardian is the subreaper of the program's tree: what the program starts and leaves behind
+//! (a dev server in the background, a daemonized command) is adopted by the guardian, not by
+//! `systemd --user`, and killed when the program ends, however it ends.
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -24,7 +28,10 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
+use nix::sys::signal::{Signal, kill};
 use nix::sys::socket::{ControlMessage, ControlMessageOwned, MsgFlags, recvmsg, sendmsg};
+use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
+use nix::unistd::Pid;
 use serde_json::{Value, json};
 
 use super::pty;
@@ -71,6 +78,9 @@ const KEPT: usize = 256 * 1024;
 
 /// How long the daemon waits for a new guardian to listen.
 const LISTENING: Duration = Duration::from_secs(5);
+
+/// How often the guardian reaps the processes of the program's tree it adopted and that ended.
+const REAPING: Duration = Duration::from_secs(10);
 
 /// Runs the guardian when the binary was started as one; before any runtime or thread.
 pub fn run_if_requested() -> Option<u8> {
@@ -265,15 +275,20 @@ impl Guardian {
         let listener = UnixListener::bind(&self.socket)?;
         listener.set_nonblocking(true)?;
         let env: Vec<(String, String)> = std::env::vars().collect();
+        // The orphans of the program come to the guardian, which stops them with it.
+        let _ = nix::sys::prctl::set_child_subreaper(true);
         let (master, mut child) = pty::spawn_blocking(program, args, cwd, &env, size)?;
         let pid = child.id();
         let mut daemon: Option<UnixStream> = None;
         let mut kept: VecDeque<u8> = VecDeque::new();
         let mut hung_up = false;
         let mut buf = vec![0u8; 8192];
+        let mut reaped = Instant::now();
         loop {
             if let Some(status) = child.try_wait()? {
                 use std::os::unix::process::ExitStatusExt;
+                // Before the end is told: the next step must find the ports and the memory free.
+                stop_tree();
                 let end = format!(
                     "{}\n",
                     json!({ "exit": status.code().unwrap_or(-1), "signal": status.signal() })
@@ -322,12 +337,63 @@ impl Guardian {
                     Err(_) => {}
                 }
             }
+            if reaped.elapsed() >= REAPING {
+                reap_adopted(pid);
+                reaped = Instant::now();
+            }
             if accept && let Ok((stream, _)) = listener.accept() {
                 stream.set_nonblocking(false)?;
                 let replay: Vec<u8> = kept.drain(..).collect();
                 if hand_over(&stream, &master, pid, &replay).is_ok() {
                     daemon = Some(stream);
                 }
+            }
+        }
+    }
+}
+
+/// The processes whose parent is this one, with the letter of their state.
+fn children() -> Vec<(i32, char)> {
+    let me = std::process::id().to_string();
+    std::fs::read_dir("/proc")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let pid: i32 = entry.file_name().to_str()?.parse().ok()?;
+            let stat = std::fs::read_to_string(entry.path().join("stat")).ok()?;
+            let mut fields = stat.get(stat.rfind(')')? + 2..)?.split(' ');
+            let state = fields.next()?.chars().next()?;
+            (fields.next()? == me).then_some((pid, state))
+        })
+        .collect()
+}
+
+/// Reaps the processes the guardian adopted from the program's tree and that ended since; never
+/// the program, whose end the guardian waits for.
+fn reap_adopted(program: u32) {
+    for (pid, state) in children() {
+        if state == 'Z' && u32::try_from(pid).ok() != Some(program) {
+            let _ = waitpid(Pid::from_raw(pid), Some(WaitPidFlag::WNOHANG));
+        }
+    }
+}
+
+/// Kills every process left of the program's tree: as a subreaper, the guardian is the parent of
+/// each one whose own parent went, so its children are killed until none is left.
+fn stop_tree() {
+    for _ in 0..100 {
+        let children = children();
+        if children.is_empty() {
+            return;
+        }
+        for (pid, _) in children {
+            let _ = kill(Pid::from_raw(pid), Signal::SIGKILL);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+        while let Ok(status) = waitpid(None, Some(WaitPidFlag::WNOHANG)) {
+            if status == WaitStatus::StillAlive {
+                break;
             }
         }
     }

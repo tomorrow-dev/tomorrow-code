@@ -162,3 +162,29 @@ fn mcp_add_get_list_and_remove_share_the_files_of_claude_code() {
         Some(0)
     );
 }
+
+/// A step of the pilot runs under its guardian: a command it leaves in the background, even in a
+/// session of its own, is killed when the step ends instead of being adopted by the init.
+#[test]
+fn a_step_that_ends_leaves_no_background_command_behind() {
+    let dir = tempfile::tempdir().unwrap();
+    let status = Command::new(env!("CARGO_BIN_EXE_tmrw"))
+        .arg("__pty-guard")
+        .arg(dir.path().join("step.sock"))
+        .args(["80", "24"])
+        .arg(dir.path())
+        .args(["/bin/sh", "-c", "(setsid sleep 300 & echo $! > pid)"])
+        .current_dir(dir.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let pid = std::fs::read_to_string(dir.path().join("pid")).unwrap();
+    assert!(
+        !std::path::Path::new("/proc").join(pid.trim()).exists(),
+        "sleep {} outlived its step",
+        pid.trim()
+    );
+}
