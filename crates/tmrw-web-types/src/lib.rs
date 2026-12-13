@@ -1941,7 +1941,8 @@ pub enum Command {
         tickets: Vec<String>,
     },
     /// Creates an item in the tracked backlog of `project`, last of the list; the full form also
-    /// gives its description, its priority, its labels (comma separated) and its parent.
+    /// gives its description, its priority, its labels (comma separated) and its parent, a column
+    /// of the board its state.
     BacklogCreate {
         project: String,
         title: String,
@@ -1958,6 +1959,10 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         parent: Option<String>,
+        /// The state it starts in, when a column of the board made it; to do when absent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        status: Option<BacklogStatus>,
     },
     /// Proposes a roadmap for a project without a backlog, from its repository (README, TODO,
     /// comments, issues), as `proposed` items that wait for the person; `goal` answers the

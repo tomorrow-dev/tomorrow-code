@@ -2705,6 +2705,7 @@ impl Backend for DaemonBackend {
                 priority,
                 labels,
                 parent,
+                status,
             } => {
                 let title = title.trim();
                 if title.is_empty() {
@@ -2718,6 +2719,7 @@ impl Backend for DaemonBackend {
                     priority,
                     labels,
                     parent,
+                    status,
                 };
                 draft
                     .create(Path::new(&project))

@@ -522,15 +522,8 @@ export default function Work() {
       priority: given(more?.priority),
       labels: given(more?.labels),
       parent: given(more?.parent),
+      status: status ?? undefined,
     });
-    if (made && status && status !== "todo") {
-      const fresh = await loadBacklog({ p: target() });
-      const item =
-        fresh && fresh !== "error"
-          ? fresh.items.find((i) => i.title === title && i.status === "todo")
-          : undefined;
-      if (item) await send({ cmd: "backlog_set_status", id: item.id, status });
-    }
     if (made) {
       toast(t("wl.created", { title }), {
         undo: () => {

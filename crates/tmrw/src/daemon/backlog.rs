@@ -1060,6 +1060,7 @@ pub(super) struct Draft<'a> {
     pub priority: Option<String>,
     pub labels: Option<String>,
     pub parent: Option<String>,
+    pub status: Option<BacklogStatus>,
 }
 
 impl<'a> Draft<'a> {
@@ -1073,6 +1074,7 @@ impl<'a> Draft<'a> {
             priority: None,
             labels: None,
             parent: None,
+            status: None,
         }
     }
 
@@ -1081,8 +1083,8 @@ impl<'a> Draft<'a> {
         let store = TrackedStore::open(project);
         let item = store.create_item(NewItem {
             title: self.title.to_owned(),
-            // The person made it: it is to do, only what an agent proposes waits to be sorted.
-            status: Some(Status::Todo),
+            // The person made it: it is to do unless a column of the board said otherwise.
+            status: Some(self.status.map_or(Status::Todo, status)),
             milestone: filled(self.milestone),
             body: filled(self.description).unwrap_or_default(),
             parent: filled(self.parent),
@@ -1285,6 +1287,23 @@ mod tests {
 
     fn create(root: &Path, title: &str, milestone: Option<String>) -> Result<(), tmrw_work::Error> {
         Draft::quick(title, milestone).create(root)
+    }
+
+    #[test]
+    fn a_draft_from_a_column_starts_in_its_state_and_to_do_otherwise() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        Draft {
+            status: Some(BacklogStatus::Framing),
+            ..Draft::quick("Framed", None)
+        }
+        .create(root)
+        .unwrap();
+        create(root, "Plain", None).unwrap();
+        let items = TrackedStore::open(root).items().unwrap();
+        let of = |title: &str| items.iter().find(|i| i.title == title).unwrap().status;
+        assert_eq!(of("Framed"), Status::Framing);
+        assert_eq!(of("Plain"), Status::Todo);
     }
 
     #[test]
