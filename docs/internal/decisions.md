@@ -1980,3 +1980,8 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 ## Aperçus gérés par le daemon (2026-12-13, ADR 0026)
 
 - Dev, build et preview pour tout projet : recette détectée puis écrite dans `.tmrw/tmrw.jsonc` (`run.*`), serveurs enfants du daemon (30 min d'inactivité, N au plus, jamais d'un tour), port proxy authentifié par aperçu, Tailscale Serve sinon tunnel SSH. Bouton, panneau, `tmrw preview`, outil de l'agent. Détail : ADR 0026, spec web § 6.5.
+
+## Panneau à onglets de session, artefacts et maquettes (2026-12-13, ADR 0027)
+
+- Dans une session, un panneau à onglets à droite : Artefact(s), Aperçu (ADR 0026), Diff, Fichiers, Fiche ticket ; ouverture seule à la publication d'un artefact ou au lancement d'un aperçu ; onglets réorganisables, ↗ plein écran, plein écran avec retour sur téléphone.
+- Maquettage : directions au choix avant un ticket d'interface, maquette validée comme critère de preuve (capture côte à côte, relecture visuelle de qgnx), annotations cliquées envoyées à l'agent, design system vivant par projet. Producteurs : l'agent de session et le pilote (directions, rapport visuel de livraison). Détail : ADR 0027, spec web § 5.6 et § 6.6.

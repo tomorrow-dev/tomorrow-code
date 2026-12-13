@@ -594,10 +594,10 @@ La page répond à : que fait l'agent, ça avance, comment le réorienter ou l'a
   - envoi en « Réorienter » (pris en compte au prochain point sûr) ou « Mettre en file » (envoyé à la
     fin du tour) ;
   - les messages en attente sont visibles au-dessus de la saisie.
-- **Panneau :**
+- **Panneau à onglets** (ADR 0027, § 6.6) :
   - ouvert par défaut à partir de 1280 px, en tiroir en dessous ;
-  - todos, arbre de l'équipe, fichiers modifiés, carte du contexte (treemap, seuil de compaction) ;
-  - worktree, journal, hôte, ticket.
+  - onglets : Artefact(s) de la session, Aperçu (§ 6.5), Diff, Fichiers, Fiche ticket, Session (todos, arbre de
+    l'équipe, carte du contexte, worktree, journal, hôte).
 - **Démarrage :**
   - une session lancée depuis la Vue ou depuis Nouvelle session s'ouvre sur sa demande ;
   - elle part dans `permissions.defaultMode` (§ 3.5) ; en mode plan, le plan s'affiche pour approbation avant
@@ -924,6 +924,24 @@ Voir l'app que l'agent construit, depuis le bureau ou le téléphone (ADR 0026).
   Tout arrêter). Quand la limite est atteinte, elle est expliquée et la liste s'ouvre.
 - **Conversation :** quand l'agent lance un aperçu (outil dédié), une carte « Aperçu prêt ↗ » avec vignette.
 - **Cycle :** à la demande, arrêt après 30 min sans requête ; un aperçu n'est jamais rattaché à un tour d'agent.
+
+### 6.6 Panneau à onglets, artefacts et maquettes
+
+Tout ce que l'agent produit, à côté de la conversation (ADR 0027).
+
+- **Onglets :** Artefact (un par artefact de la session), Aperçu (§ 6.5), Diff, Fichiers, Fiche ticket, Session.
+  Un onglet s'ouvre seul quand l'agent publie un artefact ou lance un aperçu ; on les réorganise par glisser ;
+  ↗ ouvre l'onglet en plein écran. Sur téléphone, un onglet s'ouvre en plein écran sous une barre de retour.
+- **Artefacts :** liés à leur session et à leur ticket ; la page Artefacts reste l'index de tous.
+- **Directions :** avant un ticket d'interface, 2 ou 3 maquettes en artefacts sur la fiche ; « Choisir » ou
+  « Mélanger… » (consigne) ; le choix devient la référence du ticket.
+- **Maquette de référence :** jointe au ticket ; à la livraison, capture de l'app et maquette côte à côte, jugées
+  par la relecture visuelle (item qgnx) ; le rapport visuel de livraison du pilote (captures, preuves,
+  avant/après) est un artefact lié au ticket.
+- **Annotations :** mode « Annoter » sur un artefact ou un aperçu : clic sur une zone, remarque ; l'agent reçoit
+  la position, le sélecteur et une capture de la zone.
+- **Design system :** un artefact par projet (jetons, typo, composants), mis à jour par les tickets de direction
+  artistique, joint en référence aux tickets d'interface.
 
 ## 7. Système visuel
 
