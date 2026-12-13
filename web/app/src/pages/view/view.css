@@ -729,6 +729,29 @@
 .pg-view .qz input {
   accent-color: var(--strong);
 }
+.pg-view .qz-mock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: flex-start;
+  margin-top: 4px;
+}
+.pg-view .qz-mock img {
+  width: 180px;
+  max-width: 100%;
+  max-height: 140px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pg-view .qz-mock img.m {
+  width: 56px;
+}
+.pg-view .qz-mock a {
+  flex-basis: 100%;
+  font-size: var(--fs-sm);
+}
 .pg-view .qz .rec {
   font-size: var(--fs-xs);
   color: var(--muted);

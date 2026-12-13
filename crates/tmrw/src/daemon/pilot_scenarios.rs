@@ -1627,5 +1627,176 @@ fn steps_never_share_a_proof_folder_nor_run_on_the_same_files() {
     assert!(super::shared_files(&changing, Path::new("/q"), &next).is_empty());
 }
 
+/// The question « À toi » holds for the step `step`.
+fn question_of(bench: &Bench, step: NodeId) -> InboxEntry {
+    Journal::open(&bench.journal)
+        .unwrap()
+        .inbox_pending(0, 500)
+        .unwrap()
+        .entries
+        .into_iter()
+        .find(|entry| entry.kind == InboxKind::Question && entry.question["node"] == step.0)
+        .unwrap_or_else(|| panic!("no question for step {}", step.0))
+}
+
+/// The person picks `choice` in the question of `step`.
+fn choose(bench: &Bench, step: NodeId, choice: &str) {
+    let entry = question_of(bench, step);
+    Journal::open(&bench.journal)
+        .unwrap()
+        .record_inbox(&InboxEntry {
+            state: InboxState::Settled,
+            answer: Some(json!({ "choice": choice })),
+            ..entry
+        })
+        .unwrap();
+}
+
+/// 36. ftyf: every step of the pilot reads the skill of the harness, whatever the settings say of
+///     the bundled skills: when to publish a page, ask with the question tool, capture a screen.
+#[test]
+fn every_step_reads_when_to_use_each_capability_of_tmrw() {
+    let mut bench = Bench::new();
+    let id = bench.item("Any item", &[]);
+    let step = bench.file(&id);
+    let task = bench.args(step)["task"].as_str().unwrap().to_owned();
+    for capability in [
+        "## The capabilities of tmrw",
+        "`Artifact`",
+        "`AskUserQuestion`",
+        "tmrw capture",
+    ] {
+        assert!(task.contains(capability), "{capability}: {task}");
+    }
+    assert!(
+        !task.contains("What this step leaves"),
+        "not a choice of design"
+    );
+}
+
+/// 37. 4bu6 + ea2v (ol55, step 4/8: three directions of DA proposed in text, the mockup left in
+///     the worktree): a step that offers a choice between designs and publishes no page is sent
+///     back with what it lacks; with two pages and a question linked to them, the choice reaches
+///     « À toi » with the captures and the link of each page, and the answer goes back to the step.
+#[test]
+fn a_choice_of_design_reaches_the_person_with_a_capture_and_a_link_per_option() {
+    let mut bench = Bench::new();
+    let id = bench.item("Direction of the home", &[]);
+    bench.cards.insert(
+        id.clone(),
+        "Proposer deux directions de DA pour l'accueil".into(),
+    );
+    let step = bench.file(&id);
+    let task = bench.args(step)["task"].as_str().unwrap().to_owned();
+    assert!(task.contains("What this step leaves"), "{task}");
+    bench.run_started(step);
+    let report =
+        std::fs::read_to_string(review::side_file(&bench.journal, "report", step.0)).unwrap();
+    assert!(report.contains("published 0 page(s)"), "{report}");
+    assert_eq!(bench.node(step).state, NodeState::Ready, "sent back");
+
+    bench.agents.insert(id.clone(), Agent::Designs);
+    bench.run(step);
+    assert_eq!(bench.node(step).state, NodeState::WaitingDecision);
+    let asked = question_of(&bench, step);
+    let previews = asked.question["previews"].as_array().unwrap().clone();
+    assert_eq!(previews.len(), 2, "{asked:?}");
+    let journal = Journal::open(&bench.journal).unwrap();
+    let ticket = format!("{}#{id}", bench.root.display());
+    for preview in &previews {
+        let page = preview["artifact"].as_str().unwrap();
+        assert_eq!(journal.artifact_ticket(page).unwrap(), Some(ticket.clone()));
+        let shots = crate::artifacts::shots_dir(&bench.journal, page);
+        assert!(shots.join("desktop.png").is_file() && shots.join("mobile.png").is_file());
+    }
+    let shown = super::super::web::option_previews(&asked.question).unwrap();
+    assert_eq!(shown.len(), 2);
+    assert!(shown[0].link.starts_with("/a/") && shown[0].desktop.ends_with("/desktop.png"));
+
+    let option = previews[1]["option"].as_str().unwrap().to_owned();
+    choose(&bench, step, &option);
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+    let decided = Executor::decisions_of(&bench.node(step));
+    assert_eq!(decided[0].answer.as_deref(), Some(option.as_str()));
+}
+
+/// 38. 6o74 + pd4d: a step of a choice of design that leaves its mockups as HTML files and asks
+///     the choice in text: the engine publishes and captures the mockups, and turns the question
+///     into a question of « À toi » whose options are linked to their pages.
+#[test]
+fn mockups_left_as_files_and_a_choice_asked_in_text_are_made_up_for() {
+    let mut bench = Bench::new();
+    let id = bench.item("Look of the home", &[]);
+    bench.cards.insert(
+        id.clone(),
+        "Proposer deux directions de DA pour l'accueil".into(),
+    );
+    bench.agents.insert(id.clone(), Agent::DesignsInText);
+    let step = bench.file(&id);
+    bench.run_started(step);
+    assert_eq!(bench.node(step).state, NodeState::WaitingDecision);
+    let asked = question_of(&bench, step);
+    assert_eq!(asked.question["options"], json!(["Brutal", "Soft"]));
+    let pages: Vec<String> = asked.question["previews"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|preview| preview["title"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(pages, ["Brutal", "Soft"]);
+    let ticket = format!("{}#{id}", bench.root.display());
+    let journal = Journal::open(&bench.journal).unwrap();
+    for page in journal.ticket_artifacts(&ticket).unwrap() {
+        assert!(
+            crate::artifacts::shots_dir(&bench.journal, &page.id)
+                .join("desktop.png")
+                .is_file()
+        );
+    }
+    choose(&bench, step, "Soft");
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+    assert_eq!(
+        journal.ticket_artifacts(&ticket).unwrap().len(),
+        2,
+        "published once"
+    );
+}
+
+/// 39. pd4d: a step that writes nothing and ends on a question in text was stuck where nobody
+///     saw it: the question goes to « À toi », and the step works with the answer.
+#[test]
+fn a_step_that_ends_on_a_question_in_text_asks_the_person() {
+    let mut bench = Bench::new();
+    let id = bench.item("Export", &[]);
+    bench.agents.insert(id.clone(), Agent::AsksInText);
+    let step = bench.file(&id);
+    bench.run_started(step);
+    assert_eq!(bench.node(step).state, NodeState::WaitingDecision);
+    let asked = question_of(&bench, step);
+    assert!(
+        asked.question["text"]
+            .as_str()
+            .unwrap()
+            .ends_with("Should the export keep the old columns?"),
+        "{asked:?}"
+    );
+    let entry = question_of(&bench, step);
+    Journal::open(&bench.journal)
+        .unwrap()
+        .record_inbox(&InboxEntry {
+            state: InboxState::Settled,
+            answer: Some(json!({ "text": "No, drop them" })),
+            ..entry
+        })
+        .unwrap();
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

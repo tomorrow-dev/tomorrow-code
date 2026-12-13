@@ -209,6 +209,23 @@ pub struct Question {
     pub id: String,
     pub text: String,
     pub options: Vec<String>,
+    /// The page each option offers, for a choice between mockups: its captures and its link.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub previews: Option<Vec<OptionPreview>>,
+}
+
+/// The page an option of a question offers: the mockup the person opens, and its captures at
+/// 1440 and 390 px wide (missing until the engine has taken them).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct OptionPreview {
+    /// The option, as the question lists it.
+    pub option: String,
+    /// Where the page opens (`/a/<id>`).
+    pub link: String,
+    pub desktop: String,
+    pub mobile: String,
 }
 
 /// A lever against a drift, from the least to the most expensive.

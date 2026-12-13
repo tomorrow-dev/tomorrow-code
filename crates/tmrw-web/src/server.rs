@@ -341,6 +341,7 @@ fn router(app: Arc<App>) -> Router {
         .route("/share/{token}", get(share))
         .route("/api/artifacts", get(artifacts))
         .route("/a/{id}", get(artifact))
+        .route("/a/{id}/{shot}", get(artifact_shot))
         .route("/hooks/{id}", post(hook))
         .nest("/api/v1", api::routes())
         .fallback(front)
@@ -571,6 +572,32 @@ async fn artifact(
         body,
     )
         .into_response()
+}
+
+/// A capture of a page (`desktop.png`, `mobile.png`, `dark.png`), taken by the engine for the
+/// question that offers it.
+async fn artifact_shot(
+    State(app): State<Arc<App>>,
+    axum::extract::Path((id, shot)): axum::extract::Path<(String, String)>,
+) -> Response {
+    let Some(name) = shot.strip_suffix(".png") else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    match app
+        .backend
+        .artifacts()
+        .and_then(|shelf| shelf.shot(&id, name))
+    {
+        Some(bytes) => (
+            [
+                (header::CONTENT_TYPE, "image/png"),
+                (header::CACHE_CONTROL, "private, no-store"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 fn escape(text: &str) -> String {

@@ -16,6 +16,14 @@ pub enum Agent {
     Crashes,
     /// Commits its work and takes the desktop and mobile captures of its screen.
     Captures,
+    /// Commits its work, publishes two mockups as pages and asks the choice with the question
+    /// tool, each option linked to its page; once the choice is made, commits only.
+    Designs,
+    /// Commits two mockups as HTML files and ends on the choice asked in text; once the choice
+    /// is made, commits only.
+    DesignsInText,
+    /// Writes nothing and ends on a question in text; once it is answered, commits its work.
+    AsksInText,
 }
 
 /// The project, its backlog, the journal of the daemon and its executor, in a temporary folder.
@@ -28,6 +36,8 @@ pub struct DeliveryBench {
     /// What the cold reviewer says; `None` approves.
     pub(super) reviewer: Option<String>,
     pub(super) sessions: u32,
+    /// The card of the steps of an item, by its id, when not `step of <id>`.
+    pub(super) cards: BTreeMap<String, String>,
 }
 
 pub(super) fn git(cwd: &Path, args: &[&str]) -> Option<String> {
@@ -80,6 +90,7 @@ impl DeliveryBench {
             agents: BTreeMap::new(),
             reviewer: None,
             sessions: 0,
+            cards: BTreeMap::new(),
         }
     }
 
@@ -126,6 +137,12 @@ impl DeliveryBench {
         );
         executor.root = root.to_path_buf();
         executor.browser = || true;
+        // The captures of a page are files the bench writes at once.
+        executor.capture = |shots, _| {
+            for shot in ["desktop.png", "mobile.png"] {
+                std::fs::write(shots.join(shot), b"png").unwrap();
+            }
+        };
         executor.pilots.refresh(&[root.display().to_string()]);
         executor
     }
@@ -251,7 +268,11 @@ impl DeliveryBench {
             .graph
             .add(NewNode {
                 kind: NodeKind::Pr,
-                title: format!("step of {id}"),
+                title: self
+                    .cards
+                    .get(id)
+                    .cloned()
+                    .unwrap_or_else(|| format!("step of {id}")),
                 ticket: Some(ticket),
                 depends_on: vec![],
                 branch: Some(branch.clone()),
@@ -291,6 +312,13 @@ impl DeliveryBench {
             .graph
             .start(node, &session, None, None)
             .unwrap();
+        // The decisions its ticket had at the start, as the executor notes them.
+        let known = Executor::decisions_of(&self.node(node)).len();
+        std::fs::write(
+            review::side_file(&self.journal, "decisions", node.0),
+            known.to_string(),
+        )
+        .unwrap();
     }
 
     /// The node `id` as the graph holds it.
@@ -306,12 +334,96 @@ impl DeliveryBench {
             .unwrap_or_default()
     }
 
+    /// Whether the item of `node` has a choice the person made.
+    fn chosen(node: &TaskNode) -> bool {
+        Executor::decisions_of(node)
+            .iter()
+            .any(|decision| decision.answer.is_some())
+    }
+
+    /// The scripted session of a design step, before the choice is made: two pages published,
+    /// or two mockups left as files, and the question.
+    fn design(&self, node: &TaskNode, agent: Agent, tree: &Path) {
+        let journal = Journal::open(&self.journal).unwrap();
+        let session = node.session_id.clone().unwrap_or_default();
+        let item = Self::item_of(node);
+        let mockup =
+            |name: &str| format!("<html><title>{name}</title><body>{name} of {item}</body></html>");
+        match agent {
+            Agent::Designs => {
+                let mut options = Vec::new();
+                for name in ["Brutal", "Soft"] {
+                    let page = format!("{}{item}", name.to_lowercase());
+                    let page: String = page.chars().filter(char::is_ascii_alphanumeric).collect();
+                    journal
+                        .publish_artifact(&page, &session, name, "html", &mockup(name))
+                        .unwrap();
+                    options.push(format!("{name} (/a/{page})"));
+                }
+                let store = self.store();
+                let mut sheet = Executor::sheet_of(node);
+                sheet.decisions.push(tmrw_work::Decision {
+                    question: "Which direction?".into(),
+                    options,
+                    recommended: None,
+                    reversible: false,
+                    why: None,
+                    answer: None,
+                    due_at: None,
+                });
+                store.set_sheet(&item, sheet).unwrap();
+            }
+            _ => {
+                std::fs::create_dir_all(tree.join("docs/da")).unwrap();
+                for name in ["Brutal", "Soft"] {
+                    let file = format!("docs/da/{}.html", name.to_lowercase());
+                    std::fs::write(tree.join(file), mockup(name)).unwrap();
+                }
+                self.says(
+                    &journal,
+                    &session,
+                    "Deux directions :\n\n1. Brutal — contrastes forts\n2. Soft — pastels\n\n\
+                     Laquelle préfères-tu ?",
+                );
+            }
+        }
+    }
+
+    /// The session `session` ends on `text`.
+    fn says(&self, journal: &Journal, session: &str, text: &str) {
+        journal.open_session(session, "/bench").unwrap();
+        let said = tmrw_provider::Message {
+            role: tmrw_provider::Role::Assistant,
+            content: vec![tmrw_provider::ContentBlock::Text {
+                text: text.into(),
+                citations: Default::default(),
+            }],
+        };
+        journal
+            .append(session, &tmrw_provider::SharedMessage::new(&said))
+            .unwrap();
+    }
+
     /// The scripted session of a PR node works in its worktree.
     pub fn work(&self, node: NodeId) -> Agent {
         let node = self.node(node);
         let id = Self::item_of(&node);
         let agent = self.agents.get(&id).copied().unwrap_or(Agent::Commits);
         let tree = PathBuf::from(node.worktree.clone().unwrap());
+        let chosen = Self::chosen(&node);
+        if matches!(agent, Agent::Designs | Agent::DesignsInText) && !chosen {
+            self.design(&node, agent, &tree);
+        }
+        if agent == Agent::AsksInText && !chosen {
+            let journal = Journal::open(&self.journal).unwrap();
+            let session = node.session_id.clone().unwrap_or_default();
+            self.says(
+                &journal,
+                &session,
+                "Should the export keep the old columns?",
+            );
+            return agent;
+        }
         if agent != Agent::Crashes {
             std::fs::write(tree.join(format!("{id}.txt")), work_of(&id)).unwrap();
             // A later step of the item brings work of its own, not the first step's again.
@@ -339,7 +451,7 @@ impl DeliveryBench {
                 std::fs::write(folder.join(shot), b"png").unwrap();
             }
         }
-        if matches!(agent, Agent::Commits | Agent::Captures) {
+        if agent != Agent::Crashes && agent != Agent::LeavesDirty {
             git(&tree, &["add", "-A"]);
             git(&tree, &["commit", "-qm", &format!("{id}: work")]);
         }

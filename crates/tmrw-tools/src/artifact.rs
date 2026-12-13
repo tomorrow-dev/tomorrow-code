@@ -51,6 +51,10 @@ pub trait ArtifactShelf: Send + Sync {
     fn link(&self, id: &str) -> String {
         format!("/a/{id}")
     }
+    /// The capture `name` (`desktop`, `mobile` or `dark`) of the page, a PNG, when one was taken.
+    fn shot(&self, _id: &str, _name: &str) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 const DESCRIPTION: &str = "Publishes an HTML or Markdown file of the project as a page served \

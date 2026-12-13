@@ -188,6 +188,17 @@ pub fn is_bundled(name: &str) -> bool {
     SKILLS.iter().any(|(bundled, _, _)| *bundled == name)
 }
 
+/// The instructions of the bundled skill `name`, its `SKILL.md` without the frontmatter: what a
+/// session that must follow it gets whatever the settings say of the bundled skills.
+pub fn instructions(name: &str) -> Option<&'static str> {
+    let (_, skill, _) = SKILLS.iter().find(|(bundled, _, _)| *bundled == name)?;
+    let body = skill
+        .strip_prefix("---")
+        .and_then(|rest| rest.split_once("\n---"))
+        .map_or(*skill, |(_, body)| body);
+    Some(body.trim())
+}
+
 /// Whether the settings (`disableBundledSkills`) or the variable turn the bundled skills off.
 pub fn disabled(setting: bool, variable: Option<&str>) -> bool {
     setting

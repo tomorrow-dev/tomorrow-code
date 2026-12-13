@@ -1,5 +1,7 @@
 //! `artifact_versions`: the pages the model published (`Artifact`), each publication a new
 //! version of its artifact; a deletion is a last row that says so. The web serves the latest.
+//! `artifact_tickets`: the ticket each artifact was produced for (ADR 0027), beside the session
+//! its versions keep.
 
 use rusqlite::{OptionalExtension, params};
 
@@ -22,6 +24,18 @@ CREATE INDEX IF NOT EXISTS artifact_versions_by_id ON artifact_versions(id, vers
 CREATE TRIGGER IF NOT EXISTS artifact_versions_no_update BEFORE UPDATE ON artifact_versions
     BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS artifact_versions_no_delete BEFORE DELETE ON artifact_versions
+    BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
+CREATE TABLE IF NOT EXISTS artifact_tickets (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL,
+    ticket TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS artifact_tickets_by_ticket ON artifact_tickets(ticket, seq);
+CREATE INDEX IF NOT EXISTS artifact_tickets_by_id ON artifact_tickets(id, seq);
+CREATE TRIGGER IF NOT EXISTS artifact_tickets_no_update BEFORE UPDATE ON artifact_tickets
+    BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS artifact_tickets_no_delete BEFORE DELETE ON artifact_tickets
     BEGIN SELECT RAISE(ABORT, 'the journal is append-only'); END;
 ";
 
@@ -141,6 +155,48 @@ impl Journal {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// Links the artifact `id` to `ticket` (`<root>#<id>`), unless it is already.
+    pub fn link_artifact(&self, id: &str, ticket: &str) -> Result<(), Error> {
+        if self.artifact_ticket(id)?.as_deref() == Some(ticket) {
+            return Ok(());
+        }
+        self.conn.execute(
+            "INSERT INTO artifact_tickets (id, ticket, created_at) VALUES (?1, ?2, ?3)",
+            params![id, ticket, now_ms()],
+        )?;
+        Ok(())
+    }
+
+    /// The ticket the artifact `id` was last linked to.
+    pub fn artifact_ticket(&self, id: &str) -> Result<Option<String>, Error> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT ticket FROM artifact_tickets WHERE id = ?1 ORDER BY seq DESC LIMIT 1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    /// The latest version of each artifact of `ticket` still published, in the order they were
+    /// linked to it.
+    pub fn ticket_artifacts(&self, ticket: &str) -> Result<Vec<ArtifactVersion>, Error> {
+        let mut statement = self.conn.prepare_cached(
+            "SELECT id FROM artifact_tickets AS t WHERE ticket = ?1 AND seq =
+                 (SELECT MAX(seq) FROM artifact_tickets WHERE id = t.id)
+             ORDER BY seq",
+        )?;
+        let ids: Vec<String> = statement
+            .query_map([ticket], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        let mut found = Vec::new();
+        for id in ids {
+            found.extend(self.artifact(&id, None)?);
+        }
+        Ok(found)
+    }
+
     /// Every version of a published artifact, the oldest first.
     pub fn artifact_versions(&self, id: &str) -> Result<Vec<ArtifactVersion>, Error> {
         if self.artifact(id, None)?.is_none() {
@@ -180,5 +236,34 @@ mod tests {
         assert!(journal.delete_artifact("a").unwrap());
         assert!(journal.artifact("a", None).unwrap().is_none());
         assert!(journal.artifacts().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_artifact_carries_its_ticket() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = Journal::open(dir.path().join("journal.db")).unwrap();
+        for id in ["a", "b", "c"] {
+            journal.publish_artifact(id, "s", id, "html", id).unwrap();
+        }
+        journal.link_artifact("a", "/p#t1").unwrap();
+        journal.link_artifact("a", "/p#t1").unwrap();
+        journal.link_artifact("b", "/p#t1").unwrap();
+        journal.link_artifact("c", "/p#t2").unwrap();
+        journal.delete_artifact("b").unwrap();
+        assert_eq!(
+            journal.artifact_ticket("a").unwrap().as_deref(),
+            Some("/p#t1")
+        );
+        let ids: Vec<String> = journal
+            .ticket_artifacts("/p#t1")
+            .unwrap()
+            .into_iter()
+            .map(|page| page.id)
+            .collect();
+        assert_eq!(
+            ids,
+            ["a"],
+            "the deleted one is gone, the other ticket's apart"
+        );
     }
 }

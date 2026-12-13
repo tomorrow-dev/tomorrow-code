@@ -15,6 +15,13 @@ import {
 } from "./choices";
 
 const [picked, setPicked] = createSignal<Record<string, Pick>>({});
+
+/** An option without the link of its mockup, which its preview shows instead. */
+/** A capture not taken yet leaves no broken image. */
+const hide = (e: Event & { currentTarget: HTMLImageElement }) => {
+  e.currentTarget.style.display = "none";
+};
+const label = (option: string): string => option.replace(/\s*\(\/a\/[0-9a-zA-Z]+\)\s*$/, "");
 const keyOf = (d: Decision, k: number) => `${d.id}#${k}`;
 
 const pickOf = (d: Decision, k: number): Pick => picked()[keyOf(d, k)] ?? blank;
@@ -72,7 +79,24 @@ export function Choices(props: { d: Decision; k: number; q: Question; bare?: boo
               <Show when={j() === 0 && (props.d.kind === "scoping" || props.d.recommended != null)}>
                 <span class="rec">{t("decide.recommended")}</span>
               </Show>
-              <span class="qz-x">{say(op)}</span>
+              <span class="qz-x">{say(label(op))}</span>
+              <Show when={props.q.previews?.find((p) => p.option === op)}>
+                {(p) => (
+                  <span class="qz-mock">
+                    <img src={p().desktop} alt={t("decide.mockup_desktop")} loading="lazy" onError={hide} />
+                    <img
+                      class="m"
+                      src={p().mobile}
+                      alt={t("decide.mockup_mobile")}
+                      loading="lazy"
+                      onError={hide}
+                    />
+                    <a href={p().link} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}>
+                      {t("decide.open_mockup")}
+                    </a>
+                  </span>
+                )}
+              </Show>
             </span>
           </label>
         )}

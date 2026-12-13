@@ -907,6 +907,14 @@ impl Harness {
         let ticket_var = env.vars.get(harness_tools::TICKET_VAR).cloned();
         // A session of the pilot that serves no tracked item has no ticket to read or write.
         let ticketless = ticket_var.is_none() && env.vars.contains_key(AUTOPILOT_VAR);
+        // A step of the pilot runs as `-p`, which offers no question tool: its questions go to the
+        // ticket and wait for the person in « À toi » (ftyf).
+        let pilot_asks = audience == Audience::Headless
+            && ticket_var.is_some()
+            && env
+                .vars
+                .get(AUTOPILOT_VAR)
+                .is_some_and(|value| value == "1");
         let mut settings = Settings::new(env.cwd.clone(), env.vars);
         if let Some(json) = options.layers().flag_json() {
             settings.paths = settings.paths.with_flag(json);
@@ -1302,6 +1310,12 @@ impl Harness {
                 &guard,
             )) as Arc<dyn Tool>]);
         }
+        if pilot_asks {
+            services.deferred().add([Arc::new(Guarded::new(
+                harness_tools::PilotQuestion::new(env.cwd.clone(), ticket_var.as_deref()),
+                &guard,
+            )) as Arc<dyn Tool>]);
+        }
         services.deferred().add([
             Arc::new(Guarded::new(session_worktrees.enter_tool(), &guard)) as Arc<dyn Tool>,
             Arc::new(Guarded::new(session_worktrees.exit_tool(), &guard)),
@@ -1539,10 +1553,13 @@ impl Harness {
                 code_mode,
                 worktrees: worktrees.clone(),
                 artifacts: Some((
-                    Arc::new(crate::artifacts::JournalShelf::new(
-                        env.journal.clone(),
-                        session_id.clone(),
-                    )),
+                    Arc::new(
+                        crate::artifacts::JournalShelf::new(
+                            env.journal.clone(),
+                            session_id.clone(),
+                        )
+                        .with_ticket(ticket_var.clone()),
+                    ),
                     PathBuf::from(&cwd),
                 )),
                 notifier: Some((

@@ -5099,6 +5099,7 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
                 id: format!("{INBOX}/{}", entry.id),
                 text: title.clone(),
                 options: options.clone(),
+                previews: None,
             }],
         },
         _ if entry.kind == InboxKind::Merge && question["step"].is_u64() => {
@@ -5149,6 +5150,7 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
                 id: String::new(),
                 text: title.clone(),
                 options: options.clone(),
+                previews: option_previews(question),
             },
         },
     };
@@ -5481,12 +5483,36 @@ fn decisions(session: &str, projection: &SessionProjection, now: i64) -> Vec<Dec
                     id: String::new(),
                     text: first.question.clone(),
                     options: first.options.iter().map(|o| o.label.clone()).collect(),
+                    previews: None,
                 },
             },
             Signal::Good,
         ))
     }));
     list
+}
+
+/// The pages the options of an inbox question offer (`previews`, which the engine adds to a choice
+/// between mockups): each with its captures, served beside it.
+pub(super) fn option_previews(
+    question: &serde_json::Value,
+) -> Option<Vec<tmrw_web_types::OptionPreview>> {
+    let previews: Vec<_> = question["previews"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|preview| {
+            let option = preview["option"].as_str()?.to_owned();
+            let id = preview["artifact"].as_str()?;
+            Some(tmrw_web_types::OptionPreview {
+                option,
+                link: format!("/a/{id}"),
+                desktop: format!("/a/{id}/desktop.png"),
+                mobile: format!("/a/{id}/mobile.png"),
+            })
+        })
+        .collect();
+    (!previews.is_empty()).then_some(previews)
 }
 
 /// The `completeAnswers` setting of the user: the answers go to the pages whole.

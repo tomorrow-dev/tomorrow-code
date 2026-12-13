@@ -241,6 +241,128 @@ impl Tool for Ticket {
     }
 }
 
+/// `AskUserQuestion` in a session of the pilot: `-p` parks nothing and nobody is at the screen,
+/// so each question becomes a decision of the ticket that waits for the person. The engine puts
+/// it in « À toi » once the step ends, and the step starts again with the answer on the sheet.
+pub struct PilotQuestion {
+    ticket: Ticket,
+}
+
+/// What the model of a session of the pilot reads after the description of Claude Code.
+const PILOT_ASKS: &str = "\n\nIn this session of the pilot nobody answers now: each question \
+waits for the person in « À toi » and the step starts again with the answer in the decisions of \
+its ticket. Finish and commit what does not depend on it, then stop. To offer mockups, publish \
+each one with `Artifact` first and put its link (`/a/<id>`) in the `preview` of its option.";
+
+/// The mark of the recommended option, which the decision keeps apart.
+const RECOMMENDED: &str = "(Recommended)";
+
+#[derive(Deserialize)]
+struct PilotInput {
+    questions: Vec<tmrw_tools::InquiryQuestion>,
+}
+
+impl PilotQuestion {
+    /// The questions of the session that serves the ticket of `var` (`<root>#<id>`).
+    pub fn new(cwd: PathBuf, var: Option<&str>) -> Self {
+        Self {
+            ticket: Ticket::new(cwd, var),
+        }
+    }
+
+    /// The text of `option` on the sheet: its label, then the link of the artifact its preview
+    /// or its description names, which the engine shows beside it.
+    fn option(option: &tmrw_tools::InquiryOption) -> String {
+        let label = option.label.trim_end_matches(RECOMMENDED).trim().to_owned();
+        let link = [option.preview.as_deref(), Some(option.description.as_str())]
+            .into_iter()
+            .flatten()
+            .find_map(crate::artifacts::link_in);
+        match link {
+            Some(link) if !label.contains(&link) => format!("{label} ({link})"),
+            _ => label,
+        }
+    }
+
+    fn decision(question: &tmrw_tools::InquiryQuestion) -> Decision {
+        let options: Vec<String> = question.options.iter().map(Self::option).collect();
+        let recommended = question
+            .options
+            .iter()
+            .zip(&options)
+            .find(|(option, _)| option.label.trim_end().ends_with(RECOMMENDED))
+            .map(|(_, text)| text.clone());
+        let why = question
+            .options
+            .iter()
+            .map(|option| format!("{}: {}", option.label, option.description))
+            .collect::<Vec<_>>()
+            .join("\n");
+        Decision {
+            question: question.question.clone(),
+            options,
+            recommended,
+            reversible: false,
+            why: Some(why).filter(|why| !why.is_empty()),
+            answer: None,
+            due_at: None,
+        }
+    }
+
+    fn run(&self, input: PilotInput) -> Result<String, String> {
+        if input.questions.is_empty() {
+            return Err("AskUserQuestion: give at least one question.".to_owned());
+        }
+        if input
+            .questions
+            .iter()
+            .any(|question| question.options.len() < 2)
+        {
+            return Err(
+                "AskUserQuestion: every question needs 2 options or more; a single path \
+                is no decision: take it and say so."
+                    .to_owned(),
+            );
+        }
+        let (store, id) = self.ticket.target(None)?;
+        let item = Ticket::item(&store, &id)?;
+        let mut sheet = item.sheet;
+        sheet
+            .decisions
+            .extend(input.questions.iter().map(Self::decision));
+        store.set_sheet(&id, sheet).map_err(|e| e.to_string())?;
+        let many = input.questions.len() > 1;
+        Ok(format!(
+            "{} of ticket « {} » in « À toi »: do not act on {}. Finish and commit what does not \
+             depend on the answer, then stop; the step starts again with the answer in the \
+             decisions of the ticket.",
+            if many {
+                "The questions wait for the person"
+            } else {
+                "The question waits for the person"
+            },
+            item.title,
+            if many { "them" } else { "it" },
+        ))
+    }
+}
+
+impl Tool for PilotQuestion {
+    fn spec(&self) -> ToolSpec {
+        let mut spec = tmrw_tools::AskUserQuestion::new().spec();
+        spec.description.push_str(PILOT_ASKS);
+        spec
+    }
+
+    fn call(&self, input: Value) -> BoxFuture<'_, Result<String, String>> {
+        Box::pin(async move {
+            let input = serde_json::from_value(input)
+                .map_err(|e| format!("AskUserQuestion: invalid input: {e}"))?;
+            self.run(input)
+        })
+    }
+}
+
 /// `Review`: the cold reviewers of delivery, run on demand; a general agent when none is declared.
 pub struct Review {
     forker: Weak<dyn Forker>,
@@ -571,6 +693,43 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    /// ftyf: a session of the pilot asks with the question tool; the question goes to the
+    /// ticket as a decision for the person, each option keeping the link of its artifact.
+    #[test]
+    fn a_question_of_the_pilot_waits_on_the_ticket_with_the_links_of_its_mockups() {
+        let (dir, id) = store_with_ticket();
+        let var = format!("{}#{id}", dir.path().display());
+        let tool = PilotQuestion::new(PathBuf::from("/nowhere"), Some(&var));
+        let call =
+            |tool: &PilotQuestion, input: Value| tool.run(serde_json::from_value(input).unwrap());
+        assert_eq!(tool.spec().name, "AskUserQuestion");
+        let option = |label: &str, preview: &str| json!({"label": label, "description": "a direction", "preview": preview});
+        let asked = call(
+            &tool,
+            json!({"questions": [{
+                "question": "Which direction?",
+                "header": "DA",
+                "multiSelect": false,
+                "options": [
+                    option("Brutal (Recommended)", "http://host/a/ab12"),
+                    option("Soft", "/a/cd34"),
+                ],
+            }]}),
+        )
+        .unwrap();
+        assert!(asked.contains("« À toi »"), "{asked}");
+        let item = Ticket::item(&TrackedStore::open(dir.path()), &id).unwrap();
+        let decision = &item.sheet.decisions[0];
+        assert_eq!(decision.options, ["Brutal (/a/ab12)", "Soft (/a/cd34)"]);
+        assert_eq!(decision.recommended.as_deref(), Some("Brutal (/a/ab12)"));
+        assert!(!decision.reversible, "it waits for the person");
+        let single = json!({"questions": [{
+            "question": "Go?", "header": "Go", "multiSelect": false,
+            "options": [{"label": "yes", "description": "go"}],
+        }]});
+        assert!(call(&tool, single).is_err());
     }
 
     #[test]

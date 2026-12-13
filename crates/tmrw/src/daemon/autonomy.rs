@@ -138,6 +138,8 @@ pub(super) struct Executor {
     pruned: Instant,
     /// Whether this machine can take the captures of the visual proof now.
     browser: fn() -> bool,
+    /// Takes the captures of a published page into a folder, off this loop.
+    capture: fn(PathBuf, String),
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -246,6 +248,7 @@ impl Executor {
             stalls: BTreeMap::new(),
             pruned: Instant::now(),
             browser: crate::capture::available,
+            capture: outputs::capture_page,
         }
     }
 
@@ -1142,6 +1145,11 @@ impl Executor {
                 ledger.file_report(&mission, &card.id, &report)?;
                 let _ = std::fs::remove_file(&file);
             }
+        }
+        // What the step left is settled first: its mockups published, a question asked in text
+        // handed to the person, the contract of its kind checked (sent back when it lacks).
+        if self.settle_outputs(node, card, &worktree)? {
+            return Ok(());
         }
         // A decision the executor could not take back waits for the person: not a failure.
         if let Some((index, decision)) = self.irreversible_asked(node) {
@@ -3063,6 +3071,7 @@ impl Executor {
                 "why": decision.why,
                 // Each step asks for itself: two steps of a ticket never cancel each other.
                 "node": node.id.0,
+                "previews": self.previews(node, &decision.options),
             }),
             recommendation: decision.recommended.as_ref().map(|choice| json!(choice)),
             reversible: false,
@@ -4368,6 +4377,7 @@ impl Executor {
                     .unwrap_or_else(|| self.executor_model(node));
                 let mut task = self.executor_prompt(node, &cwd);
                 let mut brief = self.brief(node);
+                task.push_str(&outputs::instructions(node));
                 if let Some(consigne) = consigne {
                     let said = format!(
                         "\n\n## Instruction of the person for this ticket\n{}",
@@ -6849,6 +6859,9 @@ mod tests {
         );
     }
 }
+
+#[path = "step_outputs.rs"]
+mod outputs;
 
 #[cfg(any(test, feature = "delivery-bench"))]
 #[path = "delivery_bench.rs"]
