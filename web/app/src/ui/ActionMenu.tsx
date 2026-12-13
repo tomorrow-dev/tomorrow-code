@@ -1,4 +1,7 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { t } from "../i18n";
+import { Icon } from "../shell/Icon";
+import type { IconName } from "../shell/icons";
 import "./ui.css";
 
 /** One action of an object's menu (ADR 0024): the main one first, the destructive ones last. */
@@ -9,6 +12,7 @@ export type Act = {
   href?: string;
   danger?: boolean;
   keys?: string;
+  icon?: IconName;
 };
 
 /**
@@ -92,7 +96,10 @@ export function ActionMenu(props: {
               a.run();
             }}
           >
-            <span>{a.label}</span>
+            <span class="act-l">
+              <Show when={a.icon}>{(i) => <Icon name={i()} />}</Show>
+              {a.label}
+            </span>
             <Show when={a.keys}>
               <kbd>{a.keys}</kbd>
             </Show>
@@ -146,7 +153,10 @@ export function useActionMenu<T>(actsOf?: (of: T) => Act[]) {
       act.run();
     },
     onContextMenu: (e: MouseEvent) => {
+      // Shift+right click always gives the browser's own menu.
+      if (e.shiftKey) return;
       e.preventDefault();
+      e.stopPropagation();
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
       setMenu({ of, x: e.clientX || r.left + 48, y: e.clientY || r.bottom });
     },
@@ -180,5 +190,30 @@ export function useActionMenu<T>(actsOf?: (of: T) => Act[]) {
     onPointerMove: cancel,
     onPointerCancel: cancel,
   });
-  return { menu, close: () => setMenu(null), on };
+  /** Opens the menu of `of` under `el`: the "⋯" button of a line. */
+  const openAt = (of: T, el: Element) => {
+    const r = el.getBoundingClientRect();
+    setMenu({ of, x: r.left, y: r.bottom });
+  };
+  return { menu, close: () => setMenu(null), on, openAt };
+}
+
+/** The "⋯" button of an object: the same menu as its right click and long press, for the mouse and the keyboard. */
+export function MoreButton(props: { onOpen: (el: HTMLElement) => void; label?: string }) {
+  return (
+    <button
+      type="button"
+      class="btn icon act-more"
+      aria-haspopup="menu"
+      title={props.label ?? t("act.menu")}
+      aria-label={props.label ?? t("act.menu")}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        props.onOpen(e.currentTarget);
+      }}
+    >
+      <Icon name="more" />
+    </button>
+  );
 }

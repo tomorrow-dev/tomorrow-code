@@ -255,6 +255,7 @@ function Line(props: {
   selected: boolean;
   picked: boolean;
   menu: ReturnType<ReturnType<typeof useActionMenu<Session>>["on"]>;
+  onMore: (el: HTMLElement) => void;
 }) {
   const s = () => props.s;
   const p = () => state.projects.find((x) => x.id === s().project);
@@ -262,6 +263,7 @@ function Line(props: {
   return (
     <div class="ses-row" classList={{ picked: props.picked }} data-id={s().id} {...props.menu}>
       <Row
+        onMore={props.onMore}
         title={props.title}
         status={<span class={`st ${ST[s().state]}`} role="img" aria-label={label()} title={label()} />}
         project={
@@ -561,6 +563,7 @@ export default function Sessions() {
                       selected={param("s") === s.id}
                       picked={picked().has(s.id)}
                       menu={menu.on(s)}
+                      onMore={(el) => menu.openAt(s, el)}
                     />
                     <Show when={view() === "running"}>
                       <Tasks session={s} />

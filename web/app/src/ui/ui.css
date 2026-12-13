@@ -345,6 +345,17 @@ mark {
   background: var(--hover);
   color: var(--strong);
 }
+.act-menu .act-l {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.act-menu .act-l svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
 .act-menu button.danger {
   color: var(--bad);
 }

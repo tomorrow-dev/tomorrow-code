@@ -50,6 +50,7 @@ export const en: Record<CoreKey, string> = {
   "nav.group_merge": "Group to merge into this one",
   "nav.merged": "{from} merged into {into}",
   "nav.detach": "Take out of the group",
+  "act.menu": "More actions",
   "nav.archive": "Archive the project",
   "nav.archived": "{name} archived: it leaves the lists; nothing is deleted.",
   "nav.detached": "{name} taken out of the group",

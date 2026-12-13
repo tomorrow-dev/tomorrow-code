@@ -125,6 +125,7 @@ export default function Home(props: { week: Week | null }) {
                   }
                   onOpen={() => setOpenDecision(d.id)}
                   menu={menu.on(d)}
+                  onMore={(el) => menu.openAt(d, el)}
                 >
                   <Show when={dueIn(d)}>
                     {(n) => (

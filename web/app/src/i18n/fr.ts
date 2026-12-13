@@ -50,6 +50,7 @@ export const fr = {
   "nav.group_merge": "Groupe à fusionner ici",
   "nav.merged": "{from} fusionné dans {into}",
   "nav.detach": "Sortir du groupe",
+  "act.menu": "Plus d'actions",
   "nav.archive": "Archiver le projet",
   "nav.archived": "{name} archivé : il quitte les listes, rien n'est supprimé.",
   "nav.detached": "{name} sorti du groupe",

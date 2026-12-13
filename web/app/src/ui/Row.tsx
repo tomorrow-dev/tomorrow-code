@@ -1,4 +1,5 @@
 import { type JSX, Show } from "solid-js";
+import { MoreButton } from "./ActionMenu";
 import "./ui.css";
 
 /**
@@ -18,6 +19,8 @@ export function Row(props: {
   selected?: boolean;
   /** The handlers that open the line's action menu (`useActionMenu().on`). */
   menu?: JSX.HTMLAttributes<HTMLDivElement>;
+  /** Opens the same menu under its "⋯" button. */
+  onMore?: (el: HTMLElement) => void;
 }) {
   return (
     <div class="ui-row" classList={{ on: props.selected }} {...props.menu}>
@@ -37,8 +40,11 @@ export function Row(props: {
         </a>
       </Show>
       {props.children}
-      <Show when={props.actions}>
-        <span class="ui-row-acts">{props.actions}</span>
+      <Show when={props.actions || props.onMore}>
+        <span class="ui-row-acts">
+          {props.actions}
+          <Show when={props.onMore}>{(more) => <MoreButton onOpen={more()} />}</Show>
+        </span>
       </Show>
       <Show when={props.project !== undefined}>
         <span class="ui-row-proj">{props.project}</span>
