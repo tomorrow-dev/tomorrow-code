@@ -1114,6 +1114,11 @@ impl Attempt {
             () = server.wanted() => {}
             () = server.stopped() => return,
         }
+        // `wanted` resolves at once for a server cut before the attempt first ran, which
+        // `stopped` only hears when it happens later: such a server never starts.
+        if server.is_stopped() {
+            return;
+        }
         let handler = Handler::session(roots.clone(), sink.clone());
         let attempt = tokio::select! {
             result = connect(server.name(), &*transport, handler, limits.startup_timeout) => result,

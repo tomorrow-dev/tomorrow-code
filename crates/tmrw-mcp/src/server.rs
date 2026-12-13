@@ -427,7 +427,7 @@ impl Server {
         }
     }
 
-    fn is_stopped(&self) -> bool {
+    pub(crate) fn is_stopped(&self) -> bool {
         matches!(*self.link(), Link::Disabled)
     }
 
