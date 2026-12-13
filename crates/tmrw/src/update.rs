@@ -79,7 +79,8 @@ impl Version {
     fn replaces(&self, current: &str, contains: Option<bool>) -> bool {
         let current = Self::parse(current);
         if current.dev() {
-            return current.dev_commit().is_some() && contains == Some(true);
+            // A dirty build (`+<sha>.dirty`) holds changes no release has.
+            return !current.build.contains('.') && contains == Some(true);
         }
         self.cmp(&current) == std::cmp::Ordering::Greater
     }
@@ -317,6 +318,18 @@ pub(crate) fn is_dev(version: &str) -> bool {
     Version::parse(version).dev()
 }
 
+/// The commit of the dev build `current`: its build metadata (`-dev+<sha>`), else the commit stamped
+/// in this binary, for a version given without it (`TMRW_VERSION=0.1.16-dev`).
+fn build_commit(current: &str) -> Option<String> {
+    let version = Version::parse(current);
+    if let Some(commit) = version.dev_commit() {
+        return Some(commit.to_owned());
+    }
+    let stamped = env!("TMRW_COMMIT");
+    (version.dev() && stamped.len() >= 7 && stamped.chars().all(|c| c.is_ascii_hexdigit()))
+        .then(|| stamped.to_owned())
+}
+
 /// Whether the release `release` should replace a binary of version `current`, a dev build being
 /// kept since whether the release contains it is not known here.
 pub(crate) fn replaces(release: &str, current: &str) -> bool {
@@ -367,8 +380,8 @@ pub(crate) async fn newer(dirs: &Dirs, rejected: &[String]) -> Result<Option<Dow
     let release = releases.release(&channel(dirs)).await?;
     let version = release.version().to_owned();
     let current = env!("TMRW_VERSION");
-    let contains = match Version::parse(current).dev_commit() {
-        Some(commit) => releases.contains(&release, commit).await,
+    let contains = match build_commit(current) {
+        Some(commit) => releases.contains(&release, &commit).await,
         None => None,
     };
     if !Version::parse(&version).replaces(current, contains) || rejected.contains(&version) {
@@ -391,8 +404,8 @@ async fn fetch(
     let releases = Releases::new()?;
     let release = releases.release(wanted).await?;
     if let Some(current) = current {
-        let contains = match Version::parse(current).dev_commit() {
-            Some(commit) => releases.contains(&release, commit).await,
+        let contains = match build_commit(current) {
+            Some(commit) => releases.contains(&release, &commit).await,
             None => None,
         };
         if !Version::parse(release.version()).replaces(current, contains) {
@@ -526,6 +539,10 @@ mod tests {
         assert!(counter.replaces("0.1.0-dev+f5a10e94", Some(true)));
         assert!(!counter.replaces("0.2.0-dev+abc1234.dirty", Some(true)));
         assert!(!replaces("0.1.0", "0.1.0-dev+abc1234"));
+        // A dev version given without its commit is replaced once the release is known to hold
+        // the commit stamped in the binary.
+        assert!(counter.replaces("0.1.16-dev", Some(true)));
+        assert!(!counter.replaces("0.1.16-dev", None));
         assert_eq!(
             Version::parse("0.1.0-dev+f5a10e94").dev_commit(),
             Some("f5a10e94")
