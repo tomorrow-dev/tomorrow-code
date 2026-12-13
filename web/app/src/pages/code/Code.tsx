@@ -80,7 +80,6 @@ export default function Code() {
   const terminals = () => Object.values(ws.tabs).filter((x) => x.kind === "term").length;
 
   onMount(() => {
-    document.body.classList.add("compact-rail");
     const file = param("file");
     if (file) ws.openFile(file);
     const close = (e: MouseEvent) => {
@@ -107,7 +106,6 @@ export default function Code() {
     document.addEventListener("click", close);
     document.addEventListener("keydown", keys);
     onCleanup(() => {
-      document.body.classList.remove("compact-rail");
       document.removeEventListener("click", close);
       document.removeEventListener("keydown", keys);
     });

@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import { t } from "../i18n";
-import { MAIN, morePages, SETTINGS } from "../nav";
+import { MORE, mainPages, SETTINGS } from "../nav";
 import { href, project } from "../router";
 import { moreOpen, setMoreOpen, setPaletteOpen } from "../ui";
 import { Icon } from "./Icon";
@@ -9,8 +9,8 @@ import { Icon } from "./Icon";
 export function MoreSheet() {
   const close = () => setMoreOpen(false);
   const groups = () => [
-    { label: "", pages: [...MAIN, SETTINGS] },
-    { label: t("nav.more"), pages: morePages(project()) },
+    { label: "", pages: [...mainPages(project()), SETTINGS] },
+    { label: t("nav.more"), pages: MORE },
   ];
   return (
     <Show when={moreOpen()}>

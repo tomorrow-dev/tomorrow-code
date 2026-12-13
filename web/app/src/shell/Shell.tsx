@@ -111,7 +111,8 @@ const typing = (el: EventTarget | null) =>
 function useShortcuts() {
   let chord = 0;
   const onKey = (e: KeyboardEvent) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !typing(e.target)) {
+    // Ctrl K opens the palette from anywhere, a field included, as in every app that has one.
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
       e.preventDefault();
       setPaletteOpen(true);
       return;

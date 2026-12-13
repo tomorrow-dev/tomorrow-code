@@ -33,7 +33,7 @@ export const en: Record<CoreKey, string> = {
   "st.block": "Blocked",
   "st.done": "Delivered",
   "nav.journal": "Journal",
-  "nav.artifacts": "Artifacts",
+  "nav.artifacts": "Published pages",
   "artifacts.empty": "No page published yet. Ask an agent to publish one.",
   "artifacts.pinned": "Pinned",
   "artifacts.open": "Open",

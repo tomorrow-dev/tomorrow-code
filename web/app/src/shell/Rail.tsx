@@ -8,7 +8,7 @@ import type { Project } from "../gen/Project";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectProposal } from "../gen/ProjectProposal";
 import { t } from "../i18n";
-import { MAIN, morePages, NEW_SESSION, type Page, SETTINGS } from "../nav";
+import { MAIN, MORE, NEW_SESSION, type Page, SETTINGS } from "../nav";
 import { http } from "../net";
 import { createResource } from "../resource";
 import { href, navigate, path, project } from "../router";
@@ -262,11 +262,14 @@ export function Rail() {
             </Show>
           }
         />
+        <Show when={project()}>
+          <Link page={MAIN[3] as Page} />
+        </Show>
         <button class="nav-i nav-more" type="button" aria-expanded={moreOpen()} onClick={toggleMore}>
           <Icon name={moreOpen() ? "down" : "right"} />
           <span class="txt">{t("nav.more")}</span>
         </button>
-        <For each={morePages(project())}>
+        <For each={MORE}>
           {(p) => (
             <Show when={moreOpen() || current(p)}>
               <Link page={p} />

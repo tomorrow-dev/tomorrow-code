@@ -1846,55 +1846,6 @@ button.item:hover {
     line-height: 16px;
   }
 }
-/* Rail compact forcé (espace projet : l'écran sert au code). */
-body.compact-rail {
-  --rail: 60px;
-}
-body.compact-rail .rail {
-  padding: var(--sp-3) 10px;
-}
-body.compact-rail .rail-top {
-  flex-direction: column;
-}
-body.compact-rail .ctx,
-body.compact-rail .nav a,
-body.compact-rail .nav-i,
-body.compact-rail .rail-foot a {
-  position: relative;
-  width: 40px;
-  justify-content: center;
-  padding: 0;
-}
-body.compact-rail .ctx .name,
-body.compact-rail .ctx > .i:last-child,
-body.compact-rail .nav .txt,
-body.compact-rail .rail-foot .txt,
-body.compact-rail .nav kbd,
-body.compact-rail .nav .meta,
-body.compact-rail .nav-gap,
-body.compact-rail .nav a.proj .pa,
-body.compact-rail .nav a.add,
-body.compact-rail .nav .row-acts,
-body.compact-rail .grp-set {
-  display: none;
-}
-body.compact-rail .nav-grp {
-  height: 1px;
-  margin: var(--sp-2) var(--sp-1);
-  padding: 0;
-  overflow: hidden;
-  background: var(--border);
-  font-size: 0;
-}
-body.compact-rail .nav .count {
-  position: absolute;
-  top: 2px;
-  right: 0;
-  min-width: 16px;
-  padding: 0 4px;
-  line-height: 16px;
-}
-
 @media (max-width: 640px) {
   :root {
     --fs: 16px;

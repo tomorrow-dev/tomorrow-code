@@ -18,13 +18,9 @@ export function TabBar() {
           <span class="count">{inScopeCounts.waiting()}</span>
         </Show>
       </a>
-      <a
-        class="tab"
-        href={href("/sessions")}
-        aria-current={path() === "/sessions" || path() === "/session" ? "page" : undefined}
-      >
-        <Icon name="layers" />
-        {t("nav.sessions")}
+      <a class="tab" href={href("/work")} aria-current={cur("/work")}>
+        <Icon name="kanban" />
+        {t("nav.work")}
       </a>
       <a class="tab new" href={href(NEW_SESSION.path)} aria-current={cur(NEW_SESSION.path)}>
         <span class="plus-box">
@@ -32,9 +28,13 @@ export function TabBar() {
         </span>
         {t("nav.launch")}
       </a>
-      <a class="tab" href={href("/journal")} aria-current={cur("/journal")}>
-        <Icon name="history" />
-        {t("nav.journal")}
+      <a
+        class="tab"
+        href={href("/sessions")}
+        aria-current={path() === "/sessions" || path() === "/session" ? "page" : undefined}
+      >
+        <Icon name="layers" />
+        {t("nav.sessions")}
       </a>
       <button
         class="tab"

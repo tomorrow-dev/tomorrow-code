@@ -40,11 +40,11 @@ export const MAIN: Page[] = [
   page("view", "/", "nav.view", "page.view.q", "home", "a"),
   page("work", "/work", "nav.work", "page.work.q", "kanban", "w"),
   page("sessions", "/sessions", "nav.sessions", "page.sessions.q", "chat", "e"),
+  page("code", "/code", "nav.code", "page.code.q", "code", "k"),
 ];
 
-/** The workshop pages, under the folded group « More ». Code only inside a project. */
+/** The workshop pages, under the folded group « More ». */
 export const MORE: Page[] = [
-  page("code", "/code", "nav.code", "page.code.q", "code", "k"),
   page("prs", "/pull-requests", "nav.prs", "page.prs.q", "pr", "p"),
   page("capacity", "/capacity", "nav.capacity", "page.capacity.q", "gauge", "c"),
   page("journal", "/journal", "nav.journal", "page.journal.q", "history", "j"),
@@ -75,5 +75,5 @@ export const NEW_SESSION: Page = page("new", "/new", "nav.new_session", "page.ne
 
 export const ALL_PAGES: Page[] = [...MAIN, RUNNING, ...MORE, SETTINGS, NEW_SESSION];
 
-/** The pages of « More » shown in the project in view: Code needs one. */
-export const morePages = (project: string): Page[] => MORE.filter((p) => p.id !== "code" || project);
+/** The main pages shown in the project in view: Code needs one. */
+export const mainPages = (project: string): Page[] => MAIN.filter((p) => p.id !== "code" || project);
