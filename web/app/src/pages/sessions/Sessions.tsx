@@ -128,6 +128,22 @@ function actionsOf(s: Session, name: string): Act[] {
   return out;
 }
 
+/** The actions every picked session offers, each run on all of them; opening stays one at a time. */
+function groupActsOf(group: Session[], name: (s: Session) => string): Act[] {
+  const each = group.map((s) => actionsOf(s, name(s)).filter((a) => !a.href));
+  const first = each[0] ?? [];
+  return first
+    .filter((a) => each.every((acts) => acts.some((b) => b.id === a.id)))
+    .map((a) => ({
+      ...a,
+      label: `${a.label} (${group.length})`,
+      keys: undefined,
+      run: () => {
+        for (const acts of each) acts.find((b) => b.id === a.id)?.run();
+      },
+    }));
+}
+
 /** Text as the filter compares it: lower case, without accents. */
 const fold = (text: string) =>
   text
@@ -236,13 +252,14 @@ function Line(props: {
   title: string;
   retried?: number;
   selected: boolean;
+  picked: boolean;
   menu: ReturnType<ReturnType<typeof useActionMenu<Session>>["on"]>;
 }) {
   const s = () => props.s;
   const p = () => state.projects.find((x) => x.id === s().project);
   const label = () => t(`sessions.s.${s().state}` as Key);
   return (
-    <div class="ses-row" data-id={s().id} {...props.menu}>
+    <div class="ses-row" classList={{ picked: props.picked }} data-id={s().id} {...props.menu}>
       <Row
         title={props.title}
         status={<span class={`st ${ST[s().state]}`} role="img" aria-label={label()} title={label()} />}
@@ -413,10 +430,43 @@ export default function Sessions() {
         ? "empty"
         : "list";
 
+  /** Ctrl or Cmd + click picks a line, Shift + click the run from the last picked; Escape lets go. */
+  const [picked, setPicked] = createSignal<ReadonlySet<string>>(new Set());
+  let anchor: string | null = null;
+  const onPickClick = (e: MouseEvent) => {
+    if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    const el = (e.target as Element).closest<HTMLElement>(".ses-row[data-id]");
+    const rows = list();
+    const at = el ? rows.findIndex((s) => s.id === el.dataset.id) : -1;
+    if (at < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = (rows[at] as Session).id;
+    const next = new Set(picked());
+    const from = anchor ? rows.findIndex((s) => s.id === anchor) : -1;
+    if (e.shiftKey && from >= 0)
+      for (const s of rows.slice(Math.min(from, at), Math.max(from, at) + 1)) next.add(s.id);
+    else if (!next.delete(id)) next.add(id);
+    anchor = id;
+    setPicked(next);
+  };
+  const onPickKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && picked().size > 0) setPicked(new Set<string>());
+  };
+  /** The menu of a picked line acts on the whole selection. */
+  const menuActs = (s: Session) => {
+    const group = picked().has(s.id) ? list().filter((x) => picked().has(x.id)) : [];
+    return group.length > 1 ? groupActsOf(group, title) : actionsOf(s, title(s));
+  };
+
   const pick = (v: View | "planned" | null) => setParam("filter", v === view() ? null : v);
 
   return (
-    <main class="page pg-sessions">
+    <main
+      class="page pg-sessions"
+      ref={(el) => el.addEventListener("click", onPickClick, true)}
+      onKeyDown={onPickKey}
+    >
       <PageHeader
         title={t("nav.sessions")}
         action={
@@ -508,6 +558,7 @@ export default function Sessions() {
                       title={title(s)}
                       retried={folded().count.get(s.id)}
                       selected={param("s") === s.id}
+                      picked={picked().has(s.id)}
                       menu={menu.on(s)}
                     />
                     <Show when={view() === "running"}>
@@ -557,7 +608,7 @@ export default function Sessions() {
         <div ref={end} />
       </div>
       <Show when={menu.menu()}>
-        {(m) => <ActionMenu at={m()} acts={actionsOf(m().of, title(m().of))} close={menu.close} />}
+        {(m) => <ActionMenu at={m()} acts={menuActs(m().of)} close={menu.close} />}
       </Show>
       <TipOfDay place="sessions" />
     </main>

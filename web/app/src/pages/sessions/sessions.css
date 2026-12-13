@@ -61,6 +61,9 @@
 .pg-sessions .ses-row {
   display: contents;
 }
+.pg-sessions .ses-row.picked .ui-row {
+  background: var(--acc-bg);
+}
 .pg-sessions .ui-row .st {
   flex: none;
 }
