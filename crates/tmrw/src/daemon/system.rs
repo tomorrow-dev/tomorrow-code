@@ -277,6 +277,29 @@ pub(super) enum SandboxChange {
     Mode(SandboxMode),
     Strict(bool),
     Exclude(String),
+    /// `projects.<root>.sandbox`: `off` or back `on`.
+    ProjectOff(String, bool),
+}
+
+/// Whether the user set the project at `root` to `sandbox: "off"` in `tmrw.jsonc`.
+pub(super) fn project_sandbox_off(root: &str) -> bool {
+    let Ok(dirs) = tmrw_config::Dirs::from_env() else {
+        return false;
+    };
+    std::fs::read_to_string(dirs.config().join("tmrw.jsonc"))
+        .ok()
+        .and_then(|text| {
+            serde_json::from_str::<serde_json::Value>(&tmrw_config::jsonc_to_json(&text)).ok()
+        })
+        .and_then(|settings| {
+            settings
+                .get("projects")?
+                .get(root)?
+                .get("sandbox")?
+                .as_str()
+                .map(|mode| mode == "off")
+        })
+        .unwrap_or(false)
 }
 
 /// Writes `change` in the user's `tmrw.jsonc`, keeping its comments.
@@ -314,6 +337,12 @@ fn change_sandbox_in(file: &Path, change: SandboxChange) -> Result<(), String> {
             set("autoAllowBashIfSandboxed", json!(auto))?;
         }
         SandboxChange::Strict(strict) => set("allowUnsandboxedCommands", json!(!strict))?,
+        SandboxChange::ProjectOff(root, off) => document
+            .set(
+                &["projects", root.as_str(), "sandbox"],
+                &json!(if off { "off" } else { "on" }),
+            )
+            .map_err(|error| format!("{}: {error}", file.display()))?,
         SandboxChange::Exclude(pattern) => {
             let pattern = pattern.trim().to_owned();
             if pattern.is_empty() {

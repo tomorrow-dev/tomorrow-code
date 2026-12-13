@@ -1374,6 +1374,8 @@ pub struct Project {
     pub guard: String,
     /// The level of autonomy in force: what the permissions, the guard and the merge say together.
     pub level: AutonomyChoice,
+    /// `projects.<path>.sandbox: "off"` of the user's `tmrw.jsonc`: no light sandbox for its sessions.
+    pub sandbox_off: bool,
     /// Where the tickets of the project live; `None` when it has no source.
     pub ticket_source: TicketSource,
     /// `owner/name` on GitHub, when the project has a remote.
@@ -1884,6 +1886,11 @@ pub enum Command {
     ArchiveProject {
         project: String,
         archived: bool,
+    },
+    /// The light sandbox of a project's sessions, off or back on, in the user's `tmrw.jsonc`.
+    SetProjectSandbox {
+        project: String,
+        off: bool,
     },
     /// The color, budget and places of a group; `None` leaves each to the user.
     SetGroup {

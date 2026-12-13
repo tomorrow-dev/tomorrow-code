@@ -2037,9 +2037,12 @@ impl Backend for DaemonBackend {
                 if let Some(card) = self.card(&id) {
                     known_model(&card.cwd, &model)?;
                 }
-                if self.jobs.command(&id, &tmrw_core::Command::Model {
-                    model: model.clone(),
-                }) {
+                if self.jobs.command(
+                    &id,
+                    &tmrw_core::Command::Model {
+                        model: model.clone(),
+                    },
+                ) {
                     Ok(None)
                 } else if self.card(&id).is_some() {
                     // Not running: it starts again from its journal with the model.
@@ -2949,6 +2952,13 @@ impl Backend for DaemonBackend {
             }
             Command::DetachProject { group, project } => {
                 self.registry_change(|registry, _| registry.detach(&group, &project))
+            }
+            Command::SetProjectSandbox { project, off } => {
+                super::system::change_sandbox(super::system::SandboxChange::ProjectOff(
+                    project, off,
+                ))
+                .map_err(Rejected::new)?;
+                Ok(None)
             }
             Command::ArchiveProject { project, archived } => {
                 self.registry_change(|registry, _| registry.archive(&project, archived))
@@ -4518,6 +4528,7 @@ fn project(path: &str) -> Project {
         pilot: tmrw_web_types::Pilot::default(),
         autonomy: autonomy(root),
         guard: guard_profile(root),
+        sandbox_off: super::system::project_sandbox_off(path),
         level: super::level::wire(super::level::in_force(root)),
         ticket_source: TicketSource::None,
         repo: None,

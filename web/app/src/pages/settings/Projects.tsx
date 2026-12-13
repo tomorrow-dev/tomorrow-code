@@ -23,8 +23,16 @@ const archive = (id: string) =>
     undo: () => refusalQuiet({ cmd: "archive_project", project: id, archived: false }),
   });
 
+const setSandbox = (id: string, off: boolean) =>
+  void act({
+    label: t(off ? "prj.sandbox_offed" : "prj.sandbox_oned", { name: projectName(id) }),
+    target: `project:${id}:sandbox`,
+    run: () => refusalQuiet({ cmd: "set_project_sandbox", project: id, off }),
+    undo: () => refusalQuiet({ cmd: "set_project_sandbox", project: id, off: !off }),
+  });
+
 /** The « … » of a project: what is rarely done to it. */
-function Menu(props: { id: string }) {
+function Menu(props: { id: string; sandboxOff: boolean }) {
   const [open, setOpen] = createSignal(false);
   let root: HTMLDivElement | undefined;
   dismissable(
@@ -46,6 +54,19 @@ function Menu(props: { id: string }) {
       </button>
       <Show when={open()}>
         <div class="ui-sel-m" role="menu">
+          <button
+            class="ui-sel-o"
+            type="button"
+            role="menuitem"
+            title={t("prj.sandbox_h")}
+            onClick={() => {
+              setOpen(false);
+              setSandbox(props.id, !props.sandboxOff);
+            }}
+          >
+            <Icon name="shield" />
+            <span>{t(props.sandboxOff ? "prj.sandbox_on" : "prj.sandbox_off")}</span>
+          </button>
           <button
             class="ui-sel-o"
             type="button"
@@ -105,7 +126,7 @@ export function ProjectsSection() {
               <a class="btn sm ghost" href={href("/", p.id)}>
                 {t("set.open")}
               </a>
-              <Menu id={p.id} />
+              <Menu id={p.id} sandboxOff={p.sandbox_off} />
             </SetRow>
           )}
         </For>

@@ -18,6 +18,10 @@ guard: string,
  */
 level: AutonomyChoice, 
 /**
+ * `projects.<path>.sandbox: "off"` of the user's `tmrw.jsonc`: no light sandbox for its sessions.
+ */
+sandbox_off: boolean, 
+/**
  * Where the tickets of the project live; `None` when it has no source.
  */
 ticket_source: TicketSource, 
