@@ -49,6 +49,9 @@ export const fr = {
   "delivery.k.quota": "Quota",
   "prs.tune": "Régler",
   "prs.session": "Session",
+  "prs.a.open": "Ouvrir",
+  "prs.a.copy": "Copier le numéro",
+  "prs.a.copied": "Numéro copié",
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
@@ -102,4 +105,7 @@ export const en: Record<keyof typeof fr, string> = {
   "delivery.k.quota": "Quota",
   "prs.tune": "Tune",
   "prs.session": "Session",
+  "prs.a.open": "Open",
+  "prs.a.copy": "Copy the number",
+  "prs.a.copied": "Number copied",
 };
