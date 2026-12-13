@@ -613,6 +613,7 @@ mod tests {
                     id: String::new(),
                     text: "Which?".into(),
                     options: vec!["A".into(), "B".into()],
+                    previews: None,
                 },
             },
         );

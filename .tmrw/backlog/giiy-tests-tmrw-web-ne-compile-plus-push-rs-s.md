@@ -1,7 +1,7 @@
 ---
 id: giiy
 title: "Tests · tmrw-web ne compile plus : push.rs sans le champ previews de Question"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 ---
