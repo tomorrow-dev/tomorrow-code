@@ -1380,6 +1380,25 @@
   font-size: var(--fs-xs);
   cursor: pointer;
 }
+.gr-link {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted, inherit);
+  cursor: grab;
+  touch-action: none;
+}
+.gr-drag {
+  position: fixed;
+  z-index: var(--z-menu);
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: var(--fs-xs);
+  pointer-events: none;
+}
 .gr-sub {
   overflow: hidden;
   font-size: var(--fs-xs);

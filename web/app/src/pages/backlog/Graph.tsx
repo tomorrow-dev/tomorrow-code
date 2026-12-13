@@ -1,7 +1,10 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { send } from "../../data";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import { type Key, t } from "../../i18n";
+import { toast } from "../../ui";
 import { Empty } from "../../ui/Empty";
+import { plainText } from "../session/md";
 import { buildGraph, type GraphNode, indented, type NodeState } from "./graph";
 
 const W = 220;
@@ -58,6 +61,34 @@ export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogIt
     const run = s.findIndex((x) => x.state === "running" || x.state === "waiting_decision");
     return run < 0 ? null : t("wg.step", { n: run + 1, total: s.length, what: s[run]?.title ?? "" });
   };
+  /** Drawing an arrow from one ticket to another: the second then waits for the first, undoable for 30 s. */
+  const [drag, setDrag] = createSignal<{ from: BacklogItem; x: number; y: number } | null>(null);
+  const link = async (from: BacklogItem, to: BacklogItem) => {
+    if (from.id === to.id || to.after.includes(from.id) || from.project !== to.project) return;
+    const was = to.after;
+    const go = (after: string[]) => send({ cmd: "backlog_set_after", project: to.project, id: to.id, after });
+    if (!(await go([...was, from.id]))) return;
+    toast(t("wg.linked", { a: plainText(to.title), b: plainText(from.title) }), {
+      ms: 30_000,
+      undo: () => void go(was).then((ok) => ok && toast(t("kb.undone"))),
+    });
+  };
+  const startDrag = (from: BacklogItem, e: PointerEvent) => {
+    e.preventDefault();
+    setDrag({ from, x: e.clientX, y: e.clientY });
+    const move = (m: PointerEvent) => setDrag({ from, x: m.clientX, y: m.clientY });
+    const up = (u: PointerEvent) => {
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      setDrag(null);
+      const id = document.elementFromPoint(u.clientX, u.clientY)?.closest<HTMLElement>("[data-item]")
+        ?.dataset.item;
+      const to = props.items.find((i) => i.id === id);
+      if (to) void link(from, to);
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  };
   const ready = () => graph().nodes.filter((n) => n.ready).length;
 
   const Node = (p: { n: GraphNode }) => (
@@ -80,6 +111,17 @@ export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogIt
             onClick={() => toggle(p.n.item.id)}
           >
             {p.n.item.steps.filter((s) => s.state === "done").length}/{p.n.item.steps.length}
+          </button>
+        </Show>
+        <Show when={p.n.state !== "done"}>
+          <button
+            type="button"
+            class="gr-link"
+            title={t("wg.link")}
+            aria-label={t("wg.link")}
+            onPointerDown={(e) => startDrag(p.n.item, e)}
+          >
+            →
           </button>
         </Show>
       </div>
@@ -131,6 +173,13 @@ export default function Graph(props: { items: BacklogItem[]; open: (i: BacklogIt
           </For>
         </div>
       </div>
+      <Show when={drag()}>
+        {(d) => (
+          <div class="gr-drag" style={{ left: `${d().x + 8}px`, top: `${d().y + 8}px` }}>
+            {t("wg.link_from", { title: plainText(d().from.title) })}
+          </div>
+        )}
+      </Show>
       <ul class="gr-m">
         <For each={indented(graph())}>
           {(r) => (
