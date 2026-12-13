@@ -5,7 +5,7 @@ import { queue } from "../decisions";
 import { plainDate, planName, projectName, when } from "../format";
 import type { History } from "../gen/History";
 import type { JournalHit } from "../gen/JournalHit";
-import { type Key, locale, say, setLocale, t } from "../i18n";
+import { type Key, locale, say, t } from "../i18n";
 import { effortName, modelPick, PRESETS } from "../models";
 import { ALL_PAGES } from "../nav";
 import { http } from "../net";
@@ -189,7 +189,10 @@ export default function Palette() {
       rare: true,
       label: t("palette.language", { name: locale() === "fr" ? "English" : "Français" }),
       hint: "",
-      run: () => void setLocale(locale() === "fr" ? "en" : "fr", true),
+      run: () =>
+        void import("../pages/settings/Settings").then((m) =>
+          m.pickLanguage(locale() === "fr" ? "en" : "fr"),
+        ),
     },
     ...state.sessions.map((s) => ({
       group: t("palette.sessions"),

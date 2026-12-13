@@ -132,8 +132,8 @@ function Placed(props: { section: Section; children?: JSX.Element; after?: JSX.E
   );
 }
 
-/** The language, once: this screen at once, and what I write everywhere else from the next start. */
-function pickLanguage(next: Locale): void {
+/** The language, once: this screen at once, and the daemon's setting, which every client follows. */
+export function pickLanguage(next: Locale): void {
   const was = locale();
   void act({
     label: t("settings.saved", { title: t("set.lang") }),

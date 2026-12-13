@@ -71,18 +71,18 @@ export type Namespace = keyof typeof NAMESPACES;
 
 const STORAGE = "tmrw.locale";
 
-/** Before the first snapshot: the choice kept on this device, else the language of the browser. */
+/** Before the first snapshot: the daemon's language cached on this device, else the language of the browser. */
 const initial = (): Locale => {
   const saved = localStorage.getItem(STORAGE);
   if (saved === "fr" || saved === "en") return saved;
   return navigator.language.startsWith("fr") ? "fr" : "en";
 };
 
-/** The language of the person, as the snapshot gives it; a choice made on this device keeps priority. */
+/** The language of the person, as the snapshot gives it: the daemon's setting wins, this device only caches it. */
 export async function adoptLanguage(language: string): Promise<void> {
-  const saved = localStorage.getItem(STORAGE);
-  if (saved === "fr" || saved === "en") return;
-  if ((language === "fr" || language === "en") && language !== locale()) await setLocale(language);
+  if (language !== "fr" && language !== "en") return;
+  if (language !== locale()) await setLocale(language, true);
+  else localStorage.setItem(STORAGE, language);
 }
 
 const [locale, setLocaleSignal] = createSignal<Locale>("en");
