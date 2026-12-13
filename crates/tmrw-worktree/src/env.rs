@@ -228,6 +228,59 @@ impl Preparations {
     }
 }
 
+/// A command run in the environment of the project at `root`: through `mise exec --` when mise is
+/// found and the project declares tools, otherwise with the `PATH` of the user's login shell (read
+/// once), since a daemon under systemd does not see the tools installed for the user.
+#[must_use]
+pub fn project_command(root: &Path, program: &str) -> std::process::Command {
+    let declares = root.ancestors().any(|dir| {
+        ["mise.toml", ".mise.toml", ".tool-versions"]
+            .iter()
+            .any(|name| dir.join(name).is_file())
+    });
+    let mut command = match find_mise().filter(|_| declares) {
+        Some(mise) => {
+            let mut command = std::process::Command::new(mise);
+            command.args(["exec", "--", program]);
+            command
+        }
+        None => std::process::Command::new(program),
+    };
+    if let Some(path) = login_path() {
+        command.env("PATH", path);
+    }
+    command.current_dir(root);
+    command
+}
+
+/// mise on `PATH` or where its installer puts it.
+fn find_mise() -> Option<PathBuf> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    std::env::split_paths(&path)
+        .chain(home.iter().flat_map(|home| {
+            [home.join(".local/bin"), home.join(".local/share/mise/bin")]
+        }))
+        .map(|dir| dir.join("mise"))
+        .find(|mise| mise.is_file())
+}
+
+/// The `PATH` of the user's login shell, asked once.
+fn login_path() -> Option<&'static str> {
+    static PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_owned());
+        let output = std::process::Command::new(shell)
+            .args(["-lc", "echo $PATH"])
+            .stdin(std::process::Stdio::null())
+            .output()
+            .ok()?;
+        let path = String::from_utf8_lossy(&output.stdout).lines().last()?.trim().to_owned();
+        (output.status.success() && !path.is_empty()).then_some(path)
+    })
+    .as_deref()
+}
+
 fn on_path(tool: &str) -> bool {
     std::env::var_os("PATH")
         .is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(tool).is_file()))
@@ -236,6 +289,19 @@ fn on_path(tool: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_project_command_without_mise_runs_with_the_login_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = project_command(dir.path(), "sh")
+            .args(["-c", "pwd"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert!(String::from_utf8_lossy(&output.stdout).trim().ends_with(
+            dir.path().file_name().unwrap().to_str().unwrap()
+        ));
+    }
 
     #[test]
     fn reads_the_declared_steps_and_keys_on_the_lockfiles() {

@@ -14,7 +14,7 @@ mod pool;
 mod service;
 mod settings;
 
-pub use env::{Prepared, Preparations, SharedEnv};
+pub use env::{Prepared, Preparations, SharedEnv, project_command};
 pub use git::{git, repository};
 pub use overlap::Overlap;
 pub use pool::Slot;

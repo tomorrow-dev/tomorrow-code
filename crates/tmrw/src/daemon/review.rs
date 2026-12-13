@@ -211,16 +211,11 @@ pub(super) enum Proof {
 }
 
 impl Proof {
-    /// Runs `command` with the tools of the project: the shims of `mise` before the `PATH` of
-    /// the daemon, as the sessions find them.
+    /// Runs `command` in the environment of the project (`mise exec`, or the `PATH` of the
+    /// login shell), as the sessions find its tools.
     pub(super) fn run(command: &str, worktree: &Path, env: &[(String, String)]) -> Self {
-        let mut shell = Command::new("sh");
-        shell.arg("-c").arg(command).current_dir(worktree);
-        if !env.iter().any(|(name, _)| name == "PATH")
-            && let Some(path) = tool_path()
-        {
-            shell.env("PATH", path);
-        }
+        let mut shell = tmrw_worktree::project_command(worktree, "sh");
+        shell.arg("-c").arg(command);
         match shell
             .envs(env.iter().map(|(name, value)| (name, value)))
             .output()
@@ -237,20 +232,6 @@ impl Proof {
             Err(_) => Self::Fails,
         }
     }
-}
-
-/// The `PATH` of the daemon behind the shims of `mise`, when the machine has them.
-fn tool_path() -> Option<String> {
-    let data = std::env::var_os("MISE_DATA_DIR")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share/mise"))
-        })?;
-    let shims = data.join("shims");
-    shims.is_dir().then(|| {
-        let path = std::env::var("PATH").unwrap_or_default();
-        format!("{}:{path}", shims.display())
-    })
 }
 
 /// The command the shell says it does not know (`sh: 1: pnpm: not found`, `bash: pnpm: command
@@ -687,9 +668,8 @@ pub(super) fn bring_base(worktree: &Path) -> BaseMerge {
                     let dir = Path::new(path)
                         .parent()
                         .map_or_else(|| worktree.to_path_buf(), |dir| worktree.join(dir));
-                    let output = Command::new(install[0])
+                    let output = tmrw_worktree::project_command(&dir, install[0])
                         .args(&install[1..])
-                        .current_dir(&dir)
                         .output()
                         .map_err(|error| format!("{}: {error}", install[0]))?;
                     if output.status.success() {
