@@ -43,6 +43,9 @@ struct Pilot {
     /// The members of each batch still to start, in order: one at a time, after the previous one
     /// left the flight (ADR 0023: same files, failure isolated, so no `depends_on`).
     batches: Vec<VecDeque<(String, Vec<String>)>>,
+    /// The items a question or an irreversible action waits on: each holds only itself
+    /// (« une question n'arrête que son élément »), without a place, and is not filed again.
+    asked: BTreeSet<String>,
 }
 
 /// Why `advance` filed nothing when no item is open at all.
@@ -98,17 +101,58 @@ impl Pilot {
             idle: String::new(),
             asleep: false,
             batches: Vec::new(),
+            asked: BTreeSet::new(),
         }
     }
 
+    /// Whether `entry` waits on the person: a question with no delay after which its
+    /// recommendation applies, or an irreversible action.
+    fn waits(entry: &InboxEntry) -> bool {
+        (matches!(entry.kind, InboxKind::Question | InboxKind::Framing) && entry.due_at.is_none())
+            || (!entry.reversible && !matches!(entry.kind, InboxKind::Notice | InboxKind::Merge))
+    }
+
+    /// The item of this pilot `entry` is about: its mission, its node, or the node whose
+    /// session asked it.
+    fn item_of(&self, entry: &InboxEntry, graph: &TaskGraph) -> Option<String> {
+        let mission = entry.question["mission"].as_str().map(str::to_owned);
+        let node = entry.question["node"]
+            .as_i64()
+            .and_then(|id| graph.node(tmrw_store::NodeId(id)))
+            .and_then(|node| node.ticket.clone());
+        let session = || {
+            graph
+                .nodes()
+                .find(|node| node.session_id.as_deref() == Some(entry.session.0.as_str()))
+                .and_then(|node| node.ticket.clone())
+        };
+        mission
+            .filter(|ticket| self.owns(ticket))
+            .or_else(|| node.filter(|ticket| self.owns(ticket)))
+            .or_else(|| session().filter(|ticket| self.owns(ticket)))
+    }
+
+    /// The items of this pilot that wait on the person (`pending`).
+    fn asked_items(&self, graph: &TaskGraph, pending: &[InboxEntry]) -> BTreeSet<String> {
+        let root = self.root.to_string_lossy();
+        pending
+            .iter()
+            .filter(|entry| entry.project == root && Self::waits(entry))
+            .filter_map(|entry| self.item_of(entry, graph))
+            .collect()
+    }
+
     /// Why this pilot stops: a question or an irreversible action of its project that waits
-    /// (`pending`), an item that keeps failing, the quota (`quota`).
+    /// (`pending`) and is about no item (one about an item holds only that item), an item that
+    /// keeps failing, the quota (`quota`).
     fn stop(&self, graph: &TaskGraph, pending: &[InboxEntry], quota: Option<&str>) -> Option<Stop> {
         if let Some(why) = super::source_conflict(&self.root) {
             return Some(Stop::Sources(why));
         }
         let root = self.root.to_string_lossy();
-        let mine = pending.iter().filter(|entry| entry.project == root);
+        let mine = pending
+            .iter()
+            .filter(|entry| entry.project == root && self.item_of(entry, graph).is_none());
         // A question whose recommendation applies by itself after its delay does not stop the pilot.
         if mine.clone().any(|entry| {
             matches!(entry.kind, InboxKind::Question | InboxKind::Framing) && entry.due_at.is_none()
@@ -225,7 +269,7 @@ impl Pilot {
             }
             if !matches!(node.state, NodeState::Done | NodeState::Failed) {
                 busy.insert(ticket.clone());
-                if !releases_place(node) {
+                if !releases_place(node) && !self.asked.contains(&ticket) {
                     holding.insert(ticket.clone());
                 }
             }
@@ -280,7 +324,12 @@ impl Pilot {
             free
         };
         // The limit of items in progress holds back the pilot, not the person who asked for one.
-        let free = match TrackedStore::open(&self.root).wip_room(places, holding.len()) {
+        let asked: Vec<&str> = self
+            .asked
+            .iter()
+            .filter_map(|ticket| tracked_item(ticket).map(|(_, id)| id))
+            .collect();
+        let free = match TrackedStore::open(&self.root).wip_room(places, holding.len(), &asked) {
             Ok(room) if tracked && !go => free.min(room),
             _ => free,
         };
@@ -346,6 +395,7 @@ impl Pilot {
         let waiting: Vec<&Ticket> = open
             .iter()
             .copied()
+            .filter(|ticket| !self.asked.contains(&reference(ticket)))
             .filter(|ticket| match filed.get(&reference(ticket)) {
                 None => true,
                 Some(NodeState::Failed) if busy.contains(&reference(ticket)) => false,
@@ -1082,6 +1132,7 @@ impl Pilots {
             let group = (lane.group_go)(&root).filter(|group| !served.contains(group));
             let go = (lane.go)(&root) || group.is_some();
             let stop = pilot.stop(graph, lane.pending, lane.quota);
+            pilot.asked = pilot.asked_items(graph, lane.pending);
             if self.stops.get(&root) != stop.as_ref() {
                 match &stop {
                     Some(stop) => self.stops.insert(root.clone(), stop.clone()),

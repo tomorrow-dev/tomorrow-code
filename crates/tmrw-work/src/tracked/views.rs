@@ -222,13 +222,21 @@ impl TrackedStore {
     }
 
     /// How many items the pilot may still start: the limit less the items in progress (`doing`; a
-    /// `blocked` one waits for the person and takes no place), and less `in_flight` when it is more.
-    pub fn wip_room(&self, parallel: usize, in_flight: usize) -> Result<usize, Error> {
+    /// `blocked` one, or one of `asked` that waits on a question of the person, takes no place),
+    /// and less `in_flight` when it is more.
+    pub fn wip_room(
+        &self,
+        parallel: usize,
+        in_flight: usize,
+        asked: &[&str],
+    ) -> Result<usize, Error> {
         let limit = self.wip_limit(parallel)?.limit as usize;
         let taken = self
             .items()?
             .iter()
-            .filter(|item| item.status == super::Status::Doing)
+            .filter(|item| {
+                item.status == super::Status::Doing && !asked.contains(&item.id.as_str())
+            })
             .count();
         Ok(limit.saturating_sub(taken.max(in_flight)))
     }

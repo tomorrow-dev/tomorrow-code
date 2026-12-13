@@ -731,3 +731,92 @@ fn a_modified_project_folder_names_its_files_and_delivers_once_put_aside() {
     let stash = git(&bench.root, &["stash", "list"]).unwrap();
     assert!(stash.contains("put aside before delivering"), "{stash}");
 }
+
+/// 13. A step asks the person something with no delay (seen on brained: « pilot stopped: a
+/// question waits for you »). The question holds only its item, without a place: the pilot goes
+/// on with the others and never files the asked item again.
+#[tokio::test]
+async fn a_question_on_one_item_holds_only_that_item() {
+    let mut bench = Bench::new();
+    let first = bench.item("Delivered first", &[]);
+    bench.store().set_status(&first, Status::Done).unwrap();
+    let asked = bench.item("Asked", &[]);
+    let free = bench.item("Free", &[]);
+    let step = bench.file(&asked);
+    let journal = Journal::open(&bench.journal).unwrap();
+    journal
+        .record_inbox(&InboxEntry {
+            id: "q".into(),
+            session: SessionId(bench.node(step).session_id.unwrap()),
+            project: bench.root.display().to_string(),
+            kind: InboxKind::Question,
+            question: json!({ "text": "SQLite or files?", "options": ["SQLite", "files"] }),
+            recommendation: None,
+            reversible: false,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: 1,
+            updated_at: 1,
+        })
+        .unwrap();
+    let pending = journal.inbox_pending(0, 500).unwrap().entries;
+    let lane = super::super::pilot::Lane {
+        runs: &|_, _| true,
+        places: &|_| 1,
+        order: &|_| Vec::new(),
+        go: &|_| false,
+        group_go: &|_| None,
+        held: &|_| None,
+        pending: &pending,
+        quota: None,
+    };
+    for _ in 0..2 {
+        let stops = bench
+            .executor
+            .pilots
+            .advance(&mut bench.executor.graph, &lane)
+            .await
+            .unwrap();
+        assert!(
+            stops.iter().all(|(_, stop)| stop.is_none()),
+            "the pilot goes on: {stops:?}"
+        );
+    }
+    let tickets = |id: &str| {
+        let ticket = bench.ticket(id);
+        bench
+            .executor
+            .graph
+            .nodes()
+            .filter(|node| node.ticket.as_deref() == Some(ticket.as_str()))
+            .count()
+    };
+    assert_eq!(tickets(&free), 1, "the free item takes the place");
+    assert_eq!(
+        tickets(&asked),
+        1,
+        "the asked item waits, never filed again"
+    );
+
+    // A question about no item still stops the pilot of the project.
+    let mut general = pending[0].clone();
+    general.session = SessionId("someone".into());
+    let stops = bench
+        .executor
+        .pilots
+        .advance(
+            &mut bench.executor.graph,
+            &super::super::pilot::Lane {
+                pending: &[general],
+                ..lane
+            },
+        )
+        .await
+        .unwrap();
+    assert!(
+        stops.iter().any(|(_, stop)| stop.is_some()),
+        "a question of the project: {stops:?}"
+    );
+}
