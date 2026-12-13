@@ -237,6 +237,10 @@ export default function List(props: {
   picked: Set<string>;
   opened: string | null;
   open: (i: BacklogItem) => void;
+  /** The section a dragged line hovers, where it would land. */
+  over: BacklogColumn | null;
+  /** Starts dragging a line to another section. */
+  onPointerDown: (e: PointerEvent) => void;
   showDone: boolean;
   toggleDone: () => void;
   showProject: boolean;
@@ -245,11 +249,15 @@ export default function List(props: {
 }) {
   const menu = useActionMenu<BacklogItem>((item) => actionsOf(item, () => props.open(item)));
   return (
-    <div class="wk-list wk-scroll">
+    <div class="wk-list wk-scroll" onPointerDown={(e) => props.onPointerDown(e)}>
       {props.children}
       <For each={props.sections}>
         {(c) => (
-          <section aria-label={t(props.label[c])}>
+          <section
+            aria-label={t(props.label[c])}
+            data-col={c}
+            classList={{ "wk-drop": true, target: props.over === c }}
+          >
             <header class="wk-sec">
               <b>{t(props.label[c])}</b>
               <span class="muted">{props.count(c)}</span>

@@ -1510,3 +1510,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+.wk-drop.target {
+  background: var(--hover);
+}

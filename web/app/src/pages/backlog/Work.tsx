@@ -357,7 +357,7 @@ export default function Work() {
 
   /** The column under the pointer. */
   const hit = (x: number, y: number): BacklogColumn | null => {
-    const col = document.elementFromPoint(x, y)?.closest<HTMLElement>(".wk-col")?.dataset.col;
+    const col = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-col]")?.dataset.col;
     return BOARD.find((c) => c === col) ?? null;
   };
 
@@ -613,7 +613,7 @@ export default function Work() {
   let stop: (() => void) | undefined;
   onCleanup(() => stop?.());
   const onPointerDown = (e: PointerEvent) => {
-    const el = (e.target as Element).closest<HTMLElement>(".wk-card[data-id]");
+    const el = (e.target as Element).closest<HTMLElement>(".wk-card[data-id], .wk-line[data-id]");
     if (!el || e.button !== 0 || e.pointerType === "touch") return;
     if ((e.target as Element).closest("a")) return;
     const item = loaded().find((i) => i.id === el.dataset.id);
@@ -970,7 +970,9 @@ export default function Work() {
                 more={(c) => board.more(c)}
                 current={current()}
                 picked={picked()}
-                open={openItem}
+                open={open}
+                over={over()}
+                onPointerDown={onPointerDown}
                 opened={opened()?.id ?? null}
                 showDone={showDone()}
                 toggleDone={() => setShowDone((d) => !d)}
