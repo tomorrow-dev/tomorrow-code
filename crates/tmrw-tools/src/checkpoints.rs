@@ -1200,6 +1200,28 @@ mod tests {
         assert_eq!(checkpoints.undo().unwrap(), None);
     }
 
+    #[tokio::test]
+    async fn a_tool_over_a_tree_of_several_gigabytes_answers_in_under_five_seconds() {
+        let project = Project::new();
+        let set_len = |name: &str, len: u64| {
+            let file = std::fs::File::create(project.path(name)).unwrap();
+            file.set_len(len).unwrap();
+        };
+        // Sparse files: gigabytes to read, no disk taken.
+        set_len("huge.bin", 4 * 1024 * 1024 * 1024);
+        std::fs::create_dir(project.path("data")).unwrap();
+        for i in 0..1000 {
+            set_len(&format!("data/{i}.bin"), 2 * 1024 * 1024 - 1);
+        }
+        let checkpoints = Arc::new(project.checkpoints("s1"));
+        let tool = Checkpointed::new(Touch, checkpoints.clone());
+
+        checkpoints.begin_turn();
+        let started = std::time::Instant::now();
+        tool.call(json!({})).await.unwrap();
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
+
     #[test]
     fn a_file_changed_while_the_snapshot_is_taken_is_put_back_from_its_before_image() {
         let project = Project::new();
