@@ -2107,5 +2107,54 @@ fn a_project_merges_alone_only_once_its_level_says_so() {
     assert!(bench.on_main(&alone));
 }
 
+/// 49. exy7: a session met a 401 (the login of the machine expired) and its item was blocked, as
+///     every item after it would be: the pilot pauses and says why, the step waits as it is.
+#[test]
+fn a_failure_of_the_machine_pauses_the_pilot_and_blocks_no_item() {
+    let mut bench = Bench::new();
+    let id = bench.item("Login", &[]);
+    let step = bench.file(&id);
+    bench.end(
+        step,
+        false,
+        Some("exit code 1: API Error: 401 {\"type\":\"authentication_error\"}"),
+    );
+    assert_eq!(bench.node(step).state, NodeState::Ready, "waits as it is");
+    let modes = super::super::autopilot::ModesFile::new(bench.journal.parent().unwrap()).load();
+    assert!(!modes.on(&bench.root.display().to_string()), "pilot paused");
+    assert_ne!(bench.status(&id), Status::Blocked);
+    let notices: Vec<String> = Journal::open(&bench.journal)
+        .unwrap()
+        .inbox_pending(0, 500)
+        .unwrap()
+        .entries
+        .into_iter()
+        .filter(|entry| entry.kind == InboxKind::Notice)
+        .filter_map(|entry| entry.question["notice"].as_str().map(str::to_owned))
+        .collect();
+    assert!(
+        notices.iter().any(|notice| notice.contains("401")),
+        "{notices:?}"
+    );
+}
+
+/// 50. exy7: the mark of a session that failed at once outlived the success that followed, so a
+///     second failure at once, hours later, blocked the item: a success clears it.
+#[test]
+fn a_success_clears_the_mark_of_a_session_that_failed_at_once() {
+    let mut bench = Bench::new();
+    let id = bench.item("Flaky", &[]);
+    let step = bench.file(&id);
+    bench.end(step, false, Some("exit 128: fatal: not a git repository"));
+    let marker = review::side_file(&bench.journal, "instant", step.0);
+    assert!(marker.exists());
+    bench.launch(step);
+    bench.run_started(step);
+    assert!(!marker.exists(), "a success clears the mark");
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

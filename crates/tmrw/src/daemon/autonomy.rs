@@ -925,6 +925,15 @@ impl Executor {
             JobState::Exited => {
                 let mut success = !card.failed();
                 let mut rejected = None;
+                // exy7: a failure at once counts twice only in a row; a session that succeeds
+                // between two clears the first.
+                if success {
+                    let _ = std::fs::remove_file(review::side_file(
+                        &self.journal,
+                        "instant",
+                        node.id.0,
+                    ));
+                }
                 if success
                     && node.kind == NodeKind::Plan
                     && let Some(waits) = self.plan_waits(node)
@@ -961,6 +970,14 @@ impl Executor {
                 // environment, not its task (jqlw: 30 plans and 30 PRs in 5 s each, a folder
                 // with no git repository): the node starts again as it is, never planned again,
                 // and the second time in a row its item waits for the person with the cause.
+                if !success
+                    && rejected.is_none()
+                    && matches!(node.kind, NodeKind::Plan | NodeKind::Pr)
+                    && machine_failure(&cause)
+                    && self.pause_for_machine(node, &cause)
+                {
+                    return self.graph.requeue(node.id);
+                }
                 if !success
                     && rejected.is_none()
                     && matches!(node.kind, NodeKind::Plan | NodeKind::Pr)
@@ -3474,8 +3491,6 @@ impl Executor {
         }
     }
 
-    /// Why a session counts as failed: the plan it gave was rejected, else the cause of its card,
-    /// never an empty text.
     /// Whether the session of `card` failed at once: within [`INSTANT_SECS`] of its start, and
     /// neither it nor a session it started wrote a message.
     fn instant(&self, card: &Card) -> bool {
@@ -3496,6 +3511,31 @@ impl Executor {
                 .is_ok_and(|children| children.iter().all(|child| silent(child)))
     }
 
+    /// exy7: a session that met a failure of the machine (an expired login, a 401) fails the same
+    /// way for every item: the pilot of its project pauses and says why, the step waits as it
+    /// is, no item blocked. `false` when the pilot was already paused (a ticket the person
+    /// started herself): the failure counts against the step as any other.
+    fn pause_for_machine(&self, node: &TaskNode, cause: &str) -> bool {
+        let root = self.root_of(node);
+        let project = root.display().to_string();
+        let file = super::autopilot::ModesFile::new(self.journal.parent().unwrap_or(Path::new(".")));
+        if !file.load().on(&project) || file.set_pilot(&project, tmrw_web_types::Pilot::Off).is_err()
+        {
+            return false;
+        }
+        self.notice_stop(
+            &root,
+            &format!("pilot paused: the machine cannot reach the model ({cause}); sign in again, then start the pilot"),
+        );
+        self.log_line(&format!(
+            "[autonomy] the session of node {} met a failure of the machine ({cause}): pilot of {project} paused",
+            node.id.0
+        ));
+        true
+    }
+
+    /// Why a session counts as failed: the plan it gave was rejected, else the cause of its card,
+    /// never an empty text.
     fn end_cause(rejected: Option<String>, card: Option<&str>) -> String {
         rejected
             .or_else(|| {
@@ -4990,6 +5030,26 @@ fn neighbours_section(items: &[tmrw_work::Item], id: &str, merged: &[&str]) -> S
         out.push_str(&format!("\n\n## Tickets merged last\n{}", fresh.join("\n")));
     }
     out
+}
+
+/// Whether `cause` is a failure of the machine rather than of the step: the provider refused the
+/// login (401, an expired or missing authentication), which every other step would meet too.
+fn machine_failure(cause: &str) -> bool {
+    let lower = cause.to_lowercase();
+    lower
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| word == "401")
+        || [
+            "authentication",
+            "unauthorized",
+            "oauth token",
+            "invalid x-api-key",
+            "invalid api key",
+            "not logged in",
+            "/login",
+        ]
+        .iter()
+        .any(|sign| lower.contains(sign))
 }
 
 /// Whether the pause of `project` holds `node`: the person paused it (or every project) and did
