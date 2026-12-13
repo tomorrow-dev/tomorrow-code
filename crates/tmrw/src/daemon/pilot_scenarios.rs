@@ -1405,5 +1405,65 @@ fn a_step_taken_up_after_a_red_proof_starts_from_fix_in_its_worktree() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
+/// 33. The check of the project fails on main after a merge (zbps on Sam's VPS: « main broke
+/// after the merge (tomorrow-skills check); the merge was reverted », then a « Relancer » nobody
+/// should have to press, fixl): the merge is reverted and the step goes back to work by itself,
+/// its work back in its worktree, with the output of the check; it no longer reads merged.
+#[test]
+fn a_merge_that_breaks_main_is_reverted_and_its_step_goes_back_to_work() {
+    let mut bench = Bench::new();
+    let id = bench.item("Breaks main", &[]);
+    std::fs::create_dir_all(bench.root.join(".tmrw")).unwrap();
+    std::fs::write(
+        bench.root.join(".tmrw/tmrw.jsonc"),
+        format!(
+            r#"{{ "delivery": {{ "check": "test -f fixed.txt || ! echo 'main is broken by {id}' >&2" }} }}"#
+        ),
+    )
+    .unwrap();
+    let step = bench.file(&id);
+    bench.run_started(step);
+    bench.beat();
+    assert_eq!(bench.node(step).state, NodeState::Ready, "back to work");
+    assert_eq!(bench.status(&id), Status::Doing, "not blocked");
+    assert!(!bench.on_main(&id), "reverted");
+    let tree = PathBuf::from(bench.node(step).worktree.unwrap());
+    assert_eq!(
+        std::fs::read_to_string(tree.join(format!("{id}.txt"))).unwrap(),
+        work_of(&id),
+        "its work is back in its worktree"
+    );
+    let report =
+        std::fs::read_to_string(review::side_file(&bench.journal, "report", step.0)).unwrap();
+    assert!(
+        report.contains("the merge was reverted") && report.contains("main is broken by"),
+        "{report}"
+    );
+    let notices: Vec<String> = Journal::open(&bench.journal)
+        .unwrap()
+        .inbox_pending(0, 500)
+        .unwrap()
+        .entries
+        .into_iter()
+        .filter(|entry| entry.kind == InboxKind::Notice)
+        .filter_map(|entry| entry.question["notice"].as_str().map(str::to_owned))
+        .collect();
+    assert!(
+        notices
+            .iter()
+            .any(|notice| notice.starts_with("daemon.reverted\u{1f}")),
+        "{notices:?}"
+    );
+
+    // The agent fixes it: the step merges, the item is done with its code on main.
+    std::fs::write(tree.join("fixed.txt"), "fixed\n").unwrap();
+    git(&tree, &["add", "-A"]).unwrap();
+    git(&tree, &["commit", "-qm", "fix"]).unwrap();
+    bench.run(step);
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::process::Command;
 
-use super::review::first_failing;
+use super::review::first_failure;
 use super::transitions::{Change, apply_now};
 
 /// The file next to the journal where the commit of the delivery of item `id` is kept.
@@ -35,13 +35,26 @@ pub(super) fn keep(journal: &Path, root: &Path, id: &str) {
 }
 
 /// The first of `commands` that fails on the checkout `root`, which stands on the delivery, run
-/// with the variables `env`.
+/// with the variables `env`, with the end of what it wrote.
 pub(super) fn broken_by(
     root: &Path,
     commands: &[String],
     env: &[(String, String)],
-) -> Option<String> {
-    first_failing(commands, root, env)
+) -> Option<(String, String)> {
+    first_failure(commands, root, env)
+}
+
+/// Puts the work a revert took off the default branch of `root` back into the worktree of its
+/// step: the worktree stands on the default branch, then reverts the revert. The step goes on
+/// from there, its work whole over the current base.
+pub(super) fn restore_reverted(worktree: &Path, root: &Path) -> Result<(), String> {
+    let revert = git(root, &["rev-parse", "HEAD"])?;
+    git(worktree, &["reset", "-q", "--hard", &revert])?;
+    if let Err(why) = git(worktree, &["revert", "--no-edit", &revert]) {
+        let _ = git(worktree, &["revert", "--abort"]);
+        return Err(why);
+    }
+    Ok(())
 }
 
 /// The configuration of the project at `root`.
@@ -249,10 +262,10 @@ mod tests {
     #[test]
     fn the_checks_name_the_command_that_fails() {
         let dir = tempfile::tempdir().unwrap();
-        let commands = ["true".to_owned(), "exit 3".to_owned()];
+        let commands = ["true".to_owned(), "echo broken >&2; exit 3".to_owned()];
         assert_eq!(
-            broken_by(dir.path(), &commands, &[]).as_deref(),
-            Some("exit 3")
+            broken_by(dir.path(), &commands, &[]),
+            Some((commands[1].clone(), "broken".to_owned()))
         );
         assert_eq!(broken_by(dir.path(), &[], &[]), None);
     }

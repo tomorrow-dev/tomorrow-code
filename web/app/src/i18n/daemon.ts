@@ -22,6 +22,9 @@ export const fr = {
   "daemon.seen": "Compris",
   "daemon.retry": "Réessayer",
   "daemon.task_failed": "La tâche {0} a échoué : {1}.",
+  "daemon.reverted":
+    "« {0} » cassait main ({1}) : la fusion est annulée, l'élément repart au travail avec la sortie du contrôle.",
+  "daemon.revert_failed": "« {0} » casse main ({1}) et la fusion n'a pas pu être annulée : {2}",
   "daemon.task_done": "Tâche terminée : {0}",
   "daemon.task_done_untitled": "Une tâche en arrière-plan est terminée.",
   "daemon.allow": "Autoriser",
@@ -108,6 +111,9 @@ export const en: typeof fr = {
   "daemon.seen": "Got it",
   "daemon.retry": "Retry",
   "daemon.task_failed": "Task {0} failed: {1}.",
+  "daemon.reverted":
+    "“{0}” broke main ({1}): the merge is reverted, the item goes back to work with the output of the check.",
+  "daemon.revert_failed": "“{0}” breaks main ({1}) and the merge could not be reverted: {2}",
   "daemon.task_done": "Task done: {0}",
   "daemon.task_done_untitled": "A background task finished.",
   "daemon.allow": "Allow",

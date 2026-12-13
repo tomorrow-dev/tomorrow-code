@@ -1391,6 +1391,17 @@ impl Executor {
         report: &str,
         output: &str,
     ) -> Result<(), tmrw_store::Error> {
+        self.send_back(pr, &card.id, report, output)
+    }
+
+    /// [`Self::retry_told`] for the step `pr` whose last session is `session`.
+    fn send_back(
+        &mut self,
+        pr: &TaskNode,
+        session: &str,
+        report: &str,
+        output: &str,
+    ) -> Result<(), tmrw_store::Error> {
         let met = self
             .criteria(pr)
             .iter()
@@ -1405,7 +1416,7 @@ impl Executor {
                 &format!("la même erreur revient : {}", report.replace('\n', " ")),
             );
             self.graph
-                .finish(pr.id, false, Self::run_of(pr, &card.id, &issue))?;
+                .finish(pr.id, false, Self::run_of(pr, session, &issue))?;
             self.publish(&Event::TaskFinished {
                 node: pr.id.0,
                 success: false,
@@ -1423,13 +1434,13 @@ impl Executor {
         }
         if failures >= ATTEMPTS && !self.supervised(pr.id) {
             let event = SupervisorEvent::AttemptsExhausted { attempts: failures };
-            return self.call_supervisor(pr, &card.id, event, report);
+            return self.call_supervisor(pr, session, event, report);
         }
         if failures >= ATTEMPTS {
             self.graph.finish(
                 pr.id,
                 false,
-                Self::run_of(pr, &card.id, "attempts exhausted"),
+                Self::run_of(pr, session, "attempts exhausted"),
             )?;
             self.publish(&Event::TaskFinished {
                 node: pr.id.0,
@@ -1712,6 +1723,14 @@ impl Executor {
                     Ok(()) => self.verify_delivery(pr),
                     Err(_) => None,
                 };
+                if let Some(Broken {
+                    command,
+                    said,
+                    reverted: true,
+                }) = &broke
+                {
+                    return self.rework_reverted(pr, session, &root, command, said);
+                }
                 // The criteria proven so far show on the item at each merged step, not only
                 // at its delivery.
                 if let Some(ticket) = pr.ticket.as_deref()
@@ -2194,10 +2213,39 @@ impl Executor {
         Ok(true)
     }
 
+    /// The delivery of `pr` broke the default branch of `root` and was reverted: the step goes back
+    /// to work by itself, in its own worktree holding its work again, with the output of the red
+    /// check (no « Relancer » for the person), within the attempts a step gets.
+    fn rework_reverted(
+        &mut self,
+        pr: &TaskNode,
+        session: &str,
+        root: &Path,
+        command: &str,
+        said: &str,
+    ) -> Result<(), tmrw_store::Error> {
+        let restored = pr.worktree.as_deref().map_or_else(
+            || Err("the step has no worktree".to_owned()),
+            |worktree| super::delivery::restore_reverted(Path::new(worktree), root),
+        );
+        let holds = match &restored {
+            Ok(()) => "Your worktree holds your work again over the main branch",
+            Err(_) => "Your work is no longer on the main branch: deliver it again",
+        };
+        self.log_line(&format!(
+            "[autonomy] node {} broke the main branch ({command}), reverted: back to work",
+            pr.id.0
+        ));
+        let report = format!(
+            "Your work merged, then `{command}` failed on the main branch, so the merge was reverted. {holds}; make `{command}` pass, rerun the proofs of the touched criteria and commit."
+        );
+        self.send_back(pr, session, &report, &review::told(command, said))
+    }
+
     /// Keeps the commit of the delivery of the item of `pr` and runs the project checks on the
-    /// default branch, after the merge: a delivery that breaks it is reverted at once and the item
-    /// is put aside as blocked with the failing command. Returns that command.
-    fn verify_delivery(&self, pr: &TaskNode) -> Option<String> {
+    /// default branch, after the merge: a delivery that breaks it is reverted at once, the item
+    /// stays in progress. Returns the failing command, what it said and whether the revert went.
+    fn verify_delivery(&self, pr: &TaskNode) -> Option<Broken> {
         let ticket = pr.ticket.as_deref()?;
         let (root, id) = super::pilot::tracked_item(ticket)?;
         if !last_pr(&self.graph, pr) {
@@ -2206,7 +2254,8 @@ impl Executor {
         let root = Path::new(root);
         super::delivery::keep(&self.journal, root, id);
         let checks = super::delivery::checks(root, self.mechanics.proofs(&review::base(root)));
-        let Some(command) = super::delivery::broken_by(root, &checks, &self.proof_env()) else {
+        let Some((command, said)) = super::delivery::broken_by(root, &checks, &self.proof_env())
+        else {
             if let Some(url) = super::delivery::preview_url(root)
                 && let Some(why) =
                     super::delivery::preview_down(&url, 3, std::time::Duration::from_secs(10))
@@ -2220,31 +2269,52 @@ impl Executor {
             }
             return None;
         };
-        let why = format!("main broke after the merge ({command}); the merge was reverted");
-        match super::delivery::revert(&self.journal, root, id, Change::Blocked(why.clone())) {
-            Ok(()) => {
-                let _ = self.notice(pr, &why);
-                if let Some(trust) = &self.trust {
-                    trust.cancelled(
-                        &self.root_of(pr),
-                        pr.session_id.as_deref().unwrap_or_default(),
+        let subject = Self::subject_of(pr);
+        let reverted =
+            match super::delivery::revert(&self.journal, root, id, Change::Status(Status::Doing)) {
+                Ok(()) => {
+                    let _ = self.notify(
+                        pr,
+                        &tmrw_web_types::Phrase::new("daemon.reverted")
+                            .with(&subject)
+                            .with(&command)
+                            .to_string(),
                     );
+                    if let Some(trust) = &self.trust {
+                        trust.cancelled(
+                            &self.root_of(pr),
+                            pr.session_id.as_deref().unwrap_or_default(),
+                        );
+                    }
+                    true
                 }
-            }
-            Err(error) => {
-                let _ = self.notice(
-                    pr,
-                    &format!(
-                        "main broke after the merge ({command}) and the revert failed: {error}"
-                    ),
-                );
-            }
-        }
-        Some(command)
+                Err(error) => {
+                    let _ = self.notify(
+                        pr,
+                        &tmrw_web_types::Phrase::new("daemon.revert_failed")
+                            .with(&subject)
+                            .with(&command)
+                            .with(error)
+                            .to_string(),
+                    );
+                    false
+                }
+            };
+        Some(Broken {
+            command,
+            said,
+            reverted,
+        })
     }
 
     /// Tells the person something about `pr` through the inbox, with nothing to decide.
     fn notice(&self, pr: &TaskNode, text: &str) -> Result<(), tmrw_store::Error> {
+        self.notify(pr, &format!("« {} » : {text}", Self::subject_of(pr)))
+    }
+
+    /// [`Self::notice`] whose text `notice` is whole: a phrase of the web client names the
+    /// subject in its own words.
+    fn notify(&self, pr: &TaskNode, notice: &str) -> Result<(), tmrw_store::Error> {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_millis() as i64);
@@ -2255,7 +2325,7 @@ impl Executor {
                 project: self.root_of(pr).to_string_lossy().into_owned(),
                 kind: InboxKind::Notice,
                 question: json!({
-                    "notice": format!("« {} » : {text}", Self::subject_of(pr)),
+                    "notice": notice,
                     "subject": Self::subject_of(pr),
                     "mission": Self::mission_of(pr),
                     "node": pr.id.0,
@@ -4372,6 +4442,14 @@ impl Executor {
         }
         prompt
     }
+}
+
+/// A delivery that broke the default branch: the check that fails, the end of what it said, and
+/// whether its merge was reverted.
+struct Broken {
+    command: String,
+    said: String,
+    reverted: bool,
 }
 
 /// `path` with the tools the projects pin in front of it when they are installed and missing: the

@@ -156,7 +156,7 @@ function Body(props: { d: Decision }) {
       <Match when={d().kind === "notice" ? (d() as Extract<Decision["detail"], { kind: "notice" }>) : null}>
         {(x) => (
           <>
-            <p style="margin:0 0 10px">{x().text}</p>
+            <p style="margin:0 0 10px">{say(x().text)}</p>
             <Show when={x().download}>
               {(href) => (
                 <a class="btn sm" href={href()} download="">
