@@ -9,12 +9,15 @@ import type { SessionState } from "../../gen/SessionState";
 import { t } from "../../i18n";
 import { Lazy } from "../../lazy";
 import { NEW_SESSION } from "../../nav";
-import { href, param } from "../../router";
+import { href, navigate, param } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { ask, dismissable, setSessionCommands, toast } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { Resume } from "../shared/Resume";
 import { AskForm, AskLine } from "./AskForm";
+import { branchSession } from "./branch";
 import { Queued, SessionComposer, Todos } from "./Dock";
 import { exitSession } from "./exit";
 import { exportSession } from "./exportText";
@@ -261,6 +264,31 @@ export default function SessionPage() {
     const sure = await ask(t("session.exit_confirm"), { choices: [t("session.exit_do")] });
     if (sure) exitSession(detail);
   };
+  /** The actions of the open session (ADR 0024): its ⋯ and the right click on its header draw from them. */
+  const headActs = defineActions("session_page", (detail: SessionDetail): Act[] => [
+    { id: "new", label: t("session.new"), icon: "plus", run: () => navigate(NEW_SESSION.path) },
+    {
+      id: "rename",
+      label: t("session.rename"),
+      icon: "pencil",
+      run: () => void askRename(detail.head.id, detail.head.title),
+    },
+    {
+      id: "fork",
+      label: t("session.branch"),
+      icon: "gitfork",
+      run: () => void branchSession(detail.head.id),
+    },
+    { id: "undo", label: t("session.undo"), icon: "undo", run: undoTurn },
+    ...(detail.files.length > 0
+      ? [{ id: "undo_all", label: t("session.undo_all"), run: () => void undoAll(detail.head.id) }]
+      : []),
+    { id: "inspect", label: t("session.insp.btn"), keys: INSPECT_KEY, run: () => setOverlay("inspect") },
+    { id: "review", label: t("session.review.btn"), run: () => setOverlay("review") },
+    { id: "export", label: t("session.export"), icon: "down", run: () => exportSession(detail) },
+    { id: "exit", label: t("session.exit"), run: () => void endSession(detail), danger: true },
+  ]);
+  const headMenu = useActionMenu<SessionDetail>();
 
   return (
     <>
@@ -323,7 +351,10 @@ export default function SessionPage() {
                 <Show when={items.failed() && online()}>
                   <ErrorCard what={t("doing.items_what")} retry={items.retry} />
                 </Show>
-                <header class="s-head">
+                <header class="s-head" {...headMenu.on(detail())}>
+                  <Show when={headMenu.menu()}>
+                    {(m) => <ActionMenu at={m()} acts={headActs(m().of)} close={headMenu.close} />}
+                  </Show>
                   <div class="s-title">
                     <a class="btn ghost icon s-back" href={href("/")} title={t("nav.view")}>
                       <Icon name="left" />
@@ -391,58 +422,21 @@ export default function SessionPage() {
                         <Icon name="more" />
                       </button>
                       <div class="s-dd" role="menu" hidden={!menu()} onClick={() => setMenu(false)}>
-                        <a role="menuitem" href={href(NEW_SESSION.path)}>
-                          {t("session.new")}
-                        </a>
-                        <button role="menuitem" type="button" onClick={undoTurn}>
-                          {t("session.undo")}
-                        </button>
-                        <Show when={detail().files.length > 0}>
-                          <button
-                            role="menuitem"
-                            type="button"
-                            title={t("session.undo_all.title")}
-                            onClick={() => void undoAll(detail().head.id)}
-                          >
-                            {t("session.undo_all")}
-                          </button>
-                        </Show>
-                        <hr />
-                        <button
-                          role="menuitem"
-                          type="button"
-                          title={t("session.insp.title")}
-                          onClick={() => setOverlay("inspect")}
-                        >
-                          {t("session.insp.btn")}
-                          <kbd>{INSPECT_KEY}</kbd>
-                        </button>
-                        <button
-                          role="menuitem"
-                          type="button"
-                          title={t("session.review.title")}
-                          onClick={() => setOverlay("review")}
-                        >
-                          {t("session.review.btn")}
-                        </button>
-                        <button
-                          role="menuitem"
-                          type="button"
-                          title={t("session.export_title")}
-                          onClick={() => exportSession(detail())}
-                        >
-                          {t("session.export")}
-                        </button>
-                        <hr />
-                        <button
-                          class="danger"
-                          role="menuitem"
-                          type="button"
-                          title={t("session.exit_title")}
-                          onClick={() => void endSession(detail())}
-                        >
-                          {t("session.exit")}
-                        </button>
+                        <For each={headActs(detail())}>
+                          {(a) => (
+                            <button
+                              role="menuitem"
+                              type="button"
+                              classList={{ danger: !!a.danger }}
+                              onClick={() => a.run()}
+                            >
+                              {a.label}
+                              <Show when={a.keys}>
+                                <kbd>{a.keys}</kbd>
+                              </Show>
+                            </button>
+                          )}
+                        </For>
                       </div>
                     </span>
                     <button

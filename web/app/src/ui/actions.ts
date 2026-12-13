@@ -3,6 +3,7 @@ import type { Act } from "./ActionMenu";
 /** The types of objects that carry actions; each declares them once, here, through `defineActions`. */
 export type Kind =
   | "session"
+  | "session_page"
   | "sessions"
   | "ticket"
   | "decision"

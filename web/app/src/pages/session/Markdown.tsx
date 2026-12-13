@@ -10,6 +10,8 @@ import {
 } from "solid-js";
 import { t } from "../../i18n";
 import { toast } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { createParser, type Item, type Node } from "./md";
 import { Spans } from "./Rich";
 
@@ -21,7 +23,18 @@ let last: Lit | null = null;
  * A fenced block, highlighted by lezer once its grammar has loaded; plain text until then. While the
  * block streams, the last highlighting stays on screen, the new tail in plain text, until the next pass.
  */
+/** The actions of a block of code (ADR 0024): copy it. */
+const snippetActs = defineActions("snippet", (v: string): Act[] => [
+  {
+    id: "copy",
+    label: t("session.copy"),
+    icon: "clip",
+    run: () => void navigator.clipboard?.writeText(v).then(() => toast(t("session.insp.copied"))),
+  },
+]);
+
 function Code(props: { lang: string; v: string }) {
+  const menu = useActionMenu<string>(snippetActs);
   const [done, setDone] = createSignal<Lit | null>(last);
   createEffect(() => {
     const v = props.v;
@@ -39,7 +52,10 @@ function Code(props: { lang: string; v: string }) {
     return d && props.v.startsWith(d.v) ? { spans: d.spans, tail: props.v.slice(d.v.length) } : null;
   };
   return (
-    <div class="md-code-w">
+    <div class="md-code-w" {...menu.on(props.v)}>
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={snippetActs(m().of)} close={menu.close} />}
+      </Show>
       <button
         class="md-copy"
         type="button"

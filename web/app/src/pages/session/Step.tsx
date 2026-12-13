@@ -3,6 +3,9 @@ import type { BodyPart } from "../../gen/BodyPart";
 import type { DiffLine } from "../../gen/DiffLine";
 import type { Step } from "../../gen/Step";
 import { locale, t } from "../../i18n";
+import { toast } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { setPreviewPath } from "./previewState";
 import { Rich } from "./Rich";
 
@@ -179,6 +182,44 @@ export function plainStep(title: string): string {
 /** The path a read or an edit step names: the first `quoted` part of its title, else the title. */
 export const editPath = (step: Step) => /`([^`]+)`/.exec(step.title)?.[1] ?? step.title;
 
+const copy = (text: string) =>
+  void navigator.clipboard?.writeText(text).then(() => toast(t("session.insp.copied")));
+
+/** What a tool call printed, as text: its terminal lines and raw output. */
+const outputOf = (step: Step): string =>
+  step.body
+    .map((p) =>
+      p.part === "terminal" ? p.lines.map((l) => l.text).join("\n") : p.part === "raw" ? p.text : "",
+    )
+    .filter(Boolean)
+    .join("\n");
+
+/**
+ * The actions of a tool call (ADR 0024): copy its command and its output; on a file it read or changed, open the file
+ * and copy its path.
+ */
+export const stepActs = defineActions("tool", (step: Step): Act[] => {
+  const out: Act[] = [];
+  if (step.kind === "read" || step.kind === "edit") {
+    const path = editPath(step);
+    out.push(
+      { id: "open", label: t("session.open_file"), icon: "file", run: () => setPreviewPath(path) },
+      { id: "copy_path", label: t("session.copy_path"), icon: "clip", run: () => copy(path) },
+    );
+  }
+  if (step.kind === "bash")
+    out.push({
+      id: "copy_cmd",
+      label: t("session.copy_cmd"),
+      icon: "terminal",
+      run: () => copy(step.title.replace(/^Bash\s*/, "")),
+    });
+  const output = outputOf(step);
+  if (output)
+    out.push({ id: "copy_out", label: t("session.copy_out"), icon: "clip", run: () => copy(output) });
+  return out;
+});
+
 /** A tool call holds on one folded line; a click or ctrl+o opens it. A failure stays open (spec 5.6). The state is
  * then the user's. */
 export function StepView(props: { step: Step }) {
@@ -214,28 +255,34 @@ export function StepView(props: { step: Step }) {
     }
     return <span class="side num">{s.summary}</span>;
   };
+  const menu = useActionMenu<Step>(stepActs);
   return (
-    <details class={`z k-${props.step.kind}`} open={open}>
-      <summary>
-        <span class="what">
-          <Show when={props.step.heading} fallback={<Rich text={plainStep(props.step.title)} flat />}>
-            {(h) => (
-              <>
-                {h()[locale()]}
-                <Show when={props.step.title}>
-                  <span class="detail">
-                    <Rich text={props.step.title} flat />
-                  </span>
-                </Show>
-              </>
-            )}
-          </Show>
-        </span>
-        {side()}
-      </summary>
-      <div class="body">
-        <For each={props.step.body}>{(p) => <Part p={p} />}</For>
-      </div>
-    </details>
+    <>
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={stepActs(m().of)} close={menu.close} />}
+      </Show>
+      <details class={`z k-${props.step.kind}`} open={open}>
+        <summary {...menu.on(props.step)}>
+          <span class="what">
+            <Show when={props.step.heading} fallback={<Rich text={plainStep(props.step.title)} flat />}>
+              {(h) => (
+                <>
+                  {h()[locale()]}
+                  <Show when={props.step.title}>
+                    <span class="detail">
+                      <Rich text={props.step.title} flat />
+                    </span>
+                  </Show>
+                </>
+              )}
+            </Show>
+          </span>
+          {side()}
+        </summary>
+        <div class="body">
+          <For each={props.step.body}>{(p) => <Part p={p} />}</For>
+        </div>
+      </details>
+    </>
   );
 }
