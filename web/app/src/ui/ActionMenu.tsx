@@ -107,7 +107,8 @@ export function ActionMenu(props: {
  * The state of a list's menu and the handlers that open it on a line: right click, the menu key or Shift+F10 (the
  * event then has no place, the menu opens under the line), and a long press on touch, which opens a bottom sheet and
  * swallows the click of the finger lifted. Given the actions of a line, the keys they name run them while the focus is
- * in the line, out of a field: the shortcuts come from the same registry as the menu.
+ * in the line, out of a field: the shortcuts come from the same registry as the menu. On touch, swiping a line runs
+ * one of its two first actions, the same ones that lead its menu: to the right the main one, to the left the next.
  */
 export function useActionMenu<T>(actsOf?: (of: T) => Act[]) {
   const [menu, setMenu] = createSignal<{ of: T; x: number; y: number; sheet?: boolean } | null>(null);
@@ -126,7 +127,24 @@ export function useActionMenu<T>(actsOf?: (of: T) => Act[]) {
     document.addEventListener("click", swallow, true);
     setTimeout(() => document.removeEventListener("click", swallow, true), 400);
   };
+  let start: { x: number; y: number } | undefined;
   const on = (of: T) => ({
+    onTouchStart: (e: TouchEvent) => {
+      const t = e.touches[0];
+      start = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : undefined;
+    },
+    onTouchEnd: (e: TouchEvent) => {
+      const t = e.changedTouches[0];
+      if (!start || !t || !actsOf || menu()) return;
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      start = undefined;
+      if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+      const act = actsOf(of).filter((a) => !a.danger)[dx > 0 ? 0 : 1];
+      if (!act) return;
+      e.preventDefault();
+      act.run();
+    },
     onContextMenu: (e: MouseEvent) => {
       e.preventDefault();
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
