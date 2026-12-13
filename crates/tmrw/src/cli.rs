@@ -615,7 +615,8 @@ pub enum Command {
     Backlog(crate::backlog_cli::BacklogArgs),
     /// The objectives of the project and the mode of their pilot
     Goal(crate::goal_cli::GoalArgs),
-    /// The tickets of the project: list, add, move
+    /// The tickets of the project: list, add, move (`tmrw t add <title>`)
+    #[command(visible_alias = "t")]
     Ticket(crate::goal_cli::TicketArgs),
     /// The Autopilot of the project: status, on, off, next (`tmrw pilot` is an alias)
     #[command(name = "autopilot", alias = "pilot")]

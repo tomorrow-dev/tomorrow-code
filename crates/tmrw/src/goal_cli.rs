@@ -95,6 +95,18 @@ enum TicketCommand {
         /// The objective it belongs to
         #[arg(long)]
         goal: Option<String>,
+        /// Why it matters, written as the body of the ticket
+        #[arg(long)]
+        description: Option<String>,
+        /// `urgent`, `soon` or `later`
+        #[arg(long)]
+        priority: Option<String>,
+        /// Comma-separated labels
+        #[arg(long)]
+        labels: Option<String>,
+        /// The ticket it is a sub-ticket of
+        #[arg(long)]
+        parent: Option<String>,
     },
     /// Move a ticket to a column: `todo`, `doing`, `test`, `done` or `blocked`
     Move { id: String, status: String },
@@ -128,7 +140,14 @@ impl TicketArgs {
                     false => lines.join("\n"),
                 })
             }
-            TicketCommand::Add { title, goal } => {
+            TicketCommand::Add {
+                title,
+                goal,
+                description,
+                priority,
+                labels,
+                parent,
+            } => {
                 if title.trim().is_empty() {
                     return Err("the ticket has no title".to_owned());
                 }
@@ -137,9 +156,25 @@ impl TicketArgs {
                         title: title.trim().to_owned(),
                         status: Some(tmrw_work::Status::Todo),
                         milestone: goal.clone(),
+                        body: description.clone().unwrap_or_default(),
+                        parent: parent.clone(),
                         ..tmrw_work::NewItem::default()
                     })
                     .map_err(|error| error.to_string())?;
+                let fields: std::collections::BTreeMap<String, String> = [
+                    ("priority", priority),
+                    ("labels", labels),
+                ]
+                .into_iter()
+                .filter_map(|(key, value)| Some((key.to_owned(), value.clone()?)))
+                .collect();
+                let item = if fields.is_empty() {
+                    item
+                } else {
+                    store
+                        .set_fields(&item.id, &fields, &[])
+                        .map_err(|error| error.to_string())?
+                };
                 Ok(format!("{}: {}", item.id, item.title))
             }
             TicketCommand::Move { id, status } => {
