@@ -10,6 +10,8 @@ import { createResource } from "../../resource";
 import { href, project } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { ask, toast } from "../../ui";
+import { type Act, ActionMenu, MoreButton, useActionMenu } from "../../ui/ActionMenu";
+import { defineActions } from "../../ui/actions";
 import { Empty } from "../../ui/Empty";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { PageHeader } from "../../ui/PageHeader";
@@ -74,12 +76,14 @@ function Line(props: {
   onEdit?: () => void;
   onMove?: () => void;
   onRemove?: () => void;
+  menu?: ReturnType<ReturnType<typeof useActionMenu<Extension>>["on"]>;
+  onMore?: (el: HTMLElement) => void;
 }) {
   const x = () => props.x;
   const isRepo = () => !!project() && x().scope === project();
   const name = () => `${props.prefix}${x().name}`;
   return (
-    <div class="ui-row xr" classList={{ off: !x().enabled }}>
+    <div class="ui-row xr" classList={{ off: !x().enabled }} {...props.menu}>
       <Show when={props.onEdit} fallback={<span class="ui-row-title nm">{name()}</span>}>
         <button type="button" class="ui-row-title nm" onClick={() => props.onEdit?.()}>
           {name()}
@@ -143,6 +147,7 @@ function Line(props: {
             <Icon name="x" />
           </button>
         </Show>
+        <Show when={props.onMore}>{(more) => <MoreButton onOpen={more()} />}</Show>
       </span>
       <span class="ui-row-meta">
         <Show
@@ -244,6 +249,46 @@ export default function ExtensionsPage() {
       },
     );
   };
+  /** The actions of an extension (ADR 0024): switch it, edit or move a skill, restart or remove a server, copy its
+   * name. */
+  const extActs = defineActions("extension", (x: Extension): Act[] => {
+    const out: Act[] = [
+      {
+        id: "toggle",
+        label: x.enabled ? t("ext.a.off") : t("ext.a.on"),
+        icon: x.enabled ? "pause" : "play",
+        run: () => toggle(x, !x.enabled),
+      },
+    ];
+    if (x.kind === "skill") {
+      out.push({ id: "edit", label: t("ext.edit"), icon: "pencil", run: () => setEditing({ name: x.name }) });
+      if (project() && !x.scope.startsWith("plugin:"))
+        out.push({
+          id: "move",
+          label: x.scope === "user" ? t("ext.to_project") : t("ext.to_user"),
+          icon: x.scope === "user" ? "down" : "up",
+          run: () => void move(x),
+        });
+    }
+    if (x.kind === "mcp")
+      out.push({ id: "restart", label: t("ext.mcp_restart"), icon: "undo", run: () => restart(x.name) });
+    out.push({
+      id: "copy",
+      label: t("ext.a.copy"),
+      icon: "clip",
+      run: () => void navigator.clipboard?.writeText(x.name).then(() => toast(t("act.copied"))),
+    });
+    if (x.kind === "mcp")
+      out.push({
+        id: "remove",
+        label: t("ext.mcp_remove"),
+        icon: "x",
+        run: () => void removeMcp(x),
+        danger: true,
+      });
+    return out;
+  });
+  const menu = useActionMenu<Extension>(extActs);
   const shown = () => items().filter((x) => SECTIONS.some((sec) => sec.kind === x.kind) && found(x));
   return (
     <main class="page ui-page pg-extensions">
@@ -335,6 +380,8 @@ export default function ExtensionsPage() {
                               : undefined
                           }
                           onRemove={sec.kind === "mcp" ? () => void removeMcp(x) : undefined}
+                          menu={menu.on(x)}
+                          onMore={(el) => menu.openAt(x, el)}
                         />
                       )}
                     </For>
@@ -353,6 +400,9 @@ export default function ExtensionsPage() {
           />
         </Show>
       </div>
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={extActs(m().of)} close={menu.close} />}
+      </Show>
       <Show when={editing()}>
         {(e) => (
           <SkillEditor
