@@ -1217,5 +1217,37 @@ fn a_step_cut_by_daemon_stop_goes_on_without_a_new_plan() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
+/// 29. A new project has no backlog yet, only `.tmrw/AGENTS.md` (test-project on Sam's VPS): the
+/// pilot says it has no ticket yet and how to add one, never that its backlog cannot be read.
+#[tokio::test]
+async fn a_project_without_backlog_says_it_has_no_ticket_yet() {
+    let mut bench = Bench::new();
+    std::fs::create_dir_all(bench.root.join(".tmrw")).unwrap();
+    std::fs::write(bench.root.join(".tmrw/AGENTS.md"), "# Agents\n").unwrap();
+    let lane = super::super::pilot::Lane {
+        runs: &|_, _| true,
+        places: &|_| 2,
+        order: &|_| Vec::new(),
+        go: &|_| false,
+        group_go: &|_| None,
+        held: &|_| None,
+        pending: &[],
+        quota: None,
+    };
+    bench
+        .executor
+        .pilots
+        .advance(&mut bench.executor.graph, &lane)
+        .await
+        .unwrap();
+    let pace = bench.executor.pilots.take_paces().remove(0).1;
+    assert_eq!(pace.code, Some(tmrw_web_types::PaceCode::NoTicket));
+    let reason = pace.reason.unwrap_or_default();
+    assert!(
+        reason.contains("no ticket yet") && reason.contains("tmrw backlog add"),
+        "{reason}"
+    );
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

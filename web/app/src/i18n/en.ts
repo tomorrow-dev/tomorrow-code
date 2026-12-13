@@ -300,6 +300,7 @@ export const en: Record<CoreKey, string> = {
   "pace.overlap": "The next items touch the same files as an item in progress: they wait their turn.",
   "pace.retry": "A failed item starts again after a pause (1, 5, then 15 min).",
   "pace.unreadable": "I cannot read the project's list of items.",
+  "pace.no_ticket": "No ticket yet: add one from Work, or with tmrw backlog add.",
   "pace.none": "I found no item to take.",
   "pace.identity": "Git does not know your name and email yet: I cannot save the work.",
   "pace.no_commit": "The project has no first commit yet: I cannot deliver to it.",

@@ -1133,6 +1133,8 @@ pub enum PaceCode {
     Retry,
     /// Its backlog cannot be read.
     Unreadable,
+    /// The project has no backlog, so no ticket yet.
+    NoTicket,
     /// The pilot found no item to take.
     None,
     /// Git does not know the name and email of the person.

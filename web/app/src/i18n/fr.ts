@@ -309,6 +309,7 @@ export const fr = {
     "Les éléments suivants touchent les mêmes fichiers qu'un élément en cours : ils attendent leur tour.",
   "pace.retry": "Un élément en échec repart après une pause (1, 5 puis 15 min).",
   "pace.unreadable": "Je n'arrive pas à lire la liste des éléments du projet.",
+  "pace.no_ticket": "Pas encore de ticket : ajoutes-en un depuis Travail, ou avec tmrw backlog add.",
   "pace.none": "Je n'ai trouvé aucun élément à prendre.",
   "pace.identity": "Git ne connaît pas encore ton nom et ton e-mail : je ne peux pas enregistrer le travail.",
   "pace.no_commit": "Le projet n'a pas encore de premier commit : je ne peux pas y livrer.",

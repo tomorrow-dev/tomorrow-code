@@ -54,6 +54,9 @@ const NOTHING_LEFT: &str =
     "no open item: each one is delivered, proposed or waits for its predecessors";
 /// What every reason for having no open item starts with.
 const NOTHING_OPEN: &str = "no open item";
+/// Why a project without any backlog starts nothing: it has no ticket yet.
+const NO_TICKET: &str =
+    "it has no ticket yet: add one with `tmrw backlog add \"<title>\"` or from Work";
 /// Why `advance` filed nothing when items are open but none of their objectives runs now.
 const HELD: &str = "its items wait: their objective is paused or runs at other hours";
 
@@ -348,7 +351,12 @@ impl Pilot {
             tracing::warn!(root = %self.root.display(), "design base ticket: {e}");
         }
         let Some((id, snapshot)) = self.read().await else {
-            self.idle = Some(Why::new(PaceCode::Unreadable, "its backlog cannot be read"));
+            // A project without any backlog yet has no ticket, which the person creates.
+            self.idle = Some(if self.has_backlog() {
+                Why::new(PaceCode::Unreadable, "its backlog cannot be read")
+            } else {
+                Why::new(PaceCode::NoTicket, NO_TICKET)
+            });
             return Ok(false);
         };
         let reference = |ticket: &Ticket| format!("{id}#{}", ticket.reference());
@@ -664,6 +672,15 @@ impl Pilot {
         Some(format!(
             "Nothing left to do: {delivered} item(s) delivered; the pilot stands by until a new item is ready"
         ))
+    }
+
+    /// Whether the project has a backlog at all: the tracked one, a backlog file, or a remote
+    /// source of tickets.
+    fn has_backlog(&self) -> bool {
+        let setting = super::tickets_source(&self.root);
+        TrackedStore::open(&self.root).exists()
+            || setting.is_remote()
+            || BacklogFile::locate(&self.root, setting.backlog()).is_some()
     }
 
     /// Whether the last `advance` found nothing left to take: every item delivered or
