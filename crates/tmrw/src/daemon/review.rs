@@ -385,8 +385,14 @@ fn checkout_of(worktree: &Path) -> Option<(PathBuf, String)> {
 /// code: a commit titled after its handle (`<id>-…: …`) that changes a file outside `.tmrw/`.
 /// `None` when git cannot tell.
 pub(super) fn delivered_code(root: &Path, id: &str) -> Option<bool> {
-    let pattern = format!("--grep=^{id}[-:]");
-    let files = run_git(root, &["log", "HEAD", "--format=", "--name-only", &pattern]).ok()?;
+    // The engine titles its commits `<id>-<slug>: …`; a hand reintegration names the item in its
+    // message (`(reprise du worktree <id>-…)`): either counts, as a whole word.
+    let pattern = format!("--grep=(^|[^[:alnum:]]){id}([^[:alnum:]]|$)");
+    let files = run_git(
+        root,
+        &["log", "HEAD", "--format=", "--name-only", "--extended-regexp", &pattern],
+    )
+    .ok()?;
     Some(
         files
             .lines()
@@ -930,6 +936,13 @@ mod tests {
             &["commit", "-q", "-m", "ab12-x: feature, second step"],
         );
         assert_eq!(delivered_code(&root, "ab12"), Some(true));
+        // A hand reintegration names the item in its message; a longer word containing it does not.
+        let (other, _) = local_step(&dir.path().join("hand"), "unused");
+        std::fs::write(other.join("undo.ts"), "x").unwrap();
+        run(&other, &["add", "-A"]);
+        run(&other, &["commit", "-q", "-m", "feat: undo the last delete (reprise du worktree ef56)"]);
+        assert_eq!(delivered_code(&other, "ef56"), Some(true));
+        assert_eq!(delivered_code(&other, "f56"), Some(false));
     }
 
     #[test]
