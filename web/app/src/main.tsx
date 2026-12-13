@@ -77,8 +77,10 @@ if (root && location.pathname === "/pair") {
   await pairHere();
 } else if (root) {
   await initLocale();
-  // One app per page: a second run of this module (a reload of its chunk) left a whole second app under the first,
-  // its offline banner and its sidebar header twice on screen.
+  // One app per page, whatever runs this module again. The « second app » the audit saw under the first (its offline
+  // banner and its sidebar header twice) was not one: the module runs once (one URL, one evaluation), a page offline
+  // holds a single `.app` and no scroll. Its capture was 38 px taller than its window (862 px, the rail ends there),
+  // and the browser filled the strip past the window with the top of the page.
   if (!root.firstElementChild) {
     render(() => <Shell />, root);
     void start();
