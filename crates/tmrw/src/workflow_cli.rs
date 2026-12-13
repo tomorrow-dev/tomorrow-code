@@ -236,14 +236,17 @@ fn agent_argv(options: &Value) -> Result<Vec<String>, String> {
     Ok(argv)
 }
 
+/// How the failure of a run that wrote no readable result starts.
+const NO_RESULT: &str = "the agent gave no result";
+
 /// The value of an `agent()` call from the JSON result of `tmrw -p`.
 fn agent_result(stdout: &[u8]) -> Result<Value, LaunchFailure> {
     let failed = |message: String| LaunchFailure {
         status: CallStatus::Failed,
         message,
     };
-    let result: Value = serde_json::from_slice(stdout)
-        .map_err(|error| failed(format!("the agent gave no result: {error}")))?;
+    let result: Value =
+        serde_json::from_slice(stdout).map_err(|error| failed(format!("{NO_RESULT}: {error}")))?;
     if result["is_error"].as_bool().unwrap_or(false) {
         let errors = result["errors"].to_string();
         return Err(failed(
@@ -261,55 +264,125 @@ fn agent_result(stdout: &[u8]) -> Result<Value, LaunchFailure> {
     )
 }
 
+/// How many times an `agent()` whose run gave no result at all (an empty or cut output: the
+/// process died, was killed, or wrote nothing) is started: once more, then its failure says why.
+const ATTEMPTS: u32 = 2;
+
+/// The longest end of the output of a run that gave no result a failure quotes.
+const TAIL: usize = 2000;
+
+/// Why a run of `tmrw -p` that gave no value failed: its exit, then the end of what it wrote.
+fn no_result(
+    error: &str,
+    status: std::process::ExitStatus,
+    stdout: &[u8],
+    stderr: &[u8],
+) -> String {
+    let tail = |bytes: &[u8]| {
+        let text = String::from_utf8_lossy(bytes);
+        let text = text.trim();
+        let start = text
+            .char_indices()
+            .rev()
+            .nth(TAIL.saturating_sub(1))
+            .map_or(0, |(at, _)| at);
+        text[start..].to_owned()
+    };
+    let mut why = format!("the agent gave no result ({status}): {error}");
+    for (name, bytes) in [("stderr", stderr), ("stdout", stdout)] {
+        let text = tail(bytes);
+        if !text.is_empty() {
+            why.push_str(&format!("\n{name}, end:\n{text}"));
+        }
+    }
+    why
+}
+
+impl Children {
+    /// One run of `tmrw -p` for `options`, in a child session of its own.
+    async fn run_once(&self, options: &Value) -> Result<Value, LaunchFailure> {
+        let failed = |message: String| LaunchFailure {
+            status: CallStatus::Failed,
+            message,
+        };
+        let mut argv = agent_argv(options).map_err(failed)?;
+        if let Some(mode) = &self.permission_mode {
+            argv.insert(3, format!("--permission-mode={mode}"));
+        }
+        if let Some(parent) = &self.parent {
+            let child = crate::session::uuid();
+            let cwd = self.cwd.display().to_string();
+            if Journal::open(&self.journal)
+                .and_then(|journal| {
+                    journal.open_child_session(&child, parent, &cwd)?;
+                    // The page of the workflow says which phase runs from this title.
+                    match options["phase"].as_str() {
+                        Some(phase) => {
+                            journal.record_title(&child, tmrw_store::TitleKind::Custom, phase)
+                        }
+                        None => Ok(()),
+                    }
+                })
+                .is_ok()
+            {
+                argv.extend(["--session-id".to_owned(), child]);
+            }
+        }
+        let _place = self
+            .places
+            .acquire()
+            .await
+            .map_err(|error| failed(error.to_string()))?;
+        let exe = std::env::current_exe().map_err(|error| failed(error.to_string()))?;
+        let output = tokio::process::Command::new(exe)
+            .args(&argv)
+            .current_dir(&self.cwd)
+            .env_remove("TMRW_JOB_ID")
+            .env_remove(RUN_VAR)
+            .stdin(Stdio::null())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .output()
+            .await
+            .map_err(|error| failed(error.to_string()))?;
+        agent_result(&output.stdout).map_err(|failure| match is_no_result(&failure) {
+            true => failed(no_result(
+                &failure.message,
+                output.status,
+                &output.stdout,
+                &output.stderr,
+            )),
+            false => failure,
+        })
+    }
+}
+
+/// Whether `failure` is a run that wrote no result at all, which is started again.
+fn is_no_result(failure: &LaunchFailure) -> bool {
+    failure.message.starts_with(NO_RESULT)
+}
+
+/// The outcome of `run`, started once more when it gave no result.
+async fn retried<F, Fut>(mut run: F) -> Result<Value, LaunchFailure>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<Value, LaunchFailure>>,
+{
+    let mut attempt = 1;
+    loop {
+        match run().await {
+            Err(failure) if is_no_result(&failure) && attempt < ATTEMPTS => {
+                tracing::warn!("agent() gave no result, started again: {}", failure.message);
+                attempt += 1;
+            }
+            outcome => return outcome,
+        }
+    }
+}
+
 impl AgentLauncher for Children {
     fn launch(&self, options: Value) -> BoxFuture<'_, Result<Value, LaunchFailure>> {
-        Box::pin(async move {
-            let failed = |message: String| LaunchFailure {
-                status: CallStatus::Failed,
-                message,
-            };
-            let mut argv = agent_argv(&options).map_err(failed)?;
-            if let Some(mode) = &self.permission_mode {
-                argv.insert(3, format!("--permission-mode={mode}"));
-            }
-            if let Some(parent) = &self.parent {
-                let child = crate::session::uuid();
-                let cwd = self.cwd.display().to_string();
-                if Journal::open(&self.journal)
-                    .and_then(|journal| {
-                        journal.open_child_session(&child, parent, &cwd)?;
-                        // The page of the workflow says which phase runs from this title.
-                        match options["phase"].as_str() {
-                            Some(phase) => {
-                                journal.record_title(&child, tmrw_store::TitleKind::Custom, phase)
-                            }
-                            None => Ok(()),
-                        }
-                    })
-                    .is_ok()
-                {
-                    argv.extend(["--session-id".to_owned(), child]);
-                }
-            }
-            let _place = self
-                .places
-                .acquire()
-                .await
-                .map_err(|error| failed(error.to_string()))?;
-            let exe = std::env::current_exe().map_err(|error| failed(error.to_string()))?;
-            let output = tokio::process::Command::new(exe)
-                .args(&argv)
-                .current_dir(&self.cwd)
-                .env_remove("TMRW_JOB_ID")
-                .env_remove(RUN_VAR)
-                .stdin(Stdio::null())
-                .stderr(Stdio::null())
-                .kill_on_drop(true)
-                .output()
-                .await
-                .map_err(|error| failed(error.to_string()))?;
-            agent_result(&output.stdout)
-        })
+        Box::pin(async move { retried(|| self.run_once(&options)).await })
     }
 }
 
@@ -345,6 +418,56 @@ mod tests {
         assert_eq!(agent_result(typed).unwrap(), json!({"n": 2}));
         let broken = br#"{"is_error":true,"result":"quota"}"#;
         assert_eq!(agent_result(broken).unwrap_err().message, "quota");
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_gives_no_result_runs_once_more_then_says_why() {
+        use std::os::unix::process::ExitStatusExt;
+        let empty = agent_result(b"").unwrap_err();
+        assert!(is_no_result(&empty));
+        let status = std::process::ExitStatus::from_raw(9);
+        let why = no_result(&empty.message, status, b"", b"panicked at worker.rs:12\n");
+        assert!(why.starts_with(NO_RESULT), "{why}");
+        assert!(why.contains("panicked at worker.rs:12"), "{why}");
+        let long = "x".repeat(TAIL * 2);
+        let why = no_result(&empty.message, status, long.as_bytes(), b"");
+        assert!(why.len() < TAIL + 200, "only the end is quoted");
+
+        let runs = std::sync::atomic::AtomicU32::new(0);
+        let answer = retried(|| {
+            let run = runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            async move {
+                match run {
+                    0 => agent_result(b""),
+                    _ => Ok(json!("done")),
+                }
+            }
+        })
+        .await;
+        assert_eq!(answer.unwrap(), json!("done"));
+        assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 2);
+
+        runs.store(0, std::sync::atomic::Ordering::SeqCst);
+        let answer = retried(|| {
+            runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            async { agent_result(b"") }
+        })
+        .await;
+        assert!(is_no_result(&answer.unwrap_err()));
+        assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), ATTEMPTS);
+
+        runs.store(0, std::sync::atomic::Ordering::SeqCst);
+        let refused = retried(|| {
+            runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            async { agent_result(br#"{"is_error":true,"result":"quota"}"#) }
+        })
+        .await;
+        assert_eq!(refused.unwrap_err().message, "quota");
+        assert_eq!(
+            runs.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "an error said is not retried"
+        );
     }
 
     #[test]
