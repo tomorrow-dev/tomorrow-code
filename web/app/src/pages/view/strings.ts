@@ -26,7 +26,7 @@ export const fr = {
   "home.res_queued": "en file",
   "home.res_paused": "en pause",
   "home.see_all": "Tout voir",
-  "home.week": "Cette semaine : {n} livrés",
+  "home.week": "Cette semaine : {n} livré(s)",
   "home.week_one": "Cette semaine : 1 livré",
   "home.to_week": "Voir ma semaine",
   "home.to_capacity": "Ce qu'il me reste",

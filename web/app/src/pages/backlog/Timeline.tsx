@@ -167,7 +167,7 @@ export default function Timeline(props: {
                 <i style={{ width: `${pct(r.m)}%` }} />
               </span>
               <p class="muted">
-                {t("wm.delivered", { done: r.m.done, total: r.m.total })}
+                {t("wm.delivered", { n: r.m.done, total: r.m.total })}
                 <Show when={r.m.due}>
                   {(due) => (
                     <>

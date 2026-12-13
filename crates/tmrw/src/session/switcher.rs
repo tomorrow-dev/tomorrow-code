@@ -631,6 +631,7 @@ impl Switcher {
                     setup.template.provider.clone(),
                     setup.active.clone(),
                     setup.journal.clone(),
+                    super::interface::lang_at(std::path::Path::new(&setup.cwd)),
                 )),
                 template: setup.template,
                 journal: setup.journal,

@@ -101,6 +101,20 @@ pub(crate) fn person_lang(
     }
 }
 
+/// The language of the person in the project at `cwd`, as the client would read it: its `lang`,
+/// else Claude Code's `language`, then the locale of the run.
+pub(crate) fn lang_at(cwd: &Path) -> Lang {
+    let vars: HashMap<String, String> = std::env::vars().collect();
+    let store = tmrw_config::Dirs::from_env().ok().map(|dirs| {
+        SettingsStore::open(tmrw_config::Schema::builtin(), cwd, dirs.config())
+    });
+    let forced = store.and_then(|store| store.get("lang", None).ok());
+    let forced = forced
+        .as_ref()
+        .and_then(|effective| effective.value()?.as_str());
+    person_lang(forced, cwd, &vars)
+}
+
 impl Interface {
     /// Reads the settings of tmrw (`settings`, when the client has a place for them) and the files
     /// of Claude Code. `vars` are the variables of the run, `cwd` the project. A `statusLine` a

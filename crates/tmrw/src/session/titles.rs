@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use futures::StreamExt;
 use tmrw_provider::{ContentBlock, Message, Provider, Request, Role, StreamEvent};
+use tmrw_config::Lang;
 use tmrw_store::{Journal, TitleKind};
 
 use super::switcher::ActiveModel;
@@ -13,6 +14,9 @@ use super::switcher::ActiveModel;
 const SYSTEM: &str = "Generate a concise, sentence-case title (3-7 words) that captures the main \
 topic or goal of this coding session, from the user's first message. Answer with the title only: \
 no quotes, no punctuation at the end.";
+/// What the title is asked in, after [`SYSTEM`]: the language the person reads the sessions in.
+const IN_FRENCH: &str = " Write the title in French, whatever the language of the message.";
+const IN_ENGLISH: &str = " Write the title in English, whatever the language of the message.";
 /// The longest answer of the small model: a title.
 const MAX_TOKENS: u32 = 40;
 const FACETS_SYSTEM: &str = "Each line below is the title of a coding session, as `n: title`. \
@@ -51,20 +55,37 @@ impl tmrw_hooks::SessionTitles for HookTitles {
     }
 }
 
-/// Titles the sessions of one journal with the small model of the model in use.
+/// Titles the sessions of one journal with the small model of the model in use, in the language
+/// of the person.
 pub(super) struct Titler {
     provider: Arc<dyn Provider>,
     active: ActiveModel,
     journal: PathBuf,
+    lang: Lang,
 }
 
 impl Titler {
-    pub(super) fn new(provider: Arc<dyn Provider>, active: ActiveModel, journal: PathBuf) -> Self {
+    pub(super) fn new(
+        provider: Arc<dyn Provider>,
+        active: ActiveModel,
+        journal: PathBuf,
+        lang: Lang,
+    ) -> Self {
         Self {
             provider,
             active,
             journal,
+            lang,
         }
+    }
+
+    /// What the small model is told: [`SYSTEM`] in the language of the person.
+    fn system(&self) -> String {
+        let lang = match self.lang {
+            Lang::Fr => IN_FRENCH,
+            Lang::En => IN_ENGLISH,
+        };
+        format!("{SYSTEM}{lang}")
     }
 
     /// Gives the session `id` a title drawn from `prompt`, in the background, unless it has one.
@@ -157,7 +178,7 @@ impl Titler {
             .map_or(active.model, str::to_owned);
         let request = Request {
             model,
-            system: SYSTEM.to_owned().into(),
+            system: self.system().into(),
             messages: vec![
                 Message {
                     role: Role::User,

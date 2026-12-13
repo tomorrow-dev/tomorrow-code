@@ -116,7 +116,7 @@ export default function Milestones(props: {
                   <Ring m={m} />
                   <span class="wm-name">
                     <b>{m.title}</b>
-                    <small class="muted">{t("wm.delivered", { done: m.done, total: m.total })}</small>
+                    <small class="muted">{t("wm.delivered", { n: m.done, total: m.total })}</small>
                   </span>
                 </span>
                 <span class="wm-pills">
