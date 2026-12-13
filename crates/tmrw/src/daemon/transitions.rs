@@ -12,7 +12,7 @@ use tmrw_work::{Criterion, Item, Link, LinkKind, Status, TrackedStore};
 pub(super) enum Change {
     /// The item moves to this status.
     Status(Status),
-    /// The item goes back to `todo`, with why in its `why` field.
+    /// The item in progress or in test goes back to `todo`, with why in its `why` field.
     Abandoned(String),
     /// The item is put aside as blocked, with why in its `blocked` field: the supervisor cannot go on.
     Blocked(String),

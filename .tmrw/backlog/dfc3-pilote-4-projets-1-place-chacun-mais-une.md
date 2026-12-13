@@ -1,7 +1,7 @@
 ---
 id: dfc3
 title: "Pilote · 4 projets à 1 place chacun mais une seule étape tourne sur le VPS"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzu
 ---

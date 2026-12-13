@@ -2192,7 +2192,7 @@ fn a_proof_on_the_diff_judges_the_branch_against_its_base_without_tmrw() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
-/// 45. 3r2p (notes-cli zbps on the VPS): blocked at 14:15 on « main broke after the merge
+/// 48. 3r2p (notes-cli zbps on the VPS): blocked at 14:15 on « main broke after the merge
 ///     (tomorrow-skills check); the merge was reverted », under the rule before 37cb50215 (a
 ///     reverted merge sends its step back to work), it was never looked at again. At the start of
 ///     the daemon an item blocked under that rule goes back to work and delivers.
@@ -2236,6 +2236,22 @@ fn an_item_blocked_under_a_former_rule_is_reexamined_at_the_start_of_the_daemon(
     bench.settle();
     assert_eq!(bench.status(&id), Status::Done);
     assert!(bench.on_main(&id), "delivered again");
+}
+
+/// 49. dfc3 (four projects of one place each on the VPS, one step running): notes-cli 47hw sat in
+///     test with no step and no decision for 47 min, « taken back » at each of 470 beats, its
+///     project idle. Taking it back only moved an item in progress: an item in test with nothing
+///     working on it now goes back to `todo`, and delivers.
+#[test]
+fn an_item_in_test_that_nothing_works_on_starts_again_and_its_place_fills() {
+    let mut bench = Bench::new();
+    let id = bench.item("Idle in test", &[]);
+    bench.store().set_status(&id, Status::Test).unwrap();
+    bench.beat();
+    assert_eq!(bench.status(&id), Status::Todo, "taken back for real");
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
 }
 
 #[path = "framing_scenarios.rs"]
