@@ -2616,8 +2616,13 @@ impl Provider for GatedProvider {
     }
 }
 
-/// A command that changes the worktree, counted.
-struct Change(Arc<std::sync::atomic::AtomicUsize>);
+/// A command that changes the code of the working copy at `root`, counted. The second change
+/// waits for the review of the first to reach its reviewer, so that this review is stale.
+struct Change {
+    changes: Arc<std::sync::atomic::AtomicUsize>,
+    root: std::path::PathBuf,
+    forked: Arc<tokio::sync::Notify>,
+}
 
 impl Tool for Change {
     fn spec(&self) -> ToolSpec {
@@ -2630,8 +2635,30 @@ impl Tool for Change {
     }
 
     fn call(&self, _input: Value) -> BoxFuture<'_, Result<String, String>> {
-        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Box::pin(async { Ok("done".into()) })
+        Box::pin(async {
+            if self.changes.load(std::sync::atomic::Ordering::SeqCst) == 1 {
+                self.forked.notified().await;
+            }
+            let count = self
+                .changes
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+                + 1;
+            std::fs::write(self.root.join("notes.txt"), format!("change {count}\n")).unwrap();
+            Ok("done".into())
+        })
+    }
+}
+
+/// The working copy of the session, a git repository.
+struct Root(std::path::PathBuf);
+
+impl tmrw_core::Repository for Root {
+    fn checkout(&self) -> BoxFuture<'static, Option<tmrw_core::Checkout>> {
+        Box::pin(async { None })
+    }
+
+    fn root(&self) -> Option<std::path::PathBuf> {
+        Some(self.0.clone())
     }
 }
 
@@ -2639,6 +2666,7 @@ impl Tool for Change {
 struct Reviewer {
     changes: Arc<std::sync::atomic::AtomicUsize>,
     verdicts: Mutex<VecDeque<&'static str>>,
+    forked: Arc<tokio::sync::Notify>,
 }
 
 impl tmrw_tools::Forker for Reviewer {
@@ -2654,6 +2682,7 @@ impl tmrw_tools::Forker for Reviewer {
         _steering: tmrw_tools::Steering,
     ) -> BoxFuture<'_, Result<String, String>> {
         let stale = self.changes.load(std::sync::atomic::Ordering::SeqCst) < 2;
+        self.forked.notify_one();
         Box::pin(async move {
             if stale {
                 futures::future::pending::<()>().await;
@@ -2677,21 +2706,54 @@ async fn the_review_starts_after_each_change_and_only_the_last_one_judges() {
         tool_reply("t3", "Bash", json!({}), usage(1, 1)),
         text_reply("fixed", 1, 1),
     ]);
+    // Only a turn that delivers code is reviewed: the changes are made in a repository.
+    let root = dir.path().canonicalize().unwrap();
+    for args in [
+        &["init", "-q"][..],
+        &["add", "-A"],
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "base",
+        ],
+    ] {
+        let status = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    }
     let changes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let forked = Arc::new(tokio::sync::Notify::new());
     let reviewer = Arc::new(Reviewer {
         changes: changes.clone(),
         verdicts: Mutex::new(["VERDICT: block\nthe name is wrong", "VERDICT: ok"].into()),
+        forked: forked.clone(),
     });
     let forker: Arc<dyn tmrw_tools::Forker> = reviewer.clone();
+    let tool_root = root.clone();
     let core = Core::new(AgentConfig {
         tools: Arc::new(move || {
             let mut tools = ToolRegistry::new();
-            tools.register(Change(changes.clone()));
+            tools.register(Change {
+                changes: changes.clone(),
+                root: tool_root.clone(),
+                forked: forked.clone(),
+            });
             tools
         }),
-        ..config(provider.clone(), dir.path())
+        ..config(provider.clone(), &root)
     })
-    .with_forker(Arc::downgrade(&forker));
+    .with_forker(Arc::downgrade(&forker))
+    .with_repository(Arc::new(Root(root.clone())));
     let mut session = Harness::resume(&core, sid(), Vec::new());
 
     session.prompt("rename it").await;
