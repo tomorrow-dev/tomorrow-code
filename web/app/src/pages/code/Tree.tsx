@@ -9,6 +9,7 @@ import { t } from "../../i18n";
 import { http, inFlight } from "../../net";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import type { Workspace } from "./workspace";
 
 const LETTER: Record<GitMark, string> = { modified: "M", untracked: "U", added: "A", deleted: "D" };
@@ -51,7 +52,31 @@ export const sessionOf = (path: string): string | null =>
   dirs[path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ""]?.find((e) => e.path === path)
     ?.session ?? null;
 
-function Nodes(props: { project: string; dir: string; depth: number; ws: Workspace }) {
+/** The actions of a tree entry (ADR 0024): open or fold first, then the path, then the agent working on it. */
+function actionsOf(e: TreeEntry, ws: Workspace): Act[] {
+  const out: Act[] = [
+    e.dir
+      ? { id: "toggle", label: t("code.a.toggle"), run: () => ws.toggleDir(e.path) }
+      : { id: "open", label: t("code.a.open"), run: () => ws.openFile(e.path) },
+    {
+      id: "copy",
+      label: t("code.a.copy"),
+      run: () => void navigator.clipboard?.writeText(e.path).then(() => toast(t("session.insp.copied"))),
+    },
+  ];
+  const session = e.session;
+  if (session)
+    out.push({
+      id: "session",
+      label: t("code.a.session"),
+      run: () => ws.show({ kind: "session", id: `s:${session}`, session }),
+    });
+  return out;
+}
+
+type Menu = ReturnType<typeof useActionMenu<TreeEntry>>;
+
+function Nodes(props: { project: string; dir: string; depth: number; ws: Workspace; menu: Menu }) {
   createEffect(() => read(props.project, props.dir));
   return (
     <For each={dirs[props.dir]}>
@@ -70,6 +95,7 @@ function Nodes(props: { project: string; dir: string; depth: number; ws: Workspa
                   style={pad()}
                   title={agent() ? `${agent()?.title}` : e.path}
                   onClick={() => props.ws.openFile(e.path)}
+                  {...props.menu.on(e)}
                 >
                   <span />
                   <Icon name="file" class="fi" />
@@ -86,6 +112,7 @@ function Nodes(props: { project: string; dir: string; depth: number; ws: Workspa
                 class={`tn dir ${open() ? "open" : ""} ${letter()}`}
                 style={pad()}
                 onClick={() => props.ws.toggleDir(e.path)}
+                {...props.menu.on(e)}
               >
                 <Icon name="right" class="car" />
                 <Icon name="folder" class="fi" />
@@ -94,7 +121,13 @@ function Nodes(props: { project: string; dir: string; depth: number; ws: Workspa
               </div>
             </Show>
             <Show when={open()}>
-              <Nodes project={props.project} dir={e.path} depth={props.depth + 1} ws={props.ws} />
+              <Nodes
+                project={props.project}
+                dir={e.path}
+                depth={props.depth + 1}
+                ws={props.ws}
+                menu={props.menu}
+              />
             </Show>
           </>
         );
@@ -104,7 +137,15 @@ function Nodes(props: { project: string; dir: string; depth: number; ws: Workspa
 }
 
 export function Files(props: { project: string; ws: Workspace }) {
-  return <Nodes project={props.project} dir="" depth={0} ws={props.ws} />;
+  const menu = useActionMenu<TreeEntry>();
+  return (
+    <>
+      <Nodes project={props.project} dir="" depth={0} ws={props.ws} menu={menu} />
+      <Show when={menu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={actionsOf(m().of, props.ws)} close={menu.close} />}
+      </Show>
+    </>
+  );
 }
 
 function Mark(props: { text: string; q: string }) {
