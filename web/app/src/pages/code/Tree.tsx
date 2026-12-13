@@ -74,9 +74,36 @@ function actionsOf(e: TreeEntry, ws: Workspace): Act[] {
   return out;
 }
 
+/** The actions on several picked files: open them all, copy their paths. */
+function groupActsOf(paths: string[], ws: Workspace): Act[] {
+  const n = paths.length;
+  return [
+    {
+      id: "open",
+      label: `${t("code.a.open")} (${n})`,
+      run: () => {
+        for (const path of paths) ws.openFile(path);
+      },
+    },
+    {
+      id: "copy",
+      label: `${t("code.a.copy")} (${n})`,
+      run: () =>
+        void navigator.clipboard?.writeText(paths.join("\n")).then(() => toast(t("session.insp.copied"))),
+    },
+  ];
+}
+
 type Menu = ReturnType<typeof useActionMenu<TreeEntry>>;
 
-function Nodes(props: { project: string; dir: string; depth: number; ws: Workspace; menu: Menu }) {
+function Nodes(props: {
+  project: string;
+  dir: string;
+  depth: number;
+  ws: Workspace;
+  menu: Menu;
+  picked: () => ReadonlySet<string>;
+}) {
   createEffect(() => read(props.project, props.dir));
   return (
     <For each={dirs[props.dir]}>
@@ -92,6 +119,8 @@ function Nodes(props: { project: string; dir: string; depth: number; ws: Workspa
               fallback={
                 <div
                   class={`tn ${letter()} ${props.ws.activePath() === e.path ? "on" : ""}`}
+                  classList={{ picked: props.picked().has(e.path) }}
+                  data-path={e.path}
                   style={pad()}
                   title={agent() ? `${agent()?.title}` : e.path}
                   onClick={() => props.ws.openFile(e.path)}
@@ -127,6 +156,7 @@ function Nodes(props: { project: string; dir: string; depth: number; ws: Workspa
                 depth={props.depth + 1}
                 ws={props.ws}
                 menu={props.menu}
+                picked={props.picked}
               />
             </Show>
           </>
@@ -138,13 +168,49 @@ function Nodes(props: { project: string; dir: string; depth: number; ws: Workspa
 
 export function Files(props: { project: string; ws: Workspace }) {
   const menu = useActionMenu<TreeEntry>((e) => actionsOf(e, props.ws));
+  /** Ctrl or Cmd + click picks a file, Shift + click the run of visible files from the last picked; Escape lets go. */
+  const [picked, setPicked] = createSignal<ReadonlySet<string>>(new Set());
+  let anchor: string | null = null;
+  let root!: HTMLDivElement;
+  const onPickClick = (e: MouseEvent) => {
+    if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    const el = (e.target as Element).closest<HTMLElement>(".tn[data-path]");
+    const path = el?.dataset.path;
+    if (!path) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const next = new Set(picked());
+    const rows = [...root.querySelectorAll<HTMLElement>(".tn[data-path]")].map((r) => r.dataset.path ?? "");
+    const from = anchor ? rows.indexOf(anchor) : -1;
+    const at = rows.indexOf(path);
+    if (e.shiftKey && from >= 0)
+      for (const p of rows.slice(Math.min(from, at), Math.max(from, at) + 1)) next.add(p);
+    else if (!next.delete(path)) next.add(path);
+    anchor = path;
+    setPicked(next);
+  };
+  const onPickKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && picked().size > 0) setPicked(new Set<string>());
+  };
+  /** The menu of a picked file acts on the whole selection. */
+  const menuActs = (e: TreeEntry) =>
+    !e.dir && picked().has(e.path) && picked().size > 1
+      ? groupActsOf([...picked()], props.ws)
+      : actionsOf(e, props.ws);
   return (
-    <>
-      <Nodes project={props.project} dir="" depth={0} ws={props.ws} menu={menu} />
+    <div
+      class="tree"
+      ref={(el) => {
+        root = el;
+        el.addEventListener("click", onPickClick, true);
+      }}
+      onKeyDown={onPickKey}
+    >
+      <Nodes project={props.project} dir="" depth={0} ws={props.ws} menu={menu} picked={picked} />
       <Show when={menu.menu()}>
-        {(m) => <ActionMenu at={m()} acts={actionsOf(m().of, props.ws)} close={menu.close} />}
+        {(m) => <ActionMenu at={m()} acts={menuActs(m().of)} close={menu.close} />}
       </Show>
-    </>
+    </div>
   );
 }
 

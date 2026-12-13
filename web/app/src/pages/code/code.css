@@ -1025,3 +1025,9 @@
     grid-template-rows: 44px minmax(0, 1fr);
   }
 }
+.pg-code .tree {
+  display: contents;
+}
+.pg-code .tn.picked {
+  background: var(--acc-bg);
+}
