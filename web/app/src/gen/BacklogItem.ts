@@ -72,4 +72,8 @@ batch: Array<string>,
 /**
  * The Markdown under the frontmatter of the item file, cut to 4 KB with « … »; absent when empty.
  */
-body?: string, };
+body?: string, 
+/**
+ * Its criteria proven, in percent (spec 5 § 7 bis).
+ */
+progress?: number, };

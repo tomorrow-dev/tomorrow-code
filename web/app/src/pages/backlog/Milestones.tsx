@@ -14,7 +14,8 @@ const HEALTH: Record<BacklogHealth, { label: Key; tone: string }> = {
   red: { label: "wm.red", tone: "bad" },
 };
 
-const pct = (m: BacklogMilestone) => (m.total > 0 ? Math.round((m.done / m.total) * 100) : 0);
+const pct = (m: BacklogMilestone) =>
+  m.progress?.value ?? (m.total > 0 ? Math.round((m.done / m.total) * 100) : 0);
 
 /** The ring of a milestone: the share delivered, its colour doubled by the word beside it. */
 /** The health the pilot wrote, never « on track » while nothing is delivered. */

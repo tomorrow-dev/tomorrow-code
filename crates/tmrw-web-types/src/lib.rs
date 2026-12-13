@@ -840,6 +840,10 @@ pub struct BacklogItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub body: Option<String>,
+    /// Its criteria proven, in percent (spec 5 § 7 bis).
+    #[serde(default)]
+    #[ts(optional)]
+    pub progress: Option<u32>,
 }
 
 /// A milestone of `.tmrw/roadmap/` of a project, with the progress of its items.
@@ -866,6 +870,20 @@ pub struct BacklogMilestone {
     pub health_note: Option<String>,
     /// The date it should end at the current pace, `YYYY-MM-DD`.
     pub forecast: Option<String>,
+    /// Its progress from the criteria proven (spec 5 § 7 bis); `None` without items.
+    #[serde(default)]
+    #[ts(optional)]
+    pub progress: Option<BacklogProgress>,
+}
+
+/// A progress in percent: the central figure, its range and the share of tickets framed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BacklogProgress {
+    pub value: u32,
+    pub low: u32,
+    pub high: u32,
+    pub framed: u32,
 }
 
 /// One day of a burn-up: what is done and the whole scope at the end of the day (`YYYY-MM-DD`).

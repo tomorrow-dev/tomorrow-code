@@ -13,7 +13,7 @@ use tmrw_web_types::{
 use tmrw_work::flow::{self, DAY, WEEK};
 use tmrw_work::{
     Decision, Effective, Health, Horizon, Item, LinkKind, Milestone, MilestonePatch, NewItem,
-    Placement, Priority, Sheet, SkillUse, Status, Subtask, TrackedStore, Verdict,
+    Placement, Priority, Progress, Sheet, SkillUse, Status, Subtask, TicketProgress, TrackedStore, Verdict,
 };
 
 use super::productivity::Flow;
@@ -150,6 +150,8 @@ pub(super) fn read(
                         .filter(|item| item.status == Status::Done)
                         .count(),
                 );
+                let tickets: Vec<TicketProgress> =
+                    mine.clone().map(TicketProgress::proven).collect();
                 let total = count(mine.count());
                 // « On track » needs a date to be on track for: without one, only a finished
                 // milestone or a trouble (stalled, blocked, over its appetite) is told.
@@ -171,6 +173,15 @@ pub(super) fn read(
                     health: health.map(web_health),
                     health_note: milestone.health_note.clone(),
                     forecast: None,
+                    progress: (!tickets.is_empty()).then(|| {
+                        let progress = Progress::of(&tickets);
+                        tmrw_web_types::BacklogProgress {
+                            value: percent(progress.value),
+                            low: percent(progress.low),
+                            high: percent(progress.high),
+                            framed: percent(progress.framed),
+                        }
+                    }),
                 }
             }));
         backlog.items.extend(items.iter().map(|item| {
@@ -785,6 +796,11 @@ fn sheet(sheet: BacklogSheet) -> Sheet {
     }
 }
 
+/// A ratio between 0 and 1 as a whole percent.
+fn percent(ratio: f64) -> u32 {
+    (ratio.clamp(0.0, 1.0) * 100.0).round() as u32
+}
+
 /// The person has the ball when an item waits for a try or for an unblocking.
 fn web_item(
     store: &TrackedStore,
@@ -845,6 +861,7 @@ fn web_item(
         updated_at: updated_at(store, &item.id),
         done_at,
         body: body_of(&item.body),
+        progress: Some(percent(TicketProgress::proven(item).ratio())),
         batch: Vec::new(),
         steps: steps
             .into_iter()
