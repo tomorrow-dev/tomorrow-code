@@ -1,7 +1,7 @@
 ---
 id: z4dh
 title: "Pilote · élément en test avec « attempts exhausted » : état incohérent"
-status: proposed
+status: todo
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzn
 ---
