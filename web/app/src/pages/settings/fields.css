@@ -201,6 +201,7 @@
 @media (max-width: 900px) {
   .pg-set .set-q {
     width: auto;
+    min-width: 0;
     flex: 1;
   }
   .pg-set .set-wrap {

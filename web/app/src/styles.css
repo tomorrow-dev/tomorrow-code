@@ -1881,6 +1881,7 @@ button.item:hover {
     overflow: hidden;
     background: var(--border);
     font-size: 0;
+    line-height: 0;
   }
   .nav .count {
     position: absolute;

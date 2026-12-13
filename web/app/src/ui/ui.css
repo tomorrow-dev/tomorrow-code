@@ -27,6 +27,20 @@
   display: flex;
   gap: var(--sp-2);
 }
+/* On a phone the actions go under the title, and onto two lines, rather than past the screen. */
+@media (max-width: 640px) {
+  .ui-head {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--head);
+    padding-block: var(--sp-2);
+    row-gap: var(--sp-2);
+  }
+  .ui-head-act {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+}
 .ui-bar {
   flex: none;
   display: flex;
