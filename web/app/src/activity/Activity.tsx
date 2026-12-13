@@ -112,7 +112,7 @@ export function Activity() {
     if (!left) return;
     clearTimeout(reading);
     reading = setTimeout(async () => {
-      const d = (await refreshDecided())[0];
+      const d = (await refreshDecided()).find((x) => !x.by_you);
       if (d) toast(t("act.decided_toast", { what: decidedText(d) }), { undo: () => void undoDecided(d) });
     }, SETTLE_READ_MS);
   });

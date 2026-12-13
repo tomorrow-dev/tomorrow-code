@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createRoot, createSignal } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, on, onCleanup, untrack } from "solid-js";
 import { act } from "./activity/store";
 import { loadState, refusalQuiet, state } from "./data";
 import { projectName } from "./format";
@@ -178,6 +178,28 @@ export function settleAnswers(list: Answered[]): void {
     },
     8000,
   );
+}
+
+/** How often a decision on screen asks again for its delay to wait; the daemon holds it five minutes each time. */
+const HOLD_EVERY_MS = 120_000;
+
+/** While the person reads `list` (in a component), the suggestions due soon wait: the delay never answers for them. */
+export function holdWhileRead(list: () => Decision[]): void {
+  const hold = () => {
+    for (const d of untrack(list))
+      if (d.due_at !== undefined && d.due_at !== null) void refusalQuiet({ cmd: "hold_decision", id: d.id });
+  };
+  createEffect(
+    on(
+      () =>
+        list()
+          .map((d) => d.id)
+          .join(),
+      hold,
+    ),
+  );
+  const timer = setInterval(hold, HOLD_EVERY_MS);
+  onCleanup(() => clearInterval(timer));
 }
 
 /** "Later" brings the decision back tomorrow at 9:00. */

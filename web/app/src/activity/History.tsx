@@ -87,7 +87,8 @@ const noticeActs = defineActions(
   (n: { text: string; session?: string | null; decided?: DecidedForYou }): Act[] => {
     const out: Act[] = [];
     const d = n.decided;
-    if (d) out.push({ id: "change", label: t("act.change"), icon: "undo", run: () => void undoDecided(d) });
+    if (d && !d.by_you)
+      out.push({ id: "change", label: t("act.change"), icon: "undo", run: () => void undoDecided(d) });
     const s = n.session;
     if (s)
       out.push({
@@ -117,12 +118,12 @@ function Decided(props: { d: DecidedForYou; now: number }) {
         {(m) => <ActionMenu at={m()} acts={noticeActs(m().of)} close={menu.close} />}
       </Show>
       <span class="act-ico">
-        <Icon name="wand" />
+        <Icon name={props.d.by_you ? "check" : "wand"} />
       </span>
       <span class="act-txt">
         <span class="act-label">
           {props.d.chosen ? (
-            t("act.chose", { what: say(props.d.chosen) })
+            t(props.d.by_you ? "act.you_chose" : "act.chose", { what: say(props.d.chosen) })
           ) : (
             <Rich text={say(props.d.title)} />
           )}
@@ -135,16 +136,18 @@ function Decided(props: { d: DecidedForYou; now: number }) {
           <span title={fullDate(props.d.at)}>{when(props.d.at, props.now)}</span>
         </span>
       </span>
-      <span class="act-btns">
-        <button
-          type="button"
-          class="act-btn"
-          title={t(props.d.inverse ? "act.undo_effect" : "act.undo_asks_hint")}
-          onClick={() => void undoDecided(props.d)}
-        >
-          {t("act.change")}
-        </button>
-      </span>
+      <Show when={!props.d.by_you}>
+        <span class="act-btns">
+          <button
+            type="button"
+            class="act-btn"
+            title={t(props.d.inverse ? "act.undo_effect" : "act.undo_asks_hint")}
+            onClick={() => void undoDecided(props.d)}
+          >
+            {t("act.change")}
+          </button>
+        </span>
+      </Show>
     </li>
   );
 }

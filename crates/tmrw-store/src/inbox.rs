@@ -188,16 +188,12 @@ impl Journal {
         latest(rows)
     }
 
-    /// At most `limit` decisions the delay settled with their recommendation since `since`
-    /// (milliseconds), the latest first.
-    pub fn inbox_settled_by_delay(
-        &self,
-        since: i64,
-        limit: usize,
-    ) -> Result<Vec<InboxEntry>, Error> {
+    /// At most `limit` decisions settled since `since` (milliseconds), by the delay with their
+    /// recommendation or by a person, the latest first.
+    pub fn inbox_settled_lately(&self, since: i64, limit: usize) -> Result<Vec<InboxEntry>, Error> {
         let mut statement = self.conn.prepare_cached(&format!(
             "SELECT {COLUMNS} FROM decisions d
-             WHERE d.settled_by = 'delay' AND d.state IN ('settled', 'applied')
+             WHERE d.settled_by IN ('delay', 'person') AND d.state IN ('settled', 'applied')
                AND d.updated_at >= ?1 AND {LATEST}
              ORDER BY d.seq DESC LIMIT ?2"
         ))?;

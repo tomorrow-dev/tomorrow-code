@@ -2152,6 +2152,11 @@ pub enum Command {
     SnoozeDecision {
         id: String,
     },
+    /// The person reads the decision `id`: a recommendation due within a few minutes waits that
+    /// long, so the delay never answers in their place while the question is on their screen.
+    HoldDecision {
+        id: String,
+    },
     /// Starts a session; the daemon answers with `Reply::Started`.
     StartSession {
         session: NewSession,
@@ -3408,7 +3413,8 @@ pub struct EveningSummary {
     pub in_progress: Vec<String>,
     /// The titles of the items that wait for the person or for the turn of the pilot.
     pub waiting: Vec<String>,
-    /// What the delay decided for the person over the last 24 hours, each undoable.
+    /// What was decided over the last 24 hours: by the delay for the person, each undoable, and
+    /// by the person.
     pub decided: Vec<DecidedForYou>,
     /// The human time the delivered items would have taken, estimated.
     pub saved_secs: u32,
@@ -3440,17 +3446,22 @@ pub struct SummaryConflict {
     pub proposal: String,
 }
 
-/// A decision the recommendation settled while the person was away.
+/// A decision settled lately: by the recommendation while the person was away, or by the
+/// person (`by_you`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct DecidedForYou {
     pub id: String,
     /// What was asked, in words.
     pub title: String,
-    /// The option the recommendation applied; absent when the question names none.
+    /// The option applied, the recommendation's or the person's; absent when the question names
+    /// none.
     pub chosen: Option<String>,
-    /// When the delay settled it.
+    /// When it was settled.
     pub at: Timestamp,
+    /// The person answered it; else the delay applied the recommendation.
+    #[serde(default)]
+    pub by_you: bool,
     /// Whether taking it back also reverses what the choice did; without it, the decision
     /// returns to the person and the effect stays.
     pub inverse: bool,

@@ -96,6 +96,13 @@ impl Parking {
         tokio::spawn(async move {
             let wait = u64::try_from(due.saturating_sub(now_ms())).unwrap_or(0);
             tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
+            // The person read the question meanwhile and pushed its delay back: it waits again.
+            if let Ok(Some(held)) = parking.inbox.waiting(&entry.id).await
+                && held.due_at.is_some_and(|later| later > due)
+            {
+                parking.expire_later(held);
+                return;
+            }
             if let Ok(Some(settled)) = parking
                 .inbox
                 .settle(&entry.id, answer, SettledBy::Delay)

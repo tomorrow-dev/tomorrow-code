@@ -430,6 +430,7 @@ const decided: DecidedForYou[] = seeded
         chosen: "Oui, 24 h",
         at: born - 7 * 60,
         inverse: true,
+        by_you: false,
       },
       {
         id: "dec-issue",
@@ -437,6 +438,7 @@ const decided: DecidedForYou[] = seeded
         chosen: "Ouvrir l'issue",
         at: born - 3 * 3600,
         inverse: false,
+        by_you: false,
       },
     ]
   : [];
@@ -476,6 +478,7 @@ setInterval(() => {
       chosen: d.recommended ?? null,
       at: now,
       inverse: true,
+      by_you: false,
     });
   }
 }, 1000);

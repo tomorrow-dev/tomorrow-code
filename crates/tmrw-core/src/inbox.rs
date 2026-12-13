@@ -321,7 +321,7 @@ impl Inbox {
     }
 
     /// The entry `id` if it still waits.
-    async fn waiting(&self, id: &str) -> Result<Option<InboxEntry>, String> {
+    pub(crate) async fn waiting(&self, id: &str) -> Result<Option<InboxEntry>, String> {
         Ok(self
             .store
             .entry(id)

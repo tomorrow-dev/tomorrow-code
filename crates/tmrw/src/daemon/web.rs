@@ -2165,6 +2165,11 @@ impl Backend for DaemonBackend {
                     .map_err(refused)?;
                 Ok(None)
             }
+            Command::HoldDecision { id } => {
+                hold_decision(&self.data.join("journal.db"), inbox_id(&id).unwrap_or(&id))
+                    .map_err(|error| Rejected::new(error.to_string()))?;
+                Ok(None)
+            }
             Command::SnoozeDecision { id } => {
                 let deltas = self
                     .vue()
@@ -3288,20 +3293,35 @@ impl Backend for DaemonBackend {
         }
         if let Ok(journal) = tmrw_store::Journal::open(self.data.join("journal.db")) {
             summary.decided = journal
-                .inbox_settled_by_delay((now - DAY) * 1000, EVENING_READ)
+                .inbox_settled_lately((now - DAY) * 1000, EVENING_READ)
                 .unwrap_or_default()
                 .iter()
                 .filter(|entry| project.is_none_or(|only| entry.project == only))
                 .filter(|entry| !productivity.undone(&entry.id))
+                // Of the person's answers, those to a question: a merge, a budget or a notice
+                // read tell their outcome elsewhere.
+                .filter(|entry| {
+                    entry.settled_by != Some(tmrw_core::SettledBy::Person)
+                        || matches!(
+                            entry.kind,
+                            tmrw_core::InboxKind::Question | tmrw_core::InboxKind::Framing
+                        )
+                })
                 .take(EVENING_LISTED)
                 .filter_map(|entry| {
+                    let by_you = entry.settled_by == Some(tmrw_core::SettledBy::Person);
                     let decision = inbox_decision(entry)?;
                     Some(tmrw_web_types::DecidedForYou {
                         id: entry.id.clone(),
-                        inverse: inverse_of(entry).is_some(),
+                        inverse: !by_you && inverse_of(entry).is_some(),
                         title: decision.title,
-                        chosen: decision.recommended,
+                        chosen: if by_you {
+                            person_choice(entry)
+                        } else {
+                            decision.recommended
+                        },
                         at: entry.updated_at / 1000,
+                        by_you,
                         ticket: entry_ticket(entry).and_then(|ticket| {
                             let (root, id) = super::pilot::tracked_item(&ticket)?;
                             tmrw_work::TrackedStore::open(Path::new(root))
@@ -4810,6 +4830,51 @@ fn all_pending(
 /// The mark of the option the model recommends: a question that has one in each of its questions
 /// takes it by itself when nobody answers in time.
 const RECOMMENDED: &str = "(Recommended)";
+
+/// How long a recommendation waits once the person opened its question.
+const HOLD_MS: i64 = 5 * 60 * 1000;
+
+/// Pushes the delay of the waiting entry `id` to [`HOLD_MS`] from now when it was due sooner: the
+/// person reads its question. An entry without a delay, or settled, stays as it is.
+fn hold_decision(journal: &Path, id: &str) -> Result<(), tmrw_store::Error> {
+    let journal = tmrw_store::Journal::open(journal)?;
+    let Some(entry) = journal.inbox_entry(id)? else {
+        return Ok(());
+    };
+    let now = jiff::Timestamp::now().as_millisecond();
+    match entry.due_at {
+        Some(due) if entry.state == tmrw_core::InboxState::Pending && due < now + HOLD_MS => {
+            journal.record_inbox(&tmrw_core::InboxEntry {
+                due_at: Some(now + HOLD_MS),
+                updated_at: now,
+                ..entry
+            })
+        }
+        _ => Ok(()),
+    }
+}
+
+/// What the person answered an entry: the option they picked, else the words they wrote.
+fn person_choice(entry: &tmrw_core::InboxEntry) -> Option<String> {
+    let answer = entry.answer.as_ref()?;
+    if let Some(choice) = answer["choice"]
+        .as_str()
+        .or_else(|| answer["text"].as_str())
+        .or_else(|| answer.as_str())
+    {
+        return Some(choice.to_owned());
+    }
+    let replied = serde_json::from_value::<tmrw_tools::Answer>(answer.clone()).ok()?;
+    match replied {
+        tmrw_tools::Answer::Replied { replies, .. } => {
+            replies.into_iter().next().map(|(_, reply)| match reply {
+                tmrw_tools::Reply::Picked(picked) => picked.join(", "),
+                tmrw_tools::Reply::Wrote(words) => words,
+            })
+        }
+        _ => None,
+    }
+}
 
 /// The commands that reverse what the delay applied for `entry`, when every option it picked
 /// carries its `undo`; `None` when the effect cannot be taken back.

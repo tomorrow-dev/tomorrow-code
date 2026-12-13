@@ -12,7 +12,7 @@ import {
   Switch,
 } from "solid-js";
 import { state } from "../../data";
-import { queue, resolve, sayOf, snooze } from "../../decisions";
+import { holdWhileRead, queue, resolve, sayOf, snooze } from "../../decisions";
 import { age, projectName } from "../../format";
 import type { Decision } from "../../gen/Decision";
 import { say, t } from "../../i18n";
@@ -185,6 +185,10 @@ function Body(props: { d: Decision }) {
 /** Side drawer (full screen on a phone): its content depends on the kind of decision. */
 export default function Drawer() {
   const decision = createMemo(() => queue().find((d) => d.id === openDecision()));
+  holdWhileRead(() => {
+    const d = decision();
+    return d ? [d] : [];
+  });
   const [sendingBack, setSendingBack] = createSignal(false);
   const [note, setNote] = createSignal("");
   let primary: HTMLButtonElement | undefined;

@@ -3,6 +3,7 @@ import { loadState } from "../../data";
 import {
   type Answered,
   decisionTitle,
+  holdWhileRead,
   isLeaving,
   queue,
   resolve,
@@ -126,6 +127,8 @@ export default function DecisionScreen() {
   const total = () => items().length;
   const summary = () => reviewing() && index() >= total() && applied() === null;
   const current = () => (reviewing() ? items()[index()] : waiting()[0]);
+  // The walk stages its answers until « Apply »: none of its questions is answered by the delay meanwhile.
+  holdWhileRead(() => (reviewing() ? items() : waiting()));
   const acceptable = () =>
     (reviewing() ? items().slice(index()) : waiting()).filter((d) => !d.outside_envelope);
   const close = () => {

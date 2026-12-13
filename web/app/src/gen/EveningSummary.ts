@@ -38,7 +38,8 @@ in_progress: Array<string>,
  */
 waiting: Array<string>, 
 /**
- * What the delay decided for the person over the last 24 hours, each undoable.
+ * What was decided over the last 24 hours: by the delay for the person, each undoable, and
+ * by the person.
  */
 decided: Array<DecidedForYou>, 
 /**
