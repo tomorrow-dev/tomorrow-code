@@ -72,6 +72,20 @@ impl Endpoint {
     }
 }
 
+/// The mark that opens the summary comment tmrw keeps on a ticket where an HTML comment does not
+/// survive (Linear, Jira): visible, found again at each write.
+pub(crate) const SUMMARY_MARK: &str = "[tmrw]";
+
+/// The summary comment as tmrw writes it: its mark, then `summary`.
+pub(crate) fn summary_body(summary: &str) -> String {
+    format!("{SUMMARY_MARK} {summary}")
+}
+
+/// Whether a comment is the summary tmrw wrote.
+pub(crate) fn is_summary(body: &str) -> bool {
+    body.trim_start().starts_with(SUMMARY_MARK)
+}
+
 /// The state a status named `name` stands for: done, in progress, else to do.
 pub(crate) fn state_named(name: &str) -> TicketState {
     let name = name.to_lowercase();

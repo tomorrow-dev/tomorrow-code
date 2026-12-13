@@ -10,7 +10,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use crate::github::parse_time;
-use crate::tracker::{Endpoint, untrusted};
+use crate::tracker::{Endpoint, is_summary, summary_body, untrusted};
 use crate::{
     Error, Keyring, NewTicket, Objective, Snapshot, Ticket, TicketEdit, TicketRef, TicketSource,
     TicketState,
@@ -400,11 +400,57 @@ impl TicketSource for LinearSource {
         };
         self.update_issue(&id, json!({ "assigneeId": user })).await
     }
+
+    async fn report(&mut self, ticket: &TicketRef, summary: &str) -> Result<(), Error> {
+        let id = self.issue_id(ticket).await?;
+        let comments = self
+            .query(
+                "query($id: String!) { issue(id: $id) { comments(first: 100) { nodes { id body } } } }",
+                json!({ "id": id }),
+            )
+            .await?;
+        let body = summary_body(summary);
+        match mine(&comments["issue"]["comments"]["nodes"]) {
+            Some(comment) => {
+                self.query(
+                    "mutation($id: String!, $body: String!) { commentUpdate(id: $id, input: { body: $body }) { success } }",
+                    json!({ "id": comment, "body": body }),
+                )
+                .await?;
+            }
+            None => {
+                self.query(
+                    "mutation($issue: String!, $body: String!) { commentCreate(input: { issueId: $issue, body: $body }) { success } }",
+                    json!({ "issue": id, "body": body }),
+                )
+                .await?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The id of the summary comment tmrw wrote among `comments`.
+fn mine(comments: &Value) -> Option<String> {
+    comments.as_array()?.iter().find_map(|comment| {
+        let body = comment["body"].as_str()?;
+        is_summary(body).then(|| comment["id"].as_str().map(str::to_owned))?
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_summary_comment_is_found_by_its_mark() {
+        let comments = json!([
+            { "id": "c-1", "body": "Looks good" },
+            { "id": "c-2", "body": summary_body("en cours, critères 1/3") },
+        ]);
+        assert_eq!(mine(&comments).as_deref(), Some("c-2"));
+        assert_eq!(mine(&json!([{ "id": "c-1", "body": "hi" }])), None);
+    }
 
     #[test]
     fn a_team_page_reads_as_tickets_in_their_order_under_their_goals() {
