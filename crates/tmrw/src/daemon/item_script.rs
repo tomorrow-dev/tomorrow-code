@@ -89,6 +89,28 @@ pub fn is_visual(task: &str) -> bool {
     card_files(task).any(is_screen)
 }
 
+/// The words of a card that say the item is about the interface.
+const UI_WORDS: [&str; 5] = [" ui ", "interface", "écran", "screen", "maquette"];
+
+/// Whether the item touches the interface: its card lists a file of a screen, or its text names
+/// the interface.
+pub fn is_ui(task: &str) -> bool {
+    let text = format!(" {} ", task.to_lowercase().replace(|c: char| !c.is_alphanumeric(), " "));
+    is_visual(task) || UI_WORDS.iter().any(|word| text.contains(word))
+}
+
+/// The instruction of visual quality a step of an item that touches the interface receives.
+pub const DESIGN: &str = "\n\n## Visual quality\nThis item touches the interface: follow the skill \
+`design` of the plugin tomorrow-skills (`/tomorrow-skills:design`). If it is not available, hold to \
+this: no raw native control (a bare `<select>`, `<input type=date>`, default button) where the \
+project has a component; one assumed visual direction, the tokens of the project for colours, \
+spacing and type. Then loop, at most 3 rounds: render the screen, capture it at 1440 px wide, at \
+360 px wide and in the dark theme, score each capture out of 5 on hierarchy, alignment, spacing, \
+contrast, consistency, states, raw native controls, density, mobile and dark, and fix every \
+criterion under 4. Capture with the capture tool of tmrw when it has one, else a configured \
+browser MCP server (Playwright, chrome-devtools or another); with neither, say the captures are \
+impossible: the item then waits for the person, it is never done without them.";
+
 /// Whether the item is small enough to skip the capture of its result and the lessons: its card
 /// lists at most two files under `## Files`, none of them a screen.
 pub fn is_light(task: &str) -> bool {
@@ -102,7 +124,7 @@ pub fn argv(script: &str, task: &str, model: &str, item: Option<&str>) -> Vec<St
         "workflow".to_owned(),
         script.to_owned(),
         "--args".to_owned(),
-        json!({ "task": task, "model": model, "proof": proof_dir(item), "light": is_light(task), "visual": is_visual(task), "browser": has_browser() })
+        json!({ "task": task, "model": model, "proof": proof_dir(item), "light": is_light(task), "visual": is_ui(task), "browser": has_browser() })
             .to_string(),
     ]
 }
@@ -142,6 +164,9 @@ mod tests {
         assert!(!is_light("no card"));
         assert!(is_visual(&card("- web/page.tsx\n")));
         assert!(!is_visual(&card("- a.rs\n")));
+        assert!(is_ui(&card("- web/page.tsx\n")));
+        assert!(is_ui("# Settings screen\nA new page of the UI."));
+        assert!(!is_ui(&card("- a.rs\n")));
     }
 
     #[test]

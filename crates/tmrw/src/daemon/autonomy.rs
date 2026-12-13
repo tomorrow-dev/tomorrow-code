@@ -3622,6 +3622,9 @@ impl Executor {
         );
         prompt.push_str(&self.pilots.checking(node, &self.graph).unwrap_or_default());
         prompt.push_str(&Self::ticket_brief(node));
+        if Self::touches_ui(node) {
+            prompt.push_str(super::item_script::DESIGN);
+        }
         prompt.push_str(&self.neighbours(node));
         prompt.push_str(&OfficeContext::of(cwd).render());
         prompt.push_str(ORGANISATION);
@@ -3674,6 +3677,11 @@ pub(super) fn with_project_tools(path: &str) -> String {
 impl Executor {
     /// The sheet of the tracked item `node` serves, read once into the first message of its
     /// session: nothing in it changes during the session, so the cached prefix holds.
+    /// Whether the item of `node` touches the interface (its step, its ticket).
+    fn touches_ui(node: &TaskNode) -> bool {
+        super::item_script::is_ui(&format!("{}{}", node.title, Self::ticket_brief(node)))
+    }
+
     fn ticket_brief(node: &TaskNode) -> String {
         let Some((root, id)) = node.ticket.as_deref().and_then(super::pilot::tracked_item) else {
             return String::new();
