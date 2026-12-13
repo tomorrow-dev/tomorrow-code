@@ -1868,9 +1868,8 @@ impl Executor {
         ));
         let id = crate::session::uuid();
         let now = now_secs() * 1000;
-        let archive = archive
-            .map(|name| format!(" Une archive existe : {name}."))
-            .unwrap_or_default();
+        // The git reference of the archive is a detail, out of the question the person reads.
+        let context = archive.map(|name| format!("Archive git de l'étape : {name}"));
         Journal::open(&self.journal)?.record_inbox(&InboxEntry {
             id: id.clone(),
             session: SessionId(pr.session_id.clone().unwrap_or_default()),
@@ -1878,9 +1877,11 @@ impl Executor {
             kind: InboxKind::Question,
             question: json!({
                 "text": format!(
-                    "Le travail de l'étape « {} » a disparu (worktree supprimé) : relancer l'étape ou l'abandonner ?{archive}",
-                    Self::subject_of(pr)
+                    "La copie de travail de l'étape « {} » a été supprimée : la relancer ou l'abandonner ?",
+                    node_subject(&pr.title)
                 ),
+                "subject": Self::subject_of(pr),
+                "context": context,
                 "options": [RELAUNCH, ABANDON],
                 "lost": branch,
                 "mission": mission,

@@ -746,7 +746,16 @@ fn a_step_whose_worktree_was_removed_delivers_or_asks_the_person() {
         .find(|entry| entry.question["lost"].is_string())
         .expect("the lost work is asked to the person");
     let text = entry.question["text"].as_str().unwrap();
-    assert!(text.contains("worktree supprimé"), "{text}");
+    assert_eq!(
+        text,
+        format!(
+            "La copie de travail de l'étape « step of {lost} » a été supprimée : la relancer ou \
+             l'abandonner ?"
+        ),
+        "the step by its title, no git reference"
+    );
+    assert!(entry.question["context"].is_null(), "no archive to name");
+    assert_eq!(entry.question["options"], json!([RELAUNCH, ABANDON]));
     journal
         .record_inbox(&InboxEntry {
             state: InboxState::Settled,
@@ -974,6 +983,66 @@ fn only_the_merge_of_the_last_unmerged_step_delivers_the_item() {
     bench.beat();
     assert_eq!(bench.status(&id), Status::Done);
     assert!(bench.on_main(&id));
+}
+
+/// 16. The worktree of a step and its branch are gone, the person abandons the step from « À
+/// toi »: the step stops, nothing is relaunched, and its item is not done without its code.
+#[test]
+fn a_lost_step_the_person_abandons_stops_and_its_item_is_not_done() {
+    let mut bench = Bench::new();
+    let id = bench.item("Work lost", &[]);
+    MissionLedger::open(&bench.journal)
+        .unwrap()
+        .set_criterion(
+            &bench.ticket(&id),
+            &Criterion {
+                id: "c1".into(),
+                text: "it is there".into(),
+                proof_command: Some(format!("test -f {id}.txt")),
+                passes: false,
+            },
+        )
+        .unwrap();
+    let step = bench.file(&id);
+    bench.work(step);
+    let node = bench.node(step);
+    git(
+        &bench.root,
+        &[
+            "worktree",
+            "remove",
+            "--force",
+            node.worktree.as_deref().unwrap(),
+        ],
+    )
+    .unwrap();
+    git(
+        &bench.root,
+        &["branch", "-D", node.branch.as_deref().unwrap()],
+    )
+    .unwrap();
+    bench.end(step, false, None);
+    bench.beat();
+    let journal = Journal::open(&bench.journal).unwrap();
+    let entry = journal
+        .inbox_pending(0, 500)
+        .unwrap()
+        .entries
+        .into_iter()
+        .find(|entry| entry.question["lost"].is_string())
+        .expect("the lost work is asked to the person");
+    journal
+        .record_inbox(&InboxEntry {
+            state: InboxState::Settled,
+            answer: Some(json!({ "choice": ABANDON })),
+            ..entry
+        })
+        .unwrap();
+    bench.executor.settle_grants();
+    assert_eq!(bench.node(step).state, NodeState::Failed, "abandoned");
+    bench.beat();
+    assert_ne!(bench.status(&id), Status::Done);
+    assert!(!bench.on_main(&id));
 }
 
 #[path = "framing_scenarios.rs"]

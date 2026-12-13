@@ -5231,6 +5231,18 @@ fn inbox_answer(
     note: Option<String>,
 ) -> serde_json::Value {
     let note = note.filter(|note| !note.trim().is_empty());
+    // A question the daemon filed (a lost step, a permission, a decision of a ticket) reads the
+    // choice itself; only a question a session parked is replied to as the tool expects.
+    if entry.kind == tmrw_core::InboxKind::Question && !entry.question["questions"].is_array() {
+        let choice = choice.or_else(|| {
+            entry
+                .recommendation
+                .as_ref()
+                .and_then(|recommended| recommended.as_str())
+                .map(str::to_owned)
+        });
+        return json_answer(choice, note);
+    }
     if entry.kind == tmrw_core::InboxKind::Question {
         let replies = entry.question["questions"]
             .as_array()
@@ -5254,6 +5266,11 @@ fn inbox_answer(
         };
         return serde_json::to_value(answer).unwrap_or_default();
     }
+    json_answer(choice, note)
+}
+
+/// An answer the daemon reads: the choice and the note of the person.
+fn json_answer(choice: Option<String>, note: Option<String>) -> serde_json::Value {
     let mut answer = serde_json::Map::new();
     if let Some(choice) = choice {
         answer.insert("choice".into(), choice.into());
@@ -6353,6 +6370,22 @@ mod inbox_tests {
             Some("vite".to_owned()),
         );
         assert_eq!(channel, json!({"choice": "retry", "text": "vite"}));
+        let lost = entry(
+            InboxKind::Question,
+            json!({"text": "La copie de travail…", "options": ["Relancer l'étape", "Abandonner"],
+                "lost": "b", "node": 3}),
+            Some(json!("Relancer l'étape")),
+        );
+        assert_eq!(
+            inbox_answer(&lost, Some("Abandonner".to_owned()), None),
+            json!({"choice": "Abandonner"}),
+            "the daemon reads the choice of a question it filed"
+        );
+        assert_eq!(
+            inbox_answer(&lost, None, None),
+            json!({"choice": "Relancer l'étape"}),
+            "accepted: its recommendation"
+        );
     }
     #[test]
     fn a_worker_runs_on_its_model_option_else_the_model_of_the_settings() {

@@ -17,6 +17,7 @@ import { clock, duration, nowSecs } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
+import type { Decision } from "../../gen/Decision";
 import { type Key, say as sayText, t } from "../../i18n";
 import { href, navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
@@ -58,6 +59,12 @@ const TONE: Record<Group, string> = {
 
 /** The criteria shown before « see the others ». */
 const CRITERIA = 4;
+
+/** Every answer a decision offers, its recommendation first: a question of the daemon gets each of its choices. */
+const choicesOf = (d: Decision): string[] => {
+  const options = d.detail.kind === "question" ? d.detail.question.options : [];
+  return options.length > 0 ? options : [d.recommended ?? d.action];
+};
 
 const DAY_MS = 86_400_000;
 const isoIn = (days: number) => {
@@ -542,17 +549,21 @@ export default function Item(props: {
                     <h3>{sayText(d.title)}</h3>
                     <Show when={d.why}>{(why) => <p>{sayText(why())}</p>}</Show>
                     <div class="wi-acts">
-                      <button
-                        class="btn primary"
-                        type="button"
-                        disabled={busy()}
-                        onClick={() => {
-                          setBusy(true);
-                          resolve([d]);
-                        }}
-                      >
-                        {sayText(d.recommended ?? d.action)}
-                      </button>
+                      <For each={choicesOf(d)}>
+                        {(choice, i) => (
+                          <button
+                            class={i() === 0 ? "btn primary" : "btn"}
+                            type="button"
+                            disabled={busy()}
+                            onClick={() => {
+                              setBusy(true);
+                              resolve([d], i() === 0 ? null : choice);
+                            }}
+                          >
+                            {sayText(choice)}
+                          </button>
+                        )}
+                      </For>
                     </div>
                   </section>
                 }
