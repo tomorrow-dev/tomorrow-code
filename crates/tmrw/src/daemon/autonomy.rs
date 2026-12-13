@@ -1619,11 +1619,11 @@ impl Executor {
     }
 
     fn merge(&mut self, pr: &TaskNode, session: &str) -> Result<(), tmrw_store::Error> {
-        let root = self.root_of(pr);
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
         if let Some(branch) = self.worktree_lost(pr) {
-            return self.lost_step(pr, session, &root, &branch);
+            return self.lost_step(pr, session, &self.root_of(pr), &branch);
         }
+        let root = self.delivery_root(pr);
         let mut merged = review::merge(
             &worktree,
             &root,
@@ -1654,7 +1654,7 @@ impl Executor {
                 )?;
                 self.graph
                     .finish(pr.id, true, Self::run_of(pr, session, "merged"))?;
-                let updated = review::fast_forward(&self.root_of(pr));
+                let updated = review::fast_forward(&root);
                 let broke = match &updated {
                     Ok(()) => self.verify_delivery(pr),
                     Err(_) => None,
@@ -1873,7 +1873,7 @@ impl Executor {
         }
         Ok(review::merge(
             worktree,
-            &self.root_of(pr),
+            &self.delivery_root(pr),
             Self::pr_title(pr).as_deref(),
             Self::pr_body(pr).as_deref(),
         ))
@@ -2699,7 +2699,7 @@ impl Executor {
         self.graph
             .finish(pr.id, true, Self::run_of(pr, session, "satisfied by main"))?;
         if let (Some(worktree), Some(branch)) = (&pr.worktree, &pr.branch) {
-            review::discard(Path::new(worktree), &self.root_of(pr), branch);
+            review::discard(Path::new(worktree), &self.delivery_root(pr), branch);
         }
         if let Some(ticket) = pr.ticket.as_deref()
             && last_pr(&self.graph, pr)
@@ -3821,6 +3821,18 @@ impl Executor {
 
     fn root_of(&self, node: &TaskNode) -> PathBuf {
         self.root_of_ticket(node.ticket.as_deref())
+    }
+
+    /// The project folder the step `pr` delivers into: the main checkout of its worktree while
+    /// that exists (a step without ticket, or of a project no pilot follows any more, has no
+    /// other: the daemon's own folder would be wrong), else the folder of its ticket.
+    fn delivery_root(&self, pr: &TaskNode) -> PathBuf {
+        pr.worktree
+            .as_deref()
+            .map(Path::new)
+            .filter(|worktree| worktree.is_dir())
+            .and_then(review::main_checkout)
+            .unwrap_or_else(|| self.root_of(pr))
     }
 
     /// Why the PR of `node` waits for the person: its project did not earn the right to merge by

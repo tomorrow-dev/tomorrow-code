@@ -459,6 +459,13 @@ pub(super) fn size(worktree: &Path) -> &'static str {
 
 /// The folder of the main checkout of the repository of `dir` (any folder of it that exists), and
 /// the branch it stands on.
+/// The main checkout of the repository of `worktree`, on a branch or not.
+pub(super) fn main_checkout(worktree: &Path) -> Option<PathBuf> {
+    let listed = git(worktree, &["worktree", "list", "--porcelain"])?;
+    let root = listed.lines().next()?.strip_prefix("worktree ")?;
+    Some(PathBuf::from(root))
+}
+
 fn checkout_of(worktree: &Path) -> Option<(PathBuf, String)> {
     let listed = git(worktree, &["worktree", "list", "--porcelain"])?;
     let mut block = listed.split("\n\n").next()?.lines();

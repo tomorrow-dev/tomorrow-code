@@ -885,5 +885,50 @@ fn settling_the_project_folder_takes_only_the_named_files_never_the_backlog() {
     }
 }
 
+/// 23. A step with no ticket (a batch) merges while the daemon runs from another folder: it
+/// delivers into the repository of its worktree, never into the daemon's own folder.
+#[test]
+fn a_step_without_ticket_delivers_into_the_repository_of_its_worktree() {
+    let mut bench = Bench::new();
+    bench.executor.root = bench.dir.path().join("elsewhere");
+    std::fs::create_dir_all(&bench.executor.root).unwrap();
+    let tree = bench.dir.path().join("trees").join("batch");
+    git(
+        &bench.root,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "batch",
+            tree.to_str().unwrap(),
+        ],
+    )
+    .unwrap();
+    std::fs::write(tree.join("batch.txt"), "batch\n").unwrap();
+    git(&tree, &["add", "."]).unwrap();
+    git(&tree, &["commit", "-qm", "batch: work"]).unwrap();
+    let step = bench
+        .executor
+        .graph
+        .add(NewNode {
+            kind: NodeKind::Pr,
+            title: "batch step".into(),
+            ticket: None,
+            depends_on: vec![],
+            branch: Some("batch".into()),
+            worktree: Some(tree.to_string_lossy().into_owned()),
+        })
+        .unwrap();
+    bench.launch(step);
+    let session = bench.node(step).session_id.unwrap();
+    bench.executor.merge(&bench.node(step), &session).unwrap();
+    assert_eq!(bench.node(step).state, NodeState::Done);
+    assert_eq!(
+        git(&bench.root, &["show", "main:batch.txt"]).as_deref(),
+        Some("batch\n")
+    );
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
