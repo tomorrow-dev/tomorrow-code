@@ -66,10 +66,86 @@ pub fn remove(worktree: &Path) -> Result<(), String> {
     }
 }
 
+/// Stages all the work of `worktree` for a commit of the engine, but the empty files the sandbox
+/// mounts `/dev/null` over: while a command still runs there, each protected path that did not
+/// exist (`.bashrc`, `.mcp.json`, `.idea`...) is an empty file on the host, and committed it
+/// would land on the branch. Whether git staged.
+pub(super) fn stage_work(worktree: &Path) -> bool {
+    if git(worktree, &["add", "-A"]).is_none() {
+        return false;
+    }
+    let stubs = sandbox_stubs(worktree);
+    if !stubs.is_empty() {
+        let mut reset = vec!["--literal-pathspecs", "reset", "-q", "--"];
+        reset.extend(stubs.iter().map(String::as_str));
+        let _ = git(worktree, &reset);
+    }
+    true
+}
+
+/// The files staged as new in `worktree` that are mount points of the sandbox.
+fn sandbox_stubs(worktree: &Path) -> Vec<String> {
+    let added = git(
+        worktree,
+        &["diff", "--cached", "--name-only", "--diff-filter=A", "-z"],
+    )
+    .unwrap_or_default();
+    let stub = StubTest::of(worktree);
+    added
+        .split('\0')
+        .filter(|file| stub.is_stub(file))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether `worktree` holds a change or an untracked file, other than the mount points of the
+/// sandbox: those a command killed before its end leaves behind are no work.
+fn changed(worktree: &Path) -> bool {
+    let Some(status) = git(worktree, &["status", "--porcelain", "-uall", "-z"]) else {
+        return true;
+    };
+    let stub = StubTest::of(worktree);
+    status
+        .split('\0')
+        .filter(|entry| !entry.is_empty())
+        .any(|entry| {
+            entry
+                .strip_prefix("?? ")
+                .is_none_or(|file| !stub.is_stub(file))
+        })
+}
+
+/// Tells the mount points of the sandbox in a worktree: empty files on protected paths, which no
+/// command in the sandbox can write.
+struct StubTest {
+    top: PathBuf,
+    protected: Option<tmrw_sandbox::ProtectedPaths>,
+}
+
+impl StubTest {
+    fn of(worktree: &Path) -> Self {
+        let top = git(worktree, &["rev-parse", "--show-toplevel"])
+            .map_or_else(|| worktree.to_owned(), PathBuf::from);
+        let protected = tmrw_sandbox::ProtectedPaths::for_project(&top, None, None).ok();
+        Self { top, protected }
+    }
+
+    /// Whether `file`, relative to the worktree, is one.
+    fn is_stub(&self, file: &str) -> bool {
+        let path = self.top.join(file);
+        !file.is_empty()
+            && std::fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file() && meta.len() == 0)
+            && self
+                .protected
+                .as_ref()
+                .is_some_and(|protected| protected.covers(&path))
+    }
+}
+
 /// Removes, with their branch, the worktrees of the agents of the repository at `root` (those
 /// under `home`) whose work is already on the branch of the main checkout and that nothing uses:
-/// no change nor untracked file, not in `busy`, no process working in them. A dirty worktree is
-/// never touched. Returns the worktrees removed.
+/// no change nor untracked file (the mount points of the sandbox aside), not in `busy`, no process
+/// working in them. A dirty worktree is never touched. Returns the worktrees removed.
 pub fn sweep_merged(root: &Path, home: &Path, busy: &[PathBuf]) -> Vec<PathBuf> {
     let Some(main) = git(root, &["symbolic-ref", "--short", "HEAD"]) else {
         return Vec::new();
@@ -100,7 +176,7 @@ pub fn sweep_merged(root: &Path, home: &Path, busy: &[PathBuf]) -> Vec<PathBuf> 
             || !path.starts_with(home)
             || busy.iter().any(|busy| busy == &path)
             || used.iter().any(|used| used.starts_with(&path))
-            || git(&path, &["status", "--porcelain", "-uall"]).is_none_or(|s| !s.is_empty())
+            || changed(&path)
             || !on_main(root, &branch, &main)
             || remove(&path).is_err()
         {
@@ -216,12 +292,52 @@ mod tests {
         run(&unmerged, &["add", "-A"]);
         run(&unmerged, &["commit", "-q", "-m", "c"]);
         let busy = add("d-busy");
-        let removed = sweep_merged(&root, &home, std::slice::from_ref(&busy));
-        assert_eq!(removed, std::slice::from_ref(&squashed));
+        // A mount point a killed sandbox command left behind is no work.
+        let stubbed = add("e-stubbed");
+        std::fs::write(stubbed.join(".bashrc"), "").unwrap();
+        let mut removed = sweep_merged(&root, &home, std::slice::from_ref(&busy));
+        removed.sort();
+        assert_eq!(removed, [squashed.clone(), stubbed.clone()]);
         assert!(!squashed.exists());
         assert!(merged_dirty.exists() && unmerged.exists() && busy.exists());
         let branches = git(&root, &["branch", "--format=%(refname:short)"]).unwrap();
         assert_eq!(branches, "b-dirty\nc-unmerged\nd-busy\nmain");
+    }
+
+    #[test]
+    fn the_work_staged_leaves_out_the_mount_points_of_the_sandbox() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        std::fs::create_dir_all(&root).unwrap();
+        run(&root, &["init", "-q", "-b", "main"]);
+        run(&root, &["commit", "-q", "--allow-empty", "-m", "base"]);
+        let tree = dir.path().join("home").join("step");
+        run(
+            &root,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "step",
+                tree.to_str().unwrap(),
+            ],
+        );
+        // What a background command of the sandbox leaves on the host while it runs.
+        for stub in [".bashrc", ".mcp.json", ".idea", ".claude"] {
+            std::fs::write(tree.join(stub), "").unwrap();
+        }
+        std::fs::create_dir_all(tree.join("pkg")).unwrap();
+        std::fs::write(tree.join("pkg/__init__.py"), "").unwrap();
+        std::fs::write(tree.join("a.ts"), "a").unwrap();
+        assert!(stage_work(&tree));
+        run(&tree, &["commit", "-q", "-m", "work"]);
+        let committed = git(&tree, &["show", "--name-only", "--format=", "HEAD"]).unwrap();
+        assert_eq!(committed, "a.ts\npkg/__init__.py");
+        assert!(
+            tree.join(".bashrc").exists(),
+            "the mount point stays the sandbox's"
+        );
     }
 
     #[test]

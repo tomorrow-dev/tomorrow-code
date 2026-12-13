@@ -620,7 +620,7 @@ fn commit_artifacts(worktree: &Path) {
 /// What the executor left in `worktree` without committing it is the work that was validated:
 /// it is committed before the merge, never left behind on the branch.
 fn commit_pending(worktree: &Path, title: Option<&str>) {
-    if git(worktree, &["add", "-A"]).is_some()
+    if super::worktree::stage_work(worktree)
         && git(worktree, &["diff", "--cached", "--quiet"]).is_none()
     {
         let _ = git(
