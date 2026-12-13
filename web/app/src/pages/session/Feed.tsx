@@ -16,6 +16,7 @@ import { http } from "../../net";
 import { groupOf, runsOf } from "../../sessionState";
 import { Icon } from "../../shell/Icon";
 import { toast } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { branchSession } from "./branch";
 import { answerText } from "./exportText";
 import { spent, subscribed } from "./Foot";
@@ -456,8 +457,31 @@ export function TurnView(props: {
     </button>
   );
   const prompt = createMemo(() => splitPrompt(props.turn.user.text));
+  const menu = useActionMenu<true>();
+  const acts = (): Act[] => {
+    const text = answerText(props.turn);
+    return [
+      ...(text
+        ? [
+            {
+              id: "copy",
+              label: t("session.copy"),
+              run: () =>
+                void navigator.clipboard?.writeText(text).then(() => toast(t("session.insp.copied"))),
+            },
+          ]
+        : []),
+      {
+        id: "branch",
+        label: t("session.branch"),
+        run: () => void branchSession(props.session, "", props.last ? undefined : props.turns),
+      },
+      { id: "rewind", label: t("session.rewind.here"), run: rewind, danger: true },
+    ];
+  };
   return (
     <div class="turn">
+      <Show when={menu.menu()}>{(m) => <ActionMenu at={m()} acts={acts()} close={menu.close} />}</Show>
       <For each={prompt().ended}>
         {(task) => (
           <div class="notice">
@@ -501,7 +525,7 @@ export function TurnView(props: {
           </div>
         </div>
       </Show>
-      <div class="agent">
+      <div class="agent" {...menu.on(true)}>
         {/* A finished turn behind the last one keeps its prompt and answer; its steps shrink to their line. */}
         <For each={runs(props.turn.blocks)}>
           {(run) => {
