@@ -38,15 +38,17 @@ impl DayBudget {
         self.dollars > 0 && self.spent >= self.limit()
     }
 
-    /// The note left for the person, once 80 % of the budget is spent; `None` before.
+    /// The note left for the person: the live spending under 80 %, a warning from there, the
+    /// pause at 100 %; `None` without a budget.
     pub(super) fn note(self) -> Option<String> {
-        if self.dollars == 0
-            || self.spent.saturating_mul(100) < self.limit().saturating_mul(WARN_AT)
-        {
+        if self.dollars == 0 {
             return None;
         }
         let spent = self.spent as f64 / 1e6;
         let dollars = self.dollars;
+        if self.spent.saturating_mul(100) < self.limit().saturating_mul(WARN_AT) {
+            return Some(format!("day budget: ${spent:.2} spent of ${dollars}"));
+        }
         Some(if self.spent_out() {
             format!(
                 "paused: ${spent:.2} spent, the ${dollars} day budget is reached; it starts again tomorrow"
@@ -146,7 +148,10 @@ mod tests {
     fn warns_at_eighty_percent_and_pauses_at_the_budget() {
         assert_eq!(DayBudget::new(u64::MAX, 0).note(), None);
         assert!(!DayBudget::new(u64::MAX, 0).spent_out());
-        assert_eq!(DayBudget::new(7_999_999, 10).note(), None);
+        assert_eq!(
+            DayBudget::new(7_999_999, 10).note().as_deref(),
+            Some("day budget: $8.00 spent of $10")
+        );
         let warned = DayBudget::new(8_000_000, 10);
         assert!(!warned.spent_out());
         assert!(warned.note().unwrap().starts_with("day budget at 80 %"));
