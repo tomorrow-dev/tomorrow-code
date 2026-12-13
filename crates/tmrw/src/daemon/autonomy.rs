@@ -2090,6 +2090,7 @@ impl Executor {
             .materialize(&plan, &mission, &session, &project, delay)
             .map_err(|error| format!("its graph was not written: {error}"))?;
         self.journal_estimate(&plan, &session, node.ticket.as_deref(), &mission);
+        Self::write_sheet(node, &plan, delay.is_some());
         if let Some(ticket) = node.ticket.as_deref() {
             let texts = MissionLedger::open(&self.journal)
                 .and_then(|ledger| ledger.criteria(&mission))
@@ -2098,6 +2099,53 @@ impl Executor {
             self.transitions.record(ticket, Change::Criteria(texts));
         }
         Ok(())
+    }
+
+    /// The framing of the planner, written as the sheet of its tracked item (spec 5 § 4) when the
+    /// item has none yet: its goal, its sub-tasks and its open decisions. A sheet a person wrote
+    /// is never replaced.
+    fn write_sheet(node: &TaskNode, plan: &GoalPlan, reversible: bool) {
+        let Some((root, id)) = node.ticket.as_deref().and_then(super::pilot::tracked_item) else {
+            return;
+        };
+        let title = |key: &str| {
+            plan.prs
+                .iter()
+                .find(|pr| pr.key == key)
+                .map_or_else(|| key.to_owned(), |pr| pr.title.clone())
+        };
+        let written = tmrw_work::TrackedStore::open(Path::new(root)).update_item(id, |item| {
+            if item.sheet.goal.is_some() {
+                return;
+            }
+            let sheet = &mut item.sheet;
+            sheet.goal = node.title.lines().next().map(str::to_owned);
+            sheet.subtasks = plan
+                .prs
+                .iter()
+                .map(|pr| tmrw_work::Subtask {
+                    title: pr.title.clone(),
+                    after: pr.depends_on.iter().map(|key| title(key)).collect(),
+                })
+                .collect();
+            sheet.decisions = plan
+                .questions
+                .iter()
+                .map(|question| tmrw_work::Decision {
+                    question: question.question.clone(),
+                    options: question.choices(),
+                    recommended: Some(question.recommendation.clone()),
+                    reversible,
+                    why: None,
+                    answer: None,
+                    due_at: None,
+                })
+                .collect();
+            sheet.review = Some(false);
+        });
+        if let Err(error) = written {
+            tracing::warn!(item = id, "the sheet of the framing was not written: {error}");
+        }
     }
 
     /// Why a session counts as failed: the plan it gave was rejected, else the cause of its card,
