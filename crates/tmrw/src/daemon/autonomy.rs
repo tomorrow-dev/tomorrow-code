@@ -3066,6 +3066,7 @@ impl Executor {
                 self.directive(MethodPhase::Frame),
                 node.title
             );
+            prompt.push_str(&OfficeContext::of(&cwd).render());
             let rejection = self.rejection_file(node);
             if let Ok(why) = std::fs::read_to_string(&rejection) {
                 prompt.push_str(&format!(
