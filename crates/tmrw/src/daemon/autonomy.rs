@@ -2927,9 +2927,11 @@ impl Executor {
             if !matches!(entry.state, InboxState::Settled | InboxState::Applied) {
                 continue;
             }
+            // A choice, else the note alone the person wrote (`{"text": …}`), never raw JSON.
             let answer = entry.answer.as_ref().map(|answer| {
                 answer["choice"]
                     .as_str()
+                    .or_else(|| answer["text"].as_str())
                     .or_else(|| answer.as_str())
                     .map_or_else(|| answer.to_string(), str::to_owned)
             });

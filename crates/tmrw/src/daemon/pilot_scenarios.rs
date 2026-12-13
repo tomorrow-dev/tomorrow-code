@@ -1130,5 +1130,65 @@ fn a_lost_step_whose_relaunch_fails_is_asked_again_with_why() {
     assert!(tree.join("remote.txt").is_file());
 }
 
+/// 27. The person answers a decision of a step with a note only, no choice: the sheet of its item
+/// records the note, never the raw JSON of the answer.
+#[test]
+fn a_decision_answered_with_a_note_only_records_the_note() {
+    let mut bench = Bench::new();
+    let id = bench.item("Decided by a note", &[]);
+    let decision = tmrw_work::Decision {
+        question: "Which storage?".into(),
+        options: vec!["SQLite".into(), "files".into()],
+        recommended: None,
+        reversible: false,
+        why: None,
+        answer: None,
+        due_at: None,
+    };
+    let store = bench.store();
+    let mut sheet = store
+        .items()
+        .unwrap()
+        .into_iter()
+        .find(|item| item.id == id)
+        .unwrap()
+        .sheet;
+    sheet.decisions = vec![decision.clone()];
+    store.set_sheet(&id, sheet).unwrap();
+    let step = bench.file(&id);
+    bench
+        .executor
+        .ask_decision(&bench.node(step), 0, &decision)
+        .unwrap();
+    let journal = Journal::open(&bench.journal).unwrap();
+    let entry = journal
+        .inbox_pending(0, 500)
+        .unwrap()
+        .entries
+        .into_iter()
+        .find(|entry| entry.question["node"] == step.0)
+        .expect("the decision is asked");
+    journal
+        .record_inbox(&InboxEntry {
+            state: InboxState::Settled,
+            answer: Some(json!({ "text": "SQLite, one file per project" })),
+            ..entry
+        })
+        .unwrap();
+    bench.beat();
+    let answer = bench
+        .store()
+        .items()
+        .unwrap()
+        .into_iter()
+        .find(|item| item.id == id)
+        .unwrap()
+        .sheet
+        .decisions[0]
+        .answer
+        .clone();
+    assert_eq!(answer.as_deref(), Some("SQLite, one file per project"));
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
