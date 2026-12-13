@@ -344,6 +344,21 @@ export default function Item(props: {
       () => apply(was),
     );
   };
+  const leaveBatch = () => {
+    const apply = (solo: boolean) =>
+      send({
+        cmd: "backlog_set_fields",
+        project: item().project,
+        id: item().id,
+        set: solo ? { batch: "solo" } : {},
+        unset: solo ? [] : ["batch"],
+      });
+    void edit(
+      t("tell.saved"),
+      () => apply(true),
+      () => apply(false),
+    );
+  };
   const remove = () =>
     edit(
       t("tell.removed", { what: plainText(item().title) }),
@@ -651,6 +666,15 @@ export default function Item(props: {
             <Show when={due() && !item().fields.due}>
               <span class="muted">{t("wi.from_milestone", { date: dayLabel(due() as string) })}</span>
             </Show>
+          </dd>
+        </Show>
+        <Show when={item().batch.length > 0}>
+          <dt>{t("wi.batch")}</dt>
+          <dd>
+            {item().batch.join(", ")}{" "}
+            <button type="button" class="btn" onClick={leaveBatch}>
+              {t("wi.leave_batch")}
+            </button>
           </dd>
         </Show>
         <Show when={agents().length > 0}>
