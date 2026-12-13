@@ -7,7 +7,7 @@
 //! the last PR of an issue closes it. Each project the daemon knows has its own pilot, rooted at
 //! its folder.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -40,6 +40,9 @@ struct Pilot {
     /// Whether it already left its report for having nothing left to do (ADR 0023: report and
     /// standby, never an item created by itself).
     asleep: bool,
+    /// The members of each batch still to start, in order: one at a time, after the previous one
+    /// left the flight (ADR 0023: same files, failure isolated, so no `depends_on`).
+    batches: Vec<VecDeque<(String, Vec<String>)>>,
 }
 
 /// Why `advance` filed nothing when no item is open at all.
@@ -68,6 +71,7 @@ impl Pilot {
             taken: Vec::new(),
             idle: "",
             asleep: false,
+            batches: Vec::new(),
         }
     }
 
@@ -329,8 +333,46 @@ impl Pilot {
                         .is_some_and(|first| first.reference() == ticket.reference())
             })
             .collect();
-        let items: Vec<Item> = waiting.iter().map(|ticket| Item::of(ticket)).collect();
+        // The next member of a batch starts once the previous ones left the flight; a member no
+        // longer waiting (delivered, filed elsewhere) drops out.
         let mut filed_any = false;
+        let mut free = free;
+        let still: BTreeSet<String> = waiting.iter().map(|ticket| reference(ticket)).collect();
+        for queue in &mut self.batches {
+            while queue.front().is_some_and(|(key, _)| !still.contains(key)) {
+                queue.pop_front();
+            }
+            let Some((key, with)) = queue.front() else {
+                continue;
+            };
+            if free == 0 || with.iter().any(|other| busy.contains(other)) {
+                continue;
+            }
+            let Some(next) = waiting.iter().find(|ticket| reference(ticket) == *key) else {
+                continue;
+            };
+            file_plan(graph, next, key.clone(), with)?;
+            self.taken.push(key.clone());
+            busy.insert(key.clone());
+            queue.pop_front();
+            free -= 1;
+            filed_any = true;
+        }
+        self.batches.retain(|queue| !queue.is_empty());
+        let queued: BTreeSet<&str> = self
+            .batches
+            .iter()
+            .flatten()
+            .map(|(key, _)| key.as_str())
+            .collect();
+        let waiting: Vec<&Ticket> = waiting
+            .into_iter()
+            .filter(|ticket| {
+                let key = reference(ticket);
+                !busy.contains(&key) && !queued.contains(key.as_str())
+            })
+            .collect();
+        let items: Vec<Item> = waiting.iter().map(|ticket| Item::of(ticket)).collect();
         let chosen = independent(&items, &in_flight, free);
         self.idle = if open.is_empty() {
             NOTHING_LEFT
@@ -344,35 +386,31 @@ impl Pilot {
             ""
         };
         let batches = Batches::of(&items, &in_flight, &chosen);
-        for index in batches.order() {
+        for group in &batches.groups {
+            let with = |index: usize| -> Vec<String> {
+                batches
+                    .neighbours(index)
+                    .map(|other| reference(waiting[other]))
+                    .collect()
+            };
+            let lead = group[0];
             filed_any = true;
-            let next = waiting[index];
-            let with: Vec<String> = batches
-                .neighbours(index)
-                .map(|other| reference(waiting[other]))
-                .collect();
-            self.taken.push(reference(next));
-            graph.add(NewNode {
-                kind: NodeKind::Plan,
-                title: match next
-                    .objective()
-                    .filter(|objective| !objective.trim().is_empty())
-                {
-                    // On a line of its own: the first line names the sessions of the item.
-                    Some(objective) => format!("{}\n\nObjective: {objective}", next.title()),
-                    None => next.title().to_owned(),
-                } + &batched(&with),
-                ticket: Some(reference(next)),
-                depends_on: vec![],
-                branch: None,
-                worktree: None,
-            })?;
+            file_plan(graph, waiting[lead], reference(waiting[lead]), &with(lead))?;
+            self.taken.push(reference(waiting[lead]));
+            if group.len() > 1 {
+                self.batches.push(
+                    group[1..]
+                        .iter()
+                        .map(|&index| (reference(waiting[index]), with(index)))
+                        .collect(),
+                );
+            }
         }
         // On autopilot the whole milestone is framed at once: an item in framing whose
         // dependencies are not delivered gets a planner that only frames it, so its questions
         // join the same wave.
         if tracked && autopilot && !go {
-            let room = free.saturating_sub(batches.order().len());
+            let room = free.saturating_sub(batches.groups.len());
             let unframed: BTreeSet<String> = TrackedStore::open(&self.root)
                 .items()
                 .unwrap_or_default()
@@ -760,6 +798,31 @@ fn independent(items: &[Item], in_flight: &[Item], free: usize) -> Vec<usize> {
     chosen
 }
 
+/// Files the plan node of `next`, with the mention of its batch.
+fn file_plan(
+    graph: &mut TaskGraph,
+    next: &Ticket,
+    key: String,
+    with: &[String],
+) -> Result<(), tmrw_store::Error> {
+    graph.add(NewNode {
+        kind: NodeKind::Plan,
+        title: match next
+            .objective()
+            .filter(|objective| !objective.trim().is_empty())
+        {
+            // On a line of its own: the first line names the sessions of the item.
+            Some(objective) => format!("{}\n\nObjective: {objective}", next.title()),
+            None => next.title().to_owned(),
+        } + &batched(with),
+        ticket: Some(key),
+        depends_on: vec![],
+        branch: None,
+        worktree: None,
+    })?;
+    Ok(())
+}
+
 /// The mention a batched item carries on its card (ADR 0023, lots de tickets voisins).
 fn batched(with: &[String]) -> String {
     if with.is_empty() {
@@ -814,6 +877,7 @@ impl Batches {
         Self { groups }
     }
 
+    #[cfg(test)]
     /// Every item to file, lead first then its neighbours.
     fn order(&self) -> Vec<usize> {
         self.groups.iter().flatten().copied().collect()
