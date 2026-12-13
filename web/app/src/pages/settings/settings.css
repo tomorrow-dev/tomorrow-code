@@ -93,23 +93,6 @@
   font-weight: 500;
   line-height: var(--lh-sm);
 }
-.pg-prj .prj-menu {
-  position: relative;
-}
-.pg-prj .prj-menu .ui-sel-m {
-  min-width: 160px;
-}
-.pg-prj .prj-menu .ui-sel-o {
-  width: 100%;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--fs-sm);
-  text-align: left;
-}
-.pg-prj .prj-menu .ui-sel-o:hover {
-  background: var(--hover);
-}
 
 /* Compatibilité Claude Code : des lignes denses, l'état en badge, la phrase en méta */
 .pg-compat .compat-alias {

@@ -102,6 +102,7 @@ const actionsOf = defineActions("pr", (pr: PullRequest): Act[] => {
 function Line(props: {
   pr: PullRequest;
   menu: ReturnType<ReturnType<typeof useActionMenu<PullRequest>>["on"]>;
+  onMore: (el: HTMLElement) => void;
 }) {
   const pr = () => props.pr;
   const pj = () => state.projects.find((p) => p.id === pr().project);
@@ -112,6 +113,7 @@ function Line(props: {
         title={pr().title}
         status={<Icon name={pr().state === "blocked" ? "x" : "pr"} />}
         onOpen={open}
+        onMore={props.onMore}
         selected={param("pr") === String(pr().number)}
         project={
           project() ? undefined : (
@@ -203,7 +205,9 @@ export default function Prs() {
                   <span>{t(g.hint)}</span>
                 </div>
                 <div class={CLASS[g.state]}>
-                  <For each={xs()}>{(p) => <Line pr={p} menu={menu.on(p)} />}</For>
+                  <For each={xs()}>
+                    {(p) => <Line pr={p} menu={menu.on(p)} onMore={(el) => menu.openAt(p, el)} />}
+                  </For>
                 </div>
               </Show>
             );

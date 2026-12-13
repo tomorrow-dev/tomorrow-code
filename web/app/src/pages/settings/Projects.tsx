@@ -1,13 +1,11 @@
-import { createSignal, For, Show } from "solid-js";
-import { act } from "../../activity/store";
-import { asksYou, loadState, refusalQuiet, state } from "../../data";
+import { For, Show } from "solid-js";
+import { asksYou, loadState, state } from "../../data";
 import { projectName } from "../../format";
 import type { Project } from "../../gen/Project";
 import { t } from "../../i18n";
-import { href, navigate } from "../../router";
-import { Icon } from "../../shell/Icon";
-import { dismissable, setNewProjectOpen } from "../../ui";
-import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
+import { href } from "../../router";
+import { setNewProjectOpen } from "../../ui";
+import { ActionMenu, MoreButton, useActionMenu } from "../../ui/ActionMenu";
 import { ErrorCard } from "../../ui/ErrorCard";
 import { projectActs } from "../../ui/projectActions";
 import { Skeleton } from "../../ui/Skeleton";
@@ -16,78 +14,6 @@ import "./settings.css";
 
 /** A working copy of a session (`.claude/worktrees`, `.tmrw/worktrees`) belongs to its project, never listed apart. */
 const isCopy = (p: Project) => /\/\.(claude|tmrw)\/worktrees\//.test(p.path);
-
-const archive = (id: string) =>
-  void act({
-    label: t("prj.archived", { name: projectName(id) }),
-    target: `project:${id}`,
-    run: () => refusalQuiet({ cmd: "archive_project", project: id, archived: true }),
-    undo: () => refusalQuiet({ cmd: "archive_project", project: id, archived: false }),
-  });
-
-const setSandbox = (id: string, off: boolean) =>
-  void act({
-    label: t(off ? "prj.sandbox_offed" : "prj.sandbox_oned", {
-      name: projectName(id),
-    }),
-    target: `project:${id}:sandbox`,
-    run: () => refusalQuiet({ cmd: "set_project_sandbox", project: id, off }),
-    undo: () => refusalQuiet({ cmd: "set_project_sandbox", project: id, off: !off }),
-  });
-
-/** The « … » of a project: what is rarely done to it. */
-function Menu(props: { id: string; sandboxOff: boolean }) {
-  const [open, setOpen] = createSignal(false);
-  let root: HTMLDivElement | undefined;
-  dismissable(
-    () => root,
-    open,
-    () => setOpen(false),
-  );
-  return (
-    <div class="prj-menu" ref={root}>
-      <button
-        class="btn sm ghost"
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open()}
-        aria-label={t("prj.menu", { name: projectName(props.id) })}
-        onClick={() => setOpen(!open())}
-      >
-        <Icon name="more" />
-      </button>
-      <Show when={open()}>
-        <div class="ui-sel-m" role="menu">
-          <button
-            class="ui-sel-o"
-            type="button"
-            role="menuitem"
-            title={t("prj.sandbox_h")}
-            onClick={() => {
-              setOpen(false);
-              setSandbox(props.id, !props.sandboxOff);
-            }}
-          >
-            <Icon name="shield" />
-            <span>{t(props.sandboxOff ? "prj.sandbox_on" : "prj.sandbox_off")}</span>
-          </button>
-          <button
-            class="ui-sel-o"
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              archive(props.id);
-            }}
-          >
-            <Icon name="archive" />
-            <span>{t("prj.archive")}</span>
-          </button>
-        </div>
-      </Show>
-    </div>
-  );
-}
 
 /** The projects, where they live and what waits in them; the computers themselves are in System. */
 export function ProjectsSection() {
@@ -132,7 +58,7 @@ export function ProjectsSection() {
                 <a class="btn sm ghost" href={href("/", p.id)}>
                   {t("set.open")}
                 </a>
-                <Menu id={p.id} sandboxOff={p.sandbox_off} />
+                <MoreButton onOpen={(el) => menu.openAt(p, el)} />
               </SetRow>
             </div>
           )}
