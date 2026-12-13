@@ -367,17 +367,32 @@ impl ModesFile {
             nights: modes.nights.clone(),
         };
         let text = serde_json::to_string_pretty(&modes).map_err(|error| error.to_string())?;
-        std::fs::write(&self.0, text).map_err(|error| format!("{}: {error}", self.0.display()))
+        // Written aside then renamed: the CLI, the TUI and the daemon read it at any time, and a
+        // half-written file reads as no pilot at all.
+        let aside = self
+            .0
+            .with_extension(format!("json.{}.tmp", std::process::id()));
+        std::fs::write(&aside, text)
+            .and_then(|()| std::fs::rename(&aside, &self.0))
+            .map_err(|error| format!("{}: {error}", self.0.display()))
     }
 }
 
-/// The project of the daemon that holds `root`: the deepest one.
-fn project_of(data: &Path, root: &Path) -> Option<String> {
-    super::projects::ProjectList::new(data)
-        .paths()
+/// The project of the daemon that holds `root`, reached by its own path or through links: the
+/// deepest one. A registry that cannot be read is an error, never an empty list.
+fn project_of(data: &Path, root: &Path) -> Result<Option<String>, String> {
+    let real = root.canonicalize().ok();
+    let holds = |project: &String| {
+        root.starts_with(project)
+            || real
+                .as_deref()
+                .is_some_and(|real| real.starts_with(project))
+    };
+    Ok(super::projects::ProjectList::new(data)
+        .try_paths()?
         .into_iter()
-        .filter(|project| root.starts_with(project))
-        .max_by_key(String::len)
+        .filter(holds)
+        .max_by_key(String::len))
 }
 
 /// Why the pilot of the project of a TUI session stopped, for the line over its input: read
@@ -404,7 +419,7 @@ impl PilotWatch {
     }
 
     fn read(&self) -> Option<String> {
-        let project = project_of(&self.data, &self.cwd)?;
+        let project = project_of(&self.data, &self.cwd).ok().flatten()?;
         let modes = ModesFile::new(&self.data).load();
         modes.stop(&project).map(str::to_owned)
     }
@@ -429,8 +444,7 @@ impl tmrw_tui::PilotWatch for PilotWatch {
 /// whether its pilot goes, with why it stopped when it did.
 pub(super) fn drive(data: &Path, method: &str, params: &Value) -> Result<Value, String> {
     let root = Path::new(params["root"].as_str().unwrap_or_default());
-    let project = project_of(data, root)
-        .ok_or("this folder is not a project of the daemon: add it to pilot its backlog")?;
+    let project = project_for(data, root)?;
     let file = ModesFile::new(data);
     if method == super::protocol::PILOT_NEXT {
         file.set_go(&project, true)?;
@@ -468,9 +482,11 @@ fn mode_name(mode: Autopilot) -> &'static str {
 
 /// The project of the daemon that holds `root`, or the error the shell and the TUI show.
 pub(crate) fn project_for(data: &Path, root: &Path) -> Result<String, String> {
-    project_of(data, root).ok_or_else(|| {
-        "this folder is not a project of the daemon: add it to pilot its backlog".to_owned()
-    })
+    project_of(data, root)
+        .map_err(|error| format!("the projects of the daemon cannot be read: {error}"))?
+        .ok_or_else(|| {
+            "this folder is not a project of the daemon: add it to pilot its backlog".to_owned()
+        })
 }
 
 /// The objectives (milestones of the tracked backlog) of `project` with their pilot mode.
@@ -639,7 +655,7 @@ mod tests {
         let watch = PilotWatch::new(data.path().to_owned(), root.join("src"));
         assert_eq!(watch.stop(), None);
 
-        let name = project_of(data.path(), &root).unwrap();
+        let name = project_of(data.path(), &root).unwrap().unwrap();
         ModesFile::new(data.path())
             .set_stop(&name, Some("pilot stopped: a question waits for you"))
             .unwrap();
@@ -648,6 +664,32 @@ mod tests {
             fresh.stop().as_deref(),
             Some("pilot stopped: a question waits for you")
         );
+    }
+
+    /// `tmrw pilot` in a project said « not a project of the daemon » when the registry could
+    /// not be read: the cause is said instead, and a folder reached through a link is found.
+    #[test]
+    fn the_shell_finds_its_project_through_a_link_and_never_takes_a_bad_registry_for_none() {
+        let data = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let root = project.path().canonicalize().unwrap();
+        let folders = crate::projects::Folders::new(data.path().join("ws"), None, Vec::new());
+        super::super::projects::ProjectList::with(data.path(), folders)
+            .add(&root)
+            .unwrap();
+        std::fs::create_dir(root.join("src")).unwrap();
+        let link = data.path().join("link");
+        std::os::unix::fs::symlink(&root, &link).unwrap();
+        let name = root.display().to_string();
+        assert_eq!(
+            project_for(data.path(), &link.join("src")),
+            Ok(name.clone())
+        );
+        assert_eq!(project_for(data.path(), &root), Ok(name));
+
+        std::fs::write(data.path().join("registry.json"), "{\"projects\": [").unwrap();
+        let error = project_for(data.path(), &root).unwrap_err();
+        assert!(error.contains("cannot be read"), "{error}");
     }
 
     #[test]

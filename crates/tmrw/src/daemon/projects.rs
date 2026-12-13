@@ -37,10 +37,13 @@ impl ProjectList {
 
     /// The folders of the projects here, archived ones left out.
     pub(super) fn paths(&self) -> Vec<String> {
-        self.file
-            .load()
-            .map(|registry| registry.local_paths())
-            .unwrap_or_default()
+        self.try_paths().unwrap_or_default()
+    }
+
+    /// The same, or why the registry cannot be read: a shell command says it rather than take
+    /// the folder for one that is no project.
+    pub(super) fn try_paths(&self) -> Result<Vec<String>, String> {
+        self.file.load().map(|registry| registry.local_paths())
     }
 
     pub(super) fn add(&self, path: &Path) -> Result<(), String> {
