@@ -406,10 +406,11 @@ impl Pilot {
                 );
             }
         }
-        // On autopilot the whole milestone is framed at once: an item in framing whose
-        // dependencies are not delivered gets a planner that only frames it, so its questions
-        // join the same wave.
-        if tracked && autopilot && !go {
+        // An item in framing without a sheet gets a planner that only frames it, read-only. On
+        // autopilot the whole milestone is framed at once: only the items whose dependencies
+        // are not delivered, the others start; outside it, an item in framing never starts, so
+        // each one is framed.
+        if tracked && !go {
             let room = free.saturating_sub(batches.groups.len());
             let unframed: BTreeSet<String> = TrackedStore::open(&self.root)
                 .items()
@@ -424,10 +425,11 @@ impl Pilot {
                 .filter(|ticket| !ticket.is_delivered() && labelled(ticket, "framing"))
                 .filter(|ticket| unframed.contains(&ticket.reference().to_string()))
                 .filter(|ticket| {
-                    !ticket
-                        .after()
-                        .iter()
-                        .all(|before| snapshot.ticket(before).is_some_and(Ticket::is_delivered))
+                    !autopilot
+                        || !ticket
+                            .after()
+                            .iter()
+                            .all(|before| snapshot.ticket(before).is_some_and(Ticket::is_delivered))
                 })
                 .filter(|ticket| {
                     let key = reference(ticket);
