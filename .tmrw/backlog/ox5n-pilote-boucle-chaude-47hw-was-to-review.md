@@ -1,7 +1,7 @@
 ---
 id: ox5n
 title: "Pilote · boucle chaude : « 47hw was to review with no decision waiting for the person, taken back » toutes les 5,5 s"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
 ---

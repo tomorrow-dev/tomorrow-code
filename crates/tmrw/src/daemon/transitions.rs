@@ -38,7 +38,9 @@ impl Change {
                 }
             }
             Self::Abandoned(reason) => {
-                if item.status != Status::Doing {
+                // In progress or to review: an item taken back from `test` that stayed there was
+                // found again by the next audit, every beat, for ever.
+                if !matches!(item.status, Status::Doing | Status::Test) {
                     return;
                 }
                 item.status = Status::Todo;
@@ -243,6 +245,35 @@ mod tests {
             Some("attempts exhausted")
         );
         assert!(!item.body.contains("Not delivered"), "{}", item.body);
+    }
+
+    #[test]
+    fn an_item_to_review_taken_back_leaves_test() {
+        let dir = tempfile::tempdir().unwrap();
+        let (work, id) = project(dir.path());
+        let ticket = format!("tracked:{}#item:{id}", work.display());
+        let mut transitions = Transitions::default();
+        transitions.record(&ticket, Change::Status(Status::Test));
+        transitions.record(
+            &ticket,
+            Change::Abandoned("to review with no decision waiting for the person".into()),
+        );
+        assert!(transitions.flush().is_empty());
+        let item = TrackedStore::open(&work).items().unwrap().remove(0);
+        assert_eq!(item.status, Status::Todo);
+    }
+
+    #[test]
+    fn a_done_item_is_never_abandoned() {
+        let dir = tempfile::tempdir().unwrap();
+        let (work, id) = project(dir.path());
+        let ticket = format!("tracked:{}#item:{id}", work.display());
+        let mut transitions = Transitions::default();
+        transitions.record(&ticket, Change::Status(Status::Done));
+        transitions.record(&ticket, Change::Abandoned("late".into()));
+        assert!(transitions.flush().is_empty());
+        let item = TrackedStore::open(&work).items().unwrap().remove(0);
+        assert_eq!(item.status, Status::Done);
     }
 
     #[test]
