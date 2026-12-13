@@ -620,6 +620,16 @@ impl DaemonBackend {
         .and_then(Result::ok)
         .flatten()
         .ok_or_else(|| Rejected::new("no such decision"))?;
+        if entry.state != tmrw_core::InboxState::Pending {
+            if !settled_alike(&entry, choice.as_deref(), note.as_deref()) {
+                return Err(Rejected::new("the decision was already settled"));
+            }
+            let deltas = self.vue().decide_one_less(&format!("{INBOX}/{id}"));
+            for delta in deltas {
+                let _ = self.live.send(delta);
+            }
+            return Ok(());
+        }
         if entry.kind == tmrw_core::InboxKind::Escalation && choice.as_deref() != Some(LEAVE) {
             self.hand_off(&entry, note.as_deref()).await?;
         }
@@ -5075,6 +5085,18 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
     })
 }
 
+/// Whether answering `entry`, already settled, with `choice` and `note` says nothing new: no
+/// answer, or the choice that settled it. A page that read the question before the delay took
+/// its recommendation sends it again; only another answer is a conflict.
+fn settled_alike(entry: &tmrw_core::InboxEntry, choice: Option<&str>, note: Option<&str>) -> bool {
+    let settled = entry
+        .answer
+        .as_ref()
+        .and_then(|answer| answer.as_str().or_else(|| answer["choice"].as_str()));
+    note.is_none_or(|note| note.trim().is_empty())
+        && choice.is_none_or(|choice| settled == Some(choice))
+}
+
 /// Whether `entry` is a question the pilot parked while framing a project (not an approval).
 fn is_pilot_framing(entry: &tmrw_core::InboxEntry) -> bool {
     entry.kind == tmrw_core::InboxKind::Framing && entry.question["mission"].is_string()
@@ -5914,6 +5936,63 @@ mod inbox_tests {
             created_at: 5_000,
             updated_at: 5_000,
         }
+    }
+
+    /// The backend of the daemon on the journal of `data`, as the web server builds it.
+    fn backend(data: &Path) -> DaemonBackend {
+        let journal = data.join("journal.db");
+        let jobs = Jobs::open(data.join("jobs"));
+        DaemonBackend::new(
+            jobs.clone(),
+            Routines::new(Some(journal.clone()), jobs),
+            Arc::new(Work::new(Some(journal.clone()), data.join("visits"))),
+            data,
+            Some(journal),
+            None,
+        )
+    }
+
+    #[tokio::test]
+    async fn a_framing_question_the_delay_settled_while_it_was_read_takes_its_answer_again_without_error()
+     {
+        let data = tempfile::tempdir().unwrap();
+        let backend = backend(data.path());
+        let journal = tmrw_store::Journal::open(data.path().join("journal.db")).unwrap();
+        let asked = entry(
+            InboxKind::Framing,
+            json!({ "text": "Où ranger les notes ?", "mission": "m", "options": ["Fichier JSON", "SQLite"] }),
+            Some(json!("Fichier JSON")),
+        );
+        journal
+            .record_inbox(&InboxEntry {
+                state: InboxState::Settled,
+                answer: Some(json!("Fichier JSON")),
+                settled_by: Some(tmrw_core::SettledBy::Delay),
+                ..asked
+            })
+            .unwrap();
+
+        assert!(
+            backend.settle("e1", None, None).await.is_ok(),
+            "the recommendation, which the delay took"
+        );
+        assert!(
+            backend
+                .settle("e1", Some("Fichier JSON".into()), None)
+                .await
+                .is_ok(),
+            "the same choice"
+        );
+        assert!(
+            backend
+                .settle("e1", Some("SQLite".into()), None)
+                .await
+                .is_err(),
+            "another answer is a conflict"
+        );
+        let kept = journal.inbox_entry("e1").unwrap().unwrap();
+        assert_eq!(kept.answer, Some(json!("Fichier JSON")));
+        assert_eq!(kept.settled_by, Some(tmrw_core::SettledBy::Delay));
     }
 
     /// Every kind of the inbox, listed by a match without a catch-all: a new kind fails to build

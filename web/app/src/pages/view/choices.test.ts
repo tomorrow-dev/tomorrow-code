@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Decision } from "../../gen/Decision";
-import { blank, isSelected, questionsOf, replyOf } from "./choices";
+import { blank, isSelected, questionsOf, replyOf, settledAlready, waitingQuestions } from "./choices";
 
 const framing = {
   kind: "scoping",
@@ -46,5 +46,24 @@ describe("questions with all their answers", () => {
       note: "Something else",
     });
     expect(replyOf({ choice: null, other: true, note: "  " })).toEqual({ choice: null, note: null });
+  });
+});
+
+describe("a question the delay settled while it was read", () => {
+  const [first, second] = questionsOf(framing);
+  if (!first || !second) throw new Error("two questions");
+  const waiting = waitingQuestions([
+    { ...framing, detail: { kind: "scoping", questions: [second] } } as unknown as Decision,
+  ]);
+
+  it("is not sent again with its recommendation", () => {
+    expect(settledAlready(first, { choice: null, note: null }, waiting)).toBe(true);
+    expect(settledAlready(first, { choice: "SQLite", note: null }, waiting)).toBe(true);
+  });
+
+  it("still sends another answer, and a question that waits", () => {
+    expect(settledAlready(first, { choice: "Files", note: null }, waiting)).toBe(false);
+    expect(settledAlready(first, { choice: null, note: "Redis" }, waiting)).toBe(false);
+    expect(settledAlready(second, { choice: null, note: null }, waiting)).toBe(false);
   });
 });

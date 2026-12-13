@@ -1,10 +1,18 @@
 import { createSignal, For, Show } from "solid-js";
-import { send } from "../../data";
+import { send, state } from "../../data";
 import { resolve } from "../../decisions";
 import type { Decision } from "../../gen/Decision";
 import type { Question } from "../../gen/Question";
 import { say, t } from "../../i18n";
-import { blank, isSelected, type Pick, questionsOf, replyOf } from "./choices";
+import {
+  blank,
+  isSelected,
+  type Pick,
+  questionsOf,
+  replyOf,
+  settledAlready,
+  waitingQuestions,
+} from "./choices";
 
 const [picked, setPicked] = createSignal<Record<string, Pick>>({});
 const keyOf = (d: Decision, k: number) => `${d.id}#${k}`;
@@ -12,11 +20,16 @@ const keyOf = (d: Decision, k: number) => `${d.id}#${k}`;
 const pickOf = (d: Decision, k: number): Pick => picked()[keyOf(d, k)] ?? blank;
 const setPick = (d: Decision, k: number, p: Pick) => setPicked((s) => ({ ...s, [keyOf(d, k)]: p }));
 
-/** Sends every answer of a decision: the other questions of a framing first, the one that carries it last. */
+/**
+ * Sends every answer of a decision: the other questions of a framing first, the one that carries it last. A question
+ * the delay settled while the person read it is not sent again.
+ */
 export function answer(d: Decision): void {
+  const waiting = waitingQuestions(state.decisions);
   questionsOf(d).forEach((q, k) => {
     if (k === 0) return;
     const r = replyOf(pickOf(d, k));
+    if (settledAlready(q, r, waiting)) return;
     void send({
       cmd: "resolve_decision",
       id: q.id,
@@ -26,6 +39,8 @@ export function answer(d: Decision): void {
     });
   });
   const r = replyOf(pickOf(d, 0));
+  const head = questionsOf(d)[0];
+  if (head && settledAlready(head, r, waiting)) return;
   resolve([d], r.choice, r.note);
 }
 

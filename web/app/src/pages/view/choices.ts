@@ -21,3 +21,18 @@ export function replyOf(p: Pick): { choice: string | null; note: string | null }
 /** Whether the answer `op` (the `j`th of its question) is the one selected. */
 export const isSelected = (p: Pick, op: string, j: number): boolean =>
   !p.other && (p.choice === null ? j === 0 : p.choice === op);
+
+/** The ids of the questions that still wait among `list`. */
+export const waitingQuestions = (list: Decision[]): ReadonlySet<string> =>
+  new Set(list.flatMap(questionsOf).map((q) => q.id));
+
+/**
+ * Whether the reply `r` to `q` would only repeat what settled it: the delay took the recommendation while the person
+ * read, and the question no longer waits. Another answer still goes, and the daemon says the question was settled.
+ */
+export const settledAlready = (
+  q: Question,
+  r: { choice: string | null; note: string | null },
+  waiting: ReadonlySet<string>,
+): boolean =>
+  q.id !== "" && !waiting.has(q.id) && r.note === null && (r.choice === null || r.choice === q.options[0]);
