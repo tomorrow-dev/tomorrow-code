@@ -166,6 +166,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "autopilot.priority",
+        l("Projet prioritaire", "Priority project"),
+        l(
+            "Son travail en Autopilot part avant celui des autres projets.",
+            "Its Autopilot work starts before that of the other projects.",
+        ),
+        l("Non", "No"),
+        NONE,
+    ),
+    entry(
         "autopilot.dayBudget",
         l("Budget du jour ($)", "Day budget ($)"),
         l(

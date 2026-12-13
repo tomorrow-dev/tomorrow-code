@@ -2449,6 +2449,7 @@ impl Executor {
             .filter(|node| !self.paused(node, modes))
             .cloned()
             .collect();
+        let ready = self.priority_first(ready);
         self.waits
             .retain(|id, _| ready.iter().any(|node| node.id == *id));
         let mut load = load.clone();
@@ -2869,6 +2870,25 @@ impl Executor {
             return false;
         };
         held(modes, &root.display().to_string(), node, &self.asked)
+    }
+
+    /// `ready` with the nodes of the projects marked `autopilot.priority` first, the order kept
+    /// otherwise: when places run short, a priority project passes first (ADR 0023).
+    fn priority_first(&self, mut ready: Vec<TaskNode>) -> Vec<TaskNode> {
+        let config = tmrw_config::Dirs::from_env().ok();
+        let mut first: BTreeMap<PathBuf, bool> = BTreeMap::new();
+        ready.sort_by_cached_key(|node| {
+            let root = self.root_of(node);
+            let priority = *first.entry(root).or_insert_with_key(|root| {
+                config.as_ref().is_some_and(|dirs| {
+                    tmrw_config::Config::load(root, dirs.config())
+                        .autopilot_priority()
+                        .unwrap_or(false)
+                })
+            });
+            !priority
+        });
+        ready
     }
 
     fn root_of(&self, node: &TaskNode) -> PathBuf {

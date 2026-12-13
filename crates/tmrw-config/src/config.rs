@@ -730,6 +730,7 @@ struct Settings {
     delivery_check: Result<Option<String>, ConfigError>,
     delivery_preview: Result<Option<String>, ConfigError>,
     autopilot_default: Result<Option<bool>, ConfigError>,
+    autopilot_priority: Result<Option<bool>, ConfigError>,
     off_hours_budget: Result<Option<u64>, ConfigError>,
     day_budget: Result<Option<u64>, ConfigError>,
     quota_budget: Result<Option<u64>, ConfigError>,
@@ -919,6 +920,15 @@ impl Settings {
                     file: file.into(),
                     field: "autopilot.default".into(),
                     expected: "on or off",
+                }),
+            },
+            autopilot_priority: match &value["autopilot"]["priority"] {
+                Value::Null => Ok(None),
+                Value::Bool(first) => Ok(Some(*first)),
+                _ => Err(ConfigError::Context {
+                    file: file.into(),
+                    field: "autopilot.priority".into(),
+                    expected: "true or false",
                 }),
             },
             off_hours_budget: match &value["autopilot"]["offHoursBudget"] {
@@ -1344,6 +1354,17 @@ impl Config {
             }
         }
         Ok(true)
+    }
+
+    /// `autopilot.priority` of the nearest file that sets it: whether the work of this project
+    /// starts before that of the other projects in Autopilot when places are short (ADR 0023).
+    pub fn autopilot_priority(&self) -> Result<bool, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(first) = layer.settings()?.autopilot_priority.as_ref()? {
+                return Ok(*first);
+            }
+        }
+        Ok(false)
     }
 
     /// `autopilot.offHoursBudget` of the nearest file that sets it: the dollars the pilot of the

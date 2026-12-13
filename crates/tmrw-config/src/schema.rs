@@ -487,7 +487,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 74] = [
+static SETTINGS: [Setting; 75] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -747,6 +747,19 @@ static SETTINGS: [Setting; 74] = [
             "Pilot of a backlog objective the person did not set: `on`, it chains the framed \
              items and starts the independent ones in parallel up to the free places; `off`, it \
              waits for a \"go\". A mode set by hand on the objective wins.",
+        ),
+    ),
+    Setting::new(
+        "autopilot.priority",
+        Group::Agents,
+        Kind::Bool { default: false },
+        USER_AND_PROJECT,
+        Localized::new("Projet prioritaire", "Priority project"),
+        Localized::new(
+            "Quand les places ou le quota se tendent, le travail de ce projet en Autopilot part \
+             avant celui des autres projets. Les sessions de la personne passent toujours avant.",
+            "When places or quota run short, this project's Autopilot work starts before that \
+             of the other projects. The person's own sessions always come first.",
         ),
     ),
     Setting::new(
