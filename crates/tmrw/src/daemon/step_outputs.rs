@@ -125,22 +125,29 @@ pub(super) struct TextQuestion {
 const TAIL_LINES: usize = 12;
 /// How many lines may stand between a list of options and the question that follows it.
 const GAP_LINES: usize = 2;
-/// The words of a question that asks to choose between the items of a list.
-const CHOICE_QUESTIONS: [&str; 14] = [
+/// The words of a question that asks to choose between the items of a list, whole words.
+const CHOICE_WORDS_EXACT: [&str; 12] = [
     "which",
     "lequel",
     "laquelle",
-    "lesquel",
+    "lesquels",
+    "lesquelles",
     "quel",
+    "quelle",
+    "quels",
+    "quelles",
+    "choix",
+    "or",
+    "ou",
+];
+/// The stems of a question that asks to choose, at the start of a word.
+const CHOICE_STEMS: [&str; 6] = [
     "préfér",
     "prefer",
     "choose",
     "choisi",
-    "choix",
     "option",
     "direction",
-    " or ",
-    " ou ",
 ];
 /// The longest option kept from an item of a list.
 const OPTION_CHARS: usize = 80;
@@ -192,8 +199,7 @@ impl TextQuestion {
         };
         // A list before a question that offers no choice is a report, not its options.
         let question = plain(lines[at]);
-        let lower = question.to_lowercase();
-        let list = match CHOICE_QUESTIONS.iter().any(|word| lower.contains(word)) {
+        let list = match offers_choice(&question) {
             true => list,
             false => Vec::new(),
         };
@@ -214,6 +220,18 @@ impl TextQuestion {
             recommended,
         })
     }
+}
+
+/// Whether `question` asks to choose: one of its words is a word of choice, whole, or starts
+/// with a stem of one (« quelque » is no « quel »).
+fn offers_choice(question: &str) -> bool {
+    question
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| {
+            CHOICE_WORDS_EXACT.contains(&word)
+                || CHOICE_STEMS.iter().any(|stem| word.starts_with(stem))
+        })
 }
 
 /// The option an item of a list gives (`- …`, `1. …`, `A) …`): its head, plain; `None` for a
@@ -273,22 +291,63 @@ fn last_text(messages: &[tmrw_core::JournaledMessage]) -> Option<String> {
         })
 }
 
+/// The files the step changed in `worktree`: committed since its base, modified or left
+/// untracked.
+fn touched_files(worktree: &Path) -> Vec<String> {
+    let base = review::merge_base(worktree).unwrap_or_else(|| review::base(worktree));
+    let mut files = review::changed_files(worktree, &base);
+    for args in [
+        &["ls-files", "--others", "--exclude-standard"][..],
+        &["diff", "--name-only", "HEAD"][..],
+    ] {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(worktree)
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+            .unwrap_or_default();
+        files.extend(out.lines().map(str::to_owned));
+    }
+    files.sort();
+    files.dedup();
+    files
+}
+
+/// Whether `option` names one of `files`, by its path or the name of its file: the line of a
+/// report, never the option of a choice.
+fn names_a_file(option: &str, files: &[String]) -> bool {
+    files.iter().any(|file| {
+        let name = Path::new(file)
+            .file_name()
+            .map_or(file.as_str(), |name| name.to_str().unwrap_or(file));
+        option.contains(file.as_str()) || option.contains(name)
+    })
+}
+
+/// The options of a question asked at the end of a step: none that names a file the step
+/// changed, mockups aside, and none at all when fewer than two remain.
+fn choices(options: Vec<String>, worktree: &Path, kind: StepKind) -> Vec<String> {
+    let pages = mockups(worktree, kind);
+    let report: Vec<String> = touched_files(worktree)
+        .into_iter()
+        .filter(|file| !pages.contains(file))
+        .collect();
+    let options: Vec<String> = options
+        .into_iter()
+        .filter(|option| !names_a_file(option, &report))
+        .collect();
+    match options.len() {
+        2.. => options,
+        _ => Vec::new(),
+    }
+}
+
 /// The files of a mockup the step left in `worktree`, committed or not: HTML files of the
 /// change, all of them for a choice between designs, else those named as mockups.
 fn mockups(worktree: &Path, kind: StepKind) -> Vec<String> {
-    let base = review::merge_base(worktree).unwrap_or_else(|| review::base(worktree));
-    let mut files = review::changed_files(worktree, &base);
-    let untracked = std::process::Command::new("git")
-        .args(["ls-files", "--others", "--exclude-standard"])
-        .current_dir(worktree)
-        .output()
-        .ok()
-        .filter(|out| out.status.success())
-        .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
-        .unwrap_or_default();
-    files.extend(untracked.lines().map(str::to_owned));
-    files.sort();
-    files.dedup();
+    let files = touched_files(worktree);
     files
         .into_iter()
         .filter(|file| {
@@ -480,16 +539,22 @@ impl Executor {
                 .inbox_pending_of(session)
                 .is_ok_and(|pending| !pending.is_empty())
         });
-        // pd4d: a question asked in text reaches nobody; one that offers a choice, or that stops a
-        // step which wrote nothing, goes to the person as a decision of the ticket.
+        // pd4d: a question asked in text reaches nobody; one that stops a step which wrote
+        // nothing, or that ends a choice between designs, goes to the person as a decision of the
+        // ticket. vito: a step that wrote its code and asks whether to go on is delivered: its
+        // question blocks nothing, and the files of its report are no options.
         if !open
             && !pending
-            && let Some(asked) = Self::last_words(&journal, &sessions)
+            && let Some((asked, mut options)) = Self::last_words(&journal, &sessions)
                 .as_deref()
                 .and_then(TextQuestion::of)
-            && (asked.options.len() >= 2 || review::nothing_written(worktree))
+                .map(|mut asked| {
+                    let options = choices(std::mem::take(&mut asked.options), worktree, kind);
+                    (asked, options)
+                })
+            && (review::nothing_written(worktree)
+                || (kind == StepKind::DesignChoice && options.len() >= 2))
         {
-            let mut options = asked.options;
             let step_pages: Vec<&ArtifactVersion> = pages
                 .iter()
                 .filter(|page| sessions.contains(&page.session_id))
@@ -635,6 +700,18 @@ mod tests {
         assert!(bare.options.is_empty());
         let report = TextQuestion::of("Changed:\n- a.rs\n- b.rs\nShould I add tests?").unwrap();
         assert!(report.options.is_empty(), "a report is no choice");
+        let some = TextQuestion::of("Changé :\n- a.rs\n- b.rs\nQuelque chose à ajouter ?").unwrap();
+        assert!(some.options.is_empty(), "« quelque » is no « quel »");
+        let which = TextQuestion::of("- Rouge\n- Bleu\nQuelle couleur ?").unwrap();
+        assert_eq!(which.options, ["Rouge", "Bleu"]);
+    }
+
+    #[test]
+    fn an_option_that_names_a_file_of_the_change_is_a_line_of_a_report() {
+        let files = ["src/a.rs".to_owned(), "docs/da/soft.html".to_owned()];
+        assert!(names_a_file("src/a.rs", &files));
+        assert!(names_a_file("a.rs (parser)", &files));
+        assert!(!names_a_file("Soft", &files));
     }
 
     #[test]

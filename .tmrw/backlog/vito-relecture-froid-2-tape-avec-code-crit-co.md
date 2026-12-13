@@ -1,7 +1,7 @@
 ---
 id: vito
 title: "Relecture à froid 2 · étape avec code écrit convertie en question irréversible"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzn
 ---

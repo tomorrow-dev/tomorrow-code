@@ -24,6 +24,9 @@ pub enum Agent {
     DesignsInText,
     /// Writes nothing and ends on a question in text; once it is answered, commits its work.
     AsksInText,
+    /// Commits its work and ends on the list of the files it changed and a question whether to
+    /// go on.
+    ReportsAndAsks,
 }
 
 /// The project, its backlog, the journal of the daemon and its executor, in a temporary folder.
@@ -423,6 +426,18 @@ impl DeliveryBench {
                 "Should the export keep the old columns?",
             );
             return agent;
+        }
+        if agent == Agent::ReportsAndAsks {
+            let journal = Journal::open(&self.journal).unwrap();
+            let session = node.session_id.clone().unwrap_or_default();
+            self.says(
+                &journal,
+                &session,
+                &format!(
+                    "Changé :\n- {id}.txt\n- src/b.rs\nTu veux que j'ajoute des tests ou on \
+                     s'arrête là ?"
+                ),
+            );
         }
         if agent != Agent::Crashes {
             std::fs::write(tree.join(format!("{id}.txt")), work_of(&id)).unwrap();

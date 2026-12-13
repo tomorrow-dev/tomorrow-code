@@ -1925,5 +1925,22 @@ fn a_step_finds_its_proof_folder_made_and_writable() {
     assert!(folder.is_dir(), "{}", folder.display());
 }
 
+/// 44. A step that wrote its code and ends on « Changé :\n- a.rs\n- b.rs\nTu veux que j'ajoute
+///     des tests ou on s'arrête là ? » became an irreversible question whose options were the
+///     files of its report, and its item was never delivered: the step is delivered.
+#[test]
+fn a_step_that_wrote_its_code_and_asks_whether_to_go_on_is_delivered() {
+    let mut bench = Bench::new();
+    let id = bench.item("Parser", &[]);
+    bench.agents.insert(id.clone(), Agent::ReportsAndAsks);
+    let step = bench.file(&id);
+    bench.run_started(step);
+    assert_ne!(bench.node(step).state, NodeState::WaitingDecision);
+    assert!(Executor::decisions_of(&bench.node(step)).is_empty());
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
