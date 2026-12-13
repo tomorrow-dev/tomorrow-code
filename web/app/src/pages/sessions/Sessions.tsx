@@ -84,7 +84,9 @@ function actionsOf(s: Session, name: string): Act[] {
     void send(cmd);
     toast(message, { undo: undo ? () => void send(undo) : undefined });
   };
-  const out: Act[] = [{ id: "open", label: t("sessions.a.open"), run: open, href: href(page) }];
+  const out: Act[] = [
+    { id: "open", label: t("sessions.a.open"), keys: "Enter", run: open, href: href(page) },
+  ];
   if (s.state === "paused")
     out.push({
       id: "resume",
@@ -313,7 +315,7 @@ export default function Sessions() {
   const scoped = createMemo(() => state.sessions.filter((s) => inScope(s.project)));
   const count = (v: View) => scoped().filter(VIEWS.find((x) => x.id === v)?.has ?? (() => false)).length;
   const title = (s: Session) => nameOf(s, items());
-  const menu = useActionMenu<Session>();
+  const menu = useActionMenu<Session>((s) => actionsOf(s, title(s)));
   const folded = createMemo(() => retries(scoped()));
   const list = createMemo(() => {
     const v = VIEWS.find((x) => x.id === view());
