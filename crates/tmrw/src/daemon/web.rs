@@ -4994,6 +4994,19 @@ fn inbox_decision(entry: &tmrw_core::InboxEntry) -> Option<Decision> {
         InboxKind::Trust => Phrase::new("daemon.trust")
             .with(question["name"].as_str().unwrap_or_default())
             .into(),
+        // A step that leaves other steps of its ticket unmerged does not deliver the ticket: it
+        // says which step it merges, never « Livrer ».
+        InboxKind::Merge
+            if question["subject"].is_string()
+                && question["steps"].as_u64().unwrap_or(0) > 1
+                && question["delivers"] != true =>
+        {
+            Phrase::new("daemon.merge_step")
+                .with(question["subject"].as_str().unwrap_or_default())
+                .with(question["step"].as_u64().unwrap_or(0))
+                .with(question["steps"].as_u64().unwrap_or(0))
+                .into()
+        }
         InboxKind::Merge if question["subject"].is_string() => Phrase::new("daemon.deliver")
             .with(question["subject"].as_str().unwrap_or_default())
             .into(),
@@ -6240,6 +6253,32 @@ mod inbox_tests {
             .inbox_entry(decision.id.strip_prefix(&format!("{INBOX}/")).unwrap())
             .unwrap();
         assert!(answered.is_some(), "the id of the queue settles it");
+    }
+
+    #[test]
+    fn only_the_merge_that_delivers_its_ticket_says_deliver() {
+        let title = |question: serde_json::Value| {
+            inbox_decision(&entry(InboxKind::Merge, question, Some(json!("merge"))))
+                .unwrap()
+                .title
+        };
+        let sep = Phrase::SEPARATOR;
+        assert_eq!(
+            title(json!({ "subject": "Init", "step": 3, "steps": 14, "delivers": false })),
+            format!("daemon.merge_step{sep}Init{sep}3{sep}14"),
+            "steps of the ticket wait for their merge"
+        );
+        assert_eq!(
+            title(json!({ "subject": "Init", "step": 3, "steps": 14 })),
+            format!("daemon.merge_step{sep}Init{sep}3{sep}14"),
+            "asked before the daemon knew"
+        );
+        for last in [
+            json!({ "subject": "Init", "step": 14, "steps": 14, "delivers": true }),
+            json!({ "subject": "Init", "step": 1, "steps": 1, "delivers": true }),
+        ] {
+            assert_eq!(title(last), format!("daemon.deliver{sep}Init"));
+        }
     }
 
     #[test]

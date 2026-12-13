@@ -2,6 +2,7 @@
 export const fr = {
   "daemon.approve": "Approuver",
   "daemon.deliver": "Livrer « {0} » ?",
+  "daemon.merge_step": "Fusionner l'étape {1}/{2} de « {0} » ?",
   "daemon.pr_summary": "Touche {0} fichiers ({1}) : {2} lignes ajoutées, {3} retirées.",
   "daemon.if_no_deliver": "Rien n'est livré : le travail reste prêt, en attente de toi.",
   "daemon.hold_dependency": "Tout est vert, mais elle ajoute une dépendance : c'est à toi de décider.",
@@ -87,6 +88,7 @@ export const fr = {
 export const en: typeof fr = {
   "daemon.approve": "Approve",
   "daemon.deliver": 'Deliver "{0}"?',
+  "daemon.merge_step": 'Merge step {1}/{2} of "{0}"?',
   "daemon.pr_summary": "Touches {0} files ({1}): {2} lines added, {3} removed.",
   "daemon.if_no_deliver": "Nothing is delivered: the work stays ready, waiting for you.",
   "daemon.hold_dependency": "Everything is green, but it adds a dependency: your call.",

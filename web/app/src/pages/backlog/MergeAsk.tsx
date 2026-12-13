@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { resolve } from "../../decisions";
+import { decisionTitle, resolve } from "../../decisions";
 import type { Decision } from "../../gen/Decision";
 import { say, t } from "../../i18n";
 import { navigate } from "../../router";
@@ -43,6 +43,10 @@ export function MergeAsk(props: { d: Decision; m: Merge; what?: string; green?: 
   const m = () => props.m;
   const legacy = () => m().step === 0 && m().criteria === 0 && m().files.length === 0 && !m().session;
   const green = () => props.green ?? (m().criteria > 0 && m().proved === m().criteria);
+  /** The title « À toi » shows for the same request, so it reads as one wherever it is: the step it merges, or the
+   * delivery of its ticket. */
+  const heading = () =>
+    m().ticket ? decisionTitle(props.d) : t("merge.title", { what: m().summary || props.what || "" });
   /** One answer only: a second click does nothing. */
   const answer = (choice: string, note: string | null = null) => {
     if (sent()) return;
@@ -56,15 +60,9 @@ export function MergeAsk(props: { d: Decision; m: Merge; what?: string; green?: 
   return (
     <section class="wi-decision merge-ask" aria-label={t("merge.aria")}>
       <header class="merge-head">
-        <h3>{t("merge.title", { what: m().summary || m().ticket || props.what || "" })}</h3>
-        <Show when={m().steps > 0}>
-          <small class="muted">
-            {t("merge.step", {
-              ticket: m().ticket,
-              n: m().step,
-              of: m().steps,
-            })}
-          </small>
+        <h3>{heading()}</h3>
+        <Show when={m().ticket && m().summary}>
+          <small class="muted">{m().summary}</small>
         </Show>
       </header>
       <Show when={green() && props.d.why}>{(why) => <p>{say(why())}</p>}</Show>

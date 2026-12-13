@@ -2235,6 +2235,8 @@ impl Executor {
                 "summary": node_subject(&pr.title),
                 "step": step,
                 "steps": steps.len().max(step),
+                // Merged, this step delivers its ticket: every other step is merged already.
+                "delivers": last_pr(&self.graph, pr),
                 "proved": proved,
                 "criteria": criteria.len(),
                 "deps": deps,

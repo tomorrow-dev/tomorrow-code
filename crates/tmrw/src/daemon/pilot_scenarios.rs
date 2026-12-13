@@ -397,6 +397,31 @@ impl Bench {
         asked
     }
 
+    /// The merge question waiting for `node`.
+    fn merge_question(&self, node: NodeId) -> InboxEntry {
+        Journal::open(&self.journal)
+            .unwrap()
+            .inbox_pending(0, 500)
+            .unwrap()
+            .entries
+            .into_iter()
+            .find(|entry| entry.kind == InboxKind::Merge && entry.question["node"] == node.0)
+            .unwrap_or_else(|| panic!("no merge question for node {}", node.0))
+    }
+
+    /// The person answers `choice` to the merge question of `node`.
+    fn answer_merge(&self, node: NodeId, choice: serde_json::Value) {
+        let entry = self.merge_question(node);
+        Journal::open(&self.journal)
+            .unwrap()
+            .record_inbox(&InboxEntry {
+                state: InboxState::Settled,
+                answer: Some(choice),
+                ..entry
+            })
+            .unwrap();
+    }
+
     fn on_main(&self, id: &str) -> bool {
         git(&self.root, &["show", &format!("main:{id}.txt")])
             .is_some_and(|text| text == work_of(id))
@@ -914,6 +939,41 @@ fn each_step_waiting_for_its_merge_has_its_own_question() {
     bench.beat();
     assert_eq!(bench.node(first).state, NodeState::Done);
     assert_eq!(bench.node(second).state, NodeState::Done);
+}
+
+/// 15. The person is asked to merge a step while another step of the item is not merged (khto:
+/// « Livrer » with steps 3 and 8 waiting): that merge is a step's, never the delivery of the
+/// item; only the merge of its last unmerged step delivers it, and the item is done only then.
+#[test]
+fn only_the_merge_of_the_last_unmerged_step_delivers_the_item() {
+    let mut bench = Bench::new();
+    bench.validate_by_hand();
+    let id = bench.item("Two steps", &[]);
+    let first = bench.file(&id);
+    let second = bench.file(&id);
+    bench.run_started(first);
+    bench.beat();
+    let asked = bench.merge_question(first).question;
+    assert_eq!(asked["delivers"], false, "the second step is not merged");
+    assert_eq!(
+        (asked["step"].clone(), asked["steps"].clone()),
+        (json!(1), json!(2))
+    );
+    bench.answer_merge(first, json!({ "choice": "merge" }));
+    bench.beat();
+    assert_eq!(bench.node(first).state, NodeState::Done);
+    assert_ne!(bench.status(&id), Status::Done, "a step is not on main yet");
+    bench.run_started(second);
+    bench.beat();
+    assert_eq!(
+        bench.merge_question(second).question["delivers"],
+        true,
+        "every other step is merged"
+    );
+    bench.answer_merge(second, json!({ "choice": "merge" }));
+    bench.beat();
+    assert_eq!(bench.status(&id), Status::Done);
+    assert!(bench.on_main(&id));
 }
 
 #[path = "framing_scenarios.rs"]

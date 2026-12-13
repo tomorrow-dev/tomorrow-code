@@ -414,7 +414,6 @@ export const fr = {
   "decide.why": "Pourquoi",
   "merge.aria": "Demande de fusion",
   "merge.title": "Fusionner « {what} » ?",
-  "merge.step": "{ticket} · étape {n}/{of}",
   "merge.why_deps": "Pourquoi on te demande : ajoute {n} dépendance(s) non prévue(s) au cadrage",
   "merge.proofs": "Preuves : {n}/{of} critères prouvés",
   "merge.files": "Fichiers :",

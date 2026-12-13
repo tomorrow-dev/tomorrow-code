@@ -405,7 +405,6 @@ export const en: Record<CoreKey, string> = {
   "decide.why": "Why",
   "merge.aria": "Merge request",
   "merge.title": "Merge « {what} »?",
-  "merge.step": "{ticket} · step {n}/{of}",
   "merge.why_deps": "Why you are asked: adds {n} dependenc(ies) the framing did not plan",
   "merge.proofs": "Proofs: {n}/{of} criteria proved",
   "merge.files": "Files:",
