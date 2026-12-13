@@ -122,6 +122,20 @@ function later(id: number, ms: number, fn: () => void): void {
   timers.set(id, setTimeout(fn, ms));
 }
 
+/** The sends of held actions not yet gone, by line: a page that hides (reload, closed tab, another site) sends them at
+ * once, so an action the person took is never lost in its undo delay. */
+const waiting = new Map<number, () => void>();
+
+function sendWaiting(): void {
+  for (const [id, start] of waiting) {
+    clearTimeout(timers.get(id));
+    waiting.delete(id);
+    start();
+  }
+}
+
+if (typeof window !== "undefined") window.addEventListener("pagehide", sendWaiting);
+
 /** The state of the element an action targets: `running` while it is sent, `done` for a moment after, `refused`. */
 export const markOf = (target: string): ActState | undefined => ticks()[target];
 /** Number of actions being sent (the badge on the dot). */
@@ -262,13 +276,18 @@ export function act(spec: ActSpec): Promise<boolean> {
       toast(spec.label, { undo: () => undo(id), ms: spec.holdMs });
       cancels.set(id, () => {
         clearTimeout(timers.get(id));
+        waiting.delete(id);
         revert?.();
         patch(id, { state: "undone", undoable: false });
         tick(spec.target, null);
         remember(id);
         resolve(false);
       });
-      later(id, spec.holdMs ?? 0, start);
+      waiting.set(id, start);
+      later(id, spec.holdMs ?? 0, () => {
+        waiting.delete(id);
+        start();
+      });
     } else start();
   });
 }

@@ -23,6 +23,10 @@ const STARTING_BEAT_MS = 1000;
  */
 async function fetchPatiently(input: string, init?: RequestInit): Promise<Response> {
   const until = Date.now() + STARTING_PATIENCE_MS;
+  // A command of the person outlives the page that sent it (a reload, a closed tab): the browser finishes it.
+  if (init?.method && init.method !== "GET" && typeof init.body === "string" && init.body.length < 60_000) {
+    init = { ...init, keepalive: true };
+  }
   for (;;) {
     const res = await fetch(input, init);
     if (res.status !== 503 || !res.headers.has("retry-after") || Date.now() > until) {
