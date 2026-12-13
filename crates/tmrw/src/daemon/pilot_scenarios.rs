@@ -1324,5 +1324,43 @@ fn a_proof_whose_tool_is_missing_is_red_with_the_environment_as_cause() {
     assert!(!bench.executor.satisfied(&node, &tree).unwrap());
 }
 
+/// The proof of `c1` of the item `id` is `command`.
+fn proved_by(bench: &Bench, id: &str, command: &str) {
+    MissionLedger::open(&bench.journal)
+        .unwrap()
+        .set_criterion(
+            &bench.ticket(id),
+            &Criterion {
+                id: "c1".into(),
+                text: "the parser holds".into(),
+                proof_command: Some(command.into()),
+                passes: false,
+            },
+        )
+        .unwrap();
+}
+
+/// 31. No agent verifies a step (uvgz: 180 Verify sessions, 35.8 $, the same checks ~10 times an
+/// attempt): the engine runs the proof once the step ends, and a red one comes back to the next
+/// attempt with the end of its output, not only the title of its criterion.
+#[test]
+fn a_red_proof_comes_back_with_its_output() {
+    let mut bench = Bench::new();
+    let id = bench.item("Red proof", &[]);
+    proved_by(
+        &bench,
+        &id,
+        "test -f fixed.txt || { echo 'the parser panics at line 7' >&2; exit 1; }",
+    );
+    let step = bench.file(&id);
+    bench.work(step);
+    bench.end(step, false, None);
+    assert_eq!(bench.node(step).state, NodeState::Ready, "taken up again");
+    let report =
+        std::fs::read_to_string(review::side_file(&bench.journal, "report", step.0)).unwrap();
+    assert!(report.contains("c1: the parser holds"), "{report}");
+    assert!(report.contains("the parser panics at line 7"), "{report}");
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

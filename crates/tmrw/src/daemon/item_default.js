@@ -1,7 +1,7 @@
 export const meta = {
   name: 'item',
-  description: 'Implement an item, verify it, review it cold, fix what the review finds',
-  phases: ['Implement', 'Verify', 'Review', 'Fix', 'Show'],
+  description: 'Implement an item, review it cold, fix what the review finds; the engine runs the checks',
+  phases: ['Implement', 'Review', 'Fix', 'Show'],
 }
 
 // Implement and Fix write the code on the build model; the review and the show of the result
@@ -9,25 +9,22 @@ export const meta = {
 const build = { model: args.model, effort: args.effort }
 const review = args.review || build
 const show = args.show || build
-// The lessons are proposed by the agent that verifies, in its own session: no session of its own.
+const engine =
+  'The engine runs the proofs of the criteria and the required checks once you stop, and sends ' +
+  'back what fails with its output: run only what proves the change you make.'
+// The lessons are proposed by the agent that implements, in its own session: no session of its own.
 const learn = args.light
   ? ''
-  : '\n\nThen, did this item teach a procedure worth keeping for the next ones (a command ' +
-    'sequence, a trap, a convention that took several tries)? Propose 0 to 2 skills, no more, ' +
-    'only if they would save real work. Write each as .tmrw/skills-proposed/<name>/SKILL.md ' +
+  : '\n\nBefore you stop, did this item teach a procedure worth keeping for the next ones (a ' +
+    'command sequence, a trap, a convention that took several tries)? Propose 0 to 2 skills, no ' +
+    'more, only if they would save real work. Write each as .tmrw/skills-proposed/<name>/SKILL.md ' +
     '(name in lowercase and dashes, frontmatter with `name` and a one-line `description`, then ' +
     'short steps). Never edit a skill that already exists in .tmrw/skills or elsewhere. If ' +
     'nothing is worth keeping, write nothing. Do not commit these: the engine commits them once ' +
     'the proofs are green.'
-await phase('Implement', () => agent({ prompt: args.task, ...build }))
-await phase('Verify', () =>
-  agent({
-    prompt:
-      "Run the project's checks on the work just done in this worktree. Fix what they show, " +
-      'commit, and stop when they are green.' + learn,
-    ...build,
-  }),
-)
+// No agent verifies: the engine runs the checks once the script ends, and a red one comes back
+// to a Fix with its output.
+await phase('Implement', () => agent({ prompt: args.task + learn, ...build }))
 const verdict = await phase('Review', () =>
   agent({
     prompt:
@@ -46,7 +43,9 @@ if (!verdict.ok) {
   await phase('Fix', () =>
     agent({
       prompt:
-        'A cold review found these problems; fix them, run the checks, commit and stop.\n- ' +
+        'A cold review found these problems; fix them, run what proves the fix, commit and stop. ' +
+        engine +
+        '\n- ' +
         verdict.problems.join('\n- '),
       ...build,
     }),

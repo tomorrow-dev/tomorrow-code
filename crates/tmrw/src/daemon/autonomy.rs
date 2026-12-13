@@ -1144,7 +1144,12 @@ impl Executor {
                 .map(review::RedProof::line)
                 .collect::<Vec<_>>()
                 .join("\n");
-            return self.retry(node, card, &format!("The proof commands failed:\n{report}"));
+            return self.retry_told(
+                node,
+                card,
+                &format!("The proof commands failed:\n{report}"),
+                &Self::outputs(&failed),
+            );
         }
         if let Some(missing) =
             Self::missing_captures(node, &worktree, (self.browser)(), &ledger, &mission)?
@@ -1177,18 +1182,26 @@ impl Executor {
         if proofs.is_empty() {
             proofs = super::targeted::commands(&worktree, &review::changed_files(&worktree, &base));
         }
-        if let Some(command) = review::first_failing(&proofs, &worktree, &self.proof_env()) {
-            return self.retry(node, card, &format!("The proof failed: `{command}`"));
+        if let Some((command, output)) =
+            review::first_failure(&proofs, &worktree, &self.proof_env())
+        {
+            return self.retry_told(
+                node,
+                card,
+                &format!("The proof failed: `{command}`"),
+                &review::told(&command, &output),
+            );
         }
-        if let Some(command) = review::first_failing(
+        if let Some((command, output)) = review::first_failure(
             &crate::setup::required_checks(&self.root_of(node)),
             &worktree,
             &self.proof_env(),
         ) {
-            return self.retry(
+            return self.retry_told(
                 node,
                 card,
                 &format!("The tests you asked for before a delivery fail: `{command}`"),
+                &review::told(&command, &output),
             );
         }
         if self.fast_for(node) && !Self::touches_ui(node) {
@@ -1322,10 +1335,11 @@ impl Executor {
                 .map(review::RedProof::line)
                 .collect::<Vec<_>>()
                 .join("\n");
-            return self.retry(
+            return self.retry_told(
                 &pr,
                 card,
                 &format!("Delivery refused, a proof is red:\n{report}"),
+                &Self::outputs(&failed),
             );
         }
         for criterion in self.criteria(&pr) {
@@ -1351,10 +1365,32 @@ impl Executor {
         self.merge(&pr, &card.id)
     }
 
+    /// The commands of the red proofs `failed` and the end of their output, for the next attempt.
+    fn outputs(failed: &[review::RedProof]) -> String {
+        failed
+            .iter()
+            .map(review::RedProof::told)
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+
     /// Sends the report to a new executor, within the attempts a PR gets. The same failure twice
     /// in a row stops the PR: another attempt would spend the quota on it again, the person
     /// decides (the pilot of the project stops, the item is blocked with the cause).
     fn retry(&mut self, pr: &TaskNode, card: &Card, report: &str) -> Result<(), tmrw_store::Error> {
+        self.retry_told(pr, card, report, "")
+    }
+
+    /// [`Self::retry`], the next attempt reading `output` too: the end of what the red commands
+    /// wrote. Only `report` tells a failure from the one before: an output changes from a run to
+    /// the next (a time, an address) when the failure does not.
+    fn retry_told(
+        &mut self,
+        pr: &TaskNode,
+        card: &Card,
+        report: &str,
+        output: &str,
+    ) -> Result<(), tmrw_store::Error> {
         let met = self
             .criteria(pr)
             .iter()
@@ -1401,7 +1437,12 @@ impl Executor {
             });
             return Ok(());
         }
-        std::fs::write(review::side_file(&self.journal, "report", pr.id.0), report)?;
+        let told = if output.is_empty() {
+            report.to_owned()
+        } else {
+            format!("{report}\n\n## Output of what failed\n{output}")
+        };
+        std::fs::write(review::side_file(&self.journal, "report", pr.id.0), told)?;
         self.graph.requeue(pr.id)
     }
 
@@ -4290,10 +4331,10 @@ impl Executor {
             .and_then(|ledger| ledger.markdown(&Self::mission_of(node), &judged))
             .unwrap_or_default();
         let mut prompt = format!(
-            "{}{}{}{}",
+            "{}{}{}",
             AgentRole::executor(&node.title, &criteria, &ledger).render(),
+            // No Verify directive: the engine runs the proofs and the checks once the step ends.
             self.directive(MethodPhase::Deliver),
-            self.directive(MethodPhase::Verify),
             node.title
         );
         prompt.push_str(&self.pilots.checking(node, &self.graph).unwrap_or_default());

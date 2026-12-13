@@ -359,6 +359,24 @@ mod tests {
     }
 
     #[test]
+    fn no_agent_verifies_the_engine_runs_the_checks() {
+        let (calls, _) = play(args_with(json!({ "light": false })), |phase| {
+            Ok(match phase {
+                "Review" => json!({ "ok": true, "problems": [] }),
+                _ => json!("done"),
+            })
+        });
+        let phases: Vec<&str> = calls
+            .iter()
+            .map(|call| call["phase"].as_str().unwrap())
+            .collect();
+        assert_eq!(phases, ["Implement", "Review"]);
+        let implement = calls[0]["prompt"].as_str().unwrap();
+        assert!(implement.contains("skills-proposed"), "the lessons");
+        assert!(!DEFAULT.contains("'Verify'"));
+    }
+
+    #[test]
     fn the_project_script_wins_over_the_user_one_and_the_built_in() {
         let project = tempfile::tempdir().unwrap();
         let config = tempfile::tempdir().unwrap();

@@ -102,9 +102,17 @@ pub(super) struct RedProof {
     pub(super) criterion: Criterion,
     /// The tool the environment lacks when the proof could not run, `None` when it failed.
     missing: Option<String>,
+    /// The end of what the command wrote, when it failed.
+    output: String,
 }
 
 impl RedProof {
+    /// What the next attempt reads of this proof: its command and the end of its output.
+    pub(super) fn told(&self) -> String {
+        let command = self.criterion.proof_command.as_deref().unwrap_or_default();
+        told(command, &self.output)
+    }
+
     /// The line of a report on this proof: the criterion, then why it is red.
     pub(super) fn line(&self) -> String {
         let why = match &self.missing {
@@ -142,7 +150,7 @@ pub(super) fn run_proofs(
         let Some(command) = &criterion.proof_command else {
             continue;
         };
-        let outcome = Proof::run(command, worktree, env);
+        let (outcome, output) = Proof::told(command, worktree, env);
         let passes = outcome == Proof::Passes;
         ledger.record_proof(mission, &criterion.id, passes)?;
         let said = match &outcome {
@@ -162,7 +170,11 @@ pub(super) fn run_proofs(
             Proof::Fails => None,
             Proof::Unrunnable(tool) => Some(tool),
         };
-        red.push(RedProof { criterion, missing });
+        red.push(RedProof {
+            criterion,
+            missing,
+            output,
+        });
     }
     Ok(red)
 }
@@ -269,6 +281,12 @@ impl Proof {
     /// login shell), with the tools the sessions find: those the projects pin (mise shims, pnpm)
     /// and the binaries the worktree installed (`node_modules/.bin`).
     pub(super) fn run(command: &str, worktree: &Path, env: &[(String, String)]) -> Self {
+        Self::told(command, worktree, env).0
+    }
+
+    /// [`Self::run`], with the end of what the command wrote when it fails: what a fix reads
+    /// instead of running it again to see why.
+    pub(super) fn told(command: &str, worktree: &Path, env: &[(String, String)]) -> (Self, String) {
         let mut shell = tmrw_worktree::project_command(worktree, "sh");
         let path = shell
             .get_envs()
@@ -289,18 +307,48 @@ impl Proof {
             .envs(env.iter().map(|(name, value)| (name, value)))
             .output()
         {
-            Ok(output) if output.status.success() => Self::Passes,
+            Ok(output) if output.status.success() => (Self::Passes, String::new()),
             Ok(output) => {
                 let stderr = String::from_utf8_lossy(&output.stderr);
                 match missing_tool(&stderr) {
-                    Some(tool) => Self::Unrunnable(tool),
-                    None if output.status.code() == Some(127) => Self::Unrunnable(String::new()),
-                    None => Self::Fails,
+                    Some(tool) => (Self::Unrunnable(tool), String::new()),
+                    None if output.status.code() == Some(127) => {
+                        (Self::Unrunnable(String::new()), String::new())
+                    }
+                    None => (Self::Fails, output_tail(&output.stdout, &output.stderr)),
                 }
             }
-            Err(_) => Self::Fails,
+            Err(error) => (Self::Fails, error.to_string()),
         }
     }
+}
+
+/// The longest end of the output of a red command a report quotes.
+const OUTPUT_TAIL: usize = 3000;
+
+/// The end of what a command wrote, its standard output then its errors, at most
+/// [`OUTPUT_TAIL`] characters.
+fn output_tail(stdout: &[u8], stderr: &[u8]) -> String {
+    let text = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(stdout).trim_end(),
+        String::from_utf8_lossy(stderr).trim_end()
+    );
+    let text = text.trim();
+    let start = text
+        .char_indices()
+        .rev()
+        .nth(OUTPUT_TAIL.saturating_sub(1))
+        .map_or(0, |(at, _)| at);
+    text[start..].to_owned()
+}
+
+/// A red command and the end of its output, as the next attempt reads it.
+pub(super) fn told(command: &str, output: &str) -> String {
+    if output.is_empty() {
+        return format!("`{command}`: no output");
+    }
+    format!("`{command}`:\n```\n{output}\n```")
 }
 
 /// The command the shell says it does not know (`sh: 1: pnpm: not found`, `bash: pnpm: command
@@ -323,10 +371,19 @@ pub(super) fn first_failing(
     worktree: &Path,
     env: &[(String, String)],
 ) -> Option<String> {
-    commands
-        .iter()
-        .find(|command| Proof::run(command, worktree, env) == Proof::Fails)
-        .cloned()
+    first_failure(commands, worktree, env).map(|(command, _)| command)
+}
+
+/// [`first_failing`], with the end of what the command wrote.
+pub(super) fn first_failure(
+    commands: &[String],
+    worktree: &Path,
+    env: &[(String, String)],
+) -> Option<(String, String)> {
+    commands.iter().find_map(|command| {
+        let (outcome, output) = Proof::told(command, worktree, env);
+        (outcome == Proof::Fails).then(|| (command.clone(), output))
+    })
 }
 
 /// Whether the diff of `worktree` since the base changes a lock file: a new dependency.
