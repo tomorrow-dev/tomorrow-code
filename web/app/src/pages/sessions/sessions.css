@@ -101,7 +101,7 @@
   font-variant-numeric: tabular-nums;
 }
 .pg-sessions .ses-row.sub .ui-row {
-  padding-left: calc(var(--sp-5) + 14px + var(--sp-3));
+  padding-left: calc(var(--sp-5) + var(--sp-4) + var(--sp-3));
 }
 .pg-sessions .ses-skel {
   pointer-events: none;
@@ -241,7 +241,7 @@
     display: none;
   }
   .pg-sessions .ses-row.sub .ui-row {
-    padding-left: calc(var(--sp-4) + 14px + var(--sp-3));
+    padding-left: calc(var(--sp-4) + var(--sp-4) + var(--sp-3));
   }
   .pg-sessions .ses-item {
     padding: 0 var(--sp-4);
