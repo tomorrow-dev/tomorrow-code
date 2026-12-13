@@ -448,9 +448,13 @@ mod tests {
             "  alwaysThinkingEnabled = true  [default]  Thinking"
         );
         assert_eq!(lines[9], "  fastMode = false  [default]  Fast mode");
-        assert_eq!(lines[10], "Context");
-        assert!(lines[11].starts_with("  context = "), "{out}");
-        assert_eq!(lines[12], "Agents and parallelism");
+        assert_eq!(
+            lines[10],
+            "  messageThreads = false  [default]  Message threads"
+        );
+        assert_eq!(lines[11], "Context");
+        assert!(lines[12].starts_with("  context = "), "{out}");
+        assert_eq!(lines[13], "Agents and parallelism");
         assert!(
             out.contains("  workers = auto  [default]  Worker threads"),
             "{out}"
