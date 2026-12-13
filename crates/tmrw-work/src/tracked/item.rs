@@ -550,6 +550,7 @@ mod tests {
             framed_subtasks: Some(1),
             framed_goal: Some("goal".into()),
             planned_goal: Some("goal".into()),
+            decided_dependencies: vec!["axe-core 4".into()],
         }
     }
 

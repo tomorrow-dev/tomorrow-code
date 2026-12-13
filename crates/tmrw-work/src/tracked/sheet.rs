@@ -112,17 +112,46 @@ pub struct Sheet {
     /// again (spec 5 § 3). `None` for a sheet written by hand.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub planned_goal: Option<String>,
+    /// The dependencies (`name major`) a person accepted in a merge of the item: the next merges
+    /// of the item do not ask again for them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub decided_dependencies: Vec<String>,
 }
 
 impl Sheet {
     /// The keys of the frontmatter that are lists.
-    pub(super) const LISTS: [&'static str; 5] = [
+    pub(super) const LISTS: [&'static str; 6] = [
         "out_of_scope",
         "assumptions",
         "subtasks",
         "decisions",
         "skills_used",
+        "decided_dependencies",
     ];
+
+    /// `name major` of a dependency a delivery adds (`axe-core 4.14.1` → `axe-core 4`).
+    fn dependency_key(dependency: &str) -> String {
+        let (name, version) = dependency.split_once(' ').unwrap_or((dependency, ""));
+        let major = version
+            .trim_start_matches(|c: char| !c.is_ascii_digit())
+            .split(|c: char| !c.is_ascii_digit())
+            .next()
+            .unwrap_or_default();
+        format!("{} {major}", name.to_lowercase())
+    }
+
+    /// Records that a person accepted `dependency` (`name version`) for the item.
+    pub fn decide_dependency(&mut self, dependency: &str) {
+        let key = Self::dependency_key(dependency);
+        if !self.decided_dependencies.contains(&key) {
+            self.decided_dependencies.push(key);
+        }
+    }
+
+    /// Whether a person already accepted `dependency` (`name version`), same major, for the item.
+    pub fn dependency_decided(&self, dependency: &str) -> bool {
+        self.decided_dependencies.contains(&Self::dependency_key(dependency))
+    }
 
     /// Whether the framing agent has to frame the item: no goal yet, or a goal the person
     /// changed since the agent wrote it.
@@ -259,6 +288,7 @@ impl Sheet {
                 .transpose()?,
             framed_goal: text("framed_goal"),
             planned_goal: text("planned_goal"),
+            decided_dependencies: text_list(front, "decided_dependencies")?,
         })
     }
 
@@ -284,6 +314,7 @@ impl Sheet {
         );
         front.set_opt("framed_goal", self.framed_goal.as_deref());
         front.set_opt("planned_goal", self.planned_goal.as_deref());
+        front.set_list_opt("decided_dependencies", texts(&self.decided_dependencies));
     }
 }
 
@@ -331,6 +362,17 @@ mod tests {
         assert!(!sheet.needs_framing());
         sheet.goal = Some("b".into());
         assert!(sheet.needs_framing() && sheet.reframes());
+    }
+
+    #[test]
+    fn a_decided_dependency_holds_for_its_major_only() {
+        let mut sheet = Sheet::default();
+        sheet.decide_dependency("axe-core 4.14.1");
+        sheet.decide_dependency("axe-core ^4.2");
+        assert_eq!(sheet.decided_dependencies, ["axe-core 4"]);
+        assert!(sheet.dependency_decided("axe-core 4.15.0"));
+        assert!(!sheet.dependency_decided("axe-core 5.0.0"));
+        assert!(!sheet.dependency_decided("left-pad 4.0.0"));
     }
 
     #[test]

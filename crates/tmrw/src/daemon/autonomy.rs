@@ -1825,6 +1825,13 @@ impl Executor {
                 .flatten()
                 .filter(|entry| matches!(entry.state, InboxState::Settled | InboxState::Applied));
             let answered = entry.is_some();
+            // « adds a dependency » merged: the item keeps them as decided for its next merges.
+            let accepted: Vec<String> = entry
+                .as_ref()
+                .filter(|entry| entry.question["hold"] == review::HOLD_DEPENDENCY)
+                .and_then(|entry| entry.question["deps"].as_array())
+                .map(|deps| deps.iter().filter_map(|dep| dep.as_str().map(str::to_owned)).collect())
+                .unwrap_or_default();
             // « Ne pas fusionner » answers `rework` with a short reason: the agent works again.
             let refused = entry
                 .and_then(|entry| entry.answer)
@@ -1847,6 +1854,11 @@ impl Executor {
                 );
                 let _ = self.graph.requeue(node.id);
             } else if answered {
+                if let Some(ticket) = node.ticket.as_deref()
+                    && !accepted.is_empty()
+                {
+                    self.transitions.record(ticket, Change::DecidedDependencies(accepted));
+                }
                 let side = review::side_file(&self.journal, "merge", node.id.0);
                 let _ = std::fs::remove_file(&side);
                 let session = node.session_id.clone().unwrap_or_default();
@@ -1950,6 +1962,11 @@ impl Executor {
 
     /// The decisions of the ticket of `node`, in the order of its sheet.
     fn decisions_of(node: &TaskNode) -> Vec<tmrw_work::Decision> {
+        Self::sheet_of(node).decisions
+    }
+
+    /// The sheet of the ticket of `node`; empty when it has none.
+    fn sheet_of(node: &TaskNode) -> tmrw_work::Sheet {
         node.ticket
             .as_deref()
             .and_then(super::pilot::tracked_item)
@@ -1959,7 +1976,7 @@ impl Executor {
                     .ok()?;
                 items.into_iter().find(|item| item.id == id)
             })
-            .map(|item| item.sheet.decisions)
+            .map(|item| item.sheet)
             .unwrap_or_default()
     }
 
@@ -2812,7 +2829,9 @@ impl Executor {
             return false;
         };
         let (_, deps) = review::change(Path::new(worktree));
-        let chosen: String = Self::decisions_of(node)
+        let sheet = Self::sheet_of(node);
+        let chosen: String = sheet
+            .decisions
             .iter()
             .filter_map(|decision| {
                 decision.answer.as_deref().or(decision
@@ -2829,10 +2848,12 @@ impl Executor {
             .collect();
         !deps.is_empty()
             && deps.iter().all(|dep| {
-                dep.to_lowercase()
-                    .split('/')
-                    .map(|part| part.trim_start_matches('@').to_owned())
-                    .any(|part| words.contains(&part.as_str()))
+                sheet.dependency_decided(dep)
+                    || dep
+                        .to_lowercase()
+                        .split('/')
+                        .map(|part| part.trim_start_matches('@').to_owned())
+                        .any(|part| words.contains(&part.as_str()))
             })
     }
 

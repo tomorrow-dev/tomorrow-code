@@ -792,6 +792,7 @@ fn sheet(sheet: BacklogSheet) -> Sheet {
         framed_subtasks: sheet.framed_subtasks,
         framed_goal: sheet.framed_goal,
         planned_goal: None,
+        decided_dependencies: Vec::new(),
     }
 }
 

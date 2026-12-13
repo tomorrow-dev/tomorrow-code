@@ -336,7 +336,7 @@ fn dependency(line: &str) -> Option<String> {
 pub(super) const HOLD_VALIDATE: &str = "waits for your validation (pilot « Je valide »)";
 pub(super) const HOLD_TRUST: &str =
     "waits for your validation (a project that has not earned it yet)";
-const HOLD_DEPENDENCY: &str = "adds a dependency";
+pub(super) const HOLD_DEPENDENCY: &str = "adds a dependency";
 const HOLD_BOUNDARY: &str = "crosses the boundary of the plugin";
 const HOLD_SIZE: &str = "is of a size the plugin leaves to a person";
 

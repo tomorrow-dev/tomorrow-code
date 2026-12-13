@@ -24,6 +24,8 @@ pub(super) enum Change {
     Criteria(Vec<String>),
     /// The proof (a command that passed) of the criteria, by their text.
     Proofs(Vec<(String, String)>),
+    /// Dependencies (`name version`) a person accepted in a merge of the item.
+    DecidedDependencies(Vec<String>),
 }
 
 impl Change {
@@ -80,6 +82,11 @@ impl Change {
                     {
                         criterion.proof = Some(proof.clone());
                     }
+                }
+            }
+            Self::DecidedDependencies(deps) => {
+                for dep in deps {
+                    item.sheet.decide_dependency(dep);
                 }
             }
         }

@@ -122,7 +122,8 @@ impl TrackedStore {
     pub fn set_sheet(&self, id: &str, sheet: Sheet) -> Result<Item, Error> {
         self.update_item(id, |item| {
             let planned_goal = item.sheet.planned_goal.take();
-            item.sheet = Sheet { planned_goal, ..sheet };
+            let decided_dependencies = std::mem::take(&mut item.sheet.decided_dependencies);
+            item.sheet = Sheet { planned_goal, decided_dependencies, ..sheet };
         })
     }
 
