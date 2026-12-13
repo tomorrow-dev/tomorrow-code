@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, type JSX, Show } from "solid-js";
 import { Bell } from "../activity/Activity";
 import { send, state } from "../data";
 import { projectName } from "../format";
+import type { Account } from "../gen/Account";
 import type { Discovery } from "../gen/Discovery";
 import type { Project } from "../gen/Project";
 import type { ProjectGroup } from "../gen/ProjectGroup";
@@ -13,6 +14,7 @@ import { createResource } from "../resource";
 import { href, navigate, path, project } from "../router";
 import { ask, setNewProjectOpen, setPaletteOpen, toast } from "../ui";
 import { type Act, ActionMenu, MoreButton, useActionMenu } from "../ui/ActionMenu";
+import { accountActs } from "../ui/accountActions";
 import { defineActions } from "../ui/actions";
 import { projectActs } from "../ui/projectActions";
 import { ContextMenu } from "./ContextMenu";
@@ -162,6 +164,7 @@ export function Rail() {
   ]);
   const groupMenu = useActionMenu<ProjectGroup>(groupActs);
   const projectMenu = useActionMenu<Project>(projectActs);
+  const accountMenu = useActionMenu<Account>(accountActs);
   /** Sends the settings of `group` with `patch` applied; an empty field leaves it to the user. */
   const setGroup = (
     group: ProjectGroup,
@@ -418,8 +421,27 @@ export function Rail() {
         </a>
       </div>
       <div class="rail-foot">
+        <For each={state.accounts.slice(0, 1)}>
+          {(a) => (
+            <div class="proj-row" {...accountMenu.on(a)}>
+              <a class="proj" href={href("/settings/accounts")} title={`${a.name} · ${a.provider}`}>
+                <Icon name="user" />
+                <span class="txt">{a.name}</span>
+                <Show when={state.accounts.length > 1}>
+                  <span class="meta">+{state.accounts.length - 1}</span>
+                </Show>
+              </a>
+              <span class="row-acts">
+                <MoreButton onOpen={(el) => accountMenu.openAt(a, el)} />
+              </span>
+            </div>
+          )}
+        </For>
         <Link page={SETTINGS} />
       </div>
+      <Show when={accountMenu.menu()}>
+        {(m) => <ActionMenu at={m()} acts={accountActs(m().of)} close={accountMenu.close} />}
+      </Show>
       <Show when={projectMenu.menu()}>
         {(m) => <ActionMenu at={m()} acts={projectActs(m().of)} close={projectMenu.close} />}
       </Show>

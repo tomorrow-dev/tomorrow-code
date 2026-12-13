@@ -810,12 +810,14 @@ svg.i {
   font-size: var(--fs-xs);
   color: var(--muted);
 }
-.nav .proj-row {
+.nav .proj-row,
+.rail-foot .proj-row {
   position: relative;
   display: flex;
   align-items: center;
 }
-.nav .proj-row > a {
+.nav .proj-row > a,
+.rail-foot .proj-row > a {
   flex: 1;
   min-width: 0;
 }
@@ -830,12 +832,15 @@ svg.i {
   font-size: var(--fs-xs);
   color: var(--muted);
 }
-.nav .row-acts {
+.nav .row-acts,
+.rail-foot .row-acts {
   display: none;
   gap: 2px;
 }
 .nav .proj-row:hover .row-acts,
-.nav .proj-row:focus-within .row-acts {
+.nav .proj-row:focus-within .row-acts,
+.rail-foot .proj-row:hover .row-acts,
+.rail-foot .proj-row:focus-within .row-acts {
   display: flex;
 }
 .grp-set {
