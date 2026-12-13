@@ -82,11 +82,14 @@ async function resync(): Promise<void> {
     }
     if (!res.ok) throw new Error(String(res.status));
     const snapshot: Snapshot = await res.json();
+    const resumed = state.seq !== 0;
     batch(() => {
       if (state.seq === 0) setState(snapshot);
       else setState(reconcile(snapshot, { key: "id" }));
       setLoad("ready");
     });
+    // A new snapshot after a cut may have skipped backlog deltas: the ticket pages read again.
+    if (resumed) bumpBacklog();
     void adoptLanguage(snapshot.language);
   } catch {
     setLoad("error");
