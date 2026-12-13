@@ -216,7 +216,9 @@ impl Launch {
             None => argv.extend(["--session-id".to_owned(), self.id.clone()]),
         }
         argv.extend(self.args.iter().cloned());
-        if let Some(name) = &self.name {
+        // A workflow is no session: its name stays on its card.
+        let workflow = self.args.iter().any(|arg| arg == "workflow");
+        if let Some(name) = self.name.as_ref().filter(|_| !workflow) {
             argv.extend(["--name".to_owned(), name.clone()]);
         }
         argv.extend(self.prompt.iter().cloned());

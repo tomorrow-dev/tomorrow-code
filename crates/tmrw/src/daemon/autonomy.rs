@@ -2082,6 +2082,16 @@ impl Executor {
     }
 
     /// The sheet of the ticket of `node`; empty when it has none.
+    /// The title of the tracked item `node` serves.
+    fn ticket_title(node: &TaskNode) -> Option<String> {
+        let (root, id) = super::pilot::tracked_item(node.ticket.as_deref()?)?;
+        let items = tmrw_work::TrackedStore::open(Path::new(root)).items().ok()?;
+        items
+            .into_iter()
+            .find(|item| item.id == id)
+            .map(|item| item.title)
+    }
+
     fn sheet_of(node: &TaskNode) -> tmrw_work::Sheet {
         node.ticket
             .as_deref()
@@ -3180,12 +3190,17 @@ impl Executor {
                     .map(|other| other.id)
                     .collect();
                 let n = steps.iter().position(|id| *id == node.id)? + 1;
-                Some(format!(
-                    "{} · {} {n}/{}",
-                    node_subject(&node.title),
-                    word("étape", "step"),
-                    steps.len()
-                ))
+                // The sessions of the steps of a ticket are told apart by their step, after the
+                // ticket they serve.
+                let step = node_subject(&node.title);
+                Some(match Self::ticket_title(node) {
+                    Some(ticket) => format!(
+                        "{} · {n}/{} : {step}",
+                        short_title(&ticket),
+                        steps.len()
+                    ),
+                    None => format!("{step} · {} {n}/{}", word("étape", "step"), steps.len()),
+                })
             }
             _ => None,
         }
@@ -3305,10 +3320,11 @@ impl Executor {
         }
         Launch {
             id: id.to_owned(),
-            name: (!workflow).then(|| {
+            // A workflow takes no `--name` (see `Launch::argv`), but its card is named all the same.
+            name: Some(
                 self.step_label(node)
-                    .unwrap_or_else(|| Self::subject_of(node))
-            }),
+                    .unwrap_or_else(|| Self::subject_of(node)),
+            ),
             cwd,
             exe: std::env::current_exe().unwrap_or_default(),
             args,
@@ -4037,6 +4053,18 @@ fn ticket_reference(ticket: &str, source: &str) -> Option<tmrw_work::TicketRef> 
 
 /// The first line of `title` that says something: the headings of a card (`# Task`) and the
 /// blank lines are skipped.
+/// `title` cut to the first words a list can show: `Réintégrer les fonctions…`.
+fn short_title(title: &str) -> String {
+    const CHARS: usize = 32;
+    let title = title.trim();
+    if title.chars().count() <= CHARS {
+        return title.to_owned();
+    }
+    let cut: String = title.chars().take(CHARS).collect();
+    let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head);
+    format!("{}…", cut.trim_end())
+}
+
 pub(super) fn node_subject(title: &str) -> String {
     title
         .lines()
