@@ -448,6 +448,45 @@ fn result(
     }
 }
 
+/// The answers a call of `tool` with `input` got in its result `output`, as `(question, answer)`
+/// in the order asked: what [`result`] wrote, read back. Empty for another tool, and for a result
+/// that answers nothing (a refusal, questions parked); a question left without an option is left
+/// out.
+pub fn answers_of(tool: &str, input: &Value, output: &str) -> Vec<(String, String)> {
+    if tool != NAME {
+        return Vec::new();
+    }
+    let Ok(inquiry) = serde_json::from_value::<Inquiry>(input.clone()) else {
+        return Vec::new();
+    };
+    let questions = inquiry.questions();
+    questions
+        .iter()
+        .enumerate()
+        .filter_map(|(at, question)| {
+            let open = format!("\"{}\"=\"", question.question);
+            let rest = &output[output.find(&open)? + open.len()..];
+            // The answer runs to the quote that closes it: before its preview or its notes, the
+            // next question, or the closing words.
+            let ends = [
+                "\" selected preview:",
+                "\" notes:",
+                "\". You can now",
+                "\". Read the",
+            ]
+            .map(str::to_owned)
+            .into_iter()
+            .chain(
+                questions[at + 1..]
+                    .iter()
+                    .map(|next| format!("\", \"{}\"=", next.question)),
+            );
+            let end = ends.filter_map(|end| rest.find(&end)).min()?;
+            Some((question.question.clone(), rest[..end].to_owned()))
+        })
+        .collect()
+}
+
 /// The preview of the one option picked, when it has one: Claude Code's
 /// `annotations[question].preview`.
 fn preview<'a>(question: &'a crate::approval::InquiryQuestion, reply: &Reply) -> Option<&'a str> {
@@ -551,6 +590,33 @@ mod tests {
         assert_eq!(inquiry.questions().len(), 2);
         assert!(inquiry.questions()[1].multi_select);
         assert_eq!(asked[0].tool, "AskUserQuestion");
+    }
+
+    #[test]
+    fn the_answers_are_read_back_from_the_result_of_the_call() {
+        let input = serde_json::json!({"questions": [
+            {"question": "Which library?", "header": "Lib", "multiSelect": false, "options": [
+                {"label": "chrono (Recommended)", "description": "a"},
+                {"label": "time", "description": "b"}]},
+            {"question": "Which targets?", "header": "Targets", "multiSelect": true, "options": [
+                {"label": "Linux (Recommended)", "description": "a"},
+                {"label": "macOS", "description": "b"}]},
+        ]});
+        let said = "The user answered: \"Which library?\"=\"chrono (Recommended)\" selected \
+             preview:\nchrono::DateTime, \"Which targets?\"=\"Linux, macOS\" notes: and the CI. \
+             Read the answers carefully.";
+        assert_eq!(
+            super::answers_of("AskUserQuestion", &input, said),
+            [
+                (
+                    "Which library?".to_owned(),
+                    "chrono (Recommended)".to_owned()
+                ),
+                ("Which targets?".to_owned(), "Linux, macOS".to_owned()),
+            ]
+        );
+        assert!(super::answers_of("AskUserQuestion", &input, REFUSED).is_empty());
+        assert!(super::answers_of("Bash", &input, said).is_empty());
     }
 
     #[tokio::test]

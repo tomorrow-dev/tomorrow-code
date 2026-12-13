@@ -109,6 +109,9 @@ pub struct SessionProjection {
     review: Option<ReviewSummary>,
     diff: Option<tmrw_web_types::DiffSheet>,
     asks: Vec<tmrw_web_types::Ask>,
+    /// The calls that ask the person, by call id, until their result gives the answers.
+    asking: BTreeMap<String, (String, serde_json::Value)>,
+    answered: Vec<tmrw_web_types::AnsweredQuestion>,
     permissions: Vec<tmrw_web_types::Permission>,
     /// What the `Edit` and `Write` calls without a result propose, by call id.
     proposed: BTreeMap<String, Proposal>,
@@ -185,6 +188,8 @@ impl SessionProjection {
             review: None,
             diff: None,
             asks: Vec::new(),
+            asking: BTreeMap::new(),
+            answered: Vec::new(),
             permissions: Vec::new(),
             proposed: BTreeMap::new(),
             proposals: BTreeMap::new(),
@@ -399,12 +404,12 @@ impl SessionProjection {
             running: Vec::new(),
             doing: None,
             model: None,
+            step: None,
         }
     }
 
     /// The account of the session and what its windows leave, as the host reads them now.
     pub fn stand(&mut self, standing: Option<tmrw_web_types::AccountStanding>) {
-            step: None,
         self.standing = standing;
     }
 
@@ -450,6 +455,7 @@ impl SessionProjection {
             models: self.models.clone(),
             story: self.story.clone(),
             progress: self.progress.clone(),
+            answered: self.answered.clone(),
         }
     }
 
@@ -560,6 +566,10 @@ impl SessionProjection {
                 if let Some(proposal) = Proposal::of(name, input) {
                     self.proposed.insert(id.clone(), proposal);
                 }
+                if name == "AskUserQuestion" {
+                    self.asking
+                        .insert(id.clone(), (name.clone(), input.clone()));
+                }
                 self.tool_call(id, name, input, now, out)
             }
             Event::ToolProgress { id, lines, .. } => self.tool_progress(id, lines, out),
@@ -581,6 +591,18 @@ impl SessionProjection {
                 ..
             } => {
                 self.proposed.remove(id);
+                if let Some((tool, input)) = self.asking.remove(id) {
+                    let answers = tmrw_tools::answers_of(&tool, &input, &content.text());
+                    if !answers.is_empty() && !*is_error {
+                        self.answered
+                            .extend(answers.into_iter().map(|(question, answer)| {
+                                tmrw_web_types::AnsweredQuestion { question, answer }
+                            }));
+                        out.push(DetailChange::AnsweredSet {
+                            answered: self.answered.clone(),
+                        });
+                    }
+                }
                 if let Some(mut task) = self.launching.remove(id)
                     && !*is_error
                     && let Some(launched) = launched_id(&content.text())

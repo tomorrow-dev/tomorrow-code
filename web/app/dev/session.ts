@@ -517,6 +517,7 @@ export function detailFor(s: Session): SessionDetail {
     ],
     asks: isLong ? [LONG_ASK] : [],
     permissions: isLong ? [LONG_PERMISSION] : [],
+    answered: [],
     head: {
       id: s.id,
       budget_pct: null,

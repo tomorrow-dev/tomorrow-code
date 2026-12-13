@@ -3244,6 +3244,19 @@ pub struct SessionDetail {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub progress: Option<ProgressLine>,
+    /// The questions of the agents the session answered, oldest first: the decisions it took
+    /// with the person, read in its journal.
+    #[serde(default)]
+    pub answered: Vec<AnsweredQuestion>,
+}
+
+/// A question an agent asked and the answer it got: a decision of the session.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AnsweredQuestion {
+    pub question: String,
+    /// The options picked, or what the person wrote.
+    pub answer: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -3314,6 +3327,9 @@ pub enum DetailChange {
     },
     AsksSet {
         asks: Vec<Ask>,
+    },
+    AnsweredSet {
+        answered: Vec<AnsweredQuestion>,
     },
     PermissionsSet {
         permissions: Vec<Permission>,

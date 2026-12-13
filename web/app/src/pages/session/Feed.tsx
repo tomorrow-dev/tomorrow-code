@@ -634,19 +634,26 @@ export function ExitCard(props: { d: SessionDetail }) {
   const tests = () => [...props.d.turns].reverse().find((turn) => turn.recap?.tests)?.recap?.tests ?? null;
   const open = () => props.d.todos.filter((todo) => todo.state !== "done");
   const working = () => props.d.team.filter((mate) => mate.state === "working");
-  const end = createMemo(() => conclusionOf(props.d));
+  const summary = createMemo(() => conclusionOf(props.d));
+  const answered = () => props.d.answered;
   return (
     <div class="exit-card">
-      <Show when={end().summary.length > 0} fallback={<b>{t("session.exit_nothing")}</b>}>
+      <Show when={summary().length > 0} fallback={<b>{t("session.exit_nothing")}</b>}>
         <div class="exit-sum">
-          <Markdown class="prose" text={shortPaths(end().summary.join("\n\n"))} />
+          <Markdown class="prose" text={shortPaths(summary().join("\n\n"))} />
         </div>
       </Show>
-      <Show when={end().decisions.length > 0}>
+      <Show when={answered().length > 0}>
         <div class="exit-list">
           <b>{t("session.exit_decisions")}</b>
           <ul>
-            <For each={end().decisions}>{(line) => <li>{line}</li>}</For>
+            <For each={answered()}>
+              {(a) => (
+                <li>
+                  {a.question} → <b>{a.answer}</b>
+                </li>
+              )}
+            </For>
           </ul>
         </div>
       </Show>

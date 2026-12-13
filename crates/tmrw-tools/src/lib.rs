@@ -82,7 +82,7 @@ pub use approval::{
     ask_or_recommend, ask_user, current_approver, park_user,
 };
 pub use artifact::{Artifact, ArtifactShelf, Page};
-pub use ask::{AskUserQuestion, RequestUserInput, decision_text};
+pub use ask::{AskUserQuestion, RequestUserInput, answers_of, decision_text};
 pub use bash::{
     Bash, MAX_OUTPUT_CHARS, MIN_OUTPUT_CHARS, PRECHECKED, Prechecked, SandboxSource,
     UNATTENDED_AUTO_BACKGROUND,

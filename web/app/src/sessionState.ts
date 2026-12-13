@@ -67,6 +67,9 @@ export function applyDetailChange(d: SessionDetail, c: DetailChange): void {
     case "asks_set":
       put(d, "asks", c.asks);
       break;
+    case "answered_set":
+      put(d, "answered", c.answered);
+      break;
     case "permissions_set":
       put(d, "permissions", c.permissions);
       break;

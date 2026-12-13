@@ -24,10 +24,9 @@ export function answerText(turn: Turn): string {
     .join("\n\n");
 }
 
-const DECISION = /^\s*(?:[-*]\s*)?\**\s*(?:décision|decision|décidé|decided|choix retenu)/i;
-
-/** What a finished session concluded: the first lines of the last answer, and the decisions it states. */
-export function conclusionOf(d: SessionDetail): { summary: string[]; decisions: string[] } {
+/** What a finished session concluded: the first lines of the last answer. Its decisions are the questions it answered
+ * (`SessionDetail.answered`), never guessed in the text of the model. */
+export function conclusionOf(d: SessionDetail): string[] {
   const last =
     [...d.turns]
       .reverse()
@@ -37,9 +36,7 @@ export function conclusionOf(d: SessionDetail): { summary: string[]; decisions: 
     .split("\n")
     .map((line) => line.replace(/^#+\s*/, "").trim())
     .filter((line) => line && !line.startsWith("```"));
-  const decisions = lines.filter((line) => DECISION.test(line)).map((line) => line.replace(/^[-*]\s*/, ""));
-  const summary = lines.filter((line) => !DECISION.test(line)).slice(0, 3);
-  return { summary, decisions: decisions.slice(0, 5) };
+  return lines.slice(0, 3);
 }
 
 /** The conversation as text, as `/export` writes it. */

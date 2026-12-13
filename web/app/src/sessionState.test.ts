@@ -44,6 +44,7 @@ const empty = (): SessionDetail => ({
   models: [],
   asks: [],
   permissions: [],
+  answered: [],
 });
 
 describe("applyDetailDelta", () => {
