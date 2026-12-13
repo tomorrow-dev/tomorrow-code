@@ -27,9 +27,9 @@ let last: Lit | null = null;
 const snippetActs = defineActions("snippet", (v: string): Act[] => [
   {
     id: "copy",
-    label: t("session.copy"),
+    label: t("act.copy"),
     icon: "clip",
-    run: () => void navigator.clipboard?.writeText(v).then(() => toast(t("session.insp.copied"))),
+    run: () => void navigator.clipboard?.writeText(v).then(() => toast(t("act.copied"))),
   },
 ]);
 
@@ -59,11 +59,9 @@ function Code(props: { lang: string; v: string }) {
       <button
         class="md-copy"
         type="button"
-        onClick={() =>
-          void navigator.clipboard?.writeText(props.v).then(() => toast(t("session.insp.copied")))
-        }
+        onClick={() => void navigator.clipboard?.writeText(props.v).then(() => toast(t("act.copied")))}
       >
-        {t("session.copy")}
+        {t("act.copy")}
       </button>
       <pre class="md-code">
         <code>
