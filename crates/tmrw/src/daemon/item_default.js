@@ -51,19 +51,17 @@ if (!verdict.ok) {
 // The capture only for an item that changes a screen.
 if (args.light || !args.visual) return verdict.ok ? 'reviewed' : 'fixed'
 const proof = args.proof || '.tmrw/proofs/item'
-// A machine without a browser cannot take the captures: the step says so and does not fail.
+// A machine without a browser cannot take the captures: Show is skipped, the engine notes it in
+// the report of the step and does not require the visual proof.
+if (args.browser === false) return verdict.ok ? 'reviewed' : 'fixed'
 const shots =
-  args.browser === false
-    ? 'This machine has no browser: take no screenshot and do not try to install one; create ' +
-      'the empty file ' + proof + '/no-capture so the ticket says the capture is not available ' +
-      'on this machine. '
-    : 'If the change is on a screen, take a screenshot of the screen as it was on main (before) ' +
-      'and as it is now (after), save them as ' + proof + '/before.png and ' + proof + '/after.png. ' +
-      'Then capture the screen as it is now at 1440 px wide and at 360 px wide, whole page, as ' +
-      proof + '/desktop.png and ' + proof + '/mobile.png (and in the dark theme as ' + proof +
-      '/dark.png if the project has one): the item is not done without them. ' +
-      'If no browser can take them, create the empty file ' + proof + '/no-capture instead and go on: ' +
-      'a missing capture never fails this step. '
+  'Take the captures with `tmrw capture <local address> --out ' + proof + '`: one command, ' +
+  'desktop.png (1440 px), mobile.png (390 px) and dark.png, whole page, once the network is idle; ' +
+  'start the dev server in the same Bash command (it is waited for up to a minute), and say the ' +
+  'errors of the console it prints in your answer. If the change is on a screen, also capture it as it was on ' +
+  'main and as it is now with `--out ' + proof + '/before.png` and `--out ' + proof + '/after.png`. ' +
+  'If `tmrw capture` exits with code 3 (no browser), create the empty file ' + proof +
+  '/no-capture instead and go on: a missing capture never fails this step. '
 try {
   await phase('Show', () =>
     agent({

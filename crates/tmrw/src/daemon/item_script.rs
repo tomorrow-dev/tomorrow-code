@@ -51,20 +51,6 @@ pub fn proof_name(item: Option<&str>) -> String {
 /// The file of the proof folder that says the captures could not be taken on this machine.
 pub const NO_CAPTURE: &str = "no-capture";
 
-/// Whether this machine has a browser the agent can take captures with.
-fn has_browser() -> bool {
-    const BROWSERS: [&str; 6] = [
-        "chromium",
-        "chromium-browser",
-        "google-chrome",
-        "google-chrome-stable",
-        "firefox",
-        "microsoft-edge",
-    ];
-    let paths = std::env::var_os("PATH").unwrap_or_default();
-    std::env::split_paths(&paths).any(|dir| BROWSERS.iter().any(|name| dir.join(name).is_file()))
-}
-
 /// The extensions of the files that make a screen.
 const SCREENS: [&str; 9] = [
     "tsx", "jsx", "html", "css", "scss", "vue", "svelte", "swift", "kt",
@@ -133,6 +119,53 @@ pub fn is_ui(task: &str) -> bool {
 /// The captures the proof of an item that touches the interface needs, in its proof folder.
 pub const CAPTURES: [&str; 2] = ["desktop.png", "mobile.png"];
 
+/// What the proof folder of an item of the interface holds of its captures.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Captures {
+    Taken,
+    /// These captures are missing, and a browser could take them.
+    Missing(Vec<&'static str>),
+    /// No capture can be taken here: no browser, or the agent marked them impossible. The proof
+    /// folder says so (its [`NO_CAPTURE`] file); the visual proof is not required.
+    Unavailable(String),
+}
+
+impl Captures {
+    /// The captures of the proof folder `folder`, `browser` saying whether this machine has one;
+    /// marks the folder when none can be taken.
+    pub fn settle(folder: &Path, browser: bool) -> Self {
+        let missing: Vec<&str> = CAPTURES
+            .into_iter()
+            .filter(|shot| !folder.join(shot).is_file())
+            .collect();
+        let marked = folder.join(NO_CAPTURE).is_file();
+        match (missing.is_empty(), marked, browser) {
+            (true, _, _) => Self::Taken,
+            (false, true, _) => Self::Unavailable(
+                "the captures could not be taken (the step marked them `no-capture`): the visual \
+                 proof is not required"
+                    .to_owned(),
+            ),
+            (false, false, false) => {
+                let _ = std::fs::create_dir_all(folder)
+                    .and_then(|()| std::fs::write(folder.join(NO_CAPTURE), ""));
+                Self::Unavailable(
+                    "no browser on this machine (no Chromium in PATH and none downloaded by \
+                     tmrw): the Show phase and the captures are skipped, the visual proof is not \
+                     required"
+                        .to_owned(),
+                )
+            }
+            (false, false, true) => Self::Missing(missing),
+        }
+    }
+
+    /// Whether the proof folder `folder` says no capture could be taken.
+    pub fn impossible(folder: &Path) -> bool {
+        folder.join(NO_CAPTURE).is_file() && !folder.join(CAPTURES[0]).is_file()
+    }
+}
+
 /// The instruction of visual quality a step of an item that touches the interface receives.
 pub const DESIGN: &str = "\n\n## Visual quality\nThis item touches the interface: follow the skill \
 `design` of the plugin tomorrow-skills (`/tomorrow-skills:design`). If it is not available, hold to \
@@ -141,9 +174,12 @@ project has a component; one assumed visual direction, the tokens of the project
 spacing and type. Then loop, at most 3 rounds: render the screen, capture it at 1440 px wide, at \
 360 px wide and in the dark theme, score each capture out of 5 on hierarchy, alignment, spacing, \
 contrast, consistency, states, raw native controls, density, mobile and dark, and fix every \
-criterion under 4. Capture with the capture tool of tmrw when it has one, else a configured \
-browser MCP server (Playwright, chrome-devtools or another); with neither, say the captures are \
-impossible: the item then waits for the person, it is never done without them.";
+criterion under 4. Capture with `tmrw capture <address> --out <folder>` (desktop.png at 1440 px, \
+mobile.png at 390 px, dark.png, whole page, with the errors of the console; start the server in \
+the same command, it is waited for), or `--out <file>.png --width <px> [--dark]` for one; if it \
+exits with code 3 (no browser here), a configured browser MCP server (Playwright, chrome-devtools \
+or another); with neither, create the empty file `no-capture` in the proof folder and go on: the \
+visual proof is then not required.";
 
 /// Whether the item is small enough to skip the capture of its result and the lessons: its card
 /// lists at most two files under `## Files`, none of them a screen.
@@ -154,11 +190,18 @@ pub fn is_light(task: &str) -> bool {
 
 /// The command line, after the options of the client, that runs `script` on `task` with `model`.
 pub fn argv(script: &str, task: &str, model: &str, item: Option<&str>) -> Vec<String> {
+    let visual = is_ui(task);
+    // The browser is downloaded while the item is worked on, for its Show phase.
+    let browser = if visual {
+        crate::capture::prepare()
+    } else {
+        crate::capture::available()
+    };
     vec![
         "workflow".to_owned(),
         script.to_owned(),
         "--args".to_owned(),
-        json!({ "task": task, "model": model, "proof": proof_dir(item), "light": is_light(task), "visual": is_ui(task), "browser": has_browser() })
+        json!({ "task": task, "model": model, "proof": proof_dir(item), "light": is_light(task), "visual": visual, "browser": browser })
             .to_string(),
     ]
 }
@@ -206,6 +249,32 @@ mod tests {
         assert!(!is_ui("Une interface de stockage pour les jetons"));
         assert!(!is_ui("Announce the progress to a screen reader"));
         assert!(!is_ui("Fix crates/tmrw-tui/src/screen_state.rs"));
+    }
+
+    #[test]
+    fn without_a_browser_the_captures_are_not_required() {
+        let proof = tempfile::tempdir().unwrap();
+        let folder = proof.path().join("item");
+        assert_eq!(
+            Captures::settle(&folder, true),
+            Captures::Missing(CAPTURES.to_vec())
+        );
+        assert!(!Captures::impossible(&folder));
+        assert!(matches!(
+            Captures::settle(&folder, false),
+            Captures::Unavailable(_)
+        ));
+        assert!(folder.join(NO_CAPTURE).is_file(), "the folder says so");
+        assert!(Captures::impossible(&folder));
+        assert!(
+            matches!(Captures::settle(&folder, true), Captures::Unavailable(_)),
+            "a step that marked them impossible is not sent back"
+        );
+        for shot in CAPTURES {
+            std::fs::write(folder.join(shot), "png").unwrap();
+        }
+        assert_eq!(Captures::settle(&folder, true), Captures::Taken);
+        assert!(!Captures::impossible(&folder));
     }
 
     #[test]

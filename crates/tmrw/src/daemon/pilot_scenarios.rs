@@ -124,6 +124,29 @@ fn an_interface_item_without_captures_is_not_done() {
     assert_eq!(bench.status(&id), Status::Blocked);
 }
 
+/// 9b. On a machine without a browser the captures cannot be taken: the item is not held for
+/// them, its proof says the capture is not available and the report of its step says why.
+#[test]
+fn without_a_browser_an_interface_item_is_not_held_for_its_captures() {
+    let mut bench = Bench::new();
+    bench.without_browser();
+    let id = bench.ui_item("Settings page");
+    bench.settle();
+    bench.check();
+    assert_ne!(bench.status(&id), Status::Blocked);
+    let proof = bench
+        .root()
+        .join(super::super::item_script::proof_dir(Some(
+            &bench.ticket(&id),
+        )))
+        .join(super::super::item_script::NO_CAPTURE);
+    assert!(
+        proof.is_file(),
+        "the proof says no capture: {}",
+        proof.display()
+    );
+}
+
 /// 10. The visual reviewer finds the rendering raw: the item goes back to work with the remarks,
 /// and after the reworks it is the person's.
 #[test]

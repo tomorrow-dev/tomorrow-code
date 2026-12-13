@@ -130,6 +130,8 @@ pub(super) struct Executor {
     stalls: BTreeMap<String, (String, Instant, bool)>,
     /// When the merged worktrees of the agents were last swept.
     pruned: Instant,
+    /// Whether this machine can take the captures of the visual proof now.
+    browser: fn() -> bool,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -237,6 +239,7 @@ impl Executor {
             checked: BTreeSet::new(),
             stalls: BTreeMap::new(),
             pruned: Instant::now(),
+            browser: crate::capture::available,
         }
     }
 
@@ -1140,7 +1143,9 @@ impl Executor {
                 .join("\n");
             return self.retry(node, card, &format!("The proof commands failed:\n{report}"));
         }
-        if let Some(missing) = Self::missing_captures(node, &worktree) {
+        if let Some(missing) =
+            Self::missing_captures(node, &worktree, (self.browser)(), &ledger, &mission)?
+        {
             return self.retry(node, card, &missing);
         }
         if !self.supervised(node.id)
@@ -4123,10 +4128,14 @@ impl Executor {
                     self.directive(MethodPhase::Review),
                     review::reviewer_prompt(&node.title, &criteria, &review::base(&cwd))
                 );
-                prompt = if Self::touches_ui(node) {
+                let proof = super::item_script::proof_dir(node.ticket.as_deref());
+                // Without captures there is nothing to judge: the step's report says why.
+                prompt = if Self::touches_ui(node)
+                    && !super::item_script::Captures::impossible(&cwd.join(&proof))
+                {
                     let visual = review::visual_prompt(
                         &format!("{}{}", node.title, Self::ticket_brief(node)),
-                        &super::item_script::proof_dir(node.ticket.as_deref()),
+                        &proof,
                     );
                     if self.fast_for(node) {
                         visual
@@ -4275,22 +4284,30 @@ impl Executor {
     /// The sheet of the tracked item `node` serves, read once into the first message of its
     /// session: nothing in it changes during the session, so the cached prefix holds.
     /// What the visual proof of an item that touches the interface lacks: its desktop (1440) and
-    /// mobile (360) captures in its proof folder. Without them the criterion is not met.
-    fn missing_captures(node: &TaskNode, worktree: &std::path::Path) -> Option<String> {
+    /// mobile (390) captures in its proof folder. Without them the criterion is not met, unless no
+    /// capture can be taken here: the report of the step then says so and nothing is sent back.
+    fn missing_captures(
+        node: &TaskNode,
+        worktree: &std::path::Path,
+        browser: bool,
+        ledger: &MissionLedger,
+        mission: &str,
+    ) -> Result<Option<String>, tmrw_store::Error> {
         if !Self::touches_ui(node) {
-            return None;
+            return Ok(None);
         }
         let folder = super::item_script::proof_dir(node.ticket.as_deref());
-        let missing: Vec<&str> = super::item_script::CAPTURES
-            .iter()
-            .copied()
-            .filter(|shot| !worktree.join(&folder).join(shot).is_file())
-            .collect();
-        (!missing.is_empty()).then(|| {
-            format!(
-                "The visual proof is missing: this item touches the interface and needs {} in `{folder}` (desktop 1440 px wide, mobile 360 px wide). Take them; if no capture can be taken here, say so and stop.",
+        let captures = super::item_script::Captures::settle(&worktree.join(&folder), browser);
+        Ok(match captures {
+            super::item_script::Captures::Taken => None,
+            super::item_script::Captures::Unavailable(why) => {
+                ledger.engine_fact(mission, &why)?;
+                None
+            }
+            super::item_script::Captures::Missing(missing) => Some(format!(
+                "The visual proof is missing: this item touches the interface and needs {} in `{folder}` (desktop 1440 px wide, mobile 390 px wide): `tmrw capture <address> --out {folder}` takes them. If no capture can be taken here, create the empty file `{folder}/no-capture`, say why and stop.",
                 missing.join(", ")
-            )
+            )),
         })
     }
 

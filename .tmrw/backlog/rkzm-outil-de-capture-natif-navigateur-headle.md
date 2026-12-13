@@ -1,7 +1,7 @@
 ---
 id: rkzm
 title: "Outil de capture natif : navigateur headless (URL, taille, thème, page entière)"
-status: proposed
+status: done
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 field.decision: "Moteur : Chromium headless piloté en CDP (chromiumoxide ou chromium --headless=new --screenshot --window-size), recommandé : rendu Blink fidèle au navigateur réel, émulation prefers-color-scheme, page entière, tourne sur Linux sans GUI. Obscura (github.com/h4ckf0r0day/obscura, Rust sur V8, Apache-2.0, fait des captures) écarté pour la preuve visuelle : moteur léger pensé pour le scraping d'agents, fidélité CSS/mise en page non garantie face à Blink, or la relecture juge justement le rendu. Playwright : bon mais impose Node et ses navigateurs téléchargés. À réévaluer si Obscura publie une conformité de rendu."
 ---

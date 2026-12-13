@@ -88,6 +88,12 @@ impl DeliveryBench {
         &self.root
     }
 
+    /// This machine has no browser: no capture can be taken.
+    #[cfg(test)]
+    pub(super) fn without_browser(&mut self) {
+        self.executor.browser = || false;
+    }
+
     /// The fast guard profile: a green step merges without the cold reviewer (the default).
     pub fn set_fast(&mut self, fast: bool) {
         self.executor.fast = fast;
@@ -119,6 +125,7 @@ impl DeliveryBench {
             federation,
         );
         executor.root = root.to_path_buf();
+        executor.browser = || true;
         executor.pilots.refresh(&[root.display().to_string()]);
         executor
     }
@@ -126,9 +133,10 @@ impl DeliveryBench {
     /// The daemon restarts: everything in memory is lost, the journal and the backlog stay.
     #[cfg(test)]
     pub(super) fn restart(&mut self) {
-        let fast = self.executor.fast;
+        let (fast, browser) = (self.executor.fast, self.executor.browser);
         self.executor = Self::executor(self.dir.path(), &self.journal, &self.root);
         self.executor.fast = fast;
+        self.executor.browser = browser;
     }
 
     pub(super) fn store(&self) -> tmrw_work::TrackedStore {
