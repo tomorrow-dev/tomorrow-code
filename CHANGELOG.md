@@ -16,6 +16,28 @@ what `main` has gained since the last release notes were written.
 
 ## Unreleased
 
+#### Nouveautés
+
+- L'autopilote va plus vite et coûte moins : Opus écrit le code, Sonnet planifie et relit, une seule relecture par gravité, les contrôles sont lancés par le moteur.
+- Une étape d'interface fait de vraies captures : `tmrw capture` pilote un Chromium headless, fourni s'il manque.
+- Plus de faux « fait » : une preuve impossible à lancer est rouge, une étape échouée ou perdue n'est jamais ignorée, une fusion annulée renvoie l'étape au travail toute seule.
+- Le cadrage ne pose que les questions irréversibles ; les autres deviennent des hypothèses visibles dans la fiche.
+- Un compte dédié à l'autopilote (`tmrw auth autopilot`) travaille aussi la nuit et le week-end, et un quota serré ralentit le pilote au lieu de l'arrêter.
+- Une mise à jour garde les sessions en cours, et le service redémarre toujours, même avec des commandes de session restées en vie.
+- « À toi » regroupe tout ce qui t'attend, avec la question et ses choix ; l'Accueil, Travail, l'Autopilot et la cloche disent la même chose, aussi sur téléphone.
+- Le daemon tient un journal d'incidents, lu par `tmrw doctor`.
+
+#### What's new
+
+- The autopilot is faster and cheaper: Opus writes the code, Sonnet plans and reviews, one review by severity, the engine runs the checks.
+- An interface step takes real screenshots: `tmrw capture` drives a headless Chromium, provided when missing.
+- No more false "done": a proof that cannot run is red, a failed or lost step is never skipped, a reverted merge sends the step back to work by itself.
+- Framing asks only irreversible questions; the others become assumptions shown on the sheet.
+- An account dedicated to the autopilot (`tmrw auth autopilot`) also works nights and weekends, and a tight quota slows the pilot instead of stopping it.
+- An update keeps the running sessions, and the service always restarts, even with session commands left alive.
+- "For you" gathers everything waiting on you, with the question and its choices; Home, Work, Autopilot and the bell say the same, on a phone too.
+- The daemon keeps an incident journal, read by `tmrw doctor`.
+
 ## 0.1.16 (2026-12-13)
 
 #### Nouveautés
