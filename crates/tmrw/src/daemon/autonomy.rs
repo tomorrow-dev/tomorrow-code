@@ -1138,7 +1138,7 @@ impl Executor {
         if !failed.is_empty() {
             let report = failed
                 .iter()
-                .map(|criterion| format!("- {}: {} (proof failed)", criterion.id, criterion.text))
+                .map(review::RedProof::line)
                 .collect::<Vec<_>>()
                 .join("\n");
             return self.retry(node, card, &format!("The proof commands failed:\n{report}"));
@@ -1316,7 +1316,7 @@ impl Executor {
         if !failed.is_empty() {
             let report = failed
                 .iter()
-                .map(|criterion| format!("- {}: {} (proof failed)", criterion.id, criterion.text))
+                .map(review::RedProof::line)
                 .collect::<Vec<_>>()
                 .join("\n");
             return self.retry(
@@ -1874,7 +1874,7 @@ impl Executor {
         if !failed.is_empty() {
             let ids = failed
                 .iter()
-                .map(|criterion| criterion.id.as_str())
+                .map(|red| red.criterion.id.as_str())
                 .collect::<Vec<_>>()
                 .join(", ");
             return Ok(Err(format!(

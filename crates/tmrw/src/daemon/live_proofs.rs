@@ -81,13 +81,8 @@ impl ProofRun {
             let Some(command) = &criterion.proof_command else {
                 continue;
             };
-            match Proof::run(command, &self.worktree, &self.env) {
-                Proof::Unrunnable(_) => {}
-                outcome => {
-                    let _ =
-                        ledger.record_proof(&self.mission, &criterion.id, outcome == Proof::Passes);
-                }
-            }
+            let outcome = Proof::run(command, &self.worktree, &self.env);
+            let _ = ledger.record_proof(&self.mission, &criterion.id, outcome == Proof::Passes);
         }
         if let Some(command) = super::review::first_failing(&self.tests, &self.worktree, &self.env)
         {

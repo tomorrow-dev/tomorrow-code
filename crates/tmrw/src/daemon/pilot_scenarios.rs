@@ -1272,5 +1272,57 @@ async fn a_project_without_backlog_says_it_has_no_ticket_yet() {
     );
 }
 
+/// 30. The proof of a criterion cannot run here, its tool is missing (26 such proofs counted green
+/// on Sam's VPS, 3wdk, foir): it is red with the environment as cause, so the item never reads
+/// done on it nor is an empty step satisfied by main; the person gets it, the tool named.
+#[test]
+fn a_proof_whose_tool_is_missing_is_red_with_the_environment_as_cause() {
+    let missing = |bench: &Bench, id: &str| {
+        MissionLedger::open(&bench.journal)
+            .unwrap()
+            .set_criterion(
+                &bench.ticket(id),
+                &Criterion {
+                    id: "c1".into(),
+                    text: "it works".into(),
+                    proof_command: Some("no-such-tool-here --check".into()),
+                    passes: false,
+                },
+            )
+            .unwrap();
+    };
+    let mut bench = Bench::new();
+    let id = bench.item("Missing tool", &[]);
+    missing(&bench, &id);
+    bench.settle();
+    bench.check();
+    assert_ne!(bench.status(&id), Status::Done);
+    let item = bench
+        .store()
+        .items()
+        .unwrap()
+        .into_iter()
+        .find(|item| item.id == id)
+        .unwrap();
+    let why = item
+        .fields
+        .get(super::super::transitions::BLOCKED)
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        why.contains("no-such-tool-here not found") && why.contains("environment"),
+        "{why}"
+    );
+
+    // A step that wrote nothing, its content already on main, is not satisfied by that proof.
+    let mut bench = Bench::new();
+    let id = bench.item("Empty step, missing tool", &[]);
+    missing(&bench, &id);
+    let step = bench.file(&id);
+    let node = bench.node(step);
+    let tree = PathBuf::from(node.worktree.clone().unwrap());
+    assert!(!bench.executor.satisfied(&node, &tree).unwrap());
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

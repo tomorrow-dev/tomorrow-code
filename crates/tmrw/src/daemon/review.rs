@@ -96,54 +96,75 @@ pub(super) fn visual_prompt(card: &str, proof: &str) -> String {
     )
 }
 
+/// A criterion whose proof command is red: it failed, or it could not run here.
+#[derive(Debug, Clone)]
+pub(super) struct RedProof {
+    pub(super) criterion: Criterion,
+    /// The tool the environment lacks when the proof could not run, `None` when it failed.
+    missing: Option<String>,
+}
+
+impl RedProof {
+    /// The line of a report on this proof: the criterion, then why it is red.
+    pub(super) fn line(&self) -> String {
+        let why = match &self.missing {
+            None => "proof failed".to_owned(),
+            Some(tool) => format!(
+                "proof cannot run here, {}: environment",
+                Self::lacking(tool)
+            ),
+        };
+        format!("- {}: {} ({why})", self.criterion.id, self.criterion.text)
+    }
+
+    /// What the environment lacks, in words.
+    fn lacking(tool: &str) -> String {
+        if tool.is_empty() {
+            "command not found".to_owned()
+        } else {
+            format!("{tool} not found")
+        }
+    }
+}
+
 /// The proof commands of `criteria`, criteria of `mission`, run in `worktree` with the variables
-/// `env` over those of the daemon; each outcome is recorded. Returns the criteria whose command
-/// failed.
+/// `env` over those of the daemon; each outcome is recorded. Returns the red ones: a proof that
+/// cannot run here (a tool is missing) proves nothing, it is red with the environment as cause.
 pub(super) fn run_proofs(
     ledger: &MissionLedger,
     mission: &str,
     criteria: Vec<Criterion>,
     worktree: &Path,
     env: &[(String, String)],
-) -> Result<Vec<Criterion>, tmrw_store::Error> {
-    let mut failed = Vec::new();
+) -> Result<Vec<RedProof>, tmrw_store::Error> {
+    let mut red = Vec::new();
     for criterion in criteria {
         let Some(command) = &criterion.proof_command else {
             continue;
         };
         let outcome = Proof::run(command, worktree, env);
-        if let Proof::Unrunnable(tool) = &outcome {
-            // A proof nobody can run here proves nothing either way: the cold review judges it.
-            ledger.record_proof(mission, &criterion.id, true)?;
-            let missing = if tool.is_empty() {
-                "command not found".to_owned()
-            } else {
-                format!("{tool} not found")
-            };
-            ledger.engine_fact(
-                mission,
-                &format!(
-                    "proof `{command}` of {} cannot run here ({missing}): skipped",
-                    criterion.id
-                ),
-            )?;
-            continue;
-        }
         let passes = outcome == Proof::Passes;
         ledger.record_proof(mission, &criterion.id, passes)?;
+        let said = match &outcome {
+            Proof::Passes => "passes".to_owned(),
+            Proof::Fails => "fails".to_owned(),
+            Proof::Unrunnable(tool) => format!(
+                "cannot run here ({}): red, environment",
+                RedProof::lacking(tool)
+            ),
+        };
         ledger.engine_fact(
             mission,
-            &format!(
-                "proof `{command}` of {} {}",
-                criterion.id,
-                if passes { "passes" } else { "fails" }
-            ),
+            &format!("proof `{command}` of {} {said}", criterion.id),
         )?;
-        if !passes {
-            failed.push(criterion);
-        }
+        let missing = match outcome {
+            Proof::Passes => continue,
+            Proof::Fails => None,
+            Proof::Unrunnable(tool) => Some(tool),
+        };
+        red.push(RedProof { criterion, missing });
     }
-    Ok(failed)
+    Ok(red)
 }
 
 fn git(worktree: &Path, args: &[&str]) -> Option<String> {
@@ -239,16 +260,31 @@ pub(super) enum Proof {
     Passes,
     Fails,
     /// The shell does not know a command (exit 127, or « not found »), named when it says which:
-    /// no verdict, a missing tool is not a red proof.
+    /// the environment lacks a tool.
     Unrunnable(String),
 }
 
 impl Proof {
     /// Runs `command` in the environment of the project (`mise exec`, or the `PATH` of the
-    /// login shell), as the sessions find its tools.
+    /// login shell), with the tools the sessions find: those the projects pin (mise shims, pnpm)
+    /// and the binaries the worktree installed (`node_modules/.bin`).
     pub(super) fn run(command: &str, worktree: &Path, env: &[(String, String)]) -> Self {
         let mut shell = tmrw_worktree::project_command(worktree, "sh");
-        shell.arg("-c").arg(command);
+        let path = shell
+            .get_envs()
+            .find(|(name, _)| *name == "PATH")
+            .and_then(|(_, value)| value)
+            .map(|value| value.to_string_lossy().into_owned())
+            .or_else(|| std::env::var("PATH").ok())
+            .unwrap_or_default();
+        let installed = worktree.join("node_modules/.bin");
+        let path = super::autonomy::with_project_tools(&path);
+        let path = if installed.is_dir() {
+            format!("{}:{path}", installed.display())
+        } else {
+            path
+        };
+        shell.env("PATH", path).arg("-c").arg(command);
         match shell
             .envs(env.iter().map(|(name, value)| (name, value)))
             .output()
@@ -1040,7 +1076,7 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_tool_is_named_and_is_no_red_proof() {
+    fn a_missing_tool_is_named() {
         assert_eq!(
             missing_tool("sh: 1: pnpm: not found\n").as_deref(),
             Some("pnpm")
