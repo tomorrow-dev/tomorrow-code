@@ -1299,7 +1299,11 @@ async fn a_task_completed_hook_that_blocks_keeps_the_task_open() {
     )
     .unwrap();
     let provider = Scripted::new(vec![
-        call("toolu_1", "TaskCreate", json!({"subject": "Fix the build"})),
+        call(
+            "toolu_1",
+            "TaskCreate",
+            json!({"subject": "Fix the build", "description": "The build is red"}),
+        ),
         call(
             "toolu_2",
             "TaskUpdate",
