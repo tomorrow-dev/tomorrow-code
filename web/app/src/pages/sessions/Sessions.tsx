@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
 import { loadState, send, simulated, state } from "../../data";
 import { useItems } from "../../doing/items";
-import { itemOfTicket, sessionTitle } from "../../doing/rules";
+import { itemOfTicket, sessionTitle, stepName } from "../../doing/rules";
 import { fullDate, plainDate, projectName, when } from "../../format";
 import type { Command } from "../../gen/Command";
 import type { History } from "../../gen/History";
@@ -25,6 +25,7 @@ import { Row } from "../../ui/Row";
 import { Skeleton } from "../../ui/Skeleton";
 import { TipOfDay } from "../../ui/TipOfDay";
 import { archiveSession, duplicateSession } from "../session/branch";
+import { plainText } from "../session/md";
 import { RoutineList } from "../shared/Routines";
 import { retries } from "./retries";
 import { slotState } from "./slots";
@@ -71,6 +72,41 @@ const FRAMING = /^(?:Cadrage|Framing) · (.+)$/;
 
 /** A session the pilot started for an item: it stays behind « Automatic » until asked. */
 const automatic = (s: Session) => itemOfTicket(s.ticket) !== null;
+
+/** The item a session of the pilot serves, as `project\0id`; null for a session of the person. */
+const itemKey = (s: Session): string | null => {
+  const id = itemOfTicket(s.ticket);
+  return id ? `${s.project}\u0000${id}` : null;
+};
+
+/** The sessions of one item follow the first of them, so the pilot's work reads under the item it serves. */
+function byItem(rows: Session[]): Session[] {
+  const groups = new Map<string, Session[]>();
+  const out: (Session | Session[])[] = [];
+  for (const s of rows) {
+    const key = itemKey(s);
+    const group = key ? groups.get(key) : undefined;
+    if (group) group.push(s);
+    else if (key) {
+      const fresh = [s];
+      groups.set(key, fresh);
+      out.push(fresh);
+    } else out.push(s);
+  }
+  return out.flat();
+}
+
+/** A line under its item: what it did for it, the title of the item not said again. */
+function underItem(s: Session, name: string, item: string): string {
+  if (FRAMING.test(s.title.trim())) return t("sessions.sub_framing");
+  const step = stepName(s.title);
+  if (step)
+    return step.step
+      ? t("sessions.sub_step", { n: step.n, of: step.of, step: step.step })
+      : t("sessions.sub_step_n", { n: step.n, of: step.of });
+  if (name === item) return t("sessions.sub_work");
+  return name.startsWith(`${item} · `) ? name.slice(item.length + 3) : name;
+}
 
 /** What the pilot glues to the title of a session it starts for a goal. */
 const OBJECTIVE = /\s*\(objective: [^)]*\)\s*$/;
@@ -276,6 +312,8 @@ function Places() {
 
 function Line(props: {
   s: Session;
+  /** Under the line of its item. */
+  sub?: boolean;
   title: string;
   retried?: number;
   selected: boolean;
@@ -287,7 +325,12 @@ function Line(props: {
   const p = () => state.projects.find((x) => x.id === s().project);
   const label = () => t(`sessions.s.${s().state}` as Key);
   return (
-    <div class="ses-row" classList={{ picked: props.picked }} data-id={s().id} {...props.menu}>
+    <div
+      class="ses-row"
+      classList={{ picked: props.picked, sub: props.sub }}
+      data-id={s().id}
+      {...props.menu}
+    >
       <Row
         onMore={props.onMore}
         title={props.title}
@@ -371,7 +414,7 @@ export default function Sessions() {
     const { hidden } = folded();
     // The pilot's own sessions drown the person's: shown on asking, in a search, or while they work or wait.
     const keepAuto = showAuto() || !!q || view() === "running" || view() === "mine";
-    return scoped()
+    const rows = scoped()
       .filter(
         (s) =>
           !hidden.has(s.id) &&
@@ -381,7 +424,30 @@ export default function Sessions() {
           (!q || fold(`${title(s)} ${projectName(s.project)} ${s.branch}`).includes(q)),
       )
       .sort((a, b) => rank(a) - rank(b) || moved(b) - moved(a));
+    return byItem(rows);
   });
+  /** The sessions per item in the list: an item of two or more gets a line of its own above them. */
+  const perItem = createMemo(() => {
+    const n = new Map<string, number>();
+    for (const s of list()) {
+      const key = itemKey(s);
+      if (key) n.set(key, (n.get(key) ?? 0) + 1);
+    }
+    return n;
+  });
+  const grouped = (s: Session) => {
+    const key = itemKey(s);
+    return key !== null && (perItem().get(key) ?? 0) > 1;
+  };
+  /** The item of the session at `i` heads it when the line before is not of the same item. */
+  const heads = (i: number) => {
+    const s = list()[i] as Session;
+    return grouped(s) && (i === 0 || itemKey(list()[i - 1] as Session) !== itemKey(s));
+  };
+  const itemOf = (s: Session) => {
+    const id = itemOfTicket(s.ticket);
+    return items().find((x) => x.id === id && x.project === s.project);
+  };
 
   // Past two characters, the prompts and replies of the journal too, under the titles that match.
   const [hits, setHits] = createSignal<JournalHit[]>([]);
@@ -598,11 +664,30 @@ export default function Sessions() {
           <Show when={phase() === "list"} fallback={<Placeholders />}>
             <Show when={view() !== "planned"} fallback={<RoutineList />}>
               <For each={list().slice(0, shown())}>
-                {(s) => (
+                {(s, i) => (
                   <>
+                    <Show when={heads(i())}>
+                      <a
+                        class="ses-item"
+                        href={href(
+                          `/work?item=${encodeURIComponent(itemOfTicket(s.ticket) ?? "")}`,
+                          s.project,
+                        )}
+                        title={t("sessions.item_open")}
+                      >
+                        <Icon name="kanban" />
+                        <span class="ses-item-t">{plainText(itemOf(s)?.title ?? title(s))}</span>
+                        <span class="n">{perItem().get(itemKey(s) ?? "")}</span>
+                      </a>
+                    </Show>
                     <Line
                       s={s}
-                      title={title(s)}
+                      sub={grouped(s)}
+                      title={
+                        grouped(s) && itemOf(s)
+                          ? underItem(s, title(s), plainText(itemOf(s)?.title ?? ""))
+                          : title(s)
+                      }
                       retried={folded().count.get(s.id)}
                       selected={param("s") === s.id}
                       picked={picked().has(s.id)}

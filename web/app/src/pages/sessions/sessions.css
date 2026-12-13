@@ -67,6 +67,42 @@
 .pg-sessions .ui-row .st {
   flex: none;
 }
+/* An item of the pilot, its sessions under it, set in by the width of a status. */
+.pg-sessions .ses-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: var(--row);
+  padding: 0 var(--sp-5);
+  border-bottom: 1px solid var(--border);
+  color: var(--strong);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+.pg-sessions .ses-item:hover {
+  background: var(--hover);
+}
+.pg-sessions .ses-item > svg.i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.pg-sessions .ses-item-t {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pg-sessions .ses-item .n {
+  color: var(--faint);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.pg-sessions .ses-row.sub .ui-row {
+  padding-left: calc(var(--sp-5) + 14px + var(--sp-3));
+}
 .pg-sessions .ses-skel {
   pointer-events: none;
 }
@@ -173,6 +209,42 @@
   }
   .pg-sessions .ui-bar {
     overflow-x: auto;
+  }
+  /* A line: the title on its own line, the project and the date under it. */
+  .pg-sessions .ses-row .ui-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "st title title" ". proj meta";
+    align-items: center;
+    column-gap: var(--sp-3);
+    row-gap: 2px;
+    height: auto;
+    min-height: var(--row);
+    padding: var(--sp-2) var(--sp-4);
+  }
+  .pg-sessions .ses-row .ui-row > .st {
+    grid-area: st;
+  }
+  .pg-sessions .ses-row .ui-row-title {
+    grid-area: title;
+  }
+  .pg-sessions .ses-row .ui-row-proj {
+    grid-area: proj;
+    width: auto;
+  }
+  .pg-sessions .ses-row .ui-row-meta {
+    grid-area: meta;
+    width: auto;
+  }
+  .pg-sessions .ses-row .ui-row-acts,
+  .pg-sessions .ses-row .ui-row:is(:hover, :focus-within) .ui-row-acts {
+    display: none;
+  }
+  .pg-sessions .ses-row.sub .ui-row {
+    padding-left: calc(var(--sp-4) + 14px + var(--sp-3));
+  }
+  .pg-sessions .ses-item {
+    padding: 0 var(--sp-4);
   }
 }
 
