@@ -1,0 +1,510 @@
+//! The pilot end to end, on a throwaway git project: the real executor follows its steps, merges
+//! them and settles the items of the backlog; scripted sessions stand for the model. Each scenario
+//! replays a failure seen on a real pilot and checks the one rule of a delivery: in the end every
+//! item is `done` with its code on the main branch, or waits for the person (« À toi ») with
+//! something to do, never stuck and never done without its code.
+
+use super::*;
+
+/// What the scripted session of an item does each time it runs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Agent {
+    /// Writes the work of the item and commits it.
+    Commits,
+    /// Writes the work and leaves it uncommitted in the worktree.
+    LeavesDirty,
+    /// Dies at once, every time.
+    Crashes,
+}
+
+struct Bench {
+    dir: tempfile::TempDir,
+    root: PathBuf,
+    journal: PathBuf,
+    executor: Executor,
+    agents: BTreeMap<String, Agent>,
+    /// What the cold reviewer says; `None` approves.
+    reviewer: Option<String>,
+    sessions: u32,
+}
+
+fn git(cwd: &Path, args: &[&str]) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(args)
+        .current_dir(cwd)
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn work_of(id: &str) -> String {
+    format!("work of {id}\n")
+}
+
+impl Bench {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        std::fs::create_dir_all(&root).unwrap();
+        for args in [
+            &["init", "-q", "-b", "main"][..],
+            &["config", "user.name", "t"],
+            &["config", "user.email", "t@t"],
+        ] {
+            git(&root, args).unwrap();
+        }
+        std::fs::write(root.join(".gitignore"), ".tmrw/\n").unwrap();
+        std::fs::write(root.join("README"), "base\n").unwrap();
+        git(&root, &["add", "."]).unwrap();
+        git(&root, &["commit", "-qm", "base"]).unwrap();
+        let journal = dir.path().join("data/journal.db");
+        std::fs::create_dir_all(journal.parent().unwrap()).unwrap();
+        let executor = Self::executor(dir.path(), &journal, &root);
+        Self {
+            dir,
+            root,
+            journal,
+            executor,
+            agents: BTreeMap::new(),
+            reviewer: None,
+            sessions: 0,
+        }
+    }
+
+    /// The executor as the daemon builds it when it starts, on the journal as it stands.
+    fn executor(dir: &Path, journal: &Path, root: &Path) -> Executor {
+        let dirs = tmrw_config::Dirs::from_env().unwrap();
+        let federation = Federation::new(
+            crate::remote::Ssh::from_config(&dirs),
+            dir.join("remotes.json"),
+            dir.join("remote-nodes.json"),
+            dir.join("accounts.json"),
+        );
+        let mut executor = Executor::new(
+            journal.to_path_buf(),
+            TaskGraph::open(journal).unwrap(),
+            Jobs::open(dir.join("jobs")),
+            broadcast::channel(64).0,
+            tmrw_core::Admission::new(None),
+            AccountRegistry::new(dir.join("accounts.json")),
+            Method::default(),
+            Mechanics::default(),
+            federation,
+        );
+        executor.root = root.to_path_buf();
+        executor.pilots.refresh(&[root.display().to_string()]);
+        executor
+    }
+
+    /// The daemon restarts: everything in memory is lost, the journal and the backlog stay.
+    fn restart(&mut self) {
+        let fast = self.executor.fast;
+        self.executor = Self::executor(self.dir.path(), &self.journal, &self.root);
+        self.executor.fast = fast;
+    }
+
+    fn store(&self) -> tmrw_work::TrackedStore {
+        tmrw_work::TrackedStore::open(&self.root)
+    }
+
+    fn ticket(&self, id: &str) -> String {
+        format!("tracked:{}#item:{id}", self.root.display())
+    }
+
+    /// A new item, to do, after the items `after`; its criterion has a proof that passes.
+    fn item(&mut self, title: &str, after: &[&str]) -> String {
+        let item = self
+            .store()
+            .create_item(tmrw_work::NewItem {
+                title: title.into(),
+                status: Some(Status::Todo),
+                after: after.iter().map(|id| (*id).to_owned()).collect(),
+                ..tmrw_work::NewItem::default()
+            })
+            .unwrap();
+        MissionLedger::open(&self.journal)
+            .unwrap()
+            .set_criterion(
+                &self.ticket(&item.id),
+                &Criterion {
+                    id: "c1".into(),
+                    text: "it works".into(),
+                    proof_command: Some("true".into()),
+                    passes: true,
+                },
+            )
+            .unwrap();
+        item.id
+    }
+
+    fn status(&self, id: &str) -> Status {
+        self.store()
+            .items()
+            .unwrap()
+            .into_iter()
+            .find(|item| item.id == id)
+            .unwrap()
+            .status
+    }
+
+    /// The pilot files a step of the item: in progress, a PR node in its own worktree, started.
+    fn file(&mut self, id: &str) -> NodeId {
+        self.store().set_status(id, Status::Doing).unwrap();
+        let ticket = self.ticket(id);
+        let count = self.executor.graph.nodes().count();
+        let branch = format!("{id}-{count}");
+        let worktree = self.dir.path().join("trees").join(&branch);
+        git(
+            &self.root,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                &branch,
+                worktree.to_str().unwrap(),
+            ],
+        )
+        .unwrap();
+        let node = self
+            .executor
+            .graph
+            .add(NewNode {
+                kind: NodeKind::Pr,
+                title: format!("step of {id}"),
+                ticket: Some(ticket),
+                depends_on: vec![],
+                branch: Some(branch.clone()),
+                worktree: Some(worktree.to_string_lossy().into_owned()),
+            })
+            .unwrap();
+        self.launch(node);
+        node
+    }
+
+    /// A node starts on a new session.
+    fn launch(&mut self, node: NodeId) {
+        self.sessions += 1;
+        let session = format!("s{}", self.sessions);
+        self.executor
+            .graph
+            .start(node, &session, None, None)
+            .unwrap();
+    }
+
+    fn node(&self, id: NodeId) -> TaskNode {
+        self.executor.graph.node(id).unwrap().clone()
+    }
+
+    fn item_of(node: &TaskNode) -> String {
+        node.ticket
+            .as_deref()
+            .and_then(super::super::pilot::tracked_item)
+            .map(|(_, id)| id.to_owned())
+            .unwrap_or_default()
+    }
+
+    /// The scripted session of a PR node works in its worktree.
+    fn work(&self, node: NodeId) -> Agent {
+        let node = self.node(node);
+        let id = Self::item_of(&node);
+        let agent = self.agents.get(&id).copied().unwrap_or(Agent::Commits);
+        let tree = PathBuf::from(node.worktree.unwrap());
+        if agent != Agent::Crashes {
+            std::fs::write(tree.join(format!("{id}.txt")), work_of(&id)).unwrap();
+        }
+        if agent == Agent::Commits {
+            git(&tree, &["add", "-A"]);
+            git(&tree, &["commit", "-qm", &format!("{id}: work")]);
+        }
+        agent
+    }
+
+    fn card(&self, node: NodeId, stopped: bool, cause: Option<&str>) -> Card {
+        let node = self.node(node);
+        Card {
+            id: node.session_id.clone().unwrap_or_default(),
+            name: node.title.clone(),
+            cwd: node.worktree.map(PathBuf::from).unwrap_or_default(),
+            pid: None,
+            kind: super::super::jobs::Kind::Background,
+            state: JobState::Exited,
+            waiting_for: None,
+            crashes: 0,
+            started: 0,
+            updated: 0,
+            args: vec![],
+            pilot: true,
+            stopped,
+            cause: cause.map(str::to_owned),
+        }
+    }
+
+    /// The session of a running node ends; the executor follows it as the beat does.
+    fn end(&mut self, node: NodeId, stopped: bool, cause: Option<&str>) {
+        let card = self.card(node, stopped, cause);
+        let task = self.node(node);
+        self.executor.follow(&task, &card).unwrap();
+    }
+
+    /// One beat of the daemon past the sessions: the decisions taken, the backlog settled.
+    fn beat(&mut self) {
+        self.executor.graph = TaskGraph::open(&self.journal).unwrap();
+        self.executor.settle_merges();
+        self.executor.settle_decisions();
+        self.executor.settle_items();
+        assert!(self.executor.transitions.flush().is_empty());
+    }
+
+    /// Runs a ready node to its end, as the model would.
+    fn run(&mut self, node: NodeId) {
+        self.launch(node);
+        match self.node(node).kind {
+            NodeKind::Pr => match self.work(node) {
+                Agent::Crashes => self.end(node, false, Some("exit 1: the model died")),
+                _ => self.end(node, false, None),
+            },
+            NodeKind::Review => {
+                let says = self.reviewer.clone().unwrap_or("VERDICT: OK".into());
+                std::fs::write(review::side_file(&self.journal, "review", node.0), says).unwrap();
+                self.end(node, false, None);
+            }
+            // A supervisor that decides nothing: the step fails.
+            _ => self.end(node, false, None),
+        }
+    }
+
+    /// The pilot goes on until nothing moves: ready nodes run, items to do whose dependencies are
+    /// delivered get a new step.
+    fn settle(&mut self) {
+        for _ in 0..40 {
+            self.beat();
+            let ready: Vec<NodeId> = self
+                .executor
+                .graph
+                .ready()
+                .iter()
+                .map(|node| node.id)
+                .collect();
+            let items = self.store().items().unwrap();
+            let todo: Vec<String> = items
+                .iter()
+                .filter(|item| item.status == Status::Todo)
+                .filter(|item| {
+                    item.after.iter().all(|after| {
+                        items
+                            .iter()
+                            .any(|other| other.id == *after && other.status == Status::Done)
+                    })
+                })
+                .map(|item| item.id.clone())
+                .collect();
+            if ready.is_empty() && todo.is_empty() {
+                return;
+            }
+            for node in ready {
+                self.run(node);
+            }
+            for id in todo {
+                let node = self.file(&id);
+                self.run_started(node);
+            }
+        }
+        panic!("the pilot never settles");
+    }
+
+    /// Runs a PR node already started.
+    fn run_started(&mut self, node: NodeId) {
+        match self.work(node) {
+            Agent::Crashes => self.end(node, false, Some("exit 1: the model died")),
+            _ => self.end(node, false, None),
+        }
+    }
+
+    fn on_main(&self, id: &str) -> bool {
+        git(&self.root, &["show", &format!("main:{id}.txt")])
+            .is_some_and(|text| text == work_of(id))
+    }
+
+    /// The pending questions of the inbox about the item `id`.
+    fn asked(&self, id: &str) -> usize {
+        let ticket = self.ticket(id);
+        let nodes: Vec<i64> = self
+            .executor
+            .graph
+            .nodes()
+            .filter(|node| node.ticket.as_deref() == Some(ticket.as_str()))
+            .map(|node| node.id.0)
+            .collect();
+        Journal::open(&self.journal)
+            .unwrap()
+            .inbox_pending(0, 500)
+            .unwrap()
+            .entries
+            .iter()
+            .filter(|entry| {
+                entry.question["mission"].as_str() == Some(ticket.as_str())
+                    || entry.question["node"]
+                        .as_i64()
+                        .is_some_and(|node| nodes.contains(&node))
+            })
+            .count()
+    }
+
+    /// Whether the item `id` waits for the person with something to do.
+    fn yours(&self, id: &str) -> bool {
+        let item = self
+            .store()
+            .items()
+            .unwrap()
+            .into_iter()
+            .find(|item| item.id == id)
+            .unwrap();
+        match item.status {
+            Status::Blocked => item
+                .fields
+                .get(super::super::transitions::BLOCKED)
+                .is_some_and(|why| !why.is_empty()),
+            Status::Test => self.asked(id) > 0,
+            _ => false,
+        }
+    }
+
+    /// The rule of a delivery, for every item: done with its code on main, or « À toi » with an
+    /// action, or to do behind a dependency that is itself « À toi ».
+    fn check(&self) {
+        let items = self.store().items().unwrap();
+        for item in &items {
+            let ok = match item.status {
+                Status::Done => self.on_main(&item.id),
+                Status::Todo => {
+                    !item.after.is_empty() && item.after.iter().any(|after| self.yours(after))
+                }
+                _ => self.yours(&item.id),
+            };
+            assert!(
+                ok,
+                "item {} ends {:?} (code on main: {}, questions: {}, fields: {:?}); graph: {:?}",
+                item.id,
+                item.status,
+                self.on_main(&item.id),
+                self.asked(&item.id),
+                item.fields,
+                self.executor
+                    .graph
+                    .nodes()
+                    .map(|node| (node.id.0, node.kind, node.state))
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+}
+
+/// 1. The person stops the session of a step in the middle of its work.
+#[test]
+fn a_step_stopped_by_the_person_starts_again_and_delivers() {
+    let mut bench = Bench::new();
+    let id = bench.item("Stopped step", &[]);
+    let step = bench.file(&id);
+    let tree = PathBuf::from(bench.node(step).worktree.unwrap());
+    std::fs::write(tree.join("half.txt"), "half\n").unwrap();
+    bench.end(step, true, None);
+    bench.beat();
+    assert_eq!(bench.status(&id), Status::Todo, "given back, not blocked");
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
+/// 2. A step waits for a merge decision nobody can answer: its question was lost.
+#[test]
+#[ignore = "attend jqe3 (slot-6) : décisions perdues, revive_lost_waits"]
+fn a_step_whose_merge_question_was_lost_is_asked_again_or_delivered() {
+    let mut bench = Bench::new();
+    let id = bench.item("Lost decision", &[]);
+    let step = bench.file(&id);
+    bench.work(step);
+    bench.executor.graph.wait_for_decision(step).unwrap();
+    bench.settle();
+    bench.check();
+}
+
+/// 3. The daemon restarts in the middle of a step: the service took its session down.
+#[test]
+fn a_step_cut_by_a_restart_of_the_daemon_goes_on_and_delivers() {
+    let mut bench = Bench::new();
+    let id = bench.item("Restart", &[]);
+    let step = bench.file(&id);
+    bench.restart();
+    bench.end(step, false, Some(super::super::jobs::INTERRUPTED));
+    assert_eq!(bench.node(step).state, NodeState::Ready, "no failure");
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
+/// 4. The work of a step is already on the main branch: it brings no change to merge.
+#[test]
+#[ignore = "bug : un contenu déjà sur main finit bloqué (« brings no change ») au lieu de done"]
+fn a_step_whose_work_is_already_on_main_is_done() {
+    let mut bench = Bench::new();
+    let id = bench.item("Already on main", &[]);
+    std::fs::write(bench.root.join(format!("{id}.txt")), work_of(&id)).unwrap();
+    git(&bench.root, &["add", "."]).unwrap();
+    git(&bench.root, &["commit", "-qm", "by hand"]).unwrap();
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done, "its code is on main");
+}
+
+/// 5. The cold reviewer blocks twice on a diff that did not change.
+#[test]
+fn a_reviewer_blocking_twice_on_the_same_diff_hands_the_item_to_the_person() {
+    let mut bench = Bench::new();
+    bench.executor.fast = false;
+    bench.reviewer = Some("The names are unclear.\nVERDICT: block".into());
+    let id = bench.item("Reviewer blocks", &[]);
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Blocked);
+}
+
+/// 6. The executor leaves its work uncommitted in the worktree.
+#[test]
+fn the_uncommitted_work_of_an_executor_is_delivered() {
+    let mut bench = Bench::new();
+    let id = bench.item("Uncommitted", &[]);
+    bench.agents.insert(id.clone(), Agent::LeavesDirty);
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+}
+
+/// 7. An item waits (`after`) for an item that no longer moves.
+#[test]
+fn an_item_behind_an_item_that_no_longer_moves_waits_on_the_person() {
+    let mut bench = Bench::new();
+    let stuck = bench.item("Never moves", &[]);
+    bench.agents.insert(stuck.clone(), Agent::Crashes);
+    let behind = bench.item("Behind it", &[&stuck]);
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&stuck), Status::Blocked);
+    assert_eq!(bench.status(&behind), Status::Todo);
+}
+
+/// 8. The person moves an item to done by hand while its step works.
+#[test]
+fn an_item_done_by_hand_while_its_step_works_ends_with_its_code_on_main() {
+    let mut bench = Bench::new();
+    let id = bench.item("Done by hand", &[]);
+    let step = bench.file(&id);
+    bench.store().set_status(&id, Status::Done).unwrap();
+    bench.beat();
+    bench.run_started(step);
+    bench.settle();
+    bench.check();
+}

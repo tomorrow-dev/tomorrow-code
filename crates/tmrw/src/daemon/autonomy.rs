@@ -394,88 +394,7 @@ impl Executor {
                 self.transitions
                     .record(&ticket, Change::Status(Status::Doing));
             }
-            for (ticket, change) in
-                unmerged_done(&self.graph, |ticket| item_is(ticket, Status::Done))
-            {
-                self.transitions.record(&ticket, change);
-            }
-            // An item its workflow works on is in progress all along, even when a checkout brought
-            // back an older state of its file.
-            for (ticket, change) in
-                unmerged_done(&self.graph, |ticket| item_is(ticket, Status::Todo))
-            {
-                if matches!(change, Change::Status(_)) {
-                    self.transitions.record(&ticket, change);
-                }
-            }
-            for ticket in waiting_person(&self.graph, |ticket| item_is(ticket, Status::Doing)) {
-                self.transitions
-                    .record(&ticket, Change::Status(Status::Test));
-            }
-            let delivered = merged_through(&self.graph, |ticket| {
-                item_is(ticket, Status::Doing) || item_is(ticket, Status::Test)
-            });
-            for ticket in &delivered {
-                // Delivered by its merges: the review counts it as shipped like any other.
-                self.productivity().done(ticket, now_secs());
-                let proofs = proofs_of(&self.journal, ticket);
-                self.transitions.record(ticket, Change::Proofs(proofs));
-                self.transitions
-                    .record(ticket, Change::Status(Status::Done));
-            }
-            for ticket in orphans(&self.graph, |ticket| item_is(ticket, Status::Doing))
-                .into_iter()
-                .filter(|ticket| !delivered.contains(ticket))
-            {
-                if let Some(log) = &self.log {
-                    log(&format!(
-                        "[autonomy] {ticket} was doing with nothing working on it, back to todo"
-                    ));
-                }
-                self.transitions.record(
-                    &ticket,
-                    Change::Abandoned("nothing worked on it any more; it starts again".to_owned()),
-                );
-            }
-            // « À relire » only while a decision waits for the person: an item in test with none
-            // (no merge asked, no open decision, no review the person asked) is taken back.
-            let reviewed = self.to_review();
-            for (ticket, change) in unwaited_reviews(&self.graph, &reviewed)
-                .into_iter()
-                .filter(|(ticket, _)| !delivered.contains(ticket))
-            {
-                if let Some(log) = &self.log {
-                    log(&format!(
-                        "[autonomy] {ticket} was to review with no decision waiting for the person, taken back"
-                    ));
-                }
-                self.transitions.record(&ticket, change);
-            }
-            for gone in abandoned(&self.graph, &mut self.reported)
-                .into_iter()
-                .filter(|gone| !delivered.contains(&gone.ticket))
-                // Only an item still in progress takes the failure: one done, blocked or put
-                // back by hand since keeps its state.
-                .filter(|gone| {
-                    item_is(&gone.ticket, Status::Doing) || item_is(&gone.ticket, Status::Test)
-                })
-            {
-                let change = self.give_back(&gone);
-                if let Some(log) = &self.log {
-                    let item = super::pilot::tracked_item(&gone.ticket)
-                        .map_or(gone.ticket.as_str(), |(_, id)| id);
-                    let attempts = self.graph.node(gone.node).map_or(0, |node| node.attempt);
-                    let why = match &change {
-                        Change::Blocked(why) => format!("blocked: {why}"),
-                        _ => format!("back to todo: {}", gone.reason),
-                    };
-                    log(&format!(
-                        "[autonomy] item {item} failed after {attempts} attempts ({}), {why}",
-                        gone.reason
-                    ));
-                }
-                self.transitions.record(&gone.ticket, change);
-            }
+            let delivered = self.settle_items();
             if self.judged.elapsed() >= HEALTH_EVERY {
                 self.judged = Instant::now();
                 let journal = self.productivity().flow();
@@ -502,6 +421,91 @@ impl Executor {
             }
             tokio::time::sleep(BEAT).await;
         }
+    }
+
+    /// The items of the tracked backlogs as the graph leaves them at this beat: done once all
+    /// their steps are merged, back in progress, to review, to start again or blocked. The
+    /// changes are queued for the end of the beat; returns the items delivered.
+    fn settle_items(&mut self) -> Vec<String> {
+        for (ticket, change) in unmerged_done(&self.graph, |ticket| item_is(ticket, Status::Done)) {
+            self.transitions.record(&ticket, change);
+        }
+        // An item its workflow works on is in progress all along, even when a checkout brought
+        // back an older state of its file.
+        for (ticket, change) in unmerged_done(&self.graph, |ticket| item_is(ticket, Status::Todo)) {
+            if matches!(change, Change::Status(_)) {
+                self.transitions.record(&ticket, change);
+            }
+        }
+        for ticket in waiting_person(&self.graph, |ticket| item_is(ticket, Status::Doing)) {
+            self.transitions
+                .record(&ticket, Change::Status(Status::Test));
+        }
+        let delivered = merged_through(&self.graph, |ticket| {
+            item_is(ticket, Status::Doing) || item_is(ticket, Status::Test)
+        });
+        for ticket in &delivered {
+            // Delivered by its merges: the review counts it as shipped like any other.
+            self.productivity().done(ticket, now_secs());
+            let proofs = proofs_of(&self.journal, ticket);
+            self.transitions.record(ticket, Change::Proofs(proofs));
+            self.transitions
+                .record(ticket, Change::Status(Status::Done));
+        }
+        for ticket in orphans(&self.graph, |ticket| item_is(ticket, Status::Doing))
+            .into_iter()
+            .filter(|ticket| !delivered.contains(ticket))
+        {
+            if let Some(log) = &self.log {
+                log(&format!(
+                    "[autonomy] {ticket} was doing with nothing working on it, back to todo"
+                ));
+            }
+            self.transitions.record(
+                &ticket,
+                Change::Abandoned("nothing worked on it any more; it starts again".to_owned()),
+            );
+        }
+        // « À relire » only while a decision waits for the person: an item in test with none
+        // (no merge asked, no open decision, no review the person asked) is taken back.
+        let reviewed = self.to_review();
+        for (ticket, change) in unwaited_reviews(&self.graph, &reviewed)
+            .into_iter()
+            .filter(|(ticket, _)| !delivered.contains(ticket))
+        {
+            if let Some(log) = &self.log {
+                log(&format!(
+                    "[autonomy] {ticket} was to review with no decision waiting for the person, taken back"
+                ));
+            }
+            self.transitions.record(&ticket, change);
+        }
+        for gone in abandoned(&self.graph, &mut self.reported)
+            .into_iter()
+            .filter(|gone| !delivered.contains(&gone.ticket))
+            // Only an item still in progress takes the failure: one done, blocked or put
+            // back by hand since keeps its state.
+            .filter(|gone| {
+                item_is(&gone.ticket, Status::Doing) || item_is(&gone.ticket, Status::Test)
+            })
+        {
+            let change = self.give_back(&gone);
+            if let Some(log) = &self.log {
+                let item = super::pilot::tracked_item(&gone.ticket)
+                    .map_or(gone.ticket.as_str(), |(_, id)| id);
+                let attempts = self.graph.node(gone.node).map_or(0, |node| node.attempt);
+                let why = match &change {
+                    Change::Blocked(why) => format!("blocked: {why}"),
+                    _ => format!("back to todo: {}", gone.reason),
+                };
+                log(&format!(
+                    "[autonomy] item {item} failed after {attempts} attempts ({}), {why}",
+                    gone.reason
+                ));
+            }
+            self.transitions.record(&gone.ticket, change);
+        }
+        delivered
     }
 
     /// What becomes of an item whose work failed: blocked with why once a supervisor looked at
@@ -2128,7 +2132,9 @@ impl Executor {
     /// The title of the tracked item `node` serves.
     fn ticket_title(node: &TaskNode) -> Option<String> {
         let (root, id) = super::pilot::tracked_item(node.ticket.as_deref()?)?;
-        let items = tmrw_work::TrackedStore::open(Path::new(root)).items().ok()?;
+        let items = tmrw_work::TrackedStore::open(Path::new(root))
+            .items()
+            .ok()?;
         items
             .into_iter()
             .find(|item| item.id == id)
@@ -3237,11 +3243,9 @@ impl Executor {
                 // ticket they serve.
                 let step = node_subject(&node.title);
                 Some(match Self::ticket_title(node) {
-                    Some(ticket) => format!(
-                        "{} · {n}/{} : {step}",
-                        short_title(&ticket),
-                        steps.len()
-                    ),
+                    Some(ticket) => {
+                        format!("{} · {n}/{} : {step}", short_title(&ticket), steps.len())
+                    }
                     None => format!("{step} · {} {n}/{}", word("étape", "step"), steps.len()),
                 })
             }
@@ -5137,3 +5141,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "pilot_scenarios.rs"]
+mod scenarios;
