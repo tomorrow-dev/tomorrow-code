@@ -12,7 +12,7 @@ import {
 import { ask, send, state } from "../../data";
 import { resolve } from "../../decisions";
 import { AgentLine } from "../../doing/Agent";
-import { itemOfTicket, workingOn } from "../../doing/rules";
+import { itemOfTicket, stepTitle, workingOn } from "../../doing/rules";
 import { clock, duration, nowSecs } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
@@ -253,7 +253,6 @@ export default function Item(props: {
   const timeline = () =>
     item().steps.map((s) => ({
       title: s.title,
-      model: state.sessions.find((x) => x.id === s.session)?.model ?? "",
       state: t(`ip.ns_${s.state}` as Key),
       secs: s.started_at === null ? null : (s.ended_at ?? nowSecs()) - s.started_at,
     }));
@@ -406,9 +405,37 @@ export default function Item(props: {
   const complete = () => merged() === item().steps.length && (item().criteria.length === 0 || green());
   /** The decisions the agents took for the person, with what they chose. */
   const decided = () => (item().sheet?.decisions ?? []).filter((d) => d.answer !== null);
+  /**
+   * A question no card of the inbox carries: a step that waits for an answer in its session, or the last session of a
+   * step that stopped its turn, the question written in its answer. The sheet sends to it rather than hide it.
+   */
+  const asked = () => {
+    if (item().status === "done") return [];
+    const carried = (id: string) => waits().some((d) => d.session === id);
+    const steps = item()
+      .steps.map((s, i) => ({ s, n: i + 1 }))
+      .filter(({ s }) => s.state === "waiting_decision" && s.session && !carried(s.session))
+      .map(({ s, n }) => ({ session: s.session as string, n: n as number | null }));
+    const last = sessions()[0];
+    // Only the session of a step not done: a conversation the person opened is idle after each of its answers.
+    const stopped =
+      last &&
+      last.state === "idle" &&
+      agents().length === 0 &&
+      item().steps.some((x) => x.session === last.id && x.state !== "done") &&
+      !carried(last.id) &&
+      !steps.some((x) => x.session === last.id)
+        ? [{ session: last.id, n: null }]
+        : [];
+    return [...steps, ...stopped];
+  };
   /** Something waits for the person on this ticket: the block « À toi » shows. */
   const turn = () =>
-    waits().length > 0 || group().id === "ideas" || validates() || item().status === "blocked";
+    waits().length > 0 ||
+    asked().length > 0 ||
+    group().id === "ideas" ||
+    validates() ||
+    item().status === "blocked";
   /** The step it is at, of how many: the first not merged; `null` before the pilot plans any. */
   const merge = () => {
     const of = item().steps.length;
@@ -485,7 +512,6 @@ export default function Item(props: {
       onClose={props.close}
       title={<Rich text={item().title} />}
       status={<StatusIcon item={item()} />}
-      id={item().id}
       menu={
         <ItemMenu
           session={sessions()[0]?.id}
@@ -496,93 +522,6 @@ export default function Item(props: {
         />
       }
     >
-      <div class="ip-head">
-        <span class={`sbadge ${TONE[group().id]}`}>{badge()}</span>
-        <Show when={progress()}>{(p) => <Progress pct={p()} status="run" label={t("ip.progress")} />}</Show>
-        <dl class="wk-props">
-          <dt>{t("wk.state")}</dt>
-          <dd>
-            <Choice
-              label={t("wk.state")}
-              value={label(item().status)}
-              options={SETTABLE.map((s) => ({ id: s.id, label: t(s.label) }))}
-              current={item().status}
-              pick={(id) => void setStatus(id as BacklogStatus)}
-            />
-          </dd>
-          <dt>{t("wk.project")}</dt>
-          <dd>
-            <ProjectTag id={item().project} />
-          </dd>
-          <Show when={props.milestone}>
-            {(m) => (
-              <>
-                <dt>{t("wi.milestone")}</dt>
-                <dd>
-                  <span class="wk-clip">
-                    {m().title}
-                    {m().due ? ` · ${dayLabel(m().due as string)}` : ""}
-                  </span>
-                </dd>
-              </>
-            )}
-          </Show>
-          <dt>{t("wi.expected")}</dt>
-          <dd>
-            <Choice
-              label={t("wi.expected")}
-              value={due() ? dayLabel(due() as string) : t("wk.no_due")}
-              options={DUE.filter((d) => d.days !== null || item().fields.due).map((d) => ({
-                id: d.id,
-                label: t(d.label),
-              }))}
-              pick={setDue}
-            />
-            <Show when={due() && !item().fields.due}>
-              <span class="muted">{t("wi.from_milestone", { date: dayLabel(due() as string) })}</span>
-            </Show>
-          </dd>
-          <Show when={item().batch.length > 0}>
-            <dt>{t("wi.batch")}</dt>
-            <dd>
-              {item().batch.join(", ")}{" "}
-              <button type="button" class="btn" onClick={leaveBatch}>
-                {t("wi.leave_batch")}
-              </button>
-            </dd>
-          </Show>
-          <Show when={agents().length > 0}>
-            <dt>{t("wk.agent")}</dt>
-            <dd class="wk-agents">
-              <For each={agents()}>{(a) => <AgentLine s={a} />}</For>
-            </dd>
-          </Show>
-          <dt>{t("wi.who")}</dt>
-          <dd>{item().assignee === "agent" ? t("wl.agent") : t("wl.you")}</dd>
-          <Show when={branch()}>
-            <dt>{t("wk.branch")}</dt>
-            <dd class="mono">
-              <Icon name="branch" />
-              <span class="wk-clip">{branch()}</span>
-            </dd>
-          </Show>
-        </dl>
-        <Show when={item().status === "todo" && blockedWhy(item())}>
-          {(why) => <p class="muted">{t("wi.stopped_why", { why: why() })}</p>}
-        </Show>
-        <For each={item().sheet.decisions.filter((d) => d.answer === null && d.due_at !== null)}>
-          {(d) => (
-            <p class="muted">
-              {t("wi.silence", {
-                q: d.question,
-                r: d.recommended ?? "",
-                at: clock(d.due_at ?? 0),
-              })}
-            </p>
-          )}
-        </For>
-      </div>
-
       <Show when={turn()}>
         <section class="wi-turn" aria-label={t("ip.turn")}>
           <h3 class="wi-turn-h">{t("ip.turn")}</h3>
@@ -613,6 +552,19 @@ export default function Item(props: {
               >
                 {(m) => <MergeAsk d={d} m={m} what={plainText(item().title)} green={green()} />}
               </Show>
+            )}
+          </For>
+          <For each={asked()}>
+            {(a) => (
+              <section class="wi-decision" aria-label={t("wi.decision")}>
+                <h3>{a.n === null ? t("wi.asked_last") : t("wi.asked_step", { n: a.n })}</h3>
+                <p class="muted">{t("wi.asked_why")}</p>
+                <div class="wi-acts">
+                  <a class="btn primary" href={href(`/session?s=${a.session}`, item().project)}>
+                    {t("wi.asked_go")}
+                  </a>
+                </div>
+              </section>
             )}
           </For>
           <Show when={group().id === "ideas"}>
@@ -646,7 +598,7 @@ export default function Item(props: {
               </Show>
               <Show when={item().criteria.length > 0}>
                 <p>
-                  {green() ? "✓ " : "✗ "}
+                  {green() ? "✓ " : ""}
                   {t("ip.proofs", { n: proved(), of: item().criteria.length })}
                 </p>
               </Show>
@@ -741,6 +693,93 @@ export default function Item(props: {
         </section>
       </Show>
 
+      <div class="ip-head">
+        <span class={`sbadge ${TONE[group().id]}`}>{badge()}</span>
+        <Show when={progress()}>{(p) => <Progress pct={p()} status="run" label={t("ip.progress")} />}</Show>
+        <dl class="wk-props">
+          <dt>{t("wk.state")}</dt>
+          <dd>
+            <Choice
+              label={t("wk.state")}
+              value={label(item().status)}
+              options={SETTABLE.map((s) => ({ id: s.id, label: t(s.label) }))}
+              current={item().status}
+              pick={(id) => void setStatus(id as BacklogStatus)}
+            />
+          </dd>
+          <dt>{t("wk.project")}</dt>
+          <dd>
+            <ProjectTag id={item().project} />
+          </dd>
+          <Show when={props.milestone}>
+            {(m) => (
+              <>
+                <dt>{t("wi.milestone")}</dt>
+                <dd>
+                  <span class="wk-clip">
+                    {m().title}
+                    {m().due ? ` · ${dayLabel(m().due as string)}` : ""}
+                  </span>
+                </dd>
+              </>
+            )}
+          </Show>
+          <dt>{t("wi.expected")}</dt>
+          <dd>
+            <Choice
+              label={t("wi.expected")}
+              value={due() ? dayLabel(due() as string) : t("wk.no_due")}
+              options={DUE.filter((d) => d.days !== null || item().fields.due).map((d) => ({
+                id: d.id,
+                label: t(d.label),
+              }))}
+              pick={setDue}
+            />
+            <Show when={due() && !item().fields.due}>
+              <span class="muted">{t("wi.from_milestone", { date: dayLabel(due() as string) })}</span>
+            </Show>
+          </dd>
+          <Show when={item().batch.length > 0}>
+            <dt>{t("wi.batch")}</dt>
+            <dd>
+              {item().batch.join(", ")}{" "}
+              <button type="button" class="btn" onClick={leaveBatch}>
+                {t("wi.leave_batch")}
+              </button>
+            </dd>
+          </Show>
+          <Show when={agents().length > 0}>
+            <dt>{t("wk.agent")}</dt>
+            <dd class="wk-agents">
+              <For each={agents()}>{(a) => <AgentLine s={a} />}</For>
+            </dd>
+          </Show>
+          <dt>{t("wi.who")}</dt>
+          <dd>{item().assignee === "agent" ? t("wl.agent") : t("wl.you")}</dd>
+          <Show when={branch()}>
+            <dt>{t("wk.branch")}</dt>
+            <dd class="mono">
+              <Icon name="branch" />
+              <span class="wk-clip">{branch()}</span>
+            </dd>
+          </Show>
+        </dl>
+        <Show when={item().status === "todo" && blockedWhy(item())}>
+          {(why) => <p class="muted">{t("wi.stopped_why", { why: why() })}</p>}
+        </Show>
+        <For each={item().sheet.decisions.filter((d) => d.answer === null && d.due_at !== null)}>
+          {(d) => (
+            <p class="muted">
+              {t("wi.silence", {
+                q: d.question,
+                r: d.recommended ?? "",
+                at: clock(d.due_at ?? 0),
+              })}
+            </p>
+          )}
+        </For>
+      </div>
+
       <Show when={item().body}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
       <Show when={item().proof?.summary}>{(text) => <Markdown text={text()} class="wk-desc" />}</Show>
 
@@ -823,10 +862,10 @@ export default function Item(props: {
               {(s, i) => (
                 <li>
                   <span class="wk-clip">
-                    {t("ip.step_n", { n: i() + 1 })} · {plainText(s.title)}
+                    {t("ip.step_n", { n: i() + 1 })} · {stepTitle(s.title) || t("ip.step_untitled")}
                   </span>
                   <span class="muted">
-                    {[s.model, s.state, s.secs === null ? "" : duration(s.secs)].filter(Boolean).join(" · ")}
+                    {[s.state, s.secs === null ? "" : duration(s.secs)].filter(Boolean).join(" · ")}
                   </span>
                 </li>
               )}

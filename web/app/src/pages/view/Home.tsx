@@ -2,7 +2,7 @@ import { createMemo, For, Show } from "solid-js";
 import { asksYou, state } from "../../data";
 import { decisionTitle, dueIn, queue, resolve, SIMPLE_KINDS, short } from "../../decisions";
 import { useNow } from "../../doing/Agent";
-import { itemOfTicket, live, phaseOf, sessionTitle, stepTitle } from "../../doing/rules";
+import { itemOfTicket, live, phaseOf, sessionTitle, stepName, stepTitle } from "../../doing/rules";
 import { fullDate, plainDate, projectName, when } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { Decision } from "../../gen/Decision";
@@ -36,8 +36,6 @@ const ST: Record<SessionState, string> = {
 };
 const last = (s: Session) => s.ended_at ?? s.doing?.at ?? s.started_at;
 const itemKey = (project: string | null | undefined, id: string) => `${project ?? ""}#${id}`;
-/** The name the pilot gives a session of a step, « Titre de l'élément… · 1/3 : style(da): … »: its item, then its step. */
-const STEP_NAME = /^(?:(.+?) · )?\d+\/\d+ : (.*)$/s;
 
 /** The items under way and in test, of the projects in scope: what the home says of the work, not of its sessions. */
 async function loadActive(scope: { p: string }): Promise<BacklogItem[]> {
@@ -140,8 +138,8 @@ export default function Home(props: { week: Week | null }) {
       [],
       t("doing.untitled", { date: plainDate(s.started_at || Date.now() / 1000) }),
     );
-    const step = STEP_NAME.exec(own);
-    return step ? step[1] || stepTitle(step[2] ?? "") || own : own;
+    const step = stepName(own);
+    return step ? step.item || step.step || own : own;
   };
   /** The step at work of an item: its number, its title and when it first ran. */
   const stepOf = (item: BacklogItem) => {

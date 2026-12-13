@@ -1,4 +1,6 @@
 export const fr = {
+  "doing.step": "Étape {n} sur {of} : {step}",
+  "doing.step_n": "Étape {n} sur {of}",
   "doing.he.starting": "il démarre",
   "doing.he.thinking": "il réfléchit",
   "doing.he.reading": "il lit le projet",
@@ -39,6 +41,8 @@ export const fr = {
 } as const;
 
 export const en: Record<keyof typeof fr, string> = {
+  "doing.step": "Step {n} of {of}: {step}",
+  "doing.step_n": "Step {n} of {of}",
   "doing.he.starting": "starting up",
   "doing.he.thinking": "thinking it over",
   "doing.he.reading": "reading the project",

@@ -6,7 +6,7 @@ import type { SessionHead } from "../gen/SessionHead";
 import { t } from "../i18n";
 import { spent, subscribed } from "../pages/session/Foot";
 import { href } from "../router";
-import { isWorking, live, type Phase, phaseOf } from "./rules";
+import { isWorking, live, type Phase, phaseOf, stepName } from "./rules";
 import "./doing.css";
 
 /** One shared second: every line that shows a live duration reads it, one timer runs while any is on screen. */
@@ -32,15 +32,24 @@ export const what = (s: Session, now: number): string => t(`doing.he.${phaseOf(s
 /** What the session says of itself (« Je lis le projet… »). */
 export const myself = (phase: Phase): string => t(`doing.me.${phase}` as const);
 
-/** « Tests de composants · étape 2/2 — il lit le projet · sonnet · 2 min » and its branch, a line that opens the session of the agent. */
+/**
+ * « Étape 2 sur 3 : tests de composants — il lit le projet · 2 min », a line that opens the session of the agent: what
+ * it does and since when, never its model nor its branch, which the sheet says once.
+ */
 export function AgentLine(props: { s: Session }) {
   const now = useNow();
+  const title = () => {
+    const own = props.s.title.trim();
+    const step = stepName(own);
+    if (!step) return own;
+    return step.step ? t("doing.step", { n: step.n, of: step.of, step: step.step }) : t("doing.step_n", step);
+  };
   return (
     <a class="agent-line" href={href(`/session?s=${props.s.id}`)} data-session={props.s.id}>
       <span class="st run" />
       <span class="agent-tx">
         <Show
-          when={props.s.title.trim()}
+          when={title()}
           fallback={t("doing.line", {
             since: t("doing.since", { d: live(now() - props.s.started_at) }),
             what: what(props.s, now()),
@@ -49,11 +58,10 @@ export function AgentLine(props: { s: Session }) {
           {(title) => (
             <>
               <b>{title()}</b>
-              {` — ${[what(props.s, now()), props.s.model, live(now() - props.s.started_at)].filter(Boolean).join(" · ")}`}
+              {` — ${what(props.s, now())} · ${live(now() - props.s.started_at)}`}
             </>
           )}
         </Show>
-        <Show when={props.s.branch}>{(b) => <small class="mono agent-branch">{b()}</small>}</Show>
       </span>
     </a>
   );

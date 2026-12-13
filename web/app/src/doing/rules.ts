@@ -95,6 +95,15 @@ export function stepTitle(title: string): string {
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
+/** The name the pilot gives the session of a step: « Titre de l'élément… · 1/3 : style(da): … ». */
+const STEP_NAME = /^(?:(.+?) · )?(\d+)\/(\d+) : (.*)$/s;
+
+/** The item, the step and its title that the name of a session of the pilot holds; `null` for any other name. */
+export function stepName(title: string): { item: string; n: number; of: number; step: string } | null {
+  const m = STEP_NAME.exec(title.trim());
+  return m ? { item: m[1] ?? "", n: Number(m[2]), of: Number(m[3]), step: stepTitle(m[4] ?? "") } : null;
+}
+
 /** The sessions at work for an item of a project. */
 export const workingOn = (sessions: Session[], project: string, item: string): Session[] =>
   sessions.filter((s) => isWorking(s) && s.project === project && itemOfTicket(s.ticket) === item);
