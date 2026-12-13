@@ -740,6 +740,9 @@ pub struct BacklogSheet {
     /// Subtasks the sheet had when it passed the gate; `null` before.
     #[serde(default)]
     pub framed_subtasks: Option<u32>,
+    /// Goal the sheet had when it passed the gate; `null` before.
+    #[serde(default)]
+    pub framed_goal: Option<String>,
 }
 
 /// A link of an item: `kind` is `pr`, `issue` or `preview`.

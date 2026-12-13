@@ -751,6 +751,7 @@ fn web_sheet(sheet: &Sheet) -> BacklogSheet {
             })
             .collect(),
         framed_subtasks: sheet.framed_subtasks,
+        framed_goal: sheet.framed_goal.clone(),
     }
 }
 
@@ -793,6 +794,7 @@ fn sheet(sheet: BacklogSheet) -> Sheet {
             })
             .collect(),
         framed_subtasks: sheet.framed_subtasks,
+        framed_goal: sheet.framed_goal,
     }
 }
 

@@ -105,6 +105,9 @@ pub struct Sheet {
     /// How many subtasks the sheet had when it passed the gate: the scope the framing agreed on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub framed_subtasks: Option<u32>,
+    /// The goal the sheet had when it passed the gate, to show how it moved since.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub framed_goal: Option<String>,
 }
 
 impl Sheet {
@@ -136,6 +139,9 @@ impl Sheet {
         if !self.has_open_decision() && self.review != Some(true) {
             self.framed_subtasks
                 .get_or_insert(u32::try_from(self.subtasks.len()).unwrap_or(u32::MAX));
+            if self.framed_goal.is_none() {
+                self.framed_goal = self.goal.clone();
+            }
             return Gate::Pass;
         }
         Gate::Waits { until }
@@ -146,6 +152,11 @@ impl Sheet {
         self.framed_subtasks.map_or(0, |framed| {
             u32::try_from(self.subtasks.len()).unwrap_or(u32::MAX).saturating_sub(framed)
         })
+    }
+
+    /// The goal agreed at the gate, when it changed since (spec 5 § 7, sheet diff).
+    pub fn goal_drift(&self) -> Option<&str> {
+        self.framed_goal.as_deref().filter(|framed| Some(*framed) != self.goal.as_deref())
     }
 
     /// What a session that serves the item reads once, at its start (5 lines at most): the goal,
@@ -231,6 +242,7 @@ impl Sheet {
                         .map_err(|_| Error::Invalid(format!("invalid framed_subtasks `{value}`")))
                 })
                 .transpose()?,
+            framed_goal: text("framed_goal"),
         })
     }
 
@@ -254,6 +266,7 @@ impl Sheet {
             "framed_subtasks",
             self.framed_subtasks.map(|n| n.to_string()).as_deref(),
         );
+        front.set_opt("framed_goal", self.framed_goal.as_deref());
     }
 }
 
@@ -342,6 +355,9 @@ mod tests {
         assert_eq!(passed.scope_drift(), 0);
         passed.subtasks.push(Subtask { title: "more".into(), after: vec![] });
         assert_eq!(passed.scope_drift(), 1);
+        assert_eq!(passed.goal_drift(), None);
+        let framed_goal = passed.goal.replace("moved".into());
+        assert_eq!(passed.goal_drift(), framed_goal.as_deref());
         let reviewed = Sheet {
             review: Some(true),
             ..framed

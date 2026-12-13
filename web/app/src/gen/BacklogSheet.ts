@@ -18,4 +18,8 @@ review: boolean | null, review_reason: string | null, budget_tokens: number | nu
 /**
  * Subtasks the sheet had when it passed the gate; `null` before.
  */
-framed_subtasks: number | null, };
+framed_subtasks: number | null, 
+/**
+ * Goal the sheet had when it passed the gate; `null` before.
+ */
+framed_goal: string | null, };

@@ -39,6 +39,7 @@ const row = (title: string, status: BacklogItem["status"], extra: Partial<Row> =
       budget_tokens: null,
       skills_used: [],
       framed_subtasks: null,
+      framed_goal: null,
     },
   },
   milestone: "Bêta",

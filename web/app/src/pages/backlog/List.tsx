@@ -104,6 +104,18 @@ export function ItemDrift(props: { item: BacklogItem }) {
   );
 }
 
+/** Sheet diff (spec 5 § 7): the goal moved since the gate; the hint shows the agreed one. */
+export function ItemGoalDrift(props: { item: BacklogItem }) {
+  const framed = () => props.item.sheet.framed_goal;
+  return (
+    <Show when={framed() != null && framed() !== props.item.sheet.goal}>
+      <span class="wk-cost over" title={t("wk.goal_drift_hint", { g: framed() ?? "" })}>
+        {t("wk.goal_drift")}
+      </span>
+    </Show>
+  );
+}
+
 /** The project, its colour then its name. */
 export function ProjectTag(props: { id: string }) {
   const color = () => state.projects.find((p) => p.id === props.id)?.color ?? 0;

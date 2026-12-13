@@ -41,6 +41,7 @@ const item = (id: string, title: string, project = "/p/a"): BacklogItem => ({
     budget_tokens: null,
     skills_used: [],
     framed_subtasks: null,
+    framed_goal: null,
   },
 });
 
