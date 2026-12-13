@@ -11,7 +11,7 @@ import {
 } from "solid-js";
 import { act } from "../../activity/store";
 import { ask as askDaemon, asksYou, refusal, refusalAll, send, state } from "../../data";
-import { dueIn } from "../../decisions";
+import { dueIn, mergeChecking } from "../../decisions";
 import { itemOfTicket, stepCount, workingOn } from "../../doing/rules";
 import { nowSecs, projectName } from "../../format";
 import type { BacklogColumn } from "../../gen/BacklogColumn";
@@ -160,6 +160,11 @@ function Card(props: {
         </Show>
         <Show when={props.forYou && !props.validate}>
           <span class="sbadge you">{t("wk.for_you")}</span>
+        </Show>
+        <Show when={!props.forYou && mergeChecking(item())}>
+          <span class="sbadge test" title={t("wk.checking_title")}>
+            {t("wk.checking")}
+          </span>
         </Show>
         <ItemBadge item={item()} all={props.all} />
         <Show when={subs().length > 0}>
@@ -441,7 +446,7 @@ export default function Work() {
   const count = (c: BacklogColumn): number =>
     whole() && board.cols()[c].next === null ? shown(c).length : (board.counts()?.[c] ?? shown(c).length);
   const total = () => BOARD.reduce((n, c) => n + count(c), 0);
-  const ready = () => BOARD.every((c) => board.cols()[c].ready);
+  const ready = () => scopeKnown() && BOARD.every((c) => board.cols()[c].ready);
   const failed = () => BOARD.every((c) => board.cols()[c].error);
   /** The state a card shows: « doing » once its work began, whatever its file still says. */
   const live = (i: BacklogItem): BacklogStatus =>
@@ -466,7 +471,8 @@ export default function Work() {
   const laneCount = (lane: BacklogColumn) =>
     laneColumns(lane).reduce((n, c) => n + count(c), 0) +
     (lane === "doing" ? begun().length : -begun().filter((i) => laneOf(i.status) === lane).length);
-  const laneReady = (lane: BacklogColumn) => laneColumns(lane).every((c) => board.cols()[c].ready);
+  const laneReady = (lane: BacklogColumn) =>
+    scopeKnown() && laneColumns(lane).every((c) => board.cols()[c].ready);
   const laneLoading = (lane: BacklogColumn) => laneColumns(lane).some((c) => board.cols()[c].loading);
   const empty = () => ready() && !failed() && total() === 0 && !whole() && milestones().length === 0;
   /** An empty lane gives its width to the others: its head stays, to drop a card or add one. */
@@ -1112,6 +1118,7 @@ export default function Work() {
                 toggleDone={() => setShowDone((d) => !d)}
                 showProject={!project()}
                 filtered={whole()}
+                ready={ready()}
               >
                 <Show when={skills().length > 0}>
                   <section class="wk-skills" aria-label={t("kb.skills")}>

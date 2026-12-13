@@ -1,5 +1,6 @@
 import { createEffect, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
 import { send, state } from "../../data";
+import { mergeChecking } from "../../decisions";
 import { fullDate, plainDate, projectName, when } from "../../format";
 import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
@@ -8,6 +9,7 @@ import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { defineActions } from "../../ui/actions";
 import { Row } from "../../ui/Row";
+import { Skeleton } from "../../ui/Skeleton";
 import { plainText } from "../session/md";
 import type { Pages } from "./backlog";
 import { bumpBacklog } from "./backlog";
@@ -264,13 +266,33 @@ export default function List(props: {
   toggleDone: () => void;
   showProject: boolean;
   filtered: boolean;
+  /** Every section has its first page: before, lines of the shape of a row stand in, never empty sections. */
+  ready: boolean;
   children?: JSX.Element;
 }) {
   const menu = useActionMenu<BacklogItem>((item) => actionsOf(item, () => props.open(item)));
   return (
     <div class="wk-list wk-scroll" onPointerDown={(e) => props.onPointerDown(e)}>
       {props.children}
-      <For each={props.sections.filter((c) => c === "done" || props.filtered || props.count(c) > 0)}>
+      <Show when={!props.ready}>
+        <div aria-busy="true">
+          <For each={[0, 1, 2, 3, 4, 5]}>
+            {() => (
+              <div class="ui-row" aria-hidden="true">
+                <Skeleton width="16px" />
+                <Skeleton width="60%" />
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
+      <For
+        each={
+          props.ready
+            ? props.sections.filter((c) => c === "done" || props.filtered || props.count(c) > 0)
+            : []
+        }
+      >
         {(c) => (
           <section
             aria-label={t(props.label[c])}
@@ -310,6 +332,11 @@ export default function List(props: {
                       selected={props.current === item.id || props.opened === item.id}
                     >
                       <ItemBadge item={item} />
+                      <Show when={mergeChecking(item)}>
+                        <span class="sbadge test" title={t("wk.checking_title")}>
+                          {t("wk.checking")}
+                        </span>
+                      </Show>
                     </Row>
                   </div>
                 )}
