@@ -1339,7 +1339,7 @@
 .pg-view .hm-week a {
   color: var(--muted);
 }
-/* Téléphone : le titre a sa ligne entière, le projet, l'échéance et l'action passent dessous. */
+/* Téléphone : le titre a sa ligne entière, le projet et la date passent dessous. */
 @media (max-width: 640px) {
   .pg-view .hm-box .ui-row {
     flex-wrap: wrap;
@@ -1352,13 +1352,9 @@
   .pg-view .hm-box .hm-ask-main {
     flex: 1 1 calc(100% - 15px - var(--sp-3));
   }
-  .pg-view .hm-box .ui-row-proj,
-  .pg-view .hm-box .hm-due {
+  .pg-view .hm-box .ui-row-proj {
     width: auto;
     margin-left: calc(var(--sp-5) + 2px);
-  }
-  .pg-view .hm-box .hm-due ~ .ui-row-proj {
-    margin-left: 0;
   }
   .pg-view .hm-box .ui-row-meta {
     width: auto;

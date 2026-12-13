@@ -133,7 +133,9 @@ function Decided(props: { d: DecidedForYou; now: number }) {
             <Rich text={say(props.d.title)} />
             {" · "}
           </Show>
-          <span title={fullDate(props.d.at)}>{when(props.d.at, props.now)}</span>
+          <span class="act-when" title={fullDate(props.d.at)}>
+            {when(props.d.at, props.now)}
+          </span>
         </span>
       </span>
       <Show when={!props.d.by_you}>

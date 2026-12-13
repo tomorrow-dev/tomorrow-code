@@ -1086,6 +1086,10 @@ export default function Work() {
               >
                 <Show when={skills().length > 0}>
                   <section class="wk-skills" aria-label={t("kb.skills")}>
+                    <header class="wk-sec">
+                      {t("kb.skills")}
+                      <span class="muted">{skills().length}</span>
+                    </header>
                     <For each={skills()}>
                       {(skill) => (
                         <div class="wk-skill">

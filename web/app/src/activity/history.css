@@ -51,6 +51,9 @@
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
+.act-when {
+  white-space: nowrap;
+}
 .act-line.bad .act-state {
   color: var(--bad);
 }

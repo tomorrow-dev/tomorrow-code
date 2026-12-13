@@ -839,6 +839,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The link to the sessions that wait reads whole or not at all: « 3 autres sess… » says nothing. */
+.pg-session .dock .foot > .waits {
+  flex-shrink: 0;
+}
 .pg-session .cmp > .cmp-pop,
 .pg-session .pill-w > .cmp-pop {
   left: 0;
@@ -1149,6 +1153,19 @@
   }
   .pg-session .s-title .txt-sm {
     display: none;
+  }
+  /* The title keeps the room: the changes stay a tap away in the thread, under each turn. */
+  .pg-session .s-files {
+    display: none;
+  }
+  /* No Enter key on a phone. */
+  .pg-session .cmp-hint {
+    display: none;
+  }
+  /* Its own line under the choices: « 3 autres sessions t'attendent » reads whole. */
+  .pg-session .dock .foot {
+    order: 1;
+    flex-basis: 100%;
   }
   .pg-session .panel {
     left: 0;

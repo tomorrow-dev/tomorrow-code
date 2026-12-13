@@ -19,7 +19,7 @@ export const fr = {
   "kb.after": "Après",
   "kb.no_capture": "Capture non disponible sur cette machine",
   "kb.preview": "Prévisualisation",
-  "kb.skills": "Skills proposés",
+  "kb.skills": "Savoir-faire proposés",
   "kb.keep": "Garder",
   "kb.discard": "Écarter",
   "kb.kept": "{name} gardé",

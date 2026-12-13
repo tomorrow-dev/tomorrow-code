@@ -203,7 +203,7 @@ export const fr = {
   "act.chose": "Choisi par défaut : {what}",
   "act.you_chose": "Tu as choisi : {what}",
   "act.more": "Voir les {n} autres",
-  "act.other": "Hors ticket",
+  "act.other": "En général",
   "act.detail": "Détail",
   "act.task_failed": "L'agent n'a pas pu terminer sa tâche.",
   "act.no_code":

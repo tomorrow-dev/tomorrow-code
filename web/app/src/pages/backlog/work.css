@@ -1169,14 +1169,19 @@
   min-height: var(--row);
   padding: var(--sp-1) var(--sp-5);
 }
+/* Its name, and under it what it does on two lines at most: a description cut after three words says nothing. */
 .wk-skill-t {
   flex: 1;
   min-width: 0;
   display: flex;
-  gap: var(--sp-2);
+  flex-direction: column;
+}
+.wk-skill-t .muted {
+  display: -webkit-box;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  font-size: var(--fs-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 /* Panneau d'un élément. */
 .ip-head {
@@ -1613,5 +1618,40 @@
   }
   .wk-page .ui-bar .seg button {
     flex: 1;
+  }
+  /* A line of the list: the title on its own line, its badge, project and date under it. */
+  .wk-list .ui-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "st title title title" ". badge proj meta";
+    align-items: center;
+    row-gap: 2px;
+    height: auto;
+    min-height: var(--row);
+    padding: var(--sp-2) var(--sp-4);
+  }
+  .wk-list .ui-row > .wk-st {
+    grid-area: st;
+  }
+  .wk-list .ui-row-title {
+    grid-area: title;
+  }
+  .wk-list .ui-row > .wk-badge {
+    grid-area: badge;
+  }
+  .wk-list .ui-row-proj {
+    grid-area: proj;
+    width: auto;
+  }
+  .wk-list .ui-row-meta {
+    grid-area: meta;
+    width: auto;
+  }
+  .wk-skill {
+    flex-wrap: wrap;
+    padding: var(--sp-2) var(--sp-4);
+  }
+  .wk-skill-t {
+    flex-basis: 100%;
   }
 }
