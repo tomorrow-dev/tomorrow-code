@@ -25,6 +25,7 @@ use tmrw_worktree::{Request, WorktreeSettings, Worktrees, repository};
 use tokio::sync::broadcast;
 
 use super::federation::Federation;
+use super::incidents::{IncidentKind, Incidents};
 use super::jobs::{Card, JobState, Jobs, Launch};
 use super::pilot::Pilots;
 use super::planning::Planning;
@@ -744,6 +745,12 @@ impl Executor {
                 (NodeState::Parked, card)
                     if card.is_none_or(|card| card.state == JobState::Exited) =>
                 {
+                    Incidents::at(&self.journal).of_node(
+                        IncidentKind::DeadSession,
+                        &self.root_of(&node),
+                        &node,
+                        "la session de l'étape ne répond plus et a disparu, l'étape repart",
+                    );
                     self.take_back(&node)
                 }
                 _ => Ok(()),
@@ -915,6 +922,14 @@ impl Executor {
                             node.attempt + 1
                         ));
                     }
+                    Incidents::at(&self.journal).of_node(
+                        IncidentKind::DeadSession,
+                        &self.root_of(node),
+                        node,
+                        &format!(
+                            "la session de l'étape est morte en erreur ({cause}), l'étape repart"
+                        ),
+                    );
                     let _ = std::fs::write(
                         review::side_file(&self.journal, "report", node.id.0),
                         format!("The previous session ended in error: {cause}."),
@@ -926,6 +941,14 @@ impl Executor {
                         "[autonomy] the session of node {} ended in error ({cause})",
                         node.id.0
                     ));
+                }
+                if !success {
+                    Incidents::at(&self.journal).of_node(
+                        IncidentKind::RepeatedFailure,
+                        &self.root_of(node),
+                        node,
+                        &format!("l'étape s'arrête en échec : {cause}"),
+                    );
                 }
                 self.graph.finish(
                     node.id,
@@ -1301,6 +1324,12 @@ impl Executor {
             .count();
         if review::Failures::of(&self.journal, pr.id.0).again(report, met) {
             let issue = format!("{}: {}", review::SAME_TWICE, report.replace('\n', " "));
+            Incidents::at(&self.journal).of_node(
+                IncidentKind::Loop,
+                &self.root_of(pr),
+                pr,
+                &format!("la même erreur revient : {}", report.replace('\n', " ")),
+            );
             self.graph
                 .finish(pr.id, false, Self::run_of(pr, &card.id, &issue))?;
             self.publish(&Event::TaskFinished {
@@ -1310,6 +1339,14 @@ impl Executor {
             return Ok(());
         }
         let failures = review::Failures::of(&self.journal, pr.id.0).settle(met);
+        if failures >= ATTEMPTS {
+            Incidents::at(&self.journal).of_node(
+                IncidentKind::RepeatedFailure,
+                &self.root_of(pr),
+                pr,
+                &format!("l'étape échoue {failures} fois"),
+            );
+        }
         if failures >= ATTEMPTS && !self.supervised(pr.id) {
             let event = SupervisorEvent::AttemptsExhausted { attempts: failures };
             return self.call_supervisor(pr, &card.id, event, report);
@@ -1641,6 +1678,12 @@ impl Executor {
             // The same failure again and again: no more retries at each tick, the supervisor looks
             // at it once, then the step fails and its item goes to the person.
             Err(reason) if repeated => {
+                Incidents::at(&self.journal).of_node(
+                    IncidentKind::Loop,
+                    &self.root_of(pr),
+                    pr,
+                    &format!("la fusion échoue {MERGE_REPEATS} fois sur : {reason}"),
+                );
                 self.log_line(&format!(
                     "[autonomy] node {} does not merge, {MERGE_REPEATS} times on: {reason}",
                     pr.id.0

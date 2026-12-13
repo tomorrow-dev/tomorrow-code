@@ -120,6 +120,11 @@ impl Supervisor {
             origin.name(),
             paths.socket().display()
         ));
+        if let Some(journal) = &paths.journal
+            && let Some(crash) = super::Incidents::at(journal).opened(std::process::id())
+        {
+            log.line(&format!("[daemon] incident: {crash}"));
+        }
         let jobs = Jobs::open(paths.jobs());
         if let Some(journal) = &paths.journal
             && let Ok(writer) = tmrw_store::Writer::start(journal)
@@ -351,6 +356,11 @@ impl Supervisor {
                     super::pr_set::Coordinator::new(data.to_path_buf(), self.state.jobs.clone());
                 tokio::spawn(coordinator.run())
             });
+        let incidents = self
+            .paths
+            .journal
+            .as_ref()
+            .map(|journal| tokio::spawn(super::Incidents::at(journal).watch()));
         let log = self.state.clone();
         let web = super::web::start(
             door,
@@ -410,10 +420,16 @@ impl Supervisor {
         if let Some(quota) = quota {
             quota.abort();
         }
+        if let Some(incidents) = incidents {
+            incidents.abort();
+        }
         for task in web.into_iter().flatten() {
             task.abort();
         }
         self.state.jobs.shutdown(keep).await;
+        if let Some(journal) = &self.paths.journal {
+            super::Incidents::at(journal).closed();
+        }
         self.state.log.line(&format!("[daemon] exit: {reason}"));
         self.state.restart.load(Ordering::Relaxed)
     }

@@ -1198,6 +1198,9 @@ pub(crate) fn closed_by_person(data: &Path, root: &Path, id: &str) {
 }
 
 pub(super) fn set_status(root: &Path, id: &str, to: BacklogStatus) -> Result<(), tmrw_work::Error> {
+    if let Some(incidents) = super::Incidents::of_user() {
+        incidents.status_forced(root, id, status(to));
+    }
     TrackedStore::open(root)
         .set_status(id, status(to))
         .map(drop)

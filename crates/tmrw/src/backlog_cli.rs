@@ -201,6 +201,11 @@ fn set_status(root: &Path, id: &str, status: &str, out: &mut dyn Write) -> i32 {
     {
         crate::daemon::backlog::closed_by_person(data, root, id);
     }
+    if !from_agent()
+        && let Ok(dirs) = tmrw_config::Dirs::from_env()
+    {
+        crate::daemon::Incidents::at(dirs.journal()).status_forced(root, id, status);
+    }
     done(
         tmrw_work::TrackedStore::open(root).set_status(id, status),
         |item| format!("{} is {}: {}", item.id, item.status, item.title),

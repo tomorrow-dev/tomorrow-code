@@ -1,7 +1,7 @@
 ---
 id: mc66
 title: "Observabilité : journal d'incidents du daemon avec alerte"
-status: todo
+status: done
 rank: zzzps
 criteria:
   - {"text": "Le daemon tient un journal d'incidents (plantage, session morte, boucle, étape en échec répété, intervention manuelle) et envoie une alerte dès le premier ; `tmrw doctor` le lit.", "proof": "cargo test -p tmrw --test incidents"}

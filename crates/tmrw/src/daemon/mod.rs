@@ -24,6 +24,7 @@ pub(crate) mod discovery;
 mod extensions;
 mod federation;
 pub mod guard;
+mod incidents;
 pub(crate) mod intent;
 pub(crate) mod item_script;
 pub mod jobs;
@@ -77,6 +78,7 @@ use std::time::Duration;
 use clap::{Args, Subcommand};
 
 pub use client::{CallError, Client};
+pub use incidents::{IncidentKind, Incidents};
 pub use protocol::{DaemonStatus, Origin, RpcError, VERSION, format_uptime};
 pub use server::{StartError, Supervisor};
 pub use service::{Service, ServiceOffer, ensure, health};
@@ -490,6 +492,9 @@ async fn run_supervisor(paths: DaemonPaths, origin: Origin, err: &mut impl Write
             return 1;
         }
     };
+    if let Some(journal) = &supervisor.paths().journal {
+        Incidents::at(journal).watch_panics();
+    }
     let _ = writeln!(
         err,
         "daemon running: pid={} socket={} log={}",
