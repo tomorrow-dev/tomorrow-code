@@ -2053,5 +2053,59 @@ async fn an_item_asked_during_a_quota_pause_stays_to_do_and_starts_at_the_reset(
     assert!(!bench.executor.pilots.waits_for_quota(&bench.root));
 }
 
+/// 47. jjpv (textstat on Sam's VPS): the project folder holds files git does not follow, the
+///     backlog under `.tmrw/`, the person's notes, a stray `.bashrc`. None of them holds a local
+///     merge: the step delivers alone and leaves them where they are.
+#[test]
+fn files_git_does_not_follow_never_hold_a_local_merge() {
+    let mut bench = Bench::new();
+    std::fs::write(bench.root.join(".gitignore"), "").unwrap();
+    git(&bench.root, &["commit", "-qam", "follow .tmrw"]).unwrap();
+    let id = bench.item("Untracked around", &[]);
+    std::fs::write(bench.root.join(".tmrw/tmrw.local.jsonc"), "{}\n").unwrap();
+    std::fs::write(bench.root.join("notes.txt"), "mine\n").unwrap();
+    std::fs::write(bench.root.join(".bashrc"), "").unwrap();
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+    assert_eq!(bench.asked(&id), 0, "nothing asked to the person");
+    for kept in [".tmrw/tmrw.local.jsonc", "notes.txt", ".bashrc"] {
+        assert!(bench.root.join(kept).exists(), "{kept} stays");
+    }
+}
+
+/// 48. jjpv, the cause found on Sam's VPS: a project with no `level` nor `merge` in the user file
+///     has not earned its merges yet (D4a), so each delivery waits for the person whatever the
+///     pilot does; once the person chooses « Autopilote », the next one merges alone.
+#[test]
+fn a_project_merges_alone_only_once_its_level_says_so() {
+    let mut bench = Bench::new();
+    let user = tempfile::tempdir().unwrap();
+    bench.executor.trust = Some(super::super::trust::Trust::new(
+        bench.journal.clone(),
+        user.path().to_path_buf(),
+    ));
+    let held = bench.item("Held", &[]);
+    bench.settle();
+    assert!(!bench.on_main(&held));
+    let asked = Journal::open(&bench.journal)
+        .unwrap()
+        .inbox_pending(0, 500)
+        .unwrap()
+        .entries
+        .into_iter()
+        .any(|entry| entry.question["hold"].as_str() == Some(review::HOLD_TRUST));
+    assert!(asked, "the merge waits for the person's validation");
+    bench.check();
+
+    tmrw_config::SettingsStore::open(tmrw_config::Schema::builtin(), &bench.root, user.path())
+        .set_project_level(&bench.root, Some(tmrw_config::Level::Autopilot.as_str()))
+        .unwrap();
+    let alone = bench.item("Alone", &[]);
+    bench.settle();
+    assert_eq!(bench.status(&alone), Status::Done);
+    assert!(bench.on_main(&alone));
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
