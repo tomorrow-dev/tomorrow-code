@@ -80,7 +80,11 @@ impl Step {
                 };
                 let thread = json!({ "type": "continue", "previous_message_id": previous_id });
                 // `oauth` only moves the system prompt into the first message: none here.
-                prepare_with(&tail, false, refused, Some(thread))
+                let mut prepared = prepare_with(&tail, false, refused, Some(thread));
+                // The cache reads the whole conversation the thread holds: the tracker compares
+                // it, not the slice sent, with the previous turn.
+                prepared.turn = prepare_with(request, oauth, refused, None).turn;
+                prepared
             }
         }
     }
@@ -126,7 +130,6 @@ pub(crate) fn from_env() -> bool {
 }
 
 impl Threads {
-
     pub(crate) fn new(enabled: bool) -> Self {
         Self {
             enabled,
@@ -289,6 +292,11 @@ mod tests {
         let sent = continued["messages"].as_array().unwrap();
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0]["content"][0]["text"], "fix it");
+        let whole = prepare_with(&second, true, &[], None).turn;
+        assert_eq!(
+            step.prepare(&second, true, &[]).turn.messages.len(),
+            whole.messages.len()
+        );
     }
 
     #[test]
