@@ -66,12 +66,21 @@ const rank = (s: Session) => RANK[s.state] ?? 3;
 /** The date of its line: none while it waits in the queue. */
 const last = (s: Session) => (s.state === "queued" ? 0 : moved(s));
 
+/** The title the pilot gives to the framing of an item: « Cadrage · its title ». */
+const FRAMING = /^(?:Cadrage|Framing) · (.+)$/;
+
+/** A session the pilot started for an item: it stays behind « Automatic » until asked. */
+const automatic = (s: Session) => s.ticket !== null;
+
 /** What the pilot glues to the title of a session it starts for a goal. */
 const OBJECTIVE = /\s*\(objective: [^)]*\)\s*$/;
 
 /** The title of a line, never « untitled »: its own (else its first prompt, from the daemon), its item's, else the day it started. */
 function nameOf(s: Session, items: { id: string; project: string; title: string }[]) {
-  const name = sessionTitle(s, items, "").replace(OBJECTIVE, "").trim();
+  const framing = FRAMING.exec(s.title.trim());
+  const name = (framing ? t("sessions.framing_of", { title: framing[1] ?? "" }) : sessionTitle(s, items, ""))
+    .replace(OBJECTIVE, "")
+    .trim();
   return (
     name.replace(/`|\*\*/g, "") ||
     t("sessions.untitled_on", { date: plainDate(s.started_at || Date.now() / 1000) })
@@ -354,14 +363,19 @@ export default function Sessions() {
   const title = (s: Session) => nameOf(s, items());
   const menu = useActionMenu<Session>((s) => actionsOf(s, title(s)));
   const folded = createMemo(() => retries(scoped()));
+  const showAuto = () => param("auto") === "1";
+  const autoCount = createMemo(() => scoped().filter(automatic).length);
   const list = createMemo(() => {
     const v = VIEWS.find((x) => x.id === view());
     const q = fold(query().trim());
     const { hidden } = folded();
+    // The pilot's own sessions drown the person's: shown on asking, in a search, or while they work or wait.
+    const keepAuto = showAuto() || !!q || view() === "running" || view() === "mine";
     return scoped()
       .filter(
         (s) =>
           !hidden.has(s.id) &&
+          (keepAuto || !automatic(s)) &&
           (!v || v.has(s)) &&
           (!account() || s.account === account()) &&
           (!q || fold(`${title(s)} ${projectName(s.project)} ${s.branch}`).includes(q)),
@@ -527,6 +541,19 @@ export default function Sessions() {
                     </button>
                   )}
                 </For>
+                <Show when={autoCount() > 0}>
+                  <button
+                    type="button"
+                    aria-pressed={showAuto()}
+                    title={t("sessions.f.auto_title")}
+                    onClick={() => setParam("auto", showAuto() ? null : "1")}
+                  >
+                    {t("sessions.f.auto")}
+                    <Show when={phase() === "list"}>
+                      <span class="n">{autoCount()}</span>
+                    </Show>
+                  </button>
+                </Show>
                 <Show when={state.routines.length > 0}>
                   <button type="button" aria-pressed={view() === "planned"} onClick={() => pick("planned")}>
                     {t("plan.filter")}

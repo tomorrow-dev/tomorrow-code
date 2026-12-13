@@ -94,6 +94,10 @@ export function live(secs: number): string {
 /** A title that is only the id of the session (`c249432f`), as a session of the background is named by default. */
 const RAW_ID = /^[0-9a-f]{6,}(-[0-9a-f]{4,}){0,4}$/i;
 
+/** A title that names nothing: a model's excuse for lacking a first message, or the pilot's inner name of a step. */
+const JUNK =
+  /^(?:i'?m ready to help|i am ready to help|i don'?t see|sorry|hello|je suis prêt|désolé|supervision of node\b|node \d+$)/i;
+
 /** The title of a session: its own, else the title of its item (a session of the background carries none), never an id. */
 export function sessionTitle(
   s: Pick<Session, "title" | "ticket" | "project">,
@@ -101,7 +105,7 @@ export function sessionTitle(
   untitled: string,
 ): string {
   const own = s.title.trim();
-  if (own && !RAW_ID.test(own)) return own;
+  if (own && !RAW_ID.test(own) && !JUNK.test(own)) return own;
   const id = itemOfTicket(s.ticket);
   return items.find((i) => i.id === id && i.project === s.project)?.title || untitled;
 }

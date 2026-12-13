@@ -65,4 +65,11 @@ describe("sessionTitle", () => {
     expect(sessionTitle(s("c249432f", null), items, "Untitled")).toBe("Untitled");
     expect(sessionTitle(s("  ", "tracked:/p#item:zzzz"), items, "Untitled")).toBe("Untitled");
   });
+  it("replaces an excuse or the pilot's inner name with the item's title", () => {
+    const excuse = "I'm ready to help, but I don't see a user's first message yet";
+    expect(sessionTitle(s(excuse, null), items, "Untitled")).toBe("Untitled");
+    expect(sessionTitle(s("supervision of node 1959", "tracked:/p#item:k7m2"), items, "Untitled")).toBe(
+      "Fix the login",
+    );
+  });
 });
