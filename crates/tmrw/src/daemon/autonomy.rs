@@ -2246,8 +2246,9 @@ impl Executor {
     }
 
     /// The framing of the planner, written as the sheet of its tracked item (spec 5 § 4) when the
-    /// item has none yet: its goal, its sub-tasks and its open decisions. A sheet a person wrote
-    /// is never replaced.
+    /// item has none yet: its goal, its sub-tasks and its open decisions. When the person changed
+    /// the goal the planner wrote, the goal stays theirs and the sub-tasks and open decisions are
+    /// framed again. A sheet a person wrote is never replaced.
     fn write_sheet(node: &TaskNode, plan: &GoalPlan, reversible: bool) {
         let Some((root, id)) = node.ticket.as_deref().and_then(super::pilot::tracked_item) else {
             return;
@@ -2259,15 +2260,23 @@ impl Executor {
                 .map_or_else(|| key.to_owned(), |pr| pr.title.clone())
         };
         let written = tmrw_work::TrackedStore::open(Path::new(root)).update_item(id, |item| {
-            if item.sheet.goal.is_some() {
+            if !item.sheet.needs_framing() {
                 return;
             }
             let sheet = &mut item.sheet;
-            sheet.goal = node
-                .title
-                .lines()
-                .next()
-                .map(|line| line.trim_start_matches(super::pilot::FRAME_ONLY).to_owned());
+            if sheet.goal.is_none() {
+                sheet.goal = node
+                    .title
+                    .lines()
+                    .next()
+                    .map(|line| line.trim_start_matches(super::pilot::FRAME_ONLY).to_owned());
+            }
+            sheet.planned_goal = sheet.goal.clone();
+            let settled: Vec<tmrw_work::Decision> = sheet
+                .decisions
+                .drain(..)
+                .filter(|decision| !decision.is_open())
+                .collect();
             sheet.subtasks = plan
                 .prs
                 .iter()
@@ -2288,7 +2297,9 @@ impl Executor {
                     answer: None,
                     due_at: None,
                 })
+                .filter(|decision| !settled.iter().any(|done| done.question == decision.question))
                 .collect();
+            sheet.decisions.splice(0..0, settled);
             sheet.review = Some(false);
         });
         if let Err(error) = written {

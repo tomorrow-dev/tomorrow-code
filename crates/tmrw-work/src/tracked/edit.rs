@@ -120,7 +120,10 @@ impl TrackedStore {
 
     /// Replaces the sheet of the item `id`.
     pub fn set_sheet(&self, id: &str, sheet: Sheet) -> Result<Item, Error> {
-        self.update_item(id, |item| item.sheet = sheet)
+        self.update_item(id, |item| {
+            let planned_goal = item.sheet.planned_goal.take();
+            item.sheet = Sheet { planned_goal, ..sheet };
+        })
     }
 
     /// Files the sub-tasks of the sheet of `id` as its sub-items, in order, each one waiting for

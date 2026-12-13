@@ -549,6 +549,7 @@ mod tests {
             skills_used: vec![SkillUse { name: "verify".into(), tokens: Some(1200) }],
             framed_subtasks: Some(1),
             framed_goal: Some("goal".into()),
+            planned_goal: Some("goal".into()),
         }
     }
 

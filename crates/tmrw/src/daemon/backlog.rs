@@ -791,6 +791,7 @@ fn sheet(sheet: BacklogSheet) -> Sheet {
             .collect(),
         framed_subtasks: sheet.framed_subtasks,
         framed_goal: sheet.framed_goal,
+        planned_goal: None,
     }
 }
 

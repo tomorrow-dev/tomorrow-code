@@ -205,8 +205,12 @@ impl Pilot {
             }
             // A round starts with its plan; one of its PRs that failed fails the round, even when
             // a later sibling merged: the item was given back and must be filed again.
+            // A framing that ended frames no more, so a sheet whose goal changed since is
+            // framed again; one that failed is not retried.
             if node.kind == NodeKind::Plan && node.title.starts_with(FRAME_ONLY) {
-                framed_ahead.insert(ticket);
+                if node.state != NodeState::Done {
+                    framed_ahead.insert(ticket);
+                }
             } else if node.kind == NodeKind::Plan {
                 filed.insert(ticket, node.state);
             } else if node.kind == NodeKind::Pr {
@@ -411,7 +415,8 @@ impl Pilot {
                 );
             }
         }
-        // An item in framing without a sheet gets a planner that only frames it, read-only. On
+        // An item in framing without a sheet, or whose goal the person changed since the planner
+        // wrote it, gets a planner that only frames it, read-only. On
         // autopilot the whole milestone is framed at once: only the items whose dependencies
         // are not delivered, the others start; outside it, an item in framing never starts, so
         // each one is framed.
@@ -421,7 +426,7 @@ impl Pilot {
                 .items()
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|item| item.sheet.goal.is_none())
+                .filter(|item| item.sheet.needs_framing())
                 .map(|item| item.id)
                 .collect();
             let ahead: Vec<&Ticket> = snapshot

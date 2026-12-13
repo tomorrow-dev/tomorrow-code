@@ -108,6 +108,10 @@ pub struct Sheet {
     /// The goal the sheet had when it passed the gate, to show how it moved since.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub framed_goal: Option<String>,
+    /// The goal the framing agent wrote: when the person changes the goal, the item is framed
+    /// again (spec 5 § 3). `None` for a sheet written by hand.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub planned_goal: Option<String>,
 }
 
 impl Sheet {
@@ -119,6 +123,17 @@ impl Sheet {
         "decisions",
         "skills_used",
     ];
+
+    /// Whether the framing agent has to frame the item: no goal yet, or a goal the person
+    /// changed since the agent wrote it.
+    pub fn needs_framing(&self) -> bool {
+        self.goal.is_none() || self.reframes()
+    }
+
+    /// Whether the person changed the goal the framing agent wrote.
+    pub fn reframes(&self) -> bool {
+        self.planned_goal.is_some() && self.planned_goal != self.goal
+    }
 
     /// Whether a decision still waits for its answer.
     pub fn has_open_decision(&self) -> bool {
@@ -243,6 +258,7 @@ impl Sheet {
                 })
                 .transpose()?,
             framed_goal: text("framed_goal"),
+            planned_goal: text("planned_goal"),
         })
     }
 
@@ -267,6 +283,7 @@ impl Sheet {
             self.framed_subtasks.map(|n| n.to_string()).as_deref(),
         );
         front.set_opt("framed_goal", self.framed_goal.as_deref());
+        front.set_opt("planned_goal", self.planned_goal.as_deref());
     }
 }
 
@@ -302,6 +319,18 @@ mod tests {
             let (front, _) = Frontmatter::split(&format!("---\n{bad}\n---\n")).unwrap();
             assert!(Sheet::read(&front).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_goal_changed_since_the_agent_wrote_it_is_framed_again() {
+        let mut sheet = Sheet::default();
+        assert!(sheet.needs_framing());
+        sheet.goal = Some("a".into());
+        assert!(!sheet.needs_framing());
+        sheet.planned_goal = Some("a".into());
+        assert!(!sheet.needs_framing());
+        sheet.goal = Some("b".into());
+        assert!(sheet.needs_framing() && sheet.reframes());
     }
 
     #[test]
