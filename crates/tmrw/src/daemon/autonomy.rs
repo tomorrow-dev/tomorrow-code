@@ -1405,7 +1405,13 @@ impl Executor {
 
     fn merge(&mut self, pr: &TaskNode, session: &str) -> Result<(), tmrw_store::Error> {
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
-        match review::merge(&worktree, Self::pr_title(pr).as_deref()) {
+        let mut merged = review::merge(&worktree, Self::pr_title(pr).as_deref());
+        if let Err(reason) = &merged
+            && pr.worktree.is_some()
+        {
+            merged = self.settle_base(pr, &worktree, reason)?;
+        }
+        match merged {
             Ok(url) => {
                 if let Some(ticket) = pr.ticket.as_deref().filter(|_| !url.is_empty()) {
                     self.transitions.record(ticket, Change::Link(url));
@@ -1473,6 +1479,66 @@ impl Executor {
             }
         }
         Ok(())
+    }
+
+    /// Brings the base into the branch of `pr` after its merge failed on `reason`: conflicts on
+    /// proofs and lockfiles settle alone, the proofs run again and the merge is tried once more.
+    /// A conflict on a source file keeps the failure, with the files named.
+    fn settle_base(
+        &mut self,
+        pr: &TaskNode,
+        worktree: &Path,
+        reason: &str,
+    ) -> Result<Result<String, String>, tmrw_store::Error> {
+        let done = match review::bring_base(worktree) {
+            review::BaseMerge::Settled(done) => done,
+            review::BaseMerge::Source(files) => {
+                return Ok(Err(format!(
+                    "{reason} (conflict in source files: {})",
+                    files.join(", ")
+                )));
+            }
+            review::BaseMerge::Failed(why) => {
+                self.log_line(&format!(
+                    "[autonomy] the base does not come into node {}: {why}",
+                    pr.id.0
+                ));
+                return Ok(Err(reason.to_owned()));
+            }
+        };
+        let mission = Self::mission_of(pr);
+        let ledger = MissionLedger::open(&self.journal)?;
+        let settled = if done.is_empty() {
+            "no conflict".to_owned()
+        } else {
+            done.join("; ")
+        };
+        self.log_line(&format!(
+            "[autonomy] base merged into node {}: {settled}",
+            pr.id.0
+        ));
+        ledger.engine_fact(
+            &mission,
+            &format!("base merged into node {}: {settled}", pr.id.0),
+        )?;
+        let failed = review::run_proofs(
+            &ledger,
+            &mission,
+            self.criteria(pr),
+            worktree,
+            &self.proof_env(),
+        )?;
+        if !failed.is_empty() {
+            let ids = failed
+                .iter()
+                .map(|criterion| criterion.id.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Ok(Err(format!(
+                "with the base merged in, a proof is red: {ids}"
+            )));
+        }
+        Ok(review::merge(worktree, Self::pr_title(pr).as_deref()))
     }
 
     fn log_line(&self, line: &str) {
