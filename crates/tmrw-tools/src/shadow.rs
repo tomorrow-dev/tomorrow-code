@@ -86,6 +86,9 @@ __pycache__/\n";
 /// video is not what a turn edits, and hashing it at each turn would stall the snapshot.
 const MAX_FILE_SIZE: u64 = 2 * 1024 * 1024;
 
+/// The size, in bytes, of the shadow repository of a project above which no snapshot is taken.
+const MAX_REPO_SIZE: u64 = 2 * 1024 * 1024 * 1024;
+
 /// In the shadow `GIT_DIR`: the patterns of the files over the size limit, as of the last snapshot.
 /// Git reads it as `core.excludesFile`.
 const LARGE_FILES: &str = "tmrw-large-files";
@@ -125,6 +128,7 @@ pub struct ShadowRepo {
     git_dir: PathBuf,
     work_tree: PathBuf,
     max_file_size: u64,
+    max_repo_size: u64,
     global_ignore: GlobalIgnore,
 }
 
@@ -134,6 +138,7 @@ impl ShadowRepo {
             git_dir,
             work_tree,
             max_file_size: MAX_FILE_SIZE,
+            max_repo_size: MAX_REPO_SIZE,
             global_ignore: GlobalIgnore::None,
         }
     }
@@ -158,6 +163,13 @@ impl ShadowRepo {
     #[must_use]
     pub fn with_max_file_size(mut self, bytes: u64) -> Self {
         self.max_file_size = bytes;
+        self
+    }
+
+    /// The size, in bytes, of the shadow repository above which no snapshot is taken.
+    #[must_use]
+    pub fn with_max_repo_size(mut self, bytes: u64) -> Self {
+        self.max_repo_size = bytes;
         self
     }
 
@@ -195,9 +207,18 @@ impl ShadowRepo {
     /// files the project's `.gitignore` leaves out are not part of it.
     ///
     /// # Errors
-    /// Git is missing, or cannot read the project or write its repository.
+    /// Git is missing, or cannot read the project or write its repository, or the repository
+    /// already holds more than its cap: the snapshot would only make it grow.
     pub fn snapshot(&self, reference: &str, message: &str) -> Result<(), ShadowError> {
         self.locked(|| {
+            let size = self.size();
+            if size > self.max_repo_size {
+                return Err(ShadowError::new(format!(
+                    "the snapshots of this project already take {} MiB (cap {} MiB): no more are taken",
+                    size >> 20,
+                    self.max_repo_size >> 20
+                )));
+            }
             let tree = self.current_tree()?;
             self.commit(&tree, reference, message)?;
             self.collect_garbage();
@@ -289,6 +310,25 @@ impl ShadowRepo {
         if self.run(&["gc", "--quiet", "--prune=now"], None).is_err() {
             let _ = std::fs::write(self.git_dir.join(GC_FAILED), "");
         }
+    }
+
+    /// The bytes the objects of the repository take, loose and packed; 0 before the first
+    /// snapshot.
+    fn size(&self) -> u64 {
+        if !self.git_dir.join("objects").is_dir() {
+            return 0;
+        }
+        let Ok(out) = self.run(&["count-objects", "-v"], None) else {
+            return 0;
+        };
+        text(&out)
+            .lines()
+            .filter_map(|line| {
+                let (key, value) = line.split_once(": ")?;
+                matches!(key, "size" | "size-pack").then(|| value.trim().parse::<u64>().ok())?
+            })
+            .sum::<u64>()
+            * 1024
     }
 
     /// Removes from `objects/info/alternates` the directories that no longer exist.

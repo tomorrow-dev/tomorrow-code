@@ -1012,6 +1012,25 @@ mod tests {
     }
 
     #[test]
+    fn a_shadow_repository_over_its_cap_takes_no_more_snapshots() {
+        let project = Project::new();
+        project.write("a.txt", "one");
+        let repo = ShadowRepo::for_project(project.shadow.path(), project.dir.path())
+            .with_max_repo_size(1);
+        let checkpoints = Checkpoints::new(repo, "s1");
+
+        checkpoints.begin_turn();
+        checkpoints.before_mutation();
+        assert!(checkpoints.snapshot().is_some());
+        checkpoints.begin_turn();
+        checkpoints.before_mutation();
+
+        assert!(checkpoints.snapshot().is_none());
+        let failure = checkpoints.state().failure.clone().unwrap().to_string();
+        assert!(failure.contains("no more are taken"), "{failure}");
+    }
+
+    #[test]
     fn the_snapshots_follow_the_session_the_host_opens() {
         let project = Project::new();
         project.write("f.txt", "v0");
