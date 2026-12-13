@@ -104,6 +104,11 @@ impl Project {
     }
 
     async fn bash(&self, input: Value, args: &[&str]) -> Outcome {
+        self.bash_at(self.work(), input, args).await
+    }
+
+    /// [`Project::bash`] in a session started in `cwd`.
+    async fn bash_at(&self, cwd: PathBuf, input: Value, args: &[&str]) -> Outcome {
         let provider = Arc::new(OneBash {
             input,
             calls: Mutex::new(0),
@@ -125,7 +130,7 @@ impl Project {
         run(
             cli,
             Env {
-                cwd: self.work(),
+                cwd,
                 journal: self.dir.path().join("data").join("journal.db"),
                 stdin: None,
                 // No `~/.claude.json` of the developer leaks into the run.
@@ -724,4 +729,78 @@ async fn a_verification_run_ahead_cannot_write_out_of_the_sandbox_from_a_build_s
     // The build script ran, wrote where the project lets it, and nowhere else.
     assert!(root.join("inside").exists(), "{result:?}");
     assert!(!escaped.exists(), "{result:?}");
+}
+
+fn git(dir: &std::path::Path, args: &[&str]) -> String {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git {args:?}: {output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// A step of the autopilot runs in a worktree kept in tmrw's data, out of the project: it writes
+/// in the worktree and commits there (the common gitdir is writable), nowhere else, and the
+/// mounts that protect missing paths are neither listed by git nor committed.
+#[tokio::test]
+async fn a_session_in_an_agent_worktree_commits_its_work_and_nothing_else() {
+    if which("git").is_none() || which("bwrap").is_none() {
+        eprintln!("skipped: `git` or `bwrap` is not installed");
+        return;
+    }
+    let user = json!({ "sandbox": { "enabled": true, "autoAllowBashIfSandboxed": true } });
+    let project = Project::new(json!({}), user);
+    let (repo, outside) = (project.work(), project.outside());
+    git(&repo, &["init", "-q", "-b", "main"]);
+    git(&repo, &["add", "-A"]);
+    git(&repo, &["commit", "-qm", "init"]);
+    let tree = project.dir.path().join("data/worktrees/item");
+    git(
+        &repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "item",
+            &tree.to_string_lossy(),
+        ],
+    );
+    let hook = repo.join(".git/hooks/pre-commit");
+    let command = format!(
+        "echo step > step.txt && git add -A && git -c user.name=t -c user.email=t@example.com \
+         commit -qm step && echo committed; echo x > {escape}; echo x > {hook}; \
+         echo \"status:$(git status --porcelain --untracked-files=all | tr '\\n' ' ')\"",
+        escape = outside.join("escape.txt").display(),
+        hook = hook.display(),
+    );
+    let outcome = project
+        .bash_at(tree.clone(), json!({ "command": command }), &[])
+        .await;
+    if outcome.err.contains("sandbox is unavailable") {
+        eprintln!("skipped: {}", outcome.err.trim());
+        return;
+    }
+    assert!(outcome.result.contains("committed"), "{}", outcome.result);
+    // Git in the sandbox lists nothing: the mounts over missing protected paths are not files.
+    assert!(
+        outcome.result.trim_end().ends_with("status:"),
+        "{}",
+        outcome.result
+    );
+    assert_eq!(
+        git(&tree, &["show", "--name-only", "--format=", "HEAD"]).trim(),
+        "step.txt"
+    );
+    assert!(!outside.join("escape.txt").exists(), "{}", outcome.result);
+    assert!(
+        !hook.exists(),
+        "the hooks of the repository: {}",
+        outcome.result
+    );
+    assert_eq!(git(&tree, &["status", "--porcelain"]), "");
 }

@@ -1,7 +1,7 @@
 ---
 id: a9rb
 title: "Stabilisation : Bac à sable — test e2e + correction des défauts"
-status: todo
+status: done
 rank: zzzpc
 criteria:
   - {"text": "Une session dans un worktree d'agent écrit dans le worktree et le gitdir commun, rien d'autre ; les racines de plusieurs appels s'additionnent.", "proof": "cargo test -p tmrw --test sandbox"}
