@@ -88,6 +88,26 @@ export default function NewProject() {
   const [repo, setRepo] = createSignal("");
   // What to build, free and optional: given, a session starts on it in the new project.
   const [brief, setBrief] = createSignal("");
+  const [listening, setListening] = createSignal(false);
+  let stopListening: (() => void) | null = null;
+  onCleanup(() => stopListening?.());
+  const canSpeak = "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
+  const dictate = async () => {
+    if (stopListening) {
+      stopListening();
+      return;
+    }
+    const a = await import("../pages/view/assist");
+    stopListening = a.listen({
+      text: (s) => setBrief((now) => `${now} ${s}`.trim()),
+      tick: () => {},
+      end: () => {
+        stopListening = null;
+        setListening(false);
+      },
+    });
+    setListening(stopListening !== null);
+  };
   let root!: HTMLDivElement;
 
   const slug = () => slugOf(name());
@@ -386,7 +406,21 @@ export default function NewProject() {
             </Match>
           </Switch>
           <label for="np-brief" class="fld">
-            <span>{t("np.brief")}</span>
+            <span class="np-brief-h">
+              {t("np.brief")}
+              <Show when={canSpeak}>
+                <button
+                  class={`ib ${listening() ? "on" : ""}`}
+                  type="button"
+                  title={t("cmp.mic")}
+                  aria-label={t("cmp.mic")}
+                  aria-pressed={listening()}
+                  onClick={() => void dictate()}
+                >
+                  <Icon name="mic" />
+                </button>
+              </Show>
+            </span>
             <textarea
               id="np-brief"
               name="np-brief"
