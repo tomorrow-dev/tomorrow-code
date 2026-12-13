@@ -2,7 +2,7 @@ import { createMemo, For, Show } from "solid-js";
 import { asksYou, state } from "../../data";
 import { decisionTitle, dueIn, queue, resolve, SIMPLE_KINDS, sayOf, short } from "../../decisions";
 import { useNow } from "../../doing/Agent";
-import { itemOfTicket, live, phaseOf, sessionTitle, stepName, stepTitle } from "../../doing/rules";
+import { itemOfTicket, live, phaseOf, sessionTitle, stepCount, stepName, stepTitle } from "../../doing/rules";
 import { fullDate, plainDate, projectName, when } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { Decision } from "../../gen/Decision";
@@ -165,27 +165,29 @@ export default function Home(props: { week: Week | null }) {
     const step = stepName(own);
     return step ? step.item || step.step || own : own;
   };
-  /** The step at work of an item: its number, its title and when it first ran. */
-  const stepOf = (item: BacklogItem) => {
-    const at = item.steps.findIndex((x) => x.state === "running" || x.state === "waiting_decision");
+  /** The step of an item the session runs, else its first at work: its title and when it first ran. */
+  const stepOf = (item: BacklogItem, s: Session) => {
+    const at = s.step
+      ? s.step.index - 1
+      : item.steps.findIndex((x) => x.state === "running" || x.state === "waiting_decision");
     const step = item.steps[at];
-    return step
-      ? { n: at + 1, of: item.steps.length, title: stepTitle(step.title), since: step.started_at }
-      : null;
+    return step ? { title: stepTitle(step.title), since: step.started_at } : null;
   };
   /** Since when the work runs: its step's first run, not the last restart of its session. */
   const since = (line: { item?: BacklogItem; s: Session }) => {
-    const step = line.item ? stepOf(line.item) : null;
+    const step = line.item ? stepOf(line.item, line.s) : null;
     return Math.min(line.s.started_at, step?.since ?? line.s.started_at);
   };
-  /** What the work does now, in a sentence: « il écrit le code · jetons de design, étape 1 sur 3 ». */
+  /** What the work does now, in a sentence, with the counter of steps of the item: « il écrit le code · jetons de
+   * design · 1/3 étapes ». */
   const doing = (line: { item?: BacklogItem; s: Session }) => {
     const he = t(`doing.he.${phaseOf({ ...line.s, started_at: since(line) }, now())}` as const);
-    const step = line.item ? stepOf(line.item) : null;
-    if (!step) return he;
+    const step = line.item ? stepOf(line.item, line.s) : null;
+    const count = line.item ? stepCount(line.item) : null;
+    if (!step || !count) return he;
     return step.title
-      ? t("home.step", { what: he, step: step.title, n: step.n, of: step.of })
-      : t("home.step_n", { what: he, n: step.n, of: step.of });
+      ? t("home.step", { what: he, step: step.title, n: count.done, of: count.of })
+      : t("home.step_n", { what: he, n: count.done, of: count.of });
   };
   const answer = (d: Decision) => {
     if (SIMPLE_KINDS.has(d.kind) && onScreen(d)) resolve([d]);

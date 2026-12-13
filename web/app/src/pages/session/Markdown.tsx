@@ -13,6 +13,7 @@ import { toast } from "../../ui";
 import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { defineActions } from "../../ui/actions";
 import { createParser, type Item, type Node } from "./md";
+import "./markdown.css";
 import { Spans } from "./Rich";
 
 type Lit = { v: string; spans: [string, string][] };

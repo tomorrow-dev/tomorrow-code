@@ -1,3 +1,5 @@
+import type { BacklogItem } from "../gen/BacklogItem";
+import type { BacklogStep } from "../gen/BacklogStep";
 import type { Doing } from "../gen/Doing";
 import type { Session } from "../gen/Session";
 
@@ -103,6 +105,20 @@ export function stepName(title: string): { item: string; n: number; of: number; 
   const m = STEP_NAME.exec(title.trim());
   return m ? { item: m[1] ?? "", n: Number(m[2]), of: Number(m[3]), step: stepTitle(m[4] ?? "") } : null;
 }
+
+/**
+ * The one counter of the steps of an item, the same on its card, its sheet, the graph and the home page: the steps
+ * merged of the steps planned, and those dropped when it closed without them; `null` before the pilot plans any.
+ */
+export function stepCount(i: BacklogItem): { done: number; of: number; dropped: number } | null {
+  if (i.steps.length === 0) return null;
+  const done = i.steps.filter((s) => s.state === "done").length;
+  return { done, of: i.steps.length, dropped: i.status === "done" ? i.steps.length - done : 0 };
+}
+
+/** A step its item closed without: it will not run again, whatever its last state. */
+export const stepDropped = (i: BacklogItem, s: BacklogStep): boolean =>
+  i.status === "done" && s.state !== "done";
 
 /** The sessions at work for an item of a project. */
 export const workingOn = (sessions: Session[], project: string, item: string): Session[] =>

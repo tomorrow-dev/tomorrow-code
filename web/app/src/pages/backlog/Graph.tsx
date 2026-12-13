@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { send, state } from "../../data";
 import { resolve } from "../../decisions";
-import { stepTitle } from "../../doing/rules";
+import { stepCount, stepTitle } from "../../doing/rules";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import { type Key, t } from "../../i18n";
@@ -112,9 +112,7 @@ export default function Graph(props: {
   const steps = (n: GraphNode) => {
     const s = n.item.steps;
     const run = s.findIndex((x) => x.state === "running" || x.state === "waiting_decision");
-    return run < 0
-      ? null
-      : t("wg.step", { n: run + 1, total: s.length, what: stepTitle(s[run]?.title ?? "") });
+    return run < 0 ? null : t("wg.step", { n: run + 1, what: stepTitle(s[run]?.title ?? "") });
   };
   /** What a card says under its title, in words: its step at work, what it waits for, else its state. */
   const sub = (n: GraphNode) => {
@@ -184,16 +182,19 @@ export default function Graph(props: {
         >
           {plainText(p.n.item.title)}
         </button>
-        <Show when={p.n.item.steps.length > 0}>
-          <button
-            type="button"
-            class="gr-fold"
-            aria-expanded={unfolded().has(p.n.item.id)}
-            aria-label={t("wg.steps")}
-            onClick={() => toggle(p.n.item.id)}
-          >
-            {p.n.item.steps.filter((s) => s.state === "done").length}/{p.n.item.steps.length}
-          </button>
+        <Show when={stepCount(p.n.item)}>
+          {(c) => (
+            <button
+              type="button"
+              class="gr-fold"
+              aria-expanded={unfolded().has(p.n.item.id)}
+              aria-label={t("wg.steps")}
+              title={t("wk.steps_title", { n: c().done, of: c().of })}
+              onClick={() => toggle(p.n.item.id)}
+            >
+              {c().done}/{c().of}
+            </button>
+          )}
         </Show>
         <Show when={p.n.state !== "done"}>
           <button

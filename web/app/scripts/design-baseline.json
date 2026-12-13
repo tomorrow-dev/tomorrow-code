@@ -1,7 +1,7 @@
 {
   "font-size": {
     "src/pages/onboarding/first-run.css": 1,
-    "src/pages/session/session.css": 2,
+    "src/pages/session/markdown.css": 2,
     "src/styles.css": 3
   },
   "inline-style": {
@@ -40,7 +40,8 @@
     "src/pages/journal/journal.css": 12,
     "src/pages/new/new.css": 4,
     "src/pages/onboarding/first-run.css": 4,
-    "src/pages/session/session.css": 34,
+    "src/pages/session/markdown.css": 2,
+    "src/pages/session/session.css": 32,
     "src/pages/sessions/sessions.css": 2,
     "src/pages/shared/quotaBars.css": 1,
     "src/pages/shared/resume.css": 1,

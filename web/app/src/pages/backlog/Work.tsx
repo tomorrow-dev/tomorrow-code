@@ -12,7 +12,7 @@ import {
 import { act } from "../../activity/store";
 import { ask as askDaemon, asksYou, refusal, refusalAll, send, state } from "../../data";
 import { dueIn } from "../../decisions";
-import { itemOfTicket, workingOn } from "../../doing/rules";
+import { itemOfTicket, stepCount, workingOn } from "../../doing/rules";
 import { nowSecs, projectName } from "../../format";
 import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
@@ -167,10 +167,21 @@ function Card(props: {
             {subsDone()}/{subs().length}
           </span>
         </Show>
-        <Show when={plan().total > 0}>
-          <span class="wk-card-subs" title={t("wk.plan", { done: plan().done, total: plan().total })}>
-            {plan().done}/{plan().total}
-          </span>
+        <Show
+          when={stepCount(item())}
+          fallback={
+            <Show when={plan().total > 0}>
+              <span class="wk-card-subs" title={t("wk.plan", { done: plan().done, total: plan().total })}>
+                {plan().done}/{plan().total}
+              </span>
+            </Show>
+          }
+        >
+          {(c) => (
+            <span class="wk-card-subs" title={t("wk.steps_title", { n: c().done, of: c().of })}>
+              {c().done}/{c().of}
+            </span>
+          )}
         </Show>
         <Show when={agents() > 0}>
           <span class="wk-card-subs" title={t("wk.agents", { n: agents() })}>

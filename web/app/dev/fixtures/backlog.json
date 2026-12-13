@@ -75,6 +75,35 @@
       "links": [],
       "assignee": "agent",
       "updated_at": 1800,
+      "steps": [
+        {
+          "title": "Formulaire de carte Stripe Elements",
+          "state": "done",
+          "session": null,
+          "started_at": null,
+          "ended_at": null,
+          "cost_micro_usd": 0,
+          "tokens": 0
+        },
+        {
+          "title": "Message clair si la carte est refusée",
+          "state": "running",
+          "session": null,
+          "started_at": null,
+          "ended_at": null,
+          "cost_micro_usd": 0,
+          "tokens": 0
+        },
+        {
+          "title": "Bouton grisé pendant le paiement",
+          "state": "pending",
+          "session": null,
+          "started_at": null,
+          "ended_at": null,
+          "cost_micro_usd": 0,
+          "tokens": 0
+        }
+      ],
       "proof": {
         "before": false,
         "after": false,
@@ -127,7 +156,28 @@
       "links": [],
       "assignee": "agent",
       "updated_at": 3600,
-      "proof": null
+      "proof": null,
+      "fields": { "decision": "Clos : la facture sort déjà de Stripe, l'envoi par e-mail n'apporte rien." },
+      "steps": [
+        {
+          "title": "Générer la facture en PDF",
+          "state": "done",
+          "session": null,
+          "started_at": null,
+          "ended_at": null,
+          "cost_micro_usd": 0,
+          "tokens": 0
+        },
+        {
+          "title": "L'envoyer par e-mail",
+          "state": "failed",
+          "session": null,
+          "started_at": null,
+          "ended_at": null,
+          "cost_micro_usd": 0,
+          "tokens": 0
+        }
+      ]
     },
     {
       "id": "h5j1",

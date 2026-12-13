@@ -12,12 +12,13 @@ import {
 import { ask, send, state } from "../../data";
 import { resolve } from "../../decisions";
 import { AgentLine } from "../../doing/Agent";
-import { itemOfTicket, stepTitle, workingOn } from "../../doing/rules";
+import { itemOfTicket, stepCount, stepDropped, stepName, stepTitle, workingOn } from "../../doing/rules";
 import { clock, duration, nowSecs } from "../../format";
 import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
 import type { Decision } from "../../gen/Decision";
+import type { Session } from "../../gen/Session";
 import type { SessionDetail } from "../../gen/SessionDetail";
 import { type Key, say as sayText, t } from "../../i18n";
 import { http } from "../../net";
@@ -367,10 +368,14 @@ export default function Item(props: {
   const timeline = () =>
     item().steps.map((s) => ({
       title: s.title,
-      state: t(`ip.ns_${s.state}` as Key),
+      state: t(stepDropped(item(), s) ? "ip.ns_dropped" : (`ip.ns_${s.state}` as Key)),
       secs: s.started_at === null ? null : (s.ended_at ?? nowSecs()) - s.started_at,
     }));
-  const agents = () => workingOn(state.sessions, item().project, item().id);
+  /** Its sessions at work, in the order of their steps. */
+  const agents = () => {
+    const rank = (s: Session) => s.step?.index ?? stepName(s.title)?.n ?? Number.MAX_SAFE_INTEGER;
+    return workingOn(state.sessions, item().project, item().id).sort((a, b) => rank(a) - rank(b));
+  };
   /** The branch of its work; the trunk says nothing. */
   const branch = () => {
     const b = sessions().find((s) => s.branch)?.branch ?? "";
@@ -553,17 +558,12 @@ export default function Item(props: {
     group().id === "ideas" ||
     validates() ||
     item().status === "blocked";
-  /** The step it is at, of how many: the first not merged; `null` before the pilot plans any. */
-  const merge = () => {
-    const of = item().steps.length;
-    return of > 0 ? { step: Math.min(merged() + 1, of), steps: of } : null;
-  };
   /** What the badge says: the state, the step, and what it waits for — never more than the data says. */
   const badge = () => {
     const parts = [t(group().label)];
-    const m = merge();
-    if (m && merged() > 0) parts.push(t("ip.merged", { n: merged(), of: m.steps }));
-    else if (m) parts.push(t("ip.step", { n: m.step, of: m.steps }));
+    const c = stepCount(item());
+    if (c) parts.push(t("wk.steps", { n: c.done, of: c.of }));
+    if (c?.dropped) parts.push(t("ip.dropped", { n: c.dropped }));
     if (merging()) parts.push(t("ip.waits_merge"));
     else if (validates()) parts.push(t("ip.waits_validation"));
     else if (waits().length > 0) parts.push(t("ip.waits_answer"));
@@ -573,8 +573,8 @@ export default function Item(props: {
   /** How far it is, in percent: delivered, the steps merged, the daemon's weighed criteria, else the criteria proved; `null` without a measure. */
   const progress = (): number | null => {
     if (item().status === "done") return 100;
-    const m = merge();
-    if (m) return (merged() / m.steps) * 100;
+    const c = stepCount(item());
+    if (c) return (c.done / c.of) * 100;
     const weighed = item().progress;
     if (weighed !== undefined) return weighed;
     const total = item().criteria.length;
@@ -876,6 +876,10 @@ export default function Item(props: {
             </dd>
           </Show>
         </dl>
+        {/* Why it was closed; a reason that already says « Clos le … » is shown as written. */}
+        <Show when={item().status === "done" && item().fields.decision?.trim()}>
+          {(why) => <p class="muted">{/^clos/i.test(why()) ? why() : t("ip.closed_why", { why: why() })}</p>}
+        </Show>
         <Show when={item().status === "todo" && blockedWhy(item())}>
           {(why) => <p class="muted">{t("wi.stopped_why", { why: why() })}</p>}
         </Show>
