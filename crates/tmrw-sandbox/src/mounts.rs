@@ -127,6 +127,48 @@ pub(crate) fn sweep_owned(temp: &Path, gone: impl Fn(u32) -> bool) -> usize {
     removed
 }
 
+/// Removes the stubs left at `paths` that no live command holds: empty files `bwrap` made
+/// read-only, from a process that died before listing them in its runtime folder, or from a tmrw
+/// older than these lists. The ledgers of the live runtime folders of `temp` name the stubs in use.
+/// Returns how many went.
+pub(crate) fn sweep_orphans<'a>(temp: &Path, paths: impl Iterator<Item = &'a PathBuf>) -> usize {
+    let held = held_stubs(temp);
+    let mut removed = 0;
+    for path in paths {
+        if is_bwrap_stub(path) && !held.contains(path) && std::fs::remove_file(path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
+/// The stubs the ledgers of the runtime folders of live processes in `temp` list.
+fn held_stubs(temp: &Path) -> Vec<PathBuf> {
+    let mut held = Vec::new();
+    for runtime in std::fs::read_dir(temp).into_iter().flatten().flatten() {
+        let runtime = runtime.path();
+        let live = std::fs::read_to_string(runtime.join(OWNER))
+            .ok()
+            .and_then(|pid| pid.trim().parse::<u32>().ok())
+            .is_some_and(|pid| Path::new("/proc").join(pid.to_string()).exists());
+        if !live {
+            continue;
+        }
+        for ledger in std::fs::read_dir(&runtime).into_iter().flatten().flatten() {
+            if !ledger.file_name().to_string_lossy().starts_with(LEDGER) {
+                continue;
+            }
+            let bytes = std::fs::read(ledger.path()).unwrap_or_default();
+            held.extend(
+                bytes
+                    .split(|byte| *byte == 0)
+                    .map(|path| PathBuf::from(OsStr::from_bytes(path))),
+            );
+        }
+    }
+    held
+}
+
 pub(crate) struct Plan {
     pub args: Vec<OsString>,
     pub stubs: Stubs,
@@ -226,7 +268,13 @@ impl Plan {
             match path.canonicalize().ok() {
                 // An empty file may be the stub of a concurrent command, removed when it ends:
                 // `/dev/null` is mounted over it rather than binding a source that may vanish.
-                Some(real) if is_empty_file(&real) => self.null_over(real),
+                // Left by a command that is gone, it is this one's to remove as well.
+                Some(real) if is_empty_file(&real) => {
+                    if is_bwrap_stub(&real) {
+                        self.stubs.files.push(real.clone());
+                    }
+                    self.null_over(real);
+                }
                 Some(real) => self.bind("--ro-bind-try", &real),
                 // Mounting `/dev/null` there keeps a command from creating the path. The
                 // directory it lives in must exist, or `bwrap` would create that one too.
@@ -411,6 +459,13 @@ fn glob_escape(name: &str) -> String {
 
 fn is_empty_file(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file() && meta.len() == 0)
+}
+
+/// Whether `path` is a mount point `bwrap` made: an empty file nobody may write (mode 0444).
+fn is_bwrap_stub(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    is_empty_file(path)
+        && std::fs::symlink_metadata(path).is_ok_and(|meta| meta.permissions().mode() & 0o222 == 0)
 }
 
 fn existing(paths: &[PathBuf]) -> Vec<PathBuf> {
@@ -604,6 +659,40 @@ mod tests {
         assert!(live.exists(), "a running process keeps its folder");
         assert!(!stub.exists());
         assert!(written.exists(), "a file with content is never removed");
+    }
+
+    #[test]
+    fn the_stubs_nothing_holds_go_those_a_live_command_holds_stay() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let stub = |name: &str| {
+            let path = project.path().join(name);
+            std::fs::write(&path, "").unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
+            path
+        };
+        // Left on notes-cli by a tmrw that listed no stub.
+        let (orphan, held) = (stub(".bashrc"), stub(".claude"));
+        let (mine, written) = (project.path().join(".idea"), project.path().join(".env"));
+        std::fs::write(&mine, "").unwrap();
+        std::fs::write(&written, "KEY=1").unwrap();
+        std::fs::set_permissions(&written, std::fs::Permissions::from_mode(0o444)).unwrap();
+        let runtime = temp.path().join("tmrw-sandbox-live");
+        std::fs::create_dir(&runtime).unwrap();
+        std::fs::write(runtime.join(OWNER), std::process::id().to_string()).unwrap();
+        let mut live = Stubs {
+            files: vec![held.clone()],
+            git_exclude: None,
+            ledger: None,
+        };
+        live.record(&runtime);
+        let paths = [orphan.clone(), held.clone(), mine.clone(), written.clone()];
+        assert_eq!(sweep_orphans(temp.path(), paths.iter()), 1);
+        assert!(!orphan.exists());
+        assert!(held.exists(), "a live command still mounts over it");
+        assert!(mine.exists(), "an empty file someone can write is not a stub");
+        assert!(written.exists());
     }
 
     #[test]

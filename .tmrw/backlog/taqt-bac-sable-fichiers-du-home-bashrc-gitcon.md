@@ -1,7 +1,7 @@
 ---
 id: taqt
 title: "Bac à sable · fichiers du home (.bashrc, .gitconfig, .claude, .agents) créés dans le projet"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 ---

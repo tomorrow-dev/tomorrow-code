@@ -197,6 +197,8 @@ impl Sandbox {
             .cloned()
             .ok_or_else(|| Unavailable("this program cannot run the sandbox helper".into()))?;
         sweep_runtimes();
+        // The stubs a command that died left in the project, held by no live command.
+        mounts::sweep_orphans(&std::env::temp_dir(), config.fs.protected.iter());
         let runtime = tempfile::Builder::new()
             .prefix("tmrw-sandbox-")
             .tempdir()
