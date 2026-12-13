@@ -210,6 +210,20 @@
   gap: 8px;
   align-items: center;
 }
+/* The question an agent wrote in its session, quoted, and the answer under it. */
+.wi-asked {
+  max-height: 240px;
+  overflow-y: auto;
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--border-strong);
+}
+.wi-answer {
+  display: grid;
+  gap: var(--sp-2);
+}
+.wi-answer textarea {
+  resize: vertical;
+}
 .wi-turn {
   display: grid;
   gap: var(--sp-3);

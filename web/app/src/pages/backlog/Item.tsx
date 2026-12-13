@@ -18,7 +18,10 @@ import type { BacklogItem } from "../../gen/BacklogItem";
 import type { BacklogMilestone } from "../../gen/BacklogMilestone";
 import type { BacklogStatus } from "../../gen/BacklogStatus";
 import type { Decision } from "../../gen/Decision";
+import type { SessionDetail } from "../../gen/SessionDetail";
 import { type Key, say as sayText, t } from "../../i18n";
+import { http } from "../../net";
+import { createResource } from "../../resource";
 import { href, navigate } from "../../router";
 import { Icon } from "../../shell/Icon";
 import { ask as prompt, toast } from "../../ui";
@@ -241,6 +244,102 @@ function ItemMenu(props: {
 }
 
 /** One item in the panel on the right, as an issue reads: its properties, what it is, its criteria, how it went. */
+/**
+ * The question an agent wrote in its last answer, with what follows it (its options): the last paragraph that asks.
+ * `null` when the answer asks nothing in words.
+ */
+export function questionOf(d: SessionDetail): string | null {
+  for (const turn of [...d.turns].reverse()) {
+    const text = [...turn.blocks].reverse().find((b) => b.block === "text");
+    if (text?.block !== "text") continue;
+    const parts = text.text.trim().split(/\n\s*\n/);
+    const at = parts.map((p) => p.includes("?")).lastIndexOf(true);
+    return at < 0 ? null : parts.slice(at).join("\n\n");
+  }
+  return null;
+}
+
+/** A question an agent asked only in the text of its session: read here and answered here, the session one click
+ * away. Before the session is read, or when its answer asks nothing in words, the link alone. */
+function AskedInSession(props: {
+  session: string;
+  n: number | null;
+  project: string;
+  titles: ReadonlyMap<string, string>;
+}) {
+  const [detail] = createResource(
+    () => props.session,
+    async (id): Promise<SessionDetail | null> => {
+      const res = await http(`/api/session?id=${encodeURIComponent(id)}`, undefined, {
+        background: true,
+        expect: [404],
+      }).catch(() => null);
+      return res?.ok ? ((await res.json()) as SessionDetail) : null;
+    },
+  );
+  const question = () => {
+    const d = detail();
+    return d ? questionOf(d) : null;
+  };
+  const [reply, setReply] = createSignal("");
+  const [sent, setSent] = createSignal(false);
+  const answer = async (e: SubmitEvent) => {
+    e.preventDefault();
+    const text = reply().trim();
+    if (!text) return;
+    if (await send({ cmd: "session", session: props.session, command: { type: "prompt", text } })) {
+      setSent(true);
+      toast(t("wi.asked_sent"));
+    }
+  };
+  const page = () => href(`/session?s=${props.session}`, props.project);
+  return (
+    <section class="wi-decision" aria-label={t("wi.decision")}>
+      <h3>{props.n === null ? t("wi.asked_last") : t("wi.asked_step", { n: props.n })}</h3>
+      <Show
+        when={question()}
+        fallback={
+          <>
+            <p class="muted">{t("wi.asked_why")}</p>
+            <div class="wi-acts">
+              <a class="btn primary" href={page()}>
+                {t("wi.asked_go")}
+              </a>
+            </div>
+          </>
+        }
+      >
+        {(q) => (
+          <>
+            <Markdown text={readable(q(), [], props.titles)} class="wi-asked" />
+            <Show when={!sent()} fallback={<p class="muted">{t("wi.asked_done")}</p>}>
+              <form class="wi-answer" onSubmit={(e) => void answer(e)}>
+                <textarea
+                  class="input"
+                  name="answer"
+                  rows="2"
+                  aria-label={t("wi.asked_answer")}
+                  placeholder={t("wi.asked_answer")}
+                  value={reply()}
+                  onInput={(e) => setReply(e.currentTarget.value)}
+                />
+                <div class="wi-acts">
+                  <button class="btn primary" type="submit" disabled={!reply().trim()}>
+                    {t("wi.asked_send")}
+                  </button>
+                  <a class="btn ghost" href={page()}>
+                    {t("wi.asked_open")}
+                  </a>
+                </div>
+              </form>
+            </Show>
+          </>
+        )}
+      </Show>
+    </section>
+  );
+}
+
 export default function Item(props: {
   item: BacklogItem;
   items: BacklogItem[];
@@ -578,17 +677,7 @@ export default function Item(props: {
             )}
           </For>
           <For each={asked()}>
-            {(a) => (
-              <section class="wi-decision" aria-label={t("wi.decision")}>
-                <h3>{a.n === null ? t("wi.asked_last") : t("wi.asked_step", { n: a.n })}</h3>
-                <p class="muted">{t("wi.asked_why")}</p>
-                <div class="wi-acts">
-                  <a class="btn primary" href={href(`/session?s=${a.session}`, item().project)}>
-                    {t("wi.asked_go")}
-                  </a>
-                </div>
-              </section>
-            )}
+            {(a) => <AskedInSession {...a} project={item().project} titles={titles()} />}
           </For>
           <Show when={group().id === "ideas"}>
             <section class="wi-decision" aria-label={t("wi.decision")}>
