@@ -4,11 +4,14 @@ import type { AutonomyView } from "../../gen/AutonomyView";
 import { t } from "../../i18n";
 import { getJson } from "../../net";
 import { toast } from "../../ui";
+import { paceReason } from "../autonomy/engine";
 import { lastPace } from "../backlog/pace";
 
 /** The switch of the pilot, everywhere; its pace opens what it delivered and how far it goes on `project`. */
 export function PilotSwitch(props: { project?: string }) {
   const on = () => state.settings.autopilot;
+  /** What the pilot delivered, said only once it delivered something: « 0/h » told nothing. */
+  const delivered = () => (on() && (lastPace()?.day.length ?? 0) > 0 ? lastPace() : null);
   const [open, setOpen] = createSignal(false);
   const [view] = createResource(
     () => (open() && props.project ? props.project : null),
@@ -43,7 +46,7 @@ export function PilotSwitch(props: { project?: string }) {
         <span class="sw" />
         <span class="txt-sm">{t("view.pilot")}</span>
       </button>
-      <Show when={on() && lastPace()}>
+      <Show when={delivered()}>
         {(p) => (
           <>
             <button
@@ -53,7 +56,9 @@ export function PilotSwitch(props: { project?: string }) {
               aria-label={t("view.pilot_detail")}
               onClick={() => setOpen((o) => !o)}
             >
-              {t("view.pilot_pace", { n: p().hour })}
+              {p().hour > 0
+                ? t("view.pilot_pace", { n: p().hour })
+                : t("view.pilot_pace_day", { n: p().day.length })}
             </button>
             <Show when={open()}>
               <div class="pilot-pop card" role="dialog" aria-label={t("view.pilot_detail")}>
@@ -62,8 +67,8 @@ export function PilotSwitch(props: { project?: string }) {
                 <Show when={view()?.pace}>
                   {(pace) => (
                     <p class="muted">
-                      {t("view.pilot_agents", { n: pace().running, m: pace().places })}
-                      {pace().reason ? ` · ${pace().reason}` : ""}
+                      {t("view.pilot_running", { n: pace().running })}
+                      <Show when={paceReason(pace().reason)}>{(why) => ` · ${why()}`}</Show>
                     </p>
                   )}
                 </Show>

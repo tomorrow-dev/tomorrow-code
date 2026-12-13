@@ -17,7 +17,7 @@ export const fr = {
   "sessions.f.mine": "À toi",
   "sessions.f.done": "Finies",
   "sessions.f.auto": "Automatiques",
-  "sessions.f.auto_title": "Afficher les sessions que le pilote automatique lance pour un élément",
+  "sessions.f.auto_title": "Afficher les sessions que l'Autopilot lance pour un élément",
   "sessions.framing_of": "{title} · questions de départ",
   "sessions.no_match": "Aucune session ne correspond.",
   "sessions.in_conversations": "Dans les conversations",

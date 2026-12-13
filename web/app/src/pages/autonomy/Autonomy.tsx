@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { ActMark } from "../../activity/Activity";
 import { act } from "../../activity/store";
-import { asksYou, refusalQuiet, send, state } from "../../data";
+import { refusalQuiet, send, state } from "../../data";
 import { AgentLine } from "../../doing/Agent";
 import { isWorking, sessionTitle } from "../../doing/rules";
 import { age, ago, nowSecs, projectName } from "../../format";
@@ -20,9 +20,10 @@ import { Skeleton, SkeletonWord } from "../../ui/Skeleton";
 import { backlogStamp, loadBacklog } from "../backlog/backlog";
 import { covered, typing } from "../backlog/keys";
 import { EmptyBig } from "../shared/EmptyBig";
-import { type Engine, engineOf, type Row, rowsOf, STAGES, type Stage } from "./engine";
+import { type Engine, engineOf, paceReason, type Row, rowsOf, STAGES, type Stage } from "./engine";
 import { LevelSheet } from "./LevelSheet";
 import "./autonomy.css";
+import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 
 const REFRESH_MS = 15_000;
@@ -193,7 +194,8 @@ export default function Autonomy() {
     return b && b !== "error" ? b.items.filter((i) => i.project === pid()) : [];
   });
   const rows = createMemo(() => rowsOf(items(), state.sessions));
-  const projectWork = createMemo(() => state.sessions.filter((s) => s.project === pid() && isWorking(s)));
+  /** The one measure of the work under way: the items an agent works on, as the list below shows them. */
+  const atWork = () => rows().filter((r) => r.status === "run").length;
   const failed = () => backlog() === "error" || !!view.error;
   const loading = () => backlog() === null || (view.loading && !view());
 
@@ -210,7 +212,7 @@ export default function Autonomy() {
   /** The Autopilot switch of the menu stops every project: this one too, whatever its own pilot. */
   const allOff = () => !state.settings.autopilot;
   const engine = createMemo(() =>
-    engineOf(rows(), allOff() ? "off" : pilot(), view()?.stop ?? null, failed(), projectWork().length),
+    engineOf(rows(), allOff() ? "off" : pilot(), view()?.stop ?? null, failed(), atWork()),
   );
   const setPilot = (next: Pilot, label: string) => {
     const was = pilot();
@@ -393,7 +395,12 @@ export default function Autonomy() {
         title: t("au.d.memory", { free: gigabytes(memory.free_mb) }),
         note: t("au.d.memory_note", { need: gigabytes(memory.need_mb) }),
       });
-    if (engine().state === "ready" && out.length === 0)
+    // Why the pilot starts nothing more, in its own reason; a stop already said above is not said twice.
+    const titleOf = (id: string) => plainText(items().find((i) => i.id === id)?.title ?? id);
+    const reason = stop || paused() ? null : paceReason(view()?.pace?.reason, titleOf);
+    if (reason && engine().queued > 0)
+      out.push({ id: "pace", severity: "waits", title: reason, note: t("au.d.pace_note") });
+    else if (engine().state === "ready" && out.length === 0)
       out.push({
         id: "idle",
         severity: "waits",
@@ -415,16 +422,8 @@ export default function Autonomy() {
     for (const r of rows()) by[r.stage].push(r);
     return by;
   });
-  /** One count of what waits for my answer: the items I clarify with you and the questions of the project in the inbox,
-   * never less than the one the pilot stops for. */
-  const asking = () =>
-    state.decisions.filter(
-      (d) => d.project === pid() && asksYou(d) && (d.kind === "question" || d.kind === "scoping"),
-    ).length;
-  const stageCount = (s: Stage) =>
-    s === "questions"
-      ? Math.max(counts().questions.length + asking(), view()?.stop?.kind === "question" ? 1 : 0)
-      : counts()[s].length;
+  /** Items only, as Work counts them: a question of the inbox has its line under « Pourquoi », not a tile. */
+  const stageCount = (s: Stage) => counts()[s].length;
   const [opened, setOpened] = createSignal<string | null>(null);
   const [changing, setChanging] = createSignal(false);
   const walk = (by: number) => {
@@ -470,14 +469,6 @@ export default function Autonomy() {
           <div class="au-say">
             <h1>{say(engine()).title}</h1>
             <p>{say(engine()).lead}</p>
-            <Show when={view()?.pace}>
-              {(pace) => (
-                <small class="muted">
-                  {t("au.pace", { n: pace().running, m: pace().places })}
-                  {pace().reason ? ` · ${pace().reason}` : ""}
-                </small>
-              )}
-            </Show>
           </div>
           <Show when={engine().state !== "empty" && engine().state !== "offline"}>
             <div class="au-pause">
@@ -570,10 +561,7 @@ export default function Autonomy() {
           }
         >
           <section>
-            <h2>
-              {t("au.pipe")}
-              <small>{t("au.pipe_n", { n: rows().length })}</small>
-            </h2>
+            <h2>{t("au.pipe")}</h2>
             <div class="au-stages">
               <For each={STAGES}>
                 {(s) => (

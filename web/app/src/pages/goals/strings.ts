@@ -3,7 +3,7 @@ export const fr = {
   "goals.of_capacity": "{n} % de la capacité",
   "nosource.title": "Pas de source de tickets pour {project}",
   "nosource.text":
-    "Le projet fonctionne avec des sessions lancées à la main, au niveau d'autonomie que tu choisis. Le pilote auto et les objectifs demandent une source de tickets : tmrw lit là où ils vivent, il n'en crée pas de lui-même.",
+    "Le projet fonctionne avec des sessions lancées à la main, au niveau d'autonomie que tu choisis. L'Autopilot et les objectifs demandent une source de tickets : tmrw lit là où ils vivent, il n'en crée pas de lui-même.",
   "nosource.read": "Lire {file}",
   "nosource.read_done": "{file} lu : ses sections deviennent des objectifs",
   "nosource.create": "Créer un backlog dans le dépôt",
