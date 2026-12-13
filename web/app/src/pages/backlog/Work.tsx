@@ -12,6 +12,7 @@ import {
 import { act } from "../../activity/store";
 import { ask as askDaemon, asksYou, refusal, refusalAll, send, state } from "../../data";
 import { dueIn } from "../../decisions";
+import { workingOn } from "../../doing/rules";
 import { nowSecs, projectName } from "../../format";
 import type { BacklogColumn } from "../../gen/BacklogColumn";
 import type { BacklogItem } from "../../gen/BacklogItem";
@@ -92,6 +93,18 @@ function Card(props: {
   const item = () => props.item;
   const subs = () => (props.all ?? []).filter((it) => it.parent === item().id);
   const subsDone = () => subs().filter((it) => it.status === "done").length;
+  const live = () => workingOn(state.sessions, item().project, item().id);
+  const plan = () =>
+    live().reduce(
+      (sum, s) => ({
+        done: sum.done + (s.progress?.finished ?? 0),
+        total: sum.total + (s.progress?.total ?? 0),
+      }),
+      { done: 0, total: 0 },
+    );
+  const agents = () =>
+    live().flatMap((s) => s.running.filter((task) => task.kind === "agent" && task.state === "working"))
+      .length;
   return (
     <div
       class="wk-card"
@@ -118,6 +131,16 @@ function Card(props: {
         <Show when={subs().length > 0}>
           <span class="wk-card-subs" title={t("wk.subs", { done: subsDone(), total: subs().length })}>
             {subsDone()}/{subs().length}
+          </span>
+        </Show>
+        <Show when={plan().total > 0}>
+          <span class="wk-card-subs" title={t("wk.plan", { done: plan().done, total: plan().total })}>
+            {plan().done}/{plan().total}
+          </span>
+        </Show>
+        <Show when={agents() > 0}>
+          <span class="wk-card-subs" title={t("wk.agents", { n: agents() })}>
+            <Icon name="bot" /> {agents()}
           </span>
         </Show>
         <ItemCost item={item()} />
