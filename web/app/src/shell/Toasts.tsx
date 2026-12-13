@@ -1,4 +1,4 @@
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
 import { toastNow } from "../ui";
 
@@ -12,8 +12,29 @@ function above(): number {
   return lift;
 }
 
+/** Ctrl+Z (Cmd+Z) out of a field undoes the last reversible action while its toast shows (ADR 0024). */
+function undoKey(e: KeyboardEvent) {
+  const el = e.target as HTMLElement;
+  if (
+    e.defaultPrevented ||
+    !(e.ctrlKey || e.metaKey) ||
+    e.shiftKey ||
+    e.altKey ||
+    e.key.toLowerCase() !== "z" ||
+    el.isContentEditable ||
+    /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)
+  )
+    return;
+  const undo = toastNow()?.undo;
+  if (!undo) return;
+  e.preventDefault();
+  undo();
+}
+
 export function Toasts() {
   const [lift, setLift] = createSignal(0);
+  document.addEventListener("keydown", undoKey);
+  onCleanup(() => document.removeEventListener("keydown", undoKey));
   createEffect(() => {
     if (toastNow()) setLift(above());
   });
