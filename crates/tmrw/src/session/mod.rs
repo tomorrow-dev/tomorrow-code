@@ -191,6 +191,13 @@ Harness: tmrw does these natively; delegate to them. Planner: `tmrw goal`, `tmrw
 verification. Workflows: `tmrw workflow`. Backlog: `tmrw backlog`. Tomorrow Source workspaces, \
 when present. When and how: the `tmrw` skill.";
 
+/// [`DEFAULT_SYSTEM`] without its harness paragraph, for a model offered the core tools only.
+fn short_core() -> &'static str {
+    DEFAULT_SYSTEM
+        .split_once("\n\nHarness:")
+        .map_or(DEFAULT_SYSTEM, |(core, _)| core)
+}
+
 /// The two stable lines the model reads about how it may work (ADR 0023): the mode of the
 /// session, under the names of Claude Code, and the Autopilot of the project. Both are fixed at the
 /// start, so the prefix of the cache stays the same from one turn to the next.

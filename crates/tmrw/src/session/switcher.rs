@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use futures::future::BoxFuture;
-use tmrw_context::{Environment, Family, Instructions, Profile};
+use tmrw_context::{Environment, Family, Instructions, Profile, ToolSet};
 use tmrw_core::{
     AgentConfig, ContextPolicy, Core, Event, ModelSwitch, ReminderFactory, SessionId, SessionStart,
     SwitchCall, ToolFactory, ToolOutputBudget,
@@ -201,20 +201,27 @@ impl SystemPrompt {
         self
     }
 
-    /// `layer` is the family's addition to the default prompt.
-    pub fn render(&self, layer: &str, opening: Opening) -> String {
+    /// The default prompt with `profile`'s layer. A model offered the core tools only (a small
+    /// local one) gets the core without the harness paragraph nor the autonomy lines: it reaches
+    /// neither, and a short prompt suits its small context.
+    pub fn render(&self, profile: &Profile, opening: Opening) -> String {
         let mut system = self.replacement.clone().unwrap_or_else(|| {
-            let layer = [layer, self.autonomy.as_deref().unwrap_or_default()]
+            let (core, autonomy) = match profile.tools() {
+                ToolSet::Core => (super::short_core(), ""),
+                ToolSet::Full => (
+                    super::DEFAULT_SYSTEM,
+                    self.autonomy.as_deref().unwrap_or_default(),
+                ),
+            };
+            let layer = [profile.system_layer(), autonomy]
                 .into_iter()
                 .filter(|part| !part.is_empty())
                 .fold(String::new(), |text, part| format!("{text}\n\n{part}"));
             match opening {
-                Opening::Environment => format!("{}{layer}", super::DEFAULT_SYSTEM),
-                Opening::SystemSuffix => format!(
-                    "{}{layer}\n\nWorking directory: {}",
-                    super::DEFAULT_SYSTEM,
-                    self.cwd
-                ),
+                Opening::Environment => format!("{core}{layer}"),
+                Opening::SystemSuffix => {
+                    format!("{core}{layer}\n\nWorking directory: {}", self.cwd)
+                }
             }
         });
         for part in self.addition.iter().chain(&self.appended) {
@@ -225,8 +232,8 @@ impl SystemPrompt {
     }
 
     /// [`Self::render`] for the main conversation, with what Code Mode adds.
-    pub fn render_main(&self, layer: &str, opening: Opening) -> String {
-        let mut system = self.render(layer, opening);
+    pub fn render_main(&self, profile: &Profile, opening: Opening) -> String {
+        let mut system = self.render(profile, opening);
         if let Some(code_mode) = &self.code_mode {
             system.push_str("\n\n");
             system.push_str(code_mode);
@@ -235,8 +242,8 @@ impl SystemPrompt {
     }
 
     /// [`Self::render`] for a subagent, with what the user adds to every subagent's prompt.
-    pub fn render_subagent(&self, layer: &str, opening: Opening) -> String {
-        let mut system = self.render(layer, opening);
+    pub fn render_subagent(&self, profile: &Profile, opening: Opening) -> String {
+        let mut system = self.render(profile, opening);
         if let Some(addition) = &self.subagent_addition {
             system.push_str("\n\n");
             system.push_str(addition);
@@ -295,13 +302,13 @@ pub(super) struct Framing {
 impl Framing {
     pub fn system(&self, model: &str, opening: Opening) -> String {
         self.system
-            .render_main(self.profiles.of(model).system_layer(), opening)
+            .render_main(&self.profiles.of(model), opening)
     }
 
     /// The system prompt of a subagent on `model`.
     pub fn subagent_system(&self, model: &str, opening: Opening) -> String {
         self.system
-            .render_subagent(self.profiles.of(model).system_layer(), opening)
+            .render_subagent(&self.profiles.of(model), opening)
     }
 
     /// The version of the system prompt of `model` ([`SystemPrompt::version`]).
@@ -1923,13 +1930,11 @@ mod tests {
     #[test]
     fn a_session_journaled_before_the_environment_block_keeps_the_directory_in_its_system() {
         let prompt = SystemPrompt::new(None, "/work", vec!["MCP note".to_owned()]);
-        let layer = ProfileRule::new(None, false)
-            .of("claude-sonnet-4-5")
-            .system_layer();
+        let profile = ProfileRule::new(None, false).of("claude-sonnet-4-5");
 
         // The bytes the system prompt had before the environment block.
         assert_eq!(
-            prompt.render(layer, Opening::SystemSuffix),
+            prompt.render(&profile, Opening::SystemSuffix),
             format!(
                 "{}\n\nWorking directory: /work\n\nMCP note",
                 super::super::DEFAULT_SYSTEM
@@ -1937,7 +1942,7 @@ mod tests {
         );
         assert!(
             !prompt
-                .render(layer, Opening::Environment)
+                .render(&profile, Opening::Environment)
                 .contains("Working directory")
         );
     }
@@ -1947,9 +1952,9 @@ mod tests {
         let prompt = SystemPrompt::new(Some("Be brief.".into()), "/work", vec!["extra".into()]);
 
         for model in ["claude-sonnet-4-5", "gpt-5.2"] {
-            let layer = ProfileRule::new(None, false).of(model).system_layer();
+            let profile = ProfileRule::new(None, false).of(model);
             for opening in [Opening::Environment, Opening::SystemSuffix] {
-                assert_eq!(prompt.render(layer, opening), "Be brief.\n\nextra");
+                assert_eq!(prompt.render(&profile, opening), "Be brief.\n\nextra");
             }
         }
     }
