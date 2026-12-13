@@ -420,8 +420,10 @@ fn a_run_killed_while_the_answer_streams_keeps_its_prompt_and_resumes_cleanly() 
         .as_array()
         .unwrap()
         .clone();
-    // The names of the deferred tools follow the first prompt, as a system message.
-    assert_eq!(roles(&sent), ["user", "system", "user"]);
+    // The names of the deferred tools were journaled after the first prompt, as a system message;
+    // the API takes one only before an answer or at the end, so the check of the request moves it
+    // after the new prompt, which joins the first.
+    assert_eq!(roles(&sent), ["user", "system"]);
     assert!(
         sent[1]
             .to_string()
@@ -443,8 +445,7 @@ fn a_run_killed_while_the_answer_streams_keeps_its_prompt_and_resumes_cleanly() 
         texts[1].contains("Primary working directory"),
         "then the environment"
     );
-    assert_eq!(texts[2..], ["first question"]);
-    assert_eq!(sent[2]["content"][0]["text"], "are you there");
+    assert_eq!(texts[2..], ["first question", "are you there"]);
 }
 
 #[test]
