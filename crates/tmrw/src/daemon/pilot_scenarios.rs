@@ -832,5 +832,58 @@ fn later_on_a_permission_keeps_the_step_on_it_and_an_empty_step_never_merges() {
     assert_ne!(bench.status(&id), Status::Done);
 }
 
+/// 22. The project tracks its backlog (`.tmrw/` in git) and the person left a change in the
+/// folder: committed or put aside, only the files the question named go; the backlog the daemon
+/// writes stays, and the item reads done.
+#[test]
+fn settling_the_project_folder_takes_only_the_named_files_never_the_backlog() {
+    for choice in [STASH_BASE, COMMIT_BASE] {
+        let mut bench = Bench::new();
+        let id = bench.item("Tracked backlog", &[]);
+        git(&bench.root, &["add", "-f", ".tmrw/backlog"]).unwrap();
+        git(&bench.root, &["commit", "-qm", "backlog"]).unwrap();
+        std::fs::write(bench.root.join("README"), "edited by hand\n").unwrap();
+        let step = bench.file(&id);
+        bench.work(step);
+        bench.end(step, false, None);
+        bench.beat();
+        let journal = Journal::open(&bench.journal).unwrap();
+        let entry = journal
+            .inbox_pending(0, 500)
+            .unwrap()
+            .entries
+            .into_iter()
+            .find(|entry| {
+                entry.question["hold"]
+                    .as_str()
+                    .is_some_and(|hold| hold.contains("README"))
+            })
+            .expect("the modified files are asked to the person");
+        journal
+            .record_inbox(&InboxEntry {
+                state: InboxState::Settled,
+                answer: Some(json!({ "choice": choice })),
+                ..entry
+            })
+            .unwrap();
+        bench.settle();
+        bench.check();
+        assert_eq!(bench.status(&id), Status::Done, "{choice}");
+        let taken = if choice == STASH_BASE {
+            git(&bench.root, &["stash", "show", "--name-only", "stash@{0}"]).unwrap()
+        } else {
+            let log = git(&bench.root, &["log", "--format=%H %s"]).unwrap();
+            let commit = log
+                .lines()
+                .find(|line| line.ends_with("chore: changes left in the project folder"))
+                .and_then(|line| line.split(' ').next())
+                .unwrap()
+                .to_owned();
+            git(&bench.root, &["show", "--name-only", "--format=", &commit]).unwrap()
+        };
+        assert_eq!(taken.trim(), "README", "{choice}: the named file only");
+    }
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

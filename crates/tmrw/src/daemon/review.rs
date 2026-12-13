@@ -380,21 +380,29 @@ pub(super) fn dirty_files(reason: &str) -> Vec<String> {
 /// # Errors
 /// What git said.
 pub(super) fn settle_dirty_base(root: &Path, commit: bool, node: i64) -> Result<(), String> {
-    if commit {
-        run_git(
-            root,
-            &[
-                "commit",
-                "--quiet",
-                "-a",
-                "-m",
-                "chore: changes left in the project folder",
-            ],
-        )?;
-    } else {
-        let name = format!("tmrw: put aside before delivering node {node}");
-        run_git(root, &["stash", "push", "--quiet", "-m", &name])?;
+    // Only the files the question named: `.tmrw/` (the backlog the daemon writes) stays as it is.
+    let files: Vec<String> = dirty_base(root)
+        .iter()
+        .flat_map(|path| path.split(" -> "))
+        .map(str::to_owned)
+        .collect();
+    if files.is_empty() {
+        return Ok(());
     }
+    let name = format!("tmrw: put aside before delivering node {node}");
+    let mut args = if commit {
+        vec![
+            "commit",
+            "--quiet",
+            "-m",
+            "chore: changes left in the project folder",
+        ]
+    } else {
+        vec!["stash", "push", "--quiet", "-m", &name]
+    };
+    args.push("--");
+    args.extend(files.iter().map(String::as_str));
+    run_git(root, &args)?;
     Ok(())
 }
 const HOLD_BOUNDARY: &str = "crosses the boundary of the plugin";
