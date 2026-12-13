@@ -224,8 +224,8 @@ impl Words {
 
     fn title(&self, project: &str) -> String {
         self.pick(
-            &format!("Autonomie · {project}"),
-            &format!("Autonomy · {project}"),
+            &format!("Autopilot · {project}"),
+            &format!("Autopilot · {project}"),
         )
     }
 

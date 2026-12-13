@@ -77,7 +77,7 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
   if (Number(await evaluate("document.querySelectorAll('.pg-sessions .ui-row').length")) < 5)
     throw new Error("la liste des sessions est vide");
   for (const [path, selector, label] of [
-    ["/autonomy", ".pg-au .au-head", "Autonomie"],
+    ["/autonomy", ".pg-au .au-head", "Autopilot"],
     ["/capacity", ".acc .gauge", "Capacité"],
     ["/journal", ".filters", "Journal"],
     ["/pull-requests", ".pr", "Pull requests"],

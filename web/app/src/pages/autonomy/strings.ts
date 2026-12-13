@@ -1,6 +1,6 @@
 export const fr = {
   "au.what": "L'autonomie",
-  "au.crumb": "Autonomie · {project}",
+  "au.crumb": "Autopilot · {project}",
   "au.s.running": "Je travaille : {n} assistant(s) au travail.",
   "au.s.running_lead": "{n} élément(s) en attente. Prochain : {next}",
   "au.s.ready": "Prêt : {n} élément(s) en attente.",
@@ -151,7 +151,7 @@ export const fr = {
 
 export const en: Record<keyof typeof fr, string> = {
   "au.what": "Autonomy",
-  "au.crumb": "Autonomy · {project}",
+  "au.crumb": "Autopilot · {project}",
   "au.s.running": "Working: {n} assistant(s) at work.",
   "au.s.running_lead": "{n} item(s) waiting. Next: {next}",
   "au.s.ready": "Ready: {n} item(s) waiting.",

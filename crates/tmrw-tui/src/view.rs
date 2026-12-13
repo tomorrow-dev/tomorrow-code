@@ -3630,7 +3630,7 @@ mod tests {
         let footer = screen.split('\n').next_back().unwrap_or_default();
         assert_eq!(
             footer.split_whitespace().collect::<Vec<_>>().join(" "),
-            "○ ready · Careful Ctrl+A agents · ? help",
+            "○ ready · Ask Ctrl+A agents · ? help",
             "{screen}"
         );
     }
@@ -5418,7 +5418,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         let mut app = app().with_status_command(crate::statusline::StatusCommand::new("x"));
         let plain = screen(&mut app, 80, 8);
         assert!(
-            status_row(&plain).starts_with("○ ready · Careful"),
+            status_row(&plain).starts_with("○ ready · Ask"),
             "{plain}"
         );
 
@@ -5883,7 +5883,7 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
             app.send("go".into());
             let shown = screen(&mut app, width, 10);
             assert!(
-                status_row(&shown).starts_with("● working · Careful"),
+                status_row(&shown).starts_with("● working · Ask"),
                 "{width}: {shown}"
             );
         }
@@ -5916,9 +5916,9 @@ test result: FAILED. 46 passed; 1 failed; 0 ignored
         app.apply(Action::Submit);
         let shown = screen(&mut app, 60, 20);
         assert!(shown.contains("✓ Everything is running well"), "{shown}");
-        assert!(shown.contains("Autonomy"), "{shown}");
-        assert!(shown.contains("Careful"), "{shown}");
-        for banned in ["pilot", "framing", "scoping", "objective", "slug", "node"] {
+        assert!(shown.contains("Autopilot"), "{shown}");
+        assert!(shown.contains("Ask"), "{shown}");
+        for banned in ["framing", "scoping", "objective", "slug", "node"] {
             assert!(!shown.to_lowercase().contains(banned), "{banned}: {shown}");
         }
     }

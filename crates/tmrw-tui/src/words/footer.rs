@@ -48,9 +48,9 @@ const WORKING: Localized = Localized::new("en cours", "working");
 const WORKING_FOR: Localized = Localized::new("en cours {} min", "working {} min");
 const ATTENDS: Localized = Localized::new("attend ta réponse", "waiting for you");
 const IDLE: Localized = Localized::new("prêt", "ready");
-const CAREFUL: Localized = Localized::new("Prudent", "Careful");
-const BALANCED: Localized = Localized::new("Équilibré", "Balanced");
-const HANDS_OFF: Localized = Localized::new("Autonome", "Hands-off");
+const ASK: Localized = Localized::new("Demander", "Ask");
+const ACCEPT_EDITS: Localized = Localized::new("Accepter les modifications", "Accept edits");
+const AUTO: Localized = Localized::new("Auto", "Auto");
 const PLAN_PROFILE: Localized = Localized::new("Plan", "Plan");
 const LEFT_OF_QUOTA: Localized = Localized::new("{} % restants", "{}% left");
 const WORK_LEFT: Localized = Localized::new("≈ {} de travail", "≈ {} of work");
@@ -204,12 +204,12 @@ pub(crate) fn ready(lang: Lang) -> &'static str {
     IDLE.get(lang)
 }
 
-/// How careful the session is, in the three words of the autonomy levels.
+/// The mode of the session, in the words of Claude Code (ADR 0023).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Profile {
-    Careful,
-    Balanced,
-    HandsOff,
+    Ask,
+    AcceptEdits,
+    Auto,
     Plan,
 }
 
@@ -219,20 +219,20 @@ impl Profile {
     pub(crate) fn of(level: Option<&str>, mode: &str) -> Self {
         match (level, mode) {
             (_, "plan") => Self::Plan,
-            (Some("cautious"), _) => Self::Careful,
-            (Some("balanced"), _) => Self::Balanced,
-            (Some("autonomous"), _) => Self::HandsOff,
-            (_, "acceptEdits") => Self::Balanced,
-            (_, "auto" | "dontAsk" | "bypassPermissions") => Self::HandsOff,
-            _ => Self::Careful,
+            (Some("cautious"), _) => Self::Ask,
+            (Some("balanced"), _) => Self::AcceptEdits,
+            (Some("autonomous"), _) => Self::Auto,
+            (_, "acceptEdits") => Self::AcceptEdits,
+            (_, "auto" | "dontAsk" | "bypassPermissions") => Self::Auto,
+            _ => Self::Ask,
         }
     }
 
     pub(crate) fn label(self, lang: Lang) -> &'static str {
         match self {
-            Self::Careful => CAREFUL,
-            Self::Balanced => BALANCED,
-            Self::HandsOff => HANDS_OFF,
+            Self::Ask => ASK,
+            Self::AcceptEdits => ACCEPT_EDITS,
+            Self::Auto => AUTO,
             Self::Plan => PLAN_PROFILE,
         }
         .get(lang)
@@ -276,7 +276,7 @@ const STATUS_USED_UP: Localized = Localized::new(
 const STATUS_ROWS: [Localized; 6] = [
     Localized::new("Claude", "Claude"),
     Localized::new("Usage", "Usage"),
-    Localized::new("Autonomie", "Autonomy"),
+    Localized::new("Autopilot", "Autopilot"),
     Localized::new("Modèle", "Model"),
     Localized::new("Contexte", "Context"),
     Localized::new("Dossier", "Folder"),
@@ -395,10 +395,10 @@ mod tests {
         assert_eq!(keys(Lang::Fr, true), "? aide");
         assert_eq!(
             Profile::of(Some("balanced"), "default").label(Lang::Fr),
-            "Équilibré"
+            "Accepter les modifications"
         );
-        assert_eq!(Profile::of(None, "bypassPermissions"), Profile::HandsOff);
-        assert_eq!(Profile::of(None, "default"), Profile::Careful);
+        assert_eq!(Profile::of(None, "bypassPermissions"), Profile::Auto);
+        assert_eq!(Profile::of(None, "default"), Profile::Ask);
     }
 
     #[test]
