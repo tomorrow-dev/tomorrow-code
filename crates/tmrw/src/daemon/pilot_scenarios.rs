@@ -202,7 +202,10 @@ impl Bench {
     fn prompt(&self, node: NodeId) -> String {
         let task = self.node(node);
         let cwd = PathBuf::from(task.worktree.clone().unwrap_or_default());
-        self.executor.spec(&task, "s", cwd).prompt.unwrap_or_default()
+        self.executor
+            .spec(&task, "s", cwd)
+            .prompt
+            .unwrap_or_default()
     }
 
     fn launch(&mut self, node: NodeId) {
@@ -559,20 +562,110 @@ fn a_raw_rendering_sends_the_interface_item_back_to_work() {
     let step = bench.file(&id);
     bench.run_started(step);
     bench.beat();
-    let review: Vec<NodeId> = bench.executor.graph.ready().iter().map(|node| node.id).collect();
+    let review: Vec<NodeId> = bench
+        .executor
+        .graph
+        .ready()
+        .iter()
+        .map(|node| node.id)
+        .collect();
     assert_eq!(review.len(), 1, "a visual review even on the fast path");
     let prompt = bench.prompt(review[0]);
-    assert!(prompt.contains("hierarchy") && !prompt.contains("## Criteria you judge"), "fast: visual alone");
+    assert!(
+        prompt.contains("hierarchy") && !prompt.contains("## Criteria you judge"),
+        "fast: visual alone"
+    );
     bench.executor.fast = false;
     let prompt = bench.prompt(review[0]);
-    assert!(prompt.contains("hierarchy") && prompt.contains("## Criteria you judge"), "safe: both");
+    assert!(
+        prompt.contains("hierarchy") && prompt.contains("## Criteria you judge"),
+        "safe: both"
+    );
     bench.executor.fast = true;
     bench.run(review[0]);
     bench.beat();
     assert_eq!(bench.node(step).state, NodeState::Ready, "back to work");
-    let report = std::fs::read_to_string(review::side_file(&bench.journal, "report", step.0)).unwrap();
+    let report =
+        std::fs::read_to_string(review::side_file(&bench.journal, "report", step.0)).unwrap();
     assert!(report.contains("spacing is uneven"), "{report}");
     bench.settle();
     bench.check();
     assert_eq!(bench.status(&id), Status::Blocked);
+}
+
+/// 11. A cleanup by hand removes the worktree of a step (its branch stays, or is archived under
+/// `refs/archive/`): the merge never blames the project folder nor loops, the kept branch
+/// delivers, and the lost work is the person's to relaunch.
+#[test]
+fn a_step_whose_worktree_was_removed_delivers_or_asks_the_person() {
+    let mut bench = Bench::new();
+    let kept = bench.item("Branch kept", &[]);
+    let step = bench.file(&kept);
+    bench.work(step);
+    let tree = bench.node(step).worktree.unwrap();
+    git(&bench.root, &["worktree", "remove", "--force", &tree]).unwrap();
+    bench.end(step, false, None);
+    bench.settle();
+    assert_eq!(bench.status(&kept), Status::Done);
+    assert!(bench.on_main(&kept));
+
+    let lost = bench.item("Work lost", &[]);
+    MissionLedger::open(&bench.journal)
+        .unwrap()
+        .set_criterion(
+            &bench.ticket(&lost),
+            &Criterion {
+                id: "c1".into(),
+                text: "it is there".into(),
+                proof_command: Some(format!("test -f {lost}.txt")),
+                passes: false,
+            },
+        )
+        .unwrap();
+    let step = bench.file(&lost);
+    bench.work(step);
+    let node = bench.node(step);
+    let branch = node.branch.clone().unwrap();
+    git(
+        &bench.root,
+        &[
+            "worktree",
+            "remove",
+            "--force",
+            node.worktree.as_deref().unwrap(),
+        ],
+    )
+    .unwrap();
+    git(
+        &bench.root,
+        &["update-ref", &format!("refs/archive/{branch}"), &branch],
+    )
+    .unwrap();
+    git(&bench.root, &["branch", "-D", &branch]).unwrap();
+    bench.end(step, false, None);
+    bench.beat();
+    let journal = Journal::open(&bench.journal).unwrap();
+    let entry = journal
+        .inbox_pending(0, 500)
+        .unwrap()
+        .entries
+        .into_iter()
+        .find(|entry| entry.question["lost"].is_string())
+        .expect("the lost work is asked to the person");
+    let text = entry.question["text"].as_str().unwrap();
+    assert!(
+        text.contains("worktree supprimé") && text.contains("refs/archive/"),
+        "{text}"
+    );
+    journal
+        .record_inbox(&InboxEntry {
+            state: InboxState::Settled,
+            answer: Some(json!({ "choice": RELAUNCH })),
+            ..entry
+        })
+        .unwrap();
+    bench.executor.settle_grants();
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&lost), Status::Done);
 }

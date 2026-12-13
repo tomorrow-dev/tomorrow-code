@@ -403,7 +403,8 @@ pub(super) fn size(worktree: &Path) -> &'static str {
     }
 }
 
-/// The folder of the main checkout of the repository of `worktree`, and the branch it stands on.
+/// The folder of the main checkout of the repository of `dir` (any folder of it that exists), and
+/// the branch it stands on.
 fn checkout_of(worktree: &Path) -> Option<(PathBuf, String)> {
     let listed = git(worktree, &["worktree", "list", "--porcelain"])?;
     let mut block = listed.split("\n\n").next()?.lines();
@@ -412,6 +413,76 @@ fn checkout_of(worktree: &Path) -> Option<(PathBuf, String)> {
         .find_map(|line| line.strip_prefix("branch refs/heads/"))?
         .to_owned();
     Some((PathBuf::from(root), branch))
+}
+
+/// Puts the worktree of a step back at `worktree` from its `branch`, when the folder is gone but
+/// the branch stays; whether it did.
+pub(super) fn restore_worktree(root: &Path, worktree: &Path, branch: &str) -> bool {
+    let _ = run_git(root, &["worktree", "prune"]);
+    run_git(
+        root,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{branch}"),
+        ],
+    )
+    .is_ok()
+        && run_git(
+            root,
+            &[
+                "worktree",
+                "add",
+                "--quiet",
+                &worktree.to_string_lossy(),
+                branch,
+            ],
+        )
+        .is_ok()
+}
+
+/// A new worktree at `worktree` on a new `branch` from the main branch of `root`: the step starts
+/// again from nothing.
+pub(super) fn renew_worktree(root: &Path, worktree: &Path, branch: &str) -> Result<(), String> {
+    let _ = run_git(root, &["worktree", "prune"]);
+    run_git(
+        root,
+        &[
+            "worktree",
+            "add",
+            "--quiet",
+            "-B",
+            branch,
+            &worktree.to_string_lossy(),
+        ],
+    )
+    .map(|_| ())
+}
+
+/// The archive of `branch` under `refs/archive/`, left by a cleanup that saved the work.
+pub(super) fn archived(root: &Path, branch: &str) -> Option<String> {
+    run_git(
+        root,
+        &["for-each-ref", "--format=%(refname)", "refs/archive/"],
+    )
+    .ok()?
+    .lines()
+    .find(|name| name.ends_with(&format!("/{branch}")))
+    .map(str::to_owned)
+}
+
+/// Whether the commit `rev` brings nothing outside `.tmrw/` to the branch `root` stands on: merged
+/// into it, only tmrw's own files would change. A conflict counts as bringing something.
+pub(super) fn brings_nothing_to(root: &Path, rev: &str) -> bool {
+    let Some(merged) = git(root, &["merge-tree", "--write-tree", "HEAD", rev]) else {
+        return false;
+    };
+    let Some(tree) = merged.lines().next().map(str::trim) else {
+        return false;
+    };
+    git(root, &["diff", "--name-only", "HEAD", tree])
+        .is_some_and(|names| names.lines().all(|path| path.starts_with(".tmrw/")))
 }
 
 /// Whether the branch the checkout `root` stands on holds a delivery of the item `id` that brings
@@ -423,7 +494,14 @@ pub(super) fn delivered_code(root: &Path, id: &str) -> Option<bool> {
     let pattern = format!("--grep=(^|[^[:alnum:]]){id}([^[:alnum:]]|$)");
     let files = run_git(
         root,
-        &["log", "HEAD", "--format=", "--name-only", "--extended-regexp", &pattern],
+        &[
+            "log",
+            "HEAD",
+            "--format=",
+            "--name-only",
+            "--extended-regexp",
+            &pattern,
+        ],
     )
     .ok()?;
     Some(
@@ -493,53 +571,61 @@ fn commit_pending(worktree: &Path, title: Option<&str>) {
     }
 }
 
-fn merge_locally(worktree: &Path, title: Option<&str>) -> Result<String, String> {
+fn merge_locally(worktree: &Path, root: &Path, title: Option<&str>) -> Result<String, String> {
     commit_pending(worktree, title);
     commit_artifacts(worktree);
-    let (root, _) =
-        checkout_of(worktree).ok_or("the project folder is not on a branch to deliver into")?;
+    checkout_of(root).ok_or("the project folder is not on a branch to deliver into")?;
     let branch = run_git(worktree, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let branch = branch.trim();
     // What the person left unsaved stays as it is: the merge refuses by itself when it overlaps.
-    if run_git(&root, &["diff", "--cached", "--quiet"]).is_err() {
-        return Err(
-            "the project folder has staged changes: commit or unstage them, then deliver again"
-                .to_owned(),
-        );
+    if run_git(root, &["diff", "--cached", "--quiet"]).is_err() {
+        let files = run_git(root, &["diff", "--cached", "--name-only"]).unwrap_or_default();
+        return Err(format!(
+            "the project folder is modified (files: {}): commit or unstage them, then deliver again",
+            files.split_whitespace().collect::<Vec<_>>().join(", ")
+        ));
     }
-    if let Err(why) = run_git(&root, &["merge", "--squash", branch]) {
-        let _ = run_git(&root, &["reset", "--merge"]);
+    if let Err(why) = run_git(root, &["merge", "--squash", branch]) {
+        let _ = run_git(root, &["reset", "--merge"]);
         return Err(format!("the work does not merge cleanly: {why}"));
     }
     // A merge that brings no change outside `.tmrw/` delivers nothing: recorded as merged, the
     // item would pass done while its work stays on the branch.
-    let staged = run_git(&root, &["diff", "--cached", "--name-only"])?;
+    let staged = run_git(root, &["diff", "--cached", "--name-only"])?;
     if !staged
         .lines()
         .any(|path| !path.is_empty() && !path.starts_with(".tmrw/"))
     {
-        let _ = run_git(&root, &["reset", "--merge"]);
+        let _ = run_git(root, &["reset", "--merge"]);
         return Err(format!(
             "the branch {branch} brings no change to the main branch: nothing to deliver"
         ));
     }
     let message = title.unwrap_or(branch);
-    run_git(&root, &["commit", "--quiet", "-m", message])?;
+    run_git(root, &["commit", "--quiet", "-m", message])?;
     Ok(String::new())
 }
 
-/// Merges the pull request of the branch of `worktree`, squashed; its address. `title` names the
-/// pull request when it is opened here, `body` describes it.
+/// Why the worktree of a step cannot be merged from: it no longer exists.
+pub(super) const WORKTREE_MISSING: &str = "the worktree of the step is missing";
+
+/// Merges the pull request of the branch of `worktree`, squashed; its address. `root` is the
+/// project folder, found from the ticket: the worktree may be gone. `title` names the pull
+/// request when it is opened here, `body` describes it.
 ///
 /// # Errors
 /// What `gh` said.
 pub(super) fn merge(
     worktree: &Path,
+    root: &Path,
     title: Option<&str>,
     body: Option<&str>,
 ) -> Result<String, String> {
+    if !worktree.is_dir() {
+        return Err(format!("{WORKTREE_MISSING}: {}", worktree.display()));
+    }
     if !crate::projects::ready::has_origin(worktree) {
-        return merge_locally(worktree, title);
+        return merge_locally(worktree, root, title);
     }
     commit_pending(worktree, title);
     let url = publish(worktree, "gh", title, body)?;
@@ -557,8 +643,8 @@ pub(super) fn merge(
 
 /// Removes the worktree of a step whose work is on the main branch, then its branch: a merged
 /// step leaves nothing behind. The branch is deleted only once its worktree is gone.
-pub(super) fn discard(worktree: &Path, branch: &str) {
-    let Some((root, main)) = checkout_of(worktree) else {
+pub(super) fn discard(worktree: &Path, root: &Path, branch: &str) {
+    let Some((root, main)) = checkout_of(root) else {
         return;
     };
     if branch == main || (worktree.exists() && super::worktree::remove(worktree).is_err()) {
@@ -933,14 +1019,32 @@ mod tests {
     }
 
     #[test]
+    fn an_archive_already_on_main_but_for_tmrw_files_brings_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, worktree) = local_step(dir.path(), "ab12-item-3");
+        std::fs::write(worktree.join("a.ts"), "x\n").unwrap();
+        run(&worktree, &["add", "-A"]);
+        run(&worktree, &["commit", "-q", "-m", "a"]);
+        assert!(!brings_nothing_to(&root, "ab12-item-3"));
+        std::fs::write(root.join("a.ts"), "x\n").unwrap();
+        run(&root, &["add", "-A"]);
+        run(&root, &["commit", "-q", "-m", "a, by hand"]);
+        std::fs::create_dir_all(worktree.join(".tmrw")).unwrap();
+        std::fs::write(worktree.join(".tmrw/note.md"), "n\n").unwrap();
+        run(&worktree, &["add", "-A"]);
+        run(&worktree, &["commit", "-q", "-m", "note"]);
+        assert!(brings_nothing_to(&root, "ab12-item-3"));
+    }
+
+    #[test]
     fn validated_work_left_uncommitted_is_merged_and_its_branch_goes() {
         let dir = tempfile::tempdir().unwrap();
         let (root, worktree) = local_step(dir.path(), "ab12-item-7");
         std::fs::write(worktree.join("feature.ts"), "export {}\n").unwrap();
-        merge(&worktree, Some("ab12: feature"), None).unwrap();
+        merge(&worktree, &root, Some("ab12: feature"), None).unwrap();
         let delivered = git(&root, &["show", "--name-only", "--format=", "main"]).unwrap();
         assert_eq!(delivered, "feature.ts\n");
-        discard(&worktree, "ab12-item-7");
+        discard(&worktree, &root, "ab12-item-7");
         assert!(!worktree.exists());
         assert_eq!(
             git(&root, &["branch", "--list", "ab12-item-7"]).unwrap(),
@@ -973,7 +1077,15 @@ mod tests {
         let (other, _) = local_step(&dir.path().join("hand"), "unused");
         std::fs::write(other.join("undo.ts"), "x").unwrap();
         run(&other, &["add", "-A"]);
-        run(&other, &["commit", "-q", "-m", "feat: undo the last delete (reprise du worktree ef56)"]);
+        run(
+            &other,
+            &[
+                "commit",
+                "-q",
+                "-m",
+                "feat: undo the last delete (reprise du worktree ef56)",
+            ],
+        );
         assert_eq!(delivered_code(&other, "ef56"), Some(true));
         assert_eq!(delivered_code(&other, "f56"), Some(false));
     }
@@ -985,7 +1097,7 @@ mod tests {
         std::fs::create_dir_all(worktree.join(".tmrw/proofs/ab12")).unwrap();
         std::fs::write(worktree.join(".tmrw/proofs/ab12/result.md"), "ok").unwrap();
         let before = git(&root, &["rev-parse", "main"]).unwrap();
-        assert!(merge(&worktree, Some("ab12: feature"), None).is_err());
+        assert!(merge(&worktree, &root, Some("ab12: feature"), None).is_err());
         assert_eq!(git(&root, &["rev-parse", "main"]).unwrap(), before);
     }
 

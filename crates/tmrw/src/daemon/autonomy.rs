@@ -44,6 +44,11 @@ const AUDIT_EVERY: Duration = Duration::from_secs(3600);
 /// The title of a supervision node starts with this, then the id of the PR node it looks at.
 const GRANT: &str = "OK";
 const LATER: &str = "Plus tard";
+/// The answers to a step whose worktree disappeared.
+const RELAUNCH: &str = "Relancer l'étape";
+const ABANDON: &str = "Abandonner";
+/// The same merge failure this many times in a row stops the retries: the failure path takes it.
+const MERGE_REPEATS: u32 = 3;
 const SUPERVISION_OF: &str = "supervision of node ";
 const PACED_PROVIDER: &str = "anthropic";
 /// The answer « Ne pas fusionner » gives a merge: the agent works again with the reason.
@@ -844,6 +849,12 @@ impl Executor {
             }
             // A restart of the service took the session down: no failure, the node starts again.
             JobState::Exited if card.interrupted() => self.take_back(node)?,
+            // The worktree went away under the session: read in an empty place, its work would
+            // count as nothing written and start again in a folder that does not exist.
+            JobState::Exited if node.kind == NodeKind::Pr && self.worktree_lost(node).is_some() => {
+                let branch = node.branch.clone().unwrap_or_default();
+                return self.lost_step(node, &card.id, &self.root_of(node), &branch);
+            }
             JobState::Exited => {
                 let mut success = !card.failed();
                 let mut rejected = None;
@@ -1524,9 +1535,14 @@ impl Executor {
     }
 
     fn merge(&mut self, pr: &TaskNode, session: &str) -> Result<(), tmrw_store::Error> {
+        let root = self.root_of(pr);
         let worktree = pr.worktree.as_ref().map(PathBuf::from).unwrap_or_default();
+        if let Some(branch) = self.worktree_lost(pr) {
+            return self.lost_step(pr, session, &root, &branch);
+        }
         let mut merged = review::merge(
             &worktree,
+            &root,
             Self::pr_title(pr).as_deref(),
             Self::pr_body(pr).as_deref(),
         );
@@ -1535,8 +1551,13 @@ impl Executor {
         {
             merged = self.settle_base(pr, &worktree, reason)?;
         }
+        let repeated = merged
+            .as_ref()
+            .err()
+            .is_some_and(|reason| self.merge_failed_again(pr, reason));
         match merged {
             Ok(url) => {
+                let _ = std::fs::remove_file(review::side_file(&self.journal, "merge-error", pr.id.0));
                 if let Some(ticket) = pr.ticket.as_deref().filter(|_| !url.is_empty()) {
                     self.transitions.record(ticket, Change::Link(url));
                 }
@@ -1571,7 +1592,7 @@ impl Executor {
                 if broke.is_none() {
                     for step in merged_leftovers(&self.graph, pr) {
                         if let (Some(worktree), Some(branch)) = (&step.worktree, &step.branch) {
-                            review::discard(Path::new(worktree), branch);
+                            review::discard(Path::new(worktree), &root, branch);
                         }
                     }
                 }
@@ -1582,6 +1603,30 @@ impl Executor {
                     node: pr.id.0,
                     success: true,
                 });
+            }
+            // The same failure again and again: no more retries at each tick, the supervisor looks
+            // at it once, then the step fails and its item goes to the person.
+            Err(reason) if repeated => {
+                self.log_line(&format!(
+                    "[autonomy] node {} does not merge, {MERGE_REPEATS} times on: {reason}",
+                    pr.id.0
+                ));
+                if self.supervised(pr.id) {
+                    self.graph.finish(
+                        pr.id,
+                        false,
+                        Self::run_of(pr, session, &format!("does not merge: {reason}")),
+                    )?;
+                    self.publish(&Event::TaskFinished {
+                        node: pr.id.0,
+                        success: false,
+                    });
+                } else {
+                    let event = SupervisorEvent::MergeConflict {
+                        files: vec![reason.clone()],
+                    };
+                    self.call_supervisor(pr, session, event, &reason)?;
+                }
             }
             // A conflict goes back to the agent of the item, in its worktree, once: it knows the
             // intent of its change, a supervisor only sees the files.
@@ -1672,9 +1717,124 @@ impl Executor {
         }
         Ok(review::merge(
             worktree,
+            &self.root_of(pr),
             Self::pr_title(pr).as_deref(),
             Self::pr_body(pr).as_deref(),
         ))
+    }
+
+    /// Notes that the merge of `pr` failed on `reason`; whether it failed on it
+    /// [`MERGE_REPEATS`] times in a row.
+    fn merge_failed_again(&self, pr: &TaskNode, reason: &str) -> bool {
+        let file = review::side_file(&self.journal, "merge-error", pr.id.0);
+        let before = std::fs::read_to_string(&file).unwrap_or_default();
+        let count = before
+            .split_once('\n')
+            .filter(|(_, last)| *last == reason)
+            .and_then(|(count, _)| count.parse::<u32>().ok())
+            .unwrap_or(0)
+            + 1;
+        let _ = std::fs::write(&file, format!("{count}\n{reason}"));
+        count >= MERGE_REPEATS
+    }
+
+    /// The worktree of the step `node` was removed (a cleanup by hand): its branch brings it back
+    /// in place; the branch when it is gone too, and the step is lost.
+    fn worktree_lost(&self, node: &TaskNode) -> Option<String> {
+        let (path, branch) = (node.worktree.as_deref()?, node.branch.as_deref()?);
+        let path = Path::new(path);
+        (!path.is_dir() && !review::restore_worktree(&self.root_of(node), path, branch))
+            .then(|| branch.to_owned())
+    }
+
+    /// The worktree of `pr` and its branch are gone: a step whose archive brings nothing more to
+    /// the main branch, or whose proofs pass on it, is satisfied by it; else the person relaunches
+    /// or abandons it from « À toi ».
+    fn lost_step(
+        &mut self,
+        pr: &TaskNode,
+        session: &str,
+        root: &Path,
+        branch: &str,
+    ) -> Result<(), tmrw_store::Error> {
+        let archive = review::archived(root, branch);
+        if archive
+            .as_deref()
+            .is_some_and(|archive| review::brings_nothing_to(root, archive))
+        {
+            return self.satisfied_by_main(pr, session);
+        }
+        let mission = Self::mission_of(pr);
+        let ledger = MissionLedger::open(&self.journal)?;
+        let proven = self
+            .criteria(pr)
+            .iter()
+            .any(|criterion| criterion.proof_command.is_some())
+            && review::run_proofs(&ledger, &mission, self.criteria(pr), root, &self.proof_env())
+                .is_ok_and(|failed| failed.is_empty());
+        if proven {
+            return self.satisfied_by_main(pr, session);
+        }
+        self.log_line(&format!(
+            "[autonomy] node {}: {} and its branch {branch} too",
+            pr.id.0,
+            review::WORKTREE_MISSING
+        ));
+        let id = crate::session::uuid();
+        let now = now_secs() * 1000;
+        let archive = archive
+            .map(|name| format!(" Une archive existe : {name}."))
+            .unwrap_or_default();
+        Journal::open(&self.journal)?.record_inbox(&InboxEntry {
+            id: id.clone(),
+            session: SessionId(pr.session_id.clone().unwrap_or_default()),
+            project: root.to_string_lossy().into_owned(),
+            kind: InboxKind::Question,
+            question: json!({
+                "text": format!(
+                    "Le travail de l'étape « {} » a disparu (worktree supprimé) : relancer l'étape ou l'abandonner ?{archive}",
+                    Self::subject_of(pr)
+                ),
+                "options": [RELAUNCH, ABANDON],
+                "lost": branch,
+                "mission": mission,
+                "node": pr.id.0,
+            }),
+            recommendation: Some(json!(RELAUNCH)),
+            reversible: true,
+            due_at: None,
+            state: InboxState::Pending,
+            answer: None,
+            settled_by: None,
+            created_at: now,
+            updated_at: now,
+        })?;
+        std::fs::write(review::side_file(&self.journal, "ask", pr.id.0), id)?;
+        self.graph.wait_for_decision(pr.id)
+    }
+
+    /// The person answered for the step `node` whose work disappeared: relaunched from the main
+    /// branch in a new worktree, or abandoned.
+    fn settle_lost(&mut self, node: &TaskNode, branch: &str, choice: Option<&str>) {
+        let _ = std::fs::remove_file(review::side_file(&self.journal, "merge-error", node.id.0));
+        let session = node.session_id.clone().unwrap_or_default();
+        let relaunched = choice != Some(ABANDON)
+            && node.worktree.as_deref().is_some_and(|worktree| {
+                review::renew_worktree(&self.root_of(node), Path::new(worktree), branch).is_ok()
+            });
+        if relaunched {
+            let _ = self.graph.requeue(node.id);
+            return;
+        }
+        let _ = self.graph.finish(
+            node.id,
+            false,
+            Self::run_of(node, &session, "abandoned: the work of the step disappeared"),
+        );
+        self.publish(&Event::TaskFinished {
+            node: node.id.0,
+            success: false,
+        });
     }
 
     fn log_line(&self, line: &str) {
@@ -2247,7 +2407,7 @@ impl Executor {
         self.graph
             .finish(pr.id, true, Self::run_of(pr, session, "satisfied by main"))?;
         if let (Some(worktree), Some(branch)) = (&pr.worktree, &pr.branch) {
-            review::discard(Path::new(worktree), branch);
+            review::discard(Path::new(worktree), &self.root_of(pr), branch);
         }
         if let Some(ticket) = pr.ticket.as_deref()
             && last_pr(&self.graph, pr)
@@ -2539,11 +2699,15 @@ impl Executor {
                 updated_at: now_secs() * 1000,
                 ..entry.clone()
             });
-            let granted = entry
+            let choice = entry
                 .answer
                 .as_ref()
-                .and_then(|answer| answer["choice"].as_str())
-                .is_none_or(|choice| choice == GRANT);
+                .and_then(|answer| answer["choice"].as_str());
+            if let Some(branch) = entry.question["lost"].as_str() {
+                self.settle_lost(&node, branch, choice);
+                continue;
+            }
+            let granted = choice.is_none_or(|choice| choice == GRANT);
             if granted {
                 let _ = std::fs::write(review::side_file(&self.journal, "grant", node.id.0), "");
                 let _ = self.graph.requeue(node.id);
@@ -3083,6 +3247,10 @@ impl Executor {
     fn launch(&mut self, node: &TaskNode) -> Result<(), tmrw_store::Error> {
         self.federation.forget(node.id);
         let id = crate::session::uuid();
+        if let Some(branch) = self.worktree_lost(node) {
+            let session = node.session_id.clone().unwrap_or_default();
+            return self.lost_step(node, &session, &self.root_of(node), &branch);
+        }
         let place = self.places.remove(node.id);
         let cwd = Self::cwd_of(node, place.as_ref(), &self.root_of(node));
         let mut launch = self.spec(node, &id, cwd);
@@ -5114,11 +5282,12 @@ mod tests {
         git(&root, &["commit", "-qam", "main moved"]);
 
         // Validated: the first step merges, the item is not done while the second is not merged.
-        review::merge(&first_tree, Some("k7m2: api"), None).unwrap();
+        review::merge(&first_tree, &root, Some("k7m2: api"), None).unwrap();
         graph.finish(first, true, run(first, "merged")).unwrap();
         for left in merged_leftovers(&graph, graph.node(first).unwrap()) {
             review::discard(
                 Path::new(left.worktree.as_deref().unwrap()),
+                &root,
                 left.branch.as_deref().unwrap(),
             );
         }
@@ -5129,7 +5298,7 @@ mod tests {
         );
 
         // The second step conflicts: no merge, its node never finishes, the item is never done.
-        assert!(review::merge(&second_tree, Some("k7m2: front"), None).is_err());
+        assert!(review::merge(&second_tree, &root, Some("k7m2: front"), None).is_err());
         graph.wait_for_decision(second).unwrap();
         assert!(merged_through(&graph, |_| true).is_empty());
         assert_eq!(
@@ -5144,7 +5313,7 @@ mod tests {
             &["merge", "-q", "-X", "theirs", "main", "-m", "settle"],
         );
         std::fs::write(second_tree.join("app.ts"), "front\n").unwrap();
-        review::merge(&second_tree, Some("k7m2: front"), None).unwrap();
+        review::merge(&second_tree, &root, Some("k7m2: front"), None).unwrap();
         graph.finish(second, true, run(second, "merged")).unwrap();
         assert_eq!(merged_through(&graph, |_| true), [ticket.to_owned()]);
         let main = git(&root, &["ls-tree", "--name-only", "main"]);
