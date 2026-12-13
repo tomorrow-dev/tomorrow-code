@@ -262,7 +262,8 @@ impl Supervisor {
         let models = tmrw_core::RoleModels::new(
             config.executor_model().ok().flatten(),
             config.strong_model().ok().flatten(),
-        );
+        )
+        .with_light(config.light_model().ok().flatten());
         // `tmrw daemon run` from a project with a source of tickets pilots it: it joins the known projects.
         if super::backlog_of(&cwd).is_some() || super::tickets_source(&cwd).github().is_some() {
             let data = journal.parent().unwrap_or(std::path::Path::new("."));

@@ -4,7 +4,11 @@ export const meta = {
   phases: ['Implement', 'Verify', 'Review', 'Fix', 'Show'],
 }
 
-const model = args.model
+// Implement and Fix write the code on the build model; the review and the show of the result
+// run on the light one. A script started before the phases had models runs them all on `model`.
+const build = { model: args.model, effort: args.effort }
+const review = args.review || build
+const show = args.show || build
 // The lessons are proposed by the agent that verifies, in its own session: no session of its own.
 const learn = args.light
   ? ''
@@ -15,13 +19,13 @@ const learn = args.light
     'short steps). Never edit a skill that already exists in .tmrw/skills or elsewhere. If ' +
     'nothing is worth keeping, write nothing. Do not commit these: the engine commits them once ' +
     'the proofs are green.'
-await phase('Implement', () => agent({ prompt: args.task, model }))
+await phase('Implement', () => agent({ prompt: args.task, ...build }))
 await phase('Verify', () =>
   agent({
     prompt:
       "Run the project's checks on the work just done in this worktree. Fix what they show, " +
       'commit, and stop when they are green.' + learn,
-    model,
+    ...build,
   }),
 )
 const verdict = await phase('Review', () =>
@@ -30,7 +34,7 @@ const verdict = await phase('Review', () =>
       'Review the changes of this branch against the task below with fresh eyes, without ' +
       'changing anything. Say whether it is ready to merge and list each problem.\n\n' +
       args.task,
-    model,
+    ...review,
     schema: {
       type: 'object',
       properties: { ok: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
@@ -44,7 +48,7 @@ if (!verdict.ok) {
       prompt:
         'A cold review found these problems; fix them, run the checks, commit and stop.\n- ' +
         verdict.problems.join('\n- '),
-      model,
+      ...build,
     }),
   )
 }
@@ -72,7 +76,7 @@ try {
         'if there is one) then one plain sentence of what the person will see, without technical ' +
         'words. If nothing can be seen, write only the sentence of result. Do not commit these files: the engine commits them once the proofs are green. Stop.\n\n' +
         args.task,
-      model,
+      ...show,
     }),
   )
 } catch (e) {

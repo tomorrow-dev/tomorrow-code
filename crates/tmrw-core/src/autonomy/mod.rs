@@ -23,7 +23,7 @@ pub use planner::{
     CARD_MAX_BYTES, GoalPlan, NodeCard, PlanError, PlannedCriterion, PlannedPr, PlannedQuestion,
     choices,
 };
-pub use roles::{FAILURES_BEFORE_STRONG, ModelTier, Role, RoleModels};
+pub use roles::{BUILD_MODEL, FAILURES_BEFORE_STRONG, LIGHT_MODEL, ModelTier, Role, RoleModels};
 pub use supervisor::{
     SupervisorBrief, SupervisorDecision, SupervisorDecisionError, SupervisorEvent,
 };

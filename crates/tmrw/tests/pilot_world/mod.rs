@@ -313,6 +313,7 @@ impl World {
             "projects": { world.project().display().to_string(): { "level": "autopilot" } },
             "executorModel": "mock/m",
             "strongModel": "mock/m",
+            "lightModel": "mock/m",
             "endpoints": { "mock": { "base_url": world.model.url, "local": true, "models": ["m"] } },
             "web": { "port": web },
         });

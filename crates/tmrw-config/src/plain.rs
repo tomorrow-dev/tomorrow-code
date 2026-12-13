@@ -259,6 +259,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "lightModel",
+        l("Modèle des relectures", "Model for reviews"),
+        l(
+            "Le modèle plus rapide qui relit, planifie et montre le résultat.",
+            "The faster model that reviews, plans and shows the result.",
+        ),
+        l("Choisi pour toi", "Chosen for you"),
+        NONE,
+    ),
+    entry(
         "merge.dependencies",
         l("Nouvelle dépendance", "New dependency"),
         l(

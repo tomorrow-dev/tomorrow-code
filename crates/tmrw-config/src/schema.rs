@@ -487,7 +487,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 75] = [
+static SETTINGS: [Setting; 76] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -911,10 +911,12 @@ static SETTINGS: [Setting; 75] = [
         INHERITED,
         Localized::new("Modèle de l'exécutant", "Executor model"),
         Localized::new(
-            "Modèle des sessions qui exécutent un nœud du graphe (moyen, effort bas). Sans \
-             valeur : `sonnet`. Après deux échecs, le nœud passe au modèle fort.",
-            "Model of the sessions that run a graph node (medium, low effort). With no value: \
-             `sonnet`. After two failures the node moves to the strong model.",
+            "Modèle des phases qui écrivent le code d'un nœud du graphe (réaliser, corriger), \
+             effort haut. Sans valeur : `claude-opus-5-5`. Après deux échecs, le nœud passe au \
+             modèle fort.",
+            "Model of the phases that write the code of a graph node (implement, fix), high \
+             effort. With no value: `claude-opus-5-5`. After two failures the node moves to the \
+             strong model.",
         ),
     ),
     Setting::new(
@@ -924,10 +926,24 @@ static SETTINGS: [Setting; 75] = [
         INHERITED,
         Localized::new("Modèle fort du moteur", "Engine strong model"),
         Localized::new(
-            "Modèle du planificateur, du relecteur, des clôtures et de l'exécutant après deux \
-             échecs. Sans valeur : `opus`.",
-            "Model of the planner, the reviewer, the closings and the executor after two \
-             failures. With no value: `opus`.",
+            "Modèle de l'exécutant après deux échecs. Sans valeur : `opus`.",
+            "Model of the executor after two failures. With no value: `opus`.",
+        ),
+    ),
+    Setting::new(
+        "lightModel",
+        Group::Agents,
+        Kind::Text { default: None },
+        INHERITED,
+        Localized::new("Modèle des phases courtes", "Model of the short phases"),
+        Localized::new(
+            "Modèle du plan, de la relecture, de la démonstration du résultat, de la \
+             supervision et du juge à froid, effort bas ou moyen. Sans valeur : \
+             `claude-sonnet-5-5`. Le régler sur le modèle de l'exécutant fait tourner toutes les \
+             phases sur lui.",
+            "Model of the plan, the review, the show of the result, the supervision and the cold \
+             judge, low or medium effort. With no value: `claude-sonnet-5-5`. Set to the executor \
+             model, every phase runs on it.",
         ),
     ),
     Setting::new(

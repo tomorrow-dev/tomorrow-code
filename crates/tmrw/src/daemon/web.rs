@@ -4648,7 +4648,7 @@ pub(super) fn autonomy_level(level: &str) -> Autonomy {
 /// that tmrw does not know for a session in `root`, and logs it: a model of the catalogs, an
 /// alias of Claude Code (`opus`, `default`, `opusplan`), a model of an endpoint the config
 /// declares (`name/model`), or a model the settings name ([`ModelSettings::declares`],
-/// `executorModel`, `strongModel`) is known.
+/// `executorModel`, `strongModel`, `lightModel`) is known.
 ///
 /// [`ModelSettings::declares`]: crate::model_settings::ModelSettings::declares
 fn known_model(root: &Path, model: &str) -> Result<(), Rejected> {
@@ -4689,9 +4689,13 @@ fn declared_model(root: &Path, config_dir: &Path, model: &str) -> bool {
             .endpoints()
             .is_ok_and(|endpoints| endpoints.contains_key(endpoint))
     });
-    let named = [config.executor_model(), config.strong_model()]
-        .into_iter()
-        .any(|name| name.ok().flatten() == Some(model));
+    let named = [
+        config.executor_model(),
+        config.strong_model(),
+        config.light_model(),
+    ]
+    .into_iter()
+    .any(|name| name.ok().flatten() == Some(model));
     endpoint
         || named
         || crate::model_settings::ModelSettings::read(root, config_dir).declares(model)

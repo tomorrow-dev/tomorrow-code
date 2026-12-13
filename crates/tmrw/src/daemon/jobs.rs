@@ -1795,7 +1795,7 @@ mod tests {
                 .chain(super::super::item_script::argv(
                     "item.js",
                     "# Task",
-                    "m",
+                    &super::super::item_script::Phases::same("m"),
                     Some("tracked:/p#item:a1"),
                 ))
                 .chain(["--permission-mode=bypassPermissions".to_owned()])
@@ -1845,7 +1845,10 @@ mod tests {
             args: ["--account=perso".to_owned()]
                 .into_iter()
                 .chain(super::super::item_script::argv(
-                    "item.js", "# Task", "m", None,
+                    "item.js",
+                    "# Task",
+                    &super::super::item_script::Phases::same("m"),
+                    None,
                 ))
                 .chain(["--permission-mode=bypassPermissions".to_owned()])
                 .collect(),

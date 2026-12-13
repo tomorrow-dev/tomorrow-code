@@ -294,7 +294,7 @@ Executor model
 - Default: none
 - Scopes: user, project, objective
 
-Model of the sessions that run a graph node (medium, low effort). With no value: `sonnet`. After two failures the node moves to the strong model.
+Model of the phases that write the code of a graph node (implement, fix), high effort. With no value: `claude-opus-5-5`. After two failures the node moves to the strong model.
 
 ### `strongModel`
 
@@ -304,7 +304,17 @@ Engine strong model
 - Default: none
 - Scopes: user, project, objective
 
-Model of the planner, the reviewer, the closings and the executor after two failures. With no value: `opus`.
+Model of the executor after two failures. With no value: `opus`.
+
+### `lightModel`
+
+Model of the short phases
+
+- Type: a text
+- Default: none
+- Scopes: user, project, objective
+
+Model of the plan, the review, the show of the result, the supervision and the cold judge, low or medium effort. With no value: `claude-sonnet-5-5`. Set to the executor model, every phase runs on it.
 
 ### `merge.dependencies`
 

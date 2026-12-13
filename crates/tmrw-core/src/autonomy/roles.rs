@@ -1,5 +1,14 @@
-//! The model each role of the engine runs on: a medium executor at low effort, the strong model
-//! for the planner, the reviewer and the closings, and for an executor that failed twice.
+//! The model each role of the engine runs on: the executor (Implement, Fix) on Opus at high
+//! effort, the short phases (the plan, the review, the show of the result, the supervision, the
+//! cold judge) on the light model, Sonnet, and the strong model for an executor that failed twice.
+//! `lightModel` set to the executor model runs every phase on it again.
+
+/// The model of the executor when the settings name none: the phases that write the code.
+pub const BUILD_MODEL: &str = "claude-opus-5-5";
+
+/// The model of the short phases when the settings name none (`lightModel`): they read and judge,
+/// they do not write the code, and they cost about a third of the build model per call.
+pub const LIGHT_MODEL: &str = "claude-sonnet-5-5";
 
 /// Failed attempts of a node after which its executor moves to the strong model.
 pub const FAILURES_BEFORE_STRONG: u32 = 2;
@@ -11,6 +20,8 @@ pub enum Role {
     Executor,
     Reviewer,
     Closing,
+    /// The phase that launches the app and captures what the item changed.
+    Show,
 }
 
 /// A model and the effort it runs at.
@@ -25,6 +36,7 @@ pub struct ModelTier {
 pub struct RoleModels {
     executor: String,
     strong: String,
+    light: String,
     promoted: bool,
 }
 
@@ -37,10 +49,20 @@ impl Default for RoleModels {
 impl RoleModels {
     pub fn new(executor: Option<&str>, strong: Option<&str>) -> Self {
         Self {
-            executor: executor.unwrap_or("sonnet").into(),
+            executor: executor.unwrap_or(BUILD_MODEL).into(),
             strong: strong.unwrap_or("opus").into(),
+            light: LIGHT_MODEL.into(),
             promoted: false,
         }
+    }
+
+    /// These models, with `light` for the short phases when the settings name one.
+    #[must_use]
+    pub fn with_light(mut self, light: Option<&str>) -> Self {
+        if let Some(light) = light {
+            self.light = light.into();
+        }
+        self
     }
 
     /// These models, with the ones a project names for itself where it does.
@@ -49,6 +71,7 @@ impl RoleModels {
         Self {
             executor: executor.map_or_else(|| self.executor.clone(), Into::into),
             strong: strong.map_or_else(|| self.strong.clone(), Into::into),
+            light: self.light.clone(),
             promoted: self.promoted,
         }
     }
@@ -69,15 +92,19 @@ impl RoleModels {
         match role {
             Role::Executor if failures < FAILURES_BEFORE_STRONG && !self.promoted => ModelTier {
                 model: self.executor.clone(),
-                effort: "low",
+                effort: "high",
             },
             Role::Executor => ModelTier {
                 model: self.strong.clone(),
-                effort: "medium",
+                effort: "high",
             },
             Role::Planner | Role::Reviewer | Role::Closing => ModelTier {
-                model: self.strong.clone(),
-                effort: "high",
+                model: self.light.clone(),
+                effort: "medium",
+            },
+            Role::Show => ModelTier {
+                model: self.light.clone(),
+                effort: "low",
             },
         }
     }
@@ -93,24 +120,37 @@ mod tests {
         assert_eq!(models.tier(Role::Executor, 0).model, "haiku");
         assert_eq!(models.tier(Role::Executor, 1).model, "haiku");
         assert_eq!(models.tier(Role::Executor, 2).model, "sonnet");
-        assert_eq!(models.tier(Role::Planner, 0).model, "sonnet");
+        assert_eq!(models.tier(Role::Planner, 0).model, LIGHT_MODEL);
         assert_eq!(
             RoleModels::default().tier(Role::Executor, 0).model,
-            "sonnet"
+            BUILD_MODEL
         );
         let own = RoleModels::default().overridden(Some("haiku"), Some("haiku"));
-        assert_eq!(own.tier(Role::Planner, 0).model, "haiku");
         assert_eq!(own.tier(Role::Executor, 5).model, "haiku");
-        assert_eq!(
-            RoleModels::default()
-                .overridden(None, None)
-                .tier(Role::Planner, 0)
-                .model,
-            "opus"
-        );
         let mut models = RoleModels::default();
         models.promote_executor(true);
         assert_eq!(models.tier(Role::Executor, 0).model, "opus");
-        assert_eq!(models.executor_model(), "sonnet");
+        assert_eq!(models.executor_model(), BUILD_MODEL);
+    }
+
+    #[test]
+    fn the_build_phases_run_on_opus_high_and_the_short_ones_on_sonnet_unless_set_back() {
+        let models = RoleModels::default();
+        let build = models.tier(Role::Executor, 0);
+        assert_eq!(
+            (build.model.as_str(), build.effort),
+            ("claude-opus-5-5", "high")
+        );
+        for role in [Role::Planner, Role::Reviewer, Role::Closing, Role::Show] {
+            let tier = models.tier(role, 0);
+            assert_eq!(tier.model, "claude-sonnet-5-5", "{role:?}");
+            assert_ne!(tier.effort, "high", "{role:?}");
+        }
+        assert_eq!(models.tier(Role::Show, 0).effort, "low");
+        // `lightModel` set to the build model runs every phase on it, as before.
+        let back = RoleModels::default().with_light(Some("claude-opus-5-5"));
+        for role in [Role::Planner, Role::Reviewer, Role::Closing, Role::Show] {
+            assert_eq!(back.tier(role, 0).model, "claude-opus-5-5", "{role:?}");
+        }
     }
 }

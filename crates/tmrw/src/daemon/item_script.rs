@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
+use tmrw_core::ModelTier;
 
 /// What `tmrw workflow` reads as the built-in script of an item.
 pub const BUILTIN: &str = "builtin:item";
@@ -188,8 +189,37 @@ pub fn is_light(task: &str) -> bool {
     files.clone().next().is_some() && files.clone().count() <= 2 && !files.clone().any(is_screen)
 }
 
-/// The command line, after the options of the client, that runs `script` on `task` with `model`.
-pub fn argv(script: &str, task: &str, model: &str, item: Option<&str>) -> Vec<String> {
+/// The model and effort of each phase of the item script.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Phases {
+    /// Implement and Fix: the phases that write the code.
+    pub build: ModelTier,
+    pub review: ModelTier,
+    /// The show of the result: launch the app, capture it.
+    pub show: ModelTier,
+}
+
+impl Phases {
+    /// Every phase on `model`, at its usual effort.
+    #[cfg(test)]
+    pub fn same(model: &str) -> Self {
+        let tier = |effort| ModelTier {
+            model: model.to_owned(),
+            effort,
+        };
+        Self {
+            build: tier("high"),
+            review: tier("medium"),
+            show: tier("low"),
+        }
+    }
+}
+
+/// The command line, after the options of the client, that runs `script` on `task` with the
+/// models of `phases`. `model` and `effort` stay those of the build, for the scripts written
+/// before the phases had models of their own.
+pub fn argv(script: &str, task: &str, phases: &Phases, item: Option<&str>) -> Vec<String> {
+    let tier = |tier: &ModelTier| json!({ "model": tier.model, "effort": tier.effort });
     let visual = is_ui(task);
     // The browser is downloaded while the item is worked on, for its Show phase.
     let browser = if visual {
@@ -201,14 +231,132 @@ pub fn argv(script: &str, task: &str, model: &str, item: Option<&str>) -> Vec<St
         "workflow".to_owned(),
         script.to_owned(),
         "--args".to_owned(),
-        json!({ "task": task, "model": model, "proof": proof_dir(item), "light": is_light(task), "visual": visual, "browser": browser })
-            .to_string(),
+        json!({
+            "task": task,
+            "model": phases.build.model,
+            "effort": phases.build.effort,
+            "review": tier(&phases.review),
+            "show": tier(&phases.show),
+            "proof": proof_dir(item),
+            "light": is_light(task),
+            "visual": visual,
+            "browser": browser,
+        })
+        .to_string(),
     ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use futures::future::BoxFuture;
+    use serde_json::Value;
+    use std::sync::Mutex;
+
+    /// The agents of a run of the default script: their options, in order, each answered by
+    /// `answer` from its phase.
+    struct Played {
+        calls: Mutex<Vec<Value>>,
+        phase: Mutex<String>,
+        answer: fn(&str) -> Result<Value, String>,
+    }
+
+    impl tmrw_repl::AgentRunner for Played {
+        fn agent(&self, options: Value) -> BoxFuture<'_, Result<Value, String>> {
+            let phase = self.phase.lock().unwrap().clone();
+            let mut options = options;
+            options["phase"] = Value::String(phase.clone());
+            self.calls.lock().unwrap().push(options);
+            let answer = (self.answer)(&phase);
+            Box::pin(async move { answer })
+        }
+
+        fn phase(&self, title: String) {
+            *self.phase.lock().unwrap() = title;
+        }
+    }
+
+    /// Runs the default script on `args`, each agent answered by `answer`: the calls and the
+    /// result (or the error) of the run.
+    fn play(args: Value, answer: fn(&str) -> Result<Value, String>) -> (Vec<Value>, String) {
+        let script = tmrw_repl::Workflow::parse(DEFAULT).unwrap();
+        let played = Played {
+            calls: Mutex::new(Vec::new()),
+            phase: Mutex::new(String::new()),
+            answer,
+        };
+        let output = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(script.run(&args, &played, &tmrw_repl::StopSignal::new()))
+            .unwrap();
+        let end = output
+            .error()
+            .map(|error| format!("error: {error}"))
+            .unwrap_or_else(|| output.result().unwrap_or(output.stdout()).to_owned());
+        (played.calls.into_inner().unwrap(), end)
+    }
+
+    /// The arguments the engine gives the script, `extra` over them.
+    fn args_with(extra: Value) -> Value {
+        let argv = argv(
+            BUILTIN,
+            "# Task\nDo it",
+            &Phases {
+                build: ModelTier {
+                    model: "claude-opus-5-5".into(),
+                    effort: "high",
+                },
+                review: ModelTier {
+                    model: "claude-sonnet-5-5".into(),
+                    effort: "medium",
+                },
+                show: ModelTier {
+                    model: "claude-sonnet-5-5".into(),
+                    effort: "low",
+                },
+            },
+            None,
+        );
+        let mut args: Value = serde_json::from_str(&argv[3]).unwrap();
+        for (key, value) in extra.as_object().unwrap() {
+            args[key] = value.clone();
+        }
+        args
+    }
+
+    #[test]
+    fn implement_and_fix_run_on_the_build_model_review_and_show_on_the_light_one() {
+        let (calls, _) = play(
+            args_with(json!({ "visual": true, "browser": true })),
+            |phase| {
+                Ok(match phase {
+                    "Review" => json!({ "ok": false, "problems": ["a bug"] }),
+                    _ => json!("done"),
+                })
+            },
+        );
+        let tier = |call: &Value| {
+            (
+                call["phase"].as_str().unwrap().to_owned(),
+                call["model"].as_str().unwrap_or_default().to_owned(),
+                call["effort"].as_str().unwrap_or_default().to_owned(),
+            )
+        };
+        for call in &calls {
+            let (phase, model, effort) = tier(call);
+            let expected = match phase.as_str() {
+                "Implement" | "Verify" | "Fix" => ("claude-opus-5-5", "high"),
+                "Review" => ("claude-sonnet-5-5", "medium"),
+                "Show" => ("claude-sonnet-5-5", "low"),
+                other => panic!("unknown phase {other}"),
+            };
+            assert_eq!((model.as_str(), effort.as_str()), expected, "{phase}");
+        }
+        assert!(calls.iter().any(|call| call["phase"] == "Show"));
+        assert!(calls.iter().any(|call| call["phase"] == "Fix"));
+    }
 
     #[test]
     fn the_project_script_wins_over_the_user_one_and_the_built_in() {

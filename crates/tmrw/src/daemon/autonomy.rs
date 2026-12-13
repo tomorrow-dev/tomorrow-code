@@ -356,7 +356,10 @@ impl Executor {
                 });
             let tuning = self.productivity().tuning(
                 self.models.executor_model(),
-                &self.models.tier(tmrw_core::Role::Planner, 0).model,
+                &self
+                    .models
+                    .tier(tmrw_core::Role::Executor, tmrw_core::FAILURES_BEFORE_STRONG)
+                    .model,
             );
             self.admission = self.admission.with_cut(tuning.cut);
             self.models.promote_executor(tuning.promote_executor);
@@ -3747,10 +3750,12 @@ impl Executor {
         let config = tmrw_config::Config::load(root, dirs.config());
         let vars: std::collections::HashMap<String, String> = std::env::vars().collect();
         let settings = crate::model_settings::ModelSettings::read_in(root, dirs.config(), &vars);
-        self.models.overridden(
-            executor_of(config.executor_model().ok().flatten(), &vars, &settings).as_deref(),
-            config.strong_model().ok().flatten(),
-        )
+        self.models
+            .overridden(
+                executor_of(config.executor_model().ok().flatten(), &vars, &settings).as_deref(),
+                config.strong_model().ok().flatten(),
+            )
+            .with_light(config.light_model().ok().flatten())
     }
 
     /// Whether a delivery of `node` that adds a dependency merges by itself
@@ -3800,6 +3805,23 @@ impl Executor {
                         .map(|part| part.trim_start_matches('@').to_owned())
                         .any(|part| words.contains(&part.as_str()))
             })
+    }
+
+    /// The model and effort of each phase of the item script of `node`: `build` (Implement, Fix)
+    /// on the executor's model at its effort, the review and the show of the result on the light
+    /// model.
+    fn phases(&self, node: &TaskNode, build: String) -> super::item_script::Phases {
+        let models = self.models_of(&self.root_of(node));
+        let failures = review::Failures::of(&self.journal, node.id.0).count();
+        let effort = models.tier(tmrw_core::Role::Executor, failures).effort;
+        super::item_script::Phases {
+            build: tmrw_core::ModelTier {
+                model: build,
+                effort,
+            },
+            review: models.tier(tmrw_core::Role::Reviewer, 0),
+            show: models.tier(tmrw_core::Role::Show, 0),
+        }
     }
 
     /// The model the executor of `node` runs on now: the one a supervisor raised it to, else the
@@ -4030,12 +4052,15 @@ impl Executor {
         let mut prompt = node.title.clone();
         let mut workflow = false;
         if node.kind == NodeKind::Plan {
+            let tier = self
+                .models_of(&self.root_of(node))
+                .tier(tmrw_core::Role::Planner, 0);
             args.extend([
                 "-p".to_owned(),
                 "--model".to_owned(),
-                self.models_of(&self.root_of(node))
-                    .tier(tmrw_core::Role::Planner, 0)
-                    .model,
+                tier.model,
+                "--effort".to_owned(),
+                tier.effort.to_owned(),
                 "--json-schema".to_owned(),
                 GoalPlan::schema().to_string(),
                 "-o".to_owned(),
@@ -4058,12 +4083,15 @@ impl Executor {
         }
         match node.kind {
             NodeKind::Supervision => {
+                let tier = self
+                    .models_of(&self.root_of(node))
+                    .tier(tmrw_core::Role::Closing, 0);
                 args.extend([
                     "-p".to_owned(),
                     "--model".to_owned(),
-                    self.models_of(&self.root_of(node))
-                        .tier(tmrw_core::Role::Closing, 0)
-                        .model,
+                    tier.model,
+                    "--effort".to_owned(),
+                    tier.effort.to_owned(),
                     "--json-schema".to_owned(),
                     SupervisorDecision::schema().to_string(),
                     "-o".to_owned(),
@@ -4096,7 +4124,7 @@ impl Executor {
                 args.extend(super::item_script::argv(
                     &script,
                     &task,
-                    &model,
+                    &self.phases(node, model),
                     node.ticket.as_deref(),
                 ));
                 // Nobody answers in a worktree: the sessions start in the mode of the level of
@@ -4114,8 +4142,15 @@ impl Executor {
             }
             NodeKind::Review => {
                 let criteria = self.criteria(node);
+                let tier = self
+                    .models_of(&self.root_of(node))
+                    .tier(tmrw_core::Role::Reviewer, 0);
                 args.extend([
                     "-p".to_owned(),
+                    "--model".to_owned(),
+                    tier.model,
+                    "--effort".to_owned(),
+                    tier.effort.to_owned(),
                     "-o".to_owned(),
                     review::side_file(&self.journal, "review", node.id.0)
                         .to_string_lossy()
@@ -5656,7 +5691,7 @@ mod tests {
     }
 
     #[test]
-    fn the_model_of_the_settings_runs_every_session_of_an_item() {
+    fn the_model_of_the_settings_writes_the_code_and_the_light_model_judges_it() {
         let project = tempfile::tempdir().unwrap();
         let tmrw = tempfile::tempdir().unwrap();
         std::fs::write(tmrw.path().join("tmrw.jsonc"), r#"{ "model": "opus" }"#).unwrap();
@@ -5669,12 +5704,23 @@ mod tests {
         let executor = executor_of(None, &vars, &settings);
         assert_eq!(executor.as_deref(), Some("opus"));
         let models = tmrw_core::RoleModels::default().overridden(executor.as_deref(), None);
+        assert_eq!(models.tier(tmrw_core::Role::Executor, 0).model, "opus");
         for role in [
-            tmrw_core::Role::Executor,
+            tmrw_core::Role::Planner,
             tmrw_core::Role::Reviewer,
             tmrw_core::Role::Closing,
+            tmrw_core::Role::Show,
         ] {
-            assert_eq!(models.tier(role, 0).model, "opus", "{role:?}");
+            assert_eq!(
+                models.tier(role, 0).model,
+                tmrw_core::LIGHT_MODEL,
+                "{role:?}"
+            );
+        }
+        // `lightModel` set back to the model of the settings: every session runs on it again.
+        let back = models.with_light(executor.as_deref());
+        for role in [tmrw_core::Role::Reviewer, tmrw_core::Role::Closing] {
+            assert_eq!(back.tier(role, 0).model, "opus", "{role:?}");
         }
         let mut subagents = vars.clone();
         subagents.insert("CLAUDE_CODE_SUBAGENT_MODEL".into(), "haiku".into());

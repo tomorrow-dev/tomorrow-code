@@ -715,6 +715,7 @@ struct Settings {
     progress_interval: Result<Option<u64>, ConfigError>,
     executor_model: Result<Option<String>, ConfigError>,
     strong_model: Result<Option<String>, ConfigError>,
+    light_model: Result<Option<String>, ConfigError>,
     guard_profile: Result<Option<String>, ConfigError>,
     merge_dependencies: Result<Option<bool>, ConfigError>,
     ssh_command: Result<Option<String>, ConfigError>,
@@ -805,6 +806,7 @@ impl Settings {
             },
             executor_model: Self::model_from(file, &value["executorModel"], "executorModel"),
             strong_model: Self::model_from(file, &value["strongModel"], "strongModel"),
+            light_model: Self::model_from(file, &value["lightModel"], "lightModel"),
             guard_profile: match &value["guardProfile"] {
                 Value::Null => Ok(None),
                 Value::String(profile) if matches!(profile.as_str(), "fast" | "safe") => {
@@ -1509,6 +1511,18 @@ impl Config {
     pub fn strong_model(&self) -> Result<Option<&str>, &ConfigError> {
         for layer in &self.layers {
             if let Some(name) = layer.settings()?.strong_model.as_ref()? {
+                return Ok(Some(name.as_str()));
+            }
+        }
+        Ok(None)
+    }
+
+    /// `lightModel` of the nearest file that sets it: the model of the short phases of the pilot
+    /// (the plan, the review, the show of the result, the supervision, the cold judge); `None`
+    /// leaves it to the engine.
+    pub fn light_model(&self) -> Result<Option<&str>, &ConfigError> {
+        for layer in &self.layers {
+            if let Some(name) = layer.settings()?.light_model.as_ref()? {
                 return Ok(Some(name.as_str()));
             }
         }
