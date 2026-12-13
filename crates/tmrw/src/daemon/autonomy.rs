@@ -4897,9 +4897,26 @@ fn close_questions(journal: &Path, pr: NodeId) {
     }
 }
 
+/// The PR node a review or a supervision node decides for, from its title.
+fn decided_by(node: &TaskNode) -> Option<i64> {
+    match node.kind {
+        NodeKind::Review => review::reviewed(&node.title),
+        NodeKind::Supervision => node
+            .title
+            .lines()
+            .next()?
+            .strip_prefix(SUPERVISION_OF)?
+            .trim()
+            .parse()
+            .ok(),
+        _ => None,
+    }
+}
+
 /// The PR nodes waiting for a decision that no longer waits for anyone, each with the kind of
-/// question it had (`merge` when none is left): no open question of it in the inbox, and no
-/// review nor supervision of its ticket still running that would decide for it.
+/// question it had (`merge` when none is left): no open question of it in the inbox, no review
+/// nor supervision of it still running that would decide for it, nor a plan of its ticket. The
+/// review of another step of the ticket decides nothing for it.
 fn lost_waits(graph: &TaskGraph, journal: &Path) -> Vec<(NodeId, &'static str)> {
     let store = Journal::open(journal).ok();
     let open = |side: &Path| {
@@ -4917,10 +4934,14 @@ fn lost_waits(graph: &TaskGraph, journal: &Path) -> Vec<(NodeId, &'static str)> 
         .filter(|node| node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision)
         .filter(|node| {
             !graph.nodes().any(|other| {
-                other.kind != NodeKind::Pr
-                    && other.ticket.is_some()
-                    && other.ticket == node.ticket
-                    && !matches!(other.state, NodeState::Done | NodeState::Failed)
+                !matches!(other.state, NodeState::Done | NodeState::Failed)
+                    && match other.kind {
+                        NodeKind::Review | NodeKind::Supervision => {
+                            decided_by(other) == Some(node.id.0)
+                        }
+                        NodeKind::Plan => other.ticket.is_some() && other.ticket == node.ticket,
+                        _ => false,
+                    }
             })
         })
         .filter_map(|node| {
@@ -5067,10 +5088,29 @@ mod tests {
         entry.state = InboxState::Cancelled;
         journal.record_inbox(&entry).unwrap();
         assert_eq!(lost_waits(&graph, &path), [(pr, "merge")]);
-        let review = node(&mut graph, NodeKind::Review, ticket);
+        let other = node(&mut graph, NodeKind::Pr, ticket);
+        let review_of = |graph: &mut TaskGraph, pr: NodeId| {
+            graph
+                .add(NewNode {
+                    kind: NodeKind::Review,
+                    title: review::review_title(pr.0, "scope"),
+                    ticket: Some(ticket.to_owned()),
+                    depends_on: vec![],
+                    branch: None,
+                    worktree: None,
+                })
+                .unwrap()
+        };
+        review_of(&mut graph, other);
+        assert_eq!(
+            lost_waits(&graph, &path),
+            [(pr, "merge")],
+            "the review of another step of the ticket decides nothing for it"
+        );
+        let review = review_of(&mut graph, pr);
         assert!(
             lost_waits(&graph, &path).is_empty(),
-            "a review decides for it"
+            "its own review decides for it"
         );
         graph.finish(review, true, run(review, "exited")).unwrap();
         assert_eq!(lost_waits(&graph, &path), [(pr, "merge")]);

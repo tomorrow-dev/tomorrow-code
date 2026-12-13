@@ -234,9 +234,23 @@ impl Bench {
         let node = self.node(node);
         let id = Self::item_of(&node);
         let agent = self.agents.get(&id).copied().unwrap_or(Agent::Commits);
-        let tree = PathBuf::from(node.worktree.unwrap());
+        let tree = PathBuf::from(node.worktree.clone().unwrap());
         if agent != Agent::Crashes {
             std::fs::write(tree.join(format!("{id}.txt")), work_of(&id)).unwrap();
+            // A later step of the item brings work of its own, not the first step's again.
+            let before = self
+                .executor
+                .graph
+                .nodes()
+                .filter(|other| {
+                    other.kind == NodeKind::Pr
+                        && other.ticket == node.ticket
+                        && other.id.0 < node.id.0
+                })
+                .count();
+            if before > 0 {
+                std::fs::write(tree.join(format!("{id}-{before}.txt")), work_of(&id)).unwrap();
+            }
         }
         if agent == Agent::Captures {
             let folder = tree.join(super::super::item_script::proof_dir(node.ticket.as_deref()));
@@ -282,6 +296,9 @@ impl Bench {
     /// One beat of the daemon past the sessions: the decisions taken, the backlog settled.
     fn beat(&mut self) {
         self.executor.graph = TaskGraph::open(&self.journal).unwrap();
+        Planning::new(&mut self.executor.graph, &self.journal)
+            .settle_moot(now_secs() * 1000)
+            .unwrap();
         self.executor.let_go_closed();
         self.executor.revive_lost_waits();
         self.executor.settle_merges();
@@ -353,6 +370,31 @@ impl Bench {
             Agent::Crashes => self.end(node, false, Some("exit 1: the model died")),
             _ => self.end(node, false, None),
         }
+    }
+
+    /// The pilot of the project is « Je valide »: every merge waits for the person.
+    fn validate_by_hand(&self) {
+        super::super::autopilot::ModesFile::new(self.journal.parent().unwrap())
+            .set_pilot(
+                &self.root.display().to_string(),
+                tmrw_web_types::Pilot::Validate,
+            )
+            .unwrap();
+    }
+
+    /// The merge questions waiting in « À toi », by the node they ask for, with their ids.
+    fn merge_questions(&self) -> Vec<(i64, String)> {
+        let mut asked: Vec<(i64, String)> = Journal::open(&self.journal)
+            .unwrap()
+            .inbox_pending(0, 500)
+            .unwrap()
+            .entries
+            .into_iter()
+            .filter(|entry| entry.kind == InboxKind::Merge)
+            .map(|entry| (entry.question["node"].as_i64().unwrap_or(0), entry.id))
+            .collect();
+        asked.sort();
+        asked
     }
 
     fn on_main(&self, id: &str) -> bool {
@@ -819,6 +861,59 @@ async fn a_question_on_one_item_holds_only_that_item() {
         stops.iter().any(|(_, stop)| stop.is_some()),
         "a question of the project: {stops:?}"
     );
+}
+
+/// 14. Two steps of an item wait for the person's merge while another step of it is under review
+/// (khto, steps 3 and 8): each has its own question in « À toi », none replaces the other, and
+/// each merge answered delivers the item.
+#[test]
+fn each_step_waiting_for_its_merge_has_its_own_question() {
+    let mut bench = Bench::new();
+    bench.validate_by_hand();
+    let id = bench.item("Three steps", &[]);
+    let first = bench.file(&id);
+    let second = bench.file(&id);
+    let third = bench.file(&id);
+    bench.run_started(first);
+    bench.run_started(second);
+    bench.work(third);
+    let review = bench
+        .executor
+        .graph
+        .add(NewNode {
+            kind: NodeKind::Review,
+            title: review::review_title(third.0, "scope"),
+            ticket: Some(bench.ticket(&id)),
+            depends_on: vec![],
+            branch: None,
+            worktree: None,
+        })
+        .unwrap();
+    bench.launch(review);
+    bench.beat();
+    let asked = bench.merge_questions();
+    assert_eq!(
+        asked.iter().map(|(node, _)| *node).collect::<Vec<_>>(),
+        [first.0, second.0],
+        "one question per step"
+    );
+    bench.beat();
+    bench.beat();
+    assert_eq!(bench.merge_questions(), asked, "the same questions, kept");
+    let journal = Journal::open(&bench.journal).unwrap();
+    for (_, question) in &asked {
+        let entry = journal.inbox_entry(question).unwrap().unwrap();
+        journal
+            .record_inbox(&InboxEntry {
+                state: InboxState::Settled,
+                answer: Some(json!({ "choice": "merge" })),
+                ..entry
+            })
+            .unwrap();
+    }
+    bench.beat();
+    assert_eq!(bench.node(first).state, NodeState::Done);
+    assert_eq!(bench.node(second).state, NodeState::Done);
 }
 
 #[path = "framing_scenarios.rs"]

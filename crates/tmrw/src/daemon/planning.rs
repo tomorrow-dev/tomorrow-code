@@ -339,7 +339,8 @@ impl<'a> Planning<'a> {
 struct Moot;
 
 impl Moot {
-    /// What a newer attempt asks again: the project, the kind, the mission and the text.
+    /// What a newer attempt asks again: the project, the kind, the mission and the text; and the
+    /// step a decision is about, since the steps of a ticket ask the same words each for itself.
     fn key(entry: &InboxEntry) -> String {
         let question = &entry.question;
         let text = [&question["mission"], &question["text"], &question["notice"]]
@@ -347,7 +348,15 @@ impl Moot {
             .filter_map(serde_json::Value::as_str)
             .collect::<Vec<_>>()
             .join("\u{1f}");
-        format!("{}\u{1f}{}\u{1f}{text}", entry.kind.as_str(), entry.project)
+        let step = match entry.kind {
+            InboxKind::Notice => None,
+            _ => question["node"].as_i64(),
+        };
+        format!(
+            "{}\u{1f}{}\u{1f}{text}\u{1f}{step:?}",
+            entry.kind.as_str(),
+            entry.project
+        )
     }
 
     /// Whether `entry` is a notice about an attempt of a step that a later attempt delivered.
