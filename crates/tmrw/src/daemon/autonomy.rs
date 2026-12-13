@@ -542,9 +542,7 @@ impl Executor {
             match (off.start(), modes.night(&key)) {
                 (Some(start), _) => {
                     let _ = file.set_night(&key, Some(start));
-                    if person_needs
-                        || super::off_hours::OffHours::spent_out(spent(start), budget)
-                    {
+                    if person_needs || super::off_hours::OffHours::spent_out(spent(start), budget) {
                         spent_out.insert(root.clone());
                     }
                 }
@@ -1456,8 +1454,18 @@ impl Executor {
                 };
                 self.call_supervisor(pr, session, event, &reason)?;
             }
+            // The supervisor had its turn: the person decides, from a question in « À toi »,
+            // never from a node that waits for nothing.
             Err(reason) => {
-                self.graph.wait_for_decision(pr.id)?;
+                self.log_line(&format!(
+                    "[autonomy] node {} does not merge: {reason}",
+                    pr.id.0
+                ));
+                self.ask_merge(
+                    pr,
+                    &Self::mission_of(pr),
+                    &format!("does not merge: {reason}"),
+                )?;
                 self.publish(&Event::TaskParked {
                     node: pr.id.0,
                     reason,
@@ -1465,6 +1473,12 @@ impl Executor {
             }
         }
         Ok(())
+    }
+
+    fn log_line(&self, line: &str) {
+        if let Some(log) = &self.log {
+            log(line);
+        }
     }
 
     /// Sends `pr` back to its own session to settle a merge that failed on `reason`, the first time
@@ -1697,6 +1711,17 @@ impl Executor {
         for node in &over {
             close_merge_question(&self.journal, node.id);
         }
+        let waits: std::collections::HashSet<i64> = self
+            .graph
+            .nodes()
+            .filter(|node| node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision)
+            .map(|node| node.id.0)
+            .collect();
+        for node in recover_merge_answers(&self.journal, |id| waits.contains(&id)) {
+            self.log_line(&format!(
+                "[autonomy] node {node} waits for a merge already answered: the answer is applied"
+            ));
+        }
         let waiting: Vec<(TaskNode, String)> = self
             .graph
             .nodes()
@@ -1740,9 +1765,31 @@ impl Executor {
                 );
                 let _ = self.graph.requeue(node.id);
             } else if answered {
-                let _ = std::fs::remove_file(review::side_file(&self.journal, "merge", node.id.0));
+                let side = review::side_file(&self.journal, "merge", node.id.0);
+                let _ = std::fs::remove_file(&side);
                 let session = node.session_id.clone().unwrap_or_default();
-                let _ = self.merge(&node, &session);
+                if let Err(error) = self.merge(&node, &session) {
+                    self.log_line(&format!(
+                        "[autonomy] the merge of node {} decided by the person failed: {error}",
+                        node.id.0
+                    ));
+                    // The question comes back in « À toi » rather than leaving the node waiting
+                    // for an answer it already has.
+                    let _ = self.ask_merge(
+                        &node,
+                        &Self::mission_of(&node),
+                        &format!("did not merge: {error}"),
+                    );
+                }
+                if let Ok(Some(entry)) = journal.inbox_entry(&question)
+                    && entry.state == InboxState::Settled
+                {
+                    let _ = journal.record_inbox(&InboxEntry {
+                        state: InboxState::Applied,
+                        updated_at: now_secs() * 1000,
+                        ..entry
+                    });
+                }
                 if let Some(trust) = &self.trust {
                     trust.offer(&self.root_of(&node));
                 }
@@ -1973,6 +2020,17 @@ impl Executor {
     /// Takes the answers to the permissions asked: « OK » starts the node again with sessions that
     /// work alone in their worktree, « Plus tard » leaves it waiting.
     fn settle_grants(&mut self) {
+        let waits: std::collections::HashSet<i64> = self
+            .graph
+            .nodes()
+            .filter(|node| node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision)
+            .map(|node| node.id.0)
+            .collect();
+        for node in recover_merge_answers(&self.journal, |id| waits.contains(&id)) {
+            self.log_line(&format!(
+                "[autonomy] node {node} waits for a merge already answered: the answer is applied"
+            ));
+        }
         let waiting: Vec<(TaskNode, String)> = self
             .graph
             .nodes()
@@ -2144,7 +2202,10 @@ impl Executor {
             sheet.review = Some(false);
         });
         if let Err(error) = written {
-            tracing::warn!(item = id, "the sheet of the framing was not written: {error}");
+            tracing::warn!(
+                item = id,
+                "the sheet of the framing was not written: {error}"
+            );
         }
     }
 
@@ -2152,7 +2213,11 @@ impl Executor {
     /// never an empty text.
     fn end_cause(rejected: Option<String>, card: Option<&str>) -> String {
         rejected
-            .or_else(|| card.map(str::trim).filter(|cause| !cause.is_empty()).map(str::to_owned))
+            .or_else(|| {
+                card.map(str::trim)
+                    .filter(|cause| !cause.is_empty())
+                    .map(str::to_owned)
+            })
             .unwrap_or_else(|| "the session exited without saying why".to_owned())
     }
 
@@ -2415,12 +2480,18 @@ impl Executor {
         if !env.is_empty() && !env.fresh() {
             let missing = env.missing();
             if !missing.is_empty() {
-                self.tell_env(repository, &format!("outils manquants : {}", missing.join(", ")));
+                self.tell_env(
+                    repository,
+                    &format!("outils manquants : {}", missing.join(", ")),
+                );
             }
             self.preparations.start(env);
         }
         for (root, failed) in self.preparations.take_failures() {
-            self.tell_env(&root, &format!("préparation de l'environnement en échec : {failed}"));
+            self.tell_env(
+                &root,
+                &format!("préparation de l'environnement en échec : {failed}"),
+            );
         }
     }
 
@@ -2438,7 +2509,10 @@ impl Executor {
     }
 
     fn tell_env(&mut self, repository: &Path, told: &str) {
-        if self.env_told.insert(format!("env:{}:{told}", repository.display())) {
+        if self
+            .env_told
+            .insert(format!("env:{}:{told}", repository.display()))
+        {
             self.notice_stop(repository, told);
         }
     }
@@ -3737,9 +3811,75 @@ fn close_merge_question(journal: &Path, pr: NodeId) {
     }
 }
 
+/// The merge answers a person gave that nothing applied (the daemon restarted, or the step was
+/// left waiting without its question): each PR node `waits` for gets its question back so the
+/// answer is applied, the others are marked applied. The nodes recovered.
+fn recover_merge_answers(journal: &Path, waits: impl Fn(i64) -> bool) -> Vec<i64> {
+    let Ok(store) = Journal::open(journal) else {
+        return Vec::new();
+    };
+    let Ok(settled) = store.inbox_settled_of(InboxKind::Merge, 200) else {
+        return Vec::new();
+    };
+    let mut recovered = Vec::new();
+    for entry in settled {
+        let Some(node) = entry.question["node"].as_i64() else {
+            continue;
+        };
+        let side = review::side_file(journal, "merge", node);
+        let asked = std::fs::read_to_string(&side).ok();
+        if asked.as_deref() == Some(entry.id.as_str()) {
+            continue;
+        }
+        if waits(node) && asked.is_none() && entry.answer.is_some() {
+            if std::fs::write(&side, &entry.id).is_ok() {
+                recovered.push(node);
+            }
+            continue;
+        }
+        let _ = store.record_inbox(&InboxEntry {
+            state: InboxState::Applied,
+            ..entry
+        });
+    }
+    recovered
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_merge_answer_nothing_applied_comes_back_to_its_waiting_node() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("journal.db");
+        let journal = Journal::open(&path).unwrap();
+        let entry = |id: &str, node: i64| InboxEntry {
+            id: id.into(),
+            session: SessionId("s".into()),
+            project: "/p".into(),
+            kind: InboxKind::Merge,
+            question: json!({ "subject": "Task", "node": node }),
+            recommendation: Some(json!("merge")),
+            reversible: false,
+            due_at: None,
+            state: InboxState::Settled,
+            answer: Some(json!({ "choice": "merge" })),
+            settled_by: Some(tmrw_core::SettledBy::Person),
+            created_at: 1,
+            updated_at: 1,
+        };
+        journal.record_inbox(&entry("waits", 1443)).unwrap();
+        journal.record_inbox(&entry("gone", 9)).unwrap();
+        assert_eq!(recover_merge_answers(&path, |id| id == 1443), vec![1443]);
+        assert_eq!(
+            std::fs::read_to_string(review::side_file(&path, "merge", 1443)).unwrap(),
+            "waits"
+        );
+        let gone = journal.inbox_entry("gone").unwrap().unwrap();
+        assert_eq!(gone.state, InboxState::Applied);
+        assert!(recover_merge_answers(&path, |id| id == 1443).is_empty());
+    }
 
     #[test]
     fn the_cause_of_a_failed_session_is_never_empty() {
