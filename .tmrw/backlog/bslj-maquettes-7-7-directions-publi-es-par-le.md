@@ -11,3 +11,5 @@ Objectif : Au cadrage d'un ticket d'interface, le pilote lance la publication de
 ADR 0027, item qgnx. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : mmwj, nxre.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

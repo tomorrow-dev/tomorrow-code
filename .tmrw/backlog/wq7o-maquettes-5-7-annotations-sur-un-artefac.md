@@ -12,3 +12,5 @@ Objectif : Mode Annoter : la personne clique une zone d'un artefact ou d'un aper
 ADR 0027, spec web § 6.6. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : jeuq.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

@@ -10,3 +10,5 @@ criteria:
 Objectif : Table extensible de détecteurs (package.json dev/preview/build, Vite, Next, Astro, Django, Rails, Phoenix, Go, cargo run, Hugo, Expo) qui rend commande, port, type ; lecture et écriture de `run.dev|build|preview|demo|port|env` dans `.tmrw/tmrw.jsonc`, la recette écrite prime.
 
 ADR 0026, spec web § 6.5. Après la release v0.1.16. Un commit.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

@@ -11,3 +11,5 @@ Objectif : Adaptateurs restants du contrat, chacun avec ses rôles déclarés, s
 ADR 0028. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : h52i.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

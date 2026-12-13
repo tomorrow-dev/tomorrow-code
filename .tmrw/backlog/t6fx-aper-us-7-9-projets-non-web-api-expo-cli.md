@@ -12,3 +12,5 @@ Objectif : API : `/docs` ou healthcheck + requête d'exemple ; Expo : QR ; CLI/l
 ADR 0026, spec web § 6.5. Après la release v0.1.16. Un commit.
 
 Dépend de : ushi.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

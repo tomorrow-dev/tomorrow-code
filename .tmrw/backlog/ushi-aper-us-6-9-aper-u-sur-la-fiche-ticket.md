@@ -12,3 +12,5 @@ Objectif : Fiche ticket : bouton Aperçu sur le worktree du ticket ; en Test, ac
 ADR 0026, spec web § 6.5. Après la release v0.1.16. Un commit.
 
 Dépend de : 5epg.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

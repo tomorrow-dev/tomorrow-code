@@ -12,3 +12,5 @@ Objectif : Outil qui lance l'aperçu géré et rend URL + capture ; carte « Ape
 ADR 0026, spec web § 6.5. Après la release v0.1.16. Un commit.
 
 Dépend de : t6fx.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

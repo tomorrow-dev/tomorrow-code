@@ -12,3 +12,5 @@ Objectif : Un port proxy par aperçu (app à la racine, websocket HMR relayé), 
 ADR 0026, spec web § 6.5. Après la release v0.1.16. Un commit.
 
 Dépend de : kjcq.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

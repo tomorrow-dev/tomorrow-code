@@ -12,3 +12,5 @@ Objectif : Un artefact design system par projet (jetons, typo, composants), mis 
 ADR 0027, spec web § 6.6, item qgnx. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : v0dw.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

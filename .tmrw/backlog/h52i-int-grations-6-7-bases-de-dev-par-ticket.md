@@ -11,3 +11,5 @@ Objectif : Un ticket peut recevoir une branche de base Supabase ou Neon, ses var
 ADR 0028. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : 1hw1.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

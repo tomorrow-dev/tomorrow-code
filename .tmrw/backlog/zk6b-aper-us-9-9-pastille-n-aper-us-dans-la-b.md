@@ -12,3 +12,5 @@ Objectif : Pastille dans la barre latérale : liste projet/branche, durée, dern
 ADR 0026, spec web § 6.5. Après la release v0.1.16. Un commit.
 
 Dépend de : tks2.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

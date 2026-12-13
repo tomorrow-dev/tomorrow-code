@@ -12,3 +12,5 @@ Objectif : Bouton à états dans l'en-tête du projet + menu ▾ (Dev/Build prod
 ADR 0026, spec web § 6.5. Après la release v0.1.16. Un commit.
 
 Dépend de : 6x6u.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

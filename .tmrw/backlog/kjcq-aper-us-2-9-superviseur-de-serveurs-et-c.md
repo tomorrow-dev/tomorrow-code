@@ -12,3 +12,5 @@ Objectif : Serveurs d'aperçu enfants du daemon, jamais d'un tour : lancement à
 ADR 0026, spec web § 6.5. Après la release v0.1.16. Un commit.
 
 Dépend de : 5kda.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

@@ -12,3 +12,5 @@ Objectif : La branche d'un ticket se déploie chez le service détecté ; le lie
 ADR 0028, spec web § 6.7. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : 97y6.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

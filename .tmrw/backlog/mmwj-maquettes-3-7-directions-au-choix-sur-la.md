@@ -12,3 +12,5 @@ Objectif : Avant un ticket d'interface, l'agent ou le pilote publie 2 ou 3 maque
 ADR 0027, spec web § 6.6, item qgnx. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : jeuq, qgnx.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

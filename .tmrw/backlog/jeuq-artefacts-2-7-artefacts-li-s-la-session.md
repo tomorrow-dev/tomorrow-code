@@ -12,3 +12,5 @@ Objectif : Un artefact garde sa session et son ticket ; sa publication ouvre seu
 ADR 0027, spec web § 6.6. Outil `crates/tmrw-tools/src/artifact.rs`, table `artifact_versions`. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : n291.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

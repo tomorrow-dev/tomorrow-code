@@ -12,3 +12,5 @@ Objectif : Le panneau de la session devient un panneau à onglets (Session, Diff
 ADR 0027, spec web § 5.6 et § 6.6. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : zk6b.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

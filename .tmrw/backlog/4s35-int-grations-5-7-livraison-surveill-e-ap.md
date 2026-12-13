@@ -12,3 +12,5 @@ Objectif : Après fusion, le déploiement de prod est suivi (statut, logs) sur l
 ADR 0028, spec web § 5.10. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : 1hw1.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).

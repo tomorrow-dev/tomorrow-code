@@ -11,3 +11,5 @@ Objectif : Premiers adaptateurs du contrat via netlify, vercel, wrangler et gh ;
 ADR 0028, spec web § 6.7. Après la release v0.1.16, après les Aperçus (ADR 0026). Un commit.
 
 Dépend de : 1o2c.
+
+Gelé jusqu'à la 0.2.0 (stabilisation).
