@@ -68,7 +68,6 @@ const Settings = page(
 const NewSession = page("newSession", () => import("../pages/new/NewSession"));
 const Code = page("code", () => import("../pages/code/Code"));
 const SetupPage = page("onboarding", () => import("../pages/setup/Setup"));
-const FirstRun = page("onboarding", () => import("../pages/onboarding/FirstRun"));
 
 /** Old addresses (French, or merged into another page): bookmarks, the installed app and sent notifications still land. */
 const MOVED: Record<string, string> = {
@@ -91,7 +90,8 @@ const MOVED: Record<string, string> = {
   "/permissions": "/settings/permissions",
   "/nouvelle": "/new",
   "/mise-en-place": "/setup",
-  "/demarrer": "/start",
+  "/demarrer": "/",
+  "/start": "/",
 };
 
 /** Replaces an old address with its new one, keeping its parameters and its anchor. */
@@ -251,9 +251,6 @@ export function Shell() {
             </Match>
             <Match when={path() === "/setup"}>
               <SetupPage />
-            </Match>
-            <Match when={path() === "/start"}>
-              <FirstRun />
             </Match>
             <Match when={MOVED[path()]}>{(to) => <Redirect to={to()} />}</Match>
           </Switch>

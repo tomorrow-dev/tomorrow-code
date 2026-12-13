@@ -536,22 +536,6 @@ await bench(
     await visit(page, [EN_WIDTH], "en");
   },
 );
-// The first step of the guided start has its own scenario.
-if (!only || only.test("/start"))
-  await bench({ chrome: values.chrome as string, scenario: "first-run" }, async (page) => {
-    await page.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: 'localStorage.setItem("tmrw.locale", "fr")',
-    });
-    for (const width of WIDTHS) {
-      await page.view(width);
-      await page.open("/start");
-      await calm(page);
-      const list = await page.eval<Finding[]>(`(${probe})(${JSON.stringify({ mobile: width < 640 })})`);
-      record(list, "/start", width, "fr");
-      await annotated(page, `demarrer-${width}.png`, list);
-    }
-  });
-
 const findings = [...groups.values()].sort(
   (a, b) => b.severity - a.severity || b.where.length - a.where.length || b.count - a.count,
 );
