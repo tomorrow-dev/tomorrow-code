@@ -1,23 +1,53 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+  redo,
+  redoDepth,
+  selectAll,
+  undo,
+  undoDepth,
+} from "@codemirror/commands";
 import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { createEffect, onCleanup, onMount } from "solid-js";
+import { createEffect, onCleanup, onMount, Show } from "solid-js";
+import { t } from "../../i18n";
+import { toast } from "../../ui";
+import { type Act, ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import type { Buffer } from "./workspace";
 
 const style = HighlightStyle.define([
-  { tag: [tags.comment, tags.docComment], color: "var(--faint)", fontStyle: "italic" },
-  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: "var(--ok)" },
+  {
+    tag: [tags.comment, tags.docComment],
+    color: "var(--faint)",
+    fontStyle: "italic",
+  },
+  {
+    tag: [tags.string, tags.special(tags.string), tags.regexp],
+    color: "var(--ok)",
+  },
   {
     tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.modifier],
     color: "var(--strong)",
     fontWeight: "600",
   },
-  { tag: [tags.typeName, tags.className, tags.namespace], color: "var(--tk-t)" },
+  {
+    tag: [tags.typeName, tags.className, tags.namespace],
+    color: "var(--tk-t)",
+  },
   { tag: [tags.number, tags.bool, tags.null], color: "var(--warn)" },
-  { tag: [tags.attributeName, tags.meta, tags.annotation], color: "var(--muted)" },
-  { tag: [tags.heading, tags.strong], color: "var(--strong)", fontWeight: "600" },
+  {
+    tag: [tags.attributeName, tags.meta, tags.annotation],
+    color: "var(--muted)",
+  },
+  {
+    tag: [tags.heading, tags.strong],
+    color: "var(--strong)",
+    fontWeight: "600",
+  },
   {
     tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.macroName],
     color: "var(--tk-f)",
@@ -31,8 +61,55 @@ const LANGUAGES: Record<string, () => Promise<Extension>> = {
   markdown: async () => (await import("@codemirror/lang-markdown")).markdown(),
   json: async () => (await import("@codemirror/lang-json")).json(),
   typescript: async () =>
-    (await import("@codemirror/lang-javascript")).javascript({ typescript: true, jsx: true }),
+    (await import("@codemirror/lang-javascript")).javascript({
+      typescript: true,
+      jsx: true,
+    }),
 };
+
+const copy = (text: string) =>
+  void navigator.clipboard?.writeText(text).then(() => toast(t("session.insp.copied")));
+
+/** The actions of the code where the menu opened (ADR 0024): only those the editor's state allows. */
+function actionsOf(view: EditorView, path: string, save: () => void): Act[] {
+  const s = view.state;
+  const sel = s.selection.main;
+  const out: Act[] = [];
+  if (!sel.empty)
+    out.push({
+      id: "copy",
+      label: t("code.e.copy"),
+      keys: "Ctrl+C",
+      run: () => copy(s.sliceDoc(sel.from, sel.to)),
+    });
+  out.push({
+    id: "ref",
+    label: t("code.e.ref"),
+    run: () => copy(`${path}:${s.doc.lineAt(sel.head).number}`),
+  });
+  out.push({
+    id: "all",
+    label: t("code.e.all"),
+    keys: "Ctrl+A",
+    run: () => selectAll(view),
+  });
+  if (undoDepth(s) > 0)
+    out.push({
+      id: "undo",
+      label: t("code.e.undo"),
+      keys: "Ctrl+Z",
+      run: () => undo(view),
+    });
+  if (redoDepth(s) > 0)
+    out.push({
+      id: "redo",
+      label: t("code.e.redo"),
+      keys: "Ctrl+Y",
+      run: () => redo(view),
+    });
+  out.push({ id: "save", label: t("code.e.save"), keys: "Ctrl+S", run: save });
+  return out;
+}
 
 export default function Editor(props: {
   path: string;
@@ -45,6 +122,7 @@ export default function Editor(props: {
   let host!: HTMLDivElement;
   let view: EditorView | undefined;
   const language = new Compartment();
+  const menu = useActionMenu<null>();
 
   onMount(() => {
     view = new EditorView({
@@ -60,7 +138,11 @@ export default function Editor(props: {
           syntaxHighlighting(style),
           language.of([]),
           keymap.of([
-            { key: "Mod-s", preventDefault: true, run: () => (props.onSave(), true) },
+            {
+              key: "Mod-s",
+              preventDefault: true,
+              run: () => (props.onSave(), true),
+            },
             indentWithTab,
             ...defaultKeymap,
             ...historyKeymap,
@@ -98,5 +180,18 @@ export default function Editor(props: {
   });
   onCleanup(() => view?.destroy());
 
-  return <div class="ed" ref={host} />;
+  return (
+    <>
+      <div class="ed" ref={host} {...menu.on(null)} />
+      <Show when={view && menu.menu()}>
+        {(m) => (
+          <ActionMenu
+            at={m()}
+            acts={view ? actionsOf(view, props.path, props.onSave) : []}
+            close={() => (menu.close(), view?.focus())}
+          />
+        )}
+      </Show>
+    </>
+  );
 }
