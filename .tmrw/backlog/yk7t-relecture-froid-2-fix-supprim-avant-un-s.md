@@ -1,7 +1,7 @@
 ---
 id: yk7t
 title: "Relecture à froid 2 · fix supprimé avant un spawn_pilot réussi"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
 ---

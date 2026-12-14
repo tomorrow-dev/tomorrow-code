@@ -4136,6 +4136,12 @@ impl Executor {
         ))
     }
 
+    /// The session of `node` started with what failed before: a later start implements again. A
+    /// start that fails keeps it for the next one.
+    pub(super) fn fix_taken(&self, node: NodeId) {
+        let _ = std::fs::remove_file(review::side_file(&self.journal, "fix", node.0));
+    }
+
     /// Starts `node` on a fresh session, in its worktree, linked to its ticket so that the ticket
     /// budget applies to it.
     fn launch(&mut self, node: &TaskNode) -> Result<(), tmrw_store::Error> {
@@ -4156,6 +4162,7 @@ impl Executor {
             });
             return Ok(());
         }
+        self.fix_taken(node.id);
         if node.kind == NodeKind::Pr {
             let known = Self::decisions_of(node).len();
             let _ = std::fs::write(
@@ -4491,6 +4498,7 @@ impl Executor {
         if !self.federation.place(node.id, &cwd, launch).await {
             return false;
         }
+        self.fix_taken(node.id);
         self.places.remove(node.id);
         if let Some(label) = self.step_label(node) {
             let _ = self.jobs.rename(&id, &label);
@@ -4657,7 +4665,8 @@ impl Executor {
                     &self.root_of(node),
                     config.as_ref().map(|dirs| dirs.config()),
                 );
-                // A step taken up after a red check or a review that blocked starts from Fix.
+                // A step taken up after a red check or a review that blocked starts from Fix; the
+                // file goes once its session started ([`Self::fix_taken`]), not before.
                 let fix = review::side_file(&self.journal, "fix", node.id.0);
                 // Made here, outside the sandbox: inside it `.tmrw` is read-only but for its
                 // proofs, which `tmrw capture --out` then writes to.
@@ -4670,7 +4679,6 @@ impl Executor {
                     base: review::merge_base(&cwd),
                     ..super::item_script::Step::new(self.phases(node, model))
                 };
-                let _ = std::fs::remove_file(fix);
                 args.extend(super::item_script::argv(
                     &script,
                     &task,

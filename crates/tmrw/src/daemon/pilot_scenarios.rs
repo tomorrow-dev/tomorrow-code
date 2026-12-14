@@ -1391,15 +1391,15 @@ fn a_step_taken_up_after_a_red_proof_starts_from_fix_in_its_worktree() {
         Some(tree.to_str().unwrap()),
         "the same worktree"
     );
-    assert!(
-        bench.args(step)["fix"].is_null(),
-        "read once: a later start implements again"
-    );
     // The Fix of the next attempt meets the criterion: the step delivers.
     std::fs::write(tree.join("fixed.txt"), "fixed\n").unwrap();
     git(&tree, &["add", "."]).unwrap();
     git(&tree, &["commit", "-qm", "fix"]).unwrap();
     bench.launch(step);
+    assert!(
+        bench.args(step)["fix"].is_null(),
+        "read once: a later start implements again"
+    );
     bench.end(step, false, None);
     bench.settle();
     bench.check();
@@ -2417,6 +2417,42 @@ fn the_hour_without_moving_counts_across_a_restart_of_the_daemon() {
         .unwrap()
         .to_owned();
     assert!(cause.contains("aucune avancée depuis 1 h"), "{cause}");
+}
+
+/// 58. yk7t: the Fix of a step went before its session started, so a start that failed (no
+/// place, a worker that did not come up) sent the next attempt to implement the step again over
+/// its own work. Only a session that started takes it.
+#[test]
+fn a_start_that_fails_keeps_the_fix_for_the_next_one() {
+    let mut bench = Bench::new();
+    let id = bench.item("Fix kept", &[]);
+    proved_by(
+        &bench,
+        &id,
+        "test -f fixed.txt || { echo 'still red' >&2; exit 1; }",
+    );
+    let step = bench.file(&id);
+    bench.work(step);
+    bench.end(step, false, None);
+    // Building the start twice, as a start that fails and the one after do, reads it both times.
+    assert!(
+        bench.args(step)["fix"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("still red")
+    );
+    assert!(
+        bench.args(step)["fix"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("still red"),
+        "kept until a session starts with it"
+    );
+    bench.launch(step);
+    assert!(
+        bench.args(step)["fix"].is_null(),
+        "taken by the session that started"
+    );
 }
 
 #[path = "framing_scenarios.rs"]

@@ -315,6 +315,7 @@ impl DeliveryBench {
             .graph
             .start(node, &session, None, None)
             .unwrap();
+        self.executor.fix_taken(node);
         // The decisions its ticket had at the start, as the executor notes them.
         let known = Executor::decisions_of(&self.node(node)).len();
         std::fs::write(
