@@ -142,6 +142,7 @@ impl DeliveryBench {
         executor.browser = || true;
         // The captures of a page are files the bench writes at once.
         executor.capture = |shots, _| {
+            std::fs::create_dir_all(&shots).unwrap();
             for shot in ["desktop.png", "mobile.png"] {
                 std::fs::write(shots.join(shot), b"png").unwrap();
             }

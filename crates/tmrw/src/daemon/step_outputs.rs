@@ -131,6 +131,12 @@ pub(super) fn capture_page(shots: PathBuf, body: String) {
     });
 }
 
+/// Whether the captures of a page still lack its preview (`desktop.png`): the folder is written
+/// by the capture itself, so a capture that failed is taken again at the next step (unkp).
+fn lacks_preview(shots: &Path) -> bool {
+    !shots.join("desktop.png").is_file()
+}
+
 /// Answers one request of the browser of the captures: the page at `/` with the headers of
 /// `/a/<id>`, nothing anywhere else.
 fn serve_page(mut stream: TcpStream, body: &str) {
@@ -666,7 +672,7 @@ impl Executor {
         if (self.browser)() {
             for page in &pages {
                 let shots = crate::artifacts::shots_dir(&self.journal, &page.id);
-                if !shots.exists() && std::fs::create_dir_all(&shots).is_ok() {
+                if lacks_preview(&shots) {
                     (self.capture)(shots, page.body.clone());
                 }
             }
@@ -984,5 +990,16 @@ mod tests {
         let other = other.join().unwrap();
         assert!(other.starts_with("HTTP/1.1 404"), "{other}");
         assert!(!other.contains("Page"), "{other}");
+    }
+
+    #[test]
+    fn a_page_whose_capture_failed_is_captured_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let shots = dir.path().join("abc");
+        assert!(lacks_preview(&shots));
+        std::fs::create_dir_all(&shots).unwrap();
+        assert!(lacks_preview(&shots), "an empty folder is no capture");
+        std::fs::write(shots.join("desktop.png"), b"png").unwrap();
+        assert!(!lacks_preview(&shots));
     }
 }
