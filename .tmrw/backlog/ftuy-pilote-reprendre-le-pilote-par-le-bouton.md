@@ -1,7 +1,7 @@
 ---
 id: ftuy
 title: "Pilote · reprendre le pilote par le bouton pause du web ne règle pas le niveau Autopilote"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzn
 ---

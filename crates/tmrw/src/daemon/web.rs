@@ -2537,6 +2537,16 @@ impl Backend for DaemonBackend {
                 self.modes()
                     .set_project(&project, enabled)
                     .map_err(Rejected::new)?;
+                if enabled && let Ok(dirs) = tmrw_config::Dirs::from_env() {
+                    let pilot = super::autopilot::pilot_state(&self.data, &project).1;
+                    super::level::follow_pilot(
+                        dirs.config(),
+                        &self.data,
+                        Path::new(&project),
+                        pilot,
+                    )
+                    .map_err(Rejected::new)?;
+                }
                 self.resend_projects();
                 Ok(None)
             }

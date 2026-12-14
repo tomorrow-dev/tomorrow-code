@@ -194,12 +194,16 @@ impl<'a> AutonomyScreen<'a> {
         }
     }
 
-    /// Pauses the work of the project, or resumes it: the same pause as the web button.
+    /// Pauses the work of the project, or resumes it: the same pause as the web button. Resuming
+    /// turns the pilot on « Toujours », which is the level « Autopilote » (`level::follow_pilot`).
     pub(crate) fn pause(&self, paused: bool) -> Result<(), String> {
-        super::autopilot::ModesFile::new(self.data).set_pilot(
-            &self.root.display().to_string(),
-            if paused { Pilot::Off } else { Pilot::Always },
-        )
+        let pilot = if paused { Pilot::Off } else { Pilot::Always };
+        super::autopilot::ModesFile::new(self.data)
+            .set_pilot(&self.root.display().to_string(), pilot)?;
+        match self.config_dir {
+            Some(dir) => super::level::follow_pilot(dir, self.data, self.root, pilot),
+            None => Ok(()),
+        }
     }
 
     fn settings(&self, level: Level, chosen: bool, pilot: Pilot) -> Vec<AutonomySetting> {
@@ -347,6 +351,23 @@ mod tests {
         assert!(dialog.causes.contains(&Cause::Paused));
         screen.pause(false).unwrap();
         assert_ne!(screen.dialog().state, EngineState::Paused);
+    }
+
+    #[test]
+    fn resuming_the_pilot_chooses_the_autopilot_level() {
+        let user = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let screen = AutonomyScreen::new(data.path(), Some(user.path()), project.path());
+        screen.pause(true).unwrap();
+        let store = SettingsStore::open(Schema::builtin(), project.path(), user.path());
+        assert!(!super::super::trust::merges_alone(&store, project.path()));
+        screen.pause(false).unwrap();
+        assert_eq!(
+            screen.view().level,
+            tmrw_web_types::AutonomyChoice::Autopilot
+        );
+        assert!(super::super::trust::merges_alone(&store, project.path()));
     }
 
     #[test]
