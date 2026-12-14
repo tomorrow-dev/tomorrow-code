@@ -1,7 +1,7 @@
 ---
 id: wtjr
 title: "Livraison · le contrôle du projet passe dans le worktree de l'étape et casse sur main après la fusion"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzn
 ---

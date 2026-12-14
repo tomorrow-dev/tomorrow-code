@@ -1839,6 +1839,14 @@ impl Executor {
         if let Some(branch) = self.worktree_lost(pr) {
             return self.lost_step(pr, session, &self.root_of(pr), &branch, None);
         }
+        if let Some((command, said)) = self.broken_with_base(pr, &worktree) {
+            let report = format!(
+                "With the latest base merged into your branch, the check of the project fails: \
+                 merged as it is, main would break (`{command}`). Your branch holds the base \
+                 now: make the two changes work together, rerun the check and commit."
+            );
+            return self.send_back(pr, session, &report, &review::told(&command, &said));
+        }
         let root = self.delivery_root(pr);
         let mut merged = review::merge(
             &worktree,
@@ -2407,6 +2415,32 @@ impl Executor {
             "Your work merged, then `{command}` failed on the main branch, so the merge was reverted. {holds}; make `{command}` pass, rerun the proofs of the touched criteria and commit."
         );
         self.send_back(pr, session, &report, &review::told(command, said))
+    }
+
+    /// The check main runs after the merge of `pr` (see [`Self::verify_delivery`]), run before it
+    /// in the worktree of the step once the latest base is merged in, when the base moved on
+    /// since the step left it (wtjr: notes-cli zbps passed on its old base and broke main next to
+    /// an item merged meanwhile). The failing command and what it said.
+    fn broken_with_base(&self, pr: &TaskNode, worktree: &Path) -> Option<(String, String)> {
+        let (root, _) = super::pilot::tracked_item(pr.ticket.as_deref()?)?;
+        if !worktree.is_dir() || !last_pr(&self.graph, pr) || !review::behind_base(worktree) {
+            return None;
+        }
+        // A base that does not come in cleanly is left to the merge, which settles it.
+        if !matches!(review::bring_base(worktree), review::BaseMerge::Settled(_)) {
+            return None;
+        }
+        let root = Path::new(root);
+        let checks = super::delivery::checks(root, self.mechanics.proofs(&review::base(root)));
+        let broken = super::delivery::broken_by(worktree, &checks, &self.proof_env());
+        if let Some((command, _)) = &broken {
+            self.log_line(&format!(
+                "[autonomy] node {} breaks main next to the latest base ({command}): back to work, \
+                 not merged",
+                pr.id.0
+            ));
+        }
+        broken
     }
 
     /// Keeps the commit of the delivery of the item of `pr` and runs the project checks on the

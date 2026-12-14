@@ -2629,5 +2629,55 @@ fn an_item_done_without_its_code_blocks_only_itself() {
     assert!(bench.on_main(&other));
 }
 
+/// 63. wtjr (notes-cli zbps on the VPS): the check of the project passed in the worktree of the
+/// step, then failed on main after the merge (« main broke after the merge (tomorrow-skills
+/// check) »): the step stood on a base an item merged meanwhile (j6nn) had moved, and only
+/// together do they break. The check runs before the merge with the latest base merged in: the
+/// step goes back to work with its output, and main never breaks.
+#[test]
+fn the_check_before_a_merge_sees_the_base_main_will_have() {
+    let mut bench = Bench::new();
+    let first = bench.item("Lands first", &[]);
+    let late = bench.item("Lands on a base that moved", &[]);
+    std::fs::create_dir_all(bench.root.join(".tmrw")).unwrap();
+    std::fs::write(
+        bench.root.join(".tmrw/tmrw.jsonc"),
+        format!(
+            r#"{{ "delivery": {{ "check": "! test -f {first}.txt || ! test -f {late}.txt || test -f fixed.txt || ! echo '{first} and {late} clash' >&2" }} }}"#
+        ),
+    )
+    .unwrap();
+    let step = bench.file(&late);
+    let other = bench.file(&first);
+    bench.run_started(other);
+    assert!(bench.on_main(&first));
+    bench.run_started(step);
+    bench.beat();
+    assert!(!bench.on_main(&late), "not merged");
+    let subjects = git(&bench.root, &["log", "--format=%s"]).unwrap();
+    assert!(!subjects.contains("Revert"), "main never broke: {subjects}");
+    assert_eq!(bench.node(step).state, NodeState::Ready, "back to work");
+    let report =
+        std::fs::read_to_string(review::side_file(&bench.journal, "report", step.0)).unwrap();
+    assert!(
+        report.contains("latest base") && report.contains("clash"),
+        "{report}"
+    );
+
+    // The agent makes them work together on its branch, which holds the base: it merges.
+    let tree = PathBuf::from(bench.node(step).worktree.unwrap());
+    assert!(
+        tree.join(format!("{first}.txt")).exists(),
+        "the base came in"
+    );
+    std::fs::write(tree.join("fixed.txt"), "fixed\n").unwrap();
+    git(&tree, &["add", "-A"]).unwrap();
+    git(&tree, &["commit", "-qm", "fix"]).unwrap();
+    bench.run(step);
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&late), Status::Done);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

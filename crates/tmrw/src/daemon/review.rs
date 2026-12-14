@@ -238,6 +238,16 @@ pub(super) fn merge_base(worktree: &Path) -> Option<String> {
     git(worktree, &["merge-base", &base(worktree), "HEAD"]).map(|out| out.trim().to_owned())
 }
 
+/// Whether the target branch moved on since the branch of `worktree` left it: merged as it is,
+/// the branch would land on code it was never checked with.
+pub(super) fn behind_base(worktree: &Path) -> bool {
+    git(
+        worktree,
+        &["rev-list", "--count", &format!("HEAD..{}", base(worktree))],
+    )
+    .is_some_and(|count| count.trim().parse::<u64>().is_ok_and(|count| count > 0))
+}
+
 /// Whether the session of `worktree` produced nothing: no commit since the base, no file
 /// changed. `false` when git cannot tell.
 pub(super) fn nothing_written(worktree: &Path) -> bool {
