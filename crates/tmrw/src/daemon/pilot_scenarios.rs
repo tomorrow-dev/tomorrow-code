@@ -2389,5 +2389,35 @@ fn a_decision_on_a_missing_capability_or_against_the_parent_leaves_the_sheet() {
     assert!(sheet.assumptions.is_empty());
 }
 
+/// 57. uhoz: the hour without moving of dxdg lived in memory only, and a daemon restarted more
+///     than once an hour (updates, nightly) never asked. Where an item stands and since when is
+///     kept beside the journal: after a restart, the hour already gone counts.
+#[test]
+fn the_hour_without_moving_counts_across_a_restart_of_the_daemon() {
+    let mut bench = Bench::new();
+    let id = bench.item("Goes round", &[]);
+    let step = bench.file(&id);
+    bench.executor.audit_progress();
+    assert_eq!(bench.asked(&id), 0, "it runs since less than an hour");
+    let half = NO_PROGRESS_AFTER / 2;
+    for (_, since, _) in bench.executor.progress.values_mut() {
+        *since = since.checked_sub(half).unwrap();
+    }
+    bench.executor.audit_progress();
+
+    bench.restart();
+    assert_eq!(bench.node(step).state, NodeState::Running);
+    for (_, since, _) in bench.executor.progress.values_mut() {
+        *since = since.checked_sub(half).unwrap();
+    }
+    bench.executor.audit_progress();
+    assert_eq!(bench.node(step).state, NodeState::WaitingDecision);
+    let cause = question_of(&bench, step).question["failed"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(cause.contains("aucune avancée depuis 1 h"), "{cause}");
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

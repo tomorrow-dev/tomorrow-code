@@ -1,7 +1,7 @@
 ---
 id: uhoz
 title: "Pilote · l'heure sans avancée repart de zéro à chaque redémarrage du daemon"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
 ---

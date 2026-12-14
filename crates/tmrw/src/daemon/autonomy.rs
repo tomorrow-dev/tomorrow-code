@@ -37,6 +37,9 @@ use super::transitions::{Change, Transitions};
 const BEAT: Duration = Duration::from_secs(5);
 /// The file, beside the journal, of what the nodes of each project took of the memory at most.
 const FOOTPRINTS: &str = "footprints.json";
+/// The file, beside the journal, of where each item in flight stands and since when: an hour
+/// without moving is counted across restarts of the daemon.
+const PROGRESS: &str = "progress.json";
 /// How often the pilot writes the health of the milestones.
 const HEALTH_EVERY: Duration = Duration::from_secs(60);
 /// How often the done items are checked against the main branch, and the merged worktrees swept.
@@ -141,8 +144,9 @@ pub(super) struct Executor {
     /// What each item still to do has been held by, since when, and whether « À toi » said it.
     stalls: BTreeMap<String, (String, Instant, bool)>,
     /// Where each item in flight stands (its merged steps, its commits off the main branch, its
-    /// green proofs, its status), since when, and whether « À toi » was asked.
-    progress: BTreeMap<String, (String, Instant, bool)>,
+    /// green proofs, its status), since when, and whether « À toi » was asked; kept in
+    /// [`PROGRESS`].
+    progress: BTreeMap<String, (String, SystemTime, bool)>,
     /// When the progress of the items in flight was last looked at.
     progress_seen: Instant,
     /// When the merged worktrees of the agents were last swept.
@@ -216,6 +220,10 @@ impl Executor {
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
+        let progress = std::fs::read_to_string(journal.with_file_name(PROGRESS))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
         // A failure the graph already holds was applied by an earlier run: a restart never
         // replays it onto an item done or unblocked by hand since.
         let reported = graph
@@ -258,7 +266,7 @@ impl Executor {
             audit_due: true,
             checked: BTreeSet::new(),
             stalls: BTreeMap::new(),
-            progress: BTreeMap::new(),
+            progress,
             progress_seen: Instant::now(),
             pruned: Instant::now(),
             browser: crate::capture::available,
@@ -2632,11 +2640,15 @@ impl Executor {
             let entry = self
                 .progress
                 .entry(ticket.clone())
-                .or_insert_with(|| (stands, Instant::now(), false));
-            if !entry.2 && entry.1.elapsed() >= NO_PROGRESS_AFTER {
+                .or_insert_with(|| (stands, SystemTime::now(), false));
+            let since = entry.1.elapsed().unwrap_or_default();
+            if !entry.2 && since >= NO_PROGRESS_AFTER {
                 entry.2 = true;
-                due.push((ticket, entry.1.elapsed()));
+                due.push((ticket, since));
             }
+        }
+        if let Ok(text) = serde_json::to_string(&self.progress) {
+            let _ = std::fs::write(self.journal.with_file_name(PROGRESS), text);
         }
         for (ticket, since) in due {
             if let Err(error) = self.ask_no_progress(&ticket, since) {
