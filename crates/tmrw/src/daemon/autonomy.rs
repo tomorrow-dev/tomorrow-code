@@ -1601,8 +1601,12 @@ impl Executor {
         };
         std::fs::write(review::side_file(&self.journal, "report", pr.id.0), &told)?;
         // Its work stays in its worktree: the next attempt fixes what failed (etws: the attempts
-        // taken up again were 30 % of the cost when each one implemented the step again).
-        std::fs::write(review::side_file(&self.journal, "fix", pr.id.0), &told)?;
+        // taken up again were 30 % of the cost when each one implemented the step again). Only a
+        // red proof or check, with its output: any other report (a review, nothing written, open
+        // tasks) is no failure a Fix takes up.
+        if !output.is_empty() {
+            std::fs::write(review::side_file(&self.journal, "fix", pr.id.0), &told)?;
+        }
         self.graph.requeue(pr.id)
     }
 

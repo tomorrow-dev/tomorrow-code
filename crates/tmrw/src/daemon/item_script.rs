@@ -489,12 +489,26 @@ mod tests {
     }
 
     #[test]
-    fn a_step_taken_up_after_a_failure_starts_from_fix() {
-        let (calls, _) = play(
+    fn a_step_taken_up_after_a_failure_starts_from_fix_then_is_reviewed() {
+        let (calls, report) = play(
             args_with(json!({ "fix": "The proof failed: `cargo test`\n```\npanicked\n```" })),
-            |_| Ok(json!("done")),
+            |phase| {
+                Ok(match phase {
+                    "Review" => json!({ "blocking": ["the fix hides the panic"], "notes": [] }),
+                    _ => json!("done"),
+                })
+            },
         );
-        assert_eq!(calls.len(), 1, "no Implement, no review again");
+        let phases: Vec<&str> = calls
+            .iter()
+            .map(|call| call["phase"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            phases,
+            ["Fix", "Review", "Fix"],
+            "no Implement, the fix reviewed like any diff"
+        );
+        assert!(report.contains("fixed 1 blocking"), "{report}");
         assert_eq!(calls[0]["phase"], "Fix");
         assert_eq!(calls[0]["model"], "claude-opus-5-5");
         assert!(

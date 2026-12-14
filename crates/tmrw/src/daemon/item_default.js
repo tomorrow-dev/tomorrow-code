@@ -17,9 +17,10 @@ const brief = args.brief || args.task
 // The launcher adds the diff of the step since `base` to the prompt of the agents that read it.
 const diff = args.base ? { diff: args.base } : {}
 
-// A step taken up again after a red proof, a red check or a review that blocked: its work is in
-// this worktree, Fix takes up what failed instead of implementing the step again.
-if (args.fix) {
+// A step taken up again after a red proof or a red check: its work is in this worktree, Fix takes
+// up what failed instead of implementing the step again, then the review reads its diff.
+const fixing = !!args.fix
+if (fixing) {
   await phase('Fix', () =>
     agent({
       prompt:
@@ -35,7 +36,6 @@ if (args.fix) {
       ...diff,
     }),
   )
-  return 'fixed what the engine found'
 }
 
 // The lessons are proposed by the agent that implements, in its own session: no session of its own.
@@ -50,7 +50,7 @@ const learn = args.light
     'the proofs are green.'
 // No agent verifies: the engine runs the checks once the script ends, and a red one comes back
 // to a Fix with its output.
-await phase('Implement', () => agent({ prompt: args.task + learn, ...build, ...diff }))
+if (!fixing) await phase('Implement', () => agent({ prompt: args.task + learn, ...build, ...diff }))
 // One review of the diff, by severity: only what blocks goes to Fix, the notes go to the report.
 let verdict
 try {
@@ -100,10 +100,11 @@ if (blocking.length > 0) {
   )
 }
 const report =
+  (fixing ? 'fixed what the engine found, ' : '') +
   (blocking.length > 0 ? 'fixed ' + blocking.length + ' blocking problem(s)' : 'reviewed') +
   (notes.length > 0 ? '\nNotes of the review, not fixed:\n- ' + notes.join('\n- ') : '')
-// The capture only for an item that changes a screen.
-if (args.light || !args.visual) return report
+// The capture only for an item that changes a screen, once: its first attempt took it.
+if (fixing || args.light || !args.visual) return report
 const proof = args.proof || '.tmrw/proofs/item'
 // A machine without a browser cannot take the captures: Show is skipped, the engine notes it in
 // the report of the step and does not require the visual proof.

@@ -1,7 +1,7 @@
 ---
 id: 446k
 title: "Relecture à froid 2 · chemin args.fix et TMRW_REVIEW=never trop large"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzn
 ---

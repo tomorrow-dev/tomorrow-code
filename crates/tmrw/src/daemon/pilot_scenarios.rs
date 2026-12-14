@@ -2560,5 +2560,31 @@ fn an_empty_merge_is_never_delivered() {
     assert!(bench.yours(&id) && !bench.on_main(&id));
 }
 
+/// 61. 446k: a step sent back for anything but a red proof (here a review that blocked) does
+/// not start from Fix: there is no failure output to take up, its script reviews again.
+#[test]
+fn a_step_sent_back_without_a_red_proof_does_not_start_from_fix() {
+    let mut bench = Bench::new();
+    let id = bench.item("Blocked by review", &[]);
+    let step = bench.file(&id);
+    let node = bench.node(step);
+    bench
+        .executor
+        .send_back(&node, "s1", "The cold reviewer blocked:\na bug", "")
+        .unwrap();
+    assert!(bench.args(step)["fix"].is_null(), "{}", bench.args(step));
+    let node = bench.node(step);
+    bench
+        .executor
+        .send_back(&node, "s1", "The proof failed: `x`", "red output")
+        .unwrap();
+    assert!(
+        bench.args(step)["fix"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("red output")
+    );
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

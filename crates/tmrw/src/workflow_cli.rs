@@ -356,15 +356,18 @@ impl Children {
             .await
             .map_err(|error| failed(error.to_string()))?;
         let exe = std::env::current_exe().map_err(|error| failed(error.to_string()))?;
-        let mut child = tokio::process::Command::new(exe)
+        let mut command = tokio::process::Command::new(exe);
+        if let Some(gate) = review_gate(
+            std::env::var("TMRW_REVIEW").ok(),
+            std::env::var(crate::session::AUTOPILOT_VAR).is_ok_and(|value| value == "1"),
+        ) {
+            command.env("TMRW_REVIEW", gate);
+        }
+        let mut child = command
             .args(&argv)
             .current_dir(&self.cwd)
             .env_remove("TMRW_JOB_ID")
             .env_remove(RUN_VAR)
-            .env(
-                "TMRW_REVIEW",
-                review_gate(std::env::var("TMRW_REVIEW").ok()),
-            )
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -392,12 +395,15 @@ impl Children {
     }
 }
 
-/// The cold review gate of a phase (`TMRW_REVIEW`): off, since the script reviews the work
-/// itself, once; a judge started again at each write of each phase was 1 334 judges stopped
-/// half-way over five days on the VPS, a tenth of the spend. `always`, set by the person, stays.
-fn review_gate(set: Option<String>) -> String {
-    set.filter(|mode| mode == "always")
-        .unwrap_or_else(|| "never".to_owned())
+/// The cold review gate of a phase of a workflow of the pilot (`pilot`, `TMRW_REVIEW`): off,
+/// since its item script reviews the work itself, once; a judge started again at each write of
+/// each phase was 1 334 judges stopped half-way over five days on the VPS, a tenth of the spend.
+/// `always`, set by the person, stays. Any other workflow keeps the gate it has: `None`.
+fn review_gate(set: Option<String>, pilot: bool) -> Option<String> {
+    pilot.then(|| {
+        set.filter(|mode| mode == "always")
+            .unwrap_or_else(|| "never".to_owned())
+    })
 }
 
 /// The longest diff an agent gets in its prompt; past it, only the summary and how to read it.
@@ -597,10 +603,19 @@ mod tests {
     }
 
     #[test]
-    fn the_phases_of_a_workflow_run_without_the_cold_review_gate_unless_asked() {
-        assert_eq!(review_gate(None), "never");
-        assert_eq!(review_gate(Some("auto".into())), "never");
-        assert_eq!(review_gate(Some("always".into())), "always");
+    fn the_phases_of_a_workflow_of_the_pilot_run_without_the_cold_review_gate_unless_asked() {
+        assert_eq!(review_gate(None, true).as_deref(), Some("never"));
+        assert_eq!(
+            review_gate(Some("auto".into()), true).as_deref(),
+            Some("never")
+        );
+        assert_eq!(
+            review_gate(Some("always".into()), true).as_deref(),
+            Some("always")
+        );
+        // A workflow the person starts keeps the gate of its sessions.
+        assert_eq!(review_gate(None, false), None);
+        assert_eq!(review_gate(Some("auto".into()), false), None);
     }
 
     #[test]
