@@ -16,6 +16,28 @@ what `main` has gained since the last release notes were written.
 
 ## Unreleased
 
+#### Nouveautés
+
+- L'autopilote ne tourne plus en rond : un élément sans avancée depuis une heure va dans « À toi » avec la cause, une reprise fait vraiment avancer l'élément, une boucle d'audit est coupée.
+- Allumer le pilote « toujours » le met en Autopilote : les livraisons aux preuves vertes fusionnent seules, sans attente silencieuse.
+- Les captures de preuve sont faites par le moteur, dans le bac à sable de Chromium, refaites après une correction ; le navigateur est installé au démarrage et vérifié par `tmrw doctor`.
+- Une étape qui manque d'un outil échoue en le nommant, au lieu de bricoler un contournement dans le projet ; une décision devenue fausse sort de la fiche.
+- Fusions plus sûres : contrôle sur le main qu'elle va rejoindre, fusion vide refusée, branches archivées avant d'être supprimées, fiche écrite sous verrou.
+- Une étape qui se termine arrête tous ses processus ; le bac à sable ne laisse plus de fichiers dans le projet ni de dossiers dans /tmp.
+- Le pilote charge le skill de chaque phase par ce qu'il fait (tomorrow-skills 3.0) et n'en injecte que le noyau.
+- Web : le menu « More » liste toutes ses pages, le tableau Travail ne clignote plus, « Tout » montre les sessions du pilote en cours.
+
+#### What's new
+
+- The autopilot no longer runs in circles: an item without progress for an hour goes to "For you" with its cause, taking an item back really moves it, an audit loop is cut.
+- Turning the pilot on "always" makes it Autopilot: deliveries with green proofs merge by themselves, with no silent wait.
+- Proof screenshots are taken by the engine, inside Chromium's sandbox, again after a fix; the browser is installed at startup and checked by `tmrw doctor`.
+- A step that lacks a tool fails naming it, instead of building a workaround in the project; a decision that became wrong leaves the sheet.
+- Safer merges: checked against the main they will join, an empty merge refused, branches archived before they go, the sheet written under a lock.
+- A step that ends stops all its processes; the sandbox no longer leaves files in the project or folders in /tmp.
+- The pilot loads the skill of each phase by what it does (tomorrow-skills 3.0) and injects only its core.
+- Web: "More" lists all its pages, the Work board no longer flickers, "All" shows the pilot's running sessions.
+
 ## 0.1.17 (2026-12-13)
 
 #### Nouveautés
