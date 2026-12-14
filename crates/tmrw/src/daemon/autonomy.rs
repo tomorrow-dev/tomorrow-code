@@ -102,6 +102,8 @@ pub(super) struct Executor {
     method: Method,
     /// The proof and boundary commands a plugin brings.
     mechanics: Mechanics,
+    /// The installed hub that proves interfaces, which the items of the interface follow.
+    ui_hub: Option<tmrw_core::Hub>,
     /// The hosts that take the PR nodes the local machine has no room for.
     federation: Federation,
     /// The fast guard profile: a node whose proofs are green merges without the cold reviewer.
@@ -168,6 +170,12 @@ impl Executor {
     /// Sets the guard profile (`fast` or `safe`).
     pub(super) fn with_profile(mut self, profile: &str) -> Self {
         self.fast = profile != "safe";
+        self
+    }
+
+    /// Sets the installed hub that proves interfaces, which the items of the interface follow.
+    pub(super) fn with_ui_hub(mut self, hub: Option<tmrw_core::Hub>) -> Self {
+        self.ui_hub = hub;
         self
     }
 
@@ -246,6 +254,7 @@ impl Executor {
             places,
             method,
             mechanics,
+            ui_hub: None,
             federation,
             fast: true,
             models: tmrw_core::RoleModels::default(),
@@ -4801,7 +4810,7 @@ impl Executor {
         prompt.push_str(&self.pilots.checking(node, &self.graph).unwrap_or_default());
         prompt.push_str(&Self::ticket_brief(node));
         if Self::touches_ui(node) {
-            prompt.push_str(super::item_script::DESIGN);
+            prompt.push_str(&super::item_script::design(self.ui_hub.as_ref()));
         }
         prompt.push_str(&self.neighbours(node));
         prompt.push_str(&OfficeContext::of(cwd).render());

@@ -84,10 +84,10 @@ pub use tmrw_tools::{
 pub use agent::{AgentConfig, Core, MAX_TURNS, ToolFactory, agent_lines};
 pub use autonomy::{
     Admission, BUILD_MODEL, Bounds, CARD_MAX_BYTES, Estimate, FAILURES_BEFORE_STRONG, Footprints,
-    GoalPlan, LIGHT_MODEL, Load, Mechanics, MemoryShort, Method, MethodPhase, ModelTier, NodeCard,
-    NodeMemory, Phase, PhaseEstimate, PlanError, PlannedCriterion, PlannedPr, PlannedQuestion,
-    PluginMethod, Role, RoleModels, SupervisorBrief, SupervisorDecision, SupervisorDecisionError,
-    SupervisorEvent, Wait, choices as answer_choices,
+    GoalPlan, Hub, LIGHT_MODEL, Load, Mechanics, MemoryShort, Method, MethodPhase, ModelTier,
+    NodeCard, NodeMemory, Phase, PhaseEstimate, PlanError, PlannedCriterion, PlannedPr,
+    PlannedQuestion, PluginMethod, Role, RoleModels, SupervisorBrief, SupervisorDecision,
+    SupervisorDecisionError, SupervisorEvent, Wait, choices as answer_choices,
 };
 pub use catalog::{CommandCatalog, CommandEntry, CommandKind, SkillShown};
 pub use chapter::chapter_text;

@@ -206,10 +206,25 @@ impl Captures {
     }
 }
 
-/// The instruction of visual quality a step of an item that touches the interface receives.
-pub const DESIGN: &str = "\n\n## Visual quality\nThis item touches the interface: follow the skill \
-`design` of the plugin tomorrow-skills (`/tomorrow-skills:design`). If it is not available, hold to \
-this: no raw native control (a bare `<select>`, `<input type=date>`, default button) where the \
+/// The instruction of visual quality a step of an item that touches the interface receives: the
+/// installed hub that proves interfaces (`hub`, found by capability), else the floor of
+/// [`DESIGN_FLOOR`] alone.
+pub fn design(hub: Option<&tmrw_core::Hub>) -> String {
+    let lead = match hub {
+        Some(hub) => format!(
+            "\n\n## Visual quality\nThis item touches the interface: follow the skill `/{}`, \
+             the hub of interfaces installed here. Whatever it says, hold to this floor: ",
+            hub.name()
+        ),
+        None => "\n\n## Visual quality\nThis item touches the interface and no hub of interfaces \
+                 is installed here (`tmrw doctor` tells how to add one): hold to this: "
+            .to_owned(),
+    };
+    lead + DESIGN_FLOOR
+}
+
+/// The rules of visual quality that hold with or without a hub of interfaces.
+const DESIGN_FLOOR: &str = "no raw native control (a bare `<select>`, `<input type=date>`, default button) where the \
 project has a component; one assumed visual direction, the tokens of the project for colours, \
 spacing and type. Then loop, at most 3 rounds: render the screen, capture it at 1440 px wide, at \
 360 px wide and in the dark theme, score each capture out of 5 on hierarchy, alignment, spacing, \

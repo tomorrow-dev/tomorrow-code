@@ -270,6 +270,27 @@ impl Plugins {
             .unwrap_or_default()
     }
 
+    /// The first installed hub that proves interfaces with screenshots ([`tmrw_core::Hub`]): the
+    /// skill of the visual quality of an item, found by what it does, never by its name.
+    pub fn ui_hub(&self, warnings: &mut Vec<String>) -> Option<tmrw_core::Hub> {
+        self.loaded.iter().find_map(|plugin| {
+            plugin
+                .folders(warnings)
+                .skills
+                .iter()
+                .flat_map(|folder| {
+                    std::fs::read_dir(folder)
+                        .into_iter()
+                        .flatten()
+                        .flatten()
+                        .map(|entry| entry.path())
+                        .chain(std::iter::once(folder.clone()))
+                })
+                .filter_map(|dir| tmrw_core::Hub::open(plugin.name(), &dir))
+                .find(tmrw_core::Hub::proves_interfaces)
+        })
+    }
+
     /// The proofs and boundary commands of the first plugin that brings some (`tomorrow.proofs`,
     /// `tomorrow.boundary`).
     pub fn mechanics(&self, warnings: &mut Vec<String>) -> tmrw_core::Mechanics {
@@ -289,13 +310,37 @@ impl Plugins {
     }
 }
 
-/// The method and mechanics of the plugins the user has enabled, for the engine of the daemon, which has no
-/// session of its own. Warnings go to `warn`.
+/// The method and mechanics of the plugins the user has enabled, and their hub of interfaces, for
+/// the engine of the daemon, which has no session of its own. Warnings go to `warn`.
 pub(crate) fn method_of(
     vars: &HashMap<String, String>,
     root: &Path,
     warn: &mut Vec<String>,
-) -> (tmrw_core::Method, tmrw_core::Mechanics) {
+) -> (
+    tmrw_core::Method,
+    tmrw_core::Mechanics,
+    Option<tmrw_core::Hub>,
+) {
+    let plugins = enabled(vars, root, warn);
+    (
+        plugins.method(warn),
+        plugins.mechanics(warn),
+        plugins.ui_hub(warn),
+    )
+}
+
+/// The hub of interfaces of the plugins the user has enabled for the project at `root`, for
+/// `tmrw doctor`.
+pub(crate) fn ui_hub_of(
+    vars: &HashMap<String, String>,
+    root: &Path,
+    warn: &mut Vec<String>,
+) -> Option<tmrw_core::Hub> {
+    enabled(vars, root, warn).ui_hub(warn)
+}
+
+/// The plugins the user has enabled for the project at `root`, outside a session.
+fn enabled(vars: &HashMap<String, String>, root: &Path, warn: &mut Vec<String>) -> Plugins {
     let config_dir = vars
         .get("CLAUDE_CONFIG_DIR")
         .filter(|dir| !dir.is_empty())
@@ -309,7 +354,7 @@ pub(crate) fn method_of(
     let tmrw_dir = tmrw_config::Dirs::from_vars(vars)
         .ok()
         .map(|dirs| dirs.config().to_path_buf());
-    let plugins = Plugins::load(
+    Plugins::load(
         &PluginSources {
             config_dir: config_dir.as_deref(),
             tmrw_dir: tmrw_dir.as_deref(),
@@ -321,8 +366,7 @@ pub(crate) fn method_of(
         },
         &FolderTrust::default(),
         warn,
-    );
-    (plugins.method(warn), plugins.mechanics(warn))
+    )
 }
 
 /// A plugin the session loads: where it is, its data folder, and its manifest.

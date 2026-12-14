@@ -246,7 +246,7 @@ impl Supervisor {
             .ok()
             .flatten();
         let mut warnings = Vec::new();
-        let (method, mechanics) =
+        let (method, mechanics, ui_hub) =
             crate::session::method_of(&std::env::vars().collect(), &cwd, &mut warnings);
         for warning in warnings {
             self.state.log.line(&format!("[daemon] {warning}"));
@@ -285,6 +285,7 @@ impl Supervisor {
             federation,
         )
         .with_profile(&profile)
+        .with_ui_hub(ui_hub)
         .with_models(models)
         .with_trust(dirs.config().to_path_buf())
         .with_quota(steward)

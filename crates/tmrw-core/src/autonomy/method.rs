@@ -2,6 +2,8 @@
 //! `tomorrow.method` (spec 3). The mechanics (proofs, boundary, cold reviewer, worktrees, budgets)
 //! stay the engine's either way; the method only says which skill each phase calls.
 
+use std::path::{Path, PathBuf};
+
 use serde_json::Value;
 
 /// The phases a method names.
@@ -32,6 +34,58 @@ pub struct PluginMethod {
 impl PluginMethod {
     fn skill(&self, phase: MethodPhase) -> Option<&str> {
         self.skills[phase as usize].as_deref()
+    }
+}
+
+/// A skill of a plugin on disk, with the plugin's name: `plugin:skill` for the Skill tool.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hub {
+    name: String,
+    dir: PathBuf,
+}
+
+impl Hub {
+    /// The skill in `dir` (a folder with a `SKILL.md`) of the plugin `plugin`.
+    pub fn open(plugin: &str, dir: &Path) -> Option<Self> {
+        let skill = dir.file_name()?.to_str()?;
+        dir.join("SKILL.md").is_file().then(|| Self {
+            name: format!("{plugin}:{skill}"),
+            dir: dir.to_path_buf(),
+        })
+    }
+
+    /// `plugin:skill`.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Whether it is a hub (tomorrow-skills 3): it ships a `checklist.md` of what "done" means.
+    pub fn is_hub(&self) -> bool {
+        self.dir.join("checklist.md").is_file()
+    }
+
+    /// The capability the visual quality of an item looks for: a hub whose description, before
+    /// its `Not for`, says it proves interfaces with screenshots. Never its name, which changes
+    /// between versions (`tomorrow-skills:design` became `tomorrow-ui:frontend-ui` in 3.0).
+    pub fn proves_interfaces(&self) -> bool {
+        self.is_hub()
+            && self
+                .description()
+                .split(" Not for ")
+                .next()
+                .is_some_and(|scope| scope.to_lowercase().contains("screenshot"))
+    }
+
+    /// The `description` of the front matter of its `SKILL.md`.
+    fn description(&self) -> String {
+        std::fs::read_to_string(self.dir.join("SKILL.md"))
+            .unwrap_or_default()
+            .lines()
+            .skip(1)
+            .take_while(|line| line.trim() != "---")
+            .find_map(|line| line.strip_prefix("description:"))
+            .map(|text| text.trim().trim_matches('"').to_owned())
+            .unwrap_or_default()
     }
 }
 
@@ -130,5 +184,46 @@ mod tests {
         let future = json!({ "tomorrow": { "version": 9, "method": { "deliver": "x" } } });
         assert!(Method::from_manifest("p", &future, &mut warnings).is_none());
         assert_eq!(warnings.len(), 1);
+    }
+
+    fn skill(root: &Path, name: &str, description: &str, checklist: bool) -> PathBuf {
+        let dir = root.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("SKILL.md"),
+            format!("---\nname: {name}\ndescription: {description}\n---\n\n# {name}\n"),
+        )
+        .unwrap();
+        if checklist {
+            std::fs::write(dir.join("checklist.md"), "# Done\n- [ ] proved\n").unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn the_hub_of_interfaces_is_found_by_what_it_does_not_by_its_name() {
+        let root = tempfile::tempdir().unwrap();
+        let ui = skill(
+            root.path(),
+            "frontend-ui",
+            "Build interfaces, prove them with screenshots. Not for audits (a11y-ux).",
+            true,
+        );
+        let a11y = skill(
+            root.path(),
+            "a11y-ux",
+            "Accessible interfaces. Not for layout or screenshots (frontend-ui).",
+            true,
+        );
+        let loose = skill(root.path(), "design", "Screenshots of every screen.", false);
+        let hub = Hub::open("tomorrow-ui", &ui).unwrap();
+        assert_eq!(hub.name(), "tomorrow-ui:frontend-ui");
+        assert!(hub.proves_interfaces());
+        assert!(!Hub::open("tomorrow-ui", &a11y).unwrap().proves_interfaces());
+        assert!(
+            !Hub::open("p", &loose).unwrap().proves_interfaces(),
+            "not a hub: no checklist"
+        );
+        assert!(Hub::open("p", &root.path().join("none")).is_none());
     }
 }

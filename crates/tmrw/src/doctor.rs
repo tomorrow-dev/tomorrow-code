@@ -65,6 +65,8 @@ pub struct Checkup {
     lang: Lang,
     /// The variables set that change what tmrw does, as `NAME=value`.
     variables: Vec<String>,
+    /// The environment, to find the plugins the user has enabled.
+    vars: HashMap<String, String>,
 }
 
 impl Checkup {
@@ -91,6 +93,7 @@ impl Checkup {
                 .into_iter()
                 .map(|(name, value)| format!("{name}={value}"))
                 .collect(),
+            vars: vars.clone(),
         }
     }
 
@@ -178,6 +181,7 @@ impl Checkup {
             ],
         );
         push(&mut text, "Worktrees", &self.worktrees());
+        push(&mut text, "Skills", &self.skills());
         push(
             &mut text,
             lang.pick("Compatibilité Claude Code", "Claude Code compatibility"),
@@ -408,6 +412,30 @@ impl Checkup {
         lines
     }
 
+    /// The hub of interfaces the items of a web project follow: which one is installed, or how
+    /// to add one when the project is a web one and none is.
+    fn skills(&self) -> Vec<String> {
+        let lang = self.lang;
+        let root = tmrw_config::project_root(&self.cwd, self.home.as_deref());
+        let hub = crate::session::ui_hub_of(&self.vars, &root, &mut Vec::new());
+        vec![match hub {
+            Some(hub) => format!(
+                "{}: {}",
+                lang.pick("hub d'interfaces", "interface hub"),
+                hub.name()
+            ),
+            None if is_web(&root) => lang
+                .pick(
+                    "hub d'interfaces absent pour ce projet web : les tickets d'interface n'ont que les règles de base, sans captures notées ; installez-le avec `/plugin install tomorrow-ui@tomorrow-skills`",
+                    "no interface hub for this web project: interface items get the base rules only, without scored captures; install it with `/plugin install tomorrow-ui@tomorrow-skills`",
+                )
+                .to_owned(),
+            None => lang
+                .pick("hub d'interfaces : aucun", "interface hub: none")
+                .to_owned(),
+        }]
+    }
+
     /// The warm pool of worktrees of the repository: size, places taken and what they weigh.
     fn worktrees(&self) -> Vec<String> {
         let root = tmrw_config::project_root(&self.cwd, self.home.as_deref());
@@ -525,6 +553,32 @@ impl Checkup {
 }
 
 /// The name a checkup gives a thing of Claude Code.
+/// Whether the project at `root` is a web one: its `package.json` depends on a framework of
+/// interfaces.
+fn is_web(root: &Path) -> bool {
+    const FRAMEWORKS: [&str; 8] = [
+        "react",
+        "next",
+        "vue",
+        "svelte",
+        "@sveltejs/kit",
+        "solid-js",
+        "astro",
+        "@angular/core",
+    ];
+    let Some(manifest) = std::fs::read_to_string(root.join("package.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    else {
+        return false;
+    };
+    ["dependencies", "devDependencies"].iter().any(|field| {
+        manifest[field]
+            .as_object()
+            .is_some_and(|deps| FRAMEWORKS.iter().any(|name| deps.contains_key(*name)))
+    })
+}
+
 fn thing_name(thing: CompatThing, lang: Lang) -> &'static str {
     match thing {
         CompatThing::Instructions => lang.pick(
@@ -658,5 +712,23 @@ Resolved values
         assert!(problems.contains("bwrap est introuvable"), "{problems}");
         assert!(problems.contains("Disque presque plein : 200 Mo libres"));
         assert!(text.contains("git: présent"), "{text}");
+    }
+
+    #[test]
+    fn a_project_is_a_web_one_when_it_depends_on_a_framework_of_interfaces() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!is_web(dir.path()));
+        std::fs::write(
+            dir.path().join("package.json"),
+            r#"{"devDependencies":{"typescript":"5"}}"#,
+        )
+        .unwrap();
+        assert!(!is_web(dir.path()));
+        std::fs::write(
+            dir.path().join("package.json"),
+            r#"{"dependencies":{"next":"15"}}"#,
+        )
+        .unwrap();
+        assert!(is_web(dir.path()));
     }
 }
