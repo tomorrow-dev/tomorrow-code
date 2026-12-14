@@ -103,8 +103,8 @@ const report =
   (fixing ? 'fixed what the engine found, ' : '') +
   (blocking.length > 0 ? 'fixed ' + blocking.length + ' blocking problem(s)' : 'reviewed') +
   (notes.length > 0 ? '\nNotes of the review, not fixed:\n- ' + notes.join('\n- ') : '')
-// The capture only for an item that changes a screen, once: its first attempt took it.
-if (fixing || args.light || !args.visual) return report
+// The capture only for an item that changes a screen, after a Fix too: it shows the fixed code.
+if (args.light || !args.visual) return report
 const proof = args.proof || '.tmrw/proofs/item'
 // A machine without a browser cannot take the captures: Show is skipped, the engine notes it in
 // the report of the step and does not require the visual proof.

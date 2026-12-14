@@ -1609,7 +1609,20 @@ impl Executor {
         if !output.is_empty() {
             std::fs::write(review::side_file(&self.journal, "fix", pr.id.0), &told)?;
         }
+        Self::drop_captures(pr);
         self.graph.requeue(pr.id)
+    }
+
+    /// xaae: the captures of a step sent back show the code before its fix; they are removed so
+    /// that the engine takes them again on the fixed code once the next attempt ends.
+    fn drop_captures(pr: &TaskNode) {
+        let Some(worktree) = pr.worktree.as_deref() else {
+            return;
+        };
+        let folder = Path::new(worktree).join(Self::proof_of_step(pr));
+        for shot in outputs::STEP_SHOTS {
+            let _ = std::fs::remove_file(folder.join(shot));
+        }
     }
 
     /// Whether the supervisor already looked at `pr`: it is called once per PR.

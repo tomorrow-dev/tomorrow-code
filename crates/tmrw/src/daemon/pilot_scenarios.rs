@@ -2715,5 +2715,50 @@ fn a_delivered_item_leaves_no_step_branch_behind() {
     assert!(!Path::new(&tree).exists(), "its worktree goes");
 }
 
+/// 63. xaae: an interface step sent back after its review is taken up again; the captures of its
+/// first attempt showed the code before the fix, the engine takes them again on the fixed code.
+#[test]
+fn the_captures_of_an_interface_step_are_taken_again_after_a_fix() {
+    let mut bench = Bench::new();
+    bench.reviewer = Some("The spacing is uneven.\nVERDICT: brut".into());
+    let id = bench.ui_item("Settings page");
+    let step = bench.file(&id);
+    let tree = PathBuf::from(bench.node(step).worktree.unwrap());
+    bench.run_started(step);
+    let folder = tree.join(super::super::item_script::step_proof_dir(
+        Some(&bench.ticket(&id)),
+        step.0,
+    ));
+    let desktop = folder.join("desktop.png");
+    std::fs::write(&desktop, b"before the fix").unwrap();
+    bench.beat();
+    let review: Vec<NodeId> = bench
+        .executor
+        .graph
+        .ready()
+        .iter()
+        .map(|node| node.id)
+        .collect();
+    assert_eq!(review.len(), 1, "the visual review");
+    bench.run(review[0]);
+    bench.beat();
+    assert_eq!(bench.node(step).state, NodeState::Ready, "back to work");
+    for shot in super::outputs::STEP_SHOTS {
+        assert!(
+            !folder.join(shot).exists(),
+            "{shot} of the old code dropped"
+        );
+    }
+    bench.run(step);
+    for shot in super::outputs::STEP_SHOTS {
+        assert!(folder.join(shot).is_file(), "{shot} taken again");
+    }
+    assert_eq!(
+        std::fs::read(&desktop).unwrap(),
+        b"png",
+        "on the fixed code"
+    );
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
