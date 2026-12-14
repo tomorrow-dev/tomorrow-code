@@ -2334,5 +2334,60 @@ fn the_pilot_on_always_is_the_autopilot_and_merges_alone() {
     assert!(bench.on_main(&alone), "a green delivery merges alone");
 }
 
+/// 56. fqkj (brained mfbo on the VPS): its sheet kept « Aucun outil de capture sur le VPS → Sam
+///     juge sur vps-dev:5173 » once `tmrw capture` worked, and its direction « Papier » went
+///     against the direction B its parent ol55 had kept. A decision resting on a missing
+///     capability leaves the sheet before the step reads it, and a sub-item holds to its parent.
+#[test]
+fn a_decision_on_a_missing_capability_or_against_the_parent_leaves_the_sheet() {
+    let mut bench = Bench::new();
+    let parent = bench.item("Art direction", &[]);
+    let child = bench.item("Home page", &[]);
+    let decided = |question: &str, answer: &str| tmrw_work::Decision {
+        question: question.into(),
+        options: vec![],
+        recommended: None,
+        reversible: true,
+        why: None,
+        answer: Some(answer.into()),
+        due_at: None,
+    };
+    bench
+        .store()
+        .update_item(&parent, |item| {
+            item.fields
+                .insert("direction".into(), "B Liste nue sur fond".into());
+        })
+        .unwrap();
+    let kept = decided("Police des titres", "Inter");
+    bench
+        .store()
+        .update_item(&child, |item| {
+            item.parent = Some(parent.clone());
+            item.sheet.decisions = vec![
+                decided(
+                    "Aucun outil de capture sur le VPS",
+                    "Sam juge sur vps-dev:5173",
+                ),
+                decided("Direction artistique", "Papier"),
+                kept.clone(),
+            ];
+            item.sheet.assumptions = vec!["Pas de navigateur headless ici".into()];
+        })
+        .unwrap();
+    let step = bench.file(&child);
+    let task = bench.args(step)["task"].as_str().unwrap().to_owned();
+    assert!(
+        task.contains("B Liste nue sur fond"),
+        "the parent's direction: {task}"
+    );
+    for gone in ["Aucun outil de capture", "Papier", "navigateur headless"] {
+        assert!(!task.contains(gone), "« {gone} » left the sheet: {task}");
+    }
+    let sheet = Executor::sheet_of(&bench.node(step));
+    assert_eq!(sheet.decisions, vec![kept], "only the decision that stands");
+    assert!(sheet.assumptions.is_empty());
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

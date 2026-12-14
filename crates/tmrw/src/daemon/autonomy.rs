@@ -4544,6 +4544,9 @@ impl Executor {
         }
         let mut prompt = node.title.clone();
         let mut workflow = false;
+        if matches!(node.kind, NodeKind::Plan | NodeKind::Pr) {
+            self.reexamine_sheet(node);
+        }
         if node.kind == NodeKind::Plan {
             let tier = self
                 .models_of(&self.root_of(node))
@@ -4566,7 +4569,10 @@ impl Executor {
                 node.title
             );
             prompt.push_str(&OfficeContext::of(&cwd).render());
-            let decided = Self::sheet_of(node).decided();
+            let mut decided = Self::sheet_of(node).decided();
+            if let Some((_, _, inherited)) = Self::inherited_of(node) {
+                decided.extend(inherited);
+            }
             if !decided.is_empty() {
                 prompt.push_str(
                     "\n\n## Already decided for this item\nTake these as given: never ask them \
@@ -5081,9 +5087,19 @@ impl Executor {
             .and_then(|items| items.into_iter().find(|item| item.id == id))
             .map(|item| (item.title, item.sheet.brief()))
             .unwrap_or_default();
+        let parent = Self::inherited_of(node)
+            .map(|(id, title, lines)| {
+                format!(
+                    "\n\n## Decided by the parent ticket « {title} » ({id})\nThis ticket is a \
+                     part of it: these hold here too and prevail over anything of this ticket \
+                     that says otherwise.\n- {}",
+                    lines.join("\n- ")
+                )
+            })
+            .unwrap_or_default();
         match brief {
-            (_, brief) if brief.is_empty() => brief,
-            (title, brief) => format!("\n\n## Ticket « {title} » ({id})\n{brief}"),
+            (_, brief) if brief.is_empty() => parent,
+            (title, brief) => format!("\n\n## Ticket « {title} » ({id})\n{brief}{parent}"),
         }
     }
 

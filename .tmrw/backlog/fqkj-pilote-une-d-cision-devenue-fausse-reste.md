@@ -1,7 +1,7 @@
 ---
 id: fqkj
 title: "Pilote · une décision devenue fausse reste dans la fiche et guide les étapes suivantes"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
 ---

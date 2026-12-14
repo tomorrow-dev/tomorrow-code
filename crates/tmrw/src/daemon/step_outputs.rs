@@ -113,6 +113,112 @@ pub(super) fn capture_page(shots: PathBuf, body: String) {
     });
 }
 
+/// The words that say something is missing, whole.
+const LACKING: [&str; 14] = [
+    "aucun",
+    "aucune",
+    "sans",
+    "no",
+    "without",
+    "impossible",
+    "missing",
+    "manque",
+    "manquant",
+    "unavailable",
+    "indisponible",
+    "cannot",
+    "absent",
+    "pas",
+];
+/// The stems of the capabilities of the machine a step relies on: the browser and the captures.
+const CAPABILITIES: [&str; 6] = [
+    "captur",
+    "navigateur",
+    "browser",
+    "chromium",
+    "screenshot",
+    "playwright",
+];
+
+/// Whether `text` rests on a capability of the machine that is missing (« Aucun outil de capture
+/// sur le VPS »): a fact of the environment, which changes, never a choice (fqkj).
+pub(super) fn rests_on_missing_capability(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).collect();
+    words.iter().any(|word| LACKING.contains(word))
+        && words
+            .iter()
+            .any(|word| CAPABILITIES.iter().any(|stem| word.starts_with(stem)))
+}
+
+/// What the engine takes out of the sheet of an item before a step reads it (fqkj): a decision
+/// or an assumption that rests on a missing capability of the machine (a block, not a choice;
+/// the engine checks the capability itself when the step ends), and a decision that contradicts
+/// one its parent took (a field of the parent it names, a question the parent answered
+/// otherwise). Returns the lines taken out.
+pub(super) fn reexamine(
+    sheet: &mut tmrw_work::Sheet,
+    parent: Option<&tmrw_work::Item>,
+) -> Vec<String> {
+    let mut withdrawn = Vec::new();
+    let contradicts = |decision: &Decision| {
+        let (Some(parent), Some(answer)) = (parent, decision.answer.as_deref()) else {
+            return false;
+        };
+        let answer = answer.to_lowercase();
+        let question = decision.question.to_lowercase();
+        let agrees = |value: &str| {
+            let value = value.to_lowercase();
+            answer.contains(&value) || value.contains(&answer)
+        };
+        let names = |key: &str| {
+            question
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|word| word.starts_with(&key.to_lowercase()))
+        };
+        parent
+            .fields
+            .iter()
+            .any(|(key, value)| names(key) && !agrees(value))
+            || parent.sheet.decisions.iter().any(|taken| {
+                taken.question.trim().to_lowercase() == question.trim()
+                    && taken.answer.as_deref().is_some_and(|value| !agrees(value))
+            })
+    };
+    sheet.decisions.retain(|decision| {
+        let line = match &decision.answer {
+            Some(answer) => format!("{} → {answer}", decision.question),
+            None => decision.question.clone(),
+        };
+        let text = format!("{line} {}", decision.why.as_deref().unwrap_or_default());
+        let keep = !rests_on_missing_capability(&text) && !contradicts(decision);
+        if !keep {
+            withdrawn.push(line);
+        }
+        keep
+    });
+    sheet.assumptions.retain(|assumption| {
+        let keep = !rests_on_missing_capability(assumption);
+        if !keep {
+            withdrawn.push(assumption.clone());
+        }
+        keep
+    });
+    withdrawn
+}
+
+/// What the parent `parent` of an item decided, which its sub-items inherit: its fields, its
+/// decisions taken and its assumptions, none that rests on a missing capability.
+pub(super) fn inherited(parent: &tmrw_work::Item) -> Vec<String> {
+    parent
+        .fields
+        .iter()
+        .map(|(key, value)| format!("{key}: {value}"))
+        .chain(parent.sheet.decided())
+        .filter(|line| !rests_on_missing_capability(line))
+        .collect()
+}
+
 /// A question a session asked in text at its end, instead of with the question tool.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct TextQuestion {
@@ -653,6 +759,56 @@ impl Executor {
         }
     }
 
+    /// The item of `node` and its parent, as the backlog holds them.
+    fn item_and_parent(node: &TaskNode) -> Option<(tmrw_work::Item, Option<tmrw_work::Item>)> {
+        let (root, id) = tracked_item(node.ticket.as_deref()?)?;
+        let items = tmrw_work::TrackedStore::open(Path::new(root))
+            .items()
+            .ok()?;
+        let item = items.iter().find(|item| item.id == id)?.clone();
+        let parent = item
+            .parent
+            .as_deref()
+            .and_then(|parent| items.iter().find(|other| other.id == parent))
+            .cloned();
+        Some((item, parent))
+    }
+
+    /// What the parent of the item of `node` decided, which the step takes as given (fqkj).
+    pub(super) fn inherited_of(node: &TaskNode) -> Option<(String, String, Vec<String>)> {
+        let (_, parent) = Self::item_and_parent(node)?;
+        let parent = parent?;
+        let lines = inherited(&parent);
+        (!lines.is_empty()).then(|| (parent.id, parent.title, lines))
+    }
+
+    /// Reexamines the sheet of the item of `node` before a step reads it (fqkj): what rests on a
+    /// missing capability, or contradicts the parent, leaves the sheet, and the mission says so.
+    pub(super) fn reexamine_sheet(&self, node: &TaskNode) {
+        let Some((item, parent)) = Self::item_and_parent(node) else {
+            return;
+        };
+        let mut sheet = item.sheet;
+        let withdrawn = reexamine(&mut sheet, parent.as_ref());
+        if withdrawn.is_empty() {
+            return;
+        }
+        self.save_sheet(node, &sheet);
+        tracing::info!("sheet of {}: withdrawn {withdrawn:?}", item.id);
+        // Counted, not quoted: the mission is read by the next steps, which must not read the
+        // withdrawn lines again.
+        if let Ok(ledger) = MissionLedger::open(&self.journal) {
+            let _ = ledger.engine_fact(
+                &Self::mission_of(node),
+                &format!(
+                    "{} line(s) withdrawn from the sheet: a missing capability is a block the \
+                     engine checks, never a decision, and a sub-item holds to its parent",
+                    withdrawn.len()
+                ),
+            );
+        }
+    }
+
     /// Writes `sheet` as the sheet of the ticket of `node`.
     fn save_sheet(&self, node: &TaskNode, sheet: &tmrw_work::Sheet) {
         if let Some((root, id)) = node.ticket.as_deref().and_then(tracked_item) {
@@ -704,6 +860,25 @@ mod tests {
         assert!(some.options.is_empty(), "« quelque » is no « quel »");
         let which = TextQuestion::of("- Rouge\n- Bleu\nQuelle couleur ?").unwrap();
         assert_eq!(which.options, ["Rouge", "Bleu"]);
+    }
+
+    #[test]
+    fn a_line_on_a_missing_capture_capability_is_a_fact_of_the_machine() {
+        for line in [
+            "Aucun outil de capture sur le VPS → Sam juge sur vps-dev:5173",
+            "No browser on the VPS",
+            "Pas de navigateur headless ici",
+            "galerie d'états pour la relecture visuelle sans navigateur côté VPS",
+        ] {
+            assert!(rests_on_missing_capability(line), "{line}");
+        }
+        for line in [
+            "Direction artistique → Papier",
+            "Capture the settings page at 390 px",
+            "No dark theme in v1",
+        ] {
+            assert!(!rests_on_missing_capability(line), "{line}");
+        }
     }
 
     #[test]
