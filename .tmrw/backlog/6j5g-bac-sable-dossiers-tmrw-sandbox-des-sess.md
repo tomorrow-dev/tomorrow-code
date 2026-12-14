@@ -1,7 +1,7 @@
 ---
 id: 6j5g
 title: "Bac à sable · dossiers tmrw-sandbox-* des sessions mortes jamais balayés dans /tmp"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzu
 ---

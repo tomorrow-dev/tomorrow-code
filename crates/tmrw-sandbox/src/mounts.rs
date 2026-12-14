@@ -3,8 +3,10 @@
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 
 use crate::repository::Repository;
 use crate::scope::FilesystemScope;
@@ -77,17 +79,39 @@ const LEDGER: &str = "stubs-";
 /// The file of a runtime folder that names the process of its sandbox.
 pub(crate) const OWNER: &str = "pid";
 
+/// How long a runtime folder may go without naming its process: the time its sandbox takes to
+/// start. One older belongs to a sandbox that died first, or to a tmrw older than the `pid` file.
+const UNNAMED_GRACE: Duration = Duration::from_secs(10 * 60);
+
 /// Removes what the sandboxes of dead processes left in `temp`: the stubs their commands still
-/// held, then their runtime folders (`tmrw-sandbox-*`). A folder whose owner is not written yet
-/// or still runs is left alone.
+/// held, then their runtime folders (`tmrw-sandbox-*`). A folder whose owner still runs, that does
+/// not name it yet, or that a live process uses (a socket, an open file, its working folder) is
+/// left alone.
 pub(crate) fn sweep(temp: &Path) -> usize {
-    sweep_owned(temp, |owner| {
-        !Path::new("/proc").join(owner.to_string()).exists()
+    let used = used_paths();
+    let now = SystemTime::now();
+    let Ok(me) = std::fs::metadata("/proc/self").map(|meta| meta.uid()) else {
+        return 0;
+    };
+    sweep_owned(temp, |owner, runtime| {
+        let gone = match owner {
+            Some(pid) => !Path::new("/proc").join(pid.to_string()).exists(),
+            // Only a real folder of this user, never through a link.
+            None => std::fs::symlink_metadata(runtime).is_ok_and(|meta| {
+                meta.is_dir()
+                    && meta.uid() == me
+                    && meta
+                        .modified()
+                        .is_ok_and(|at| now.duration_since(at).unwrap_or_default() > UNNAMED_GRACE)
+            }),
+        };
+        gone && !used.iter().any(|path| path.starts_with(runtime))
     })
 }
 
-/// [`sweep`] of the runtime folders whose owner `gone` says has ended; returns how many went.
-pub(crate) fn sweep_owned(temp: &Path, gone: impl Fn(u32) -> bool) -> usize {
+/// [`sweep`] of the runtime folders that `gone` says have ended, given the process they name
+/// (`None`: none is written); returns how many went.
+pub(crate) fn sweep_owned(temp: &Path, gone: impl Fn(Option<u32>, &Path) -> bool) -> usize {
     let Ok(entries) = std::fs::read_dir(temp) else {
         return 0;
     };
@@ -97,14 +121,13 @@ pub(crate) fn sweep_owned(temp: &Path, gone: impl Fn(u32) -> bool) -> usize {
             .file_name()
             .and_then(|name| name.to_str())
             .is_some_and(|name| name.starts_with("tmrw-sandbox-"));
-        let Some(owner) = named
-            .then(|| std::fs::read_to_string(runtime.join(OWNER)).ok())
-            .flatten()
-            .and_then(|pid| pid.trim().parse::<u32>().ok())
-        else {
+        if !named {
             continue;
-        };
-        if !gone(owner) {
+        }
+        let owner = std::fs::read_to_string(runtime.join(OWNER))
+            .ok()
+            .and_then(|pid| pid.trim().parse::<u32>().ok());
+        if !gone(owner, &runtime) {
             continue;
         }
         for ledger in std::fs::read_dir(&runtime).into_iter().flatten().flatten() {
@@ -125,6 +148,38 @@ pub(crate) fn sweep_owned(temp: &Path, gone: impl Fn(u32) -> bool) -> usize {
         }
     }
     removed
+}
+
+/// What the live processes of the machine use: the Unix sockets, then the working folder and the
+/// open files of each process this user may read.
+fn used_paths() -> Vec<PathBuf> {
+    let mut used: Vec<PathBuf> = std::fs::read_to_string("/proc/net/unix")
+        .unwrap_or_default()
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_whitespace().nth(7))
+        .map(PathBuf::from)
+        .collect();
+    for process in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+        if !process
+            .file_name()
+            .to_string_lossy()
+            .bytes()
+            .all(|b| b.is_ascii_digit())
+        {
+            continue;
+        }
+        let process = process.path();
+        used.extend(std::fs::read_link(process.join("cwd")));
+        for fd in std::fs::read_dir(process.join("fd"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            used.extend(std::fs::read_link(fd.path()));
+        }
+    }
+    used
 }
 
 /// Removes the stubs left at `paths` that no live command holds: empty files `bwrap` made
@@ -659,6 +714,39 @@ mod tests {
         assert!(live.exists(), "a running process keeps its folder");
         assert!(!stub.exists());
         assert!(written.exists(), "a file with content is never removed");
+    }
+
+    #[test]
+    fn a_folder_that_names_no_process_goes_once_nothing_uses_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let hour_ago = SystemTime::now() - Duration::from_secs(3600);
+        let folder = |name: &str| {
+            let runtime = temp.path().join(name);
+            std::fs::create_dir(&runtime).unwrap();
+            std::fs::write(runtime.join("helper"), b"").unwrap();
+            runtime
+        };
+        let old = folder("tmrw-sandbox-old");
+        let fresh = folder("tmrw-sandbox-fresh");
+        let held = folder("tmrw-sandbox-held");
+        // A live command still has a file of it open.
+        let _open = std::fs::File::open(held.join("helper")).unwrap();
+        let other = temp.path().join("tmrw-e2e-old");
+        std::fs::create_dir(&other).unwrap();
+        for dir in [&old, &held, &other] {
+            std::fs::File::open(dir)
+                .unwrap()
+                .set_modified(hour_ago)
+                .unwrap();
+        }
+        assert_eq!(sweep(temp.path()), 1);
+        assert!(!old.exists());
+        assert!(
+            fresh.exists(),
+            "a sandbox starting has not named its process yet"
+        );
+        assert!(held.exists(), "a folder a live process uses stays");
+        assert!(other.exists(), "only the folders of the sandbox");
     }
 
     #[test]

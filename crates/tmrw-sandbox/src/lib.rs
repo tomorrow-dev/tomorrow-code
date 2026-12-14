@@ -169,11 +169,12 @@ impl Run {
 /// still held: called as the process exits, where no `Drop` runs.
 pub fn remove_own_runtimes() -> usize {
     let me = std::process::id();
-    mounts::sweep_owned(&std::env::temp_dir(), |owner| owner == me)
+    mounts::sweep_owned(&std::env::temp_dir(), |owner, _| owner == Some(me))
 }
 
 /// Removes the runtime folders of the sandboxes of the processes that are gone, and the stubs
-/// their commands still held.
+/// their commands still held; also the folders that name no process, once nothing uses them. The
+/// daemon calls it as it starts, each new sandbox before it makes its own.
 pub fn sweep_runtimes() -> usize {
     mounts::sweep(&std::env::temp_dir())
 }
