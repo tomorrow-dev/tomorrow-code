@@ -1908,6 +1908,7 @@ impl Executor {
                     self.transitions
                         .record(ticket, Change::Status(Status::Done));
                     self.audit_due = true;
+                    self.clear_steps(ticket);
                 }
                 if broke.is_none() {
                     for step in merged_leftovers(&self.graph, pr) {
@@ -2595,7 +2596,9 @@ impl Executor {
             let Some(code) = review::delivered_code(Path::new(root), id) else {
                 continue;
             };
-            if !code {
+            if code {
+                self.clear_steps(&ticket);
+            } else {
                 let handle = tmrw_work::TrackedStore::open(root)
                     .handle_of(id)
                     .unwrap_or_else(|_| id.to_owned());
@@ -3230,12 +3233,33 @@ impl Executor {
             self.transitions
                 .record(ticket, Change::Status(Status::Done));
             self.audit_due = true;
+            self.clear_steps(ticket);
         }
         self.publish(&Event::TaskFinished {
             node: pr.id.0,
             success: true,
         });
         Ok(())
+    }
+
+    /// z3bv: the item of `ticket` is delivered, so no step of it keeps a worktree nor a branch:
+    /// merged ones go, the others leave their work under `refs/archive/` first. Steps still at
+    /// work are left alone.
+    fn clear_steps(&self, ticket: &str) {
+        for step in self.graph.nodes().filter(|node| {
+            node.kind == NodeKind::Pr
+                && node.ticket.as_deref() == Some(ticket)
+                && !matches!(node.state, NodeState::Running | NodeState::Parked)
+        }) {
+            let (Some(worktree), Some(branch)) = (&step.worktree, &step.branch) else {
+                continue;
+            };
+            let root = self.delivery_root(step);
+            if step.state != NodeState::Done {
+                review::archive(&root, branch);
+            }
+            review::discard(Path::new(worktree), &root, branch);
+        }
     }
 
     /// The step `pr` cannot be done on this machine: it stops red, the capability it lacks named,

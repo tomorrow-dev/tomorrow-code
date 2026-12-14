@@ -2679,5 +2679,41 @@ fn the_check_before_a_merge_sees_the_base_main_will_have() {
     assert_eq!(bench.status(&late), Status::Done);
 }
 
+/// 64. z3bv (brained: ~107 step branches and worktrees left after done): once an item is
+/// delivered, no step of it keeps a worktree nor a branch; one left from before (here put back
+/// by hand) goes at the next audit.
+#[test]
+fn a_delivered_item_leaves_no_step_branch_behind() {
+    let mut bench = Bench::new();
+    let id = bench.item("Leaves nothing", &[]);
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+    let ticket = bench.ticket(&id);
+    let steps: Vec<TaskNode> = bench
+        .executor
+        .graph
+        .nodes()
+        .filter(|node| node.kind == NodeKind::Pr && node.ticket.as_deref() == Some(&ticket))
+        .cloned()
+        .collect();
+    let branches = || git(&bench.root, &["branch", "--format=%(refname:short)"]).unwrap();
+    assert_eq!(branches().trim(), "main", "{}", branches());
+
+    let step = &steps[0];
+    let (tree, branch) = (step.worktree.clone().unwrap(), step.branch.clone().unwrap());
+    git(
+        &bench.root,
+        &["worktree", "add", "-q", "-b", &branch, &tree],
+    )
+    .unwrap();
+    std::fs::write(Path::new(&tree).join("kept.txt"), "kept\n").unwrap();
+    git(Path::new(&tree), &["add", "."]).unwrap();
+    git(Path::new(&tree), &["commit", "-qm", "left over"]).unwrap();
+    bench.executor.audit_deliveries();
+    assert_eq!(branches().trim(), "main", "{}", branches());
+    assert!(!Path::new(&tree).exists(), "its worktree goes");
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
