@@ -981,14 +981,17 @@ fn merge_locally(worktree: &Path, root: &Path, title: Option<&str>) -> Result<St
         .any(|path| !path.is_empty() && !path.starts_with(".tmrw/"))
     {
         let _ = run_git(root, &["reset", "--merge"]);
-        return Err(format!(
-            "the branch {branch} brings no change to the main branch: nothing to deliver"
-        ));
+        return Err(format!("{EMPTY_MERGE}{branch}"));
     }
     let message = title.unwrap_or(branch);
     run_git(root, &["commit", "--quiet", "-m", message])?;
     Ok(String::new())
 }
+
+/// Why a local merge refuses: the branch brings no change outside `.tmrw/` to the main branch, so
+/// it would deliver nothing.
+pub(super) const EMPTY_MERGE: &str =
+    "no change outside .tmrw/ to deliver on the main branch, from ";
 
 /// Why the worktree of a step cannot be merged from: it no longer exists.
 pub(super) const WORKTREE_MISSING: &str = "the worktree of the step is missing";

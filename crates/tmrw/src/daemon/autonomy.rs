@@ -1844,6 +1844,7 @@ impl Executor {
             && pr.worktree.is_some()
             && review::dirty_files(reason).is_empty()
             && !reason.starts_with(review::OFF_BRANCH)
+            && !reason.starts_with(review::EMPTY_MERGE)
         {
             merged = self.settle_base(pr, &worktree, reason)?;
         }
@@ -1923,6 +1924,20 @@ impl Executor {
                     pr.id.0
                 ));
                 self.satisfied_by_main(pr, session)?;
+            }
+            // ihg4: a merge that brings no change delivers nothing, never counted merged: the
+            // step goes back to work with why, and the same emptiness twice is the person's.
+            Err(reason) if reason.starts_with(review::EMPTY_MERGE) => {
+                self.log_line(&format!(
+                    "[autonomy] node {} delivers nothing: {reason}",
+                    pr.id.0
+                ));
+                self.send_back(
+                    pr,
+                    session,
+                    "Your branch brings no change outside .tmrw/ to the main branch: nothing was delivered. Do the work of the step in your worktree, rerun the proofs of its criteria and commit.",
+                    "",
+                )?;
             }
             // Changes the person left in the project folder: only they can commit them or put
             // them aside, neither the agent nor a supervisor.

@@ -2522,5 +2522,43 @@ fn a_step_never_builds_a_workaround_for_a_missing_capability() {
     assert_eq!(bench.status(&other), Status::Blocked);
 }
 
+/// 60. ihg4 (brained: 42 step branches kept their work uncommitted, each merged empty): a merge
+/// that brings no change outside `.tmrw/` never counts as delivered. The step goes back to work
+/// with why and delivers once it commits; empty again, its item is the person's with the cause.
+#[test]
+fn an_empty_merge_is_never_delivered() {
+    let empty = |bench: &mut Bench, step: NodeId, n: u32| {
+        let tree = PathBuf::from(bench.node(step).worktree.unwrap());
+        std::fs::create_dir_all(tree.join(".tmrw")).unwrap();
+        std::fs::write(tree.join(".tmrw/notes.md"), format!("{n}\n")).unwrap();
+        git(&tree, &["add", "-f", ".tmrw/notes.md"]).unwrap();
+        git(&tree, &["commit", "-qm", "notes"]).unwrap();
+        let session = bench.node(step).session_id.unwrap();
+        bench.executor.merge(&bench.node(step), &session).unwrap();
+    };
+    let mut bench = Bench::new();
+    let id = bench.item("Empty merge", &[]);
+    let step = bench.file(&id);
+    empty(&mut bench, step, 1);
+    assert_ne!(bench.node(step).state, NodeState::Done, "nothing merged");
+    let told = std::fs::read_to_string(review::side_file(&bench.journal, "report", step.0));
+    assert!(told.unwrap().contains("brings no change"));
+    bench.beat();
+    assert_ne!(bench.status(&id), Status::Done);
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+
+    let mut bench = Bench::new();
+    let id = bench.item("Empty twice", &[]);
+    let step = bench.file(&id);
+    empty(&mut bench, step, 1);
+    empty(&mut bench, step, 2);
+    assert_eq!(bench.node(step).state, NodeState::Failed);
+    bench.beat();
+    assert_eq!(bench.status(&id), Status::Blocked);
+    assert!(bench.yours(&id) && !bench.on_main(&id));
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
