@@ -2760,5 +2760,54 @@ fn the_captures_of_an_interface_step_are_taken_again_after_a_fix() {
     );
 }
 
+/// 65. wrqg: a merged step whose branch got work after the merge (a hand resumption, an agent
+/// that went on) is archived under `refs/archive/` before its branch goes; one that brings main
+/// nothing more leaves no archive.
+#[test]
+fn a_merged_step_with_work_added_later_is_archived_before_it_goes() {
+    let mut bench = Bench::new();
+    let id = bench.item("Kept after merge", &[]);
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Done);
+    let archives = || {
+        git(
+            &bench.root,
+            &["for-each-ref", "--format=%(refname)", "refs/archive/"],
+        )
+        .unwrap()
+    };
+    assert_eq!(archives().trim(), "", "a merged step brings nothing more");
+
+    let ticket = bench.ticket(&id);
+    let step = bench
+        .executor
+        .graph
+        .nodes()
+        .find(|node| node.kind == NodeKind::Pr && node.ticket.as_deref() == Some(&ticket))
+        .cloned()
+        .unwrap();
+    assert_eq!(step.state, NodeState::Done);
+    let (tree, branch) = (step.worktree.clone().unwrap(), step.branch.clone().unwrap());
+    git(
+        &bench.root,
+        &["worktree", "add", "-q", "-b", &branch, &tree],
+    )
+    .unwrap();
+    std::fs::write(Path::new(&tree).join("late.txt"), "late\n").unwrap();
+    git(Path::new(&tree), &["add", "."]).unwrap();
+    git(
+        Path::new(&tree),
+        &["commit", "-qm", "added after the merge"],
+    )
+    .unwrap();
+    bench.executor.audit_deliveries();
+    assert!(!Path::new(&tree).exists(), "its worktree goes");
+    let archive = format!("refs/archive/branches/{branch}");
+    assert_eq!(archives().trim(), archive);
+    let kept = git(&bench.root, &["show", &format!("{archive}:late.txt")]).unwrap();
+    assert_eq!(kept, "late\n", "the late work is kept");
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

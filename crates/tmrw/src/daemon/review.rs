@@ -1039,13 +1039,21 @@ pub(super) fn merge(
 }
 
 /// Removes the worktree of a step whose work is on the main branch, then its branch: a merged
-/// step leaves nothing behind. The branch is deleted only once its worktree is gone.
+/// step leaves nothing behind. The branch is deleted only once its worktree is gone. Commits it
+/// holds that the main branch lacks, and that bring it something (work added after the merge),
+/// are archived under `refs/archive/` first (wrqg).
 pub(super) fn discard(worktree: &Path, root: &Path, branch: &str) {
     let Some((root, main)) = checkout_of(root) else {
         return;
     };
     if branch == main || (worktree.exists() && super::worktree::remove(worktree).is_err()) {
         return;
+    }
+    let heads = format!("refs/heads/{branch}");
+    let ahead = git(&root, &["rev-list", "--count", &format!("{main}..{heads}")])
+        .is_some_and(|count| count.trim() != "0");
+    if ahead && !brings_nothing_to(&root, &heads) {
+        archive(&root, branch);
     }
     let _ = run_git(&root, &["branch", "-D", branch]);
 }
