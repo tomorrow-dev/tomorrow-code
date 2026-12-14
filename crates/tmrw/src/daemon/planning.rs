@@ -737,6 +737,7 @@ mod tests {
                             why: None,
                             answer: None,
                             due_at: None,
+                            asked_by: None,
                         })
                         .collect(),
                     ..tmrw_work::Sheet::default()

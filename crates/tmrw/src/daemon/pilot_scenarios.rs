@@ -1055,6 +1055,7 @@ fn two_steps_of_a_ticket_asking_the_same_thing_keep_each_their_question() {
         why: None,
         answer: None,
         due_at: None,
+        asked_by: None,
     };
     for step in steps {
         bench
@@ -1171,6 +1172,7 @@ fn a_decision_answered_with_a_note_only_records_the_note() {
         why: None,
         answer: None,
         due_at: None,
+        asked_by: None,
     };
     let store = bench.store();
     let mut sheet = store
@@ -2351,6 +2353,7 @@ fn a_decision_on_a_missing_capability_or_against_the_parent_leaves_the_sheet() {
         why: None,
         answer: Some(answer.into()),
         due_at: None,
+        asked_by: None,
     };
     bench
         .store()

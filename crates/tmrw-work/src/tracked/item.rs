@@ -554,6 +554,7 @@ mod tests {
                 why: Some("safer".into()),
                 answer: Some("1 h".into()),
                 due_at: None,
+                asked_by: None,
             }],
             review: Some(false),
             review_reason: Some("small".into()),

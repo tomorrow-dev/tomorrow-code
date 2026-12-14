@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+fs4.workspace = true
 getrandom.workspace = true
 ignore.workspace = true
 reqwest.workspace = true

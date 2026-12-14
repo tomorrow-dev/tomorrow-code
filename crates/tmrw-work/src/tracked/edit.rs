@@ -118,9 +118,19 @@ impl TrackedStore {
         self.update_item(id, |item| item.after = list)
     }
 
-    /// Replaces the sheet of the item `id`.
-    pub fn set_sheet(&self, id: &str, sheet: Sheet) -> Result<Item, Error> {
+    /// Replaces the sheet of the item `id`. A decision that comes back without the session that asked it keeps it.
+    pub fn set_sheet(&self, id: &str, mut sheet: Sheet) -> Result<Item, Error> {
         self.update_item(id, |item| {
+            for decision in &mut sheet.decisions {
+                if decision.asked_by.is_none() {
+                    decision.asked_by = item
+                        .sheet
+                        .decisions
+                        .iter()
+                        .find(|stored| stored.question == decision.question)
+                        .and_then(|stored| stored.asked_by.clone());
+                }
+            }
             let planned_goal = item.sheet.planned_goal.take();
             let decided_dependencies = std::mem::take(&mut item.sheet.decided_dependencies);
             item.sheet = Sheet {
@@ -129,6 +139,12 @@ impl TrackedStore {
                 ..sheet
             };
         })
+    }
+
+    /// Changes the sheet of the item `id` as it stands under the lock of the backlog: what
+    /// another process wrote meanwhile is kept, never replaced by an older read.
+    pub fn update_sheet(&self, id: &str, change: impl FnOnce(&mut Sheet)) -> Result<Item, Error> {
+        self.update_item(id, |item| change(&mut item.sheet))
     }
 
     /// Files the sub-tasks of the sheet of `id` as its sub-items, in order, each one waiting for

@@ -817,6 +817,7 @@ fn sheet(sheet: BacklogSheet) -> Sheet {
                 why: decision.why,
                 answer: decision.answer,
                 due_at: decision.due_at,
+                asked_by: None,
             })
             .collect(),
         review: sheet.review,

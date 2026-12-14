@@ -33,6 +33,10 @@ pub struct Decision {
     /// epoch: set by the gate the first time it sees the decision open.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_at: Option<u64>,
+    /// The session that asked it while it served a step: two steps of one ticket that run
+    /// together each find their own decisions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_by: Option<String>,
 }
 
 impl Decision {
@@ -415,6 +419,7 @@ mod tests {
             why: None,
             answer: answer.map(Into::into),
             due_at: None,
+            asked_by: None,
         };
         let sheet = Sheet {
             goal: Some("ship it".into()),
@@ -442,6 +447,7 @@ mod tests {
             why: None,
             answer: None,
             due_at: None,
+            asked_by: None,
         }
     }
 

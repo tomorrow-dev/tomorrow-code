@@ -1,7 +1,7 @@
 ---
 id: q5vf
 title: "Relecture à froid 2 · deux étapes d'un ticket : décisions décalées et fiche sans verrou"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 ---

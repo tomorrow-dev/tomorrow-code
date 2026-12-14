@@ -1306,13 +1306,15 @@ impl Harness {
         }
         if !ticketless {
             services.deferred().add([Arc::new(Guarded::new(
-                harness_tools::Ticket::new(env.cwd.clone(), ticket_var.as_deref()),
+                harness_tools::Ticket::new(env.cwd.clone(), ticket_var.as_deref())
+                    .asked_by(&session_id),
                 &guard,
             )) as Arc<dyn Tool>]);
         }
         if pilot_asks {
             services.deferred().add([Arc::new(Guarded::new(
-                harness_tools::PilotQuestion::new(env.cwd.clone(), ticket_var.as_deref()),
+                harness_tools::PilotQuestion::new(env.cwd.clone(), ticket_var.as_deref())
+                    .asked_by(&session_id),
                 &guard,
             )) as Arc<dyn Tool>]);
         }

@@ -1,8 +1,13 @@
 //! The backlog and the roadmap of a project in tmrw mode, as files under `.tmrw/`. Each write is
 //! a temporary file renamed over the target, and touches the one file of the element it changes.
+//! A change of an item reads and writes it under the lock of the backlog, so two processes that
+//! change the same item never lose each other's change.
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use fs4::{FileExt, TryLockError};
 
 use crate::Error;
 
@@ -12,6 +17,9 @@ use super::milestone::{Milestone, PilotMode};
 use super::rank::between;
 
 const ID_ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz234567";
+
+/// How long a change of an item waits for another to end.
+const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Default)]
 pub struct NewItem {
@@ -78,6 +86,7 @@ impl TrackedStore {
 
     /// Changes the item `id` with `change`; a new title moves its file to the name that follows.
     pub fn update_item(&self, id: &str, change: impl FnOnce(&mut Item)) -> Result<Item, Error> {
+        let _lock = self.lock()?;
         let (path, mut item) = self.find(id)?;
         change(&mut item);
         let target = self.backlog_dir().join(item.file_name());
@@ -86,6 +95,23 @@ impl TrackedStore {
             fs::remove_file(&path).map_err(|e| io(&path, e))?;
         }
         Ok(item)
+    }
+
+    /// The lock of the backlog, held until the returned file is closed: a lock on its folder,
+    /// which leaves no file in the project.
+    fn lock(&self) -> Result<fs::File, Error> {
+        let dir = self.backlog_dir();
+        let file = fs::File::open(&dir).map_err(|e| io(&dir, e))?;
+        let deadline = Instant::now() + LOCK_TIMEOUT;
+        loop {
+            match FileExt::try_lock(&file) {
+                Ok(()) => return Ok(file),
+                Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Err(error) => return Err(io(&dir, error.into())),
+            }
+        }
     }
 
     pub(super) fn backlog_dir(&self) -> PathBuf {
@@ -358,7 +384,11 @@ pub(super) fn write_atomic(path: &Path, text: &str) -> Result<(), Error> {
         .file_name()
         .expect("a file has a name")
         .to_string_lossy();
-    let temporary = dir.join(format!(".{name}.tmp"));
+    // Its own temporary file: two writers of the same file never write into one another's.
+    let mut tag = [0u8; 4];
+    getrandom::fill(&mut tag).expect("the system provides randomness");
+    let tag = u32::from_ne_bytes(tag);
+    let temporary = dir.join(format!(".{name}.{}.{tag:08x}.tmp", std::process::id()));
     fs::write(&temporary, text).map_err(|e| io(&temporary, e))?;
     fs::rename(&temporary, path).map_err(|e| io(path, e))
 }

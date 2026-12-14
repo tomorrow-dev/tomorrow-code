@@ -600,6 +600,15 @@ fn page_of<'a>(option: &str, pages: &'a [ArtifactVersion]) -> Option<&'a Artifac
     })
 }
 
+/// Whether one of `sessions` asked `decision`; one that names no session is taken as asked by
+/// any (q5vf: two steps of one ticket that run together each find their own decisions).
+pub(super) fn asked_in(decision: &Decision, sessions: &[String]) -> bool {
+    decision
+        .asked_by
+        .as_ref()
+        .is_none_or(|session| sessions.contains(session))
+}
+
 impl Executor {
     /// The ticket of `node` as its sessions name it (`<root>#<id>`).
     fn ticket_key(node: &TaskNode) -> Option<String> {
@@ -608,7 +617,7 @@ impl Executor {
     }
 
     /// The sessions the step of `card` ran: its own, then those its workflow started.
-    fn step_sessions(journal: &Journal, card: &Card) -> Vec<String> {
+    pub(super) fn step_sessions(journal: &Journal, card: &Card) -> Vec<String> {
         let mut sessions = vec![card.id.clone()];
         sessions.extend(journal.children(&card.id).unwrap_or_default());
         sessions
@@ -752,10 +761,15 @@ impl Executor {
                 .iter()
                 .enumerate()
                 .skip(known)
+                .filter(|(_, decision)| asked_in(decision, &sessions))
                 .rfind(|(_, decision)| decision.is_open() && decision.options.len() >= 2)
                 .map(|(at, _)| at)
         };
-        let open = sheet.decisions.iter().skip(known).any(Decision::is_open);
+        let open = sheet
+            .decisions
+            .iter()
+            .skip(known)
+            .any(|decision| decision.is_open() && asked_in(decision, &sessions));
         let pending = sessions.iter().any(|session| {
             journal
                 .inbox_pending_of(session)
@@ -795,7 +809,7 @@ impl Executor {
                     .find(|option| option.starts_with(&head))
                     .cloned()
             });
-            sheet.decisions.push(Decision {
+            let decision = Decision {
                 question: asked.question,
                 options,
                 recommended,
@@ -803,8 +817,10 @@ impl Executor {
                 why: Some("asked in text at the end of the step".to_owned()),
                 answer: None,
                 due_at: None,
-            });
-            self.save_sheet(node, &sheet);
+                asked_by: Some(card.id.clone()),
+            };
+            sheet.decisions.push(decision.clone());
+            self.update_sheet(node, |sheet| sheet.decisions.push(decision));
             ledger.engine_fact(
                 &mission,
                 "the step ended on a question in text: it goes to the person in « À toi »",
@@ -854,8 +870,10 @@ impl Executor {
                         .collect();
                     (!unlinked.is_empty()).then(|| {
                         // The question goes again, linked: this one is withdrawn.
-                        sheet.decisions.remove(at);
-                        self.save_sheet(node, &sheet);
+                        let withdrawn = sheet.decisions.remove(at);
+                        self.update_sheet(node, |sheet| {
+                            sheet.decisions.retain(|decision| *decision != withdrawn);
+                        });
                         format!(
                             "The question of the choice has options linked to no page: {}. Ask \
                              it again with `AskUserQuestion`, the `preview` of each option the \
@@ -905,11 +923,12 @@ impl Executor {
             return;
         };
         let mut sheet = item.sheet;
-        let withdrawn = reexamine(&mut sheet, parent.as_ref());
-        if withdrawn.is_empty() {
+        if reexamine(&mut sheet, parent.as_ref()).is_empty() {
             return;
         }
-        self.save_sheet(node, &sheet);
+        // Again on the sheet as it stands under the lock: a step may have asked meanwhile.
+        let mut withdrawn = Vec::new();
+        self.update_sheet(node, |sheet| withdrawn = reexamine(sheet, parent.as_ref()));
         tracing::info!("sheet of {}: withdrawn {withdrawn:?}", item.id);
         // Counted, not quoted: the mission is read by the next steps, which must not read the
         // withdrawn lines again.
@@ -925,10 +944,11 @@ impl Executor {
         }
     }
 
-    /// Writes `sheet` as the sheet of the ticket of `node`.
-    fn save_sheet(&self, node: &TaskNode, sheet: &tmrw_work::Sheet) {
+    /// Changes the sheet of the ticket of `node` as it stands, under the lock of its backlog: a
+    /// step of the same ticket that wrote meanwhile keeps what it wrote (q5vf).
+    fn update_sheet(&self, node: &TaskNode, change: impl FnOnce(&mut tmrw_work::Sheet)) {
         if let Some((root, id)) = node.ticket.as_deref().and_then(tracked_item) {
-            let _ = tmrw_work::TrackedStore::open(Path::new(root)).set_sheet(id, sheet.clone());
+            let _ = tmrw_work::TrackedStore::open(Path::new(root)).update_sheet(id, change);
         }
     }
 }

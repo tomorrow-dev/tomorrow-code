@@ -5177,6 +5177,7 @@ async fn a_decision_answered_outside_a_ticket_session_is_appended_after_the_pref
             why: None,
             answer: answer.map(str::to_owned),
             due_at: None,
+            asked_by: None,
         }];
         store.set_sheet(&item.id, sheet).unwrap();
     };

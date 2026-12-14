@@ -1231,7 +1231,7 @@ impl Executor {
             return self.stop_for_capability(node, &card.id, &cause);
         }
         // A decision the executor could not take back waits for the person: not a failure.
-        if let Some((index, decision)) = self.irreversible_asked(node) {
+        if let Some((index, decision)) = self.irreversible_asked(node, card) {
             return self.ask_decision(node, index, &decision);
         }
         // The content of the step is already on the main branch: it closes as satisfied, with no
@@ -3307,20 +3307,28 @@ impl Executor {
             .unwrap_or_default()
     }
 
-    /// The first decision the executor of `node` added to its ticket during its run that cannot
-    /// be taken back and has no answer yet.
-    fn irreversible_asked(&self, node: &TaskNode) -> Option<(usize, tmrw_work::Decision)> {
+    /// The first decision the executor of `node` added to its ticket during the run of `card`
+    /// that cannot be taken back and has no answer yet: one its sessions asked, not one of
+    /// another step of the ticket that runs at the same time (q5vf).
+    fn irreversible_asked(
+        &self,
+        node: &TaskNode,
+        card: &Card,
+    ) -> Option<(usize, tmrw_work::Decision)> {
         let known =
             std::fs::read_to_string(review::side_file(&self.journal, "decisions", node.id.0))
                 .ok()?
                 .trim()
                 .parse::<usize>()
                 .ok()?;
+        let sessions = Self::step_sessions(&Journal::open(&self.journal).ok()?, card);
         Self::decisions_of(node)
             .into_iter()
             .enumerate()
             .skip(known)
-            .find(|(_, decision)| decision.is_open() && !decision.reversible)
+            .find(|(_, decision)| {
+                decision.is_open() && !decision.reversible && outputs::asked_in(decision, &sessions)
+            })
     }
 
     /// Hands the irreversible `decision` (number `index` of the ticket) to the person: the node
@@ -3359,7 +3367,7 @@ impl Executor {
         })?;
         std::fs::write(
             review::side_file(&self.journal, "decision", node.id.0),
-            format!("{id}\n{index}"),
+            format!("{id}\n{index}\n{}", decision.question),
         )?;
         self.graph.wait_for_decision(node.id)?;
         Ok(())
@@ -3368,7 +3376,7 @@ impl Executor {
     /// Takes the answers to the irreversible decisions handed to the person: the answer goes on
     /// the ticket, and the node starts again.
     fn settle_decisions(&mut self) {
-        let waiting: Vec<(TaskNode, String, usize)> = self
+        let waiting: Vec<(TaskNode, String, usize, Option<String>)> = self
             .graph
             .nodes()
             .filter(|node| node.kind == NodeKind::Pr && node.state == NodeState::WaitingDecision)
@@ -3379,15 +3387,18 @@ impl Executor {
                     node.id.0,
                 ))
                 .ok()?;
-                let (id, index) = file.split_once('\n')?;
-                Some((node.clone(), id.to_owned(), index.trim().parse().ok()?))
+                let mut lines = file.splitn(3, '\n');
+                let id = lines.next()?.to_owned();
+                let index = lines.next()?.trim().parse().ok()?;
+                let question = lines.next().map(str::to_owned);
+                Some((node.clone(), id, index, question))
             })
             .collect();
         let Ok(journal) = Journal::open(&self.journal) else {
             return;
         };
-        for (node, question, index) in waiting {
-            let Some(entry) = journal.inbox_entry(&question).ok().flatten() else {
+        for (node, entry_id, index, question) in waiting {
+            let Some(entry) = journal.inbox_entry(&entry_id).ok().flatten() else {
                 continue;
             };
             if !matches!(entry.state, InboxState::Settled | InboxState::Applied) {
@@ -3407,16 +3418,29 @@ impl Executor {
                 node.ticket.as_deref().and_then(super::pilot::tracked_item),
             ) {
                 let store = tmrw_work::TrackedStore::open(Path::new(root));
-                let mut decisions = Self::decisions_of(&node);
-                if let (Some(decision), Ok(items)) = (decisions.get_mut(index), store.items()) {
+                if let Ok(items) = store.items() {
                     waits = waited_item(&answer, &items, id);
-                    if let Some(item) = items.into_iter().find(|item| item.id == id) {
-                        decision.answer = Some(answer);
-                        let mut sheet = item.sheet;
-                        sheet.decisions = decisions;
-                        let _ = store.set_sheet(id, sheet);
-                    }
                 }
+                // The decision asked, found again on the sheet as it stands: another step of the
+                // ticket may have added or withdrawn one before it since (q5vf).
+                let _ = store.update_sheet(id, |sheet| {
+                    let at = match &question {
+                        Some(question) => sheet
+                            .decisions
+                            .get(index)
+                            .filter(|decision| decision.question == *question)
+                            .map(|_| index)
+                            .or_else(|| {
+                                sheet.decisions.iter().position(|decision| {
+                                    decision.is_open() && decision.question == *question
+                                })
+                            }),
+                        None => Some(index),
+                    };
+                    if let Some(decision) = at.and_then(|at| sheet.decisions.get_mut(at)) {
+                        decision.answer = Some(answer);
+                    }
+                });
                 // « Wait for that item »: it becomes a dependency, and the item waits for it.
                 if let Some(dependency) = &waits {
                     let _ = store.update_item(id, |item| {
@@ -3694,6 +3718,7 @@ impl Executor {
                     why: None,
                     answer: None,
                     due_at: None,
+                    asked_by: None,
                 })
                 .filter(|decision| {
                     !settled

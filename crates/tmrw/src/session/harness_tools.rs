@@ -46,6 +46,8 @@ pub struct Ticket {
     cwd: PathBuf,
     /// The ticket of the session, `(root, id)`, when the pilot started it for one.
     current: Option<(PathBuf, String)>,
+    /// The session the decisions it asks are marked with.
+    session: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -84,7 +86,14 @@ impl Ticket {
         Self {
             cwd,
             current: served_ticket(var),
+            session: None,
         }
+    }
+
+    /// The same tool, marking the decisions it asks with `session`.
+    pub fn asked_by(mut self, session: &str) -> Self {
+        self.session = Some(session.to_owned());
+        self
     }
 
     fn target(&self, id: Option<&str>) -> Result<(TrackedStore, String), String> {
@@ -157,29 +166,40 @@ impl Ticket {
             Action::Answer => {
                 let index = input.index.ok_or("`answer` needs the decision `index`.")?;
                 let answer = input.answer.ok_or("`answer` needs the `answer`.")?;
-                if index >= item.sheet.decisions.len() {
+                let mut found = false;
+                store
+                    .update_sheet(&id, |sheet| {
+                        if let Some(decision) = sheet.decisions.get_mut(index) {
+                            decision.answer = Some(answer.clone());
+                            found = true;
+                        }
+                    })
+                    .map_err(|e| e.to_string())?;
+                if !found {
                     return Err(format!("Ticket {id} has no decision {index}."));
                 }
-                let mut sheet = item.sheet;
-                sheet.decisions[index].answer = Some(answer.clone());
-                store.set_sheet(&id, sheet).map_err(|e| e.to_string())?;
                 Ok(format!("Decision {index} answered: {answer}"))
             }
             Action::Ask => {
                 let question = input.question.ok_or("`ask` needs the `question`.")?;
-                let mut sheet = item.sheet;
-                sheet.decisions.push(Decision {
+                let reversible = input.reversible;
+                let decision = Decision {
                     question,
                     options: input.options,
                     recommended: input.recommended,
-                    reversible: input.reversible,
+                    reversible,
                     why: input.why,
                     answer: None,
                     due_at: None,
-                });
-                let index = sheet.decisions.len() - 1;
-                let reversible = input.reversible;
-                store.set_sheet(&id, sheet).map_err(|e| e.to_string())?;
+                    asked_by: self.session.clone(),
+                };
+                let mut index = 0;
+                store
+                    .update_sheet(&id, |sheet| {
+                        sheet.decisions.push(decision);
+                        index = sheet.decisions.len() - 1;
+                    })
+                    .map_err(|e| e.to_string())?;
                 let title = item.title;
                 Ok(match reversible {
                     true => format!(
@@ -270,6 +290,13 @@ impl PilotQuestion {
         }
     }
 
+    /// The same tool, marking the decisions it asks with `session`.
+    pub fn asked_by(self, session: &str) -> Self {
+        Self {
+            ticket: self.ticket.asked_by(session),
+        }
+    }
+
     /// The text of `option` on the sheet: its label, then the link of the artifact its preview
     /// or its description names, which the engine shows beside it.
     fn option(option: &tmrw_tools::InquiryOption) -> String {
@@ -284,7 +311,7 @@ impl PilotQuestion {
         }
     }
 
-    fn decision(question: &tmrw_tools::InquiryQuestion) -> Decision {
+    fn decision(question: &tmrw_tools::InquiryQuestion, session: Option<&String>) -> Decision {
         let options: Vec<String> = question.options.iter().map(Self::option).collect();
         let recommended = question
             .options
@@ -306,6 +333,7 @@ impl PilotQuestion {
             why: Some(why).filter(|why| !why.is_empty()),
             answer: None,
             due_at: None,
+            asked_by: session.cloned(),
         }
     }
 
@@ -325,12 +353,17 @@ impl PilotQuestion {
             );
         }
         let (store, id) = self.ticket.target(None)?;
-        let item = Ticket::item(&store, &id)?;
-        let mut sheet = item.sheet;
-        sheet
-            .decisions
-            .extend(input.questions.iter().map(Self::decision));
-        store.set_sheet(&id, sheet).map_err(|e| e.to_string())?;
+        let session = self.ticket.session.as_ref();
+        let item = store
+            .update_sheet(&id, |sheet| {
+                sheet.decisions.extend(
+                    input
+                        .questions
+                        .iter()
+                        .map(|question| Self::decision(question, session)),
+                );
+            })
+            .map_err(|e| e.to_string())?;
         let many = input.questions.len() > 1;
         Ok(format!(
             "{} of ticket « {} » in « À toi »: do not act on {}. Finish and commit what does not \
@@ -730,6 +763,42 @@ mod tests {
             "options": [{"label": "yes", "description": "go"}],
         }]});
         assert!(call(&tool, single).is_err());
+    }
+
+    /// q5vf: two steps of one ticket ask at the same time: no decision is lost, and each one
+    /// names the session that asked it.
+    #[test]
+    fn two_steps_that_ask_together_keep_every_decision_and_its_session() {
+        let (dir, id) = store_with_ticket();
+        let var = format!("{}#{id}", dir.path().display());
+        let asks = |session: &'static str| {
+            let tool = PilotQuestion::new(PathBuf::from("/nowhere"), Some(&var)).asked_by(session);
+            move || {
+                for at in 0..20 {
+                    let input = json!({"questions": [{
+                        "question": format!("{session} {at}?"), "header": "Q", "multiSelect": false,
+                        "options": [
+                            {"label": "a", "description": "a"},
+                            {"label": "b", "description": "b"},
+                        ],
+                    }]});
+                    tool.run(serde_json::from_value(input).unwrap()).unwrap();
+                }
+            }
+        };
+        std::thread::scope(|scope| {
+            scope.spawn(asks("one"));
+            scope.spawn(asks("two"));
+        });
+        let decisions = Ticket::item(&TrackedStore::open(dir.path()), &id)
+            .unwrap()
+            .sheet
+            .decisions;
+        assert_eq!(decisions.len(), 40);
+        for decision in &decisions {
+            let session = decision.asked_by.as_deref().unwrap();
+            assert!(decision.question.starts_with(session), "{decision:?}");
+        }
     }
 
     #[test]
