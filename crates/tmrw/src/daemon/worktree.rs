@@ -144,8 +144,8 @@ impl StubTest {
 
 /// Removes, with their branch, the worktrees of the agents of the repository at `root` (those
 /// under `home`) whose work is already on the branch of the main checkout and that nothing uses:
-/// no change nor untracked file (the mount points of the sandbox aside), not in `busy`, no process
-/// working in them. A dirty worktree is never touched. Returns the worktrees removed.
+/// no change nor untracked file (the mount points of the sandbox aside), no folder of `busy` in
+/// them (a running node, a place, a session not ended), no process working in them. A dirty worktree is never touched. Returns the worktrees removed.
 pub fn sweep_merged(root: &Path, home: &Path, busy: &[PathBuf]) -> Vec<PathBuf> {
     let Some(main) = git(root, &["symbolic-ref", "--short", "HEAD"]) else {
         return Vec::new();
@@ -174,7 +174,7 @@ pub fn sweep_merged(root: &Path, home: &Path, busy: &[PathBuf]) -> Vec<PathBuf> 
         if branch == main
             || pooled
             || !path.starts_with(home)
-            || busy.iter().any(|busy| busy == &path)
+            || busy.iter().any(|busy| busy.starts_with(&path))
             || used.iter().any(|used| used.starts_with(&path))
             || changed(&path)
             || !on_main(root, &branch, &main)
@@ -292,16 +292,20 @@ mod tests {
         run(&unmerged, &["add", "-A"]);
         run(&unmerged, &["commit", "-q", "-m", "c"]);
         let busy = add("d-busy");
+        // A session not ended stands in a folder of it, its worker gone between two turns.
+        let in_session = add("f-session");
+        let session_cwd = in_session.join("crates").join("app");
         // A mount point a killed sandbox command left behind is no work.
         let stubbed = add("e-stubbed");
         std::fs::write(stubbed.join(".bashrc"), "").unwrap();
-        let mut removed = sweep_merged(&root, &home, std::slice::from_ref(&busy));
+        let mut removed = sweep_merged(&root, &home, &[busy.clone(), session_cwd]);
         removed.sort();
         assert_eq!(removed, [squashed.clone(), stubbed.clone()]);
         assert!(!squashed.exists());
         assert!(merged_dirty.exists() && unmerged.exists() && busy.exists());
+        assert!(in_session.exists());
         let branches = git(&root, &["branch", "--format=%(refname:short)"]).unwrap();
-        assert_eq!(branches, "b-dirty\nc-unmerged\nd-busy\nmain");
+        assert_eq!(branches, "b-dirty\nc-unmerged\nd-busy\nf-session\nmain");
     }
 
     #[test]

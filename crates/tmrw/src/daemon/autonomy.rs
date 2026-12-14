@@ -2778,6 +2778,14 @@ impl Executor {
             .filter_map(|node| node.worktree.clone())
             .chain(self.places.paths().cloned())
             .map(PathBuf::from)
+            // A session not ended may stand there while its worker is gone between two turns.
+            .chain(
+                self.jobs
+                    .list()
+                    .into_iter()
+                    .filter(|card| card.state != JobState::Exited)
+                    .map(|card| card.cwd),
+            )
             .collect();
         let roots = self.pilots.roots();
         let log = self.log.clone();
