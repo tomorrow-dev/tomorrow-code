@@ -1,0 +1,13 @@
+# Tomorrow Source (tsrc): agents work in workspaces over one snapshot of main and integrate with `tsrc integrate`.
+
+[integrate]
+target = "main"
+
+[verify]
+# The reduced guard of the direct delivery (CLAUDE.md): the workspace compiles. The full guard runs apart.
+command = "nice -n 15 cargo check -q --workspace --all-targets --locked"
+
+[[build.layer]]
+dir = "target"
+warm = "nice -n 15 cargo test --workspace --no-run --locked && nice -n 15 cargo check --workspace --all-targets --locked"
+key = ["Cargo.lock", "rust-toolchain.toml"]
