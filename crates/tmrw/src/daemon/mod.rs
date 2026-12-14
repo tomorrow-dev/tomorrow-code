@@ -506,6 +506,11 @@ async fn run_supervisor(paths: DaemonPaths, origin: Origin, err: &mut impl Write
             return 1;
         }
     };
+    // The installed daemon downloads the browser of the captures as it starts, not at the first
+    // step of interface that needs it: that step would end without its visual proof.
+    if origin == Origin::Service {
+        crate::capture::prepare();
+    }
     // systemd before 254 starts the service in its root, which the memory cap of the commands
     // would leave refusing the next start.
     let root = (origin == Origin::Service)

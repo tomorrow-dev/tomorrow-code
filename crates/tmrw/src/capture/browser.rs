@@ -32,8 +32,12 @@ pub(crate) struct Browser {
 impl Browser {
     /// The browser of this machine: one in `PATH`, else the one tmrw downloaded into `data`.
     pub(crate) fn find(data: &Path) -> Option<Self> {
-        Self::on_path(&std::env::var_os("PATH").unwrap_or_default())
-            .or_else(|| Shelf::new(data).installed())
+        Self::find_in(data, &std::env::var_os("PATH").unwrap_or_default())
+    }
+
+    /// The browser in `paths`, else the one tmrw downloaded into `data`.
+    pub(crate) fn find_in(data: &Path, paths: &OsStr) -> Option<Self> {
+        Self::on_path(paths).or_else(|| Shelf::new(data).installed())
     }
 
     fn on_path(paths: &OsStr) -> Option<Self> {
@@ -191,12 +195,22 @@ impl Shelf {
     /// Whether tmrw may download its browser here: a build exists for this machine and no
     /// download failed in the last day.
     pub(crate) fn fetchable(&self) -> bool {
+        Self::build().is_some() && self.recent_failure().is_none()
+    }
+
+    /// Whether a build of the browser is published for this machine.
+    pub(crate) fn published() -> bool {
+        Self::build().is_some()
+    }
+
+    /// The error of a download that failed in the last day.
+    pub(crate) fn recent_failure(&self) -> Option<String> {
         let recent = std::fs::metadata(self.failure())
             .and_then(|meta| meta.modified())
             .ok()
             .and_then(|at| SystemTime::now().duration_since(at).ok())
             .is_some_and(|age| age < RETRY_AFTER);
-        Self::build().is_some() && !recent
+        recent.then(|| std::fs::read_to_string(self.failure()).unwrap_or_default())
     }
 
     /// Downloads, checks and unpacks the browser, with the libraries it lacks; a failure is kept a

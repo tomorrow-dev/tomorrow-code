@@ -1,7 +1,7 @@
 ---
 id: mcgp
 title: "Pilote · navigateur de capture téléchargé à l'installation et vérifié par tmrw doctor"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 ---

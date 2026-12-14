@@ -285,6 +285,51 @@ async fn browser(data: &Path) -> Result<Browser, String> {
         .map_err(|error| format!("no browser on this machine: {error}"))
 }
 
+/// What `tmrw doctor` says of the browser of the captures, and the problem when there is none.
+pub(crate) fn health(data: &Path, lang: tmrw_config::Lang) -> (Vec<String>, Vec<String>) {
+    health_in(data, &std::env::var_os("PATH").unwrap_or_default(), lang)
+}
+
+fn health_in(
+    data: &Path,
+    paths: &std::ffi::OsStr,
+    lang: tmrw_config::Lang,
+) -> (Vec<String>, Vec<String>) {
+    let label = lang.pick("Navigateur", "Browser");
+    if let Some(browser) = Browser::find_in(data, paths) {
+        return (
+            vec![format!("{label}: {}", browser.exe().display())],
+            Vec::new(),
+        );
+    }
+    let shelf = Shelf::new(data);
+    let problem = match shelf.recent_failure() {
+        Some(error) => format!(
+            "{} {error}",
+            lang.pick(
+                "Navigateur de capture absent, son téléchargement a échoué :",
+                "No capture browser, its download failed:"
+            )
+        ),
+        None if Shelf::published() => lang
+            .pick(
+                "Navigateur de capture pas encore téléchargé : le daemon le télécharge à son démarrage, ou `tmrw capture`",
+                "Capture browser not downloaded yet: the daemon downloads it when it starts, or `tmrw capture`",
+            )
+            .to_owned(),
+        None => lang
+            .pick(
+                "Navigateur de capture absent et aucun n'est publié pour cette machine : installez Chromium",
+                "No capture browser and none is published for this machine: install Chromium",
+            )
+            .to_owned(),
+    };
+    (
+        vec![format!("{label}: {}", lang.pick("absent", "missing"))],
+        vec![problem],
+    )
+}
+
 /// Whether the captures can be taken on this machine now.
 pub(crate) fn available() -> bool {
     tmrw_config::Dirs::from_env().is_ok_and(|dirs| Browser::find(dirs.data()).is_some())
@@ -429,6 +474,27 @@ mod tests {
             Tab::error_of(&network).as_deref(),
             Some("404 (http://x/a.js)")
         );
+    }
+
+    #[test]
+    fn the_doctor_tells_whether_the_capture_browser_is_here() {
+        let data = tempfile::tempdir().unwrap();
+        let bin = tempfile::tempdir().unwrap();
+        let (lines, problems) =
+            health_in(data.path(), bin.path().as_os_str(), tmrw_config::Lang::En);
+        assert_eq!(lines, ["Browser: missing"]);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        std::fs::write(bin.path().join("chromium"), "").unwrap();
+        let (lines, problems) =
+            health_in(data.path(), bin.path().as_os_str(), tmrw_config::Lang::En);
+        assert_eq!(
+            lines,
+            [format!(
+                "Browser: {}",
+                bin.path().join("chromium").display()
+            )]
+        );
+        assert!(problems.is_empty());
     }
 
     /// A real capture, when this machine has a Chromium (in `PATH` or downloaded by tmrw);

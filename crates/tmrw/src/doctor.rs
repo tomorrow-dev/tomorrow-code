@@ -180,6 +180,9 @@ impl Checkup {
                 crate::daemon::UpdateStatus::read(self.dirs.data()).detail(),
             ],
         );
+        let (capture, capture_problems) = crate::capture::health(self.dirs.data(), lang);
+        push(&mut text, "Captures", &capture);
+        problems.extend(capture_problems);
         push(&mut text, "Worktrees", &self.worktrees());
         push(&mut text, "Skills", &self.skills());
         push(
