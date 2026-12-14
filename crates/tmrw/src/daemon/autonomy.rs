@@ -4958,6 +4958,15 @@ fn files_outline(card: &str, cwd: &std::path::Path) -> String {
     let mut out = String::new();
     for file in super::item_script::files_of(card) {
         let file = file.trim_matches('`');
+        let path = std::path::Path::new(file);
+        if path.is_absolute()
+            || path
+                .components()
+                .any(|part| part == std::path::Component::ParentDir)
+        {
+            out.push_str(&format!("- `{file}`: outside the project, not read\n"));
+            continue;
+        }
         let Ok(text) = std::fs::read_to_string(cwd.join(file)) else {
             out.push_str(&format!("- `{file}`: new file\n"));
             continue;
@@ -6166,6 +6175,24 @@ fn sheet_body(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_outline_of_a_card_reads_no_file_outside_the_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("p");
+        std::fs::create_dir(&project).unwrap();
+        std::fs::write(project.join("lib.rs"), "fn inside() {}\n").unwrap();
+        std::fs::write(dir.path().join("secret.rs"), "fn secret() {}\n").unwrap();
+        let absolute = dir.path().join("secret.rs");
+        let card = format!(
+            "Task\n## Files\n- `lib.rs`\n- `../secret.rs`\n- `{}`\n",
+            absolute.display()
+        );
+        let outline = files_outline(&card, &project);
+        assert!(outline.contains("L1: fn inside()"), "{outline}");
+        assert!(!outline.contains("fn secret()"), "{outline}");
+        assert_eq!(outline.matches("outside the project, not read").count(), 2);
+    }
 
     #[test]
     fn a_pull_request_is_described_from_the_sheet_of_its_item() {
