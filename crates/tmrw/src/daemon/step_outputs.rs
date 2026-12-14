@@ -6,7 +6,11 @@
 //! option is linked to its page, or it is sent back with what it lacks. A mockup left as an HTML
 //! file is published and captured; a question asked in text goes to « À toi » as a decision.
 
+use std::io::{Read as _, Write as _};
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tmrw_store::{ArtifactVersion, Journal, MissionLedger, TaskNode, TitleKind};
@@ -88,29 +92,72 @@ pub(super) fn instructions(node: &TaskNode) -> String {
 }
 
 /// Takes the captures of the page `body` into `shots` (desktop, mobile and dark), off the loop
-/// of the engine: `tmrw capture` on the page written beside them.
+/// of the engine: `tmrw capture` on the page served on loopback with the policy of `/a/<id>`
+/// ([`tmrw_web::ARTIFACT_CSP`]), so that the page of an agent reaches neither the network nor
+/// the files of the machine (m6ky).
 pub(super) fn capture_page(shots: PathBuf, body: String) {
     std::thread::spawn(move || {
-        let page = shots.join("page.html");
-        if std::fs::create_dir_all(&shots)
-            .and_then(|()| std::fs::write(&page, body))
-            .is_err()
-        {
-            return;
-        }
-        let Ok(exe) = std::env::current_exe() else {
+        let Ok(listener) = TcpListener::bind(("127.0.0.1", 0)) else {
             return;
         };
-        let _ = std::process::Command::new(exe)
+        let (Ok(address), Ok(exe)) = (listener.local_addr(), std::env::current_exe()) else {
+            return;
+        };
+        if listener.set_nonblocking(true).is_err() {
+            return;
+        }
+        let Ok(mut capture) = std::process::Command::new(exe)
             .arg("capture")
-            .arg(format!("file://{}", page.display()))
+            .arg(format!("http://{address}/"))
             .arg("--out")
             .arg(&shots)
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
-            .status();
+            .spawn()
+        else {
+            return;
+        };
+        let body: Arc<str> = body.into();
+        while matches!(capture.try_wait(), Ok(None)) {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    let body = Arc::clone(&body);
+                    std::thread::spawn(move || serve_page(stream, &body));
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(20)),
+            }
+        }
     });
+}
+
+/// Answers one request of the browser of the captures: the page at `/` with the headers of
+/// `/a/<id>`, nothing anywhere else.
+fn serve_page(mut stream: TcpStream, body: &str) {
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let mut request = Vec::new();
+    let mut buffer = [0; 4096];
+    while !request.windows(4).any(|end| end == b"\r\n\r\n") && request.len() < 64 * 1024 {
+        match stream.read(&mut buffer) {
+            Ok(0) | Err(_) => break,
+            Ok(read) => request.extend_from_slice(&buffer[..read]),
+        }
+    }
+    let (status, body) = match request.starts_with(b"GET / ") {
+        true => ("200 OK", body),
+        false => ("404 Not Found", ""),
+    };
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\n\
+         Content-Security-Policy: {}\r\nX-Content-Type-Options: nosniff\r\n\
+         Cache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        tmrw_web::ARTIFACT_CSP,
+        body.len()
+    );
+    let _ = stream
+        .write_all(head.as_bytes())
+        .and_then(|()| stream.write_all(body.as_bytes()));
 }
 
 /// The words that say something is missing, whole.
@@ -905,5 +952,37 @@ mod tests {
         assert_eq!(page_of("Direction brutaliste", &pages).unwrap().id, "ab12");
         assert!(page_of("Éditoriale", &pages).is_none());
         assert!(page_of("Bold (/a/ffff)", &pages).is_none());
+    }
+
+    #[test]
+    fn the_page_captured_is_served_with_the_policy_of_its_link() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let address = listener.local_addr().unwrap();
+        let fetch = |path: &'static str| {
+            std::thread::spawn(move || {
+                let mut client = TcpStream::connect(address).unwrap();
+                write!(client, "GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+                let mut answer = String::new();
+                client.read_to_string(&mut answer).unwrap();
+                answer
+            })
+        };
+        let page = fetch("/");
+        serve_page(listener.accept().unwrap().0, "<h1>Page</h1>");
+        let page = page.join().unwrap();
+        assert!(page.starts_with("HTTP/1.1 200 OK"), "{page}");
+        assert!(
+            page.contains(&format!(
+                "Content-Security-Policy: {}\r\n",
+                tmrw_web::ARTIFACT_CSP
+            )),
+            "{page}"
+        );
+        assert!(page.ends_with("\r\n\r\n<h1>Page</h1>"), "{page}");
+        let other = fetch("/favicon.ico");
+        serve_page(listener.accept().unwrap().0, "<h1>Page</h1>");
+        let other = other.join().unwrap();
+        assert!(other.starts_with("HTTP/1.1 404"), "{other}");
+        assert!(!other.contains("Page"), "{other}");
     }
 }

@@ -1,7 +1,7 @@
 ---
 id: m6ky
 title: "Relecture à froid 2 · capture d'artefact hors bac à sable et sans CSP"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
 ---

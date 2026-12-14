@@ -532,6 +532,12 @@ struct ArtifactQuery {
     version: Option<u64>,
 }
 
+/// The policy a page of `Artifact` is served with: scripts and styles of its own only, no request
+/// out of it, in a sandbox. The captures of the engine serve the page with it too.
+pub const ARTIFACT_CSP: &str = "sandbox allow-scripts; default-src 'none'; \
+    script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; \
+    connect-src 'none'; form-action 'none'; frame-ancestors 'self'";
+
 /// A page, as bytes the browser shows and never as anything the server runs. The CSP sandboxes
 /// it: no other origin, no form, no frame, and its scripts run in an opaque origin.
 async fn artifact(
@@ -560,12 +566,7 @@ async fn artifact(
     (
         [
             (header::CONTENT_TYPE, "text/html; charset=utf-8"),
-            (
-                header::CONTENT_SECURITY_POLICY,
-                "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; \
-                 style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; \
-                 form-action 'none'; frame-ancestors 'self'",
-            ),
+            (header::CONTENT_SECURITY_POLICY, ARTIFACT_CSP),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
             (header::CACHE_CONTROL, "private, no-store"),
         ],
