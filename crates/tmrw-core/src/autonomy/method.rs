@@ -29,11 +29,32 @@ impl MethodPhase {
 pub struct PluginMethod {
     plugin: String,
     skills: [Option<String>; 4],
+    /// The plugin's folder, where its skills are read from; unknown, the phase only names them.
+    root: Option<PathBuf>,
 }
 
 impl PluginMethod {
     fn skill(&self, phase: MethodPhase) -> Option<&str> {
         self.skills[phase as usize].as_deref()
+    }
+
+    /// The skill of `phase` on disk: `skills/<name>` below the plugin's folder.
+    fn hub(&self, phase: MethodPhase) -> Option<Hub> {
+        let skill = self.skill(phase)?;
+        let folder = skill.rsplit(':').next().unwrap_or(skill);
+        Hub::open(
+            &self.plugin,
+            &self.root.as_ref()?.join("skills").join(folder),
+        )
+    }
+
+    /// `/plugin:skill`, the way the Skill tool calls it.
+    fn call(&self, skill: &str) -> String {
+        if skill.contains(':') {
+            format!("/{skill}")
+        } else {
+            format!("/{}:{skill}", self.plugin)
+        }
     }
 }
 
@@ -76,6 +97,50 @@ impl Hub {
                 .is_some_and(|scope| scope.to_lowercase().contains("screenshot"))
     }
 
+    /// Its core (ADR 0025): what tmrw injects for the phase it serves in place of its whole
+    /// body. The first that exists: `core.md`; the section of `SKILL.md` between `<!-- core -->`
+    /// and `<!-- /core -->`; else, the hubs of tomorrow-skills 3.0 declaring none, the opening of
+    /// `SKILL.md` (its iron law) with its sections of rules and steps, then `checklist.md`. Its
+    /// notes for tmrw (`harness/tmrw.md`) and the index of its references follow. `None` when the
+    /// skill cannot be read.
+    pub fn core(&self) -> Option<String> {
+        let body = std::fs::read_to_string(self.dir.join("SKILL.md")).ok()?;
+        let body = strip_front_matter(&body);
+        let mut core = match std::fs::read_to_string(self.dir.join("core.md")) {
+            Ok(core) => core.trim().to_owned(),
+            Err(_) => match marked_core(body) {
+                Some(core) => core.trim().to_owned(),
+                None => {
+                    let mut core = rule_sections(body);
+                    if let Ok(checklist) = std::fs::read_to_string(self.dir.join("checklist.md")) {
+                        core.push_str("\n\n");
+                        core.push_str(checklist.trim());
+                    }
+                    core
+                }
+            },
+        };
+        if let Ok(harness) = std::fs::read_to_string(self.dir.join("harness").join("tmrw.md")) {
+            core.push_str("\n\n");
+            core.push_str(harness.trim());
+        }
+        let mut references: Vec<PathBuf> = std::fs::read_dir(self.dir.join("references"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
+            .collect();
+        references.sort();
+        if !references.is_empty() {
+            core.push_str("\n\nReferences, read on demand:");
+            for reference in references {
+                core.push_str(&format!("\n- `{}`", reference.display()));
+            }
+        }
+        Some(core)
+    }
+
     /// The `description` of the front matter of its `SKILL.md`.
     fn description(&self) -> String {
         std::fs::read_to_string(self.dir.join("SKILL.md"))
@@ -87,6 +152,41 @@ impl Hub {
             .map(|text| text.trim().trim_matches('"').to_owned())
             .unwrap_or_default()
     }
+}
+
+/// The headings of the sections of a `SKILL.md` without a marked core that the core keeps: its
+/// rules, laws, red flags, steps, loop and how it runs under a harness.
+const CORE_SECTIONS: [&str; 6] = ["rule", "law", "red flag", "step", "loop", "harness"];
+
+/// `text` without its front matter (`---` … `---`).
+fn strip_front_matter(text: &str) -> &str {
+    text.strip_prefix("---")
+        .and_then(|rest| rest.split_once("\n---"))
+        .map_or(text, |(_, body)| body.trim_start_matches(['-', '\n']))
+}
+
+/// The section of `body` between `<!-- core -->` and `<!-- /core -->`.
+fn marked_core(body: &str) -> Option<&str> {
+    let (_, rest) = body.split_once("<!-- core -->")?;
+    Some(
+        rest.split_once("<!-- /core -->")
+            .map_or(rest, |(core, _)| core),
+    )
+}
+
+/// The opening of `body`, up to its first `## `, and those of its sections whose heading names
+/// one of [`CORE_SECTIONS`].
+fn rule_sections(body: &str) -> String {
+    let mut sections = body.split("\n## ");
+    let mut core = sections.next().unwrap_or_default().trim().to_owned();
+    for section in sections {
+        let heading = section.lines().next().unwrap_or_default().to_lowercase();
+        if CORE_SECTIONS.iter().any(|word| heading.contains(word)) {
+            core.push_str("\n\n## ");
+            core.push_str(section.trim_end());
+        }
+    }
+    core
 }
 
 /// What a mission follows: the built-in method, or a plugin's, which replaces it.
@@ -140,15 +240,41 @@ impl Method {
         Some(Self::Plugin(PluginMethod {
             plugin: plugin.to_owned(),
             skills,
+            root: None,
         }))
     }
 
-    /// The sentence that opens a phase's task: the skill to run for a plugin's method, nothing for
-    /// a phase it leaves out, the built-in guidance otherwise.
+    /// The method, its plugin read from `root`: each phase then carries the core of its skill.
+    pub fn at(self, root: &Path) -> Self {
+        match self {
+            Self::Plugin(method) => Self::Plugin(PluginMethod {
+                root: Some(root.to_path_buf()),
+                ..method
+            }),
+            Self::Builtin => Self::Builtin,
+        }
+    }
+
+    /// What opens a phase's task, once per session: for a plugin's method the core of the
+    /// phase's skill (ADR 0025), its rules, its checklist of "done" and the index of its
+    /// references, never its whole body; the name of the skill alone when its core cannot be
+    /// read; nothing for a phase it leaves out; the built-in guidance otherwise.
     pub fn directive(&self, phase: MethodPhase) -> Option<String> {
         match self {
             Self::Plugin(method) => method.skill(phase).map(|skill| {
-                format!("Follow the method of the plugin {}: run the skill /{skill} for this phase.\n\n", method.plugin)
+                let call = method.call(skill);
+                match method.hub(phase).and_then(|hub| hub.core()) {
+                    Some(core) => format!(
+                        "Follow the method of the plugin {}: the core of its skill `{call}` for \
+                         this phase follows. Hold to it; read a reference only when you need it, \
+                         and the whole skill only if the core is not enough.\n\n{core}\n\n",
+                        method.plugin
+                    ),
+                    None => format!(
+                        "Follow the method of the plugin {}: run the skill {call} for this phase.\n\n",
+                        method.plugin
+                    ),
+                }
             }),
             Self::Builtin => Some(
                 match phase {
@@ -225,5 +351,80 @@ mod tests {
             "not a hub: no checklist"
         );
         assert!(Hub::open("p", &root.path().join("none")).is_none());
+    }
+
+    #[test]
+    fn the_session_of_a_step_gets_the_core_of_the_skill_and_not_its_whole_body() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("skills").join("verify");
+        std::fs::create_dir_all(dir.join("references")).unwrap();
+        std::fs::create_dir_all(dir.join("harness")).unwrap();
+        std::fs::write(
+            dir.join("SKILL.md"),
+            "---\nname: verify\ndescription: Prove it.\n---\n\n# Verify\n\n**No done without \
+             proof.**\n\n## What counts as proof\nLong prose on evidence.\n\n## Steps\n1. Run \
+             the checks.\n\n## Red flags\nShould work.\n\n## Where it sits\nAfter execute.\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("checklist.md"),
+            "# Done\n- [ ] The checks exited 0.\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("harness").join("tmrw.md"),
+            "Run the Verify tool.\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("references").join("claims.md"), "detail").unwrap();
+        let manifest = json!({ "tomorrow": { "version": 1, "method": { "verify": "verify" } } });
+        let method = Method::from_manifest("ts", &manifest, &mut Vec::new())
+            .unwrap()
+            .at(root.path());
+        let task = method.directive(MethodPhase::Verify).unwrap();
+        for kept in [
+            "`/ts:verify`",
+            "No done without proof",
+            "1. Run the checks.",
+            "Should work.",
+            "The checks exited 0.",
+            "Run the Verify tool.",
+            "claims.md",
+        ] {
+            assert!(task.contains(kept), "{kept} missing from {task}");
+        }
+        for left in [
+            "Long prose on evidence",
+            "After execute",
+            "description:",
+            "detail",
+        ] {
+            assert!(!task.contains(left), "{left} injected in {task}");
+        }
+        std::fs::write(
+            dir.join("SKILL.md"),
+            "# Verify\n<!-- core -->Marked.<!-- /core -->Rest.",
+        )
+        .unwrap();
+        let task = method.directive(MethodPhase::Verify).unwrap();
+        assert!(task.contains("Marked.") && !task.contains("Rest."));
+        assert!(
+            !task.contains("exited 0"),
+            "a marked core carries its own checklist"
+        );
+        std::fs::write(dir.join("core.md"), "From core.md.").unwrap();
+        assert!(
+            method
+                .directive(MethodPhase::Verify)
+                .unwrap()
+                .contains("From core.md.")
+        );
+        let unread = Method::from_manifest("ts", &manifest, &mut Vec::new()).unwrap();
+        assert!(
+            unread
+                .directive(MethodPhase::Verify)
+                .unwrap()
+                .contains("run the skill /ts:verify")
+        );
     }
 }

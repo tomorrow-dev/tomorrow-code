@@ -266,6 +266,7 @@ impl Plugins {
             .iter()
             .find_map(|plugin| {
                 tmrw_core::Method::from_manifest(plugin.name(), &plugin.manifest, warnings)
+                    .map(|method| method.at(plugin.root()))
             })
             .unwrap_or_default()
     }
