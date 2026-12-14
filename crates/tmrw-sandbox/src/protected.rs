@@ -39,6 +39,19 @@ const PROJECT_NAMES: [&str; 13] = [
     ".idea",
 ];
 
+/// The names of the protected paths that are directories: masked while missing, they must stay
+/// directories, or a session could not read nor create what lies in them.
+const DIRECTORY_NAMES: [&str; 9] = [
+    ".claude", ".tmrw", ".agents", ".vscode", ".idea", "hooks", "backlog", "roadmap", "jobs",
+];
+
+/// Whether the protected `path` is a directory when it exists.
+pub(crate) fn names_directory(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| DIRECTORY_NAMES.contains(&name))
+}
+
 /// The zones the person chose to protect in `.tmrw/setup.json`, inside the project: a path that
 /// leaves it is ignored. Asked about whatever the level, never lifted by a bypass.
 fn chosen_zones(cwd: &Path) -> Vec<PathBuf> {

@@ -1,7 +1,7 @@
 ---
 id: 2num
 title: "Bac à sable · fichiers vides en lecture seule laissés dans le dossier du projet (.claude, .bashrc, .env…)"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzx
 ---

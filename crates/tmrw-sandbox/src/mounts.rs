@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
+use crate::protected::names_directory;
 use crate::repository::Repository;
 use crate::scope::FilesystemScope;
 
@@ -20,8 +21,9 @@ pub(crate) struct Layout<'a> {
 }
 
 /// Empty files `bwrap` creates on the host to mount over a protected path that does not exist
-/// yet. Dropping them removes the ones still empty, so that nothing is left in the project when
-/// the command ends, fails or is cancelled.
+/// yet, and the empty directories made for a protected directory. Dropping them removes the ones
+/// still empty, so that nothing is left in the project when the command ends, fails or is
+/// cancelled.
 #[derive(Default)]
 pub(crate) struct Stubs {
     files: Vec<PathBuf>,
@@ -60,6 +62,8 @@ impl Stubs {
         for stub in files {
             if is_empty_file(stub) {
                 let _ = std::fs::remove_file(stub);
+            } else if is_empty_dir(stub) {
+                let _ = std::fs::remove_dir(stub);
             }
         }
     }
@@ -321,6 +325,16 @@ impl Plan {
                 continue;
             }
             match path.canonicalize().ok() {
+                // A directory a session reads (`.claude/settings.local.json`) stays one: the file
+                // a tmrw older than its masks left in its place gives way to an empty directory.
+                Some(real)
+                    if names_directory(&real)
+                        && is_bwrap_stub(&real)
+                        && std::fs::remove_file(&real).is_ok()
+                        && std::fs::create_dir(&real).is_ok() =>
+                {
+                    self.empty_read_only(real);
+                }
                 // An empty file may be the stub of a concurrent command, removed when it ends:
                 // `/dev/null` is mounted over it rather than binding a source that may vanish.
                 // Left by a command that is gone, it is this one's to remove as well.
@@ -336,6 +350,13 @@ impl Plan {
                 // Under a read-only directory, a missing path is protected already, and `bwrap`
                 // could not create its mount point there.
                 None if Self::under_read_only(path, &denied, roots) => {}
+                // A missing directory is masked by an empty read-only one, never by a file.
+                None if names_directory(path) && path.parent().is_some_and(Path::is_dir) => {
+                    match std::fs::create_dir(path) {
+                        Ok(()) => self.empty_read_only(path.clone()),
+                        Err(_) => self.bind("--ro-bind-try", path),
+                    }
+                }
                 None if path.parent().is_some_and(Path::is_dir) => {
                     self.null_over(path.clone());
                     self.stubs.files.push(path.clone());
@@ -386,6 +407,18 @@ impl Plan {
             true => self.args.extend(["--tmpfs".into(), path.into()]),
             false => self.null_over(path.to_path_buf()),
         }
+    }
+
+    /// An empty read-only directory at `path`, an empty directory on the host that goes with the
+    /// command if it is still empty then.
+    fn empty_read_only(&mut self, path: PathBuf) {
+        self.args.extend([
+            "--tmpfs".into(),
+            path.clone().into(),
+            "--remount-ro".into(),
+            path.clone().into(),
+        ]);
+        self.stubs.files.push(path);
     }
 
     fn null_over(&mut self, path: PathBuf) {
@@ -516,6 +549,11 @@ fn is_empty_file(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file() && meta.len() == 0)
 }
 
+fn is_empty_dir(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
+        && std::fs::read_dir(path).is_ok_and(|mut entries| entries.next().is_none())
+}
+
 /// Whether `path` is a mount point `bwrap` made: an empty file nobody may write (mode 0444).
 fn is_bwrap_stub(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -585,8 +623,9 @@ mod tests {
         assert!(has(&["--unshare-net"]));
         assert!(has(&["--bind-try", &path, &path]));
         assert!(has(&["--ro-bind", "/dev/null", &format!("{path}/.env")]));
-        // `.claude` does not exist: it is mounted over so that a command cannot create it.
-        assert!(has(&["--ro-bind", "/dev/null", &format!("{path}/.claude")]));
+        // `.claude` does not exist: an empty read-only directory keeps a command from creating it.
+        let claude = format!("{path}/.claude");
+        assert!(has(&["--tmpfs", &claude, "--remount-ro", &claude]));
         assert_eq!(plan.stubs.as_slice(), [cwd_path.join(".claude")]);
         // The protected paths come after the bind of the working directory.
         let bind_at = args.iter().position(|arg| arg == "--bind-try").unwrap();
@@ -596,10 +635,50 @@ mod tests {
             .unwrap();
         assert!(bind_at < env_at);
 
+        drop(plan);
+        assert!(!cwd_path.join(".claude").exists());
+
         scope.isolated = false;
         let plan = Plan::build(&scope, &layout);
         assert!(plan.args.iter().any(|arg| arg == "--bind"));
         assert!(plan.stubs.as_slice().is_empty());
+    }
+
+    #[test]
+    fn a_session_reads_its_claude_settings_while_a_mask_is_posed() {
+        use std::os::unix::fs::PermissionsExt;
+        let cwd = tempfile::tempdir().unwrap();
+        let cwd_path = cwd.path().canonicalize().unwrap();
+        let claude = cwd_path.join(".claude");
+        let settings = claude.join("settings.local.json");
+        let mut scope = FilesystemScope::new(cwd_path.clone()).unwrap();
+        scope.protected = ProtectedPaths::only(vec![claude.clone(), cwd_path.join(".bashrc")]);
+        let runtime = tempfile::tempdir().unwrap();
+        let layout = Layout {
+            runtime: runtime.path(),
+            helper: Path::new("/usr/bin/true"),
+        };
+        // A command runs, masking the missing `.claude`: a session writes and reads its settings.
+        let plan = Plan::build(&scope, &layout);
+        assert!(claude.is_dir(), "the mask of a directory is a directory");
+        std::fs::write(&settings, "{}").unwrap();
+        assert_eq!(std::fs::read_to_string(&settings).unwrap(), "{}");
+        drop(plan);
+        assert!(settings.exists(), "what a session wrote stays");
+        assert!(
+            !cwd_path.join(".bashrc").exists(),
+            "nothing is left in the project"
+        );
+
+        // The empty read-only file an older tmrw left in its place gives way to a directory.
+        std::fs::remove_dir_all(&claude).unwrap();
+        std::fs::write(&claude, "").unwrap();
+        std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o444)).unwrap();
+        let plan = Plan::build(&scope, &layout);
+        std::fs::write(&settings, "{}").unwrap();
+        assert_eq!(std::fs::read_to_string(&settings).unwrap(), "{}");
+        drop(plan);
+        assert!(settings.exists());
     }
 
     #[test]
