@@ -1,7 +1,8 @@
 //! The model each role of the engine runs on: the executor (Implement, Fix) on Opus at high
 //! effort, the short phases (the plan, the review, the show of the result, the supervision, the
 //! cold judge) on the light model, Sonnet, and the strong model for an executor that failed twice.
-//! `lightModel` set to the executor model runs every phase on it again.
+//! `lightModel` set to the executor model runs every phase on it again, and an executor on another
+//! provider than Claude runs them on its own model: the light model is a Claude one.
 
 /// The model of the executor when the settings name none: the phases that write the code.
 pub const BUILD_MODEL: &str = "claude-opus-5-5";
@@ -99,14 +100,23 @@ impl RoleModels {
                 effort: "high",
             },
             Role::Planner | Role::Reviewer | Role::Closing => ModelTier {
-                model: self.light.clone(),
+                model: self.light(),
                 effort: "medium",
             },
             Role::Show => ModelTier {
-                model: self.light.clone(),
+                model: self.light(),
                 effort: "low",
             },
         }
+    }
+
+    /// The model of the short phases: the light model when it is another Claude model than the
+    /// executor's, else the executor's own, so an executor on OpenAI or Gemini stays on its
+    /// provider.
+    fn light(&self) -> String {
+        let executor = tmrw_provider::ClaudeModel::alias(&self.executor).unwrap_or(&self.executor);
+        crate::steering::other_claude_model(executor, &self.light)
+            .unwrap_or_else(|| self.executor.clone())
     }
 }
 
@@ -152,5 +162,23 @@ mod tests {
         for role in [Role::Planner, Role::Reviewer, Role::Closing, Role::Show] {
             assert_eq!(back.tier(role, 0).model, "claude-opus-5-5", "{role:?}");
         }
+    }
+
+    #[test]
+    fn an_executor_on_another_provider_runs_the_short_phases_on_its_own_model() {
+        for executor in ["gpt-6", "gemini-3-pro"] {
+            let models = RoleModels::new(Some(executor), None).with_light(Some("haiku"));
+            for role in [Role::Planner, Role::Reviewer, Role::Closing, Role::Show] {
+                assert_eq!(models.tier(role, 0).model, executor, "{role:?}");
+            }
+            assert_eq!(
+                RoleModels::new(Some(executor), None)
+                    .tier(Role::Reviewer, 0)
+                    .model,
+                executor
+            );
+        }
+        let alias = RoleModels::new(Some("opus"), None);
+        assert_eq!(alias.tier(Role::Planner, 0).model, LIGHT_MODEL);
     }
 }

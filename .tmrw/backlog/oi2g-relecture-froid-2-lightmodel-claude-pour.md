@@ -1,7 +1,7 @@
 ---
 id: oi2g
 title: "Relecture à froid 2 · lightModel Claude pour un exécuteur OpenAI/Gemini"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzu
 ---
