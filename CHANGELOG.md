@@ -16,6 +16,8 @@ what `main` has gained since the last release notes were written.
 
 ## Unreleased
 
+## 0.1.18 (2026-12-14)
+
 #### Nouveautés
 
 - L'autopilote ne tourne plus en rond : un élément sans avancée depuis une heure va dans « À toi » avec la cause, une reprise fait vraiment avancer l'élément, une boucle d'audit est coupée.
@@ -37,6 +39,64 @@ what `main` has gained since the last release notes were written.
 - A step that ends stops all its processes; the sandbox no longer leaves files in the project or folders in /tmp.
 - The pilot loads the skill of each phase by what it does (tomorrow-skills 3.0) and injects only its core.
 - Web: "More" lists all its pages, the Work board no longer flickers, "All" shows the pilot's running sessions.
+
+### Features
+
+- feat(pilot): the engine takes the captures of an interface step itself
+- feat(pilot): inject the core of the phase skill instead of naming it
+- feat(pilot): a quota pause says which window, how full, and when it resets
+- feat(pilot): steps use tmrw's own capabilities, the engine checks and makes up for them
+
+### Fixes
+
+- fix(pilot): a merged step's work added after the merge is archived before its branch goes
+- fix(pilot): the captures of an interface step are taken again after a Fix
+- fix(capture): download the capture browser when the daemon starts, doctor tells it
+- fix(sandbox): a protected directory is masked by a directory, never by a file
+- fix(capture): keep Chromium in its sandbox, drop it only when the host refuses it
+- fix(pilot): a delivered item leaves no step worktree nor branch
+- fix(delivery): the check before a merge sees the base main will have
+- fix(sandbox): a runtime folder that names no process goes once nothing uses it
+- fix(pilot): an item done with no code on main blocks only itself
+- fix(worktree): the merged worktree sweep spares a folder a live session stands in
+- fix(pilot): resuming the pilot from the pause button chooses the Autopilot level
+- fix(pilot): two steps of a ticket keep their own decisions and never lose a write
+- fix(pilot): a Fix is reviewed, and only the pilot's workflows drop the review gate
+- fix(pilot): an empty local merge goes back to work, never counted delivered
+- fix(pilot): a step never builds a workaround for a missing capability, it stops naming it
+- fix(artifacts): take again the captures of a page that has no preview
+- fix(review): a dependency is pinned only at its version; an unrunnable check is red
+- fix(autonomy): the Fix of a step goes only once its session started
+- fix(artifacts): capture a page with the policy of its link
+- fix(autonomy): the card outline reads no file outside the project
+- fix(pilot): find the interface hub by capability, not by a fixed skill name
+- fix(pilot): the hour without progress counts across daemon restarts
+- fix(autonomy): the light model stays on the executor's provider
+- fix(pilot): a decision on a missing capability leaves the sheet, a sub-item holds to its parent
+- fix(pilot): the pilot on always is the Autopilot level and merges alone
+- fix(pilot): an item that does not move for an hour goes to the person with its cause
+- fix(pilot): an item blocked under a former rule is reexamined at the start of the daemon
+- fix(proofs): a proof's git sees the step's branch against its base, .tmrw aside
+- fix(pilot): a failure of the machine pauses the pilot, a success clears the instant mark
+- fix(daemon): a step that ends takes the commands it left running with it
+- fix(sandbox): the stubs a dead command left in the project go at the next sandbox
+- fix(pilot): a Go asked during a quota pause waits for the reset
+- fix(pilot): a quota pause told before a restart goes once the quota serves again
+- fix(pilot): a step that wrote its code and asks whether to go on is delivered
+- fix(pilot): an item to review taken back leaves test, no more audit every beat
+- fix(sandbox): a step writes its proof folder from Bash, under a read-only .tmrw
+- fix(sandbox): the pilot's steps read the browser tmrw downloaded
+- fix(workflow): a phase gets its prompt on stdin, out of reach of another agent's pkill -f
+- fix(web): push test builds its Question with previews
+- fix(pilot): the pace counts the steps that run, the items in flight apart
+- fix(incidents): an answer in « À toi » is the flow, not a manual intervention
+- fix(web): the Work board stays still on reload, and All lists the pilot's sessions that run or wait
+- fix(web): « More » lists Journal, Capacity and Extensions again, and every workshop page even when empty
+- fix(quota): a frozen quota state no longer pauses the pilot for ever
+
+### Other
+
+- build: tsrc.toml, agents integrate with tsrc and share one warm target
 
 ## 0.1.17 (2026-12-13)
 
