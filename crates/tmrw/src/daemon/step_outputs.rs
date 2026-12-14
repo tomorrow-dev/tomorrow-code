@@ -1017,7 +1017,7 @@ impl Executor {
         let (_, parent) = Self::item_and_parent(node)?;
         let parent = parent?;
         let lines = inherited(&parent);
-        (!lines.is_empty()).then(|| (parent.id, parent.title, lines))
+        (!lines.is_empty()).then_some((parent.id, parent.title, lines))
     }
 
     /// Reexamines the sheet of the item of `node` before a step reads it (fqkj): what rests on a

@@ -1,7 +1,7 @@
 ---
 id: mh2w
 title: "Garde · clippy rouge sur step_outputs.rs:1020 (unnecessary_lazy_evaluations)"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzn
 ---
