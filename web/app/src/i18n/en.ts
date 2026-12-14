@@ -206,7 +206,8 @@ export const en: Record<CoreKey, string> = {
   "text.tmrw_folder": "tmrw's folder",
   "act.detail": "Detail",
   "act.task_failed": "The agent could not finish its task.",
-  "act.no_code": "Autopilot paused: « {what} » is marked done, but no code reached the main branch.",
+  "act.no_code":
+    "« {what} » is marked done, but no code reached the main branch: it is blocked, autopilot goes on with the others.",
   "act.pilot_failing": "Autopilot stopped: « {what} » fails at every try.",
   "act.pilot_question": "Autopilot paused: a question waits for you.",
   "act.pilot_irreversible": "Autopilot paused: an irreversible action waits for your go-ahead.",

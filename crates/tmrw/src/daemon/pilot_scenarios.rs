@@ -2601,5 +2601,33 @@ fn a_step_sent_back_without_a_red_proof_does_not_start_from_fix() {
     );
 }
 
+/// 62. v4ed: an item done with no code of its own on main (its work committed by hand, under
+/// another name) paused the whole pilot of the project. Only that item is put back, blocked with
+/// the cause in « À toi »; the pilot stays on and delivers the others.
+#[test]
+fn an_item_done_without_its_code_blocks_only_itself() {
+    let mut bench = Bench::new();
+    let id = bench.item("Done by another name", &[]);
+    std::fs::write(bench.root.join(format!("{id}.txt")), work_of(&id)).unwrap();
+    git(&bench.root, &["add", "."]).unwrap();
+    git(&bench.root, &["commit", "-qm", "by hand"]).unwrap();
+    bench.settle();
+    assert_eq!(bench.status(&id), Status::Done);
+    bench.executor.audit_deliveries();
+    bench.beat();
+    assert_eq!(bench.status(&id), Status::Blocked);
+    assert!(bench.yours(&id));
+    let modes = super::super::autopilot::ModesFile::new(bench.journal.parent().unwrap()).load();
+    assert_ne!(
+        modes.pilot(&bench.root.display().to_string()),
+        tmrw_web_types::Pilot::Off,
+        "the pilot of the project stays on"
+    );
+    let other = bench.item("Next one", &[]);
+    bench.settle();
+    assert_eq!(bench.status(&other), Status::Done);
+    assert!(bench.on_main(&other));
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

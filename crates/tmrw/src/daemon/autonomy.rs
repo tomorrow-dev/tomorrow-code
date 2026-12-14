@@ -493,7 +493,7 @@ impl Executor {
                 .await;
             }
             if self.audit_due || !delivered.is_empty() || self.audited.elapsed() >= AUDIT_EVERY {
-                self.audit_deliveries(&file);
+                self.audit_deliveries();
             }
             if self.progress_seen.elapsed() >= PROGRESS_EVERY {
                 self.progress_seen = Instant::now();
@@ -2535,7 +2535,7 @@ impl Executor {
             .collect()
     }
 
-    fn audit_deliveries(&mut self, file: &super::autopilot::ModesFile) {
+    fn audit_deliveries(&mut self) {
         self.audited = Instant::now();
         self.audit_due = false;
         for (ticket, _) in unwaited_reviews(&self.graph, &self.to_review()) {
@@ -2565,16 +2565,22 @@ impl Executor {
                 let handle = tmrw_work::TrackedStore::open(root)
                     .handle_of(id)
                     .unwrap_or_else(|_| id.to_owned());
-                let _ = file.set_pilot(root, tmrw_web_types::Pilot::Off);
+                // v4ed: a question holds only its item; the pilot goes on with the others.
+                self.transitions.record(
+                    &ticket,
+                    Change::Blocked(format!(
+                        "done with no code on main: no commit named after {handle} changes a file outside .tmrw/"
+                    )),
+                );
                 self.notice_stop(
                     Path::new(root),
-                    &format!("pilot paused: item {handle} is done with no code on main"),
+                    &format!(
+                        "item {handle} is done with no code on main: blocked until you deliver it or close it again"
+                    ),
                 );
-                if let Some(log) = &self.log {
-                    log(&format!(
-                        "[autonomy] item {handle} is done with no code on main, pilot of {root} paused"
-                    ));
-                }
+                self.log_line(&format!(
+                    "[autonomy] item {handle} is done with no code on main, blocked"
+                ));
             }
             self.checked.insert(ticket);
         }

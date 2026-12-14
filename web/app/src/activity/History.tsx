@@ -47,7 +47,7 @@ function tell(d: Decision, titleOf: (handle: string) => string): Told {
   const raw = (d.detail.kind === "notice" ? d.detail.text : d.title).trim();
   const [key, , error] = raw.split("\u001f");
   if (key === "daemon.task_failed") return { d, text: t("act.task_failed"), detail: error ?? null };
-  const noCode = /^pilot paused: item (\S+) is done with no code on main$/.exec(raw);
+  const noCode = /^(?:pilot paused: )?item (\S+) is done with no code on main\b/.exec(raw);
   if (noCode) return { d, text: t("act.no_code", { what: titleOf(noCode[1] ?? "") }), detail: null };
   const failing = /^pilot stopped: "(.+)" keeps failing$/.exec(raw);
   if (failing) return { d, text: t("act.pilot_failing", { what: failing[1] ?? "" }), detail: null };

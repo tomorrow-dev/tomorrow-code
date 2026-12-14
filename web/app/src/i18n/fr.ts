@@ -208,7 +208,7 @@ export const fr = {
   "act.detail": "Détail",
   "act.task_failed": "L'agent n'a pas pu terminer sa tâche.",
   "act.no_code":
-    "Autopilot en pause : « {what} » est marqué fait, mais aucun code n'est arrivé sur la branche principale.",
+    "« {what} » est marqué fait, mais aucun code n'est arrivé sur la branche principale : il est bloqué, l'autopilot continue avec les autres.",
   "act.pilot_failing": "Autopilot arrêté : « {what} » échoue à chaque essai.",
   "act.pilot_question": "Autopilot en pause : une question t'attend.",
   "act.pilot_irreversible": "Autopilot en pause : une action irréversible attend ton accord.",
