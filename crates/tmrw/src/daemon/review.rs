@@ -73,11 +73,18 @@ pub(super) fn reviewer_prompt(scope: &str, criteria: &[Criterion], base: &str) -
         .map(|criterion| format!("- {}: {}\n", criterion.id, criterion.text))
         .collect();
     format!(
-        "{}Review the diff of this worktree since `{base}` (`git diff {base}...HEAD`).\n\n## Scope\n{scope}\n\n## Criteria you judge\n{}",
+        "{}Review the diff of this worktree since `{base}` (`git diff {base}...HEAD`).\n\n## Scope\n{scope}\n\n## Criteria you judge\n{}{NO_WORKAROUND}",
         AgentRole::reviewer().render(),
         if judged.is_empty() { "none\n" } else { &judged }
     )
 }
+
+/// What the reviewer blocks whatever the scope (fwo6): brained 145af10 built « a gallery of
+/// states for the visual review without a browser on the VPS ».
+const NO_WORKAROUND: &str = "\n## A workaround is never delivered\nA change that builds in the \
+project a workaround for a capability this machine lacks (a gallery of states, a page, a mode, a \
+script or a fake made to review or prove without a browser, a capture tool or a service) is \
+outside every scope: `VERDICT: block`, whatever else the diff does.\n";
 
 /// How many times the visual reviewer may send an item back to work: the next `brut` hands it to
 /// the person.

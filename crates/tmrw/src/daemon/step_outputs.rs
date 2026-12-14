@@ -29,6 +29,19 @@ per direction, the `preview` of each option the link `/a/<id>` of its page. Neve
 directions in text only nor leave a mockup as a file only: nobody sees them. The engine checks \
 both once the step ends and sends the step back otherwise.";
 
+/// The line that ends the answer of a step that cannot be done for want of a capability of the
+/// machine; the engine stops the step on it and names the capability to the person (fwo6).
+pub(super) const MISSING_CAPABILITY: &str = "MISSING CAPABILITY:";
+
+/// What every step reads of a capability the machine lacks (fwo6): brained 145af10 built « a
+/// gallery of states for the visual review without a browser on the VPS ».
+const NO_WORKAROUND: &str = "\n\n## When a capability is missing\nNever build in the project a \
+workaround for a capability this machine lacks (a browser, a capture tool, a service, an access): \
+no gallery of states, page, mode, script or fake made to do without it. That code is outside \
+every scope and the review blocks it. Do what does not depend on the capability, then stop and \
+end your answer on the line `MISSING CAPABILITY: <the capability>`: the engine stops the step and \
+names the capability to the person.";
+
 /// The kind of a step, read from its card, which says what it must leave.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum StepKind {
@@ -85,10 +98,36 @@ pub(super) fn instructions(node: &TaskNode) -> String {
         "\n\n## The capabilities of tmrw\n{}",
         tmrw_tools::bundled::instructions("tmrw").unwrap_or_default()
     );
+    text.push_str(NO_WORKAROUND);
     if StepKind::of(&node.title) == StepKind::DesignChoice {
         text.push_str(DESIGN_CHOICE);
     }
     text
+}
+
+/// The capability whose lack the line `MISSING CAPABILITY: …` of `text` names, if any.
+pub(super) fn missing_capability(text: &str) -> Option<String> {
+    text.lines().rev().find_map(|line| {
+        let line = plain(line);
+        let rest = line.strip_prefix(MISSING_CAPABILITY)?.trim();
+        (!rest.is_empty()).then(|| rest.to_owned())
+    })
+}
+
+/// The subject of a commit of the step at `worktree` that builds a workaround for a capability
+/// the machine lacks (« galerie d'états … sans navigateur côté VPS »), if any.
+pub(super) fn workaround_commit(worktree: &Path) -> Option<String> {
+    let base = review::merge_base(worktree)?;
+    let out = std::process::Command::new("git")
+        .args(["log", "--format=%s", &format!("{base}..HEAD")])
+        .current_dir(worktree)
+        .output()
+        .ok()
+        .filter(|out| out.status.success())?;
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .find(|subject| rests_on_missing_capability(subject))
+        .map(str::to_owned)
 }
 
 /// Takes the captures of the page `body` into `shots` (desktop, mobile and dark), off the loop
@@ -229,10 +268,7 @@ pub(super) fn reexamine(
                 .split(|c: char| !c.is_alphanumeric())
                 .any(|word| word.starts_with(&key.to_lowercase()))
         };
-        parent
-            .fields
-            .iter()
-            .any(|(key, value)| names(key) && !agrees(value))
+        decided_fields(parent).any(|(key, value)| names(key) && !agrees(value))
             || parent.sheet.decisions.iter().any(|taken| {
                 taken.question.trim().to_lowercase() == question.trim()
                     && taken.answer.as_deref().is_some_and(|value| !agrees(value))
@@ -260,12 +296,23 @@ pub(super) fn reexamine(
     withdrawn
 }
 
+/// The fields of `item` a person or its framing decided: not those the engine writes of its
+/// state (why it is blocked, why it went back, the mark of the design base).
+fn decided_fields(item: &tmrw_work::Item) -> impl Iterator<Item = (&String, &String)> {
+    item.fields.iter().filter(|(key, _)| {
+        ![
+            crate::daemon::transitions::BLOCKED,
+            crate::daemon::transitions::WHY,
+            "design-base",
+        ]
+        .contains(&key.as_str())
+    })
+}
+
 /// What the parent `parent` of an item decided, which its sub-items inherit: its fields, its
 /// decisions taken and its assumptions, none that rests on a missing capability.
 pub(super) fn inherited(parent: &tmrw_work::Item) -> Vec<String> {
-    parent
-        .fields
-        .iter()
+    decided_fields(parent)
         .map(|(key, value)| format!("{key}: {value}"))
         .chain(parent.sheet.decided())
         .filter(|line| !rests_on_missing_capability(line))
@@ -601,6 +648,22 @@ impl Executor {
         )
     }
 
+    /// Why the step of `card` cannot be delivered for want of a capability of the machine (fwo6):
+    /// it said so on its last line, or one of its commits builds a workaround for it.
+    pub(super) fn lacks_capability(&self, card: &Card, worktree: &Path) -> Option<String> {
+        if let Some(subject) = workaround_commit(worktree) {
+            return Some(format!(
+                "the step built a workaround for a capability this machine lacks (« {subject} »): \
+                 give the machine the capability, the workaround is never delivered"
+            ));
+        }
+        let journal = Journal::open(&self.journal).ok()?;
+        let sessions = Self::step_sessions(&journal, card);
+        Self::last_words(&journal, &sessions)
+            .as_deref()
+            .and_then(missing_capability)
+    }
+
     /// Publishes the mockup `file` of the worktree as a page of the ticket, a new version of the
     /// page of the same title when there is one; nothing when its content is published already.
     fn publish_mockup(
@@ -932,6 +995,16 @@ mod tests {
         ] {
             assert!(!rests_on_missing_capability(line), "{line}");
         }
+    }
+
+    #[test]
+    fn the_last_line_of_a_step_names_the_capability_it_lacks() {
+        assert_eq!(
+            missing_capability("I did the rest.\n\n**MISSING CAPABILITY: Chromium**").as_deref(),
+            Some("Chromium")
+        );
+        assert_eq!(missing_capability("All done."), None);
+        assert_eq!(missing_capability("MISSING CAPABILITY:"), None);
     }
 
     #[test]

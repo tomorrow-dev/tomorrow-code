@@ -2455,5 +2455,72 @@ fn a_start_that_fails_keeps_the_fix_for_the_next_one() {
     );
 }
 
+/// 59. fwo6 (brained 145af10): for want of a browser on the VPS, a step built « a gallery of
+///     states for the visual review without a browser ». Its prompt refuses a workaround, its
+///     review blocks one, and the step that lacks a capability stops red, naming it: its item
+///     goes to the person at once.
+#[test]
+fn a_step_never_builds_a_workaround_for_a_missing_capability() {
+    let mut bench = Bench::new();
+    let id = bench.ui_item("Visual review");
+    let step = bench.file(&id);
+    let task = bench.args(step)["task"].as_str().unwrap().to_owned();
+    assert!(
+        task.contains("Never build in the project a workaround")
+            && task.contains("MISSING CAPABILITY: <the capability>"),
+        "{task}"
+    );
+    let reviewer = review::reviewer_prompt("scope", &[], "main");
+    assert!(
+        reviewer.contains("workaround") && reviewer.contains("`VERDICT: block`"),
+        "{reviewer}"
+    );
+
+    let tree = PathBuf::from(bench.node(step).worktree.unwrap());
+    std::fs::write(tree.join("gallery.html"), "states\n").unwrap();
+    git(&tree, &["add", "."]).unwrap();
+    git(
+        &tree,
+        &[
+            "commit",
+            "-qm",
+            "feat: galerie d'états pour la relecture visuelle sans navigateur côté VPS",
+        ],
+    )
+    .unwrap();
+    bench.end(step, false, None);
+    assert_eq!(bench.node(step).state, NodeState::Failed, "red at once");
+    bench.beat();
+    assert_eq!(bench.status(&id), Status::Blocked);
+    assert!(bench.yours(&id));
+    let why = bench
+        .store()
+        .items()
+        .unwrap()
+        .into_iter()
+        .find(|item| item.id == id)
+        .unwrap()
+        .fields[super::super::transitions::BLOCKED]
+        .clone();
+    assert!(
+        why.contains("missing capability") && why.contains("sans navigateur"),
+        "{why}"
+    );
+    assert!(!bench.on_main(&id), "the workaround is never delivered");
+
+    let other = bench.item("Export", &[]);
+    let step = bench.file(&other);
+    let session = bench.node(step).session_id.unwrap();
+    bench.says(
+        &Journal::open(&bench.journal).unwrap(),
+        &session,
+        "Done what I could.\n\nMISSING CAPABILITY: Chromium",
+    );
+    bench.end(step, false, None);
+    assert_eq!(bench.node(step).state, NodeState::Failed);
+    bench.beat();
+    assert_eq!(bench.status(&other), Status::Blocked);
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;

@@ -629,7 +629,10 @@ impl Executor {
                 super::relaunch::WAITS_FOR,
                 waits.join(", ")
             ))
-        } else if gone.reason.starts_with(review::SAME_TWICE) || gone.reason.starts_with(INSTANT) {
+        } else if gone.reason.starts_with(review::SAME_TWICE)
+            || gone.reason.starts_with(INSTANT)
+            || gone.reason.starts_with(LACKS)
+        {
             Change::Blocked(gone.reason.clone())
         } else if gone.streak.blocks() {
             let reason = says.as_deref().unwrap_or(&gone.reason);
@@ -1222,6 +1225,10 @@ impl Executor {
         // handed to the person, the contract of its kind checked (sent back when it lacks).
         if self.settle_outputs(node, card, &worktree)? {
             return Ok(());
+        }
+        // fwo6: a capability the machine lacks stops the step, named, never worked around.
+        if let Some(cause) = self.lacks_capability(card, &worktree) {
+            return self.stop_for_capability(node, &card.id, &cause);
         }
         // A decision the executor could not take back waits for the person: not a failure.
         if let Some((index, decision)) = self.irreversible_asked(node) {
@@ -3162,6 +3169,25 @@ impl Executor {
         Ok(())
     }
 
+    /// The step `pr` cannot be done on this machine: it stops red, the capability it lacks named,
+    /// and its item goes to the person with it (fwo6).
+    fn stop_for_capability(
+        &mut self,
+        pr: &TaskNode,
+        session: &str,
+        cause: &str,
+    ) -> Result<(), tmrw_store::Error> {
+        let issue = format!("{LACKS}{}", cause.replace('\n', " "));
+        self.log_line(&format!("[autonomy] node {} stopped: {issue}", pr.id.0));
+        self.graph
+            .finish(pr.id, false, Self::run_of(pr, session, &issue))?;
+        self.publish(&Event::TaskFinished {
+            node: pr.id.0,
+            success: false,
+        });
+        Ok(())
+    }
+
     fn empty_delivery(&mut self, node: &TaskNode, card: &Card) -> Result<(), tmrw_store::Error> {
         let root = self.root_of(node);
         let granted =
@@ -5021,6 +5047,9 @@ const INSTANT_SECS: u64 = 30;
 /// How the run of a node whose session failed at once twice in a row begins: its item waits for
 /// the person with the cause, an error of the environment no new plan mends.
 pub(super) const INSTANT: &str = "failed at once twice, an error of the environment: ";
+/// The start of the cause of a step stopped for a capability the machine lacks: its item goes to
+/// the person at once, another attempt would lack it as well (fwo6).
+pub(super) const LACKS: &str = "missing capability: ";
 
 /// A delivery that broke the default branch: the check that fails, the end of what it said, and
 /// whether its merge was reverted.

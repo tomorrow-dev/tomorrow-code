@@ -395,7 +395,7 @@ impl DeliveryBench {
     }
 
     /// The session `session` ends on `text`.
-    fn says(&self, journal: &Journal, session: &str, text: &str) {
+    pub(super) fn says(&self, journal: &Journal, session: &str, text: &str) {
         journal.open_session(session, "/bench").unwrap();
         let said = tmrw_provider::Message {
             role: tmrw_provider::Role::Assistant,

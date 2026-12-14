@@ -1,7 +1,7 @@
 ---
 id: fwo6
 title: "Pilote · interdire à une étape de construire dans le projet un contournement d'une capacité manquante"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzu
 ---
