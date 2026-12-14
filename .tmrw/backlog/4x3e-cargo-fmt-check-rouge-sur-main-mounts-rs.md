@@ -1,7 +1,7 @@
 ---
 id: 4x3e
 title: "cargo fmt --check rouge sur main (mounts.rs, autonomy.rs pause_for_machine)"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 ---

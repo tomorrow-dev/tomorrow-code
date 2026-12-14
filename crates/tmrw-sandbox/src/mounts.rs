@@ -691,7 +691,10 @@ mod tests {
         assert_eq!(sweep_orphans(temp.path(), paths.iter()), 1);
         assert!(!orphan.exists());
         assert!(held.exists(), "a live command still mounts over it");
-        assert!(mine.exists(), "an empty file someone can write is not a stub");
+        assert!(
+            mine.exists(),
+            "an empty file someone can write is not a stub"
+        );
         assert!(written.exists());
     }
 

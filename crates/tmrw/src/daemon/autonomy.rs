@@ -3700,8 +3700,12 @@ impl Executor {
     fn pause_for_machine(&self, node: &TaskNode, cause: &str) -> bool {
         let root = self.root_of(node);
         let project = root.display().to_string();
-        let file = super::autopilot::ModesFile::new(self.journal.parent().unwrap_or(Path::new(".")));
-        if !file.load().on(&project) || file.set_pilot(&project, tmrw_web_types::Pilot::Off).is_err()
+        let file =
+            super::autopilot::ModesFile::new(self.journal.parent().unwrap_or(Path::new(".")));
+        if !file.load().on(&project)
+            || file
+                .set_pilot(&project, tmrw_web_types::Pilot::Off)
+                .is_err()
         {
             return false;
         }
