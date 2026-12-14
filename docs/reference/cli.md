@@ -1479,7 +1479,7 @@ tmrw autopilot off [OPTIONS]
 
 ## tmrw autopilot on
 
-Restart the pilot of the project: always, by day only, or each merge asked
+Restart the pilot of the project: always (the level Autopilot, green deliveries merge alone), by day only, or each merge asked
 
 ```text
 tmrw autopilot on [OPTIONS] [HOW]
