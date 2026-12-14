@@ -1,7 +1,7 @@
 ---
 id: yglq
 title: "Captures d'artefact : Chromium encore lancé en --no-sandbox"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzu
 ---

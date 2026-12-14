@@ -1,7 +1,8 @@
 //! `tmrw capture`: screenshots of a page by a headless Chromium driven over the DevTools
 //! protocol, for the visual proof of the items of the interface. One browser takes every shot of
 //! a command: desktop 1440 px, mobile 390 px and dark, whole page, once the network is idle, with
-//! the errors of the console.
+//! the errors of the console. The browser runs in Chromium's sandbox; on a host that refuses it
+//! (root, no unprivileged user namespaces) it runs without, and every capture says so.
 
 mod browser;
 mod cdp;
@@ -15,7 +16,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 pub(crate) use browser::{Browser, Shelf};
-use cdp::Cdp;
+use cdp::{Cdp, Sandbox};
 
 use crate::cli::CaptureArgs;
 
@@ -361,6 +362,12 @@ async fn capture(
     out: &mut dyn std::io::Write,
 ) -> Result<(), String> {
     let mut cdp = Cdp::launch(browser).await?;
+    if cdp.sandbox() == Sandbox::Off {
+        let _ = writeln!(
+            out,
+            "The browser runs without its sandbox: this host refuses it (root, or no unprivileged user namespaces)."
+        );
+    }
     let mut errors: Vec<String> = Vec::new();
     for shot in shots {
         for error in take(&mut cdp, url, shot).await? {
