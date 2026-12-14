@@ -30,8 +30,9 @@ Prefer these to the equivalent shell commands. The tools are deferred: load them
   reaches nobody. In a session of the pilot the question waits in « À toi » and the step
   starts again with the answer; finish and commit what does not depend on it, then stop.
 - `tmrw capture <address> --out <folder>`: desktop.png (1440 px), mobile.png (390 px) and
-  dark.png of a page, whole, with the errors of the console. It proves a screen; exit code 3
-  means no browser here: create the empty file `no-capture` in the folder and go on.
+  dark.png of a page, whole, with the errors of the console. Use it to look at a screen; the
+  captures of the proof of a step are the engine's, taken once the step ends on the dev server
+  of the worktree: never build anything to do without them.
 
 ## A choice between designs
 

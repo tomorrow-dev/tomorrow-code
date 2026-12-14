@@ -205,6 +205,110 @@ fn serve_page(mut stream: TcpStream, body: &str) {
         .and_then(|()| stream.write_all(body.as_bytes()));
 }
 
+/// The shots of the visual proof of a step of the interface, which the engine takes (fb7c).
+pub(super) const STEP_SHOTS: [&str; 3] = ["desktop.png", "mobile.png", "dark.png"];
+
+/// The dev server of a worktree: the `dev` script of its `package.json`, run by the package
+/// manager its lock file names, on a port of its own so that two steps never capture each other.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct DevServer {
+    command: String,
+    port: u16,
+}
+
+impl DevServer {
+    /// The dev server of `worktree` on `port`; why there is none otherwise.
+    pub(super) fn of(worktree: &Path, port: u16) -> Result<Self, String> {
+        let manifest = std::fs::read_to_string(worktree.join("package.json")).map_err(|_| {
+            "the worktree has no `package.json`: no dev server to capture".to_owned()
+        })?;
+        let manifest: Value = serde_json::from_str(&manifest)
+            .map_err(|error| format!("its `package.json` does not read: {error}"))?;
+        if manifest["scripts"]["dev"].as_str().is_none() {
+            return Err("its `package.json` has no `dev` script: no dev server to capture".into());
+        }
+        let lock = |file: &str| worktree.join(file).is_file();
+        let command = if lock("pnpm-lock.yaml") {
+            format!("pnpm run dev --port {port}")
+        } else if lock("yarn.lock") {
+            format!("yarn run dev --port {port}")
+        } else if lock("bun.lockb") || lock("bun.lock") {
+            format!("bun run dev --port {port}")
+        } else {
+            format!("npm run dev -- --port {port}")
+        };
+        Ok(Self { command, port })
+    }
+
+    /// The address the captures are taken at.
+    pub(super) fn url(&self) -> String {
+        format!("http://localhost:{}/", self.port)
+    }
+}
+
+/// Takes the captures of the step at `worktree` into `folder` (desktop, mobile and dark): its dev
+/// server started on a free port, `tmrw capture` on its address, the server stopped after. Why
+/// they could not be taken otherwise.
+pub(super) fn shoot_step(worktree: &Path, folder: &Path) -> Result<(), String> {
+    use std::os::unix::process::CommandExt as _;
+    let port = std::net::TcpListener::bind(("127.0.0.1", 0))
+        .and_then(|listener| listener.local_addr())
+        .map_err(|error| format!("no free port: {error}"))?
+        .port();
+    let server = DevServer::of(worktree, port)?;
+    std::fs::create_dir_all(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    let mut dev = std::process::Command::new("sh")
+        .args(["-c", &server.command])
+        .current_dir(worktree)
+        .env("PORT", port.to_string())
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .process_group(0)
+        .spawn()
+        .map_err(|error| format!("`{}` does not start: {error}", server.command))?;
+    // `tmrw capture` waits a minute for the server, then for each page to settle.
+    let shot = std::process::Command::new(exe)
+        .arg("capture")
+        .arg(server.url())
+        .arg("--out")
+        .arg(folder)
+        .current_dir(worktree)
+        .stdin(std::process::Stdio::null())
+        .output();
+    if let Ok(pid) = i32::try_from(dev.id()) {
+        let _ = nix::sys::signal::killpg(
+            nix::unistd::Pid::from_raw(pid),
+            nix::sys::signal::Signal::SIGKILL,
+        );
+    }
+    let _ = dev.wait();
+    let shot = shot.map_err(|error| format!("`tmrw capture` does not start: {error}"))?;
+    let missing: Vec<&str> = STEP_SHOTS
+        .into_iter()
+        .filter(|name| !folder.join(name).is_file())
+        .collect();
+    match (shot.status.success(), missing.is_empty()) {
+        (true, true) => Ok(()),
+        _ => {
+            let said = String::from_utf8_lossy(&shot.stderr);
+            let tail: Vec<&str> = said.lines().rev().take(3).collect();
+            Err(format!(
+                "`tmrw capture {}` on `{}` ({}) left no {}{}",
+                server.url(),
+                server.command,
+                shot.status,
+                missing.join(", "),
+                match tail.is_empty() {
+                    true => String::new(),
+                    false => format!(": {}", tail.into_iter().rev().collect::<Vec<_>>().join(" ")),
+                }
+            ))
+        }
+    }
+}
+
 /// The words that say something is missing, whole.
 const LACKING: [&str; 14] = [
     "aucun",
@@ -1015,6 +1119,32 @@ mod tests {
         ] {
             assert!(!rests_on_missing_capability(line), "{line}");
         }
+    }
+
+    #[test]
+    fn the_dev_server_of_a_worktree_runs_its_dev_script_on_a_port_of_its_own() {
+        let tree = tempfile::tempdir().unwrap();
+        assert!(DevServer::of(tree.path(), 4100).is_err(), "no package.json");
+        std::fs::write(
+            tree.path().join("package.json"),
+            r#"{"scripts":{"build":"vite build"}}"#,
+        )
+        .unwrap();
+        let why = DevServer::of(tree.path(), 4100).unwrap_err();
+        assert!(why.contains("no `dev` script"), "{why}");
+        std::fs::write(
+            tree.path().join("package.json"),
+            r#"{"scripts":{"dev":"vite"}}"#,
+        )
+        .unwrap();
+        let npm = DevServer::of(tree.path(), 4100).unwrap();
+        assert_eq!(npm.command, "npm run dev -- --port 4100");
+        assert_eq!(npm.url(), "http://localhost:4100/");
+        std::fs::write(tree.path().join("pnpm-lock.yaml"), "").unwrap();
+        assert_eq!(
+            DevServer::of(tree.path(), 4100).unwrap().command,
+            "pnpm run dev --port 4100"
+        );
     }
 
     #[test]

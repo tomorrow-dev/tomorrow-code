@@ -157,6 +157,9 @@ pub(super) struct Executor {
     browser: fn() -> bool,
     /// Takes the captures of a published page into a folder, off this loop.
     capture: fn(PathBuf, String),
+    /// Takes the captures of the step at a worktree into its proof folder, on its dev server
+    /// (fb7c); why they could not be taken otherwise.
+    shoot: fn(&Path, &Path) -> Result<(), String>,
 }
 
 /// When a reversible recommendation filed at `now` applies by itself after `delay`, as one a
@@ -280,6 +283,7 @@ impl Executor {
             pruned: Instant::now(),
             browser: crate::capture::available,
             capture: outputs::capture_page,
+            shoot: outputs::shoot_step,
         }
     }
 
@@ -1297,10 +1301,8 @@ impl Executor {
                 &Self::outputs(&failed),
             );
         }
-        if let Some(missing) =
-            Self::missing_captures(node, &worktree, (self.browser)(), &ledger, &mission)?
-        {
-            return self.retry(node, card, &missing);
+        if let Some(cause) = self.take_captures(node, &worktree, &ledger, &mission)? {
+            return self.stop_for_capability(node, &card.id, &cause);
         }
         if !self.supervised(node.id)
             && let Some((spent, limit)) = self.budget_use(node)
@@ -5133,30 +5135,46 @@ pub(super) fn with_project_tools(path: &str) -> String {
 impl Executor {
     /// The sheet of the tracked item `node` serves, read once into the first message of its
     /// session: nothing in it changes during the session, so the cached prefix holds.
-    /// What the visual proof of an item that touches the interface lacks: its desktop (1440) and
-    /// mobile (390) captures in its proof folder. Without them the criterion is not met, unless no
-    /// capture can be taken here: the report of the step then says so and nothing is sent back.
-    fn missing_captures(
+    /// fb7c: the visual proof of a step of the interface is the engine's, the step need not think
+    /// of it. Once the step ends, the engine takes the captures its proof folder lacks (desktop,
+    /// mobile, dark) on the dev server of the worktree. Why they cannot be taken otherwise: the
+    /// step then stops red with it.
+    fn take_captures(
+        &self,
         node: &TaskNode,
-        worktree: &std::path::Path,
-        browser: bool,
+        worktree: &Path,
         ledger: &MissionLedger,
         mission: &str,
     ) -> Result<Option<String>, tmrw_store::Error> {
         if !Self::touches_ui(node) {
             return Ok(None);
         }
-        let folder = Self::proof_of_step(node);
-        let captures = super::item_script::Captures::settle(&worktree.join(&folder), browser);
-        Ok(match captures {
-            super::item_script::Captures::Taken => None,
-            super::item_script::Captures::Unavailable(why) => {
-                ledger.engine_fact(mission, &why)?;
+        let proof = Self::proof_of_step(node);
+        let folder = worktree.join(&proof);
+        if outputs::STEP_SHOTS
+            .iter()
+            .all(|shot| folder.join(shot).is_file())
+        {
+            return Ok(None);
+        }
+        if !(self.browser)() {
+            return Ok(Some(
+                "no browser on this machine to take the captures of the interface (no Chromium \
+                 in PATH and none downloaded by tmrw)"
+                    .to_owned(),
+            ));
+        }
+        Ok(match (self.shoot)(worktree, &folder) {
+            Ok(()) => {
+                let _ = std::fs::remove_file(folder.join(super::item_script::NO_CAPTURE));
+                ledger.engine_fact(
+                    mission,
+                    &format!("the engine took the captures of the step in `{proof}`"),
+                )?;
                 None
             }
-            super::item_script::Captures::Missing(missing) => Some(format!(
-                "The visual proof is missing: this item touches the interface and needs {} in `{folder}` (desktop 1440 px wide, mobile 390 px wide): `tmrw capture <address> --out {folder}` takes them. If no capture can be taken here, create the empty file `{folder}/no-capture`, say why and stop.",
-                missing.join(", ")
+            Err(why) => Some(format!(
+                "the engine could not take the captures of the interface: {why}"
             )),
         })
     }

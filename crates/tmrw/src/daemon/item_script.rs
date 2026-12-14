@@ -159,47 +159,11 @@ pub fn is_ui(task: &str) -> bool {
 /// The captures the proof of an item that touches the interface needs, in its proof folder.
 pub const CAPTURES: [&str; 2] = ["desktop.png", "mobile.png"];
 
-/// What the proof folder of an item of the interface holds of its captures.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Captures {
-    Taken,
-    /// These captures are missing, and a browser could take them.
-    Missing(Vec<&'static str>),
-    /// No capture can be taken here: no browser, or the agent marked them impossible. The proof
-    /// folder says so (its [`NO_CAPTURE`] file); the visual proof is not required.
-    Unavailable(String),
-}
+/// The captures of the proof folder of an item of the interface; the engine takes those a step
+/// left out (fb7c).
+pub struct Captures;
 
 impl Captures {
-    /// The captures of the proof folder `folder`, `browser` saying whether this machine has one;
-    /// marks the folder when none can be taken.
-    pub fn settle(folder: &Path, browser: bool) -> Self {
-        let missing: Vec<&str> = CAPTURES
-            .into_iter()
-            .filter(|shot| !folder.join(shot).is_file())
-            .collect();
-        let marked = folder.join(NO_CAPTURE).is_file();
-        match (missing.is_empty(), marked, browser) {
-            (true, _, _) => Self::Taken,
-            (false, true, _) => Self::Unavailable(
-                "the captures could not be taken (the step marked them `no-capture`): the visual \
-                 proof is not required"
-                    .to_owned(),
-            ),
-            (false, false, false) => {
-                let _ = std::fs::create_dir_all(folder)
-                    .and_then(|()| std::fs::write(folder.join(NO_CAPTURE), ""));
-                Self::Unavailable(
-                    "no browser on this machine (no Chromium in PATH and none downloaded by \
-                     tmrw): the Show phase and the captures are skipped, the visual proof is not \
-                     required"
-                        .to_owned(),
-                )
-            }
-            (false, false, true) => Self::Missing(missing),
-        }
-    }
-
     /// Whether the proof folder `folder` says no capture could be taken.
     pub fn impossible(folder: &Path) -> bool {
         folder.join(NO_CAPTURE).is_file() && !folder.join(CAPTURES[0]).is_file()
@@ -233,8 +197,9 @@ criterion under 4. Capture with `tmrw capture <address> --out <folder>` (desktop
 mobile.png at 390 px, dark.png, whole page, with the errors of the console; start the server in \
 the same command, it is waited for), or `--out <file>.png --width <px> [--dark]` for one; if it \
 exits with code 3 (no browser here), a configured browser MCP server (Playwright, chrome-devtools \
-or another); with neither, create the empty file `no-capture` in the proof folder and go on: the \
-visual proof is then not required.";
+or another); with neither, go on. The captures of the proof are the engine's: once the step ends, \
+it takes desktop, mobile and dark on the dev server of the worktree (the `dev` script of its \
+`package.json`) and stops the step with the cause when it cannot.";
 
 /// Whether the item is small enough to skip the capture of its result and the lessons: its card
 /// lists at most two files under `## Files`, none of them a screen.
@@ -600,28 +565,14 @@ mod tests {
     }
 
     #[test]
-    fn without_a_browser_the_captures_are_not_required() {
+    fn a_folder_marked_without_its_captures_says_they_are_impossible() {
         let proof = tempfile::tempdir().unwrap();
         let folder = proof.path().join("item");
-        assert_eq!(
-            Captures::settle(&folder, true),
-            Captures::Missing(CAPTURES.to_vec())
-        );
+        std::fs::create_dir_all(&folder).unwrap();
         assert!(!Captures::impossible(&folder));
-        assert!(matches!(
-            Captures::settle(&folder, false),
-            Captures::Unavailable(_)
-        ));
-        assert!(folder.join(NO_CAPTURE).is_file(), "the folder says so");
+        std::fs::write(folder.join(NO_CAPTURE), "").unwrap();
         assert!(Captures::impossible(&folder));
-        assert!(
-            matches!(Captures::settle(&folder, true), Captures::Unavailable(_)),
-            "a step that marked them impossible is not sent back"
-        );
-        for shot in CAPTURES {
-            std::fs::write(folder.join(shot), "png").unwrap();
-        }
-        assert_eq!(Captures::settle(&folder, true), Captures::Taken);
+        std::fs::write(folder.join(CAPTURES[0]), "png").unwrap();
         assert!(!Captures::impossible(&folder));
     }
 

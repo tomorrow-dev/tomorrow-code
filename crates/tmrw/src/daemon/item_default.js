@@ -115,8 +115,8 @@ const shots =
   'start the dev server in the same Bash command (it is waited for up to a minute), and say the ' +
   'errors of the console it prints in your answer. If the change is on a screen, also capture it as it was on ' +
   'main and as it is now with `--out ' + proof + '/before.png` and `--out ' + proof + '/after.png`. ' +
-  'If `tmrw capture` exits with code 3 (no browser), create the empty file ' + proof +
-  '/no-capture instead and go on: a missing capture never fails this step. '
+  'If `tmrw capture` fails, say so and go on: the engine takes the captures of the proof ' +
+  'itself once the step ends, and stops it with the cause when it cannot. '
 try {
   await phase('Show', () =>
     agent({

@@ -116,37 +116,57 @@ fn an_item_done_by_hand_while_its_step_works_ends_with_its_code_on_main() {
     bench.check();
 }
 
-/// 9. An item of the interface delivered without its captures is not done: the visual proof is a
-///    criterion it does not meet, the person gets it.
+/// 9. fb7c: an item of the interface whose step left no captures gets them from the engine,
+///    taken on the dev server of its worktree (desktop, mobile, dark), and is delivered with them.
 #[test]
-fn an_interface_item_without_captures_is_not_done() {
+fn the_engine_takes_the_captures_of_an_interface_step() {
     let mut bench = Bench::new();
     let id = bench.ui_item("Settings page");
+    let step = bench.file(&id);
+    let tree = PathBuf::from(bench.node(step).worktree.unwrap());
+    bench.run_started(step);
+    let folder = tree.join(super::super::item_script::step_proof_dir(
+        Some(&bench.ticket(&id)),
+        step.0,
+    ));
+    for shot in super::outputs::STEP_SHOTS {
+        assert!(folder.join(shot).is_file(), "{shot} taken by the engine");
+    }
     bench.settle();
     bench.check();
-    assert_ne!(bench.status(&id), Status::Done);
-    assert_eq!(bench.status(&id), Status::Blocked);
+    assert_eq!(bench.status(&id), Status::Done);
 }
 
-/// 9b. On a machine without a browser the captures cannot be taken: the item is not held for
-/// them, its proof says the capture is not available and the report of its step says why.
+/// 9b. On a machine without a browser the captures cannot be taken: the step stops red at once,
+/// the browser named, and its item goes to the person.
 #[test]
-fn without_a_browser_an_interface_item_is_not_held_for_its_captures() {
+fn without_a_browser_an_interface_step_stops_naming_it() {
     let mut bench = Bench::new();
     bench.without_browser();
     let id = bench.ui_item("Settings page");
     bench.settle();
     bench.check();
-    assert_ne!(bench.status(&id), Status::Blocked);
-    let proof = super::super::item_script::latest_proof(&bench.root().join(
-        super::super::item_script::proof_dir(Some(&bench.ticket(&id))),
-    ))
-    .join(super::super::item_script::NO_CAPTURE);
-    assert!(
-        proof.is_file(),
-        "the proof says no capture: {}",
-        proof.display()
-    );
+    assert_eq!(bench.status(&id), Status::Blocked);
+    let why = bench.blocked_why(&id);
+    assert!(why.contains("no browser"), "{why}");
+}
+
+/// 9c. fb7c: the dev server of the step never serves, so the engine cannot take the captures:
+/// the step stops red with the cause, never sent back to the agent to think of it.
+#[test]
+fn an_interface_step_whose_captures_cannot_be_taken_stops_with_the_cause() {
+    let mut bench = Bench::new();
+    bench.captures_fail();
+    let id = bench.ui_item("Settings page");
+    let step = bench.file(&id);
+    bench.run_started(step);
+    assert_eq!(bench.node(step).state, NodeState::Failed, "red at once");
+    bench.settle();
+    bench.check();
+    assert_eq!(bench.status(&id), Status::Blocked);
+    let why = bench.blocked_why(&id);
+    assert!(why.contains("never answered"), "{why}");
+    assert!(!bench.on_main(&id));
 }
 
 /// 10. The visual reviewer finds the rendering raw: the item goes back to work with the remarks,
@@ -2496,15 +2516,7 @@ fn a_step_never_builds_a_workaround_for_a_missing_capability() {
     bench.beat();
     assert_eq!(bench.status(&id), Status::Blocked);
     assert!(bench.yours(&id));
-    let why = bench
-        .store()
-        .items()
-        .unwrap()
-        .into_iter()
-        .find(|item| item.id == id)
-        .unwrap()
-        .fields[super::super::transitions::BLOCKED]
-        .clone();
+    let why = bench.blocked_why(&id);
     assert!(
         why.contains("missing capability") && why.contains("sans navigateur"),
         "{why}"

@@ -147,17 +147,36 @@ impl DeliveryBench {
                 std::fs::write(shots.join(shot), b"png").unwrap();
             }
         };
+        // The engine takes the captures of a step on its dev server: files the bench writes.
+        executor.shoot = |_, folder| {
+            std::fs::create_dir_all(folder).unwrap();
+            for shot in super::outputs::STEP_SHOTS {
+                std::fs::write(folder.join(shot), b"png").unwrap();
+            }
+            Ok(())
+        };
         executor.pilots.refresh(&[root.display().to_string()]);
         executor
+    }
+
+    /// The dev server of the steps never serves: the engine cannot take their captures.
+    #[cfg(test)]
+    pub(super) fn captures_fail(&mut self) {
+        self.executor.shoot = |_, _| Err("`npm run dev -- --port 4100` never answered".into());
     }
 
     /// The daemon restarts: everything in memory is lost, the journal and the backlog stay.
     #[cfg(test)]
     pub(super) fn restart(&mut self) {
-        let (fast, browser) = (self.executor.fast, self.executor.browser);
+        let (fast, browser, shoot) = (
+            self.executor.fast,
+            self.executor.browser,
+            self.executor.shoot,
+        );
         self.executor = Self::executor(self.dir.path(), &self.journal, &self.root);
         self.executor.fast = fast;
         self.executor.browser = browser;
+        self.executor.shoot = shoot;
     }
 
     pub(super) fn store(&self) -> tmrw_work::TrackedStore {
@@ -664,6 +683,18 @@ impl DeliveryBench {
     }
 
     /// Whether the item `id` waits for the person with something to do.
+    /// Why the item `id` is blocked; empty when it is not.
+    #[cfg(test)]
+    pub(super) fn blocked_why(&self, id: &str) -> String {
+        self.store()
+            .items()
+            .unwrap()
+            .into_iter()
+            .find(|item| item.id == id)
+            .and_then(|item| item.fields.get(super::super::transitions::BLOCKED).cloned())
+            .unwrap_or_default()
+    }
+
     pub(super) fn yours(&self, id: &str) -> bool {
         let item = self
             .store()
