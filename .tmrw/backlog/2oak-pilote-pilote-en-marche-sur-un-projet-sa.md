@@ -1,7 +1,7 @@
 ---
 id: 2oak
 title: "Pilote · pilote en marche sur un projet sans niveau : les fusions attendent « Je valide » sans que rien ne le dise"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 ---

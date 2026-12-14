@@ -72,3 +72,31 @@ fn the_autopilot_delivers_three_dependent_items_across_a_restart_of_the_daemon()
         "the pilot goes on: {pilot}"
     );
 }
+
+/// 2oak: « Toujours » is « Autopilote ». `tmrw autopilot on always` chooses the level of the
+/// project, which merges its green deliveries alone; `on validate` leaves it, each merge asked.
+#[test]
+fn the_pilot_on_always_chooses_the_autopilot_level() {
+    let world = World::new();
+    std::fs::write(world.path("home/config/tmrw/tmrw.jsonc"), "{}\n").unwrap();
+    let added = world.tmrw(&["project", "add"]);
+    assert!(added.status.success(), "{}", world.said(&added));
+    let project = world.project();
+    let level = || {
+        tmrw_config::SettingsStore::open(
+            tmrw_config::Schema::builtin(),
+            &project,
+            &world.path("home/config/tmrw"),
+        )
+        .project_level(&project)
+        .unwrap()
+    };
+
+    let validate = world.tmrw(&["autopilot", "on", "validate"]);
+    assert!(validate.status.success(), "{}", world.said(&validate));
+    assert_eq!(level(), None, "« Je valide » asks each merge");
+
+    let always = world.tmrw(&["autopilot", "on", "always"]);
+    assert!(always.status.success(), "{}", world.said(&always));
+    assert_eq!(level().as_deref(), Some("autopilot"));
+}

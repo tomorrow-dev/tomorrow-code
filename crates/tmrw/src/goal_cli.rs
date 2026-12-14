@@ -205,7 +205,8 @@ enum PilotCommand {
     Status,
     /// Cut the pilot of the project
     Off,
-    /// Restart the pilot of the project: always, by day only, or each merge asked
+    /// Restart the pilot of the project: always (the level Autopilot, green deliveries merge
+    /// alone), by day only, or each merge asked
     On {
         #[arg(value_enum, default_value = "always")]
         how: How,
@@ -240,6 +241,12 @@ impl PilotArgs {
                         How::Validate => Pilot::Validate,
                     };
                     autopilot::set_pilot_of(dirs.data(), &project, pilot)?;
+                    crate::daemon::level::follow_pilot(
+                        dirs.config(),
+                        dirs.data(),
+                        Path::new(&project),
+                        pilot,
+                    )?;
                 }
                 Some(PilotCommand::Next) => autopilot::ask_next(dirs.data(), &project)?,
             }

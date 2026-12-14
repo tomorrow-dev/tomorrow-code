@@ -112,6 +112,26 @@ pub(crate) fn choose(
     Ok(())
 }
 
+/// « Toujours » is « Autopilote » (decision of 2026-12-14): turning the pilot of `root` on at
+/// `pilot` chooses that level when it is `Always`, so its green deliveries merge by themselves
+/// and the earned trust (D4a) no longer holds them. Any other pilot leaves the level as it is:
+/// « Je valide » asks each merge.
+///
+/// # Errors
+/// A file cannot be read or written.
+pub(crate) fn follow_pilot(
+    user_dir: &Path,
+    data: &Path,
+    root: &Path,
+    pilot: Pilot,
+) -> Result<(), String> {
+    if pilot == Pilot::Always {
+        choose(user_dir, data, root, Level::Autopilot)
+    } else {
+        Ok(())
+    }
+}
+
 fn permission_name(autonomy: Autonomy) -> &'static str {
     match autonomy {
         Autonomy::Cautious => "cautious",

@@ -1877,6 +1877,7 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
   le fichier utilisateur (à côté de `autonomy` du projet, qui reste une chaîne) ; refuser repousse l'offre de 10
   livraisons. Les projets qui avaient déjà des PR au premier démarrage avec cette règle gardent la fusion seule (`auto`
   écrit une fois). Code : `daemon/trust.rs`.
+  Ne s'applique plus à un projet dont le pilote est allumé en « Toujours » (décision du 2026-12-14, ci-dessous).
 - **P17 :** `.tmrw/backlog` est la seule source ; `docs/backlog.md` est une archive en lecture seule (bandeau en tête),
   que ni le pilote, ni le web, ni un agent, ni un skill n'écrit ; le test `crates/tmrw/tests/backlog_archive.rs` échoue
   si elle change ou si du code ou une consigne y écrit.
@@ -1990,3 +1991,8 @@ gagné par élément livré : max(30 min, 6 × délai machine), formule confirm�
 
 - Rôles : partager un artefact ou un aperçu (export HTML autonome, lien à expiration, serveur tmrw toujours fermé, pas de Funnel), preview par ticket, livraison surveillée (statut, logs, rollback), ressources du projet (bases par ticket Supabase/Neon, variables et secrets, issues/PR GitHub).
 - Auth par les CLI déjà connectées (gh, netlify, vercel, wrangler, supabase, flyctl…), détectées ; aucun jeton stocké. Un contrat fournisseur commun et un adaptateur par service, détection par projet, comme les trackers de `tmrw-work`. Pas d'hébergeur par défaut en v1 : export téléchargeable d'abord. Détail : ADR 0028, spec web § 6.7.
+
+## « Toujours » = Autopilote (2026-12-14, précise D4a)
+
+- Allumer le pilote d'un projet en « Toujours » (`tmrw autopilot on always`, `SetPilot` du web et de l'API) choisit le niveau « Autopilote » du projet : `level: autopilot` et `merge: auto` dans le fichier utilisateur, et les livraisons aux preuves vertes fusionnent seules. La règle de confiance D4a (`HOLD_TRUST`) ne retient plus ses fusions.
+- « Je valide » (`on validate`) reste le mode où chaque fusion est demandée ; « Le jour » ne change pas le niveau. Choisir ensuite un autre niveau l'emporte. Code : `daemon/level.rs` (`follow_pilot`).

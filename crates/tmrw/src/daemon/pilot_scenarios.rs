@@ -2301,5 +2301,38 @@ fn an_item_that_does_not_move_for_an_hour_goes_to_the_person_with_its_cause() {
     assert_eq!(bench.status(&id), Status::Done);
 }
 
+/// 55. 2oak (textstat on the VPS: pilot on, four items in test since 14:51, each merge held by
+///     D4a in silence): « Toujours » is « Autopilote ». Turning the pilot on `always` chooses the
+///     level, so a green delivery merges alone; « Je valide » keeps each merge asked.
+#[test]
+fn the_pilot_on_always_is_the_autopilot_and_merges_alone() {
+    let mut bench = Bench::new();
+    let user = tempfile::tempdir().unwrap();
+    let data = bench.journal.parent().unwrap().to_path_buf();
+    bench.executor.trust = Some(super::super::trust::Trust::new(
+        bench.journal.clone(),
+        user.path().to_path_buf(),
+    ));
+    let validate = tmrw_web_types::Pilot::Validate;
+    super::super::level::follow_pilot(user.path(), &data, &bench.root, validate).unwrap();
+    let held = bench.item("Asked", &[]);
+    bench.settle();
+    assert!(!bench.on_main(&held), "« Je valide » asks the merge");
+    bench.check();
+
+    let always = tmrw_web_types::Pilot::Always;
+    super::super::level::follow_pilot(user.path(), &data, &bench.root, always).unwrap();
+    let store =
+        tmrw_config::SettingsStore::open(tmrw_config::Schema::builtin(), &bench.root, user.path());
+    assert_eq!(
+        store.project_level(&bench.root).unwrap().as_deref(),
+        Some(tmrw_config::Level::Autopilot.as_str())
+    );
+    let alone = bench.item("Alone", &[]);
+    bench.settle();
+    assert_eq!(bench.status(&alone), Status::Done);
+    assert!(bench.on_main(&alone), "a green delivery merges alone");
+}
+
 #[path = "framing_scenarios.rs"]
 mod framing;
