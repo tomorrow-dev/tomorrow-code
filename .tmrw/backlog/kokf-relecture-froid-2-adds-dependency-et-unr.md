@@ -1,7 +1,7 @@
 ---
 id: kokf
 title: "Relecture à froid 2 · adds_dependency et Unrunnable"
-status: proposed
+status: done
 milestone: "0.2.0"
 rank: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzu
 ---

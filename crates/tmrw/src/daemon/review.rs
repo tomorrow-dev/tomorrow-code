@@ -469,7 +469,8 @@ fn missing_tool(stderr: &str) -> Option<String> {
 }
 
 /// The first of `commands` that fails in `worktree`, run by the shell in order with the variables
-/// `env` over those of the daemon. A command the machine does not have does not fail.
+/// `env` over those of the daemon. A command the machine cannot run proves nothing: it fails, the
+/// environment as cause, as a red proof of a criterion does.
 pub(super) fn first_failing(
     commands: &[String],
     worktree: &Path,
@@ -484,15 +485,22 @@ pub(super) fn first_failure(
     worktree: &Path,
     env: &[(String, String)],
 ) -> Option<(String, String)> {
-    commands.iter().find_map(|command| {
-        let (outcome, output) = Proof::told(command, worktree, env);
-        (outcome == Proof::Fails).then(|| (command.clone(), output))
-    })
+    commands
+        .iter()
+        .find_map(|command| match Proof::told(command, worktree, env) {
+            (Proof::Passes, _) => None,
+            (Proof::Fails, output) => Some((command.clone(), output)),
+            (Proof::Unrunnable(tool), _) => Some((
+                command.clone(),
+                format!("cannot run here ({})", RedProof::lacking(&tool)),
+            )),
+        })
 }
 
 /// Whether the diff of `worktree` since the base brings a new dependency: a lock file changes and
-/// a manifest adds one the lock of the base does not pin yet. A dependency the lock pins already
-/// (another package of the workspace uses it, or another one depends on it) is no new code to
+/// a manifest adds one the lock of the base does not pin yet at that version. A dependency the
+/// lock pins already (another package of the workspace uses it, or another one depends on it) is
+/// no new code to
 /// decide on: the merge does not wait for the person on it (2vjq: 10 merges held 33 min each).
 pub(super) fn adds_dependency(worktree: &Path) -> bool {
     let target = base(worktree);
@@ -517,19 +525,37 @@ pub(super) fn adds_dependency(worktree: &Path) -> bool {
         .filter_map(|lock| git(worktree, &["show", &format!("{target}:{lock}")]))
         .collect();
     added.iter().any(|dep| {
-        let name = dep.split(' ').next().unwrap_or(dep);
-        !pinned_in(&pinned, name)
+        let (name, version) = dep.split_once(' ').unwrap_or((dep, ""));
+        !pinned_in(&pinned, name, version)
     })
 }
 
-/// Whether the text of a lock file names the package `name` (`name = "serde"`, `axe-core@4.1`,
-/// `"node_modules/axe-core"`).
-fn pinned_in(lock: &str, name: &str) -> bool {
+/// Whether the text of a lock file pins the package `name` at a version `version` starts
+/// (`name = "serde"` then `version = "1.0.200"`, `axe-core@4.1.0`, `"node_modules/axe-core"` then
+/// `"version": "4.1.0"`): the version is looked for on the line of the name and the three after.
+/// Another major version of a package the lock has is new code all the same.
+fn pinned_in(lock: &str, name: &str, version: &str) -> bool {
     lock.match_indices(name).any(|(at, _)| {
         let before = lock[..at].chars().next_back();
         let after = lock[at + name.len()..].chars().next();
-        before.is_none_or(|c| matches!(c, '"' | '\'' | '/' | ' ' | '\n'))
-            && after.is_some_and(|c| matches!(c, '"' | '\'' | '@' | ':' | ' '))
+        let named = before.is_none_or(|c| matches!(c, '"' | '\'' | '/' | ' ' | '\n'))
+            && after.is_some_and(|c| matches!(c, '"' | '\'' | '@' | ':' | ' '));
+        let entry: String = lock[at + name.len()..]
+            .split_inclusive('\n')
+            .take(4)
+            .collect();
+        named && names_version(&entry, version)
+    })
+}
+
+/// Whether `text` holds a version that `version` starts, whole numbers only (`1.2` in `1.2.3`,
+/// not in `11.2` nor `1.20`).
+fn names_version(text: &str, version: &str) -> bool {
+    text.match_indices(version).any(|(at, _)| {
+        let before = text[..at].chars().next_back();
+        let after = text[at + version.len()..].chars().next();
+        before.is_none_or(|c| !c.is_ascii_digit() && c != '.')
+            && after.is_none_or(|c| !c.is_ascii_digit())
     })
 }
 
@@ -1329,12 +1355,37 @@ mod tests {
     }
 
     #[test]
-    fn a_proof_whose_command_does_not_exist_is_skipped_not_red() {
+    fn a_proof_whose_command_does_not_exist_is_red() {
         let dir = tempfile::tempdir().unwrap();
-        let none = |command: &str| first_failing(&[command.to_owned()], dir.path(), &[]);
-        assert_eq!(none("tmrw-no-such-command check"), None);
-        assert_eq!(none("test -f nothing").as_deref(), Some("test -f nothing"));
-        assert_eq!(none("true"), None);
+        let first = |command: &str| first_failure(&[command.to_owned()], dir.path(), &[]);
+        let (command, said) = first("tmrw-no-such-command check").unwrap();
+        assert_eq!(command, "tmrw-no-such-command check");
+        assert!(said.contains("cannot run here"), "{said}");
+        assert_eq!(
+            first("test -f nothing")
+                .map(|(command, _)| command)
+                .as_deref(),
+            Some("test -f nothing")
+        );
+        assert_eq!(first("true"), None);
+    }
+
+    #[test]
+    fn a_lock_pins_a_dependency_only_at_its_version() {
+        let cargo = "[[package]]\nname = \"serde\"\nversion = \"1.0.200\"\n";
+        assert!(pinned_in(cargo, "serde", "1.0"));
+        assert!(
+            !pinned_in(cargo, "serde", "2.0"),
+            "another major version is new"
+        );
+        assert!(
+            !pinned_in(cargo, "serde", "1.0.20"),
+            "not a prefix of a number"
+        );
+        let pnpm = "  axe-core@4.10.0:\n    resolution: {}\n";
+        assert!(pinned_in(pnpm, "axe-core", "4.10"));
+        assert!(!pinned_in(pnpm, "axe-core", "4.1"));
+        assert!(!pinned_in(pnpm, "core", "4.10"), "the name stands whole");
     }
 
     #[test]
