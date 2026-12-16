@@ -89,7 +89,7 @@ fn command(parts: &PluginParts, path: &Path, namespace: &str) -> Option<SkillDef
 
 fn parse(file: &Path, name: &str, form: Form) -> Option<SkillDef> {
     let text = std::fs::read_to_string(file).ok()?;
-    Some(SkillDef::parse(&text, name, PathBuf::from(file), form))
+    Some(SkillDef::parse(&text, name, PathBuf::from(file), form).probed())
 }
 
 fn folder_name(path: &Path) -> String {

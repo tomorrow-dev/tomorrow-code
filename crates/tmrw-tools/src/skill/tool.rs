@@ -169,10 +169,7 @@ impl Tool for Skill {
         // reminders, so the description stays the same all session.
         let description = match listing.is_empty() {
             true => DESCRIPTION.to_owned(),
-            false => format!(
-                "{DESCRIPTION}\nThe following skills are available for use with the Skill \
-                 tool:\n\n{listing}"
-            ),
+            false => format!("{DESCRIPTION}\n{listing}"),
         };
         ToolSpec {
             defer_loading: false,

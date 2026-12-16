@@ -6,6 +6,7 @@
 
 mod arrivals;
 mod body;
+mod index;
 pub mod bundled;
 mod overrides;
 mod plugin;
@@ -59,6 +60,11 @@ impl ListingLimits {
             max_desc: max_desc.unwrap_or(MAX_LISTING_CHARS),
             budget: (window_tokens as f64 * 4.0 * fraction) as usize,
         }
+    }
+
+    /// The characters the index takes at most: 500 tokens, and no more than the budget.
+    pub(crate) fn index_cap(&self) -> usize {
+        self.budget.min(2_000)
     }
 
     fn fit(&self, lines: Vec<String>) -> String {
@@ -146,6 +152,8 @@ pub struct SkillDef {
     fork: Option<String>,
     /// The body when it is not in `file`: a `command` of `opencode.json`.
     template: Option<String>,
+    /// Whether a `checklist.md` lies beside its `SKILL.md`: a hub, read when the skill loads.
+    hub: bool,
 }
 
 impl SkillDef {
@@ -211,7 +219,19 @@ impl SkillDef {
             fork: (text_of("context").as_deref() == Some("fork"))
                 .then(|| text_of("agent").unwrap_or_else(|| "general-purpose".to_owned())),
             template: None,
+            hub: false,
         }
+    }
+
+    /// The definition, its folder looked at once for a `checklist.md`.
+    pub(crate) fn probed(self) -> Self {
+        let hub = self.dir().is_some_and(|dir| dir.join("checklist.md").is_file());
+        Self { hub, ..self }
+    }
+
+    /// Whether it is a hub: a skill whose folder holds a `checklist.md`.
+    pub(crate) fn is_hub(&self) -> bool {
+        self.hub
     }
 
     /// The definition as a plugin's: named `name`, also answering to `alias`, with the plugin's
@@ -761,11 +781,10 @@ impl Skills {
 
     /// The listing of the `Skill` tool: those available from the start the model may load.
     pub(crate) fn listing(&self) -> String {
-        let lines = self
+        let shown = self
             .at_start()
-            .filter_map(|def| self.listing_line_of(def))
-            .collect::<Vec<_>>();
-        self.limits.fit(lines)
+            .filter(|def| self.listing_line_of(def).is_some());
+        index::SkillIndex::new(shown).render(self.limits.index_cap())
     }
 
     /// The definition named `name`, or that answers to it, when it is available.
@@ -829,7 +848,7 @@ impl Skills {
             .iter()
             .filter_map(|def| self.listing_line_of(def))
             .collect::<Vec<_>>();
-        (!lines.is_empty()).then(|| format!("{}\n{}", arrivals::ALSO_AVAILABLE, lines.join("\n")))
+        (!lines.is_empty()).then(|| format!("{}\n{}", arrivals::ALSO_AVAILABLE, self.limits.fit(lines)))
     }
 
     /// Every skill and command the session has now, with how the settings show it: `/skills`.
@@ -930,7 +949,7 @@ fn read_skills(root: &Path) -> Vec<SkillDef> {
             let file = dir.join("SKILL.md");
             let text = std::fs::read_to_string(&file).ok()?;
             let folder = dir.file_name()?.to_string_lossy().into_owned();
-            Some(SkillDef::parse(&text, &folder, file, Form::Skill))
+            Some(SkillDef::parse(&text, &folder, file, Form::Skill).probed())
         })
         .collect()
 }

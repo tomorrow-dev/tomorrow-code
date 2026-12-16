@@ -82,9 +82,7 @@ fn skills_come_from_the_user_and_the_project_with_the_project_first_on_a_clash()
         "{description}"
     );
     assert!(
-        description.contains(
-            "\nThe following skills are available for use with the Skill tool:\n\n- pdf: Project PDFs\n"
-        ),
+        description.contains("\nproject: pdf, plain\n") || description.contains("project: pdf, plain"),
         "{description}"
     );
     assert!(!description.contains("secret"), "{description}");
@@ -508,7 +506,7 @@ fn a_skill_with_paths_is_offered_once_the_session_touches_a_file_they_match() {
     write(&local, "plain", "---\ndescription: P\n---\nP.\n");
     let skills = Skills::load(&ExtensionRoots::new(project.path(), &[]));
     assert!(skills.find("rust").is_none());
-    assert_eq!(skills.listing(), "- plain: P");
+    assert!(skills.listing().ends_with("\nproject: plain"));
 
     let nothing = skills.touched(Path::new("README.md"), project.path());
     let arrived = skills.touched(&project.path().join("src/lib/a.rs"), project.path());
@@ -521,9 +519,8 @@ fn a_skill_with_paths_is_offered_once_the_session_touches_a_file_they_match() {
     );
     assert!(skills.find("rust").is_some());
     assert_eq!(again.reminder(), None);
-    assert_eq!(
-        skills.listing(),
-        "- plain: P",
+    assert!(
+        skills.listing().ends_with("\nproject: plain"),
         "the listing does not change"
     );
 }
@@ -580,7 +577,7 @@ fn overrides_show_a_skill_by_name_only_or_hide_it_and_the_first_settings_win() {
         SkillOverrides::from_settings([&local_settings, &user_settings]),
     );
 
-    assert_eq!(skills.listing(), "- a: About a\n- b");
+    assert!(skills.listing().ends_with("\nproject: a, b"));
     let c = skills.find("c").unwrap();
     assert_eq!(skills.visibility(&c), Visibility::UserInvocableOnly);
     assert_eq!(skills.command_names(), ["a", "b", "c"]);
@@ -605,9 +602,8 @@ fn a_reload_takes_the_skills_of_the_disk_and_tells_the_new_ones_once() {
     );
     assert!(skills.find("new").is_some());
     assert!(skills.find("gone").is_none());
-    assert_eq!(
-        skills.listing(),
-        "- gone: Gone\n- old: Old",
+    assert!(
+        skills.listing().ends_with("\nproject: gone, old"),
         "the listing stays"
     );
     assert_eq!(
@@ -767,4 +763,81 @@ fn a_hub_covers_the_bundled_skill_unless_overridden() {
         .with_overrides(SkillOverrides::from_settings([&json!({"verify": "on"})]));
     let verify = skills.iter().find(|def| def.name() == "verify").unwrap();
     assert_eq!(skills.visibility(verify), Visibility::On);
+}
+
+fn hub(root: &Path, name: &str, description: &str) {
+    write(root, name, &format!("---\ndescription: {description}\n---\nH.\n"));
+    std::fs::write(root.join(name).join("checklist.md"), "- [ ] x\n").unwrap();
+}
+
+fn big_project() -> tempfile::TempDir {
+    let project = tempfile::tempdir().unwrap();
+    let local = project.path().join(".claude/skills");
+    for n in 0..10 {
+        hub(&local, &format!("hub-{n}"), &format!("Hub {n} covers a domain. More text."));
+    }
+    for n in 0..100 {
+        write(
+            &local,
+            &format!("some-quite-long-skill-name-{n:02}"),
+            "---\ndescription: D\n---\nB.\n",
+        );
+    }
+    project
+}
+
+#[test]
+fn the_index_stays_within_its_cap_keeps_every_hub_and_counts_what_it_cuts() {
+    let project = big_project();
+    let skills = Skills::load(&ExtensionRoots::new(project.path(), &[]));
+
+    let index = skills.listing();
+
+    assert!(index.chars().count() <= 2_000, "{}", index.chars().count());
+    for n in 0..10 {
+        assert!(index.contains(&format!("hub-{n} — Hub {n} covers a domain")));
+    }
+    assert!(index.contains("(+"), "{index}");
+    assert!(index.ends_with(" more: /skills lists them)"));
+}
+
+#[test]
+fn the_index_does_not_depend_on_the_order_of_the_skills() {
+    let project = big_project();
+    let skills = Skills::load(&ExtensionRoots::new(project.path(), &[]));
+    let mut defs = skills.iter().cloned().collect::<Vec<_>>();
+    let one = index::SkillIndex::new(&defs).render(2_000);
+    defs.reverse();
+    let other = index::SkillIndex::new(&defs).render(2_000);
+    assert_eq!(one, other);
+}
+
+#[test]
+fn the_index_leaves_out_what_the_model_does_not_see() {
+    let project = tempfile::tempdir().unwrap();
+    let local = project.path().join(".claude/skills");
+    write(&local, "shown", "---\ndescription: S\n---\nS.\n");
+    write(&local, "mine", "---\ndescription: M\n---\nM.\n");
+    write(&local, "off", "---\ndescription: O\n---\nO.\n");
+    write(&local, "rust", "---\ndescription: R\npaths:\n  - src/**\n---\nR.\n");
+    let settings = json!({ "mine": "user-invocable-only", "off": "off" });
+    let skills = Skills::load(&ExtensionRoots::new(project.path(), &[]))
+        .with_overrides(SkillOverrides::from_settings([&settings]));
+
+    assert!(skills.listing().ends_with("\nproject: shown"));
+}
+
+#[test]
+fn a_hub_phrase_is_its_first_sentence_cut_at_eighty_characters() {
+    let project = tempfile::tempdir().unwrap();
+    let local = project.path().join(".claude/skills");
+    hub(&local, "short", "Does one thing. Then much more.");
+    hub(&local, "long", &"word ".repeat(40));
+    let skills = Skills::load(&ExtensionRoots::new(project.path(), &[]));
+
+    let index = skills.listing();
+
+    assert!(index.contains("\nshort — Does one thing\n") || index.ends_with("\nshort — Does one thing"));
+    let long = index.lines().find(|l| l.starts_with("long — ")).unwrap();
+    assert_eq!(long.chars().count(), "long — ".chars().count() + 80);
 }
