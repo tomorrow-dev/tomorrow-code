@@ -54,6 +54,8 @@ pub struct Target {
     pub framing: Arc<Framing>,
     /// The project context (`CLAUDE.md`) that subagents open with, as the main conversation does.
     pub context: Option<String>,
+    /// The core of the phase of the step the session runs, told again to the subagents too.
+    pub phase_core: Option<super::phase_core::PhaseCore>,
     /// The environment block of the main conversation, which subagents open with too: read once.
     pub environment: Environment,
     /// Takes out, for the main conversation and the subagents, the tools the model is not shown.
@@ -399,10 +401,18 @@ pub fn registry(
             router: target.router,
             reminders: {
                 let permissions = guard.permissions().clone();
+                let phase_core = target.phase_core.clone();
                 Some(Arc::new(move || {
-                    Some(Box::new(super::planning::SubagentPlanReminders::new(
+                    let plan = Box::new(super::planning::SubagentPlanReminders::new(
                         permissions.clone(),
-                    )) as _)
+                    )) as Box<dyn tmrw_core::Reminders>;
+                    Some(match &phase_core {
+                        Some(core) => Box::new(super::reminders::Chained(vec![
+                            plan,
+                            Box::new(super::phase_core::PhaseCoreReminders::new(core.clone())),
+                        ])) as _,
+                        None => plan,
+                    })
                 }))
             },
         },

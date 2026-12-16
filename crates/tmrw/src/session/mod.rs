@@ -61,6 +61,7 @@ mod router_signals;
 mod rule_secret;
 mod rules;
 pub(crate) use rules::RuleFile;
+mod phase_core;
 mod selection;
 mod services;
 mod share_tunnel;
@@ -111,6 +112,7 @@ pub use interface::Interface;
 pub use memory::session_memory;
 pub use permissions::{Audience, Cycled, Permissions};
 use permissions::{Guard, Guarded};
+pub use phase_core::{PHASE_CORE_VAR, PhaseCore};
 pub use plan::SessionPlan;
 pub use prompt_tool::{PromptTool, STDIO};
 pub use rules::rule_for;
@@ -905,6 +907,10 @@ impl Harness {
                 })
             });
         let ticket_var = env.vars.get(harness_tools::TICKET_VAR).cloned();
+        let phase_core = env
+            .vars
+            .get(phase_core::PHASE_CORE_VAR)
+            .and_then(|path| phase_core::PhaseCore::read(Path::new(path)));
         // A session of the pilot that serves no tracked item has no ticket to read or write.
         let ticketless = ticket_var.is_none() && env.vars.contains_key(AUTOPILOT_VAR);
         // A step of the pilot runs as `-p`, which offers no question tool: its questions go to the
@@ -1406,6 +1412,7 @@ impl Harness {
         let reminded_channels = channels.clone();
         let reminded_background = services.background();
         let reminded_ticket = harness_tools::served_ticket(ticket_var.as_deref());
+        let reminded_phase = phase_core.clone();
         let reminders: ReminderFactory = Arc::new(move |id: &SessionId, past: &[Recalled]| {
             if !attachments {
                 return Box::new(reminders::Chained(Vec::new())) as Box<dyn tmrw_core::Reminders>;
@@ -1464,6 +1471,9 @@ impl Harness {
                     ticket.clone(),
                     past,
                 )));
+            }
+            if let Some(core) = &reminded_phase {
+                chain.push(Box::new(phase_core::PhaseCoreReminders::new(core.clone())));
             }
             // Last: what it told is read back from the end of the message on a resume.
             chain.push(Box::new(
@@ -1530,6 +1540,7 @@ impl Harness {
                 defaults: subagent_defaults,
                 framing: framing.clone(),
                 context: context.clone(),
+                phase_core,
                 environment: environment.clone(),
                 selection,
                 main_agent,

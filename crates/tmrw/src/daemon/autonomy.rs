@@ -32,6 +32,7 @@ use super::pilot::{Pilots, Why};
 use super::planning::Planning;
 use super::review::{self, ATTEMPTS, Verdict};
 use super::transitions::{Change, Transitions};
+use crate::session::{PHASE_CORE_VAR, PhaseCore};
 
 /// The pause between two looks at the graph.
 const BEAT: Duration = Duration::from_secs(5);
@@ -4904,6 +4905,7 @@ impl Executor {
             }
             _ => {}
         }
+        let phase_core = self.write_phase_core(node);
         Launch {
             id: id.to_owned(),
             // A workflow takes no `--name` (see `Launch::argv`), but its card is named all the same.
@@ -4917,7 +4919,12 @@ impl Executor {
             prompt: (!workflow).then_some(prompt),
             // The session of a tracked item knows it: its `Ticket` tool reads and writes it.
             env: std::env::vars()
-                .filter(|(name, _)| name != "TMRW_JOB_ID" && name != "TMRW_TICKET")
+                .filter(|(name, _)| {
+                    !matches!(
+                        name.as_str(),
+                        "TMRW_JOB_ID" | "TMRW_TICKET" | PHASE_CORE_VAR
+                    )
+                })
                 .map(|(name, value)| match name.as_str() {
                     "PATH" => (name, with_project_tools(&value)),
                     _ => (name, value),
@@ -4933,11 +4940,37 @@ impl Executor {
                         .and_then(super::pilot::tracked_item)
                         .map(|(root, id)| ("TMRW_TICKET".to_owned(), format!("{root}#{id}"))),
                 )
+                .chain(phase_core.map(|path| {
+                    (
+                        PHASE_CORE_VAR.to_owned(),
+                        path.to_string_lossy().into_owned(),
+                    )
+                }))
                 .collect(),
             resume_from: (node.kind == NodeKind::Plan)
                 .then(|| super::pilot::batch_session(&self.graph, node))
                 .flatten(),
         }
+    }
+
+    /// The core of the phase of `node` for its session, in the file `TMRW_PHASE_CORE` names: none
+    /// for a node outside the phases, or for a phase the method leaves without words.
+    fn write_phase_core(&self, node: &TaskNode) -> Option<PathBuf> {
+        let phase = match node.kind {
+            NodeKind::Plan => MethodPhase::Frame,
+            NodeKind::Pr => MethodPhase::Deliver,
+            NodeKind::Review => MethodPhase::Review,
+            _ => return None,
+        };
+        let text = self
+            .method
+            .directive(phase)
+            .filter(|text| !text.is_empty())?;
+        let path = review::side_file(&self.journal, "core", node.id.0);
+        PhaseCore::new(phase, self.method.skill_of(phase), text)
+            .write(&path)
+            .ok()?;
+        Some(path)
     }
 
     fn directive(&self, phase: MethodPhase) -> String {

@@ -22,6 +22,19 @@ impl MethodPhase {
         (Self::Verify, "verify"),
         (Self::Review, "review"),
     ];
+
+    /// The name of the phase, as `tomorrow.method` writes it.
+    pub fn name(self) -> &'static str {
+        Self::ALL[self as usize].1
+    }
+
+    /// The phase of that name, if there is one.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find(|(_, known)| *known == name)
+            .map(|(phase, _)| *phase)
+    }
 }
 
 /// The skills of a plugin, one per phase it names.
@@ -50,10 +63,15 @@ impl PluginMethod {
 
     /// `/plugin:skill`, the way the Skill tool calls it.
     fn call(&self, skill: &str) -> String {
+        format!("/{}", self.qualified(skill))
+    }
+
+    /// `plugin:skill`, with the plugin's name when the skill carries none.
+    fn qualified(&self, skill: &str) -> String {
         if skill.contains(':') {
-            format!("/{skill}")
+            skill.to_owned()
         } else {
-            format!("/{}:{skill}", self.plugin)
+            format!("{}:{skill}", self.plugin)
         }
     }
 }
@@ -255,6 +273,14 @@ impl Method {
         }
     }
 
+    /// The skill of `phase` as `plugin:skill`, without the `/`; none for the built-in method.
+    pub fn skill_of(&self, phase: MethodPhase) -> Option<String> {
+        match self {
+            Self::Plugin(method) => method.skill(phase).map(|skill| method.qualified(skill)),
+            Self::Builtin => None,
+        }
+    }
+
     /// What opens a phase's task, once per session: for a plugin's method the core of the
     /// phase's skill (ADR 0025), its rules, its checklist of "done" and the index of its
     /// references, never its whole body; the name of the skill alone when its core cannot be
@@ -310,6 +336,30 @@ mod tests {
         let future = json!({ "tomorrow": { "version": 9, "method": { "deliver": "x" } } });
         assert!(Method::from_manifest("p", &future, &mut warnings).is_none());
         assert_eq!(warnings.len(), 1);
+    }
+
+    #[test]
+    fn phases_have_names_and_a_skill_is_qualified_by_its_plugin() {
+        for phase in [
+            MethodPhase::Frame,
+            MethodPhase::Deliver,
+            MethodPhase::Verify,
+            MethodPhase::Review,
+        ] {
+            assert_eq!(MethodPhase::parse(phase.name()), Some(phase));
+        }
+        assert_eq!(MethodPhase::parse("nope"), None);
+        let mut warnings = Vec::new();
+        for skill in ["p:tdd", "tdd"] {
+            let manifest = json!({ "tomorrow": { "version": 1, "method": { "deliver": skill } } });
+            let method = Method::from_manifest("p", &manifest, &mut warnings).unwrap();
+            assert_eq!(
+                method.skill_of(MethodPhase::Deliver).as_deref(),
+                Some("p:tdd")
+            );
+            assert_eq!(method.skill_of(MethodPhase::Frame), None);
+        }
+        assert_eq!(Method::Builtin.skill_of(MethodPhase::Deliver), None);
     }
 
     fn skill(root: &Path, name: &str, description: &str, checklist: bool) -> PathBuf {
