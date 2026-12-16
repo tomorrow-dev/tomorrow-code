@@ -1,0 +1,278 @@
+[
+ {
+  "prompt": "pourquoi ça plante au démarrage, voici la stack trace",
+  "expected": [
+   "debug"
+  ]
+ },
+ {
+  "prompt": "this test fails only when run with the others",
+  "expected": [
+   "debug"
+  ]
+ },
+ {
+  "prompt": "the build crashed with an error after the upgrade, it used to work",
+  "expected": [
+   "debug"
+  ]
+ },
+ {
+  "prompt": "ça marche pas, le webhook renvoie une erreur 500",
+  "expected": [
+   "debug"
+  ]
+ },
+ {
+  "prompt": "ajoute des tests pour le calcul du panier",
+  "expected": [
+   "testing"
+  ]
+ },
+ {
+  "prompt": "write the tests first for the new parser, red then green",
+  "expected": [
+   "testing"
+  ]
+ },
+ {
+  "prompt": "my playwright e2e test is flaky",
+  "expected": [
+   "testing"
+  ]
+ },
+ {
+  "prompt": "écris les tests TDD de cette fonction",
+  "expected": [
+   "testing"
+  ]
+ },
+ {
+  "prompt": "commite ces changements",
+  "expected": [
+   "commit"
+  ]
+ },
+ {
+  "prompt": "split this mixed diff into small conventional commits",
+  "expected": [
+   "commit"
+  ]
+ },
+ {
+  "prompt": "fais un commit propre avant de pousser",
+  "expected": [
+   "commit"
+  ]
+ },
+ {
+  "prompt": "ça passe ? vérifie que tout est vert avant de dire que c'est fini",
+  "expected": [
+   "verify"
+  ]
+ },
+ {
+  "prompt": "is it green? prove the change works before I merge",
+  "expected": [
+   "verify"
+  ]
+ },
+ {
+  "prompt": "does it work now that the subagent reported back?",
+  "expected": [
+   "verify"
+  ]
+ },
+ {
+  "prompt": "which database should we pick, write an ADR for this decision",
+  "expected": [
+   "architecture"
+  ]
+ },
+ {
+  "prompt": "design the API for the orders resource, is this a breaking change?",
+  "expected": [
+   "architecture"
+  ]
+ },
+ {
+  "prompt": "on change d'avis sur le datastore, note cette décision",
+  "expected": [
+   "architecture"
+  ]
+ },
+ {
+  "prompt": "comment structurer ces modules et leurs interfaces",
+  "expected": [
+   "architecture"
+  ]
+ },
+ {
+  "prompt": "nettoie ce fichier, c'est illisible",
+  "expected": [
+   "code-quality"
+  ]
+ },
+ {
+  "prompt": "refactor this module in small steps, there is a lot of duplication",
+  "expected": [
+   "code-quality"
+  ]
+ },
+ {
+  "prompt": "relis cette PR et écris les commentaires de review",
+  "expected": [
+   "code-quality"
+  ]
+ },
+ {
+  "prompt": "review this change for smells and untested legacy code",
+  "expected": [
+   "code-quality"
+  ]
+ },
+ {
+  "prompt": "make this form accessible with keyboard navigation and screen reader support",
+  "expected": [
+   "a11y-ux"
+  ]
+ },
+ {
+  "prompt": "accessibilité WCAG de la modale, focus et contraste",
+  "expected": [
+   "a11y-ux"
+  ]
+ },
+ {
+  "prompt": "check the aria roles of this dialog and its error messages",
+  "expected": [
+   "a11y-ux"
+  ]
+ },
+ {
+  "prompt": "fais-le beau, refais l'écran du dashboard avec tailwind",
+  "expected": [
+   "frontend-ui"
+  ]
+ },
+ {
+  "prompt": "restyle this landing page component, dark mode and screenshots",
+  "expected": [
+   "frontend-ui"
+  ]
+ },
+ {
+  "prompt": "la maquette ressemble à un template, change la direction artistique",
+  "expected": [
+   "frontend-ui"
+  ]
+ },
+ {
+  "prompt": "cadrons cette idée, je veux un tableau de bord",
+  "expected": [
+   "frame"
+  ]
+ },
+ {
+  "prompt": "frame this request, I am not sure about its shape",
+  "expected": [
+   "frame"
+  ]
+ },
+ {
+  "prompt": "planifie et découpe en tickets cette fonctionnalité",
+  "expected": [
+   "plan"
+  ]
+ },
+ {
+  "prompt": "write the plan and break the framed work into tasks",
+  "expected": [
+   "plan"
+  ]
+ },
+ {
+  "prompt": "pousse et merge la branche, on livre",
+  "expected": [
+   "finish"
+  ]
+ },
+ {
+  "prompt": "finish this branch and open the pull request",
+  "expected": [
+   "finish"
+  ]
+ },
+ {
+  "prompt": "mets à jour la doc après ce merge, README et changelog",
+  "expected": [
+   "docs"
+  ]
+ },
+ {
+  "prompt": "what changed this week in the docs?",
+  "expected": [
+   "docs"
+  ]
+ },
+ {
+  "prompt": "write a new skill and improve its description so it triggers",
+  "expected": [
+   "skill-authoring"
+  ]
+ },
+ {
+  "prompt": "how should I work on this task, plan or just edit?",
+  "expected": [
+   "work"
+  ]
+ },
+ {
+  "prompt": "bonjour",
+  "expected": []
+ },
+ {
+  "prompt": "merci beaucoup, c'est parfait",
+  "expected": []
+ },
+ {
+  "prompt": "what time is it in Tokyo?",
+  "expected": []
+ },
+ {
+  "prompt": "ok",
+  "expected": []
+ },
+ {
+  "prompt": "explique-moi la différence entre un mutex et un sémaphore",
+  "expected": []
+ },
+ {
+  "prompt": "translate this paragraph to English",
+  "expected": []
+ },
+ {
+  "prompt": "combien de lignes fait le fichier main.rs ?",
+  "expected": []
+ },
+ {
+  "prompt": "thanks, see you tomorrow",
+  "expected": []
+ },
+ {
+  "prompt": "quelle est la capitale de l'Australie ?",
+  "expected": []
+ },
+ {
+  "prompt": "run the audit of the whole site for SEO",
+  "expected": [
+   "seo-audit"
+  ]
+ },
+ {
+  "prompt": "crée une facture pour le client Dupont",
+  "expected": [
+   "invoicing"
+  ]
+ }
+]

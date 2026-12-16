@@ -11,6 +11,7 @@ pub mod bundled;
 mod overrides;
 mod plugin;
 mod preload;
+mod router;
 mod slash;
 mod sources;
 mod tool;
@@ -29,6 +30,7 @@ pub use arrivals::{Arrived, Reloaded};
 pub use body::{InjectionFailure, Injector, Invoker, Origin};
 pub use overrides::{SkillOverrides, Visibility};
 pub use preload::{Preloaded, Preloads};
+pub use router::{DEFAULT_ROUTE_THRESHOLD, MAX_ROUTED, RouteRequest, RoutedSkill};
 pub use slash::{Expansion, ForkedSkill};
 pub use sources::{SkillSource, SkillSources};
 pub use tool::{LoadedSkill, Skill};
@@ -865,6 +867,18 @@ impl Skills {
             .chain(later.iter().flat_map(|later| later.found()))
             .map(|def| (def.clone(), self.visibility(def)))
             .collect()
+    }
+
+    /// The skills that fit a request, best first, at most three: those the model sees and may
+    /// load, scored locally.
+    pub fn route(&self, request: &RouteRequest<'_>) -> Vec<RoutedSkill> {
+        let defs = self
+            .now()
+            .into_iter()
+            .filter(|(def, visibility)| visibility.for_model() && def.is_model_invocable())
+            .map(|(def, _)| def)
+            .collect::<Vec<_>>();
+        router::route(&defs, request)
     }
 
     /// Its line in the listing of the `Skill` tool, if the model sees it.

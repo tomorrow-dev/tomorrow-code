@@ -67,6 +67,7 @@ mod services;
 mod share_tunnel;
 mod shell;
 mod skill_doctor;
+mod skill_route;
 mod skill_watch;
 mod subagent_modes;
 mod subagents;
@@ -1241,6 +1242,11 @@ impl Harness {
                 .get("CLAUDE_CODE_NEW_INIT")
                 .is_some_and(|value| truthy(value)),
         );
+        let skill_doctor = skill_doctor::SkillDoctor::new(
+            env.journal.clone(),
+            claude_json,
+            env.cwd.display().to_string(),
+        );
         let slash_commands = match audience {
             Audience::Terminal => match judge_vars
                 .get("DISABLE_DOCTOR_COMMAND")
@@ -1305,11 +1311,7 @@ impl Harness {
         }
         .with_style(style.clone())
         .with_goal(session_goal.clone())
-        .with_doctor(skill_doctor::SkillDoctor::new(
-            env.journal.clone(),
-            claude_json,
-            env.cwd.display().to_string(),
-        ));
+        .with_doctor(skill_doctor.clone());
         // Plan mode: its files beside the user's settings, as Claude Code's are in `~/.claude`.
         let plans_dir = tmrw_dir.as_ref().map(|dir| dir.join("plans"));
         let plans = Arc::new(planning::Plans::new(plans_dir, permissions.clone()));
@@ -1419,6 +1421,7 @@ impl Harness {
         let reminded_background = services.background();
         let reminded_ticket = harness_tools::served_ticket(ticket_var.as_deref());
         let reminded_phase = phase_core.clone();
+        let reminded_doctor = skill_doctor.clone();
         let reminders: ReminderFactory = Arc::new(move |id: &SessionId, past: &[Recalled]| {
             if !attachments {
                 return Box::new(reminders::Chained(Vec::new())) as Box<dyn tmrw_core::Reminders>;
@@ -1442,6 +1445,12 @@ impl Harness {
                 reminded_skills.clone(),
                 reminded_cwd.clone(),
                 reminded_permissions.clone(),
+                past,
+            )));
+            chain.push(Box::new(skill_route::SkillRouteReminders::new(
+                reminded_skills.clone(),
+                reminded_doctor.clone(),
+                reminded_phase.clone(),
                 past,
             )));
             chain.push(Box::new(reminders::DeferredReminders::new(

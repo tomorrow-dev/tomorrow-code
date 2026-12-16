@@ -1,0 +1,82 @@
+[
+ {
+  "name": "architecture",
+  "description": "Decide and record hard-to-reverse technical choices - compare real alternatives and write an ADR, shape modules and interfaces, design HTTP APIs (resources, compatibility, Problem JSON errors, cursor pagination) and data models (datastore, schema, tenancy, DDD boundaries). Use when choosing between frameworks, libraries, datastores or architectures, adding a runtime dependency, a table or schema, a public interface (OpenAPI, route handler, exported API, event), on \"which database\", \"A or B?\", \"write an ADR\", \"note cette décision\", \"on change d'avis sur\", \"comment structurer ça\", \"design the API\", \"is this a breaking change\", docs/adr/, openapi.yaml, a Next.js data access layer, a Supabase schema, a Rust crate's public API. Not for visual or UI design (frontend-ui), refactoring existing code (code-quality), writing migrations, RLS policies or webhook handlers (backend-data), a security review (security), API reference docs (docs), dependency upgrades (maintenance)."
+ },
+ {
+  "name": "code-quality",
+  "description": "Keep code readable and cheap to change - refactor in small named steps under green tests, name code smells and their cure, change untested legacy code through seams and characterization tests, tidy first, keep pull requests small, and review a change (fresh-context reviewer, labelled comments, approve when code health improves). Use on refactor, clean up, simplify, \"c'est illisible\", \"nettoie ce fichier\", smells, duplication, untested or legacy code to change, \"what should we refactor first\", hotspots, a pull request too big to review, \"review this\", \"relis cette PR\", review comments to write or answer, a Rust crate's public API against the API guidelines. Not for committing (commit), proving a change works (verify), a bug or failing test (debug), tests for new behaviour (testing), a security review (security), speed (perf), choosing a module or API design (architecture), or dependency upgrades."
+ },
+ {
+  "name": "commit",
+  "description": "Commit as small Conventional Commits that each build, keep structure apart from behaviour, and explain why. Use whenever committing or staging (git commit, git add -p, \"commite\", \"fais un commit\"), splitting a mixed diff, rewording commits or squashing fixups before the push, and before pushing a branch or opening a pull request. Not for opening, reviewing or merging the pull request itself, writing a changelog or release notes, or resolving merge conflicts."
+ },
+ {
+  "name": "debug",
+  "description": "Find the root cause of a bug before changing code, then fix it at its origin with a regression test seen red then green. Use on an error message or stack trace, a crash, a wrong result, a failing test, a test that fails only with the others or only sometimes, a regression (\"it used to work\", \"broke after the upgrade\"), a fix that did not hold, and on \"ça marche pas\", \"pourquoi ça plante\", \"this test fails\". Not for writing tests for new behaviour (testing), slowness or memory growth (perf), reviewing a diff (code-quality), production alerting or a postmortem (observe), or setting up CI."
+ },
+ {
+  "name": "docs",
+  "description": "Bring the living docs in line with what was merged - README, architecture, user-facing changelog, the project's instruction file - or summarise what changed over a period. Use after a merge that changes behaviour, on \"mets à jour la doc\", \"update the docs\", \"what changed this week\"."
+ },
+ {
+  "name": "execute",
+  "description": "Deliver a plan task by task - inline, or one fresh subagent per task with a check between each - test-first, verified, committed. Use on \"implémente\", \"exécute le plan\", \"go\", \"enchaîne\", when delivering a ticket or a planned task."
+ },
+ {
+  "name": "finish",
+  "description": "Close a branch of work - verify, then open a pull request, merge, or push as the project allows, and clean up the worktree and the ticket. Use when the work is done, on \"pousse\", \"merge\", \"fusionne\", \"on livre\", \"finish this branch\"."
+ },
+ {
+  "name": "frame",
+  "description": "Turn an idea into settled decisions before building - size it by risk, find the facts, ask only what the user alone can decide, write the spec when it earns one. Use on \"cadrons\", \"frame this\", \"je veux\", \"on devrait\", \"c'est gros ?\", \"pose-moi tes questions\", or a request whose intent or shape is unclear."
+ },
+ {
+  "name": "plan",
+  "description": "Break framed work into small vertical tasks, each ready for someone with no context - criteria, test seams, files, order - and publish them as tickets when the project tracks work. Use after frame, on \"planifie\", \"découpe en tickets\", \"write the plan\", \"is this ready?\"."
+ },
+ {
+  "name": "skill-authoring",
+  "description": "Write, restructure or evaluate an agent skill (a SKILL.md and its files) so that any agent of any provider loads it at the right moment and does measurably better with it. Use when creating a skill, changing a skill's description or triggers, splitting a long skill, or proving one works. Not for writing a project's instruction file (CLAUDE.md, AGENTS.md) or ordinary docs."
+ },
+ {
+  "name": "testing",
+  "description": "Write and run tests that prove behaviour - test-first (red, then green), each at the lowest level that can carry it, plus property-based, mutation, end-to-end (Playwright) and flaky-test work. Use when implementing a behaviour or a ticket's acceptance criteria, fixing a bug (a failing test first), adding, reviewing or repairing tests, editing *.test.*, *.spec.*, tests/, e2e/, __tests__/, supabase/tests/, or a vitest, jest, playwright, pytest or cargo test setup, and on \"TDD\", \"ajoute des tests\", \"écris les tests\", \"test flaky\", \"mutation testing\", \"property-based\", \"tests RLS\", \"test du webhook\". Not for finding the cause of a failure (debug), claiming a change is done (verify), CI pipeline setup (ci-cd), load tests or benchmarks (perf), A/B tests (product-analytics), or writing RLS policies or webhook handlers themselves (backend-data)."
+ },
+ {
+  "name": "verify",
+  "description": "Prove a change works before saying it does - run the project's checks after the last edit, read their output, map each acceptance criterion to evidence, and check the diff behind a subagent's success report. Use before claiming a task is done, fixed or passing, before committing, pushing or opening a pull request, after a subagent reports back, and on \"ça passe ?\", \"c'est bon ?\", \"does it work?\", \"is it green?\". Not for writing tests (testing), diagnosing a failure (debug), reviewing a change (code-quality), or verifying a user, email, signature or certificate inside the product."
+ },
+ {
+  "name": "work",
+  "description": "How to work on any code task in a repository - read before editing, keep the change to what was asked, plan only when it pays, leave other people's uncommitted changes alone, delegate to subagents for a reason and check what they did, keep the context lean, decide alone or ask, avoid over-engineering, and keep instruction files (AGENTS.md, CLAUDE.md) short; also a look back over a period (rétro, bilan) and a progress report (état, où on en est, status). Use at the start of any task that reads or edits code - a feature, a fix, a refactor, a change asked in a sentence - and when deciding whether to plan, delegate or ask. Not for writing the task list itself (plan), running a written plan (execute), closing a branch (finish), proving a change works (verify), committing (commit), diagnosing a failure (debug), or writing an agent skill (skill-authoring)."
+ },
+ {
+  "name": "a11y-ux",
+  "description": "Make an interface usable by everyone and its words clear - WCAG 2.2 AA, native HTML before ARIA, the APG keyboard contract for dialogs, menus, tabs, comboboxes and toasts, accessible forms and error messages, UX writing (labels, errors, empty states, link text), a Nielsen heuristic review with severity 0-4, and a pinned axe plus pa11y audit. Use when building or changing a form, an input, a button, a dialog or modal, a menu, tabs, a combobox, a toast or any interactive component (*.tsx, *.jsx, *.vue, *.svelte, *.html with onClick, role=, aria-, <form>, <input>, <dialog>), when writing or reviewing interface copy, and on \"accessibilité\", \"a11y\", \"WCAG\", \"RGAA\", \"screen reader\", \"lecteur d'écran\", \"navigation clavier\", \"contraste\", \"focus\", \"UX review\", \"heuristic review\". Not for visual design, tokens, layout or screenshots (frontend-ui), marketing or landing copy (gtm), end-to-end test setup (testing), page speed (perf), or documentation prose (docs)."
+ },
+ {
+  "name": "frontend-ui",
+  "description": "Build and review interfaces that look designed, not generated - find the project's design base, fix a visual direction and a token plan before code, catch generated-design tells (slop-lint), get type, colour, layout and motion right, design every state, review findings P0-P3, and prove it with screenshots at phone, tablet and desktop widths in light and dark, scored, then judged in a fresh context. Use when creating or restyling a page, screen, component, form, dashboard or landing page in *.tsx, *.jsx, *.vue, *.svelte, *.css or *.scss, with Tailwind or shadcn/ui, and on \"fais-le beau\", \"maquette\", \"direction artistique\", \"refais l'écran\", \"ce composant\", \"dark mode\", \"captures d'écran\", \"ça fait template\". Not for a WCAG or screen-reader audit (a11y-ux), page speed or Core Web Vitals (perf), writing end-to-end tests (testing), a component that crashes (debug), API routes or data (backend-data), SEO or marketing copy (gtm), native mobile apps (mobile)."
+ },
+ {
+  "name": "seo-audit",
+  "description": "Run a full-site SEO audit and return a scored, prioritized report. Use only for site-wide checks."
+ },
+ {
+  "name": "invoicing",
+  "description": "Create, finalize or send quotes and invoices (devis, factures), deposits and credit notes for a freelancer."
+ },
+ {
+  "name": "calendar",
+  "description": "Create, move or cancel calendar events and find free slots in the agenda."
+ },
+ {
+  "name": "figma-sync",
+  "description": "Read a Figma design into code or push a screen into a Figma file."
+ },
+ {
+  "name": "pdf-tools",
+  "description": "Read, merge, split and rotate PDF files and extract their tables."
+ }
+]
