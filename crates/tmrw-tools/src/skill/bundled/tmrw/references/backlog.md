@@ -1,9 +1,6 @@
----
-name: backlog
-description: "Read and write the tracked backlog of a project: one Markdown file per item under `.tmrw/backlog/`, one per milestone under `.tmrw/roadmap/`. Use it before creating, editing, ordering or importing items, or when `tmrw backlog check` reports a problem."
----
-
 # The tracked backlog
+
+Read before creating, editing, ordering or importing items, or when `tmrw backlog check` reports a problem.
 
 The backlog lives in the repository, versioned with the code. The daemon, the web client and the
 pilot read these files; they are the truth.

@@ -504,7 +504,7 @@ mod tests {
     fn the_backlog_skill_describes_the_format_the_parser_reads() {
         let data = tempfile::tempdir().unwrap();
         let skills = tmrw_tools::bundled::materialize(data.path()).unwrap();
-        let skill = std::fs::read_to_string(skills.join("backlog/SKILL.md")).unwrap();
+        let skill = std::fs::read_to_string(skills.join("tmrw/references/backlog.md")).unwrap();
 
         let project = tempfile::tempdir().unwrap();
         let items = blocks(&skill, "item");

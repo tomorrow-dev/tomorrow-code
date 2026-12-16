@@ -87,6 +87,93 @@ const DATAVIZ_FILES: [(&str, &str); 9] = [
     ),
 ];
 
+const TMRW_FILES: [(&str, &str); 21] = [
+    (
+        "references/sessions-subagents.md",
+        include_str!("bundled/tmrw/references/sessions-subagents.md"),
+    ),
+    (
+        "references/pilot-autonomy.md",
+        include_str!("bundled/tmrw/references/pilot-autonomy.md"),
+    ),
+    (
+        "references/backlog.md",
+        include_str!("bundled/tmrw/references/backlog.md"),
+    ),
+    (
+        "references/roadmap.md",
+        include_str!("bundled/tmrw/references/roadmap.md"),
+    ),
+    (
+        "references/workflows.md",
+        include_str!("bundled/tmrw/references/workflows.md"),
+    ),
+    (
+        "references/hooks.md",
+        include_str!("bundled/tmrw/references/hooks.md"),
+    ),
+    (
+        "references/settings.md",
+        include_str!("bundled/tmrw/references/settings.md"),
+    ),
+    (
+        "references/tomorrow-fields.md",
+        include_str!("bundled/tmrw/references/tomorrow-fields.md"),
+    ),
+    (
+        "references/context-cost-compaction.md",
+        include_str!("bundled/tmrw/references/context-cost-compaction.md"),
+    ),
+    (
+        "references/accounts-quotas.md",
+        include_str!("bundled/tmrw/references/accounts-quotas.md"),
+    ),
+    (
+        "references/mcp.md",
+        include_str!("bundled/tmrw/references/mcp.md"),
+    ),
+    (
+        "references/sandbox-policy.md",
+        include_str!("bundled/tmrw/references/sandbox-policy.md"),
+    ),
+    (
+        "references/tomorrow-source.md",
+        include_str!("bundled/tmrw/references/tomorrow-source.md"),
+    ),
+    (
+        "references/web-api.md",
+        include_str!("bundled/tmrw/references/web-api.md"),
+    ),
+    (
+        "references/memory.md",
+        include_str!("bundled/tmrw/references/memory.md"),
+    ),
+    (
+        "references/skill-doctor.md",
+        include_str!("bundled/tmrw/references/skill-doctor.md"),
+    ),
+    (
+        "references/tools.md",
+        include_str!("bundled/tmrw/references/tools.md"),
+    ),
+    (
+        "references/generated/cli.md",
+        include_str!("bundled/tmrw/references/generated/cli.md"),
+    ),
+    (
+        "references/generated/settings.md",
+        include_str!("bundled/tmrw/references/generated/settings.md"),
+    ),
+    (
+        "references/generated/hooks.md",
+        include_str!("bundled/tmrw/references/generated/hooks.md"),
+    ),
+    (
+        "references/generated/api.md",
+        include_str!("bundled/tmrw/references/generated/api.md"),
+    ),
+];
+
 #[path = "bundled/claude_api_files.rs"]
 mod claude_api_files;
 #[path = "bundled/update_config_schema.rs"]
@@ -100,7 +187,7 @@ type Bundled = (
 );
 
 /// Each bundled skill.
-const SKILLS: [Bundled; 21] = [
+const SKILLS: [Bundled; 19] = [
     (
         "code-review",
         include_str!("bundled/code-review/SKILL.md"),
@@ -112,9 +199,11 @@ const SKILLS: [Bundled; 21] = [
         &[],
     ),
     ("batch", include_str!("bundled/batch/SKILL.md"), &[]),
-    ("backlog", include_str!("bundled/backlog/SKILL.md"), &[]),
-    ("roadmap", include_str!("bundled/roadmap/SKILL.md"), &[]),
-    ("tmrw", include_str!("bundled/tmrw/SKILL.md"), &[]),
+    (
+        "tmrw",
+        include_str!("bundled/tmrw/SKILL.md"),
+        &TMRW_FILES,
+    ),
     (
         "deep-research",
         include_str!("bundled/deep-research/SKILL.md"),
@@ -281,5 +370,28 @@ mod tests {
         std::fs::remove_file(api.join("SKILL.md")).unwrap();
         materialize(dir.path()).unwrap();
         assert!(!api.join("SKILL.md").exists());
+    }
+
+    #[test]
+    fn the_core_of_tmrw_is_short_and_every_reference_it_lists_ships() {
+        let (_, skill, files) = SKILLS.iter().find(|(name, _, _)| *name == "tmrw").unwrap();
+        let core = skill
+            .split_once("<!-- core -->")
+            .and_then(|(_, rest)| rest.split_once("<!-- /core -->"))
+            .map(|(core, _)| core)
+            .unwrap();
+        assert!(core.len() <= 8_000, "the core is {} bytes", core.len());
+        let listed: Vec<&str> = core
+            .lines()
+            .filter(|line| line.starts_with("- `"))
+            .flat_map(|line| line.split('`').skip(1).step_by(2))
+            .filter(|path| path.ends_with(".md"))
+            .collect();
+        assert!(listed.len() >= 20, "{listed:?}");
+        for path in listed {
+            let full = format!("references/{path}");
+            assert!(files.iter().any(|(file, _)| *file == full), "{full} is not shipped");
+        }
+        assert!(!is_bundled("backlog") && !is_bundled("roadmap"));
     }
 }

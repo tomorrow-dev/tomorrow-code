@@ -625,6 +625,30 @@ async fn stream_json_with_a_tool_matches_the_recorded_sequence_and_shapes() {
 }
 
 #[tokio::test]
+async fn every_tool_of_the_session_is_named_in_the_tools_reference_of_the_skill() {
+    let sandbox = Sandbox::new();
+    let provider = Scripted::new(vec![text_reply("ok")]);
+    let outcome = sandbox
+        .run(&["hi", "--output-format", "stream-json", "--verbose"], &provider)
+        .await;
+    assert_eq!(outcome.code, 0, "{}", outcome.err);
+    let init = &outcome.claude_lines()[0];
+    let reference = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tmrw-tools/src/skill/bundled/tmrw/references/tools.md"),
+    )
+    .unwrap();
+    let missing: Vec<&str> = init["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|name| !name.starts_with("mcp__") && !reference.contains(&format!("`{name}`")))
+        .collect();
+    assert!(missing.is_empty(), "references/tools.md lacks {missing:?}");
+}
+
+#[tokio::test]
 async fn text_prints_only_the_final_answer_like_claude() {
     let sandbox = Sandbox::new();
     let mut first = vec![Ok(StreamEvent::TextDelta {

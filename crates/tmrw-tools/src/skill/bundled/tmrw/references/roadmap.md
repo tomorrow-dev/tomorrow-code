@@ -1,9 +1,6 @@
----
-name: roadmap
-description: "Propose the roadmap of a project the first time it is opened, from its repository (README, TODO files, TODO and FIXME comments, open issues, failing tests, dependencies), with a short interview when the repository says too little. Nothing starts before the person validates. Use it when the project has no `.tmrw/backlog` yet, or when asked to propose or redo a roadmap."
----
-
 # Propose a roadmap
+
+Read when the project has no `.tmrw/backlog` yet, or when asked to propose or redo a roadmap.
 
 Nothing in the project starts before the person says yes: everything written here is `proposed`,
 and the pilot never takes a `proposed` item.

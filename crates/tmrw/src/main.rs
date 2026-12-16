@@ -702,6 +702,13 @@ async fn run() -> ExitCode {
                     .into_iter()
                     .try_for_each(|(name, page)| std::fs::write(out.join(name), page))
             });
+            let written = written.and_then(|()| {
+                let skill = std::path::Path::new(tmrw::reference::skill::DIR);
+                std::fs::create_dir_all(skill)?;
+                tmrw::reference::skill::SkillReference::pages()
+                    .into_iter()
+                    .try_for_each(|(name, page)| std::fs::write(skill.join(name), page))
+            });
             match written {
                 Ok(()) => {
                     println!("Wrote the reference to {}", out.display());
