@@ -669,6 +669,12 @@ impl Harness {
                 tmrw_dir.as_deref(),
                 options.layers(),
             ))
+            .with_sources(skill_sources(
+                &project_root,
+                config_dir.as_deref(),
+                tmrw_dir.as_deref(),
+                options.layers(),
+            ))
             .with_listing_limits(listing_limits(
                 &project_root,
                 config_dir.as_deref(),
@@ -2316,6 +2322,31 @@ fn skill_overrides(
         settings
             .iter()
             .filter_map(|settings| settings.get("skillOverrides")),
+    )
+}
+
+/// `skillSources` of the settings, the most specific file first.
+fn skill_sources(
+    root: &Path,
+    config_dir: Option<&Path>,
+    tmrw_dir: Option<&Path>,
+    layers: &tmrw_policy::SettingLayers,
+) -> tmrw_tools::SkillSources {
+    let Some(config_dir) = config_dir else {
+        return tmrw_tools::SkillSources::default();
+    };
+    let found =
+        layers.apply(tmrw_policy::SettingsFiles::read(root, config_dir).with_user_tmrw(tmrw_dir));
+    let settings = found
+        .files()
+        .iter()
+        .rev()
+        .filter_map(|file| serde_json::from_str::<serde_json::Value>(file.json()).ok())
+        .collect::<Vec<_>>();
+    tmrw_tools::SkillSources::from_settings(
+        settings
+            .iter()
+            .filter_map(|settings| settings.get("skillSources")),
     )
 }
 

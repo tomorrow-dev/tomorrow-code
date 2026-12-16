@@ -123,7 +123,7 @@ pub use skill::bundled;
 pub use skill::{
     Expansion, ExtensionRoots, ForkedSkill, Form, InjectionFailure, Injector, Invoker,
     ListingLimits, LoadedSkill, Origin, Preloaded, Preloads, Reloaded, Skill, SkillDef,
-    SkillOverrides, SkillTurns, Skills, Steering, TurnGrants, Visibility,
+    SkillOverrides, SkillSource, SkillSources, SkillTurns, Skills, Steering, TurnGrants, Visibility,
 };
 pub use structured_output::StructuredOutput;
 pub use task::{

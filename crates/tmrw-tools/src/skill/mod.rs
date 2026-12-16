@@ -11,6 +11,7 @@ mod overrides;
 mod plugin;
 mod preload;
 mod slash;
+mod sources;
 mod tool;
 mod turn;
 
@@ -28,6 +29,7 @@ pub use body::{InjectionFailure, Injector, Invoker, Origin};
 pub use overrides::{SkillOverrides, Visibility};
 pub use preload::{Preloaded, Preloads};
 pub use slash::{Expansion, ForkedSkill};
+pub use sources::{SkillSource, SkillSources};
 pub use tool::{LoadedSkill, Skill};
 pub use turn::{SkillTurns, Steering, TurnGrants};
 
@@ -119,10 +121,8 @@ pub struct SkillDef {
     argument_hint: Option<String>,
     /// `menu-description`: what the `/` menu says of it in place of its description.
     menu_description: Option<String>,
-    /// It ships in the binary ([`bundled`]).
-    bundled: bool,
-    /// An MCP server serves it.
-    mcp: bool,
+    /// Where it comes from.
+    source: SkillSource,
     /// `allowed-tools`: the permission rules a call of the skill grants, its `!` commands and
     /// the rest of the turn.
     allowed_tools: Vec<String>,
@@ -195,8 +195,7 @@ impl SkillDef {
             arguments: list_of("arguments"),
             argument_hint: text_of("argument-hint"),
             menu_description: text_of("menu-description"),
-            bundled: false,
-            mcp: false,
+            source: SkillSource::User,
             allowed_tools: list_of("allowed-tools"),
             disallowed_tools: match fields.contains_key("disallowed-tools") {
                 true => list_of("disallowed-tools"),
@@ -227,6 +226,7 @@ impl SkillDef {
                 .map(|rule| vars.expand(rule))
                 .collect(),
             plugin: Some(vars.clone()),
+            source: SkillSource::Plugin,
             ..self
         }
     }
@@ -242,14 +242,14 @@ impl SkillDef {
             name: format!("{prefix}:{}", self.name),
             alias: None,
             hooks: None,
-            mcp: true,
+            source: SkillSource::Mcp,
             ..self
         }
     }
 
     /// Whether an MCP server serves it.
     pub fn is_mcp(&self) -> bool {
-        self.mcp
+        self.source == SkillSource::Mcp
     }
 
     /// Its line in a listing of the `Skill` tool.
@@ -257,6 +257,19 @@ impl SkillDef {
         match &self.alias {
             Some(alias) => format!("- {} ({alias}): {}", self.name, self.description),
             None => format!("- {}: {}", self.name, self.description),
+        }
+    }
+
+    /// Its line in a listing of the `Skill` tool when it is shown as `visibility`, if the model
+    /// sees it.
+    fn listed_as(&self, visibility: Visibility) -> Option<String> {
+        if !self.is_model_invocable() {
+            return None;
+        }
+        match visibility {
+            Visibility::On => Some(self.listing_line()),
+            Visibility::NameOnly => Some(format!("- {}", self.name)),
+            Visibility::UserInvocableOnly | Visibility::Off => None,
         }
     }
 
@@ -288,7 +301,16 @@ impl SkillDef {
 
     /// Whether it ships in the binary.
     pub fn is_bundled(&self) -> bool {
-        self.bundled
+        self.source == SkillSource::Bundled
+    }
+
+    /// Where it comes from.
+    pub fn source(&self) -> SkillSource {
+        self.source
+    }
+
+    fn from(self, source: SkillSource) -> Self {
+        Self { source, ..self }
     }
 
     /// Its `argument-hint`, which the `/` menu shows after the name.
@@ -420,7 +442,7 @@ impl SkillDef {
 #[derive(Debug, Clone, Default)]
 pub struct ExtensionRoots {
     /// The least specific first: the order in which a later one replaces an earlier one.
-    roots: Vec<PathBuf>,
+    roots: Vec<(PathBuf, SkillSource)>,
     /// The enabled plugins, whose definitions are named `plugin:name`.
     plugins: Vec<PluginParts>,
     /// The `.claude/skills` of the directories of `--add-dir`, the one that wins first.
@@ -449,8 +471,14 @@ impl ExtensionRoots {
             roots: user
                 .iter()
                 .rev()
-                .chain(project.iter().rev())
-                .cloned()
+                .map(|root| {
+                    let source = match root.file_name().is_some_and(|name| name == ".agents") {
+                        true => SkillSource::Codex,
+                        false => SkillSource::User,
+                    };
+                    (root.clone(), source)
+                })
+                .chain(project.iter().rev().map(|root| (root.clone(), SkillSource::Project)))
                 .collect(),
             plugins: Vec::new(),
             added: Vec::new(),
@@ -462,7 +490,8 @@ impl ExtensionRoots {
     /// The same roots, with `.tmrw`, `.agents` and `.claude` of `folder`, the folder of the group
     /// of the project, between the user's and the project's: the project wins over the group.
     pub fn with_group(mut self, folder: &Path) -> Self {
-        let group = [".claude", ".agents", ".tmrw"].map(|name| folder.join(name));
+        let group = [".claude", ".agents", ".tmrw"]
+            .map(|name| (folder.join(name), SkillSource::Project));
         if self.roots.len() >= 3 && !self.roots.iter().any(|root| group.contains(root)) {
             let at = self.roots.len() - 3;
             self.roots.splice(at..at, group);
@@ -519,7 +548,7 @@ impl ExtensionRoots {
     pub fn watched(&self) -> Vec<PathBuf> {
         self.roots
             .iter()
-            .flat_map(|root| [root.join("skills"), root.join("commands")])
+            .flat_map(|(root, _)| [root.join("skills"), root.join("commands")])
             .chain(self.added.iter().cloned())
             .collect()
     }
@@ -556,7 +585,14 @@ impl ExtensionRoots {
     /// The `kind` folder (`skills`, `agents`) of each root, the least specific first.
     pub(crate) fn dirs(&self, kind: &str) -> impl Iterator<Item = PathBuf> + '_ {
         let kind = kind.to_owned();
-        self.roots.iter().map(move |root| root.join(&kind))
+        self.roots.iter().map(move |(root, _)| root.join(&kind))
+    }
+
+    /// The `kind` folder of each root with the source of the root.
+    fn sourced(&self, kind: &'static str) -> impl Iterator<Item = (PathBuf, SkillSource)> + '_ {
+        self.roots
+            .iter()
+            .map(move |(root, source)| (root.join(kind), *source))
     }
 }
 
@@ -573,6 +609,8 @@ pub struct Skills {
     later: Option<Arc<RwLock<arrivals::Later>>>,
     /// How the settings show each skill (`skillOverrides`).
     overrides: Arc<SkillOverrides>,
+    /// What each source shows by default (`skillSources`).
+    sources: Arc<SkillSources>,
     /// The bundled skills were turned off.
     bundled_off: bool,
 }
@@ -581,17 +619,30 @@ impl Skills {
     /// The skills and commands of each root. One that a more specific root holds replaces the
     /// other of the same name, and a skill replaces a command of its name, as in Claude Code.
     pub fn load(roots: &ExtensionRoots) -> Self {
-        let added = roots.added.iter().flat_map(|dir| read_skills(dir));
-        let opencode = roots.opencode.iter().flat_map(|file| read_opencode(file));
-        let commands = roots.dirs("commands").flat_map(|dir| read_commands(&dir));
-        let skills = roots.dirs("skills").flat_map(|dir| read_skills(&dir));
+        let tagged = |defs: Vec<SkillDef>, source| {
+            defs.into_iter().map(move |def| def.from(source))
+        };
+        let added = roots
+            .added
+            .iter()
+            .flat_map(|dir| tagged(read_skills(dir), SkillSource::Added));
+        let opencode = roots
+            .opencode
+            .iter()
+            .flat_map(|file| tagged(read_opencode(file), SkillSource::Opencode));
+        let commands = roots
+            .sourced("commands")
+            .into_iter()
+            .flat_map(|(dir, source)| tagged(read_commands(&dir), source));
+        let skills = roots
+            .sourced("skills")
+            .into_iter()
+            .flat_map(|(dir, source)| tagged(read_skills(&dir), source));
         let plugins = roots.plugins().iter().flat_map(plugin::read);
-        let bundled = roots.bundled.iter().flat_map(|dir| {
-            read_skills(dir).into_iter().map(|def| SkillDef {
-                bundled: true,
-                ..def
-            })
-        });
+        let bundled = roots
+            .bundled
+            .iter()
+            .flat_map(|dir| tagged(read_skills(dir), SkillSource::Bundled));
         Self {
             bundled_off: roots.bundled_off,
             ..Self::from_defs(
@@ -631,6 +682,7 @@ impl Skills {
             defs: Arc::new(kept),
             later: Some(Arc::default()),
             overrides: Arc::default(),
+            sources: Arc::default(),
             limits: ListingLimits::default(),
             bundled_off: false,
         }
@@ -674,9 +726,26 @@ impl Skills {
         }
     }
 
-    /// How the settings show `def`.
+    /// The same skills, shown by default as the `skillSources` of the settings say. The bundled
+    /// skills that a hub among the loaded skills covers are off.
+    pub fn with_sources(self, sources: SkillSources) -> Self {
+        let sources = sources.covering(self.defs.iter().map(SkillDef::name));
+        Self {
+            sources: Arc::new(sources),
+            ..self
+        }
+    }
+
+    /// How `def` is shown: the entry of `skillOverrides` for it, else what its source shows.
     pub fn visibility(&self, def: &SkillDef) -> Visibility {
-        self.overrides.of(def)
+        self.overrides
+            .explicit(def)
+            .unwrap_or_else(|| self.sources.floor(def))
+    }
+
+    /// Whether `skillOverrides` leaves the skill named `name` to the model.
+    pub(crate) fn shows(&self, name: &str) -> bool {
+        self.overrides.shows(name)
     }
 
     /// The skills and commands the session started with, those that wait for a file included.
@@ -694,7 +763,7 @@ impl Skills {
     pub(crate) fn listing(&self) -> String {
         let lines = self
             .at_start()
-            .filter_map(|def| self.overrides.line(def))
+            .filter_map(|def| self.listing_line_of(def))
             .collect::<Vec<_>>();
         self.limits.fit(lines)
     }
@@ -722,7 +791,7 @@ impl Skills {
         self.later_mut()
             .map(|mut later| later.touch(&self.defs, file, cwd))
             .unwrap_or_default()
-            .shown_with(self.overrides.clone())
+            .shown_with(self.clone())
     }
 
     /// Takes `fresh`, the skills and commands read again from disk, in place of the current
@@ -758,7 +827,7 @@ impl Skills {
         let untold = self.later_mut()?.untold();
         let lines = untold
             .iter()
-            .filter_map(|def| self.overrides.line(def))
+            .filter_map(|def| self.listing_line_of(def))
             .collect::<Vec<_>>();
         (!lines.is_empty()).then(|| format!("{}\n{}", arrivals::ALSO_AVAILABLE, lines.join("\n")))
     }
@@ -775,13 +844,13 @@ impl Skills {
         defs.iter()
             .filter(available)
             .chain(later.iter().flat_map(|later| later.found()))
-            .map(|def| (def.clone(), self.overrides.of(def)))
+            .map(|def| (def.clone(), self.visibility(def)))
             .collect()
     }
 
     /// Its line in the listing of the `Skill` tool, if the model sees it.
     pub fn listing_line_of(&self, def: &SkillDef) -> Option<String> {
-        self.overrides.line(def)
+        def.listed_as(self.visibility(def))
     }
 
     /// Takes again the skills that a past `notice` of the conversation made available

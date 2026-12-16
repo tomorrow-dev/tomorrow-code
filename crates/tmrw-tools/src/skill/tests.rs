@@ -700,3 +700,71 @@ fn the_folder_of_the_group_comes_between_the_user_and_the_project() {
     let at_group = ExtensionRoots::new(&group, std::slice::from_ref(&user)).with_group(&group);
     assert_eq!(at_group.dirs("skills").count(), 4, "the group folder once");
 }
+
+fn sourced(name: &str, source: SkillSource) -> SkillDef {
+    SkillDef::parse(
+        &format!("---\ndescription: {name}\n---\nbody"),
+        name,
+        PathBuf::from(format!("/{name}/SKILL.md")),
+        Form::Skill,
+    )
+    .from(source)
+}
+
+fn shown_by(setting: Value, defs: Vec<SkillDef>) -> Vec<(String, Visibility)> {
+    let skills = Skills::from_defs(defs).with_sources(SkillSources::from_settings([&setting]));
+    skills
+        .iter()
+        .map(|def| (def.name().to_owned(), skills.visibility(def)))
+        .collect()
+}
+
+fn catalog() -> Vec<SkillDef> {
+    vec![
+        sourced("tmrw", SkillSource::Bundled),
+        sourced("dataviz", SkillSource::Bundled),
+        sourced("verify", SkillSource::Bundled),
+        sourced("mine", SkillSource::User),
+        sourced("notes", SkillSource::Codex),
+        sourced("deploy", SkillSource::Opencode),
+        sourced("tomorrow-skills:verify", SkillSource::Plugin),
+    ]
+}
+
+fn visibility_of(shown: &[(String, Visibility)], name: &str) -> Visibility {
+    shown.iter().find(|(n, _)| n == name).unwrap().1
+}
+
+#[test]
+fn sources_default_hides_bundled_codex_and_opencode() {
+    let shown = shown_by(json!(null), catalog());
+    assert_eq!(visibility_of(&shown, "tmrw"), Visibility::On);
+    assert_eq!(visibility_of(&shown, "mine"), Visibility::On);
+    assert_eq!(visibility_of(&shown, "tomorrow-skills:verify"), Visibility::On);
+    assert_eq!(visibility_of(&shown, "dataviz"), Visibility::UserInvocableOnly);
+    assert_eq!(visibility_of(&shown, "notes"), Visibility::UserInvocableOnly);
+    assert_eq!(visibility_of(&shown, "deploy"), Visibility::UserInvocableOnly);
+}
+
+#[test]
+fn sources_opt_in_and_all() {
+    let shown = shown_by(json!(["bundled"]), catalog());
+    assert_eq!(visibility_of(&shown, "dataviz"), Visibility::On);
+    assert_eq!(visibility_of(&shown, "notes"), Visibility::UserInvocableOnly);
+    let shown = shown_by(json!(["all", "nonsense"]), catalog());
+    assert_eq!(visibility_of(&shown, "notes"), Visibility::On);
+    assert_eq!(visibility_of(&shown, "deploy"), Visibility::On);
+    let shown = shown_by(json!(["nonsense"]), catalog());
+    assert_eq!(visibility_of(&shown, "dataviz"), Visibility::UserInvocableOnly);
+}
+
+#[test]
+fn a_hub_covers_the_bundled_skill_unless_overridden() {
+    let shown = shown_by(json!(["bundled"]), catalog());
+    assert_eq!(visibility_of(&shown, "verify"), Visibility::Off);
+    let skills = Skills::from_defs(catalog())
+        .with_sources(SkillSources::from_settings([&json!(["bundled"])]))
+        .with_overrides(SkillOverrides::from_settings([&json!({"verify": "on"})]));
+    let verify = skills.iter().find(|def| def.name() == "verify").unwrap();
+    assert_eq!(skills.visibility(verify), Visibility::On);
+}

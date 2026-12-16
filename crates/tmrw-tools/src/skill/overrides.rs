@@ -93,14 +93,13 @@ impl SkillOverrides {
         self.0.read().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// How `def` is shown: the entry of its name, else of its other name.
-    pub fn of(&self, def: &SkillDef) -> Visibility {
+    /// The entry for `def`: of its name, else of its other name.
+    pub fn explicit(&self, def: &SkillDef) -> Option<Visibility> {
         let entries = self.entries();
         entries
             .get(def.name())
             .or_else(|| def.alias().and_then(|alias| entries.get(alias)))
             .copied()
-            .unwrap_or_default()
     }
 
     /// Whether the model sees the skill named `name`.
@@ -108,17 +107,5 @@ impl SkillOverrides {
         self.entries()
             .get(name)
             .is_none_or(|visibility| visibility.for_model())
-    }
-
-    /// The line of `def` in a listing of the `Skill` tool, if the model sees it.
-    pub(crate) fn line(&self, def: &SkillDef) -> Option<String> {
-        if !def.is_model_invocable() {
-            return None;
-        }
-        match self.of(def) {
-            Visibility::On => Some(def.listing_line()),
-            Visibility::NameOnly => Some(format!("- {}", def.name())),
-            Visibility::UserInvocableOnly | Visibility::Off => None,
-        }
     }
 }

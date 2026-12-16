@@ -9,9 +9,8 @@ use std::process::Stdio;
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 
-use std::sync::Arc;
 
-use super::{SkillDef, SkillOverrides, read_skills};
+use super::{SkillDef, Skills, read_skills};
 
 /// What the session learned of its skills since it started.
 #[derive(Debug, Default)]
@@ -313,13 +312,13 @@ pub struct Arrived {
     dirs: Vec<(String, Vec<String>)>,
     /// The skills that are available from now on.
     skills: Vec<SkillDef>,
-    /// How the settings show them.
-    overrides: Arc<SkillOverrides>,
+    /// How the session shows them.
+    shown: Skills,
 }
 
 impl Arrived {
-    pub(crate) fn shown_with(self, overrides: Arc<SkillOverrides>) -> Self {
-        Self { overrides, ..self }
+    pub(crate) fn shown_with(self, shown: Skills) -> Self {
+        Self { shown, ..self }
     }
 
     /// The skills that need approval before the model loads them.
@@ -340,7 +339,7 @@ impl Arrived {
             .map(|(dir, names)| {
                 let names = names
                     .iter()
-                    .filter(|name| self.overrides.shows(name))
+                    .filter(|name| self.shown.shows(name))
                     .map(|name| format!("- {name}"))
                     .collect::<Vec<_>>();
                 (dir, names)
@@ -356,7 +355,7 @@ impl Arrived {
         let listed = self
             .skills
             .iter()
-            .filter_map(|def| self.overrides.line(def))
+            .filter_map(|def| self.shown.listing_line_of(def))
             .collect::<Vec<_>>();
         if !listed.is_empty() {
             parts.push(format!("{ALSO_AVAILABLE}\n{}", listed.join("\n")));

@@ -236,7 +236,7 @@ impl ExtensionsPage {
                     def.name(),
                     Self::scope_of(def, project),
                     def.description(),
-                    overrides.of(def) != Visibility::Off,
+                    overrides.explicit(def) != Some(Visibility::Off),
                 )
             })
             .collect();
