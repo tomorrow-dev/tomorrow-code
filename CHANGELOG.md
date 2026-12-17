@@ -16,6 +16,24 @@ what `main` has gained since the last release notes were written.
 
 ## Unreleased
 
+#### Nouveautés
+
+- Moins de tokens à chaque tour : l'outil Skill ne liste plus qu'un index court (une ligne par hub), et les skills intégrés, de Codex et d'opencode passent en opt-in par le réglage `skillSources`.
+- Le bon skill arrive seul : un routeur local (BM25, sans LLM) propose au plus trois skills par message ; `/skill-doctor` mesure s'ils ont servi et conseille le seuil `skillRouter.threshold`.
+- Le pilote garde sa méthode après une compaction : le noyau du skill de la phase est redit une fois.
+- Le skill natif tmrw dit quand utiliser chaque capacité, avec une référence par sous-système et des pages générées depuis le code.
+- `tmrw doctor` et le premier lancement proposent d'installer ou de mettre à jour tomorrow-skills.
+- Quota : au-delà de 85 % de la fenêtre 7 jours, l'autopilote avance une étape à la fois ; à 95 %, il se met en pause et dit la date de reprise.
+
+#### What's new
+
+- Fewer tokens every turn: the Skill tool lists only a short index (one line per hub), and bundled, Codex and opencode skills become opt-in through the `skillSources` setting.
+- The right skill comes by itself: a local router (BM25, no LLM) offers up to three skills per message; `/skill-doctor` measures whether they helped and advises the `skillRouter.threshold`.
+- The pilot keeps its method after a compaction: the core of the phase skill is told again once.
+- The native tmrw skill says when to use each capability, with one reference per subsystem and pages generated from the code.
+- `tmrw doctor` and the first launch offer to install or update tomorrow-skills.
+- Quota: past 85 % of the 7-day window the autopilot moves one step at a time; at 95 % it pauses and tells the resume date.
+
 ## 0.1.18 (2026-12-14)
 
 #### Nouveautés
