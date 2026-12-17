@@ -12,8 +12,8 @@ use tmrw_config::Probe;
 use tmrw_context::AgentRole;
 use tmrw_core::{
     Admission, Bounds, Estimate, Event, Footprints, GoalPlan, InboxEntry, InboxKind, InboxState,
-    Load, Mechanics, Method, MethodPhase, NodeMemory, Router, SessionId, SupervisorBrief,
-    QuotaWindow, SupervisorDecision, SupervisorEvent, WindowPace,
+    Load, Mechanics, Method, MethodPhase, NodeMemory, QuotaWindow, Router, SessionId,
+    SupervisorBrief, SupervisorDecision, SupervisorEvent, WindowPace,
 };
 use tmrw_provider::AccountRegistry;
 use tmrw_store::{

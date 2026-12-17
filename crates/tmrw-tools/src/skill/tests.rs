@@ -82,7 +82,8 @@ fn skills_come_from_the_user_and_the_project_with_the_project_first_on_a_clash()
         "{description}"
     );
     assert!(
-        description.contains("\nproject: pdf, plain\n") || description.contains("project: pdf, plain"),
+        description.contains("\nproject: pdf, plain\n")
+            || description.contains("project: pdf, plain"),
         "{description}"
     );
     assert!(!description.contains("secret"), "{description}");
@@ -736,22 +737,40 @@ fn sources_default_hides_bundled_codex_and_opencode() {
     let shown = shown_by(json!(null), catalog());
     assert_eq!(visibility_of(&shown, "tmrw"), Visibility::On);
     assert_eq!(visibility_of(&shown, "mine"), Visibility::On);
-    assert_eq!(visibility_of(&shown, "tomorrow-skills:verify"), Visibility::On);
-    assert_eq!(visibility_of(&shown, "dataviz"), Visibility::UserInvocableOnly);
-    assert_eq!(visibility_of(&shown, "notes"), Visibility::UserInvocableOnly);
-    assert_eq!(visibility_of(&shown, "deploy"), Visibility::UserInvocableOnly);
+    assert_eq!(
+        visibility_of(&shown, "tomorrow-skills:verify"),
+        Visibility::On
+    );
+    assert_eq!(
+        visibility_of(&shown, "dataviz"),
+        Visibility::UserInvocableOnly
+    );
+    assert_eq!(
+        visibility_of(&shown, "notes"),
+        Visibility::UserInvocableOnly
+    );
+    assert_eq!(
+        visibility_of(&shown, "deploy"),
+        Visibility::UserInvocableOnly
+    );
 }
 
 #[test]
 fn sources_opt_in_and_all() {
     let shown = shown_by(json!(["bundled"]), catalog());
     assert_eq!(visibility_of(&shown, "dataviz"), Visibility::On);
-    assert_eq!(visibility_of(&shown, "notes"), Visibility::UserInvocableOnly);
+    assert_eq!(
+        visibility_of(&shown, "notes"),
+        Visibility::UserInvocableOnly
+    );
     let shown = shown_by(json!(["all", "nonsense"]), catalog());
     assert_eq!(visibility_of(&shown, "notes"), Visibility::On);
     assert_eq!(visibility_of(&shown, "deploy"), Visibility::On);
     let shown = shown_by(json!(["nonsense"]), catalog());
-    assert_eq!(visibility_of(&shown, "dataviz"), Visibility::UserInvocableOnly);
+    assert_eq!(
+        visibility_of(&shown, "dataviz"),
+        Visibility::UserInvocableOnly
+    );
 }
 
 #[test]
@@ -766,7 +785,11 @@ fn a_hub_covers_the_bundled_skill_unless_overridden() {
 }
 
 fn hub(root: &Path, name: &str, description: &str) {
-    write(root, name, &format!("---\ndescription: {description}\n---\nH.\n"));
+    write(
+        root,
+        name,
+        &format!("---\ndescription: {description}\n---\nH.\n"),
+    );
     std::fs::write(root.join(name).join("checklist.md"), "- [ ] x\n").unwrap();
 }
 
@@ -774,7 +797,11 @@ fn big_project() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     let local = project.path().join(".claude/skills");
     for n in 0..10 {
-        hub(&local, &format!("hub-{n}"), &format!("Hub {n} covers a domain. More text."));
+        hub(
+            &local,
+            &format!("hub-{n}"),
+            &format!("Hub {n} covers a domain. More text."),
+        );
     }
     for n in 0..100 {
         write(
@@ -819,7 +846,11 @@ fn the_index_leaves_out_what_the_model_does_not_see() {
     write(&local, "shown", "---\ndescription: S\n---\nS.\n");
     write(&local, "mine", "---\ndescription: M\n---\nM.\n");
     write(&local, "off", "---\ndescription: O\n---\nO.\n");
-    write(&local, "rust", "---\ndescription: R\npaths:\n  - src/**\n---\nR.\n");
+    write(
+        &local,
+        "rust",
+        "---\ndescription: R\npaths:\n  - src/**\n---\nR.\n",
+    );
     let settings = json!({ "mine": "user-invocable-only", "off": "off" });
     let skills = Skills::load(&ExtensionRoots::new(project.path(), &[]))
         .with_overrides(SkillOverrides::from_settings([&settings]));
@@ -837,7 +868,9 @@ fn a_hub_phrase_is_its_first_sentence_cut_at_eighty_characters() {
 
     let index = skills.listing();
 
-    assert!(index.contains("\nshort — Does one thing\n") || index.ends_with("\nshort — Does one thing"));
+    assert!(
+        index.contains("\nshort — Does one thing\n") || index.ends_with("\nshort — Does one thing")
+    );
     let long = index.lines().find(|l| l.starts_with("long — ")).unwrap();
     assert_eq!(long.chars().count(), "long — ".chars().count() + 80);
 }

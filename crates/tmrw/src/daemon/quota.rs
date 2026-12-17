@@ -719,7 +719,10 @@ mod tests {
                 reset: 9_000
             }
         );
-        assert!(steward.queue().is_empty(), "the pilot does not wait in the queue");
+        assert!(
+            steward.queue().is_empty(),
+            "the pilot does not wait in the queue"
+        );
         assert_eq!(
             steward.pick(&[week("perso", 0.96, 0.1)], 0),
             PilotAccount::Wait(9_000)
@@ -829,7 +832,11 @@ mod tests {
             }]
         );
         assert_eq!(steward.pick(&rooms, 0), PilotAccount::Wait(7_200));
-        assert_eq!(steward.pick(&rooms, 0), PilotAccount::Wait(7_200), "queued once");
+        assert_eq!(
+            steward.pick(&rooms, 0),
+            PilotAccount::Wait(7_200),
+            "queued once"
+        );
         assert_eq!(
             steward.queue(),
             [

@@ -629,7 +629,10 @@ async fn every_tool_of_the_session_is_named_in_the_tools_reference_of_the_skill(
     let sandbox = Sandbox::new();
     let provider = Scripted::new(vec![text_reply("ok")]);
     let outcome = sandbox
-        .run(&["hi", "--output-format", "stream-json", "--verbose"], &provider)
+        .run(
+            &["hi", "--output-format", "stream-json", "--verbose"],
+            &provider,
+        )
         .await;
     assert_eq!(outcome.code, 0, "{}", outcome.err);
     let init = &outcome.claude_lines()[0];
@@ -1412,7 +1415,7 @@ async fn an_added_directory_is_named_in_the_environment_and_brings_its_skills() 
         .iter()
         .find(|t| t.name == "Skill")
         .unwrap();
-    assert!(skill.description.contains("deploy: Deploys the app"));
+    assert!(skill.description.contains("added: deploy"));
     assert_eq!(
         std::fs::read_to_string(shared.join("out.txt")).unwrap(),
         "x"
@@ -3136,7 +3139,7 @@ async fn skills_are_listed_in_the_tool_and_loaded_by_name_under_the_test_home() 
         .iter()
         .find(|t| t.name == "Skill")
         .unwrap();
-    assert!(spec.description.contains("release: Cuts a release"));
+    assert!(spec.description.contains("release"));
     let loaded = last_tool_result(&requests[1]);
     assert!(loaded.contains("Run the checklist for 1.2."), "{loaded}");
 
@@ -4901,7 +4904,10 @@ async fn skill_overrides_hide_a_skill_from_the_model_or_from_both() {
         .find(|tool| tool.name == "Skill")
         .unwrap();
     assert!(
-        skill.description.lines().any(|line| line == "- short"),
+        skill
+            .description
+            .lines()
+            .any(|line| line == "project: short"),
         "{}",
         skill.description
     );

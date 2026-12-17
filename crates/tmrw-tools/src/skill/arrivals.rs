@@ -9,7 +9,6 @@ use std::process::Stdio;
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 
-
 use super::{SkillDef, Skills, read_skills};
 
 /// What the session learned of its skills since it started.

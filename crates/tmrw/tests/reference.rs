@@ -37,7 +37,8 @@ fn the_committed_pages_of_the_skill_match_the_code() {
 #[test]
 fn every_field_of_the_tomorrow_spec_is_named_in_the_skill() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let spec = std::fs::read_to_string(root.join("docs/internal/specs/3-tomorrow-fields.md")).unwrap();
+    let spec =
+        std::fs::read_to_string(root.join("docs/internal/specs/3-tomorrow-fields.md")).unwrap();
     let reference = std::fs::read_to_string(
         root.join("crates/tmrw-tools/src/skill/bundled/tmrw/references/tomorrow-fields.md"),
     )
@@ -48,6 +49,9 @@ fn every_field_of_the_tomorrow_spec_is_named_in_the_skill() {
         .filter_map(|rest| rest.split_once('`').map(|(name, _)| name))
         .collect();
     assert!(!fields.is_empty());
-    let missing: Vec<&&str> = fields.iter().filter(|name| !reference.contains(*name)).collect();
+    let missing: Vec<&&str> = fields
+        .iter()
+        .filter(|name| !reference.contains(*name))
+        .collect();
     assert!(missing.is_empty(), "tomorrow-fields.md lacks {missing:?}");
 }

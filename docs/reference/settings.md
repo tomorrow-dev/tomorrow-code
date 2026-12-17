@@ -72,6 +72,16 @@ Router
 
 The Router compares the expected cost of each model and effort. `shadow` calculates and journals its decisions without changing anything; `on` applies them (the model at context boundaries, the model and effort of subagents, requests for more effort); `off` does nothing.
 
+### `skillRouter.threshold`
+
+Skill router threshold
+
+- Type: a number from 0 to 100
+- Default: `6.5`
+- Scopes: user, project
+
+The score from which the skill router proposes a skill before a turn. Higher proposes fewer; `/skill-doctor` advises a value from the last 7 days.
+
 ### `local_model`
 
 Recommended local model

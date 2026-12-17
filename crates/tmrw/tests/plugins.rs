@@ -219,10 +219,7 @@ async fn an_installed_plugin_brings_its_skills_and_agents_and_says_nothing_of_to
     let skills = init["skills"].as_array().unwrap();
     assert!(skills.contains(&json!("senior-mode:verify")), "{skills:?}");
     let tools = provider.tool_descriptions();
-    assert!(
-        tools.contains("- senior-mode:verify: Prove a change works"),
-        "{tools}"
-    );
+    assert!(tools.contains("senior-mode:verify"), "{tools}");
     assert!(tools.contains("senior-mode:reviewer"), "{tools}");
     assert!(
         home.dir

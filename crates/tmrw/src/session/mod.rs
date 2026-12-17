@@ -1243,11 +1243,8 @@ impl Harness {
                 .get("CLAUDE_CODE_NEW_INIT")
                 .is_some_and(|value| truthy(value)),
         );
-        let route_threshold = skill_route_threshold(
-            &project_root,
-            config_dir.as_deref(),
-            options.layers(),
-        );
+        let route_threshold =
+            skill_route_threshold(&project_root, config_dir.as_deref(), options.layers());
         let skill_doctor = skill_doctor::SkillDoctor::new(
             env.journal.clone(),
             claude_json,
@@ -1455,14 +1452,16 @@ impl Harness {
                 reminded_permissions.clone(),
                 past,
             )));
-            chain.push(Box::new(skill_route::SkillRouteReminders::new(
-                reminded_skills.clone(),
-                reminded_doctor.clone(),
-                reminded_phase.clone(),
-                past,
-            )
-            .with_threshold(route_threshold)
-            .measured(reminded_writer.clone(), id.0.clone())));
+            chain.push(Box::new(
+                skill_route::SkillRouteReminders::new(
+                    reminded_skills.clone(),
+                    reminded_doctor.clone(),
+                    reminded_phase.clone(),
+                    past,
+                )
+                .with_threshold(route_threshold)
+                .measured(reminded_writer.clone(), id.0.clone()),
+            ));
             chain.push(Box::new(reminders::DeferredReminders::new(
                 {
                     let offered = offered.clone();

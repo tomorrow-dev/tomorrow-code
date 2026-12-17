@@ -1425,15 +1425,27 @@ async fn the_candidates_of_the_skill_router_are_read_back_and_never_changed() {
     writer
         .skill_routed(
             "s1",
-            vec![route_row("debug", 7.5, true, now), route_row("commit", 2.0, false, now)],
+            vec![
+                route_row("debug", 7.5, true, now),
+                route_row("commit", 2.0, false, now),
+            ],
         )
         .await;
 
     let read = journal.skill_routes(0).unwrap();
-    assert_eq!(read, [route_row("debug", 7.5, true, now), route_row("commit", 2.0, false, now)]);
+    assert_eq!(
+        read,
+        [
+            route_row("debug", 7.5, true, now),
+            route_row("commit", 2.0, false, now)
+        ]
+    );
     assert!(journal.skill_routes(now + 1).unwrap().is_empty());
     let raw = rusqlite_connection(&path);
-    assert!(raw.execute("UPDATE skill_routes SET score = 0", []).is_err());
+    assert!(
+        raw.execute("UPDATE skill_routes SET score = 0", [])
+            .is_err()
+    );
     assert!(raw.execute("DELETE FROM skill_routes", []).is_err());
 }
 

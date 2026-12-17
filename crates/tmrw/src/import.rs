@@ -550,7 +550,11 @@ impl tmrw_tui::Onboarding for FirstLaunch {
         for (item, why) in failed {
             let _ = writeln!(text, "Failed: {}: {why}", item.describe());
         }
-        if let Some(hub) = self.hub.as_ref().filter(|_| chosen.contains(&self.found.len())) {
+        if let Some(hub) = self
+            .hub
+            .as_ref()
+            .filter(|_| chosen.contains(&self.found.len()))
+        {
             match hub.apply() {
                 Ok(report) => {
                     let _ = writeln!(text, "{report}");

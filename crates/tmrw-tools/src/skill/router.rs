@@ -21,10 +21,10 @@ pub const DEFAULT_ROUTE_THRESHOLD: f64 = 6.5;
 pub const MAX_ROUTED: usize = 3;
 
 const STOP_WORDS: [&str; 46] = [
-    "the", "and", "for", "with", "that", "this", "from", "you", "are", "not", "use", "when",
-    "can", "but", "your", "its", "was", "has", "have", "into", "than", "then", "also", "any",
-    "all", "le", "la", "les", "un", "une", "des", "du", "de", "et", "ou", "en", "au", "aux",
-    "ce", "ces", "pour", "par", "sur", "dans", "que", "est",
+    "the", "and", "for", "with", "that", "this", "from", "you", "are", "not", "use", "when", "can",
+    "but", "your", "its", "was", "has", "have", "into", "than", "then", "also", "any", "all", "le",
+    "la", "les", "un", "une", "des", "du", "de", "et", "ou", "en", "au", "aux", "ce", "ces",
+    "pour", "par", "sur", "dans", "que", "est",
 ];
 
 /// What a turn asks of the router.
@@ -108,8 +108,7 @@ impl Bm25Index {
                 Document { terms, len }
             })
             .collect::<Vec<_>>();
-        let average =
-            documents.iter().map(|d| d.len).sum::<f64>() / documents.len().max(1) as f64;
+        let average = documents.iter().map(|d| d.len).sum::<f64>() / documents.len().max(1) as f64;
         Self {
             documents,
             df,
@@ -169,7 +168,11 @@ pub(super) fn candidates(
             if text <= 0.0 {
                 return None;
             }
-            let paths = if def.is_conditional() { PATHS_BONUS } else { 0.0 };
+            let paths = if def.is_conditional() {
+                PATHS_BONUS
+            } else {
+                0.0
+            };
             let uses = request.uses.get(def.name()).copied().unwrap_or(0);
             let score = text + paths + USES_WEIGHT * f64::from(uses).ln_1p();
             Some(RoutedSkill {
@@ -179,7 +182,11 @@ pub(super) fn candidates(
             })
         })
         .collect::<Vec<_>>();
-    routed.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.name.cmp(&b.name)));
+    routed.sort_by(|a, b| {
+        b.score
+            .total_cmp(&a.score)
+            .then_with(|| a.name.cmp(&b.name))
+    });
     routed.truncate(limit);
     routed
 }
@@ -207,9 +214,21 @@ mod tests {
 
     fn defs() -> Vec<SkillDef> {
         vec![
-            def("debug", "Find the root cause of a crash or a failing test, then fix it. Not for style.", ""),
-            def("testing", "Write tests first, red then green, with cargo test or vitest.", ""),
-            def("commit", "Commit small conventional commits and explain why.", ""),
+            def(
+                "debug",
+                "Find the root cause of a crash or a failing test, then fix it. Not for style.",
+                "",
+            ),
+            def(
+                "testing",
+                "Write tests first, red then green, with cargo test or vitest.",
+                "",
+            ),
+            def(
+                "commit",
+                "Commit small conventional commits and explain why.",
+                "",
+            ),
             def("rust-api", "Public API guidelines of a crate.", "**/*.rs"),
         ]
     }
@@ -231,16 +250,26 @@ mod tests {
     #[test]
     fn the_best_match_comes_first() {
         let (uses, skip) = (HashMap::new(), HashSet::new());
-        let routed = route(&defs(), &request("the test is failing with a crash", &uses, &skip));
+        let routed = route(
+            &defs(),
+            &request("the test is failing with a crash", &uses, &skip),
+        );
         assert_eq!(routed[0].name(), "debug");
-        assert_eq!(routed[0].summary(), "Find the root cause of a crash or a failing test, then fix it");
+        assert_eq!(
+            routed[0].summary(),
+            "Find the root cause of a crash or a failing test, then fix it"
+        );
     }
 
     #[test]
     fn nothing_under_the_threshold_and_at_most_three() {
         let (uses, skip) = (HashMap::new(), HashSet::new());
         assert!(route(&defs(), &request("zzz qqq", &uses, &skip)).is_empty());
-        let mut all = request("crash test commit failing tests explain public api", &uses, &skip);
+        let mut all = request(
+            "crash test commit failing tests explain public api",
+            &uses,
+            &skip,
+        );
         all.threshold = 0.1;
         assert_eq!(route(&defs(), &all).len(), 3);
     }
@@ -248,7 +277,11 @@ mod tests {
     #[test]
     fn the_candidates_ignore_the_threshold_and_keep_the_best_few() {
         let (uses, skip) = (HashMap::new(), HashSet::new());
-        let mut asked = request("crash test commit failing tests explain public api", &uses, &skip);
+        let mut asked = request(
+            "crash test commit failing tests explain public api",
+            &uses,
+            &skip,
+        );
         asked.threshold = 1000.0;
         assert!(route(&defs(), &asked).is_empty());
         let found = candidates(&defs(), &asked, 2);

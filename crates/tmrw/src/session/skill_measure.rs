@@ -36,7 +36,10 @@ impl RouterMeasure {
             .collect::<Vec<_>>();
         let mut prompts = BTreeMap::<&str, Vec<i64>>::new();
         for route in routes {
-            prompts.entry(&route.session_id).or_default().push(route.at_ms);
+            prompts
+                .entry(&route.session_id)
+                .or_default()
+                .push(route.at_ms);
         }
         for times in prompts.values_mut() {
             times.sort_unstable();
@@ -182,7 +185,10 @@ fn advise(routes: &[SkillRouteRow], led: &[Option<usize>]) -> Option<f64> {
         return None;
     }
     let tenth = |score: f64| (score * 10.0).floor() / 10.0;
-    let mut candidates = routes.iter().map(|route| tenth(route.score)).collect::<Vec<_>>();
+    let mut candidates = routes
+        .iter()
+        .map(|route| tenth(route.score))
+        .collect::<Vec<_>>();
     candidates.sort_by(f64::total_cmp);
     candidates.dedup();
     let mut best: Option<(f64, f64)> = None;
@@ -274,7 +280,10 @@ mod tests {
         let measure = RouterMeasure::new(&routes, &invocations, 0, 6.5);
         assert_eq!(measure.advised(), Some(8.0));
         invocations.clear();
-        assert_eq!(RouterMeasure::new(&routes, &invocations, 0, 6.5).advised(), None);
+        assert_eq!(
+            RouterMeasure::new(&routes, &invocations, 0, 6.5).advised(),
+            None
+        );
     }
 
     #[test]
@@ -291,7 +300,9 @@ mod tests {
         let measure = RouterMeasure::new(&routes[..19], &invocations, 0, 6.5);
         assert!(measure.render()[0].contains("not enough data (19 of 20"));
         assert_eq!(measure.advised(), None);
-        let full = RouterMeasure::new(&routes, &invocations, 0, 6.5).render().join("\n");
+        let full = RouterMeasure::new(&routes, &invocations, 0, 6.5)
+            .render()
+            .join("\n");
         assert!(full.contains("precision 20%") && full.contains("recall 80%"));
     }
 }

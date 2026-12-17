@@ -441,20 +441,24 @@ mod tests {
         assert_eq!(lines[6], "  router.mode = shadow  [default]  Router");
         assert_eq!(
             lines[7],
-            "  local_model = auto  [default]  Recommended local model"
+            "  skillRouter.threshold = 6.5  [default]  Skill router threshold"
         );
         assert_eq!(
             lines[8],
+            "  local_model = auto  [default]  Recommended local model"
+        );
+        assert_eq!(
+            lines[9],
             "  alwaysThinkingEnabled = true  [default]  Thinking"
         );
-        assert_eq!(lines[9], "  fastMode = false  [default]  Fast mode");
+        assert_eq!(lines[10], "  fastMode = false  [default]  Fast mode");
         assert_eq!(
-            lines[10],
+            lines[11],
             "  messageThreads = false  [default]  Message threads"
         );
-        assert_eq!(lines[11], "Context");
-        assert!(lines[12].starts_with("  context = "), "{out}");
-        assert_eq!(lines[13], "Agents and parallelism");
+        assert_eq!(lines[12], "Context");
+        assert!(lines[13].starts_with("  context = "), "{out}");
+        assert_eq!(lines[14], "Agents and parallelism");
         assert!(
             out.contains("  workers = auto  [default]  Worker threads"),
             "{out}"

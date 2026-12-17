@@ -55,7 +55,10 @@ fn measure(threshold: f64) -> (f64, f64) {
             threshold,
         });
         proposed += routed.len() as f64;
-        hit += routed.iter().filter(|r| expected.contains(r.name())).count() as f64;
+        hit += routed
+            .iter()
+            .filter(|r| expected.contains(r.name()))
+            .count() as f64;
         expected_total += expected.len() as f64;
     }
     (hit / proposed.max(1.0), hit / expected_total.max(1.0))
@@ -75,7 +78,10 @@ fn sweep() {
     let mut threshold = 0.5;
     while threshold <= 14.0 {
         let (p, r) = measure(threshold);
-        eprintln!("{threshold:.1}: p {p:.2} r {r:.2} f1 {:.3}", 2.0 * p * r / (p + r).max(1e-9));
+        eprintln!(
+            "{threshold:.1}: p {p:.2} r {r:.2} f1 {:.3}",
+            2.0 * p * r / (p + r).max(1e-9)
+        );
         threshold += 0.5;
     }
 }

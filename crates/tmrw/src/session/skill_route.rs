@@ -53,7 +53,12 @@ impl SkillRouteReminders {
                 _ => None,
             })
             .flat_map(|text| text.lines().skip(1))
-            .filter_map(|line| line.strip_prefix("- ")?.split(':').next().map(str::to_owned))
+            .filter_map(|line| {
+                line.strip_prefix("- ")?
+                    .split(':')
+                    .next()
+                    .map(str::to_owned)
+            })
             .collect();
         Self {
             skills,
@@ -84,10 +89,10 @@ impl Reminders for SkillRouteReminders {
         let Step::Prompt(text) = step else {
             return None;
         };
-        if let Some(command) = text.trim_start().strip_prefix('/') {
-            if let Some(name) = command.split_whitespace().next() {
-                self.loaded.insert(name.to_owned());
-            }
+        if let Some(command) = text.trim_start().strip_prefix('/')
+            && let Some(name) = command.split_whitespace().next()
+        {
+            self.loaded.insert(name.to_owned());
         }
         let uses = self
             .doctor
@@ -95,9 +100,21 @@ impl Reminders for SkillRouteReminders {
             .into_iter()
             .map(|(name, (count, ..))| (name, count))
             .collect::<HashMap<_, _>>();
-        let mut skip = self.loaded.union(&self.told).cloned().collect::<HashSet<_>>();
-        skip.extend(self.phase.as_ref().and_then(PhaseCore::skill).map(str::to_owned));
-        let terms = self.phase.as_ref().map_or(&[][..], |core| phase_terms(core.phase()));
+        let mut skip = self
+            .loaded
+            .union(&self.told)
+            .cloned()
+            .collect::<HashSet<_>>();
+        skip.extend(
+            self.phase
+                .as_ref()
+                .and_then(PhaseCore::skill)
+                .map(str::to_owned),
+        );
+        let terms = self
+            .phase
+            .as_ref()
+            .map_or(&[][..], |core| phase_terms(core.phase()));
         let candidates = self.skills.candidates(
             &RouteRequest {
                 text,
@@ -116,7 +133,9 @@ impl Reminders for SkillRouteReminders {
         if let Some((writer, session)) = self.measure.as_ref().filter(|_| !candidates.is_empty()) {
             let at_ms = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX));
+                .map_or(0, |since| {
+                    i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
+                });
             let rows = candidates
                 .iter()
                 .map(|skill| SkillRouteRow {
@@ -136,15 +155,16 @@ impl Reminders for SkillRouteReminders {
             .iter()
             .map(|skill| format!("- {}: {}", skill.name(), skill.summary()))
             .collect::<Vec<_>>();
-        self.told.extend(routed.iter().map(|skill| skill.name().to_owned()));
+        self.told
+            .extend(routed.iter().map(|skill| skill.name().to_owned()));
         Some(format!("{ROUTED}\n{}", lines.join("\n")))
     }
 
     fn called(&mut self, _id: &str, tool: &str, input: &Value) {
-        if tool == "Skill" {
-            if let Some(name) = input.get("skill").and_then(Value::as_str) {
-                self.loaded.insert(name.to_owned());
-            }
+        if tool == "Skill"
+            && let Some(name) = input.get("skill").and_then(Value::as_str)
+        {
+            self.loaded.insert(name.to_owned());
         }
     }
 
@@ -173,7 +193,12 @@ mod tests {
             )
         };
         let mut defs = (0..30)
-            .map(|n| def(&format!("filler-{n}"), &format!("Unrelated topic{n} and widget{n} chores.")))
+            .map(|n| {
+                def(
+                    &format!("filler-{n}"),
+                    &format!("Unrelated topic{n} and widget{n} chores."),
+                )
+            })
             .collect::<Vec<_>>();
         defs.extend([
             def(
@@ -187,7 +212,8 @@ mod tests {
         SkillRouteReminders::new(skills, doctor, phase, &[])
     }
 
-    const PROMPT: &str = "find the root cause of this crash, a bug with a failing test and an error";
+    const PROMPT: &str =
+        "find the root cause of this crash, a bug with a failing test and an error";
 
     #[test]
     fn a_fitting_prompt_gets_a_short_reminder_once() {
@@ -210,7 +236,11 @@ mod tests {
 
     #[test]
     fn the_skill_of_the_phase_is_never_proposed() {
-        let core = PhaseCore::new(MethodPhase::Deliver, Some("debug".to_owned()), String::new());
+        let core = PhaseCore::new(
+            MethodPhase::Deliver,
+            Some("debug".to_owned()),
+            String::new(),
+        );
         assert_eq!(reminders(Some(core)).after(Step::Prompt(PROMPT)), None);
     }
 

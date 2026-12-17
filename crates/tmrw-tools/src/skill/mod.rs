@@ -6,8 +6,8 @@
 
 mod arrivals;
 mod body;
-mod index;
 pub mod bundled;
+mod index;
 mod overrides;
 mod plugin;
 mod preload;
@@ -227,7 +227,9 @@ impl SkillDef {
 
     /// The definition, its folder looked at once for a `checklist.md`.
     pub(crate) fn probed(self) -> Self {
-        let hub = self.dir().is_some_and(|dir| dir.join("checklist.md").is_file());
+        let hub = self
+            .dir()
+            .is_some_and(|dir| dir.join("checklist.md").is_file());
         Self { hub, ..self }
     }
 
@@ -500,7 +502,12 @@ impl ExtensionRoots {
                     };
                     (root.clone(), source)
                 })
-                .chain(project.iter().rev().map(|root| (root.clone(), SkillSource::Project)))
+                .chain(
+                    project
+                        .iter()
+                        .rev()
+                        .map(|root| (root.clone(), SkillSource::Project)),
+                )
                 .collect(),
             plugins: Vec::new(),
             added: Vec::new(),
@@ -512,8 +519,8 @@ impl ExtensionRoots {
     /// The same roots, with `.tmrw`, `.agents` and `.claude` of `folder`, the folder of the group
     /// of the project, between the user's and the project's: the project wins over the group.
     pub fn with_group(mut self, folder: &Path) -> Self {
-        let group = [".claude", ".agents", ".tmrw"]
-            .map(|name| (folder.join(name), SkillSource::Project));
+        let group =
+            [".claude", ".agents", ".tmrw"].map(|name| (folder.join(name), SkillSource::Project));
         if self.roots.len() >= 3 && !self.roots.iter().any(|root| group.contains(root)) {
             let at = self.roots.len() - 3;
             self.roots.splice(at..at, group);
@@ -641,9 +648,8 @@ impl Skills {
     /// The skills and commands of each root. One that a more specific root holds replaces the
     /// other of the same name, and a skill replaces a command of its name, as in Claude Code.
     pub fn load(roots: &ExtensionRoots) -> Self {
-        let tagged = |defs: Vec<SkillDef>, source| {
-            defs.into_iter().map(move |def| def.from(source))
-        };
+        let tagged =
+            |defs: Vec<SkillDef>, source| defs.into_iter().map(move |def| def.from(source));
         let added = roots
             .added
             .iter()
@@ -654,11 +660,9 @@ impl Skills {
             .flat_map(|file| tagged(read_opencode(file), SkillSource::Opencode));
         let commands = roots
             .sourced("commands")
-            .into_iter()
             .flat_map(|(dir, source)| tagged(read_commands(&dir), source));
         let skills = roots
             .sourced("skills")
-            .into_iter()
             .flat_map(|(dir, source)| tagged(read_skills(&dir), source));
         let plugins = roots.plugins().iter().flat_map(plugin::read);
         let bundled = roots
@@ -850,7 +854,8 @@ impl Skills {
             .iter()
             .filter_map(|def| self.listing_line_of(def))
             .collect::<Vec<_>>();
-        (!lines.is_empty()).then(|| format!("{}\n{}", arrivals::ALSO_AVAILABLE, self.limits.fit(lines)))
+        (!lines.is_empty())
+            .then(|| format!("{}\n{}", arrivals::ALSO_AVAILABLE, self.limits.fit(lines)))
     }
 
     /// Every skill and command the session has now, with how the settings show it: `/skills`.

@@ -98,7 +98,10 @@ impl HubState {
         let Some(installed) = installed else {
             return Self::Absent;
         };
-        match (triple(&installed), latest.and_then(|v| Some((triple(v)?, v)))) {
+        match (
+            triple(&installed),
+            latest.and_then(|v| Some((triple(v)?, v))),
+        ) {
             (Some(have), Some((newest, latest))) if have < newest => Self::Late {
                 installed,
                 latest: latest.to_owned(),
@@ -168,9 +171,10 @@ impl HubOffer {
                     format!("{name} en retard ({installed} → {latest})"),
                     format!("{name} is late ({installed} → {latest})"),
                 ),
-                HubState::Current(version) => {
-                    lang.pick(format!("{name} {version}, à jour"), format!("{name} {version}, up to date"))
-                }
+                HubState::Current(version) => lang.pick(
+                    format!("{name} {version}, à jour"),
+                    format!("{name} {version}, up to date"),
+                ),
                 HubState::Unchecked(version) => lang.pick(
                     format!("{name} {version} : version non vérifiée"),
                     format!("{name} {version}: version not checked"),
@@ -220,8 +224,8 @@ impl HubOffer {
     /// Adds the marketplace when tmrw does not know it, updates it, then installs the absent
     /// plugins and updates the late ones, in tmrw's own folder.
     pub(crate) fn apply(&self) -> Result<String, String> {
-        let home = PluginHome::from_env(&self.root, &self.vars)
-            .ok_or("no home folder to install into")?;
+        let home =
+            PluginHome::from_env(&self.root, &self.vars).ok_or("no home folder to install into")?;
         let mut report = String::new();
         let mut step = |command: PluginCommand| -> Result<(), String> {
             let (mut out, mut err) = (Vec::new(), Vec::new());

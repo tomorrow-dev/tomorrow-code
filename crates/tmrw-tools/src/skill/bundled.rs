@@ -199,11 +199,7 @@ const SKILLS: [Bundled; 19] = [
         &[],
     ),
     ("batch", include_str!("bundled/batch/SKILL.md"), &[]),
-    (
-        "tmrw",
-        include_str!("bundled/tmrw/SKILL.md"),
-        &TMRW_FILES,
-    ),
+    ("tmrw", include_str!("bundled/tmrw/SKILL.md"), &TMRW_FILES),
     (
         "deep-research",
         include_str!("bundled/deep-research/SKILL.md"),
@@ -390,7 +386,10 @@ mod tests {
         assert!(listed.len() >= 20, "{listed:?}");
         for path in listed {
             let full = format!("references/{path}");
-            assert!(files.iter().any(|(file, _)| *file == full), "{full} is not shipped");
+            assert!(
+                files.iter().any(|(file, _)| *file == full),
+                "{full} is not shipped"
+            );
         }
         assert!(!is_bundled("backlog") && !is_bundled("roadmap"));
     }

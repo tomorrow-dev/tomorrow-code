@@ -123,8 +123,8 @@ pub use skill::bundled;
 pub use skill::{
     DEFAULT_ROUTE_THRESHOLD, Expansion, ExtensionRoots, ForkedSkill, Form, InjectionFailure,
     Injector, Invoker, ListingLimits, LoadedSkill, MAX_ROUTED, Origin, Preloaded, Preloads,
-    Reloaded, RouteRequest, RoutedSkill, Skill, SkillDef, SkillOverrides, SkillSource, SkillSources,
-    SkillTurns, Skills, Steering, TurnGrants, Visibility,
+    Reloaded, RouteRequest, RoutedSkill, Skill, SkillDef, SkillOverrides, SkillSource,
+    SkillSources, SkillTurns, Skills, Steering, TurnGrants, Visibility,
 };
 pub use structured_output::StructuredOutput;
 pub use task::{

@@ -274,7 +274,12 @@ impl Plugins {
     /// The manifest version of the loaded plugin named `name`.
     fn version_of(&self, name: &str) -> Option<String> {
         let plugin = self.loaded.iter().find(|plugin| plugin.name() == name)?;
-        Some(plugin.manifest["version"].as_str().unwrap_or_default().to_owned())
+        Some(
+            plugin.manifest["version"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned(),
+        )
     }
 
     /// The first installed hub that proves interfaces with screenshots ([`tmrw_core::Hub`]): the

@@ -30,11 +30,18 @@ pub fn run(cwd: &Path, dirs: &Dirs, out: &mut impl Write, err: &mut impl Write) 
     if std::io::stdin().is_terminal() {
         let root = tmrw_config::project_root(
             cwd,
-            vars.get("HOME").filter(|home| !home.is_empty()).map(Path::new),
+            vars.get("HOME")
+                .filter(|home| !home.is_empty())
+                .map(Path::new),
         );
         let lang = SettingsStore::open(Schema::builtin(), cwd, dirs.config())
             .lang(|name| vars.get(name).cloned());
-        let hub = crate::hub_offer::HubOffer::detect(&vars, &root, lang, Some(&crate::hub_offer::GitTags));
+        let hub = crate::hub_offer::HubOffer::detect(
+            &vars,
+            &root,
+            lang,
+            Some(&crate::hub_offer::GitTags),
+        );
         if hub.pending()
             && let Err(error) = hub.ask(&mut std::io::stdin().lock(), out)
         {

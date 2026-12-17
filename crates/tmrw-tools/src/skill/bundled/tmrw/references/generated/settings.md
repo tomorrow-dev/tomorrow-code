@@ -7,6 +7,7 @@
 - `endpoints` — a JSON object of named objects, default `none`. Named Chat Completions servers (`base_url`, `api_key_env`, `models`, `local`, …), called as `name/model`.
 - `executors` — a JSON object of named objects, default `none`. The ACP adapter command of each executor (`codex`, `claude-code`): `command`, `args`, `env`.
 - `router.mode` — one of shadow, on, off, default `shadow`. The Router compares the expected cost of each model and effort.
+- `skillRouter.threshold` — a number from 0 to 100, default `6.5`. The score from which the skill router proposes a skill before a turn.
 - `local_model` — auto or a text, default `auto`. Ollama model suggested by `tmrw doctor` and the welcome screen.
 - `alwaysThinkingEnabled` — true or false, default `true`. The model thinks before it answers; off, the request asks for none, as Claude Code's `alwaysThinkingEnabled: false`.
 - `fastMode` — true or false, default `false`. Sessions start in the provider's fast tier, as `/fast on`: faster output from the same model, with its own cache.
