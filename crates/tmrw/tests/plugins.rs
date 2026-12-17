@@ -113,6 +113,7 @@ fn fixture() -> PathBuf {
 
 struct Home {
     dir: tempfile::TempDir,
+    managed: Option<PathBuf>,
 }
 
 impl Home {
@@ -122,7 +123,7 @@ impl Home {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("work")).unwrap();
         std::fs::create_dir_all(dir.path().join("home/.claude/plugins")).unwrap();
-        Self { dir }
+        Self { dir, managed: None }
     }
 
     fn claude(&self) -> PathBuf {
@@ -132,12 +133,30 @@ impl Home {
     /// senior-mode installed from its marketplace, as `claude plugin install
     /// senior-mode@senior-mode` records it, and enabled for the user.
     fn install_senior_mode(&self) {
+        self.install_senior_mode_as("user");
+        self.write_claude_settings(json!({"enabledPlugins": {"senior-mode@senior-mode": true}}));
+    }
+
+    fn write_claude_settings(&self, value: Value) {
+        std::fs::write(self.claude().join("settings.json"), value.to_string()).unwrap();
+    }
+
+    /// The administrator's folder, holding `managed-settings.json`.
+    fn managed_settings(&mut self, value: Value) {
+        let dir = self.dir.path().join("managed");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("managed-settings.json"), value.to_string()).unwrap();
+        self.managed = Some(dir);
+    }
+
+    /// The installation record of senior-mode under `scope`, without enabling it.
+    fn install_senior_mode_as(&self, scope: &str) {
         let plugins = self.claude().join("plugins");
         let write = |path: PathBuf, value: Value| std::fs::write(path, value.to_string()).unwrap();
         write(
             plugins.join("installed_plugins.json"),
             json!({"version": 2, "plugins": {"senior-mode@senior-mode": [{
-                "scope": "user", "installPath": fixture(), "version": "1.0.0",
+                "scope": scope, "installPath": fixture(), "version": "1.0.0",
                 "installedAt": "2026-12-02T00:00:00.000Z", "lastUpdated": "2026-12-02T00:00:00.000Z"
             }]}}),
         );
@@ -148,10 +167,6 @@ impl Home {
                 "installLocation": plugins.join("marketplaces/senior-mode"),
                 "lastUpdated": "2026-12-02T00:00:00.000Z"
             }}),
-        );
-        write(
-            self.claude().join("settings.json"),
-            json!({"enabledPlugins": {"senior-mode@senior-mode": true}}),
         );
     }
 
@@ -175,7 +190,7 @@ impl Home {
                 trust: Default::default(),
                 host: None,
                 sdk_mcp: None,
-                managed: None,
+                managed: self.managed.clone(),
             },
             provider.clone(),
             &mut out,
@@ -227,6 +242,36 @@ async fn an_installed_plugin_brings_its_skills_and_agents_and_says_nothing_of_to
             .join("home/.config/tmrw/plugins/data/senior-mode-senior-mode")
             .is_dir()
     );
+}
+
+#[tokio::test]
+async fn a_plugin_the_administrator_installed_brings_its_skills() {
+    let mut home = Home::new();
+    home.install_senior_mode_as("managed");
+    home.managed_settings(json!({"enabledPlugins": {"senior-mode@senior-mode": true}}));
+    let provider = Scripted::new(vec![done()]);
+
+    let (code, out, err) = home
+        .run(&["--output-format", "stream-json", "--verbose"], &provider)
+        .await;
+
+    assert_eq!(code, 0, "{err}");
+    assert!(err.is_empty(), "no warning: {err}");
+    let init = init(&out);
+    assert_eq!(init["plugins"][0]["source"], "senior-mode@senior-mode");
+    assert!(
+        init["skills"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("senior-mode:verify"))
+    );
+    assert!(
+        init["slash_commands"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("senior-mode:verify"))
+    );
+    assert!(provider.tool_descriptions().contains("senior-mode:verify"));
 }
 
 #[tokio::test]
