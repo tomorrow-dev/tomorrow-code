@@ -49,7 +49,7 @@ mod plugins;
 mod reasoning_settings;
 pub use plugins::PluginHome;
 pub(crate) use plugins::copy_dir;
-pub(crate) use plugins::{method_of, ui_hub_of};
+pub(crate) use plugins::{installed_version_of, method_of, ui_hub_of};
 mod injection;
 mod insights;
 pub(crate) mod notices;

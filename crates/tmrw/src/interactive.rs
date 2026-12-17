@@ -565,8 +565,14 @@ pub async fn run(
                 let login =
                     !crate::accounts::anthropic_found(&crate::accounts::Paths::from_env(dirs))
                         && std::env::var_os("ANTHROPIC_API_KEY").is_none();
-                app =
-                    app.with_onboarding(Arc::new(crate::import::FirstLaunch::new(importer, login)));
+                let home = vars.get("HOME").filter(|home| !home.is_empty());
+                let root = tmrw_config::project_root(&cwd, home.map(std::path::Path::new));
+                let hub = crate::hub_offer::HubOffer::detect(&vars, &root, lang, None);
+                app = app.with_onboarding(Arc::new(crate::import::FirstLaunch::new(
+                    importer,
+                    login,
+                    Some(hub),
+                )));
             }
         }
     }

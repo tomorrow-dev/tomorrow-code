@@ -25,6 +25,7 @@ pub mod first_run;
 pub mod github;
 pub mod goal_cli;
 pub mod headless;
+mod hub_offer;
 pub mod import;
 pub mod incident_report;
 pub mod interactive;

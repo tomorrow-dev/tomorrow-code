@@ -271,6 +271,12 @@ impl Plugins {
             .unwrap_or_default()
     }
 
+    /// The manifest version of the loaded plugin named `name`.
+    fn version_of(&self, name: &str) -> Option<String> {
+        let plugin = self.loaded.iter().find(|plugin| plugin.name() == name)?;
+        Some(plugin.manifest["version"].as_str().unwrap_or_default().to_owned())
+    }
+
     /// The first installed hub that proves interfaces with screenshots ([`tmrw_core::Hub`]): the
     /// skill of the visual quality of an item, found by what it does, never by its name.
     pub fn ui_hub(&self, warnings: &mut Vec<String>) -> Option<tmrw_core::Hub> {
@@ -338,6 +344,16 @@ pub(crate) fn ui_hub_of(
     warn: &mut Vec<String>,
 ) -> Option<tmrw_core::Hub> {
     enabled(vars, root, warn).ui_hub(warn)
+}
+
+/// The version of the manifest of the plugin `plugin` the user has enabled for the project at
+/// `root` (empty when it declares none); `None` when it is not enabled.
+pub(crate) fn installed_version_of(
+    vars: &HashMap<String, String>,
+    root: &Path,
+    plugin: &str,
+) -> Option<String> {
+    enabled(vars, root, &mut Vec::new()).version_of(plugin)
 }
 
 /// The plugins the user has enabled for the project at `root`, outside a session.

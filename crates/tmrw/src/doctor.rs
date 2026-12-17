@@ -27,6 +27,20 @@ pub fn run(cwd: &Path, dirs: &Dirs, out: &mut impl Write, err: &mut impl Write) 
     {
         let _ = writeln!(err, "Error: {error}");
     }
+    if std::io::stdin().is_terminal() {
+        let root = tmrw_config::project_root(
+            cwd,
+            vars.get("HOME").filter(|home| !home.is_empty()).map(Path::new),
+        );
+        let lang = SettingsStore::open(Schema::builtin(), cwd, dirs.config())
+            .lang(|name| vars.get(name).cloned());
+        let hub = crate::hub_offer::HubOffer::detect(&vars, &root, lang, Some(&crate::hub_offer::GitTags));
+        if hub.pending()
+            && let Err(error) = hub.ask(&mut std::io::stdin().lock(), out)
+        {
+            let _ = writeln!(err, "Error: {error}");
+        }
+    }
     i32::from(problems)
 }
 
@@ -421,7 +435,7 @@ impl Checkup {
         let lang = self.lang;
         let root = tmrw_config::project_root(&self.cwd, self.home.as_deref());
         let hub = crate::session::ui_hub_of(&self.vars, &root, &mut Vec::new());
-        vec![match hub {
+        let mut lines = vec![match hub {
             Some(hub) => format!(
                 "{}: {}",
                 lang.pick("hub d'interfaces", "interface hub"),
@@ -436,7 +450,12 @@ impl Checkup {
             None => lang
                 .pick("hub d'interfaces : aucun", "interface hub: none")
                 .to_owned(),
-        }]
+        }];
+        let latest = crate::hub_offer::GitTags;
+        lines.extend(
+            crate::hub_offer::HubOffer::detect(&self.vars, &root, lang, Some(&latest)).lines(),
+        );
+        lines
     }
 
     /// The warm pool of worktrees of the repository: size, places taken and what they weigh.
@@ -558,7 +577,7 @@ impl Checkup {
 /// The name a checkup gives a thing of Claude Code.
 /// Whether the project at `root` is a web one: its `package.json` depends on a framework of
 /// interfaces.
-fn is_web(root: &Path) -> bool {
+pub(crate) fn is_web(root: &Path) -> bool {
     const FRAMEWORKS: [&str; 8] = [
         "react",
         "next",

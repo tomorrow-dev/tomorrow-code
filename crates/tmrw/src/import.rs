@@ -495,10 +495,16 @@ pub struct FirstLaunch {
     importer: Importer,
     found: Vec<(Source, Vec<Item>)>,
     login: bool,
+    hub: Option<crate::hub_offer::HubOffer>,
 }
 
 impl FirstLaunch {
-    pub fn new(importer: Importer, login: bool) -> Self {
+    /// `hub`: the hub of skills, offered when a plugin of it is absent.
+    pub(crate) fn new(
+        importer: Importer,
+        login: bool,
+        hub: Option<crate::hub_offer::HubOffer>,
+    ) -> Self {
         let found = Source::ALL
             .into_iter()
             .map(|source| (source, importer.plan(&[source])))
@@ -508,18 +514,24 @@ impl FirstLaunch {
             importer,
             found,
             login,
+            hub: hub.filter(|hub| !hub.absent().is_empty()),
         }
     }
 }
 
 impl tmrw_tui::Onboarding for FirstLaunch {
     fn detected(&self) -> Vec<tmrw_tui::Detected> {
+        let hub = self.hub.iter().map(|hub| tmrw_tui::Detected {
+            name: "tomorrow-skills".to_owned(),
+            items: hub.absent(),
+        });
         self.found
             .iter()
             .map(|(source, items)| tmrw_tui::Detected {
                 name: source.label().to_owned(),
                 items: items.iter().map(Item::describe).collect(),
             })
+            .chain(hub)
             .collect()
     }
 
@@ -537,6 +549,16 @@ impl tmrw_tui::Onboarding for FirstLaunch {
         let mut text = render("Imported:", &done);
         for (item, why) in failed {
             let _ = writeln!(text, "Failed: {}: {why}", item.describe());
+        }
+        if let Some(hub) = self.hub.as_ref().filter(|_| chosen.contains(&self.found.len())) {
+            match hub.apply() {
+                Ok(report) => {
+                    let _ = writeln!(text, "{report}");
+                }
+                Err(why) => {
+                    let _ = writeln!(text, "Failed: tomorrow-skills: {why}");
+                }
+            }
         }
         text.trim_end().to_owned()
     }
