@@ -393,6 +393,9 @@ struct Job {
     card: Card,
     launch: Launch,
     worker: Option<Worker>,
+    /// The end of the terminal output of the last worker, kept when it exits so that `logs` still
+    /// answers; not kept across a daemon restart.
+    last_output: Option<Vec<u8>>,
     last_beat: Option<Instant>,
     stopping: bool,
     /// Ended because the daemon stops without keeping its workers: a session of the pilot reads
@@ -565,6 +568,7 @@ impl Jobs {
                     card,
                     launch,
                     worker: None,
+                    last_output: None,
                     last_beat: None,
                     stopping: false,
                     interrupting: false,
@@ -664,6 +668,7 @@ impl Jobs {
         let mut inner = self.lock();
         if let Some(job) = inner.jobs.get_mut(id) {
             job.worker = Some(worker);
+            job.last_output = None;
             job.card.pid = Some(pid);
             job.card.state = state;
             job.card.updated = now();
@@ -826,6 +831,7 @@ impl Jobs {
                 card: card.clone(),
                 launch,
                 worker: Some(worker),
+                last_output: None,
                 last_beat: None,
                 stopping: false,
                 interrupting: false,
@@ -971,6 +977,7 @@ impl Jobs {
                 })
                 .unwrap_or_default();
             job.worker = None;
+            job.last_output = Some(tail.clone());
             job.card.pid = None;
             job.card.state = JobState::Exited;
             job.card.waiting_for = None;
@@ -1018,13 +1025,19 @@ impl Jobs {
             .jobs
             .get(id)
             .ok_or_else(|| refusal("no such session"))?;
-        let bytes = job.worker.as_ref().map_or_else(Vec::new, |worker| {
-            worker
+        let bytes = match (&job.worker, &job.last_output) {
+            (Some(worker), _) => worker
                 .ring
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .bytes()
-        });
+                .bytes(),
+            (None, Some(output)) => output.clone(),
+            (None, None) => {
+                return Err(refusal(
+                    "the session has ended; its output is no longer kept",
+                ));
+            }
+        };
         Ok(plain(&bytes))
     }
 
@@ -1303,6 +1316,7 @@ impl Jobs {
                 },
                 card,
                 worker: None,
+                last_output: None,
                 last_beat: None,
                 stopping: false,
                 interrupting: false,
@@ -1602,6 +1616,50 @@ mod tests {
             log.note(None);
         }
         assert!(log.between(1, 6).is_none(), "beyond the log");
+    }
+
+    fn ended_job(id: &str, last_output: Option<Vec<u8>>) -> Job {
+        let dir = std::env::temp_dir();
+        Job {
+            card: card(id, &dir, JobState::Exited, 0),
+            launch: Launch {
+                id: id.to_owned(),
+                name: None,
+                cwd: dir,
+                exe: PathBuf::new(),
+                args: Vec::new(),
+                prompt: None,
+                env: Vec::new(),
+                resume_from: None,
+            },
+            worker: None,
+            last_output,
+            last_beat: None,
+            stopping: false,
+            interrupting: false,
+            relaunching: false,
+            lost: None,
+        }
+    }
+
+    #[test]
+    fn logs_of_an_ended_session_without_kept_output_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let jobs = Jobs::open(dir.path().join("jobs"));
+        let id = "ended".to_owned();
+        jobs.lock().jobs.insert(id.clone(), ended_job(&id, None));
+        assert!(jobs.logs(&id).is_err());
+    }
+
+    #[test]
+    fn logs_of_an_ended_session_show_its_kept_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let jobs = Jobs::open(dir.path().join("jobs"));
+        let id = "ended".to_owned();
+        jobs.lock()
+            .jobs
+            .insert(id.clone(), ended_job(&id, Some(b"bye\r\n".to_vec())));
+        assert_eq!(jobs.logs(&id).unwrap(), "bye");
     }
 
     #[test]
