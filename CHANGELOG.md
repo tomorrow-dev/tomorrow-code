@@ -16,6 +16,8 @@ what `main` has gained since the last release notes were written.
 
 ## Unreleased
 
+## 0.1.20 (2026-12-17)
+
 #### Nouveautés
 
 - « À toi » liste partout la même chose, au même compte : questions sans ticket, skills proposés avec leur ticket, permis et relectures. Le parcours Décider les prend toutes.
@@ -35,6 +37,48 @@ what `main` has gained since the last release notes were written.
 - Phone pairing: the QR points to the Tailscale Serve address, and `tmrw web pair` says what to run when the link stays local.
 - Capacity: the week's cost without a subscription, and a ticket's spending counts its subagents.
 - The web client requires Node 22.18; the release builds its targets one after the other on a machine under 24 GiB.
+
+### Features
+
+- feat(skills): a proposed skill waits in « À toi » with its ticket, kept by itself on Autopilot
+- feat(tui): drop the first launch screen, its questions move to /project goal|skeleton and /config level
+
+### Fixes
+
+- fix(web): the Decide walk takes every entry the home counts, Open for those settled on their page
+- fix(web): À toi lists every decision that waits, the same count on every page
+- fix(web): the client requires Node 22.18 and pnpm refuses an older one with a clear message
+- fix(release): targets build one after the other when the build host has under 24 GiB
+- fix: green full guard on main (clippy, reference pages, VPS-only test failures)
+- fix(web): System shows its empty state for a single device, not for a machine without projects
+- fix(web): an invalid pairing link or an unpaired device points to tmrw web pair on the computer
+- fix(web): tmrw web pair says when a phone cannot reach its loopback link, and what to run
+- fix(web): an option reads without the model's « (Recommended) » mark
+- fix(autonomy): a stop of the pilot is told once and put away when it lifts
+- fix(web): the pairing QR opened on the machine points the phone to the Tailscale Serve address
+- fix(web): the meta line of a Work card wraps instead of overflowing when it holds a cost
+- fix(daemon,web): a merge the person accepted reads as checked on every page until it lands
+- fix(capacity): the page says what the week cost without a subscription and fills each account's week
+- fix(backlog): a ready item without a frame goes back to framing and backlog check says so
+- fix(autonomy): an item the person moved to done stays done while its step ends
+- fix(capacity): a ticket's spending shown in the web counts its subagents, as its budget does
+- fix(web): the ticket shows the captures the engine took of an interface step
+- fix(provider): a too-long context refused by Anthropic or Gemini is classified too long
+- fix(backlog): a move to done by the person has the same effects from the CLI and the web
+- fix(checkpoints): a rewind puts back what the agent changed and keeps what the person changed meanwhile
+- fix(capture): the browser's own favicon request is not an error of the page
+- fix(capacity): the default Anthropic account is charged only for Claude calls, not an endpoint's
+- fix(provider): a refused thread beta turns threads off, and a continue carries the betas of its create
+- fix(web): the screenshot guard keeps its diffs in its own checkout
+- fix(daemon): tmrw logs of a background session that ended shows the end of its output
+- fix(web): a workflow session shows the model its agents called and is titled by its script
+- fix(plugins): tmrw plugin list shows, read-only, the Claude Code plugins the session loads
+- fix(workflow): an agent() that dies and starts again keeps its cause in the journal and on the page
+- fix(headless): rewind_files says why the files cannot be put back
+- fix(web): the maintenance rows and the other texts of the daemon are translated
+- fix(debug): tmrw debug skill lists the skills of the loaded plugins
+- fix(web): rewind puts the files back to the chosen prompt, the daemon reads its time from the journal
+- fix(store): create a new journal in one transaction, the first launch no longer waits 6 s
 
 ## 0.1.19 (2026-12-17)
 
