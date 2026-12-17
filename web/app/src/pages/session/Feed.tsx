@@ -482,9 +482,11 @@ export function TurnView(props: {
   const runs = runsOf();
   const rewind = () => {
     void send({
-      cmd: "session",
+      cmd: "rewind_session",
       session: props.session,
-      command: { type: "rewind", back: props.back, conversation: true, code_since: props.back },
+      back: props.back,
+      conversation: true,
+      code: true,
     });
     toast(t("session.rewind.done"));
   };

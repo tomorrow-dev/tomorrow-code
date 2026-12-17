@@ -391,9 +391,11 @@ function Rewind(props: { d: SessionDetail; onClose: () => void }) {
   const go = (code: boolean, conversation = true) => {
     const back = sel() + 1;
     void send({
-      cmd: "session",
+      cmd: "rewind_session",
       session: props.d.head.id,
-      command: { type: "rewind", back, conversation, code_since: code ? back : null },
+      back,
+      conversation,
+      code,
     });
     toast(t("session.rewind.done"));
     props.onClose();

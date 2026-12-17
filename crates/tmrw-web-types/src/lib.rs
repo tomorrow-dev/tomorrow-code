@@ -2278,6 +2278,15 @@ pub enum Command {
         #[ts(optional)]
         turns: Option<u32>,
     },
+    /// Takes the session `session` back to before its prompt `back` (1 is the last one), as
+    /// `/rewind`: `conversation` cuts the conversation there, `code` puts the files back as they
+    /// were when that prompt was sent. The daemon reads the time of the prompt in the journal.
+    RewindSession {
+        session: String,
+        back: u32,
+        conversation: bool,
+        code: bool,
+    },
     /// Goes on with a session of another tool (`claude-code:<id>`) in a new session of tmrw in
     /// the same project, from its recap, or whole (`full`, Claude Code only); the daemon answers
     /// with `Reply::Started`.

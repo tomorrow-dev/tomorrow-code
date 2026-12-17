@@ -980,6 +980,14 @@ impl DaemonBackend {
         }
     }
 
+    /// When the prompt `back` of `session` was sent (1 is the last), from the journal.
+    fn rewind_since(&self, session: &str, back: usize) -> Option<i64> {
+        let times = tmrw_store::Journal::open(self.data.join("journal.db"))
+            .and_then(|journal| journal.prompt_times(session))
+            .ok()?;
+        prompt_time(&times, back)
+    }
+
     /// Why an action cannot reach the session `id`, which no worker runs: what to do instead.
     fn unattached(&self, id: &str) -> Rejected {
         Rejected::new(match self.card(id) {
@@ -1876,6 +1884,12 @@ fn refused(error: RpcError) -> Rejected {
     Rejected::new(error.message)
 }
 
+/// The time of the prompt `back` from the last (1 is the last) among `times`, oldest first.
+fn prompt_time(times: &[i64], back: usize) -> Option<i64> {
+    let at = times.len().checked_sub(back).filter(|_| back > 0)?;
+    times.get(at).copied()
+}
+
 #[async_trait]
 impl Backend for DaemonBackend {
     fn snapshot(&self) -> Snapshot {
@@ -2186,6 +2200,34 @@ impl Backend for DaemonBackend {
             }
             Command::Session { session, command } => {
                 if self.jobs.command(&session, &command) || asks_to_view(&command) {
+                    Ok(None)
+                } else {
+                    Err(self.unattached(&session))
+                }
+            }
+            Command::RewindSession {
+                session,
+                back,
+                conversation,
+                code,
+            } => {
+                let code_since = if code {
+                    let since = self.rewind_since(&session, back as usize);
+                    if since.is_none() && !conversation {
+                        return Err(Rejected::new(
+                            "the time of that prompt is not in the journal",
+                        ));
+                    }
+                    since
+                } else {
+                    None
+                };
+                let command = tmrw_core::Command::Rewind {
+                    back: back as usize,
+                    conversation,
+                    code_since,
+                };
+                if self.jobs.command(&session, &command) {
                     Ok(None)
                 } else {
                     Err(self.unattached(&session))
@@ -5755,6 +5797,15 @@ fn quiet_hours() -> Option<QuietHours> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rewind_takes_the_time_of_the_chosen_prompt() {
+        let times = [100, 200, 300];
+        assert_eq!(super::prompt_time(&times, 1), Some(300));
+        assert_eq!(super::prompt_time(&times, 3), Some(100));
+        assert_eq!(super::prompt_time(&times, 4), None);
+        assert_eq!(super::prompt_time(&times, 0), None);
+    }
+
     #[test]
     fn the_ticket_of_a_session_is_the_one_its_options_name() {
         let args = |list: &[&str]| list.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
