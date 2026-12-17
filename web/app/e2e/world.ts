@@ -251,6 +251,8 @@ export interface World {
   tmrwAsync(...args: string[]): Promise<string>;
   /** The end of the daemon's log, for a failure. */
   log(): string;
+  /** The pilot's sessions that ended in error, from the whole daemon log. */
+  autonomyFailures(): string[];
   close(): Promise<void>;
 }
 
@@ -487,6 +489,8 @@ export async function startWorld(binary: string): Promise<World> {
       await sleep(100);
     }
     tmrw("project", "add");
+    // The bench tests the web; the pilot has its own daemon tests.
+    tmrw("autopilot", "off");
     const code = /Code: (\S+)/.exec(tmrw("web", "pair"))?.[1];
     if (!code) throw new Error("`tmrw web pair` ne donne pas de code");
     return {
@@ -507,6 +511,17 @@ export async function startWorld(binary: string): Promise<World> {
       decisionStates,
       pendingNotices,
       log,
+      autonomyFailures: () => {
+        try {
+          return readFileSync(path("home/state/tmrw/daemon.log"), "utf8")
+            .split("\n")
+            .filter(
+              (l) => l.includes("[autonomy]") && (l.includes("ended in error") || l.includes("failed after")),
+            );
+        } catch {
+          return [];
+        }
+      },
       close,
     };
   } catch (e) {

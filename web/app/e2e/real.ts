@@ -940,6 +940,7 @@ try {
   if (!without.includes(hint))
     problems.push(`téléphone : sans serve, \`tmrw web pair\` ne dit pas « ${hint} » :\n${without}`);
   world.serve(true);
+  problems.push(...world.autonomyFailures().map((l) => `pilote : ${l}`));
   for (const line of problems) console.log(line);
 } catch (e) {
   failure = e;
