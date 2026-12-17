@@ -802,6 +802,7 @@ const server = createServer(async (req, res) => {
         code: "483920",
         expires_at: Math.floor(Date.now() / 1000) + 299,
         qr_svg: fakeQr(),
+        link: "https://box.tail1.ts.net/pair#483920",
       } satisfies Pairing),
     );
   } else if (url.pathname === "/api/client-errors") {

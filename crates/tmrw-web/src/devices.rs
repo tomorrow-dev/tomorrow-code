@@ -91,8 +91,10 @@ impl Devices {
             expires: now + CODE_TTL,
         });
         store(&self.codes, &codes)?;
+        let link = format!("{link_base}#{code}");
         Ok(Pairing {
-            qr_svg: qr_svg(&format!("{link_base}#{code}")),
+            qr_svg: qr_svg(&link),
+            link,
             code,
             expires_at: now + CODE_TTL,
         })
@@ -357,6 +359,18 @@ mod tests {
 
     fn store_in(dir: &tempfile::TempDir) -> Devices {
         Devices::new(dir.path())
+    }
+
+    #[test]
+    fn the_link_ends_with_the_code() {
+        let dir = tempfile::tempdir().unwrap();
+        let pairing = store_in(&dir)
+            .mint("https://box.tail1.ts.net/pair")
+            .unwrap();
+        assert_eq!(
+            pairing.link,
+            format!("https://box.tail1.ts.net/pair#{}", pairing.code)
+        );
     }
 
     #[test]

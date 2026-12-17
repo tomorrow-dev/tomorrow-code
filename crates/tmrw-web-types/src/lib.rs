@@ -4305,6 +4305,8 @@ pub struct Pairing {
     pub code: String,
     pub expires_at: Timestamp,
     pub qr_svg: String,
+    /// The full link the QR code encodes.
+    pub link: String,
 }
 
 // ---------------------------------------------------------------------------

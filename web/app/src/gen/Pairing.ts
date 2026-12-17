@@ -3,4 +3,8 @@
 /**
  * A one-time pairing code, valid for five minutes, with the QR code drawn by the daemon.
  */
-export type Pairing = { code: string, expires_at: number, qr_svg: string, };
+export type Pairing = { code: string, expires_at: number, qr_svg: string, 
+/**
+ * The full link the QR code encodes.
+ */
+link: string, };

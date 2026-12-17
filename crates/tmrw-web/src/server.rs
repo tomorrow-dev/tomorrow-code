@@ -455,11 +455,25 @@ async fn pair(
     let local = headers
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
-        .is_some_and(|host| host.starts_with("localhost") || host.starts_with("127.0.0.1"));
+        .is_some_and(is_local);
     let secure = if local { "" } else { "; Secure" };
     let cookie =
         format!("{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=315360000{secure}");
     (StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response()
+}
+
+/// Whether the request came from the machine itself.
+fn is_local(host: &str) -> bool {
+    host.starts_with("localhost") || host.starts_with("127.0.0.1")
+}
+
+/// The pairing page a phone can open: the Serve address when the web is opened on the machine.
+fn pair_base(host: &str, served: Option<String>) -> String {
+    match (is_local(host), served) {
+        (true, Some(served)) => format!("{served}/pair"),
+        (true, None) => format!("http://{host}/pair"),
+        (false, _) => format!("https://{host}/pair"),
+    }
 }
 
 /// A fresh code, with its QR code, for the phone.
@@ -468,12 +482,12 @@ async fn pairing(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("localhost");
-    let scheme = if host.starts_with("localhost") || host.starts_with("127.0.0.1") {
-        "http"
+    let served = if is_local(host) {
+        access::served_url(app.port).await
     } else {
-        "https"
+        None
     };
-    match app.devices.mint(&format!("{scheme}://{host}/pair")) {
+    match app.devices.mint(&pair_base(host, served)) {
         Ok(pairing) => Json(pairing).into_response(),
         Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
     }
@@ -1605,6 +1619,24 @@ async fn terminal_session(State(app): State<Arc<App>>, Json(binding): Json<Bindi
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pair_base_follows_serve_only_from_a_local_host() {
+        use super::pair_base;
+        let served = Some("https://box.tail1.ts.net".to_string());
+        assert_eq!(
+            pair_base("127.0.0.1:7420", served.clone()),
+            "https://box.tail1.ts.net/pair"
+        );
+        assert_eq!(
+            pair_base("127.0.0.1:7420", None),
+            "http://127.0.0.1:7420/pair"
+        );
+        assert_eq!(
+            pair_base("box.tail1.ts.net", served),
+            "https://box.tail1.ts.net/pair"
+        );
+    }
+
     use std::sync::Mutex;
 
     use async_trait::async_trait;
