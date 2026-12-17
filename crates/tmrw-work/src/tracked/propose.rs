@@ -12,6 +12,7 @@ use ignore::WalkBuilder;
 
 use crate::Error;
 
+use super::brief::Brief;
 use super::item::{Criterion, Status};
 use super::milestone::{Horizon, Milestone};
 use super::store::{NewItem, TrackedStore};
@@ -176,12 +177,14 @@ impl TrackedStore {
             ))?;
             written.milestones += 1;
         }
-        for (title, criteria) in starters(goal) {
+        for starter in Brief::new(goal).starters() {
             self.create_item(NewItem {
-                title,
+                title: starter.title,
                 status: Some(Status::Proposed),
                 milestone: Some("starters".to_owned()),
-                criteria: criteria
+                body: starter.body,
+                criteria: starter
+                    .criteria
                     .into_iter()
                     .map(|text| Criterion { text, proof: None })
                     .collect(),
@@ -222,71 +225,6 @@ fn goal_title(goal: &str) -> String {
     chars.next().map_or_else(String::new, |first| {
         first.to_uppercase().chain(chars).collect()
     })
-}
-
-/// The four starting items a sentence about a new project calls for, by rules: set the project
-/// up, the main feature, keeping the data, the tests; each with what makes it done.
-fn starters(goal: &str) -> Vec<(String, Vec<String>)> {
-    let low = goal.to_lowercase();
-    let stack: Vec<&str> = [
-        ("typescript", "TypeScript"),
-        ("react", "React"),
-        ("next", "Next.js"),
-        ("vue", "Vue"),
-        ("svelte", "Svelte"),
-        ("rust", "Rust"),
-        ("python", "Python"),
-        ("node", "Node.js"),
-        ("go ", "Go"),
-    ]
-    .iter()
-    .filter(|(word, _)| low.contains(word))
-    .map(|(_, name)| *name)
-    .collect();
-    let setup = if stack.is_empty() {
-        "Initialiser le projet".to_owned()
-    } else {
-        format!("Initialiser le projet ({})", stack.join(" + "))
-    };
-    let tasks = ["tâche", "todo", "to-do", "task"]
-        .iter()
-        .any(|word| low.contains(word));
-    let feature = if tasks {
-        "Afficher et gérer la liste des tâches".to_owned()
-    } else {
-        format!("Construire la fonctionnalité centrale : {}", goal.trim())
-    };
-    let own = |texts: &[&str]| texts.iter().map(|t| (*t).to_owned()).collect();
-    vec![
-        (
-            setup,
-            own(&[
-                "Le projet s'installe et se lance avec une seule commande",
-                "Le README dit comment le lancer",
-            ]),
-        ),
-        (
-            feature,
-            own(&[
-                "On peut ajouter, voir et supprimer un élément depuis l'écran",
-                "L'état vide est expliqué à l'écran",
-            ]),
-        ),
-        (
-            "Garder les données entre deux lancements".to_owned(),
-            own(&[
-                "Ce qui est saisi est encore là après un rechargement",
-                "Une donnée illisible ne casse pas le démarrage",
-            ]),
-        ),
-        (
-            "Ajouter les tests".to_owned(),
-            own(&[
-                "Une commande lance tous les tests",
-                "La fonctionnalité centrale et la persistance sont couvertes",
-            ]),
-        ),
-    ]
 }
 
 /// The titles of the open issues of the repository, by `gh`; none when it is not there, not

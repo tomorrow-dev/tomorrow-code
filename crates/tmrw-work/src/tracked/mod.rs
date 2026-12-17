@@ -2,6 +2,7 @@
 //! `.tmrw/backlog/`, one per milestone under `.tmrw/roadmap/`, versioned with the code. An item
 //! is ranked by a fractional key, so moving it rewrites its file only.
 
+mod brief;
 mod check;
 mod conflict;
 mod edit;
