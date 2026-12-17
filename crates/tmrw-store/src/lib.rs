@@ -17,6 +17,7 @@ mod retention;
 mod route;
 mod routine;
 mod share;
+mod skill_route;
 mod stagnation;
 mod tombstone;
 mod transfer;
@@ -44,6 +45,7 @@ pub use package::{PACKAGE_VERSION, SessionPackage};
 pub use retention::{Prune, Pruned, PrunedSession};
 pub use routine::{RoutineLog, Stored, Subject};
 pub use share::SHARE_TTL_MS;
+pub use skill_route::SkillRouteRow;
 pub use tmrw_core::INTERRUPTED;
 use tmrw_core::{
     ContextEdit, Decision, JournaledEdit, JournaledMessage, SecurityEvent, SubagentEnd,
@@ -123,6 +125,7 @@ pub fn copy_journal(from: &Path, to: &Path) -> Result<(), Error> {
 /// of the other tables are deleted there only, a whole session at a time, triggers lifted.
 /// Version 25 adds `cold_reviews` (`stagnation.rs`), the decisions of the cold review.
 /// Version 26 adds `incidents` (`stagnation.rs`), what was mended without the person.
+/// Version 27 adds `skill_routes` (`skill_route.rs`), the candidates of the router of skills.
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -786,6 +789,7 @@ impl Journal {
                         skill,
                         at_ms: row.get(5)?,
                         tokens: 0,
+                        followed_by_tool: false,
                     },
                 ));
             }
@@ -799,6 +803,18 @@ impl Journal {
                    AND content NOT LIKE '%Base directory for this skill%'
              ), 9223372036854775807)",
         )?;
+        let mut tooled = self.conn.prepare(
+            "SELECT EXISTS(
+                 SELECT 1 FROM messages
+                 WHERE session_id = ?1 AND seq > ?2 AND role = 'assistant'
+                   AND content LIKE '%\"type\":\"tool_use\"%'
+                   AND seq < COALESCE((
+                     SELECT MIN(seq) FROM messages
+                     WHERE session_id = ?1 AND seq > ?2 AND role = 'user'
+                       AND content NOT LIKE '%tool_result%'
+                       AND content NOT LIKE '%Base directory for this skill%'
+                 ), 9223372036854775807))",
+        )?;
         found
             .into_iter()
             .map(|(seq, mut invocation)| {
@@ -807,6 +823,8 @@ impl Journal {
                         turn.query_row(params![invocation.session_id, seq], |row| row.get(0))?;
                     invocation.tokens = u64::try_from(chars).unwrap_or(0).div_ceil(4);
                 }
+                invocation.followed_by_tool =
+                    tooled.query_row(params![invocation.session_id, seq], |row| row.get(0))?;
                 Ok(invocation)
             })
             .collect()
@@ -1159,6 +1177,8 @@ pub struct SkillInvocation {
     /// characters a token; counted only for the invocations since the `tokens_since` of the
     /// query, else 0.
     pub tokens: u64,
+    /// Whether the model called a tool after the invocation, in the same turn.
+    pub followed_by_tool: bool,
 }
 
 /// The skills a journaled message invokes: the `Skill` calls of an answer, the `/name` frame of
@@ -1740,7 +1760,7 @@ fn connect(path: &Path) -> Result<Connection, Error> {
 }
 
 /// The schemas of every part of the journal, created in this order.
-const SCHEMAS: [&str; 15] = [
+const SCHEMAS: [&str; 16] = [
     SCHEMA,
     work::SCHEMA,
     inbox::SCHEMA,
@@ -1756,10 +1776,11 @@ const SCHEMAS: [&str; 15] = [
     build_cleanup::SCHEMA,
     tombstone::SCHEMA,
     daemon_incident::SCHEMA,
+    skill_route::SCHEMA,
 ];
 
 /// The `user_version` that [`migrate`] leaves: a new migration raises it.
-const SCHEMA_VERSION: i64 = 26;
+const SCHEMA_VERSION: i64 = 27;
 
 /// Creates and migrates the schema, which takes the write lock.
 fn create_schema(conn: &mut Connection) -> Result<(), Error> {
@@ -2031,6 +2052,10 @@ fn migrate(conn: &mut Connection) -> Result<(), Error> {
     if version < 26 {
         // `incidents` is created with the schema.
         conn.pragma_update(None, "user_version", 26)?;
+    }
+    if version < 27 {
+        // `skill_routes` is created with the schema.
+        conn.pragma_update(None, "user_version", 27)?;
     }
     // `session_prs` is created with the schema.
     // `--continue` looks the sessions of a directory up, without the subagents.

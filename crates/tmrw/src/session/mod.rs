@@ -67,6 +67,7 @@ mod services;
 mod share_tunnel;
 mod shell;
 mod skill_doctor;
+mod skill_measure;
 mod skill_route;
 mod skill_watch;
 mod subagent_modes;
@@ -1242,11 +1243,17 @@ impl Harness {
                 .get("CLAUDE_CODE_NEW_INIT")
                 .is_some_and(|value| truthy(value)),
         );
+        let route_threshold = skill_route_threshold(
+            &project_root,
+            config_dir.as_deref(),
+            options.layers(),
+        );
         let skill_doctor = skill_doctor::SkillDoctor::new(
             env.journal.clone(),
             claude_json,
             env.cwd.display().to_string(),
-        );
+        )
+        .with_threshold(route_threshold);
         let slash_commands = match audience {
             Audience::Terminal => match judge_vars
                 .get("DISABLE_DOCTOR_COMMAND")
@@ -1422,6 +1429,7 @@ impl Harness {
         let reminded_ticket = harness_tools::served_ticket(ticket_var.as_deref());
         let reminded_phase = phase_core.clone();
         let reminded_doctor = skill_doctor.clone();
+        let reminded_writer = writer.clone();
         let reminders: ReminderFactory = Arc::new(move |id: &SessionId, past: &[Recalled]| {
             if !attachments {
                 return Box::new(reminders::Chained(Vec::new())) as Box<dyn tmrw_core::Reminders>;
@@ -1452,7 +1460,9 @@ impl Harness {
                 reminded_doctor.clone(),
                 reminded_phase.clone(),
                 past,
-            )));
+            )
+            .with_threshold(route_threshold)
+            .measured(reminded_writer.clone(), id.0.clone())));
             chain.push(Box::new(reminders::DeferredReminders::new(
                 {
                     let offered = offered.clone();
@@ -2384,6 +2394,27 @@ fn listing_limits(
         first("skillListingBudgetFraction").and_then(serde_json::Value::as_f64),
         200_000,
     )
+}
+
+/// `skillRouter.threshold` of the settings, the most specific file first: the score from which the
+/// router proposes a skill.
+fn skill_route_threshold(
+    root: &Path,
+    config_dir: Option<&Path>,
+    layers: &tmrw_policy::SettingLayers,
+) -> f64 {
+    let Some(config_dir) = config_dir else {
+        return tmrw_tools::DEFAULT_ROUTE_THRESHOLD;
+    };
+    let found = layers.apply(tmrw_policy::SettingsFiles::read(root, config_dir));
+    found
+        .files()
+        .iter()
+        .rev()
+        .filter_map(|file| serde_json::from_str::<serde_json::Value>(file.json()).ok())
+        .find_map(|settings| settings.pointer("/skillRouter/threshold")?.as_f64())
+        .filter(|threshold| threshold.is_finite() && *threshold >= 0.0)
+        .unwrap_or(tmrw_tools::DEFAULT_ROUTE_THRESHOLD)
 }
 
 /// Links the session to the ticket `--ticket` names, in the backlog of the project, and reads the

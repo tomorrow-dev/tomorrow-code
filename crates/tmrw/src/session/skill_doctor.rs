@@ -8,7 +8,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tmrw_mcp::Roster;
 use tmrw_store::{Journal, SkillInvocation};
-use tmrw_tools::{SkillDef, Skills, Visibility};
+use tmrw_tools::{DEFAULT_ROUTE_THRESHOLD, SkillDef, Skills, Visibility};
+
+use super::skill_measure::RouterMeasure;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
@@ -20,6 +22,8 @@ pub struct SkillDoctor {
     claude_json: Option<PathBuf>,
     /// The working directory of the session: the uses of this project.
     cwd: String,
+    /// The score from which the router proposes a skill.
+    threshold: f64,
     /// What [`SkillDoctor::uses`] last read, and when: reading the journal takes a scan.
     uses: Arc<Mutex<Option<(Instant, Uses)>>>,
 }
@@ -54,8 +58,15 @@ impl SkillDoctor {
             journal,
             claude_json,
             cwd,
+            threshold: DEFAULT_ROUTE_THRESHOLD,
             uses: Arc::default(),
         }
+    }
+
+    /// Reports the router at `threshold`, the one the session proposes from.
+    pub fn with_threshold(mut self, threshold: f64) -> Self {
+        self.threshold = threshold;
+        self
     }
 
     /// The report for the session `session`, whose skills are `loaded`.
@@ -141,6 +152,11 @@ impl SkillDoctor {
             out.push(String::new());
             out.push("Unused skills:".to_owned());
             out.extend(idle);
+        }
+        if let Some(journal) = &journal {
+            let routes = journal.skill_routes(since).unwrap_or_default();
+            out.push(String::new());
+            out.extend(RouterMeasure::new(&routes, &invocations, since, self.threshold).render());
         }
         let servers = mcp
             .servers()

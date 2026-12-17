@@ -134,6 +134,18 @@ impl Bm25Index {
 
 /// Up to three of `defs`, the best scores at or above the threshold.
 pub(super) fn route(defs: &[SkillDef], request: &RouteRequest<'_>) -> Vec<RoutedSkill> {
+    let mut routed = candidates(defs, request, usize::MAX);
+    routed.retain(|skill| skill.score >= request.threshold);
+    routed.truncate(MAX_ROUTED);
+    routed
+}
+
+/// The `limit` best skills of `defs` whose score is above zero, the threshold ignored.
+pub(super) fn candidates(
+    defs: &[SkillDef],
+    request: &RouteRequest<'_>,
+    limit: usize,
+) -> Vec<RoutedSkill> {
     let mut seen = HashSet::new();
     let query = tokens(request.text)
         .into_iter()
@@ -160,7 +172,7 @@ pub(super) fn route(defs: &[SkillDef], request: &RouteRequest<'_>) -> Vec<Routed
             let paths = if def.is_conditional() { PATHS_BONUS } else { 0.0 };
             let uses = request.uses.get(def.name()).copied().unwrap_or(0);
             let score = text + paths + USES_WEIGHT * f64::from(uses).ln_1p();
-            (score >= request.threshold).then(|| RoutedSkill {
+            Some(RoutedSkill {
                 name: def.name().to_owned(),
                 summary: summary_of(def.description()),
                 score,
@@ -168,7 +180,7 @@ pub(super) fn route(defs: &[SkillDef], request: &RouteRequest<'_>) -> Vec<Routed
         })
         .collect::<Vec<_>>();
     routed.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.name.cmp(&b.name)));
-    routed.truncate(MAX_ROUTED);
+    routed.truncate(limit);
     routed
 }
 
@@ -231,6 +243,17 @@ mod tests {
         let mut all = request("crash test commit failing tests explain public api", &uses, &skip);
         all.threshold = 0.1;
         assert_eq!(route(&defs(), &all).len(), 3);
+    }
+
+    #[test]
+    fn the_candidates_ignore_the_threshold_and_keep_the_best_few() {
+        let (uses, skip) = (HashMap::new(), HashSet::new());
+        let mut asked = request("crash test commit failing tests explain public api", &uses, &skip);
+        asked.threshold = 1000.0;
+        assert!(route(&defs(), &asked).is_empty());
+        let found = candidates(&defs(), &asked, 2);
+        assert_eq!(found.len(), 2);
+        assert!(found[0].score() >= found[1].score() && found[1].score() > 0.0);
     }
 
     #[test]

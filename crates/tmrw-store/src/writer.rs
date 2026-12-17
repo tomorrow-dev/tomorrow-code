@@ -106,6 +106,10 @@ enum Op {
         session: String,
         incident: tmrw_core::Incident,
     },
+    SkillRoutes {
+        session: String,
+        rows: Vec<crate::SkillRouteRow>,
+    },
     ColdReview {
         session: String,
         review: tmrw_core::ColdReview,
@@ -351,6 +355,7 @@ fn commit(conn: &mut Connection, batch: &[Pending]) -> Result<(), Error> {
             Op::Incident { session, incident } => {
                 crate::stagnation::insert_incident(&tx, session, incident)?
             }
+            Op::SkillRoutes { session, rows } => crate::skill_route::insert(&tx, session, rows)?,
             Op::ColdReview { session, review } => insert_cold_review(&tx, session, review)?,
             Op::SubagentEnd { session, end } => insert_subagent_end(&tx, session, end)?,
             // Counted at commit, as an edit is.
@@ -688,6 +693,19 @@ impl tmrw_core::Journal for Writer {
 }
 
 impl Writer {
+    /// Queues the candidates the router of skills scored for a prompt. The caller may drop the
+    /// future: the row is queued already.
+    pub fn skill_routed(
+        &self,
+        session: &str,
+        rows: Vec<crate::SkillRouteRow>,
+    ) -> BoxFuture<'static, ()> {
+        self.send(Op::SkillRoutes {
+            session: session.to_owned(),
+            rows,
+        })
+    }
+
     /// Runs `read` on a connection of its own, off the thread that writes: it sees what is
     /// committed.
     fn read<T: Send + 'static>(

@@ -8,7 +8,7 @@ use tmrw_provider::{
     AccountSwitch, CacheTurn, ContentBlock, ImageSource, Message, MissCause, Recorded, Role,
     SharedMessage,
 };
-use tmrw_store::{Journal, Writer};
+use tmrw_store::{Journal, SkillRouteRow, Writer};
 
 fn user(text: &str) -> SharedMessage {
     SharedMessage::new(&Message {
@@ -1400,4 +1400,68 @@ fn opening_a_current_journal_does_not_wait_for_a_writer() {
         );
         writer.execute_batch("ROLLBACK").unwrap();
     }
+}
+
+fn route_row(skill: &str, score: f64, proposed: bool, at_ms: i64) -> SkillRouteRow {
+    SkillRouteRow {
+        session_id: "s1".into(),
+        skill: skill.into(),
+        score,
+        proposed,
+        at_ms,
+    }
+}
+
+#[tokio::test]
+async fn the_candidates_of_the_skill_router_are_read_back_and_never_changed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.db");
+    let journal = Journal::open(&path).unwrap();
+    let writer = Writer::start(&path).unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    writer
+        .skill_routed(
+            "s1",
+            vec![route_row("debug", 7.5, true, now), route_row("commit", 2.0, false, now)],
+        )
+        .await;
+
+    let read = journal.skill_routes(0).unwrap();
+    assert_eq!(read, [route_row("debug", 7.5, true, now), route_row("commit", 2.0, false, now)]);
+    assert!(journal.skill_routes(now + 1).unwrap().is_empty());
+    let raw = rusqlite_connection(&path);
+    assert!(raw.execute("UPDATE skill_routes SET score = 0", []).is_err());
+    assert!(raw.execute("DELETE FROM skill_routes", []).is_err());
+}
+
+#[test]
+fn a_journal_of_version_26_gets_skill_routes_without_losing_a_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.db");
+    {
+        let journal = Journal::open(&path).unwrap();
+        journal.open_session("s1", "/work").unwrap();
+    }
+    {
+        let raw = rusqlite_connection(&path);
+        raw.execute_batch("DROP TABLE skill_routes; PRAGMA user_version = 26;")
+            .unwrap();
+    }
+    // A copy: a journal this process already migrated is not migrated again.
+    let old = dir.path().join("old.db");
+    std::fs::copy(&path, &old).unwrap();
+    let journal = Journal::open(&old).unwrap();
+    assert!(journal.skill_routes(0).unwrap().is_empty());
+    let raw = rusqlite_connection(&old);
+    let version: i64 = raw
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 27);
+    let sessions: i64 = raw
+        .query_row("SELECT COUNT(*) FROM sessions", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(sessions, 1);
 }

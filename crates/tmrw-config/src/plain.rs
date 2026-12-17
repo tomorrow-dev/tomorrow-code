@@ -126,6 +126,16 @@ static PLAIN: &[Plain] = &[
         NONE,
     ),
     entry(
+        "skillRouter.threshold",
+        l("Seuil des skills proposées", "Threshold of proposed skills"),
+        l(
+            "Plus il est haut, moins je te propose de skills avant un tour.",
+            "The higher it is, the fewer skills I propose before a turn.",
+        ),
+        NONE,
+        NONE,
+    ),
+    entry(
         "local_model",
         l("Modèle local", "Local model"),
         l(

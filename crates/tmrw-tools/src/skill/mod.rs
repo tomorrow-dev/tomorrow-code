@@ -872,13 +872,20 @@ impl Skills {
     /// The skills that fit a request, best first, at most three: those the model sees and may
     /// load, scored locally.
     pub fn route(&self, request: &RouteRequest<'_>) -> Vec<RoutedSkill> {
-        let defs = self
-            .now()
+        router::route(&self.routable(), request)
+    }
+
+    /// The `limit` best scores above zero, the threshold ignored, for the measure of the router.
+    pub fn candidates(&self, request: &RouteRequest<'_>, limit: usize) -> Vec<RoutedSkill> {
+        router::candidates(&self.routable(), request, limit)
+    }
+
+    fn routable(&self) -> Vec<SkillDef> {
+        self.now()
             .into_iter()
             .filter(|(def, visibility)| visibility.for_model() && def.is_model_invocable())
             .map(|(def, _)| def)
-            .collect::<Vec<_>>();
-        router::route(&defs, request)
+            .collect()
     }
 
     /// Its line in the listing of the `Skill` tool, if the model sees it.

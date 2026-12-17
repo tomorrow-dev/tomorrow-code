@@ -189,6 +189,12 @@ pub enum Kind {
     Bool {
         default: bool,
     },
+    /// A number, whole or not, from `min` to `max`.
+    Number {
+        min: f64,
+        max: f64,
+        default: f64,
+    },
     /// A whole number from `min` to `max`.
     Integer {
         min: i64,
@@ -239,6 +245,7 @@ impl Kind {
         match *self {
             Self::Text { default } => default.map(Value::from),
             Self::Bool { default } => Some(Value::from(default)),
+            Self::Number { default, .. } => Some(Value::from(default)),
             Self::Integer { default, .. } => Some(Value::from(default)),
             Self::Choice { default, .. } => Some(Value::from(default)),
             Self::Table | Self::Object | Self::Section | Self::List | Self::Usd => None,
@@ -256,6 +263,7 @@ impl Kind {
         match self {
             Self::Text { .. } => "a text".to_owned(),
             Self::Bool { .. } => "true or false".to_owned(),
+            Self::Number { min, max, .. } => format!("a number from {min} to {max}"),
             Self::Integer { min, max, .. } => format!("a whole number from {min} to {max}"),
             Self::Choice { options, .. } => format!("one of {}", options.join(", ")),
             Self::Table => "a JSON object of named objects".to_owned(),
@@ -282,6 +290,9 @@ impl Kind {
         let accepted = match (self, value) {
             (Self::Text { .. }, Value::String(text)) => !text.is_empty(),
             (Self::Bool { .. }, Value::Bool(_)) => true,
+            (Self::Number { min, max, .. }, Value::Number(number)) => number
+                .as_f64()
+                .is_some_and(|number| (*min..=*max).contains(&number)),
             (Self::Integer { min, max, .. }, Value::Number(number)) => number
                 .as_i64()
                 .is_some_and(|number| (*min..=*max).contains(&number)),
@@ -316,6 +327,7 @@ impl Kind {
             Self::AutoInteger { .. } if raw == AUTO => Value::String(raw.to_owned()),
             Self::Bool { .. }
             | Self::Integer { .. }
+            | Self::Number { .. }
             | Self::Table
             | Self::Object
             | Self::Section
@@ -487,7 +499,7 @@ const INHERITED: &[ScopeKind] = &[ScopeKind::User, ScopeKind::Project, ScopeKind
 
 /// What `tmrw.jsonc` says today. It grows with the features: a setting is added here when the
 /// code reads it. The ones that are `auto` are worked out from the machine profile (`Tuning`).
-static SETTINGS: [Setting; 76] = [
+static SETTINGS: [Setting; 77] = [
     Setting::new(
         "budget",
         Group::Agents,
@@ -596,6 +608,23 @@ static SETTINGS: [Setting; 76] = [
              and journals its decisions without changing anything; `on` applies them (the model \
              at context boundaries, the model and effort of subagents, requests for more effort); \
              `off` does nothing.",
+        ),
+    ),
+    Setting::new(
+        "skillRouter.threshold",
+        Group::Models,
+        Kind::Number {
+            min: 0.0,
+            max: 100.0,
+            default: 6.5,
+        },
+        USER_AND_PROJECT,
+        Localized::new("Seuil du routeur de skills", "Skill router threshold"),
+        Localized::new(
+            "Le score à partir duquel le routeur propose une skill avant un tour. Plus haut, il \
+             propose moins ; `/skill-doctor` conseille une valeur d'après les 7 derniers jours.",
+            "The score from which the skill router proposes a skill before a turn. Higher \
+             proposes fewer; `/skill-doctor` advises a value from the last 7 days.",
         ),
     ),
     Setting::new(
@@ -1777,6 +1806,15 @@ mod tests {
         assert!(executors.parse(r#"{"codex": 1}"#).is_err());
         assert_eq!(setting("router.mode").parse("on").unwrap(), json!("on"));
         assert!(setting("router.mode").parse("maybe").is_err());
+    }
+
+    #[test]
+    fn the_skill_router_threshold_is_a_number() {
+        let threshold = setting("skillRouter.threshold");
+        assert_eq!(threshold.parse("5").unwrap(), json!(5));
+        assert_eq!(threshold.parse("6.5").unwrap(), json!(6.5));
+        assert!(threshold.parse("high").is_err());
+        assert!(threshold.parse("-1").is_err());
     }
 
     #[test]

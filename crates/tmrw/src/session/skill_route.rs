@@ -5,13 +5,17 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 use tmrw_core::{MethodPhase, Recalled, Reminders, Step};
-use tmrw_tools::{DEFAULT_ROUTE_THRESHOLD, RouteRequest, Skills};
+use tmrw_store::{SkillRouteRow, Writer};
+use tmrw_tools::{DEFAULT_ROUTE_THRESHOLD, MAX_ROUTED, RouteRequest, Skills};
 
 use super::phase_core::PhaseCore;
 use super::skill_doctor::SkillDoctor;
 
 /// The header of the reminder.
 const ROUTED: &str = "Skills that fit this request; load one with the Skill tool if it helps:";
+
+/// How many candidates the journal keeps for a prompt, under the threshold as well.
+const KEPT_CANDIDATES: usize = 5;
 
 fn phase_terms(phase: MethodPhase) -> &'static [&'static str] {
     match phase {
@@ -28,6 +32,9 @@ pub struct SkillRouteReminders {
     phase: Option<PhaseCore>,
     loaded: HashSet<String>,
     told: HashSet<String>,
+    threshold: f64,
+    /// The journal and the session the candidates are written to.
+    measure: Option<(Writer, String)>,
 }
 
 impl SkillRouteReminders {
@@ -54,7 +61,21 @@ impl SkillRouteReminders {
             phase,
             loaded: HashSet::new(),
             told,
+            threshold: DEFAULT_ROUTE_THRESHOLD,
+            measure: None,
         }
+    }
+
+    /// Proposes from `threshold` instead of the default score.
+    pub fn with_threshold(mut self, threshold: f64) -> Self {
+        self.threshold = threshold;
+        self
+    }
+
+    /// Writes the candidates of each prompt to the journal, for `/skill-doctor`.
+    pub fn measured(mut self, writer: Writer, session: String) -> Self {
+        self.measure = Some((writer, session));
+        self
     }
 }
 
@@ -77,13 +98,37 @@ impl Reminders for SkillRouteReminders {
         let mut skip = self.loaded.union(&self.told).cloned().collect::<HashSet<_>>();
         skip.extend(self.phase.as_ref().and_then(PhaseCore::skill).map(str::to_owned));
         let terms = self.phase.as_ref().map_or(&[][..], |core| phase_terms(core.phase()));
-        let routed = self.skills.route(&RouteRequest {
-            text,
-            phase_terms: terms,
-            uses: &uses,
-            skip: &skip,
-            threshold: DEFAULT_ROUTE_THRESHOLD,
-        });
+        let candidates = self.skills.candidates(
+            &RouteRequest {
+                text,
+                phase_terms: terms,
+                uses: &uses,
+                skip: &skip,
+                threshold: self.threshold,
+            },
+            KEPT_CANDIDATES,
+        );
+        let routed = candidates
+            .iter()
+            .filter(|skill| skill.score() >= self.threshold)
+            .take(MAX_ROUTED)
+            .collect::<Vec<_>>();
+        if let Some((writer, session)) = self.measure.as_ref().filter(|_| !candidates.is_empty()) {
+            let at_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX));
+            let rows = candidates
+                .iter()
+                .map(|skill| SkillRouteRow {
+                    session_id: session.clone(),
+                    skill: skill.name().to_owned(),
+                    score: skill.score(),
+                    proposed: routed.iter().any(|told| told.name() == skill.name()),
+                    at_ms,
+                })
+                .collect();
+            drop(writer.skill_routed(session, rows));
+        }
         if routed.is_empty() {
             return None;
         }

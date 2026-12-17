@@ -406,7 +406,7 @@ fn control(kind: &Kind, effective: &Effective) -> Option<Control> {
             control.mono = true;
             control.unit = Some("$".to_owned());
         }
-        Kind::Table | Kind::Object | Kind::Section => return None,
+        Kind::Table | Kind::Object | Kind::Section | Kind::Number { .. } => return None,
     }
     Some(control)
 }
