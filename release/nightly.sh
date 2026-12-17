@@ -19,6 +19,10 @@ if [ "${1:-}" = install ]; then
   mkdir -p "$units"
   # release.sh builds the web client: the unit needs a lasting path to node and pnpm, not the
   # per-shell one of a version manager.
+  node_version="$(node --version 2>/dev/null || true)"
+  if ! printf '%s\n' "${node_version#v}" | awk -F. '{exit !($1 > 22 || ($1 == 22 && $2 >= 18))}'; then
+    echo "nightly: Node >= 22.18 is required (found ${node_version:-none})" >&2; exit 1
+  fi
   pnpm_bin="$(command -v pnpm)" || { echo "nightly: pnpm is required to build the web client" >&2; exit 1; }
   node_dir="$(dirname "$(readlink -f "$(command -v node)")")"
   pnpm_dir="$(dirname "$(readlink -f "$pnpm_bin")")"
