@@ -45,6 +45,22 @@ impl Scripted {
             .join("\n")
     }
 
+    /// The user text of the first call, joined.
+    fn first_user_text(&self) -> String {
+        let requests = self.requests.lock().unwrap();
+        requests[0]
+            .messages
+            .iter()
+            .map(SharedMessage::message)
+            .flat_map(|message| message.content)
+            .filter_map(|block| match block {
+                ContentBlock::Text { text, .. } => Some(text),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     /// The text of the first tool result the model got back.
     fn tool_result(&self) -> String {
         let requests = self.requests.lock().unwrap();
@@ -170,10 +186,72 @@ impl Home {
         );
     }
 
+    /// senior-mode installed and enabled in `scope`, as Claude Code records it. A project or
+    /// local install belongs to `work/`; a user install of another copy is also there, to
+    /// show that the project's own wins.
+    fn install_senior_mode_in(&mut self, scope: &str) {
+        let enabled = json!({"enabledPlugins": {"senior-mode@senior-mode": true}});
+        let work = self.dir.path().join("work");
+        let project_install = |path: &Path| {
+            json!({"scope": scope, "projectPath": work, "installPath": path, "version": "1.0.0",
+                   "installedAt": "2026-12-02T00:00:00.000Z", "lastUpdated": "2026-12-02T00:00:00.000Z"})
+        };
+        match scope {
+            "user" => {
+                self.install_senior_mode_as("user");
+                self.write_claude_settings(enabled);
+            }
+            "managed" => {
+                self.install_senior_mode_as("managed");
+                self.managed_settings(enabled);
+            }
+            _ => {
+                self.install_senior_mode_as("user");
+                let plugins = self.claude().join("plugins");
+                let mut installed: Value = serde_json::from_slice(
+                    &std::fs::read(plugins.join("installed_plugins.json")).unwrap(),
+                )
+                .unwrap();
+                installed["plugins"]["senior-mode@senior-mode"][0]["installPath"] =
+                    json!(self.dir.path().join("elsewhere"));
+                installed["plugins"]["senior-mode@senior-mode"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(project_install(&fixture()));
+                std::fs::write(
+                    plugins.join("installed_plugins.json"),
+                    installed.to_string(),
+                )
+                .unwrap();
+                let file = if scope == "local" {
+                    "settings.local.json"
+                } else {
+                    "settings.json"
+                };
+                std::fs::create_dir_all(work.join(".claude")).unwrap();
+                std::fs::write(work.join(".claude").join(file), enabled.to_string()).unwrap();
+            }
+        }
+    }
+
     /// The exit code, stdout and stderr of `tmrw -p go` with `args`.
     async fn run(&self, args: &[&str], provider: &Arc<Scripted>) -> (i32, String, String) {
-        let cli = Cli::try_parse_from(["tmrw", "-p", "go"].into_iter().chain(args.iter().copied()))
-            .expect("the test arguments parse");
+        self.run_prompt("go", args, provider).await
+    }
+
+    /// The exit code, stdout and stderr of `tmrw -p <prompt>` with `args`.
+    async fn run_prompt(
+        &self,
+        prompt: &str,
+        args: &[&str],
+        provider: &Arc<Scripted>,
+    ) -> (i32, String, String) {
+        let cli = Cli::try_parse_from(
+            ["tmrw", "-p", prompt]
+                .into_iter()
+                .chain(args.iter().copied()),
+        )
+        .expect("the test arguments parse");
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let code = run(
             cli,
@@ -398,4 +476,58 @@ async fn without_a_language_server_there_is_no_lsp_tool() {
             .tool_descriptions()
             .contains("Language Server Protocol")
     );
+}
+
+#[tokio::test]
+async fn a_plugin_loads_its_skills_whatever_its_scope() {
+    for scope in ["user", "project", "local", "managed"] {
+        let mut home = Home::new();
+        home.install_senior_mode_in(scope);
+        let provider = Scripted::new(vec![done()]);
+
+        let (code, out, err) = home
+            .run(&["--output-format", "stream-json", "--verbose"], &provider)
+            .await;
+
+        assert_eq!(code, 0, "{scope}: {err}");
+        assert!(err.is_empty(), "{scope}: no warning: {err}");
+        let init = init(&out);
+        assert_eq!(
+            init["plugins"][0]["source"], "senior-mode@senior-mode",
+            "{scope}"
+        );
+        // The project's own install wins over the user's other copy.
+        assert_eq!(
+            init["plugins"][0]["path"],
+            fixture().display().to_string(),
+            "{scope}"
+        );
+        for key in ["skills", "slash_commands"] {
+            let listed = init[key].as_array().unwrap();
+            assert!(
+                listed.contains(&json!("senior-mode:verify")),
+                "{scope} {key}: {listed:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_plugin_skill_runs_from_its_slash_command() {
+    for scope in ["user", "managed"] {
+        let mut home = Home::new();
+        home.install_senior_mode_in(scope);
+        let provider = Scripted::new(vec![done()]);
+
+        let (code, _, err) = home.run_prompt("/senior-mode:verify", &[], &provider).await;
+
+        assert_eq!(code, 0, "{scope}: {err}");
+        let text = provider.first_user_text();
+        assert!(text.contains("senior-mode check"), "{scope}: {text}");
+        assert!(
+            text.contains(&fixture().display().to_string()),
+            "{scope}: {text}"
+        );
+        assert!(!text.contains("${CLAUDE_PLUGIN_ROOT}"), "{scope}: {text}");
+    }
 }

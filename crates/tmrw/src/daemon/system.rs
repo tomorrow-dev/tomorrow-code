@@ -514,7 +514,10 @@ mod tests {
     #[test]
     fn the_maintenance_titles_are_daemon_phrases() {
         let rows = maintenance(Path::new("/nonexistent"));
-        assert!(rows.iter().all(|row| row.title.contains("daemon.maintenance_")));
+        assert!(
+            rows.iter()
+                .all(|row| row.title.contains("daemon.maintenance_"))
+        );
     }
 
     #[test]

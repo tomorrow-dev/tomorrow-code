@@ -346,10 +346,8 @@ mod tests {
         .unwrap();
         let work = home.join("work");
         std::fs::create_dir_all(&work).unwrap();
-        let vars = std::collections::HashMap::from([(
-            "HOME".to_owned(),
-            home.display().to_string(),
-        )]);
+        let vars =
+            std::collections::HashMap::from([("HOME".to_owned(), home.display().to_string())]);
         let debug = Debug {
             cwd: work,
             dirs: Dirs::from_vars(&vars).unwrap(),

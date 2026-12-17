@@ -39,7 +39,7 @@ qui ne prouve pas le parcours réel. Risque : critique (bloque l'autopilote), ha
 | 7 | Bac à sable | session dans un projet et dans un worktree | écritures limitées aux racines, gitdir commun inscriptible | `crates/tmrw/tests/sandbox.rs` (projet, et worktree d'agent hors du projet : écritures, `git commit` dans le gitdir commun, montages jamais commités) | b8f46cce3, 035a27421, db76, hooks du gitdir commun, tocu | haut |
 | 8 | Permissions | règles allow/deny, demandes, mode auto | demande au bon moment, règle mémorisée | `crates/tmrw/tests/cli_flags.rs` ; page `/settings/permissions` (faux daemon) | — | moyen |
 | 9 | Hooks | hooks au protocole Claude Code | événements, matchers et réponses identiques | `crates/tmrw/tests/hooks.rs` | — | bas |
-| 10 | Plugins et skills | installer un plugin, appeler un skill | skills chargés quel que soit le scope | `crates/tmrw/tests/plugins.rs` (scope managed non couvert) | ajwa (a6f1acfd7), ftyf | moyen |
+| 10 | Plugins et skills | installer un plugin, appeler un skill | skills chargés quel que soit le scope | `crates/tmrw/tests/plugins.rs` (user, project, local, managed, /skill) | ajwa, vxtr, ogcj, ftyf | moyen |
 | 11 | MCP | serveurs MCP stdio/http, IDE | outils listés et appelés, reconnexion | `crates/tmrw-mcp/tests/{client,ide,manage}.rs` | — | bas |
 | 12 | Sous-agents et workflows | Task, workflow de plusieurs agents | sous-agents bornés, résultat rendu, coût compté | `crates/tmrw-core/tests/subagents.rs` (unitaire) | psl4, 05b1fe868, 7cfb02f84, sessions mortes au démarrage (40704306c) | haut |
 | 13 | Mémoire, contexte, compaction | longue session, `/compact`, CLAUDE.md | contexte respecté, compaction sans perte du fil | `crates/tmrw-core/tests/context.rs` | nukj | moyen |
