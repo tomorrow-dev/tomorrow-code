@@ -179,6 +179,7 @@ remote_web_build() { remote_stage web >"$state/real.log" 2>&1; }
 
 # The debug binary of the VPS, at the same path here (the test binaries have it compiled in).
 fetched_bin="$vps_target/debug/tmrw"
+test_stack=16777216
 
 # Refuses a binary of the VPS that needs a newer glibc than this machine has.
 check_glibc() {
@@ -205,13 +206,12 @@ fetch_binary() { fetch_files "$fetched_bin"; }
 # The daemon targets, compiled on the VPS with the features of the web binary: their executables, one per line.
 remote_daemon_tests_build() { remote_stage daemon-tests 2>>"$state/guard.log"; }
 
-# The daemon targets run here, from the directory cargo gives them, one after the other, under the heavy lock.
+# The daemon targets run here, from the directory cargo gives them, one after the other, in one go under the heavy
+# lock. Cargo exports RUST_MIN_STACK to the tests (.cargo/config.toml): the executables run by hand need it too.
 local_daemon_tests() {
-  local exe
-  for exe in "$@"; do
-    case $exe in "$fetched_bin") continue ;; esac
-    (cd "$vps_src/crates/tmrw" && heavy "$exe" --test-threads=2) || return $?
-  done
+  # shellcheck disable=SC2046
+  heavy env RUST_MIN_STACK="$test_stack" bash -c 'cd "$1" && shift && for exe in "$@"; do "$exe" --test-threads=2 || exit; done' _ \
+    "$vps_src/crates/tmrw" $(printf '%s\n' "$@" | grep -vxF "$fetched_bin")
 }
 
 # The guard tests that start a daemon: built on the VPS, fetched, run here. Red when one fails.
