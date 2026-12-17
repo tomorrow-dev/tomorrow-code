@@ -11,7 +11,7 @@ import {
 } from "solid-js";
 import { act } from "../../activity/store";
 import { ask as askDaemon, asksYou, refusal, refusalAll, send, state } from "../../data";
-import { dueIn, mergeChecking } from "../../decisions";
+import { decisionTitle, dueIn, mergeChecking } from "../../decisions";
 import { itemOfTicket, stepCount, workingOn } from "../../doing/rules";
 import { nowSecs, projectName } from "../../format";
 import type { BacklogColumn } from "../../gen/BacklogColumn";
@@ -23,7 +23,7 @@ import { type Key, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { navigate, param, project, setProject } from "../../router";
 import { Icon } from "../../shell/Icon";
-import { inScope, scopedProject, scopeKnown } from "../../shell/scope";
+import { inScope, scopedProject, scopeKnown, waitingForYou } from "../../shell/scope";
 import { phone, ask as prompt, toast } from "../../ui";
 import { ActionMenu, useActionMenu } from "../../ui/ActionMenu";
 import { PageHeader } from "../../ui/PageHeader";
@@ -33,6 +33,7 @@ import { TipOfDay } from "../../ui/TipOfDay";
 import { plainText } from "../session/md";
 import { Rich } from "../session/Rich";
 import { EmptyBig } from "../shared/EmptyBig";
+import { setOpenDecision } from "../view/openDecision";
 import { PilotSwitch } from "../view/PilotSwitch";
 import { BOARD, backlogStamp, bumpBacklog, createBoard, LANES, laneColumns, loadBacklog } from "./backlog";
 import { parseFilter } from "./filter";
@@ -386,6 +387,10 @@ export default function Work() {
       asked,
     );
   });
+  /** The decisions that wait with no item behind them: they have no card, so « À toi » lists them itself. */
+  const loose = createMemo(() =>
+    waitingForYou().flatMap((w) => (w.kind === "decision" && !itemOfTicket(w.d.ticket) ? [w.d] : [])),
+  );
   const yourIds = createMemo(() => new Set(yours().map((i) => i.id)));
   /** What the person does for an item of « À toi », said first on its chip: merge, answer, or review. */
   const verbOf = (i: BacklogItem): Key => {
@@ -1155,7 +1160,7 @@ export default function Work() {
             </Show>
             <Show when={screen() === "board"}>
               <Show
-                when={yours().length > 0}
+                when={waitingForYou().length > 0}
                 fallback={
                   <Show when={ready()}>
                     <p class="wk-yours-none muted txt-sm">{t("wk.yours_none")}</p>
@@ -1165,7 +1170,7 @@ export default function Work() {
                 <section class="wk-yours" aria-label={t("wk.yours")}>
                   <header class="wk-col-head wk-yours-t">
                     <b>{t("wk.yours")}</b>
-                    <span class="muted">{yours().length}</span>
+                    <span class="muted">{waitingForYou().length}</span>
                     <Show when={nextDue()}>
                       {(n) => <span class="muted wk-yours-due">· {t("wk.due_in", { n: n() })}</span>}
                     </Show>
@@ -1179,6 +1184,21 @@ export default function Work() {
                         </button>
                       )}
                     </For>
+                    <Show when={loose().length > 0}>
+                      <span class="muted txt-sm">{t("wk.yours_loose")}</span>
+                      <For each={loose()}>
+                        {(d) => (
+                          <button
+                            type="button"
+                            class="chip wk-yours-link"
+                            onClick={() => setOpenDecision(d.id)}
+                          >
+                            <b>{t(d.kind === "delivery" ? "wk.verb_merge" : "wk.verb_answer")}</b>{" "}
+                            <span class="wk-clip">{decisionTitle(d)}</span>
+                          </button>
+                        )}
+                      </For>
+                    </Show>
                   </div>
                 </section>
               </Show>

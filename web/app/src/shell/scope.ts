@@ -2,6 +2,7 @@ import { createEffect, createMemo, createRoot } from "solid-js";
 import { asksYou, state } from "../data";
 import { itemOfTicket } from "../doing/rules";
 import type { BacklogItem } from "../gen/BacklogItem";
+import type { Decision } from "../gen/Decision";
 import type { ProjectGroup } from "../gen/ProjectGroup";
 import type { ProjectRegistry } from "../gen/ProjectRegistry";
 import type { Session } from "../gen/Session";
@@ -110,14 +111,27 @@ const reviews = createRoot(() => {
 /** The items to validate or to relaunch that no question of the inbox brings, in scope. */
 export const toReview = reviews;
 
-const counts = createRoot(() => ({
-  currentProject: createMemo(() => state.projects.find((p) => p.id === project())),
-  waiting: createMemo(
-    () => state.decisions.filter((d) => asksYou(d) && inScope(d.project)).length + reviews().length,
-  ),
-  working: createMemo(() => state.sessions.filter((s) => underWay(s) && inScope(s.project)).length),
-  goals: createMemo(() => state.objectives.filter((o) => o.done < o.total && inScope(o.project)).length),
-}));
+/** What waits for the person, in scope: the decisions that ask them, then the items to review or relaunch. */
+export type Waiting = { kind: "decision"; d: Decision } | { kind: "item"; i: BacklogItem };
+
+const counts = createRoot(() => {
+  const waitingForYou = createMemo<Waiting[]>(() => [
+    ...state.decisions
+      .filter((d) => asksYou(d) && inScope(d.project))
+      .map((d): Waiting => ({ kind: "decision", d })),
+    ...reviews().map((i): Waiting => ({ kind: "item", i })),
+  ]);
+  return {
+    waitingForYou,
+    currentProject: createMemo(() => state.projects.find((p) => p.id === project())),
+    waiting: createMemo(() => waitingForYou().length),
+    working: createMemo(() => state.sessions.filter((s) => underWay(s) && inScope(s.project)).length),
+    goals: createMemo(() => state.objectives.filter((o) => o.done < o.total && inScope(o.project)).length),
+  };
+});
+
+/** The single list of what waits for the person; every « À toi » reads it. */
+export const waitingForYou = counts.waitingForYou;
 
 export const currentProject = counts.currentProject;
 export const inScopeCounts = { waiting: counts.waiting, working: counts.working, goals: counts.goals };

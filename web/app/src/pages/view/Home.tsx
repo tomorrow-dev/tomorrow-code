@@ -11,7 +11,7 @@ import type { SessionState } from "../../gen/SessionState";
 import { say, t } from "../../i18n";
 import { createResource } from "../../resource";
 import { href, navigate } from "../../router";
-import { inScope, scopedProject, toReview, underWay } from "../../shell/scope";
+import { inScope, scopedProject, toReview, underWay, waitingForYou } from "../../shell/scope";
 import { type Act, ActionMenu, MoreButton, useActionMenu } from "../../ui/ActionMenu";
 import { defineActions } from "../../ui/actions";
 import { Row } from "../../ui/Row";
@@ -129,7 +129,7 @@ export default function Home(props: { week: Week | null }) {
   });
   const items = createMemo(() => (active() ?? []).filter((i) => inScope(i.project)));
   const mine = () => queue().filter((d) => asksYou(d) && inScope(d.project));
-  const waiting = () => mine().length + toReview().length;
+  const waiting = () => waitingForYou().length;
   const itemOf = (s: Session) => {
     const id = itemOfTicket(s.ticket);
     return id ? items().find((i) => i.id === id && i.project === s.project) : undefined;

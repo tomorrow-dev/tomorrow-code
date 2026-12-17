@@ -72,6 +72,15 @@ await bench({ chrome: values.chrome as string, scenario: values.scenario ?? "def
     if (stats.rows > 15) throw new Error(`l'accueil affiche ${stats.rows} lignes (max 15)`);
     if (stats.nodes > 1200) throw new Error(`${stats.nodes} nœuds DOM sur l'accueil (max 1200)`);
   }
+  // « À toi » counts the same everywhere: the rail, and the block of Work (decisions with no ticket included).
+  await navigate("/");
+  await until("document.querySelector('.nav .count')?.textContent");
+  const railCount = Number(await evaluate("document.querySelector('.nav .count')?.textContent ?? 0"));
+  await navigate("/work?v=board");
+  await until("document.querySelector('.wk-yours-t .muted')");
+  const workCount = Number(await evaluate("document.querySelector('.wk-yours-t .muted')?.textContent ?? 0"));
+  if (workCount !== railCount)
+    throw new Error(`À toi compte ${workCount} sur Travail, ${railCount} dans le menu`);
   // Sessions page and the live session page.
   await navigate("/sessions");
   if (Number(await evaluate("document.querySelectorAll('.pg-sessions .ui-row').length")) < 5)
